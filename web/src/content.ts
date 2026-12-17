@@ -229,7 +229,7 @@ export const supportedAITools = (): readonly string[] => [
   'Pi',
   'Rakazo',
   'Zed Agent',
-  'Cursor',
+  'Grok Build',
   'Muse Code',
 ];
 

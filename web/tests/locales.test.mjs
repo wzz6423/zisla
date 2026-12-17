@@ -348,7 +348,7 @@ test('source coverage and advanced settings are authored across all 17 locales',
   assert.match(english.showcase.summaryLede, /current source.*not yet released.*installed version.*release notes/);
   assert.match(english.help.guides.ai.steps[5], /installed CLIs with supported version checks.*Symlink.*File copy.*Sync Skills Now.*off in new configurations/);
   assert.match(english.help.preferences[6], /Separate.*Merged.*two rows.*both.*Combined Status Icon/);
-  assert.match(english.help.preferences[7], /http, https, socks5 or socks5h.*AI CLI commands.*update checks.*dependency components.*recommended-tool.*media downloads.*host and port/);
+  assert.match(english.help.preferences[7], /http, https, socks5 or socks5h.*AI CLI commands.*update checks.*dependency components.*recommended-tool.*media downloads.*host and port.*GPT and Codex quota requests/);
   assert.match(english.help.guides.clipboard.steps[7], /Terminal or iTerm.*silent execution.*Copying alone does not execute.*Automation/);
   assert.match(english.extensions.features.aiManagement.description, /auto-updates for installed CLIs with supported version checks.*symlink or file copy/);
   assert.match(english.showcase.modules.system.caption, /Separate, Merged and Combined Status Icon/);
@@ -1320,7 +1320,7 @@ test('image and audio capabilities describe the native operation counts and expo
     }
     assert.ok(features.capture.description.includes('HDR'), `${locale}: conditional HDR capture`);
     const ai = site.getSiteContent(locale).showcase.modules.aiMonitor.caption;
-    for (const term of ['5h/7d', 'Cursor', '.xlsx']) assert.ok(ai.includes(term), `${locale}: AI ${term}`);
+    for (const term of ['5h/7d', 'Grok Build', '.xlsx']) assert.ok(ai.includes(term), `${locale}: AI ${term}`);
   }
 });
 
@@ -1476,7 +1476,7 @@ test('AI quota sources and shared Zed and Delta billing are documented in every 
     for (const term of ['Antigravity', 'Gemini', 'Claude/GPT', 'Gemini App', 'Gemini CLI', 'Cookie']) {
       assert.ok(caption.includes(term), `${locale}: AI quota description ${term}`);
     }
-    for (const term of ['Antigravity', 'Claude/GPT', 'Gemini App', 'Gemini CLI', 'gemini.google.com/usage', 'Cookie', 'Zed / Delta', 'dashboard.zed.dev']) {
+    for (const term of ['Antigravity', 'Claude/GPT', 'Gemini App', 'Gemini CLI', 'gemini.google.com/usage', 'Cookie', 'Zed / Delta', 'dashboard.zed.dev', 'GPT', 'Codex', 'Grok Build']) {
       assert.ok(step.includes(term), `${locale}: AI credential guide ${term}`);
     }
     const sharedAccount = step.slice(step.indexOf('dashboard.zed.dev') + 'dashboard.zed.dev'.length);
@@ -1723,13 +1723,28 @@ test('Quick Actions saved-content matching is authored, rendered, and documented
   }
 });
 
-test('supported AI tools render Rakazo and retain Cursor and Muse Code identities', () => {
+test('supported AI tools render Rakazo, Grok Build and Muse Code as distinct entries', () => {
   const tools = site.supportedAITools();
-  assert.ok(tools.includes('Cursor'));
+  assert.ok(!tools.includes('Cursor'));
   assert.ok(tools.includes('Muse Code'));
   assert.equal(new Set(tools).size, tools.length);
   const toolList = renderInMemory(defaultLocale).html.match(/<ul class="tool-list"[^>]*>(.*?)<\/ul>/)?.[1];
   assert.ok(toolList?.includes('>Rakazo</li>'), 'Rakazo appears in the homepage AI tool list');
+  assert.ok(toolList?.includes('>Grok Build</li>'), 'Grok Build appears in the homepage AI tool list');
+});
+
+test('network proxy guidance includes GPT and Codex account quotas in every language', () => {
+  for (const locale of siteLocales) {
+    const proxy = authoredCatalogs.get(locale)?.help?.preferences?.[7];
+    assert.equal(typeof proxy, 'string', `${locale}: authors network proxy scope`);
+    assert.equal(proxy, site.getSiteContent(locale).help.preferences[7], `${locale}: no proxy guidance fallback`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(proxy)), `${locale}: renders its proxy guidance`);
+    const root = ['en', 'zh-Hans'].includes(locale) ? '' : 'docs/locales/' + locale + '/';
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    const doc = readFileSync(new URL('../../' + root + 'README' + suffix, import.meta.url), 'utf8');
+    assert.ok(doc.includes(proxy), `${locale}: README matches its network proxy guidance`);
+    assert.ok(proxy.includes('GPT') && proxy.includes('Codex'), `${locale}: names the affected OpenAI quota providers`);
+  }
 });
 
 for (const locale of siteLocales) {

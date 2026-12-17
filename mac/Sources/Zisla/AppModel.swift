@@ -571,6 +571,7 @@ final class AppModel: ObservableObject {
         let networkProxyURL = settingsStore.settings.networkProxyURL
         let networkProxyEnabled = settingsStore.settings.networkProxyEnabled
         aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+        aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         Task { await downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
         sharingPickerDelegate.onCompletion = { [weak self] picker in
@@ -799,6 +800,7 @@ final class AppModel: ObservableObject {
                 let networkProxyURL = settings.networkProxyURL
                 let networkProxyEnabled = settings.networkProxyEnabled
                 self?.aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+                self?.aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 Task { await self?.downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
             }

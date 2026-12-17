@@ -31,6 +31,7 @@
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Kimlik bilgileri kaydedilemedi; Cookie biçimini veya depolama izinlerini kontrol edin";
 "暂不支持额度查询" = "Kota sorgulama henüz desteklenmiyor";
 "未登录" = "Oturum açılmadı";
+"已登录" = "Oturum açıldı";
 "模型额度" = "Model kotası";
 "每日额度" = "Günlük kota";
 "每月额度" = "Aylık kota";
@@ -1885,7 +1886,7 @@
 "开始输入后，应用排行会显示在这里。" = "Yazmaya başladıktan sonra uygulama sıralaması burada görünecek.";
 "按住图片拖动位置；拖动四角调整大小" = "Taşımak için görüntüyü basılı tutun; boyutlandırmak için köşesinden çekin";
 "源音频时长必须介于 %@–%@ 秒" = "Kaynak sesin süresi %@–%@ saniye arasında olmalı";
-"用于 CLI 安装/更新和媒体下载" = "CLI kurulumları/güncellemeleri ve ortam indirmeleri için kullanılır";
+"用于 AI 额度查询、CLI 安装/更新和媒体下载" = "AI kota sorguları, CLI kurulumları/güncellemeleri ve medya indirmeleri için kullanılır";
 "请稍后重试或检查是否被其他应用占用" = "Daha sonra yeniden deneyin ya da başka bir uygulamanın kullanıp kullanmadığını denetleyin";
 "隐藏后仍支持快捷键、手势和鼠标操作" = "Gizliyken kısayollar, hareketler ve fare işlemleri çalışmayı sürdürür";
 "音色载入失败，已回退到 %@：%@" = "Ses yüklenemedi, %@ sesine dönüldü: %@";
@@ -1918,7 +1919,7 @@
 "还没有累计按键记录；开始输入后键盘会逐键点亮。" = "Henüz birikmiş tuş kaydı yok; yazmaya başlayınca tuşlar tek tek aydınlanacak.";
 "音色包已移入 Keyboard 的可恢复废纸篓" = "Ses paketi, Keyboard'un Çöp Sepeti'ne taşındı";
 "%@ %@ 个字符，峰值区间 %@ 个字符，%@" = "%@ %@ karakter, zirve kutucuk %@ karakter, %@";
-"关闭后 CLI 安装/更新和媒体下载不使用此代理" = "Kapalıyken CLI kurulumları/güncellemeleri ve ortam indirmeleri bu vekil sunucuyu kullanmaz";
+"关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理" = "Kapalıyken AI kota sorguları, CLI kurulumları/güncellemeleri ve medya indirmeleri bu proxy’yi kullanmaz";
 "节省磁盘空间，修改后立即同步到已启用的 CLI。" = "Disk alanı kazandırır ve değişiklik yaptığınız anda etkin CLI'lara eşitlenir.";
 "%@ %@ · 最近 7 天（%@）：%@ 个字符" = "%@ %@ · son 7 gün (%@): %@ karakter";
 "%@ · 每格一天，颜色按当前可见数据自动连续映射" = "%@ · Her kutucuk bir gün. Renkler o an görünen verilere göre sürekli olarak ölçeklenir.";

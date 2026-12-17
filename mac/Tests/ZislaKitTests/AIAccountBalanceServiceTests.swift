@@ -7,6 +7,50 @@ import Testing
 struct AIAccountBalanceServiceTests {
     private let now = Date(timeIntervalSince1970: 1_910_000_000)
 
+    @Test(arguments: [AIProvider.codex, .gpt])
+    func openAIQuotaUsesNativeClientHeadersAndPreservesSelectedAccount(provider: AIProvider) async throws {
+        BalanceURLProtocol.configure(["/backend-api/wham/usage": [
+            .json(#"{"rate_limit":{"primary_window":{"used_percent":80,"limit_window_seconds":18000}}}"#),
+        ]])
+        let row = try #require(try await makeService().accountBalances(for: [provider]).first)
+        #expect(row.status == .available && row.windows.first?.remainingPercent == 20)
+        let request = try #require(BalanceURLProtocol.requests.first)
+        #expect(request.url?.absoluteString == "https://chatgpt.com/backend-api/wham/usage")
+        #expect(request.value(forHTTPHeaderField: "User-Agent") == "codex-cli")
+        #expect(request.value(forHTTPHeaderField: "ChatGPT-Account-Id") == "fixture-account")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-secret")
+        #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
+    }
+
+    @Test func configuredProxyRecoversOpenAIQuotaWithoutRoutingOtherProviders() async throws {
+        let usage = BalanceURLProtocol.Response.json(#"{"rate_limit":{"primary_window":{"used_percent":80,"limit_window_seconds":18000}}}"#)
+        BalanceURLProtocol.configure([
+            "/backend-api/wham/usage": [.init(error: .timedOut), usage, usage],
+            "/api/oauth/usage": [.json(#"{"five_hour":{"utilization":30}}"#)],
+        ])
+        let service = AIAccountBalanceService(credentials: { _, _, _ in .init(token: "fixture-secret", accountID: "fixture-account") },
+                                              makeSession: { configuration in
+                                                  let proxy = configuration.connectionProxyDictionary?["HTTPSProxy"] as? String
+                                                  configuration.protocolClasses = [BalanceURLProtocol.self]
+                                                  configuration.httpAdditionalHeaders = ["X-Fixture-Route": proxy ?? "direct"]
+                                                  return URLSession(configuration: configuration)
+                                              })
+        let proxy = "http://proxy.example.test:7897"
+        #expect(try await service.accountBalances(for: [.gpt]).first?.status == .unavailable)
+        #expect(service.setOpenAIQuotaProxy(url: proxy, enabled: true))
+        #expect(!service.setOpenAIQuotaProxy(url: proxy, enabled: true))
+        let rows = try await service.accountBalances(for: [.gpt, .claude])
+        #expect(rows.first { $0.providers == [.gpt] }?.windows.first?.remainingPercent == 20)
+        #expect(rows.first { $0.providers == [.claude] }?.status == .available)
+        #expect(service.setOpenAIQuotaProxy(url: proxy, enabled: false))
+        #expect(try await service.accountBalances(for: [.codex]).first?.status == .available)
+
+        let requests = BalanceURLProtocol.requests
+        #expect(requests.filter { $0.url?.host == "chatgpt.com" }.map { $0.value(forHTTPHeaderField: "X-Fixture-Route") }
+            == ["direct", "proxy.example.test", "direct"])
+        #expect(requests.first { $0.url?.host == "api.anthropic.com" }?.value(forHTTPHeaderField: "X-Fixture-Route") == "direct")
+    }
+
     @Test func credentialPreflightSeparatesRegionsAndSourcesWithoutSendingQuotaRequests() async {
         BalanceURLProtocol.configure([:])
         let service = makeService(credentials: { provider, _, region in
@@ -201,7 +245,7 @@ struct AIAccountBalanceServiceTests {
         BalanceURLProtocol.configure(["/api/usage-summary": [.json(#"{"individualUsage":{"plan":{"used":900,"limit":1000}}}"#)]])
         let rows = try await makeService(openAIProvider: { .gpt }).accountBalances(for: [.cursor, .grokBot])
         #expect(rows.count == 1 && rows.first?.providers == [.cursor, .grokBot])
-        #expect(rows.first?.providerTitle(language: .english) == "Cursor / Grok Bot")
+        #expect(rows.first?.providerTitle(language: .english) == "Grok Build / Grok Bot")
         #expect(BalanceURLProtocol.requests.filter { $0.url?.path == "/api/usage-summary" }.count == 1)
     }
 

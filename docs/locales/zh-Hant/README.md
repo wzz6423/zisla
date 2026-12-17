@@ -40,7 +40,7 @@
 
 Qoder 的「國際區」和「中國區」在同一列，可以分別勾選。每個網站的憑證標題、輸入欄位和操作按鈕維持單列。捲動時，展開的項目在頂端稍微縮小，在底端稍微放大。開啟「減少動態效果」後，項目維持原來大小。
 
-zisla 可監控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI 等本地活動源，展示任務、狀態、token 趨勢、貢獻熱度圖和側邊通知。 Provider 活動與用量開關只作用於已偵測到的本機 agent。關閉某個 Provider 會停止該 Provider 的活動與用量收集；關閉 AI 監控會停止背景工作。Cursor 用量採用帶 24 小時重疊的增量讀取，有界快取會釋放暫存資料。 沒有可用登入憑證時，額度開關保持關閉。安裝應用程式或 CLI 後才能開啟監控。可先儲存網站 Cookie，再開啟對應額度開關。Antigravity 的 Gemini 與 Claude/GPT 分別監控和展示。Gemini App 可使用 gemini.google.com/usage 中任何待監控 Google 帳號的 Cookie；Gemini CLI 獨立設定。 Delta 與 Zed 共用託管模型預算。請在「Zed / Delta」中儲存同一帳號在 dashboard.zed.dev 的 Cookie。儲存新 Cookie 會取代原有的 Cookie，Zed 和 Delta 都會監控新帳號。
+zisla 可監控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI 等本地活動源，展示任務、狀態、token 趨勢、貢獻熱度圖和側邊通知。 Provider 活動與用量開關只作用於已偵測到的本機 agent。關閉某個 Provider 會停止該 Provider 的活動與用量收集；關閉 AI 監控會停止背景工作。Grok Build 用量採用帶 24 小時重疊的增量讀取，有界快取會釋放暫存資料。 沒有可用登入憑證時，額度開關保持關閉。安裝應用程式或 CLI 後才能開啟監控。可先儲存網站 Cookie，再開啟對應額度開關。Antigravity 的 Gemini 與 Claude/GPT 分別監控和展示。Gemini App 可使用 gemini.google.com/usage 中任何待監控 Google 帳號的 Cookie；Gemini CLI 獨立設定。 Delta 與 Zed 共用託管模型預算。請在「Zed / Delta」中儲存同一帳號在 dashboard.zed.dev 的 Cookie。儲存新 Cookie 會取代原有的 Cookie，Zed 和 Delta 都會監控新帳號。 關閉額度監控後，設定仍會顯示偵測到的登入狀態。啟用「設定 → 網路」中的代理後，GPT 和 Codex 使用該代理查詢額度。Cursor 顯示為 Grok Build，原有設定繼續生效。
 
 對於沒有穩定本地活動源的工具，可通過 `zislactl` 讓腳本、CI 和工具 hook 上報進度、用量與通知，協議狀態始終儲存在這台 Mac 上。設定中還可檢測、安裝、更新和解除安裝常用 AI CLI，並管理本機 Skills。Provider 與命令見 [CLI 接入設計](mac/Docs/cli-reference.md)。
 
@@ -76,7 +76,7 @@ zisla 可監控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Gr
 - 在「設定 → AI → CLI 與 Skills」為支援版本檢查的已安裝 CLI 依需要開啟自動更新。在 Skills 中選擇同步目標與「符號連結」或「檔案複製」，使用「立即同步 Skills」更新副本。新設定預設關閉 CLI 自動更新和同步目標。同步目標和已發現 Skills 的開關位於每行右側。
 - Skills 同步目標涵蓋所有受管 Agent 的預設使用者目錄，各目標預設關閉。GLM Coding 共用 Claude Code（~/.claude/skills）。Grok 使用 ~/.grok/skills，OpenCode 使用 ~/.config/opencode/skills，Pi 使用 ~/.pi/agent/skills。
 - 在「設定 → 系統資訊」開啟「獨立」、「合併」（上下兩列），或同時開啟兩者。「合併狀態圖示」將電量、Wi-Fi 和即時指標放在一個圖示中，點按即可開啟系統監控。自訂位置的動態島也可以顯示這些圖示。
-- 在「設定 → 網路」開啟 http、https、socks5 或 socks5h 代理，供 AI CLI 指令及更新檢查、相依元件與推薦工具管理、媒體下載使用。連線狀態檢查代理主機和連接埠。
+- 在「設定 → 網路」開啟 http、https、socks5 或 socks5h 代理，供 AI CLI 指令及更新檢查、相依元件與推薦工具管理、媒體下載使用。連線狀態檢查代理主機和連接埠。 啟用代理後，GPT 和 Codex 額度查詢也會使用該代理。
 - 複製 Shell 指令後，選擇「前景執行」在 Terminal 或 iTerm 中執行，或選擇「背景執行」靜默執行。僅複製不會執行指令。前景執行可能要求自動化權限。
 
 [用戶幫助](https://wzz6423.github.io/zisla/help.html?lang=zh-Hant#help) — 使用者說明列出了功能入口、操作步驟、權限和儲存位置。 [macOS 指南](mac/README.md#儲存位置)列出各工具儲存目錄與依賴。

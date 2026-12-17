@@ -180,7 +180,11 @@ public enum AIMascotLibrary {
         case .orca: identifier = "com.stablyai.orca"; name = "Orca"
         case .workbuddy: identifier = "com.workbuddy.workbuddy"; name = "WorkBuddy"
         case .workbuddyAI: identifier = "com.workbuddy.workbuddy-ai"; name = "WorkBuddy AI"
-        case .cursor: identifier = "com.todesktop.230313mzl4w4u92"; name = "Cursor"
+        case .cursor:
+            return installedApplicationURL(
+                bundleIdentifiers: ["com.todesktop.230313mzl4w4u92"], applicationNames: ["Grok Build", "Cursor"],
+                resolveBundleIdentifier: resolveBundleIdentifier, applicationDirectories: applicationDirectories, fileExists: fileExists
+            )
         case .grokBot: identifier = "com.anysphere.sand"; name = "Grok Bot"
         case .antigravity:
             return installedApplicationURL(
@@ -246,7 +250,7 @@ public enum AIMascotLibrary {
         case .pi: "pi.svg"
         case .harness: "workbuddy.icns"
         case .doubao: "doubao.png"
-        case .cursor: "cursor.svg"
+        case .cursor: "grok.svg"
         case .grokBot: "grok.svg"
         case .muse: "muse.svg"
         }
@@ -295,7 +299,7 @@ public enum AIMascotLibrary {
         case .pi: "Pi"
         case .harness: "harnext"
         case .doubao: "豆包"
-        case .cursor: "Cursor"
+        case .cursor: AIAccountBalanceCatalog.providerName(provider)
         case .grokBot: "Grok Bot"
         case .muse: "Muse Code"
         }

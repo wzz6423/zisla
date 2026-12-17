@@ -3724,7 +3724,7 @@ struct SettingsView: View {
             settingRow(
                 symbol: "network",
                 title: "代理链接",
-                detail: "用于 CLI 安装/更新和媒体下载"
+                detail: "用于 AI 额度查询、CLI 安装/更新和媒体下载"
             ) {
                 TextField(
                     "http://127.0.0.1:7897",
@@ -3740,7 +3740,7 @@ struct SettingsView: View {
             settingRow(
                 symbol: "power",
                 title: "启用本地代理",
-                detail: "关闭后 CLI 安装/更新和媒体下载不使用此代理"
+                detail: "关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理"
             ) {
                 Toggle(
                     "",

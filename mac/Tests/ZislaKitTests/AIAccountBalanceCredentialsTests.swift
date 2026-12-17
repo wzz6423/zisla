@@ -10,6 +10,38 @@ import Testing
 struct AIAccountBalanceCredentialsTests {
     let now = Date(timeIntervalSince1970: 1_910_000_000)
 
+    @Test(arguments: [AIProvider.codex, .gpt], ["explicit", "id-nested", "id-flat", "access-nested", "access-flat", "absent"])
+    func openAIAccountIdentitySurvivesMissingStoredAccountID(provider: AIProvider, location: String) throws {
+        var access: [String: Any] = ["exp": 2_000_000_000]
+        var identity: [String: Any] = ["email": "fixture@example.test"]
+        if location == "explicit" || location == "access-nested" {
+            access["https://api.openai.com/auth"] = ["chatgpt_account_id": "access-account"]
+        } else if location == "access-flat" { access["chatgpt_account_id"] = "access-account" }
+        if location == "explicit" || location == "id-nested" {
+            identity["https://api.openai.com/auth"] = ["chatgpt_account_id": "identity-account"]
+        } else if location == "id-flat" { identity["chatgpt_account_id"] = "identity-account" }
+        let accessToken = jwt(access)
+        var tokens = ["access_token": accessToken, "id_token": jwt(identity)]
+        if location == "explicit" { tokens["account_id"] = "stored-account" }
+        let data = try JSONSerialization.data(withJSONObject: ["tokens": tokens])
+        var source = makeSource()
+        source.fileRead = { $0.path == "/fixture/.codex/auth.json" ? data : nil }
+        let credential = try #require(try source.load(for: provider, at: now))
+        let expected: String? = location == "explicit" ? "stored-account"
+            : location.hasPrefix("id-") ? "identity-account" : location.hasPrefix("access-") ? "access-account" : nil
+        #expect(credential.accountID == expected)
+        #expect(credential.token == accessToken && credential.accountName == "fixture@example.test")
+    }
+
+    @Test(arguments: ["injected\r\nHost: example.test", String(repeating: "x", count: 33_000)])
+    func openAIAccountClaimsCannotInjectOrOverflowRequestHeaders(accountID: String) throws {
+        let token = jwt(["exp": 2_000_000_000, "https://api.openai.com/auth": ["chatgpt_account_id": accountID]])
+        let data = try JSONSerialization.data(withJSONObject: ["tokens": ["access_token": token]])
+        var source = makeSource()
+        source.fileRead = { $0.path == "/fixture/.codex/auth.json" ? data : nil }
+        #expect(throws: AIAccountBalanceError.invalidCredentials) { try source.load(for: .gpt, at: now) }
+    }
+
     /// Injected official login files prove provider selection and expiry-clock use without touching real accounts.
     @Test func confirmedCLIAuthPathsUseReadOnlyCredentialsAndClock() throws {
         let token = jwt(["exp": 2_000_000_000, "sub": "fixture-user", "email": "fixture@example.test"])

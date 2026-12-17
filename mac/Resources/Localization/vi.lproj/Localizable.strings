@@ -31,6 +31,7 @@
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Không lưu được thông tin đăng nhập; hãy kiểm tra định dạng Cookie hoặc quyền lưu trữ";
 "暂不支持额度查询" = "Chưa hỗ trợ truy vấn hạn mức";
 "未登录" = "Chưa đăng nhập";
+"已登录" = "Đã đăng nhập";
 "模型额度" = "Hạn mức mô hình";
 "每日额度" = "Hạn mức hằng ngày";
 "每月额度" = "Hạn mức hằng tháng";
@@ -1885,7 +1886,7 @@
 "开始输入后，应用排行会显示在这里。" = "Xếp hạng ứng dụng sẽ hiện ở đây sau khi bạn bắt đầu nhập.";
 "按住图片拖动位置；拖动四角调整大小" = "Giữ ảnh để di chuyển; kéo góc để thay đổi kích thước";
 "源音频时长必须介于 %@–%@ 秒" = "Thời lượng âm thanh gốc phải trong khoảng %@–%@ giây";
-"用于 CLI 安装/更新和媒体下载" = "Dùng cho việc cài/cập nhật CLI và tải phương tiện";
+"用于 AI 额度查询、CLI 安装/更新和媒体下载" = "Dùng để truy vấn hạn mức AI, cài/cập nhật CLI và tải phương tiện";
 "请稍后重试或检查是否被其他应用占用" = "Hãy thử lại sau hoặc kiểm tra xem ứng dụng khác có đang dùng không";
 "隐藏后仍支持快捷键、手势和鼠标操作" = "Phím tắt, cử chỉ và tác vụ chuột vẫn hoạt động khi đã ẩn";
 "音色载入失败，已回退到 %@：%@" = "Không tải được âm, đã chuyển về %@: %@";
@@ -1918,7 +1919,7 @@
 "还没有累计按键记录；开始输入后键盘会逐键点亮。" = "Chưa có lần nhấn tích lũy nào; các phím sẽ sáng dần khi bạn bắt đầu nhập.";
 "音色包已移入 Keyboard 的可恢复废纸篓" = "Đã chuyển gói âm vào Thùng rác của Keyboard";
 "%@ %@ 个字符，峰值区间 %@ 个字符，%@" = "%@ %@ ký tự, khoảng cao nhất %@ ký tự, %@";
-"关闭后 CLI 安装/更新和媒体下载不使用此代理" = "Khi tắt, việc cài/cập nhật CLI và tải phương tiện sẽ không dùng proxy này";
+"关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理" = "Khi tắt, truy vấn hạn mức AI, cài/cập nhật CLI và tải phương tiện sẽ không dùng proxy này";
 "节省磁盘空间，修改后立即同步到已启用的 CLI。" = "Tiết kiệm dung lượng đĩa và đồng bộ ngay tới các CLI đã bật sau khi bạn thay đổi.";
 "%@ %@ · 最近 7 天（%@）：%@ 个字符" = "%@ %@ · 7 ngày gần nhất (%@): %@ ký tự";
 "%@ · 每格一天，颜色按当前可见数据自动连续映射" = "%@ · Mỗi ô là một ngày. Màu được ánh xạ liên tục theo dữ liệu đang thấy.";

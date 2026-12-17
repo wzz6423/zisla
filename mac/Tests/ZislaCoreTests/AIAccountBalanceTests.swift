@@ -102,7 +102,7 @@ struct AIAccountBalanceTests {
         #expect(empty.displayProvider == nil && empty.providerTitle(language: .english).isEmpty)
         let cursor = AIAccountBalance(id: "cursor", providers: [.cursor, .grokBot], status: .notSignedIn)
         #expect(cursor.displayProvider == .cursor)
-        #expect(cursor.providerTitle(language: .english) == "Cursor / Grok Bot")
+        #expect(cursor.providerTitle(language: .english) == "Grok Build / Grok Bot")
     }
 
     @Test func debugBalancesOverrideRealProviderSelectionsAndKeepExplicitAliases() {
@@ -353,6 +353,6 @@ struct AIAccountBalanceTests {
 }
 
 private extension AIAccountBalanceStatus {
-    static let allFixtureCases: [Self] = [.notSignedIn, .credentialsUnavailable, .credentialsExpired,
+    static let allFixtureCases: [Self] = [.signedIn, .notSignedIn, .credentialsUnavailable, .credentialsExpired,
                                           .additionalCredentialsRequired, .queryUnsupported, .connectedAccount, .unavailable, .rateLimited, .invalidResponse]
 }

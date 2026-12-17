@@ -269,8 +269,11 @@ struct AIAccountBalanceProviderStatus: View {
                 && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
         }
         if let live { return live.status }
-        if provider == .delta, let credential = monitor.accountBalanceCredentialStatuses.first(where: { $0.providers.contains(.delta) }) {
-            return credential.status
+        if let credential = monitor.accountBalanceCredentialStatuses.first(where: {
+            $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
+                && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
+        }) {
+            return credential.status == .available ? .signedIn : credential.status
         }
         return geminiSource == .app ? .additionalCredentialsRequired
             : AIAccountBalanceCatalog.placeholder(for: [provider], qoderRegion: qoderRegion).status

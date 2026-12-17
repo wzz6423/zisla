@@ -1,4 +1,5 @@
 import Foundation
+import os
 import ZislaCore
 
 public protocol AIAccountBalanceDetecting: Sendable {
@@ -18,9 +19,12 @@ public extension AIAccountBalanceDetecting {
 
 public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecked Sendable {
     private static let browserUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+    private static let openAIUsageEndpoint = "https://chatgpt.com/backend-api/wham/usage"
 
     private let credentials: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?
     private let session: URLSession
+    private let makeSession: @Sendable (URLSessionConfiguration) -> URLSession
+    private let openAIProxy = OSAllocatedUnfairLock(initialState: (url: URL?.none, session: URLSession?.none))
     private let now: @Sendable () -> Date
     private let museUsage: @Sendable () async throws -> Data?
     private let antigravityProbe: @Sendable () async throws -> AIAccountAntigravitySnapshot?
@@ -70,7 +74,10 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
          antigravityProbe: @escaping @Sendable () async throws -> AIAccountAntigravitySnapshot? = { nil },
          geminiAppCookie: @escaping @Sendable () throws -> String? = { nil },
          debugBalances: @escaping @Sendable () -> [AIAccountBalance]? = { nil },
-         preferredOpenAIProvider: @escaping @Sendable () -> AIProvider? = { AIMascotLibrary.installedOpenAIApplication()?.provider }) {
+         preferredOpenAIProvider: @escaping @Sendable () -> AIProvider? = { AIMascotLibrary.installedOpenAIApplication()?.provider },
+         makeSession: @escaping @Sendable (URLSessionConfiguration) -> URLSession = {
+             URLSession(configuration: $0, delegate: SubscriptionRedirectBlocker(), delegateQueue: nil)
+         }) {
         self.credentials = credentials
         self.now = now
         self.museUsage = museUsage
@@ -78,15 +85,33 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         self.geminiAppCookie = geminiAppCookie
         self.debugBalances = debugBalances
         self.preferredOpenAIProvider = preferredOpenAIProvider
+        self.makeSession = makeSession
         configuration.httpShouldSetCookies = false
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 15
-        session = URLSession(configuration: configuration, delegate: SubscriptionRedirectBlocker(), delegateQueue: nil)
+        session = makeSession(configuration)
     }
 
-    deinit { session.invalidateAndCancel() }
+    deinit {
+        session.invalidateAndCancel()
+        openAIProxy.withLock { $0.session }?.invalidateAndCancel()
+    }
+
+    func setOpenAIQuotaProxy(url: String, enabled: Bool) -> Bool {
+        let proxy = enabled ? NetworkProxy.url(from: url) : nil
+        let (changed, previous) = openAIProxy.withLock { state -> (Bool, URLSession?) in
+            guard state.url != proxy else { return (false, nil) }
+            let previous = state.session
+            state = (proxy, proxy.map {
+                makeSession(NetworkProxy.sessionConfiguration(from: $0.absoluteString, base: session.configuration))
+            })
+            return (true, previous)
+        }
+        previous?.invalidateAndCancel()
+        return changed
+    }
 
     public func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance] {
         var rows: [AIAccountBalance] = []
@@ -301,9 +326,9 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                                      headers: ["anthropic-beta": "oauth-2025-04-20",
                                                "User-Agent": "claude-cli/2.1.280 (external, cli)"])
         case .codex, .gpt:
-            var headers: [String: String] = [:]
+            var headers = ["User-Agent": "codex-cli"]
             if let accountID = credential.accountID { headers["ChatGPT-Account-Id"] = accountID }
-            data = try await request("https://chatgpt.com/backend-api/wham/usage", credential: credential, headers: headers)
+            data = try await request(Self.openAIUsageEndpoint, credential: credential, headers: headers)
         case .gemini:
             let setup = try await request("https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist", credential: credential,
                                           body: ["metadata": ["ideType": "GEMINI_CLI", "pluginType": "GEMINI"]])
@@ -503,7 +528,8 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         } else if let rawBody { request.httpMethod = "POST"; request.httpBody = rawBody }
-        let (bytes, response) = try await session.bytes(for: request)
+        let transport = endpoint == Self.openAIUsageEndpoint ? openAIProxy.withLock { $0.session } ?? session : session
+        let (bytes, response) = try await transport.bytes(for: request)
         guard let response = response as? HTTPURLResponse, response.url == request.url else { throw AIAccountBalanceError.invalidResponse }
         guard response.statusCode == 200 || allowErrorBodyStatuses.contains(response.statusCode) else {
             throw AIAccountBalanceError.httpStatus(response.statusCode)

@@ -378,7 +378,7 @@ public final class AIStateMonitor: ObservableObject {
         }
         let applications: [AIProvider: [String]] = [
             .codex: ["Codex"], .claude: ["Claude"], .gemini: ["Gemini"], .gpt: ["ChatGPT"],
-            .antigravity: ["Antigravity"], .cursor: ["Cursor"], .zed: ["Zed"], .zcode: ["ZCode"],
+            .antigravity: ["Antigravity"], .cursor: ["Grok Build", "Cursor"], .zed: ["Zed"], .zcode: ["ZCode"],
             .delta: ["Delta"], .orca: ["Orca"], .coder: ["Qoder", "QoderWork", "QoderWork CN"], .pi: ["Rakazo"],
             .trae: ["TRAE", "TRAE SOLO CN"], .workbuddy: ["WorkBuddy"], .workbuddyAI: ["WorkBuddy AI"],
         ]
@@ -727,6 +727,13 @@ public final class AIStateMonitor: ObservableObject {
         cancelAccountBalanceRefresh()
         lastAccountBalanceRefreshAt = .distantPast
         scheduleAccountBalanceRefresh()
+    }
+
+    public func setOpenAIQuotaProxy(url: String, enabled: Bool) {
+        guard let service = accountBalanceDetector as? AIAccountBalanceService,
+              service.setOpenAIQuotaProxy(url: url, enabled: enabled),
+              !accountBalanceProviders.isDisjoint(with: [.codex, .gpt]) else { return }
+        refreshAccountBalancesAfterCredentialChange()
     }
 
     public func refreshAccountBalanceCredentials() async {

@@ -31,6 +31,7 @@
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Impossibile salvare le credenziali; controlla il formato del Cookie o i permessi di archiviazione";
 "暂不支持额度查询" = "Consultazione della quota non ancora supportata";
 "未登录" = "Accesso non effettuato";
+"已登录" = "Accesso effettuato";
 "模型额度" = "Quota del modello";
 "每日额度" = "Quota giornaliera";
 "每月额度" = "Quota mensile";
@@ -1885,7 +1886,7 @@
 "开始输入后，应用排行会显示在这里。" = "La classifica delle app apparirà qui appena inizi a digitare.";
 "按住图片拖动位置；拖动四角调整大小" = "Tieni premuta l’immagine per spostarla; trascina un angolo per ridimensionarla";
 "源音频时长必须介于 %@–%@ 秒" = "La durata dell’audio di origine deve essere tra %@ e %@ secondi";
-"用于 CLI 安装/更新和媒体下载" = "Usato per installare o aggiornare le CLI e scaricare contenuti";
+"用于 AI 额度查询、CLI 安装/更新和媒体下载" = "Usato per consultare le quote IA, installare o aggiornare le CLI e scaricare contenuti";
 "请稍后重试或检查是否被其他应用占用" = "Riprova più tardi o verifica se un’altra app lo sta usando";
 "隐藏后仍支持快捷键、手势和鼠标操作" = "Scorciatoie, gesti e azioni del mouse continuano a funzionare anche da nascosto";
 "音色载入失败，已回退到 %@：%@" = "Impossibile caricare il suono; si torna a %@: %@";
@@ -1918,7 +1919,7 @@
 "还没有累计按键记录；开始输入后键盘会逐键点亮。" = "Nessuna pressione registrata finora; i tasti si illumineranno mentre digiti.";
 "音色包已移入 Keyboard 的可恢复废纸篓" = "Pacchetto suoni spostato nel Cestino recuperabile di Keyboard";
 "%@ %@ 个字符，峰值区间 %@ 个字符，%@" = "%@ %@ caratteri, intervallo di picco con %@ caratteri, %@";
-"关闭后 CLI 安装/更新和媒体下载不使用此代理" = "Se disattivato, le installazioni e gli aggiornamenti delle CLI e i download non usano questo proxy";
+"关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理" = "Se disattivato, le richieste delle quote IA, le installazioni e gli aggiornamenti delle CLI e i download non usano questo proxy";
 "节省磁盘空间，修改后立即同步到已启用的 CLI。" = "Risparmia spazio su disco e si sincronizza con le CLI attive appena fai una modifica.";
 "%@ %@ · 最近 7 天（%@）：%@ 个字符" = "%@ %@ · Ultimi 7 giorni (%@): %@ caratteri";
 "%@ · 每格一天，颜色按当前可见数据自动连续映射" = "%@ · Un giorno per cella; i colori seguono in modo continuo i dati visibili.";

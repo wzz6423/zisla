@@ -40,7 +40,7 @@
 
 Qoder의 ‘국제’와 ‘중국’을 같은 줄에서 따로 선택할 수 있습니다. 각 웹사이트의 자격 증명 제목, 입력란과 작업 버튼이 한 줄에 표시됩니다. 스크롤하면 펼친 항목이 위쪽 가장자리에서는 조금 작아지고 아래쪽 가장자리에서는 조금 커집니다. ‘동작 줄이기’를 켜면 크기가 그대로 유지됩니다.
 
-Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI와 지원 로컬 소스의 작업, 상태, token 추이, 활동 히트맵과 알림을 표시합니다. 제공업체별 활동 및 사용량 스위치는 감지된 로컬 에이전트에만 적용됩니다. 제공업체를 끄면 해당 활동과 사용량 수집을 중지하고 AI 모니터링을 끄면 백그라운드 작업을 중지합니다. Cursor 사용량은 24시간 겹침을 포함한 증분 읽기로 가져오며 제한된 캐시는 임시 데이터를 해제합니다. 사용 가능한 로그인 정보가 없으면 한도 스위치는 꺼진 상태를 유지합니다. 모니터링을 켜려면 앱 또는 CLI를 설치하세요. 웹사이트 Cookie를 먼저 저장한 후 해당 한도 스위치를 켤 수 있습니다. Antigravity의 Gemini와 Claude/GPT는 모니터링과 표시를 각각 설정합니다. Gemini App은 모니터링할 Google 계정의 gemini.google.com/usage Cookie를 사용할 수 있습니다. Gemini CLI는 독립적으로 설정합니다. Delta와 Zed는 호스팅 모델 예산을 공유합니다. “Zed / Delta”에서 Delta와 같은 계정으로 dashboard.zed.dev에 로그인할 때 받은 Cookie를 저장하세요. 새 Cookie를 저장하면 기존 Cookie가 대체되고 Zed와 Delta 모두 해당 계정의 한도를 모니터링합니다.
+Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI와 지원 로컬 소스의 작업, 상태, token 추이, 활동 히트맵과 알림을 표시합니다. 제공업체별 활동 및 사용량 스위치는 감지된 로컬 에이전트에만 적용됩니다. 제공업체를 끄면 해당 활동과 사용량 수집을 중지하고 AI 모니터링을 끄면 백그라운드 작업을 중지합니다. Grok Build 사용량은 24시간 겹침을 포함한 증분 읽기로 가져오며 제한된 캐시는 임시 데이터를 해제합니다. 사용 가능한 로그인 정보가 없으면 한도 스위치는 꺼진 상태를 유지합니다. 모니터링을 켜려면 앱 또는 CLI를 설치하세요. 웹사이트 Cookie를 먼저 저장한 후 해당 한도 스위치를 켤 수 있습니다. Antigravity의 Gemini와 Claude/GPT는 모니터링과 표시를 각각 설정합니다. Gemini App은 모니터링할 Google 계정의 gemini.google.com/usage Cookie를 사용할 수 있습니다. Gemini CLI는 독립적으로 설정합니다. Delta와 Zed는 호스팅 모델 예산을 공유합니다. “Zed / Delta”에서 Delta와 같은 계정으로 dashboard.zed.dev에 로그인할 때 받은 Cookie를 저장하세요. 새 Cookie를 저장하면 기존 Cookie가 대체되고 Zed와 Delta 모두 해당 계정의 한도를 모니터링합니다. 한도 모니터링을 꺼도 설정에 감지된 로그인 상태가 표시됩니다. 설정 → 네트워크에서 프록시를 켜면 GPT와 Codex의 한도 조회에 해당 프록시를 사용합니다. Cursor는 Grok Build로 표시되며 기존 설정은 유지됩니다.
 
 안정적 로컬 소스가 없는 도구는 `zislactl`로 스크립트, CI, hook의 진행·사용량·알림을 보고하며 상태는 이 Mac에 남습니다. 설정에서 AI CLI 감지·설치·업데이트·삭제와 로컬 Skills 관리도 할 수 있습니다. [CLI 참조](mac/Docs/cli-reference.md)를 확인하세요.
 
@@ -76,7 +76,7 @@ zislactl로 보낸 상태 카드는 아일랜드의 홈에 바로 표시되며, 
 - 설정 → AI → CLI 및 Skills에서 버전 확인을 지원하는 설치된 CLI의 자동 업데이트를 켤 수 있습니다. Skills에서 동기화 대상과 “심볼릭 링크” 또는 “파일 복사”를 선택하고 “지금 Skills 동기화”로 복사본을 갱신하세요. 새 설정에서는 CLI 자동 업데이트와 동기화 대상이 꺼져 있습니다. 동기화 대상과 발견된 Skills의 스위치는 각 행의 끝에 있습니다.
 - Skills 동기화 대상은 모든 관리 대상 Agent의 기본 사용자 디렉터리를 포함하며 기본적으로 꺼져 있습니다. GLM Coding은 Claude Code(~/.claude/skills)를 공유합니다. Grok은 ~/.grok/skills를, OpenCode는 ~/.config/opencode/skills를, Pi는 ~/.pi/agent/skills를 사용합니다.
 - 설정 → 시스템 정보에서 “개별”, “통합”(위아래 두 행) 또는 둘 다 켤 수 있습니다. “통합 상태 아이콘”은 배터리, Wi-Fi, 실시간 지표를 모아 표시하며 클릭하면 시스템 모니터링을 엽니다. 사용자 지정 위치의 아일랜드에도 이 아이콘을 표시할 수 있습니다.
-- 설정 → 네트워크에서 http, https, socks5 또는 socks5h 프록시를 켜면 AI CLI 명령 및 업데이트 확인, 종속 구성 요소와 추천 도구 관리, 미디어 다운로드에 사용됩니다. 연결 상태는 프록시 호스트와 포트를 확인합니다.
+- 설정 → 네트워크에서 http, https, socks5 또는 socks5h 프록시를 켜면 AI CLI 명령 및 업데이트 확인, 종속 구성 요소와 추천 도구 관리, 미디어 다운로드에 사용됩니다. 연결 상태는 프록시 호스트와 포트를 확인합니다. 프록시를 켜면 GPT와 Codex 한도 조회에도 사용됩니다.
 - 셸 명령을 복사한 뒤 “포그라운드에서 실행”를 선택하면 Terminal 또는 iTerm에서 실행하고, “백그라운드에서 실행”를 선택하면 조용히 실행합니다. 복사만으로는 명령을 실행하지 않습니다. 포그라운드 실행 시 자동화 권한을 요청할 수 있습니다.
 
 [사용자 도움말](https://wzz6423.github.io/zisla/help.html?lang=ko#help) — 사용자 도움말에서 기능 진입점, 사용 단계, 권한, 저장 위치를 확인하세요. [macOS 가이드](mac/README.md#저장-위치)에서 폴더와 의존성을 확인합니다.

@@ -31,6 +31,7 @@
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Kredensial tidak dapat disimpan; periksa format Cookie atau izin penyimpanan";
 "暂不支持额度查询" = "Permintaan kuota belum didukung";
 "未登录" = "Belum masuk";
+"已登录" = "Sudah masuk";
 "模型额度" = "Kuota model";
 "每日额度" = "Kuota harian";
 "每月额度" = "Kuota bulanan";
@@ -1885,7 +1886,7 @@
 "开始输入后，应用排行会显示在这里。" = "Peringkat aplikasi akan muncul di sini setelah kamu mulai mengetik.";
 "按住图片拖动位置；拖动四角调整大小" = "Tahan gambar untuk memindahkannya; tarik sudutnya untuk mengubah ukuran";
 "源音频时长必须介于 %@–%@ 秒" = "Durasi audio sumber harus antara %@–%@ detik";
-"用于 CLI 安装/更新和媒体下载" = "Dipakai untuk pemasangan/pembaruan CLI dan unduhan media";
+"用于 AI 额度查询、CLI 安装/更新和媒体下载" = "Dipakai untuk memeriksa kuota AI, memasang/memperbarui CLI, dan mengunduh media";
 "请稍后重试或检查是否被其他应用占用" = "Coba lagi nanti atau periksa apakah aplikasi lain sedang memakainya";
 "隐藏后仍支持快捷键、手势和鼠标操作" = "Pintasan, gestur, dan tindakan mouse tetap bekerja saat disembunyikan";
 "音色载入失败，已回退到 %@：%@" = "Suara gagal dimuat. Beralih ke %@: %@";
@@ -1918,7 +1919,7 @@
 "还没有累计按键记录；开始输入后键盘会逐键点亮。" = "Belum ada tombol yang ditekan sepanjang waktu. Tombol akan menyala saat kamu mengetik.";
 "音色包已移入 Keyboard 的可恢复废纸篓" = "Paket suara dipindahkan ke Tempat Sampah Keyboard";
 "%@ %@ 个字符，峰值区间 %@ 个字符，%@" = "%@ %@ karakter, petak puncak %@ karakter, %@";
-"关闭后 CLI 安装/更新和媒体下载不使用此代理" = "Saat nonaktif, pemasangan/pembaruan CLI dan unduhan media melewati proksi ini";
+"关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理" = "Saat nonaktif, proksi ini tidak dipakai untuk memeriksa kuota AI, memasang/memperbarui CLI, dan mengunduh media";
 "节省磁盘空间，修改后立即同步到已启用的 CLI。" = "Menghemat ruang disk dan menyinkronkan ke CLI yang aktif segera setelah kamu mengubah sesuatu.";
 "%@ %@ · 最近 7 天（%@）：%@ 个字符" = "%@ %@ · 7 hari terakhir (%@): %@ karakter";
 "%@ · 每格一天，颜色按当前可见数据自动连续映射" = "%@ · Satu hari per petak. Warna diskalakan menerus berdasarkan data yang terlihat saat ini.";

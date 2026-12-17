@@ -89,8 +89,10 @@ struct AIAccountBalanceCredentials: Sendable {
             }
             let claims = try Self.claims(token, at: now)
             let idClaims = (tokens["id_token"] as? String).flatMap { try? Self.claims($0, at: now, checkExpiration: false) }
-            let auth = idClaims?["https://api.openai.com/auth"] as? [String: Any]
-            let accountID = tokens["account_id"] as? String ?? auth?["chatgpt_account_id"] as? String
+            let accountID = tokens["account_id"] as? String ?? [idClaims, claims].compactMap { payload in
+                let auth = payload?["https://api.openai.com/auth"] as? [String: Any]
+                return auth?["chatgpt_account_id"] as? String ?? payload?["chatgpt_account_id"] as? String
+            }.first
             return try Self.credential(token: token, accountID: accountID,
                                        name: idClaims?["email"] as? String ?? claims["email"] as? String)
         case .claude:

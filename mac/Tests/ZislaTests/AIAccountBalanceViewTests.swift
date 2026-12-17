@@ -833,20 +833,62 @@ struct AIAccountBalanceViewTests {
         #expect(row.status == .additionalCredentialsRequired)
         await monitor.refreshAccountBalanceCredentials()
         #expect(monitor.canQueryAccountBalance(.delta) == saved)
-        #expect(row.status == (saved ? .available : .additionalCredentialsRequired))
+        #expect(row.status == (saved ? .signedIn : .additionalCredentialsRequired))
         #expect(monitor.accountBalances.isEmpty)
     }
 
-    @Test(arguments: [AIAccountBalanceStatus.notSignedIn, .credentialsExpired, .invalidResponse, .available])
+    @Test(arguments: [AIProvider.codex, .gpt, .copilot, .kimi, .opencode, .workbuddy, .workbuddyAI, .cursor],
+          [AIAccountBalanceStatus.available, .notSignedIn, .credentialsExpired, .credentialsUnavailable])
+    func settingsShowCredentialStatusWhileQuotaMonitoringIsOff(provider: AIProvider, status: AIAccountBalanceStatus) async {
+        let credential = AIAccountBalance(id: "credential", providers: [provider], status: status)
+        let detector = StatusDetector(status: .unavailable, credentials: [credential])
+        let monitor = AIStateMonitor(activityDetectors: [], accountBalanceDetector: detector, availableProviders: [provider])
+        let row = AIAccountBalanceProviderStatus(monitor: monitor, provider: provider, language: .english)
+        await monitor.refreshAccountBalanceCredentials()
+        #expect(row.status == (status == .available ? .signedIn : status),
+                "The settings row must use the detected login even when quota monitoring is off")
+        #expect(monitor.canQueryAccountBalance(provider) == (status == .available))
+        #expect(monitor.accountBalances.isEmpty)
+    }
+
+    @Test func credentialStatusKeepsRegionsAndGeminiSourcesSeparateAndUnlocksAntigravityPools() async {
+        let credentials: [AIAccountBalance] = [
+            .init(id: "global", providers: [.coder], status: .additionalCredentialsRequired, qoderRegion: .global),
+            .init(id: "china", providers: [.coder], status: .available, qoderRegion: .china),
+            .init(id: "cli", providers: [.gemini], status: .credentialsExpired, quotaGroup: "cli"),
+            .init(id: "app", providers: [.gemini], status: .available, quotaGroup: "app"),
+            .init(id: "antigravity", providers: [.antigravity], status: .available),
+        ]
+        let detector = StatusDetector(status: .unavailable, credentials: credentials)
+        let monitor = AIStateMonitor(activityDetectors: [], accountBalanceDetector: detector,
+                                     availableProviders: [.coder, .gemini, .antigravity])
+        await monitor.refreshAccountBalanceCredentials()
+        for credential in credentials.prefix(4) {
+            let row = AIAccountBalanceProviderStatus(monitor: monitor, provider: credential.providers[0], language: .english,
+                                                     qoderRegion: credential.qoderRegion,
+                                                     geminiSource: credential.quotaGroup.flatMap(AIAccountBalanceGeminiSource.init(rawValue:)))
+            #expect(row.status == (credential.status == .available ? .signedIn : credential.status),
+                    "A credential must not change another region or source's status")
+        }
+        for group in AIAccountBalanceAntigravityGroup.allCases {
+            let row = AIAccountBalanceProviderStatus(monitor: monitor, provider: .antigravity, language: .english, antigravityGroup: group)
+            #expect(row.status == .signedIn)
+        }
+        #expect(monitor.accountBalances.isEmpty)
+    }
+
+    @Test(arguments: [AIAccountBalanceStatus.notSignedIn, .credentialsExpired, .invalidResponse, .unavailable, .available])
     func settingsProviderStatusFollowsPublishedBalanceWithoutStartingRealDetectors(status: AIAccountBalanceStatus) async throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("zisla-balance-status-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
+        let detector = StatusDetector(status: status, credentials: [.init(id: "credential", providers: [.claude], status: .available)])
         let monitor = AIStateMonitor(directoryURL: root, activityDetectors: [],
-                                     accountBalanceDetector: StatusDetector(status: status), accountBalanceNotificationCenter: NotificationCenter())
+                                     accountBalanceDetector: detector, accountBalanceNotificationCenter: NotificationCenter())
         defer { monitor.stop() }
         let statusView = AIAccountBalanceProviderStatus(monitor: monitor, provider: .claude, language: .english)
         let baseline = try await renderOffscreen(statusView.foregroundStyle(.white), size: CGSize(width: 180, height: 44))
         #expect(statusView.status == .notSignedIn)
+        await monitor.refreshAccountBalanceCredentials()
         monitor.configureAccountBalanceProviders([.claude])
         monitor.start()
         for _ in 0..<400 {
@@ -885,6 +927,8 @@ struct AIAccountBalanceViewTests {
 
     private struct StatusDetector: AIAccountBalanceDetecting {
         let status: AIAccountBalanceStatus
+        var credentials: [AIAccountBalance] = []
+        func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance] { credentials }
         func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>) async throws -> [AIAccountBalance] {
             [.init(id: "status", providers: [.claude], status: status,
                    windows: status == .available ? [.init(id: "quota", kind: .all, remainingPercent: 70)] : [])]

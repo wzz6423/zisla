@@ -39,6 +39,17 @@ struct CursorSessionActivityDetectorTests {
         #expect(detector.activityFileURLs == [database])
     }
 
+    @Test func unnamedTasksUseGrokBuildWithoutChangingTheStoredProvider() throws {
+        let root = try fixtureRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let database = root.appendingPathComponent("globalStorage/state.vscdb")
+        try execute("CREATE TABLE cursorDiskKV (key TEXT PRIMARY KEY, value TEXT)", at: database)
+        try insert(composer("unnamed", ["status": "generating", "name": ""]), key: "composerData:unnamed", at: database)
+        let detector = CursorSessionActivityDetector(userDirectory: root, isApplicationRunning: { true }, now: { now })
+        let task = try #require(try detector.activeTasks().first)
+        #expect(task.title == "Grok Build" && task.provider == .cursor)
+    }
+
     @Test func readsLegacyArraysAndWorkspaceHeadsAndDeduplicatesByNewestComposer() throws {
         let root = try fixtureRoot()
         defer { try? FileManager.default.removeItem(at: root) }

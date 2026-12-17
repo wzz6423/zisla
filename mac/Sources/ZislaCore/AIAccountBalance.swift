@@ -1,13 +1,14 @@
 import Foundation
 
 public enum AIAccountBalanceStatus: String, Codable, Sendable {
-    case available, notSignedIn, credentialsUnavailable, credentialsExpired
+    case available, signedIn, notSignedIn, credentialsUnavailable, credentialsExpired
     case additionalCredentialsRequired, queryUnsupported, connectedAccount
     case unavailable, rateLimited, invalidResponse
 
     public var title: String {
         switch self {
         case .available: "可用额度"
+        case .signedIn: "已登录"
         case .notSignedIn: "未登录"
         case .credentialsUnavailable: "登录凭据不可用"
         case .credentialsExpired: "登录已过期"
@@ -324,7 +325,7 @@ public enum AIAccountBalanceCatalog {
         case .orca: "Orca"
         case .workbuddy: "WorkBuddy"
         case .workbuddyAI: "WorkBuddy AI"
-        case .cursor: "Cursor"
+        case .cursor: "Grok Build"
         case .grokBot: "Grok Bot"
         case .muse: "Muse Code"
         }

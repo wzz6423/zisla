@@ -92,7 +92,7 @@ export const zhHans: SiteContent = {
       aiMonitor: {
         name: 'AI 监控',
         caption:
-          '汇总 AI CLI、桌面端与 IDE 的任务和状态。可靠数值用量生成 Token 趋势与贡献热力图，选择日期可查看按供应商和模型拆分的输入、输出及总 Token。可在设置查看、导出全部历史为 .xlsx 或清空历史。显示真实账户剩余额度、重置时间和低额度提醒，按可用数据展示 5h/7d 窗口与 Cursor 美元预算；不读取提示词和回答正文。各类紧凑灵动岛布局也会显示剩余额度环。可独立选择账号地区；每日用量记录与剩余额度颜色在各布局中保持一致。 Antigravity 的 Gemini 与 Claude/GPT 额度分别监控、展示和提醒。Gemini App 普通对话额度使用所选 Google 账号的网站 Cookie 查询；Gemini CLI 单独监控。 Token 历史会收录 Antigravity 本机会话数据库中保存的用量。 Cursor 首次导入最多 168 天用量，之后带 24 小时重叠增量读取。',
+          '汇总 AI CLI、桌面端与 IDE 的任务和状态。可靠数值用量生成 Token 趋势与贡献热力图，选择日期可查看按供应商和模型拆分的输入、输出及总 Token。可在设置查看、导出全部历史为 .xlsx 或清空历史。显示真实账户剩余额度、重置时间和低额度提醒，按可用数据展示 5h/7d 窗口与 Grok Build 美元预算；不读取提示词和回答正文。各类紧凑灵动岛布局也会显示剩余额度环。可独立选择账号地区；每日用量记录与剩余额度颜色在各布局中保持一致。 Antigravity 的 Gemini 与 Claude/GPT 额度分别监控、展示和提醒。Gemini App 普通对话额度使用所选 Google 账号的网站 Cookie 查询；Gemini CLI 单独监控。 Token 历史会收录 Antigravity 本机会话数据库中保存的用量。 Grok Build 首次导入最多 168 天用量，之后带 24 小时重叠增量读取。',
         points: ['跨工具查看 AI 任务', '模型历史与 .xlsx 导出', '账户额度与重置时间'],
       },
       keyboardSound: {
@@ -444,7 +444,7 @@ export const zhHans: SiteContent = {
         "entry": "设置 → AI；灵动岛 → AI 监控。",
         "steps": [
           "「设置 → AI → 活动与用量监控」只列出已检测的 agent，仅读取其已有本机路径。供应商开关控制对应的活动与 token 用量采集，账户额度监控独立设置。关闭 AI 监控后停止后台工作。",
-          "没有可用登录凭据时，额度开关保持关闭。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。 Delta 与 Zed 共用托管模型预算。在「Zed / Delta」中保存同一账号在 dashboard.zed.dev 的 Cookie。保存新 Cookie 会替换原有 Cookie，Zed 和 Delta 都会监控新账号。",
+          "没有可用登录凭据时，额度开关保持关闭。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。 Delta 与 Zed 共用托管模型预算。在「Zed / Delta」中保存同一账号在 dashboard.zed.dev 的 Cookie。保存新 Cookie 会替换原有 Cookie，Zed 和 Delta 都会监控新账号。 关闭额度监控后，设置仍显示检测到的登录状态。启用「设置 → 网络」中的代理后，GPT 和 Codex 使用该代理查询额度。Cursor 显示为 Grok Build，原有设置继续生效。",
           "查看采样/重置时间和低额度提醒，浏览用量历史或导出 .xlsx。 Qoder 的「国际区」和「中国区」在同一行，可以分别勾选。每个网站的凭据标题、输入框和操作按钮保持单行。滚动时，展开的条目在顶部略微缩小，在底部略微放大。开启「减少动态效果」后，条目保持原大小。",
           "AI 监控显示运行中的 Rakazo 桌面版机器人。即使桌面应用已关闭，Zisla 也会从本机原生安装导入已记录的 token 用量，归入 Pi。Grok Build 从 ~/.grok/sessions 导入已完成轮次。两者保留原日期和模型，重复扫描不重复计数。",
           "通过 zislactl 推送的状态卡片会直接显示在灵动岛的「首页」，并可附带快捷操作。使用 card-update 更新同一 ID 的卡片，使用 card-list 列出有效卡片，使用 card-remove 移除卡片。卡片会持续显示，到期或移除时消失。",
@@ -588,7 +588,7 @@ export const zhHans: SiteContent = {
       "键盘声音和按键统计可独立开关，使用输入监控。应用混音需要 macOS 14.4+ 和系统音频录制权限。",
       "设置中的每日简报可预览 8 种模板，手动或每日导出 PNG；保存位置中有独立目录。",
       "在「设置 → 系统信息」开启「独立」、「合并」（上下两行），或同时开启两者。「合并状态图标」将电量、Wi-Fi 和实时指标放在一个图标中，点击即可打开系统监控。自定义位置的灵动岛也可以承载这些图标。",
-      "在「设置 → 网络」开启 http、https、socks5 或 socks5h 代理，供 AI CLI 命令及更新检查、依赖组件与推荐工具管理、媒体下载使用。连接状态检测代理主机和端口。",
+      "在「设置 → 网络」开启 http、https、socks5 或 socks5h 代理，供 AI CLI 命令及更新检查、依赖组件与推荐工具管理、媒体下载使用。连接状态检测代理主机和端口。 启用代理后，GPT 和 Codex 额度查询也会使用该代理。",
       "打开设置时，侧栏内容超出可视区域就会显示细滚动条。内容全部可见时隐藏滚动条。点击设置侧栏底部的「退出」。应用会先保存待写入的打字统计和日报活动。保存失败时，应用保持打开，方便重试。",
       "AI 活动监控在每个检测器执行后释放临时内存，检测失败时也会释放。关闭合盖动画后停止传感器轮询；媒体检测和应用混音共享播放监控。配件电量、应用目录与日历每 180 秒错峰刷新。关怀提醒按所选间隔运行，默认 45 分钟，并响应唤醒与锁屏事件。",
       "清理跳过确认不存在的项目；移入废纸篓被中断时，安全检查通过后重试一次。访问失败仍保留在结果中。",
