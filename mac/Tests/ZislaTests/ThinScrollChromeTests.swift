@@ -763,8 +763,8 @@ struct ThinScrollChromeTests {
         #expect(!window.isVisible && !window.isKeyWindow)
     }
 
-    @Test(arguments: ["", "Short preview", String(repeating: "Preview paragraph\n\n", count: 80)], [false, true]) @MainActor
-    func markdownPreviewScrollbarsStayThinForEmptyShortAndOverflowingDocuments(source: String, releaseNotes: Bool) async throws {
+    @Test(arguments: ["", "Short preview", String(repeating: "Preview paragraph\n\n", count: 80)]) @MainActor
+    func markdownPreviewScrollbarsStayThinForEmptyShortAndOverflowingDocuments(source: String) async throws {
         let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 240))
         defer { webView.stopLoading() }
         let finished = XCTestExpectation(description: "The local Markdown preview finishes loading")
@@ -772,9 +772,7 @@ struct ThinScrollChromeTests {
             if change.newValue == false { finished.fulfill() }
         }
         defer { observation.invalidate() }
-        let html = releaseNotes
-            ? ReleaseNotesHTML.document(markdown: source, language: .english)
-            : MarkdownHTMLRenderer.html(from: source)
+        let html = MarkdownHTMLRenderer.html(from: source)
         webView.loadHTMLString(html, baseURL: nil)
         try #require(await XCTWaiter.fulfillment(of: [finished], timeout: 10) == .completed)
         let width = try await webView.evaluateJavaScript("getComputedStyle(document.documentElement, '::-webkit-scrollbar').width")

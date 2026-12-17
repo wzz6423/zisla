@@ -131,7 +131,6 @@ private final class SparkleIntegrationHarness {
         )
         let delegate = SparkleFeedDelegate(feeds: feeds)
         let driver = SparkleIntegrationUserDriver(
-            hostBundle: bundle,
             updateChoice: updateChoice,
             shouldSuppressUpdaterError: { [weak delegate] in
                 delegate?.shouldSuppressUpdaterError == true
@@ -235,7 +234,7 @@ private final class SparkleIntegrationHarness {
 }
 
 @MainActor
-private final class SparkleIntegrationUserDriver: SparkleStandardUserDriver {
+private final class SparkleIntegrationUserDriver: SparkleUserDriver {
     var foundVersion: String?
     var didReportNoUpdate = false
     var updaterErrors: [Error] = []
@@ -243,13 +242,11 @@ private final class SparkleIntegrationUserDriver: SparkleStandardUserDriver {
     private let updateChoice: SPUUserUpdateChoice
 
     init(
-        hostBundle: Bundle,
         updateChoice: SPUUserUpdateChoice,
         shouldSuppressUpdaterError: @escaping () -> Bool
     ) {
         self.updateChoice = updateChoice
         super.init(
-            hostBundle: hostBundle,
             shouldSuppressUpdaterError: shouldSuppressUpdaterError
         )
         onUpdaterErrorPresented = { [weak self] error in

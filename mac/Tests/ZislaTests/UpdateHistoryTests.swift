@@ -91,6 +91,50 @@ struct UpdateHistoryTests {
     }
 
     @Test
+    func inlineDownloadActionResetsWithEveryUpdateLifecycle() {
+        let store = UpdateHistoryStore(releases: [])
+        var starts = 0
+        store.markAvailable(UpdateRelease(version: "0.1.28", build: "28", tagName: "v0.1.28"), notes: nil)
+        store.markDownloadReady(restart: {})
+
+        store.offerDownload { starts += 1 }
+        #expect(store.downloadPhase == .idle && store.downloadFraction == nil)
+        #expect(store.cancelDownload == nil && store.restartToUpdate == nil)
+        store.downloadUpdate?()
+        #expect(starts == 1 && store.availableVersion == "0.1.28")
+
+        store.beginDownload(cancel: {})
+        #expect(store.downloadUpdate == nil && store.cancelDownload != nil)
+        store.offerDownload { starts += 1 }
+        store.resetDownload()
+        #expect(store.downloadUpdate == nil)
+        store.offerDownload { starts += 1 }
+        store.clearAvailable()
+        #expect(store.downloadUpdate == nil && store.availableVersion == nil)
+        #expect(starts == 1)
+    }
+
+    @Test
+    func informationalReleaseLinksSurviveDismissalAndExpireWithTheirRelease() {
+        let store = UpdateHistoryStore(releases: [])
+        let release = UpdateRelease(version: "1.2.3", build: "23", tagName: "v1.2.3")
+        let url = URL(string: "https://example.com/update-advisory")!
+        store.markAvailable(release, notes: nil, informationURL: url)
+        store.resetDownload()
+        #expect(store.informationURL == url)
+        store.markAvailable(release, notes: nil)
+        #expect(store.informationURL == nil)
+        store.markAvailable(release, notes: nil, informationURL: url)
+        store.clearAvailable()
+        #expect(store.informationURL == nil)
+        store.markAvailable(release, notes: nil, informationURL: url)
+        store.markInstalled(release, notes: nil)
+        #expect(store.informationURL == nil)
+        store.markAvailable(release, notes: nil, informationURL: url)
+        #expect(store.availableVersion == nil && store.informationURL == nil)
+    }
+
+    @Test
     func everyLanguageLocalizesUpdateHistoryControls() throws {
         let keys = [
             "正在下载更新", "下载更新", "新", "查看发布页面", "正在安装…", "重启以完成升级",
@@ -118,10 +162,10 @@ struct UpdateHistoryTests {
     func catalogLoadsEveryReleaseOnceWithEnglishNotes() {
         let releases = UpdateHistoryCatalog.load()
 
-        #expect(releases.count == 25)
+        #expect(releases.count == 27)
         #expect(Set(releases.map(\.id)).count == releases.count)
         #expect(releases.allSatisfy { !$0.notes(for: .english).isEmpty })
-        #expect(releases.filter { $0.translations["zh-Hans"] != nil }.count == 7)
+        #expect(releases.filter { $0.translations["zh-Hans"] != nil }.count == 9)
     }
 
     #if DEBUG

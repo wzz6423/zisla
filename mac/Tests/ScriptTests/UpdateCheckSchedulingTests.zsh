@@ -13,6 +13,9 @@ source = File.read(File.join(root, 'Sources/Zisla/AppModel.swift'))
 check = source[/^[ \t]*func checkForUpdates\(manual:.*?(?=^[ \t]*func selectSystemMonitor)/m]
 polling = source[/^[ \t]*private func configureUpdatePolling\(enabled:.*?(?=^[ \t]*private func configureVoiceRecordingCleanup)/m]
 abort 'Missing production update entry points' unless check && polling
+app = File.read(File.join(root, 'Sources/Zisla/ZislaApp.swift'))
+menu_check = app[/^    @objc private func checkUpdates[(][)].*?(?=^    func openQuickNotesEditor)/m]&.sub('@objc private func', 'func')
+abort 'Missing menu update entry point' unless menu_check
 resolver = File.read(File.join(root, 'Sources/Zisla/UpdateFeedResolver.swift')).sub("import ZislaCore\n", '')
 configuration = source[/^private struct AutomaticUpdateSettings:.*?(?=^@MainActor)/m]
 abort 'Missing automatic update configuration' unless configuration
@@ -22,7 +25,14 @@ import Foundation
 import Darwin
 
 enum UpdateChannel: Equatable { case release, preview }
-enum UpdateState { case idle, checking, failed(String) }
+enum UpdateState: Equatable { case idle, checking, available, failed(String) }
+enum SettingsSection { case updates }
+enum CommandPaletteAction: Equatable { case section(SettingsSection, Int?) }
+@MainActor final class UpdateHistoryStore {
+    enum Phase: CaseIterable { case idle, downloading, extracting, ready }
+    var downloadPhase = Phase.idle
+    var downloadUpdate: (() -> Void)?
+}
 enum AppLocalization { static func text(_ text: String) -> String { text } }
 struct Settings {
     var updateChannel: UpdateChannel = .release
@@ -73,7 +83,10 @@ struct Settings {
     }
 }
 @MainActor final class AppModel {
+    static var sharedModel: AppModel?
+    static var shared: AppModel { sharedModel! }
     let settingsStore = SettingsStore()
+    let updateHistory = UpdateHistoryStore()
     let sparkleUpdateController: SparkleUpdateController? = SparkleUpdateController()
     let updateFeedResolver: UpdateFeedResolver
     var updateState = UpdateState.idle
@@ -116,10 +129,32 @@ probe = <<'SWIFT'
                 model.checkForUpdates(manual: true)
                 require(controller.events.count == 3 && controller.events.last?.channel == .release, "cached checks must use current settings immediately")
                 require(gate.requests == 1, "manual and automatic checks must share one lookup")
+                AppModel.sharedModel = model
+                let menu = UpdateMenuProbe()
+                model.updateState = .available
+                for phase in UpdateHistoryStore.Phase.allCases {
+                    model.updateHistory.downloadPhase = phase
+                    model.updateHistory.downloadUpdate = phase == .idle ? {} : nil
+                    let eventCount = controller.events.count
+                    menu.checkUpdates()
+                    require(menu.actions.last == .section(.updates, nil), "menu checks must reveal the existing Feedback & Updates page")
+                    require(model.updateState == .available, "repeated checks must not leave an active update stuck checking")
+                    require(controller.events.count == eventCount, "repeated checks must preserve the pending update cycle")
+                    require(model.updateHistory.downloadPhase == phase, "menu checks must retain active progress")
+                    model.checkForUpdates(manual: false)
+                    require(controller.events.count == eventCount + (automaticEnabled ? 1 : 0), "active update controls must not block applying automatic update settings")
+                    require(model.updateHistory.downloadPhase == phase, "automatic settings must retain active progress")
+                }
+                model.updateHistory.downloadPhase = .idle
+                model.updateHistory.downloadUpdate = nil
+                let eventCount = controller.events.count
+                menu.checkUpdates()
+                require(model.updateState == .checking && controller.events.count == eventCount + 1, "menu checks must start a fresh cycle when no update is active")
+                AppModel.sharedModel = nil
                 model.updateFeedResolver.cancel()
             }
         }
-        print("PASS: 6 production AppModel scheduling scenarios (CN/US/unknown, automatic enabled/disabled)")
+        print("PASS: 6 production AppModel scheduling scenarios and 24 active-update menu checks")
     }
     static func require(_ condition: Bool, _ message: String) {
         if !condition { print("FAIL: \(message)"); exit(1) }
@@ -127,7 +162,8 @@ probe = <<'SWIFT'
 }
 SWIFT
 
-File.write(File.join(temporary_root, 'UpdateSchedulingProbe.swift'), "import Foundation\n" + configuration + support + check + polling + "}\n" + resolver + probe)
+menu = "@MainActor final class UpdateMenuProbe {\nvar actions: [CommandPaletteAction] = []\nfunc performCommandPaletteAction(_ action: CommandPaletteAction, model: AppModel) { actions.append(action) }\n#{menu_check}}\n"
+File.write(File.join(temporary_root, 'UpdateSchedulingProbe.swift'), "import Foundation\n" + configuration + support + check + polling + "}\n" + resolver + menu + probe)
 RUBY
 
 xcrun swiftc -swift-version 6 -parse-as-library \

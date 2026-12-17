@@ -10,9 +10,11 @@ final class UpdateHistoryStore: ObservableObject {
 
     @Published private(set) var releases: [UpdateHistoryRelease]
     @Published private(set) var availableVersion: String?
+    @Published private(set) var informationURL: URL?
     @Published private(set) var installedVersion: String?
     @Published private(set) var downloadFraction: Double?
     @Published private(set) var downloadPhase: DownloadPhase = .idle
+    private(set) var downloadUpdate: (() -> Void)?
     private(set) var cancelDownload: (() -> Void)?
     private(set) var restartToUpdate: (() -> Void)?
 
@@ -23,10 +25,12 @@ final class UpdateHistoryStore: ObservableObject {
         self.releases = releases
     }
 
-    func markAvailable(_ release: UpdateRelease, notes: UpdateReleaseNotes?) {
+    func markAvailable(_ release: UpdateRelease, notes: UpdateReleaseNotes?, informationURL: URL? = nil) {
         availableVersion = merge(release, parsedNotes: notes.map { Self.notes(from: $0.markdown) } ?? [])
+        self.informationURL = informationURL
         if installedVersion == availableVersion {
             availableVersion = nil
+            self.informationURL = nil
         }
     }
 
@@ -34,11 +38,17 @@ final class UpdateHistoryStore: ObservableObject {
         installedVersion = merge(release, parsedNotes: notes.map { Self.notes(from: $0.markdown) } ?? [])
         if availableVersion == installedVersion {
             availableVersion = nil
+            informationURL = nil
         }
     }
 
     func setAvailableNotes(_ notes: UpdateReleaseNotes, for release: UpdateRelease) {
         merge(release, parsedNotes: Self.notes(from: notes.markdown))
+    }
+
+    func offerDownload(start: @escaping () -> Void) {
+        resetDownload()
+        downloadUpdate = start
     }
 
     func beginDownload(cancel: (() -> Void)? = nil) {
@@ -79,6 +89,7 @@ final class UpdateHistoryStore: ObservableObject {
     }
 
     func resetDownload() {
+        downloadUpdate = nil
         cancelDownload = nil
         restartToUpdate = nil
         expectedBytes = 0
@@ -89,6 +100,7 @@ final class UpdateHistoryStore: ObservableObject {
 
     func clearAvailable() {
         availableVersion = nil
+        informationURL = nil
         resetDownload()
     }
 

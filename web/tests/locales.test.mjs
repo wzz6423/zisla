@@ -1518,6 +1518,8 @@ test('feedback, update history and completion guidance match current behavior in
   assert.match(english.download.copy, /Settings → Feedback & Updates.*GitHub.*Gitee.*update policy.*version.*actions/);
   assert.match(english.download.copy, /timeline.*3 versions per page.*17 languages/);
   assert.match(english.download.copy, /brief notification.*no release-notes window opens automatically at startup/);
+  assert.match(english.download.copy, /compact control.*checking, download progress and restart.*without separate update windows/);
+  assert.doesNotMatch(english.download.copy, /skip it and zisla will not bring it up again/);
   assert.doesNotMatch(english.download.copy, /Read release notes before installing an update and after restarting/);
   assert.match(english.showcase.modules.download.caption, /percentage.*water-ripple/);
   assert.match(english.extensions.features.pet.description, /first-frame preview before importing/);
@@ -1553,6 +1555,12 @@ test('feedback, update history and completion guidance match current behavior in
     assert.ok(label && authored.download.copy.includes(label), `${locale}: uses the app's feedback and updates label`);
     const restartLabel = localization.match(/^"重启以完成升级" = "([^"]+)";/m)?.[1];
     assert.ok(restartLabel && authored.download.copy.includes(restartLabel), `${locale}: uses the app's restart action`);
+    const downloadLabel = localization.match(/^"下载更新" = "([^"]+)";/m)?.[1];
+    assert.ok(downloadLabel && authored.download.copy.includes(downloadLabel), `${locale}: uses the app's inline download action`);
+    const checkLabel = localization.match(/^"检查更新" = "([^"]+)";/m)?.[1];
+    assert.ok(checkLabel && authored.download.copy.includes(checkLabel), `${locale}: documents the initial manual check`);
+    assert.ok(authored.download.copy.indexOf(checkLabel) < authored.download.copy.indexOf(downloadLabel),
+      `${locale}: checks before offering a download`);
     const guidance = authored.download.copy.slice(authored.download.copy.indexOf(label));
     const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
     const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';

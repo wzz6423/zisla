@@ -295,7 +295,7 @@ struct UpdateReleaseNotesStoreTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = UpdateReleaseNotesStore(defaults: defaults)
-        let driver = SparkleStandardUserDriver(hostBundle: .main, shouldSuppressUpdaterError: { true }, releaseNotesStore: store)
+        let driver = SparkleUserDriver(shouldSuppressUpdaterError: { true }, releaseNotesStore: store)
         driver.feedPreference = .githubFirst
         let url = try #require(URL(string: "https://gitee.example/appcast.xml"))
         let delegate = SparkleFeedDelegate(feeds: SparkleFeedPair(gitee: url, github: url))

@@ -18,7 +18,7 @@ struct SparkleUpdateConfigurationTests {
         )
         let delegate = SparkleFeedDelegate(feeds: feeds)
         delegate.setFeeds(feeds, preference: preference)
-        let driver = SparkleStandardUserDriver(hostBundle: Bundle.main, shouldSuppressUpdaterError: { true })
+        let driver = SparkleUserDriver(shouldSuppressUpdaterError: { true })
         let updater = SPUUpdater(hostBundle: Bundle.main, applicationBundle: Bundle.main, userDriver: driver, delegate: delegate)
         let check: SPUUpdateCheck = background ? .updatesInBackground : .updates
         let primary = preference == .githubFirst ? feeds.github : feeds.gitee
@@ -84,8 +84,7 @@ struct SparkleUpdateConfigurationTests {
 
     @Test @MainActor
     func primaryFeedErrorIsAcknowledgedWithoutShowingWhenFallbackCanRetry() {
-        let driver = SparkleStandardUserDriver(
-            hostBundle: Bundle.main,
+        let driver = SparkleUserDriver(
             shouldSuppressUpdaterError: { true }
         )
         var acknowledged = false

@@ -254,68 +254,74 @@ final class SparkleFeedDelegate: NSObject, SPUUpdaterDelegate {
 }
 
 @MainActor
-class SparkleStandardUserDriver: SPUStandardUserDriver {
+class SparkleUserDriver: NSObject, SPUUserDriver {
     private let shouldSuppressUpdaterError: () -> Bool
-    private let languageStore: AppLanguageStore
     let releaseNotesStore: UpdateReleaseNotesStore
     private let historyStore: UpdateHistoryStore?
-    private var releaseNotesWindow: UpdateReleaseNotesWindowController?
     private var releaseNotesModel: UpdateReleaseNotesModel?
     private var activeReplyID: UUID?
     var feedPreference: UpdateFeedPreference = .giteeFirst
     var onUpdaterErrorPresented: ((Error) -> Void)?
 
     init(
-        hostBundle: Bundle,
         shouldSuppressUpdaterError: @escaping () -> Bool,
         onUpdaterErrorPresented: ((Error) -> Void)? = nil,
-        languageStore: AppLanguageStore? = nil,
         releaseNotesStore: UpdateReleaseNotesStore? = nil,
         historyStore: UpdateHistoryStore? = nil
     ) {
         self.shouldSuppressUpdaterError = shouldSuppressUpdaterError
         self.onUpdaterErrorPresented = onUpdaterErrorPresented
-        self.languageStore = languageStore ?? AppLanguageStore()
         self.releaseNotesStore = releaseNotesStore ?? UpdateReleaseNotesStore()
         self.historyStore = historyStore
-        super.init(hostBundle: hostBundle, delegate: nil)
+        super.init()
     }
 
-    override func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
+    func show(
+        _ request: SPUUpdatePermissionRequest,
+        reply: @escaping (SUUpdatePermissionResponse) -> Void
+    ) {
+        reply(SUUpdatePermissionResponse(automaticUpdateChecks: false, sendSystemProfile: false))
+    }
+
+    func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
         // Settings displays check progress inline in UpdateProgressCapsule instead of a separate Sparkle dialog.
     }
 
-    override func showUpdateNotFoundWithError(
+    func showUpdateNotFoundWithError(
         _ error: Error,
         acknowledgement: @escaping () -> Void
     ) {
         acknowledgement()
     }
 
-    override func showUpdateFound(
+    func showUpdateFound(
         with appcastItem: SUAppcastItem,
         state: SPUUserUpdateState,
         reply: @escaping (SPUUserUpdateChoice) -> Void
     ) {
-        super.dismissUpdateInstallation()
-        releaseNotesWindow?.dismiss()
         let release = UpdateRelease(item: appcastItem)
-        historyStore?.markAvailable(release, notes: nil)
-        releaseNotesWindow = UpdateReleaseNotesWindowController(
-            model: notesModel(for: release),
-            presentation: .available(
-                stage: state.stage,
-                critical: appcastItem.isCriticalUpdate && !appcastItem.isMajorUpgrade,
-                informationURL: appcastItem.isInformationOnlyUpdate ? appcastItem.infoURL : nil
-            ),
-            languageStore: languageStore,
-            reply: { [weak self] choice in
-                self?.releaseNotesWindow = nil
-                reply(choice)
-            }
+        historyStore?.markAvailable(
+            release,
+            notes: nil,
+            informationURL: appcastItem.isInformationOnlyUpdate ? appcastItem.infoURL : nil
         )
-        releaseNotesWindow?.show()
+        guard let historyStore, !appcastItem.isInformationOnlyUpdate else {
+            activeReplyID = nil
+            historyStore?.resetDownload()
+            reply(.dismiss)
+            return
+        }
+        let respond = sharedReply(reply)
+        if state.stage == .installing {
+            historyStore.resetDownload()
+            historyStore.markDownloadReady { respond(.install) }
+        } else {
+            historyStore.offerDownload { respond(.install) }
+        }
     }
+
+    func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {}
+    func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) {}
 
     func recordAvailableUpdate(_ item: SUAppcastItem) {
         guard let historyStore else { return }
@@ -338,36 +344,32 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
         return model
     }
 
-    override func showDownloadInitiated(cancellation: @escaping () -> Void) {
+    func showDownloadInitiated(cancellation: @escaping () -> Void) {
         let cancel = sharedReply { (_: Void) in cancellation() }
         historyStore?.beginDownload { cancel(()) }
-        super.showDownloadInitiated { cancel(()) }
     }
 
-    override func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {
+    func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {
         historyStore?.setExpectedLength(expectedContentLength)
-        super.showDownloadDidReceiveExpectedContentLength(expectedContentLength)
     }
 
-    override func showDownloadDidReceiveData(ofLength length: UInt64) {
+    func showDownloadDidReceiveData(ofLength length: UInt64) {
         historyStore?.receiveDownloaded(bytes: length)
-        super.showDownloadDidReceiveData(ofLength: length)
     }
 
-    override func showDownloadDidStartExtractingUpdate() {
+    func showDownloadDidStartExtractingUpdate() {
         activeReplyID = nil
         historyStore?.beginExtracting()
-        super.showDownloadDidStartExtractingUpdate()
     }
 
-    override func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
+    func showExtractionReceivedProgress(_ progress: Double) {}
+
+    func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
         let respond = sharedReply(reply)
         historyStore?.markDownloadReady { respond(.install) }
-        super.showReady(toInstallAndRelaunch: respond)
     }
 
-    // Settings and Sparkle can both answer the same prompt. A stale control must never
-    // cancel a later transfer or restart the app after the user chose to defer.
+    // A stale control must never answer a later prompt or repeat an update action.
     private func sharedReply<Choice>(_ reply: @escaping (Choice) -> Void) -> (Choice) -> Void {
         let id = UUID()
         activeReplyID = id
@@ -379,20 +381,36 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
         }
     }
 
-    override func showUpdateInFocus() {
-        if let releaseNotesWindow {
-            releaseNotesWindow.show()
-        } else {
-            super.showUpdateInFocus()
+    func showInstallingUpdate(
+        withApplicationTerminated applicationTerminated: Bool,
+        retryTerminatingApplication: @escaping () -> Void
+    ) {
+        activeReplyID = nil
+        historyStore?.resetDownload()
+        historyStore?.beginExtracting()
+        if !applicationTerminated {
+            let id = UUID()
+            activeReplyID = id
+            // Termination can be cancelled repeatedly while the same installation is pending.
+            historyStore?.markDownloadReady { [weak self] in
+                guard let self, activeReplyID == id else { return }
+                retryTerminatingApplication()
+            }
         }
     }
 
-    override func dismissUpdateInstallation() {
+    func showUpdateInstalledAndRelaunched(
+        _ relaunched: Bool,
+        acknowledgement: @escaping () -> Void
+    ) {
         activeReplyID = nil
         historyStore?.resetDownload()
-        releaseNotesWindow?.dismiss()
-        releaseNotesWindow = nil
-        super.dismissUpdateInstallation()
+        acknowledgement()
+    }
+
+    func dismissUpdateInstallation() {
+        activeReplyID = nil
+        historyStore?.resetDownload()
     }
 
     func recordPendingUpdate(_ item: SUAppcastItem) {
@@ -409,18 +427,16 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
         historyStore?.clearAvailable()
     }
 
-    override func showUpdaterError(
+    func showUpdaterError(
         _ error: Error,
         acknowledgement: @escaping () -> Void
     ) {
         activeReplyID = nil
         historyStore?.resetDownload()
-        if shouldSuppressUpdaterError() {
-            acknowledgement()
-        } else {
+        if !shouldSuppressUpdaterError() {
             onUpdaterErrorPresented?(error)
-            super.showUpdaterError(error, acknowledgement: acknowledgement)
         }
+        acknowledgement()
     }
 }
 
@@ -433,7 +449,7 @@ final class SparkleUpdateController {
 
     private let configuration: SparkleUpdateConfiguration
     private let updaterDelegate: SparkleFeedDelegate
-    private let userDriver: SparkleStandardUserDriver
+    private let userDriver: SparkleUserDriver
     private let updater: SPUUpdater
     private var notificationObservers: [NSObjectProtocol] = []
     private var didStart = false
@@ -442,7 +458,6 @@ final class SparkleUpdateController {
         configuration: SparkleUpdateConfiguration? = SparkleUpdateConfiguration(
             infoDictionary: Bundle.main.infoDictionary ?? [:]
         ),
-        languageStore: AppLanguageStore? = nil,
         historyStore: UpdateHistoryStore? = nil
     ) {
         guard let configuration,
@@ -452,12 +467,10 @@ final class SparkleUpdateController {
         self.configuration = configuration
         let delegate = SparkleFeedDelegate(feeds: releaseFeeds)
         updaterDelegate = delegate
-        let userDriver = SparkleStandardUserDriver(
-            hostBundle: Bundle.main,
+        let userDriver = SparkleUserDriver(
             shouldSuppressUpdaterError: { [weak delegate] in
                 delegate?.shouldSuppressUpdaterError == true
             },
-            languageStore: languageStore,
             historyStore: historyStore
         )
         self.userDriver = userDriver
@@ -476,6 +489,7 @@ final class SparkleUpdateController {
         updaterDelegate.onCheckFailed = { [weak self] error in
             self?.onCheckFailed?(error)
         }
+        userDriver.onUpdaterErrorPresented = updaterDelegate.onCheckFailed
         updaterDelegate.onUpdateSkipped = { [weak self] in
             self?.userDriver.releaseNotesStore.clear()
             self?.userDriver.clearAvailableUpdate()
