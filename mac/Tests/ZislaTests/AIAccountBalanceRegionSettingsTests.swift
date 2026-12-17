@@ -19,6 +19,21 @@ struct AIAccountBalanceRegionSettingsTests {
         #expect((monitored ? settings.aiAccountBalanceMonitoredProviders : settings.aiAccountBalanceDisplayedProviders).contains(.zed))
     }
 
+    @Test func connectedAccountSwitchRemainsVisibleAndEditableWithoutItsOwnQuotaEndpoint() {
+        var settings = FeatureSettings()
+        let binding = Binding(get: { settings }, set: { settings = $0 })
+        let monitored = SettingsView.balanceProviderBinding(.pi, monitored: true, settings: binding)
+        let displayed = SettingsView.balanceProviderBinding(.pi, monitored: false, settings: binding)
+        #expect(monitored.wrappedValue == false && displayed.wrappedValue == false)
+        monitored.wrappedValue = true
+        displayed.wrappedValue = true
+        #expect(monitored.wrappedValue && displayed.wrappedValue)
+        #expect(settings.aiAccountBalanceMonitoredProviders.contains(.pi))
+        #expect(settings.aiAccountBalanceDisplayedProviders.contains(.pi))
+        #expect(!AIAccountBalanceCatalog.supportsBalanceQuery(.pi))
+        #expect(AIAccountBalanceCatalog.placeholder(for: [.pi]).status == .connectedAccount)
+    }
+
     @Test func regionAndSourceSwitchesRemainEditableWithoutCredentials() {
         var settings = FeatureSettings(aiAccountBalanceQoderRegions: [.global, .china])
         let binding = Binding(get: { settings }, set: { settings = $0 })
