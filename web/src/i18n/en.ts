@@ -129,7 +129,7 @@ export const en: SiteContent = {
       },
       volumeMixer: {
         name: 'Application volume mixer',
-        caption: 'Adjust volume and mute separately for apps that are playing audio. Available on macOS 14.4 or later, with System Audio Recording permission. Volume settings are remembered per application, and stale audio sources disappear when playback stops. Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island. The microphone-use alert remains visible while the default input is muted if another app uses it. Each app uses one row for its icon, name, volume slider and mute button. External displays put volume on the left and brightness on the right.',
+        caption: 'Adjust volume and mute separately for apps that are playing audio. Available on macOS 14.4 or later, with System Audio Recording permission. Volume settings are remembered per application, and stale audio sources disappear when playback stops. Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island. When another app uses the microphone while it is muted, the island briefly shows the muted microphone status. Each app uses one row for its icon, name, volume slider and mute button. External displays put volume on the left and brightness on the right.',
         points: ['Volume per app', 'Mute separately', 'macOS 14.4+'],
       },
       toolbox: {
@@ -544,7 +544,7 @@ export const en: SiteContent = {
       },
       "system-av": {
         "title": "System audio and video controls",
-        "summary": "Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island. The microphone-use alert remains visible while the default input is muted if another app uses it. Each app uses one row for its icon, name, volume slider and mute button. External displays put volume on the left and brightness on the right.",
+        "summary": "Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island. When another app uses the microphone while it is muted, the island briefly shows the muted microphone status. Each app uses one row for its icon, name, volume slider and mute button. External displays put volume on the left and brightness on the right.",
         "entry": "Settings → System Audio and Video Settings",
         "steps": [
           "The switches default to on. Use Settings → Features → App Volume Mixer to turn the whole feature on or off. Use this page to manage each control, including App Volume.",

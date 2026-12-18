@@ -57,7 +57,7 @@ Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang ch
 
 ### Lối vào và quy trình hiện tại
 
-Thông báo sử dụng micrô vẫn hiển thị khi đầu vào mặc định bị tắt tiếng và ứng dụng khác đang dùng micrô.
+Khi ứng dụng khác dùng micrô lúc micrô đang tắt tiếng, đảo sẽ hiển thị trạng thái tắt tiếng trong chốc lát.
 
 Đảo có 12 mô-đun: Trang chủ, Chuyển tệp, Bảng nhớ tạm, Theo dõi AI, Âm bàn phím, Tải xuống, Lịch trình, Thư, Ghi chú, Bộ trộn âm lượng ứng dụng, Tiện ích và Hệ thống. Pin ở trong Hệ thống; hiển thị màn hình khóa riêng. Mở PDF, ảnh và âm thanh từ Cài đặt; mở studio ghi hình từ Cài đặt hoặc thanh menu. Chỉnh âm lượng đầu ra và độ sáng bằng hai nút điều khiển cạnh nhau trong bộ trộn trên đảo, hoặc tắt tiếng micrô mặc định. Thông báo sử dụng camera và micrô xuất hiện trên đảo khi thu gọn. Mỗi ứng dụng hiển thị biểu tượng, tên, thanh âm lượng và nút tắt tiếng trên một hàng. Màn hình ngoài đặt âm lượng bên trái và độ sáng bên phải trên cùng hàng.
 

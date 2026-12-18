@@ -354,7 +354,7 @@ struct SystemAVControlsTests {
     }
 
     @Test
-    func microphoneMuteHintExpiresWithoutUnmutingOrReappearingOnRefresh() async throws {
+    func microphoneMuteHintExpiresAndReappearsWhenAnotherAppUsesTheMicrophone() async throws {
         let fake = AVFixture()
         let clock = AVHUDClock()
         let service = fake.service(hudSleeper: { await clock.sleep() })
@@ -366,6 +366,7 @@ struct SystemAVControlsTests {
         fixture.presenter.setScreenLocked(false)
         var settings = SystemAVControlSettings(enabled: false)
         settings.microphoneMuteEnabled = true
+        settings.microphoneNoticeEnabled = true
         service.configure(settings)
         let binding = service.$hud.sink { hud in
             let mutedDisplayID = hud?.value == .microphoneMuted(true) ? fixture.screen.displayID : nil
@@ -389,6 +390,16 @@ struct SystemAVControlsTests {
         #expect(service.input?.isMuted == true)
         service.refresh()
         #expect(service.hud == nil && state.bubbles.isEmpty)
+
+        fake.microphoneInUse = true
+        service.refresh()
+        await clock.waitForSleepCount(2)
+        #expect(service.hud?.value == .microphoneMuted(true))
+        #expect(state.bubbles.map(\.id) == [CollapsedIslandBubbles.microphoneMuteID])
+        await clock.resume(1)
+        while service.hud != nil, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(service.hud == nil && state.bubbles.isEmpty)
+        #expect(service.input?.isMuted == true)
     }
 
     @Test
@@ -529,12 +540,15 @@ struct SystemAVControlsTests {
     }
 
     @Test
-    func mutedMicrophoneKeepsTheUsageNoticeUntilTheAppStopsUsingIt() {
+    func microphoneUseWhileMutedShowsOnlyMutedStateFeedback() {
         let fake = AVFixture()
         let service = fake.service()
+        let queue = SideNoticeQueue()
+        defer { queue.removeAll() }
         var changes = [String]()
         service.onUsageChange = { use, active in
             changes.append("\(use.id):\(active)")
+            use.updateNotice(in: queue, active: active, locale: Locale(identifier: "en"))
         }
         var settings = SystemAVControlSettings(enabled: false)
         settings.microphoneMuteEnabled = true
@@ -542,14 +556,26 @@ struct SystemAVControlsTests {
         fake.microphoneInUse = true
         fake.microphone = SystemAVInputMute(deviceID: 12, isMuted: true, canSetMute: true)
         service.configure(settings)
-        #expect(changes == ["system-av-microphone-in-use:true"])
+        #expect(changes.isEmpty)
+        #expect(service.hud?.value == .microphoneMuted(true))
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
+        let firstPresentation = service.hud?.createdAt
+
+        fake.now += 1
+        service.refresh()
+        #expect(service.hud?.createdAt == firstPresentation)
+        #expect(changes.isEmpty)
 
         fake.microphone = SystemAVInputMute(deviceID: 12, isMuted: false, canSetMute: true)
         service.refresh()
         #expect(changes == ["system-av-microphone-in-use:true"])
+        #expect((queue.left + queue.right).contains { $0.id == SystemAVUsage.microphone.id })
+        #expect(service.hud == nil)
 
         #expect(service.toggleMicrophone())
-        #expect(changes == ["system-av-microphone-in-use:true"])
+        #expect(changes == ["system-av-microphone-in-use:true", "system-av-microphone-in-use:false"])
+        #expect(service.hud?.value == .microphoneMuted(true))
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
 
         fake.microphoneInUse = false
         service.refresh()

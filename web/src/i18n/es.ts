@@ -130,7 +130,7 @@ export const es = createCatalog({
       },
       volumeMixer: {
         name: 'Mezclador de volumen por app',
-        caption: 'Ajusta el volumen y silencia por separado las apps que reproducen audio. Requiere macOS 14.4 o posterior y permiso para grabar audio del sistema. El volumen se recuerda por aplicación y las fuentes de audio obsoletas desaparecen cuando se detiene la reproducción. Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. El aviso de uso del micrófono sigue visible cuando la entrada predeterminada está silenciada y otra app usa el micrófono. Cada app muestra el icono, el nombre, el control de volumen y el botón de silencio en una fila. Las pantallas externas muestran el volumen a la izquierda y el brillo a la derecha en la misma fila.',
+        caption: 'Ajusta el volumen y silencia por separado las apps que reproducen audio. Requiere macOS 14.4 o posterior y permiso para grabar audio del sistema. El volumen se recuerda por aplicación y las fuentes de audio obsoletas desaparecen cuando se detiene la reproducción. Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. Cuando otra app usa el micrófono mientras está silenciado, la isla muestra brevemente su estado de silencio. Cada app muestra el icono, el nombre, el control de volumen y el botón de silencio en una fila. Las pantallas externas muestran el volumen a la izquierda y el brillo a la derecha en la misma fila.',
         points: ['Volumen por app', 'Silenciar por separado', 'macOS 14.4+'],
       },
       toolbox: {
@@ -543,7 +543,7 @@ export const es = createCatalog({
       },
       "system-av": {
         "title": "Controles de audio y vídeo del sistema",
-        "summary": "Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. El aviso de uso del micrófono sigue visible cuando la entrada predeterminada está silenciada y otra app usa el micrófono. Cada app muestra el icono, el nombre, el control de volumen y el botón de silencio en una fila. Las pantallas externas muestran el volumen a la izquierda y el brillo a la derecha en la misma fila.",
+        "summary": "Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. Cuando otra app usa el micrófono mientras está silenciado, la isla muestra brevemente su estado de silencio. Cada app muestra el icono, el nombre, el control de volumen y el botón de silencio en una fila. Las pantallas externas muestran el volumen a la izquierda y el brillo a la derecha en la misma fila.",
         "entry": "Ajustes → Ajustes de audio y vídeo del sistema",
         "steps": [
           "Los interruptores están activados de forma predeterminada. Usa «Ajustes → Funciones → Mezclador de volumen de apps» para activar o desactivar toda la función. Ajusta cada control en esta página, incluido el volumen de las aplicaciones.",

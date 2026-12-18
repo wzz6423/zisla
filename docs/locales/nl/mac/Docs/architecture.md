@@ -78,7 +78,7 @@ De MP4-export wordt ook voltooid wanneer de audio eerder eindigt dan de video, m
 
 Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring en Toegankelijkheid vereist. Toetsenbordindicatoren gebruiken Invoermonitoring. Systeemaudio-opname is vereist voor de appmixer. Bekijk de machtigingen en open Systeeminstellingen via Instellingen → Machtigingen. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland. Meldingen lezen alleen of een apparaat actief is. Een rood doorgestreepte microfoon bevestigt dat de standaardinvoer is gedempt. Met de mixer open en de microfoondemping ingeschakeld maakt eerder verleende microfoontoegang een horizontale niveaumeter die oplicht met het stemvolume en niet-bereikte streepjes grijs laat mogelijk. De opname stopt bij sluiten van de pagina, uitschakelen van de bediening, dempen, schermvergrendeling of intrekken van toestemming. Er wordt geen audio opgeslagen. De meter vult de beschikbare breedte van de rij met smalle streepjes. Gebruik het microfoonpictogram om het geluid te dempen of weer in te schakelen. De melding voor microfoongebruik toont links een wit pictogram en rechts alleen “In gebruik”, zonder sluitknop. Korte onderbrekingen in de activiteitsstatus laten de melding niet opnieuw verschijnen. Als het eiland is uitgeklapt, verschijnt de bevestiging van dempen of inschakelen binnen het eiland. De microfoonindicator toont de invoerstatus: uit wanneer gedempt en aan wanneer het dempen is opgeheven.
 
-De melding over microfoongebruik blijft zichtbaar wanneer de standaardinvoer is gedempt en een andere app de microfoon gebruikt.
+Wanneer een andere app de microfoon gebruikt terwijl deze is gedempt, toont het eiland kort de gedempte status.
 
 ## Materialen
 

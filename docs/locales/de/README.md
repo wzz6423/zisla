@@ -57,7 +57,7 @@ Bei Werkzeugen ohne stabile lokale Aktivitätsquelle können Skripte, CI und Wer
 
 ### Aktuelle Zugänge und Abläufe
 
-Der Hinweis zur Mikrofonnutzung bleibt sichtbar, wenn der Standardeingang stummgeschaltet ist und eine andere App das Mikrofon verwendet.
+Wenn eine andere App das Mikrofon verwendet, während es stummgeschaltet ist, zeigt die Insel kurz den Stummschaltungsstatus an.
 
 Die Insel hat 12 Module: Startseite, Übergabe, Zwischenablage, KI-Überwachung, Tastaturklänge, Downloads, Terminplan, E-Mail, Notizen, Anwendungslautstärkemixer, Werkzeuge und System. Batteriedetails stehen unter System; die Sperrbildschirmdarstellung ist separat. Öffnen Sie PDF-, Bild- und Audiowerkzeuge in den Einstellungen und das Aufnahmestudio dort oder über die Menüleiste. Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. Jede App zeigt Symbol, Name, Lautstärkeregler und Stummschalttaste in einer Zeile. Externe Displays zeigen links die Lautstärke und rechts die Helligkeit in derselben Zeile.
 

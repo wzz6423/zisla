@@ -18,7 +18,7 @@ Quando apri le impostazioni, compare una barra di scorrimento sottile se il cont
 
 ### 12 moduli dell'isola
 
-L’avviso di utilizzo del microfono resta visibile quando l’ingresso predefinito è disattivato e un’altra app usa il microfono.
+Quando un’altra app usa il microfono mentre è disattivato, l’isola mostra brevemente lo stato di microfono disattivato.
 
 Nella stessa riga di Qoder puoi selezionare separatamente “Internazionale” e “Cina”. Titolo, campo di inserimento e azioni di ogni credenziale web restano sulla stessa riga. Durante lo scorrimento, le righe espanse si riducono leggermente sul bordo superiore e si ingrandiscono su quello inferiore. “Riduci movimento” disattiva questo effetto.
 

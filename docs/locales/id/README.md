@@ -57,7 +57,7 @@ Kartu status yang dikirim melalui zislactl langsung tampil di Beranda pulau, den
 
 ### Titik masuk dan alur kerja saat ini
 
-Peringatan penggunaan mikrofon tetap terlihat saat input default dibisukan dan aplikasi lain menggunakan mikrofon.
+Saat aplikasi lain menggunakan mikrofon yang dibisukan, pulau menampilkan status bisu mikrofon sesaat.
 
 Pulau memiliki 12 modul: Beranda, Serah Terima, Papan Klip, Pemantauan AI, Suara Papan Ketik, Unduhan, Jadwal, Surel, Catatan, Mixer Volume Aplikasi, Utilitas, dan Sistem. Detail baterai berada di Sistem; tampilan layar terkunci terpisah. Buka alat PDF, gambar, dan audio dari Pengaturan; buka studio rekaman dari Pengaturan atau bilah menu. Atur volume keluaran dan kecerahan dari kontrol berdampingan di mixer pulau, atau bisukan mikrofon default. Peringatan penggunaan kamera dan mikrofon muncul saat pulau diciutkan. Setiap aplikasi menampilkan ikon, nama, penggeser volume, dan tombol bisukan dalam satu baris. Layar eksternal menampilkan volume di kiri dan kecerahan di kanan pada baris yang sama.
 

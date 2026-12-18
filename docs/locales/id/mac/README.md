@@ -18,7 +18,7 @@ Saat Pengaturan dibuka, bilah gulir tipis muncul jika isi bilah samping melebihi
 
 ### 12 modul pulau
 
-Peringatan penggunaan mikrofon tetap terlihat saat input default dibisukan dan aplikasi lain menggunakan mikrofon.
+Saat aplikasi lain menggunakan mikrofon yang dibisukan, pulau menampilkan status bisu mikrofon sesaat.
 
 Centang “Internasional” dan “Tiongkok” secara terpisah pada baris Qoder yang sama. Judul, kolom input, dan tombol untuk setiap kredensial situs tetap dalam satu baris. Saat Anda menggulir, baris yang diperluas sedikit mengecil di tepi atas dan membesar di tepi bawah. “Kurangi Gerakan” menonaktifkan efek ini.
 

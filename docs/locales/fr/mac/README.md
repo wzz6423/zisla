@@ -18,7 +18,7 @@ macOS 14 et versions ultérieures sont pris en charge. macOS 26 utilise Liquid G
 
 ### 12 modules de l'îlot
 
-L’alerte d’utilisation du micro reste visible lorsque l’entrée par défaut est coupée et qu’une autre app utilise le micro.
+Lorsqu’une autre app utilise le micro alors qu’il est coupé, l’îlot affiche brièvement son état de sourdine.
 
 Sur la ligne Qoder, cochez séparément « International » et « Chine ». Le titre, le champ de saisie et les boutons de chaque site restent sur une seule ligne. Lors du défilement, les lignes dépliées rétrécissent légèrement en haut et s’agrandissent en bas. L’option « Réduire les animations » désactive cet effet.
 

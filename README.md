@@ -57,7 +57,7 @@ Status cards pushed via zislactl appear directly on the island’s Home tab, wit
 
 ### Current entry points and workflows
 
-The microphone-use alert remains visible while the default input is muted if another app uses it.
+When another app uses the microphone while it is muted, the island briefly shows the muted microphone status.
 
 The island has 12 modules: Home, Handoff, Clipboard, AI monitoring, Keyboard sounds, Downloads, Schedule, Mail, Notes, Application volume mixer, Utilities, and System. Battery details live under System; lock-screen presentation is separate. Open PDF, image and audio tools from Settings; open the recording studio from Settings or the menu bar. Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island. Each app uses one row for its icon, name, volume slider and mute button. External displays put volume on the left and brightness on the right.
 

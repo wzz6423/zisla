@@ -57,7 +57,7 @@ Las tarjetas de estado enviadas con zislactl aparecen directamente en Inicio de 
 
 ### Accesos y flujos actuales
 
-El aviso de uso del micrófono sigue visible cuando la entrada predeterminada está silenciada y otra app usa el micrófono.
+Cuando otra app usa el micrófono mientras está silenciado, la isla muestra brevemente su estado de silencio.
 
 La isla tiene 12 módulos: Inicio, Transferencia, Portapapeles, Supervisión de IA, Sonidos del teclado, Descargas, Agenda, Correo, Notas, Mezclador de volumen de aplicaciones, Utilidades y Sistema. Los detalles de batería están en Sistema; la presentación de la pantalla bloqueada es independiente. Abre las herramientas PDF, de imagen y de audio desde Ajustes; abre el estudio de grabación desde Ajustes o la barra de menús. Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. Cada app muestra el icono, el nombre, el control de volumen y el botón de silencio en una fila. Las pantallas externas muestran el volumen a la izquierda y el brillo a la derecha en la misma fila.
 

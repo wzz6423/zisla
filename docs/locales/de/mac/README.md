@@ -18,7 +18,7 @@ Beim Öffnen der Einstellungen erscheint eine schmale Bildlaufleiste, wenn der I
 
 ### 12 Inselmodule
 
-Der Hinweis zur Mikrofonnutzung bleibt sichtbar, wenn der Standardeingang stummgeschaltet ist und eine andere App das Mikrofon verwendet.
+Wenn eine andere App das Mikrofon verwendet, während es stummgeschaltet ist, zeigt die Insel kurz den Stummschaltungsstatus an.
 
 In derselben Qoder-Zeile lassen sich „International“ und „China“ getrennt auswählen. Titel, Eingabefeld und Aktionen jeder Website-Anmeldung bleiben in einer Zeile. Beim Scrollen werden aufgeklappte Einträge am oberen Rand etwas kleiner und am unteren Rand etwas größer. „Bewegung reduzieren“ deaktiviert diesen Effekt.
 

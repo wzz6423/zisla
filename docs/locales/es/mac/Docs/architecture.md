@@ -78,7 +78,7 @@ La exportación MP4 se completa aunque el audio termine antes que el vídeo, con
 
 Sustituir el indicador de volumen y brillo requiere Monitorización de entrada y Accesibilidad. Los indicadores del teclado solo requieren Monitorización de entrada. El mezclador por aplicación usa Grabación de audio del sistema. Consulta los permisos y abre Ajustes del Sistema desde Ajustes → Permisos. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. Los avisos solo leen el estado de actividad. Un micrófono rojo tachado confirma que la entrada predeterminada está silenciada. Con el mezclador abierto y el control de silencio del micrófono activado, el permiso de micrófono ya concedido permite ver un medidor horizontal que se ilumina según el volumen de la voz y mantiene grises las marcas no alcanzadas. La captura se detiene al cerrar la página, desactivar el control, silenciar el micrófono, bloquear la pantalla o revocar el permiso. No se guarda audio. El medidor llena el ancho disponible de la fila con marcas estrechas. Usa el icono del micrófono para silenciarlo o reactivarlo. El aviso de uso del micrófono muestra un icono blanco a la izquierda y solo «En uso» a la derecha, sin botón de cierre. Las interrupciones breves del estado de actividad no repiten el aviso. Cuando la isla está desplegada, la confirmación de silencio o reactivación aparece dentro de ella. El indicador del micrófono muestra el estado de la entrada: apagada al silenciarla y encendida al reactivarla.
 
-El aviso de uso del micrófono sigue visible cuando la entrada predeterminada está silenciada y otra app usa el micrófono.
+Cuando otra app usa el micrófono mientras está silenciado, la isla muestra brevemente su estado de silencio.
 
 ## Materiales
 
