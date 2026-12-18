@@ -30,7 +30,9 @@
 "收起态额度样式" = "Kontingentstil im eingeklappten Zustand";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Zugangsdaten konnten nicht gespeichert werden; Cookie-Format oder Speicherrechte prüfen";
 "暂不支持额度查询" = "Kontingentabfrage noch nicht unterstützt";
+"已登录" = "Angemeldet";
 "未登录" = "Nicht angemeldet";
+"已登录" = "Angemeldet";
 "模型额度" = "Modellkontingent";
 "每日额度" = "Tageskontingent";
 "每月额度" = "Monatskontingent";
@@ -1886,7 +1888,7 @@
 "开始输入后，应用排行会显示在这里。" = "Sobald Sie zu tippen beginnen, erscheint hier die App-Rangliste.";
 "按住图片拖动位置；拖动四角调整大小" = "Bild halten, um es zu verschieben; an einer Ecke ziehen, um die Größe zu ändern";
 "源音频时长必须介于 %@–%@ 秒" = "Die Dauer des Quellaudios muss zwischen %@ und %@ Sekunden liegen";
-"用于 CLI 安装/更新和媒体下载" = "Wird für CLI-Installationen/-Updates und Medien-Downloads verwendet";
+"用于 AI 额度查询、CLI 安装/更新和媒体下载" = "Wird für KI-Kontingentabfragen, CLI-Installationen und -Updates sowie Mediendownloads verwendet";
 "请稍后重试或检查是否被其他应用占用" = "Versuchen Sie es später erneut oder prüfen Sie, ob eine andere App darauf zugreift";
 "隐藏后仍支持快捷键、手势和鼠标操作" = "Kurzbefehle, Gesten und Mausaktionen funktionieren auch im ausgeblendeten Zustand";
 "音色载入失败，已回退到 %@：%@" = "Sound konnte nicht geladen werden, zurück zu %@: %@";
@@ -1919,7 +1921,7 @@
 "还没有累计按键记录；开始输入后键盘会逐键点亮。" = "Noch keine gesamten Tastenanschläge; die Tasten leuchten auf, sobald Sie tippen.";
 "音色包已移入 Keyboard 的可恢复废纸篓" = "Sound-Paket in den Papierkorb von Keyboard verschoben";
 "%@ %@ 个字符，峰值区间 %@ 个字符，%@" = "%@ %@ Zeichen, Spitzenintervall %@ Zeichen, %@";
-"关闭后 CLI 安装/更新和媒体下载不使用此代理" = "Ist dies deaktiviert, nutzen CLI-Installationen/-Updates und Medien-Downloads diesen Proxy nicht";
+"关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理" = "Bei deaktiviertem Proxy nutzen KI-Kontingentabfragen, CLI-Installationen und -Updates sowie Mediendownloads diesen Proxy nicht";
 "节省磁盘空间，修改后立即同步到已启用的 CLI。" = "Spart Speicherplatz und synchronisiert Änderungen sofort mit den aktivierten CLIs.";
 "%@ %@ · 最近 7 天（%@）：%@ 个字符" = "%@ %@ · Letzte 7 Tage (%@): %@ Zeichen";
 "%@ · 每格一天，颜色按当前可见数据自动连续映射" = "%@ · Ein Feld pro Tag. Die Farben verlaufen stufenlos anhand der aktuell sichtbaren Daten.";

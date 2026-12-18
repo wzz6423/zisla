@@ -10,8 +10,12 @@ struct AISubscriptionCredentials: Sendable {
     let home: URL
     var environment: [String: String] = ProcessInfo.processInfo.environment
     var keychainRead: @Sendable (String, String) -> Data? = { readKeychainWithoutPrompt(service: $0, account: $1) }
+    var keychainReadPrompted: @Sendable (String, String) -> Data? = { readKeychainWithPrompt(service: $0, account: $1) }
+    var keychainItemExists: @Sendable (String, String) -> Bool = { service, account in
+        keychainGenericPasswordExistsWithoutPrompt(service: service, account: account)
+    }
 
-    func cursorCookie(now: Date) throws -> String? {
+    func cursorCookie(now: Date, allowPrompt: Bool = false) throws -> String? {
         let database = CursorSessionActivityDetector.defaultUserDirectory(home: home)
             .appendingPathComponent("globalStorage/state.vscdb")
         let row = DesktopAIStorage.rows(at: database, sql: "SELECT value FROM ItemTable WHERE key = 'cursorAuth/accessToken' LIMIT 1").first
@@ -23,12 +27,21 @@ struct AISubscriptionCredentials: Sendable {
         guard token.utf8.count <= 32 * 1_024 else { throw AISubscriptionUsageError.invalidCredentials }
         if token.hasPrefix("cursor-safe-storage:") {
             let prefix = "cursor-safe-storage:v1:"
-            guard token.hasPrefix(prefix), let encrypted = Data(base64Encoded: String(token.dropFirst(prefix.count))),
-                  let passwordData = keychainRead("Cursor Safe Storage", "Cursor"),
-                  let password = String(data: passwordData, encoding: .utf8),
-                  let decoded = Self.decryptCursorToken(encrypted, password: password) else {
+            guard token.hasPrefix(prefix), let encrypted = Data(base64Encoded: String(token.dropFirst(prefix.count))) else {
                 throw AISubscriptionUsageError.invalidCredentials
             }
+            var decoded = ["Cursor Key", "Cursor"].lazy.compactMap { account -> String? in
+                guard let passwordData = keychainRead("Cursor Safe Storage", account),
+                      let password = String(data: passwordData, encoding: .utf8) else { return nil }
+                return Self.decryptCursorToken(encrypted, password: password)
+            }.first
+            if decoded == nil, allowPrompt,
+               let account = ["Cursor Key", "Cursor"].first(where: { keychainItemExists("Cursor Safe Storage", $0) }),
+               let passwordData = keychainReadPrompted("Cursor Safe Storage", account),
+               let password = String(data: passwordData, encoding: .utf8) {
+                decoded = Self.decryptCursorToken(encrypted, password: password)
+            }
+            guard let decoded else { throw AISubscriptionUsageError.invalidCredentials }
             token = decoded
         }
         return try Self.cursorCookie(token: token, now: now)
@@ -110,6 +123,37 @@ struct AISubscriptionCredentials: Sendable {
     ) -> Data? {
         try? readKeychainCredentialWithoutPrompt(service: service, account: account,
                                                  copyMatching: copyMatching, allowsRead: allowsRead, uiFailPolicy: uiFailPolicy)?.data
+    }
+
+    /// Reads a provider key only after a user-initiated action allows the system Keychain prompt.
+    static func readKeychainWithPrompt(service: String, account: String) -> Data? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecReturnData as String: true,
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
+        return result as? Data
+    }
+
+    static func keychainGenericPasswordExistsWithoutPrompt(service: String, account: String) -> Bool {
+        guard let uiFailPolicy = keychainUIFailPolicy else { return false }
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        var result: CFTypeRef?
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecUseAuthenticationContext as String: context,
+            kSecUseAuthenticationUI as String: uiFailPolicy,
+            kSecReturnAttributes as String: true,
+        ]
+        return SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess
     }
 
     struct KeychainCredential: Sendable {

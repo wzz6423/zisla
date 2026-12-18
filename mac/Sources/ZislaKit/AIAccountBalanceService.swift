@@ -1,4 +1,5 @@
 import Foundation
+import os
 import ZislaCore
 
 public protocol AIAccountBalanceDetecting: Sendable {
@@ -18,9 +19,15 @@ public extension AIAccountBalanceDetecting {
 
 public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecked Sendable {
     private static let browserUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+    private static let openAIUsageEndpoint = "https://chatgpt.com/backend-api/wham/usage"
 
     private let credentials: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?
+    private let promptedCredentials: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?
+    private let signedInWithoutQuota: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) -> Bool
+    typealias KeychainAuthorization = (provider: AIProvider, region: AIAccountBalanceQoderRegion?)
     private let session: URLSession
+    private let makeSession: @Sendable (URLSessionConfiguration) -> URLSession
+    private let openAIProxy = OSAllocatedUnfairLock(initialState: (url: URL?.none, session: URLSession?.none))
     private let now: @Sendable () -> Date
     private let museUsage: @Sendable () async throws -> Data?
     private let antigravityProbe: @Sendable () async throws -> AIAccountAntigravitySnapshot?
@@ -34,59 +41,88 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                             environment: [String: String] = ProcessInfo.processInfo.environment,
                             now: @escaping @Sendable () -> Date = Date.init) {
         let source = AIAccountBalanceCredentials(home: home, environment: environment)
-        let antigravity = AIAccountAntigravityProbe(home: home)
-        self.init(credentials: { try source.load(for: $0, at: $1, qoderRegion: $2) }, now: now, museUsage: {
-            let cli = AIAgentCLIService(environment: environment, homeDirectory: home)
-            guard let executable = cli.executable(named: "muse") else { return nil }
-            var processEnvironment = environment
-            processEnvironment["MUSE_NO_AUTO_UPDATE"] = "1"
-            let output = try await AIAgentProcessRunner.run(executableURL: executable, arguments: ["usage", "--json"],
-                                                            environment: processEnvironment, workingDirectoryURL: FileManager.default.temporaryDirectory,
-                                                            timeout: 15, maximumOutputBytes: 256 * 1_024, maximumErrorBytes: 16 * 1_024)
-            guard !output.didTimeout else { throw AIAccountBalanceError.noQuota }
-            if output.status != 0 {
-                let stderr = output.standardError.lowercased()
-                if stderr.contains("not logged in"), stderr.contains("muse login") { return nil }
-                throw AIAccountBalanceError.noQuota
-            }
-            return output.standardOutput
-        }, antigravityProbe: {
-            try await antigravity.probe()
-        }, geminiAppCookie: {
-            try AIAccountBalanceCookieStore().cookie(for: .geminiApp)
-        }, debugBalances: {
-            #if DEBUG
-                return AIAccountBalanceDebug.balances(environment: environment, now: now())
-            #else
-                nil
-            #endif
-        })
+        let cli = AIAgentCLIService(environment: environment, homeDirectory: home)
+        self.init(credentials: { try source.load(for: $0, at: $1, qoderRegion: $2) },
+                  promptedCredentials: { try source.load(for: $0, at: $1, qoderRegion: $2, allowKeychainPrompt: true) },
+                  signedInWithoutQuota: { provider, time, region in
+                      (try? source.hasSignedInSession(for: provider, at: time, qoderRegion: region)) == true
+                  },
+                  now: now, museUsage: {
+                      guard let executable = cli.executable(named: "muse") else { return nil }
+                      var processEnvironment = environment
+                      processEnvironment["MUSE_NO_AUTO_UPDATE"] = "1"
+                      let output = try await AIAgentProcessRunner.run(executableURL: executable, arguments: ["usage", "--json"],
+                                                                      environment: processEnvironment, workingDirectoryURL: FileManager.default.temporaryDirectory,
+                                                                      timeout: 15, maximumOutputBytes: 256 * 1_024, maximumErrorBytes: 16 * 1_024)
+                      guard !output.didTimeout else { throw AIAccountBalanceError.noQuota }
+                      if output.status != 0 {
+                          let stderr = output.standardError.lowercased()
+                          if stderr.contains("not logged in"), stderr.contains("muse login") { return nil }
+                          throw AIAccountBalanceError.noQuota
+                      }
+                      return output.standardOutput
+                  }, antigravityProbe: {
+                      try await AIAccountAntigravityProbe(home: home, agyExecutable: cli.executableURL(for: .agy)).probe()
+                  }, geminiAppCookie: {
+                      try AIAccountBalanceCookieStore().cookie(for: .geminiApp)
+                  }, debugBalances: {
+                      #if DEBUG
+                          return AIAccountBalanceDebug.balances(environment: environment, now: now())
+                      #else
+                          nil
+                      #endif
+                  })
     }
 
     /// Isolates explicit authentication from ambient cookies and caches, and blocks redirects before credentials move.
     init(credentials: @escaping @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?,
+         promptedCredentials: (@Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?)? = nil,
+         signedInWithoutQuota: @escaping @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) -> Bool = { _, _, _ in false },
          configuration: URLSessionConfiguration = .ephemeral, now: @escaping @Sendable () -> Date = Date.init,
          museUsage: @escaping @Sendable () async throws -> Data? = { nil },
          antigravityProbe: @escaping @Sendable () async throws -> AIAccountAntigravitySnapshot? = { nil },
          geminiAppCookie: @escaping @Sendable () throws -> String? = { nil },
          debugBalances: @escaping @Sendable () -> [AIAccountBalance]? = { nil },
-         preferredOpenAIProvider: @escaping @Sendable () -> AIProvider? = { AIMascotLibrary.installedOpenAIApplication()?.provider }) {
+         preferredOpenAIProvider: @escaping @Sendable () -> AIProvider? = { AIMascotLibrary.installedOpenAIApplication()?.provider },
+         makeSession: @escaping @Sendable (URLSessionConfiguration) -> URLSession = {
+             URLSession(configuration: $0, delegate: SubscriptionRedirectBlocker(), delegateQueue: nil)
+         }) {
         self.credentials = credentials
+        self.promptedCredentials = promptedCredentials ?? credentials
+        self.signedInWithoutQuota = signedInWithoutQuota
         self.now = now
         self.museUsage = museUsage
         self.antigravityProbe = antigravityProbe
         self.geminiAppCookie = geminiAppCookie
         self.debugBalances = debugBalances
         self.preferredOpenAIProvider = preferredOpenAIProvider
+        self.makeSession = makeSession
         configuration.httpShouldSetCookies = false
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 15
-        session = URLSession(configuration: configuration, delegate: SubscriptionRedirectBlocker(), delegateQueue: nil)
+        session = makeSession(configuration)
     }
 
-    deinit { session.invalidateAndCancel() }
+    deinit {
+        session.invalidateAndCancel()
+        openAIProxy.withLock { $0.session }?.invalidateAndCancel()
+    }
+
+    func setOpenAIQuotaProxy(url: String, enabled: Bool) -> Bool {
+        let proxy = enabled ? NetworkProxy.url(from: url) : nil
+        let (changed, previous) = openAIProxy.withLock { state -> (Bool, URLSession?) in
+            guard state.url != proxy else { return (false, nil) }
+            let previous = state.session
+            state = (proxy, proxy.map {
+                makeSession(NetworkProxy.sessionConfiguration(from: $0.absoluteString, base: session.configuration))
+            })
+            return (true, previous)
+        }
+        previous?.invalidateAndCancel()
+        return changed
+    }
 
     public func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance] {
         var rows: [AIAccountBalance] = []
@@ -95,7 +131,10 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             let sources: [AIAccountBalanceGeminiSource?] = provider == .gemini ? [.cli, .app] : [nil]
             for source in sources {
                 var row = AIAccountBalanceCatalog.placeholder(for: group.providers, qoderRegion: group.qoderRegion)
-                row.quotaGroup = source?.rawValue
+                if let source {
+                    row.id += ":" + source.rawValue
+                    row.quotaGroup = source.rawValue
+                }
                 if source == .app { row.status = .additionalCredentialsRequired }
                 guard AIAccountBalanceCatalog.supportsBalanceQuery(provider) else { rows.append(row); continue }
                 do {
@@ -114,6 +153,11 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                     if ready { row.status = .available }
                 } catch {
                     row.status = Self.status(error)
+                    if row.status == .credentialsUnavailable,
+                       (error as? AIAccountBalanceError) != .invalidCredentials,
+                       signedInWithoutQuota(provider, now(), group.qoderRegion ?? .global) {
+                        row.status = .signedIn
+                    }
                 }
                 rows.append(row)
             }
@@ -129,6 +173,12 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
 
     public func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>,
                                 geminiSources: Set<AIAccountBalanceGeminiSource>) async throws -> [AIAccountBalance] {
+        try await accountBalances(for: providers, qoderRegions: qoderRegions, geminiSources: geminiSources, authorizing: nil)
+    }
+
+    // Keep authorization local to this refresh so a cancelled request cannot prompt during a later poll.
+    func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>,
+                         geminiSources: Set<AIAccountBalanceGeminiSource>, authorizing: KeychainAuthorization?) async throws -> [AIAccountBalance] {
         try Task.checkCancellation()
         if let fixtures = debugBalances() {
             return fixtures
@@ -146,19 +196,25 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         }
         return try await withThrowingTaskGroup(of: (Int, AIAccountBalance).self) { group in
             var next = 0, results: [Int: AIAccountBalance] = [:]
+            let refreshGroup: @Sendable (Int) async throws -> (Int, AIAccountBalance) = { index in
+                let item = groups[index]
+                let prompt = authorizing.map { item.providers.contains($0.provider) && providers.contains($0.provider)
+                    && item.qoderRegion == $0.region
+                } ?? false
+                return (index, try await self.refresh(item.providers, selected: providers, qoderRegion: item.qoderRegion,
+                                                      geminiSource: item.geminiSource, allowPrompt: prompt))
+            }
             for _ in 0..<min(3, groups.count) {
                 let index = next
                 next += 1
-                group.addTask { (index, try await self.refresh(groups[index].providers, selected: providers,
-                                                               qoderRegion: groups[index].qoderRegion, geminiSource: groups[index].geminiSource)) }
+                group.addTask { try await refreshGroup(index) }
             }
             while let (index, balance) = try await group.next() {
                 results[index] = balance
                 if next < groups.count {
                     let index = next
                     next += 1
-                    group.addTask { (index, try await self.refresh(groups[index].providers, selected: providers,
-                                                                   qoderRegion: groups[index].qoderRegion, geminiSource: groups[index].geminiSource)) }
+                    group.addTask { try await refreshGroup(index) }
                 }
             }
             try Task.checkCancellation()
@@ -177,7 +233,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
     /// Publishes a complete validated reading or a sanitized status, never partial windows or raw error text.
     /// A cancelled query must escape the provider failure path instead of appearing as an unavailable balance.
     private func refresh(_ group: [AIProvider], selected: Set<AIProvider>, qoderRegion: AIAccountBalanceQoderRegion?,
-                         geminiSource: AIAccountBalanceGeminiSource?) async throws -> AIAccountBalance {
+                         geminiSource: AIAccountBalanceGeminiSource?, allowPrompt: Bool) async throws -> AIAccountBalance {
         let provider = group[0]
         var row = AIAccountBalanceCatalog.placeholder(for: group.filter { selected.contains($0) }, qoderRegion: qoderRegion)
         if let geminiSource {
@@ -209,7 +265,8 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                 row.accountName = snapshot.accountName
                 row.windows = snapshot.windows
             } else {
-                if let credential = try credentials(provider, time, qoderRegion ?? .global) {
+                let credentialLoader = allowPrompt ? promptedCredentials : credentials
+                if let credential = try credentialLoader(provider, time, qoderRegion ?? .global) {
                     let account: AIProvider = provider == .delta ? .zed : provider
                     row.id = account.rawValue + (geminiSource.map { ":" + $0.rawValue } ?? "") + ":" + credential.identity(provider: account)
                     if provider == .zed, selected.contains(.delta), credential.isWebsiteCookie { row.providers.append(.delta) }
@@ -226,6 +283,9 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             else if provider == .zed, row.windows.allSatisfy({ $0.kind == .predictions }) {
                 if !row.providers.contains(.delta) { row.id += ":predictions" }
                 row.detailKey = "仅编辑预测额度，模型余额需要网站登录凭据"
+            } else if provider == .pi || provider == .harness || provider == .orca {
+                row.status = .connectedAccount
+                row.detailKey = nil
             } else { row.detailKey = nil }
             return row
         } catch {
@@ -263,6 +323,12 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                                                "Editor-Plugin-Version": "copilot-chat/0.26.7",
                                                "Copilot-Integration-Id": "vscode-chat"])
         case .coder:
+            if !credential.isWebsiteCookie {
+                let base = credential.region == "cn" ? "https://openapi.qoder.com.cn" : "https://openapi.qoder.sh"
+                data = try await request(base + "/sash/api/v2/me/usage", credential: credential,
+                                         headers: ["User-Agent": "Qoder", "Cosy-ClientType": "10"])
+                return try AIAccountBalanceParser.parse(data, provider: provider, now: now)
+            }
             let base = credential.region == "cn" ? "https://qoder.com.cn" : "https://qoder.com"
             let headers = ["Accept": "application/json, text/plain, */*",
                            "Accept-Language": "en-US,en;q=0.9",
@@ -301,9 +367,9 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                                      headers: ["anthropic-beta": "oauth-2025-04-20",
                                                "User-Agent": "claude-cli/2.1.280 (external, cli)"])
         case .codex, .gpt:
-            var headers: [String: String] = [:]
+            var headers = ["User-Agent": "codex-cli"]
             if let accountID = credential.accountID { headers["ChatGPT-Account-Id"] = accountID }
-            data = try await request("https://chatgpt.com/backend-api/wham/usage", credential: credential, headers: headers)
+            data = try await request(Self.openAIUsageEndpoint, credential: credential, headers: headers)
         case .gemini:
             let setup = try await request("https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist", credential: credential,
                                           body: ["metadata": ["ideType": "GEMINI_CLI", "pluginType": "GEMINI"]])
@@ -503,7 +569,8 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         } else if let rawBody { request.httpMethod = "POST"; request.httpBody = rawBody }
-        let (bytes, response) = try await session.bytes(for: request)
+        let transport = endpoint == Self.openAIUsageEndpoint ? openAIProxy.withLock { $0.session } ?? session : session
+        let (bytes, response) = try await transport.bytes(for: request)
         guard let response = response as? HTTPURLResponse, response.url == request.url else { throw AIAccountBalanceError.invalidResponse }
         guard response.statusCode == 200 || allowErrorBodyStatuses.contains(response.statusCode) else {
             throw AIAccountBalanceError.httpStatus(response.statusCode)
@@ -525,6 +592,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         case AIAccountBalanceError.invalidCredentials, AIAccountBalanceError.credentialsUnavailable,
              is AISubscriptionCredentials.KeychainReadError, is AISubscriptionUsageError: .credentialsUnavailable
         case AIAccountBalanceError.unsupportedLogin: .additionalCredentialsRequired
+        case AIAccountBalanceError.queryUnsupported: .queryUnsupported
         case AIAccountBalanceError.httpStatus(429): .rateLimited
         case AIAccountBalanceError.invalidResponse: .invalidResponse
         default: .unavailable

@@ -10,10 +10,11 @@ struct AIAccountBalanceLocalizationTests {
                        "仅查询所选地区，已保存的其他地区凭据会保留", "仅编辑预测额度，模型余额需要网站登录凭据", "代码补全", "低额度提醒",
                        "供应商未提供已验证的本地额度查询接口", "常驻额度信息", "其他位置常驻额度", "剩余额度不高于 20% 时提醒，耗尽后也会提醒", "可用预算", "可用额度", "各供应商额度",
                        "团队额度", "国际区", "完整样式最多显示两行真实额度", "展示额度", "打开账户页，在开发者工具的 Network 中复制额度请求的 Cookie 请求头",
-                       "收起态额度样式", "无法保存额度查询凭据，请检查 Cookie 格式或存储权限", "暂不支持额度查询", "未登录", "模型额度", "每日额度", "每月额度", "滚动额度",
+                       "收起态额度样式", "无法保存额度查询凭据，请检查 Cookie 格式或存储权限", "暂不支持额度查询", "已登录", "未登录", "模型额度", "每日额度", "每月额度", "滚动额度",
                        "由所连接账户计费", "登录凭据不可用", "登录已过期", "监控额度", "积分余额", "粘贴网站 Cookie", "编辑预测", "网站额度凭据", "聊天额度", "账户上限",
                        "账户剩余额度", "选择灵动岛其他位置时显示额度，多个账户自动轮播", "采样于 %@", "需要网站登录凭据，桌面登录暂不能用于额度查询", "需要额度查询凭据",
-                       "额外预算", "额度响应格式已变化", "额度服务暂不可用", "额度查询凭据已保存", "额度查询凭据已清除", "额度查询限流", "高级请求"]
+                       "额外预算", "额度响应格式已变化", "额度服务暂不可用", "额度查询凭据已保存", "额度查询凭据已清除", "额度查询限流", "高级请求", "请求授权",
+                       "用于 AI 额度查询、CLI 安装/更新和媒体下载", "关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理"]
 
     // Country names and borrowed terms can have the same spelling in different languages.
     private static let sharedTranslations: [AppLanguage: [String: String]] = [
@@ -28,6 +29,8 @@ struct AIAccountBalanceLocalizationTests {
     /// Runtime values must match every locale table, preserve placeholders, and keep Arabic layout direction explicit.
     @Test(arguments: AppLanguage.allCases)
     func allBalanceCopyRendersRequestedLanguageAndPreservesPlaceholders(language: AppLanguage) throws {
+        #expect(AIAccountBalanceCatalog.providerName(.cursor) == "Grok Build")
+        #expect(AIAccountBalance(id: "cursor", providers: [.cursor], status: .notSignedIn).providerTitle(language: language) == "Grok Build")
         let table = try self.table(language), english = try self.table(.english)
         for key in Self.keys {
             let translation = try #require(table[key], "Missing \(language.rawValue) key \(key)")
@@ -62,6 +65,7 @@ struct AIAccountBalanceLocalizationTests {
         #expect(AppLocalization.string("常驻额度信息", language: .traditionalChinese) == "常駐額度資訊")
         #expect(AppLocalization.string("常驻额度信息", language: .arabic) == "معلومات الحصة الدائمة")
         #expect(AppLocalization.string("Codex 账户额度", language: .english) == "Codex account quota")
+        #expect(AppLocalization.string(AIAccountBalanceStatus.signedIn.title, language: .english) == "Signed in")
         #expect(AppLocalization.string("账户剩余额度", language: .traditionalChinese) == "帳戶剩餘額度")
         #expect(AppLocalization.string("账户剩余额度", language: .arabic) == "الحصة المتبقية للحساب")
     }

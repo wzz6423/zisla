@@ -1411,6 +1411,47 @@ struct AIAgentServicesTests {
     }
 
     @Test
+    func agyUpdatesUseTheMacPlatformManifest() async {
+        AIAgentURLProtocol.responseData = Data(#"{"version":"1.6.0"}"#.utf8)
+        AIAgentURLProtocol.statusCode = 200
+        AIAgentURLProtocol.lastRequest = nil
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AIAgentURLProtocol.self]
+        let service = AIAgentCLIUpdateService(session: URLSession(configuration: configuration))
+        let updates = await service.availableUpdates(for: [
+            .init(kind: .agy, executablePath: "/fixture/.local/bin/agy", version: "agy 1.5.22"),
+        ])
+        #expect(updates.first?.latestVersion == "1.6.0")
+        #if arch(arm64)
+            #expect(AIAgentURLProtocol.lastRequest?.url?.path == "/manifests/darwin_arm64.json")
+        #else
+            #expect(AIAgentURLProtocol.lastRequest?.url?.path == "/manifests/darwin_amd64.json")
+        #endif
+    }
+
+    @Test
+    func standaloneAgyIsManagedIndependentlyOfGeminiAndDesktopHelpers() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-agy-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let service = AIAgentCLIService(environment: ["PATH": root.path], homeDirectory: root)
+        let agy = root.appendingPathComponent(".local/bin/agy")
+        try writeExecutable(at: agy)
+        #expect(AgentCLIKind.managedCases.contains(.agy))
+        #expect(!AgentCLIKind.relayCases.contains(.agy))
+        #expect(service.installationCommand(for: .agy, update: false)?.arguments == [
+            "-c", "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        ])
+        #expect(service.installationCommand(for: .agy, update: true) ==
+            AIAgentCLICommand(executableURL: agy, arguments: ["update"], timeout: 600))
+        #expect(service.uninstallationCommands(for: [.agy]) == [
+            AIAgentCLICommand(executableURL: URL(fileURLWithPath: "/bin/rm"), arguments: [agy.path]),
+        ])
+        let other = root.appendingPathComponent("agy")
+        try writeExecutable(at: other)
+        #expect(service.uninstallationCommands(for: [.agy]).isEmpty)
+    }
+
+    @Test
     func additionalManagedCLIsBuildNPMManagementCommands() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("zisla-additional-cli-commands-\(UUID().uuidString)", isDirectory: true)

@@ -30,7 +30,9 @@
 "收起态额度样式" = "Estilo de cuota contraída";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "No se pudieron guardar las credenciales; comprueba el formato de Cookie o los permisos de almacenamiento";
 "暂不支持额度查询" = "Consulta de cuota aún no compatible";
+"已登录" = "Con sesión iniciada";
 "未登录" = "Sin iniciar sesión";
+"已登录" = "Sesión iniciada";
 "模型额度" = "Cuota del modelo";
 "每日额度" = "Cuota diaria";
 "每月额度" = "Cuota mensual";
@@ -1885,7 +1887,7 @@
 "开始输入后，应用排行会显示在这里。" = "La clasificación de apps aparecerá aquí cuando empieces a escribir.";
 "按住图片拖动位置；拖动四角调整大小" = "Mantén pulsada la imagen para moverla; arrastra una esquina para cambiar su tamaño";
 "源音频时长必须介于 %@–%@ 秒" = "La duración del audio de origen debe estar entre %@ y %@ segundos";
-"用于 CLI 安装/更新和媒体下载" = "Se usa para instalar o actualizar las CLI y descargar contenido";
+"用于 AI 额度查询、CLI 安装/更新和媒体下载" = "Se usa para consultar cuotas de IA, instalar o actualizar CLI y descargar contenido multimedia";
 "请稍后重试或检查是否被其他应用占用" = "Vuelve a intentarlo más tarde o comprueba si otra app lo está usando";
 "隐藏后仍支持快捷键、手势和鼠标操作" = "Las funciones rápidas, los gestos y el ratón siguen funcionando estando oculto";
 "音色载入失败，已回退到 %@：%@" = "No se pudo cargar el sonido; se ha vuelto a %@: %@";
@@ -1918,7 +1920,7 @@
 "还没有累计按键记录；开始输入后键盘会逐键点亮。" = "Todavía no hay pulsaciones acumuladas; las teclas se irán iluminando mientras escribes.";
 "音色包已移入 Keyboard 的可恢复废纸篓" = "Paquete de sonidos movido a la papelera recuperable de Keyboard";
 "%@ %@ 个字符，峰值区间 %@ 个字符，%@" = "%@ %@ caracteres, intervalo máximo %@ caracteres, %@";
-"关闭后 CLI 安装/更新和媒体下载不使用此代理" = "Al desactivarlo, las instalaciones y actualizaciones de las CLI y las descargas no usan este proxy";
+"关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理" = "Al desactivarlo, las consultas de cuotas de IA, las instalaciones y actualizaciones de CLI y las descargas multimedia no usan este proxy";
 "节省磁盘空间，修改后立即同步到已启用的 CLI。" = "Ahorra espacio en disco y se sincroniza con las CLI activadas en cuanto haces un cambio.";
 "%@ %@ · 最近 7 天（%@）：%@ 个字符" = "%@ %@ · Últimos 7 días (%@): %@ caracteres";
 "%@ · 每格一天，颜色按当前可见数据自动连续映射" = "%@ · Un día por celda; los colores se asignan de forma continua según los datos visibles.";

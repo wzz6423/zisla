@@ -30,7 +30,9 @@
 "收起态额度样式" = "Style du quota réduit";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Impossible d’enregistrer les identifiants ; vérifiez le format du Cookie ou les droits de stockage";
 "暂不支持额度查询" = "Requête de quota non prise en charge";
+"已登录" = "Connecté";
 "未登录" = "Non connecté";
+"已登录" = "Connecté";
 "模型额度" = "Quota du modèle";
 "每日额度" = "Quota quotidien";
 "每月额度" = "Quota mensuel";
@@ -1881,7 +1883,7 @@
 "开始输入后，应用排行会显示在这里。" = "Le classement des apps apparaîtra ici dès que vous commencerez à écrire.";
 "按住图片拖动位置；拖动四角调整大小" = "Maintenez l’image pour la déplacer ; faites glisser un coin pour la redimensionner";
 "源音频时长必须介于 %@–%@ 秒" = "La durée de l’audio source doit être comprise entre %@ et %@ secondes";
-"用于 CLI 安装/更新和媒体下载" = "Utilisé pour l’installation et la mise à jour des CLI et les téléchargements de médias";
+"用于 AI 额度查询、CLI 安装/更新和媒体下载" = "Utilisé pour consulter les quotas IA, installer ou mettre à jour les CLI et télécharger des médias";
 "请稍后重试或检查是否被其他应用占用" = "Réessayez plus tard ou vérifiez si une autre app l’utilise";
 "隐藏后仍支持快捷键、手势和鼠标操作" = "Les raccourcis, gestes et actions de la souris restent actifs même masqué";
 "音色载入失败，已回退到 %@：%@" = "Échec du chargement du son, retour à %@ : %@";
@@ -1914,7 +1916,7 @@
 "还没有累计按键记录；开始输入后键盘会逐键点亮。" = "Aucune frappe cumulée ; les touches s’allumeront à mesure que vous écrivez.";
 "音色包已移入 Keyboard 的可恢复废纸篓" = "Pack de sons déplacé vers la corbeille de Keyboard";
 "%@ %@ 个字符，峰值区间 %@ 个字符，%@" = "%@ %@ caractères, intervalle de pic %@ caractères, %@";
-"关闭后 CLI 安装/更新和媒体下载不使用此代理" = "Une fois désactivé, l’installation et la mise à jour des CLI et les téléchargements de médias n’utilisent pas ce proxy";
+"关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理" = "Désactivé, ce proxy ne sert pas aux consultations de quotas IA, aux installations et mises à jour des CLI ni aux téléchargements multimédias";
 "节省磁盘空间，修改后立即同步到已启用的 CLI。" = "Économise de l’espace disque et se synchronise avec les CLI activées dès la moindre modification.";
 "%@ %@ · 最近 7 天（%@）：%@ 个字符" = "%@ %@ · 7 derniers jours (%@) : %@ caractères";
 "%@ · 每格一天，颜色按当前可见数据自动连续映射" = "%@ · Une case par jour. Les couleurs varient de façon continue selon les données visibles.";

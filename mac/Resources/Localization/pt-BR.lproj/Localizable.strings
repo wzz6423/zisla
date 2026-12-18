@@ -30,7 +30,9 @@
 "收起态额度样式" = "Estilo da cota recolhida";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Não foi possível salvar as credenciais; verifique o formato do Cookie ou as permissões de armazenamento";
 "暂不支持额度查询" = "Consulta de cota ainda não suportada";
+"已登录" = "Conectado";
 "未登录" = "Não conectado";
+"已登录" = "Conectado";
 "模型额度" = "Cota do modelo";
 "每日额度" = "Cota diária";
 "每月额度" = "Cota mensal";
@@ -1885,7 +1887,7 @@
 "开始输入后，应用排行会显示在这里。" = "O ranking de apps aparece aqui depois que você começar a digitar.";
 "按住图片拖动位置；拖动四角调整大小" = "Mantenha a imagem pressionada para movê-la; arraste um canto para redimensionar";
 "源音频时长必须介于 %@–%@ 秒" = "A duração do áudio de origem deve ficar entre %@ e %@ segundos";
-"用于 CLI 安装/更新和媒体下载" = "Usado para instalar ou atualizar as CLIs e baixar mídia";
+"用于 AI 额度查询、CLI 安装/更新和媒体下载" = "Usado para consultar cotas de IA, instalar ou atualizar CLIs e baixar mídia";
 "请稍后重试或检查是否被其他应用占用" = "Tente novamente mais tarde ou verifique se outro app está usando";
 "隐藏后仍支持快捷键、手势和鼠标操作" = "Atalhos, gestos e ações do mouse continuam funcionando quando oculto";
 "音色载入失败，已回退到 %@：%@" = "Não foi possível carregar o som; voltamos para %@: %@";
@@ -1918,7 +1920,7 @@
 "还没有累计按键记录；开始输入后键盘会逐键点亮。" = "Ainda não há toques acumulados; as teclas vão se acender conforme você digita.";
 "音色包已移入 Keyboard 的可恢复废纸篓" = "Pacote de sons movido para a Lixeira recuperável do Keyboard";
 "%@ %@ 个字符，峰值区间 %@ 个字符，%@" = "%@ %@ caracteres, intervalo de pico com %@ caracteres, %@";
-"关闭后 CLI 安装/更新和媒体下载不使用此代理" = "Quando desativado, as instalações e atualizações das CLIs e os downloads não usam este proxy";
+"关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理" = "Quando desativado, consultas de cotas de IA, instalações e atualizações de CLIs e downloads de mídia não usam este proxy";
 "节省磁盘空间，修改后立即同步到已启用的 CLI。" = "Economiza espaço em disco e sincroniza com as CLIs ativadas assim que você faz uma alteração.";
 "%@ %@ · 最近 7 天（%@）：%@ 个字符" = "%@ %@ · Últimos 7 dias (%@): %@ caracteres";
 "%@ · 每格一天，颜色按当前可见数据自动连续映射" = "%@ · Um dia por célula; as cores são mapeadas de forma contínua conforme os dados visíveis.";

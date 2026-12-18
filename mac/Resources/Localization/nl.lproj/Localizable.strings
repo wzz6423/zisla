@@ -30,7 +30,9 @@
 "收起态额度样式" = "Quotumstijl bij inklappen";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Inloggegevens konden niet worden opgeslagen; controleer het Cookie-formaat of de opslagrechten";
 "暂不支持额度查询" = "Quotum opvragen wordt nog niet ondersteund";
+"已登录" = "Aangemeld";
 "未登录" = "Niet aangemeld";
+"已登录" = "Aangemeld";
 "模型额度" = "Modelquotum";
 "每日额度" = "Dagquotum";
 "每月额度" = "Maandquotum";
@@ -1885,7 +1887,7 @@
 "开始输入后，应用排行会显示在这里。" = "De appranglijst verschijnt hier zodra je begint te typen.";
 "按住图片拖动位置；拖动四角调整大小" = "Houd de afbeelding vast om die te verplaatsen; sleep een hoek om die te vergroten of verkleinen";
 "源音频时长必须介于 %@–%@ 秒" = "De duur van de bronaudio moet tussen %@ en %@ seconden liggen";
-"用于 CLI 安装/更新和媒体下载" = "Wordt gebruikt voor het installeren of bijwerken van CLI’s en het downloaden van media";
+"用于 AI 额度查询、CLI 安装/更新和媒体下载" = "Wordt gebruikt voor AI-quota-aanvragen, CLI-installaties en -updates en mediadownloads";
 "请稍后重试或检查是否被其他应用占用" = "Probeer het later opnieuw of controleer of een andere app het gebruikt";
 "隐藏后仍支持快捷键、手势和鼠标操作" = "Sneltoetsen, gebaren en muisacties blijven werken terwijl het verborgen is";
 "音色载入失败，已回退到 %@：%@" = "Kan het geluid niet laden; teruggevallen op %@: %@";
@@ -1918,7 +1920,7 @@
 "还没有累计按键记录；开始输入后键盘会逐键点亮。" = "Nog geen aanslagen in totaal; de toetsen lichten op terwijl je typt.";
 "音色包已移入 Keyboard 的可恢复废纸篓" = "Geluidspakket verplaatst naar de herstelbare prullenmand van Keyboard";
 "%@ %@ 个字符，峰值区间 %@ 个字符，%@" = "%@ %@ tekens, piekinterval %@ tekens, %@";
-"关闭后 CLI 安装/更新和媒体下载不使用此代理" = "Als dit uitstaat, gebruiken CLI-installaties en -updates en downloads deze proxy niet";
+"关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理" = "Als dit uitstaat, gebruiken AI-quota-aanvragen, CLI-installaties en -updates en mediadownloads deze proxy niet";
 "节省磁盘空间，修改后立即同步到已启用的 CLI。" = "Bespaart schijfruimte en synchroniseert met ingeschakelde CLI’s zodra je iets wijzigt.";
 "%@ %@ · 最近 7 天（%@）：%@ 个字符" = "%@ %@ · Laatste 7 dagen (%@): %@ tekens";
 "%@ · 每格一天，颜色按当前可见数据自动连续映射" = "%@ · Eén dag per vak; de kleuren lopen continu mee met de zichtbare gegevens.";

@@ -5,6 +5,19 @@ import Testing
 @testable import ZislaKit
 
 struct AIMascotLibraryTests {
+    @Test(arguments: ["Grok Build", "Cursor"]) @MainActor
+    func grokBuildUsesTheExistingCursorIdentityAndFindsBothApplicationNames(name: String) {
+        let directory = URL(fileURLWithPath: "/fixture/Applications", isDirectory: true)
+        let app = directory.appendingPathComponent(name + ".app", isDirectory: true)
+        #expect(AIMascotLibrary.providerDisplayName(for: .cursor) == "Grok Build")
+        #expect(AIProvider.cursor.rawValue == "cursor")
+        #expect(AIMascotLibrary.installedDesktopAgentApplicationURL(for: .cursor, resolveBundleIdentifier: { _ in nil },
+                                                                    applicationDirectories: [directory], fileExists: { $0 == app }) == app)
+        #expect(AIStateMonitor.locallyAvailableProviders(home: URL(fileURLWithPath: "/fixture"), environment: [:],
+                                                         fileExists: { $0 == "/Applications/" + name + ".app" },
+                                                         executableExists: { _ in false }) == [.cursor])
+    }
+
     @Test(arguments: [("ChatGPT", Optional(AIProvider.gpt)), ("Codex", .codex), ("Gemini", nil)])
     func openAIApplicationUsesDeclaredBrandEvenWithTheSharedBundleID(brand: String, provider: AIProvider?) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-openai-brand-\(UUID())", isDirectory: true)
@@ -46,7 +59,7 @@ struct AIMascotLibraryTests {
             (.orca, "com.stablyai.orca", "Orca", "orca.icns"),
             (.workbuddy, "com.workbuddy.workbuddy", "WorkBuddy", "workbuddy.icns"),
             (.workbuddyAI, "com.workbuddy.workbuddy-ai", "WorkBuddy AI", "workbuddy-ai.icns"),
-            (.cursor, "com.todesktop.230313mzl4w4u92", "Cursor", "cursor.svg"),
+            (.cursor, "com.todesktop.230313mzl4w4u92", "Grok Build", "grok.svg"),
             (.grokBot, "com.anysphere.sand", "Grok Bot", "grok.svg"),
         ]
         // Fixture paths must not infer directoryness from applications installed on the host.
@@ -253,7 +266,7 @@ struct AIMascotLibraryTests {
         #expect(AIMascotLibrary.providerAssetName(for: .doubao) == "doubao.png")
         #expect(AIMascotLibrary.providerAssetName(for: .zcode) == "zcode.icns")
         #expect(AIMascotLibrary.providerAssetName(for: .zed) == "zed.icns")
-        #expect(AIMascotLibrary.providerAssetName(for: .cursor) == "cursor.svg")
+        #expect(AIMascotLibrary.providerAssetName(for: .cursor) == "grok.svg")
         #expect(AIMascotLibrary.providerAssetName(for: .grokBot) == "grok.svg")
         #expect(AIMascotLibrary.providerAssetName(for: .muse) == "muse.svg")
     }

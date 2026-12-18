@@ -9,6 +9,15 @@ import ZislaKit
 
 @MainActor
 struct ClipboardAssistantPlacementTests {
+    @Test func expandedHeightEstimatesLatinAndCJKWithoutSystemFontMeasurement() {
+        let latin = ClipboardAssistantToastView.estimatedContentHeight(String(repeating: "x", count: 60), width: 220)
+        let cjk = ClipboardAssistantToastView.estimatedContentHeight(String(repeating: "字", count: 60), width: 220)
+        let short = ClipboardAssistantToastView.estimatedContentHeight("one line", width: 220)
+        #expect(latin > short)
+        #expect(cjk > latin)
+        #expect(ClipboardAssistantToastView.estimatedContentHeight("first\nsecond", width: 220) > short)
+    }
+
     @Test(arguments: IslandEdge.allCases)
     func customQuickActionsNeverExceedTheDefaultNotchRowLength(edge: IslandEdge) {
         let controller = makeController(edge: edge)

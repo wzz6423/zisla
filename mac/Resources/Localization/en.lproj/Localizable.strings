@@ -36,7 +36,9 @@
 "收起态额度样式" = "Collapsed quota style";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Could not save quota credentials; check the Cookie format or storage permissions";
 "暂不支持额度查询" = "Quota queries are not supported yet";
+"已登录" = "Signed in";
 "未登录" = "Not signed in";
+"已登录" = "Signed in";
 "模型额度" = "Model quota";
 "每日额度" = "Daily quota";
 "每月额度" = "Monthly quota";
@@ -1890,7 +1892,7 @@
 "开始输入后，应用排行会显示在这里。" = "App rankings will appear here after you start typing.";
 "按住图片拖动位置；拖动四角调整大小" = "Hold the image to move it; drag a corner to resize";
 "源音频时长必须介于 %@–%@ 秒" = "Source audio duration must be between %@ and %@ seconds";
-"用于 CLI 安装/更新和媒体下载" = "Used for CLI installs/updates and media downloads";
+"用于 AI 额度查询、CLI 安装/更新和媒体下载" = "Used for AI quota queries, CLI installs/updates and media downloads";
 "请稍后重试或检查是否被其他应用占用" = "Try again later or check whether another app is using it";
 "隐藏后仍支持快捷键、手势和鼠标操作" = "Shortcuts, gestures, and mouse actions keep working while hidden";
 "音色载入失败，已回退到 %@：%@" = "Sound failed to load. Fell back to %@: %@";
@@ -1923,7 +1925,7 @@
 "还没有累计按键记录；开始输入后键盘会逐键点亮。" = "No all-time key presses yet. Keys will light up as you type.";
 "音色包已移入 Keyboard 的可恢复废纸篓" = "Moved the sound pack to Keyboard Trash";
 "%@ %@ 个字符，峰值区间 %@ 个字符，%@" = "%@ %@ characters, peak bucket %@ characters, %@";
-"关闭后 CLI 安装/更新和媒体下载不使用此代理" = "When off, CLI installs/updates and media downloads skip this proxy";
+"关闭后 AI 额度查询、CLI 安装/更新和媒体下载不使用此代理" = "When off, AI quota queries, CLI installs/updates and media downloads skip this proxy";
 "节省磁盘空间，修改后立即同步到已启用的 CLI。" = "Saves disk space and syncs to enabled CLIs as soon as you make a change.";
 "%@ %@ · 最近 7 天（%@）：%@ 个字符" = "%@ %@ · Last 7 days (%@): %@ characters";
 "%@ · 每格一天，颜色按当前可见数据自动连续映射" = "%@ · One day per cell. Colors scale continuously based on the currently visible data.";

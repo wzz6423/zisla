@@ -1,13 +1,14 @@
 import Foundation
 
 public enum AIAccountBalanceStatus: String, Codable, Sendable {
-    case available, notSignedIn, credentialsUnavailable, credentialsExpired
+    case available, signedIn, notSignedIn, credentialsUnavailable, credentialsExpired
     case additionalCredentialsRequired, queryUnsupported, connectedAccount
     case unavailable, rateLimited, invalidResponse
 
     public var title: String {
         switch self {
         case .available: "可用额度"
+        case .signedIn: "已登录"
         case .notSignedIn: "未登录"
         case .credentialsUnavailable: "登录凭据不可用"
         case .credentialsExpired: "登录已过期"
@@ -281,6 +282,10 @@ public enum AIAccountBalanceCatalog {
         return status == .notSignedIn || status == .additionalCredentialsRequired
     }
 
+    public static func supportsBalanceSelection(_ provider: AIProvider) -> Bool {
+        supportsBalanceQuery(provider) || placeholder(for: [provider]).status == .connectedAccount
+    }
+
     /// Live aliases require both monitoring and display; explicit debug aliases override those selections.
     public static func displayedBalances(_ balances: [AIAccountBalance], monitoredProviders: Set<AIProvider>,
                                          displayedProviders: Set<AIProvider>,
@@ -324,7 +329,7 @@ public enum AIAccountBalanceCatalog {
         case .orca: "Orca"
         case .workbuddy: "WorkBuddy"
         case .workbuddyAI: "WorkBuddy AI"
-        case .cursor: "Cursor"
+        case .cursor: "Grok Build"
         case .grokBot: "Grok Bot"
         case .muse: "Muse Code"
         }
@@ -368,7 +373,7 @@ public enum AIAccountBalanceCatalog {
         default: .notSignedIn
         }
         let detail: String? = switch provider {
-        case .coder, .trae, .delta: "需要网站登录凭据，桌面登录暂不能用于额度查询"
+        case .trae, .delta: "需要网站登录凭据，桌面登录暂不能用于额度查询"
         case .qwen, .doubao: "供应商未提供已验证的本地额度查询接口"
         default: nil
         }

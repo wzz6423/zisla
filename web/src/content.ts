@@ -213,6 +213,7 @@ export const supportedAITools = (): readonly string[] => [
   'Codex',
   'ChatGPT',
   'Gemini',
+  'Antigravity CLI (agy)',
   'Grok',
   'GitHub Copilot',
   'Kimi Code',
@@ -229,7 +230,7 @@ export const supportedAITools = (): readonly string[] => [
   'Pi',
   'Rakazo',
   'Zed Agent',
-  'Cursor',
+  'Grok Build',
   'Muse Code',
 ];
 

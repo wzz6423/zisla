@@ -131,7 +131,7 @@ public final class CursorSessionActivityDetector: AIActivityDetecting {
                 let taskID = "cursor-session-" + DesktopAIStorage.identity([id])
                 let task = AIProgressTask(
                     id: taskID, provider: .cursor,
-                    title: (row["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Cursor",
+                    title: (row["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? AIAccountBalanceCatalog.providerName(.cursor),
                     detail: row["model"] as? String, progress: nil,
                     status: (row["blocked"] as? NSNumber)?.boolValue == true ? .blocked : .running,
                     updatedAt: updated, startedAt: DesktopAIStorage.milliseconds(row["unfinished"])

@@ -7,6 +7,188 @@ import Testing
 struct AIAccountBalanceServiceTests {
     private let now = Date(timeIntervalSince1970: 1_910_000_000)
 
+    @Test func encryptedSignInStatusSurvivesUnavailableQuotaKeyAndCursorPromptIsOneShot() async throws {
+        BalanceURLProtocol.configure(["/api/usage-summary": [
+            .json(#"{"individualUsage":{"plan":{"used":900,"limit":1000}}}"#),
+        ]])
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [BalanceURLProtocol.self]
+        let service = AIAccountBalanceService(credentials: { _, _, _ in throw AIAccountBalanceError.credentialsUnavailable },
+                                              promptedCredentials: { provider, _, _ in
+                                                  #expect(provider == .cursor)
+                                                  return .init(token: "fixture-cookie", accountID: "fixture-user", isWebsiteCookie: true)
+                                              },
+                                              signedInWithoutQuota: { provider, time, _ in provider == AIProvider.cursor && time == self.now },
+                                              configuration: configuration,
+                                              now: { self.now })
+
+        let status = await service.credentialStatuses(for: [.cursor])
+        #expect(status.first?.status == .signedIn)
+        #expect(try await service.accountBalances(for: [.cursor]).first?.status == .credentialsUnavailable)
+        #expect(BalanceURLProtocol.requests.isEmpty)
+
+        let result = try await service.accountBalances(for: [.grokBot], qoderRegions: [], geminiSources: [], authorizing: (.grokBot, nil))
+        #expect(result.first?.status == .available)
+        #expect(BalanceURLProtocol.requests.contains { $0.url?.path == "/api/usage-summary" })
+        let countAfterAuthorization = BalanceURLProtocol.requests.count
+        #expect(try await service.accountBalances(for: [.cursor]).first?.status == .credentialsUnavailable)
+        #expect(BalanceURLProtocol.requests.count == countAfterAuthorization)
+    }
+
+    @Test(arguments: AIAccountBalanceQoderRegion.allCases)
+    func qoderAuthorizationOnlyAffectsTheRequestedRegionOnce(region: AIAccountBalanceQoderRegion) async throws {
+        BalanceURLProtocol.configure(["/sash/api/v2/me/usage": [
+            .json(#"{"qoderUsage":{"userQuota":{"total":100,"used":9}}}"#),
+        ]])
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [BalanceURLProtocol.self]
+        let service = AIAccountBalanceService(credentials: { _, _, _ in throw AIAccountBalanceError.credentialsUnavailable },
+                                              promptedCredentials: { provider, _, selected in
+                                                  #expect(provider == .coder && selected == region)
+                                                  return .init(token: "fixture", region: selected == .china ? "cn" : "global")
+                                              }, configuration: configuration)
+        let rows = try await service.accountBalances(for: [.coder, .copilot], qoderRegions: [.global, .china],
+                                                     geminiSources: [], authorizing: (.coder, region))
+        #expect(rows.first { $0.qoderRegion == region }?.windows.first?.remainingPercent == 91)
+        #expect(rows.filter { $0.status == .credentialsUnavailable }.count == 2)
+        #expect(try await service.accountBalances(for: [.coder], qoderRegions: [region]).first?.status == .credentialsUnavailable)
+        #expect(BalanceURLProtocol.requests.count == 1)
+        let request = try #require(BalanceURLProtocol.requests.first)
+        #expect(request.url?.host == (region == .china ? "openapi.qoder.com.cn" : "openapi.qoder.sh"))
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture")
+        #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
+    }
+
+    @Test func copilotAuthorizationCannotLeakIntoALaterRefresh() async throws {
+        BalanceURLProtocol.configure(["/copilot_internal/user": [.json(#"{"quota_snapshots":{"chat":{"percent_remaining":17}}}"#)]])
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [BalanceURLProtocol.self]
+        let service = AIAccountBalanceService(credentials: { _, _, _ in throw AIAccountBalanceError.credentialsUnavailable },
+                                              promptedCredentials: { provider, _, _ in
+                                                  #expect(provider == .copilot)
+                                                  return .init(token: "fixture-copilot")
+                                              }, signedInWithoutQuota: { provider, _, _ in provider == .copilot },
+                                              configuration: configuration)
+        #expect(await service.credentialStatuses(for: [.copilot]).first?.status == .signedIn)
+        _ = try await service.accountBalances(for: [.claude], qoderRegions: [], geminiSources: [], authorizing: (.copilot, nil))
+        #expect(try await service.accountBalances(for: [.copilot]).first?.status == .credentialsUnavailable)
+        #expect(BalanceURLProtocol.requests.isEmpty)
+        let rows = try await service.accountBalances(for: [.copilot], qoderRegions: [], geminiSources: [], authorizing: (.copilot, nil))
+        #expect(rows.first?.windows.first?.remainingPercent == 17)
+        #expect(try await service.accountBalances(for: [.copilot]).first?.status == .credentialsUnavailable)
+        #expect(BalanceURLProtocol.requests.count == 1)
+        let request = try #require(BalanceURLProtocol.requests.first)
+        #expect(request.url?.absoluteString == "https://api.github.com/copilot_internal/user")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "token fixture-copilot")
+        #expect(!String(describing: rows).contains("fixture-copilot"))
+    }
+
+    @Test func externalBillingDoesNotRequestNewCredentialsOrPublishZeroQuota() async throws {
+        BalanceURLProtocol.configure(["/sash/api/v2/me/usage": [.json(#"{"result":{"displayMode":"enterprise"}}"#)]])
+        let service = makeService(credentials: { provider, _, _ in
+            if provider == .gemini { throw AIAccountBalanceError.queryUnsupported }
+            return .init(token: "fixture", region: "global")
+        })
+        let result = try await service.accountBalances(for: [.coder, .gemini], qoderRegions: [.global], geminiSources: [.cli])
+        #expect(result.count == 2 && result.allSatisfy { $0.status == .queryUnsupported && $0.severity == nil })
+        #expect(BalanceURLProtocol.requests.count == 1)
+    }
+
+    @Test func corruptCredentialsAreNotMaskedByStoredLoginMetadata() async {
+        let service = AIAccountBalanceService(credentials: { _, _, _ in throw AIAccountBalanceError.invalidCredentials },
+                                              signedInWithoutQuota: { _, _, _ in true })
+        let rows = await service.credentialStatuses(for: [.coder, .copilot])
+        #expect(rows.count == 3 && rows.allSatisfy { $0.status == .credentialsUnavailable })
+    }
+
+    @Test func everyProviderKeepsItsOwnQuotaSupportWithLocalSignIn() async {
+        BalanceURLProtocol.configure([:])
+        let service = makeService(muse: { Data("{}".utf8) }, antigravity: {
+            .init(windows: [.init(id: "quota", kind: .weekly, remainingPercent: 80)],
+                  accountID: nil, accountName: nil, sourceDetail: .cli)
+        }, geminiAppCookie: { "SID=fixture" })
+        let rows = await service.credentialStatuses(for: Set(AIProvider.allCases))
+        #expect(Set(rows.flatMap(\.providers)) == Set(AIProvider.allCases))
+        #expect(Set(rows.map(\.id)).count == rows.count)
+        for row in rows {
+            for provider in row.providers {
+                let expected: AIAccountBalanceStatus = switch provider {
+                case .harness, .pi, .orca: .connectedAccount
+                case .qwen, .doubao: .queryUnsupported
+                default: .available
+                }
+                #expect(row.status == expected, "\(provider) login must not enable an unsupported quota")
+            }
+        }
+        #expect(BalanceURLProtocol.requests.isEmpty)
+    }
+
+    @Test func everyProviderReportsAnIsolatedStateWithoutCredentials() async throws {
+        BalanceURLProtocol.configure([:])
+        let service = makeService(credentials: { _, _, _ in nil })
+        for provider in AIProvider.allCases {
+            let credentials = await service.credentialStatuses(for: [provider])
+            let results = try await service.accountBalances(for: [provider], qoderRegions: [.china, .global])
+            #expect(Set(credentials.map(\.id)).count == credentials.count, "\(provider) has colliding login sources")
+            #expect(!results.isEmpty && results.allSatisfy { $0.providers == [provider] && $0.windows.isEmpty && $0.severity == nil })
+            for row in results {
+                let expected: AIAccountBalanceStatus = switch provider {
+                case .harness, .pi, .orca: .connectedAccount
+                case .qwen, .doubao: .queryUnsupported
+                case .coder, .trae, .delta: .additionalCredentialsRequired
+                case .gemini where row.quotaGroup == "app": .additionalCredentialsRequired
+                default: .notSignedIn
+                }
+                #expect(row.status == expected, "\(provider) must distinguish login, billing and unsupported quotas")
+            }
+        }
+        #expect(BalanceURLProtocol.requests.isEmpty)
+    }
+
+    @Test(arguments: [AIProvider.codex, .gpt])
+    func openAIQuotaUsesNativeClientHeadersAndPreservesSelectedAccount(provider: AIProvider) async throws {
+        BalanceURLProtocol.configure(["/backend-api/wham/usage": [
+            .json(#"{"rate_limit":{"primary_window":{"used_percent":80,"limit_window_seconds":18000}}}"#),
+        ]])
+        let row = try #require(try await makeService().accountBalances(for: [provider]).first)
+        #expect(row.status == .available && row.windows.first?.remainingPercent == 20)
+        let request = try #require(BalanceURLProtocol.requests.first)
+        #expect(request.url?.absoluteString == "https://chatgpt.com/backend-api/wham/usage")
+        #expect(request.value(forHTTPHeaderField: "User-Agent") == "codex-cli")
+        #expect(request.value(forHTTPHeaderField: "ChatGPT-Account-Id") == "fixture-account")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-secret")
+        #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
+    }
+
+    @Test func configuredProxyRecoversOpenAIQuotaWithoutRoutingOtherProviders() async throws {
+        let usage = BalanceURLProtocol.Response.json(#"{"rate_limit":{"primary_window":{"used_percent":80,"limit_window_seconds":18000}}}"#)
+        BalanceURLProtocol.configure([
+            "/backend-api/wham/usage": [.init(error: .timedOut), usage, usage],
+            "/api/oauth/usage": [.json(#"{"five_hour":{"utilization":30}}"#)],
+        ])
+        let service = AIAccountBalanceService(credentials: { _, _, _ in .init(token: "fixture-secret", accountID: "fixture-account") },
+                                              makeSession: { configuration in
+                                                  let proxy = configuration.connectionProxyDictionary?["HTTPSProxy"] as? String
+                                                  configuration.protocolClasses = [BalanceURLProtocol.self]
+                                                  configuration.httpAdditionalHeaders = ["X-Fixture-Route": proxy ?? "direct"]
+                                                  return URLSession(configuration: configuration)
+                                              })
+        let proxy = "http://proxy.example.test:7897"
+        #expect(try await service.accountBalances(for: [.gpt]).first?.status == .unavailable)
+        #expect(service.setOpenAIQuotaProxy(url: proxy, enabled: true))
+        #expect(!service.setOpenAIQuotaProxy(url: proxy, enabled: true))
+        let rows = try await service.accountBalances(for: [.gpt, .claude])
+        #expect(rows.first { $0.providers == [.gpt] }?.windows.first?.remainingPercent == 20)
+        #expect(rows.first { $0.providers == [.claude] }?.status == .available)
+        #expect(service.setOpenAIQuotaProxy(url: proxy, enabled: false))
+        #expect(try await service.accountBalances(for: [.codex]).first?.status == .available)
+
+        let requests = BalanceURLProtocol.requests
+        #expect(requests.filter { $0.url?.host == "chatgpt.com" }.map { $0.value(forHTTPHeaderField: "X-Fixture-Route") }
+            == ["direct", "proxy.example.test", "direct"])
+        #expect(requests.first { $0.url?.host == "api.anthropic.com" }?.value(forHTTPHeaderField: "X-Fixture-Route") == "direct")
+    }
+
     @Test func credentialPreflightSeparatesRegionsAndSourcesWithoutSendingQuotaRequests() async {
         BalanceURLProtocol.configure([:])
         let service = makeService(credentials: { provider, _, region in
@@ -201,7 +383,7 @@ struct AIAccountBalanceServiceTests {
         BalanceURLProtocol.configure(["/api/usage-summary": [.json(#"{"individualUsage":{"plan":{"used":900,"limit":1000}}}"#)]])
         let rows = try await makeService(openAIProvider: { .gpt }).accountBalances(for: [.cursor, .grokBot])
         #expect(rows.count == 1 && rows.first?.providers == [.cursor, .grokBot])
-        #expect(rows.first?.providerTitle(language: .english) == "Cursor / Grok Bot")
+        #expect(rows.first?.providerTitle(language: .english) == "Grok Build / Grok Bot")
         #expect(BalanceURLProtocol.requests.filter { $0.url?.path == "/api/usage-summary" }.count == 1)
     }
 
@@ -298,6 +480,10 @@ struct AIAccountBalanceServiceTests {
         #expect(try await service.accountBalances(for: []).isEmpty)
         let unsupported = try await service.accountBalances(for: [.qwen, .pi, .doubao, .harness, .orca])
         #expect(unsupported.count == 5 && unsupported.allSatisfy { $0.status == .queryUnsupported || $0.status == .connectedAccount })
+        #expect(!AIAccountBalanceCatalog.supportsBalanceQuery(.pi) && !AIAccountBalanceCatalog.supportsBalanceQuery(.harness))
+        #expect(AIAccountBalanceCatalog.supportsBalanceSelection(.pi) && AIAccountBalanceCatalog.supportsBalanceSelection(.harness))
+        #expect(!AIAccountBalanceCatalog.supportsBalanceSelection(.qwen) && !AIAccountBalanceCatalog.supportsBalanceSelection(.doubao))
+        #expect(AIAccountBalanceCatalog.supportsBalanceQuery(.delta) && AIAccountBalanceCatalog.supportsBalanceQuery(.cursor))
         #expect(BalanceURLProtocol.requests.isEmpty)
         #if DEBUG
             for raw in ["claude:0:70,gpt:10", "claude:nan", "codex:101", "claude:10,claude:20", "codex:10,gpt:20"] {
@@ -310,6 +496,27 @@ struct AIAccountBalanceServiceTests {
         #endif
         let missing = try await makeService(credentials: { _, _, _ in nil }).accountBalances(for: [.claude, .coder])
         #expect(missing.map(\.status) == [.notSignedIn, .additionalCredentialsRequired])
+        #expect(BalanceURLProtocol.requests.isEmpty)
+    }
+
+    @Test func recoveredCredentialsCanBeQueriedWithoutChangingTheirSavedMonitoringSelection() async throws {
+        BalanceURLProtocol.configure(["/backend-api/wham/usage": [
+            .json(#"{"rate_limit":{"primary_window":{"used_percent":61,"limit_window_seconds":18000}}}"#),
+        ]])
+        let monitored: Set<AIProvider> = [.gpt, .cursor, .delta]
+        let displayed: Set<AIProvider> = [.gpt, .cursor, .delta]
+        let recovered = try await makeService().accountBalances(for: monitored)
+        let visible = AIAccountBalanceCatalog.displayedBalances(recovered, monitoredProviders: monitored, displayedProviders: displayed)
+        #expect(recovered.first { $0.providers == [.gpt] }?.windows.first?.remainingPercent == 39)
+        #expect(visible.count == 1 && visible.first?.providers == [.gpt])
+        #expect(monitored == [.gpt, .cursor, .delta] && displayed == [.gpt, .cursor, .delta])
+    }
+
+    @Test(arguments: [AIProvider.pi, .harness, .orca])
+    func connectedBillingProvidersKeepTheirBillingStatusAfterAQuotaRequest(provider: AIProvider) async throws {
+        BalanceURLProtocol.configure([:])
+        let row = try #require(try await makeService().accountBalances(for: [provider]).first)
+        #expect(row.status == .connectedAccount && row.detailKey == nil && row.windows.isEmpty)
         #expect(BalanceURLProtocol.requests.isEmpty)
     }
 
@@ -411,7 +618,7 @@ struct AIAccountBalanceServiceTests {
         BalanceURLProtocol.configure(["https://qoder.com" + path: [.init(status: 401)],
                                       "https://qoder.com.cn" + path: [.json(quota)]])
         let service = makeService(credentials: { _, _, region in
-            AIAccountBalanceCredential(token: "session=fixture-secret", region: region == .china ? "cn" : "global")
+            AIAccountBalanceCredential(token: "session=fixture-secret", region: region == .china ? "cn" : "global", isWebsiteCookie: true)
         })
         let failed = try await service.accountBalances(for: [.coder], qoderRegions: [.global, .china])
         #expect(failed.map(\.qoderRegion) == [.global, .china])

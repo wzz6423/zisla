@@ -1521,11 +1521,12 @@ struct ClipboardAssistantToastView: View {
     }
 
     static func estimatedContentHeight(_ content: String, width: CGFloat) -> CGFloat {
-        let font = NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
         let textWidth = max(1, width - 40)
         var totalLines: CGFloat = 0
         for line in content.components(separatedBy: "\n") {
-            let lineWidth = (line as NSString).size(withAttributes: [.font: font]).width
+            let lineWidth = line.reduce(CGFloat.zero) { width, character in
+                width + ((character.unicodeScalars.first?.value ?? 0) >= 0x2e80 ? 10 : 6.18)
+            }
             totalLines += max(1, ceil(lineWidth / textWidth))
         }
         return totalLines * 13 + 24

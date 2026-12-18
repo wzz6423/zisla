@@ -40,7 +40,7 @@
 
 Qoder の「グローバル」と「中国」は同じ行で個別に選択できます。各サイトの認証情報のタイトル、入力欄、操作ボタンは1行に表示されます。スクロールすると、展開した項目は上端で少し縮小し、下端で少し拡大します。「視差効果を減らす」をオンにするとサイズは変わりません。
 
-Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI などのローカル活動源を監視します。タスク、状態、token 推移、貢献ヒートマップと側面通知を表示します。 プロバイダーごとのアクティビティと使用量のスイッチは、検出されたローカルエージェントだけに適用されます。プロバイダーをオフにすると、そのアクティビティと使用量の収集を停止し、AI モニタリングをオフにするとバックグラウンド処理を停止します。Cursor の使用量は 24 時間の重複を含む差分読み取りで取得し、上限付きキャッシュは一時データを解放します。 有効なログイン情報がない場合、利用枠のスイッチはオフのままです。監視を有効にするにはアプリまたは CLI をインストールします。先にウェブサイトの Cookie を保存し、対応する利用枠のスイッチをオンにできます。Antigravity の Gemini と Claude/GPT は監視と表示を個別に設定します。Gemini App では監視したい任意の Google アカウントの gemini.google.com/usage の Cookie を保存します。Gemini CLI は独立しています。 Delta と Zed はホスト型モデルの予算を共有します。「Zed / Delta」で、Delta と同じアカウントの dashboard.zed.dev の Cookie を保存します。新しい Cookie を保存すると以前の Cookie が置き換わり、Zed と Delta の両方で監視するアカウントが切り替わります。
+Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI などのローカル活動源を監視します。タスク、状態、token 推移、貢献ヒートマップと側面通知を表示します。 プロバイダーごとのアクティビティと使用量のスイッチは、検出されたローカルエージェントだけに適用されます。プロバイダーをオフにすると、そのアクティビティと使用量の収集を停止し、AI モニタリングをオフにするとバックグラウンド処理を停止します。Grok Build の使用量は 24 時間の重複を含む差分読み取りで取得し、上限付きキャッシュは一時データを解放します。 照会用の認証情報がなくても割り当てスイッチは操作できます。ログインまたは請求設定が必要な場合、プロバイダーの状態に表示されます。監視を有効にするにはアプリまたは CLI をインストールします。先にウェブサイトの Cookie を保存し、対応する利用枠のスイッチをオンにできます。Antigravity の Gemini と Claude/GPT は監視と表示を個別に設定します。Gemini App では監視したい任意の Google アカウントの gemini.google.com/usage の Cookie を保存します。Gemini CLI は独立しています。 Delta と Zed はホスト型モデルの予算を共有します。「Zed / Delta」で、Delta と同じアカウントの dashboard.zed.dev の Cookie を保存します。新しい Cookie を保存すると以前の Cookie が置き換わり、Zed と Delta の両方で監視するアカウントが切り替わります。 割り当ての監視をオフにしても、設定に検出したログイン状態が表示されます。「設定 → ネットワーク」でプロキシを有効にすると、GPT と Codex の割り当て照会に使用されます。Cursor は Grok Build と表示され、既存の設定は引き継がれます。Antigravity CLI（agy）と Gemini CLI は個別にインストール、更新できます。agy の利用枠は Antigravity で確認できます。Copilot CLI と Qoder はこの Mac でログインしたアカウントを使えます。鍵のアイコンをクリックして、選択したアカウントまたは地域へのアクセスを許可します。
 
 安定したローカル活動源がないツールは、`zislactl` でスクリプト、CI、hook から進行、使用量、通知を報告できます。状態はこの Mac に保存します。設定で一般的な AI CLI の検出、導入、更新、削除とローカル Skills 管理も行えます。Provider とコマンドは [CLI リファレンス](mac/Docs/cli-reference.md) にあります。
 
@@ -76,7 +76,7 @@ zislactl から送信したステータスカードはアイランドの「ホ�
 - 設定 → AI → CLIとSkillsで、バージョン確認に対応したインストール済み CLI の自動更新を有効にできます。Skills では同期先と「シンボリックリンク」または「ファイルのコピー」を選び、「Skillsを今すぐ同期」でコピーを更新します。新規設定では CLI 自動更新と同期先は無効です。同期先と検出済み Skills のスイッチは各行の末尾にあります。
 - Skills の同期先は、管理対象の全 Agent の標準ユーザーディレクトリに対応し、初期状態ではすべて無効です。GLM Coding は Claude Code（~/.claude/skills）を共有します。Grok は ~/.grok/skills、OpenCode は ~/.config/opencode/skills、Pi は ~/.pi/agent/skills を使用します。
 - 設定 → システム情報で「個別」、「統合」（上下2行）、または両方を有効にできます。「統合ステータスアイコン」はバッテリー、Wi-Fi、リアルタイム指標をまとめ、クリックするとシステム監視を開きます。カスタム位置のアイランドにもアイコンを表示できます。
-- 設定 → ネットワークで http、https、socks5、socks5h のプロキシを有効にすると、AI CLI のコマンドと更新確認、依存コンポーネントとおすすめツールの管理、メディアのダウンロードに使用されます。接続状態はプロキシのホストとポートを確認します。
+- 設定 → ネットワークで http、https、socks5、socks5h のプロキシを有効にすると、AI CLI のコマンドと更新確認、依存コンポーネントとおすすめツールの管理、メディアのダウンロードに使用されます。接続状態はプロキシのホストとポートを確認します。 プロキシを有効にすると、GPT と Codex の割り当て照会にも使用されます。
 - シェルコマンドをコピーしたら、「フォアグラウンドで実行」で Terminal または iTerm から実行するか、「バックグラウンドで実行」で画面を開かずに実行します。コピーだけでは実行されません。前面での実行にはオートメーションの許可を求められる場合があります。
 
 [ユーザーヘルプ](https://wzz6423.github.io/zisla/help.html?lang=ja#help) — ユーザーヘルプで、機能の入口、操作手順、権限、保存先を確認できます。 [macOS ガイド](mac/README.md#保存先) は出力先と依存ツールを記載します。

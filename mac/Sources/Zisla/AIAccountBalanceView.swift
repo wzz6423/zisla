@@ -263,24 +263,66 @@ struct AIAccountBalanceProviderStatus: View {
     }
 
     var status: AIAccountBalanceStatus {
+        let credential = monitor.accountBalanceCredentialStatuses.first {
+            $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
+                && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
+        }
         let live = monitor.accountBalances.first {
             $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
                 && (antigravityGroup == nil || $0.quotaGroup == antigravityGroup?.rawValue)
                 && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
         }
+        if let live, [.available, .credentialsExpired, .notSignedIn].contains(live.status) { return live.status }
+        if credential?.status == .signedIn { return .signedIn }
+        if [.workbuddy, .workbuddyAI, .cursor, .grokBot, .coder, .copilot].contains(provider),
+           credential?.status == .available, live != nil { return .signedIn }
         if let live { return live.status }
-        if provider == .delta, let credential = monitor.accountBalanceCredentialStatuses.first(where: { $0.providers.contains(.delta) }) {
-            return credential.status
+        if let credential {
+            return credential.status == .available ? .signedIn : credential.status
         }
-        return geminiSource == .app ? .additionalCredentialsRequired
-            : AIAccountBalanceCatalog.placeholder(for: [provider], qoderRegion: qoderRegion).status
+        let fallback = AIAccountBalanceCatalog.placeholder(for: [provider], qoderRegion: qoderRegion)
+        return antigravityGroup == .gemini || geminiSource == .app ? .additionalCredentialsRequired : fallback.status
+    }
+
+    @ViewBuilder var authorizationButton: some View {
+        if [.coder, .cursor, .grokBot, .copilot].contains(provider), monitor.isMonitoringAccountBalance(provider),
+           monitor.accountBalances.contains(where: {
+               $0.providers.contains(provider) && $0.qoderRegion == qoderRegion && $0.status == .credentialsUnavailable
+           }) {
+            Button {
+                monitor.authorizeAccountBalanceKeychainAndRefresh(for: provider, qoderRegion: qoderRegion)
+            } label: {
+                Image(systemName: "key.fill").font(.system(size: 10))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help(AppLocalization.text("请求授权"))
+            .accessibilityLabel(AppLocalization.text("请求授权"))
+        }
+    }
+
+    private var quotaRequestFailure: AIAccountBalanceStatus? {
+        guard status == .signedIn,
+              let live = monitor.accountBalances.first(where: {
+                  $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
+                      && (antigravityGroup == nil || $0.quotaGroup == antigravityGroup?.rawValue)
+                      && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
+              }), live.status != .available else { return nil }
+        return live.status
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-            Text(AppLocalization.string(status.title, language: language))
-                .font(.system(size: 10)).foregroundStyle(.secondary)
+            HStack(spacing: 5) {
+                Text(AppLocalization.string(status.title, language: language))
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                if let quotaRequestFailure {
+                    Text(AppLocalization.string(quotaRequestFailure.title, language: language))
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+                if qoderRegion == nil { authorizationButton }
+            }
         }
         .frame(maxWidth: qoderRegion == nil ? .infinity : nil, alignment: .leading)
     }

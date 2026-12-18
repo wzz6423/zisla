@@ -40,7 +40,7 @@
 
 Qoder 的「国际区」和「中国区」在同一行，可以分别勾选。每个网站的凭据标题、输入框和操作按钮保持单行。滚动时，展开的条目在顶部略微缩小，在底部略微放大。开启「减少动态效果」后，条目保持原大小。
 
-zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI 等本地活动源，展示任务、状态、token 趋势、贡献热力图和侧边通知。 Provider 活动与用量开关只作用于已检测到的本机 agent。关闭某个 Provider 会停止该 Provider 的活动与用量采集；关闭 AI 监控会停止后台工作。Cursor 用量采用带 24 小时重叠的增量读取，有界缓存会释放临时数据。 没有可用登录凭据时，额度开关保持关闭。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。 Delta 与 Zed 共用托管模型预算。在「Zed / Delta」中保存同一账号在 dashboard.zed.dev 的 Cookie。保存新 Cookie 会替换原有 Cookie，Zed 和 Delta 都会监控新账号。
+zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI 等本地活动源，展示任务、状态、token 趋势、贡献热力图和侧边通知。 Provider 活动与用量开关只作用于已检测到的本机 agent。关闭某个 Provider 会停止该 Provider 的活动与用量采集；关闭 AI 监控会停止后台工作。Grok Build 用量采用带 24 小时重叠的增量读取，有界缓存会释放临时数据。 即使没有额度查询凭据，额度开关仍可设置；供应商状态会说明登录或计费要求。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。 Delta 与 Zed 共用托管模型预算。在「Zed / Delta」中保存同一账号在 dashboard.zed.dev 的 Cookie。保存新 Cookie 会替换原有 Cookie，Zed 和 Delta 都会监控新账号。 关闭额度监控后，设置仍显示检测到的登录状态。启用「设置 → 网络」中的代理后，GPT 和 Codex 使用该代理查询额度。Cursor 显示为 Grok Build，原有设置继续生效。Antigravity CLI（agy）和 Gemini CLI 可分别安装和更新。请在 Antigravity 下查看 agy 额度。Copilot CLI 和 Qoder 可使用本机登录的账号。点按钥匙图标，为所选账号或地区授权。
 
 对于没有稳定本地活动源的工具，可通过 `zislactl` 让脚本、CI 和工具 hook 上报进度、用量与通知，协议状态始终保存在这台 Mac 上。设置中还可检测、安装、更新和卸载常用 AI CLI，并管理本机 Skills。Provider 与命令见 [CLI 接入设计](mac/Docs/cli-reference.zh-CN.md)。
 
@@ -76,7 +76,7 @@ zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Gr
 - 在「设置 → AI → CLI 与 Skills」为支持版本检测的已安装 CLI 按需开启自动更新。在 Skills 中选择同步目标与「软链接」或「文件复制」，使用「立即同步 Skills」刷新副本。新配置默认关闭 CLI 自动更新和同步目标。同步目标和已发现 Skills 的开关位于每行右侧。
 - Skills 同步目标覆盖所有受管 Agent 的默认用户目录，各目标默认关闭。GLM Coding 共用 Claude Code（~/.claude/skills）。Grok 使用 ~/.grok/skills，OpenCode 使用 ~/.config/opencode/skills，Pi 使用 ~/.pi/agent/skills。
 - 在「设置 → 系统信息」开启「独立」、「合并」（上下两行），或同时开启两者。「合并状态图标」将电量、Wi-Fi 和实时指标放在一个图标中，点击即可打开系统监控。自定义位置的灵动岛也可以承载这些图标。
-- 在「设置 → 网络」开启 http、https、socks5 或 socks5h 代理，供 AI CLI 命令及更新检查、依赖组件与推荐工具管理、媒体下载使用。连接状态检测代理主机和端口。
+- 在「设置 → 网络」开启 http、https、socks5 或 socks5h 代理，供 AI CLI 命令及更新检查、依赖组件与推荐工具管理、媒体下载使用。连接状态检测代理主机和端口。 启用代理后，GPT 和 Codex 额度查询也会使用该代理。
 - 复制 Shell 命令后，选择「前台执行」在 Terminal 或 iTerm 中运行，或选择「后台执行」静默运行。仅复制不会执行命令。前台执行可能请求自动化权限。
 
 [用户帮助](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#help) — 用户帮助列出了功能入口、操作步骤、权限和保存位置。 [macOS 指南](mac/README.zh-CN.md#保存位置)列出各工具保存目录与依赖。
