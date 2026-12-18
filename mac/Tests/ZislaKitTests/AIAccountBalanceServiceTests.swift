@@ -7,6 +7,36 @@ import Testing
 struct AIAccountBalanceServiceTests {
     private let now = Date(timeIntervalSince1970: 1_910_000_000)
 
+    @Test func encryptedSignInStatusSurvivesUnavailableQuotaKeyAndCursorPromptIsOneShot() async throws {
+        BalanceURLProtocol.configure(["/api/usage-summary": [
+            .json(#"{"individualUsage":{"plan":{"used":900,"limit":1000}}}"#),
+        ]])
+        let allowance = CursorKeychainPromptAllowance()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [BalanceURLProtocol.self]
+        let service = AIAccountBalanceService(credentials: { _, _, _ in throw AIAccountBalanceError.credentialsUnavailable },
+                                              promptedCredentials: { provider, _, _ in
+                                                  #expect(provider == .cursor)
+                                                  return .init(token: "fixture-cookie", accountID: "fixture-user", isWebsiteCookie: true)
+                                              },
+                                              signedInWithoutQuota: { provider, time, _ in provider == AIProvider.cursor && time == self.now },
+                                              cursorKeychainPromptAllowance: allowance,
+                                              configuration: configuration,
+                                              now: { self.now })
+
+        let status = await service.credentialStatuses(for: [.cursor])
+        #expect(status.first?.status == .signedIn)
+        #expect(try await service.accountBalances(for: [.cursor]).first?.status == .credentialsUnavailable)
+        #expect(BalanceURLProtocol.requests.isEmpty)
+
+        allowance.request()
+        #expect(try await service.accountBalances(for: [.cursor]).first?.status == .available)
+        #expect(BalanceURLProtocol.requests.contains { $0.url?.path == "/api/usage-summary" })
+        let countAfterAuthorization = BalanceURLProtocol.requests.count
+        #expect(try await service.accountBalances(for: [.cursor]).first?.status == .credentialsUnavailable)
+        #expect(BalanceURLProtocol.requests.count == countAfterAuthorization)
+    }
+
     @Test(arguments: [AIProvider.codex, .gpt])
     func openAIQuotaUsesNativeClientHeadersAndPreservesSelectedAccount(provider: AIProvider) async throws {
         BalanceURLProtocol.configure(["/backend-api/wham/usage": [

@@ -30,6 +30,7 @@
 "收起态额度样式" = "Estilo de cuota contraída";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "No se pudieron guardar las credenciales; comprueba el formato de Cookie o los permisos de almacenamiento";
 "暂不支持额度查询" = "Consulta de cuota aún no compatible";
+"已登录" = "Con sesión iniciada";
 "未登录" = "Sin iniciar sesión";
 "已登录" = "Sesión iniciada";
 "模型额度" = "Cuota del modelo";

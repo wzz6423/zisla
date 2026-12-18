@@ -736,6 +736,18 @@ public final class AIStateMonitor: ObservableObject {
         refreshAccountBalancesAfterCredentialChange()
     }
 
+    /// Requests Keychain access only after the user chooses the Grok Build authorization control.
+    public func authorizeCursorQuotaKeychainAndRefresh() {
+        guard !accountBalanceProviders.isDisjoint(with: [.cursor, .grokBot]),
+              let service = accountBalanceDetector as? AIAccountBalanceService else { return }
+        service.requestCursorKeychainPromptOnce()
+        refreshAccountBalancesAfterCredentialChange()
+    }
+
+    public func isMonitoringAccountBalance(_ provider: AIProvider) -> Bool {
+        accountBalanceProviders.contains(provider)
+    }
+
     public func refreshAccountBalanceCredentials() async {
         guard let detector = accountBalanceDetector else { return }
         accountBalanceCredentialGeneration &+= 1

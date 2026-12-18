@@ -36,6 +36,7 @@
 "收起态额度样式" = "Collapsed quota style";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Could not save quota credentials; check the Cookie format or storage permissions";
 "暂不支持额度查询" = "Quota queries are not supported yet";
+"已登录" = "Signed in";
 "未登录" = "Not signed in";
 "已登录" = "Signed in";
 "模型额度" = "Model quota";

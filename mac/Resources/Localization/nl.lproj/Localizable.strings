@@ -30,6 +30,7 @@
 "收起态额度样式" = "Quotumstijl bij inklappen";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Inloggegevens konden niet worden opgeslagen; controleer het Cookie-formaat of de opslagrechten";
 "暂不支持额度查询" = "Quotum opvragen wordt nog niet ondersteund";
+"已登录" = "Aangemeld";
 "未登录" = "Niet aangemeld";
 "已登录" = "Aangemeld";
 "模型额度" = "Modelquotum";

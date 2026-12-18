@@ -30,6 +30,7 @@
 "收起态额度样式" = "Kontingentstil im eingeklappten Zustand";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Zugangsdaten konnten nicht gespeichert werden; Cookie-Format oder Speicherrechte prüfen";
 "暂不支持额度查询" = "Kontingentabfrage noch nicht unterstützt";
+"已登录" = "Angemeldet";
 "未登录" = "Nicht angemeldet";
 "已登录" = "Angemeldet";
 "模型额度" = "Modellkontingent";

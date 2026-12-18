@@ -1945,7 +1945,9 @@ struct SettingsView: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             } else {
                                 AIAccountBalanceProviderStatus(monitor: model.aiMonitor, provider: provider,
-                                                               language: model.languageStore.language)
+                                                               language: model.languageStore.language,
+                                                               onAuthorizeCursorKeychain: provider == .cursor || provider == .grokBot
+                                                                   ? { aiMonitor.authorizeCursorQuotaKeychainAndRefresh() } : nil)
                             }
                             if AIAccountBalanceCatalog.supportsBalanceSelection(provider) {
                                 Toggle(AppLocalization.text("监控额度"), isOn: Self.balanceProviderBinding(provider, monitored: true, settings: $settingsStore.settings))

@@ -30,6 +30,7 @@
 "收起态额度样式" = "Stile della quota compressa";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Impossibile salvare le credenziali; controlla il formato del Cookie o i permessi di archiviazione";
 "暂不支持额度查询" = "Consultazione della quota non ancora supportata";
+"已登录" = "Accesso effettuato";
 "未登录" = "Accesso non effettuato";
 "已登录" = "Accesso effettuato";
 "模型额度" = "Quota del modello";

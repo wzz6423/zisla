@@ -254,6 +254,7 @@ struct AIAccountBalanceProviderStatus: View {
     var qoderRegion: AIAccountBalanceQoderRegion?
     var antigravityGroup: AIAccountBalanceAntigravityGroup?
     var geminiSource: AIAccountBalanceGeminiSource?
+    var onAuthorizeCursorKeychain: (() -> Void)?
 
     var title: String {
         if let geminiSource { return geminiSource.title }
@@ -263,27 +264,64 @@ struct AIAccountBalanceProviderStatus: View {
     }
 
     var status: AIAccountBalanceStatus {
+        let credential = monitor.accountBalanceCredentialStatuses.first {
+            $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
+                && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
+        }
+        if credential?.status == .signedIn { return .signedIn }
         let live = monitor.accountBalances.first {
             $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
                 && (antigravityGroup == nil || $0.quotaGroup == antigravityGroup?.rawValue)
                 && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
         }
+        if [.workbuddy, .workbuddyAI, .cursor, .grokBot].contains(provider),
+           credential?.status == .available, let live, live.status != .available { return .signedIn }
         if let live { return live.status }
-        if let credential = monitor.accountBalanceCredentialStatuses.first(where: {
-            $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
-                && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
-        }) {
+        if let credential {
             return credential.status == .available ? .signedIn : credential.status
         }
         let fallback = AIAccountBalanceCatalog.placeholder(for: [provider], qoderRegion: qoderRegion)
         return antigravityGroup == .gemini || geminiSource == .app ? .additionalCredentialsRequired : fallback.status
     }
 
+    private var needsCursorKeychainAuthorization: Bool {
+        guard provider == .cursor || provider == .grokBot,
+              monitor.isMonitoringAccountBalance(provider) else { return false }
+        return monitor.accountBalances.contains {
+            $0.providers.contains(provider) && $0.status == .credentialsUnavailable
+        }
+    }
+
+    private var quotaRequestFailure: AIAccountBalanceStatus? {
+        guard status == .signedIn,
+              let live = monitor.accountBalances.first(where: {
+                  $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
+                      && (antigravityGroup == nil || $0.quotaGroup == antigravityGroup?.rawValue)
+                      && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
+              }), live.status != .available else { return nil }
+        return live.status
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-            Text(AppLocalization.string(status.title, language: language))
-                .font(.system(size: 10)).foregroundStyle(.secondary)
+            HStack(spacing: 5) {
+                Text(AppLocalization.string(status.title, language: language))
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                if let quotaRequestFailure {
+                    Text(AppLocalization.string(quotaRequestFailure.title, language: language))
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+                if needsCursorKeychainAuthorization, let onAuthorizeCursorKeychain {
+                    Button(action: onAuthorizeCursorKeychain) {
+                        Image(systemName: "key.fill").font(.system(size: 10))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help(AppLocalization.text("请求授权"))
+                    .accessibilityLabel(AppLocalization.text("请求授权"))
+                }
+            }
         }
         .frame(maxWidth: qoderRegion == nil ? .infinity : nil, alignment: .leading)
     }

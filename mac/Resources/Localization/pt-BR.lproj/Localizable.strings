@@ -30,6 +30,7 @@
 "收起态额度样式" = "Estilo da cota recolhida";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Não foi possível salvar as credenciais; verifique o formato do Cookie ou as permissões de armazenamento";
 "暂不支持额度查询" = "Consulta de cota ainda não suportada";
+"已登录" = "Conectado";
 "未登录" = "Não conectado";
 "已登录" = "Conectado";
 "模型额度" = "Cota do modelo";

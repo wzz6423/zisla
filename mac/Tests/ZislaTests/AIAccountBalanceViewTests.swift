@@ -851,6 +851,23 @@ struct AIAccountBalanceViewTests {
         #expect(monitor.accountBalances.isEmpty)
     }
 
+    @Test(arguments: [AIProvider.workbuddy, .workbuddyAI, .cursor, .grokBot])
+    func encryptedAppLoginRemainsVisibleWhenQuotaReadCannotUseItsKey(provider: AIProvider) async {
+        let detector = ProviderQuotaStatusDetector(
+            provider: provider,
+            credential: .init(id: "saved-login", providers: [provider], status: .available),
+            quota: .init(id: "quota", providers: [provider], status: .credentialsUnavailable)
+        )
+        let monitor = AIStateMonitor(activityDetectors: [], accountBalanceDetector: detector, availableProviders: [provider])
+        defer { monitor.stop() }
+        let row = AIAccountBalanceProviderStatus(monitor: monitor, provider: provider, language: .english)
+        await monitor.refreshAccountBalanceCredentials()
+        monitor.configureAccountBalanceProviders([provider])
+        monitor.start()
+        for _ in 0..<200 where monitor.accountBalances.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(row.status == .signedIn)
+    }
+
     @Test func credentialStatusKeepsRegionsAndGeminiSourcesSeparateAndUnlocksAntigravityPools() async {
         let credentials: [AIAccountBalance] = [
             .init(id: "global", providers: [.coder], status: .additionalCredentialsRequired, qoderRegion: .global),
@@ -933,6 +950,15 @@ struct AIAccountBalanceViewTests {
             [.init(id: "status", providers: [.claude], status: status,
                    windows: status == .available ? [.init(id: "quota", kind: .all, remainingPercent: 70)] : [])]
         }
+    }
+
+    private struct ProviderQuotaStatusDetector: AIAccountBalanceDetecting {
+        let provider: AIProvider
+        let credential: AIAccountBalance
+        let quota: AIAccountBalance
+
+        func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance] { [credential] }
+        func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>) async throws -> [AIAccountBalance] { [quota] }
     }
 
     @Test(arguments: [IslandEdge.top, .left], [false, true])

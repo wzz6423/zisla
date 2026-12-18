@@ -30,6 +30,7 @@
 "收起态额度样式" = "Kiểu hạn mức khi thu gọn";
 "无法保存额度查询凭据，请检查 Cookie 格式或存储权限" = "Không lưu được thông tin đăng nhập; hãy kiểm tra định dạng Cookie hoặc quyền lưu trữ";
 "暂不支持额度查询" = "Chưa hỗ trợ truy vấn hạn mức";
+"已登录" = "Đã đăng nhập";
 "未登录" = "Chưa đăng nhập";
 "已登录" = "Đã đăng nhập";
 "模型额度" = "Hạn mức mô hình";

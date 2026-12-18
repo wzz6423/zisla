@@ -2,6 +2,24 @@ import Foundation
 import os
 import ZislaCore
 
+final class CursorKeychainPromptAllowance: @unchecked Sendable {
+    private let lock = NSLock()
+    private var requested = false
+
+    func request() {
+        lock.lock()
+        requested = true
+        lock.unlock()
+    }
+
+    func consume() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        defer { requested = false }
+        return requested
+    }
+}
+
 public protocol AIAccountBalanceDetecting: Sendable {
     func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance]
     func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>) async throws -> [AIAccountBalance]
@@ -22,6 +40,9 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
     private static let openAIUsageEndpoint = "https://chatgpt.com/backend-api/wham/usage"
 
     private let credentials: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?
+    private let promptedCredentials: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?
+    private let signedInWithoutQuota: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) -> Bool
+    private let cursorKeychainPromptAllowance: CursorKeychainPromptAllowance
     private let session: URLSession
     private let makeSession: @Sendable (URLSessionConfiguration) -> URLSession
     private let openAIProxy = OSAllocatedUnfairLock(initialState: (url: URL?.none, session: URLSession?.none))
@@ -39,36 +60,44 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                             now: @escaping @Sendable () -> Date = Date.init) {
         let source = AIAccountBalanceCredentials(home: home, environment: environment)
         let antigravity = AIAccountAntigravityProbe(home: home)
-        self.init(credentials: { try source.load(for: $0, at: $1, qoderRegion: $2) }, now: now, museUsage: {
-            let cli = AIAgentCLIService(environment: environment, homeDirectory: home)
-            guard let executable = cli.executable(named: "muse") else { return nil }
-            var processEnvironment = environment
-            processEnvironment["MUSE_NO_AUTO_UPDATE"] = "1"
-            let output = try await AIAgentProcessRunner.run(executableURL: executable, arguments: ["usage", "--json"],
-                                                            environment: processEnvironment, workingDirectoryURL: FileManager.default.temporaryDirectory,
-                                                            timeout: 15, maximumOutputBytes: 256 * 1_024, maximumErrorBytes: 16 * 1_024)
-            guard !output.didTimeout else { throw AIAccountBalanceError.noQuota }
-            if output.status != 0 {
-                let stderr = output.standardError.lowercased()
-                if stderr.contains("not logged in"), stderr.contains("muse login") { return nil }
-                throw AIAccountBalanceError.noQuota
-            }
-            return output.standardOutput
-        }, antigravityProbe: {
-            try await antigravity.probe()
-        }, geminiAppCookie: {
-            try AIAccountBalanceCookieStore().cookie(for: .geminiApp)
-        }, debugBalances: {
-            #if DEBUG
-                return AIAccountBalanceDebug.balances(environment: environment, now: now())
-            #else
-                nil
-            #endif
-        })
+        let cursorPromptAllowance = CursorKeychainPromptAllowance()
+        self.init(credentials: { try source.load(for: $0, at: $1, qoderRegion: $2) },
+                  promptedCredentials: { try source.load(for: $0, at: $1, qoderRegion: $2, allowCursorKeychainPrompt: true) },
+                  signedInWithoutQuota: { provider, time, _ in (try? source.hasSignedInSession(for: provider, at: time)) == true },
+                  cursorKeychainPromptAllowance: cursorPromptAllowance,
+                  now: now, museUsage: {
+                      let cli = AIAgentCLIService(environment: environment, homeDirectory: home)
+                      guard let executable = cli.executable(named: "muse") else { return nil }
+                      var processEnvironment = environment
+                      processEnvironment["MUSE_NO_AUTO_UPDATE"] = "1"
+                      let output = try await AIAgentProcessRunner.run(executableURL: executable, arguments: ["usage", "--json"],
+                                                                      environment: processEnvironment, workingDirectoryURL: FileManager.default.temporaryDirectory,
+                                                                      timeout: 15, maximumOutputBytes: 256 * 1_024, maximumErrorBytes: 16 * 1_024)
+                      guard !output.didTimeout else { throw AIAccountBalanceError.noQuota }
+                      if output.status != 0 {
+                          let stderr = output.standardError.lowercased()
+                          if stderr.contains("not logged in"), stderr.contains("muse login") { return nil }
+                          throw AIAccountBalanceError.noQuota
+                      }
+                      return output.standardOutput
+                  }, antigravityProbe: {
+                      try await antigravity.probe()
+                  }, geminiAppCookie: {
+                      try AIAccountBalanceCookieStore().cookie(for: .geminiApp)
+                  }, debugBalances: {
+                      #if DEBUG
+                          return AIAccountBalanceDebug.balances(environment: environment, now: now())
+                      #else
+                          nil
+                      #endif
+                  })
     }
 
     /// Isolates explicit authentication from ambient cookies and caches, and blocks redirects before credentials move.
     init(credentials: @escaping @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?,
+         promptedCredentials: (@Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?)? = nil,
+         signedInWithoutQuota: @escaping @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) -> Bool = { _, _, _ in false },
+         cursorKeychainPromptAllowance: CursorKeychainPromptAllowance? = nil,
          configuration: URLSessionConfiguration = .ephemeral, now: @escaping @Sendable () -> Date = Date.init,
          museUsage: @escaping @Sendable () async throws -> Data? = { nil },
          antigravityProbe: @escaping @Sendable () async throws -> AIAccountAntigravitySnapshot? = { nil },
@@ -79,6 +108,9 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
              URLSession(configuration: $0, delegate: SubscriptionRedirectBlocker(), delegateQueue: nil)
          }) {
         self.credentials = credentials
+        self.promptedCredentials = promptedCredentials ?? credentials
+        self.signedInWithoutQuota = signedInWithoutQuota
+        self.cursorKeychainPromptAllowance = cursorKeychainPromptAllowance ?? CursorKeychainPromptAllowance()
         self.now = now
         self.museUsage = museUsage
         self.antigravityProbe = antigravityProbe
@@ -138,12 +170,16 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                     }
                     if ready { row.status = .available }
                 } catch {
-                    row.status = Self.status(error)
+                    row.status = signedInWithoutQuota(provider, now(), group.qoderRegion ?? .global) ? .signedIn : Self.status(error)
                 }
                 rows.append(row)
             }
         }
         return rows
+    }
+
+    public func requestCursorKeychainPromptOnce() {
+        cursorKeychainPromptAllowance.request()
     }
 
     /// Queries each selected shared account once with at most three groups in flight and stable result ordering.
@@ -234,7 +270,9 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                 row.accountName = snapshot.accountName
                 row.windows = snapshot.windows
             } else {
-                if let credential = try credentials(provider, time, qoderRegion ?? .global) {
+                let credentialLoader = provider == .cursor && cursorKeychainPromptAllowance.consume()
+                    ? promptedCredentials : credentials
+                if let credential = try credentialLoader(provider, time, qoderRegion ?? .global) {
                     let account: AIProvider = provider == .delta ? .zed : provider
                     row.id = account.rawValue + (geminiSource.map { ":" + $0.rawValue } ?? "") + ":" + credential.identity(provider: account)
                     if provider == .zed, selected.contains(.delta), credential.isWebsiteCookie { row.providers.append(.delta) }

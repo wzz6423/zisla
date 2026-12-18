@@ -46,6 +46,37 @@ struct AISubscriptionCredentialsTests {
         #expect(try credentials.cursorCookie(now: now) == "WorkosCursorSessionToken=fixture-user%3A%3A\(token)")
         let denied = AISubscriptionCredentials(home: root, environment: [:], keychainRead: { _, _ in nil })
         #expect(throws: AISubscriptionUsageError.invalidCredentials) { try denied.cursorCookie(now: now) }
+
+        let prompted = CursorKeychainReadRecorder()
+        let explicitlyAuthorized = AISubscriptionCredentials(home: root, environment: [:], keychainRead: { _, _ in nil },
+                                                             keychainReadPrompted: { service, account in
+                                                                 prompted.record(service: service, account: account)
+                                                                 return service == "Cursor Safe Storage" && account == "Cursor" ? Data("fixture-password".utf8) : nil
+                                                             }, keychainItemExists: { service, account in service == "Cursor Safe Storage" && account == "Cursor" })
+        #expect(try explicitlyAuthorized.cursorCookie(now: now, allowPrompt: true)
+            == "WorkosCursorSessionToken=fixture-user%3A%3A\(token)")
+        #expect(prompted.calls == ["Cursor Safe Storage:Cursor"])
+    }
+
+    @Test func backgroundCursorReadsNeverRequestKeychainPrompt() throws {
+        let root = try fixtureRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let database = CursorSessionActivityDetector.defaultUserDirectory(home: root)
+            .appendingPathComponent("globalStorage/state.vscdb")
+        try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var handle: OpaquePointer?
+        #expect(sqlite3_open(database.path, &handle) == SQLITE_OK)
+        defer { sqlite3_close(handle) }
+        #expect(sqlite3_exec(handle, "CREATE TABLE ItemTable (key TEXT, value TEXT)", nil, nil, nil) == SQLITE_OK)
+        #expect(sqlite3_exec(handle, "INSERT INTO ItemTable VALUES ('cursorAuth/accessToken','cursor-safe-storage:v1:\(encrypted)')", nil, nil, nil) == SQLITE_OK)
+        let prompted = CursorKeychainReadRecorder()
+        let credentials = AISubscriptionCredentials(home: root, environment: [:], keychainRead: { _, _ in nil },
+                                                    keychainReadPrompted: { service, account in
+                                                        prompted.record(service: service, account: account)
+                                                        return Data("fixture-password".utf8)
+                                                    }, keychainItemExists: { service, account in service == "Cursor Safe Storage" && account == "Cursor" })
+        #expect(throws: AISubscriptionUsageError.invalidCredentials) { try credentials.cursorCookie(now: now) }
+        #expect(prompted.calls.isEmpty)
     }
 
     @Test func CLIFileFallbackFollowsConfirmedSourcePaths() throws {
@@ -209,6 +240,23 @@ struct AISubscriptionCredentialsTests {
     private func write(_ object: [String: Any], at url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONSerialization.data(withJSONObject: object).write(to: url)
+    }
+}
+
+private final class CursorKeychainReadRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedCalls: [String] = []
+
+    var calls: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedCalls
+    }
+
+    func record(service: String, account: String) {
+        lock.lock()
+        storedCalls.append(service + ":" + account)
+        lock.unlock()
     }
 }
 

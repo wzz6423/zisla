@@ -30,7 +30,8 @@ struct AIAccountBalanceCredentials: Sendable {
     var environment: [String: String] = ProcessInfo.processInfo.environment
     var username: String = NSUserName()
     var fileRead: @Sendable (URL) throws -> Data? = Self.readRegularFile
-    var cursorCookie: @Sendable (Date) throws -> String?
+    var cursorCookie: @Sendable (Date, Bool) throws -> String?
+    var workBuddyAtRestKey: @Sendable (AIProvider) -> Data?
     var keychainRead: @Sendable (String, Bool) throws -> AISubscriptionCredentials.KeychainCredential? = {
         try AISubscriptionCredentials.readKeychainCredentialWithoutPrompt(service: $0, internetPassword: $1)
     }
@@ -41,13 +42,15 @@ struct AIAccountBalanceCredentials: Sendable {
         self.home = home
         self.environment = environment
         let subscription = AISubscriptionCredentials(home: home, environment: environment)
-        cursorCookie = { try subscription.cursorCookie(now: $0) }
+        cursorCookie = { try subscription.cursorCookie(now: $0, allowPrompt: $1) }
+        workBuddyAtRestKey = { WorkBuddyCredentialProtection.derivedKey(home: home, preferredProvider: $0) }
     }
 
     /// Reads only the selected provider's established login source, without refreshing or writing credentials.
     /// Explicit website or inline credentials remain authoritative; errors must not select another account.
     /// Conflicting Copilot logins and unsupported hosts or encrypted sessions fail before any quota request.
-    func load(for provider: AIProvider, at now: Date, qoderRegion: AIAccountBalanceQoderRegion = .global) throws -> AIAccountBalanceCredential? {
+    func load(for provider: AIProvider, at now: Date, qoderRegion: AIAccountBalanceQoderRegion = .global,
+              allowCursorKeychainPrompt: Bool = false) throws -> AIAccountBalanceCredential? {
         switch provider {
         case .copilot:
             if let token = envToken(["COPILOT_API_TOKEN", "GITHUB_COPILOT_TOKEN"]) {
@@ -173,7 +176,7 @@ struct AIAccountBalanceCredentials: Sendable {
             try attachKimiHeaders(&credential, base: base)
             return credential
         case .cursor, .grokBot:
-            guard let cookie = try cursorCookie(now) else { return nil }
+            guard let cookie = try cursorCookie(now, allowCursorKeychainPrompt) else { return nil }
             return try Self.credential(token: cookie,
                                        accountID: cookie.components(separatedBy: "%3A%3A")[0].replacingOccurrences(of: "WorkosCursorSessionToken=", with: ""))
         case .workbuddy, .workbuddyAI:
@@ -185,9 +188,17 @@ struct AIAccountBalanceCredentials: Sendable {
             guard let auth = root["auth"] as? [String: Any], let account = root["account"] as? [String: Any] else {
                 throw AIAccountBalanceError.invalidCredentials
             }
-            if auth["accessToken"] is [String: Any] { throw AIAccountBalanceError.credentialsUnavailable }
-            guard let token = auth["accessToken"] as? String, let uid = account["uid"] as? String else {
+            guard let storedToken = auth["accessToken"], let uid = account["uid"] as? String else {
                 throw AIAccountBalanceError.invalidCredentials
+            }
+            let token: String
+            if let plainToken = storedToken as? String {
+                token = plainToken
+            } else if WorkBuddyCredentialProtection.isEncryptedField(storedToken),
+                      let key = workBuddyAtRestKey(provider) {
+                token = try WorkBuddyCredentialProtection.decryptField(storedToken, key: key)
+            } else {
+                throw AIAccountBalanceError.credentialsUnavailable
             }
             if let rawExpiry = auth["expiresAt"], !(rawExpiry is NSNull) {
                 guard let expiration = Self.expirationSeconds(rawExpiry), expiration > now.timeIntervalSince1970 + 30 else {
@@ -256,6 +267,55 @@ struct AIAccountBalanceCredentials: Sendable {
             return try Self.credential(token: token, accountID: userID)
         default: return nil
         }
+    }
+
+    /// Identifies a saved login when the provider's token is encrypted or its Keychain ACL blocks Zisla.
+    /// This reports authentication state only. It never claims that a quota request can use the credential.
+    func hasSignedInSession(for provider: AIProvider, at now: Date) throws -> Bool {
+        switch provider {
+        case .workbuddy, .workbuddyAI:
+            let filename = provider == .workbuddyAI ? "workbuddy-desktop-ai.info" : "workbuddy-desktop.info"
+            let path = home.appendingPathComponent("Library/Application Support/CodeBuddyExtension/Data/Public/auth/" + filename)
+            if try fileRead(URL(fileURLWithPath: path.path + ".logged-out")) != nil { return false }
+            guard let root = try json(path),
+                  let auth = root["auth"] as? [String: Any],
+                  let account = root["account"] as? [String: Any],
+                  let uid = (account["uid"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !uid.isEmpty,
+                  let accessToken = auth["accessToken"], Self.hasStoredCredential(accessToken) else { return false }
+            let domain = auth["domain"] as? String ?? ""
+            let isInternational = domain == "workbuddy.ai" || domain.hasSuffix(".workbuddy.ai") || domain.hasSuffix("codebuddy.ai")
+            guard domain.isEmpty || (provider == .workbuddyAI
+                ? domain == "www.workbuddy.ai" || domain == "workbuddy.ai"
+                : !isInternational) else { return false }
+            let accessExpiry = Self.expirationSeconds(auth["expiresAt"])
+            let refreshExpiry = Self.expirationSeconds(auth["refreshExpiresAt"])
+            let accessExpired = accessExpiry.map { $0 <= now.timeIntervalSince1970 + 30 } ?? false
+            let refreshExpired = refreshExpiry.map { $0 <= now.timeIntervalSince1970 + 30 } ?? false
+            return !(accessExpired && (refreshExpiry == nil || refreshExpired))
+        case .cursor, .grokBot:
+            let database = CursorSessionActivityDetector.defaultUserDirectory(home: home)
+                .appendingPathComponent("globalStorage/state.vscdb")
+            let rows = DesktopAIStorage.rows(at: database, sql: """
+            SELECT key, value FROM ItemTable
+            WHERE key IN ('cursorAuth/accessToken', 'cursorAuth/refreshToken', 'cursorAuth/cachedEmail')
+            """)
+            let values = Dictionary(uniqueKeysWithValues: rows.compactMap { row -> (String, String)? in
+                guard let key = row["key"] as? String, let value = row["value"] as? String else { return nil }
+                return (key, value)
+            })
+            guard let access = values["cursorAuth/accessToken"],
+                  let email = values["cursorAuth/cachedEmail"], !email.isEmpty else { return false }
+            if access.hasPrefix("cursor-safe-storage:v1:") { return true }
+            return (try? AISubscriptionCredentials.cursorCookie(token: access, now: now)) != nil
+        default:
+            return false
+        }
+    }
+
+    private static func hasStoredCredential(_ value: Any) -> Bool {
+        if let token = value as? String { return !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return WorkBuddyCredentialProtection.isEncryptedField(value)
     }
 
     private func geminiOAuthDocument() throws -> [String: Any]? {
