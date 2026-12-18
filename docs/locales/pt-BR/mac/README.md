@@ -18,6 +18,8 @@ Ao abrir os ajustes, uma barra de rolagem fina aparece se o conteúdo da barra l
 
 ### 12 módulos da ilha
 
+O alerta de uso do microfone permanece visível quando a entrada padrão está silenciada e outro app usa o microfone.
+
 Na mesma linha do Qoder, marque “Internacional” e “China” separadamente. O título, o campo de entrada e as ações de cada credencial de site ficam na mesma linha. Durante a rolagem, as linhas expandidas diminuem um pouco na borda superior e aumentam na inferior. “Reduzir Movimento” desativa esse efeito.
 
 | Módulo | Recursos implementados |

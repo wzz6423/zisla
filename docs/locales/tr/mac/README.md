@@ -18,6 +18,8 @@ Ayarlar açıldığında, kenar çubuğunun içeriği görünür alanı aşıyor
 
 ### Adanın 12 modülü
 
+Varsayılan giriş susturulmuşken başka bir uygulama mikrofonu kullanıyorsa kullanım uyarısı görünmeye devam eder.
+
 Aynı Qoder satırında “Uluslararası” ve “Çin” seçeneklerini ayrı ayrı işaretleyebilirsiniz. Her web sitesinin kimlik bilgileri için başlık, giriş alanı ve düğmeler tek satırda kalır. Kaydırırken genişletilen satırlar üst kenarda biraz küçülür ve alt kenarda biraz büyür. “Hareketi Azalt” bu efekti kapatır.
 
 | Modül | Uygulanan işlevler |

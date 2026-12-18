@@ -18,6 +18,8 @@ Khi mở Cài đặt, một thanh cuộn mảnh xuất hiện nếu nội dung t
 
 ### 12 mô-đun đảo
 
+Thông báo sử dụng micrô vẫn hiển thị khi đầu vào mặc định bị tắt tiếng và ứng dụng khác đang dùng micrô.
+
 Bạn có thể chọn riêng “Quốc tế” và “Trung Quốc” trên cùng một hàng của Qoder. Tiêu đề, ô nhập và các nút thao tác cho thông tin đăng nhập của từng trang web nằm trên một hàng. Khi cuộn, các hàng đã mở rộng thu nhỏ một chút ở cạnh trên và phóng to một chút ở cạnh dưới. Bật “Giảm chuyển động” để tắt hiệu ứng này.
 
 | Mô-đun | Khả năng triển khai |

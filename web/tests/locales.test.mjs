@@ -883,10 +883,30 @@ test('system audio and video guide and mixer overview are translated and rendere
   assert.equal(siteLocales.length, 17);
   assert.match(english.help.guides['system-av'].output, /meter fills the available row width.*microphone icon/);
   assert.match(english.help.guides['system-av'].steps[2], /Temporary tip.*lower-priority.*target display.*restores/s);
+  const microphoneUseWhileMuted = new Map([
+    ['zh-Hans', '即使默认输入已静音，只要其他应用仍在使用麦克风，占用提醒仍会显示。'],
+    ['zh-Hant', '即使預設輸入已靜音，只要其他 App 仍在使用麥克風，占用提醒仍會顯示。'],
+    ['en', 'The microphone-use alert remains visible while the default input is muted if another app uses it.'],
+    ['ja', '既定の入力がミュートされていても、別のアプリがマイクを使用中なら通知は表示されます。'],
+    ['ko', '기본 입력이 음소거되어 있어도 다른 앱이 마이크를 사용 중이면 알림이 계속 표시됩니다.'],
+    ['fr', 'L’alerte d’utilisation du micro reste visible lorsque l’entrée par défaut est coupée et qu’une autre app utilise le micro.'],
+    ['de', 'Der Hinweis zur Mikrofonnutzung bleibt sichtbar, wenn der Standardeingang stummgeschaltet ist und eine andere App das Mikrofon verwendet.'],
+    ['es', 'El aviso de uso del micrófono sigue visible cuando la entrada predeterminada está silenciada y otra app usa el micrófono.'],
+    ['pt-BR', 'O alerta de uso do microfone permanece visível quando a entrada padrão está silenciada e outro app usa o microfone.'],
+    ['it', 'L’avviso di utilizzo del microfono resta visibile quando l’ingresso predefinito è disattivato e un’altra app usa il microfono.'],
+    ['nl', 'De melding over microfoongebruik blijft zichtbaar wanneer de standaardinvoer is gedempt en een andere app de microfoon gebruikt.'],
+    ['ru', 'Уведомление об использовании микрофона остаётся видимым, если стандартный вход отключён, а другое приложение использует микрофон.'],
+    ['ar', 'يظل تنبيه استخدام الميكروفون ظاهرًا عند كتم الإدخال الافتراضي إذا كان تطبيق آخر يستخدم الميكروفون.'],
+    ['th', 'การแจ้งเตือนการใช้ไมโครโฟนยังแสดงอยู่เมื่อปิดเสียงอินพุตเริ่มต้นและมีแอปอื่นกำลังใช้ไมโครโฟน'],
+    ['id', 'Peringatan penggunaan mikrofon tetap terlihat saat input default dibisukan dan aplikasi lain menggunakan mikrofon.'],
+    ['vi', 'Thông báo sử dụng micrô vẫn hiển thị khi đầu vào mặc định bị tắt tiếng và ứng dụng khác đang dùng micrô.'],
+    ['tr', 'Varsayılan giriş susturulmuşken başka bir uygulama mikrofonu kullanıyorsa kullanım uyarısı görünmeye devam eder.'],
+  ]);
   const englishGuide = new Map(strings(english.help.guides['system-av'], 'system-av'));
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.help?.guides?.['system-av'];
     const rendered = site.getSiteContent(locale).help.guides['system-av'];
+    const mutedMicrophoneNotice = microphoneUseWhileMuted.get(locale);
     assert.equal(authored?.steps?.length, 3, `${locale} documents controls, DDC/CI and the HUD`);
     const nativeStrings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
     const titles = ['设置', '功能', '系统音视频设置', '应用音量混音器', '显示样式'].map(key =>
@@ -903,10 +923,13 @@ test('system audio and video guide and mixer overview are translated and rendere
     assert.ok(markdown.includes(authored.entry));
     assert.ok(markdown.includes(authored.steps[0]));
     assert.ok(markdown.includes(authored.output), `${locale} documents the microphone meter and mute action`);
+    assert.ok(markdown.includes(mutedMicrophoneNotice), `${locale} documents use alerts while muted`);
     const architecture = locale === 'en' ? 'mac/Docs/architecture.md'
       : locale === 'zh-Hans' ? 'mac/Docs/architecture.zh-CN.md' : `docs/locales/${locale}/mac/Docs/architecture.md`;
-    assert.ok(readFileSync(new URL(`../../${architecture}`, import.meta.url), 'utf8').includes(authored.output),
+    const architectureText = readFileSync(new URL(`../../${architecture}`, import.meta.url), 'utf8');
+    assert.ok(architectureText.includes(authored.output),
       `${locale} keeps the architecture guide in sync`);
+    assert.ok(architectureText.includes(mutedMicrophoneNotice), `${locale} documents use alerts while muted`);
     assert.match(authored.steps[1], /DDC\/CI/);
     assert.match(authored.shortcuts, /Control–Option–Command–X/);
     assert.ok(!authored.shortcuts.includes('Control–Option–Command–M'));
@@ -932,6 +955,8 @@ test('system audio and video guide and mixer overview are translated and rendere
     }
     const caption = authoredCatalogs.get(locale)?.showcase?.modules?.volumeMixer?.caption;
     assert.ok(caption?.includes(authored.summary), `${locale} introduces the system controls on the homepage`);
+    assert.ok(authored.summary.includes(microphoneUseWhileMuted.get(locale)), `${locale} documents microphone use while muted`);
+    assert.ok(caption.includes(microphoneUseWhileMuted.get(locale)), `${locale} localizes the microphone notice on the homepage`);
     assert.ok(renderInMemory(locale).html.includes(escapedText(caption)));
   }
 });

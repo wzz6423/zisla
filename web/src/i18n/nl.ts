@@ -130,7 +130,7 @@ export const nl = createCatalog({
       },
       volumeMixer: {
         name: 'Volumemixer per app',
-        caption: 'Pas het volume en dempen apart aan voor apps die geluid afspelen. Vereist macOS 14.4 of nieuwer en toestemming voor opname van systeemaudio. Volume-instellingen worden per applicatie onthouden en verouderde audiobronnen verdwijnen wanneer het afspelen stopt. Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland. Elke app toont het pictogram, de naam, de volumeregelaar en de dempknop op één rij. Externe schermen tonen volume links en helderheid rechts op dezelfde rij.',
+        caption: 'Pas het volume en dempen apart aan voor apps die geluid afspelen. Vereist macOS 14.4 of nieuwer en toestemming voor opname van systeemaudio. Volume-instellingen worden per applicatie onthouden en verouderde audiobronnen verdwijnen wanneer het afspelen stopt. Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland. De melding over microfoongebruik blijft zichtbaar wanneer de standaardinvoer is gedempt en een andere app de microfoon gebruikt. Elke app toont het pictogram, de naam, de volumeregelaar en de dempknop op één rij. Externe schermen tonen volume links en helderheid rechts op dezelfde rij.',
         points: ['Volume per toepassing', 'Apart dempen', 'macOS 14.4+'],
       },
       toolbox: {
@@ -530,7 +530,7 @@ export const nl = createCatalog({
       },
       "system-av": {
         "title": "Systeembediening voor audio en video",
-        "summary": "Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland. Elke app toont het pictogram, de naam, de volumeregelaar en de dempknop op één rij. Externe schermen tonen volume links en helderheid rechts op dezelfde rij.",
+        "summary": "Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland. De melding over microfoongebruik blijft zichtbaar wanneer de standaardinvoer is gedempt en een andere app de microfoon gebruikt. Elke app toont het pictogram, de naam, de volumeregelaar en de dempknop op één rij. Externe schermen tonen volume links en helderheid rechts op dezelfde rij.",
         "entry": "Instellingen → Systeeminstellingen voor audio en video",
         "steps": [
           "De schakelaars staan standaard aan. Gebruik ‘Instellingen → Functies → Appvolumemixer’ om de hele functie in of uit te schakelen. Beheer elke instelling afzonderlijk op deze pagina, inclusief het appvolume.",

@@ -100,6 +100,39 @@ struct SystemAVNoticeTests {
     }
 
     @Test
+    func microphoneUsageRemainsVisibleWhileDefaultInputIsMuted() {
+        let fixture = MicrophoneNoticeFixture()
+        let service = fixture.service()
+        let queue = SideNoticeQueue()
+        defer { service.stop(); queue.removeAll() }
+        var changes = [Bool]()
+        service.onUsageChange = { usage, active in
+            changes.append(active)
+            usage.updateNotice(in: queue, active: active, locale: Locale(identifier: "en"))
+        }
+        service.configure(fixture.settings)
+        #expect(changes == [true])
+        #expect((queue.left + queue.right).contains { $0.id == SystemAVUsage.microphone.id })
+
+        #expect(service.toggleMicrophone())
+        #expect(service.input?.isMuted == true)
+        #expect(changes == [true], "Muting the default input must not clear an active microphone-use alert")
+        #expect((queue.left + queue.right).contains { $0.id == SystemAVUsage.microphone.id })
+
+        fixture.active = false
+        service.refresh()
+        fixture.now += 2
+        service.refresh()
+        #expect(changes == [true, false])
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
+
+        fixture.active = true
+        service.refresh()
+        #expect(changes == [true, false, true], "A new microphone-use session must appear while the input is muted")
+        #expect((queue.left + queue.right).contains { $0.id == SystemAVUsage.microphone.id })
+    }
+
+    @Test
     func briefIdleAndUnknownReadingsDoNotRepeatAnExpiredMicrophoneNotice() {
         let fixture = MicrophoneNoticeFixture()
         let service = fixture.service()

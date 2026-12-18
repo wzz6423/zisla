@@ -529,7 +529,7 @@ struct SystemAVControlsTests {
     }
 
     @Test
-    func mutedMicrophoneDoesNotTriggerOrKeepMicrophoneUsageNotice() {
+    func mutedMicrophoneKeepsTheUsageNoticeUntilTheAppStopsUsingIt() {
         let fake = AVFixture()
         let service = fake.service()
         var changes = [String]()
@@ -542,13 +542,19 @@ struct SystemAVControlsTests {
         fake.microphoneInUse = true
         fake.microphone = SystemAVInputMute(deviceID: 12, isMuted: true, canSetMute: true)
         service.configure(settings)
-        #expect(changes.isEmpty)
+        #expect(changes == ["system-av-microphone-in-use:true"])
 
         fake.microphone = SystemAVInputMute(deviceID: 12, isMuted: false, canSetMute: true)
         service.refresh()
         #expect(changes == ["system-av-microphone-in-use:true"])
 
         #expect(service.toggleMicrophone())
+        #expect(changes == ["system-av-microphone-in-use:true"])
+
+        fake.microphoneInUse = false
+        service.refresh()
+        fake.now += 2
+        service.refresh()
         #expect(changes == ["system-av-microphone-in-use:true", "system-av-microphone-in-use:false"])
     }
 

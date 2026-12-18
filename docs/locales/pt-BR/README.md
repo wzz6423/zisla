@@ -57,6 +57,8 @@ Os cartões de status enviados pelo zislactl aparecem diretamente na aba Início
 
 ### Acessos e fluxos atuais
 
+O alerta de uso do microfone permanece visível quando a entrada padrão está silenciada e outro app usa o microfone.
+
 A ilha tem 12 módulos: Início, Transferência, Área de transferência, Monitoramento de IA, Sons do teclado, Downloads, Agenda, E-mail, Notas, Mixer de volume de aplicações, Utilitários e Sistema. A bateria fica em Sistema; a apresentação na tela bloqueada é separada. Abra ferramentas PDF, de imagem e áudio em Ajustes; o estúdio abre em Ajustes ou na barra de menus. Ajuste o volume de saída e o brilho da tela lado a lado no mixer da ilha ou silencie o microfone padrão. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida. Cada app mostra ícone, nome, controle de volume e botão de silenciar em uma linha. Monitores externos mostram o volume à esquerda e o brilho à direita na mesma linha.
 
 - **Gravação e criação:** Grave tela, janela ou região com áudio do sistema, microfone e câmera opcionais. Edite legendas, zooms e efeitos de retrato e voz em várias faixas, visualize e exporte vídeo, GIF, Live Photo ou áudio. Imagem oferece 9 operações locais; áudio, 27.
