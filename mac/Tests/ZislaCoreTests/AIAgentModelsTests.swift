@@ -6,7 +6,7 @@ struct AIAgentModelsTests {
     @Test
     func skillSyncDestinationsCoverEveryManagedCLI() {
         let dedicatedDestinations = AgentCLIKind.managedCases
-            .filter { $0 != .glm }
+            .filter { $0 != .glm && $0 != .agy }
             .map(\.rawValue)
 
         #expect(Set(AgentSkillSyncDestination.allCases.map(\.rawValue)) == Set(dedicatedDestinations + ["agents"]))

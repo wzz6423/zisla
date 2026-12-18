@@ -42,6 +42,53 @@ struct AIAccountAntigravityProbeTests {
         }
     }
 
+    @Test func officialAgyHubUsesTheDesktopHubDescriptorForItsAuthenticatedRPC() throws {
+        let csrf = "ea1dbb2a-65a8-4766-a155-8e70f032f4ac"
+        let hub = AIAccountAntigravityProbe.DesktopHubDescriptor(pid: 9001, httpPort: 52336, csrfToken: csrf, modifiedAt: 1)
+        let command = "/Applications/Gemini.app/Contents/Helpers/agy --hub --hub-port=52336 --use_host_auth --host_bridge_url=http://127.0.0.1:61938 --read_host_bridge_token_from_stdin --app_data_dir=antigravity"
+        let processes = try AIAccountAntigravityProbe.parseProcessList(
+            "9001 \(command)", desktopHubs: [9001: hub]
+        )
+        try #require(processes.count == 1)
+        #expect(processes[0].kind == .app && processes[0].desktopRPCPort == 52336)
+        #expect(processes[0].csrfToken == csrf)
+        #expect(AIAccountAntigravityProbe.endpointCandidates(for: processes[0], listeningPorts: [52336]) == [
+            .init(scheme: "http", port: 52336, csrfToken: csrf, desktopPID: 9001),
+        ])
+    }
+
+    @Test(arguments: ["", "9001 /fixture/agy --hub --hub-port=55555 --app_data_dir=antigravity",
+                      "9002 /fixture/agy language-server --stdio"])
+    func standaloneAgyUsageKeepsBothQuotaPoolsAndSkipsMissingReset(processes: String) async throws {
+        let probe = AIAccountAntigravityProbe(agyExecutable: URL(fileURLWithPath: "/fixture/agy"), runCommand: { path, args, _ in
+            if path == "/bin/ps" { return (0, processes, "") }
+            if path == "/usr/sbin/lsof" { return (1, "", "") }
+            #expect(path == "/fixture/agy" && args == ["usage", "--json"])
+            return (0, """
+            {"status":"SUCCESS","response":"summary","command":{"data":{"groups":[
+            {"name":"Gemini Models","buckets":[{"id":"gemini-5h","remaining_fraction":0.5,"reset_time":"2032-01-01T00:00:00Z"}]},
+            {"name":"Claude and GPT models","buckets":[{"name":"Weekly limit","remaining_fraction":0.25,"reset_time":"1970-01-01T00:00:00Z"}]}
+            ]}}}
+            """, "")
+        })
+        let snapshot = try #require(try await probe.probe())
+        #expect(snapshot.windows.map(\.name) == ["Gemini", "Claude/GPT"])
+        #expect(snapshot.windows.map(\.remainingPercent) == [50, 25])
+        #expect(snapshot.windows.first?.resetsAt != nil && snapshot.windows.last?.resetsAt == nil)
+    }
+
+    @Test func standaloneAgyNeverStartsLoginOrUsesInvalidOutput() async throws {
+        for (exit, output, failure) in [(1, "not logged in", AIAccountBalanceError.credentialsExpired),
+                                        (1, "command failed", .noQuota), (0, "{}", .invalidResponse)] {
+            let probe = AIAccountAntigravityProbe(agyExecutable: URL(fileURLWithPath: "/fixture/agy"), runCommand: { path, args, _ in
+                if path == "/bin/ps" { return (0, "", "") }
+                #expect(args == ["usage", "--json"])
+                return (Int32(exit), output, "")
+            })
+            await #expect(throws: failure) { try await probe.probe() }
+        }
+    }
+
     @Test func desktopHubDiscoveryValidatesDescriptorsAndRequiresExactLoopbackListener() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-ag-hub-\(UUID())")
         let daemon = root.appendingPathComponent(".gemini/antigravity/daemon", isDirectory: true)

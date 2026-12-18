@@ -58,6 +58,7 @@ struct AIAccountAntigravityProbe: Sendable {
     private static let maximumCommandOutputBytes = 512 * 1_024
 
     let home: URL
+    let agyExecutable: URL?
     var runCommand: @Sendable (String, [String], TimeInterval) async throws -> (status: Int32, stdout: String, stderr: String)
     var readDesktopHubs: @Sendable (URL) -> [Int: DesktopHubDescriptor]
     var rpcCall: @Sendable (EndpointCandidate, String, Data, TimeInterval) async throws -> RPCResponse
@@ -65,6 +66,7 @@ struct AIAccountAntigravityProbe: Sendable {
 
     init(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        agyExecutable: URL? = nil,
         runCommand: (@Sendable (String, [String], TimeInterval) async throws -> (status: Int32, stdout: String, stderr: String))? = nil,
         readDesktopHubs: (@Sendable (URL) -> [Int: DesktopHubDescriptor])? = nil,
         rpcCall: (@Sendable (EndpointCandidate, String, Data, TimeInterval) async throws -> RPCResponse)? = nil,
@@ -73,7 +75,10 @@ struct AIAccountAntigravityProbe: Sendable {
         }
     ) {
         self.home = home
-        let commandRunner = runCommand ?? Self.defaultRunCommand
+        self.agyExecutable = agyExecutable
+        let commandRunner = runCommand ?? { path, arguments, timeout in
+            try await Self.defaultRunCommand(path, arguments, timeout, home: home)
+        }
         self.runCommand = commandRunner
         self.readDesktopHubs = readDesktopHubs ?? { Self.defaultReadDesktopHubs(home: $0) }
         self.sleep = sleep
@@ -97,7 +102,7 @@ struct AIAccountAntigravityProbe: Sendable {
     }
 
     /// Probes running Antigravity or Gemini desktop/CLI/IDE language servers on loopback only.
-    /// Returns nil when no local process is running; throws classified errors when a running server fails.
+    /// A standalone CLI can report the same quota when no desktop endpoint is available.
     func probe() async throws -> AIAccountAntigravitySnapshot? {
         try Task.checkCancellation()
         let ps = try await runCommand("/bin/ps", ["-ax", "-o", "pid=,command="], 5)
@@ -105,8 +110,13 @@ struct AIAccountAntigravityProbe: Sendable {
         let desktopHubs = ps.stdout.contains("--read_host_bridge_token_from_stdin")
             ? readDesktopHubs(home)
             : [:]
-        let processes = try Self.parseProcessList(ps.stdout, desktopHubs: desktopHubs)
-        guard !processes.isEmpty else { return nil }
+        let processes: [ProcessEntry]
+        do {
+            processes = try Self.parseProcessList(ps.stdout, desktopHubs: desktopHubs)
+        } catch AIAccountBalanceError.credentialsUnavailable where agyExecutable != nil {
+            return try await queryAgyUsage()
+        }
+        if processes.isEmpty { return try await queryAgyUsage() }
 
         var lastError: Error = AIAccountBalanceError.noQuota
         for kind in ProcessKind.allCases {
@@ -151,7 +161,24 @@ struct AIAccountAntigravityProbe: Sendable {
                 }
             }
         }
+        if let cli = try await queryAgyUsage() { return cli }
         throw lastError
+    }
+
+    private func queryAgyUsage() async throws -> AIAccountAntigravitySnapshot? {
+        guard let agyExecutable else { return nil }
+        try Task.checkCancellation()
+        let output = try await runCommand(agyExecutable.path, ["usage", "--json"], 20)
+        guard output.status == 0 else {
+            let failure = (output.stderr + output.stdout).lowercased()
+            if failure.contains("not logged in") || failure.contains("not authenticated") || failure.contains("sign in") {
+                throw AIAccountBalanceError.credentialsExpired
+            }
+            throw AIAccountBalanceError.noQuota
+        }
+        let root = try AIAccountBalanceCredentials.object(Data(output.stdout.utf8))
+        let windows = try AIAccountBalanceParser.antigravityQuotaSummary(root)
+        return AIAccountAntigravitySnapshot(windows: windows, accountID: nil, accountName: nil, sourceDetail: .cli)
     }
 
     private func discoverCandidates(for info: ProcessEntry) async -> [EndpointCandidate] {
@@ -423,7 +450,7 @@ struct AIAccountAntigravityProbe: Sendable {
         if isLanguageServerCommand(lower), isAntigravityCommand(lower) {
             return isAntigravityIDECommand(lower) ? .ide : .app
         }
-        if isAntigravityCLICommand(lower) { return .cli }
+        if isAntigravityCLICommand(lower) { return isDesktopHubCommand(lower) ? .app : .cli }
         return nil
     }
 
@@ -489,11 +516,11 @@ struct AIAccountAntigravityProbe: Sendable {
 
     // MARK: - Verified Loopback Transport
 
-    private static func defaultRunCommand(_ path: String, _ arguments: [String], _ timeout: TimeInterval) async throws -> (status: Int32, stdout: String, stderr: String) {
+    private static func defaultRunCommand(_ path: String, _ arguments: [String], _ timeout: TimeInterval, home: URL) async throws -> (status: Int32, stdout: String, stderr: String) {
         let output = try await AIAgentProcessRunner.run(
             executableURL: URL(fileURLWithPath: path),
             arguments: arguments,
-            environment: ["PATH": "/usr/sbin:/usr/bin:/bin"],
+            environment: ["PATH": "/usr/sbin:/usr/bin:/bin", "HOME": home.path],
             workingDirectoryURL: FileManager.default.temporaryDirectory,
             timeout: timeout,
             maximumOutputBytes: maximumCommandOutputBytes,

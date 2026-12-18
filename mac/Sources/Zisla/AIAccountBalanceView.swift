@@ -254,7 +254,6 @@ struct AIAccountBalanceProviderStatus: View {
     var qoderRegion: AIAccountBalanceQoderRegion?
     var antigravityGroup: AIAccountBalanceAntigravityGroup?
     var geminiSource: AIAccountBalanceGeminiSource?
-    var onAuthorizeCursorKeychain: (() -> Void)?
 
     var title: String {
         if let geminiSource { return geminiSource.title }
@@ -268,14 +267,15 @@ struct AIAccountBalanceProviderStatus: View {
             $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
                 && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
         }
-        if credential?.status == .signedIn { return .signedIn }
         let live = monitor.accountBalances.first {
             $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
                 && (antigravityGroup == nil || $0.quotaGroup == antigravityGroup?.rawValue)
                 && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
         }
-        if [.workbuddy, .workbuddyAI, .cursor, .grokBot].contains(provider),
-           credential?.status == .available, let live, live.status != .available { return .signedIn }
+        if let live, [.available, .credentialsExpired, .notSignedIn].contains(live.status) { return live.status }
+        if credential?.status == .signedIn { return .signedIn }
+        if [.workbuddy, .workbuddyAI, .cursor, .grokBot, .coder, .copilot].contains(provider),
+           credential?.status == .available, live != nil { return .signedIn }
         if let live { return live.status }
         if let credential {
             return credential.status == .available ? .signedIn : credential.status
@@ -284,11 +284,20 @@ struct AIAccountBalanceProviderStatus: View {
         return antigravityGroup == .gemini || geminiSource == .app ? .additionalCredentialsRequired : fallback.status
     }
 
-    private var needsCursorKeychainAuthorization: Bool {
-        guard provider == .cursor || provider == .grokBot,
-              monitor.isMonitoringAccountBalance(provider) else { return false }
-        return monitor.accountBalances.contains {
-            $0.providers.contains(provider) && $0.status == .credentialsUnavailable
+    @ViewBuilder var authorizationButton: some View {
+        if [.coder, .cursor, .grokBot, .copilot].contains(provider), monitor.isMonitoringAccountBalance(provider),
+           monitor.accountBalances.contains(where: {
+               $0.providers.contains(provider) && $0.qoderRegion == qoderRegion && $0.status == .credentialsUnavailable
+           }) {
+            Button {
+                monitor.authorizeAccountBalanceKeychainAndRefresh(for: provider, qoderRegion: qoderRegion)
+            } label: {
+                Image(systemName: "key.fill").font(.system(size: 10))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help(AppLocalization.text("请求授权"))
+            .accessibilityLabel(AppLocalization.text("请求授权"))
         }
     }
 
@@ -312,15 +321,7 @@ struct AIAccountBalanceProviderStatus: View {
                     Text(AppLocalization.string(quotaRequestFailure.title, language: language))
                         .font(.system(size: 10)).foregroundStyle(.secondary)
                 }
-                if needsCursorKeychainAuthorization, let onAuthorizeCursorKeychain {
-                    Button(action: onAuthorizeCursorKeychain) {
-                        Image(systemName: "key.fill").font(.system(size: 10))
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .help(AppLocalization.text("请求授权"))
-                    .accessibilityLabel(AppLocalization.text("请求授权"))
-                }
+                if qoderRegion == nil { authorizationButton }
             }
         }
         .frame(maxWidth: qoderRegion == nil ? .infinity : nil, alignment: .leading)

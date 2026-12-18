@@ -21,7 +21,7 @@ struct AIAccountBalanceCredential: Sendable {
 
 enum AIAccountBalanceError: Error, Equatable {
     case credentialsUnavailable, credentialsExpired, invalidCredentials, invalidResponse
-    case httpStatus(Int), unsupportedLogin, noQuota
+    case httpStatus(Int), unsupportedLogin, queryUnsupported, noQuota
 }
 
 // Native read-only adaptation of CodexBar 7447bc77 and token-monitor 5915414 (MIT).
@@ -32,6 +32,7 @@ struct AIAccountBalanceCredentials: Sendable {
     var fileRead: @Sendable (URL) throws -> Data? = Self.readRegularFile
     var cursorCookie: @Sendable (Date, Bool) throws -> String?
     var workBuddyAtRestKey: @Sendable (AIProvider) -> Data?
+    var providerPassword: @Sendable (String, String, Bool) -> String?
     var keychainRead: @Sendable (String, Bool) throws -> AISubscriptionCredentials.KeychainCredential? = {
         try AISubscriptionCredentials.readKeychainCredentialWithoutPrompt(service: $0, internetPassword: $1)
     }
@@ -44,17 +45,33 @@ struct AIAccountBalanceCredentials: Sendable {
         let subscription = AISubscriptionCredentials(home: home, environment: environment)
         cursorCookie = { try subscription.cursorCookie(now: $0, allowPrompt: $1) }
         workBuddyAtRestKey = { WorkBuddyCredentialProtection.derivedKey(home: home, preferredProvider: $0) }
+        providerPassword = { service, account, allowPrompt in
+            let password: Data?
+            if allowPrompt {
+                guard AISubscriptionCredentials.keychainGenericPasswordExistsWithoutPrompt(service: service, account: account) else { return nil }
+                password = AISubscriptionCredentials.readKeychainWithPrompt(service: service, account: account)
+            } else {
+                password = AISubscriptionCredentials.readKeychainWithoutPrompt(service: service, account: account)
+            }
+            return password.flatMap { String(data: $0, encoding: .utf8) }
+        }
     }
 
     /// Reads only the selected provider's established login source, without refreshing or writing credentials.
     /// Explicit website or inline credentials remain authoritative; errors must not select another account.
     /// Conflicting Copilot logins and unsupported hosts or encrypted sessions fail before any quota request.
     func load(for provider: AIProvider, at now: Date, qoderRegion: AIAccountBalanceQoderRegion = .global,
-              allowCursorKeychainPrompt: Bool = false) throws -> AIAccountBalanceCredential? {
+              allowKeychainPrompt: Bool = false) throws -> AIAccountBalanceCredential? {
         switch provider {
         case .copilot:
-            if let token = envToken(["COPILOT_API_TOKEN", "GITHUB_COPILOT_TOKEN"]) {
+            if let token = envToken(["COPILOT_GITHUB_TOKEN", "COPILOT_API_TOKEN", "GITHUB_COPILOT_TOKEN"]) {
                 return try Self.credential(token: token)
+            }
+            if let login = try copilotCLILogin() {
+                guard let token = login.token ?? providerPassword("copilot-cli", login.key, allowKeychainPrompt) else {
+                    throw AIAccountBalanceError.credentialsUnavailable
+                }
+                return try Self.credential(token: token, accountID: login.name)
             }
             let config = environment["XDG_CONFIG_HOME"].flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : nil }
                 ?? home.appendingPathComponent(".config")
@@ -78,10 +95,16 @@ struct AIAccountBalanceCredentials: Sendable {
             guard let hosts = try json(base.appendingPathComponent("hosts.json")),
                   let auth = hosts["github.com"] as? [String: Any], let token = auth["oauth_token"] as? String ?? auth["access_token"] as? String else { return nil }
             return try Self.credential(token: token, accountID: auth["user"] as? String ?? auth["login"] as? String)
-        case .coder, .trae:
-            let website: AIAccountBalanceWebsite = provider == .trae ? .trae : (qoderRegion == .china ? .qoderChina : .qoder)
-            guard let cookie = try websiteCookie(website) else { return nil }
-            var credential = try Self.credential(token: cookie, region: website == .qoderChina || website == .trae ? "cn" : "global")
+        case .coder:
+            if let cookie = try websiteCookie(qoderRegion == .china ? .qoderChina : .qoder) {
+                var credential = try Self.credential(token: cookie, region: qoderRegion == .china ? "cn" : "global")
+                credential.isWebsiteCookie = true
+                return credential
+            }
+            return try qoderLocalCredential(region: qoderRegion, at: now, allowPrompt: allowKeychainPrompt)
+        case .trae:
+            guard let cookie = try websiteCookie(.trae) else { return nil }
+            var credential = try Self.credential(token: cookie, region: "cn")
             credential.isWebsiteCookie = true
             return credential
         case .codex, .gpt:
@@ -120,6 +143,9 @@ struct AIAccountBalanceCredentials: Sendable {
             let claims = try? Self.claims(token, at: now, checkExpiration: false)
             return try Self.credential(token: token, accountID: claims?["sub"] as? String)
         case .gemini:
+            if envToken(["GEMINI_API_KEY"]) != nil || environment["GOOGLE_GENAI_USE_VERTEXAI"]?.lowercased() == "true" {
+                throw AIAccountBalanceError.queryUnsupported
+            }
             guard let root = try geminiOAuthDocument() else { return nil }
             guard let token = root["access_token"] as? String else { throw AIAccountBalanceError.invalidCredentials }
             if let rawExpiry = root["expiry_date"], !(rawExpiry is NSNull) {
@@ -176,7 +202,7 @@ struct AIAccountBalanceCredentials: Sendable {
             try attachKimiHeaders(&credential, base: base)
             return credential
         case .cursor, .grokBot:
-            guard let cookie = try cursorCookie(now, allowCursorKeychainPrompt) else { return nil }
+            guard let cookie = try cursorCookie(now, allowKeychainPrompt) else { return nil }
             return try Self.credential(token: cookie,
                                        accountID: cookie.components(separatedBy: "%3A%3A")[0].replacingOccurrences(of: "WorkosCursorSessionToken=", with: ""))
         case .workbuddy, .workbuddyAI:
@@ -271,8 +297,14 @@ struct AIAccountBalanceCredentials: Sendable {
 
     /// Identifies a saved login when the provider's token is encrypted or its Keychain ACL blocks Zisla.
     /// This reports authentication state only. It never claims that a quota request can use the credential.
-    func hasSignedInSession(for provider: AIProvider, at now: Date) throws -> Bool {
+    func hasSignedInSession(for provider: AIProvider, at now: Date,
+                            qoderRegion: AIAccountBalanceQoderRegion = .global) throws -> Bool {
         switch provider {
+        case .copilot:
+            return try copilotCLILogin() != nil
+        case .coder:
+            guard let data = try fileRead(qoderAuthFile(region: qoderRegion)) else { return false }
+            return Self.isQoderEnvelope(data)
         case .workbuddy, .workbuddyAI:
             let filename = provider == .workbuddyAI ? "workbuddy-desktop-ai.info" : "workbuddy-desktop.info"
             let path = home.appendingPathComponent("Library/Application Support/CodeBuddyExtension/Data/Public/auth/" + filename)
@@ -316,6 +348,66 @@ struct AIAccountBalanceCredentials: Sendable {
     private static func hasStoredCredential(_ value: Any) -> Bool {
         if let token = value as? String { return !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         return WorkBuddyCredentialProtection.isEncryptedField(value)
+    }
+
+    private func copilotCLILogin() throws -> (name: String, key: String, token: String?)? {
+        struct User: Decodable, Equatable {
+            let host: String
+            let login: String
+        }
+        struct State: Decodable {
+            let lastLoggedInUser: User?
+            let loggedInUsers: [User]?
+            let copilotTokens: [String: String]?
+        }
+        let path = directory("COPILOT_HOME", fallback: ".copilot").appendingPathComponent("config.json")
+        guard let data = try fileRead(path) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.allowsJSON5 = true
+        guard let state = try? decoder.decode(State.self, from: data) else { throw AIAccountBalanceError.invalidCredentials }
+        let users = state.loggedInUsers ?? []
+        if users.isEmpty && state.lastLoggedInUser == nil { return nil }
+        guard let user = state.lastLoggedInUser ?? (users.count == 1 ? users.first : nil),
+              state.loggedInUsers?.contains(user) != false else { throw AIAccountBalanceError.credentialsUnavailable }
+        guard ["https://github.com", "https://github.com/", "github.com"].contains(user.host.lowercased()) else {
+            throw AIAccountBalanceError.unsupportedLogin
+        }
+        guard user.login.range(of: #"^[A-Za-z0-9_-]{1,100}\z"#, options: .regularExpression) != nil else {
+            throw AIAccountBalanceError.invalidCredentials
+        }
+        let key = "https://github.com:" + user.login
+        return (user.login, key, state.copilotTokens?[key])
+    }
+
+    private func qoderAuthFile(region: AIAccountBalanceQoderRegion) -> URL {
+        let directory = region == .china ? "com.qodercn.app.stable" : "com.qoder.app.stable"
+        return home.appendingPathComponent("Library/Application Support/\(directory)/auth.v1.dat")
+    }
+
+    private static func isQoderEnvelope(_ data: Data) -> Bool {
+        data.starts(with: "v10".utf8) && data.count > 3 && (data.count - 3).isMultiple(of: 16)
+    }
+
+    private func qoderLocalCredential(region: AIAccountBalanceQoderRegion, at now: Date, allowPrompt: Bool) throws -> AIAccountBalanceCredential? {
+        guard let data = try fileRead(qoderAuthFile(region: region)) else { return nil }
+        let prefix = region == .china ? "Qoder CN App" : "Qoder App"
+        guard Self.isQoderEnvelope(data),
+              let password = providerPassword(prefix + " Safe Storage", prefix + " Key", allowPrompt) else {
+            throw AIAccountBalanceError.credentialsUnavailable
+        }
+        guard let decoded = AISubscriptionCredentials.decryptChromiumData(data, password: password) else {
+            throw AIAccountBalanceError.invalidCredentials
+        }
+        let root = try Self.object(decoded)
+        guard let token = root["token"] as? String else { throw AIAccountBalanceError.invalidCredentials }
+        if let raw = root["expiresAt"] {
+            guard let expiry = Self.expirationSeconds(raw), expiry > now.timeIntervalSince1970 + 30 else {
+                throw AIAccountBalanceError.credentialsExpired
+            }
+        }
+        let user = root["user"] as? [String: Any]
+        return try Self.credential(token: token, accountID: user?["id"] as? String, name: user?["email"] as? String,
+                                   region: region == .china ? "cn" : "global")
     }
 
     private func geminiOAuthDocument() throws -> [String: Any]? {

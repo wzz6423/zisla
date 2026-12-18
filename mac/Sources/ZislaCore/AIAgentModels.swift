@@ -142,7 +142,7 @@ public struct AgentCLIProfile: Codable, Equatable, Sendable {
             ("\(home)/.grok/config.toml", "\(home)/.grok/auth.json")
         case .opencode:
             ("\(home)/.config/opencode/opencode.json", "\(home)/.local/share/opencode/auth.json")
-        case .kimi, .qwen, .qoder, .copilot, .glm, .dsh, .pi:
+        case .agy, .kimi, .qwen, .qoder, .copilot, .glm, .dsh, .pi:
             ("", "")
         }
     }
@@ -627,6 +627,7 @@ public enum AgentCLIKind: String, Codable, CaseIterable, Sendable {
     case gemini
     case grok
     case opencode
+    case agy
     case kimi
     case qwen
     case qoder
@@ -649,6 +650,7 @@ public enum AgentCLIKind: String, Codable, CaseIterable, Sendable {
         case .glm: "GLM Coding"
         case .dsh: "DeepSeek Harness"
         case .pi: "Pi"
+        case .agy: "Antigravity CLI (agy)"
         default: rawValue.capitalized
         }
     }
@@ -672,7 +674,7 @@ public enum AgentCLIKind: String, Codable, CaseIterable, Sendable {
         case .copilot: "@github/copilot"
         case .glm: "@z_ai/coding-helper"
         case .dsh: "@deepseek-ai/dsh"
-        case .grok, .kimi: nil
+        case .agy, .grok, .kimi: nil
         case .pi: "@earendil-works/pi-coding-agent"
         }
     }

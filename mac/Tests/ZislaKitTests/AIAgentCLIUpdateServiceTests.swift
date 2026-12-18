@@ -7,12 +7,13 @@ import Testing
 @Suite(.serialized)
 struct AIAgentCLIUpdateServiceTests {
     @Test
-    func reportsOnlyInstalledNPMCLIsWithNewerSemanticVersions() async {
+    func reportsOnlyInstalledCLIsWithNewerSemanticVersions() async {
         let service = AIAgentCLIUpdateService { kind in
             switch kind {
             case .codex: "1.2.0"
             case .claude: "2.1.181"
             case .gemini: "0.9.0"
+            case .agy: "1.6.0"
             case .grok, .kimi, .opencode, .pi, .qwen, .qoder, .copilot, .glm, .dsh: nil
             }
         }
@@ -21,11 +22,13 @@ struct AIAgentCLIUpdateServiceTests {
             AgentCLIStatus(kind: .codex, executablePath: "/usr/local/bin/codex", version: "1.1.0"),
             AgentCLIStatus(kind: .claude, executablePath: "/usr/local/bin/claude", version: "2.1.181 (Claude Code)"),
             AgentCLIStatus(kind: .gemini),
+            AgentCLIStatus(kind: .agy, executablePath: "/fixture/.local/bin/agy", version: "agy 1.5.22"),
             AgentCLIStatus(kind: .grok, executablePath: "/usr/local/bin/grok", version: "1.0.0"),
         ])
 
         #expect(updates == [
             AIAgentCLIUpdate(kind: .codex, installedVersion: "1.1.0", latestVersion: "1.2.0"),
+            AIAgentCLIUpdate(kind: .agy, installedVersion: "agy 1.5.22", latestVersion: "1.6.0"),
         ])
     }
 

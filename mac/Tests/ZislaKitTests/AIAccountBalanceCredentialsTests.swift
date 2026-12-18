@@ -94,6 +94,67 @@ struct AIAccountBalanceCredentialsTests {
         #expect(throws: AIAccountBalanceError.unsupportedLogin) { try source.load(for: .kimi, at: now) }
     }
 
+    @Test(arguments: [["GEMINI_API_KEY": "fixture"], ["GOOGLE_GENAI_USE_VERTEXAI": "true"]])
+    func geminiAPIBillingCannotReusePersonalOAuth(environment: [String: String]) throws {
+        var source = makeSource()
+        source.environment = environment
+        source.fileRead = { _ in Issue.record("Independent API billing must not read consumer OAuth"); return nil }
+        #expect(throws: AIAccountBalanceError.queryUnsupported) { try source.load(for: .gemini, at: now) }
+    }
+
+    @Test func copilotCLIUsesOnlyTheSelectedGitHubLoginAndNeverPromptsInBackground() throws {
+        var source = makeSource()
+        source.environment = ["COPILOT_HOME": "/fixture/cli"]
+        let state = Data("""
+        // Copilot CLI state uses JSON with comments.
+        {"lastLoggedInUser":{"host":"https://github.com","login":"selected"},
+         "loggedInUsers":[{"host":"https://github.com","login":"other"},{"host":"https://github.com","login":"selected"}]}
+        """.utf8)
+        source.fileRead = { $0.path == "/fixture/cli/config.json" ? state : nil }
+        source.providerPassword = { service, account, allowPrompt in
+            #expect(service == "copilot-cli" && account == "https://github.com:selected")
+            return allowPrompt ? "fixture-cli" : nil
+        }
+        #expect(throws: AIAccountBalanceError.credentialsUnavailable) { try source.load(for: .copilot, at: now) }
+        #expect(try source.hasSignedInSession(for: .copilot, at: now))
+        let cli = try #require(try source.load(for: .copilot, at: now, allowKeychainPrompt: true))
+        #expect(cli.accountID == "selected" && cli.token == "fixture-cli")
+        source.providerPassword = { _, _, _ in Issue.record("Explicit credentials must not prompt"); return nil }
+        source.fileRead = { _ in
+            Data(#"{"loggedInUsers":[{"host":"https://github.com","login":"one"}],"copilotTokens":{"https://github.com:one":"fixture-file"}}"#.utf8)
+        }
+        #expect(try source.load(for: .copilot, at: now)?.token == "fixture-file")
+        source.environment = ["COPILOT_GITHUB_TOKEN": "fixture-env"]
+        #expect(try source.load(for: .copilot, at: now)?.token == "fixture-env")
+    }
+
+    @Test(arguments: [
+        #"{"lastLoggedInUser":{"host":"https://github.com.example.org","login":"other"}}"#,
+        #"{"loggedInUsers":[{"host":"https://github.com","login":"a"},{"host":"https://github.com","login":"b"}]}"#,
+        #"{"lastLoggedInUser":{"host":"https://github.com","login":"a:b"}}"#,
+        #"{"lastLoggedInUser":{"host":"https://github.com","login":"old"},"loggedInUsers":[]}"#,
+        "{",
+    ])
+    func copilotCLIRejectsUntrustedAmbiguousOrStaleAccounts(config: String) throws {
+        var source = makeSource()
+        source.fileRead = { $0.lastPathComponent == "config.json" ? Data(config.utf8) : nil }
+        source.providerPassword = { _, _, _ in Issue.record("Unexpected Keychain read"); return nil }
+        #expect(throws: AIAccountBalanceError.self) { try source.load(for: .copilot, at: now) }
+        #expect((try? source.hasSignedInSession(for: .copilot, at: now)) != true)
+    }
+
+    @Test func copilotCLISignedOutAllowsLegacyLogin() throws {
+        var source = makeSource()
+        source.fileRead = {
+            switch $0.lastPathComponent {
+            case "config.json": Data(#"{"loggedInUsers":[]}"#.utf8)
+            case "hosts.json": Data(#"{"github.com":{"oauth_token":"fixture-old"}}"#.utf8)
+            default: nil
+            }
+        }
+        #expect(try source.load(for: .copilot, at: now)?.token == "fixture-old")
+    }
+
     /// Multiple official app entries may share one login but must not silently select between different accounts.
     @Test func copilotOfficialAppSourceHasStablePrecedenceAndConflictingLoginsFail() throws {
         let apps = try JSONSerialization.data(withJSONObject: [
@@ -104,6 +165,7 @@ struct AIAccountBalanceCredentialsTests {
         var source = makeSource()
         source.environment = ["XDG_CONFIG_HOME": "/fixture/xdg"]
         source.fileRead = { url in
+            if url.path == "/fixture/.copilot/config.json" { return nil }
             #expect(url.path == "/fixture/xdg/github-copilot/apps.json")
             return apps
         }
@@ -117,6 +179,33 @@ struct AIAccountBalanceCredentialsTests {
         let legacy = Data(#"{"github.com":{"oauth_token":"fixture-legacy","user":"legacy-user"},"enterprise.example":{"oauth_token":"must-not-use"}}"#.utf8)
         source.fileRead = { $0.lastPathComponent == "hosts.json" ? legacy : nil }
         #expect(try source.load(for: .copilot, at: now)?.accountID == "legacy-user")
+    }
+
+    @Test(arguments: AIAccountBalanceQoderRegion.allCases)
+    func qoderLocalSessionUsesOnlyTheRequestedRegionalKey(region: AIAccountBalanceQoderRegion) throws {
+        let encrypted = try #require(Data(base64Encoded: "djEwTwNdffEl3OgsyjvuChRcmmGUl1neDrOzOXkoA/Ed0Y9dw6DGhETo1J3JjAV1OU9p8Knj9kbW2XiLvurKCNJ6k/XV+bp0cYzV/d0ROALtNDXiEW3n3AJQbDgDmXyVPBJHTc7Mhf3YKAiiFbaF/+PLdQ=="))
+        var source = makeSource()
+        source.fileRead = { path in
+            let bundle = region == .china ? "com.qodercn.app.stable" : "com.qoder.app.stable"
+            #expect(path.path == "/fixture/Library/Application Support/\(bundle)/auth.v1.dat")
+            return encrypted
+        }
+        source.providerPassword = { service, account, prompted in
+            let prefix = region == .china ? "Qoder CN App" : "Qoder App"
+            #expect(service == prefix + " Safe Storage" && account == prefix + " Key")
+            return prompted ? "fixture-password" : nil
+        }
+        #expect(throws: AIAccountBalanceError.credentialsUnavailable) { try source.load(for: .coder, at: now, qoderRegion: region) }
+        #expect(try source.hasSignedInSession(for: .coder, at: now, qoderRegion: region))
+        let credential = try #require(try source.load(for: .coder, at: now, qoderRegion: region, allowKeychainPrompt: true))
+        #expect(credential.token == "fixture-qoder" && credential.accountID == "fixture-user")
+        #expect(credential.region == (region == .china ? "cn" : "global") && !credential.isWebsiteCookie)
+        #expect(throws: AIAccountBalanceError.credentialsExpired) {
+            try source.load(for: .coder, at: Date(timeIntervalSince1970: 2_000_000_000), qoderRegion: region, allowKeychainPrompt: true)
+        }
+        source.fileRead = { _ in encrypted.dropLast() }
+        #expect(try !source.hasSignedInSession(for: .coder, at: now, qoderRegion: region))
+        #expect(throws: AIAccountBalanceError.credentialsUnavailable) { try source.load(for: .coder, at: now, qoderRegion: region) }
     }
 
     /// A website or region decision is authoritative, including failure, so native fallback cannot select another account.
@@ -474,6 +563,7 @@ struct AIAccountBalanceCredentialsTests {
         var source = AIAccountBalanceCredentials(home: URL(fileURLWithPath: "/fixture"), environment: [:])
         source.fileRead = { _ in nil }
         source.cursorCookie = { _, _ in nil }
+        source.providerPassword = { _, _, _ in nil }
         source.workBuddyAtRestKey = { _ in nil }
         source.keychainRead = { _, _ in nil }
         source.websiteCookie = { _ in nil }

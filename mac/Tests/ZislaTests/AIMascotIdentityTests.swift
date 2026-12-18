@@ -34,6 +34,7 @@ struct AIMascotIdentityTests {
         case .claude: .claude
         case .codex: .codex
         case .gemini: .gemini
+        case .agy: .antigravity
         case .grok: .grok
         case .opencode: .opencode
         case .kimi: .kimi

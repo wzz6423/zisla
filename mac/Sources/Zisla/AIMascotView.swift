@@ -170,7 +170,7 @@ enum AIMascotIdentity: String, CaseIterable, Identifiable {
             self = .claude
         } else if id.contains("codex") {
             self = .codex
-        } else if id.contains("antigravity") {
+        } else if id.contains("antigravity") || id.hasPrefix("update-available-cli-agy-") {
             self = .antigravity
         } else if id.contains("gemini") {
             self = .gemini

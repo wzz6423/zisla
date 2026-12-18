@@ -241,6 +241,8 @@ public enum VoiceLexicon: String, Codable, CaseIterable, Identifiable, Sendable,
             ["Codex", "OpenAI Codex", "Codex CLI", "Codex App", "Codex Web"]
         case .gemini:
             ["Gemini CLI", "Gemini Code Assist", "GEMINI.md", "Gemini"]
+        case .agy:
+            ["Antigravity CLI", "agy"]
         case .grok:
             ["Grok CLI", "Grok"]
         case .opencode:

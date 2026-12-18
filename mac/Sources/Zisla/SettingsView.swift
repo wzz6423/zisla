@@ -1945,9 +1945,7 @@ struct SettingsView: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             } else {
                                 AIAccountBalanceProviderStatus(monitor: model.aiMonitor, provider: provider,
-                                                               language: model.languageStore.language,
-                                                               onAuthorizeCursorKeychain: provider == .cursor || provider == .grokBot
-                                                                   ? { aiMonitor.authorizeCursorQuotaKeychainAndRefresh() } : nil)
+                                                               language: model.languageStore.language)
                             }
                             if AIAccountBalanceCatalog.supportsBalanceSelection(provider) {
                                 Toggle(AppLocalization.text("监控额度"), isOn: Self.balanceProviderBinding(provider, monitored: true, settings: $settingsStore.settings))
@@ -4059,14 +4057,19 @@ struct SettingsView: View {
     static func qoderRegionRow(settings: Binding<FeatureSettings>, monitor: AIStateMonitor, language: AppLanguage) -> some View {
         HStack(spacing: 16) {
             ForEach(AIAccountBalanceQoderRegion.allCases, id: \.self) { region in
-                Toggle(isOn: qoderRegionBinding(region, settings: settings)) {
-                    if settings.wrappedValue.aiAccountBalanceQoderRegions.contains(region) {
-                        AIAccountBalanceProviderStatus(monitor: monitor, provider: .coder, language: language, qoderRegion: region)
-                    } else {
-                        AppLocalizedText(region.title)
+                let selected = settings.wrappedValue.aiAccountBalanceQoderRegions.contains(region)
+                let status = AIAccountBalanceProviderStatus(monitor: monitor, provider: .coder, language: language, qoderRegion: region)
+                HStack(spacing: 5) {
+                    Toggle(isOn: qoderRegionBinding(region, settings: settings)) {
+                        if selected {
+                            status
+                        } else {
+                            AppLocalizedText(region.title)
+                        }
                     }
+                    .toggleStyle(GlassCheckboxStyle())
+                    if selected { status.authorizationButton }
                 }
-                .toggleStyle(GlassCheckboxStyle())
             }
         }
         .fitsSingleLine()

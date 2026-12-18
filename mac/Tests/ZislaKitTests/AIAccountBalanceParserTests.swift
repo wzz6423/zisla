@@ -76,6 +76,25 @@ struct AIAccountBalanceParserTests {
         #expect(throws: AIAccountBalanceError.invalidResponse) { try parse(#"{"spend_control":{"individual_limit":{"limit":100}}}"#, .codex) }
     }
 
+    @Test func qoderLocalUsageDerivesRemainingCreditsFromCounts() throws {
+        let team = try parse(#"{"qoderUsage":{"userQuota":{"used":0,"total":0},"orgResourcePackage":{"used":15,"total":60}}}"#, .coder)
+        #expect(team.map(\.id) == ["team_credits"])
+        #expect(team.first?.remainingPercent == 75)
+        #expect(throws: AIAccountBalanceError.noQuota) {
+            try parse(#"{"qoderUsage":{"userQuota":{"used":0,"total":0}}}"#, .coder)
+        }
+        let usage = try parse(#"{"result":{"qoderUsage":{"userQuota":{"used":10,"total":100,"percentage":0.1},"addOnQuota":{"used":20,"total":50},"orgResourcePackage":{"cap":100,"used":92}}}}"#, .coder)
+        #expect(usage.map(\.remainingPercent) == [80, 8])
+        #expect(usage.map(\.remaining) == [120, 8])
+        #expect(usage.map(\.severity) == [.normal, .critical])
+        let single = try parse(#"{"data":{"user_quota":{"used_value":28,"limit_value":40,"expires_at":2000000000000}}}"#, .coder)
+        #expect(single.first?.remainingPercent == 30)
+        #expect(single.first?.resetsAt == Date(timeIntervalSince1970: 2_000_000_000))
+        #expect(throws: AIAccountBalanceError.invalidResponse) {
+            try parse(#"{"qoderUsage":{"userQuota":{"used":false,"total":100}}}"#, .coder)
+        }
+    }
+
     /// Current snapshots outrank legacy counts, while 0/0 placeholders and invalid date-only resets cannot alert.
     @Test func copilotCurrentAndLegacyQuotasRejectPlaceholdersAndKeepResetDate() throws {
         let windows = try parse(#"{"quota_snapshots":{"premium_interactions":{"entitlement":100,"remaining":10,"percent_remaining":10},"chat":{"entitlement":0,"remaining":0}},"monthly_quotas":{"chat":50,"completions":200},"limited_user_quotas":{"chat":25,"completions":100},"quota_reset_date":"2030-08-01"}"#, .copilot)

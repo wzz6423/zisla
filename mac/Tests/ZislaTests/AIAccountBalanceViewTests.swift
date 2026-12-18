@@ -851,12 +851,14 @@ struct AIAccountBalanceViewTests {
         #expect(monitor.accountBalances.isEmpty)
     }
 
-    @Test(arguments: [AIProvider.workbuddy, .workbuddyAI, .cursor, .grokBot])
-    func encryptedAppLoginRemainsVisibleWhenQuotaReadCannotUseItsKey(provider: AIProvider) async {
+    @Test(arguments: [AIProvider.workbuddy, .workbuddyAI, .cursor, .grokBot, .coder, .copilot],
+          [AIAccountBalanceStatus.credentialsUnavailable, .available, .credentialsExpired])
+    func encryptedAppLoginRespectsLiveQuotaStatus(provider: AIProvider, status: AIAccountBalanceStatus) async {
         let detector = ProviderQuotaStatusDetector(
             provider: provider,
-            credential: .init(id: "saved-login", providers: [provider], status: .available),
-            quota: .init(id: "quota", providers: [provider], status: .credentialsUnavailable)
+            credential: .init(id: "saved-login", providers: [provider], status: status == .credentialsUnavailable ? .available : .signedIn),
+            quota: .init(id: "quota", providers: [provider], status: status,
+                         windows: status == .available ? [.init(id: "quota", kind: .all, remainingPercent: 70)] : [])
         )
         let monitor = AIStateMonitor(activityDetectors: [], accountBalanceDetector: detector, availableProviders: [provider])
         defer { monitor.stop() }
@@ -865,7 +867,8 @@ struct AIAccountBalanceViewTests {
         monitor.configureAccountBalanceProviders([provider])
         monitor.start()
         for _ in 0..<200 where monitor.accountBalances.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
-        #expect(row.status == .signedIn)
+        #expect(!monitor.accountBalances.isEmpty)
+        #expect(row.status == (status == .credentialsUnavailable ? .signedIn : status))
     }
 
     @Test func credentialStatusKeepsRegionsAndGeminiSourcesSeparateAndUnlocksAntigravityPools() async {

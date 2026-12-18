@@ -2,24 +2,6 @@ import Foundation
 import os
 import ZislaCore
 
-final class CursorKeychainPromptAllowance: @unchecked Sendable {
-    private let lock = NSLock()
-    private var requested = false
-
-    func request() {
-        lock.lock()
-        requested = true
-        lock.unlock()
-    }
-
-    func consume() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        defer { requested = false }
-        return requested
-    }
-}
-
 public protocol AIAccountBalanceDetecting: Sendable {
     func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance]
     func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>) async throws -> [AIAccountBalance]
@@ -42,7 +24,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
     private let credentials: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?
     private let promptedCredentials: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?
     private let signedInWithoutQuota: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) -> Bool
-    private let cursorKeychainPromptAllowance: CursorKeychainPromptAllowance
+    typealias KeychainAuthorization = (provider: AIProvider, region: AIAccountBalanceQoderRegion?)
     private let session: URLSession
     private let makeSession: @Sendable (URLSessionConfiguration) -> URLSession
     private let openAIProxy = OSAllocatedUnfairLock(initialState: (url: URL?.none, session: URLSession?.none))
@@ -59,14 +41,13 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                             environment: [String: String] = ProcessInfo.processInfo.environment,
                             now: @escaping @Sendable () -> Date = Date.init) {
         let source = AIAccountBalanceCredentials(home: home, environment: environment)
-        let antigravity = AIAccountAntigravityProbe(home: home)
-        let cursorPromptAllowance = CursorKeychainPromptAllowance()
+        let cli = AIAgentCLIService(environment: environment, homeDirectory: home)
         self.init(credentials: { try source.load(for: $0, at: $1, qoderRegion: $2) },
-                  promptedCredentials: { try source.load(for: $0, at: $1, qoderRegion: $2, allowCursorKeychainPrompt: true) },
-                  signedInWithoutQuota: { provider, time, _ in (try? source.hasSignedInSession(for: provider, at: time)) == true },
-                  cursorKeychainPromptAllowance: cursorPromptAllowance,
+                  promptedCredentials: { try source.load(for: $0, at: $1, qoderRegion: $2, allowKeychainPrompt: true) },
+                  signedInWithoutQuota: { provider, time, region in
+                      (try? source.hasSignedInSession(for: provider, at: time, qoderRegion: region)) == true
+                  },
                   now: now, museUsage: {
-                      let cli = AIAgentCLIService(environment: environment, homeDirectory: home)
                       guard let executable = cli.executable(named: "muse") else { return nil }
                       var processEnvironment = environment
                       processEnvironment["MUSE_NO_AUTO_UPDATE"] = "1"
@@ -81,7 +62,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                       }
                       return output.standardOutput
                   }, antigravityProbe: {
-                      try await antigravity.probe()
+                      try await AIAccountAntigravityProbe(home: home, agyExecutable: cli.executableURL(for: .agy)).probe()
                   }, geminiAppCookie: {
                       try AIAccountBalanceCookieStore().cookie(for: .geminiApp)
                   }, debugBalances: {
@@ -97,7 +78,6 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
     init(credentials: @escaping @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?,
          promptedCredentials: (@Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?)? = nil,
          signedInWithoutQuota: @escaping @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) -> Bool = { _, _, _ in false },
-         cursorKeychainPromptAllowance: CursorKeychainPromptAllowance? = nil,
          configuration: URLSessionConfiguration = .ephemeral, now: @escaping @Sendable () -> Date = Date.init,
          museUsage: @escaping @Sendable () async throws -> Data? = { nil },
          antigravityProbe: @escaping @Sendable () async throws -> AIAccountAntigravitySnapshot? = { nil },
@@ -110,7 +90,6 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         self.credentials = credentials
         self.promptedCredentials = promptedCredentials ?? credentials
         self.signedInWithoutQuota = signedInWithoutQuota
-        self.cursorKeychainPromptAllowance = cursorKeychainPromptAllowance ?? CursorKeychainPromptAllowance()
         self.now = now
         self.museUsage = museUsage
         self.antigravityProbe = antigravityProbe
@@ -152,7 +131,10 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             let sources: [AIAccountBalanceGeminiSource?] = provider == .gemini ? [.cli, .app] : [nil]
             for source in sources {
                 var row = AIAccountBalanceCatalog.placeholder(for: group.providers, qoderRegion: group.qoderRegion)
-                row.quotaGroup = source?.rawValue
+                if let source {
+                    row.id += ":" + source.rawValue
+                    row.quotaGroup = source.rawValue
+                }
                 if source == .app { row.status = .additionalCredentialsRequired }
                 guard AIAccountBalanceCatalog.supportsBalanceQuery(provider) else { rows.append(row); continue }
                 do {
@@ -170,16 +152,17 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                     }
                     if ready { row.status = .available }
                 } catch {
-                    row.status = signedInWithoutQuota(provider, now(), group.qoderRegion ?? .global) ? .signedIn : Self.status(error)
+                    row.status = Self.status(error)
+                    if row.status == .credentialsUnavailable,
+                       (error as? AIAccountBalanceError) != .invalidCredentials,
+                       signedInWithoutQuota(provider, now(), group.qoderRegion ?? .global) {
+                        row.status = .signedIn
+                    }
                 }
                 rows.append(row)
             }
         }
         return rows
-    }
-
-    public func requestCursorKeychainPromptOnce() {
-        cursorKeychainPromptAllowance.request()
     }
 
     /// Queries each selected shared account once with at most three groups in flight and stable result ordering.
@@ -190,6 +173,12 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
 
     public func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>,
                                 geminiSources: Set<AIAccountBalanceGeminiSource>) async throws -> [AIAccountBalance] {
+        try await accountBalances(for: providers, qoderRegions: qoderRegions, geminiSources: geminiSources, authorizing: nil)
+    }
+
+    // Keep authorization local to this refresh so a cancelled request cannot prompt during a later poll.
+    func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>,
+                         geminiSources: Set<AIAccountBalanceGeminiSource>, authorizing: KeychainAuthorization?) async throws -> [AIAccountBalance] {
         try Task.checkCancellation()
         if let fixtures = debugBalances() {
             return fixtures
@@ -207,19 +196,25 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         }
         return try await withThrowingTaskGroup(of: (Int, AIAccountBalance).self) { group in
             var next = 0, results: [Int: AIAccountBalance] = [:]
+            let refreshGroup: @Sendable (Int) async throws -> (Int, AIAccountBalance) = { index in
+                let item = groups[index]
+                let prompt = authorizing.map { item.providers.contains($0.provider) && providers.contains($0.provider)
+                    && item.qoderRegion == $0.region
+                } ?? false
+                return (index, try await self.refresh(item.providers, selected: providers, qoderRegion: item.qoderRegion,
+                                                      geminiSource: item.geminiSource, allowPrompt: prompt))
+            }
             for _ in 0..<min(3, groups.count) {
                 let index = next
                 next += 1
-                group.addTask { (index, try await self.refresh(groups[index].providers, selected: providers,
-                                                               qoderRegion: groups[index].qoderRegion, geminiSource: groups[index].geminiSource)) }
+                group.addTask { try await refreshGroup(index) }
             }
             while let (index, balance) = try await group.next() {
                 results[index] = balance
                 if next < groups.count {
                     let index = next
                     next += 1
-                    group.addTask { (index, try await self.refresh(groups[index].providers, selected: providers,
-                                                                   qoderRegion: groups[index].qoderRegion, geminiSource: groups[index].geminiSource)) }
+                    group.addTask { try await refreshGroup(index) }
                 }
             }
             try Task.checkCancellation()
@@ -238,7 +233,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
     /// Publishes a complete validated reading or a sanitized status, never partial windows or raw error text.
     /// A cancelled query must escape the provider failure path instead of appearing as an unavailable balance.
     private func refresh(_ group: [AIProvider], selected: Set<AIProvider>, qoderRegion: AIAccountBalanceQoderRegion?,
-                         geminiSource: AIAccountBalanceGeminiSource?) async throws -> AIAccountBalance {
+                         geminiSource: AIAccountBalanceGeminiSource?, allowPrompt: Bool) async throws -> AIAccountBalance {
         let provider = group[0]
         var row = AIAccountBalanceCatalog.placeholder(for: group.filter { selected.contains($0) }, qoderRegion: qoderRegion)
         if let geminiSource {
@@ -270,8 +265,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                 row.accountName = snapshot.accountName
                 row.windows = snapshot.windows
             } else {
-                let credentialLoader = provider == .cursor && cursorKeychainPromptAllowance.consume()
-                    ? promptedCredentials : credentials
+                let credentialLoader = allowPrompt ? promptedCredentials : credentials
                 if let credential = try credentialLoader(provider, time, qoderRegion ?? .global) {
                     let account: AIProvider = provider == .delta ? .zed : provider
                     row.id = account.rawValue + (geminiSource.map { ":" + $0.rawValue } ?? "") + ":" + credential.identity(provider: account)
@@ -329,6 +323,12 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                                                "Editor-Plugin-Version": "copilot-chat/0.26.7",
                                                "Copilot-Integration-Id": "vscode-chat"])
         case .coder:
+            if !credential.isWebsiteCookie {
+                let base = credential.region == "cn" ? "https://openapi.qoder.com.cn" : "https://openapi.qoder.sh"
+                data = try await request(base + "/sash/api/v2/me/usage", credential: credential,
+                                         headers: ["User-Agent": "Qoder", "Cosy-ClientType": "10"])
+                return try AIAccountBalanceParser.parse(data, provider: provider, now: now)
+            }
             let base = credential.region == "cn" ? "https://qoder.com.cn" : "https://qoder.com"
             let headers = ["Accept": "application/json, text/plain, */*",
                            "Accept-Language": "en-US,en;q=0.9",
@@ -592,6 +592,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         case AIAccountBalanceError.invalidCredentials, AIAccountBalanceError.credentialsUnavailable,
              is AISubscriptionCredentials.KeychainReadError, is AISubscriptionUsageError: .credentialsUnavailable
         case AIAccountBalanceError.unsupportedLogin: .additionalCredentialsRequired
+        case AIAccountBalanceError.queryUnsupported: .queryUnsupported
         case AIAccountBalanceError.httpStatus(429): .rateLimited
         case AIAccountBalanceError.invalidResponse: .invalidResponse
         default: .unavailable

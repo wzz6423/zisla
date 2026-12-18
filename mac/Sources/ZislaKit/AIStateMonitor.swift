@@ -364,7 +364,7 @@ public final class AIStateMonitor: ObservableObject {
             .codex: ["codex"], .claude: ["claude"], .gemini: ["gemini"], .grok: ["grok"],
             .copilot: ["copilot"], .kimi: ["kimi"], .qwen: ["qwen"], .coder: ["qodercli"],
             .zcode: ["zcode"], .zed: ["zed"], .opencode: ["opencode"], .harness: ["harnext", "dsh"],
-            .pi: ["pi"], .muse: ["muse"], .antigravity: ["antigravity"],
+            .pi: ["pi"], .muse: ["muse"], .antigravity: ["antigravity", "agy"],
         ]
         let directories = AIAgentCLIService.executableSearchDirectories(environment: environment, homeDirectory: home)
         var providers = Set(commands.compactMap { provider, names in
@@ -378,8 +378,9 @@ public final class AIStateMonitor: ObservableObject {
         }
         let applications: [AIProvider: [String]] = [
             .codex: ["Codex"], .claude: ["Claude"], .gemini: ["Gemini"], .gpt: ["ChatGPT"],
-            .antigravity: ["Antigravity"], .cursor: ["Grok Build", "Cursor"], .zed: ["Zed"], .zcode: ["ZCode"],
-            .delta: ["Delta"], .orca: ["Orca"], .coder: ["Qoder", "QoderWork", "QoderWork CN"], .pi: ["Rakazo"],
+            .antigravity: ["Antigravity", "Gemini", "Antigravity IDE"], .cursor: ["Grok Build", "Cursor"],
+            .grokBot: ["Grok Bot"], .zed: ["Zed"], .zcode: ["ZCode"],
+            .delta: ["Delta"], .orca: ["Orca"], .coder: ["Qoder", "Qoder CN", "QoderWork", "QoderWork CN"], .pi: ["Rakazo"],
             .trae: ["TRAE", "TRAE SOLO CN"], .workbuddy: ["WorkBuddy"], .workbuddyAI: ["WorkBuddy AI"],
         ]
         for (provider, names) in applications where names.contains(where: { name in
@@ -736,12 +737,13 @@ public final class AIStateMonitor: ObservableObject {
         refreshAccountBalancesAfterCredentialChange()
     }
 
-    /// Requests Keychain access only after the user chooses the Grok Build authorization control.
-    public func authorizeCursorQuotaKeychainAndRefresh() {
-        guard !accountBalanceProviders.isDisjoint(with: [.cursor, .grokBot]),
-              let service = accountBalanceDetector as? AIAccountBalanceService else { return }
-        service.requestCursorKeychainPromptOnce()
-        refreshAccountBalancesAfterCredentialChange()
+    /// Requests Keychain access only after the user chooses a provider's authorization control.
+    public func authorizeAccountBalanceKeychainAndRefresh(for provider: AIProvider,
+                                                          qoderRegion: AIAccountBalanceQoderRegion? = nil) {
+        guard accountBalanceProviders.contains(provider) else { return }
+        cancelAccountBalanceRefresh()
+        lastAccountBalanceRefreshAt = .distantPast
+        scheduleAccountBalanceRefresh(authorizing: (provider, qoderRegion))
     }
 
     public func isMonitoringAccountBalance(_ provider: AIProvider) -> Bool {
@@ -811,7 +813,7 @@ public final class AIStateMonitor: ObservableObject {
 
     /// Queries only while running, awake, selected, and past the throttle, with one quota task in flight.
     /// Cancellation reaches detached work; only the captured configuration generation may publish ephemeral balances.
-    private func scheduleAccountBalanceRefresh() {
+    private func scheduleAccountBalanceRefresh(authorizing: AIAccountBalanceService.KeychainAuthorization? = nil) {
         var providers = accountBalanceProviders.intersection(availableProviders)
         if accountBalanceQoderRegions.isEmpty { providers.remove(.coder) }
         if accountBalanceAntigravityGroups.isEmpty { providers.remove(.antigravity) }
@@ -828,7 +830,11 @@ public final class AIStateMonitor: ObservableObject {
         accountBalanceTask = Task { [weak self] in
             guard !Task.isCancelled else { return }
             let work = Task.detached(priority: .utility) { [providers] in
-                try await detector.accountBalances(for: providers, qoderRegions: qoderRegions, geminiSources: geminiSources)
+                if let authorizing, let service = detector as? AIAccountBalanceService {
+                    return try await service.accountBalances(for: providers, qoderRegions: qoderRegions, geminiSources: geminiSources,
+                                                             authorizing: authorizing)
+                }
+                return try await detector.accountBalances(for: providers, qoderRegions: qoderRegions, geminiSources: geminiSources)
             }
             let result = await withTaskCancellationHandler { await work.result } onCancel: { work.cancel() }
             guard !Task.isCancelled, let self, self.accountBalanceGeneration == generation else { return }

@@ -1476,7 +1476,7 @@ test('AI quota sources and shared Zed and Delta billing are documented in every 
     for (const term of ['Antigravity', 'Gemini', 'Claude/GPT', 'Gemini App', 'Gemini CLI', 'Cookie']) {
       assert.ok(caption.includes(term), `${locale}: AI quota description ${term}`);
     }
-    for (const term of ['Antigravity', 'Claude/GPT', 'Gemini App', 'Gemini CLI', 'gemini.google.com/usage', 'Cookie', 'Zed / Delta', 'dashboard.zed.dev', 'GPT', 'Codex', 'Grok Build']) {
+    for (const term of ['Antigravity', 'Claude/GPT', 'Gemini App', 'Gemini CLI', 'gemini.google.com/usage', 'Cookie', 'Zed / Delta', 'dashboard.zed.dev', 'GPT', 'Codex', 'Grok Build', 'Antigravity CLI', 'agy', 'Copilot CLI', 'Qoder']) {
       assert.ok(step.includes(term), `${locale}: AI credential guide ${term}`);
     }
     const sharedAccount = step.slice(step.indexOf('dashboard.zed.dev') + 'dashboard.zed.dev'.length);
@@ -1727,6 +1727,7 @@ test('supported AI tools render Rakazo, Grok Build and Muse Code as distinct ent
   const tools = site.supportedAITools();
   assert.ok(!tools.includes('Cursor'));
   assert.ok(tools.includes('Muse Code'));
+  assert.ok(tools.includes('Antigravity CLI (agy)'));
   assert.equal(new Set(tools).size, tools.length);
   const toolList = renderInMemory(defaultLocale).html.match(/<ul class="tool-list"[^>]*>(.*?)<\/ul>/)?.[1];
   assert.ok(toolList?.includes('>Rakazo</li>'), 'Rakazo appears in the homepage AI tool list');

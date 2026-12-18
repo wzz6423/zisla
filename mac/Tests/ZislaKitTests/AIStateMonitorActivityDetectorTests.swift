@@ -64,6 +64,25 @@ struct AIStateMonitorActivityDetectorTests {
     }
 
     @Test @MainActor
+    func currentDesktopNamesEnableTheirOwnQuotaRows() {
+        let providers = AIStateMonitor.locallyAvailableProviders(environment: [:],
+                                                                 fileExists: { ["/Applications/Qoder CN.app", "/Applications/Grok Bot.app",
+                                                                                "/Applications/Antigravity IDE.app"].contains($0) },
+                                                                 executableExists: { _ in false })
+        #expect(providers == [.coder, .grokBot, .antigravity])
+    }
+
+    @Test @MainActor
+    func antigravityAcceptsStandaloneAgyOrTheGeminiDesktopHub() {
+        let cli = AIStateMonitor.locallyAvailableProviders(environment: [:], fileExists: { _ in false },
+                                                           executableExists: { $0.lastPathComponent == "agy" })
+        #expect(cli == [.antigravity])
+        let desktop = AIStateMonitor.locallyAvailableProviders(environment: [:], fileExists: { $0 == "/Applications/Gemini.app" },
+                                                               executableExists: { _ in false })
+        #expect(desktop == [.gemini, .antigravity])
+    }
+
+    @Test @MainActor
     func defaultUsageRefreshChecksEveryFiveMinutes() {
         #expect(AIStateMonitor.defaultUsageRefreshInterval == 5 * 60)
     }

@@ -234,12 +234,13 @@ enum AIAccountBalanceParser {
     /// Parses grouped Antigravity quota summaries (Gemini, Gemini 4 Argon, Claude/GPT, and custom service groups).
     /// Disabled buckets and buckets without a finite remaining fraction are omitted rather than turning into zero.
     static func antigravityQuotaSummary(_ root: [String: Any]) throws -> [AIAccountQuotaWindow] {
-        let summary = (root["response"] as? [String: Any]) ?? (root["summary"] as? [String: Any]) ?? root
+        let commandData = ((root["command"] as? [String: Any])?["data"] as? [String: Any])
+        let summary = (root["response"] as? [String: Any]) ?? (root["summary"] as? [String: Any]) ?? commandData ?? root
         guard let groups = summary["groups"] as? [[String: Any]], groups.count <= 32 else {
             throw AIAccountBalanceError.invalidResponse
         }
         let indexed = groups.enumerated().map { index, group -> (index: Int, name: String, rank: Int, buckets: [[String: Any]]) in
-            let name = antigravityGroupName(group["displayName"] as? String)
+            let name = antigravityGroupName(group["displayName"] as? String ?? group["name"] as? String)
             let rank = antigravityGroupRank(name)
             return (index, name, rank, group["buckets"] as? [[String: Any]] ?? [])
         }.sorted { lhs, rhs in
@@ -256,7 +257,7 @@ enum AIAccountBalanceParser {
                 if bucket["disabled"] as? Bool == true { continue }
                 guard let fraction = antigravityRemainingFraction(bucket) else { continue }
                 let clamped = min(1, max(0, fraction))
-                let reset = try? date(bucket["resetTime"], autoMilliseconds: true, ignoreNonPositive: true)
+                let reset = try? date(bucket["resetTime"] ?? bucket["reset_time"], autoMilliseconds: true, ignoreNonPositive: true)
                 let period = cadence == .fiveHours ? "five_hour" : "weekly"
                 var windowID = "additional:\(slug):\(period)"
                 if !usedIDs.insert(windowID).inserted {
@@ -307,7 +308,7 @@ enum AIAccountBalanceParser {
     private static func antigravityBucketKind(_ bucket: [String: Any]) -> AIAccountQuotaKind? {
         let sessionAliases: Set<String> = ["session", "5h", "5-hour", "five hour", "five-hour"]
         var candidates: [String] = []
-        for raw in [bucket["window"], bucket["bucketId"], bucket["displayName"]] {
+        for raw in [bucket["window"], bucket["bucketId"], bucket["id"], bucket["displayName"], bucket["name"]] {
             guard let text = raw as? String else { continue }
             let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of: "_", with: "-")
             guard !normalized.isEmpty else { continue }
@@ -326,7 +327,7 @@ enum AIAccountBalanceParser {
     }
 
     private static func antigravityRemainingFraction(_ bucket: [String: Any]) -> Double? {
-        if let direct = AIAccountBalanceCredentials.number(bucket["remainingFraction"]) { return direct }
+        if let direct = AIAccountBalanceCredentials.number(bucket["remainingFraction"] ?? bucket["remaining_fraction"]) { return direct }
         guard let remaining = bucket["remaining"] as? [String: Any] else { return nil }
         if let nested = AIAccountBalanceCredentials.number(remaining["remainingFraction"]) { return nested }
         if remaining["case"] as? String == "remainingFraction",
@@ -726,7 +727,12 @@ enum AIAccountBalanceParser {
 
     /// Parses personal and optional separate or inline team credit pools; ignores non-positive reset timestamps.
     static func qoder(_ root: [String: Any], shared: [String: Any]? = nil) throws -> [AIAccountQuotaWindow] {
-        let data = root["data"] as? [String: Any] ?? root
+        let data = root["result"] as? [String: Any] ?? root["data"] as? [String: Any] ?? root
+        if data["displayMode"] as? String == "enterprise" { throw AIAccountBalanceError.queryUnsupported }
+        let usage = data["qoderUsage"] as? [String: Any] ?? data["qoder_usage"] as? [String: Any] ?? data
+        if usage["userQuota"] != nil || usage["user_quota"] != nil || usage["orgResourcePackage"] != nil || usage["org_resource_package"] != nil {
+            return try qoderUsage(usage)
+        }
         let personal = try qoderSummary(data["totalQuota"] ?? data["total_quota"], required: true)!
         let reset = try date(data["nextResetAt"] ?? data["next_reset_at"], ignoreNonPositive: true)
         if let shared {
@@ -755,6 +761,34 @@ enum AIAccountBalanceParser {
         }
         return [.init(id: "credits", kind: .credits, remainingPercent: cap > 0 ? remaining / cap * 100 : nil,
                       remaining: remaining, limit: cap, unit: .credits, resetsAt: reset)]
+    }
+
+    private static func qoderUsage(_ usage: [String: Any]) throws -> [AIAccountQuotaWindow] {
+        var windows: [AIAccountQuotaWindow] = []
+        if let user = usage["userQuota"] as? [String: Any] ?? usage["user_quota"] as? [String: Any] {
+            let addOn = usage["addOnQuota"] as? [String: Any] ?? usage["add_on_quota"] as? [String: Any]
+            var remaining = 0.0, total = 0.0
+            for pool in [user, addOn].compactMap({ $0 }) {
+                let cap = try number(pool["total"] ?? pool["limit"] ?? pool["limitValue"] ?? pool["limit_value"])
+                let used = try number(pool["used"] ?? pool["usedValue"] ?? pool["used_value"])
+                remaining += max(0, cap - used)
+                total += cap
+            }
+            if total > 0 {
+                let rawReset = user["expiresAt"] ?? user["expires_at"] ?? usage["expiresAt"] ?? usage["expires_at"]
+                let reset = try date(rawReset, autoMilliseconds: true, ignoreNonPositive: true)
+                windows.append(amount(id: "credits", kind: .credits, used: total - remaining, cap: total, unit: .credits, reset: reset))
+            }
+        }
+        if let team = usage["orgResourcePackage"] as? [String: Any] ?? usage["org_resource_package"] as? [String: Any],
+           team["available"] as? Bool != false, let rawCap = team["cap"] ?? team["total"] {
+            let cap = try number(rawCap)
+            guard cap > 0 else { return windows }
+            let reset = try date(team["expiresAt"] ?? team["expires_at"], autoMilliseconds: true, ignoreNonPositive: true)
+            windows.append(amount(id: "team_credits", kind: .credits, used: try number(team["used"] ?? team["used_value"]),
+                                  cap: cap, unit: .credits, reset: reset, nameKey: "团队额度"))
+        }
+        return windows
     }
 
     private static func qoderSummary(_ raw: Any?, required: Bool) throws -> (limit: Double, remaining: Double)? {

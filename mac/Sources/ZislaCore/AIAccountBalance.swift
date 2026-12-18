@@ -373,7 +373,7 @@ public enum AIAccountBalanceCatalog {
         default: .notSignedIn
         }
         let detail: String? = switch provider {
-        case .coder, .trae, .delta: "需要网站登录凭据，桌面登录暂不能用于额度查询"
+        case .trae, .delta: "需要网站登录凭据，桌面登录暂不能用于额度查询"
         case .qwen, .doubao: "供应商未提供已验证的本地额度查询接口"
         default: nil
         }

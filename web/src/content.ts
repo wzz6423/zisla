@@ -213,6 +213,7 @@ export const supportedAITools = (): readonly string[] => [
   'Codex',
   'ChatGPT',
   'Gemini',
+  'Antigravity CLI (agy)',
   'Grok',
   'GitHub Copilot',
   'Kimi Code',

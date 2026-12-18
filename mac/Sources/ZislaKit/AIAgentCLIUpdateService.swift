@@ -15,13 +15,22 @@ public actor AIAgentCLIUpdateService {
 
     private static func makeLoader(session: URLSession) -> LatestVersionLoader {
         { kind in
-            guard let package = kind.npmPackageName else { return nil }
-            let encodedPackage = package
-                .replacingOccurrences(of: "@", with: "%40")
-                .replacingOccurrences(of: "/", with: "%2F")
-            guard let url = URL(string: "https://registry.npmjs.org/\(encodedPackage)/latest") else {
-                return nil
+            let endpoint: String
+            if kind == .agy {
+                #if arch(arm64)
+                    let platform = "darwin_arm64"
+                #else
+                    let platform = "darwin_amd64"
+                #endif
+                endpoint = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/\(platform).json"
+            } else {
+                guard let package = kind.npmPackageName else { return nil }
+                let encodedPackage = package
+                    .replacingOccurrences(of: "@", with: "%40")
+                    .replacingOccurrences(of: "/", with: "%2F")
+                endpoint = "https://registry.npmjs.org/\(encodedPackage)/latest"
             }
+            guard let url = URL(string: endpoint) else { return nil }
             var request = URLRequest(url: url)
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             request.timeoutInterval = 15
@@ -58,7 +67,7 @@ public actor AIAgentCLIUpdateService {
 
         await withTaskGroup(of: AIAgentCLIUpdate?.self) { group in
             for kind in AgentCLIKind.managedCases {
-                guard kind.npmPackageName != nil,
+                guard kind == .agy || kind.npmPackageName != nil,
                       let status = statusesByKind[kind],
                       status.executablePath != nil,
                       let installedVersion = status.version,

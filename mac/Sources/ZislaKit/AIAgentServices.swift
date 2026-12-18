@@ -929,6 +929,12 @@ public struct AIAgentCLIService: Sendable {
                 arguments: ["-c", "curl -fsSL https://x.ai/cli/install.sh | bash"]
             ))
         }
+        if requested.contains(.agy) {
+            commands.append(AIAgentCLICommand(
+                executableURL: URL(fileURLWithPath: "/bin/bash"),
+                arguments: ["-c", "curl -fsSL https://antigravity.google/cli/install.sh | bash"]
+            ))
+        }
         if requested.contains(.kimi) {
             commands.append(AIAgentCLICommand(
                 executableURL: URL(fileURLWithPath: "/bin/bash"),
@@ -1008,7 +1014,7 @@ public struct AIAgentCLIService: Sendable {
                 timeout: Self.updateCommandTimeout
             ))
         }
-        for kind in [AgentCLIKind.qwen, .qoder, .copilot] where requested.contains(kind) && !managedKinds.contains(kind) {
+        for kind in [AgentCLIKind.agy, .qwen, .qoder, .copilot] where requested.contains(kind) && !managedKinds.contains(kind) {
             if let executable = executableURL(for: kind, resolveSymlinks: false) {
                 commands.append(AIAgentCLICommand(
                     executableURL: executable,
@@ -1102,7 +1108,7 @@ public struct AIAgentCLIService: Sendable {
                 ]
             ))
         }
-        for kind in [AgentCLIKind.qoder, .copilot] where requested.contains(kind) && !managedKinds.contains(kind) {
+        for kind in [AgentCLIKind.agy, .qoder, .copilot] where requested.contains(kind) && !managedKinds.contains(kind) {
             guard let executable = executableURL(for: kind), isTrustedStandaloneExecutable(executable, for: kind) else {
                 continue
             }
@@ -1238,7 +1244,7 @@ public struct AIAgentCLIService: Sendable {
             arguments.append("run")
             appendModel(model, to: &arguments)
             arguments.append("-")
-        case .kimi, .qwen, .qoder, .copilot, .glm, .dsh, .pi:
+        case .agy, .kimi, .qwen, .qoder, .copilot, .glm, .dsh, .pi:
             return []
         }
 
