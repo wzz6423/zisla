@@ -76,3 +76,7 @@
 `ShelfGridLayout.sizeThatFits` 接到无穷宽度提案时，不能直接将其转成列数；把有限宽度归到网格最小宽度后再算列。[`ShelfContextNoteTests`](../mac/Tests/ZislaTests/ShelfContextNoteTests.swift) 以无穷、NaN、缺省、零和常规宽度验证有限尺寸。
 
 [`FileShelfStore.makeBookmark`](../mac/Sources/ZislaKit/FileShelfStore.swift) 无法创建安全范围书签时会写入最小书签。`beginAccessing` 必须先尝试安全范围解析，失败后用 `.withoutUI` 解析最小书签；[`FileShelfGeneratedFileTests`](../mac/Tests/ZislaKitTests/FileShelfGeneratedFileTests.swift) 验证重命名后仍可读取文件。
+
+## zisla-quick-note-scrollbar-gutter
+
+`QuickNoteListColumn` 占用固定 152 点宽度。列级 8 点右内距会缩短其 `NSScrollView`，在覆盖式滚动条与分隔线间留下空隙。移除列级内距，不改 `QuickNoteListView` 的行内容内距。[布局回归](../mac/Tests/ZislaTests/QuickNoteNavigationShortcutTests.swift) 用 16 条合成随记确认内容溢出，并断言滚动视图右边缘等于列边缘；旧布局实测相差 8 点。

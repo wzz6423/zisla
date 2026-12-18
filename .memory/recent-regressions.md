@@ -27,6 +27,7 @@
 | [快速重启监控时磁盘容量为零](https://github.com/wzz6423/zisla/pull/470) | 首次采样取消时可能未发布结果却写了节流时间。在通过取消检查后才记录采样时间。 | 取消后立即重启可重新采样；正常完成的采样仍受原有节流约束。 |
 | [耳机连接提醒占用两侧胶囊] | 连接事件用新 UUID 标识；连续事件的旧队列项仍存活 3 秒，双胶囊布局会把它们放在两侧。入队新连接提醒前先清除同前缀项，保留无关提醒和最新连接。 | [`SystemMonitorHeadphoneTransientTests`](../mac/Tests/ZislaTests/SystemMonitorHeadphoneTransientTests.swift) 验证重复事件只剩最新耳机提醒、无关活动保留，且仅占一个胶囊。 |
 | [音频工具列表末项被裁切](https://github.com/wzz6423/zisla/pull/467) | 末项缩放后超出滚动底部。给操作列表留出底部空间，不改变设置列布局。 | 滚到底、搜索定位和窗口缩放后，末项均能完整显示。 |
+| [随记滚动条右侧留白](../mac/Sources/Zisla/QuickNoteModuleView.swift) | 固定宽度的列表列额外添加了 8 点右内距，使滚动视图和覆盖式滚动条远离分隔线。移除列级内距，保留行内容内距。 | [`QuickNoteNavigationShortcutTests`](../mac/Tests/ZislaTests/QuickNoteNavigationShortcutTests.swift) 用溢出列表验证滚动视图占满列宽；旧布局会留下 8 点空隙。 |
 | [午夜收到系统通知时崩溃](https://github.com/wzz6423/zisla/pull/460) | `NSCalendarDayChanged` 可在后台队列投递，而订阅处理隔离在 `MainActor`。日报及打字统计的相关订阅先切回主队列。 | 从后台队列投递日历日变化，日报正确重排导出时间，不触发隔离断言。 |
 | [Swift 本地化、动画和布局套件回归](https://github.com/wzz6423/zisla/pull/459) | 录屏时间线在窄屏堆叠按键，系统监控对齐指标列；更新本地化和布局断言，并在确定的动画中点采样。 | 同时验证窄宽布局、译文与动画中间态，不依赖任意等待时长。 |
 
