@@ -78,8 +78,9 @@ final class GlideSession: ObservableObject {
     func stop() {
         cancel()
         history.removeAll()
-        phase = .idle
+        // The island observes the idle transition synchronously to present completed results.
         message = ""
+        phase = .idle
     }
 
     private func cancel() {

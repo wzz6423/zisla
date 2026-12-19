@@ -159,16 +159,16 @@ final class GlidePicker {
             return nil
         }
         guard let window = list.first(where: { info in
-            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != ownPID,
-                  let layer = info[kCGWindowLayer as String] as? Int, layer == 0,
-                  let alpha = info[kCGWindowAlpha as String] as? Double, alpha > 0,
-                  let raw = info[kCGWindowBounds as String] as? [String: Any],
-                  let bounds = CGRect(dictionaryRepresentation: raw as CFDictionary) else { return false }
-            return bounds.contains(quartzPoint)
-        }),
-            let pid = window[kCGWindowOwnerPID as String] as? pid_t,
-            let rawBounds = window[kCGWindowBounds as String] as? [String: Any],
-            let windowBounds = CGRect(dictionaryRepresentation: rawBounds as CFDictionary)
+                  guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != ownPID,
+                        let layer = info[kCGWindowLayer as String] as? Int, layer == 0,
+                        let alpha = info[kCGWindowAlpha as String] as? Double, alpha > 0,
+                        let raw = info[kCGWindowBounds as String] as? [String: Any],
+                        let bounds = CGRect(dictionaryRepresentation: raw as CFDictionary) else { return false }
+                  return bounds.contains(quartzPoint)
+              }),
+              let pid = window[kCGWindowOwnerPID as String] as? pid_t,
+              let rawBounds = window[kCGWindowBounds as String] as? [String: Any],
+              let windowBounds = CGRect(dictionaryRepresentation: rawBounds as CFDictionary)
         else { return nil }
 
         let ownerName = (window[kCGWindowOwnerName as String] as? String) ?? ""

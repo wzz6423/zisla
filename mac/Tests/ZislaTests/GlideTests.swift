@@ -1,8 +1,10 @@
 import AppKit
+import Combine
 import Foundation
+import SwiftUI
 import Testing
 import ZislaCore
-import ZislaKit
+@testable import ZislaKit
 @testable import Zisla
 
 struct GlideStepTests {
@@ -224,7 +226,13 @@ struct GlideSessionTests {
             if case .review = session.phase { return true }
             return false
         }
+        var idleMessages = [String]()
+        let subscription = session.$phase.filter { $0 == .idle }.sink { _ in
+            idleMessages.append(session.message)
+        }
         session.stop()
+        subscription.cancel()
+        #expect(idleMessages == [""], "Stopping must clear the last step before observers can reopen the island")
         #expect(session.phase == .idle)
         #expect(performed.isEmpty)
         #expect(highlights.last == .some(nil))
@@ -439,6 +447,41 @@ struct GlideChoiceTests {
 }
 
 struct GlideInteractionTests {
+    @MainActor
+    @Test
+    func holdThresholdsAreAbsoluteAndKeyUpCancelsPendingModes() async {
+        let start = ContinuousClock.now
+        #expect(GlideOptions().hotkey.modifierSides == [.leftControl])
+        for release in [0, 1, 2] {
+            var modes = [GlidePresentationMode]()
+            var deadlines = [Duration]()
+            await GlidePresentationMode.followHold(from: start, wait: { deadline in
+                deadlines.append(start.duration(to: deadline))
+                if modes.count == release { throw CancellationError() }
+            }) { modes.append($0) }
+            #expect(modes == Array([GlidePresentationMode.voiceOnly, .composer].prefix(release)))
+            #expect(deadlines == Array([Duration.seconds(1), .seconds(2)].prefix(release + 1)))
+        }
+    }
+
+    @Test @MainActor
+    func aReleasedKeyCannotPresentWhenItsTimerHasAlreadyWokenUp() async {
+        for releasedAt in [1, 2] {
+            let task = Task { @MainActor in
+                let start = ContinuousClock.now
+                var modes = [GlidePresentationMode]()
+                await GlidePresentationMode.followHold(from: start, wait: { deadline in
+                    if deadline == start + .seconds(releasedAt) {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
+                }) { modes.append($0) }
+                return modes
+            }
+            let modes = await task.value
+            #expect(modes == (releasedAt == 1 ? [] : [.voiceOnly]))
+        }
+    }
+
     @Test
     func pauseDetectorIgnoresMouseMovesMomentumAndIslandEventsButPausesOnDeliberateInput() {
         var detector = GlidePauseDetector()
@@ -471,10 +514,73 @@ struct GlideInteractionTests {
         #expect(region.promptContext == "Selected screen region at normalized rect (0,0)-(200,100).")
     }
 
+    @Test @MainActor
+    func dismissalFoldsBeforeModuleResizeAndReopeningCancelsTheRestore() throws {
+        let screen = ScreenSnapshot(
+            displayID: 42,
+            frame: CGRect(x: -100_000, y: -100_000, width: 1440, height: 900),
+            visibleFrame: CGRect(x: -100_000, y: -100_000, width: 1440, height: 875)
+        )
+        let coordinator = OverlayCoordinator(contentView: NSView())
+        defer { coordinator.stop() }
+        coordinator.screenSnapshotProvider = { [screen] }
+        coordinator.updateScreens([screen], repositionVisiblePanel: false)
+        coordinator.selectActiveDisplay(at: CGPoint(x: screen.frame.midX, y: screen.frame.midY))
+        let delegate = AppDelegate()
+        let original = AppDelegate.ExpandedPanelGeometry(size: CGSize(width: 776, height: 512))
+        let updated = AppDelegate.ExpandedPanelGeometry(size: CGSize(width: 820, height: 540), centerOffsetX: 22)
+        var visibility: [Bool] = []
+        coordinator.onVisibilityChanged = { visibility.append($0) }
+        delegate.prepareGlidePanel(on: coordinator)
+        coordinator.setPinned(true)
+        let compact = try #require(coordinator.activeLayout?.expandedFrame.size)
+        #expect(compact == IslandModuleLayout.glide.panelSize)
+
+        delegate.foldGlidePanel(on: coordinator, restoring: original)
+        delegate.updateExpandedPanelSize(updated, duringVoiceRecording: false, coordinator: coordinator)
+        #expect(visibility == [true, false])
+        #expect(coordinator.activeLayout?.expandedFrame.size == compact)
+        #expect(delegate.voiceRecordingSavedPanelGeometry == nil)
+        delegate.flushCompactPanelRestore(on: coordinator)
+        #expect(coordinator.activeLayout?.expandedFrame.size == updated.size)
+        #expect(visibility == [true, false], "Restoring the module frame must not expand the island")
+
+        delegate.prepareGlidePanel(on: coordinator)
+        coordinator.setPinned(true)
+        delegate.foldGlidePanel(on: coordinator, restoring: original)
+        delegate.prepareGlidePanel(on: coordinator)
+        coordinator.setPinned(true)
+        delegate.flushCompactPanelRestore(on: coordinator)
+        #expect(coordinator.activeLayout?.expandedFrame.size == compact, "Reopening cancels the previous fold")
+        #expect(visibility == [true, false, true, false, true])
+    }
+
+    @Test @MainActor
+    func reducedMotionHaloLightsAllFourEdgesAndLeavesTheComposerClear() throws {
+        let renderer = ImageRenderer(content: IridescentPerimeterHalo(
+            shape: IslandSilhouette(topCornerRadius: 0, bottomCornerRadius: 18)
+        ).frame(width: 460, height: 86).environment(\._accessibilityReduceMotion, true))
+        renderer.scale = 1
+        let pixels = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        func alpha(_ x: Int, _ y: Int) throws -> CGFloat {
+            try #require(pixels.colorAt(x: x, y: y)).alphaComponent
+        }
+        for (x, y) in [(0, 43), (459, 43), (230, 0), (230, 85)] {
+            #expect(try alpha(x, y) > 0.45)
+        }
+        let glow = try alpha(6, 43)
+        #expect(glow > 0.02 && glow < 0.4)
+        #expect(try alpha(18, 43) < 0.02)
+        #expect(try alpha(230, 43) == 0)
+    }
+
     @Test
     func compactGlideLayoutHugsContentAndExpandsOnlyWithDetail() {
         let compact = IslandModuleLayout.glide(collapsedSize: CGSize(width: 240, height: 34), hasDetail: false)
         let detailed = IslandModuleLayout.glide(collapsedSize: CGSize(width: 240, height: 34), hasDetail: true)
+        let voice = IslandModuleLayout.glide(collapsedSize: CGSize(width: 240, height: 34), mode: .voiceOnly, hasDetail: true)
+        #expect(voice.islandSize == CGSize(width: 320, height: 62))
+        #expect(voice == IslandModuleLayout.glide(collapsedSize: CGSize(width: 240, height: 34), mode: .voiceOnly, hasDetail: false))
         #expect(compact.islandSize.width == 460)
         #expect(compact.islandSize.height == 86)
         #expect(detailed.islandSize.height == 114)

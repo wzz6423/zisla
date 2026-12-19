@@ -73,13 +73,16 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
     private var eventTap: CFMachPort?
     private var eventTapRunLoopSource: CFRunLoopSource?
     fileprivate var canSuppressSideSpecificEvents = false
-    private var sideSpecificHotkey: VoiceInputHotkeyPreset?
+    fileprivate var sideSpecificHotkey: VoiceInputHotkeyPreset?
     private var sideSpecificHotkeyIsPressed = false
     private var pressedModifierSides: Set<VoiceInputModifier> = []
     var onKeyDown: (() -> Void)?
     var onKeyUp: (() -> Void)?
 
-    public init() {
+    private let observeModifierHold: Bool
+
+    public init(observeModifierHold: Bool = false) {
+        self.observeModifierHold = observeModifierHold
         Self.instances.add(self)
         if !Self.recordingOwners.isEmpty { suspensionReasons.insert("recording") }
     }
@@ -337,7 +340,7 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
     ) -> GlobalHotkeyRegistrationResult {
         let eventMask = eventMask(for: [.flagsChanged, .keyDown, .keyUp])
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
-        let filteringTap = CGEvent.tapCreate(
+        let filteringTap = observeModifierHold ? nil : CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
@@ -370,7 +373,8 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
         return .registered
     }
 
-    fileprivate func handleSideSpecificEvent(
+    func handleSideSpecificEvent(
+        _ sideSpecificHotkey: VoiceInputHotkeyPreset,
         type: CGEventType,
         keyCode: UInt32?,
         flags: CGEventFlags
@@ -383,6 +387,12 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
             return false
         }
 
+        // A hold shares its modifier with ordinary shortcuts. Cancel on the first chord event
+        // even if the user keeps holding the modifier after releasing the other key.
+        if observeModifierHold, sideSpecificHotkeyIsPressed, type == .keyDown {
+            releaseSideSpecificHotkey()
+            return false
+        }
         switch type {
         case .flagsChanged:
             guard let keyCode else { return false }
@@ -391,7 +401,7 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
                 flags: flags,
                 from: pressedModifierSides
             )
-            guard let sideSpecificHotkey, sideSpecificHotkey.isModifierOnly else {
+            guard sideSpecificHotkey.isModifierOnly else {
                 return false
             }
             let shouldSuppress = Self.shouldSuppressModifierOnlyEvent(
@@ -404,19 +414,18 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
                sideSpecificHotkey.matches(keyCode: keyCode, modifierSides: pressedModifierSides) {
                 sideSpecificHotkeyIsPressed = true
                 onKeyDown?()
-                return true
+                return !observeModifierHold
             } else if sideSpecificHotkeyIsPressed,
-                      keyCode == sideSpecificHotkey.keyCode,
+                      (observeModifierHold || keyCode == sideSpecificHotkey.keyCode),
                       !sideSpecificHotkey.matches(
                           keyCode: keyCode,
                           modifierSides: pressedModifierSides
                       ) {
                 releaseSideSpecificHotkey()
             }
-            return shouldSuppress
+            return !observeModifierHold && shouldSuppress
         case .keyDown:
-            guard let sideSpecificHotkey,
-                  let keyCode,
+            guard let keyCode,
                   keyCode == sideSpecificHotkey.keyCode else {
                 return false
             }
@@ -433,8 +442,7 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
             onKeyDown?()
             return true
         case .keyUp:
-            guard let sideSpecificHotkey,
-                  sideSpecificHotkeyIsPressed,
+            guard sideSpecificHotkeyIsPressed,
                   keyCode == sideSpecificHotkey.keyCode
             else {
                 return false
@@ -576,7 +584,8 @@ private func globalHotkeyEventTapCallback(
     }
     let flags = event.flags
     let shouldSuppress = MainActor.assumeIsolated {
-        manager.handleSideSpecificEvent(type: type, keyCode: keyCode, flags: flags)
+        guard let hotkey = manager.sideSpecificHotkey else { return false }
+        return manager.handleSideSpecificEvent(hotkey, type: type, keyCode: keyCode, flags: flags)
     }
     return shouldSuppress && manager.canSuppressSideSpecificEvents
         ? nil

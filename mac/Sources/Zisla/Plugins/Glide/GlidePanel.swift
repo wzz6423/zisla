@@ -11,20 +11,26 @@ struct GlideIslandView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var typing: Bool
 
+    private var voiceOnly: Bool { plugin.presentationMode == .voiceOnly }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     statusGlyph
-                    Text(verbatim: GlidePlugin.name)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(isPaused ? Color.orange : .primary)
-                        .lineLimit(1)
+                    if !voiceOnly {
+                        Text(verbatim: GlidePlugin.name)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(isPaused ? Color.orange : .primary)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 12)
                 HStack(spacing: 4) {
-                    icon("scope", "选择目标", action: plugin.startPicking)
-                        .foregroundStyle(plugin.selectedTarget == nil ? Color.secondary : Color.white)
+                    if !voiceOnly {
+                        icon("scope", "选择目标", action: plugin.startPicking)
+                            .foregroundStyle(plugin.selectedTarget == nil ? Color.secondary : Color.white)
+                    }
                     if isPaused || isReview {
                         Button(action: plugin.resumeSession) {
                             Image(systemName: "play.fill")
@@ -37,10 +43,10 @@ struct GlideIslandView: View {
                                     LiquidMetalPerimeterGlow(
                                         shape: Circle(),
                                         preset: .amber,
-                                        lineWidth: 2.4,
-                                        glowWidth: 5.5,
-                                        glowRadius: 4.5,
-                                        glowOpacity: 0.92,
+                                        lineWidth: 1.6,
+                                        glowWidth: 3.0,
+                                        glowRadius: 2.0,
+                                        glowOpacity: 0.48,
                                         innerHighlight: true
                                     )
                                 }
@@ -50,7 +56,7 @@ struct GlideIslandView: View {
                         .accessibilityLabel(AppLocalization.text("继续"))
                         .help(AppLocalization.text("继续"))
                     }
-                    if session.phase != .idle || plugin.listening {
+                    if session.phase != .idle || (plugin.listening && !voiceOnly) {
                         icon("stop.fill", "停止", action: plugin.stop)
                             .foregroundStyle(.red)
                     } else if !session.message.isEmpty {
@@ -62,98 +68,119 @@ struct GlideIslandView: View {
             .frame(height: max(28, topBarHeight))
             .padding(.horizontal, 12)
 
-            HStack(spacing: 6) {
-                if let target = plugin.selectedTarget {
-                    HStack(spacing: 4) {
-                        Image(systemName: "scope")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text(verbatim: compactTargetTitle(target.chipTitle))
-                            .font(.system(size: 11, weight: .medium))
-                            .lineLimit(1)
-                        Button(action: plugin.clearSelection) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 8.5, weight: .bold))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(AppLocalization.text("清除"))
+            if voiceOnly {
+                Group {
+                    if showsDetail {
+                        detailRow
+                    } else {
+                        Text(AppLocalization.text("语音输入"))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
                     }
-                    .foregroundStyle(.white.opacity(0.92))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3.5)
-                    .background(.white.opacity(0.14), in: Capsule())
-                    .fixedSize(horizontal: true, vertical: false)
                 }
-                TextField(AppLocalization.text("输入 AI 提示词"), text: $plugin.draft)
-                    .textFieldStyle(.plain)
-                    .focused($typing)
-                    .onSubmit { plugin.send() }
-                Button(action: plugin.toggleVoice) {
-                    Image(systemName: plugin.listening ? "waveform" : "mic")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .symbolEffect(
-                            .variableColor.iterative,
-                            options: .repeating,
-                            isActive: plugin.listening && !reduceMotion
-                        )
-                        .frame(width: 24, height: 24)
-                        .foregroundStyle(plugin.listening ? .black : .white.opacity(0.9))
-                        .background(plugin.listening ? Color.white : Color.white.opacity(0.12), in: Circle())
+                .frame(maxWidth: .infinity)
+                .frame(height: 16)
+                .padding(.horizontal, 14)
+            } else {
+                composer
+                if showsDetail {
+                    detailRow
+                        .padding(.horizontal, 14)
+                        .frame(height: 22, alignment: .leading)
                 }
-                .buttonStyle(.plain)
-                .keyboardShortcut("d", modifiers: .command)
-                .accessibilityLabel(AppLocalization.text("语音输入"))
-                .help(AppLocalization.text("语音输入"))
-                if !trimmedDraft.isEmpty {
-                    Button(action: plugin.send) {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 26, height: 26)
-                            .background(Color.black.opacity(0.76), in: Circle())
-                            .overlay {
-                                LiquidMetalPerimeterGlow(
-                                    shape: Circle(),
-                                    preset: .chromatic,
-                                    lineWidth: 2.4,
-                                    glowWidth: 5.5,
-                                    glowRadius: 4.5,
-                                    glowOpacity: 0.92,
-                                    innerHighlight: true
-                                )
-                            }
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(AppLocalization.text("发送"))
-                    .help(AppLocalization.text("发送"))
-                }
-            }
-            .padding(.leading, plugin.selectedTarget == nil ? 10 : 5)
-            .padding(.trailing, 7)
-            .padding(.vertical, 6)
-            .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay {
-                if isPaused {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(.orange.opacity(0.65), lineWidth: 1)
-                } else if session.phase == .working {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(.white.opacity(0.28), lineWidth: 1)
-                }
-            }
-            .padding(.horizontal, 12)
-
-            if showsDetail {
-                detailRow
-                    .padding(.horizontal, 14)
-                    .frame(height: 22, alignment: .leading)
             }
         }
         .font(.system(size: 12.5))
-        .padding(.bottom, 10)
+        .padding(.bottom, voiceOnly ? 6 : 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
-        .onAppear { typing = true }
+    }
+
+    private var composer: some View {
+        HStack(spacing: 6) {
+            if let target = plugin.selectedTarget {
+                HStack(spacing: 4) {
+                    Image(systemName: "scope")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(verbatim: compactTargetTitle(target.chipTitle))
+                        .font(.system(size: 11, weight: .medium))
+                        .lineLimit(1)
+                    Button(action: plugin.clearSelection) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 8.5, weight: .bold))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(AppLocalization.text("清除"))
+                }
+                .foregroundStyle(.white.opacity(0.92))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3.5)
+                .background(.white.opacity(0.14), in: Capsule())
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            TextField(AppLocalization.text("输入 AI 提示词"), text: $plugin.draft)
+                .textFieldStyle(.plain)
+                .focused($typing)
+                .onAppear { typing = true }
+                .onSubmit { plugin.send() }
+            Button(action: plugin.toggleVoice) {
+                Image(systemName: plugin.listening ? "waveform" : "mic")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .symbolEffect(
+                        .variableColor.iterative,
+                        options: .repeating,
+                        isActive: plugin.listening && !reduceMotion
+                    )
+                    .frame(width: 24, height: 24)
+                    .foregroundStyle(plugin.listening ? .black : .white.opacity(0.9))
+                    .background(plugin.listening ? Color.white : Color.white.opacity(0.12), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut("d", modifiers: .command)
+            .accessibilityLabel(AppLocalization.text("语音输入"))
+            .help(AppLocalization.text("语音输入"))
+            if !trimmedDraft.isEmpty {
+                Button(action: plugin.send) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(.linearGradient(
+                            colors: [Color(white: 0.22), Color(white: 0.06)],
+                            startPoint: .top, endPoint: .bottom
+                        ), in: Circle())
+                        .overlay {
+                            LiquidMetalPerimeterGlow(
+                                shape: Circle(),
+                                preset: .silver,
+                                lineWidth: 1.6,
+                                glowWidth: 3.0,
+                                glowRadius: 2.0,
+                                glowOpacity: 0.48,
+                                innerHighlight: true
+                            )
+                        }
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(AppLocalization.text("发送"))
+                .help(AppLocalization.text("发送"))
+            }
+        }
+        .padding(.leading, plugin.selectedTarget == nil ? 10 : 5)
+        .padding(.trailing, 7)
+        .padding(.vertical, 6)
+        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay {
+            if isPaused {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(.orange.opacity(0.65), lineWidth: 1)
+            } else if session.phase == .working {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(.white.opacity(0.28), lineWidth: 1)
+            }
+        }
+        .padding(.horizontal, 12)
     }
 
     @ViewBuilder

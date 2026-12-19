@@ -404,9 +404,14 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
     const description = authoredCatalogs.get(locale).extensions.features.localPlugins.description;
     const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
     const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
-    const guides = [root + readme, root + 'mac/' + readme].map(path =>
-      readFileSync(new URL('../../' + path, import.meta.url), 'utf8').split('\n')
-        .find(line => line.includes('mac/Resources/PluginDirectory.json')));
+    const readmes = [root + readme, root + 'mac/' + readme].map(path =>
+      readFileSync(new URL('../../' + path, import.meta.url), 'utf8').split('\n'));
+    const guides = readmes.map(lines => lines.find(line => line.includes('mac/Resources/PluginDirectory.json')));
+    const holdHint = table.match(/^"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "([^"]+)";/m)?.[1];
+    const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glide')));
+    assert.ok(holdHint && [description, ...glideGuides].every(text => text?.includes(holdHint)),
+      `${locale} Glide hold instructions must match the app`);
+    assert.ok(glideGuides[1].includes('L⌃') && !glideGuides[1].includes('⌃Space'));
     for (const key of ['插件']) {
       const label = table.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
       assert.ok(label && [description, ...guides].every(text => text?.includes(label)), `${locale}: plugin location uses ${key}`);

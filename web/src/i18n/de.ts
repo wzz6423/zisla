@@ -274,7 +274,7 @@ export const de: SiteContent = {
       },
       localPlugins: {
         title: "Plug-in-Verzeichnis",
-        description: "Unter Einstellungen → Plug-ins können Sie offizielle Plug-ins und Plug-ins von Drittanbietern nach Name, ID oder URL suchen. Importieren Sie einen Ordner oder eine ZIP-Datei. „Ausprobieren“ zeigt die Meldung aus dem Manifest an. „Löschen“ entfernt den lokalen Eintrag. Aktivieren Sie auf derselben Seite das offizielle Plug-in Glide (vorläufiger Name, standardmäßig aus), um Ihren Mac per Sprache oder Text mit einem bildfähigen Modell anzuleiten oder zu steuern; pro Schritt wird nur das aktuelle Bild gesendet und sensible Aktionen warten auf Bestätigung. Aktivierte Plug-ins mit eigener Seite erscheinen in der Gruppe Plug-ins unter Sonstige.",
+        description: "Unter Einstellungen → Plug-ins können Sie offizielle Plug-ins und Plug-ins von Drittanbietern nach Name, ID oder URL suchen. Importieren Sie einen Ordner oder eine ZIP-Datei. „Ausprobieren“ zeigt die Meldung aus dem Manifest an. „Löschen“ entfernt den lokalen Eintrag. Aktivieren Sie auf derselben Seite das offizielle Plug-in Glide (vorläufiger Name, standardmäßig aus), um Ihren Mac per Sprache oder Text mit einem bildfähigen Modell anzuleiten oder zu steuern; pro Schritt wird nur das aktuelle Bild gesendet und sensible Aktionen warten auf Bestätigung. Halten Sie das Tastenkürzel 1 Sekunde lang gedrückt, um zu sprechen, oder 2 Sekunden, um zu tippen oder zu sprechen. Aktivierte Plug-ins mit eigener Seite erscheinen in der Gruppe Plug-ins unter Sonstige.",
         detail: "Quellcode · Lizenzen · Lokaler Import",
       },
       recommendedTools: {

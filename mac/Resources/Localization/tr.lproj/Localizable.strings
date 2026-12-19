@@ -4206,6 +4206,7 @@
 "操作速度" = "Eylem hızı";
 "自定义指令" = "Özel talimatlar";
 "按 ⌘D 切换语音，1 秒内按两次 Esc 停止任务。" = "Sesi açıp kapatmak için ⌘D tuşuna basın. Görevi durdurmak için 1 saniye içinde iki kez Esc tuşuna basın.";
+"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Konuşmak için kısayolu 1 saniye, yazmak veya konuşmak için 2 saniye basılı tutun.";
 "用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Mac’inizi ses veya metinle kontrol edin. Görev sırasında bu eklenti geçerli ekran görüntüsünü ve talimatlarınızı seçilen modele gönderir ve fare ile klavyeyi kontrol eder.";
 "请选择支持图片输入的 AI 模型。" = "Görsel girişini destekleyen bir yapay zekâ modeli seçin.";
 "请允许辅助功能以控制电脑。" = "Bilgisayarınızı kontrol etmek için Erişilebilirlik izni verin.";

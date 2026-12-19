@@ -169,6 +169,37 @@ struct GlobalHotkeyManagerTests {
     }
 
     @Test
+    func observedControlHoldPassesThroughAndEndsAsSoonAsAnotherKeyJoins() {
+        let control = VoiceInputModifier.leftControl
+        let shortcut = VoiceInputHotkeyPreset(keyCode: control.keyCode, carbonModifiers: control.carbonModifier,
+                                              keyDisplayName: control.displayName, modifierSides: [control])
+        let manager = GlobalHotkeyManager(observeModifierHold: true)
+        var edges: [Bool] = []
+        manager.onKeyDown = { edges.append(true) }
+        manager.onKeyUp = { edges.append(false) }
+        func send(_ type: CGEventType, _ key: UInt32, _ flags: CGEventFlags) {
+            #expect(!manager.handleSideSpecificEvent(shortcut, type: type, keyCode: key, flags: flags))
+        }
+
+        send(.flagsChanged, control.keyCode, .maskControl)
+        #expect(edges == [true])
+        send(.keyDown, UInt32(kVK_ANSI_1), .maskControl)
+        #expect(edges == [true, false])
+        send(.keyUp, UInt32(kVK_ANSI_1), .maskControl)
+        send(.flagsChanged, control.keyCode, [])
+        #expect(edges == [true, false], "Releasing a chord must not rearm the timer")
+
+        send(.flagsChanged, control.keyCode, .maskControl)
+        send(.flagsChanged, UInt32(kVK_Shift), [.maskControl, .maskShift])
+        #expect(edges == [true, false, true, false])
+        send(.flagsChanged, UInt32(kVK_Shift), .maskControl)
+        send(.flagsChanged, control.keyCode, [])
+        send(.flagsChanged, control.keyCode, .maskControl)
+        send(.flagsChanged, control.keyCode, [])
+        #expect(edges == [true, false, true, false, true, false])
+    }
+
+    @Test
     func modifierOnlyHotkeySuppressesOnlyItsMatchedPressAndRelease() {
         let rightOption = VoiceInputModifier.rightOption
         let hotkey = VoiceInputHotkeyPreset(
