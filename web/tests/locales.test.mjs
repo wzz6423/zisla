@@ -883,10 +883,30 @@ test('system audio and video guide and mixer overview are translated and rendere
   assert.equal(siteLocales.length, 17);
   assert.match(english.help.guides['system-av'].output, /meter fills the available row width.*microphone icon/);
   assert.match(english.help.guides['system-av'].steps[2], /Temporary tip.*lower-priority.*target display.*restores/s);
+  const microphoneUseWhileMuted = new Map([
+    ['zh-Hans', '默认输入已静音时，如果其他应用开始使用麦克风，浮岛会短暂显示「麦克风已静音」。'],
+    ['zh-Hant', '預設輸入靜音時，若其他 App 開始使用麥克風，動態島會短暫顯示「麥克風已靜音」。'],
+    ['en', 'When another app uses the microphone while it is muted, the island briefly shows the muted microphone status.'],
+    ['ja', 'マイクがミュート中に別のアプリが使用すると、アイランドにミュート状態が一時的に表示されます。'],
+    ['ko', '마이크가 음소거된 상태에서 다른 앱이 사용하면 아일랜드에 음소거 상태가 잠시 표시됩니다.'],
+    ['fr', 'Lorsqu’une autre app utilise le micro alors qu’il est coupé, l’îlot affiche brièvement son état de sourdine.'],
+    ['de', 'Wenn eine andere App das Mikrofon verwendet, während es stummgeschaltet ist, zeigt die Insel kurz den Stummschaltungsstatus an.'],
+    ['es', 'Cuando otra app usa el micrófono mientras está silenciado, la isla muestra brevemente su estado de silencio.'],
+    ['pt-BR', 'Quando outro app usa o microfone enquanto ele está silenciado, a ilha mostra brevemente esse estado.'],
+    ['it', 'Quando un’altra app usa il microfono mentre è disattivato, l’isola mostra brevemente lo stato di microfono disattivato.'],
+    ['nl', 'Wanneer een andere app de microfoon gebruikt terwijl deze is gedempt, toont het eiland kort de gedempte status.'],
+    ['ru', 'Если другое приложение использует микрофон, когда он отключён, остров ненадолго показывает состояние отключения.'],
+    ['ar', 'عند استخدام تطبيق آخر للميكروفون أثناء كتمه، تعرض الجزيرة لفترة وجيزة حالة الميكروفون المكتوم.'],
+    ['th', 'เมื่อแอปอื่นใช้ไมโครโฟนขณะที่ปิดเสียงอยู่ เกาะจะแสดงสถานะปิดเสียงชั่วครู่'],
+    ['id', 'Saat aplikasi lain menggunakan mikrofon yang dibisukan, pulau menampilkan status bisu mikrofon sesaat.'],
+    ['vi', 'Khi ứng dụng khác dùng micrô lúc micrô đang tắt tiếng, đảo sẽ hiển thị trạng thái tắt tiếng trong chốc lát.'],
+    ['tr', 'Mikrofon susturulmuşken başka bir uygulama onu kullanırsa ada, susturulmuş durumunu kısa süre gösterir.'],
+  ]);
   const englishGuide = new Map(strings(english.help.guides['system-av'], 'system-av'));
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.help?.guides?.['system-av'];
     const rendered = site.getSiteContent(locale).help.guides['system-av'];
+    const mutedMicrophoneNotice = microphoneUseWhileMuted.get(locale);
     assert.equal(authored?.steps?.length, 3, `${locale} documents controls, DDC/CI and the HUD`);
     const nativeStrings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
     const titles = ['设置', '功能', '系统音视频设置', '应用音量混音器', '显示样式'].map(key =>
@@ -903,10 +923,13 @@ test('system audio and video guide and mixer overview are translated and rendere
     assert.ok(markdown.includes(authored.entry));
     assert.ok(markdown.includes(authored.steps[0]));
     assert.ok(markdown.includes(authored.output), `${locale} documents the microphone meter and mute action`);
+    assert.ok(markdown.includes(mutedMicrophoneNotice), `${locale} documents use alerts while muted`);
     const architecture = locale === 'en' ? 'mac/Docs/architecture.md'
       : locale === 'zh-Hans' ? 'mac/Docs/architecture.zh-CN.md' : `docs/locales/${locale}/mac/Docs/architecture.md`;
-    assert.ok(readFileSync(new URL(`../../${architecture}`, import.meta.url), 'utf8').includes(authored.output),
+    const architectureText = readFileSync(new URL(`../../${architecture}`, import.meta.url), 'utf8');
+    assert.ok(architectureText.includes(authored.output),
       `${locale} keeps the architecture guide in sync`);
+    assert.ok(architectureText.includes(mutedMicrophoneNotice), `${locale} documents use alerts while muted`);
     assert.match(authored.steps[1], /DDC\/CI/);
     assert.match(authored.shortcuts, /Control–Option–Command–X/);
     assert.ok(!authored.shortcuts.includes('Control–Option–Command–M'));
@@ -932,6 +955,8 @@ test('system audio and video guide and mixer overview are translated and rendere
     }
     const caption = authoredCatalogs.get(locale)?.showcase?.modules?.volumeMixer?.caption;
     assert.ok(caption?.includes(authored.summary), `${locale} introduces the system controls on the homepage`);
+    assert.ok(authored.summary.includes(microphoneUseWhileMuted.get(locale)), `${locale} documents microphone use while muted`);
+    assert.ok(caption.includes(microphoneUseWhileMuted.get(locale)), `${locale} localizes the microphone notice on the homepage`);
     assert.ok(renderInMemory(locale).html.includes(escapedText(caption)));
   }
 });

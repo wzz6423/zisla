@@ -130,7 +130,7 @@ export const it = createCatalog({
       },
       volumeMixer: {
         name: 'Mixer del volume per app',
-        caption: 'Regola volume e silenzia separatamente le app che riproducono audio. Richiede macOS 14.4 o successivo e il permesso di registrazione audio del sistema. Il volume viene ricordato per ogni applicazione e le sorgenti audio inattive scompaiono quando la riproduzione si ferma. Regola fianco a fianco il volume di uscita e la luminosità nel mixer dell’isola oppure disattiva il microfono predefinito. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa. Ogni app mostra icona, nome, cursore del volume e pulsante di silenziamento su una riga. I monitor esterni mostrano il volume a sinistra e la luminosità a destra sulla stessa riga.',
+        caption: 'Regola volume e silenzia separatamente le app che riproducono audio. Richiede macOS 14.4 o successivo e il permesso di registrazione audio del sistema. Il volume viene ricordato per ogni applicazione e le sorgenti audio inattive scompaiono quando la riproduzione si ferma. Regola fianco a fianco il volume di uscita e la luminosità nel mixer dell’isola oppure disattiva il microfono predefinito. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa. Quando un’altra app usa il microfono mentre è disattivato, l’isola mostra brevemente lo stato di microfono disattivato. Ogni app mostra icona, nome, cursore del volume e pulsante di silenziamento su una riga. I monitor esterni mostrano il volume a sinistra e la luminosità a destra sulla stessa riga.',
         points: ['Volume per ogni applicazione', 'Silenzia separatamente', 'macOS 14.4+'],
       },
       toolbox: {
@@ -543,7 +543,7 @@ export const it = createCatalog({
       },
       "system-av": {
         "title": "Controlli audio e video di sistema",
-        "summary": "Regola fianco a fianco il volume di uscita e la luminosità nel mixer dell’isola oppure disattiva il microfono predefinito. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa. Ogni app mostra icona, nome, cursore del volume e pulsante di silenziamento su una riga. I monitor esterni mostrano il volume a sinistra e la luminosità a destra sulla stessa riga.",
+        "summary": "Regola fianco a fianco il volume di uscita e la luminosità nel mixer dell’isola oppure disattiva il microfono predefinito. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa. Quando un’altra app usa il microfono mentre è disattivato, l’isola mostra brevemente lo stato di microfono disattivato. Ogni app mostra icona, nome, cursore del volume e pulsante di silenziamento su una riga. I monitor esterni mostrano il volume a sinistra e la luminosità a destra sulla stessa riga.",
         "entry": "Impostazioni → Impostazioni audio e video di sistema",
         "steps": [
           "Gli interruttori sono attivi per impostazione predefinita. Usa «Impostazioni → Funzioni → Mixer del volume delle app» per attivare o disattivare l’intera funzione. Gestisci ogni controllo in questa pagina, incluso il volume delle app.",

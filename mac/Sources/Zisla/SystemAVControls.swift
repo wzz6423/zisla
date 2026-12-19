@@ -140,6 +140,7 @@ final class SystemAVControls: ObservableObject {
     private var suspended = false
     private var useState: [SystemAVUsage: Bool] = [:]
     private var microphoneInactiveSince: Date?
+    private var microphoneUsageNoticeActive = false
     private var allowsMicrophoneShortcut = true
     private var requestedShortcut: VoiceInputHotkeyPreset?
     private var shortcutListeningAllowed = false
@@ -248,8 +249,7 @@ final class SystemAVControls: ObservableObject {
            input?.isMuted != muted || previousInputID != input?.deviceID { clearHUD() }
         let microphoneMuted = (input ?? (settings.microphoneNoticeEnabled ? hardware.readInput() : nil))?.isMuted == true
         refreshUsage(.camera, enabled: !suspended && settings.cameraNoticeEnabled, read: hardware.cameraInUse)
-        refreshUsage(.microphone, enabled: !suspended && settings.microphoneNoticeEnabled && !microphoneMuted,
-                     read: hardware.microphoneInUse)
+        refreshMicrophoneUsage(enabled: !suspended && settings.microphoneNoticeEnabled, muted: microphoneMuted)
         refreshMicrophoneMeter()
         if !suspended, settings.keyboardBacklightHUDEnabled {
             let level = hardware.keyboardBacklight()
@@ -282,24 +282,50 @@ final class SystemAVControls: ObservableObject {
 
     private func refreshUsage(_ use: SystemAVUsage, enabled: Bool, read: () -> Bool?) {
         let active = enabled ? read() : nil
-        if use == .microphone {
-            if active == false, useState[use] == true {
-                let date = now()
-                if let microphoneInactiveSince {
-                    // A single inactive Core Audio poll must not rearm an ongoing usage notice.
-                    guard date.timeIntervalSince(microphoneInactiveSince) >= 2 else { return }
-                } else {
-                    microphoneInactiveSince = date
-                    return
-                }
-            }
-            microphoneInactiveSince = nil
-        }
         if !enabled {
             if useState.removeValue(forKey: use) == true { onUsageChange?(use, false) }
         } else if let active, useState[use] != active {
             let wasActive = useState.updateValue(active, forKey: use) == true
             if active || wasActive { onUsageChange?(use, active) }
+        }
+    }
+
+    private func refreshMicrophoneUsage(enabled: Bool, muted: Bool) {
+        let use = SystemAVUsage.microphone
+        let active = enabled ? hardware.microphoneInUse() : nil
+        if active == false, useState[use] == true {
+            let date = now()
+            if let microphoneInactiveSince {
+                // A single inactive Core Audio poll must not rearm an ongoing microphone-use session.
+                guard date.timeIntervalSince(microphoneInactiveSince) >= 2 else { return }
+            } else {
+                microphoneInactiveSince = date
+                return
+            }
+        }
+        microphoneInactiveSince = nil
+        guard enabled else {
+            useState.removeValue(forKey: use)
+            if microphoneUsageNoticeActive {
+                onUsageChange?(use, false)
+                microphoneUsageNoticeActive = false
+            }
+            return
+        }
+        guard let active else { return }
+        let wasActive = useState.updateValue(active, forKey: use) == true
+        if active, muted {
+            if microphoneUsageNoticeActive {
+                onUsageChange?(use, false)
+                microphoneUsageNoticeActive = false
+            }
+            if !wasActive { present(.microphoneMuted(true)) }
+        } else if active, !microphoneUsageNoticeActive {
+            onUsageChange?(use, true)
+            microphoneUsageNoticeActive = true
+        } else if !active, microphoneUsageNoticeActive {
+            onUsageChange?(use, false)
+            microphoneUsageNoticeActive = false
         }
     }
 
@@ -399,8 +425,7 @@ final class SystemAVControls: ObservableObject {
             return false
         }
         update(\.input, to: after)
-        refreshUsage(.microphone, enabled: !suspended && settings.microphoneNoticeEnabled && !after.isMuted,
-                     read: hardware.microphoneInUse)
+        refreshMicrophoneUsage(enabled: !suspended && settings.microphoneNoticeEnabled, muted: after.isMuted)
         refreshMicrophoneMeter()
         controlFailed = false
         if presentExpandedMicrophoneFeedback?(after.isMuted) == true {

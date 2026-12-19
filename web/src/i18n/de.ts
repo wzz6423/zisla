@@ -136,7 +136,7 @@ export const de: SiteContent = {
       },
       volumeMixer: {
         name: 'Lautstärkemixer für Apps',
-        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet. Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. Jede App zeigt Symbol, Name, Lautstärkeregler und Stummschalttaste in einer Zeile. Externe Displays zeigen links die Lautstärke und rechts die Helligkeit in derselben Zeile.',
+        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet. Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. Wenn eine andere App das Mikrofon verwendet, während es stummgeschaltet ist, zeigt die Insel kurz den Stummschaltungsstatus an. Jede App zeigt Symbol, Name, Lautstärkeregler und Stummschalttaste in einer Zeile. Externe Displays zeigen links die Lautstärke und rechts die Helligkeit in derselben Zeile.',
         points: ['Lautstärke pro App', 'Einzeln stummschalten', 'macOS 14.4+'],
       },
       toolbox: {
@@ -561,7 +561,7 @@ export const de: SiteContent = {
       },
       "system-av": {
         "title": "Systemsteuerung für Ton und Bild",
-        "summary": "Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. Jede App zeigt Symbol, Name, Lautstärkeregler und Stummschalttaste in einer Zeile. Externe Displays zeigen links die Lautstärke und rechts die Helligkeit in derselben Zeile.",
+        "summary": "Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. Wenn eine andere App das Mikrofon verwendet, während es stummgeschaltet ist, zeigt die Insel kurz den Stummschaltungsstatus an. Jede App zeigt Symbol, Name, Lautstärkeregler und Stummschalttaste in einer Zeile. Externe Displays zeigen links die Lautstärke und rechts die Helligkeit in derselben Zeile.",
         "entry": "Einstellungen → Systemeinstellungen für Ton und Bild",
         "steps": [
           "Alle Schalter sind standardmäßig eingeschaltet. Unter „Einstellungen → Funktionen → App-Lautstärkemixer“ lässt sich die gesamte Funktion ein- und ausschalten. Auf dieser Seite stellst du jede Funktion einzeln ein, auch die App-Lautstärke.",

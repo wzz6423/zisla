@@ -18,6 +18,8 @@ Bij het openen van Instellingen verschijnt een smalle schuifbalk als de inhoud v
 
 ### 12 eilandmodules
 
+Wanneer een andere app de microfoon gebruikt terwijl deze is gedempt, toont het eiland kort de gedempte status.
+
 Vink op dezelfde Qoder-regel ‘Internationaal’ en ‘China’ afzonderlijk aan. De titel, het invoerveld en de knoppen voor elke website blijven op één regel. Tijdens het scrollen worden uitgevouwen rijen bovenaan iets kleiner en onderaan iets groter. ‘Verminder beweging’ schakelt dit effect uit.
 
 | Module | Geïmplementeerde mogelijkheden |
