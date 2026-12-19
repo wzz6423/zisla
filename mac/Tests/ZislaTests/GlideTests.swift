@@ -389,3 +389,44 @@ struct GlideLocalizationTests {
         #expect(AppLocalization.string("停止", locale: AppLanguage.arabic.locale) == "إيقاف")
     }
 }
+
+struct GlideChoiceTests {
+    @Test
+    func filtersConfiguredModelsBySelectedSourceWithoutMixing() {
+        let localID = UUID()
+        let channelID = UUID()
+        let accountID = UUID()
+        let local = AIAgentLocalModel(
+            id: localID,
+            name: "Local",
+            endpoint: AIEndpoint(name: "LM Studio", baseURL: "http://127.0.0.1:1234", isEnabled: true),
+            modelName: "vision-local",
+            isEnabled: true
+        )
+        let account = AgentAccount(
+            id: accountID,
+            name: "Key",
+            provider: "openai",
+            credentialKind: .apiKey
+        )
+        let channel = AgentChannel(
+            id: channelID,
+            name: "Remote",
+            protocolKind: .openAICompatible,
+            defaultModel: "vision-remote",
+            endpointGroups: [
+                AgentEndpointGroup(
+                    name: "Default",
+                    baseURLs: ["https://api.example.com"],
+                    accountIDs: [accountID],
+                    isEnabled: true
+                ),
+            ],
+            isEnabled: true
+        )
+        let state = AIAgentState(accounts: [account], channels: [channel], localModels: [local])
+        #expect(GlidePlugin.Choice.available(in: state).count == 2)
+        #expect(GlidePlugin.Choice.available(in: state, source: .local).map(\.id) == [.local(localID)])
+        #expect(GlidePlugin.Choice.available(in: state, source: .channel).map(\.id) == [.channel(channelID)])
+    }
+}

@@ -10,6 +10,8 @@ struct PluginSettingsView: View {
     var onOpenSettings: (SettingsSection) -> Void = { _ in }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.islandHaptic) private var haptic
     @State private var dropTargeted = false
     @State private var importing = false
     @State private var notice: Notice?
@@ -26,16 +28,9 @@ struct PluginSettingsView: View {
             query: query,
             locale: locale
         )
-        VStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 16) {
+            filterSelector
             TextField(AppLocalization.string("搜索名称、网址或 ID", locale: locale), text: $query)
-            Picker(AppLocalization.string("插件来源", locale: locale), selection: $filter) {
-                ForEach(PluginDirectoryFilter.allCases, id: \.self) { source in
-                    AppLocalizedText(source.titleKey).tag(source)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
 
             if filter != .thirdParty {
                 officialSection(entries: results.official, showGlide: showGlide)
@@ -69,6 +64,31 @@ struct PluginSettingsView: View {
         } message: {
             Text(verbatim: notice?.message ?? "")
         }
+    }
+
+    private var filterSelector: some View {
+        DraggableGlassSelector(
+            selection: $filter,
+            options: Array(PluginDirectoryFilter.allCases),
+            selectionID: "plugin-directory-filter-selection",
+            usesLiquidGlass: visualStyle == .transparent,
+            accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
+            onDragSelectionChange: { haptic(.alignment) }
+        ) { source, isActive in
+            HStack(spacing: 4) {
+                Image(systemName: source.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(AppLocalization.string(source.titleKey, locale: locale))
+                    .fitsSingleLine()
+            }
+            .font(.system(size: 11, weight: isActive ? .semibold : .medium))
+            .foregroundStyle(isActive ? Color.primary : Color.secondary)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 24)
+            .skeuomorphicHoverGroup()
+        }
+        .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private func officialSection(entries: [PluginDirectoryEntry], showGlide: Bool) -> some View {

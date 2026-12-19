@@ -92,12 +92,12 @@ final class GlidePlugin: ObservableObject {
             return model + " · " + host
         }
 
-        static func available(in state: AIAgentState) -> [Choice] {
-            let local = state.localModels.compactMap { config -> Choice? in
+        static func available(in state: AIAgentState, source: AIModelConfigurationSource? = nil) -> [Choice] {
+            let local = source == .channel ? [] : state.localModels.compactMap { config -> Choice? in
                 guard config.isEnabled, config.endpoint.isEnabled, !config.modelName.isEmpty else { return nil }
                 return Choice(id: .local(config.id), model: config.modelName, baseURL: config.endpoint.baseURL)
             }
-            let channels = state.channels.compactMap { channel -> Choice? in
+            let channels = source == .local ? [] : state.channels.compactMap { channel -> Choice? in
                 guard channel.isEnabled, !channel.defaultModel.isEmpty,
                       let group = channel.endpointGroups.first, group.isEnabled,
                       let url = group.baseURLs.first, let accountID = group.accountIDs.first,

@@ -259,7 +259,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.plugins.group == .basics)
         #expect(!SettingsSection.glide.isVisible(settings: settings))
         #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
-        #expect(SettingsSection.glide.prefersWideLayout)
+        #expect(!SettingsSection.glide.prefersWideLayout)
         let groups = SettingsSectionGroup.allCases
         #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })
         settings.recommendedToolsEnabled = false
@@ -361,7 +361,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.plugins.group == .basics)
         #expect(!SettingsSection.glide.isVisible(settings: settings))
         #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
-        #expect(SettingsSection.glide.prefersWideLayout)
+        #expect(!SettingsSection.glide.prefersWideLayout)
         let groups = SettingsSectionGroup.allCases
         #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })
 
