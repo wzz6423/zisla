@@ -4,20 +4,49 @@ import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
 
-struct PluginSettingsView: View {
-    @ObservedObject var library: PluginLibrary
-    @ObservedObject var glide: GlidePlugin
-    var onOpenSettings: (SettingsSection) -> Void = { _ in }
-    @Environment(\.colorScheme) private var colorScheme
+struct PluginDirectoryFilterSelector: View {
+    @Binding var selection: PluginDirectoryFilter
     @Environment(\.locale) private var locale
     @Environment(\.islandVisualStyle) private var visualStyle
     @Environment(\.islandHaptic) private var haptic
+
+    var body: some View {
+        DraggableGlassSelector(
+            selection: $selection,
+            options: Array(PluginDirectoryFilter.allCases),
+            selectionID: "plugin-directory-filter-selection",
+            usesLiquidGlass: visualStyle == .transparent,
+            accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
+            onDragSelectionChange: { haptic(.alignment) }
+        ) { source, isActive in
+            HStack(spacing: 4) {
+                Image(systemName: source.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(AppLocalization.string(source.titleKey, locale: locale))
+                    .fitsSingleLine()
+            }
+            .font(.system(size: 11, weight: isActive ? .semibold : .medium))
+            .foregroundStyle(isActive ? Color.primary : Color.secondary)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 24)
+            .skeuomorphicHoverGroup()
+        }
+        .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
+    }
+}
+
+struct PluginSettingsView: View {
+    @ObservedObject var library: PluginLibrary
+    @ObservedObject var glide: GlidePlugin
+    var filter: PluginDirectoryFilter = .all
+    var onOpenSettings: (SettingsSection) -> Void = { _ in }
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.locale) private var locale
     @State private var dropTargeted = false
     @State private var importing = false
     @State private var notice: Notice?
     @State private var catalog: PluginDirectoryCatalog?
     @State private var query = ""
-    @State private var filter = PluginDirectoryFilter.all
 
     var body: some View {
         let results = PluginDirectoryResults(catalog: catalog, installed: library.installed,
@@ -29,7 +58,6 @@ struct PluginSettingsView: View {
             locale: locale
         )
         VStack(alignment: .leading, spacing: 16) {
-            filterSelector
             TextField(AppLocalization.string("搜索名称、网址或 ID", locale: locale), text: $query)
 
             if filter != .thirdParty {
@@ -64,31 +92,6 @@ struct PluginSettingsView: View {
         } message: {
             Text(verbatim: notice?.message ?? "")
         }
-    }
-
-    private var filterSelector: some View {
-        DraggableGlassSelector(
-            selection: $filter,
-            options: Array(PluginDirectoryFilter.allCases),
-            selectionID: "plugin-directory-filter-selection",
-            usesLiquidGlass: visualStyle == .transparent,
-            accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
-            onDragSelectionChange: { haptic(.alignment) }
-        ) { source, isActive in
-            HStack(spacing: 4) {
-                Image(systemName: source.symbol)
-                    .font(.system(size: 11, weight: .semibold))
-                Text(AppLocalization.string(source.titleKey, locale: locale))
-                    .fitsSingleLine()
-            }
-            .font(.system(size: 11, weight: isActive ? .semibold : .medium))
-            .foregroundStyle(isActive ? Color.primary : Color.secondary)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 24)
-            .skeuomorphicHoverGroup()
-        }
-        .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
-        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private func officialSection(entries: [PluginDirectoryEntry], showGlide: Bool) -> some View {

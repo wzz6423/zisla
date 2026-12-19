@@ -28,6 +28,7 @@ struct SettingsView: View {
     @State private var sectionSwitchDirection: CGFloat = 1
     @State private var pendingRecommendedToolAction: RecommendedToolAction?
     @StateObject private var pluginLibrary = PluginLibrary()
+    @State private var pluginFilter = PluginDirectoryFilter.all
     @State private var isVoiceHistoryClearConfirmationPresented = false
     @State private var isVoiceHistoryBatchDeleteConfirmationPresented = false
     @State private var voiceHistorySelectionMode = false
@@ -250,6 +251,10 @@ struct SettingsView: View {
                         if input.selection == .updates {
                             Spacer(minLength: 8)
                             githubStarGuideButton
+                        } else if input.selection == .plugins {
+                            Spacer(minLength: 8)
+                            PluginDirectoryFilterSelector(selection: $pluginFilter)
+                            Spacer(minLength: 8)
                         }
                     }
                     .settingsScrollTopRecede(topZone: SettingsScrollTopRecede.headingTopZone, exitMargin: 32, anchor: .leading)
@@ -303,7 +308,7 @@ struct SettingsView: View {
                 featuresContent
             })
         case .plugins:
-            AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, onOpenSettings: { selectSettingsSection($0) }))
+            AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, filter: pluginFilter, onOpenSettings: { selectSettingsSection($0) }))
         case .glide:
             AnyView(GlideSettingsView(plugin: glide, store: model.aiAgent.store))
         case .keyboardSound:
@@ -2055,6 +2060,12 @@ struct SettingsView: View {
     private var aiContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             aiAccountBalanceSettings
+            settingsGroup("本地模型") {
+                AIAgentModuleView(model: model, configurationScope: .localModels)
+            }
+            settingsGroup("远端模型与凭据") {
+                AIAgentModuleView(model: model, configurationScope: .remoteModels)
+            }
             settingsGroup("CLI 与 Skills") {
                 AIAgentModuleView(model: model, configurationScope: .tools)
                     .task {
@@ -2089,14 +2100,6 @@ struct SettingsView: View {
     private var voiceSettingsContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             voiceInputGroup
-
-            settingsGroup("本地模型") {
-                AIAgentModuleView(model: model, configurationScope: .localModels)
-            }
-
-            settingsGroup("远端模型与凭据") {
-                AIAgentModuleView(model: model, configurationScope: .remoteModels)
-            }
 
             settingsGroup("语音整理模型") {
                 settingRow(

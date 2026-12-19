@@ -35,13 +35,8 @@ struct GlideSettingsView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 12)
-                    if plugin.options.enabled {
-                        Button(AppLocalization.text("打开"), action: plugin.toggle)
-                    }
-                    Toggle(AppLocalization.text("启用"), isOn: $plugin.options.enabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                        .accessibilityLabel(GlidePlugin.name)
+                    Button(AppLocalization.text("打开"), action: plugin.toggle)
+                        .disabled(plugin.selected == nil)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
@@ -58,13 +53,7 @@ struct GlideSettingsView: View {
                             accessibilityLabel: { AppLocalization.text($0 == .local ? "本地模型" : "远端模型") },
                             onDragSelectionChange: { haptic(.alignment) }
                         ) { source, isActive in
-                            Text(AppLocalization.text(source == .local ? "本地模型" : "远端模型"))
-                                .fitsSingleLine()
-                                .font(.system(size: 11, weight: isActive ? .semibold : .medium))
-                                .foregroundStyle(isActive ? Color.primary : Color.secondary)
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 24)
-                                .skeuomorphicHoverGroup()
+                            glassOption(source == .local ? "本地模型" : "远端模型", isActive: isActive)
                         }
                     }
                     Divider()
@@ -101,14 +90,16 @@ struct GlideSettingsView: View {
                     }
                     Divider()
                     row("操作速度") {
-                        Picker(AppLocalization.text("操作速度"), selection: $plugin.options.speed) {
-                            ForEach(GlideOptions.Speed.allCases, id: \.self) { speed in
-                                AppLocalizedText(speed.title).tag(speed)
-                            }
+                        DraggableGlassSelector(
+                            selection: $plugin.options.speed,
+                            options: Array(GlideOptions.Speed.allCases),
+                            selectionID: "glide-speed-selection",
+                            usesLiquidGlass: visualStyle == .transparent,
+                            accessibilityLabel: { AppLocalization.text($0.title) },
+                            onDragSelectionChange: { haptic(.alignment) }
+                        ) { speed, isActive in
+                            glassOption(speed.title, isActive: isActive)
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 280)
                     }
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
@@ -147,6 +138,16 @@ struct GlideSettingsView: View {
                 Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
                 in: RoundedRectangle(cornerRadius: 14)
             )
+    }
+
+    private func glassOption(_ key: String, isActive: Bool) -> some View {
+        Text(AppLocalization.text(key))
+            .fitsSingleLine()
+            .font(.system(size: 11, weight: isActive ? .semibold : .medium))
+            .foregroundStyle(isActive ? Color.primary : Color.secondary)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 24)
+            .skeuomorphicHoverGroup()
     }
 
     private func row<Control: View>(_ titleKey: String, @ViewBuilder control: () -> Control) -> some View {
