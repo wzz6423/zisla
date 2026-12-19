@@ -402,6 +402,44 @@ final class GlidePlugin: ObservableObject {
     }
 }
 
+private final class GlideStreamCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private let onStep: @Sendable (GlideStep) -> Void
+    private var parser = GlideLineBuffer()
+    private var emittedLines: [String] = []
+    private var parseFailure: Error?
+
+    init(onStep: @escaping @Sendable (GlideStep) -> Void) {
+        self.onStep = onStep
+    }
+
+    func push(_ delta: String) {
+        lock.withLock { emitLocked(parser.push(delta)) }
+    }
+
+    func finish(fallback: String) throws -> String {
+        let (failure, lines) = lock.withLock { () -> (Error?, [String]) in
+            emitLocked(parser.finish())
+            return (parseFailure, emittedLines)
+        }
+        if let failure { throw failure }
+        return lines.isEmpty ? fallback : lines.joined(separator: "\n")
+    }
+
+    private func emitLocked(_ lines: [String]) {
+        for line in lines {
+            guard parseFailure == nil else { return }
+            do {
+                let step = try GlideStep.parse(line)
+                emittedLines.append(line)
+                onStep(step)
+            } catch {
+                parseFailure = error
+            }
+        }
+    }
+}
+
 extension GlideRuntime {
     static func live(display: CGDirectDisplayID, choice: GlidePlugin.Choice, store: AIAgentStore,
                      instructions: String) throws -> Self {
@@ -413,11 +451,23 @@ extension GlideRuntime {
         let client = AIChatClient(session: network)
         let prompt = GlideStep.prompt + "\nUser preferences:\n" + instructions.prefix(2000)
         return Self(
-            capture: screen.capture,
+            capture: { try await screen.capture(waitForChange: false) },
+            captureChanged: { try await screen.capture(waitForChange: true) },
             plan: { messages in
                 try await client.complete(endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt,
                                           messages: messages, apiKey: key, effort: effort, localInference: local,
                                           localThinkingEnabled: thinking).content
+            },
+            planStream: { messages, onStep in
+                let collector = GlideStreamCollector(onStep: onStep)
+                let response = try await client.stream(
+                    endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt,
+                    messages: messages, apiKey: key, effort: effort, localInference: local,
+                    localThinkingEnabled: thinking
+                ) { delta in
+                    collector.push(delta)
+                }
+                return try collector.finish(fallback: response.content)
             },
             target: screen.target,
             perform: { try await GlideInput.perform($0, in: screen.bounds) },

@@ -474,4 +474,80 @@ struct GlideInteractionTests {
         #expect(detailed.islandSize.height == 114)
         #expect(detailed.islandSize.height > compact.islandSize.height)
     }
+
+    @Test
+    func lineBufferStreamsMultiActionNDJSONAcrossArbitrarySplitsAndSkipsFences() {
+        var buffer = GlideLineBuffer()
+        let first = buffer.push("```json\n[\"click\",\"A\",false,10,")
+        let second = buffer.push("20]\n\n[\"type\",\"B\",false,\"hi\"]\n```")
+        let tail = buffer.finish()
+        #expect(first.isEmpty)
+        #expect(second == ["[\"click\",\"A\",false,10,20]", "[\"type\",\"B\",false,\"hi\"]"])
+        #expect(tail.isEmpty)
+
+        var single = GlideLineBuffer()
+        let singlePush = single.push("[\"done\",\"ok\",false]")
+        let singleTail = single.finish()
+        #expect(singlePush.isEmpty)
+        #expect(singleTail == ["[\"done\",\"ok\",false]"])
+    }
+
+    @MainActor
+    @Test
+    func screenConfigurationCapsLongEdgeAt1280AndGatesUnchangedFrames() {
+        let config = GlideScreen.configuration(for: CGRect(x: 0, y: 0, width: 2560, height: 1600))
+        #expect(config.width == 1280)
+        #expect(config.height == 800)
+
+        let baseline = [UInt8](repeating: 100, count: 32 * 18)
+        #expect(GlideScreen.hasChanged(from: nil, to: baseline))
+        #expect(!GlideScreen.hasChanged(from: baseline, to: baseline))
+        var blink = baseline
+        blink[0] = 150
+        #expect(!GlideScreen.hasChanged(from: baseline, to: blink))
+        var updated = baseline
+        for index in 0..<20 { updated[index] = 180 }
+        #expect(GlideScreen.hasChanged(from: baseline, to: updated))
+    }
+
+    @MainActor
+    @Test
+    func streamingSessionExecutesFirstActionBeforeStreamEnds() async throws {
+        var performed: [GlideStep.Action] = []
+        let firstPerformed = AsyncStream<Void>.makeStream()
+        let finishStream = AsyncStream<Void>.makeStream()
+        let session = GlideSession(
+            runtime: {
+                GlideRuntime(
+                    capture: { Data([1]) },
+                    plan: { _ in Issue.record("planStream should be preferred"); return "" },
+                    planStream: { _, onStep in
+                        onStep(try GlideStep.parse(#"["click","Focus",false,50,60]"#))
+                        for await _ in finishStream.stream { break }
+                        onStep(try GlideStep.parse(#"["done","All set",false]"#))
+                        return "[\"click\",\"Focus\",false,50,60]\n[\"done\",\"All set\",false]"
+                    },
+                    target: { _ in GlideTarget(pid: 7, label: "Search", requiresReview: false, identity: 1) },
+                    perform: {
+                        performed.append($0)
+                        firstPerformed.continuation.yield()
+                    },
+                    finish: {},
+                    sleep: { _ in }
+                )
+            },
+            highlight: { _ in }
+        )
+        session.submit("Search")
+        for await _ in firstPerformed.stream { break }
+        #expect(performed == [.click(CGPoint(x: 50, y: 60), count: 1)])
+        #expect(session.phase == .working)
+        finishStream.continuation.yield()
+        for _ in 0..<200 {
+            if session.phase == .idle { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(session.phase == .idle)
+        #expect(session.message == "All set")
+    }
 }

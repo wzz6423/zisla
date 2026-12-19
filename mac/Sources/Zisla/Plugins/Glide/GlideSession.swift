@@ -6,7 +6,9 @@ import ZislaKit
 @MainActor
 struct GlideRuntime {
     var capture: () async throws -> Data
+    var captureChanged: (() async throws -> Data)? = nil
     var plan: ([AIOutboundMessage]) async throws -> String
+    var planStream: (([AIOutboundMessage], @escaping @Sendable (GlideStep) -> Void) async throws -> String)? = nil
     var target: (GlideStep.Action) throws -> GlideTarget
     var perform: (GlideStep.Action) async throws -> Void
     var finish: () -> Void
@@ -113,46 +115,109 @@ final class GlideSession: ObservableObject {
     }
 
     private func execute(using runtime: GlideRuntime) async throws {
+        var waitForScreenChange = false
         while remaining > 0 {
-            let image = try await runtime.capture()
+            let image = try await (waitForScreenChange ? (runtime.captureChanged ?? runtime.capture)() : runtime.capture())
+            waitForScreenChange = false
             try Task.checkCancellation()
             // Only the current frame leaves the process. Past turns contain text alone.
             var messages = history
             messages[messages.count - 1].jpeg = image
-            let reply = try await runtime.plan(messages)
-            try Task.checkCancellation()
-            let step = try GlideStep.parse(reply)
-            remaining -= 1
-            message = step.message
-            highlight(step.action)
-            switch step.action {
-            case .point, .draw, .done:
-                history.append(.init(role: .assistant, content: reply))
-                return
-            case .wait:
-                try await runtime.sleep(.milliseconds(600))
-            default:
-                let target = try runtime.target(step.action)
-                if target.requiresReview || step.needsReview(target: target.label) {
-                    let accepted = await withCheckedContinuation { continuation in
-                        approval = continuation
-                        phase = .review(step)
-                    }
-                    guard accepted else { throw CancellationError() }
-                } else {
-                    try await runtime.sleep(speed.delay)
-                }
+            if let planStream = runtime.planStream {
+                let outcome = try await executeStreamingTurn(messages: messages, planStream: planStream, using: runtime)
+                history.append(.init(role: .assistant, content: outcome.reply))
+                if outcome.ended { return }
+                waitForScreenChange = outcome.waited
+                history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
+                highlight(nil)
+                try await runtime.sleep(.milliseconds(80))
                 try Task.checkCancellation()
-                guard try runtime.target(step.action) == target else { throw GlideError.changed }
-                try await runtime.perform(step.action)
+            } else {
+                let reply = try await runtime.plan(messages)
+                try Task.checkCancellation()
+                let step = try GlideStep.parse(reply)
+                let ended = try await perform(step, using: runtime)
+                history.append(.init(role: .assistant, content: reply))
+                if ended { return }
+                waitForScreenChange = step.action == .wait
+                history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
+                highlight(nil)
+                try await runtime.sleep(.milliseconds(80))
                 try Task.checkCancellation()
             }
-            history.append(.init(role: .assistant, content: reply))
-            history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
-            highlight(nil)
-            try await runtime.sleep(.milliseconds(160))
-            try Task.checkCancellation()
         }
         throw GlideError.limit
+    }
+
+    private func executeStreamingTurn(
+        messages: [AIOutboundMessage],
+        planStream: @escaping ([AIOutboundMessage], @escaping @Sendable (GlideStep) -> Void) async throws -> String,
+        using runtime: GlideRuntime
+    ) async throws -> (reply: String, ended: Bool, waited: Bool) {
+        let (stream, continuation) = AsyncStream<Result<GlideStep, Error>>.makeStream()
+        let producer = Task { @MainActor in
+            do {
+                let raw = try await planStream(messages) { step in
+                    continuation.yield(.success(step))
+                }
+                continuation.finish()
+                return raw
+            } catch {
+                continuation.yield(.failure(error))
+                continuation.finish()
+                return ""
+            }
+        }
+        defer { producer.cancel() }
+
+        var executedCount = 0
+        var waited = false
+        for await item in stream {
+            try Task.checkCancellation()
+            let step = try item.get()
+            executedCount += 1
+            waited = step.action == .wait
+            let ended = try await perform(step, using: runtime)
+            if ended {
+                producer.cancel()
+                let reply = await producer.value
+                return (reply.isEmpty ? step.message : reply, true, false)
+            }
+            if remaining <= 0 {
+                producer.cancel()
+                throw GlideError.limit
+            }
+        }
+        let reply = await producer.value
+        guard executedCount > 0, !reply.isEmpty else { throw GlideError.invalidStep }
+        return (reply, false, waited)
+    }
+
+    private func perform(_ step: GlideStep, using runtime: GlideRuntime) async throws -> Bool {
+        remaining -= 1
+        message = step.message
+        highlight(step.action)
+        switch step.action {
+        case .point, .draw, .done:
+            return true
+        case .wait:
+            try await runtime.sleep(.milliseconds(350))
+        default:
+            let target = try runtime.target(step.action)
+            if target.requiresReview || step.needsReview(target: target.label) {
+                let accepted = await withCheckedContinuation { continuation in
+                    approval = continuation
+                    phase = .review(step)
+                }
+                guard accepted else { throw CancellationError() }
+            } else {
+                try await runtime.sleep(speed.delay)
+            }
+            try Task.checkCancellation()
+            guard try runtime.target(step.action) == target else { throw GlideError.changed }
+            try await runtime.perform(step.action)
+            try Task.checkCancellation()
+        }
+        return false
     }
 }

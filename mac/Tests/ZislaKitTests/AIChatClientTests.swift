@@ -494,6 +494,62 @@ struct AIChatClientTests {
             #expect(!error.localizedDescription.contains("secret-api-key"))
         }
     }
+    @Test
+    func streamsOpenAISSEChunksAndFallsBackToJSON() async throws {
+        final class LockedChunks: @unchecked Sendable {
+            private let lock = NSLock()
+            private var values: [String] = []
+            func append(_ chunk: String) { lock.withLock { values.append(chunk) } }
+            func snapshot() -> [String] { lock.withLock { values } }
+        }
+        StubURLProtocol.reset()
+        StubURLProtocol.nextContentType = "text/event-stream"
+        StubURLProtocol.nextResponseBody = """
+        data: {"choices":[{"delta":{"content":"[\\"click\\",\\"A\\",false,10,20]\\n"}}]}
+
+        data: {"choices":[{"delta":{"content":"[\\"done\\",\\"B\\",false]"}}]}
+
+        data: [DONE]
+
+        """
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        let deltas = LockedChunks()
+        let response = try await AIChatClient(session: session).stream(
+            endpoint: .init(name: "Fixture", baseURL: "https://fixture.test"),
+            protocolKind: .openAICompatible,
+            model: "vision",
+            systemPrompt: "",
+            messages: [.init(role: .user, content: "go")],
+            localInference: true
+        ) { chunk in
+            deltas.append(chunk)
+        }
+        #expect(deltas.snapshot().count == 2)
+        #expect(response.content == "[\"click\",\"A\",false,10,20]\n[\"done\",\"B\",false]")
+        let lastRequest = try #require(StubURLProtocol.lastRequest)
+        let reqBody = try #require(requestBody(lastRequest))
+        let json = try #require(JSONSerialization.jsonObject(with: reqBody) as? [String: Any])
+        #expect(json["stream"] as? Bool == true)
+
+        StubURLProtocol.reset()
+        StubURLProtocol.nextContentType = "application/json"
+        StubURLProtocol.nextResponseBody = #"{"choices":[{"message":{"content":"[\"done\",\"ok\",false]"}}]}"#
+        let fallback = LockedChunks()
+        let jsonResult = try await AIChatClient(session: session).stream(
+            endpoint: .init(name: "Fixture", baseURL: "https://fixture.test"),
+            protocolKind: .openAICompatible,
+            model: "vision",
+            systemPrompt: "",
+            messages: [.init(role: .user, content: "go")]
+        ) { chunk in
+            fallback.append(chunk)
+        }
+        #expect(jsonResult.content == #"["done","ok",false]"#)
+        #expect(fallback.snapshot().joined() == jsonResult.content)
+    }
 }
 
 private func requestBody(_ request: URLRequest) -> Data? {
@@ -516,6 +572,7 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var lastRequest: URLRequest?
     nonisolated(unsafe) static var requestedURLs: [URL] = []
     nonisolated(unsafe) static var nextResponseBody: String?
+    nonisolated(unsafe) static var nextContentType: String?
     nonisolated(unsafe) static var redirectLocation: String?
     nonisolated(unsafe) static var statusCode = 200
 
@@ -543,7 +600,7 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
             url: request.url!,
             statusCode: Self.statusCode,
             httpVersion: nil,
-            headerFields: ["Content-Type": "application/json"]
+            headerFields: ["Content-Type": Self.nextContentType ?? "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         let body = Self.nextResponseBody ?? #"{"choices":[{"message":{"content":"明天十点开会。"}}]}"#
@@ -558,6 +615,7 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         lastRequest = nil
         requestedURLs = []
         nextResponseBody = nil
+        nextContentType = nil
         redirectLocation = nil
         statusCode = 200
     }
