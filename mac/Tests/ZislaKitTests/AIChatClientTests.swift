@@ -7,6 +7,117 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct AIChatClientTests {
+    @Test(arguments: [AgentChannelProtocol.openAICompatible, .anthropicMessages])
+    func agentToolsRoundTripNativeCallsAndKeepOrdinaryRequestsTextOnly(kind: AgentChannelProtocol) async throws {
+        StubURLProtocol.reset()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        let client = AIChatClient(session: session)
+        func request(_ tools: AIChatTools?) async throws -> AIChatResponse {
+            try await client.complete(
+                endpoint: AIEndpoint(name: "Fixture", baseURL: "https://chat.example"),
+                protocolKind: kind, model: "agent", systemPrompt: "System",
+                messages: [.init(role: .user, content: "Time?")], apiKey: "test-key", tools: tools
+            )
+        }
+        func body() throws -> [String: Any] {
+            let data = try #require(StubURLProtocol.lastRequest.flatMap(requestBody))
+            return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        }
+
+        let openAI = kind == .openAICompatible
+        let final = openAI ? #"{"choices":[{"message":{"content":"Noon"}}]}"# : #"{"content":[{"type":"text","text":"Noon"}]}"#
+        StubURLProtocol.nextResponseBody = final
+        _ = try await request(nil)
+        #expect(try body()["tools"] == nil)
+        StubURLProtocol.nextResponseBody = openAI
+            ? #"{"choices":[{"message":{"content":null,"tool_calls":[{"type":"function","id":"c1","function":{"name":"current_time","arguments":"{\"input\":\"UTC\"}"}}]}}]}"#
+            : #"{"content":[{"type":"text","text":"Checking"},{"type":"tool_use","id":"c1","name":"current_time","input":{"input":"UTC"}}]}"#
+        var tools = AIChatTools()
+        let response = try await request(tools)
+        let definitions = try #require(try body()["tools"] as? [[String: Any]])
+        let specs = openAI ? definitions.compactMap { $0["function"] as? [String: Any] } : definitions
+        #expect(specs.compactMap { $0["name"] as? String } == ["current_time", "search_settings", "update_tasks", "create_note"])
+        #expect(specs.allSatisfy { $0[openAI ? "parameters" : "input_schema"] != nil })
+        let call = try #require(response.toolCalls.first)
+        #expect(call.id == "c1")
+        #expect(call.name == .currentTime)
+        #expect(call.input == "UTC")
+        tools.rounds.append([(call, "12:00")])
+        StubURLProtocol.nextResponseBody = final
+        let answer = try await request(tools)
+        #expect(answer.content == "Noon" && answer.toolCalls.isEmpty)
+        let messages = try #require(try body()["messages"] as? [[String: Any]])
+        let assistant = messages[messages.count - 2]
+        let result = try #require(messages.last)
+        #expect(assistant["role"] as? String == "assistant")
+        if openAI {
+            let calls = try #require(assistant["tool_calls"] as? [[String: Any]])
+            #expect(calls.first?["id"] as? String == "c1")
+            #expect(result["role"] as? String == "tool")
+            #expect(result["tool_call_id"] as? String == "c1")
+            #expect(result["content"] as? String == "12:00")
+        } else {
+            let calls = try #require(assistant["content"] as? [[String: Any]])
+            #expect(calls.first?["type"] as? String == "tool_use")
+            #expect(calls.first?["id"] as? String == "c1")
+            let results = try #require(result["content"] as? [[String: String]])
+            #expect(result["role"] as? String == "user")
+            #expect(results == [["type": "tool_result", "tool_use_id": "c1", "content": "12:00"]])
+        }
+    }
+
+    @Test
+    func rejectsMalformedOrDisallowedToolResponses() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        let client = AIChatClient(session: session)
+        let endpoint = AIEndpoint(name: "Fixture", baseURL: "https://chat.example")
+
+        let invalidOpenAIBodies: [String] = [
+            #"{"choices":[{"message":{"content":null,"tool_calls":[{"type":"function","id":"c1","function":{"name":"unknown_tool","arguments":"{\"input\":\"x\"}"}}]}}]}"#,
+            #"{"choices":[{"message":{"content":null,"tool_calls":[{"type":"function","id":"c1","function":{"name":"current_time","arguments":"{\"input\":\"UTC\",\"extra\":\"bad\"}"}}]}}]}"#,
+            #"{"choices":[{"message":{"content":null,"tool_calls":[{"type":"function","id":"c1","function":{"name":"current_time","arguments":"{\"input\":\"   \"}"}}]}}]}"#,
+            #"{"choices":[{"message":{"content":null,"tool_calls":[{"type":"function","id":"c1","function":{"name":"current_time","arguments":"{\"input\":\""# + String(repeating: "a", count: 257) + #"\"}"}}]}}]}"#,
+            #"{"choices":[{"message":{"content":null,"tool_calls":[{"type":"function","id":"dup","function":{"name":"current_time","arguments":"{\"input\":\"UTC\"}"}},{"type":"function","id":"dup","function":{"name":"current_time","arguments":"{\"input\":\"UTC\"}"}}]}}]}"#,
+            #"{"choices":[{"message":{"content":null,"tool_calls":[{"type":"function","id":"1","function":{"name":"current_time","arguments":"{\"input\":\"UTC\"}"}},{"type":"function","id":"2","function":{"name":"current_time","arguments":"{\"input\":\"UTC\"}"}},{"type":"function","id":"3","function":{"name":"current_time","arguments":"{\"input\":\"UTC\"}"}},{"type":"function","id":"4","function":{"name":"current_time","arguments":"{\"input\":\"UTC\"}"}},{"type":"function","id":"5","function":{"name":"current_time","arguments":"{\"input\":\"UTC\"}"}}]}}]}"#,
+        ]
+
+        for body in invalidOpenAIBodies {
+            StubURLProtocol.reset()
+            StubURLProtocol.nextResponseBody = body
+            await #expect(throws: AIChatClientError.invalidResponse) {
+                try await client.complete(
+                    endpoint: endpoint, protocolKind: .openAICompatible, model: "agent", systemPrompt: "",
+                    messages: [.init(role: .user, content: "Hi")], apiKey: "test-key", tools: AIChatTools()
+                )
+            }
+        }
+
+        // Ordinary text-only requests reject tool-only responses instead of accepting empty text.
+        StubURLProtocol.reset()
+        StubURLProtocol.nextResponseBody = #"{"choices":[{"message":{"content":null,"tool_calls":[{"type":"function","id":"c1","function":{"name":"current_time","arguments":"{\"input\":\"UTC\"}"}}]}}]}"#
+        await #expect(throws: AIChatClientError.invalidResponse) {
+            try await client.complete(
+                endpoint: endpoint, protocolKind: .openAICompatible, model: "agent", systemPrompt: "",
+                messages: [.init(role: .user, content: "Hi")], apiKey: "test-key", tools: nil
+            )
+        }
+
+        // Gemini requests do not support the OpenAI/Anthropic tool payload wrapper.
+        StubURLProtocol.reset()
+        await #expect(throws: AIChatClientError.invalidResponse) {
+            try await client.complete(
+                endpoint: endpoint, protocolKind: .geminiGenerateContent, model: "gemini", systemPrompt: "",
+                messages: [.init(role: .user, content: "Hi")], apiKey: "test-key", tools: AIChatTools()
+            )
+        }
+    }
+
     @Test
     func oversizedResponsesFailWithoutReturningPartialMessageText() async throws {
         StubURLProtocol.reset()
@@ -411,6 +522,11 @@ struct AIChatClientTests {
 
     @Test
     func httpErrorsDoNotExposeProviderResponseBody() async throws {
+        let previous = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        var arguments = previous
+        arguments[AppLocalization.defaultsKey] = AppLanguage.simplifiedChinese.rawValue
+        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        defer { UserDefaults.standard.setVolatileDomain(previous, forName: UserDefaults.argumentDomain) }
         StubURLProtocol.reset()
         StubURLProtocol.statusCode = 401
         StubURLProtocol.nextResponseBody = #"{"error":"secret-provider-body"}"#

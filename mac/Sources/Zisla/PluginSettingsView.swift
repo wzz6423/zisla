@@ -17,6 +17,7 @@ struct PluginSettingsView: View {
 
     var body: some View {
         let results = PluginDirectoryResults(catalog: catalog, installed: library.installed,
+                                             builtInOfficial: [AgentChatPlugin.directoryItem],
                                              filter: filter, query: query, locale: locale)
         VStack(spacing: 16) {
             TextField(AppLocalization.string("搜索名称、网址或 ID", locale: locale), text: $query)
@@ -30,10 +31,12 @@ struct PluginSettingsView: View {
             .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
 
             if filter != .thirdParty {
-                directorySection(title: "官方插件", entries: results.official, installed: [])
+                directorySection(title: "官方插件", builtIn: results.builtInOfficial,
+                                 entries: results.official, installed: [])
             }
             if filter != .official {
-                directorySection(title: "第三方插件", entries: results.thirdParty, installed: results.installed)
+                directorySection(title: "第三方插件", builtIn: [],
+                                 entries: results.thirdParty, installed: results.installed)
                 importTarget
             }
             if hasQuery && results.isEmpty {
@@ -63,15 +66,21 @@ struct PluginSettingsView: View {
         }
     }
 
-    private func directorySection(title: String, entries: [PluginDirectoryEntry],
+    private func directorySection(title: String, builtIn: [BuiltInOfficialPlugin],
+                                  entries: [PluginDirectoryEntry],
                                   installed: [LocalPluginManifest]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             AppLocalizedText(title)
                 .font(.system(size: 13, weight: .medium))
-            if entries.isEmpty && installed.isEmpty {
+            if builtIn.isEmpty && entries.isEmpty && installed.isEmpty {
                 if !hasQuery { emptyState }
             } else {
                 VStack(spacing: 0) {
+                    ForEach(Array(builtIn.enumerated()), id: \.element.id) { index, item in
+                        if index > 0 { Divider() }
+                        builtInRow(item)
+                    }
+                    if !builtIn.isEmpty && (!entries.isEmpty || !installed.isEmpty) { Divider() }
                     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 { Divider() }
                         directoryRow(entry)
@@ -87,6 +96,28 @@ struct PluginSettingsView: View {
                             in: RoundedRectangle(cornerRadius: 14))
             }
         }
+    }
+
+    private func builtInRow(_ item: BuiltInOfficialPlugin) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: item.symbol)
+                .font(.title3)
+                .foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 3) {
+                AppLocalizedText(item.titleKey)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(2)
+                Text(verbatim: item.id)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button(AppLocalization.text("打开")) {
+                AgentChatPlugin.shared.open(model: .shared)
+            }
+        }
+        .frame(minHeight: 56)
     }
 
     private var hasQuery: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

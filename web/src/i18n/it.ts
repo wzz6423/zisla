@@ -259,7 +259,7 @@ export const it = createCatalog({
       },
       localPlugins: {
         title: "Catalogo dei plugin",
-        description: "Nella sezione Plugin della pagina Impostazioni → Funzioni, cerca i link ufficiali e di terze parti per nome, ID o URL. Importa una cartella o un file ZIP. Seleziona Prova per leggere il messaggio del manifest o Elimina per rimuovere la voce locale.",
+        description: "Nella sezione Plugin della pagina Impostazioni → Funzioni, cerca i link ufficiali e di terze parti per nome, ID o URL. Importa una cartella o un file ZIP. Seleziona Prova per leggere il messaggio del manifest o Elimina per rimuovere la voce locale. Apri il plugin ufficiale Chat agente da questa sezione o dalla tavolozza comandi per chattare con modelli locali o chiavi API OpenAI/Anthropic, gestire un elenco di attività, controllare l'ora o le etichette pubbliche delle impostazioni e approvare ogni nota rapida prima di salvarla. Le chat si cancellano alla chiusura di Zisla.",
         detail: "Codice sorgente · Licenze · Importazione locale",
       },
       recommendedTools: {

@@ -259,7 +259,7 @@ export const nl = createCatalog({
       },
       localPlugins: {
         title: "Plug-incatalogus",
-        description: "Zoek in de sectie Plug-ins op de pagina Instellingen → Functies naar officiële links en links van derden op naam, ID of URL. Importeer een map of ZIP-bestand. Kies Uitproberen om het bericht uit het manifest te lezen of Verwijder om de lokale registratie te wissen.",
+        description: "Zoek in de sectie Plug-ins op de pagina Instellingen → Functies naar officiële links en links van derden op naam, ID of URL. Importeer een map of ZIP-bestand. Kies Uitproberen om het bericht uit het manifest te lezen of Verwijder om de lokale registratie te wissen. Open de officiële plug-in Agent-chat vanaf dit gedeelte of het commandopalet om te chatten met geconfigureerde lokale modellen of OpenAI/Anthropic API-sleutels, een takenlijst bij te houden, de tijd of openbare instellingsnamen op te zoeken en snelle notities vóór het opslaan goed te keuren. Chats worden gewist bij het afsluiten van Zisla.",
         detail: "Broncode · Licenties · Lokaal importeren",
       },
       recommendedTools: {

@@ -254,7 +254,7 @@ export const zhHans: SiteContent = {
       },
       localPlugins: {
         title: "插件目录",
-        description: "在「设置 → 功能 → 插件」中筛选官方或第三方插件，按名称、ID 或网址搜索。导入文件夹或 ZIP 后，点按「试用」查看清单消息。",
+        description: "在「设置 → 功能 → 插件」中筛选官方或第三方插件，按名称、ID 或网址搜索。导入文件夹或 ZIP 后，点按「试用」查看清单消息。 也可在此分区或命令面板打开官方插件「智能体对话」，复用已配置的本地或 OpenAI/Anthropic API Key 远端模型，管理对话任务清单、查询时间与公开设置名称，并在确认后创建随记。对话仅保存在内存中，退出 Zisla 时清除。",
         detail: "源码 · 开源许可 · 本机导入",
       },
       recommendedTools: {

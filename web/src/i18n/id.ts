@@ -162,7 +162,7 @@ export const id = createCatalog({
       lockScreen: { title: 'Informasi layar terkunci', description: "Tampilkan tanggal, status, dan media yang sedang diputar di layar terkunci macOS secara opsional.", detail: "Pilihan pengguna · Tidak mengambil fokus" },
       localPlugins: {
         title: "Direktori plugin",
-        description: "Cari tautan plugin resmi dan pihak ketiga berdasarkan nama, ID, atau URL di bagian Plugin pada halaman Pengaturan → Fitur. Impor folder atau ZIP. Pilih Coba untuk melihat pesan manifes atau Hapus untuk menghapus entri lokal.",
+        description: "Cari tautan plugin resmi dan pihak ketiga berdasarkan nama, ID, atau URL di bagian Plugin pada halaman Pengaturan → Fitur. Impor folder atau ZIP. Pilih Coba untuk melihat pesan manifes atau Hapus untuk menghapus entri lokal. Buka plugin resmi Chat Agen dari bagian ini atau palet perintah untuk mengobrol dengan model lokal atau kunci API OpenAI/Anthropic, mengelola daftar tugas per chat, mengecek waktu atau label pengaturan publik, dan menyetujui catatan cepat sebelum disimpan. Chat dihapus saat Zisla ditutup.",
         detail: "Kode sumber · Lisensi · Impor lokal",
       },
       recommendedTools: {

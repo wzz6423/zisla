@@ -163,7 +163,7 @@ export const tr = createCatalog({
       lockScreen: { title: 'Kilit ekranı bilgileri', description: "Tarihi, durumu ve çalan içeriği isteğe bağlı olarak macOS kilit ekranında gösterin.", detail: "İsteğe bağlı · Odağı almaz" },
       localPlugins: {
         title: "Eklenti dizini",
-        description: "Ayarlar → Özellikler sayfasındaki Eklentiler bölümünde resmî ve üçüncü taraf eklenti bağlantılarını ada, kimliğe veya URL’ye göre arayın. Bir klasörü veya ZIP dosyasını içe aktarın. Bildirim dosyasındaki iletiyi görmek için Dene’yi, yerel kaydı kaldırmak için Sil’i seçin.",
+        description: "Ayarlar → Özellikler sayfasındaki Eklentiler bölümünde resmî ve üçüncü taraf eklenti bağlantılarını ada, kimliğe veya URL’ye göre arayın. Bir klasörü veya ZIP dosyasını içe aktarın. Bildirim dosyasındaki iletiyi görmek için Dene’yi, yerel kaydı kaldırmak için Sil’i seçin. Yapılandırılmış yerel modeller veya OpenAI/Anthropic API anahtarlarıyla sohbet etmek, görev listesini yönetmek, saati veya herkese açık ayar adlarını aramak ve hızlı not taslaklarını kaydetmeden önce onaylamak için bu bölümden veya komut paletinden resmi Ajan Sohbeti eklentisini açın. Sohbetler Zisla kapatıldığında silinir.",
         detail: "Kaynak kodu · Lisanslar · Yerel içe aktarma",
       },
       recommendedTools: {

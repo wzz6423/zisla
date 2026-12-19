@@ -2461,6 +2461,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             model.presentScreenRecording()
         case .notesEditor:
             openQuickNotesEditor()
+        case .agentChat:
+            AgentChatPlugin.shared.open(model: model)
         case .teleprompter:
             model.presentTeleprompter()
         case .mirror:

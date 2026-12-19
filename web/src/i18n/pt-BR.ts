@@ -259,7 +259,7 @@ export const ptBR = createCatalog({
       },
       localPlugins: {
         title: "Catálogo de plug-ins",
-        description: "Na seção Plug-ins da página Ajustes → Recursos, pesquise links oficiais e de terceiros por nome, ID ou URL. Importe uma pasta ou um ZIP. Use Testar para ver a mensagem do manifesto ou Excluir para remover o registro local.",
+        description: "Na seção Plug-ins da página Ajustes → Recursos, pesquise links oficiais e de terceiros por nome, ID ou URL. Importe uma pasta ou um ZIP. Use Testar para ver a mensagem do manifesto ou Excluir para remover o registro local. Abra o plug-in oficial Chat de agente nesta seção ou na paleta de comandos para conversar com modelos locais ou chaves de API OpenAI/Anthropic, gerenciar uma lista de tarefas, consultar a hora ou rótulos públicos de ajustes e aprovar cada nota rápida antes de salvar. As conversas são limpas ao encerrar o Zisla.",
         detail: "Código-fonte · Licenças · Importação local",
       },
       recommendedTools: {

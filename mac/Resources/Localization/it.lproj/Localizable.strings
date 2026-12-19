@@ -4193,3 +4193,20 @@
 "正在查找敏感内容" = "Ricerca di contenuti sensibili";
 "未找到匹配内容" = "Nessun contenuto corrispondente";
 "智能打码失败：%@" = "Oscuramento intelligente non riuscito: %@";
+
+/* Agent Chat official plugin */
+"智能体对话" = "Chat agente";
+"新建对话" = "Nuova chat";
+"退出 Zisla 时清除对话" = "Le chat si cancellano alla chiusura di Zisla";
+"删除对话？" = "Eliminare la chat?";
+"配置模型" = "Configura modelli";
+"如何更改 Zisla 的界面语言？" = "Come cambio la lingua di Zisla?";
+"帮我列一份周报准备清单" = "Crea una lista per il report settimanale";
+"任务清单" = "Attività";
+"工具调用" = "Strumenti";
+"保存到系统备忘录？" = "Salvare in Note di Apple?";
+"停止生成" = "Interrompi";
+"请检查模型配置，或新建对话选择其他模型。" = "Controlla la configurazione del modello o avvia una nuova chat con un altro modello.";
+"请求失败，请检查模型和网络。" = "Richiesta non riuscita. Controlla il modello e la rete.";
+"已达到本轮工具调用上限。" = "Raggiunto il limite di chiamate agli strumenti per questo turno.";
+"正在处理" = "Elaborazione";

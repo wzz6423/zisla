@@ -259,7 +259,7 @@ export const en: SiteContent = {
       },
       localPlugins: {
         title: "Plugin directory",
-        description: "In Settings → Features → Plugins, filter by official or third-party plugins and search by name, ID, or URL. Import a folder or ZIP to preview the message in its manifest.",
+        description: "In Settings → Features → Plugins, filter by official or third-party plugins and search by name, ID, or URL. Import a folder or ZIP to preview the message in its manifest. Open the official Agent Chat plugin from this section or Command Palette to chat with configured local or OpenAI/Anthropic API-key models, manage a per-chat task checklist, look up time or public setting labels, and approve Quick Note drafts before saving. Chats stay in memory until Zisla quits.",
         detail: "Source code · Licenses · Local import",
       },
       recommendedTools: {

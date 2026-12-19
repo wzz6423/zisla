@@ -9,6 +9,16 @@ import ZislaKit
 @MainActor
 struct LocalPluginTests {
     @Test
+    func aLocalManifestCannotClaimAgentChat() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = PluginLibrary(directory: fixture.registryDirectory)
+        let package = try fixture.package(folder: "Lookalike", id: "dev.zisla.agent-chat")
+        await #expect(throws: LocalPluginError.duplicate) { try await library.install(from: package) }
+        #expect(library.installed.isEmpty)
+    }
+
+    @Test
     func folderInstallationKeepsASeparateLocalCopyAndRemovalPersists() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

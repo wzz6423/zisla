@@ -259,7 +259,7 @@ export const es = createCatalog({
       },
       localPlugins: {
         title: "Catálogo de complementos",
-        description: "En la sección Complementos de Ajustes → Funciones, busca enlaces oficiales y de terceros por nombre, ID o URL. Importa una carpeta o un ZIP. Selecciona Probar para ver el mensaje del manifiesto o Eliminar para quitar el registro local.",
+        description: "En la sección Complementos de Ajustes → Funciones, busca enlaces oficiales y de terceros por nombre, ID o URL. Importa una carpeta o un ZIP. Selecciona Probar para ver el mensaje del manifiesto o Eliminar para quitar el registro local. Abre el complemento oficial Chat de agente desde esta sección o la paleta de comandos para conversar con modelos locales o claves API de OpenAI/Anthropic, gestionar una lista de tareas, consultar la hora o nombres públicos de ajustes y aprobar cada nota rápida antes de guardarla. Los chats se borran al salir de Zisla.",
         detail: "Código fuente · Licencias · Importación local",
       },
       recommendedTools: {

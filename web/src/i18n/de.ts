@@ -274,7 +274,7 @@ export const de: SiteContent = {
       },
       localPlugins: {
         title: "Plug-in-Verzeichnis",
-        description: "Unter Einstellungen → Funktionen → Plug-ins können Sie offizielle Plug-ins und Plug-ins von Drittanbietern nach Name, ID oder URL suchen. Importieren Sie einen Ordner oder eine ZIP-Datei. „Ausprobieren“ zeigt die Meldung aus dem Manifest an. „Löschen“ entfernt den lokalen Eintrag.",
+        description: "Unter Einstellungen → Funktionen → Plug-ins können Sie offizielle Plug-ins und Plug-ins von Drittanbietern nach Name, ID oder URL suchen. Importieren Sie einen Ordner oder eine ZIP-Datei. „Ausprobieren“ zeigt die Meldung aus dem Manifest an. „Löschen“ entfernt den lokalen Eintrag. Öffnen Sie das offizielle Plug-in Agent-Chat in diesem Bereich oder über die Befehlspalette, um mit konfigurierten lokalen Modellen oder OpenAI-/Anthropic-API-Schlüsseln zu chatten, Aufgabenlisten zu führen, Zeit und öffentliche Einstellungsnamen abzufragen und Kurznotizen vor dem Speichern zu bestätigen. Chats werden beim Beenden von Zisla gelöscht.",
         detail: "Quellcode · Lizenzen · Lokaler Import",
       },
       recommendedTools: {

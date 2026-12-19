@@ -279,7 +279,7 @@ export const fr: SiteContent = {
       },
       localPlugins: {
         title: "Catalogue des extensions",
-        description: "Dans la section Extensions de Réglages → Fonctions, recherchez les liens officiels et tiers par nom, ID ou URL. Importez un dossier ou un fichier ZIP. Cliquez sur Essayer pour afficher le message du manifeste ou sur Supprimer pour retirer l’entrée locale.",
+        description: "Dans la section Extensions de Réglages → Fonctions, recherchez les liens officiels et tiers par nom, ID ou URL. Importez un dossier ou un fichier ZIP. Cliquez sur Essayer pour afficher le message du manifeste ou sur Supprimer pour retirer l’entrée locale. Ouvrez l'extension officielle Chat d'agent depuis cette section ou la palette de commandes pour échanger avec vos modèles locaux ou API OpenAI/Anthropic, gérer une liste de tâches, consulter l'heure ou les libellés publics des réglages et approuver chaque brouillon de note rapide. Les discussions sont effacées à la fermeture de Zisla.",
         detail: "Code source · Licences · Import local",
       },
       recommendedTools: {

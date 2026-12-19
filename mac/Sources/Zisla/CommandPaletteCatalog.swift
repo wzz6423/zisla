@@ -11,6 +11,7 @@ struct CommandPaletteCommand: Identifiable, Equatable {
         case screenshot
         case recording
         case notesEditor
+        case agentChat
         case teleprompter
         case mirror
         case keepDisplayAwake
@@ -60,6 +61,8 @@ enum CommandPaletteCatalog {
                     aliases: [module.rawValue] + (moduleAliases[module] ?? []))
         }
         items.append(command(.settings, "设置", "zisla", "gearshape", aliases: ["settings", "preferences"]))
+        items.append(command(.agentChat, AgentChatPlugin.titleKey, "官方插件", AgentChatPlugin.symbol,
+                             aliases: ["agent chat"]))
 
         let toggles: [(WritableKeyPath<FeatureSettings, Bool>, String, String)] = [
             (\.notificationsMuted, "静音 Zisla 通知", "bell.slash"),

@@ -162,7 +162,7 @@ export const vi = createCatalog({
       lockScreen: { title: 'Thông tin màn hình khóa', description: "Tùy chọn hiển thị ngày, trạng thái và nội dung đang phát trên màn hình khóa macOS.", detail: "Tùy chọn bật · Không chiếm tiêu điểm" },
       localPlugins: {
         title: "Danh mục phần bổ trợ",
-        description: "Tìm liên kết phần bổ trợ chính thức và bên thứ ba theo tên, ID hoặc URL trong mục Phần bổ trợ trên trang Cài đặt → Tính năng. Nhập thư mục hoặc tệp ZIP. Chọn Dùng thử để xem thông báo trong tệp kê khai hoặc Xóa để bỏ mục đã đăng ký trên máy.",
+        description: "Tìm liên kết phần bổ trợ chính thức và bên thứ ba theo tên, ID hoặc URL trong mục Phần bổ trợ trên trang Cài đặt → Tính năng. Nhập thư mục hoặc tệp ZIP. Chọn Dùng thử để xem thông báo trong tệp kê khai hoặc Xóa để bỏ mục đã đăng ký trên máy. Mở phần bổ trợ chính thức Trò chuyện tác nhân từ mục này hoặc bảng lệnh để trò chuyện với mô hình cục bộ hoặc khóa API OpenAI/Anthropic, quản lý danh sách nhiệm vụ, tra cứu giờ hoặc nhãn cài đặt công khai và phê duyệt ghi chú nhanh trước khi lưu. Cuộc trò chuyện bị xóa khi thoát Zisla.",
         detail: "Mã nguồn · Giấy phép · Nhập từ máy",
       },
       recommendedTools: {

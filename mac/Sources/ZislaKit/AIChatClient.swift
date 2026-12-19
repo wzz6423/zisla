@@ -27,9 +27,11 @@ public struct AIOutboundMessage: Sendable {
 
 public struct AIChatResponse: Sendable {
     public var content: String
+    public var toolCalls: [AIChatTools.Call]
 
-    public init(content: String) {
+    public init(content: String, toolCalls: [AIChatTools.Call] = []) {
         self.content = content
+        self.toolCalls = toolCalls
     }
 }
 
@@ -65,6 +67,10 @@ enum AIEndpointSecurity {
 public struct AIChatClient: Sendable {
     private let session: URLSession
 
+    public static let agent = AIChatClient(session: URLSession(
+        configuration: .ephemeral, delegate: SubscriptionRedirectBlocker(), delegateQueue: nil
+    ))
+
     public init(session: URLSession = .shared) {
         self.session = session
     }
@@ -78,7 +84,8 @@ public struct AIChatClient: Sendable {
         apiKey: String? = nil,
         effort: AgentModelEffort? = nil,
         localInference: Bool = false,
-        localThinkingEnabled: Bool = false
+        localThinkingEnabled: Bool = false,
+        tools: AIChatTools? = nil
     ) async throws -> AIChatResponse {
         let url = try completionURL(for: endpoint, protocolKind: protocolKind, model: model)
         var request = URLRequest(url: url)
@@ -110,6 +117,7 @@ public struct AIChatClient: Sendable {
             body["temperature"] = 0
             body["reasoning_effort"] = localThinkingEnabled ? (effort ?? .medium).rawValue : "none"
         }
+        try tools?.configure(&body, protocolKind: protocolKind)
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw AIChatClientError.invalidResponse }
@@ -123,8 +131,13 @@ public struct AIChatClient: Sendable {
             guard data.count < limit else { throw AIChatClientError.invalidResponse }
             data.append(byte)
         }
-        let content = try responseContent(data, protocolKind: protocolKind)
-        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reply = try decodeResponse(data, protocolKind: protocolKind, toolsEnabled: tools != nil)
+        if !reply.toolCalls.isEmpty {
+            guard reply.toolCalls.count <= 4, Set(reply.toolCalls.map(\.id)).count == reply.toolCalls.count
+            else { throw AIChatClientError.invalidResponse }
+            return reply
+        }
+        let trimmed = reply.content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw AIChatClientError.invalidResponse }
         if localInference, ["<think>", "</think>"].contains(where: { trimmed.localizedCaseInsensitiveContains($0) }) {
             throw AIChatClientError.invalidResponse
@@ -207,21 +220,32 @@ public struct AIChatClient: Sendable {
         }
     }
 
-    private func responseContent(_ data: Data, protocolKind: AgentChannelProtocol) throws -> String {
+    private func decodeResponse(_ data: Data, protocolKind: AgentChannelProtocol, toolsEnabled: Bool) throws -> AIChatResponse {
         do {
             switch protocolKind {
             case .openAICompatible:
-                guard let content = try JSONDecoder().decode(ChatCompletionResponse.self, from: data)
-                    .choices.first?.message.content else {
+                guard let message = try JSONDecoder().decode(ChatCompletionResponse.self, from: data)
+                    .choices.first?.message else {
                     throw AIChatClientError.invalidResponse
                 }
-                return content
+                let calls = try (toolsEnabled ? message.tool_calls ?? [] : []).map { call in
+                    guard call.type == "function" else { throw AIChatClientError.invalidResponse }
+                    let input = try JSONDecoder().decode([String: String].self, from: Data(call.function.arguments.utf8))
+                    return try AIChatTools.Call(id: call.id, name: call.function.name, arguments: input)
+                }
+                return AIChatResponse(content: message.content ?? "", toolCalls: calls)
             case .anthropicMessages:
-                return try JSONDecoder().decode(AnthropicMessagesResponse.self, from: data)
-                    .content.compactMap(\.text).joined(separator: "\n")
+                let blocks = try JSONDecoder().decode(AnthropicMessagesResponse.self, from: data).content
+                let calls = try blocks.filter { toolsEnabled && $0.type == "tool_use" }.map { block in
+                    guard let id = block.id, let name = block.name, let input = block.input else {
+                        throw AIChatClientError.invalidResponse
+                    }
+                    return try AIChatTools.Call(id: id, name: name, arguments: input)
+                }
+                return AIChatResponse(content: blocks.compactMap(\.text).joined(separator: "\n"), toolCalls: calls)
             case .geminiGenerateContent:
                 let candidates = try JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data).candidates
-                return candidates.first?.content.parts.compactMap(\.text).joined(separator: "\n") ?? ""
+                return AIChatResponse(content: candidates.first?.content.parts.compactMap(\.text).joined(separator: "\n") ?? "")
             }
         } catch let error as AIChatClientError {
             throw error
@@ -250,13 +274,27 @@ private struct ChatCompletionResponse: Decodable {
 
     struct Message: Decodable {
         var content: String?
+        var tool_calls: [ToolCall]?
+    }
+
+    struct ToolCall: Decodable {
+        struct Function: Decodable { let name: String; let arguments: String }
+        let type: String
+        let id: String
+        let function: Function
     }
 
     var choices: [Choice]
 }
 
 private struct AnthropicMessagesResponse: Decodable {
-    struct Block: Decodable { var text: String? }
+    struct Block: Decodable {
+        var text: String?
+        var type: String?
+        var id: String?
+        var name: String?
+        var input: [String: String]?
+    }
     var content: [Block]
 }
 
