@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import ScreenCaptureKit
 import VideoToolbox
 import ZislaKit
@@ -30,14 +31,68 @@ private final class GlideFrames: NSObject, SCStreamOutput, SCStreamDelegate, @un
     }
 }
 
+struct GlideObservation: Sendable {
+    let jpeg: Data
+    let axContext: String
+}
+
+/// Dense 256x160 luma change gate informed by Freefall (MIT, walidboulanouar/freefall).
+/// Detects even small text or label updates on a 1280px frame without polling CPU between turns.
+struct GlideFrameGate: Sendable {
+    static let cols = 256
+    static let rows = 160
+    var threshold: Int
+    private(set) var last: [UInt8]?
+
+    init(threshold: Int = 6) {
+        self.threshold = threshold
+    }
+
+    static func grid(of image: CGImage) -> [UInt8]? {
+        guard let context = CGContext(
+            data: nil,
+            width: cols,
+            height: rows,
+            bitsPerComponent: 8,
+            bytesPerRow: cols,
+            space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ), let bytes = context.data else { return nil }
+        context.interpolationQuality = .low
+        context.draw(image, in: CGRect(x: 0, y: 0, width: cols, height: rows))
+        return Array(UnsafeBufferPointer(start: bytes.assumingMemoryBound(to: UInt8.self), count: cols * rows))
+    }
+
+    mutating func hasChanged(_ grid: [UInt8]) -> Bool {
+        guard let previous = last, previous.count == grid.count else {
+            last = grid
+            return true
+        }
+        var changedCount = 0
+        for i in 0..<grid.count where abs(Int(grid[i]) - Int(previous[i])) > threshold {
+            changedCount += 1
+            if changedCount >= 4 {
+                last = grid
+                return true
+            }
+        }
+        return false
+    }
+
+    mutating func reset() {
+        last = nil
+    }
+}
+
 @MainActor
 final class GlideScreen {
     let display: CGDirectDisplayID
     let bounds: CGRect
     private let frames = GlideFrames()
     private var stream: SCStream?
+    private var startTask: Task<Void, Error>?
     private var observation: CGImage?
-    private var lastFingerprint: [UInt8]?
+    private var gate = GlideFrameGate()
     private var focus: pid_t?
 
     init(display: CGDirectDisplayID) {
@@ -45,16 +100,33 @@ final class GlideScreen {
         bounds = CGDisplayBounds(display)
     }
 
+    var isWarm: Bool { stream != nil }
+
     static func configuration(for bounds: CGRect) -> SCStreamConfiguration {
         let ratio = min(1, 1280 / max(bounds.width, bounds.height))
         let config = ScreenshotCaptureService.streamConfiguration(
             width: max(1, Int((bounds.width * ratio).rounded())),
             height: max(1, Int((bounds.height * ratio).rounded())), includeHDR: false
         )
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 10)
-        config.queueDepth = 4
+        config.minimumFrameInterval = CMTime(value: 1, timescale: 8)
+        config.queueDepth = 2
         config.pixelFormat = kCVPixelFormatType_32BGRA
         return config
+    }
+
+    func warm() async throws {
+        if stream != nil, (try? frames.latest()) != nil { return }
+        if let startTask {
+            try await startTask.value
+            return
+        }
+        let task = Task { @MainActor [weak self] in
+            guard let self else { throw CancellationError() }
+            try await self.start()
+        }
+        startTask = task
+        defer { startTask = nil }
+        try await task.value
     }
 
     private func start() async throws {
@@ -77,76 +149,97 @@ final class GlideScreen {
     }
 
     func stop() {
+        startTask?.cancel()
+        startTask = nil
         stream?.stopCapture(completionHandler: nil)
         stream = nil
         observation = nil
-        lastFingerprint = nil
+        gate.reset()
     }
 
-    private func current() throws -> CGImage {
+    func refreshObservation() {
+        if let frame = try? frames.latest() {
+            observation = frame
+            focus = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        }
+    }
+
+    private func current(checkSecureInput: Bool) throws -> CGImage {
         guard CGPreflightScreenCaptureAccess() else { throw GlideError.screen }
         guard AccessibilityPermission.isTrusted, CGPreflightPostEventAccess() else { throw GlideError.control }
-        try GlideInput.checkSecureInput()
+        if checkSecureInput {
+            try GlideInput.checkSecureInput()
+        } else if IsSecureEventInputEnabled() {
+            throw GlideError.secure
+        }
         guard CGDisplayIsActive(display) != 0, CGDisplayBounds(display) == bounds,
               let frame = try frames.latest() else { throw GlideError.changed }
         return frame
     }
 
     func capture(waitForChange: Bool = false) async throws -> Data {
-        if stream == nil { try await start() }
+        try await captureObservation(waitForChange: waitForChange, accessibility: nil).jpeg
+    }
+
+    func captureObservation(waitForChange: Bool = false, accessibility: GlideAccessibility?) async throws -> GlideObservation {
+        if stream == nil { try await warm() }
         try Task.checkCancellation()
-        var frame = try current()
-        if waitForChange, let previous = lastFingerprint {
+        var frame = try current(checkSecureInput: false)
+        if waitForChange {
             for _ in 0..<10 {
-                if let candidate = Self.fingerprint(of: frame), Self.hasChanged(from: previous, to: candidate) {
+                if let grid = GlideFrameGate.grid(of: frame), gate.hasChanged(grid) {
                     break
                 }
-                try await Task.sleep(for: .milliseconds(35))
+                try await Task.sleep(for: .milliseconds(30))
                 try Task.checkCancellation()
-                frame = try current()
+                frame = try current(checkSecureInput: false)
             }
+        } else if let grid = GlideFrameGate.grid(of: frame) {
+            _ = gate.hasChanged(grid)
         }
+        let snapshot = accessibility?.captureFrontmost(in: bounds)
         focus = NSWorkspace.shared.frontmostApplication?.processIdentifier
         observation = frame
-        lastFingerprint = Self.fingerprint(of: frame)
-        guard let data = NSBitmapImageRep(cgImage: frame).representation(using: .jpeg, properties: [.compressionFactor: 0.66])
+        let masked = Self.maskSecureFields(in: frame, secureRects: snapshot?.secureRects ?? [], displayBounds: bounds)
+        guard let data = NSBitmapImageRep(cgImage: masked).representation(using: .jpeg, properties: [.compressionFactor: 0.66])
         else { throw GlideError.changed }
-        return data
+        return GlideObservation(jpeg: data, axContext: snapshot?.promptSummary ?? "")
     }
 
-    static func fingerprint(of image: CGImage) -> [UInt8]? {
-        let width = 32
-        let height = 18
-        guard let context = CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width,
-            space: CGColorSpaceCreateDeviceGray(),
-            bitmapInfo: CGImageAlphaInfo.none.rawValue
-        ), let bytes = context.data else { return nil }
-        context.interpolationQuality = .low
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        return Array(UnsafeBufferPointer(start: bytes.assumingMemoryBound(to: UInt8.self), count: width * height))
-    }
-
-    static func hasChanged(from previous: [UInt8]?, to current: [UInt8]) -> Bool {
-        guard let previous, previous.count == current.count, !current.isEmpty else { return true }
-        var totalDiff = 0
-        var changedPixels = 0
-        for (a, b) in zip(previous, current) {
-            let diff = abs(Int(a) - Int(b))
-            totalDiff += diff
-            if diff >= 12 { changedPixels += 1 }
+    /// Blacks out password field bounds locally before JPEG encoding (informed by Freefall SecureFieldMask).
+    static func maskSecureFields(in image: CGImage, secureRects: [CGRect], displayBounds: CGRect) -> CGImage {
+        guard !secureRects.isEmpty, displayBounds.width > 0, displayBounds.height > 0 else { return image }
+        let pixelWidth = CGFloat(image.width)
+        let pixelHeight = CGFloat(image.height)
+        let mapped: [CGRect] = secureRects.compactMap { rect in
+            let clipped = rect.intersection(displayBounds)
+            guard !clipped.isNull, !clipped.isEmpty else { return nil }
+            let sx = pixelWidth / displayBounds.width
+            let sy = pixelHeight / displayBounds.height
+            let x = (clipped.minX - displayBounds.minX) * sx
+            // CoreGraphics origin is bottom-left while Quartz display coordinates are top-left.
+            let y = pixelHeight - (clipped.maxY - displayBounds.minY) * sy
+            return CGRect(x: x, y: y, width: clipped.width * sx, height: clipped.height * sy).insetBy(dx: -2, dy: -2)
         }
-        let meanDiff = Double(totalDiff) / Double(current.count)
-        let changedFraction = Double(changedPixels) / Double(current.count)
-        return meanDiff >= 2.0 || changedFraction >= 0.015
+        guard !mapped.isEmpty,
+              let colorSpace = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil,
+                  width: image.width,
+                  height: image.height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: colorSpace,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+              ) else { return image }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+        for rect in mapped { context.fill(rect) }
+        return context.makeImage() ?? image
     }
 
     func target(for action: GlideStep.Action) throws -> GlideTarget {
-        let latest = try current()
+        let latest = try current(checkSecureInput: true)
         guard let observation, focus == NSWorkspace.shared.frontmostApplication?.processIdentifier else { throw GlideError.changed }
         if let point = action.start, !Self.matches(observation, latest, at: point) { throw GlideError.changed }
         return try GlideInput.target(action, in: bounds)

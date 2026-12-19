@@ -6,11 +6,13 @@ import ZislaKit
 @MainActor
 struct GlideRuntime {
     var capture: () async throws -> Data
+    var captureObservation: ((Bool) async throws -> GlideObservation)? = nil
     var captureChanged: (() async throws -> Data)? = nil
     var plan: ([AIOutboundMessage]) async throws -> String
     var planStream: (([AIOutboundMessage], @escaping @Sendable (GlideStep) -> Void) async throws -> String)? = nil
     var target: (GlideStep.Action) throws -> GlideTarget
     var perform: (GlideStep.Action) async throws -> Void
+    var refreshObservation: (() -> Void)? = nil
     var finish: () -> Void
     var sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 }
@@ -117,12 +119,21 @@ final class GlideSession: ObservableObject {
     private func execute(using runtime: GlideRuntime) async throws {
         var waitForScreenChange = false
         while remaining > 0 {
-            let image = try await (waitForScreenChange ? (runtime.captureChanged ?? runtime.capture)() : runtime.capture())
+            let observation: GlideObservation
+            if let captureObservation = runtime.captureObservation {
+                observation = try await captureObservation(waitForScreenChange)
+            } else {
+                let image = try await (waitForScreenChange ? (runtime.captureChanged ?? runtime.capture)() : runtime.capture())
+                observation = GlideObservation(jpeg: image, axContext: "")
+            }
             waitForScreenChange = false
             try Task.checkCancellation()
-            // Only the current frame leaves the process. Past turns contain text alone.
+            // Only the current frame and AX snapshot leave the process. Past turns contain text alone.
             var messages = history
-            messages[messages.count - 1].jpeg = image
+            messages[messages.count - 1].jpeg = observation.jpeg
+            if !observation.axContext.isEmpty {
+                messages[messages.count - 1].content += "\n\n" + observation.axContext
+            }
             if let planStream = runtime.planStream {
                 let outcome = try await executeStreamingTurn(messages: messages, planStream: planStream, using: runtime)
                 history.append(.init(role: .assistant, content: outcome.reply))
@@ -130,7 +141,7 @@ final class GlideSession: ObservableObject {
                 waitForScreenChange = outcome.waited
                 history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
                 highlight(nil)
-                try await runtime.sleep(.milliseconds(80))
+                try await runtime.sleep(.milliseconds(40))
                 try Task.checkCancellation()
             } else {
                 let reply = try await runtime.plan(messages)
@@ -142,7 +153,7 @@ final class GlideSession: ObservableObject {
                 waitForScreenChange = step.action == .wait
                 history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
                 highlight(nil)
-                try await runtime.sleep(.milliseconds(80))
+                try await runtime.sleep(.milliseconds(40))
                 try Task.checkCancellation()
             }
         }
@@ -210,12 +221,13 @@ final class GlideSession: ObservableObject {
                     phase = .review(step)
                 }
                 guard accepted else { throw CancellationError() }
-            } else {
+            } else if speed.delay > .zero {
                 try await runtime.sleep(speed.delay)
             }
             try Task.checkCancellation()
             guard try runtime.target(step.action) == target else { throw GlideError.changed }
             try await runtime.perform(step.action)
+            runtime.refreshObservation?()
             try Task.checkCancellation()
         }
         return false

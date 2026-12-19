@@ -90,6 +90,12 @@ struct GlideStepTests {
             case let .type(text):
                 #expect(!text.isEmpty && text.utf16.count <= 2048)
                 #expect(text.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil)
+            case let .press(id):
+                #expect((1...999).contains(id))
+            case let .fill(id, text):
+                #expect((1...999).contains(id))
+                #expect(!text.isEmpty && text.utf16.count <= 2048)
+                #expect(text.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil)
             case .key, .wait, .done:
                 break
             }
@@ -494,44 +500,99 @@ struct GlideInteractionTests {
 
     @MainActor
     @Test
-    func screenConfigurationCapsLongEdgeAt1280AndGatesUnchangedFrames() {
+    func screenConfigurationCapsLongEdgeAt1280AndGatesFrameChangesAndMasksPasswords() throws {
         let config = GlideScreen.configuration(for: CGRect(x: 0, y: 0, width: 2560, height: 1600))
         #expect(config.width == 1280)
         #expect(config.height == 800)
+        #expect(config.queueDepth == 2)
 
-        let baseline = [UInt8](repeating: 100, count: 32 * 18)
-        #expect(GlideScreen.hasChanged(from: nil, to: baseline))
-        #expect(!GlideScreen.hasChanged(from: baseline, to: baseline))
-        var blink = baseline
-        blink[0] = 150
-        #expect(!GlideScreen.hasChanged(from: baseline, to: blink))
-        var updated = baseline
-        for index in 0..<20 { updated[index] = 180 }
-        #expect(GlideScreen.hasChanged(from: baseline, to: updated))
+        var gate = GlideFrameGate()
+        let baseline = [UInt8](repeating: 100, count: GlideFrameGate.cols * GlideFrameGate.rows)
+        let first = gate.hasChanged(baseline)
+        let unchanged = gate.hasChanged(baseline)
+        var tinyNoise = baseline
+        tinyNoise[0] = 150
+        let singlePixel = gate.hasChanged(tinyNoise)
+        var textUpdate = baseline
+        for index in 0..<5 { textUpdate[index] = 140 }
+        let changed = gate.hasChanged(textUpdate)
+        #expect(first)
+        #expect(!unchanged)
+        #expect(!singlePixel)
+        #expect(changed)
+
+        // Verify password field rects are painted solid black while outside pixels remain intact.
+        let width = 100
+        let height = 100
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        let ctx = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: colorSpace, bitmapInfo: bitmapInfo))
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let whiteImage = try #require(ctx.makeImage())
+        let masked = GlideScreen.maskSecureFields(
+            in: whiteImage,
+            secureRects: [CGRect(x: 10, y: 10, width: 30, height: 20)],
+            displayBounds: CGRect(x: 0, y: 0, width: 100, height: 100)
+        )
+        let rep = NSBitmapImageRep(cgImage: masked)
+        let inside = try #require(rep.colorAt(x: 25, y: 20)?.usingColorSpace(.sRGB))
+        let outside = try #require(rep.colorAt(x: 80, y: 80)?.usingColorSpace(.sRGB))
+        #expect(inside.redComponent < 0.05 && inside.greenComponent < 0.05 && inside.blueComponent < 0.05)
+        #expect(outside.redComponent > 0.95 && outside.greenComponent > 0.95 && outside.blueComponent > 0.95)
+    }
+
+    @Test
+    func fastCommandMatchesOnlyUnambiguousNonDestructiveSingleIntentCommands() {
+        #expect(GlideFastCommand.match("往下滚")?.action == .scroll(CGPoint(x: 500, y: 500), -7))
+        #expect(GlideFastCommand.match("scroll up")?.action == .scroll(CGPoint(x: 500, y: 500), 7))
+        #expect(GlideFastCommand.match("新建标签页")?.action == .key(.newTab))
+        #expect(GlideFastCommand.match("undo")?.action == .key(.undo))
+
+        #expect(GlideFastCommand.match("往下滚然后点发送") == nil)
+        #expect(GlideFastCommand.match("scroll down and click send") == nil)
+        #expect(GlideFastCommand.match("删除文件") == nil)
+        #expect(GlideFastCommand.match("往下滚", hasSelectedTarget: true) == nil)
+    }
+
+    @Test
+    func parsesBoundedAXPressAndFillActionsAndSpeedDelaysAreTight() throws {
+        #expect(try GlideStep.parse(#"["press","Click Search",false,3]"#).action == .press(3))
+        #expect(try GlideStep.parse(#"["fill","Type query",false,4,"weather"]"#).action == .fill(4, "weather"))
+        #expect(throws: GlideError.invalidStep) { try GlideStep.parse(#"["press","Bad",false,0]"#) }
+        #expect(throws: GlideError.invalidStep) { try GlideStep.parse(#"["fill","Bad",false,1000,"x"]"#) }
+        #expect(throws: GlideError.invalidStep) { try GlideStep.parse(#"["fill","Bad",false,1,"a\nb"]"#) }
+        #expect(GlideOptions.Speed.fast.delay == .zero)
+        #expect(GlideOptions.Speed.balanced.delay == .milliseconds(50))
     }
 
     @MainActor
     @Test
     func streamingSessionExecutesFirstActionBeforeStreamEnds() async throws {
         var performed: [GlideStep.Action] = []
+        var refreshCount = 0
+        var capturedPrompts: [String] = []
         let firstPerformed = AsyncStream<Void>.makeStream()
         let finishStream = AsyncStream<Void>.makeStream()
         let session = GlideSession(
             runtime: {
                 GlideRuntime(
                     capture: { Data([1]) },
+                    captureObservation: { _ in GlideObservation(jpeg: Data([1]), axContext: "#1 btn \"Search\" (50,60)") },
                     plan: { _ in Issue.record("planStream should be preferred"); return "" },
-                    planStream: { _, onStep in
-                        onStep(try GlideStep.parse(#"["click","Focus",false,50,60]"#))
+                    planStream: { messages, onStep in
+                        capturedPrompts.append(messages.last?.content ?? "")
+                        onStep(try GlideStep.parse(#"["press","Focus",false,1]"#))
                         for await _ in finishStream.stream { break }
                         onStep(try GlideStep.parse(#"["done","All set",false]"#))
-                        return "[\"click\",\"Focus\",false,50,60]\n[\"done\",\"All set\",false]"
+                        return "[\"press\",\"Focus\",false,1]\n[\"done\",\"All set\",false]"
                     },
                     target: { _ in GlideTarget(pid: 7, label: "Search", requiresReview: false, identity: 1) },
                     perform: {
                         performed.append($0)
                         firstPerformed.continuation.yield()
                     },
+                    refreshObservation: { refreshCount += 1 },
                     finish: {},
                     sleep: { _ in }
                 )
@@ -540,7 +601,9 @@ struct GlideInteractionTests {
         )
         session.submit("Search")
         for await _ in firstPerformed.stream { break }
-        #expect(performed == [.click(CGPoint(x: 50, y: 60), count: 1)])
+        #expect(performed == [.press(1)])
+        #expect(refreshCount == 1)
+        #expect(capturedPrompts.first?.contains("#1 btn \"Search\"") == true)
         #expect(session.phase == .working)
         finishStream.continuation.yield()
         for _ in 0..<200 {

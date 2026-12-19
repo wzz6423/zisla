@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import OSLog
 import SwiftUI
@@ -19,9 +20,9 @@ struct GlideOptions: Codable, Equatable {
 
         var delay: Duration {
             switch self {
-            case .deliberate: .milliseconds(900)
-            case .balanced: .milliseconds(400)
-            case .fast: .milliseconds(120)
+            case .deliberate: .milliseconds(300)
+            case .balanced: .milliseconds(50)
+            case .fast: .zero
             }
         }
     }
@@ -65,6 +66,10 @@ final class GlidePlugin: ObservableObject {
     private let hotkey = GlobalHotkeyManager()
     private lazy var marker = GlideMarker()
     private lazy var picker = GlidePicker()
+    private let accessibility = GlideAccessibility()
+    private var warmScreen: GlideScreen?
+    private var warmTask: Task<Void, Never>?
+    private var idleTeardownTask: Task<Void, Never>?
     private var observers = Set<AnyCancellable>()
     private var globalMonitor: Any?
     private var localMonitor: Any?
@@ -88,13 +93,29 @@ final class GlidePlugin: ObservableObject {
     lazy var session = GlideSession(
         runtime: { [weak self] in
             guard let self, options.enabled, !locked, let display, let choice = selected else { throw GlideError.model }
-            return try GlideRuntime.live(display: display, choice: choice, store: store, instructions: options.instructions)
+            idleTeardownTask?.cancel()
+            idleTeardownTask = nil
+            let screen = self.screen(for: display)
+            return try GlideRuntime.live(
+                screen: screen,
+                accessibility: accessibility,
+                choice: choice,
+                store: store,
+                instructions: options.instructions
+            )
         },
         highlight: { [weak self] action in
             guard let self else { return }
             let screen = hostWindow()?.screen
                 ?? NSScreen.screens.first { ScreenshotCaptureService.displayID(for: $0) == self.display }
-            marker.show(action, on: screen)
+            let resolved: GlideStep.Action?
+            switch action {
+            case .press(let id), .fill(let id, _):
+                resolved = accessibility.latest?.element(id: id).map { .point($0.info.center) }
+            default:
+                resolved = action
+            }
+            marker.show(resolved, on: screen)
         }
     )
 
@@ -170,6 +191,15 @@ final class GlidePlugin: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] value in self?.hasDetailRow = value }
             .store(in: &observers)
+        session.$phase.removeDuplicates().sink { [weak self] phase in
+            guard let self else { return }
+            if phase == .idle {
+                scheduleIdleTeardown()
+            } else {
+                idleTeardownTask?.cancel()
+                idleTeardownTask = nil
+            }
+        }.store(in: &observers)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)
             .merge(with: NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification))
             .sink { [weak self] _ in self?.close() }
@@ -219,6 +249,7 @@ final class GlidePlugin: ObservableObject {
             monitorInput()
         }
         isPresented = true
+        if let display { warmCapture(for: display) }
         if !wasPresented, autoListen, !listening, session.phase == .idle {
             listening = true
             voice.start()
@@ -283,6 +314,7 @@ final class GlidePlugin: ObservableObject {
 
     func close() {
         stop()
+        teardownScreen()
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         globalMonitor = nil
@@ -298,6 +330,7 @@ final class GlidePlugin: ObservableObject {
         picker.cancel(notify: false)
         isPicking = false
         selectedTarget = nil
+        accessibility.clear()
         mute()
         draft = ""
         pauseDetector.reset(at: nil)
@@ -310,6 +343,21 @@ final class GlidePlugin: ObservableObject {
         let wasListening = listening
         let hasTarget = selectedTarget != nil
         mute()
+        if let fast = GlideFastCommand.match(trimmed, hasSelectedTarget: hasTarget),
+           let display,
+           AccessibilityPermission.isTrusted,
+           CGPreflightPostEventAccess(),
+           !IsSecureEventInputEnabled() {
+            draft = ""
+            pauseDetector.reset(at: NSEvent.mouseLocation)
+            onReleaseFocus()
+            Self.logger.info("fastCommand len=\(trimmed.count, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
+            let bounds = CGDisplayBounds(display)
+            Task { @MainActor in
+                try? await GlideInput.perform(fast.action, in: bounds)
+            }
+            return
+        }
         let instruction = [selectedTarget?.promptContext, trimmed].compactMap { $0 }.joined(separator: "\n")
         selectedTarget = nil
         draft = ""
@@ -317,6 +365,52 @@ final class GlidePlugin: ObservableObject {
         onReleaseFocus()
         Self.logger.info("submit len=\(trimmed.count, privacy: .public) hasTarget=\(hasTarget, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
         session.submit(instruction)
+    }
+
+    private func screen(for display: CGDirectDisplayID) -> GlideScreen {
+        if let warmScreen, warmScreen.display == display {
+            return warmScreen
+        }
+        teardownScreen()
+        let created = GlideScreen(display: display)
+        warmScreen = created
+        return created
+    }
+
+    private func warmCapture(for display: CGDirectDisplayID) {
+        guard CGPreflightScreenCaptureAccess(), AccessibilityPermission.isTrusted else { return }
+        idleTeardownTask?.cancel()
+        idleTeardownTask = nil
+        let targetScreen = screen(for: display)
+        guard !targetScreen.isWarm else { return }
+        warmTask?.cancel()
+        warmTask = Task { @MainActor [weak self, weak targetScreen] in
+            guard let targetScreen else { return }
+            try? await targetScreen.warm()
+            if self?.session.phase == .idle {
+                self?.scheduleIdleTeardown()
+            }
+        }
+    }
+
+    private func scheduleIdleTeardown() {
+        idleTeardownTask?.cancel()
+        guard warmScreen != nil else { return }
+        idleTeardownTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            guard let self, session.phase == .idle else { return }
+            teardownScreen()
+        }
+    }
+
+    private func teardownScreen() {
+        warmTask?.cancel()
+        warmTask = nil
+        idleTeardownTask?.cancel()
+        idleTeardownTask = nil
+        warmScreen?.stop()
+        warmScreen = nil
+        accessibility.clear()
     }
 
     func resumeSession() {
@@ -352,8 +446,9 @@ final class GlidePlugin: ObservableObject {
             session.pause()
         }
         utterance?.cancel()
+        let settleMs = GlideFastCommand.match(trimmed, hasSelectedTarget: selectedTarget != nil) != nil ? 220 : 450
         utterance = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(settleMs)) } catch { return }
             guard let self, listening else { return }
             mute()
             draft = trimmed
@@ -441,17 +536,19 @@ private final class GlideStreamCollector: @unchecked Sendable {
 }
 
 extension GlideRuntime {
-    static func live(display: CGDirectDisplayID, choice: GlidePlugin.Choice, store: AIAgentStore,
-                     instructions: String) throws -> Self {
+    static func live(screen: GlideScreen, accessibility: GlideAccessibility, choice: GlidePlugin.Choice,
+                     store: AIAgentStore, instructions: String) throws -> Self {
         guard case let .http(endpoint, kind, model, key, effort, local, thinking) = try AppModel.voicePostProcessingTarget(
             for: choice.id, store: store, allowedProtocols: AgentChannelProtocol.allCases
         ) else { throw GlideError.model }
-        let screen = GlideScreen(display: display)
         let network = URLSession(configuration: .ephemeral)
         let client = AIChatClient(session: network)
         let prompt = GlideStep.prompt + "\nUser preferences:\n" + instructions.prefix(2000)
         return Self(
             capture: { try await screen.capture(waitForChange: false) },
+            captureObservation: { waitForChange in
+                try await screen.captureObservation(waitForChange: waitForChange, accessibility: accessibility)
+            },
             captureChanged: { try await screen.capture(waitForChange: true) },
             plan: { messages in
                 try await client.complete(endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt,
@@ -469,10 +566,28 @@ extension GlideRuntime {
                 }
                 return try collector.finish(fallback: response.content)
             },
-            target: screen.target,
-            perform: { try await GlideInput.perform($0, in: screen.bounds) },
+            target: { action in
+                switch action {
+                case .press(let id), .fill(let id, _):
+                    return try accessibility.target(for: id)
+                default:
+                    return try screen.target(for: action)
+                }
+            },
+            perform: { action in
+                switch action {
+                case .press(let id):
+                    try await accessibility.press(id: id, in: screen.bounds)
+                case .fill(let id, let text):
+                    try await accessibility.fill(id: id, text: text, in: screen.bounds)
+                default:
+                    try await GlideInput.perform(action, in: screen.bounds)
+                }
+            },
+            refreshObservation: {
+                screen.refreshObservation()
+            },
             finish: {
-                screen.stop()
                 network.invalidateAndCancel()
             }
         )
