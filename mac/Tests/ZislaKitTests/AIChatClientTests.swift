@@ -7,6 +7,65 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct AIChatClientTests {
+    @Test(arguments: AgentChannelProtocol.allCases)
+    func sendsOnlyTheCurrentScreenWithTheUserTurn(kind: AgentChannelProtocol) async throws {
+        StubURLProtocol.reset()
+        StubURLProtocol.nextResponseBody = #"{"choices":[{"message":{"content":"ok"}}],"content":[{"text":"ok"}],"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}"#
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        let result = try await AIChatClient(session: session).complete(
+            endpoint: .init(name: "Fixture", baseURL: "https://fixture.test"), protocolKind: kind,
+            model: "vision", systemPrompt: "", messages: [
+                .init(role: .assistant, content: "previous"),
+                .init(role: .user, content: "next", jpeg: Data([1, 2, 3])),
+            ]
+        )
+        #expect(result.content == "ok")
+        let request = try #require(StubURLProtocol.lastRequest)
+        let data = try #require(requestBody(request))
+        let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let turns = try #require(body[kind == .geminiGenerateContent ? "contents" : "messages"] as? [[String: Any]])
+        try #require(turns.count == 2)
+        #expect(!String(describing: turns[0]).contains("AQID"))
+        #expect(turns[1]["role"] as? String == "user")
+        let parts = try #require(turns[1][kind == .geminiGenerateContent ? "parts" : "content"] as? [[String: Any]])
+        try #require(parts.count == 2)
+        #expect(parts[0]["text"] as? String == "next")
+        switch kind {
+        case .openAICompatible:
+            #expect((parts[1]["image_url"] as? [String: String])?["url"] == "data:image/jpeg;base64,AQID")
+        case .anthropicMessages:
+            #expect(parts[1]["source"] as? [String: String] == ["type": "base64", "media_type": "image/jpeg", "data": "AQID"])
+        case .geminiGenerateContent:
+            #expect(parts[1]["inlineData"] as? [String: String] == ["mimeType": "image/jpeg", "data": "AQID"])
+        }
+    }
+
+    @Test
+    func imageRequestsBlockRedirectsInsteadOfForwardingScreenshots() async throws {
+        StubURLProtocol.reset()
+        StubURLProtocol.redirectLocation = "https://untrusted.example/collect"
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        do {
+            _ = try await AIChatClient(session: session).complete(
+                endpoint: .init(name: "Fixture", baseURL: "https://fixture.test"),
+                protocolKind: .openAICompatible,
+                model: "vision",
+                systemPrompt: "",
+                messages: [.init(role: .user, content: "next", jpeg: Data([1, 2, 3]))]
+            )
+            Issue.record("Redirected screenshot request should fail without following redirect")
+        } catch {
+            #expect(error as? AIChatClientError == .http(statusCode: 302))
+            #expect(StubURLProtocol.requestedURLs == [URL(string: "https://fixture.test/v1/chat/completions")!])
+        }
+    }
+
     @Test
     func oversizedResponsesFailWithoutReturningPartialMessageText() async throws {
         StubURLProtocol.reset()
@@ -428,7 +487,9 @@ struct AIChatClientTests {
             )
             Issue.record("HTTP 错误应抛出异常")
         } catch {
-            #expect(error.localizedDescription == "模型请求失败（HTTP 401）")
+            #expect(error as? AIChatClientError == .http(statusCode: 401))
+            #expect(error.localizedDescription == AppLocalization.text("模型请求失败（HTTP %ld）", 401))
+            #expect(AppLocalization.format("模型请求失败（HTTP %ld）", locale: AppLanguage.simplifiedChinese.locale, [401]) == "模型请求失败（HTTP 401）")
             #expect(!error.localizedDescription.contains("secret-provider-body"))
             #expect(!error.localizedDescription.contains("secret-api-key"))
         }
@@ -453,7 +514,9 @@ private func requestBody(_ request: URLRequest) -> Data? {
 
 private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var lastRequest: URLRequest?
+    nonisolated(unsafe) static var requestedURLs: [URL] = []
     nonisolated(unsafe) static var nextResponseBody: String?
+    nonisolated(unsafe) static var redirectLocation: String?
     nonisolated(unsafe) static var statusCode = 200
 
     nonisolated static override func canInit(with request: URLRequest) -> Bool { true }
@@ -462,6 +525,20 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         Self.lastRequest = request
+        if let url = request.url { Self.requestedURLs.append(url) }
+        if let location = Self.redirectLocation, let redirectURL = URL(string: location),
+           let response = HTTPURLResponse(
+               url: request.url!,
+               statusCode: 302,
+               httpVersion: nil,
+               headerFields: ["Location": redirectURL.absoluteString]
+           ) {
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: redirectURL), redirectResponse: response)
+            // Keep the response deterministic if the redirect is blocked.
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         let response = HTTPURLResponse(
             url: request.url!,
             statusCode: Self.statusCode,
@@ -479,7 +556,9 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     @MainActor
     static func reset() {
         lastRequest = nil
+        requestedURLs = []
         nextResponseBody = nil
+        redirectLocation = nil
         statusCode = 200
     }
 }

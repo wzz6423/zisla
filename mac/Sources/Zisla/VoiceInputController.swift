@@ -33,6 +33,12 @@ final class VoiceInputController: ObservableObject {
             .eraseToAnyPublisher()
     }
 
+    private let transcriptOnly: Bool
+
+    init(transcriptOnly: Bool = false) {
+        self.transcriptOnly = transcriptOnly
+    }
+
     private var recognizer: SFSpeechRecognizer?
     private var engine: AVAudioEngine?
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -180,7 +186,7 @@ final class VoiceInputController: ObservableObject {
     }
 
     nonisolated static func makeAudioTapHandler(
-        recordingFile: AVAudioFile,
+        recordingFile: AVAudioFile?,
         recordingID: UUID,
         onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void,
         onWriteFailure: @escaping @Sendable (UUID, Error) -> Void
@@ -189,7 +195,7 @@ final class VoiceInputController: ObservableObject {
         return { buffer, _ in
             onBuffer(buffer)
             do {
-                try recordingFile.write(from: buffer)
+                try recordingFile?.write(from: buffer)
             } catch {
                 onWriteFailure(recordingID, error)
             }
@@ -208,7 +214,7 @@ final class VoiceInputController: ObservableObject {
 
     nonisolated private static func installAudioTap(
         on input: AVAudioInputNode,
-        recordingFile: AVAudioFile,
+        recordingFile: AVAudioFile?,
         recordingID: UUID,
         onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void,
         onWriteFailure: @escaping @Sendable (UUID, Error) -> Void
@@ -322,8 +328,8 @@ final class VoiceInputController: ObservableObject {
             }
             return
         }
-        let recordingFile: AVAudioFile
-        let recordingFileURL: URL
+        let recordingFile: AVAudioFile?
+        let recordingFileURL: URL?
         do {
             (recordingFileURL, recordingFile) = try makeRecordingFile(
                 recordingID: recordingID,
@@ -386,8 +392,8 @@ final class VoiceInputController: ObservableObject {
             return
         }
         let recordingID = UUID()
-        let recordingFile: AVAudioFile
-        let recordingFileURL: URL
+        let recordingFile: AVAudioFile?
+        let recordingFileURL: URL?
         do {
             (recordingFileURL, recordingFile) = try makeRecordingFile(
                 recordingID: recordingID,
@@ -456,10 +462,11 @@ final class VoiceInputController: ObservableObject {
         isPreparing = false
     }
 
-    private func makeRecordingFile(
+    func makeRecordingFile(
         recordingID: UUID,
         format: AVAudioFormat
-    ) throws -> (URL, AVAudioFile) {
+    ) throws -> (URL?, AVAudioFile?) {
+        guard !transcriptOnly else { return (nil, nil) }
         let url = AppPaths.voiceRecordings
             .appendingPathComponent("\(recordingID.uuidString).caf", isDirectory: false)
         do {
@@ -544,6 +551,10 @@ final class VoiceInputController: ObservableObject {
         guard self.recordingID == recordingID else { return }
         stopAudioCapture()
         isFinalizingTranscript = false
+        if transcriptOnly {
+            clearRecordingResources(deleteAudioFile: false)
+            return
+        }
         let completedTranscript = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         let createdAt = recordingStartedAt ?? Date()
         let fallbackDuration = max(0, Date().timeIntervalSince(createdAt))

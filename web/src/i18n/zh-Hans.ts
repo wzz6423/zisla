@@ -254,7 +254,7 @@ export const zhHans: SiteContent = {
       },
       localPlugins: {
         title: "插件目录",
-        description: "在「设置 → 功能 → 插件」中筛选官方或第三方插件，按名称、ID 或网址搜索。导入文件夹或 ZIP 后，点按「试用」查看清单消息。",
+        description: "在「设置 → 功能 → 插件」中筛选官方或第三方插件，按名称、ID 或网址搜索。导入文件夹或 ZIP 后，点按「试用」查看清单消息。 在同一页面可按需启用官方插件 Glide（暂定名，默认关闭），选择支持图片输入的模型后用文字或语音引导或操作 Mac；每轮只发送当前画面，敏感操作会暂停确认。",
         detail: "源码 · 开源许可 · 本机导入",
       },
       recommendedTools: {

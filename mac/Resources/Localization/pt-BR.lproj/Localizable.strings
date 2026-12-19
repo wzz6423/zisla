@@ -4193,3 +4193,19 @@
 "正在查找敏感内容" = "Procurando conteúdo sensível";
 "未找到匹配内容" = "Nenhum conteúdo correspondente encontrado";
 "智能打码失败：%@" = "Falha na ocultação inteligente: %@";
+
+/* Glide official plugin */
+"停止" = "Parar";
+"慢速" = "Lento";
+"均衡" = "Equilibrado";
+"快速" = "Rápido";
+"操作速度" = "Velocidade de ação";
+"自定义指令" = "Instruções personalizadas";
+"按 ⌘D 切换语音，1 秒内按两次 Esc 停止任务。" = "Pressione ⌘D para alternar a voz e Esc duas vezes em 1 segundo para parar a tarefa.";
+"用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Controle seu Mac por voz ou texto. Durante uma tarefa, este plug-in envia a imagem da tela atual e suas instruções ao modelo selecionado e controla o mouse e o teclado.";
+"请选择支持图片输入的 AI 模型。" = "Selecione um modelo de IA compatível com entrada de imagem.";
+"请允许辅助功能以控制电脑。" = "Permita o acesso em Acessibilidade para controlar o computador.";
+"操作目标已变化，请重试。" = "O alvo mudou. Tente novamente.";
+"已达到操作步数上限。" = "Limite máximo de etapas atingido.";
+"安全输入期间已停止操作。" = "Interrompido durante a entrada segura.";
+"请确认下一步操作" = "Confirmar próxima ação";

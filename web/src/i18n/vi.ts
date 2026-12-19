@@ -162,7 +162,7 @@ export const vi = createCatalog({
       lockScreen: { title: 'Thông tin màn hình khóa', description: "Tùy chọn hiển thị ngày, trạng thái và nội dung đang phát trên màn hình khóa macOS.", detail: "Tùy chọn bật · Không chiếm tiêu điểm" },
       localPlugins: {
         title: "Danh mục phần bổ trợ",
-        description: "Tìm liên kết phần bổ trợ chính thức và bên thứ ba theo tên, ID hoặc URL trong mục Phần bổ trợ trên trang Cài đặt → Tính năng. Nhập thư mục hoặc tệp ZIP. Chọn Dùng thử để xem thông báo trong tệp kê khai hoặc Xóa để bỏ mục đã đăng ký trên máy.",
+        description: "Tìm liên kết phần bổ trợ chính thức và bên thứ ba theo tên, ID hoặc URL trong mục Phần bổ trợ trên trang Cài đặt → Tính năng. Nhập thư mục hoặc tệp ZIP. Chọn Dùng thử để xem thông báo trong tệp kê khai hoặc Xóa để bỏ mục đã đăng ký trên máy. Ngay trên trang này, bạn có thể bật phần bổ trợ chính thức Glide (tên tạm, tắt mặc định) để hướng dẫn hoặc điều khiển Mac bằng giọng nói hoặc văn bản với mô hình hỗ trợ hình ảnh; mỗi lượt chỉ gửi màn hình hiện tại và thao tác nhạy cảm sẽ tạm dừng chờ xác nhận.",
         detail: "Mã nguồn · Giấy phép · Nhập từ máy",
       },
       recommendedTools: {

@@ -4194,3 +4194,19 @@
 "正在查找敏感内容" = "Suche nach vertraulichen Inhalten";
 "未找到匹配内容" = "Keine passenden Inhalte gefunden";
 "智能打码失败：%@" = "Intelligentes Schwärzen fehlgeschlagen: %@";
+
+/* Glide official plugin */
+"停止" = "Stopp";
+"慢速" = "Langsam";
+"均衡" = "Ausgewogen";
+"快速" = "Schnell";
+"操作速度" = "Aktionsgeschwindigkeit";
+"自定义指令" = "Eigene Anweisungen";
+"按 ⌘D 切换语音，1 秒内按两次 Esc 停止任务。" = "Drücken Sie ⌘D, um Sprache umzuschalten, und zweimal Esc innerhalb von 1 Sekunde, um die Aufgabe zu stoppen.";
+"用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Steuern Sie Ihren Mac per Sprache oder Text. Während einer Aufgabe sendet dieses Plug-in das aktuelle Bildschirmbild und Ihre Anweisungen an das ausgewählte Modell und steuert Maus und Tastatur.";
+"请选择支持图片输入的 AI 模型。" = "Wählen Sie ein KI-Modell mit Bildunterstützung aus.";
+"请允许辅助功能以控制电脑。" = "Erlauben Sie Bedienungshilfen, um Ihren Computer zu steuern.";
+"操作目标已变化，请重试。" = "Das Ziel hat sich geändert. Bitte versuchen Sie es erneut.";
+"已达到操作步数上限。" = "Maximale Anzahl von Schritten erreicht.";
+"安全输入期间已停止操作。" = "Während der sicheren Eingabe gestoppt.";
+"请确认下一步操作" = "Nächste Aktion bestätigen";

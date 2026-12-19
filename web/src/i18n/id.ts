@@ -162,7 +162,7 @@ export const id = createCatalog({
       lockScreen: { title: 'Informasi layar terkunci', description: "Tampilkan tanggal, status, dan media yang sedang diputar di layar terkunci macOS secara opsional.", detail: "Pilihan pengguna · Tidak mengambil fokus" },
       localPlugins: {
         title: "Direktori plugin",
-        description: "Cari tautan plugin resmi dan pihak ketiga berdasarkan nama, ID, atau URL di bagian Plugin pada halaman Pengaturan → Fitur. Impor folder atau ZIP. Pilih Coba untuk melihat pesan manifes atau Hapus untuk menghapus entri lokal.",
+        description: "Cari tautan plugin resmi dan pihak ketiga berdasarkan nama, ID, atau URL di bagian Plugin pada halaman Pengaturan → Fitur. Impor folder atau ZIP. Pilih Coba untuk melihat pesan manifes atau Hapus untuk menghapus entri lokal. Di halaman yang sama, aktifkan plugin resmi Glide (nama sementara, nonaktif secara default) untuk memandu atau mengendalikan Mac lewat suara atau teks menggunakan model yang mendukung gambar; hanya layar saat ini yang dikirim dan tindakan sensitif menunggu konfirmasi.",
         detail: "Kode sumber · Lisensi · Impor lokal",
       },
       recommendedTools: {

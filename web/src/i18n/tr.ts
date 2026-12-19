@@ -163,7 +163,7 @@ export const tr = createCatalog({
       lockScreen: { title: 'Kilit ekranı bilgileri', description: "Tarihi, durumu ve çalan içeriği isteğe bağlı olarak macOS kilit ekranında gösterin.", detail: "İsteğe bağlı · Odağı almaz" },
       localPlugins: {
         title: "Eklenti dizini",
-        description: "Ayarlar → Özellikler sayfasındaki Eklentiler bölümünde resmî ve üçüncü taraf eklenti bağlantılarını ada, kimliğe veya URL’ye göre arayın. Bir klasörü veya ZIP dosyasını içe aktarın. Bildirim dosyasındaki iletiyi görmek için Dene’yi, yerel kaydı kaldırmak için Sil’i seçin.",
+        description: "Ayarlar → Özellikler sayfasındaki Eklentiler bölümünde resmî ve üçüncü taraf eklenti bağlantılarını ada, kimliğe veya URL’ye göre arayın. Bir klasörü veya ZIP dosyasını içe aktarın. Bildirim dosyasındaki iletiyi görmek için Dene’yi, yerel kaydı kaldırmak için Sil’i seçin. Aynı sayfadan resmî Glide eklentisini (geçici ad, varsayılan olarak kapalı) etkinleştirerek görsel destekli bir modelle Mac’inizi ses veya metinle yönlendirebilir veya kontrol edebilirsiniz; her adımda yalnızca geçerli ekran gönderilir ve hassas işlemler onay için duraklar.",
         detail: "Kaynak kodu · Lisanslar · Yerel içe aktarma",
       },
       recommendedTools: {

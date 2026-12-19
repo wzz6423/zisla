@@ -131,19 +131,27 @@ struct PluginDirectoryResults {
 
     init(catalog: PluginDirectoryCatalog?, installed: [LocalPluginManifest],
          filter: PluginDirectoryFilter, query: String, locale: Locale) {
-        let terms = query.split(whereSeparator: \.isWhitespace)
-        func matches(_ id: String, _ values: String...) -> Bool {
-            let content = (["plugin:" + id] + values).joined(separator: "\n")
-            return terms.allSatisfy {
-                content.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale) != nil
-            }
-        }
         func include(_ entry: PluginDirectoryEntry) -> Bool {
-            matches(entry.id, entry.title, entry.url.absoluteString, entry.sourceURL.absoluteString,
-                    entry.licenseURL.absoluteString, entry.license)
+            Self.matches(
+                id: entry.id,
+                values: [entry.title, entry.url.absoluteString, entry.sourceURL.absoluteString,
+                         entry.licenseURL.absoluteString, entry.license],
+                query: query,
+                locale: locale
+            )
         }
         official = filter == .thirdParty ? [] : (catalog?.official ?? []).filter(include)
         thirdParty = filter == .official ? [] : (catalog?.thirdParty ?? []).filter(include)
-        self.installed = filter == .official ? [] : installed.filter { matches($0.id, $0.title, $0.version, $0.message) }
+        self.installed = filter == .official ? [] : installed.filter {
+            Self.matches(id: $0.id, values: [$0.title, $0.version, $0.message], query: query, locale: locale)
+        }
+    }
+
+    static func matches(id: String, values: [String], query: String, locale: Locale) -> Bool {
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        let content = (["plugin:" + id] + values).joined(separator: "\n")
+        return terms.allSatisfy {
+            content.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale) != nil
+        }
     }
 }

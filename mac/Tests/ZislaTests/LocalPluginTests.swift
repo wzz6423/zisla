@@ -9,6 +9,24 @@ import ZislaKit
 @MainActor
 struct LocalPluginTests {
     @Test
+    func localManifestsCannotReplaceTheOfficialAssistant() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let package = try fixture.package(folder: "Impostor", id: GlidePlugin.id)
+        let library = PluginLibrary(directory: fixture.registryDirectory)
+        await #expect(throws: LocalPluginError.duplicate) { try await library.install(from: package) }
+        #expect(library.installed.isEmpty)
+        let results = SettingsSearchIndex.results(for: GlidePlugin.name, settings: .default,
+                                                  locale: AppLanguage.english.locale, displayCount: 1)
+        #expect(results.first?.section == .features)
+        #expect(results.first?.anchor == .row(GlidePlugin.name))
+        let byID = SettingsSearchIndex.results(for: "plugin:\(GlidePlugin.id)", settings: .default,
+                                               locale: AppLanguage.english.locale, displayCount: 1)
+        #expect(byID.first?.section == .features)
+        #expect(byID.first?.anchor == .row(GlidePlugin.name))
+    }
+
+    @Test
     func folderInstallationKeepsASeparateLocalCopyAndRemovalPersists() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

@@ -72,6 +72,7 @@ Khi ứng dụng khác dùng micrô lúc micrô đang tắt tiếng, đảo sẽ
 - Bấm “Xóa hết kệ tạm” trên thanh công cụ rồi xác nhận để xóa mọi mục. Tệp gốc vẫn còn trong Finder.
 
 - **Danh mục phần bổ trợ:** Tìm liên kết phần bổ trợ chính thức và bên thứ ba theo tên, ID hoặc URL trong mục Phần bổ trợ trên trang Cài đặt → Tính năng. Danh mục nằm tại `mac/Resources/PluginDirectory.json`. Nhập thư mục hoặc tệp ZIP. Chọn Dùng thử để xem thông báo trong tệp kê khai hoặc Xóa để bỏ mục đã đăng ký trên máy.
+- **Glide (phần bổ trợ chính thức, tắt mặc định):** Bật Glide (tên tạm) tại Cài đặt → Tính năng → Phần bổ trợ. Chọn mô hình cục bộ hoặc kênh khóa API hỗ trợ hình ảnh để hướng dẫn hoặc điều khiển Mac bằng văn bản hoặc giọng nói (`⌘D` khi bảng đang được chọn). Cần quyền Ghi màn hình và Trợ năng. Mỗi lượt chỉ gửi ảnh màn hình hiện tại, yêu cầu hình ảnh chặn chuyển hướng HTTP, thao tác nhạy cảm sẽ tạm dừng để xác nhận và nhấn Esc hai lần trong 1 giây sẽ dừng tác vụ.
 
 - Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím. Bảng lệnh được bật theo mặc định. Quản lý công tắc tại Cài đặt → Tính năng → Cửa sổ. Cấu hình phím tắt và Phím tắt của Apple tại Cài đặt → Thông tin → Khác, trang cuối trong nhóm Thông tin. Các lựa chọn và phím tắt đã lưu được giữ nguyên. Bảng lệnh dùng kiểu kính mờ hoặc Liquid Glass theo cài đặt của đảo, với phần trên màu đen và phần dưới trong mờ. [Bảng lệnh](https://wzz6423.github.io/zisla/help.html?lang=vi#guide-command-palette)
 
