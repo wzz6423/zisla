@@ -1010,6 +1010,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         model.onContextNoteSaved = { [weak self] item in self?.contextNoteController?.didSaveNote(item) }
         lockScreenOverlayController.onScreenLockedChanged = { [weak self, weak coordinator] locked in
+            model.glide.setScreenLocked(locked)
             model.dailyBriefing.setScreenLocked(locked)
             model.desktopPins.setScreenLocked(locked)
             coordinator?.setScreenLocked(locked)
@@ -1124,6 +1125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self?.reportGlobalHotkeyRegistration(result, actionName: AppLocalization.text("命令面板"))
             }
         )
+        model.glide.start()
         startSystemScreenshotMonitoring()
         syncAppStatusItem()
         syncMonitorStatusItems(force: true)
@@ -1477,6 +1479,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         contextNoteController?.stop()
         commandPalette?.stop()
         commandPalette = nil
+        runningModel.glide.shutdown()
         lockScreenOverlayController?.stop()
         lidCloseController?.stop()
         systemScreenshotMonitor?.stop()

@@ -64,6 +64,12 @@ struct PluginDirectoryTests {
         #expect(search("timer", .thirdParty).installed == [local])
         #expect(search("timer", .thirdParty).thirdParty.count == 1)
         #expect(search("cafe", .thirdParty).isEmpty)
+        #expect(PluginDirectoryResults.matches(id: GlidePlugin.id, values: [GlidePlugin.name, "Skydive"],
+                                               query: "glide", locale: en))
+        #expect(PluginDirectoryResults.matches(id: GlidePlugin.id, values: [GlidePlugin.name, "Skydive"],
+                                               query: "plugin:\(GlidePlugin.id)", locale: en))
+        #expect(!PluginDirectoryResults.matches(id: GlidePlugin.id, values: [GlidePlugin.name, "Skydive"],
+                                                query: "timer", locale: en))
     }
 
     @Test

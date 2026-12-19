@@ -19,9 +19,26 @@ public struct AIOutboundMessage: Sendable {
     public var role: AIChatRole
     public var content: String
 
-    public init(role: AIChatRole, content: String) {
+    public var jpeg: Data?
+
+    public init(role: AIChatRole, content: String, jpeg: Data? = nil) {
         self.role = role
         self.content = content
+        self.jpeg = jpeg
+    }
+
+    fileprivate func payload(_ kind: AgentChannelProtocol) -> Any {
+        if kind == .geminiGenerateContent {
+            var parts: [[String: Any]] = [["text": content]]
+            if let jpeg { parts.append(["inlineData": ["mimeType": "image/jpeg", "data": jpeg.base64EncodedString()]]) }
+            return parts
+        }
+        guard let jpeg else { return content }
+        let data = jpeg.base64EncodedString()
+        let image: [String: Any] = kind == .anthropicMessages
+            ? ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": data]]
+            : ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + data]]
+        return [["type": "text", "text": content], image]
     }
 }
 
@@ -111,7 +128,8 @@ public struct AIChatClient: Sendable {
             body["reasoning_effort"] = localThinkingEnabled ? (effort ?? .medium).rawValue : "none"
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (bytes, response) = try await session.bytes(for: request)
+        let blocker = messages.contains { $0.jpeg != nil } ? SubscriptionRedirectBlocker() : nil
+        let (bytes, response) = try await session.bytes(for: request, delegate: blocker)
         guard let http = response as? HTTPURLResponse else { throw AIChatClientError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
             throw AIChatClientError.http(statusCode: http.statusCode)
@@ -186,7 +204,7 @@ public struct AIChatClient: Sendable {
                 "messages": messages.compactMap { message -> [String: Any]? in
                     guard !message.content.isEmpty else { return nil }
                     let role = message.role == .assistant ? "assistant" : "user"
-                    return ["role": role, "content": message.content]
+                    return ["role": role, "content": message.payload(protocolKind)]
                 },
             ]
             if !systemPrompt.isEmpty { body["system"] = systemPrompt }
@@ -197,7 +215,7 @@ public struct AIChatClient: Sendable {
                 "contents": messages.compactMap { message -> [String: Any]? in
                     guard !message.content.isEmpty else { return nil }
                     let role = message.role == .assistant ? "model" : "user"
-                    return ["role": role, "parts": [["text": message.content]]]
+                    return ["role": role, "parts": message.payload(protocolKind)]
                 },
             ]
             if !systemPrompt.isEmpty {
@@ -237,7 +255,7 @@ public struct AIChatClient: Sendable {
         }
         for message in messages {
             if message.content.isEmpty { continue }
-            result.append(["role": message.role.rawValue, "content": message.content])
+            result.append(["role": message.role.rawValue, "content": message.payload(.openAICompatible)])
         }
         return result
     }

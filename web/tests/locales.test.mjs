@@ -1832,6 +1832,7 @@ for (const locale of siteLocales) {
     assert.match(content.extensions.features.recommendedTools.description, /Zshell/);
     assert.doesNotMatch(content.extensions.features.recommendedTools.description, /Quiet\.md/);
     assert.match(content.extensions.features.localPlugins.description, /ZIP/);
+    assert.match(content.extensions.features.localPlugins.description, /Glide/);
     const authored = new Map(strings(authoredCatalogs.get(locale), '').map(([path, value]) => [path.slice(1), value]));
     const baseline = new Map(updatedStrings(english));
     for (const [path, value] of updatedStrings(content)) {

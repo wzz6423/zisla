@@ -259,7 +259,7 @@ export const ptBR = createCatalog({
       },
       localPlugins: {
         title: "Catálogo de plug-ins",
-        description: "Na seção Plug-ins da página Ajustes → Recursos, pesquise links oficiais e de terceiros por nome, ID ou URL. Importe uma pasta ou um ZIP. Use Testar para ver a mensagem do manifesto ou Excluir para remover o registro local.",
+        description: "Na seção Plug-ins da página Ajustes → Recursos, pesquise links oficiais e de terceiros por nome, ID ou URL. Importe uma pasta ou um ZIP. Use Testar para ver a mensagem do manifesto ou Excluir para remover o registro local. Na mesma página, ative o plug-in oficial Glide (nome provisório, desativado por padrão) para orientar ou controlar o Mac por voz ou texto com um modelo compatível com imagens; apenas a tela atual é enviada e ações sensíveis pausam para confirmação.",
         detail: "Código-fonte · Licenças · Importação local",
       },
       recommendedTools: {

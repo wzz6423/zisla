@@ -93,6 +93,8 @@ enum SettingsSearchIndex {
               keywords: ["官方插件", "第三方插件", "插件来源", "插件目录", "网址"])
         entry(.features, "添加插件", anchor: .row("添加插件"),
               keywords: ["插件", "将插件文件夹或 ZIP 拖到此处"])
+        entry(.features, GlidePlugin.name, anchor: .row(GlidePlugin.name),
+              keywords: ["官方插件", "Skydive", "plugin:\(GlidePlugin.id)"])
 
         rows(.features, [
             "每日简报",

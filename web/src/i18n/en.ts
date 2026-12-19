@@ -259,7 +259,7 @@ export const en: SiteContent = {
       },
       localPlugins: {
         title: "Plugin directory",
-        description: "In Settings → Features → Plugins, filter by official or third-party plugins and search by name, ID, or URL. Import a folder or ZIP to preview the message in its manifest.",
+        description: "In Settings → Features → Plugins, filter by official or third-party plugins and search by name, ID, or URL. Import a folder or ZIP to preview the message in its manifest. Enable the official Glide plugin (temporary name, off by default) to guide or control your Mac with voice or text using a vision-capable model; only the current display frame is sent per turn and sensitive actions pause for confirmation.",
         detail: "Source code · Licenses · Local import",
       },
       recommendedTools: {

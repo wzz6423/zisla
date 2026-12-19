@@ -1608,7 +1608,7 @@ struct SettingsView: View {
                 }
 
                 settingsGroup("插件") {
-                    PluginSettingsView(library: pluginLibrary)
+                    PluginSettingsView(library: pluginLibrary, model: model)
                 }
             }
         }

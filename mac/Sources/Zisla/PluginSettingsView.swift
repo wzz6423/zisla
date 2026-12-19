@@ -6,6 +6,7 @@ import ZislaKit
 
 struct PluginSettingsView: View {
     @ObservedObject var library: PluginLibrary
+    let model: AppModel
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @State private var dropTargeted = false
@@ -18,6 +19,12 @@ struct PluginSettingsView: View {
     var body: some View {
         let results = PluginDirectoryResults(catalog: catalog, installed: library.installed,
                                              filter: filter, query: query, locale: locale)
+        let showGlide = filter != .thirdParty && PluginDirectoryResults.matches(
+            id: GlidePlugin.id,
+            values: [GlidePlugin.name, "Skydive", AppLocalization.string("官方插件", locale: locale)],
+            query: query,
+            locale: locale
+        )
         VStack(spacing: 16) {
             TextField(AppLocalization.string("搜索名称、网址或 ID", locale: locale), text: $query)
             Picker(AppLocalization.string("插件来源", locale: locale), selection: $filter) {
@@ -30,13 +37,13 @@ struct PluginSettingsView: View {
             .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
 
             if filter != .thirdParty {
-                directorySection(title: "官方插件", entries: results.official, installed: [])
+                officialSection(entries: results.official, showGlide: showGlide)
             }
             if filter != .official {
                 directorySection(title: "第三方插件", entries: results.thirdParty, installed: results.installed)
                 importTarget
             }
-            if hasQuery && results.isEmpty {
+            if hasQuery && results.isEmpty && !showGlide {
                 AppLocalizedText("没有匹配的插件")
                     .foregroundStyle(.secondary)
             }
@@ -60,6 +67,31 @@ struct PluginSettingsView: View {
             Button(AppLocalization.text("关闭"), role: .cancel) {}
         } message: {
             Text(verbatim: notice?.message ?? "")
+        }
+    }
+
+    private func officialSection(entries: [PluginDirectoryEntry], showGlide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            AppLocalizedText("官方插件")
+                .font(.system(size: 13, weight: .medium))
+            if !showGlide && entries.isEmpty {
+                if !hasQuery { emptyState }
+            } else {
+                if showGlide {
+                    GlideSettingsView(model: model, plugin: model.glide, store: model.aiAgent.store)
+                }
+                if !entries.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                            if index > 0 { Divider() }
+                            directoryRow(entry)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .background(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
+                                in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
         }
     }
 

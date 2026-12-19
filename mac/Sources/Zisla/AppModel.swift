@@ -401,6 +401,7 @@ final class AppModel: ObservableObject {
     let voiceInput = VoiceInputController()
     let voiceHistory = VoiceHistoryStore()
     let aiAgent = AIAgentWorkspace()
+    private(set) lazy var glide = GlidePlugin(store: aiAgent.store, language: languageStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -4248,7 +4249,8 @@ final class AppModel: ObservableObject {
     static func voicePostProcessingTarget(
         for reference: AIModelConfigurationReference?,
         store: AIAgentStore,
-        requiresModel: Bool = true
+        requiresModel: Bool = true,
+        allowedProtocols: [AgentChannelProtocol] = [.openAICompatible, .anthropicMessages]
     ) throws -> AIProcessingTarget? {
         guard let reference else { return nil }
         switch reference.source {
@@ -4271,7 +4273,7 @@ final class AppModel: ObservableObject {
         case .channel:
             guard let channel = store.channel(id: reference.id),
                   channel.isEnabled,
-                  channel.protocolKind == .openAICompatible || channel.protocolKind == .anthropicMessages,
+                  allowedProtocols.contains(channel.protocolKind),
                   let endpointGroup = channel.endpointGroups.first,
                   let baseURL = endpointGroup.baseURLs.first?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !baseURL.isEmpty,
