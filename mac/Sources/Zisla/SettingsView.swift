@@ -254,18 +254,30 @@ struct SettingsView: View {
                 if input.isSearching {
                     AnyView(searchResultsContent)
                 } else {
-                    HStack(alignment: .center, spacing: 12) {
-                        AppLocalizedText(input.selection.title)
-                            .font(.system(size: 23, weight: .semibold))
-                            .id(input.selection.rawValue)
-                            .transition(.opacity)
-                        if input.selection == .updates {
-                            Spacer(minLength: 8)
-                            githubStarGuideButton
-                        } else if input.selection == .plugins {
-                            Spacer(minLength: 8)
-                            PluginDirectoryFilterSelector(selection: $pluginFilter)
-                            Spacer(minLength: 8)
+                    Group {
+                        if input.selection == .plugins {
+                            ZStack {
+                                HStack {
+                                    AppLocalizedText(input.selection.title)
+                                        .font(.system(size: 23, weight: .semibold))
+                                        .id(input.selection.rawValue)
+                                        .transition(.opacity)
+                                    Spacer(minLength: 0)
+                                }
+                                PluginDirectoryFilterSelector(selection: $pluginFilter)
+                            }
+                            .frame(maxWidth: .infinity)
+                        } else {
+                            HStack(alignment: .center, spacing: 12) {
+                                AppLocalizedText(input.selection.title)
+                                    .font(.system(size: 23, weight: .semibold))
+                                    .id(input.selection.rawValue)
+                                    .transition(.opacity)
+                                if input.selection == .updates {
+                                    Spacer(minLength: 8)
+                                    githubStarGuideButton
+                                }
+                            }
                         }
                     }
                     .settingsScrollTopRecede(topZone: SettingsScrollTopRecede.headingTopZone, exitMargin: 32, anchor: .leading)
