@@ -227,7 +227,7 @@ public struct LiquidMetalPerimeterGlow<S: InsettableShape>: View {
         return ZStack {
             if glowOpacity > 0.01 {
                 shape
-                    .stroke(gradient, lineWidth: glowWidth)
+                    .strokeBorder(gradient, lineWidth: glowWidth)
                     .blur(radius: glowRadius)
                     .opacity(glowOpacity)
             }
@@ -235,5 +235,63 @@ public struct LiquidMetalPerimeterGlow<S: InsettableShape>: View {
                 .strokeBorder(gradient, lineWidth: lineWidth)
                 .opacity(ringOpacity)
         }
+    }
+}
+
+public struct IridescentPerimeterHalo<S: InsettableShape>: View {
+    private let shape: S
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(shape: S) {
+        self.shape = shape
+    }
+
+    public var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
+            let t = reduceMotion ? 0.8 : context.date.timeIntervalSinceReferenceDate
+            let angle = Angle.degrees((t.truncatingRemainder(dividingBy: 6.5) / 6.5) * 360)
+            let secondary = Angle.degrees(((-t * 0.65).truncatingRemainder(dividingBy: 6.5) / 6.5) * 360)
+            let spectrum = AngularGradient(
+                stops: [
+                    .init(color: Color(red: 0.72, green: 0.62, blue: 1.00), location: 0.00),
+                    .init(color: Color(red: 0.96, green: 0.64, blue: 0.88), location: 0.18),
+                    .init(color: Color(red: 1.00, green: 0.82, blue: 0.70), location: 0.36),
+                    .init(color: Color(red: 0.64, green: 0.94, blue: 0.86), location: 0.56),
+                    .init(color: Color(red: 0.58, green: 0.82, blue: 1.00), location: 0.78),
+                    .init(color: Color(red: 0.72, green: 0.62, blue: 1.00), location: 1.00),
+                ],
+                center: .center,
+                angle: angle
+            )
+            let shimmer = AngularGradient(
+                stops: [
+                    .init(color: .clear, location: 0.00),
+                    .init(color: .white.opacity(0.60), location: 0.14),
+                    .init(color: .clear, location: 0.30),
+                    .init(color: Color(red: 0.95, green: 0.74, blue: 1.00).opacity(0.45), location: 0.62),
+                    .init(color: .clear, location: 0.82),
+                    .init(color: .clear, location: 1.00),
+                ],
+                center: .center,
+                angle: secondary
+            )
+            ZStack {
+                shape
+                    .strokeBorder(spectrum, lineWidth: 4.5)
+                    .blur(radius: 5)
+                    .blendMode(.plusLighter)
+                    .opacity(0.48)
+                shape
+                    .strokeBorder(shimmer, lineWidth: 3)
+                    .blur(radius: 3)
+                    .blendMode(.plusLighter)
+                    .opacity(0.36)
+                shape
+                    .strokeBorder(spectrum, lineWidth: 1.1)
+                    .opacity(0.72)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

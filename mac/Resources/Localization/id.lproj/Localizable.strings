@@ -4202,6 +4202,7 @@
 "操作速度" = "Kecepatan aksi";
 "自定义指令" = "Instruksi kustom";
 "按 ⌘D 切换语音，1 秒内按两次 Esc 停止任务。" = "Tekan ⌘D untuk beralih suara dan tekan Esc dua kali dalam 1 detik untuk menghentikan tugas.";
+"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Tahan pintasan selama 1 detik untuk berbicara atau 2 detik untuk mengetik atau berbicara.";
 "用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Kendalikan Mac dengan suara atau teks. Selama tugas berlangsung, plugin ini mengirim gambar layar saat ini dan instruksi ke model pilihan lalu mengontrol mouse dan keyboard.";
 "请选择支持图片输入的 AI 模型。" = "Pilih model AI yang mendukung input gambar.";
 "请允许辅助功能以控制电脑。" = "Izinkan Aksesibilitas untuk mengendalikan komputer Anda.";

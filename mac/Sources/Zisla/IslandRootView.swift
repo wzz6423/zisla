@@ -466,6 +466,11 @@ struct IslandRootView: View {
                     lastCompactSurfaceSize = newSize
                 }
             }
+            .onChange(of: surfaceSize) { _, newSize in
+                if usesCompactGlide {
+                    lastCompactSurfaceSize = newSize
+                }
+            }
             .onAppear {
                 wasExpanded = !isIslandCollapsed
                 wasCompactSurface = usesCompactSurface
@@ -494,6 +499,7 @@ struct IslandRootView: View {
         .ignoresSafeArea(edges: .top)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
         .animation(reduceMotion ? nil : ZislaMotion.surfaceResize, value: glide.hasDetailRow)
+        .animation(reduceMotion ? nil : ZislaMotion.surfaceResize, value: glide.presentationMode)
         .onChange(of: isIslandCollapsed) { _, collapsed in
             wasExpanded = !collapsed
             if collapsed { pageEntryOffset = 0 }
@@ -775,6 +781,7 @@ struct IslandRootView: View {
         if glide.isPresented {
             return IslandModuleLayout.glide(
                 collapsedSize: model.collapsedIslandSize,
+                mode: glide.presentationMode,
                 hasDetail: glide.hasDetailRow
             )
         }

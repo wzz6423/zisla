@@ -238,19 +238,11 @@ struct IslandSurface<Content: View>: View {
         }
         .overlay {
             if showsLiquidMetalRim, !maskIsCollapsed, renderingPolicy.usesExpandedMaterial, !reduceTransparency {
-                LiquidMetalPerimeterGlow(
+                IridescentPerimeterHalo(
                     shape: IslandSilhouette(
                         topCornerRadius: layoutStyle == .pill ? rimBottomCornerRadius : 0,
                         bottomCornerRadius: rimBottomCornerRadius
-                    ),
-                    preset: .chromatic,
-                    lineWidth: 2.8,
-                    glowWidth: 7.5,
-                    glowRadius: 6.5,
-                    glowOpacity: 0.88,
-                    ringOpacity: 1.0,
-                    innerHighlight: true,
-                    isAnimated: !maskIsCollapsed && renderingPolicy.usesExpandedMaterial
+                    )
                 )
             }
         }

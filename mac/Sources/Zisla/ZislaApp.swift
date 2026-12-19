@@ -394,8 +394,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var lastAppliedPanelGeometry: ExpandedPanelGeometry?
     /// Latest module size held while voice recording uses its compact surface.
     private(set) var voiceRecordingSavedPanelGeometry: ExpandedPanelGeometry?
-    /// Module panel size waiting for the post-recording fold to finish before it is applied.
-    private var pendingVoiceRecordingPanelRestore: ExpandedPanelGeometry?
+    /// Module panel size waiting for the compact surface fold to finish before it is applied.
+    private var pendingCompactPanelRestore: ExpandedPanelGeometry?
     /// Display where the last voice recording happened; scopes the post-recording processing indicator.
     private var voiceRecordingDisplayID: UInt32?
 
@@ -587,7 +587,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self?.noticePresenter?.setExpandedIslandDisplayID(nil)
             }
             if visible {
-                self?.flushVoiceRecordingPanelRestore()
+                self?.flushCompactPanelRestore(on: self?.overlayCoordinator)
                 model.clipboardAssistant.dismiss(animated: false)
                 model.refreshForExpansion()
             }
@@ -671,12 +671,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         )
         .sink { [weak self, weak coordinator] geometry in
             self?.updateExpandedPanelSize(
-                geometry, duringVoiceRecording: model.voiceInput.isCapturingInput, coordinator: coordinator
+                geometry,
+                duringVoiceRecording: model.voiceInput.isCapturingInput,
+                coordinator: coordinator
             )
         }
         .store(in: &cancellables)
         model.glide.hostWindow = { [weak coordinator] in coordinator?.activePanelWindow }
-        model.glide.onReleaseFocus = { [weak coordinator] in coordinator?.releaseKeyboardFocus() }
+        model.glide.onWillDismiss = { [weak self, weak coordinator, weak model] in
+            coordinator?.releaseKeyboardFocus()
+            guard let self, !self.isTerminating, let coordinator, let model, !model.isPinned,
+                  !model.isMirrorPresented, !model.isTeleprompterPresented else { return }
+            self.foldGlidePanel(on: coordinator, restoring: Self.expandedPanelGeometry(for: model, isGlidePresented: false))
+        }
         Publishers.CombineLatest3(
             model.$isMirrorPresented,
             model.$isTeleprompterPresented,
@@ -684,7 +691,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         )
         .sink { [weak self, weak coordinator, weak model] isMirrorPresented, isTeleprompterPresented, isGlidePresented in
             Task { @MainActor [weak self] in
-                guard let self, !self.isTerminating, let model else { return }
+                guard let self, !self.isTerminating, let model,
+                      isGlidePresented == model.glide.isPresented else { return }
+                if isGlidePresented, !isMirrorPresented, !isTeleprompterPresented, let coordinator {
+                    self.prepareGlidePanel(on: coordinator)
+                }
                 if isTeleprompterPresented || isGlidePresented {
                     coordinator?.start()
                     coordinator?.selectActiveDisplay(
@@ -1046,13 +1057,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             model.$selectedModule,
             model.$isIslandVisible,
             model.$isTeleprompterPresented,
-            model.glide.$isPresented
+            model.glide.$isPresented.combineLatest(model.glide.$presentationMode)
         )
-        .sink { [weak coordinator] module, visible, isTeleprompterPresented, isGlidePresented in
+        .sink { [weak coordinator] module, visible, isTeleprompterPresented, glide in
             Task { @MainActor in
+                let voiceOnly = glide.0 && glide.1 == .voiceOnly
                 coordinator?.setAllowsKeyWindow(
-                    visible,
-                    focusesKeyboardInputSurface: module.allowsIslandKeyboardFocus || isTeleprompterPresented || isGlidePresented
+                    visible && !voiceOnly,
+                    focusesKeyboardInputSurface: module.allowsIslandKeyboardFocus || isTeleprompterPresented || glide.0
                 )
             }
         }
@@ -1071,23 +1083,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                         self.commandPalette?.dismiss()
                         let model = AppModel.shared
                         self.voiceRecordingSavedPanelGeometry = Self.expandedPanelGeometry(
-                            module: model.selectedModule,
-                            isMirrorPresented: model.isMirrorPresented,
-                            isTeleprompterPresented: model.isTeleprompterPresented,
-                            isGlidePresented: model.glide.isPresented,
-                            dashboardCardCount: model.dashboardCardCount,
-                            includesPet: model.settingsStore.settings.petEnabled,
-                            petSide: model.settingsStore.settings.petSide,
-                            layoutStyle: model.islandScreenLayout?.style ?? model.settingsStore.settings.islandLayoutStyle,
-                            contentTopInset: IslandRootView.contentTopInset(
-                                layoutStyle: model.islandScreenLayout?.style ?? model.settingsStore.settings.islandLayoutStyle,
-                                screenLayout: model.islandScreenLayout
-                            ),
-                            controlStyle: model.settingsStore.settings.islandControlStyle
+                            for: model, isGlidePresented: model.glide.isPresented
                         )
                         // Direct resize (no two-phase): recording swaps layout instantly by design.
                         self.expandedSizeUpdateTask?.cancel()
-                        self.pendingVoiceRecordingPanelRestore = nil
+                        self.pendingCompactPanelRestore = nil
                         self.overlayCoordinator?.setVoiceRecording(true)
                         let voiceDisplayID = self.overlayCoordinator?.activeDisplayID
                         self.voiceRecordingDisplayID = voiceDisplayID
@@ -1108,7 +1108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                         self.overlayCoordinator?.setVoiceRecording(false)
                         if let saved = self.voiceRecordingSavedPanelGeometry {
                             self.voiceRecordingSavedPanelGeometry = nil
-                            self.scheduleVoiceRecordingPanelRestore(saved)
+                            self.scheduleCompactPanelRestore(saved)
                         }
                         self.overlayCoordinator?.setPinned(model.isPinned)
                         self.noticePresenter?.setVoiceRecording(false)
@@ -1341,31 +1341,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
-    /// Holds the island panel at its recording size until the recycle fold has folded the pill back
-    /// into the notch.
+    func prepareGlidePanel(on coordinator: OverlayCoordinator) {
+        pendingCompactPanelRestore = nil
+        expandedSizeUpdateTask?.cancel()
+        let size = IslandModuleLayout.glide.panelSize
+        coordinator.updateExpandedSize(size)
+        lastAppliedPanelGeometry = ExpandedPanelGeometry(size: size)
+    }
+
+    func foldGlidePanel(on coordinator: OverlayCoordinator, restoring geometry: ExpandedPanelGeometry) {
+        // Fold with the tool still mounted so the underlying module never gets an expanded frame.
+        coordinator.collapseImmediately()
+        scheduleCompactPanelRestore(geometry)
+    }
+
+    /// Keeps the compact panel size until the pill folds back into the notch.
     ///
-    /// The module panel is wider than the recording surface and reserves a pet slot on one side, so
+    /// The module panel is wider than the compact surface and reserves a pet slot on one side, so
     /// restoring it re-offsets the surface from the panel center. That offset is compensated by the
     /// reveal mask's collapsed center offset — but the two run on different clocks (`surfaceResize`
     /// for the layout, `islandRecycle` for the fold), so applying it while the fold is on screen
     /// drags the pill sideways before it reaches the notch.
-    private func scheduleVoiceRecordingPanelRestore(_ geometry: ExpandedPanelGeometry) {
-        pendingVoiceRecordingPanelRestore = geometry
+    private func scheduleCompactPanelRestore(_ geometry: ExpandedPanelGeometry) {
+        pendingCompactPanelRestore = geometry
         expandedSizeUpdateTask?.cancel()
         expandedSizeUpdateTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
             guard !Task.isCancelled, let self else { return }
             self.expandedSizeUpdateTask = nil
-            self.flushVoiceRecordingPanelRestore()
+            self.flushCompactPanelRestore(on: self.overlayCoordinator)
         }
     }
 
     /// Applies the deferred size early: whatever just expanded the island needs the full panel frame
     /// now, and there is no fold left to protect.
-    private func flushVoiceRecordingPanelRestore() {
-        guard let geometry = pendingVoiceRecordingPanelRestore else { return }
-        pendingVoiceRecordingPanelRestore = nil
-        overlayCoordinator?.updateExpandedSize(geometry.size, centerOffsetX: geometry.centerOffsetX)
+    func flushCompactPanelRestore(on coordinator: OverlayCoordinator?) {
+        guard let geometry = pendingCompactPanelRestore else { return }
+        pendingCompactPanelRestore = nil
+        coordinator?.updateExpandedSize(geometry.size, centerOffsetX: geometry.centerOffsetX)
         lastAppliedPanelGeometry = geometry
     }
 
@@ -1376,6 +1389,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             voiceRecordingSavedPanelGeometry = geometry
             return
         }
+        if pendingCompactPanelRestore != nil {
+            pendingCompactPanelRestore = geometry
+            return
+        }
         scheduleExpandedSizeUpdate(geometry, coordinator: coordinator)
     }
 
@@ -1384,7 +1401,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         coordinator: OverlayCoordinator?
     ) {
         expandedSizeUpdateTask?.cancel()
-        pendingVoiceRecordingPanelRestore = nil
         expandedSizeUpdateTask = Task { @MainActor [weak self, weak coordinator] in
             // Defer module button event handling to the next run-loop turn before resizing the NSPanel
             // frame, avoiding a spurious "mouse exited" AppKit hit-test triggered mid-click.
@@ -1464,6 +1480,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     struct ExpandedPanelGeometry: Equatable {
         let size: CGSize
         var centerOffsetX: CGFloat = 0
+    }
+
+    private static func expandedPanelGeometry(for model: AppModel, isGlidePresented: Bool) -> ExpandedPanelGeometry {
+        let settings = model.settingsStore.settings
+        let style = model.islandScreenLayout?.style ?? settings.islandLayoutStyle
+        return expandedPanelGeometry(
+            module: model.selectedModule,
+            isMirrorPresented: model.isMirrorPresented,
+            isTeleprompterPresented: model.isTeleprompterPresented,
+            isGlidePresented: isGlidePresented,
+            dashboardCardCount: model.dashboardCardCount,
+            includesPet: settings.petEnabled,
+            petSide: settings.petSide,
+            layoutStyle: style,
+            contentTopInset: IslandRootView.contentTopInset(layoutStyle: style, screenLayout: model.islandScreenLayout),
+            controlStyle: settings.islandControlStyle
+        )
     }
 
     nonisolated static func expandedPanelGeometry(

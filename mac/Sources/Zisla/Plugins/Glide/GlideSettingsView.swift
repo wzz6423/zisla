@@ -82,6 +82,11 @@ struct GlideSettingsView: View {
                                 if let value { plugin.options.hotkey = value }
                             }))
                         }
+                        AppLocalizedText("按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 10)
                         if let issue = plugin.hotkeyIssue {
                             Text(verbatim: issue)
                                 .font(.caption)

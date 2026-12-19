@@ -28,10 +28,37 @@ struct GlideOptions: Codable, Equatable {
     }
 
     var enabled = false
-    var hotkey = VoiceInputHotkeyPreset.controlSpace
+    var hotkey = VoiceInputHotkeyPreset(
+        keyCode: VoiceInputModifier.leftControl.keyCode,
+        carbonModifiers: VoiceInputModifier.leftControl.carbonModifier,
+        keyDisplayName: VoiceInputModifier.leftControl.displayName,
+        modifierSides: [.leftControl]
+    )
     var model: AIModelConfigurationReference?
     var speed = Speed.balanced
     var instructions = ""
+}
+
+enum GlidePresentationMode: Equatable {
+    case voiceOnly, composer
+
+    @MainActor
+    static func followHold(
+        from start: ContinuousClock.Instant,
+        wait: (ContinuousClock.Instant) async throws -> Void = { try await Task.sleep(until: $0, clock: .continuous) },
+        show: (Self) -> Void
+    ) async {
+        for (seconds, mode) in [(1, Self.voiceOnly), (2, .composer)] {
+            do {
+                try await wait(start + .seconds(seconds))
+                // Key-up can win the main actor after the timer fires but before this task resumes.
+                try Task.checkCancellation()
+            } catch {
+                return
+            }
+            show(mode)
+        }
+    }
 }
 
 struct GlidePauseDetector: Equatable {
@@ -63,7 +90,8 @@ final class GlidePlugin: ObservableObject {
     private let language: AppLanguageStore
     private let defaults: UserDefaults
 
-    private let hotkey = GlobalHotkeyManager()
+    private let hotkey = GlobalHotkeyManager(observeModifierHold: true)
+    private var shortcutHold: Task<Void, Never>?
     private lazy var marker = GlideMarker()
     private lazy var picker = GlidePicker()
     private let accessibility = GlideAccessibility()
@@ -82,7 +110,8 @@ final class GlidePlugin: ObservableObject {
     let voice = VoiceInputController(transcriptOnly: true)
     var presentationPoint: CGPoint?
     var hostWindow: () -> NSWindow? = { nil }
-    var onReleaseFocus: () -> Void = {}
+    var onWillDismiss: () -> Void = {}
+    @Published private(set) var presentationMode = GlidePresentationMode.composer
     @Published private(set) var isPresented = false
     @Published private(set) var isPicking = false
     @Published private(set) var selectedTarget: GlideSelection?
@@ -226,6 +255,7 @@ final class GlidePlugin: ObservableObject {
     }
 
     private func registerShortcut() {
+        shortcutHold?.cancel()
         hotkey.unregister()
         hotkeyIssue = nil
         guard options.enabled else { return }
@@ -235,8 +265,10 @@ final class GlidePlugin: ObservableObject {
             return
         }
         switch hotkey.register(hotkey: key, onKeyDown: { [weak self] in
-            self?.toggle()
-        }, onKeyUp: {}) {
+            self?.beginShortcutHold()
+        }, onKeyUp: { [weak self] in
+            self?.shortcutHold?.cancel()
+        }) {
         case .registered:
             break
         case .inputMonitoringPermissionRequired:
@@ -246,7 +278,28 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
-    func reveal(autoListen: Bool = true) {
+    private func beginShortcutHold() {
+        guard options.enabled, !locked else { return }
+        shortcutHold?.cancel()
+        let start = ContinuousClock.now
+        shortcutHold = Task { [weak self] in
+            await GlidePresentationMode.followHold(from: start) { mode in
+                guard let self else { return }
+                if mode == .composer {
+                    self.presentationMode = .composer
+                } else if self.isPicking {
+                    self.shortcutHold?.cancel()
+                    self.cancelPicking()
+                } else if self.isPresented {
+                    self.minimize()
+                } else {
+                    self.reveal(mode: self.session.phase == .idle ? .voiceOnly : .composer)
+                }
+            }
+        }
+    }
+
+    private func reveal(mode: GlidePresentationMode = .composer, autoListen: Bool = true) {
         guard options.enabled, !locked, selected != nil else { return }
         let wasPresented = isPresented
         if display == nil {
@@ -256,7 +309,8 @@ final class GlidePlugin: ObservableObject {
             presentationPoint = NSEvent.mouseLocation
             monitorInput()
         }
-        isPresented = true
+        presentationMode = mode
+        if !wasPresented { isPresented = true }
         if let display { warmCapture(for: display) }
         if !wasPresented, autoListen, !listening, session.phase == .idle {
             listening = true
@@ -264,25 +318,18 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
-    func toggle() {
-        guard options.enabled, !locked else { return }
-        if isPicking {
-            cancelPicking()
-            return
-        }
-        if isPresented {
-            minimize()
-            return
-        }
-        reveal()
+    private func dismiss() {
+        shortcutHold?.cancel()
+        guard isPresented else { return }
+        onWillDismiss()
+        isPresented = false
     }
 
     func startPicking() {
         guard options.enabled, !locked, selected != nil else { return }
+        dismiss()
         mute()
-        onReleaseFocus()
         isPicking = true
-        isPresented = false
         picker.begin { [weak self] selection in
             guard let self else { return }
             isPicking = false
@@ -315,12 +362,13 @@ final class GlidePlugin: ObservableObject {
         if session.phase == .idle {
             close()
         } else {
+            dismiss()
             mute()
-            isPresented = false
         }
     }
 
     func close() {
+        dismiss()
         stop()
         teardownScreen()
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
@@ -329,7 +377,6 @@ final class GlidePlugin: ObservableObject {
         localMonitor = nil
         escape = GlideEscape()
         pauseDetector.reset(at: nil)
-        isPresented = false
         presentationPoint = nil
         display = nil
     }
@@ -350,16 +397,15 @@ final class GlidePlugin: ObservableObject {
         guard selected != nil, !trimmed.isEmpty else { return }
         let wasListening = listening
         let hasTarget = selectedTarget != nil
+        dismiss()
         mute()
+        draft = ""
+        pauseDetector.reset(at: NSEvent.mouseLocation)
         if let fast = GlideFastCommand.match(trimmed, hasSelectedTarget: hasTarget),
            let display,
            AccessibilityPermission.isTrusted,
            CGPreflightPostEventAccess(),
            !IsSecureEventInputEnabled() {
-            draft = ""
-            pauseDetector.reset(at: NSEvent.mouseLocation)
-            onReleaseFocus()
-            isPresented = false
             Self.logger.info("fastCommand len=\(trimmed.count, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
             let bounds = CGDisplayBounds(display)
             Task { @MainActor in
@@ -369,10 +415,6 @@ final class GlidePlugin: ObservableObject {
         }
         let instruction = [selectedTarget?.promptContext, trimmed].compactMap { $0 }.joined(separator: "\n")
         selectedTarget = nil
-        draft = ""
-        pauseDetector.reset(at: NSEvent.mouseLocation)
-        onReleaseFocus()
-        isPresented = false
         Self.logger.info("submit len=\(trimmed.count, privacy: .public) hasTarget=\(hasTarget, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
         session.submit(instruction)
     }
@@ -425,10 +467,9 @@ final class GlidePlugin: ObservableObject {
 
     func resumeSession() {
         let wasListening = listening
+        dismiss()
         mute()
         pauseDetector.reset(at: NSEvent.mouseLocation)
-        onReleaseFocus()
-        isPresented = false
         Self.logger.info("resume mutedVoice=\(wasListening, privacy: .public)")
         session.resume()
     }
@@ -461,7 +502,6 @@ final class GlidePlugin: ObservableObject {
         utterance = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(settleMs)) } catch { return }
             guard let self, listening else { return }
-            mute()
             draft = trimmed
             send()
         }
@@ -504,7 +544,7 @@ final class GlidePlugin: ObservableObject {
             Self.logger.info("pause reason=event type=\(event.type.rawValue, privacy: .public) inside=\(isInsideIsland, privacy: .public)")
             session.pause()
         }
-        if wasWorking, session.phase == .paused, !isPresented { isPresented = true }
+        if wasWorking, session.phase == .paused, !isPresented { reveal(autoListen: false) }
     }
 }
 
