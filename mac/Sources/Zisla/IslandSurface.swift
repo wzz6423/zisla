@@ -93,6 +93,7 @@ struct IslandSurface<Content: View>: View {
     private let visualStyle: IslandVisualStyle
     private let notchBackground: IslandNotchBackground
     private let usesCompactGlassSurface: Bool
+    private let showsLiquidMetalRim: Bool
     private let collapsedTopCornerRadius: CGFloat
     private let bottomCornerRadius: CGFloat?
     private let collapsedCenterOffsetX: CGFloat
@@ -122,6 +123,7 @@ struct IslandSurface<Content: View>: View {
         visualStyle: IslandVisualStyle = .frosted,
         notchBackground: IslandNotchBackground = .black,
         usesCompactGlassSurface: Bool = false,
+        showsLiquidMetalRim: Bool = false,
         collapsedTopCornerRadius: CGFloat = 5,
         bottomCornerRadius: CGFloat? = nil,
         collapsedCenterOffsetX: CGFloat = 0,
@@ -141,6 +143,7 @@ struct IslandSurface<Content: View>: View {
         self.visualStyle = visualStyle
         self.notchBackground = notchBackground
         self.usesCompactGlassSurface = usesCompactGlassSurface
+        self.showsLiquidMetalRim = showsLiquidMetalRim
         self.collapsedTopCornerRadius = collapsedTopCornerRadius
         self.bottomCornerRadius = bottomCornerRadius
         self.collapsedCenterOffsetX = collapsedCenterOffsetX
@@ -235,18 +238,19 @@ struct IslandSurface<Content: View>: View {
                 .environment(\.layoutDirection, layoutDirection)
         }
         .overlay {
-            if !maskIsCollapsed, renderingPolicy.usesExpandedMaterial, !reduceTransparency {
+            if showsLiquidMetalRim, !maskIsCollapsed, renderingPolicy.usesExpandedMaterial, !reduceTransparency {
                 LiquidMetalPerimeterGlow(
                     shape: IslandSilhouette(
                         topCornerRadius: layoutStyle == .pill ? rimBottomCornerRadius : 0,
                         bottomCornerRadius: rimBottomCornerRadius
                     ),
                     preset: .chromatic,
-                    lineWidth: 1.4,
-                    glowWidth: 3.2,
-                    glowRadius: 2.6,
-                    glowOpacity: 0.42,
-                    ringOpacity: 0.78,
+                    lineWidth: 2.8,
+                    glowWidth: 7.5,
+                    glowRadius: 6.5,
+                    glowOpacity: 0.88,
+                    ringOpacity: 1.0,
+                    innerHighlight: true,
                     isAnimated: !maskIsCollapsed && renderingPolicy.usesExpandedMaterial
                 )
             }
