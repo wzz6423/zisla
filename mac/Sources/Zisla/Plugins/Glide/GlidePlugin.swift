@@ -75,6 +75,7 @@ final class GlidePlugin: ObservableObject {
     private var localMonitor: Any?
     private var escape = GlideEscape()
     private var pauseDetector = GlidePauseDetector()
+    private var lastPhase = GlideSession.Phase.idle
     private var display: CGDirectDisplayID?
     private var locked = false
     private var utterance: Task<Void, Never>?
@@ -193,6 +194,13 @@ final class GlidePlugin: ObservableObject {
             .store(in: &observers)
         session.$phase.removeDuplicates().sink { [weak self] phase in
             guard let self else { return }
+            let previous = lastPhase
+            lastPhase = phase
+            if case .review = phase {
+                reveal(autoListen: false)
+            } else if previous == .working, phase == .idle, !session.message.isEmpty {
+                reveal(autoListen: false)
+            }
             if phase == .idle {
                 scheduleIdleTeardown()
             } else {
@@ -351,6 +359,7 @@ final class GlidePlugin: ObservableObject {
             draft = ""
             pauseDetector.reset(at: NSEvent.mouseLocation)
             onReleaseFocus()
+            isPresented = false
             Self.logger.info("fastCommand len=\(trimmed.count, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
             let bounds = CGDisplayBounds(display)
             Task { @MainActor in
@@ -363,6 +372,7 @@ final class GlidePlugin: ObservableObject {
         draft = ""
         pauseDetector.reset(at: NSEvent.mouseLocation)
         onReleaseFocus()
+        isPresented = false
         Self.logger.info("submit len=\(trimmed.count, privacy: .public) hasTarget=\(hasTarget, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
         session.submit(instruction)
     }
@@ -418,6 +428,7 @@ final class GlidePlugin: ObservableObject {
         mute()
         pauseDetector.reset(at: NSEvent.mouseLocation)
         onReleaseFocus()
+        isPresented = false
         Self.logger.info("resume mutedVoice=\(wasListening, privacy: .public)")
         session.resume()
     }

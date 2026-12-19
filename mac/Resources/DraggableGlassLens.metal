@@ -117,3 +117,196 @@ using namespace metal;
     half4 insideColor = half4(half3(shown), 1.0h);
     return mix(outsideWithShadow, insideColor, half(cover));
 }
+
+// Liquid Metal perimeter shader adapted from MetalFxKit (MIT, Copyright (c) 2026 Jakub Antalik,
+// https://libraries.dev/metal) and Paper Shaders `liquidMetal` (Apache-2.0, paper-design/shaders).
+// Early-exits when layer alpha is near zero so stroked rims only shade border pixels on GPU.
+#define MFX_PI 3.14159265358979323846
+#define MFX_TEXEL (1.0 / 192.0)
+
+static inline float mfx_mod(float x, float y) { return x - y * floor(x / y); }
+static inline float2 mfx_mod(float2 x, float y) { return x - y * floor(x / y); }
+static inline float3 mfx_mod(float3 x, float y) { return x - y * floor(x / y); }
+
+static inline float2 mfx_rotate(float2 uv, float th) {
+    return float2x2(float2(cos(th), sin(th)), float2(-sin(th), cos(th))) * uv;
+}
+
+static inline float3 mfx_permute(float3 x) { return mfx_mod(((x * 34.0) + 1.0) * x, 289.0); }
+
+static float mfx_snoise(float2 v) {
+    const float4 C = float4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+    float2 i = floor(v + dot(v, C.yy));
+    float2 x0 = v - i + dot(i, C.xx);
+    float2 i1 = (x0.x > x0.y) ? float2(1.0, 0.0) : float2(0.0, 1.0);
+    float4 x12 = x0.xyxy + C.xxzz;
+    x12.xy -= i1;
+    i = mfx_mod(i, 289.0);
+    float3 p = mfx_permute(mfx_permute(i.y + float3(0.0, i1.y, 1.0)) + i.x + float3(0.0, i1.x, 1.0));
+    float3 m = max(0.5 - float3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);
+    m = m * m;
+    m = m * m;
+    float3 x = 2.0 * fract(p * C.www) - 1.0;
+    float3 h = abs(x) - 0.5;
+    float3 ox = floor(x + 0.5);
+    float3 a0 = x - ox;
+    m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
+    float3 g;
+    g.x = a0.x * x0.x + h.x * x0.y;
+    g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+    return 130.0 * dot(m, g);
+}
+
+static inline float mfx_ss(float e0, float e1, float x) {
+    return smoothstep(e0, max(e1, e0 + 1e-6), x);
+}
+
+static float mfx_colorChanges(float c1, float c2, float stripe_p, float3 w, float blur, float bump, float tint, float tintA) {
+    blur = max(blur, 1e-5);
+    float ch = mix(c2, c1, mfx_ss(0.0, 2.0 * blur, stripe_p));
+    float border = w[0];
+    ch = mix(ch, c2, mfx_ss(border, border + 2.0 * blur, stripe_p));
+    border = w[0] + 0.4 * (1.0 - bump) * w[1];
+    ch = mix(ch, c1, mfx_ss(border, border + 2.0 * blur, stripe_p));
+    border = w[0] + 0.5 * (1.0 - bump) * w[1];
+    ch = mix(ch, c2, mfx_ss(border, border + 2.0 * blur, stripe_p));
+    border = w[0] + w[1];
+    ch = mix(ch, c1, mfx_ss(border, border + 2.0 * blur, stripe_p));
+    float gradient_t = (stripe_p - w[0] - w[1]) / w[2];
+    float gradient = mix(c1, c2, mfx_ss(0.0, 1.0, gradient_t));
+    ch = mix(ch, gradient, mfx_ss(border, border + 0.5 * blur, stripe_p));
+    ch = mix(ch, 1.0 - min(1.0, (1.0 - ch) / max(tint, 0.0001)), tintA);
+    return ch;
+}
+
+struct MfxField {
+    float direction;
+    float bump;
+    float edge;
+    float diagBL;
+    float diagTL;
+};
+
+static MfxField mfx_field(float2 uv, float t, float noise, float cw, float contour, float distortion, float angle) {
+    MfxField f;
+    float2 uvc = clamp(uv, 0.0, 1.0);
+    float2 mask = min(uvc, 1.0 - uvc);
+    float maskX = pow(mfx_ss(0.0, 0.5, mask.x), 0.25);
+    float maskY = pow(mfx_ss(0.0, 0.5, mask.y), 0.25);
+    float edge = clamp(1.0 - maskX * maskY, 0.0, 1.0);
+    const float fwE = 0.002;
+    edge = mix(mfx_ss(0.9 - 2.0 * fwE, 0.9, edge), edge, mfx_ss(0.0, 0.4, contour));
+    edge = 1.2 * edge;
+
+    float2 rotatedUV = uv - 0.5;
+    float a = (-angle + 70.0) * MFX_PI / 180.0;
+    float cosA = cos(a), sinA = sin(a);
+    rotatedUV = float2(rotatedUV.x * cosA - rotatedUV.y * sinA, rotatedUV.x * sinA + rotatedUV.y * cosA) + 0.5;
+    float diagBLtoTR = rotatedUV.x - rotatedUV.y;
+    float diagTLtoBR = rotatedUV.x + rotatedUV.y;
+
+    float2 grad_uv = uv - 0.5;
+    float dist = length(grad_uv + float2(0.0, 0.2 * diagBLtoTR));
+    grad_uv = mfx_rotate(grad_uv, (0.25 - 0.2 * diagBLtoTR) * MFX_PI);
+    float direction = grad_uv.x;
+
+    float uy = max(uvc.y, 0.0);
+    float bump = pow(1.8 * dist, 1.2);
+    bump = 1.0 - bump;
+    bump *= pow(uy, 0.3);
+
+    edge += (1.0 - edge) * distortion * noise;
+    direction += diagBLtoTR;
+    float sE = mfx_ss(0.0, 1.0, edge);
+    direction -= 2.0 * noise * diagBLtoTR * (sE * (1.0 - sE));
+    float c51 = mfx_ss(0.5, 1.0, contour);
+    direction *= mix(1.0, 1.0 - edge, c51);
+    direction -= 1.7 * edge * c51;
+    direction += 0.2 * pow(contour, 4.0) * (1.0 - sE);
+
+    bump *= clamp(pow(uy, 0.1), 0.3, 1.0);
+    direction *= (0.1 + (1.1 - edge) * bump);
+    direction *= (0.4 + 0.6 * (1.0 - mfx_ss(0.5, 1.0, edge)));
+    direction += 0.18 * (mfx_ss(0.1, 0.2, uv.y) * (1.0 - mfx_ss(0.2, 0.4, uv.y)));
+    direction += 0.03 * (mfx_ss(0.1, 0.2, 1.0 - uv.y) * (1.0 - mfx_ss(0.2, 0.4, 1.0 - uv.y)));
+    direction *= (0.5 + 0.5 * uv.y * uv.y);
+    direction *= cw;
+    direction -= t;
+
+    f.direction = direction;
+    f.bump = bump;
+    f.edge = edge;
+    f.diagBL = diagBLtoTR;
+    f.diagTL = diagTLtoBR;
+    return f;
+}
+
+[[ stitchable ]] half4 mfxLiquidMetal(
+    float2 position,
+    half4 color,
+    float2 uvOrigin,
+    float2 uvScale,
+    float time,
+    float4 colorTint,
+    float repetition,
+    float softness,
+    float shiftRed,
+    float shiftBlue,
+    float distortion,
+    float contour,
+    float angle,
+    float opacityMul
+) {
+    float la = float(color.a);
+    if (la <= 0.0005) return half4(0.0);
+
+    float2 uv = uvOrigin + position * uvScale;
+    float t = 0.3 * (time + 2.8);
+    float cw = repetition * 2.0;
+
+    float noise = mfx_snoise(uv - t);
+    MfxField f = mfx_field(uv, t, noise, cw, contour, distortion, angle);
+    MfxField fx = mfx_field(uv + float2(MFX_TEXEL, 0.0), t, noise, cw, contour, distortion, angle);
+    MfxField fy = mfx_field(uv + float2(0.0, MFX_TEXEL), t, noise, cw, contour, distortion, angle);
+    float fw = abs(fx.direction - f.direction) + abs(fy.direction - f.direction);
+
+    float edge = f.edge, bump = f.bump, direction = f.direction;
+    float diagBLtoTR = f.diagBL;
+
+    const float fwE = 0.002;
+    float2 uvc = clamp(uv, 0.0, 1.0);
+    float2 mask = min(uvc, 1.0 - uvc);
+    float rawEdge = clamp(1.0 - pow(mfx_ss(0.0, 0.5, mask.x), 0.25) * pow(mfx_ss(0.0, 0.5, mask.y), 0.25), 0.0, 1.0);
+    float opacity = 1.0 - mfx_ss(0.9 - 2.0 * fwE, 0.9, rawEdge);
+
+    float3 color1 = float3(0.98, 0.98, 1.0);
+    float3 color2 = float3(0.1, 0.1, 0.1 + 0.1 * mfx_ss(0.7, 1.3, f.diagTL));
+
+    float thin1 = 0.12 / cw * (1.0 - 0.4 * bump);
+    float thin2 = 0.07 / cw * (1.0 + 0.4 * bump);
+    float wide = 1.0 - thin1 - thin2;
+    float3 w = float3(cw * thin1, cw * thin2, wide);
+
+    float colorDispersion = clamp(1.0 - bump, 0.0, 1.0);
+    float dR = colorDispersion;
+    dR += 0.03 * bump * noise;
+    dR += 5.0 * (mfx_ss(-0.1, 0.2, uv.y) * (1.0 - mfx_ss(0.1, 0.5, uv.y))) * (mfx_ss(0.4, 0.6, bump) * (1.0 - mfx_ss(0.4, 1.0, bump)));
+    dR -= diagBLtoTR;
+    float dB = colorDispersion * 1.3;
+    dB += (mfx_ss(0.0, 0.4, uv.y) * (1.0 - mfx_ss(0.1, 0.8, uv.y))) * (mfx_ss(0.4, 0.6, bump) * (1.0 - mfx_ss(0.4, 0.8, bump)));
+    dB -= 0.2 * edge;
+    dR *= (shiftRed / 20.0);
+    dB *= (shiftBlue / 20.0);
+
+    float blur = softness / 15.0;
+    w[1] -= 0.02 * mfx_ss(0.0, 1.0, edge + bump);
+
+    float r = mfx_colorChanges(color1.r, color2.r, fract(direction + dR), w, blur + fw, bump, colorTint.r, colorTint.a);
+    float g = mfx_colorChanges(color1.g, color2.g, fract(direction), w, blur + fw, bump, colorTint.g, colorTint.a);
+    float b = mfx_colorChanges(color1.b, color2.b, fract(direction - dB), w, blur + fw, bump, colorTint.b, colorTint.a);
+
+    float3 rgb = float3(r, g, b) * opacity;
+    rgb += 1.0 / 256.0 * (fract(sin(dot(0.014 * position, float2(12.9898, 78.233))) * 43758.5453123) - 0.5);
+    float k = opacityMul * la;
+    return half4(half3(rgb * k), half(opacity * k));
+}

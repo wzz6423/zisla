@@ -564,6 +564,10 @@ struct GlideInteractionTests {
         #expect(throws: GlideError.invalidStep) { try GlideStep.parse(#"["fill","Bad",false,1,"a\nb"]"#) }
         #expect(GlideOptions.Speed.fast.delay == .zero)
         #expect(GlideOptions.Speed.balanced.delay == .milliseconds(50))
+        #expect(LiquidMetalRimShader.isAvailable)
+        for preset in [LiquidMetalRimPreset.chromatic, .amber, .silver] {
+            #expect(LiquidMetalRimShader.shader(size: CGSize(width: 24, height: 24), time: 1.5, preset: preset) != nil)
+        }
     }
 
     @MainActor
