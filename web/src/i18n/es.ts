@@ -258,9 +258,9 @@ export const es = createCatalog({
         detail: "Activación voluntaria · No roba el foco",
       },
       localPlugins: {
-        title: "Complementos locales",
-        description: "En Ajustes → Otros → Complementos, selecciona una carpeta o un ZIP, o arrástralo a la página para instalarlo. Elige Probar para ver el mensaje del complemento y Eliminar para quitarlo.",
-        detail: "Carpeta o ZIP · Arrastrar y soltar · Gestión local",
+        title: "Catálogo de complementos",
+        description: "En la sección Complementos de Ajustes → Funciones, busca enlaces oficiales y de terceros por nombre, ID o URL. Importa una carpeta o un ZIP. Selecciona Probar para ver el mensaje del manifiesto o Eliminar para quitar el registro local.",
+        detail: "Código fuente · Licencias · Importación local",
       },
       recommendedTools: {
         title: 'Apps recomendadas',

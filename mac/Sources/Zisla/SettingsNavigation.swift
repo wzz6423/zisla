@@ -56,7 +56,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case download
     case networkProxy
     case pet
-    case plugins
     case recommendations
     case permissions
     case updates
@@ -71,7 +70,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .pdfTools, .imageTools, .audioTools: .files
         case .screenshot, .recording: .capture
         case .ai, .voice: .aiAndVoice
-        case .download, .saveLocations, .scheduledCleanup, .networkProxy, .pet, .plugins, .recommendations: .others
+        case .download, .saveLocations, .scheduledCleanup, .networkProxy, .pet, .recommendations: .others
         case .permissions: .permissions
         case .updates: .recommendationsAndUpdates
         }
@@ -110,7 +109,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .informationOthers: "其他"
         case .permissions: "权限"
         case .updates: "反馈与更新"
-        case .plugins: "插件"
         case .recommendations: "推荐"
         }
     }
@@ -143,7 +141,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .informationOthers: "ellipsis.circle.fill"
         case .permissions: "lock.shield"
         case .updates: "arrow.up.circle"
-        case .plugins: "puzzlepiece.extension"
         case .recommendations: "sparkles"
         }
     }
@@ -152,7 +149,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general, .features, .informationOthers, .keyboardSound, .permissions: Color(nsColor: .systemGray)
         case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather: Color(nsColor: .systemBlue)
-        case .clipboardAssistant, .screenshot, .imageTools, .ai, .plugins, .recommendations: Color(nsColor: .systemIndigo)
+        case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
         case .workflow, .download, .updates: Color(nsColor: .systemGreen)
         case .pet: Color(nsColor: .systemOrange)
@@ -233,7 +230,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .informationOthers: "快捷键"
         case .permissions: "管理 zisla 使用的系统权限。"
         case .updates: "提交问题反馈、管理版本检查与自动更新。"
-        case .plugins: "管理本机插件。"
         case .recommendations: "一键下载和更新精选效率、网络、开发与桌面工具。"
         }
     }
@@ -243,8 +239,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general, .features, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
-            return true
-        case .plugins:
             return true
         case .recommendations:
             return settings.recommendedToolsEnabled

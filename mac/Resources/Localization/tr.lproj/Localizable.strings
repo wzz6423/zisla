@@ -679,6 +679,17 @@
 "推荐" = "Önerilenler";
 
 "插件" = "Eklentiler";
+"官方插件" = "Resmî eklentiler";
+"第三方插件" = "Üçüncü taraf eklentileri";
+"全部插件" = "Tüm eklentiler";
+"搜索名称、网址或 ID" = "Ad, URL veya kimliğe göre ara";
+"插件来源" = "Eklenti kaynağı";
+"暂无插件" = "Listede eklenti yok";
+"没有匹配的插件" = "Eşleşen eklenti yok";
+"无法读取插件目录，请检查 PluginDirectory.json。" = "Eklenti dizini okunamadı. PluginDirectory.json dosyasını kontrol edin.";
+"访问插件" = "Eklentiyi ziyaret et";
+"查看源码" = "Kaynak kodunu görüntüle";
+"开源许可 %@" = "Açık kaynak lisansı %@";
 "添加插件" = "Eklenti ekle";
 "将插件文件夹或 ZIP 拖到此处" = "Eklenti klasörünü veya ZIP dosyasını buraya bırakın";
 "还没有安装插件" = "Yüklü eklenti yok";

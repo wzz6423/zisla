@@ -253,9 +253,9 @@ export const zhHant: SiteContent = {
         detail: "隨需開啟 · 不搶焦點",
       },
       localPlugins: {
-        title: "本機外掛程式",
-        description: "在「設定 → 其他 → 外掛程式」選擇資料夾或 ZIP，也可以拖曳至頁面安裝。按一下「試用外掛程式」即可查看外掛程式提供的訊息。按一下「刪除」即可移除外掛程式。",
-        detail: "資料夾或 ZIP · 拖曳匯入 · 本機管理",
+        title: "外掛程式目錄",
+        description: "在「設定 → 功能」頁的「外掛程式」區依類別瀏覽官方與第三方外掛程式，並搜尋名稱、ID 或網址。匯入資料夾或 ZIP 後，按一下「試用外掛程式」查看資訊清單訊息。按一下「刪除」移除本機記錄。",
+        detail: "原始碼 · 開放原始碼授權 · 本機匯入",
       },
       recommendedTools: {
         title: '推薦應用程式',

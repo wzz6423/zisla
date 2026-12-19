@@ -161,9 +161,9 @@ export const vi = createCatalog({
       pet: { title: 'Thú cưng trong đảo', description: 'Thú cưng luôn hiện trong lưới 6 cột, với thú cưng đã nhập ở đầu và cuộn dọc bên trong vùng cao 300 điểm. Nhập thú cưng từ phía trên vùng này và xóa thú cưng đã nhập ngay trên thẻ của chúng. Chọn từ danh mục động vật và nhân vật mở rộng, hoặc nhập ảnh, ảnh động hay video được hỗ trợ rồi đặt tên. Xem trước thú cưng rồi giữ cố định một con, hoặc cho zisla chọn ngẫu nhiên từ danh sách của bạn vào nửa đêm theo giờ địa phương hay theo khoảng thời gian tùy chỉnh. Đặt thú cưng ở hai bên đảo và xóa thú cưng đã nhập trong Cài đặt. Hoạt ảnh tối đa 30 giây, tệp tối đa 100 MB. Khi bạn mở rộng đảo trên một màn hình, thú cưng trên các màn hình khác vẫn ở nguyên vị trí. Xem trước khung hình đầu tiên trước khi nhập thú cưng. Thẻ được chọn dùng cùng bề mặt Liquid Glass trung tính như cài đặt giao diện. Thanh cuộn bên trong luôn hiển thị, còn mép trên và dưới dùng cùng hiệu ứng mờ dần và co giãn như trang cài đặt. Khi xoay vòng ngẫu nhiên, Khoảng thời gian đổi nằm ngay dưới Chế độ thú cưng, tiếp theo là lựa chọn phía. Khi xoay vòng ngẫu nhiên, Chọn Tất cả đổi thành Bỏ chọn Tất cả sau khi chọn mọi thú cưng. Xóa hết lựa chọn sẽ ẩn thú cưng cho đến khi bạn chọn lại.', detail: 'Xem trước và luân phiên ngẫu nhiên · Nhập ảnh và video · Xóa thú cưng tùy chỉnh' },
       lockScreen: { title: 'Thông tin màn hình khóa', description: "Tùy chọn hiển thị ngày, trạng thái và nội dung đang phát trên màn hình khóa macOS.", detail: "Tùy chọn bật · Không chiếm tiêu điểm" },
       localPlugins: {
-        title: "Phần bổ trợ cục bộ",
-        description: "Trong Cài đặt → Khác → Phần bổ trợ, chọn thư mục hoặc tệp ZIP, hoặc kéo vào trang để cài đặt. Chọn Dùng thử để xem thông báo của phần bổ trợ hoặc Xóa để gỡ bỏ.",
-        detail: "Thư mục hoặc ZIP · Kéo thả · Quản lý cục bộ",
+        title: "Danh mục phần bổ trợ",
+        description: "Tìm liên kết phần bổ trợ chính thức và bên thứ ba theo tên, ID hoặc URL trong mục Phần bổ trợ trên trang Cài đặt → Tính năng. Nhập thư mục hoặc tệp ZIP. Chọn Dùng thử để xem thông báo trong tệp kê khai hoặc Xóa để bỏ mục đã đăng ký trên máy.",
+        detail: "Mã nguồn · Giấy phép · Nhập từ máy",
       },
       recommendedTools: {
         title: 'Ứng dụng đề xuất',

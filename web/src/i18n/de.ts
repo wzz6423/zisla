@@ -273,9 +273,9 @@ export const de: SiteContent = {
         detail: "Selbst aktivieren · Nimmt keinen Fokus",
       },
       localPlugins: {
-        title: "Lokale Plug-ins",
-        description: "Wählen Sie unter Einstellungen → Sonstige → Plug-ins einen Ordner oder eine ZIP-Datei aus oder ziehen Sie sie zur Installation auf die Seite. Klicken Sie auf „Ausprobieren“, um die Meldung des Plug-ins zu sehen, und auf „Löschen“, um es zu entfernen.",
-        detail: "Ordner oder ZIP · Drag-and-drop · Lokale Verwaltung",
+        title: "Plug-in-Verzeichnis",
+        description: "Unter Einstellungen → Funktionen → Plug-ins können Sie offizielle Plug-ins und Plug-ins von Drittanbietern nach Name, ID oder URL suchen. Importieren Sie einen Ordner oder eine ZIP-Datei. „Ausprobieren“ zeigt die Meldung aus dem Manifest an. „Löschen“ entfernt den lokalen Eintrag.",
+        detail: "Quellcode · Lizenzen · Lokaler Import",
       },
       recommendedTools: {
         title: 'Empfohlene Apps',

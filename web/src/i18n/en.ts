@@ -258,9 +258,9 @@ export const en: SiteContent = {
         detail: "Opt in · Never takes focus",
       },
       localPlugins: {
-        title: "Local plugins",
-        description: "Open Settings → Other → Plugins. Choose a folder or ZIP, or drag it into the page to install. Use Try to see the plugin’s message or Delete to remove it.",
-        detail: "Folder or ZIP · Drag and drop · Local management",
+        title: "Plugin directory",
+        description: "In Settings → Features → Plugins, filter by official or third-party plugins and search by name, ID, or URL. Import a folder or ZIP to preview the message in its manifest.",
+        detail: "Source code · Licenses · Local import",
       },
       recommendedTools: {
         title: 'Recommended apps',

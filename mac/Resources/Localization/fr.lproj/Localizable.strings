@@ -675,6 +675,17 @@
 "推荐" = "Recommandés";
 
 "插件" = "Extensions";
+"官方插件" = "Extensions officielles";
+"第三方插件" = "Extensions tierces";
+"全部插件" = "Toutes les extensions";
+"搜索名称、网址或 ID" = "Rechercher par nom, URL ou ID";
+"插件来源" = "Source de l’extension";
+"暂无插件" = "Aucune extension répertoriée";
+"没有匹配的插件" = "Aucune extension correspondante";
+"无法读取插件目录，请检查 PluginDirectory.json。" = "Impossible de lire le répertoire des extensions. Vérifiez PluginDirectory.json.";
+"访问插件" = "Visiter l’extension";
+"查看源码" = "Voir le code source";
+"开源许可 %@" = "Licence open source %@";
 "添加插件" = "Ajouter une extension";
 "将插件文件夹或 ZIP 拖到此处" = "Déposez ici un dossier d’extension ou un ZIP";
 "还没有安装插件" = "Aucune extension installée";
