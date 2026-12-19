@@ -133,7 +133,7 @@ struct IslandRootView: View {
                             symbol: "square.and.arrow.up",
                             title: "共享",
                             detail: hintDetail,
-                            color: .cyan,
+                            color: .zislaInfo,
                             targeted: dropState.shareTargeted
                         ) {
                             shareDetectedLink()

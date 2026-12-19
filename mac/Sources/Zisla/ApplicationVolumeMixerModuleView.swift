@@ -102,7 +102,7 @@ struct ApplicationVolumeMixerModuleView: View {
                     value: application.volume,
                     isEnabled: true,
                     isMuted: application.isMuted,
-                    accentColor: .cyan
+                    accentColor: .zislaInfo
                 ) {
                     service.setVolume($0, for: application.id)
                 }
