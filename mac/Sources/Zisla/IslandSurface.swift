@@ -238,12 +238,7 @@ struct IslandSurface<Content: View>: View {
         }
         .overlay {
             if showsLiquidMetalRim, !maskIsCollapsed, renderingPolicy.usesExpandedMaterial, !reduceTransparency {
-                IridescentPerimeterHalo(
-                    shape: IslandSilhouette(
-                        topCornerRadius: layoutStyle == .pill ? rimBottomCornerRadius : 0,
-                        bottomCornerRadius: rimBottomCornerRadius
-                    )
-                )
+                GlideIslandHalo(style: layoutStyle, radius: rimBottomCornerRadius)
             }
         }
         .overlay(alignment: .top) {
@@ -721,6 +716,20 @@ struct IslandRevealMask: Shape {
                 + (expandedBottomCornerRadius - 14) * progress
         )
         .path(in: frame)
+    }
+}
+
+struct GlideIslandHalo: View {
+    let style: IslandLayoutStyle
+    let radius: CGFloat
+
+    var body: some View {
+        IridescentPerimeterHalo(
+            shape: IslandSilhouette(topCornerRadius: style == .pill ? radius : 0, bottomCornerRadius: radius)
+        )
+        // Extend the notch sides past the display so the top stroke and its blur stay offscreen.
+        .padding(.top, style == .notch ? -20 : 0)
+        .clipped()
     }
 }
 

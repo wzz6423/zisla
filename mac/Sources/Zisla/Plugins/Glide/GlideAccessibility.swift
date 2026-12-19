@@ -159,8 +159,7 @@ final class GlideAccessibility {
         let subrole = stringAttribute(kAXSubroleAttribute, of: entry.ref)
         guard !entry.info.isSecure, subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
         let app = NSRunningApplication(processIdentifier: entry.info.pid)
-        let sensitiveApp = ["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.systempreferences",
-                            "com.apple.ScriptEditor2", "com.apple.Passwords"].contains(app?.bundleIdentifier ?? "")
+        let sensitiveApp = GlideInput.requiresReview(bundleIdentifier: app?.bundleIdentifier)
         return GlideTarget(
             pid: entry.info.pid,
             label: entry.info.title,

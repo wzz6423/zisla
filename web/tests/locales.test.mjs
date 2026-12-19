@@ -411,6 +411,14 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
     const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glide')));
     assert.ok(holdHint && [description, ...glideGuides].every(text => text?.includes(holdHint)),
       `${locale} Glide hold instructions must match the app`);
+    const exitHint = table.match(/^"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "([^"]+)";/m)?.[1];
+    assert.ok(exitHint && [exitHint, description, ...glideGuides].every(text => text?.includes('Esc') && text.includes('Glide')),
+      `${locale} Glide must document Escape in settings, on the website and in both guides`);
+    for (const key of ['AI 信息', '运行任务']) {
+      const label = table.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
+      assert.ok(label && [description, ...glideGuides].every(text => text.includes(label)),
+        `${locale} Glide task location must match ${key}`);
+    }
     assert.ok(glideGuides[1].includes('L⌃') && !glideGuides[1].includes('⌃Space'));
     for (const key of ['插件']) {
       const label = table.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];

@@ -88,6 +88,7 @@ final class GlidePlugin: ObservableObject {
     nonisolated static let name = "Glide"
     let store: AIAgentStore
     private let language: AppLanguageStore
+    private let media: NowPlayingService
     private let defaults: UserDefaults
 
     private let hotkey = GlobalHotkeyManager(observeModifierHold: true)
@@ -101,7 +102,6 @@ final class GlidePlugin: ObservableObject {
     private var observers = Set<AnyCancellable>()
     private var globalMonitor: Any?
     private var localMonitor: Any?
-    private var escape = GlideEscape()
     private var pauseDetector = GlidePauseDetector()
     private var lastPhase = GlideSession.Phase.idle
     private var display: CGDirectDisplayID?
@@ -134,6 +134,10 @@ final class GlidePlugin: ObservableObject {
                 instructions: options.instructions
             )
         },
+        launch: { [weak self] command in
+            guard let self, options.enabled, !locked else { throw CancellationError() }
+            return try await command.perform(using: media)
+        },
         highlight: { [weak self] action in
             guard let self else { return }
             let screen = hostWindow()?.screen
@@ -158,7 +162,8 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
-    init(store: AIAgentStore, language: AppLanguageStore, defaults: UserDefaults = .standard) {
+    init(store: AIAgentStore, language: AppLanguageStore, media: NowPlayingService, defaults: UserDefaults = .standard) {
+        self.media = media
         self.store = store
         self.language = language
         self.defaults = defaults
@@ -196,7 +201,7 @@ final class GlidePlugin: ObservableObject {
         Choice.available(in: store.state).first { $0.id == options.model }
     }
 
-    func start() {
+    func start(monitor: AIStateMonitor) {
         session.speed = options.speed
         registerShortcut()
         store.$state.map { Choice.available(in: $0) }.removeDuplicates().sink { [weak self] choices in
@@ -225,6 +230,7 @@ final class GlidePlugin: ObservableObject {
             guard let self else { return }
             let previous = lastPhase
             lastPhase = phase
+            monitor.inAppTask = Self.progressTask(for: phase, startedAt: monitor.inAppTask?.startedAt)
             if case .review = phase {
                 reveal(autoListen: false)
             } else if previous == .working, phase == .idle, !session.message.isEmpty {
@@ -241,6 +247,21 @@ final class GlidePlugin: ObservableObject {
             .merge(with: NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification))
             .sink { [weak self] _ in self?.close() }
             .store(in: &observers)
+    }
+
+    private static func progressTask(for phase: GlideSession.Phase, startedAt: Date?) -> AIProgressTask? {
+        let detail: String
+        switch phase {
+        case .idle: return nil
+        case .working: detail = AppLocalization.text("正在工作")
+        case .paused: detail = AppLocalization.text("已暂停")
+        case .review: detail = AppLocalization.text("正在等待操作")
+        }
+        let now = Date()
+        return AIProgressTask(
+            id: id, provider: .harness, title: name, detail: detail, progress: nil,
+            status: phase == .working ? .running : .blocked, updatedAt: now, startedAt: startedAt ?? now
+        )
     }
 
     func shutdown() {
@@ -375,7 +396,6 @@ final class GlidePlugin: ObservableObject {
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         globalMonitor = nil
         localMonitor = nil
-        escape = GlideEscape()
         pauseDetector.reset(at: nil)
         presentationPoint = nil
         display = nil
@@ -513,29 +533,33 @@ final class GlidePlugin: ObservableObject {
             self?.handle(event)
         }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
-            self?.handle(event)
-            return event
+            self?.handle(event) == true ? nil : event
         }
     }
 
-    private func handle(_ event: NSEvent) {
-        guard !isPicking else { return }
+    static func shouldCloseOnEscape(isPresented: Bool, phase: GlideSession.Phase, repeating: Bool) -> Bool {
+        !repeating && (isPresented || phase != .idle)
+    }
+
+    @discardableResult
+    func handle(_ event: NSEvent) -> Bool {
+        guard !isPicking else { return false }
         let location = NSEvent.mouseLocation
         if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == GlideInput.tag {
             pauseDetector.reset(at: location)
-            return
+            return false
+        }
+        if event.type == .keyDown, event.keyCode == kVK_Escape {
+            guard Self.shouldCloseOnEscape(isPresented: isPresented, phase: session.phase, repeating: event.isARepeat) else { return false }
+            close()
+            return true
         }
         let host = hostWindow()
         let isInsideIsland = (event.window != nil && event.window === host)
             || (host?.isVisible == true && host?.frame.contains(location) == true)
         let isMomentumScroll = event.type == .scrollWheel && !event.momentumPhase.isEmpty
         let wasWorking = session.phase == .working
-        if event.type == .keyDown, event.keyCode == 53 {
-            if escape.press(at: event.timestamp, repeating: event.isARepeat) {
-                Self.logger.info("stop reason=doubleEscape")
-                stop()
-            }
-        } else if wasWorking, pauseDetector.shouldPause(
+        if wasWorking, pauseDetector.shouldPause(
             for: event.type,
             isInsideIsland: isInsideIsland,
             isMomentumScroll: isMomentumScroll
@@ -545,6 +569,7 @@ final class GlidePlugin: ObservableObject {
             session.pause()
         }
         if wasWorking, session.phase == .paused, !isPresented { reveal(autoListen: false) }
+        return false
     }
 }
 

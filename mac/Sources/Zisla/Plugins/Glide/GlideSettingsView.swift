@@ -76,25 +76,7 @@ struct GlideSettingsView: View {
                         }
                     }
                     Divider()
-                    VStack(alignment: .leading, spacing: 6) {
-                        row("快捷键") {
-                            HotkeyRecorder(hotkey: Binding(get: { plugin.options.hotkey }, set: { value in
-                                if let value { plugin.options.hotkey = value }
-                            }))
-                        }
-                        AppLocalizedText("按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 10)
-                        if let issue = plugin.hotkeyIssue {
-                            Text(verbatim: issue)
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                                .padding(.horizontal, 16)
-                                .padding(.bottom, 10)
-                        }
-                    }
+                    shortcutRow
                     Divider()
                     row("操作速度") {
                         DraggableGlassSelector(
@@ -115,7 +97,7 @@ struct GlideSettingsView: View {
                         TextField(AppLocalization.text("自定义指令"), text: $plugin.options.instructions, axis: .vertical)
                             .lineLimit(1...4)
                             .textFieldStyle(SettingsGlassTextFieldStyle())
-                        AppLocalizedText("按 ⌘D 切换语音，1 秒内按两次 Esc 停止任务。")
+                        AppLocalizedText("按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -136,6 +118,30 @@ struct GlideSettingsView: View {
             }
         }
         .settingsSearchAnchor(.row(GlidePlugin.name))
+    }
+
+    var shortcutRow: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                AppLocalizedText("快捷键")
+                    .font(.system(size: 13))
+                AppLocalizedText("按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let issue = plugin.hotkeyIssue {
+                    Text(verbatim: issue)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+            Spacer(minLength: 0)
+            HotkeyRecorder(hotkey: Binding(get: { plugin.options.hotkey }, set: { value in
+                if let value { plugin.options.hotkey = value }
+            }))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {

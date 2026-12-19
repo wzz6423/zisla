@@ -83,6 +83,13 @@ public final class AIStateMonitor: ObservableObject {
     private static let usageHistoryWeeks = 24
 
     @Published public private(set) var state: AIState = .empty
+    public var inAppTask: AIProgressTask? {
+        didSet {
+            guard oldValue != inAppTask else { return }
+            state.tasks = mergedTasks()
+        }
+    }
+
     @Published public private(set) var errorDescription: String?
     @Published public private(set) var usageHistoryState: AIUsageHistoryState = .idle
     @Published public private(set) var failedUsageProviders: Set<AIProvider> = []
@@ -1380,6 +1387,11 @@ public final class AIStateMonitor: ObservableObject {
             guard providers.contains(task.provider) else { return true }
             guard task.status.isActive else { return false }
             return currentTime.timeIntervalSince(task.updatedAt) > activeTaskTTL
+        }
+        // In-process work ends explicitly, independently of external provider availability and log age.
+        if let inAppTask {
+            tasks.removeAll { $0.id == inAppTask.id }
+            tasks.append(inAppTask)
         }
         return tasks
     }
