@@ -623,7 +623,9 @@ struct SettingsSearchTests {
         let settings = Self.enabledSettings
         let items = SettingsSearchIndex.items(settings: settings, displayCount: 2)
         #expect(Set(items.map(\.id)).count == items.count)
-        #expect(Set(items.map(\.section)) == Set(SettingsSection.allCases))
+        #expect(Set(items.map(\.section)) == Set(SettingsSection.allCases.filter { $0.isVisible(settings: settings) }))
+        let withGlide = SettingsSearchIndex.items(settings: settings, displayCount: 2, enabledPlugins: [.glide])
+        #expect(Set(withGlide.map(\.section)) == Set(SettingsSection.allCases))
         #expect(items.allSatisfy { !$0.title.isEmpty })
         #expect(items.contains { $0.section == .features && $0.title == "宠物" && $0.anchor == .row("宠物") })
         #expect(items.contains { $0.section == .pet && $0.title == "当前宠物" && $0.anchor == .row("当前宠物") })

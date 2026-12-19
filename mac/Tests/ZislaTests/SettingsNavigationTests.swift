@@ -255,6 +255,13 @@ struct SettingsNavigationTests {
     func recommendationVisibilityFollowsItsFeatureToggle() {
         var settings = FeatureSettings()
         #expect(SettingsSection.recommendations.isVisible(settings: settings))
+        #expect(SettingsSection.plugins.isVisible(settings: settings))
+        #expect(SettingsSection.plugins.group == .basics)
+        #expect(!SettingsSection.glide.isVisible(settings: settings))
+        #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
+        #expect(SettingsSection.glide.prefersWideLayout)
+        let groups = SettingsSectionGroup.allCases
+        #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })
         settings.recommendedToolsEnabled = false
         settings.recommendedToolsAutomaticUpdatesEnabled = true
         #expect(!SettingsSection.recommendations.isVisible(settings: settings))
@@ -286,6 +293,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.allCases.map(\.title) == [
             "通用",
             "功能",
+            "插件",
             "灵动岛布局",
             "系统信息",
             "快捷操作",
@@ -309,6 +317,7 @@ struct SettingsNavigationTests {
             "网络",
             "宠物",
             "推荐",
+            "Glide",
             "权限",
             "反馈与更新",
         ])
@@ -348,6 +357,13 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.keyboardSound.isVisible(settings: settings))
         #expect(SettingsSection.networkProxy.isVisible(settings: settings))
         #expect(SettingsSection.recommendations.isVisible(settings: settings))
+        #expect(SettingsSection.plugins.isVisible(settings: settings))
+        #expect(SettingsSection.plugins.group == .basics)
+        #expect(!SettingsSection.glide.isVisible(settings: settings))
+        #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
+        #expect(SettingsSection.glide.prefersWideLayout)
+        let groups = SettingsSectionGroup.allCases
+        #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })
 
         var disabledSettings = settings
         disabledSettings.keyboardEnabled = false
@@ -408,7 +424,7 @@ struct SettingsNavigationTests {
         let settings = FeatureSettings()
         let visibleSections = SettingsSection.allCases.filter { $0.isVisible(settings: settings) }
 
-        #expect(visibleSections == SettingsSection.allCases)
+        #expect(visibleSections == SettingsSection.allCases.filter { $0 != .glide })
         #expect(visibleSections.map(\.rawValue).contains("info"))
         #expect(visibleSections.map(\.rawValue).contains("mail"))
         for page in [SettingsSection.dailyBriefing, .notifications, .workflow, .systemAV] {
@@ -583,9 +599,9 @@ struct SettingsNavigationTests {
     @Test
     func sidebarGroupsSeparatePDFAndCaptureAndCollectTheOtherPages() {
         #expect(SettingsSectionGroup.allCases.map(\.title) == [
-            "基础功能", "信息", "工具", "截图与录屏", "AI 与语音", "声音", "其他", "权限", "关于",
+            "基础功能", "信息", "工具", "截图与录屏", "AI 与语音", "声音", "其他", "插件", "权限", "关于",
         ])
-        #expect(SettingsSection.allCases.filter { $0.group == .basics } == [.general, .features])
+        #expect(SettingsSection.allCases.filter { $0.group == .basics } == [.general, .features, .plugins])
         #expect(SettingsSection.allCases.filter { $0.group == .information }
             == [.info, .workflow, .clipboardAssistant, .notifications, .dailyBriefing, .systemAV, .mail, .weather, .informationOthers])
         #expect(SettingsSection.allCases.filter { $0.group == .sound } == [.keyboardSound])
@@ -594,6 +610,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.allCases.filter { $0.group == .aiAndVoice } == [.ai, .voice])
         #expect(SettingsSection.allCases.filter { $0.group == .others }
             == [.scheduledCleanup, .saveLocations, .download, .networkProxy, .pet, .recommendations])
+        #expect(SettingsSection.allCases.filter { $0.group == .plugins } == [.glide])
         #expect(SettingsSection.allCases.filter { $0.group == .recommendationsAndUpdates } == [.updates])
     }
 

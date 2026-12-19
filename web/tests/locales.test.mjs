@@ -398,7 +398,7 @@ test('source coverage and advanced settings are authored across all 17 locales',
   }
 });
 
-test('plugin guidance uses the Features section and plugin label in all languages', () => {
+test('plugin guidance uses the standalone Plugins page and plugin label in all languages', () => {
   for (const locale of siteLocales) {
     const table = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
     const description = authoredCatalogs.get(locale).extensions.features.localPlugins.description;
@@ -407,7 +407,7 @@ test('plugin guidance uses the Features section and plugin label in all language
     const guides = [root + readme, root + 'mac/' + readme].map(path =>
       readFileSync(new URL('../../' + path, import.meta.url), 'utf8').split('\n')
         .find(line => line.includes('mac/Resources/PluginDirectory.json')));
-    for (const key of ['功能', '插件']) {
+    for (const key of ['插件']) {
       const label = table.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
       assert.ok(label && [description, ...guides].every(text => text?.includes(label)), `${locale}: plugin location uses ${key}`);
     }

@@ -259,7 +259,7 @@ export const it = createCatalog({
       },
       localPlugins: {
         title: "Catalogo dei plugin",
-        description: "Nella sezione Plugin della pagina Impostazioni → Funzioni, cerca i link ufficiali e di terze parti per nome, ID o URL. Importa una cartella o un file ZIP. Seleziona Prova per leggere il messaggio del manifest o Elimina per rimuovere la voce locale. Nella stessa pagina puoi attivare il plugin ufficiale Glide (nome provvisorio, disattivato per impostazione predefinita) per guidare o controllare il Mac con voce o testo usando un modello compatibile con le immagini; viene inviata solo l’immagine attuale e le azioni sensibili attendono conferma.",
+        description: "In Impostazioni → Plugin, cerca i link ufficiali e di terze parti per nome, ID o URL. Importa una cartella o un file ZIP. Seleziona Prova per leggere il messaggio del manifest o Elimina per rimuovere la voce locale. Nella stessa pagina puoi attivare il plugin ufficiale Glide (nome provvisorio, disattivato per impostazione predefinita) per guidare o controllare il Mac con voce o testo usando un modello compatibile con le immagini; viene inviata solo l’immagine attuale e le azioni sensibili attendono conferma. I plugin attivi con impostazioni compaiono nel gruppo Plugin sotto Altri.",
         detail: "Codice sorgente · Licenze · Importazione locale",
       },
       recommendedTools: {

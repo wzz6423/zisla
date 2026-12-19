@@ -9,6 +9,7 @@ struct SettingsView: View {
     private let petController: IslandPetController
     @ObservedObject private var settingsStore: FeatureSettingsStore
     @ObservedObject private var languageStore: AppLanguageStore
+    @ObservedObject private var glide: GlidePlugin
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
     private let immediateCleanup: ImmediateCleanupController
@@ -63,16 +64,28 @@ struct SettingsView: View {
         _input = StateObject(wrappedValue: input)
         _settingsStore = ObservedObject(wrappedValue: model.settingsStore)
         _languageStore = ObservedObject(wrappedValue: model.languageStore)
+        _glide = ObservedObject(wrappedValue: model.glide)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
         _aiUsageHistoryBox = StateObject(wrappedValue: SettingsAIUsageHistoryBox(monitor: model.aiMonitor))
     }
 
+    private var enabledPluginSections: Set<SettingsSection> {
+        glide.options.enabled ? [.glide] : []
+    }
+
     var body: some View {
-        SettingsSplitView(input: input, settings: settingsStore.settings, onNavigate: navigateSettingsHistory) {
+        SettingsSplitView(
+            input: input,
+            settings: settingsStore.settings,
+            enabledPluginSections: enabledPluginSections,
+            onNavigate: navigateSettingsHistory
+        ) {
             SettingsSidebar(
-                input: input, settings: settingsStore.settings, appVersion: appVersion,
+                input: input, settings: settingsStore.settings,
+                enabledPluginSections: enabledPluginSections,
+                appVersion: appVersion,
                 settingsSearchFieldFocused: $settingsSearchFieldFocused,
                 onSelect: { selectSettingsSection($0) },
                 onSubmitSearch: {
@@ -117,6 +130,9 @@ struct SettingsView: View {
         }
         .onChange(of: languageStore.language) { _, newLanguage in
             handleLanguageChange(to: newLanguage)
+        }
+        .onChange(of: glide.options.enabled) { _, _ in
+            ensureSelectionIsVisible()
         }
         .onDisappear {
             languageSwitchTask?.cancel()
@@ -169,7 +185,7 @@ struct SettingsView: View {
     private func navigateSettingsHistory(backward: Bool) {
         sectionSwitchDirection = backward ? -1 : 1
         withAnimation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch) {
-            input.navigate(backward: backward, settings: settingsStore.settings)
+            input.navigate(backward: backward, settings: settingsStore.settings, enabledPlugins: enabledPluginSections)
         }
         settingsSearchFieldFocused = false
     }
@@ -178,7 +194,8 @@ struct SettingsView: View {
         SettingsSearchIndex.results(for: input.settingsQuery, settings: settingsStore.settings, locale: locale,
                                     displayCount: activityNoticeDisplays.count,
                                     displayIDs: activityNoticeDisplays.map(\.persistentID),
-                                    availableProviders: aiMonitor.availableProviders)
+                                    availableProviders: aiMonitor.availableProviders,
+                                    enabledPlugins: enabledPluginSections)
     }
 
     private var searchResultsContent: some View {
@@ -284,8 +301,8 @@ struct SettingsView: View {
     }
 
     private func ensureSelectionIsVisible() {
-        guard !input.selection.isVisible(settings: settingsStore.settings) else { return }
-        selectSettingsSection(.features)
+        guard !input.selection.isVisible(settings: settingsStore.settings, enabledPlugins: enabledPluginSections) else { return }
+        selectSettingsSection(input.selection.group == .plugins ? .plugins : .features)
     }
 
     private func handleLanguageChange(to language: AppLanguage) {
@@ -340,6 +357,10 @@ struct SettingsView: View {
             AnyView(LiveObservedSection(model.powerAssertions) {
                 featuresContent
             })
+        case .plugins:
+            AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, onOpenSettings: { selectSettingsSection($0) }))
+        case .glide:
+            AnyView(GlideSettingsView(model: model, plugin: glide, store: model.aiAgent.store))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent
@@ -1605,10 +1626,6 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle(AppLocalization.text("自动下载更新"), detail: "发现新版本后下载，并在退出或重启时完成安装", symbol: "arrow.down.circle.fill", keyPath: \.automaticDownloadEnabled)
                         .disabled(!model.settingsStore.settings.updateChecksEnabled)
-                }
-
-                settingsGroup("插件") {
-                    PluginSettingsView(library: pluginLibrary, model: model)
                 }
             }
         }

@@ -31,13 +31,14 @@ struct SettingsSearchItem: Identifiable, Equatable {
 enum SettingsSearchIndex {
     static func results(for query: String, settings: FeatureSettings, locale: Locale,
                         displayCount: Int = NSScreen.screens.count, displayIDs: [String]? = nil,
-                        availableProviders: Set<AIProvider> = Set(AIProvider.allCases)) -> [SettingsSearchItem] {
+                        availableProviders: Set<AIProvider> = Set(AIProvider.allCases),
+                        enabledPlugins: Set<SettingsSection> = []) -> [SettingsSearchItem] {
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !terms.isEmpty else { return [] }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
 
         let matches = items(settings: settings, displayCount: displayCount, displayIDs: displayIDs,
-                            availableProviders: availableProviders).filter { item in
+                            availableProviders: availableProviders, enabledPlugins: enabledPlugins).filter { item in
             let keys = [item.title, item.section.title] + item.keywords
             let text = keys.flatMap {
                 [$0, AppLocalization.string($0, locale: locale)]
@@ -62,7 +63,8 @@ enum SettingsSearchIndex {
 
     /// Aliases stay attached to typed destinations so localized searches retain row targets and feature visibility.
     static func items(settings: FeatureSettings, displayCount: Int = NSScreen.screens.count,
-                      displayIDs: [String]? = nil, availableProviders: Set<AIProvider> = Set(AIProvider.allCases)) -> [SettingsSearchItem] {
+                      displayIDs: [String]? = nil, availableProviders: Set<AIProvider> = Set(AIProvider.allCases),
+                      enabledPlugins: Set<SettingsSection> = []) -> [SettingsSearchItem] {
         var items: [SettingsSearchItem] = []
         let supportsCustomIsland = displayIDs.map { settings.supportsStatusIconsInIsland(on: $0) }
             ?? settings.supportsStatusIconsInIsland
@@ -89,11 +91,12 @@ enum SettingsSearchIndex {
             if settings.islandLayoutStyle == .pill { rows(.general, ["灵动岛位置"]) }
         }
         entry(.general, "登录时启动", anchor: .row("登录时启动"), keywords: ["开机或登录后自动在后台运行", "需要系统批准"])
-        entry(.features, "插件", anchor: .group("插件"),
+        entry(.plugins, "插件", anchor: .group("插件"),
               keywords: ["官方插件", "第三方插件", "插件来源", "插件目录", "网址"])
-        entry(.features, "添加插件", anchor: .row("添加插件"),
+        entry(.plugins, "添加插件", anchor: .row("添加插件"),
               keywords: ["插件", "将插件文件夹或 ZIP 拖到此处"])
-        entry(.features, GlidePlugin.name, anchor: .row(GlidePlugin.name),
+        entry(enabledPlugins.contains(.glide) ? .glide : .plugins, GlidePlugin.name,
+              anchor: .row(GlidePlugin.name),
               keywords: ["官方插件", "Skydive", "plugin:\(GlidePlugin.id)"])
 
         rows(.features, [
@@ -308,6 +311,6 @@ enum SettingsSearchIndex {
         entry(.updates, "版本", anchor: .group("版本"), keywords: ["检查更新"])
         entry(.updates, "反馈问题", anchor: .row("settings-search-feedback"))
 
-        return items.filter { $0.section.isVisible(settings: settings) }
+        return items.filter { $0.section.isVisible(settings: settings, enabledPlugins: enabledPlugins) }
     }
 }

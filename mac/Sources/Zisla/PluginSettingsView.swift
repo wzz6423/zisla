@@ -6,7 +6,8 @@ import ZislaKit
 
 struct PluginSettingsView: View {
     @ObservedObject var library: PluginLibrary
-    let model: AppModel
+    @ObservedObject var glide: GlidePlugin
+    var onOpenSettings: (SettingsSection) -> Void = { _ in }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @State private var dropTargeted = false
@@ -77,22 +78,51 @@ struct PluginSettingsView: View {
             if !showGlide && entries.isEmpty {
                 if !hasQuery { emptyState }
             } else {
-                if showGlide {
-                    GlideSettingsView(model: model, plugin: model.glide, store: model.aiAgent.store)
-                }
-                if !entries.isEmpty {
-                    VStack(spacing: 0) {
-                        ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                            if index > 0 { Divider() }
-                            directoryRow(entry)
-                        }
+                VStack(spacing: 0) {
+                    if showGlide {
+                        glideRow
                     }
-                    .padding(.horizontal, 16)
-                    .background(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
-                                in: RoundedRectangle(cornerRadius: 14))
+                    if showGlide && !entries.isEmpty { Divider() }
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                        if index > 0 { Divider() }
+                        directoryRow(entry)
+                    }
                 }
+                .padding(.horizontal, 16)
+                .background(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
+                            in: RoundedRectangle(cornerRadius: 14))
             }
         }
+    }
+
+    private var glideRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "cursorarrow.motionlines")
+                .font(.system(size: 18))
+                .foregroundStyle(Color(nsColor: .systemBlue))
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: GlidePlugin.name)
+                    .font(.system(size: 13, weight: .medium))
+                AppLocalizedText("用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            if glide.options.enabled {
+                Button(AppLocalization.text("打开设置")) {
+                    onOpenSettings(.glide)
+                }
+            }
+            Toggle(AppLocalization.text("启用"), isOn: $glide.options.enabled)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .accessibilityLabel(GlidePlugin.name)
+        }
+        .padding(.vertical, 10)
+        .frame(minHeight: 56)
+        .settingsSearchAnchor(.row(GlidePlugin.name))
     }
 
     private func directorySection(title: String, entries: [PluginDirectoryEntry],
