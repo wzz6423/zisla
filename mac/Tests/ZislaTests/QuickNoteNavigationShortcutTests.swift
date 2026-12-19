@@ -176,6 +176,32 @@ struct QuickNoteNavigationShortcutTests {
     }
 
     @Test
+    func overflowingNoteListUsesTheFullColumnWidth() async throws {
+        let suiteName = "Zisla.QuickNoteNavigationShortcutTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let notes = (0..<16).map { index in
+            NotesAppBridge.NoteSummary(id: "note-\(index)", title: "Note \(index)", modifiedAt: Date(timeIntervalSince1970: Double(16 - index)))
+        }
+        let service = QuickNotesService(welcomeDismissalDefaults: defaults)
+        service.applyFetchedNotes(notes)
+        let host = NSHostingView(rootView: QuickNoteListColumn(service: service, onRefresh: {}, onCreate: {}) { note, _ in
+            Button(note.title) { service.select(id: note.id) }
+                .frame(height: 44)
+        })
+        let panel = IslandPanel(contentView: host, frame: CGRect(x: 0, y: 0, width: 152, height: 160))
+        defer { panel.contentView = nil; panel.close() }
+        await layout(host)
+
+        let scrollView = try #require(scrollView(in: host))
+        let document = try #require(scrollView.documentView)
+        #expect(document.bounds.height > scrollView.contentView.bounds.height,
+                "The fixture must overflow so the scrollbar gutter is measured")
+        #expect(abs(scrollView.frame.maxX - host.bounds.maxX) < 0.5,
+                "The overflowing note list must reach its column edge without a blank gutter")
+    }
+
+    @Test
     func wrappingScrollsOffscreenSelectionsIntoViewAndKeepsNumberShortcuts() async throws {
         let suiteName = "Zisla.QuickNoteNavigationShortcutTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))

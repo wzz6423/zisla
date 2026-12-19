@@ -23,8 +23,13 @@ struct QuickNoteModuleView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            noteListColumn
-                .frame(width: 152)
+            QuickNoteListColumn(
+                service: service,
+                onRefresh: { Task { await service.refresh() } },
+                onCreate: { Task { await createNew() } },
+                row: noteRow
+            )
+            .frame(width: 152)
             Hairline()
             editorColumn
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -47,68 +52,6 @@ struct QuickNoteModuleView: View {
         .onChange(of: service.attachmentHydrationGeneration) { _, _ in
             refreshHydratedAttachments()
         }
-    }
-
-    // MARK: - Note list
-
-    private var noteListColumn: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) {
-                Text(AppLocalization.text("随记"))
-                    .font(.system(size: 12, weight: .semibold))
-                Spacer(minLength: 4)
-                Text("\(service.notes.count)")
-                    .font(.islandMicro())
-                    .foregroundStyle(.secondary)
-                IconButton(symbol: "arrow.clockwise", help: AppLocalization.text("刷新备忘录"), size: .compact) {
-                    Task { await service.refresh() }
-                }
-                MechanicalCircularActionButton(
-                    flatSymbol: "plus",
-                    iconAnimation: .penOnPaper,
-                    accentColor: Color(red: 0.98, green: 0.74, blue: 0.22),
-                    help: AppLocalization.text("新建随记")
-                ) {
-                    Task { await createNew() }
-                }
-            }
-            .frame(height: 28)
-            .padding(.horizontal, 4)
-
-            Group {
-                if service.isLoadingList && service.notes.isEmpty && service.welcomeNote == nil {
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = service.errorMessage, service.notes.isEmpty, service.welcomeNote == nil {
-                    listErrorView(error)
-                } else if service.notes.isEmpty, service.welcomeNote == nil {
-                    EmptyState(symbol: "note.text", title: AppLocalization.text("备忘录暂无笔记"), detail: AppLocalization.text("点 + 新建一条"))
-                } else {
-                    QuickNoteListView(service: service, row: noteRow)
-                }
-            }
-        }
-        .padding(.trailing, 8)
-    }
-
-    private func listErrorView(_ message: String) -> some View {
-        VStack(spacing: 7) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 16))
-                .foregroundStyle(Color.zislaWarning)
-            Text(AppLocalization.text("无法读取备忘录"))
-                .font(.system(size: 10, weight: .semibold))
-            Text(message)
-                .font(.islandMicro())
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-            Button(AppLocalization.text("重试")) { Task { await service.refresh() } }
-                .buttonStyle(IslandBorderedButtonStyle())
-                .controlSize(.mini)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func noteRow(_ note: NotesAppBridge.NoteSummary, shortcutNumber: Int? = nil) -> some View {
@@ -338,6 +281,69 @@ struct QuickNoteModuleView: View {
             return date.formatted(date: .omitted, time: .shortened)
         }
         return date.formatted(.dateTime.month(.abbreviated).day())
+    }
+}
+
+struct QuickNoteListColumn<Row: View>: View {
+    @ObservedObject var service: QuickNotesService
+    let onRefresh: () -> Void
+    let onCreate: () -> Void
+    let row: (NotesAppBridge.NoteSummary, Int?) -> Row
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                Text(AppLocalization.text("随记"))
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer(minLength: 4)
+                Text("\(service.notes.count)")
+                    .font(.islandMicro())
+                    .foregroundStyle(.secondary)
+                IconButton(symbol: "arrow.clockwise", help: AppLocalization.text("刷新备忘录"), size: .compact, action: onRefresh)
+                MechanicalCircularActionButton(
+                    flatSymbol: "plus",
+                    iconAnimation: .penOnPaper,
+                    accentColor: Color(red: 0.98, green: 0.74, blue: 0.22),
+                    help: AppLocalization.text("新建随记"),
+                    action: onCreate
+                )
+            }
+            .frame(height: 28)
+            .padding(.horizontal, 4)
+
+            Group {
+                if service.isLoadingList && service.notes.isEmpty && service.welcomeNote == nil {
+                    ProgressView()
+                        .controlSize(.small)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let error = service.errorMessage, service.notes.isEmpty, service.welcomeNote == nil {
+                    listErrorView(error)
+                } else if service.notes.isEmpty, service.welcomeNote == nil {
+                    EmptyState(symbol: "note.text", title: AppLocalization.text("备忘录暂无笔记"), detail: AppLocalization.text("点 + 新建一条"))
+                } else {
+                    QuickNoteListView(service: service, row: row)
+                }
+            }
+        }
+    }
+
+    private func listErrorView(_ message: String) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 16))
+                .foregroundStyle(Color.zislaWarning)
+            Text(AppLocalization.text("无法读取备忘录"))
+                .font(.system(size: 10, weight: .semibold))
+            Text(message)
+                .font(.islandMicro())
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+            Button(AppLocalization.text("重试"), action: onRefresh)
+                .buttonStyle(IslandBorderedButtonStyle())
+                .controlSize(.mini)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
