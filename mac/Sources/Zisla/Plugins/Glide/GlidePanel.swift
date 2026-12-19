@@ -28,10 +28,21 @@ struct GlideIslandView: View {
                     if isPaused || isReview {
                         Button(action: plugin.resumeSession) {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.black)
-                                .frame(width: 20, height: 20)
-                                .background(Color.orange, in: Circle())
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 22, height: 22)
+                                .background(Color.orange.opacity(0.28), in: Circle())
+                                .background(Color.black.opacity(0.65), in: Circle())
+                                .overlay {
+                                    LiquidMetalPerimeterGlow(
+                                        shape: Circle(),
+                                        preset: .amber,
+                                        lineWidth: 1.8,
+                                        glowRadius: 3.2,
+                                        glowOpacity: 0.80,
+                                        innerHighlight: true
+                                    )
+                                }
                                 .frame(width: 24, height: 24)
                                 .contentShape(Circle())
                         }
@@ -93,8 +104,27 @@ struct GlideIslandView: View {
                 .accessibilityLabel(AppLocalization.text("语音输入"))
                 .help(AppLocalization.text("语音输入"))
                 if !trimmedDraft.isEmpty {
-                    icon("arrow.up.circle.fill", "发送", action: plugin.send)
-                        .foregroundStyle(.white)
+                    Button(action: plugin.send) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .background(Color.black.opacity(0.72), in: Circle())
+                            .overlay {
+                                LiquidMetalPerimeterGlow(
+                                    shape: Circle(),
+                                    preset: .chromatic,
+                                    lineWidth: 1.8,
+                                    glowRadius: 3.2,
+                                    glowOpacity: 0.78,
+                                    innerHighlight: true
+                                )
+                            }
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(AppLocalization.text("发送"))
+                    .help(AppLocalization.text("发送"))
                 }
             }
             .padding(.leading, plugin.selectedTarget == nil ? 10 : 5)
@@ -123,9 +153,6 @@ struct GlideIslandView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
         .onAppear { typing = true }
-        .onChange(of: session.phase) { _, phase in
-            if case .review = phase { plugin.reveal(autoListen: false) }
-        }
     }
 
     @ViewBuilder

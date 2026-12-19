@@ -234,6 +234,23 @@ struct IslandSurface<Content: View>: View {
             content()
                 .environment(\.layoutDirection, layoutDirection)
         }
+        .overlay {
+            if !maskIsCollapsed, renderingPolicy.usesExpandedMaterial, !reduceTransparency {
+                LiquidMetalPerimeterGlow(
+                    shape: IslandSilhouette(
+                        topCornerRadius: layoutStyle == .pill ? rimBottomCornerRadius : 0,
+                        bottomCornerRadius: rimBottomCornerRadius
+                    ),
+                    preset: .chromatic,
+                    lineWidth: 1.4,
+                    glowWidth: 3.2,
+                    glowRadius: 2.6,
+                    glowOpacity: 0.42,
+                    ringOpacity: 0.78,
+                    isAnimated: !maskIsCollapsed && renderingPolicy.usesExpandedMaterial
+                )
+            }
+        }
         .overlay(alignment: .top) {
             if maskIsCollapsed, let resultSweep {
                 if layoutStyle == .pill {
