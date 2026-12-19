@@ -679,6 +679,17 @@
 "推荐" = "Đề xuất";
 
 "插件" = "Phần bổ trợ";
+"官方插件" = "Phần bổ trợ chính thức";
+"第三方插件" = "Phần bổ trợ bên thứ ba";
+"全部插件" = "Tất cả phần bổ trợ";
+"搜索名称、网址或 ID" = "Tìm theo tên, URL hoặc ID";
+"插件来源" = "Nguồn phần bổ trợ";
+"暂无插件" = "Chưa có phần bổ trợ trong danh sách";
+"没有匹配的插件" = "Không có phần bổ trợ phù hợp";
+"无法读取插件目录，请检查 PluginDirectory.json。" = "Không đọc được danh mục phần bổ trợ. Hãy kiểm tra PluginDirectory.json.";
+"访问插件" = "Truy cập phần bổ trợ";
+"查看源码" = "Xem mã nguồn";
+"开源许可 %@" = "Giấy phép nguồn mở %@";
 "添加插件" = "Thêm phần bổ trợ";
 "将插件文件夹或 ZIP 拖到此处" = "Thả thư mục phần bổ trợ hoặc tệp ZIP vào đây";
 "还没有安装插件" = "Chưa cài phần bổ trợ nào";

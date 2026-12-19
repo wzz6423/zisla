@@ -679,6 +679,17 @@
 "推荐" = "Aanbevolen";
 
 "插件" = "Plug-ins";
+"官方插件" = "Officiële plug-ins";
+"第三方插件" = "Plug-ins van derden";
+"全部插件" = "Alle plug-ins";
+"搜索名称、网址或 ID" = "Zoeken op naam, URL of ID";
+"插件来源" = "Plug-inbron";
+"暂无插件" = "Geen plug-ins vermeld";
+"没有匹配的插件" = "Geen overeenkomende plug-ins";
+"无法读取插件目录，请检查 PluginDirectory.json。" = "De plug-inlijst kan niet worden gelezen. Controleer PluginDirectory.json.";
+"访问插件" = "Plug-in bezoeken";
+"查看源码" = "Broncode bekijken";
+"开源许可 %@" = "Open-sourcelicentie %@";
 "添加插件" = "Plug-in toevoegen";
 "将插件文件夹或 ZIP 拖到此处" = "Sleep een plug-inmap of zipbestand hierheen";
 "还没有安装插件" = "Geen plug-ins geïnstalleerd";

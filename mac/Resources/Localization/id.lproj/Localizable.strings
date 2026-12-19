@@ -679,6 +679,17 @@
 "推荐" = "Rekomendasi";
 
 "插件" = "Plugin";
+"官方插件" = "Plugin resmi";
+"第三方插件" = "Plugin pihak ketiga";
+"全部插件" = "Semua plugin";
+"搜索名称、网址或 ID" = "Cari berdasarkan nama, URL, atau ID";
+"插件来源" = "Sumber plugin";
+"暂无插件" = "Tidak ada plugin dalam daftar";
+"没有匹配的插件" = "Tidak ada plugin yang cocok";
+"无法读取插件目录，请检查 PluginDirectory.json。" = "Direktori plugin tidak dapat dibaca. Periksa PluginDirectory.json.";
+"访问插件" = "Kunjungi plugin";
+"查看源码" = "Lihat kode sumber";
+"开源许可 %@" = "Lisensi sumber terbuka %@";
 "添加插件" = "Tambah plugin";
 "将插件文件夹或 ZIP 拖到此处" = "Letakkan folder plugin atau ZIP di sini";
 "还没有安装插件" = "Belum ada plugin yang dipasang";

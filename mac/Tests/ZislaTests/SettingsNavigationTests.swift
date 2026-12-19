@@ -308,7 +308,6 @@ struct SettingsNavigationTests {
             "依赖组件",
             "网络",
             "宠物",
-            "插件",
             "推荐",
             "权限",
             "反馈与更新",
@@ -594,7 +593,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.allCases.filter { $0.group == .capture } == [.screenshot, .recording])
         #expect(SettingsSection.allCases.filter { $0.group == .aiAndVoice } == [.ai, .voice])
         #expect(SettingsSection.allCases.filter { $0.group == .others }
-            == [.scheduledCleanup, .saveLocations, .download, .networkProxy, .pet, .plugins, .recommendations])
+            == [.scheduledCleanup, .saveLocations, .download, .networkProxy, .pet, .recommendations])
         #expect(SettingsSection.allCases.filter { $0.group == .recommendationsAndUpdates } == [.updates])
     }
 
@@ -615,7 +614,6 @@ struct SettingsNavigationTests {
         if dependencySource != 0 { expectedSections.append(.download) }
         expectedSections.append(.networkProxy)
         if petEnabled { expectedSections.append(.pet) }
-        expectedSections.append(.plugins)
         if recommendationsEnabled { expectedSections.append(.recommendations) }
 
         let visibleSections = SettingsSection.allCases.filter { $0.isVisible(settings: settings) }

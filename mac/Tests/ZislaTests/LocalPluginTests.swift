@@ -152,23 +152,32 @@ struct LocalPluginTests {
     }
 
     @Test
-    func settingsListsPluginsBeforeRecommendationsAndKeepsItWhenRecommendationsAreHidden() throws {
-        let others = SettingsSection.allCases.filter { $0.group == .others }
-        let pluginIndex = try #require(others.firstIndex(of: .plugins))
-        #expect(others.dropFirst(pluginIndex + 1).first == .recommendations)
-        let settings = FeatureSettings(recommendedToolsEnabled: false)
-        #expect(SettingsSection.plugins.isVisible(settings: settings))
+    func pluginSettingsSearchTargetsItsFeaturePageSection() {
+        let items = SettingsSearchIndex.results(for: "插件", settings: .default,
+                                                locale: AppLanguage.simplifiedChinese.locale, displayCount: 1)
+        #expect(items.first?.section == .features)
+        #expect(items.first?.anchor == .group("插件"))
+        let builtins = SettingsSearchIndex.results(for: "builtin:mail", settings: .default,
+                                                   locale: AppLanguage.english.locale, displayCount: 1)
+        #expect(builtins.first?.anchor == .group("灵动岛功能顺序"))
     }
 
     @Test(arguments: AppLanguage.allCases)
-    func localizesAndFindsPluginSettings(language: AppLanguage) {
+    func localizesAndFindsPluginSettings(language: AppLanguage) throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let url = root.appendingPathComponent("Resources/Localization/\(language.rawValue).lproj/Localizable.strings")
+        let table = try #require(NSDictionary(contentsOf: url) as? [String: String])
         for key in [
-            "插件", "添加插件", "将插件文件夹或 ZIP 拖到此处", "还没有安装插件", "试用", "管理本机插件。",
+            "插件", "添加插件", "将插件文件夹或 ZIP 拖到此处", "还没有安装插件", "试用",
+            "官方插件", "第三方插件", "全部插件", "搜索名称、网址或 ID", "插件来源", "暂无插件", "没有匹配的插件",
+            "无法读取插件目录，请检查 PluginDirectory.json。", "访问插件", "查看源码", "开源许可 %@",
             LocalPluginError.unsupportedSource.localizationKey, LocalPluginError.invalidManifest.localizationKey,
             LocalPluginError.duplicate.localizationKey, LocalPluginError.storage.localizationKey,
         ] {
             let localized = AppLocalization.string(key, language: language)
             #expect(!localized.isEmpty)
+            #expect(table[key] == localized, "\(language) missing \(key)")
+            #expect(localized.components(separatedBy: "%@").count == key.components(separatedBy: "%@").count)
             if language != .simplifiedChinese {
                 #expect(localized != key, "Missing \(language) translation for \(key)")
             }
@@ -176,8 +185,15 @@ struct LocalPluginTests {
         let query = AppLocalization.string("插件", language: language)
         let items = SettingsSearchIndex.results(for: query, settings: FeatureSettings.default,
                                                 locale: language.locale, displayCount: 1)
-        #expect(items.first?.section == .plugins)
-        #expect(items.first?.anchor == .row("添加插件"))
+        #expect(items.first?.section == .features)
+        #expect(items.first?.anchor == .group("插件"))
+        for category in ["官方插件", "第三方插件"] {
+            let categoryQuery = AppLocalization.string(category, language: language)
+            let categoryItems = SettingsSearchIndex.results(for: categoryQuery, settings: FeatureSettings.default,
+                                                            locale: language.locale, displayCount: 1)
+            #expect(categoryItems.first?.section == .features)
+            #expect(categoryItems.first?.anchor == .group("插件"))
+        }
     }
 
     private struct Fixture {

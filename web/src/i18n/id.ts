@@ -161,9 +161,9 @@ export const id = createCatalog({
       pet: { title: 'Hewan peliharaan pulau', description: 'Peliharaan selalu terlihat dalam kisi 6 kolom, dengan peliharaan impor di depan dan gulir vertikal di dalam area setinggi 300 poin. Impor peliharaan dari bagian atas area ini dan hapus peliharaan impor melalui kartunya. Pilih dari katalog hewan dan karakter yang diperluas, atau impor gambar, animasi atau video yang didukung dan beri nama. Lihat pratinjau peliharaan dan pilih satu untuk ditampilkan terus, atau izinkan zisla mengundi dari daftar Anda setiap tengah malam waktu setempat atau pada interval khusus. Letakkan di salah satu sisi pulau dan hapus hewan impor di Pengaturan. Animasi maksimal 30 detik, berkas maksimal 100 MB. Saat Anda membuka pulau di satu layar, hewan peliharaan di layar lain tetap di tempatnya. Lihat pratinjau bingkai pertama sebelum mengimpor peliharaan. Kartu yang dipilih memakai permukaan Liquid Glass netral yang sama dengan pengaturan tampilan. Bilah gulir internal tetap terlihat, dan tepi atas serta bawah memakai efek pemudaran dan skala yang sama dengan halaman pengaturan. Dalam rotasi acak, Interval pergantian berada tepat di bawah Mode peliharaan, diikuti pilihan sisi. Dalam rotasi acak, Pilih Semua berubah menjadi Batalkan Pilih Semua saat semua peliharaan dipilih. Mengosongkan pilihan menyembunyikan peliharaan sampai Anda memilihnya lagi.', detail: 'Pratinjau dan rotasi acak · Impor gambar dan video · Hapus hewan kustom' },
       lockScreen: { title: 'Informasi layar terkunci', description: "Tampilkan tanggal, status, dan media yang sedang diputar di layar terkunci macOS secara opsional.", detail: "Pilihan pengguna · Tidak mengambil fokus" },
       localPlugins: {
-        title: "Plugin lokal",
-        description: "Di Pengaturan → Lainnya → Plugin, pilih folder atau ZIP, atau seret item ke halaman untuk memasang plugin. Pilih Coba untuk melihat pesan plugin atau Hapus untuk mencopotnya.",
-        detail: "Folder atau ZIP · Seret dan lepas · Pengelolaan lokal",
+        title: "Direktori plugin",
+        description: "Cari tautan plugin resmi dan pihak ketiga berdasarkan nama, ID, atau URL di bagian Plugin pada halaman Pengaturan → Fitur. Impor folder atau ZIP. Pilih Coba untuk melihat pesan manifes atau Hapus untuk menghapus entri lokal.",
+        detail: "Kode sumber · Lisensi · Impor lokal",
       },
       recommendedTools: {
         title: 'Aplikasi rekomendasi',

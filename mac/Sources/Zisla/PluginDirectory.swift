@@ -1,0 +1,149 @@
+import Foundation
+
+struct PluginDirectoryEntry: Decodable, Equatable, Identifiable {
+    let id: String
+    let title: String
+    let url: URL
+    let sourceURL: URL
+    let license: String
+    let licenseURL: URL
+
+    private static let supportedLicenses: Set<String> = [
+        "0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "GPL-2.0-only",
+        "GPL-2.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later", "ISC", "LGPL-2.1-only",
+        "LGPL-2.1-or-later", "MIT", "MPL-2.0", "Unlicense",
+    ]
+
+    fileprivate var isValid: Bool {
+        guard id.wholeMatch(of: /[a-z0-9]+(?:[.-][a-z0-9]+)*/) != nil,
+              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              Self.supportedLicenses.contains(license),
+              let source = RepositoryFile(sourceURL), let notice = RepositoryFile(licenseURL),
+              source.root == notice.root, source.path.first == notice.path.first, source.path != notice.path
+        else { return false }
+        let page = url.absoluteString.hasSuffix("/") ? String(url.absoluteString.dropLast()) : url.absoluteString
+        return page == source.root || (page.hasPrefix(source.root + "/") && source.tree.hasPrefix(page + "/"))
+    }
+}
+
+private struct RepositoryFile {
+    let root: String
+    let path: [Substring]
+    let tree: String
+
+    init?(_ url: URL) {
+        guard url.scheme == "https", let host = url.host, url.user == nil, url.password == nil,
+              url.port == nil, url.query == nil, url.fragment == nil else { return nil }
+        let parts = url.path(percentEncoded: true).dropFirst().split(separator: "/", omittingEmptySubsequences: false)
+        let isGitLab = host == "gitlab.com"
+        let isRaw = host == "raw.githubusercontent.com"
+        let end = isGitLab ? parts.firstIndex(of: "-") ?? 0 : 2
+        let marker = end + (isGitLab ? 1 : 0)
+        let start = isRaw ? end : marker + 1
+        guard ["github.com", "gitee.com", "gitlab.com", "raw.githubusercontent.com"].contains(host),
+              end >= 2, parts.count >= start + 2, !parts.contains(""),
+              isRaw || parts[marker] == "blob" || (host != "github.com" && parts[marker] == "raw")
+        else { return nil }
+        root = "https://" + (isRaw ? "github.com" : host) + "/" + parts.prefix(end).joined(separator: "/")
+        path = Array(parts.dropFirst(start))
+        tree = root + (isGitLab ? "/-/tree/" : "/tree/") + path.joined(separator: "/")
+    }
+}
+
+struct PluginDirectoryCatalog: Decodable {
+    let schemaVersion: Int
+    let official: [PluginDirectoryEntry]
+    let thirdParty: [PluginDirectoryEntry]
+
+    // The enclosing, reviewed catalog determines the category, never the remote index.
+    private struct Source: Decodable {
+        let entries: [PluginDirectoryEntry]
+
+        enum CodingKeys: CodingKey { case indexURL, plugins }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            if container.contains(.indexURL) {
+                let index = try container.decode(URL.self, forKey: .indexURL)
+                guard RepositoryFile(index) != nil else { throw PluginDirectoryError.invalidCatalog }
+                entries = try container.decode([PluginDirectoryEntry].self, forKey: .plugins)
+            } else {
+                entries = [try PluginDirectoryEntry(from: decoder)]
+            }
+        }
+    }
+
+    private enum CodingKeys: CodingKey { case schemaVersion, official, thirdParty }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
+        official = try container.decode([Source].self, forKey: .official).flatMap(\.entries)
+        thirdParty = try container.decode([Source].self, forKey: .thirdParty).flatMap(\.entries)
+        let entries = official + thirdParty
+        guard schemaVersion == 1, Set(entries.map(\.id)).count == entries.count,
+              entries.allSatisfy(\.isValid) else { throw PluginDirectoryError.invalidCatalog }
+    }
+
+    static func bundled() throws -> Self {
+        #if SWIFT_PACKAGE && !SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE
+            let bundle = Bundle.module
+        #else
+            let bundle = Bundle.main
+        #endif
+        guard let url = bundle.url(forResource: "PluginDirectory", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { throw PluginDirectoryError.invalidCatalog }
+        return try decode(data)
+    }
+
+    static func decode(_ data: Data) throws -> Self {
+        guard let catalog = try? JSONDecoder().decode(Self.self, from: data) else {
+            throw PluginDirectoryError.invalidCatalog
+        }
+        return catalog
+    }
+}
+
+enum PluginDirectoryError: Error, Equatable {
+    case invalidCatalog
+}
+
+enum PluginDirectoryFilter: CaseIterable {
+    case all
+    case official
+    case thirdParty
+
+    var titleKey: String {
+        switch self {
+        case .all: "全部插件"
+        case .official: "官方插件"
+        case .thirdParty: "第三方插件"
+        }
+    }
+}
+
+struct PluginDirectoryResults {
+    let official: [PluginDirectoryEntry]
+    let thirdParty: [PluginDirectoryEntry]
+    let installed: [LocalPluginManifest]
+
+    var isEmpty: Bool { official.isEmpty && thirdParty.isEmpty && installed.isEmpty }
+
+    init(catalog: PluginDirectoryCatalog?, installed: [LocalPluginManifest],
+         filter: PluginDirectoryFilter, query: String, locale: Locale) {
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        func matches(_ id: String, _ values: String...) -> Bool {
+            let content = (["plugin:" + id] + values).joined(separator: "\n")
+            return terms.allSatisfy {
+                content.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale) != nil
+            }
+        }
+        func include(_ entry: PluginDirectoryEntry) -> Bool {
+            matches(entry.id, entry.title, entry.url.absoluteString, entry.sourceURL.absoluteString,
+                    entry.licenseURL.absoluteString, entry.license)
+        }
+        official = filter == .thirdParty ? [] : (catalog?.official ?? []).filter(include)
+        thirdParty = filter == .official ? [] : (catalog?.thirdParty ?? []).filter(include)
+        self.installed = filter == .official ? [] : installed.filter { matches($0.id, $0.title, $0.version, $0.message) }
+    }
+}

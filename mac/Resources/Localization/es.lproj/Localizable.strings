@@ -679,6 +679,17 @@
 "推荐" = "Recomendados";
 
 "插件" = "Complementos";
+"官方插件" = "Complementos oficiales";
+"第三方插件" = "Complementos de terceros";
+"全部插件" = "Todos los complementos";
+"搜索名称、网址或 ID" = "Buscar por nombre, URL o ID";
+"插件来源" = "Origen del complemento";
+"暂无插件" = "No hay complementos en la lista";
+"没有匹配的插件" = "No hay complementos coincidentes";
+"无法读取插件目录，请检查 PluginDirectory.json。" = "No se pudo leer el directorio de complementos. Comprueba PluginDirectory.json.";
+"访问插件" = "Visitar complemento";
+"查看源码" = "Ver código fuente";
+"开源许可 %@" = "Licencia de código abierto %@";
 "添加插件" = "Añadir complemento";
 "将插件文件夹或 ZIP 拖到此处" = "Suelta aquí una carpeta de complemento o un ZIP";
 "还没有安装插件" = "No hay complementos instalados";

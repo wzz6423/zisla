@@ -258,9 +258,9 @@ export const nl = createCatalog({
         detail: "Opt-in · Neemt geen focus",
       },
       localPlugins: {
-        title: "Lokale plug-ins",
-        description: "Kies in Instellingen → Overig → Plug-ins een map of ZIP, of sleep het bestand naar de pagina om de plug-in te installeren. Kies Uitproberen voor het bericht van de plug-in en Verwijder om de plug-in weg te halen.",
-        detail: "Map of ZIP · Slepen en neerzetten · Lokaal beheer",
+        title: "Plug-incatalogus",
+        description: "Zoek in de sectie Plug-ins op de pagina Instellingen → Functies naar officiële links en links van derden op naam, ID of URL. Importeer een map of ZIP-bestand. Kies Uitproberen om het bericht uit het manifest te lezen of Verwijder om de lokale registratie te wissen.",
+        detail: "Broncode · Licenties · Lokaal importeren",
       },
       recommendedTools: {
         title: 'Aanbevolen apps',

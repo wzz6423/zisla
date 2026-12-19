@@ -375,8 +375,6 @@ struct SettingsView: View {
                     updatesContent
                 }
             })
-        case .plugins:
-            AnyView(PluginSettingsView(library: pluginLibrary))
         case .recommendations:
             AnyView(LiveObservedSection(model.managedTools) {
                 recommendationsContent
@@ -1552,6 +1550,10 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle(AppLocalization.text("自动下载更新"), detail: "发现新版本后下载，并在退出或重启时完成安装", symbol: "arrow.down.circle.fill", keyPath: \.automaticDownloadEnabled)
                         .disabled(!model.settingsStore.settings.updateChecksEnabled)
+                }
+
+                settingsGroup("插件") {
+                    PluginSettingsView(library: pluginLibrary)
                 }
             }
         }

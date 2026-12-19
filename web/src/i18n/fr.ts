@@ -278,9 +278,9 @@ export const fr: SiteContent = {
         detail: "Activation au choix · Ne prend jamais le focus",
       },
       localPlugins: {
-        title: "Extensions locales",
-        description: "Dans Réglages → Autre → Extensions, choisissez un dossier ou un ZIP, ou déposez-le sur la page pour l’installer. Cliquez sur Essayer pour afficher le message de l’extension et sur Supprimer pour la retirer.",
-        detail: "Dossier ou ZIP · Glisser-déposer · Gestion locale",
+        title: "Catalogue des extensions",
+        description: "Dans la section Extensions de Réglages → Fonctions, recherchez les liens officiels et tiers par nom, ID ou URL. Importez un dossier ou un fichier ZIP. Cliquez sur Essayer pour afficher le message du manifeste ou sur Supprimer pour retirer l’entrée locale.",
+        detail: "Code source · Licences · Import local",
       },
       recommendedTools: {
         title: 'Apps recommandées',

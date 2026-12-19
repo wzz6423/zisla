@@ -89,7 +89,9 @@ enum SettingsSearchIndex {
             if settings.islandLayoutStyle == .pill { rows(.general, ["灵动岛位置"]) }
         }
         entry(.general, "登录时启动", anchor: .row("登录时启动"), keywords: ["开机或登录后自动在后台运行", "需要系统批准"])
-        entry(.plugins, "添加插件", anchor: .row("添加插件"),
+        entry(.features, "插件", anchor: .group("插件"),
+              keywords: ["官方插件", "第三方插件", "插件来源", "插件目录", "网址"])
+        entry(.features, "添加插件", anchor: .row("添加插件"),
               keywords: ["插件", "将插件文件夹或 ZIP 拖到此处"])
 
         rows(.features, [
@@ -171,7 +173,7 @@ enum SettingsSearchIndex {
         }
 
         entry(.info, "灵动岛功能顺序", anchor: .group("灵动岛功能顺序"),
-              keywords: ["恢复默认顺序"] + IslandModuleOrder.defaultOrder.map(\.title))
+              keywords: ["恢复默认顺序"] + IslandModuleOrder.defaultOrder.flatMap { [$0.title, "builtin:\($0.rawValue)"] })
         entry(.dailyBriefing, "每日简报", anchor: .group("每日简报"), keywords: ["简报模板", "简报内容", "导出时间", "读取系统屏幕使用时间"])
         entry(.dailyBriefing, "简报内容", anchor: .row("简报内容"), keywords: DailyBriefingContent.allCases.map(\.title))
         rows(.dailyBriefing, ["简报模板", "导出时间"])

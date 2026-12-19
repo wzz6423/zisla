@@ -40,6 +40,20 @@ jobs:
         if: steps.gate.outputs.skip != 'true'
         run: .github/scripts/check-repository-hygiene.sh
 
+      - name: Set up Node.js for plugin checks
+        if: steps.gate.outputs.skip != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Test plugin directory validation
+        if: steps.gate.outputs.skip != 'true'
+        run: node --test mac/Tests/ScriptTests/PluginDirectoryTests.mjs
+
+      - name: Verify public plugin sources and licenses
+        if: steps.gate.outputs.skip != 'true'
+        run: node mac/Scripts/validate-plugin-directory.mjs mac/Resources/PluginDirectory.json
+
       - name: Test skill validator
         if: steps.gate.outputs.skip != 'true'
         run: ruby .github/scripts/validate-skills-test.rb

@@ -201,6 +201,7 @@ mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources" "$CONTENTS/Frameworks" "$CONTEN
 ditto "$KEYBOARD_RESOURCE_BUNDLE" "$CONTENTS/Resources/zisla_KeyboardKit.bundle"
 ditto "$ZISLAKIT_RESOURCE_BUNDLE" "$CONTENTS/Resources/zisla_ZislaKit.bundle"
 install -m 0644 "$PORTRAIT_KERNEL_LIBRARIES[1]" "$CONTENTS/Resources/RecordingPortraitKernels.metallib"
+install -m 0644 "$ROOT/Resources/PluginDirectory.json" "$CONTENTS/Resources/PluginDirectory.json"
 if (( ${#BINARIES[@]} == 1 )); then
   install -m 0755 "$BINARIES[1]" "$CONTENTS/MacOS/zisla"
 else

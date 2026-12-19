@@ -11,34 +11,47 @@ struct PluginSettingsView: View {
     @State private var dropTargeted = false
     @State private var importing = false
     @State private var notice: Notice?
+    @State private var catalog: PluginDirectoryCatalog?
+    @State private var query = ""
+    @State private var filter = PluginDirectoryFilter.all
 
     var body: some View {
+        let results = PluginDirectoryResults(catalog: catalog, installed: library.installed,
+                                             filter: filter, query: query, locale: locale)
         VStack(spacing: 16) {
-            importTarget
-            if library.installed.isEmpty {
-                AppLocalizedText("还没有安装插件")
-                    .foregroundStyle(.secondary)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(library.installed.enumerated()), id: \.element.id) { index, plugin in
-                        if index > 0 { Divider() }
-                        pluginRow(plugin)
-                    }
+            TextField(AppLocalization.string("搜索名称、网址或 ID", locale: locale), text: $query)
+            Picker(AppLocalization.string("插件来源", locale: locale), selection: $filter) {
+                ForEach(PluginDirectoryFilter.allCases, id: \.self) { source in
+                    AppLocalizedText(source.titleKey).tag(source)
                 }
-                .padding(.horizontal, 16)
-                .background(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
-                            in: RoundedRectangle(cornerRadius: 14))
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
+
+            if filter != .thirdParty {
+                directorySection(title: "官方插件", entries: results.official, installed: [])
+            }
+            if filter != .official {
+                directorySection(title: "第三方插件", entries: results.thirdParty, installed: results.installed)
+                importTarget
+            }
+            if hasQuery && results.isEmpty {
+                AppLocalizedText("没有匹配的插件")
+                    .foregroundStyle(.secondary)
             }
         }
-        .contentShape(Rectangle())
-        .onDrop(of: [UTType.fileURL.identifier], delegate: TransferDropDelegate(isTargeted: $dropTargeted) { items in
-            importPlugins(items.compactMap { item in
-                if case .file(let url) = item { return url }
-                return nil
-            })
-        })
         .task {
-            do { try library.reload() } catch { showFailure(error) }
+            do {
+                catalog = try PluginDirectoryCatalog.bundled()
+            } catch {
+                showFailure(error)
+            }
+            do {
+                try library.reload()
+            } catch {
+                showFailure(error)
+            }
         }
         .alert(notice?.title ?? "", isPresented: Binding(
             get: { notice != nil },
@@ -48,6 +61,58 @@ struct PluginSettingsView: View {
         } message: {
             Text(verbatim: notice?.message ?? "")
         }
+    }
+
+    private func directorySection(title: String, entries: [PluginDirectoryEntry],
+                                  installed: [LocalPluginManifest]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            AppLocalizedText(title)
+                .font(.system(size: 13, weight: .medium))
+            if entries.isEmpty && installed.isEmpty {
+                if !hasQuery { emptyState }
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                        if index > 0 { Divider() }
+                        directoryRow(entry)
+                    }
+                    if !entries.isEmpty && !installed.isEmpty { Divider() }
+                    ForEach(Array(installed.enumerated()), id: \.element.id) { index, plugin in
+                        if index > 0 { Divider() }
+                        pluginRow(plugin)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .background(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
+                            in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+    }
+
+    private var hasQuery: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private var emptyState: some View {
+        AppLocalizedText("暂无插件")
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, minHeight: 44)
+    }
+
+    private func directoryRow(_ entry: PluginDirectoryEntry) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: entry.title)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(2)
+                HStack(spacing: 10) {
+                    Link(AppLocalization.string("访问插件", locale: locale), destination: entry.url)
+                    Link(AppLocalization.string("查看源码", locale: locale), destination: entry.sourceURL)
+                    Link(AppLocalization.format("开源许可 %@", locale: locale, [entry.license]), destination: entry.licenseURL)
+                }
+                .font(.system(size: 11))
+            }
+            Spacer(minLength: 8)
+        }
+        .frame(minHeight: 56)
     }
 
     private var importTarget: some View {
@@ -69,6 +134,13 @@ struct PluginSettingsView: View {
                               style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
                 .allowsHitTesting(false)
         }
+        .contentShape(Rectangle())
+        .onDrop(of: [UTType.fileURL.identifier], delegate: TransferDropDelegate(isTargeted: $dropTargeted) { items in
+            importPlugins(items.compactMap { item in
+                if case .file(let url) = item { return url }
+                return nil
+            })
+        })
     }
 
     private func pluginRow(_ plugin: LocalPluginManifest) -> some View {
@@ -140,7 +212,10 @@ struct PluginSettingsView: View {
     }
 
     private func errorMessage(_ error: Error) -> String {
-        AppLocalization.string((error as? LocalPluginError ?? .invalidManifest).localizationKey, locale: locale)
+        if error is PluginDirectoryError {
+            return AppLocalization.string("无法读取插件目录，请检查 PluginDirectory.json。", locale: locale)
+        }
+        return AppLocalization.string((error as? LocalPluginError ?? .invalidManifest).localizationKey, locale: locale)
     }
 
     private struct Notice {

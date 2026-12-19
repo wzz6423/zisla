@@ -258,9 +258,9 @@ export const it = createCatalog({
         detail: "Attivazione volontaria · Non ruba il focus",
       },
       localPlugins: {
-        title: "Plugin locali",
-        description: "In Impostazioni → Altri → Plugin, scegli una cartella o un file ZIP oppure trascinalo sulla pagina per installarlo. Usa Prova per vedere il messaggio del plugin ed Elimina per rimuoverlo.",
-        detail: "Cartella o ZIP · Trascinamento · Gestione locale",
+        title: "Catalogo dei plugin",
+        description: "Nella sezione Plugin della pagina Impostazioni → Funzioni, cerca i link ufficiali e di terze parti per nome, ID o URL. Importa una cartella o un file ZIP. Seleziona Prova per leggere il messaggio del manifest o Elimina per rimuovere la voce locale.",
+        detail: "Codice sorgente · Licenze · Importazione locale",
       },
       recommendedTools: {
         title: 'App consigliate',

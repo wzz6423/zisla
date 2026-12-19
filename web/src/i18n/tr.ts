@@ -162,9 +162,9 @@ export const tr = createCatalog({
       pet: { title: 'Ada evcil hayvanı', description: 'Evcil hayvanlar, içe aktarılanlar önde olacak şekilde 6 sütunlu bir ızgarada görünür; 300 punto yüksekliğindeki alanın içinde dikey kaydırma yapılır. Hayvanları bu alanın üstünden içe aktarın ve içe aktarılanları kendi kartlarından kaldırın. Genişletilmiş hayvan ve karakter kataloğundan seçin ya da desteklenen görüntü, animasyon veya videoyu adlandırarak içe aktarın. Evcil hayvanların önizlemesine bakıp birini sabit tutabilir veya zisla’nın listenizden her gece yerel saatle gece yarısında ya da belirlediğiniz aralıklarla rastgele bir hayvan seçmesini sağlayabilirsiniz. Adanın iki yanına yerleştirin ve içe aktarılanları Ayarlar’dan kaldırın. Animasyonlar en fazla 30 saniye, dosyalar en fazla 100 MB olabilir. Adayı bir ekranda genişlettiğinizde diğer ekranlardaki evcil hayvanlar yerinde kalır. Evcil hayvanı içe aktarmadan önce ilk karenin önizlemesini inceleyin. Seçilen kartlar, görünüm ayarlarıyla aynı nötr Liquid Glass yüzeyini kullanır. İç kaydırma çubuğu görünür kalır; üst ve alt kenarlar ayarlar sayfasıyla aynı solma ve ölçekleme efektlerini kullanır. Rastgele geçişte Değişim aralığı, Evcil hayvan modu ayarının hemen altında yer alır; ardından taraf seçimi gelir. Rastgele geçişte tüm hayvanlar seçildiğinde Tümünü Seç düğmesi Tümünün Seçimini Kaldır olarak değişir. Seçimi boşaltmak, yeniden bir hayvan seçene kadar hayvanı gizler.', detail: 'Önizleme ve rastgele değişim · Görüntü ve video içe aktarma · Özel hayvanları kaldırma' },
       lockScreen: { title: 'Kilit ekranı bilgileri', description: "Tarihi, durumu ve çalan içeriği isteğe bağlı olarak macOS kilit ekranında gösterin.", detail: "İsteğe bağlı · Odağı almaz" },
       localPlugins: {
-        title: "Yerel eklentiler",
-        description: "Ayarlar → Diğer → Eklentiler bölümünde bir klasör veya ZIP dosyası seçin ya da yüklemek için sayfaya sürükleyin. Eklentinin mesajını görmek için Dene’yi, eklentiyi kaldırmak için Sil’i seçin.",
-        detail: "Klasör veya ZIP · Sürükle ve bırak · Yerel yönetim",
+        title: "Eklenti dizini",
+        description: "Ayarlar → Özellikler sayfasındaki Eklentiler bölümünde resmî ve üçüncü taraf eklenti bağlantılarını ada, kimliğe veya URL’ye göre arayın. Bir klasörü veya ZIP dosyasını içe aktarın. Bildirim dosyasındaki iletiyi görmek için Dene’yi, yerel kaydı kaldırmak için Sil’i seçin.",
+        detail: "Kaynak kodu · Lisanslar · Yerel içe aktarma",
       },
       recommendedTools: {
         title: 'Önerilen uygulamalar',

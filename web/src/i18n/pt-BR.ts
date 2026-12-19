@@ -258,9 +258,9 @@ export const ptBR = createCatalog({
         detail: "Ativação opcional · Não rouba o foco",
       },
       localPlugins: {
-        title: "Plug-ins locais",
-        description: "Em Ajustes → Outros → Plug-ins, selecione uma pasta ou um ZIP, ou arraste o item para a página para instalá-lo. Use Testar para ver a mensagem do plug-in e Excluir para removê-lo.",
-        detail: "Pasta ou ZIP · Arrastar e soltar · Gerenciamento local",
+        title: "Catálogo de plug-ins",
+        description: "Na seção Plug-ins da página Ajustes → Recursos, pesquise links oficiais e de terceiros por nome, ID ou URL. Importe uma pasta ou um ZIP. Use Testar para ver a mensagem do manifesto ou Excluir para remover o registro local.",
+        detail: "Código-fonte · Licenças · Importação local",
       },
       recommendedTools: {
         title: 'Apps recomendados',
