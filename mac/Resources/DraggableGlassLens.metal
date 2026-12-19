@@ -273,14 +273,10 @@ static MfxField mfx_field(float2 uv, float t, float noise, float cw, float conto
     float edge = f.edge, bump = f.bump, direction = f.direction;
     float diagBLtoTR = f.diagBL;
 
-    const float fwE = 0.002;
-    float2 uvc = clamp(uv, 0.0, 1.0);
-    float2 mask = min(uvc, 1.0 - uvc);
-    float rawEdge = clamp(1.0 - pow(mfx_ss(0.0, 0.5, mask.x), 0.25) * pow(mfx_ss(0.0, 0.5, mask.y), 0.25), 0.0, 1.0);
-    float opacity = 1.0 - mfx_ss(0.9 - 2.0 * fwE, 0.9, rawEdge);
-
-    float3 color1 = float3(0.98, 0.98, 1.0);
-    float3 color2 = float3(0.1, 0.1, 0.1 + 0.1 * mfx_ss(0.7, 1.3, f.diagTL));
+    // Layer alpha from the stroked SwiftUI shape masks the rim; keep material opacity at 1.0
+    // so large perimeters (like the Glide Dynamic Island) never fade out at uv = 0 or uv = 1.
+    float3 color1 = float3(0.99, 0.99, 1.0);
+    float3 color2 = float3(0.14, 0.14, 0.16 + 0.12 * mfx_ss(0.7, 1.3, f.diagTL));
 
     float thin1 = 0.12 / cw * (1.0 - 0.4 * bump);
     float thin2 = 0.07 / cw * (1.0 + 0.4 * bump);
@@ -305,8 +301,8 @@ static MfxField mfx_field(float2 uv, float t, float noise, float cw, float conto
     float g = mfx_colorChanges(color1.g, color2.g, fract(direction), w, blur + fw, bump, colorTint.g, colorTint.a);
     float b = mfx_colorChanges(color1.b, color2.b, fract(direction - dB), w, blur + fw, bump, colorTint.b, colorTint.a);
 
-    float3 rgb = float3(r, g, b) * opacity;
+    float3 rgb = float3(r, g, b);
     rgb += 1.0 / 256.0 * (fract(sin(dot(0.014 * position, float2(12.9898, 78.233))) * 43758.5453123) - 0.5);
     float k = opacityMul * la;
-    return half4(half3(rgb * k), half(opacity * k));
+    return half4(half3(rgb * k), half(k));
 }

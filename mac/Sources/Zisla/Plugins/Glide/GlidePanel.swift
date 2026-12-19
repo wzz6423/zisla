@@ -28,22 +28,22 @@ struct GlideIslandView: View {
                     if isPaused || isReview {
                         Button(action: plugin.resumeSession) {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 9.5, weight: .bold))
+                                .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(.white)
-                                .frame(width: 22, height: 22)
-                                .background(Color.orange.opacity(0.28), in: Circle())
-                                .background(Color.black.opacity(0.65), in: Circle())
+                                .frame(width: 24, height: 24)
+                                .background(Color.orange.opacity(0.32), in: Circle())
+                                .background(Color.black.opacity(0.72), in: Circle())
                                 .overlay {
                                     LiquidMetalPerimeterGlow(
                                         shape: Circle(),
                                         preset: .amber,
-                                        lineWidth: 1.8,
-                                        glowRadius: 3.2,
-                                        glowOpacity: 0.80,
+                                        lineWidth: 2.4,
+                                        glowWidth: 5.5,
+                                        glowRadius: 4.5,
+                                        glowOpacity: 0.92,
                                         innerHighlight: true
                                     )
                                 }
-                                .frame(width: 24, height: 24)
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
@@ -106,17 +106,18 @@ struct GlideIslandView: View {
                 if !trimmedDraft.isEmpty {
                     Button(action: plugin.send) {
                         Image(systemName: "arrow.up")
-                            .font(.system(size: 11.5, weight: .bold))
+                            .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(.white)
-                            .frame(width: 24, height: 24)
-                            .background(Color.black.opacity(0.72), in: Circle())
+                            .frame(width: 26, height: 26)
+                            .background(Color.black.opacity(0.76), in: Circle())
                             .overlay {
                                 LiquidMetalPerimeterGlow(
                                     shape: Circle(),
                                     preset: .chromatic,
-                                    lineWidth: 1.8,
-                                    glowRadius: 3.2,
-                                    glowOpacity: 0.78,
+                                    lineWidth: 2.4,
+                                    glowWidth: 5.5,
+                                    glowRadius: 4.5,
+                                    glowOpacity: 0.92,
                                     innerHighlight: true
                                 )
                             }

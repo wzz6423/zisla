@@ -184,6 +184,7 @@ struct IslandRootView: View {
                     visualStyle: settingsStore.settings.islandVisualStyle,
                     notchBackground: model.islandScreenLayout?.notchBackground ?? settingsStore.settings.islandNotchBackground,
                     usesCompactGlassSurface: usesCompactSurface,
+                    showsLiquidMetalRim: usesCompactGlide,
                     resultSweep: model.aiResultSweep,
                     layoutStyle: islandLayoutStyle,
                     collapsedFrame: pillCollapsedFrame(in: renderedSurfaceSize, panelSize: proxy.size, direction: .leftToRight),

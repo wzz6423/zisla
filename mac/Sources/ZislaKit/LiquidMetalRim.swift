@@ -23,29 +23,29 @@ public enum LiquidMetalRimPreset: Equatable, Sendable {
         switch self {
         case .chromatic:
             Parameters(
-                tint: SIMD4(0.533, 0.80, 1.0, 0.18),
-                speed: 1.0,
-                repetition: 2.0,
-                softness: 0.09,
-                shiftRed: 0.75,
-                shiftBlue: 0.75,
-                distortion: 0.10,
-                contour: 0.40,
+                tint: SIMD4(0.58, 0.82, 1.0, 0.30),
+                speed: 1.1,
+                repetition: 2.2,
+                softness: 0.08,
+                shiftRed: 0.95,
+                shiftBlue: 0.95,
+                distortion: 0.14,
+                contour: 0.42,
                 angle: 90,
                 opacity: 1.0
             )
         case .amber:
             Parameters(
-                tint: SIMD4(1.0, 0.76, 0.28, 0.76),
-                speed: 0.85,
-                repetition: 1.8,
-                softness: 0.09,
-                shiftRed: 0.50,
-                shiftBlue: 0.25,
-                distortion: 0.10,
-                contour: 0.40,
+                tint: SIMD4(1.0, 0.74, 0.24, 0.82),
+                speed: 0.95,
+                repetition: 2.0,
+                softness: 0.08,
+                shiftRed: 0.65,
+                shiftBlue: 0.28,
+                distortion: 0.12,
+                contour: 0.42,
                 angle: 90,
-                opacity: 0.96
+                opacity: 1.0
             )
         case .silver:
             Parameters(
@@ -80,12 +80,10 @@ public enum LiquidMetalRimShader {
         let p = preset.parameters
         let width = max(1, Float(size.width))
         let height = max(1, Float(size.height))
-        let canonicalW: Float = 140
-        let canonicalH: Float = 40
-        let fx = min(1, width / max(1, canonicalW * shaderScale))
-        let fy = min(1, height / max(1, canonicalH * shaderScale))
-        let uvOrigin = CGPoint(x: Double((1 - fx) * 0.5), y: Double((1 - fy) * 0.5))
-        let uvScale = CGPoint(x: Double(fx / width), y: Double(fy / height))
+        let span: Float = 0.76 * max(0.35, min(1.0, shaderScale))
+        let inset = (1.0 - span) * 0.5
+        let uvOrigin = CGPoint(x: Double(inset), y: Double(inset))
+        let uvScale = CGPoint(x: Double(span / width), y: Double(span / height))
         let wrappedTime = Float((time * p.speed).truncatingRemainder(dividingBy: 3600))
         return Shader(
             function: ShaderFunction(library: library, name: "mfxLiquidMetal"),
@@ -155,13 +153,44 @@ public struct LiquidMetalPerimeterGlow<S: InsettableShape>: View {
                     preset: preset,
                     strength: 1.0
                 ) {
+                    let sweepAngle = Angle.degrees((time.truncatingRemainder(dividingBy: 4.2) / 4.2) * 360)
+                    let hotspotTint: Color = preset == .amber
+                        ? Color(red: 1.0, green: 0.82, blue: 0.42)
+                        : Color(red: 0.72, green: 0.88, blue: 1.0)
+                    let hotspot = AngularGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.00),
+                            .init(color: hotspotTint.opacity(0.45), location: 0.12),
+                            .init(color: .white.opacity(0.95), location: 0.20),
+                            .init(color: hotspotTint.opacity(0.45), location: 0.28),
+                            .init(color: .clear, location: 0.40),
+                            .init(color: hotspotTint.opacity(0.28), location: 0.66),
+                            .init(color: .white.opacity(0.65), location: 0.74),
+                            .init(color: .clear, location: 0.86),
+                            .init(color: .clear, location: 1.00),
+                        ],
+                        center: .center,
+                        angle: sweepAngle
+                    )
                     ZStack {
                         if glowOpacity > 0.01 {
                             shape
-                                .stroke(Color.white, lineWidth: glowWidth)
+                                .strokeBorder(Color.white, lineWidth: glowWidth)
                                 .colorEffect(shader)
                                 .blur(radius: glowRadius)
+                                .blendMode(.plusLighter)
                                 .opacity(glowOpacity)
+                            shape
+                                .strokeBorder(Color.white, lineWidth: lineWidth * 1.75)
+                                .colorEffect(shader)
+                                .blur(radius: glowRadius * 0.38)
+                                .blendMode(.plusLighter)
+                                .opacity(glowOpacity * 0.85)
+                            shape
+                                .strokeBorder(hotspot, lineWidth: glowWidth * 0.65)
+                                .blur(radius: glowRadius * 0.75)
+                                .blendMode(.plusLighter)
+                                .opacity(glowOpacity * 0.72)
                         }
                         shape
                             .strokeBorder(Color.white, lineWidth: lineWidth)
@@ -169,14 +198,9 @@ public struct LiquidMetalPerimeterGlow<S: InsettableShape>: View {
                             .opacity(ringOpacity)
                         if innerHighlight {
                             shape
-                                .strokeBorder(
-                                    LinearGradient(
-                                        colors: [.white.opacity(0.65), .clear, .white.opacity(0.18)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    ),
-                                    lineWidth: 0.8
-                                )
+                                .strokeBorder(hotspot, lineWidth: max(1.0, lineWidth * 0.55))
+                                .blendMode(.plusLighter)
+                                .opacity(0.65)
                         }
                     }
                 } else {
