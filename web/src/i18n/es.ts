@@ -259,7 +259,7 @@ export const es = createCatalog({
       },
       localPlugins: {
         title: "Catálogo de complementos",
-        description: "En la sección Complementos de Ajustes → Funciones, busca enlaces oficiales y de terceros por nombre, ID o URL. Importa una carpeta o un ZIP. Selecciona Probar para ver el mensaje del manifiesto o Eliminar para quitar el registro local. Activa en la misma página el complemento oficial Glide (nombre provisional, desactivado por defecto) para guiar u operar tu Mac con voz o texto mediante un modelo compatible con imágenes; solo se envía la pantalla actual y las acciones sensibles esperan confirmación.",
+        description: "En Ajustes → Complementos, busca enlaces oficiales y de terceros por nombre, ID o URL. Importa una carpeta o un ZIP. Selecciona Probar para ver el mensaje del manifiesto o Eliminar para quitar el registro local. Activa en la misma página el complemento oficial Glide (nombre provisional, desactivado por defecto) para guiar u operar tu Mac con voz o texto mediante un modelo compatible con imágenes; solo se envía la pantalla actual y las acciones sensibles esperan confirmación. Los complementos activos con ajustes aparecen en el grupo Complementos debajo de Otros.",
         detail: "Código fuente · Licencias · Importación local",
       },
       recommendedTools: {

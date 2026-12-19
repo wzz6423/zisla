@@ -259,7 +259,7 @@ export const nl = createCatalog({
       },
       localPlugins: {
         title: "Plug-incatalogus",
-        description: "Zoek in de sectie Plug-ins op de pagina Instellingen → Functies naar officiële links en links van derden op naam, ID of URL. Importeer een map of ZIP-bestand. Kies Uitproberen om het bericht uit het manifest te lezen of Verwijder om de lokale registratie te wissen. Schakel op dezelfde pagina de officiële plug-in Glide (voorlopige naam, standaard uit) in om je Mac met spraak of tekst te begeleiden of bedienen via een beeldgeschikt model; alleen het huidige schermbeeld wordt verzonden en gevoelige acties wachten op bevestiging.",
+        description: "Zoek op de pagina Instellingen → Plug-ins naar officiële links en links van derden op naam, ID of URL. Importeer een map of ZIP-bestand. Kies Uitproberen om het bericht uit het manifest te lezen of Verwijder om de lokale registratie te wissen. Schakel op dezelfde pagina de officiële plug-in Glide (voorlopige naam, standaard uit) in om je Mac met spraak of tekst te begeleiden of bedienen via een beeldgeschikt model; alleen het huidige schermbeeld wordt verzonden en gevoelige acties wachten op bevestiging. Ingeschakelde plug-ins met instellingen verschijnen in een groep Plug-ins onder Overig.",
         detail: "Broncode · Licenties · Lokaal importeren",
       },
       recommendedTools: {

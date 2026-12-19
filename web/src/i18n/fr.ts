@@ -279,7 +279,7 @@ export const fr: SiteContent = {
       },
       localPlugins: {
         title: "Catalogue des extensions",
-        description: "Dans la section Extensions de Réglages → Fonctions, recherchez les liens officiels et tiers par nom, ID ou URL. Importez un dossier ou un fichier ZIP. Cliquez sur Essayer pour afficher le message du manifeste ou sur Supprimer pour retirer l’entrée locale. Activez sur la même page l’extension officielle Glide (nom provisoire, désactivée par défaut) pour guider ou piloter votre Mac à la voix ou au texte avec un modèle compatible image ; seule la capture actuelle est envoyée et les actions sensibles attendent confirmation.",
+        description: "Dans Réglages → Extensions, recherchez les liens officiels et tiers par nom, ID ou URL. Importez un dossier ou un fichier ZIP. Cliquez sur Essayer pour afficher le message du manifeste ou sur Supprimer pour retirer l’entrée locale. Activez sur la même page l’extension officielle Glide (nom provisoire, désactivée par défaut) pour guider ou piloter votre Mac à la voix ou au texte avec un modèle compatible image ; seule la capture actuelle est envoyée et les actions sensibles attendent confirmation. Les extensions actives dotées de réglages apparaissent dans un groupe Extensions sous Autre.",
         detail: "Code source · Licences · Import local",
       },
       recommendedTools: {
