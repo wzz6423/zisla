@@ -37,6 +37,7 @@ final class GlideScreen {
     private let frames = GlideFrames()
     private var stream: SCStream?
     private var observation: CGImage?
+    private var lastFingerprint: [UInt8]?
     private var focus: pid_t?
 
     init(display: CGDirectDisplayID) {
@@ -45,7 +46,7 @@ final class GlideScreen {
     }
 
     static func configuration(for bounds: CGRect) -> SCStreamConfiguration {
-        let ratio = min(1, 1440 / max(bounds.width, bounds.height))
+        let ratio = min(1, 1280 / max(bounds.width, bounds.height))
         let config = ScreenshotCaptureService.streamConfiguration(
             width: max(1, Int((bounds.width * ratio).rounded())),
             height: max(1, Int((bounds.height * ratio).rounded())), includeHDR: false
@@ -68,9 +69,9 @@ final class GlideScreen {
         try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: GlidePlugin.id))
         self.stream = stream
         try await stream.startCapture()
-        for _ in 0..<60 {
+        for _ in 0..<150 {
             if try frames.latest() != nil { return }
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(20))
         }
         throw GlideError.changed
     }
@@ -79,6 +80,7 @@ final class GlideScreen {
         stream?.stopCapture(completionHandler: nil)
         stream = nil
         observation = nil
+        lastFingerprint = nil
     }
 
     private func current() throws -> CGImage {
@@ -90,15 +92,57 @@ final class GlideScreen {
         return frame
     }
 
-    func capture() async throws -> Data {
+    func capture(waitForChange: Bool = false) async throws -> Data {
         if stream == nil { try await start() }
         try Task.checkCancellation()
-        let frame = try current()
+        var frame = try current()
+        if waitForChange, let previous = lastFingerprint {
+            for _ in 0..<10 {
+                if let candidate = Self.fingerprint(of: frame), Self.hasChanged(from: previous, to: candidate) {
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(35))
+                try Task.checkCancellation()
+                frame = try current()
+            }
+        }
         focus = NSWorkspace.shared.frontmostApplication?.processIdentifier
         observation = frame
-        guard let data = NSBitmapImageRep(cgImage: frame).representation(using: .jpeg, properties: [.compressionFactor: 0.78])
+        lastFingerprint = Self.fingerprint(of: frame)
+        guard let data = NSBitmapImageRep(cgImage: frame).representation(using: .jpeg, properties: [.compressionFactor: 0.66])
         else { throw GlideError.changed }
         return data
+    }
+
+    static func fingerprint(of image: CGImage) -> [UInt8]? {
+        let width = 32
+        let height = 18
+        guard let context = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: width,
+            space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ), let bytes = context.data else { return nil }
+        context.interpolationQuality = .low
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return Array(UnsafeBufferPointer(start: bytes.assumingMemoryBound(to: UInt8.self), count: width * height))
+    }
+
+    static func hasChanged(from previous: [UInt8]?, to current: [UInt8]) -> Bool {
+        guard let previous, previous.count == current.count, !current.isEmpty else { return true }
+        var totalDiff = 0
+        var changedPixels = 0
+        for (a, b) in zip(previous, current) {
+            let diff = abs(Int(a) - Int(b))
+            totalDiff += diff
+            if diff >= 12 { changedPixels += 1 }
+        }
+        let meanDiff = Double(totalDiff) / Double(current.count)
+        let changedFraction = Double(changedPixels) / Double(current.count)
+        return meanDiff >= 2.0 || changedFraction >= 0.015
     }
 
     func target(for action: GlideStep.Action) throws -> GlideTarget {

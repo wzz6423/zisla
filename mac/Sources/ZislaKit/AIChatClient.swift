@@ -97,37 +97,18 @@ public struct AIChatClient: Sendable {
         localInference: Bool = false,
         localThinkingEnabled: Bool = false
     ) async throws -> AIChatResponse {
-        let url = try completionURL(for: endpoint, protocolKind: protocolKind, model: model)
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        // Local servers may need to load the model before returning the first token.
-        request.timeoutInterval = localInference ? 120 : 30
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let apiKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !apiKey.isEmpty {
-            switch protocolKind {
-            case .openAICompatible:
-                request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-            case .anthropicMessages:
-                request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-                request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-            case .geminiGenerateContent:
-                request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
-            }
-        }
-        var body = requestBody(
+        let request = try makeRequest(
+            endpoint: endpoint,
             protocolKind: protocolKind,
             model: model,
             systemPrompt: systemPrompt,
             messages: messages,
-            effort: effort
+            apiKey: apiKey,
+            effort: effort,
+            localInference: localInference,
+            localThinkingEnabled: localThinkingEnabled,
+            stream: false
         )
-        if localInference, protocolKind == .openAICompatible {
-            body["temperature"] = 0
-            body["reasoning_effort"] = localThinkingEnabled ? (effort ?? .medium).rawValue : "none"
-        }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let blocker = messages.contains { $0.jpeg != nil } ? SubscriptionRedirectBlocker() : nil
         let (bytes, response) = try await session.bytes(for: request, delegate: blocker)
         guard let http = response as? HTTPURLResponse else { throw AIChatClientError.invalidResponse }
@@ -150,10 +131,150 @@ public struct AIChatClient: Sendable {
         return AIChatResponse(content: trimmed)
     }
 
+    public func stream(
+        endpoint: AIEndpoint,
+        protocolKind: AgentChannelProtocol = .openAICompatible,
+        model: String,
+        systemPrompt: String,
+        messages: [AIOutboundMessage],
+        apiKey: String? = nil,
+        effort: AgentModelEffort? = nil,
+        localInference: Bool = false,
+        localThinkingEnabled: Bool = false,
+        onDelta: @Sendable (String) -> Void
+    ) async throws -> AIChatResponse {
+        let request = try makeRequest(
+            endpoint: endpoint,
+            protocolKind: protocolKind,
+            model: model,
+            systemPrompt: systemPrompt,
+            messages: messages,
+            apiKey: apiKey,
+            effort: effort,
+            localInference: localInference,
+            localThinkingEnabled: localThinkingEnabled,
+            stream: true
+        )
+        let blocker = messages.contains { $0.jpeg != nil } ? SubscriptionRedirectBlocker() : nil
+        let (bytes, response) = try await session.bytes(for: request, delegate: blocker)
+        guard let http = response as? HTTPURLResponse else { throw AIChatClientError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            throw AIChatClientError.http(statusCode: http.statusCode)
+        }
+        let limit = 8 * 1_024 * 1_024
+        guard response.expectedContentLength <= limit else { throw AIChatClientError.invalidResponse }
+        let contentType = http.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
+        if !contentType.contains("event-stream") {
+            var data = Data()
+            for try await byte in bytes {
+                guard data.count < limit else { throw AIChatClientError.invalidResponse }
+                data.append(byte)
+            }
+            let content = try responseContent(data, protocolKind: protocolKind)
+            let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { throw AIChatClientError.invalidResponse }
+            if localInference, ["<think>", "</think>"].contains(where: { trimmed.localizedCaseInsensitiveContains($0) }) {
+                throw AIChatClientError.invalidResponse
+            }
+            onDelta(trimmed)
+            return AIChatResponse(content: trimmed)
+        }
+        var totalBytes = 0
+        var accumulated = ""
+        for try await line in bytes.lines {
+            try Task.checkCancellation()
+            totalBytes += line.utf8.count
+            guard totalBytes <= limit else { throw AIChatClientError.invalidResponse }
+            guard line.hasPrefix("data:") else { continue }
+            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            if payload.isEmpty || payload == "[DONE]" { continue }
+            guard let chunk = Self.streamDelta(from: Data(payload.utf8), protocolKind: protocolKind),
+                  !chunk.isEmpty else { continue }
+            accumulated += chunk
+            onDelta(chunk)
+        }
+        let trimmed = accumulated.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw AIChatClientError.invalidResponse }
+        if localInference, ["<think>", "</think>"].contains(where: { trimmed.localizedCaseInsensitiveContains($0) }) {
+            throw AIChatClientError.invalidResponse
+        }
+        return AIChatResponse(content: trimmed)
+    }
+
+    private func makeRequest(
+        endpoint: AIEndpoint,
+        protocolKind: AgentChannelProtocol,
+        model: String,
+        systemPrompt: String,
+        messages: [AIOutboundMessage],
+        apiKey: String?,
+        effort: AgentModelEffort?,
+        localInference: Bool,
+        localThinkingEnabled: Bool,
+        stream: Bool
+    ) throws -> URLRequest {
+        var url = try completionURL(for: endpoint, protocolKind: protocolKind, model: model, stream: stream)
+        if stream, protocolKind == .geminiGenerateContent,
+           var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            var items = components.queryItems ?? []
+            items.append(URLQueryItem(name: "alt", value: "sse"))
+            components.queryItems = items
+            if let updated = components.url { url = updated }
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        // Local servers may need to load the model before returning the first token.
+        request.timeoutInterval = localInference ? 120 : 30
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(stream ? "text/event-stream, application/json" : "application/json", forHTTPHeaderField: "Accept")
+        let apiKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !apiKey.isEmpty {
+            switch protocolKind {
+            case .openAICompatible:
+                request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            case .anthropicMessages:
+                request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+                request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            case .geminiGenerateContent:
+                request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+            }
+        }
+        var body = requestBody(
+            protocolKind: protocolKind,
+            model: model,
+            systemPrompt: systemPrompt,
+            messages: messages,
+            effort: effort,
+            stream: stream
+        )
+        if localInference, protocolKind == .openAICompatible {
+            body["temperature"] = 0
+            body["reasoning_effort"] = localThinkingEnabled ? (effort ?? .medium).rawValue : "none"
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    private static func streamDelta(from data: Data, protocolKind: AgentChannelProtocol) -> String? {
+        switch protocolKind {
+        case .openAICompatible:
+            return try? JSONDecoder().decode(ChatCompletionStreamChunk.self, from: data)
+                .choices.first?.delta.content
+        case .anthropicMessages:
+            guard let event = try? JSONDecoder().decode(AnthropicStreamChunk.self, from: data),
+                  event.type == "content_block_delta" else { return nil }
+            return event.delta?.text
+        case .geminiGenerateContent:
+            return try? JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data)
+                .candidates.first?.content.parts.compactMap(\.text).joined()
+        }
+    }
+
     private func completionURL(
         for endpoint: AIEndpoint,
         protocolKind: AgentChannelProtocol,
-        model: String
+        model: String,
+        stream: Bool = false
     ) throws -> URL {
         let source = endpoint.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard var url = URL(string: source), AIEndpointSecurity.permits(url) else {
@@ -176,7 +297,7 @@ public struct AIChatClient: Sendable {
             if !parts.contains("v1beta") { url.appendPathComponent("v1beta", isDirectory: true) }
             if url.lastPathComponent != "models" { url.appendPathComponent("models", isDirectory: true) }
             let modelName = model.replacingOccurrences(of: "models/", with: "")
-            url.appendPathComponent("\(modelName):generateContent")
+            url.appendPathComponent("\(modelName):\(stream ? "streamGenerateContent" : "generateContent")")
         }
         return url
     }
@@ -186,13 +307,14 @@ public struct AIChatClient: Sendable {
         model: String,
         systemPrompt: String,
         messages: [AIOutboundMessage],
-        effort: AgentModelEffort?
+        effort: AgentModelEffort?,
+        stream: Bool = false
     ) -> [String: Any] {
         switch protocolKind {
         case .openAICompatible:
             var body: [String: Any] = [
                 "model": model,
-                "stream": false,
+                "stream": stream,
                 "messages": makeMessages(systemPrompt: systemPrompt, messages: messages),
             ]
             if let effort { body["reasoning_effort"] = effort.rawValue }
@@ -200,6 +322,7 @@ public struct AIChatClient: Sendable {
         case .anthropicMessages:
             var body: [String: Any] = [
                 "model": model,
+                "stream": stream,
                 "max_tokens": 4_096,
                 "messages": messages.compactMap { message -> [String: Any]? in
                     guard !message.content.isEmpty else { return nil }
@@ -271,6 +394,24 @@ private struct ChatCompletionResponse: Decodable {
     }
 
     var choices: [Choice]
+}
+
+private struct ChatCompletionStreamChunk: Decodable {
+    struct Choice: Decodable {
+        var delta: Delta
+    }
+
+    struct Delta: Decodable {
+        var content: String?
+    }
+
+    var choices: [Choice]
+}
+
+private struct AnthropicStreamChunk: Decodable {
+    struct Delta: Decodable { var text: String? }
+    var type: String
+    var delta: Delta?
 }
 
 private struct AnthropicMessagesResponse: Decodable {
