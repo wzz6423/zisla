@@ -761,7 +761,7 @@ struct SettingsSearchTests {
     func nestedConfigurationSearchTargetsReachableEntries() {
         #expect(results("自动更新 CLI").contains { $0.section == .ai && $0.anchor == .group("CLI 与 Skills") })
         #expect(results("底部指示样式").contains { $0.section == .workflow && $0.anchor == .group("settings-search-monitor-layout") })
-        #expect(results("添加本地模型").contains { $0.section == .voice && $0.anchor == .group("本地模型") })
+        #expect(results("添加本地模型").contains { $0.section == .ai && $0.anchor == .group("本地模型") })
         #expect(results("邮件账户").contains { $0.section == .mail && $0.anchor == .group("邮件") })
         #expect(results("辅助功能").contains { $0.section == .clipboardAssistant && $0.anchor == .row("鼠标手势快速复制") })
         #expect(results("输入监控").contains { $0.section == .voice && $0.anchor == .row("快捷键") })

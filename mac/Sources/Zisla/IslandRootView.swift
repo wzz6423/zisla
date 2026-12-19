@@ -11,6 +11,7 @@ struct IslandRootView: View {
     @ObservedObject private var backgroundSounds: SystemBackgroundSoundService
     @ObservedObject private var resultSweep: AIResultSweepController
     @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
+    @ObservedObject private var glide: GlidePlugin
     var onPointerEntered: () -> Void
     var onPointerExited: () -> Void
     var onPinChanged: (Bool) -> Void
@@ -54,6 +55,7 @@ struct IslandRootView: View {
         _voiceInput = ObservedObject(wrappedValue: model.voiceInput)
         _backgroundSounds = ObservedObject(wrappedValue: model.backgroundSounds)
         _resultSweep = ObservedObject(wrappedValue: model.aiResultSweep)
+        _glide = ObservedObject(wrappedValue: model.glide)
         self.onPointerEntered = onPointerEntered
         self.onPointerExited = onPointerExited
         self.onPinChanged = onPinChanged
@@ -193,9 +195,14 @@ struct IslandRootView: View {
                                         CameraMirrorView(onClose: model.dismissMirror)
                                             .frame(width: surfaceSize.width, height: surfaceSize.height)
                                     }
-                                } else {
+                                } else if model.isTeleprompterPresented {
                                     DeferredMount {
                                         TeleprompterView(onClose: model.dismissTeleprompter)
+                                            .frame(width: surfaceSize.width, height: surfaceSize.height)
+                                    }
+                                } else {
+                                    DeferredMount {
+                                        GlideIslandView(plugin: glide, session: glide.session, voice: glide.voice)
                                             .frame(width: surfaceSize.width, height: surfaceSize.height)
                                     }
                                 }
@@ -493,7 +500,7 @@ struct IslandRootView: View {
     }
 
     private var isIslandToolPresented: Bool {
-        model.isMirrorPresented || model.isTeleprompterPresented
+        model.isMirrorPresented || model.isTeleprompterPresented || glide.isPresented
     }
 
     private var toolRail: some View {
@@ -539,8 +546,8 @@ struct IslandRootView: View {
     }
 
     private var isIslandCollapsed: Bool {
-        (!model.isIslandVisible && !model.isMirrorPresented && !model.isTeleprompterPresented)
-            || (voiceInput.isCapturingInput && !model.isMirrorPresented && !model.isTeleprompterPresented)
+        (!model.isIslandVisible && !isIslandToolPresented)
+            || (voiceInput.isCapturingInput && !isIslandToolPresented)
     }
 
     private var hidesIslandSurface: Bool {
@@ -550,7 +557,8 @@ struct IslandRootView: View {
             isCapturingInput: voiceInput.isCapturingInput,
             showsTransientNotice: showsTransientNotice,
             isMirrorPresented: model.isMirrorPresented,
-            isTeleprompterPresented: model.isTeleprompterPresented
+            isTeleprompterPresented: model.isTeleprompterPresented,
+            isGlidePresented: glide.isPresented
         )
     }
 
@@ -560,10 +568,11 @@ struct IslandRootView: View {
         isCapturingInput: Bool,
         showsTransientNotice: Bool,
         isMirrorPresented: Bool,
-        isTeleprompterPresented: Bool
+        isTeleprompterPresented: Bool,
+        isGlidePresented: Bool = false
     ) -> Bool {
         !isOnboardingActive && !isIslandVisible && !isCapturingInput
-            && !showsTransientNotice && !isMirrorPresented && !isTeleprompterPresented
+            && !showsTransientNotice && !isMirrorPresented && !isTeleprompterPresented && !isGlidePresented
     }
 
     private var showsTransientNotice: Bool {
@@ -571,8 +580,7 @@ struct IslandRootView: View {
             : AIResultSweepController.presentationMessage(model.transientMessage, sweep: resultSweep.current)
         return message != nil
             && !voiceInput.isCapturingInput
-            && !model.isMirrorPresented
-            && !model.isTeleprompterPresented
+            && !isIslandToolPresented
     }
 
     /// While the island is idle the notice borrows the voice-recording surface — pill plus one row.

@@ -41,7 +41,6 @@ final class GlidePlugin: ObservableObject {
     private let defaults: UserDefaults
 
     private let hotkey = GlobalHotkeyManager()
-    private lazy var panel = GlidePanel()
     private lazy var marker = GlideMarker()
     private var observers = Set<AnyCancellable>()
     private var globalMonitor: Any?
@@ -51,6 +50,10 @@ final class GlidePlugin: ObservableObject {
     private var locked = false
     private var utterance: Task<Void, Never>?
     let voice = VoiceInputController(transcriptOnly: true)
+    var presentationPoint: CGPoint?
+    var hostWindow: () -> NSWindow? = { nil }
+    var onReleaseFocus: () -> Void = {}
+    @Published private(set) var isPresented = false
     @Published private(set) var hotkeyIssue: String?
     @Published private(set) var listening = false
     @Published var draft = ""
@@ -62,7 +65,9 @@ final class GlidePlugin: ObservableObject {
         },
         highlight: { [weak self] action in
             guard let self else { return }
-            marker.show(action, on: panel.screen, avoiding: panel)
+            let screen = hostWindow()?.screen
+                ?? NSScreen.screens.first { ScreenshotCaptureService.displayID(for: $0) == self.display }
+            marker.show(action, on: screen)
         }
     )
 
@@ -148,38 +153,48 @@ final class GlidePlugin: ObservableObject {
         hotkeyIssue = nil
         guard options.enabled else { return }
         let key = options.hotkey
-        guard !key.isModifierOnly, key.carbonModifiers & 0x1900 != 0 else {
-            hotkeyIssue = AppLocalization.text("请录制包含 ⌘、⌃ 或 ⌥ 的组合键")
+        guard !GlobalHotkeyManager.isSystemShortcut(key) else {
+            hotkeyIssue = AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", Self.name)
             return
         }
-        if GlobalHotkeyManager.isSystemShortcut(key) || hotkey.register(hotkey: key, onKeyDown: { [weak self] in
+        switch hotkey.register(hotkey: key, onKeyDown: { [weak self] in
             self?.toggle()
-        }, onKeyUp: {}) != .registered {
+        }, onKeyUp: {}) {
+        case .registered:
+            break
+        case .inputMonitoringPermissionRequired:
+            hotkeyIssue = AppLocalization.text("%@快捷键需要输入监控权限", Self.name)
+        case .registrationFailed:
             hotkeyIssue = AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", Self.name)
         }
     }
 
+    func reveal() {
+        guard options.enabled, !locked else { return }
+        if display == nil {
+            guard let screen = WindowPlacement.screenUnderMouse(),
+                  let id = ScreenshotCaptureService.displayID(for: screen) else { return }
+            display = id
+            presentationPoint = NSEvent.mouseLocation
+            monitorInput()
+        }
+        isPresented = true
+    }
+
     func toggle() {
         guard options.enabled, !locked else { return }
-        if panel.isVisible {
+        if isPresented {
             minimize()
             return
         }
-        if display == nil {
-            guard let screen = WindowPlacement.screenUnderMouse(), let id = ScreenshotCaptureService.displayID(for: screen) else { return }
-            display = id
-            panel.present(self, on: screen, language: language)
-            monitorInput()
-        } else {
-            panel.makeKeyAndOrderFront(nil)
-        }
+        reveal()
     }
 
     func minimize() {
         if session.phase == .idle {
             close()
         } else {
-            panel.orderOut(nil)
+            isPresented = false
         }
     }
 
@@ -190,8 +205,8 @@ final class GlidePlugin: ObservableObject {
         globalMonitor = nil
         localMonitor = nil
         escape = GlideEscape()
-        panel.orderOut(nil)
-        panel.contentView = nil
+        isPresented = false
+        presentationPoint = nil
         display = nil
     }
 
@@ -205,7 +220,7 @@ final class GlidePlugin: ObservableObject {
         guard selected != nil, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let text = draft
         draft = ""
-        panel.releaseFocus()
+        onReleaseFocus()
         session.submit(text)
     }
 
@@ -252,12 +267,13 @@ final class GlidePlugin: ObservableObject {
 
     private func handle(_ event: NSEvent) {
         guard event.cgEvent?.getIntegerValueField(.eventSourceUserData) != GlideInput.tag else { return }
+        let isInsideIsland = event.window != nil && event.window === hostWindow()
         if event.type == .keyDown, event.keyCode == 53 {
             if escape.press(at: event.timestamp, repeating: event.isARepeat) { stop() }
-        } else if event.window !== panel || event.type == .keyDown {
+        } else if !isInsideIsland || event.type == .keyDown {
             session.pause()
         }
-        if session.phase == .paused, !panel.isVisible { panel.orderFront(nil) }
+        if session.phase == .paused, !isPresented { isPresented = true }
     }
 }
 
