@@ -494,7 +494,7 @@ enum OnboardingFeatureCatalog {
             id: "system",
             category: .system,
             symbol: "slider.horizontal.3",
-            accentColor: Color(nsColor: .systemCyan)
+            accentColor: Color.zislaInfo
         ),
         OnboardingFeatureItem(
             id: "companion",
