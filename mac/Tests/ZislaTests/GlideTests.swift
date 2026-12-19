@@ -351,6 +351,7 @@ struct GlideLocalizationTests {
             .filter { $0.pathExtension == "swift" }
         let patterns = [
             try NSRegularExpression(pattern: #"AppLocalization\.text\(\s*"([^"]+)""#),
+            try NSRegularExpression(pattern: #"AppLocalization\.string\(\s*"([^"]+)""#),
             try NSRegularExpression(pattern: #"AppLocalizedText\(\s*"([^"]+)""#),
             try NSRegularExpression(pattern: #"icon\(\s*"[^"]+"\s*,\s*"([^"]+)""#),
         ]
@@ -428,5 +429,58 @@ struct GlideChoiceTests {
         #expect(GlidePlugin.Choice.available(in: state).count == 2)
         #expect(GlidePlugin.Choice.available(in: state, source: .local).map(\.id) == [.local(localID)])
         #expect(GlidePlugin.Choice.available(in: state, source: .channel).map(\.id) == [.channel(channelID)])
+    }
+}
+
+struct GlideInteractionTests {
+    @Test
+    func pauseDetectorIgnoresSmallJitterAndIslandEventsButPausesOnDeliberateInput() {
+        var detector = GlidePauseDetector()
+        detector.reset(at: CGPoint(x: 200, y: 200))
+
+        let smallMove1 = detector.shouldPause(for: .mouseMoved, location: CGPoint(x: 210, y: 212), isInsideIsland: false)
+        let smallMove2 = detector.shouldPause(for: .mouseMoved, location: CGPoint(x: 230, y: 225), isInsideIsland: false)
+        let islandClick = detector.shouldPause(for: .leftMouseDown, location: CGPoint(x: 200, y: 200), isInsideIsland: true)
+        let islandKey = detector.shouldPause(for: .keyDown, location: CGPoint(x: 200, y: 200), isInsideIsland: true)
+        let islandMove = detector.shouldPause(for: .mouseMoved, location: CGPoint(x: 500, y: 500), isInsideIsland: true)
+        #expect(!smallMove1)
+        #expect(!smallMove2)
+        #expect(!islandClick)
+        #expect(!islandKey)
+        #expect(!islandMove)
+
+        let bigMove = detector.shouldPause(for: .mouseMoved, location: CGPoint(x: 260, y: 200), isInsideIsland: false)
+        let outsideClick = detector.shouldPause(for: .leftMouseDown, location: CGPoint(x: 200, y: 200), isInsideIsland: false)
+        let outsideScroll = detector.shouldPause(for: .scrollWheel, location: CGPoint(x: 200, y: 200), isInsideIsland: false)
+        let outsideKey = detector.shouldPause(for: .keyDown, location: CGPoint(x: 200, y: 200), isInsideIsland: false)
+        #expect(bigMove)
+        #expect(outsideClick)
+        #expect(outsideScroll)
+        #expect(outsideKey)
+    }
+
+    @Test
+    func selectionNormalizesAcrossOffsetDisplayAndFormatsPromptContext() {
+        let display = CGRect(x: -1000, y: 0, width: 1000, height: 500)
+        let rect = GlideSelection.normalizedRect(from: CGRect(x: -800, y: 100, width: 300, height: 150), in: display)
+        #expect(abs(rect.minX - 199.8) < 0.5)
+        #expect(abs(rect.minY - 199.8) < 0.5)
+        #expect(abs(rect.maxX - 499.5) < 0.5)
+        #expect(abs(rect.maxY - 499.5) < 0.5)
+
+        let labeled = GlideSelection(display: 1, normalizedRect: CGRect(x: 10, y: 20, width: 100, height: 40), label: "Search")
+        #expect(labeled.promptContext == #"Selected target "Search" at normalized rect (10,20)-(110,60)."#)
+        let region = GlideSelection(display: 1, normalizedRect: CGRect(x: 0, y: 0, width: 200, height: 100), label: "")
+        #expect(region.promptContext == "Selected screen region at normalized rect (0,0)-(200,100).")
+    }
+
+    @Test
+    func compactGlideLayoutHugsContentAndExpandsOnlyWithDetail() {
+        let compact = IslandModuleLayout.glide(collapsedSize: CGSize(width: 240, height: 34), hasDetail: false)
+        let detailed = IslandModuleLayout.glide(collapsedSize: CGSize(width: 240, height: 34), hasDetail: true)
+        #expect(compact.islandSize.width == 460)
+        #expect(compact.islandSize.height == 86)
+        #expect(detailed.islandSize.height == 114)
+        #expect(detailed.islandSize.height > compact.islandSize.height)
     }
 }

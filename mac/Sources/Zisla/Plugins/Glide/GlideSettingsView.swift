@@ -35,8 +35,10 @@ struct GlideSettingsView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 12)
-                    Button(AppLocalization.text("打开"), action: plugin.toggle)
-                        .disabled(plugin.selected == nil)
+                    Toggle(AppLocalization.text("启用"), isOn: $plugin.options.enabled)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .accessibilityLabel(GlidePlugin.name)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)

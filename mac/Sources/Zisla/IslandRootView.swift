@@ -72,7 +72,10 @@ struct IslandRootView: View {
                 contentSize: layout.panelSize,
                 availableSize: proxy.size
             )
-            let usesCompactSurface = voiceInput.isCapturingInput
+            let usesCompactGlide = glide.isPresented
+                && !model.isMirrorPresented && !model.isTeleprompterPresented
+            let usesCompactSurface = usesCompactGlide
+                || voiceInput.isCapturingInput
                 || (showsCompactTransientNotice && customTransientPresentation == nil)
             let reservesPetSlot = !isIslandToolPresented
                 && model.settingsStore.settings.petEnabled
@@ -104,7 +107,9 @@ struct IslandRootView: View {
             )
             let isRecyclingCompactSurface = isIslandCollapsed && !usesCompactSurface
                 && !reduceMotion && (wasCompactSurface || recyclingCompactSurfaceSize != nil)
-            let renderedSurfaceSize: CGSize = if usesCompactSurface {
+            let renderedSurfaceSize: CGSize = if usesCompactGlide {
+                surfaceSize
+            } else if usesCompactSurface {
                 voiceRecordingGeometry.surfaceSize
             } else if isRecyclingCompactSurface {
                 recyclingCompactSurfaceSize ?? lastCompactSurfaceSize ?? voiceRecordingGeometry.surfaceSize
@@ -201,8 +206,9 @@ struct IslandRootView: View {
                                     }
                                 } else {
                                     DeferredMount {
-                                        GlideIslandView(plugin: glide, session: glide.session, voice: glide.voice)
-                                            .frame(width: surfaceSize.width, height: surfaceSize.height)
+                                        GlideIslandView(plugin: glide, session: glide.session, voice: glide.voice,
+                                                        topBarHeight: model.collapsedIslandSize.height)
+                                            .frame(width: surfaceSize.width, height: surfaceSize.height, alignment: .top)
                                     }
                                 }
                             }
@@ -440,7 +446,7 @@ struct IslandRootView: View {
                 compactRecycleTask?.cancel()
                 compactRecycleTask = nil
                 if newCompact {
-                    lastCompactSurfaceSize = voiceRecordingGeometry.surfaceSize
+                    lastCompactSurfaceSize = usesCompactGlide ? surfaceSize : voiceRecordingGeometry.surfaceSize
                     recyclingCompactSurfaceSize = nil
                 } else if oldCompact, isIslandCollapsed, !reduceMotion {
                     recyclingCompactSurfaceSize = lastCompactSurfaceSize ?? voiceRecordingGeometry.surfaceSize
@@ -455,7 +461,7 @@ struct IslandRootView: View {
                 }
             }
             .onChange(of: voiceRecordingGeometry.surfaceSize) { _, newSize in
-                if usesCompactSurface {
+                if usesCompactSurface && !usesCompactGlide {
                     lastCompactSurfaceSize = newSize
                 }
             }
@@ -463,7 +469,7 @@ struct IslandRootView: View {
                 wasExpanded = !isIslandCollapsed
                 wasCompactSurface = usesCompactSurface
                 if usesCompactSurface {
-                    lastCompactSurfaceSize = voiceRecordingGeometry.surfaceSize
+                    lastCompactSurfaceSize = usesCompactGlide ? surfaceSize : voiceRecordingGeometry.surfaceSize
                 }
             }
             .onDisappear {
@@ -486,6 +492,7 @@ struct IslandRootView: View {
         .clipped()
         .ignoresSafeArea(edges: .top)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
+        .animation(reduceMotion ? nil : ZislaMotion.surfaceResize, value: glide.hasDetailRow)
         .onChange(of: isIslandCollapsed) { _, collapsed in
             wasExpanded = !collapsed
             if collapsed { pageEntryOffset = 0 }
@@ -763,6 +770,12 @@ struct IslandRootView: View {
         }
         if model.isTeleprompterPresented {
             return .teleprompter
+        }
+        if glide.isPresented {
+            return IslandModuleLayout.glide(
+                collapsedSize: model.collapsedIslandSize,
+                hasDetail: glide.hasDetailRow
+            )
         }
         if voiceInput.isCapturingInput || (showsCompactTransientNotice && customTransientPresentation == nil) {
             return IslandModuleLayout.compactSurface(

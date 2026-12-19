@@ -32,6 +32,31 @@ struct GlideOptions: Codable, Equatable {
     var instructions = ""
 }
 
+struct GlidePauseDetector: Equatable {
+    static let moveThreshold: CGFloat = 48
+    private(set) var anchor: CGPoint?
+
+    mutating func reset(at point: CGPoint?) {
+        anchor = point
+    }
+
+    mutating func shouldPause(for type: NSEvent.EventType, location: CGPoint, isInsideIsland: Bool) -> Bool {
+        switch type {
+        case .mouseMoved:
+            guard !isInsideIsland else { return false }
+            guard let anchor else {
+                self.anchor = location
+                return false
+            }
+            return hypot(location.x - anchor.x, location.y - anchor.y) >= Self.moveThreshold
+        case .leftMouseDown, .rightMouseDown, .scrollWheel, .keyDown:
+            return !isInsideIsland
+        default:
+            return false
+        }
+    }
+}
+
 @MainActor
 final class GlidePlugin: ObservableObject {
     nonisolated static let id = "dev.wzz.zisla.desktop-assistant"
@@ -42,10 +67,12 @@ final class GlidePlugin: ObservableObject {
 
     private let hotkey = GlobalHotkeyManager()
     private lazy var marker = GlideMarker()
+    private lazy var picker = GlidePicker()
     private var observers = Set<AnyCancellable>()
     private var globalMonitor: Any?
     private var localMonitor: Any?
     private var escape = GlideEscape()
+    private var pauseDetector = GlidePauseDetector()
     private var display: CGDirectDisplayID?
     private var locked = false
     private var utterance: Task<Void, Never>?
@@ -54,6 +81,9 @@ final class GlidePlugin: ObservableObject {
     var hostWindow: () -> NSWindow? = { nil }
     var onReleaseFocus: () -> Void = {}
     @Published private(set) var isPresented = false
+    @Published private(set) var isPicking = false
+    @Published private(set) var selectedTarget: GlideSelection?
+    @Published private(set) var hasDetailRow = false
     @Published private(set) var hotkeyIssue: String?
     @Published private(set) var listening = false
     @Published var draft = ""
@@ -131,6 +161,18 @@ final class GlidePlugin: ObservableObject {
         voice.$errorDescription.compactMap { $0 }.sink { [weak self] _ in
             self?.mute()
         }.store(in: &observers)
+        Publishers.CombineLatest4($listening, voice.$transcript, voice.$errorDescription, session.$phase)
+            .combineLatest(session.$message)
+            .map { state, message in
+                let (listening, transcript, error, phase) = state
+                if listening, !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+                if error != nil { return true }
+                if case .review = phase { return true }
+                return !message.isEmpty && phase != .paused
+            }
+            .removeDuplicates()
+            .sink { [weak self] value in self?.hasDetailRow = value }
+            .store(in: &observers)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)
             .merge(with: NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification))
             .sink { [weak self] _ in self?.close() }
@@ -169,8 +211,9 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
-    func reveal() {
-        guard options.enabled, !locked else { return }
+    func reveal(autoListen: Bool = true) {
+        guard options.enabled, !locked, selected != nil else { return }
+        let wasPresented = isPresented
         if display == nil {
             guard let screen = WindowPlacement.screenUnderMouse(),
                   let id = ScreenshotCaptureService.displayID(for: screen) else { return }
@@ -179,10 +222,18 @@ final class GlidePlugin: ObservableObject {
             monitorInput()
         }
         isPresented = true
+        if !wasPresented, autoListen, !listening, session.phase == .idle {
+            listening = true
+            voice.start()
+        }
     }
 
     func toggle() {
         guard options.enabled, !locked else { return }
+        if isPicking {
+            cancelPicking()
+            return
+        }
         if isPresented {
             minimize()
             return
@@ -190,10 +241,45 @@ final class GlidePlugin: ObservableObject {
         reveal()
     }
 
+    func startPicking() {
+        guard options.enabled, !locked, selected != nil else { return }
+        mute()
+        onReleaseFocus()
+        isPicking = true
+        isPresented = false
+        picker.begin { [weak self] selection in
+            guard let self else { return }
+            isPicking = false
+            if let selection {
+                selectedTarget = selection
+                display = selection.display
+                reveal(autoListen: true)
+            } else {
+                reveal(autoListen: false)
+            }
+        }
+    }
+
+    func cancelPicking() {
+        guard isPicking else { return }
+        picker.cancel(notify: false)
+        isPicking = false
+        reveal(autoListen: false)
+    }
+
+    func clearSelection() {
+        selectedTarget = nil
+    }
+
     func minimize() {
+        if isPicking {
+            picker.cancel(notify: false)
+            isPicking = false
+        }
         if session.phase == .idle {
             close()
         } else {
+            mute()
             isPresented = false
         }
     }
@@ -205,23 +291,37 @@ final class GlidePlugin: ObservableObject {
         globalMonitor = nil
         localMonitor = nil
         escape = GlideEscape()
+        pauseDetector.reset(at: nil)
         isPresented = false
         presentationPoint = nil
         display = nil
     }
 
     func stop() {
+        picker.cancel(notify: false)
+        isPicking = false
+        selectedTarget = nil
         mute()
         draft = ""
+        pauseDetector.reset(at: nil)
         session.stop()
     }
 
     func send() {
-        guard selected != nil, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        let text = draft
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard selected != nil, !trimmed.isEmpty else { return }
+        let instruction = [selectedTarget?.promptContext, trimmed].compactMap { $0 }.joined(separator: "\n")
+        selectedTarget = nil
         draft = ""
+        pauseDetector.reset(at: NSEvent.mouseLocation)
         onReleaseFocus()
-        session.submit(text)
+        session.submit(instruction)
+    }
+
+    func resumeSession() {
+        pauseDetector.reset(at: NSEvent.mouseLocation)
+        onReleaseFocus()
+        session.resume()
     }
 
     func toggleVoice() {
@@ -241,16 +341,18 @@ final class GlidePlugin: ObservableObject {
     }
 
     private func heard(_ text: String) {
-        guard listening, !text.isEmpty else { return }
-        session.pause()
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard listening, !trimmed.isEmpty else { return }
+        if session.phase == .working, trimmed.count >= 2 {
+            session.pause()
+        }
         utterance?.cancel()
         utterance = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
             guard let self, listening else { return }
-            voice.cancel()
-            draft = text
+            mute()
+            draft = trimmed
             send()
-            voice.start()
         }
     }
 
@@ -266,14 +368,21 @@ final class GlidePlugin: ObservableObject {
     }
 
     private func handle(_ event: NSEvent) {
-        guard event.cgEvent?.getIntegerValueField(.eventSourceUserData) != GlideInput.tag else { return }
+        guard !isPicking else { return }
+        let location = NSEvent.mouseLocation
+        if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == GlideInput.tag {
+            pauseDetector.reset(at: location)
+            return
+        }
         let isInsideIsland = event.window != nil && event.window === hostWindow()
+        let wasWorking = session.phase == .working
         if event.type == .keyDown, event.keyCode == 53 {
             if escape.press(at: event.timestamp, repeating: event.isARepeat) { stop() }
-        } else if !isInsideIsland || event.type == .keyDown {
+        } else if pauseDetector.shouldPause(for: event.type, location: location, isInsideIsland: isInsideIsland) {
+            pauseDetector.reset(at: location)
             session.pause()
         }
-        if session.phase == .paused, !isPresented { isPresented = true }
+        if wasWorking, session.phase == .paused, !isPresented { isPresented = true }
     }
 }
 

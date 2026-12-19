@@ -4209,3 +4209,6 @@
 "已达到操作步数上限。" = "Se alcanzó el número máximo de pasos.";
 "安全输入期间已停止操作。" = "Se detuvo durante la entrada segura.";
 "请确认下一步操作" = "Confirmar la siguiente acción";
+"悬停在任意内容上，点击即可选择" = "Pasa el cursor por cualquier elemento y haz clic para seleccionarlo";
+"选择目标" = "Seleccionar objetivo";
+"屏幕区域" = "Región de pantalla";

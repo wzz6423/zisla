@@ -4205,3 +4205,6 @@
 "已达到操作步数上限。" = "Nombre maximal d’étapes atteint.";
 "安全输入期间已停止操作。" = "Arrêté pendant la saisie sécurisée.";
 "请确认下一步操作" = "Confirmer l’action suivante";
+"悬停在任意内容上，点击即可选择" = "Survolez un élément et cliquez pour le sélectionner";
+"选择目标" = "Sélectionner une cible";
+"屏幕区域" = "Zone de l’écran";

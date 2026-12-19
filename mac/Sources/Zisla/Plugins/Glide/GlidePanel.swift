@@ -7,93 +7,213 @@ struct GlideIslandView: View {
     @ObservedObject var plugin: GlidePlugin
     @ObservedObject var session: GlideSession
     @ObservedObject var voice: VoiceInputController
+    var topBarHeight: CGFloat = 34
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var typing: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Image(systemName: "cursorarrow.motionlines")
-                    .foregroundStyle(.cyan)
-                    .font(.system(size: 14, weight: .semibold))
-                Text(verbatim: GlidePlugin.name).font(.headline)
-                if let choice = plugin.selected {
-                    Text(verbatim: choice.title)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    statusGlyph
+                    Text(verbatim: GlidePlugin.name)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(isPaused ? Color.orange : .primary)
                         .lineLimit(1)
                 }
-                Spacer(minLength: 6)
-                if session.phase == .working { ProgressView().controlSize(.small) }
-                if session.phase == .paused || isReview {
-                    Button(AppLocalization.text("继续")) {
-                        plugin.onReleaseFocus()
-                        session.resume()
+                Spacer(minLength: 12)
+                HStack(spacing: 4) {
+                    icon("scope", "选择目标", action: plugin.startPicking)
+                        .foregroundStyle(plugin.selectedTarget == nil ? Color.secondary : Color.white)
+                    if isPaused || isReview {
+                        Button(action: plugin.resumeSession) {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.black)
+                                .frame(width: 20, height: 20)
+                                .background(Color.orange, in: Circle())
+                                .frame(width: 24, height: 24)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(AppLocalization.text("继续"))
+                        .help(AppLocalization.text("继续"))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    if session.phase != .idle || plugin.listening {
+                        icon("stop.fill", "停止", action: plugin.stop)
+                            .foregroundStyle(.red)
+                    } else if !session.message.isEmpty {
+                        icon("eraser", "清除", action: plugin.stop)
+                    }
+                    icon("xmark", "收起", action: plugin.minimize)
                 }
-                if session.phase != .idle || plugin.listening {
-                    icon("stop.fill", "停止", action: plugin.stop).foregroundStyle(.red)
-                } else if !session.message.isEmpty {
-                    icon("eraser", "清除", action: plugin.stop)
-                }
-                icon("xmark", "收起", action: plugin.minimize)
             }
-            if plugin.selected == nil {
-                AppLocalizedText("请选择支持图片输入的 AI 模型。")
-                    .foregroundStyle(.orange)
-            } else {
-                HStack(spacing: 8) {
-                    TextField(AppLocalization.text("输入 AI 提示词"), text: $plugin.draft)
-                        .textFieldStyle(.plain)
-                        .focused($typing)
-                        .onSubmit { plugin.send() }
-                    icon(plugin.listening ? "waveform" : "mic", "语音输入", action: plugin.toggleVoice)
-                        .keyboardShortcut("d", modifiers: .command)
-                        .foregroundStyle(plugin.listening ? Color.cyan : Color.primary)
+            .frame(height: max(28, topBarHeight))
+            .padding(.horizontal, 12)
+
+            HStack(spacing: 6) {
+                if let target = plugin.selectedTarget {
+                    HStack(spacing: 4) {
+                        Image(systemName: "scope")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(verbatim: compactTargetTitle(target.chipTitle))
+                            .font(.system(size: 11, weight: .medium))
+                            .lineLimit(1)
+                        Button(action: plugin.clearSelection) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 8.5, weight: .bold))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(AppLocalization.text("清除"))
+                    }
+                    .foregroundStyle(.white.opacity(0.92))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3.5)
+                    .background(.white.opacity(0.14), in: Capsule())
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+                TextField(AppLocalization.text("输入 AI 提示词"), text: $plugin.draft)
+                    .textFieldStyle(.plain)
+                    .focused($typing)
+                    .onSubmit { plugin.send() }
+                Button(action: plugin.toggleVoice) {
+                    Image(systemName: plugin.listening ? "waveform" : "mic")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .symbolEffect(
+                            .variableColor.iterative,
+                            options: .repeating,
+                            isActive: plugin.listening && !reduceMotion
+                        )
+                        .frame(width: 24, height: 24)
+                        .foregroundStyle(plugin.listening ? .black : .white.opacity(0.9))
+                        .background(plugin.listening ? Color.white : Color.white.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut("d", modifiers: .command)
+                .accessibilityLabel(AppLocalization.text("语音输入"))
+                .help(AppLocalization.text("语音输入"))
+                if !trimmedDraft.isEmpty {
                     icon("arrow.up.circle.fill", "发送", action: plugin.send)
-                        .disabled(plugin.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .foregroundStyle(.white)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    if plugin.listening, !voice.transcript.isEmpty {
-                        Text(verbatim: voice.transcript).foregroundStyle(.cyan).lineLimit(2)
-                    }
-                    if let failure = voice.errorDescription {
-                        Text(verbatim: failure).foregroundStyle(.orange)
-                    }
-                    if case .review(let step) = session.phase {
-                        Label(AppLocalization.text("请确认下一步操作"), systemImage: "hand.raised.fill")
-                            .foregroundStyle(.orange)
-                        if case .type(let text) = step.action {
-                            Text(verbatim: text).textSelection(.enabled)
-                        }
-                        if case .key(let key) = step.action {
-                            Text(verbatim: key.rawValue).monospaced()
-                        }
-                    }
-                    if !session.message.isEmpty {
-                        Text(verbatim: session.message)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            .padding(.leading, plugin.selectedTarget == nil ? 10 : 5)
+            .padding(.trailing, 7)
+            .padding(.vertical, 6)
+            .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay {
+                if isPaused {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(.orange.opacity(0.65), lineWidth: 1)
+                } else if session.phase == .working {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(.white.opacity(0.28), lineWidth: 1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 12)
+
+            if showsDetail {
+                detailRow
+                    .padding(.horizontal, 14)
+                    .frame(height: 22, alignment: .leading)
             }
         }
-        .font(.system(size: 13))
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 12)
+        .font(.system(size: 12.5))
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
         .onAppear { typing = true }
         .onChange(of: session.phase) { _, phase in
-            if case .review = phase { plugin.reveal() }
+            if case .review = phase { plugin.reveal(autoListen: false) }
         }
+    }
+
+    @ViewBuilder
+    private var statusGlyph: some View {
+        switch session.phase {
+        case .working:
+            ThinkingOrbView(state: .working, size: 16, theme: .dark)
+        case .paused:
+            Image(systemName: "pause.circle.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.orange)
+                .accessibilityLabel(AppLocalization.text("已暂停"))
+        case .review:
+            Image(systemName: "hand.raised.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.orange)
+                .accessibilityLabel(AppLocalization.text("请确认下一步操作"))
+        case .idle:
+            if plugin.listening {
+                Image(systemName: "waveform")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
+                    .accessibilityLabel(AppLocalization.text("语音输入"))
+            } else {
+                Image(systemName: "cursorarrow.motionlines")
+                    .foregroundStyle(.white.opacity(0.9))
+                    .font(.system(size: 13, weight: .semibold))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var detailRow: some View {
+        HStack(spacing: 6) {
+            if plugin.listening, !trimmedTranscript.isEmpty {
+                Text(verbatim: trimmedTranscript)
+                    .foregroundStyle(.white.opacity(0.82))
+                    .lineLimit(1)
+                    .truncationMode(.head)
+            } else if let failure = voice.errorDescription {
+                Text(verbatim: failure)
+                    .foregroundStyle(.orange)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            } else if case .review(let step) = session.phase {
+                Image(systemName: "hand.raised.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.orange)
+                if case .type(let text) = step.action {
+                    Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+                } else if case .key(let key) = step.action {
+                    Text(verbatim: key.rawValue).monospaced().lineLimit(1)
+                } else {
+                    Text(AppLocalization.text("请确认下一步操作")).foregroundStyle(.orange).lineLimit(1)
+                }
+            } else if !session.message.isEmpty, !isPaused {
+                Text(verbatim: session.message)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .textSelection(.enabled)
+            }
+        }
+        .font(.system(size: 11))
+    }
+
+    private func compactTargetTitle(_ title: String) -> String {
+        title.count > 16 ? String(title.prefix(15)) + "…" : title
+    }
+
+    private var trimmedDraft: String {
+        plugin.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var trimmedTranscript: String {
+        voice.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var showsDetail: Bool {
+        if plugin.listening, !trimmedTranscript.isEmpty { return true }
+        if voice.errorDescription != nil { return true }
+        if isReview { return true }
+        return !session.message.isEmpty && !isPaused
+    }
+
+    private var isPaused: Bool {
+        session.phase == .paused
     }
 
     private var isReview: Bool {
@@ -104,9 +224,9 @@ struct GlideIslandView: View {
     private func icon(_ symbol: String, _ key: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 24, height: 24)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(AppLocalization.text(key))
@@ -146,9 +266,9 @@ final class GlideMarker: NSPanel {
             radius = 15
         }
         let shape = RoundedRectangle(cornerRadius: radius)
-        contentView = NSHostingView(rootView: shape.fill(.cyan.opacity(0.12))
-            .overlay(shape.strokeBorder(.black.opacity(0.8), lineWidth: 5))
-            .overlay(shape.inset(by: 1).strokeBorder(.cyan, lineWidth: 3)))
+        contentView = NSHostingView(rootView: shape.fill(.white.opacity(0.10))
+            .overlay(shape.strokeBorder(.black.opacity(0.75), lineWidth: 5))
+            .overlay(shape.inset(by: 1).strokeBorder(.white.opacity(0.95), lineWidth: 2.5)))
         setFrame(rect, display: true)
         orderFrontRegardless()
     }
