@@ -177,6 +177,8 @@ struct GlideIslandView: View {
                     .foregroundStyle(.orange)
                 if case .type(let text) = step.action {
                     Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+                } else if case .fill(_, let text) = step.action {
+                    Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
                 } else if case .key(let key) = step.action {
                     Text(verbatim: key.rawValue).monospaced().lineLimit(1)
                 } else {
