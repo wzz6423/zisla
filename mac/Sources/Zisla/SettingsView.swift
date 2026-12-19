@@ -360,7 +360,7 @@ struct SettingsView: View {
         case .plugins:
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, onOpenSettings: { selectSettingsSection($0) }))
         case .glide:
-            AnyView(GlideSettingsView(model: model, plugin: glide, store: model.aiAgent.store))
+            AnyView(GlideSettingsView(plugin: glide, store: model.aiAgent.store))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent

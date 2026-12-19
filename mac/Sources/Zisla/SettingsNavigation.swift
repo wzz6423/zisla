@@ -81,9 +81,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         }
     }
 
-    /// AI, voice, and Glide settings need room for their dense model rows.
+    /// AI and voice settings need room for their dense content.
     var prefersWideLayout: Bool {
-        self == .ai || self == .voice || self == .glide
+        self == .ai || self == .voice
     }
 
     var title: String {

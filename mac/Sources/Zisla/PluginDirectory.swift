@@ -120,6 +120,14 @@ enum PluginDirectoryFilter: CaseIterable {
         case .thirdParty: "第三方插件"
         }
     }
+
+    var symbol: String {
+        switch self {
+        case .all: "square.grid.2x2"
+        case .official: "checkmark.seal"
+        case .thirdParty: "puzzlepiece.extension"
+        }
+    }
 }
 
 struct PluginDirectoryResults {
