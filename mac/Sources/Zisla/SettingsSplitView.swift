@@ -5,18 +5,26 @@ import ZislaCore
 struct SettingsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresentable {
     @ObservedObject var input: SettingsInput
     let settings: FeatureSettings
+    var enabledPluginSections: Set<SettingsSection> = []
     let onNavigate: (Bool) -> Void
     @ViewBuilder var sidebar: () -> Sidebar
     @ViewBuilder var detail: () -> Detail
 
     func makeNSViewController(context: Context) -> SettingsSplitViewController {
-        SettingsSplitViewController(input: input, settings: settings, locale: context.environment.locale, onNavigate: onNavigate)
+        SettingsSplitViewController(
+            input: input,
+            settings: settings,
+            enabledPlugins: enabledPluginSections,
+            locale: context.environment.locale,
+            onNavigate: onNavigate
+        )
     }
 
     func updateNSViewController(_ controller: SettingsSplitViewController, context: Context) {
         let env = context.environment
         let sidebarKey = SettingsSplitViewController.SidebarRenderKey(
             settings: settings,
+            enabledPlugins: enabledPluginSections,
             locale: env.locale,
             layoutDirection: env.layoutDirection,
             colorScheme: env.colorScheme,
@@ -32,7 +40,10 @@ struct SettingsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
             sidebarKey: sidebarKey,
             sidebar: { AnyView(sidebar().environment(\.self, env)) },
             detail: AnyView(detail().environment(\.self, env)),
-            settings: settings, locale: context.environment.locale, onNavigate: onNavigate
+            settings: settings,
+            enabledPlugins: enabledPluginSections,
+            locale: context.environment.locale,
+            onNavigate: onNavigate
         )
     }
 
@@ -54,6 +65,7 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
     private let settingsToolbar = NSToolbar(identifier: "SettingsToolbar")
     private weak var toolbarWindow: NSWindow?
     private var settings: FeatureSettings
+    private var enabledPlugins: Set<SettingsSection>
     private var locale: Locale
     private var onNavigate: (Bool) -> Void
     private var lastSidebarKey: SidebarRenderKey?
@@ -63,6 +75,7 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
 
     struct SidebarRenderKey: Equatable {
         let settings: FeatureSettings
+        let enabledPlugins: Set<SettingsSection>
         let locale: Locale
         let layoutDirection: LayoutDirection
         let colorScheme: ColorScheme
@@ -82,9 +95,16 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         let canGoForward: Bool
     }
 
-    init(input: SettingsInput, settings: FeatureSettings, locale: Locale, onNavigate: @escaping (Bool) -> Void) {
+    init(
+        input: SettingsInput,
+        settings: FeatureSettings,
+        enabledPlugins: Set<SettingsSection> = [],
+        locale: Locale,
+        onNavigate: @escaping (Bool) -> Void
+    ) {
         self.input = input
         self.settings = settings
+        self.enabledPlugins = enabledPlugins
         self.locale = locale
         self.onNavigate = onNavigate
         super.init(nibName: nil, bundle: nil)
@@ -119,10 +139,12 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         sidebar: () -> AnyView,
         detail: AnyView,
         settings: FeatureSettings,
+        enabledPlugins: Set<SettingsSection> = [],
         locale: Locale,
         onNavigate: @escaping (Bool) -> Void
     ) {
         self.settings = settings
+        self.enabledPlugins = enabledPlugins
         self.locale = locale
         self.onNavigate = onNavigate
         if lastSidebarKey != sidebarKey {
@@ -226,8 +248,8 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
     }
 
     private func updateToolbar() {
-        let canGoBack = input.canNavigate(backward: true, settings: settings)
-        let canGoForward = input.canNavigate(backward: false, settings: settings)
+        let canGoBack = input.canNavigate(backward: true, settings: settings, enabledPlugins: enabledPlugins)
+        let canGoForward = input.canNavigate(backward: false, settings: settings, enabledPlugins: enabledPlugins)
         let isSidebarVisible = !splitViewItems[0].isCollapsed
         let key = ToolbarRenderKey(
             locale: locale,

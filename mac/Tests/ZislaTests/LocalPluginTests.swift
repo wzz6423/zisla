@@ -9,6 +9,28 @@ import ZislaKit
 @MainActor
 struct LocalPluginTests {
     @Test
+    func localManifestsCannotReplaceTheOfficialAssistant() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let package = try fixture.package(folder: "Impostor", id: GlidePlugin.id)
+        let library = PluginLibrary(directory: fixture.registryDirectory)
+        await #expect(throws: LocalPluginError.duplicate) { try await library.install(from: package) }
+        #expect(library.installed.isEmpty)
+        let results = SettingsSearchIndex.results(for: GlidePlugin.name, settings: .default,
+                                                  locale: AppLanguage.english.locale, displayCount: 1)
+        #expect(results.first?.section == .plugins)
+        #expect(results.first?.anchor == .row(GlidePlugin.name))
+        let byID = SettingsSearchIndex.results(for: "plugin:\(GlidePlugin.id)", settings: .default,
+                                               locale: AppLanguage.english.locale, displayCount: 1)
+        #expect(byID.first?.section == .plugins)
+        #expect(byID.first?.anchor == .row(GlidePlugin.name))
+        let enabled = SettingsSearchIndex.results(for: GlidePlugin.name, settings: .default,
+                                                  locale: AppLanguage.english.locale, displayCount: 1,
+                                                  enabledPlugins: [.glide])
+        #expect(enabled.first?.section == .glide)
+    }
+
+    @Test
     func folderInstallationKeepsASeparateLocalCopyAndRemovalPersists() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -155,7 +177,7 @@ struct LocalPluginTests {
     func pluginSettingsSearchTargetsItsFeaturePageSection() {
         let items = SettingsSearchIndex.results(for: "插件", settings: .default,
                                                 locale: AppLanguage.simplifiedChinese.locale, displayCount: 1)
-        #expect(items.first?.section == .features)
+        #expect(items.first?.section == .plugins)
         #expect(items.first?.anchor == .group("插件"))
         let builtins = SettingsSearchIndex.results(for: "builtin:mail", settings: .default,
                                                    locale: AppLanguage.english.locale, displayCount: 1)
@@ -185,13 +207,13 @@ struct LocalPluginTests {
         let query = AppLocalization.string("插件", language: language)
         let items = SettingsSearchIndex.results(for: query, settings: FeatureSettings.default,
                                                 locale: language.locale, displayCount: 1)
-        #expect(items.first?.section == .features)
+        #expect(items.first?.section == .plugins)
         #expect(items.first?.anchor == .group("插件"))
         for category in ["官方插件", "第三方插件"] {
             let categoryQuery = AppLocalization.string(category, language: language)
             let categoryItems = SettingsSearchIndex.results(for: categoryQuery, settings: FeatureSettings.default,
                                                             locale: language.locale, displayCount: 1)
-            #expect(categoryItems.first?.section == .features)
+            #expect(categoryItems.first?.section == .plugins)
             #expect(categoryItems.first?.anchor == .group("插件"))
         }
     }

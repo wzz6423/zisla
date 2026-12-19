@@ -4193,3 +4193,24 @@
 "正在查找敏感内容" = "Finding sensitive content";
 "未找到匹配内容" = "No matching content found";
 "智能打码失败：%@" = "Smart redaction failed: %@";
+
+/* Glide official plugin */
+"停止" = "Stop";
+"慢速" = "Deliberate";
+"均衡" = "Balanced";
+"快速" = "Fast";
+"操作速度" = "Action speed";
+"自定义指令" = "Custom instructions";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Press ⌘D to toggle voice. Press Esc once to close Glide and stop the task.";
+"未能开始播放。请在播放器中选择一首歌后重试。" = "Playback did not start. Select a song in the player and try again.";
+"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Hold the shortcut for 1 second to speak or 2 seconds to type or speak.";
+"用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Control your Mac with voice or text. During a task, this plugin sends the current display image and your instructions to the selected model and operates the mouse and keyboard.";
+"请选择支持图片输入的 AI 模型。" = "Select an AI model that supports image input.";
+"请允许辅助功能以控制电脑。" = "Allow Accessibility access to control your computer.";
+"操作目标已变化，请重试。" = "The target changed. Try again.";
+"已达到操作步数上限。" = "Maximum number of steps reached.";
+"安全输入期间已停止操作。" = "Stopped during Secure Input.";
+"请确认下一步操作" = "Confirm next action";
+"悬停在任意内容上，点击即可选择" = "Hover over any item and click to select";
+"选择目标" = "Select target";
+"屏幕区域" = "Screen region";

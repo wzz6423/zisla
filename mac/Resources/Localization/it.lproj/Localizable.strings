@@ -4193,3 +4193,24 @@
 "正在查找敏感内容" = "Ricerca di contenuti sensibili";
 "未找到匹配内容" = "Nessun contenuto corrispondente";
 "智能打码失败：%@" = "Oscuramento intelligente non riuscito: %@";
+
+/* Glide official plugin */
+"停止" = "Interrompi";
+"慢速" = "Lento";
+"均衡" = "Bilanciato";
+"快速" = "Veloce";
+"操作速度" = "Velocità di azione";
+"自定义指令" = "Istruzioni personalizzate";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Premi ⌘D per attivare o disattivare la voce. Premi Esc una volta per chiudere Glide e interrompere l’attività.";
+"未能开始播放。请在播放器中选择一首歌后重试。" = "La riproduzione non è iniziata. Scegli un brano nel lettore e riprova.";
+"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Tieni premuta la scorciatoia per 1 secondo per parlare o per 2 secondi per scrivere o parlare.";
+"用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Controlla il Mac con la voce o con il testo. Durante un’attività, questo plugin invia l’immagine dello schermo attuale e le istruzioni al modello selezionato e controlla mouse e tastiera.";
+"请选择支持图片输入的 AI 模型。" = "Seleziona un modello IA che supporti l’input di immagini.";
+"请允许辅助功能以控制电脑。" = "Consenti l’accesso ad Accessibilità per controllare il computer.";
+"操作目标已变化，请重试。" = "L’obiettivo è cambiato. Riprova.";
+"已达到操作步数上限。" = "Raggiunto il numero massimo di passaggi.";
+"安全输入期间已停止操作。" = "Interrotto durante l’input sicuro.";
+"请确认下一步操作" = "Conferma la prossima azione";
+"悬停在任意内容上，点击即可选择" = "Passa il puntatore su un elemento e fai clic per selezionarlo";
+"选择目标" = "Seleziona obiettivo";
+"屏幕区域" = "Area dello schermo";

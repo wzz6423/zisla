@@ -1,0 +1,671 @@
+import AppKit
+import Carbon.HIToolbox
+import Combine
+import OSLog
+import SwiftUI
+import ZislaCore
+import ZislaKit
+
+struct GlideOptions: Codable, Equatable {
+    enum Speed: String, Codable, CaseIterable {
+        case deliberate, balanced, fast
+
+        var title: String {
+            switch self {
+            case .deliberate: "慢速"
+            case .balanced: "均衡"
+            case .fast: "快速"
+            }
+        }
+
+        var delay: Duration {
+            switch self {
+            case .deliberate: .milliseconds(300)
+            case .balanced: .milliseconds(50)
+            case .fast: .zero
+            }
+        }
+    }
+
+    var enabled = false
+    var hotkey = VoiceInputHotkeyPreset(
+        keyCode: VoiceInputModifier.leftControl.keyCode,
+        carbonModifiers: VoiceInputModifier.leftControl.carbonModifier,
+        keyDisplayName: VoiceInputModifier.leftControl.displayName,
+        modifierSides: [.leftControl]
+    )
+    var model: AIModelConfigurationReference?
+    var speed = Speed.balanced
+    var instructions = ""
+}
+
+enum GlidePresentationMode: Equatable {
+    case voiceOnly, composer
+
+    @MainActor
+    static func followHold(
+        from start: ContinuousClock.Instant,
+        wait: (ContinuousClock.Instant) async throws -> Void = { try await Task.sleep(until: $0, clock: .continuous) },
+        show: (Self) -> Void
+    ) async {
+        for (seconds, mode) in [(1, Self.voiceOnly), (2, .composer)] {
+            do {
+                try await wait(start + .seconds(seconds))
+                // Key-up can win the main actor after the timer fires but before this task resumes.
+                try Task.checkCancellation()
+            } catch {
+                return
+            }
+            show(mode)
+        }
+    }
+}
+
+struct GlidePauseDetector: Equatable {
+    mutating func reset(at point: CGPoint?) {}
+
+    func shouldPause(
+        for type: NSEvent.EventType,
+        isInsideIsland: Bool,
+        isMomentumScroll: Bool = false
+    ) -> Bool {
+        guard !isInsideIsland else { return false }
+        switch type {
+        case .leftMouseDown, .rightMouseDown, .keyDown:
+            return true
+        case .scrollWheel:
+            return !isMomentumScroll
+        default:
+            return false
+        }
+    }
+}
+
+@MainActor
+final class GlidePlugin: ObservableObject {
+    private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
+    nonisolated static let id = "dev.wzz.zisla.desktop-assistant"
+    nonisolated static let name = "Glide"
+    let store: AIAgentStore
+    private let language: AppLanguageStore
+    private let media: NowPlayingService
+    private let defaults: UserDefaults
+
+    private let hotkey = GlobalHotkeyManager(observeModifierHold: true)
+    private var shortcutHold: Task<Void, Never>?
+    private lazy var marker = GlideMarker()
+    private lazy var picker = GlidePicker()
+    private let accessibility = GlideAccessibility()
+    private var warmScreen: GlideScreen?
+    private var warmTask: Task<Void, Never>?
+    private var idleTeardownTask: Task<Void, Never>?
+    private var observers = Set<AnyCancellable>()
+    private var globalMonitor: Any?
+    private var localMonitor: Any?
+    private var pauseDetector = GlidePauseDetector()
+    private var lastPhase = GlideSession.Phase.idle
+    private var display: CGDirectDisplayID?
+    private var locked = false
+    private var utterance: Task<Void, Never>?
+    let voice = VoiceInputController(transcriptOnly: true)
+    var presentationPoint: CGPoint?
+    var hostWindow: () -> NSWindow? = { nil }
+    var onWillDismiss: () -> Void = {}
+    @Published private(set) var presentationMode = GlidePresentationMode.composer
+    @Published private(set) var isPresented = false
+    @Published private(set) var isPicking = false
+    @Published private(set) var selectedTarget: GlideSelection?
+    @Published private(set) var hasDetailRow = false
+    @Published private(set) var hotkeyIssue: String?
+    @Published private(set) var listening = false
+    @Published var draft = ""
+
+    lazy var session = GlideSession(
+        runtime: { [weak self] in
+            guard let self, options.enabled, !locked, let display, let choice = selected else { throw GlideError.model }
+            idleTeardownTask?.cancel()
+            idleTeardownTask = nil
+            let screen = self.screen(for: display)
+            return try GlideRuntime.live(
+                screen: screen,
+                accessibility: accessibility,
+                choice: choice,
+                store: store,
+                instructions: options.instructions
+            )
+        },
+        launch: { [weak self] command in
+            guard let self, options.enabled, !locked else { throw CancellationError() }
+            return try await command.perform(using: media)
+        },
+        highlight: { [weak self] action in
+            guard let self else { return }
+            let screen = hostWindow()?.screen
+                ?? NSScreen.screens.first { ScreenshotCaptureService.displayID(for: $0) == self.display }
+            let resolved: GlideStep.Action?
+            switch action {
+            case .press(let id), .fill(let id, _):
+                resolved = accessibility.latest?.element(id: id).map { .point($0.info.center) }
+            default:
+                resolved = action
+            }
+            marker.show(resolved, on: screen)
+        }
+    )
+
+    @Published var options: GlideOptions {
+        didSet {
+            defaults.set(try? JSONEncoder().encode(options), forKey: Self.id)
+            if options.enabled != oldValue.enabled || options.hotkey != oldValue.hotkey { registerShortcut() }
+            if !options.enabled || options.model != oldValue.model { close() }
+            session.speed = options.speed
+        }
+    }
+
+    init(store: AIAgentStore, language: AppLanguageStore, media: NowPlayingService, defaults: UserDefaults = .standard) {
+        self.media = media
+        self.store = store
+        self.language = language
+        self.defaults = defaults
+        options = defaults.data(forKey: Self.id).flatMap { try? JSONDecoder().decode(GlideOptions.self, from: $0) } ?? GlideOptions()
+    }
+
+    struct Choice: Identifiable, Equatable {
+        let id: AIModelConfigurationReference
+        let model: String
+        let baseURL: String
+
+        var title: String {
+            let host = URL(string: baseURL)?.host ?? ""
+            return model + " · " + host
+        }
+
+        static func available(in state: AIAgentState, source: AIModelConfigurationSource? = nil) -> [Choice] {
+            let local = source == .channel ? [] : state.localModels.compactMap { config -> Choice? in
+                guard config.isEnabled, config.endpoint.isEnabled, !config.modelName.isEmpty else { return nil }
+                return Choice(id: .local(config.id), model: config.modelName, baseURL: config.endpoint.baseURL)
+            }
+            let channels = source == .local ? [] : state.channels.compactMap { channel -> Choice? in
+                guard channel.isEnabled, !channel.defaultModel.isEmpty,
+                      let group = channel.endpointGroups.first, group.isEnabled,
+                      let url = group.baseURLs.first, let accountID = group.accountIDs.first,
+                      let account = state.accounts.first(where: { $0.id == accountID }),
+                      account.credentialKind == .apiKey, account.isEligible() else { return nil }
+                return Choice(id: .channel(channel.id), model: channel.defaultModel, baseURL: url)
+            }
+            return local + channels
+        }
+    }
+
+    var selected: Choice? {
+        Choice.available(in: store.state).first { $0.id == options.model }
+    }
+
+    func start(monitor: AIStateMonitor) {
+        session.speed = options.speed
+        registerShortcut()
+        store.$state.map { Choice.available(in: $0) }.removeDuplicates().sink { [weak self] choices in
+            guard let self, let selected, !choices.contains(selected) else { return }
+            close()
+        }.store(in: &observers)
+        voice.$transcript.removeDuplicates().sink { [weak self] text in
+            self?.heard(text)
+        }.store(in: &observers)
+        voice.$errorDescription.compactMap { $0 }.sink { [weak self] _ in
+            self?.mute()
+        }.store(in: &observers)
+        Publishers.CombineLatest4($listening, voice.$transcript, voice.$errorDescription, session.$phase)
+            .combineLatest(session.$message)
+            .map { state, message in
+                let (listening, transcript, error, phase) = state
+                if listening, !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+                if error != nil { return true }
+                if case .review = phase { return true }
+                return !message.isEmpty && phase != .paused
+            }
+            .removeDuplicates()
+            .sink { [weak self] value in self?.hasDetailRow = value }
+            .store(in: &observers)
+        session.$phase.removeDuplicates().sink { [weak self] phase in
+            guard let self else { return }
+            let previous = lastPhase
+            lastPhase = phase
+            monitor.inAppTask = Self.progressTask(for: phase, startedAt: monitor.inAppTask?.startedAt)
+            if case .review = phase {
+                reveal(autoListen: false)
+            } else if previous == .working, phase == .idle, !session.message.isEmpty {
+                reveal(autoListen: false)
+            }
+            if phase == .idle {
+                scheduleIdleTeardown()
+            } else {
+                idleTeardownTask?.cancel()
+                idleTeardownTask = nil
+            }
+        }.store(in: &observers)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)
+            .merge(with: NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification))
+            .sink { [weak self] _ in self?.close() }
+            .store(in: &observers)
+    }
+
+    private static func progressTask(for phase: GlideSession.Phase, startedAt: Date?) -> AIProgressTask? {
+        let detail: String
+        switch phase {
+        case .idle: return nil
+        case .working: detail = AppLocalization.text("正在工作")
+        case .paused: detail = AppLocalization.text("已暂停")
+        case .review: detail = AppLocalization.text("正在等待操作")
+        }
+        let now = Date()
+        return AIProgressTask(
+            id: id, provider: .harness, title: name, detail: detail, progress: nil,
+            status: phase == .working ? .running : .blocked, updatedAt: now, startedAt: startedAt ?? now
+        )
+    }
+
+    func shutdown() {
+        close()
+        hotkey.unregister()
+        observers.removeAll()
+    }
+
+    func setScreenLocked(_ value: Bool) {
+        locked = value
+        if value { close() }
+    }
+
+    private func registerShortcut() {
+        shortcutHold?.cancel()
+        hotkey.unregister()
+        hotkeyIssue = nil
+        guard options.enabled else { return }
+        let key = options.hotkey
+        guard !GlobalHotkeyManager.isSystemShortcut(key) else {
+            hotkeyIssue = AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", Self.name)
+            return
+        }
+        switch hotkey.register(hotkey: key, onKeyDown: { [weak self] in
+            self?.beginShortcutHold()
+        }, onKeyUp: { [weak self] in
+            self?.shortcutHold?.cancel()
+        }) {
+        case .registered:
+            break
+        case .inputMonitoringPermissionRequired:
+            hotkeyIssue = AppLocalization.text("%@快捷键需要输入监控权限", Self.name)
+        case .registrationFailed:
+            hotkeyIssue = AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", Self.name)
+        }
+    }
+
+    private func beginShortcutHold() {
+        guard options.enabled, !locked else { return }
+        shortcutHold?.cancel()
+        let start = ContinuousClock.now
+        shortcutHold = Task { [weak self] in
+            await GlidePresentationMode.followHold(from: start) { mode in
+                guard let self else { return }
+                if mode == .composer {
+                    self.presentationMode = .composer
+                } else if self.isPicking {
+                    self.shortcutHold?.cancel()
+                    self.cancelPicking()
+                } else if self.isPresented {
+                    self.minimize()
+                } else {
+                    self.reveal(mode: self.session.phase == .idle ? .voiceOnly : .composer)
+                }
+            }
+        }
+    }
+
+    private func reveal(mode: GlidePresentationMode = .composer, autoListen: Bool = true) {
+        guard options.enabled, !locked, selected != nil else { return }
+        let wasPresented = isPresented
+        if display == nil {
+            guard let screen = WindowPlacement.screenUnderMouse(),
+                  let id = ScreenshotCaptureService.displayID(for: screen) else { return }
+            display = id
+            presentationPoint = NSEvent.mouseLocation
+            monitorInput()
+        }
+        presentationMode = mode
+        if !wasPresented { isPresented = true }
+        if let display { warmCapture(for: display) }
+        if !wasPresented, autoListen, !listening, session.phase == .idle {
+            listening = true
+            voice.start()
+        }
+    }
+
+    private func dismiss() {
+        shortcutHold?.cancel()
+        guard isPresented else { return }
+        onWillDismiss()
+        isPresented = false
+    }
+
+    func startPicking() {
+        guard options.enabled, !locked, selected != nil else { return }
+        dismiss()
+        mute()
+        isPicking = true
+        picker.begin { [weak self] selection in
+            guard let self else { return }
+            isPicking = false
+            if let selection {
+                selectedTarget = selection
+                display = selection.display
+                reveal(autoListen: true)
+            } else {
+                reveal(autoListen: false)
+            }
+        }
+    }
+
+    func cancelPicking() {
+        guard isPicking else { return }
+        picker.cancel(notify: false)
+        isPicking = false
+        reveal(autoListen: false)
+    }
+
+    func clearSelection() {
+        selectedTarget = nil
+    }
+
+    func minimize() {
+        if isPicking {
+            picker.cancel(notify: false)
+            isPicking = false
+        }
+        if session.phase == .idle {
+            close()
+        } else {
+            dismiss()
+            mute()
+        }
+    }
+
+    func close() {
+        dismiss()
+        stop()
+        teardownScreen()
+        if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
+        if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        globalMonitor = nil
+        localMonitor = nil
+        pauseDetector.reset(at: nil)
+        presentationPoint = nil
+        display = nil
+    }
+
+    func stop() {
+        picker.cancel(notify: false)
+        isPicking = false
+        selectedTarget = nil
+        accessibility.clear()
+        mute()
+        draft = ""
+        pauseDetector.reset(at: nil)
+        session.stop()
+    }
+
+    func send() {
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard selected != nil, !trimmed.isEmpty else { return }
+        let wasListening = listening
+        let hasTarget = selectedTarget != nil
+        dismiss()
+        mute()
+        draft = ""
+        pauseDetector.reset(at: NSEvent.mouseLocation)
+        if let fast = GlideFastCommand.match(trimmed, hasSelectedTarget: hasTarget),
+           let display,
+           AccessibilityPermission.isTrusted,
+           CGPreflightPostEventAccess(),
+           !IsSecureEventInputEnabled() {
+            Self.logger.info("fastCommand len=\(trimmed.count, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
+            let bounds = CGDisplayBounds(display)
+            Task { @MainActor in
+                try? await GlideInput.perform(fast.action, in: bounds)
+            }
+            return
+        }
+        let instruction = [selectedTarget?.promptContext, trimmed].compactMap { $0 }.joined(separator: "\n")
+        selectedTarget = nil
+        Self.logger.info("submit len=\(trimmed.count, privacy: .public) hasTarget=\(hasTarget, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
+        session.submit(instruction)
+    }
+
+    private func screen(for display: CGDirectDisplayID) -> GlideScreen {
+        if let warmScreen, warmScreen.display == display {
+            return warmScreen
+        }
+        teardownScreen()
+        let created = GlideScreen(display: display)
+        warmScreen = created
+        return created
+    }
+
+    private func warmCapture(for display: CGDirectDisplayID) {
+        guard CGPreflightScreenCaptureAccess(), AccessibilityPermission.isTrusted else { return }
+        idleTeardownTask?.cancel()
+        idleTeardownTask = nil
+        let targetScreen = screen(for: display)
+        guard !targetScreen.isWarm else { return }
+        warmTask?.cancel()
+        warmTask = Task { @MainActor [weak self, weak targetScreen] in
+            guard let targetScreen else { return }
+            try? await targetScreen.warm()
+            if self?.session.phase == .idle {
+                self?.scheduleIdleTeardown()
+            }
+        }
+    }
+
+    private func scheduleIdleTeardown() {
+        idleTeardownTask?.cancel()
+        guard warmScreen != nil else { return }
+        idleTeardownTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            guard let self, session.phase == .idle else { return }
+            teardownScreen()
+        }
+    }
+
+    private func teardownScreen() {
+        warmTask?.cancel()
+        warmTask = nil
+        idleTeardownTask?.cancel()
+        idleTeardownTask = nil
+        warmScreen?.stop()
+        warmScreen = nil
+        accessibility.clear()
+    }
+
+    func resumeSession() {
+        let wasListening = listening
+        dismiss()
+        mute()
+        pauseDetector.reset(at: NSEvent.mouseLocation)
+        Self.logger.info("resume mutedVoice=\(wasListening, privacy: .public)")
+        session.resume()
+    }
+
+    func toggleVoice() {
+        if listening {
+            mute()
+        } else if selected != nil {
+            listening = true
+            voice.start()
+        }
+    }
+
+    private func mute() {
+        utterance?.cancel()
+        utterance = nil
+        listening = false
+        voice.cancel()
+    }
+
+    private func heard(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard listening, !trimmed.isEmpty else { return }
+        if session.phase == .working, trimmed.count >= 2 {
+            Self.logger.info("pause reason=voice chars=\(trimmed.count, privacy: .public)")
+            session.pause()
+        }
+        utterance?.cancel()
+        let settleMs = GlideFastCommand.match(trimmed, hasSelectedTarget: selectedTarget != nil) != nil ? 220 : 450
+        utterance = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(settleMs)) } catch { return }
+            guard let self, listening else { return }
+            draft = trimmed
+            send()
+        }
+    }
+
+    private func monitorInput() {
+        let mask: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
+            self?.handle(event)
+        }
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
+            self?.handle(event) == true ? nil : event
+        }
+    }
+
+    static func shouldCloseOnEscape(isPresented: Bool, phase: GlideSession.Phase, repeating: Bool) -> Bool {
+        !repeating && (isPresented || phase != .idle)
+    }
+
+    @discardableResult
+    func handle(_ event: NSEvent) -> Bool {
+        guard !isPicking else { return false }
+        let location = NSEvent.mouseLocation
+        if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == GlideInput.tag {
+            pauseDetector.reset(at: location)
+            return false
+        }
+        if event.type == .keyDown, event.keyCode == kVK_Escape {
+            guard Self.shouldCloseOnEscape(isPresented: isPresented, phase: session.phase, repeating: event.isARepeat) else { return false }
+            close()
+            return true
+        }
+        let host = hostWindow()
+        let isInsideIsland = (event.window != nil && event.window === host)
+            || (host?.isVisible == true && host?.frame.contains(location) == true)
+        let isMomentumScroll = event.type == .scrollWheel && !event.momentumPhase.isEmpty
+        let wasWorking = session.phase == .working
+        if wasWorking, pauseDetector.shouldPause(
+            for: event.type,
+            isInsideIsland: isInsideIsland,
+            isMomentumScroll: isMomentumScroll
+        ) {
+            pauseDetector.reset(at: location)
+            Self.logger.info("pause reason=event type=\(event.type.rawValue, privacy: .public) inside=\(isInsideIsland, privacy: .public)")
+            session.pause()
+        }
+        if wasWorking, session.phase == .paused, !isPresented { reveal(autoListen: false) }
+        return false
+    }
+}
+
+private final class GlideStreamCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private let onStep: @Sendable (GlideStep) -> Void
+    private var parser = GlideLineBuffer()
+    private var emittedLines: [String] = []
+    private var parseFailure: Error?
+
+    init(onStep: @escaping @Sendable (GlideStep) -> Void) {
+        self.onStep = onStep
+    }
+
+    func push(_ delta: String) {
+        lock.withLock { emitLocked(parser.push(delta)) }
+    }
+
+    func finish(fallback: String) throws -> String {
+        let (failure, lines) = lock.withLock { () -> (Error?, [String]) in
+            emitLocked(parser.finish())
+            return (parseFailure, emittedLines)
+        }
+        if let failure { throw failure }
+        return lines.isEmpty ? fallback : lines.joined(separator: "\n")
+    }
+
+    private func emitLocked(_ lines: [String]) {
+        for line in lines {
+            guard parseFailure == nil else { return }
+            do {
+                let step = try GlideStep.parse(line)
+                emittedLines.append(line)
+                onStep(step)
+            } catch {
+                parseFailure = error
+            }
+        }
+    }
+}
+
+extension GlideRuntime {
+    static func live(screen: GlideScreen, accessibility: GlideAccessibility, choice: GlidePlugin.Choice,
+                     store: AIAgentStore, instructions: String) throws -> Self {
+        guard case let .http(endpoint, kind, model, key, effort, local, thinking) = try AppModel.voicePostProcessingTarget(
+            for: choice.id, store: store, allowedProtocols: AgentChannelProtocol.allCases
+        ) else { throw GlideError.model }
+        let network = URLSession(configuration: .ephemeral)
+        let client = AIChatClient(session: network)
+        let prompt = GlideStep.prompt + "\nUser preferences:\n" + instructions.prefix(2000)
+        return Self(
+            capture: { try await screen.capture(waitForChange: false) },
+            captureObservation: { waitForChange in
+                try await screen.captureObservation(waitForChange: waitForChange, accessibility: accessibility)
+            },
+            captureChanged: { try await screen.capture(waitForChange: true) },
+            plan: { messages in
+                try await client.complete(endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt,
+                                          messages: messages, apiKey: key, effort: effort, localInference: local,
+                                          localThinkingEnabled: thinking).content
+            },
+            planStream: { messages, onStep in
+                let collector = GlideStreamCollector(onStep: onStep)
+                let response = try await client.stream(
+                    endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt,
+                    messages: messages, apiKey: key, effort: effort, localInference: local,
+                    localThinkingEnabled: thinking
+                ) { delta in
+                    collector.push(delta)
+                }
+                return try collector.finish(fallback: response.content)
+            },
+            target: { action in
+                switch action {
+                case .press(let id), .fill(let id, _):
+                    return try accessibility.target(for: id)
+                default:
+                    return try screen.target(for: action)
+                }
+            },
+            perform: { action in
+                switch action {
+                case .press(let id):
+                    try await accessibility.press(id: id, in: screen.bounds)
+                case .fill(let id, let text):
+                    try await accessibility.fill(id: id, text: text, in: screen.bounds)
+                default:
+                    try await GlideInput.perform(action, in: screen.bounds)
+                }
+            },
+            refreshObservation: {
+                screen.refreshObservation()
+            },
+            finish: {
+                network.invalidateAndCancel()
+            }
+        )
+    }
+}

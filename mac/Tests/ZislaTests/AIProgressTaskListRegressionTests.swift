@@ -10,6 +10,70 @@ import ZislaCore
 @Suite(.serialized)
 @MainActor
 struct AIProgressTaskListRegressionTests {
+    @Test
+    func glideSharesTheLiveTaskListThroughReloadPauseAndStop() async throws {
+        let fixture = try TaskListFixture(taskCount: 1)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            fixture.close()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let plugin = GlidePlugin(
+            store: AIAgentStore(storageURL: fixture.directory.appendingPathComponent("models.json")),
+            language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults
+        )
+        let target = GlideTarget(pid: 42, label: "Input", requiresReview: true, identity: 1)
+        plugin.session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) }, plan: { _ in #"["click","Sensitive",true,20,20]"# },
+                target: { _ in target }, perform: { _ in }, finish: {}
+            )
+        }, launch: { command in
+            if command == .music(.automatic, play: true) { throw GlideError.playback }
+            return true
+        }, highlight: { _ in })
+        plugin.start(monitor: fixture.monitor)
+        defer { plugin.shutdown() }
+        let others = fixture.monitor.state.tasks
+        plugin.session.submit("Private instruction")
+        let running = try #require(fixture.monitor.state.tasks.first { $0.id == GlidePlugin.id })
+        #expect(running.title == "Glide")
+        #expect(running.status == .running)
+        #expect(running.detail == AppLocalization.text("正在工作"))
+        #expect(running.startedAt != nil)
+        #expect(AIMascotIdentity(noticeID: AIMascotLibrary.activeNoticeID(for: running)) == .glide)
+        #expect(DashboardAIWorkSummary.groups(from: [running], enabled: true).first?.id == "Glide")
+        plugin.session.pause()
+        fixture.reload()
+        await fixture.settle(turns: 8)
+        let (_, table) = try fixture.list()
+        #expect(table.numberOfRows == others.count + 1)
+        let paused = try #require(fixture.monitor.state.tasks.first { $0.id == GlidePlugin.id })
+        #expect(paused.status == .blocked)
+        #expect(paused.detail == AppLocalization.text("已暂停"))
+        #expect(paused.startedAt == running.startedAt)
+        plugin.session.resume()
+        #expect(fixture.monitor.state.tasks.first { $0.id == GlidePlugin.id }?.status == .running)
+        for _ in 0..<50 where plugin.session.phase == .working { await fixture.nextTurn() }
+        let waiting = try #require(fixture.monitor.state.tasks.first { $0.id == GlidePlugin.id })
+        #expect(waiting.status == .blocked)
+        #expect(waiting.detail == AppLocalization.text("正在等待操作"))
+        #expect(waiting.startedAt == running.startedAt)
+        plugin.close()
+        fixture.reload()
+        await fixture.settle(turns: 8)
+        #expect(table.numberOfRows == others.count)
+        #expect(fixture.monitor.state.tasks == others)
+        for command in ["打开qq音乐", "打开音乐播放器放歌"] {
+            plugin.session.submit(command)
+            #expect(fixture.monitor.state.tasks.count == others.count + 1)
+            await plugin.session.task?.value
+            #expect(fixture.monitor.state.tasks == others)
+        }
+        #expect(!fixture.window.isVisible)
+    }
+
     @Test(arguments: [AppLanguage.simplifiedChinese, .english, .arabic])
     func refreshingScrolledTasksDoesNotChangeTheViewportWidth(language: AppLanguage) async throws {
         let fixture = try TaskListFixture(taskCount: 96, language: language)

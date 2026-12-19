@@ -113,6 +113,17 @@ struct InstalledApplicationCatalogTests {
     }
 
     @Test
+    func oneOffLookupUsesExactNamesWithoutStartingClipboardMonitoring() async throws {
+        let directory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Self.makeBundle(named: "Hello", bundleIdentifier: "com.example.hello", in: directory)
+        let catalog = InstalledApplicationCatalog(scanDirectories: [directory])
+        #expect(await catalog.application(named: "HELLO")?.bundleIdentifier == "com.example.hello")
+        #expect(await catalog.application(named: "hell") == nil)
+        #expect(catalog.currentApplications.isEmpty)
+    }
+
+    @Test
     func startPublishesTheFirstSnapshot() async throws {
         let directory = try Self.makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -92,6 +92,7 @@ struct IslandSurface<Content: View>: View {
     private let visualStyle: IslandVisualStyle
     private let notchBackground: IslandNotchBackground
     private let usesCompactGlassSurface: Bool
+    private let showsLiquidMetalRim: Bool
     private let collapsedTopCornerRadius: CGFloat
     private let bottomCornerRadius: CGFloat?
     private let collapsedCenterOffsetX: CGFloat
@@ -121,6 +122,7 @@ struct IslandSurface<Content: View>: View {
         visualStyle: IslandVisualStyle = .frosted,
         notchBackground: IslandNotchBackground = .black,
         usesCompactGlassSurface: Bool = false,
+        showsLiquidMetalRim: Bool = false,
         collapsedTopCornerRadius: CGFloat = 5,
         bottomCornerRadius: CGFloat? = nil,
         collapsedCenterOffsetX: CGFloat = 0,
@@ -140,6 +142,7 @@ struct IslandSurface<Content: View>: View {
         self.visualStyle = visualStyle
         self.notchBackground = notchBackground
         self.usesCompactGlassSurface = usesCompactGlassSurface
+        self.showsLiquidMetalRim = showsLiquidMetalRim
         self.collapsedTopCornerRadius = collapsedTopCornerRadius
         self.bottomCornerRadius = bottomCornerRadius
         self.collapsedCenterOffsetX = collapsedCenterOffsetX
@@ -232,6 +235,11 @@ struct IslandSurface<Content: View>: View {
         .overlay(alignment: edge == .bottom ? .bottom : .top) {
             content()
                 .environment(\.layoutDirection, layoutDirection)
+        }
+        .overlay {
+            if showsLiquidMetalRim, !maskIsCollapsed, renderingPolicy.usesExpandedMaterial, !reduceTransparency {
+                GlideIslandHalo(style: layoutStyle, radius: rimBottomCornerRadius)
+            }
         }
         .overlay(alignment: .top) {
             if maskIsCollapsed, let resultSweep {
@@ -708,6 +716,20 @@ struct IslandRevealMask: Shape {
                 + (expandedBottomCornerRadius - 14) * progress
         )
         .path(in: frame)
+    }
+}
+
+struct GlideIslandHalo: View {
+    let style: IslandLayoutStyle
+    let radius: CGFloat
+
+    var body: some View {
+        IridescentPerimeterHalo(
+            shape: IslandSilhouette(topCornerRadius: style == .pill ? radius : 0, bottomCornerRadius: radius)
+        )
+        // Extend the notch sides past the display so the top stroke and its blur stay offscreen.
+        .padding(.top, style == .notch ? -20 : 0)
+        .clipped()
     }
 }
 

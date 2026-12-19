@@ -4,8 +4,42 @@ import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
 
+struct PluginDirectoryFilterSelector: View {
+    @Binding var selection: PluginDirectoryFilter
+    @Environment(\.locale) private var locale
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.islandHaptic) private var haptic
+
+    var body: some View {
+        DraggableGlassSelector(
+            selection: $selection,
+            options: Array(PluginDirectoryFilter.allCases),
+            selectionID: "plugin-directory-filter-selection",
+            usesLiquidGlass: visualStyle == .transparent,
+            accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
+            onDragSelectionChange: { haptic(.alignment) }
+        ) { source, isActive in
+            HStack(spacing: 4) {
+                Image(systemName: source.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(AppLocalization.string(source.titleKey, locale: locale))
+                    .fitsSingleLine()
+            }
+            .font(.system(size: 11, weight: isActive ? .semibold : .medium))
+            .foregroundStyle(isActive ? Color.primary : Color.secondary)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 24)
+            .skeuomorphicHoverGroup()
+        }
+        .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
+    }
+}
+
 struct PluginSettingsView: View {
     @ObservedObject var library: PluginLibrary
+    @ObservedObject var glide: GlidePlugin
+    var filter: PluginDirectoryFilter = .all
+    var onOpenSettings: (SettingsSection) -> Void = { _ in }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @State private var dropTargeted = false
@@ -13,30 +47,27 @@ struct PluginSettingsView: View {
     @State private var notice: Notice?
     @State private var catalog: PluginDirectoryCatalog?
     @State private var query = ""
-    @State private var filter = PluginDirectoryFilter.all
 
     var body: some View {
         let results = PluginDirectoryResults(catalog: catalog, installed: library.installed,
                                              filter: filter, query: query, locale: locale)
-        VStack(spacing: 16) {
+        let showGlide = filter != .thirdParty && PluginDirectoryResults.matches(
+            id: GlidePlugin.id,
+            values: [GlidePlugin.name, "Skydive", AppLocalization.string("官方插件", locale: locale)],
+            query: query,
+            locale: locale
+        )
+        VStack(alignment: .leading, spacing: 16) {
             TextField(AppLocalization.string("搜索名称、网址或 ID", locale: locale), text: $query)
-            Picker(AppLocalization.string("插件来源", locale: locale), selection: $filter) {
-                ForEach(PluginDirectoryFilter.allCases, id: \.self) { source in
-                    AppLocalizedText(source.titleKey).tag(source)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
 
             if filter != .thirdParty {
-                directorySection(title: "官方插件", entries: results.official, installed: [])
+                officialSection(entries: results.official, showGlide: showGlide)
             }
             if filter != .official {
                 directorySection(title: "第三方插件", entries: results.thirdParty, installed: results.installed)
                 importTarget
             }
-            if hasQuery && results.isEmpty {
+            if hasQuery && results.isEmpty && !showGlide {
                 AppLocalizedText("没有匹配的插件")
                     .foregroundStyle(.secondary)
             }
@@ -61,6 +92,60 @@ struct PluginSettingsView: View {
         } message: {
             Text(verbatim: notice?.message ?? "")
         }
+    }
+
+    private func officialSection(entries: [PluginDirectoryEntry], showGlide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            AppLocalizedText("官方插件")
+                .font(.system(size: 13, weight: .medium))
+            if !showGlide && entries.isEmpty {
+                if !hasQuery { emptyState }
+            } else {
+                VStack(spacing: 0) {
+                    if showGlide {
+                        glideRow
+                    }
+                    if showGlide && !entries.isEmpty { Divider() }
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                        if index > 0 { Divider() }
+                        directoryRow(entry)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .background(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
+                            in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+    }
+
+    private var glideRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "cursorarrow.motionlines")
+                .font(.system(size: 18))
+                .foregroundStyle(Color(nsColor: .systemBlue))
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: GlidePlugin.name)
+                    .font(.system(size: 13, weight: .medium))
+                AppLocalizedText("用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            if glide.options.enabled {
+                Button(AppLocalization.text("打开设置")) {
+                    onOpenSettings(.glide)
+                }
+            }
+            Toggle(AppLocalization.text("启用"), isOn: $glide.options.enabled)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .accessibilityLabel(GlidePlugin.name)
+        }
+        .padding(.vertical, 10)
+        .frame(minHeight: 56)
+        .settingsSearchAnchor(.row(GlidePlugin.name))
     }
 
     private func directorySection(title: String, entries: [PluginDirectoryEntry],

@@ -638,19 +638,30 @@ final class MediaAppSpecialist {
         return actions.contains(kAXPressAction as String)
     }
 
+    // A launch request must never toggle a playing track or click an approximate screen position.
+    nonisolated static func pressQQMusicMenuItem(pid: pid_t, labels: [String]) -> Bool {
+        guard AXIsProcessTrusted(),
+              let bar = elementAttribute(kAXMenuBarAttribute, of: AXUIElementCreateApplication(pid)),
+              let item = findQQMusicMenuItem(in: bar, depth: 0, matching: labels, exact: true),
+              !Task.isCancelled else { return false }
+        return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+    }
+
     nonisolated private static func findQQMusicMenuItem(
         in element: AXUIElement,
         depth: Int,
-        matching labels: [String]
+        matching labels: [String],
+        exact: Bool = false
     ) -> AXUIElement? {
         guard depth < maximumAccessibilityDepth else { return nil }
-        if role(of: element) == kAXMenuItemRole as String,
-           supportsPress(element),
-           matchesControlLabels(accessibilityLabels(of: element), expected: labels) {
-            return element
+        if role(of: element) == kAXMenuItemRole as String, supportsPress(element) {
+            let values = accessibilityLabels(of: element)
+            if exact ? values.contains(where: labels.contains) : matchesControlLabels(values, expected: labels) {
+                return element
+            }
         }
         for child in children(of: element) {
-            if let match = findQQMusicMenuItem(in: child, depth: depth + 1, matching: labels) {
+            if let match = findQQMusicMenuItem(in: child, depth: depth + 1, matching: labels, exact: exact) {
                 return match
             }
         }

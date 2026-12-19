@@ -4193,3 +4193,24 @@
 "正在查找敏感内容" = "Hassas içerik aranıyor";
 "未找到匹配内容" = "Eşleşen içerik bulunamadı";
 "智能打码失败：%@" = "Akıllı gizleme başarısız: %@";
+
+/* Glide official plugin */
+"停止" = "Durdur";
+"慢速" = "Yavaş";
+"均衡" = "Dengeli";
+"快速" = "Hızlı";
+"操作速度" = "Eylem hızı";
+"自定义指令" = "Özel talimatlar";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Sesli girişi açıp kapatmak için ⌘D tuşuna basın. Glide’ı kapatıp görevi durdurmak için Esc tuşuna bir kez basın.";
+"未能开始播放。请在播放器中选择一首歌后重试。" = "Çalma başlamadı. Oynatıcıda bir şarkı seçip yeniden deneyin.";
+"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Konuşmak için kısayolu 1 saniye, yazmak veya konuşmak için 2 saniye basılı tutun.";
+"用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Mac’inizi ses veya metinle kontrol edin. Görev sırasında bu eklenti geçerli ekran görüntüsünü ve talimatlarınızı seçilen modele gönderir ve fare ile klavyeyi kontrol eder.";
+"请选择支持图片输入的 AI 模型。" = "Görsel girişini destekleyen bir yapay zekâ modeli seçin.";
+"请允许辅助功能以控制电脑。" = "Bilgisayarınızı kontrol etmek için Erişilebilirlik izni verin.";
+"操作目标已变化，请重试。" = "Hedef değişti. Lütfen tekrar deneyin.";
+"已达到操作步数上限。" = "En fazla adım sayısına ulaşıldı.";
+"安全输入期间已停止操作。" = "Güvenli giriş sırasında durduruldu.";
+"请确认下一步操作" = "Sonraki işlemi onayla";
+"悬停在任意内容上，点击即可选择" = "Herhangi bir öğenin üzerine gelin ve seçmek için tıklayın";
+"选择目标" = "Hedef seç";
+"屏幕区域" = "Ekran bölgesi";

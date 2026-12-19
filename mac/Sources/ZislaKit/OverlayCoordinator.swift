@@ -44,6 +44,16 @@ public final class OverlayCoordinator: NSObject {
         layout(for: activeDisplayID)
     }
 
+    public var activePanelWindow: NSWindow? {
+        panel
+    }
+
+    public func releaseKeyboardFocus() {
+        guard let panel, panel.isKeyWindow else { return }
+        panel.orderOut(nil)
+        panel.orderFront(nil)
+    }
+
     private let contentView: NSView
     private let persistentContentViewProvider: ((ScreenOverlayLayout) -> NSView?)?
     private let persistentPanelFrameProvider: ((ScreenOverlayLayout) -> CGRect)?

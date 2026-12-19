@@ -400,6 +400,7 @@ final class AppModel: ObservableObject {
     let voiceInput = VoiceInputController()
     let voiceHistory = VoiceHistoryStore()
     let aiAgent = AIAgentWorkspace()
+    private(set) lazy var glide = GlidePlugin(store: aiAgent.store, language: languageStore, media: media)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -2934,16 +2935,17 @@ final class AppModel: ObservableObject {
     /// Launches a locally installed application by bundle identifier. The assistant
     /// fires from a collapsed island, so activation must go through the workspace
     /// API rather than `open(_:)` on a file URL.
-    private func openInstalledApplication(bundleIdentifier: String) {
-        guard let applicationURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
-            transientMessage = clipboardAssistantMessage("无法打开应用")
-            return
-        }
+    static func launchInstalledApplication(bundleIdentifier: String) async -> NSRunningApplication? {
+        let workspace = NSWorkspace.shared
+        guard let url = workspace.urlForApplication(withBundleIdentifier: bundleIdentifier) else { return nil }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
-        NSWorkspace.shared.openApplication(at: applicationURL, configuration: configuration) { [weak self] _, error in
-            guard error != nil else { return }
-            Task { @MainActor [weak self] in
+        return try? await workspace.openApplication(at: url, configuration: configuration)
+    }
+
+    private func openInstalledApplication(bundleIdentifier: String) {
+        Task { [weak self] in
+            if await Self.launchInstalledApplication(bundleIdentifier: bundleIdentifier) == nil {
                 self?.transientMessage = self?.clipboardAssistantMessage("无法打开应用")
             }
         }
@@ -4243,7 +4245,8 @@ final class AppModel: ObservableObject {
     static func voicePostProcessingTarget(
         for reference: AIModelConfigurationReference?,
         store: AIAgentStore,
-        requiresModel: Bool = true
+        requiresModel: Bool = true,
+        allowedProtocols: [AgentChannelProtocol] = [.openAICompatible, .anthropicMessages]
     ) throws -> AIProcessingTarget? {
         guard let reference else { return nil }
         switch reference.source {
@@ -4266,7 +4269,7 @@ final class AppModel: ObservableObject {
         case .channel:
             guard let channel = store.channel(id: reference.id),
                   channel.isEnabled,
-                  channel.protocolKind == .openAICompatible || channel.protocolKind == .anthropicMessages,
+                  allowedProtocols.contains(channel.protocolKind),
                   let endpointGroup = channel.endpointGroups.first,
                   let baseURL = endpointGroup.baseURLs.first?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !baseURL.isEmpty,

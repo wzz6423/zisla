@@ -398,16 +398,29 @@ test('source coverage and advanced settings are authored across all 17 locales',
   }
 });
 
-test('plugin guidance uses the Features section and plugin label in all languages', () => {
+test('plugin guidance uses the standalone Plugins page and plugin label in all languages', () => {
   for (const locale of siteLocales) {
     const table = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
     const description = authoredCatalogs.get(locale).extensions.features.localPlugins.description;
     const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
     const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
-    const guides = [root + readme, root + 'mac/' + readme].map(path =>
-      readFileSync(new URL('../../' + path, import.meta.url), 'utf8').split('\n')
-        .find(line => line.includes('mac/Resources/PluginDirectory.json')));
-    for (const key of ['功能', '插件']) {
+    const readmes = [root + readme, root + 'mac/' + readme].map(path =>
+      readFileSync(new URL('../../' + path, import.meta.url), 'utf8').split('\n'));
+    const guides = readmes.map(lines => lines.find(line => line.includes('mac/Resources/PluginDirectory.json')));
+    const holdHint = table.match(/^"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "([^"]+)";/m)?.[1];
+    const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glide')));
+    assert.ok(holdHint && [description, ...glideGuides].every(text => text?.includes(holdHint)),
+      `${locale} Glide hold instructions must match the app`);
+    const exitHint = table.match(/^"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "([^"]+)";/m)?.[1];
+    assert.ok(exitHint && [exitHint, description, ...glideGuides].every(text => text?.includes('Esc') && text.includes('Glide')),
+      `${locale} Glide must document Escape in settings, on the website and in both guides`);
+    for (const key of ['AI 信息', '运行任务']) {
+      const label = table.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
+      assert.ok(label && [description, ...glideGuides].every(text => text.includes(label)),
+        `${locale} Glide task location must match ${key}`);
+    }
+    assert.ok(glideGuides[1].includes('L⌃') && !glideGuides[1].includes('⌃Space'));
+    for (const key of ['插件']) {
       const label = table.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
       assert.ok(label && [description, ...guides].every(text => text?.includes(label)), `${locale}: plugin location uses ${key}`);
     }
@@ -1797,6 +1810,7 @@ for (const locale of siteLocales) {
     assert.match(content.extensions.features.recommendedTools.description, /Zshell/);
     assert.doesNotMatch(content.extensions.features.recommendedTools.description, /Quiet\.md/);
     assert.match(content.extensions.features.localPlugins.description, /ZIP/);
+    assert.match(content.extensions.features.localPlugins.description, /Glide/);
     const authored = new Map(strings(authoredCatalogs.get(locale), '').map(([path, value]) => [path.slice(1), value]));
     const baseline = new Map(updatedStrings(english));
     for (const [path, value] of updatedStrings(content)) {

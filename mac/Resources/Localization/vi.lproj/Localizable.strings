@@ -4193,3 +4193,24 @@
 "正在查找敏感内容" = "Đang tìm thông tin nhạy cảm";
 "未找到匹配内容" = "Không tìm thấy nội dung phù hợp";
 "智能打码失败：%@" = "Không thể che thông tin: %@";
+
+/* Glide official plugin */
+"停止" = "Dừng";
+"慢速" = "Chậm";
+"均衡" = "Cân bằng";
+"快速" = "Nhanh";
+"操作速度" = "Tốc độ thao tác";
+"自定义指令" = "Hướng dẫn tùy chỉnh";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Nhấn ⌘D để bật tắt giọng nói. Nhấn Esc một lần để đóng Glide và dừng tác vụ.";
+"未能开始播放。请在播放器中选择一首歌后重试。" = "Không thể bắt đầu phát. Hãy chọn một bài hát trong trình phát rồi thử lại.";
+"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Giữ phím tắt 1 giây để nói hoặc 2 giây để nhập văn bản hay nói.";
+"用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Điều khiển Mac bằng giọng nói hoặc văn bản. Trong khi thực hiện tác vụ, phần bổ trợ gửi hình ảnh màn hình hiện tại và hướng dẫn của bạn tới mô hình đã chọn và điều khiển chuột cùng bàn phím.";
+"请选择支持图片输入的 AI 模型。" = "Chọn mô hình AI hỗ trợ đầu vào hình ảnh.";
+"请允许辅助功能以控制电脑。" = "Cho phép quyền Trợ năng để điều khiển máy tính.";
+"操作目标已变化，请重试。" = "Mục tiêu đã thay đổi. Vui lòng thử lại.";
+"已达到操作步数上限。" = "Đã đạt số bước tối đa.";
+"安全输入期间已停止操作。" = "Đã dừng trong khi nhập liệu bảo mật.";
+"请确认下一步操作" = "Xác nhận thao tác tiếp theo";
+"悬停在任意内容上，点击即可选择" = "Di chuột lên mục bất kỳ và nhấp để chọn";
+"选择目标" = "Chọn mục tiêu";
+"屏幕区域" = "Vùng màn hình";

@@ -57,11 +57,11 @@ extension Color {
     /// Subtle divider.
     static let dividerSubtle = Color.primary.opacity(0.08)
 
-    // Semantic colors: error=red, warning=orange, success=green, info=cyan. Consistent globally; do not mix.
+    // Semantic colors: error=red, warning=orange, success=green, info=systemBlue. Consistent globally; do not mix.
     static let zislaError = Color.red
     static let zislaWarning = Color.orange
     static let zislaSuccess = Color.green
-    static let zislaInfo = Color.cyan
+    static let zislaInfo = Color(nsColor: .systemBlue)
 }
 
 // MARK: - Font tokens

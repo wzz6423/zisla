@@ -8,6 +8,7 @@ struct SettingsView: View {
     let model: AppModel
     private let petController: IslandPetController
     @ObservedObject private var settingsStore: FeatureSettingsStore
+    @ObservedObject private var glide: GlidePlugin
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
     private let immediateCleanup: ImmediateCleanupController
@@ -27,6 +28,7 @@ struct SettingsView: View {
     @State private var sectionSwitchDirection: CGFloat = 1
     @State private var pendingRecommendedToolAction: RecommendedToolAction?
     @StateObject private var pluginLibrary = PluginLibrary()
+    @State private var pluginFilter = PluginDirectoryFilter.all
     @State private var isVoiceHistoryClearConfirmationPresented = false
     @State private var isVoiceHistoryBatchDeleteConfirmationPresented = false
     @State private var voiceHistorySelectionMode = false
@@ -56,16 +58,28 @@ struct SettingsView: View {
         self.petController = petController
         _input = StateObject(wrappedValue: input)
         _settingsStore = ObservedObject(wrappedValue: model.settingsStore)
+        _glide = ObservedObject(wrappedValue: model.glide)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
         _aiUsageHistoryBox = StateObject(wrappedValue: SettingsAIUsageHistoryBox(monitor: model.aiMonitor))
     }
 
+    private var enabledPluginSections: Set<SettingsSection> {
+        glide.options.enabled ? [.glide] : []
+    }
+
     var body: some View {
-        SettingsSplitView(input: input, settings: settingsStore.settings, onNavigate: navigateSettingsHistory) {
+        SettingsSplitView(
+            input: input,
+            settings: settingsStore.settings,
+            enabledPluginSections: enabledPluginSections,
+            onNavigate: navigateSettingsHistory
+        ) {
             SettingsSidebar(
-                input: input, settings: settingsStore.settings, appVersion: appVersion,
+                input: input, settings: settingsStore.settings,
+                enabledPluginSections: enabledPluginSections,
+                appVersion: appVersion,
                 settingsSearchFieldFocused: $settingsSearchFieldFocused,
                 onSelect: { selectSettingsSection($0) },
                 onSubmitSearch: {
@@ -109,6 +123,9 @@ struct SettingsView: View {
             activityNoticeScreens = NSScreen.screens
         }
         .onChange(of: settingsStore.settings) { _, _ in
+            ensureSelectionIsVisible()
+        }
+        .onChange(of: glide.options.enabled) { _, _ in
             ensureSelectionIsVisible()
         }
         .sheet(item: $petImportSource) { source in
@@ -158,7 +175,7 @@ struct SettingsView: View {
     private func navigateSettingsHistory(backward: Bool) {
         sectionSwitchDirection = backward ? -1 : 1
         withAnimation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch) {
-            input.navigate(backward: backward, settings: settingsStore.settings)
+            input.navigate(backward: backward, settings: settingsStore.settings, enabledPlugins: enabledPluginSections)
         }
         settingsSearchFieldFocused = false
     }
@@ -167,7 +184,8 @@ struct SettingsView: View {
         SettingsSearchIndex.results(for: input.settingsQuery, settings: settingsStore.settings, locale: locale,
                                     displayCount: activityNoticeDisplays.count,
                                     displayIDs: activityNoticeDisplays.map(\.persistentID),
-                                    availableProviders: aiMonitor.availableProviders)
+                                    availableProviders: aiMonitor.availableProviders,
+                                    enabledPlugins: enabledPluginSections)
     }
 
     private var searchResultsContent: some View {
@@ -225,14 +243,30 @@ struct SettingsView: View {
                 if input.isSearching {
                     AnyView(searchResultsContent)
                 } else {
-                    HStack(alignment: .center, spacing: 12) {
-                        AppLocalizedText(input.selection.title)
-                            .font(.system(size: 23, weight: .semibold))
-                            .id(input.selection.rawValue)
-                            .transition(.opacity)
-                        if input.selection == .updates {
-                            Spacer(minLength: 8)
-                            githubStarGuideButton
+                    Group {
+                        if input.selection == .plugins {
+                            ZStack {
+                                HStack {
+                                    AppLocalizedText(input.selection.title)
+                                        .font(.system(size: 23, weight: .semibold))
+                                        .id(input.selection.rawValue)
+                                        .transition(.opacity)
+                                    Spacer(minLength: 0)
+                                }
+                                PluginDirectoryFilterSelector(selection: $pluginFilter)
+                            }
+                            .frame(maxWidth: .infinity)
+                        } else {
+                            HStack(alignment: .center, spacing: 12) {
+                                AppLocalizedText(input.selection.title)
+                                    .font(.system(size: 23, weight: .semibold))
+                                    .id(input.selection.rawValue)
+                                    .transition(.opacity)
+                                if input.selection == .updates {
+                                    Spacer(minLength: 8)
+                                    githubStarGuideButton
+                                }
+                            }
                         }
                     }
                     .settingsScrollTopRecede(topZone: SettingsScrollTopRecede.headingTopZone, exitMargin: 32, anchor: .leading)
@@ -272,8 +306,8 @@ struct SettingsView: View {
     }
 
     private func ensureSelectionIsVisible() {
-        guard !input.selection.isVisible(settings: settingsStore.settings) else { return }
-        selectSettingsSection(.features)
+        guard !input.selection.isVisible(settings: settingsStore.settings, enabledPlugins: enabledPluginSections) else { return }
+        selectSettingsSection(input.selection.group == .plugins ? .plugins : .features)
     }
 
     // Erase each page before WMO expands the combined SwiftUI type past the substitution limit.
@@ -285,6 +319,10 @@ struct SettingsView: View {
             AnyView(LiveObservedSection(model.powerAssertions) {
                 featuresContent
             })
+        case .plugins:
+            AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, filter: pluginFilter, onOpenSettings: { selectSettingsSection($0) }))
+        case .glide:
+            AnyView(GlideSettingsView(plugin: glide, store: model.aiAgent.store))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent
@@ -1551,10 +1589,6 @@ struct SettingsView: View {
                     featureToggle(AppLocalization.text("自动下载更新"), detail: "发现新版本后下载，并在退出或重启时完成安装", symbol: "arrow.down.circle.fill", keyPath: \.automaticDownloadEnabled)
                         .disabled(!model.settingsStore.settings.updateChecksEnabled)
                 }
-
-                settingsGroup("插件") {
-                    PluginSettingsView(library: pluginLibrary)
-                }
             }
         }
     }
@@ -1878,13 +1912,18 @@ struct SettingsView: View {
         }
     }
 
-    private func aiSettingsDisclosure<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
-        DisclosureGroup(content: content) {
-            AppLocalizedText(title)
-                .settingsScrollTopRecede(anchor: .leading)
-        }
-        .disclosureGroupStyle(AISettingsDisclosureStyle())
-        .padding(.leading, 30).padding(.trailing, 4).padding(.vertical, 10)
+    private func aiSettingsDisclosure<Content: View>(
+        _ title: String,
+        symbol: String,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        AISettingsDisclosureRow(
+            title: title,
+            symbol: symbol,
+            color: input.selection.iconColor(for: symbol),
+            locale: locale,
+            content: content
+        )
         .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string(title, locale: locale)))
         .disabled(!settingsStore.settings.aiProgressEnabled)
     }
@@ -1893,7 +1932,7 @@ struct SettingsView: View {
         let websites = AIAccountBalanceWebsite.selected(for: aiMonitor.availableProviders,
                                                         qoderRegions: Set(AIAccountBalanceQoderRegion.allCases))
         return settingsGroup("AI 进度与用量") {
-            aiSettingsDisclosure("活动与用量监控") {
+            aiSettingsDisclosure("活动与用量监控", symbol: "waveform.path.ecg") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 20)], alignment: .leading, spacing: 0) {
                     ForEach(AIProvider.allCases.filter { aiMonitor.availableProviders.contains($0) }, id: \.self) { provider in
                         HStack {
@@ -1938,7 +1977,7 @@ struct SettingsView: View {
                         || !model.settingsStore.settings.sideNoticesEnabled)
             }
             rowDivider
-            aiSettingsDisclosure("各供应商额度") {
+            aiSettingsDisclosure("各供应商额度", symbol: "chart.bar.fill") {
                 ForEach(AIProvider.allCases.filter { aiMonitor.availableProviders.contains($0) }, id: \.self) { provider in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 14) {
@@ -1998,7 +2037,7 @@ struct SettingsView: View {
             }
             if !websites.isEmpty {
                 rowDivider
-                aiSettingsDisclosure("网站额度凭据") {
+                aiSettingsDisclosure("网站额度凭据", symbol: "key.fill") {
                     AppLocalizedText("打开账户页，在开发者工具的 Network 中复制额度请求的 Cookie 请求头")
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
@@ -2038,6 +2077,12 @@ struct SettingsView: View {
     private var aiContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             aiAccountBalanceSettings
+            settingsGroup("本地模型") {
+                AIAgentModuleView(model: model, configurationScope: .localModels)
+            }
+            settingsGroup("远端模型与凭据") {
+                AIAgentModuleView(model: model, configurationScope: .remoteModels)
+            }
             settingsGroup("CLI 与 Skills") {
                 AIAgentModuleView(model: model, configurationScope: .tools)
                     .task {
@@ -2072,14 +2117,6 @@ struct SettingsView: View {
     private var voiceSettingsContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             voiceInputGroup
-
-            settingsGroup("本地模型") {
-                AIAgentModuleView(model: model, configurationScope: .localModels)
-            }
-
-            settingsGroup("远端模型与凭据") {
-                AIAgentModuleView(model: model, configurationScope: .remoteModels)
-            }
 
             settingsGroup("语音整理模型") {
                 settingRow(
@@ -2249,30 +2286,38 @@ struct SettingsView: View {
     }
 
     private func voiceLocalModelRecommendation(_ endpointKind: AIEndpointKind) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        HStack(spacing: 6) {
             Text(AppLocalization.text("本机模型建议"))
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 10, weight: .medium))
 
             if let hardware = localVoiceHardware {
+                Text(verbatim: "·")
+                    .foregroundStyle(.tertiary)
                 if hardware.processor == .intel && endpointKind == .openAICompatible {
                     Text(AppLocalization.text("LM Studio 暂不支持 Intel Mac。请改用 Ollama，或手动选择其他可用服务。"))
+                        .truncationMode(.tail)
                 } else if let recommendation = LocalVoiceModelRecommendation.recommended(for: hardware) {
                     Text(AppLocalization.text(
                         "%@ · %.1f GiB 内存",
                         hardware.processor == .appleSilicon ? "Apple Silicon" : "Intel",
                         Double(hardware.physicalMemoryBytes) / 1_073_741_824
                     ))
+                    .truncationMode(.tail)
+                    Text(verbatim: "·")
+                        .foregroundStyle(.tertiary)
                     Text(AppLocalization.text("建议使用 %@", recommendation.displayName))
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
+                        .truncationMode(.tail)
                 } else {
                     Text(AppLocalization.text("硬件信息不可用或内存不足 8 GiB，暂不自动推荐。你仍可手动选择已安装的模型。"))
+                        .truncationMode(.tail)
                 }
             }
         }
+        .lineLimit(1)
         .font(.system(size: 10))
         .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 38)
         .padding(.trailing, 14)
@@ -5199,6 +5244,62 @@ struct AISettingsDisclosureStyle: DisclosureGroupStyle {
             DisclosureGroup(isExpanded: configuration.$isExpanded) {} label: { configuration.label }
             if configuration.isExpanded {
                 VStack(alignment: .leading) { configuration.content }
+            }
+        }
+        .environment(\.settingsScrollTopRecedeEnabled, true)
+    }
+}
+
+private struct AISettingsDisclosureRow<Content: View>: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    let locale: Locale
+    @ViewBuilder var content: () -> Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isExpanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                    isExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.white)
+                        .skeuomorphicSymbolMotion(symbol)
+                        .frame(width: 32, height: 32)
+                        .background(color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    AppLocalizedText(title)
+                        .font(.system(size: 13, weight: .medium))
+                        .fitsLines(2)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                }
+                .padding(.leading, 4)
+                .padding(.trailing, 4)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .skeuomorphicHoverGroup()
+            .settingsScrollTopRecede()
+
+            if isExpanded {
+                VStack(alignment: .leading) {
+                    content()
+                }
+                .padding(.leading, 46)
+                .padding(.trailing, 4)
+                .padding(.bottom, 10)
             }
         }
         .environment(\.settingsScrollTopRecedeEnabled, true)

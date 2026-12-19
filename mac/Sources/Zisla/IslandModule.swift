@@ -250,6 +250,23 @@ struct IslandModuleLayout: Equatable {
         islandSize: CGSize(width: 760, height: 640),
         panelSize: CGSize(width: 760, height: 644)
     )
+    static let glide = IslandModuleLayout(
+        islandSize: CGSize(width: 460, height: 124),
+        panelSize: CGSize(width: 460, height: 128)
+    )
+    static func glide(
+        collapsedSize: CGSize,
+        mode: GlidePresentationMode = .composer,
+        hasDetail: Bool
+    ) -> IslandModuleLayout {
+        let width = max(mode == .voiceOnly ? 320 : 460, collapsedSize.width)
+        let rows: CGFloat = mode == .voiceOnly ? 28 : 52 + (hasDetail ? 28 : 0)
+        let height = max(28, collapsedSize.height) + rows
+        return IslandModuleLayout(
+            islandSize: CGSize(width: width, height: height),
+            panelSize: CGSize(width: width, height: height + 4)
+        )
+    }
 
     /// Resolves the current layout. Dashboard height follows its rendered activity-card rows.
     nonisolated static func resolved(

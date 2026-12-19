@@ -296,7 +296,7 @@ public final class NowPlayingService: ObservableObject {
     private var adapterPlaybackMode: NowPlayingPlaybackMode?
     private var adapterPlaybackModeIdentity: ControlIdentity?
     private var playbackModeCommandGeneration: UInt64 = 0
-    private var preferredSource: MediaSourcePreference = .automatic
+    public private(set) var preferredSource: MediaSourcePreference = .automatic
 
     private let controlOverrideLifetime: TimeInterval = 2
 
@@ -600,6 +600,34 @@ public final class NowPlayingService: ObservableObject {
         audioMonitor.refresh()
         if !usesAdapter { refreshRemoteInfo() }
         resolveSnapshot()
+    }
+
+    /// Launching an app does not transfer the system media keys to it. Address the player directly.
+    public func playMusic(in app: NSRunningApplication) async throws -> Bool {
+        guard let id = app.bundleIdentifier, !app.isTerminated else { return false }
+        let pid = app.processIdentifier
+        let deadline = ContinuousClock.now + .seconds(4)
+        var sent = false
+        repeat {
+            try Task.checkCancellation()
+            guard !app.isTerminated else { return false }
+            if (snapshot?.sourcePID == pid && snapshot?.isPlaying == true)
+                || AudioPlaybackMonitor.isPlayingAudio(pid: pid) { return true }
+            if !sent, app.isFinishedLaunching {
+                if MediaSourcePreference.qqMusic.matches(bundleIdentifier: id),
+                   let labels = MediaAppSpecialist.qqMusicMenuLabels(for: .play) {
+                    sent = await withTaskGroup(of: Bool.self) { group in
+                        group.addTask { MediaAppSpecialist.pressQQMusicMenuItem(pid: pid, labels: labels) }
+                        return await group.next() ?? false
+                    }
+                } else {
+                    guard specialist.sendScriptedPlaybackCommand(.play, bundleIdentifier: id) else { return false }
+                    sent = true
+                }
+            }
+            try await Task.sleep(for: .milliseconds(150))
+        } while ContinuousClock.now < deadline
+        return false
     }
 
     /// QQ Music Accessibility waits on the player process, so success on that path means the command was queued.

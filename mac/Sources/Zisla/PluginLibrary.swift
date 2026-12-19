@@ -138,7 +138,7 @@ final class PluginLibrary: ObservableObject {
     func install(from source: URL) async throws {
         let manifest = try await LocalPluginManifest.read(from: source)
         try reload()
-        guard !installed.contains(where: { $0.id == manifest.id }) else { throw LocalPluginError.duplicate }
+        guard manifest.id != GlidePlugin.id, !installed.contains(where: { $0.id == manifest.id }) else { throw LocalPluginError.duplicate }
         try save(installed + [manifest])
     }
 
