@@ -4213,3 +4213,6 @@
 "已达到操作步数上限。" = "Maximum number of steps reached.";
 "安全输入期间已停止操作。" = "Stopped during Secure Input.";
 "请确认下一步操作" = "Confirm next action";
+"悬停在任意内容上，点击即可选择" = "Hover over any item and click to select";
+"选择目标" = "Select target";
+"屏幕区域" = "Screen region";
