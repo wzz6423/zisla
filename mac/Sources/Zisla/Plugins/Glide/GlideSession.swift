@@ -38,10 +38,16 @@ final class GlideSession: ObservableObject {
     private var remaining = 0
     private let runtime: () throws -> GlideRuntime
     private let highlight: (GlideStep.Action?) -> Void
+    private let launch: (@MainActor (GlideLaunchCommand) async throws -> Bool)?
     var speed = GlideOptions.Speed.balanced
 
-    init(runtime: @escaping () throws -> GlideRuntime, highlight: @escaping (GlideStep.Action?) -> Void) {
+    init(
+        runtime: @escaping () throws -> GlideRuntime,
+        launch: (@MainActor (GlideLaunchCommand) async throws -> Bool)? = nil,
+        highlight: @escaping (GlideStep.Action?) -> Void
+    ) {
         self.runtime = runtime
+        self.launch = launch
         self.highlight = highlight
     }
 
@@ -97,9 +103,16 @@ final class GlideSession: ObservableObject {
         task = Task {
             do {
                 try Task.checkCancellation()
-                let runtime = try runtime()
-                defer { runtime.finish() }
-                try await execute(using: runtime)
+                if let launch, let last = history.last, last.role == .user,
+                   let command = GlideLaunchCommand.parse(last.content), try await launch(command) {
+                    try Task.checkCancellation()
+                    history.removeLast()
+                } else {
+                    try Task.checkCancellation()
+                    let runtime = try runtime()
+                    defer { runtime.finish() }
+                    try await execute(using: runtime)
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 highlight(nil)
@@ -137,6 +150,7 @@ final class GlideSession: ObservableObject {
             }
             if let planStream = runtime.planStream {
                 let outcome = try await executeStreamingTurn(messages: messages, planStream: planStream, using: runtime)
+                try Task.checkCancellation()
                 history.append(.init(role: .assistant, content: outcome.reply))
                 if outcome.ended { return }
                 waitForScreenChange = outcome.waited
@@ -149,6 +163,7 @@ final class GlideSession: ObservableObject {
                 try Task.checkCancellation()
                 let step = try GlideStep.parse(reply)
                 let ended = try await perform(step, using: runtime)
+                try Task.checkCancellation()
                 history.append(.init(role: .assistant, content: reply))
                 if ended { return }
                 waitForScreenChange = step.action == .wait

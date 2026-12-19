@@ -413,6 +413,10 @@ final class AudioPlaybackMonitor {
         return AudioObjectRemovePropertyListenerBlock(object, &address, .main, listener)
     }
 
+    nonisolated static func isPlayingAudio(pid: pid_t) -> Bool {
+        currentProcesses().pids.contains(pid)
+    }
+
     nonisolated private static func currentProcesses() -> (objects: [AudioObjectID], pids: [pid_t]) {
         guard #available(macOS 14.4, *) else { return ([], []) }
         let objects = processList()

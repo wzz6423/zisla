@@ -99,6 +99,7 @@ enum AIMascotIdentity: String, CaseIterable, Identifiable {
     case pi
     case harness
     case deepseekHarness
+    case glide
     case doubao
     case cursor
     case grokBot
@@ -115,6 +116,10 @@ enum AIMascotIdentity: String, CaseIterable, Identifiable {
     }
 
     init(provider: AIProvider, taskID: String, title: String? = nil) {
+        if provider == .harness, taskID == GlidePlugin.id || taskID == "ai-active-harness-\(GlidePlugin.id)" {
+            self = .glide
+            return
+        }
         if provider == .harness, title == "DeepSeek Harness" {
             self = .deepseekHarness
             return
@@ -206,6 +211,7 @@ enum AIMascotIdentity: String, CaseIterable, Identifiable {
     }
 
     var displayName: String {
+        if self == .glide { return GlidePlugin.name }
         if self == .deepseekHarness { return "DeepSeek Harness" }
         return provider.map(AIMascotLibrary.providerDisplayName(for:)) ?? rawValue
     }
@@ -233,7 +239,7 @@ enum AIMascotIdentity: String, CaseIterable, Identifiable {
         case .opencode: .opencode
         case .pi: .pi
         case .harness: .harness
-        case .deepseekHarness: nil
+        case .deepseekHarness, .glide: nil
         case .doubao: .doubao
         case .cursor: .cursor
         case .grokBot: .grokBot
@@ -300,7 +306,12 @@ struct AIMascotView: View {
 
     var body: some View {
         Group {
-            if let installedProviderImage {
+            if identity == .glide {
+                Image(systemName: "cursorarrow.motionlines")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(.blue)
+            } else if let installedProviderImage {
                 Image(nsImage: installedProviderImage)
                     .resizable()
                     .interpolation(.high)

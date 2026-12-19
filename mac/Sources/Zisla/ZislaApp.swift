@@ -1148,7 +1148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self?.reportGlobalHotkeyRegistration(result, actionName: AppLocalization.text("命令面板"))
             }
         )
-        model.glide.start()
+        model.glide.start(monitor: model.aiMonitor)
         startSystemScreenshotMonitoring()
         syncAppStatusItem()
         syncMonitorStatusItems(force: true)

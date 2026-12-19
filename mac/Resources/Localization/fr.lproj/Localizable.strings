@@ -4201,7 +4201,8 @@
 "快速" = "Rapide";
 "操作速度" = "Vitesse d’action";
 "自定义指令" = "Instructions personnalisées";
-"按 ⌘D 切换语音，1 秒内按两次 Esc 停止任务。" = "Appuyez sur ⌘D pour basculer la voix et deux fois sur Esc en 1 seconde pour arrêter la tâche.";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Appuyez sur ⌘D pour basculer la saisie vocale. Appuyez une fois sur Esc pour fermer Glide et arrêter la tâche.";
+"未能开始播放。请在播放器中选择一首歌后重试。" = "La lecture n’a pas démarré. Choisissez un morceau dans le lecteur et réessayez.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Maintenez le raccourci enfoncé 1 seconde pour parler ou 2 secondes pour écrire ou parler.";
 "用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Contrôlez votre Mac par la voix ou par texte. Pendant une tâche, cette extension envoie l’image de l’écran actuel et vos instructions au modèle choisi et pilote la souris et le clavier.";
 "请选择支持图片输入的 AI 模型。" = "Sélectionnez un modèle d’IA prenant en charge l’entrée d’images.";

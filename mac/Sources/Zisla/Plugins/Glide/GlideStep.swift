@@ -2,7 +2,7 @@ import Foundation
 import ZislaCore
 
 enum GlideError: Error, Equatable {
-    case invalidStep, model, screen, control, changed, limit, secure
+    case invalidStep, model, screen, control, changed, limit, secure, launch, playback
 
     var message: String {
         switch self {
@@ -13,21 +13,9 @@ enum GlideError: Error, Equatable {
         case .changed: AppLocalization.text("操作目标已变化，请重试。")
         case .limit: AppLocalization.text("已达到操作步数上限。")
         case .secure: AppLocalization.text("安全输入期间已停止操作。")
+        case .launch: AppLocalization.text("无法打开应用")
+        case .playback: AppLocalization.text("未能开始播放。请在播放器中选择一首歌后重试。")
         }
-    }
-}
-
-struct GlideEscape {
-    private var previous: TimeInterval?
-
-    mutating func press(at time: TimeInterval, repeating: Bool) -> Bool {
-        guard !repeating else { return false }
-        if let previous, time - previous <= 1 {
-            self.previous = nil
-            return true
-        }
-        previous = time
-        return false
     }
 }
 

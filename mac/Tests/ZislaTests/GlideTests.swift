@@ -52,13 +52,6 @@ struct GlideStepTests {
     }
 
     @Test
-    func doubleEscapeHasOneSecondWindowAndIgnoresKeyRepeats() {
-        var stop = GlideEscape()
-        let results = [10, 10.2, 11.1, 12.1, 12.2].map { stop.press(at: $0, repeating: $0 == 10.2) }
-        #expect(results == [false, false, false, true, false])
-    }
-
-    @Test
     func seededFuzzInputsOnlyProduceValidBoundedSteps() {
         struct SeededRNG {
             var state: UInt64 = 0x5A15_1A01_C0DE_2026
@@ -119,6 +112,39 @@ struct GlideSessionTests {
     }
 
     private static let safeTarget = GlideTarget(pid: 42, label: "Search", requiresReview: false, identity: 7)
+
+    @Test
+    func launchRunsLocallyAndUnresolvedNamesStillUseTheOriginalModelRequest() async {
+        var launches: [GlideLaunchCommand] = []
+        var requests: [[String]] = []
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) },
+                plan: { messages in
+                    requests.append(messages.map(\.content))
+                    return #"["done","Complete",false]"#
+                },
+                target: { _ in Self.safeTarget }, perform: { _ in }, finish: {}
+            )
+        }, launch: { command in
+            launches.append(command)
+            if command == .music(.qqMusic, play: true) { throw GlideError.playback }
+            return command == .music(.qqMusic, play: false)
+        }, highlight: { _ in })
+        session.submit("打开qq音乐")
+        await session.task?.value
+        #expect(session.phase == .idle)
+        #expect(session.message.isEmpty)
+        #expect(requests.isEmpty)
+        session.submit("打开QQ音乐放歌")
+        await session.task?.value
+        #expect(session.message == GlideError.playback.message)
+        #expect(requests.isEmpty)
+        session.submit("打开未安装的应用")
+        await session.task?.value
+        #expect(requests == [["打开未安装的应用"]])
+        #expect(launches == [.music(.qqMusic, play: false), .music(.qqMusic, play: true), .application("未安装的应用")])
+    }
 
     @Test
     func attachesOnlyCurrentFrameAndAlternatesHistoryAcrossSteering() async throws {
@@ -555,17 +581,21 @@ struct GlideInteractionTests {
         #expect(visibility == [true, false, true, false, true])
     }
 
-    @Test @MainActor
-    func reducedMotionHaloLightsAllFourEdgesAndLeavesTheComposerClear() throws {
-        let renderer = ImageRenderer(content: IridescentPerimeterHalo(
-            shape: IslandSilhouette(topCornerRadius: 0, bottomCornerRadius: 18)
-        ).frame(width: 460, height: 86).environment(\._accessibilityReduceMotion, true))
+    @Test(arguments: [IslandLayoutStyle.notch, .pill]) @MainActor
+    func reducedMotionHaloRespectsThePhysicalTopEdgeAndLeavesTheComposerClear(style: IslandLayoutStyle) throws {
+        let renderer = ImageRenderer(content: GlideIslandHalo(style: style, radius: 18).frame(width: 460, height: 86).environment(\._accessibilityReduceMotion, true))
         renderer.scale = 1
         let pixels = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
         func alpha(_ x: Int, _ y: Int) throws -> CGFloat {
             try #require(pixels.colorAt(x: x, y: y)).alphaComponent
         }
-        for (x, y) in [(0, 43), (459, 43), (230, 0), (230, 85)] {
+        if style == .notch {
+            #expect(try alpha(230, 0) < 0.02)
+            #expect(try alpha(230, 5) < 0.02)
+        } else {
+            #expect(try alpha(230, 0) > 0.45)
+        }
+        for (x, y) in [(0, 43), (459, 43), (230, 85)] {
             #expect(try alpha(x, y) > 0.45)
         }
         let glow = try alpha(6, 43)
@@ -646,6 +676,101 @@ struct GlideInteractionTests {
         let outside = try #require(rep.colorAt(x: 80, y: 80)?.usingColorSpace(.sRGB))
         #expect(inside.redComponent < 0.05 && inside.greenComponent < 0.05 && inside.blueComponent < 0.05)
         #expect(outside.redComponent > 0.95 && outside.greenComponent > 0.95 && outside.blueComponent > 0.95)
+    }
+
+    @Test @MainActor
+    func shortcutHintFitsUnderItsTitleWithoutAnEmptyLine() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let store = AIAgentStore(storageURL: directory.appendingPathComponent("models.json"))
+        let plugin = GlidePlugin(
+            store: store, language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults
+        )
+        let row = GlideSettingsView(plugin: plugin, store: store).shortcutRow
+            .environment(\.locale, AppLanguage.simplifiedChinese.locale)
+            .frame(width: 658)
+        let height = NSHostingView(rootView: row).fittingSize.height
+        #expect((48...64).contains(height))
+    }
+
+    @Test @MainActor
+    func oneEscapeCancelsGlideAndClearsTheDraftWithoutSwallowingUnrelatedInput() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let plugin = GlidePlugin(
+            store: AIAgentStore(storageURL: directory.appendingPathComponent("state.json")),
+            language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults
+        )
+        func escape(repeating: Bool = false) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 1,
+                windowNumber: 0, context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}",
+                isARepeat: repeating, keyCode: 53
+            ))
+        }
+        let event = try escape()
+        #expect(GlidePlugin.shouldCloseOnEscape(isPresented: true, phase: .idle, repeating: false))
+        #expect(!GlidePlugin.shouldCloseOnEscape(isPresented: true, phase: .idle, repeating: true))
+        #expect(!plugin.handle(event))
+        plugin.session.submit("Continue")
+        plugin.draft = "Unsent"
+        let synthetic = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: true))
+        synthetic.setIntegerValueField(.eventSourceUserData, value: GlideInput.tag)
+        let generatedEscape = try #require(NSEvent(cgEvent: synthetic))
+        #expect(!plugin.handle(generatedEscape))
+        #expect(try !plugin.handle(escape(repeating: true)))
+        #expect(plugin.session.phase == .working)
+        #expect(plugin.handle(event))
+        #expect(plugin.draft.isEmpty)
+        #expect(plugin.session.phase == .idle)
+        #expect(!plugin.handle(event))
+    }
+
+    @Test @MainActor
+    func sensitiveAppsKeepTheirReviewRequirement() {
+        for bundle in ["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.systempreferences",
+                       "com.apple.ScriptEditor2", "com.apple.Passwords"] {
+            #expect(GlideInput.requiresReview(bundleIdentifier: bundle))
+        }
+        #expect(!GlideInput.requiresReview(bundleIdentifier: "com.tencent.QQMusicMac"))
+    }
+
+    @Test
+    func explicitPlayerOverridesPreferenceAndAutomaticIgnoresUnrelatedMedia() {
+        let running = ["com.tencent.QQMusicMac", "com.spotify.client"]
+        #expect(GlideLaunchCommand.player(requested: .spotify, preferred: .qqMusic, current: nil, running: running) == .spotify)
+        #expect(GlideLaunchCommand.player(requested: .automatic, preferred: .appleMusic, current: nil, running: running) == .appleMusic)
+        #expect(GlideLaunchCommand.player(requested: .automatic, preferred: .automatic, current: "com.bilibili.bilibiliPC", running: running) == .qqMusic)
+        #expect(GlideLaunchCommand.player(requested: .automatic, preferred: .automatic, current: "com.spotify.client", running: running) == .spotify)
+    }
+
+    @Test
+    func localLaunchCommandsKeepAppNamesAndPlaybackIntentSeparate() {
+        #expect(GlideLaunchCommand.parse("打开qq音乐") == .music(.qqMusic, play: false))
+        #expect(GlideLaunchCommand.parse("帮我打开 QQ 音乐并播放一首歌。") == .music(.qqMusic, play: true))
+        #expect(GlideLaunchCommand.parse("打开音乐播放器放歌") == .music(.automatic, play: true))
+        #expect(GlideLaunchCommand.parse("放歌") == .music(.automatic, play: true))
+        #expect(GlideLaunchCommand.parse("Open Spotify and play music") == .music(.spotify, play: true))
+        #expect(GlideLaunchCommand.parse("打开 Safari") == .application("safari"))
+        #expect(GlideLaunchCommand.parse("打开QQ音乐给我放首歌") == .music(.qqMusic, play: true))
+        #expect(GlideLaunchCommand.parse("打开QQ音乐播放指定歌曲") != .music(.qqMusic, play: true))
+        #expect(GlideLaunchCommand.parse("Open AirPlay") == .application("airplay"))
+        #expect(GlideLaunchCommand.parse("打开QQ音乐\n放歌") == nil)
+        #expect(GlideLaunchCommand.parse("不要打开QQ音乐") == nil)
+        #expect(GlideLaunchCommand.parse("播放音乐然后发送邮件") == nil)
+        #expect(GlideLaunchCommand.parse("打开QQ音乐并购买会员") == nil)
+        #expect(GlideLaunchCommand.parse("打开") == nil)
+        #expect(GlideLaunchCommand.parse("打开 https://example.com") == nil)
     }
 
     @Test

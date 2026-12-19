@@ -25,6 +25,11 @@ enum GlideInput {
         }
     }
 
+    static func requiresReview(bundleIdentifier: String?) -> Bool {
+        ["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.systempreferences",
+         "com.apple.ScriptEditor2", "com.apple.Passwords"].contains(bundleIdentifier ?? "")
+    }
+
     static func target(_ action: GlideStep.Action, in bounds: CGRect) throws -> GlideTarget {
         let element: AXUIElement
         if let point = action.start {
@@ -52,8 +57,7 @@ enum GlideInput {
         guard subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
         let label = [kAXTitleAttribute, kAXDescriptionAttribute, kAXIdentifierAttribute]
             .compactMap { attribute($0, of: element) as? String }.joined(separator: " ")
-        let sensitiveApp = ["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.systempreferences",
-                            "com.apple.ScriptEditor2", "com.apple.Passwords"].contains(app.bundleIdentifier ?? "")
+        let sensitiveApp = requiresReview(bundleIdentifier: app.bundleIdentifier)
         let review: Bool
         switch action {
         case .click:
