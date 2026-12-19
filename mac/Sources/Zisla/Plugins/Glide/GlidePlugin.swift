@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import OSLog
 import SwiftUI
 import ZislaCore
 import ZislaKit
@@ -33,24 +34,19 @@ struct GlideOptions: Codable, Equatable {
 }
 
 struct GlidePauseDetector: Equatable {
-    static let moveThreshold: CGFloat = 48
-    private(set) var anchor: CGPoint?
+    mutating func reset(at point: CGPoint?) {}
 
-    mutating func reset(at point: CGPoint?) {
-        anchor = point
-    }
-
-    mutating func shouldPause(for type: NSEvent.EventType, location: CGPoint, isInsideIsland: Bool) -> Bool {
+    func shouldPause(
+        for type: NSEvent.EventType,
+        isInsideIsland: Bool,
+        isMomentumScroll: Bool = false
+    ) -> Bool {
+        guard !isInsideIsland else { return false }
         switch type {
-        case .mouseMoved:
-            guard !isInsideIsland else { return false }
-            guard let anchor else {
-                self.anchor = location
-                return false
-            }
-            return hypot(location.x - anchor.x, location.y - anchor.y) >= Self.moveThreshold
-        case .leftMouseDown, .rightMouseDown, .scrollWheel, .keyDown:
-            return !isInsideIsland
+        case .leftMouseDown, .rightMouseDown, .keyDown:
+            return true
+        case .scrollWheel:
+            return !isMomentumScroll
         default:
             return false
         }
@@ -59,6 +55,7 @@ struct GlidePauseDetector: Equatable {
 
 @MainActor
 final class GlidePlugin: ObservableObject {
+    private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
     nonisolated static let id = "dev.wzz.zisla.desktop-assistant"
     nonisolated static let name = "Glide"
     let store: AIAgentStore
@@ -310,17 +307,24 @@ final class GlidePlugin: ObservableObject {
     func send() {
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard selected != nil, !trimmed.isEmpty else { return }
+        let wasListening = listening
+        let hasTarget = selectedTarget != nil
+        mute()
         let instruction = [selectedTarget?.promptContext, trimmed].compactMap { $0 }.joined(separator: "\n")
         selectedTarget = nil
         draft = ""
         pauseDetector.reset(at: NSEvent.mouseLocation)
         onReleaseFocus()
+        Self.logger.info("submit len=\(trimmed.count, privacy: .public) hasTarget=\(hasTarget, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
         session.submit(instruction)
     }
 
     func resumeSession() {
+        let wasListening = listening
+        mute()
         pauseDetector.reset(at: NSEvent.mouseLocation)
         onReleaseFocus()
+        Self.logger.info("resume mutedVoice=\(wasListening, privacy: .public)")
         session.resume()
     }
 
@@ -344,6 +348,7 @@ final class GlidePlugin: ObservableObject {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard listening, !trimmed.isEmpty else { return }
         if session.phase == .working, trimmed.count >= 2 {
+            Self.logger.info("pause reason=voice chars=\(trimmed.count, privacy: .public)")
             session.pause()
         }
         utterance?.cancel()
@@ -357,7 +362,7 @@ final class GlidePlugin: ObservableObject {
     }
 
     private func monitorInput() {
-        let mask: NSEvent.EventTypeMask = [.keyDown, .mouseMoved, .leftMouseDown, .rightMouseDown, .scrollWheel]
+        let mask: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
             self?.handle(event)
         }
@@ -374,12 +379,23 @@ final class GlidePlugin: ObservableObject {
             pauseDetector.reset(at: location)
             return
         }
-        let isInsideIsland = event.window != nil && event.window === hostWindow()
+        let host = hostWindow()
+        let isInsideIsland = (event.window != nil && event.window === host)
+            || (host?.isVisible == true && host?.frame.contains(location) == true)
+        let isMomentumScroll = event.type == .scrollWheel && !event.momentumPhase.isEmpty
         let wasWorking = session.phase == .working
         if event.type == .keyDown, event.keyCode == 53 {
-            if escape.press(at: event.timestamp, repeating: event.isARepeat) { stop() }
-        } else if pauseDetector.shouldPause(for: event.type, location: location, isInsideIsland: isInsideIsland) {
+            if escape.press(at: event.timestamp, repeating: event.isARepeat) {
+                Self.logger.info("stop reason=doubleEscape")
+                stop()
+            }
+        } else if wasWorking, pauseDetector.shouldPause(
+            for: event.type,
+            isInsideIsland: isInsideIsland,
+            isMomentumScroll: isMomentumScroll
+        ) {
             pauseDetector.reset(at: location)
+            Self.logger.info("pause reason=event type=\(event.type.rawValue, privacy: .public) inside=\(isInsideIsland, privacy: .public)")
             session.pause()
         }
         if wasWorking, session.phase == .paused, !isPresented { isPresented = true }

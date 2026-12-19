@@ -434,29 +434,20 @@ struct GlideChoiceTests {
 
 struct GlideInteractionTests {
     @Test
-    func pauseDetectorIgnoresSmallJitterAndIslandEventsButPausesOnDeliberateInput() {
+    func pauseDetectorIgnoresMouseMovesMomentumAndIslandEventsButPausesOnDeliberateInput() {
         var detector = GlidePauseDetector()
         detector.reset(at: CGPoint(x: 200, y: 200))
 
-        let smallMove1 = detector.shouldPause(for: .mouseMoved, location: CGPoint(x: 210, y: 212), isInsideIsland: false)
-        let smallMove2 = detector.shouldPause(for: .mouseMoved, location: CGPoint(x: 230, y: 225), isInsideIsland: false)
-        let islandClick = detector.shouldPause(for: .leftMouseDown, location: CGPoint(x: 200, y: 200), isInsideIsland: true)
-        let islandKey = detector.shouldPause(for: .keyDown, location: CGPoint(x: 200, y: 200), isInsideIsland: true)
-        let islandMove = detector.shouldPause(for: .mouseMoved, location: CGPoint(x: 500, y: 500), isInsideIsland: true)
-        #expect(!smallMove1)
-        #expect(!smallMove2)
-        #expect(!islandClick)
-        #expect(!islandKey)
-        #expect(!islandMove)
+        #expect(!detector.shouldPause(for: .mouseMoved, isInsideIsland: false))
+        #expect(!detector.shouldPause(for: .scrollWheel, isInsideIsland: false, isMomentumScroll: true))
+        #expect(!detector.shouldPause(for: .leftMouseDown, isInsideIsland: true))
+        #expect(!detector.shouldPause(for: .keyDown, isInsideIsland: true))
+        #expect(!detector.shouldPause(for: .scrollWheel, isInsideIsland: true))
 
-        let bigMove = detector.shouldPause(for: .mouseMoved, location: CGPoint(x: 260, y: 200), isInsideIsland: false)
-        let outsideClick = detector.shouldPause(for: .leftMouseDown, location: CGPoint(x: 200, y: 200), isInsideIsland: false)
-        let outsideScroll = detector.shouldPause(for: .scrollWheel, location: CGPoint(x: 200, y: 200), isInsideIsland: false)
-        let outsideKey = detector.shouldPause(for: .keyDown, location: CGPoint(x: 200, y: 200), isInsideIsland: false)
-        #expect(bigMove)
-        #expect(outsideClick)
-        #expect(outsideScroll)
-        #expect(outsideKey)
+        #expect(detector.shouldPause(for: .leftMouseDown, isInsideIsland: false))
+        #expect(detector.shouldPause(for: .rightMouseDown, isInsideIsland: false))
+        #expect(detector.shouldPause(for: .scrollWheel, isInsideIsland: false, isMomentumScroll: false))
+        #expect(detector.shouldPause(for: .keyDown, isInsideIsland: false))
     }
 
     @Test
