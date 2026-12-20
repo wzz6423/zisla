@@ -29,7 +29,7 @@ const motionStyles = [...stylesSource.matchAll(/@media \(prefers-reduced-motion:
 
 const changedFeatureIds = [
   'floatingIsland', 'dailyBriefing', 'userCare', 'contextNotes', 'recording', 'permissions', 'capture', 'pdf',
-  'imageTools', 'audioTools', 'lockScreen', 'localPlugins', 'commandPalette',
+  'imageTools', 'audioTools', 'lockScreen', 'agentChat', 'localPlugins', 'commandPalette',
 ];
 const english = site.getSiteContent('en');
 // Read authored overrides before createCatalog can silently merge missing fields from English.
@@ -408,6 +408,16 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
       readFileSync(new URL('../../' + path, import.meta.url), 'utf8').split('\n'));
     const guides = readmes.map(lines => lines.find(line => line.includes('mac/Resources/PluginDirectory.json')));
     const holdHint = table.match(/^"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "([^"]+)";/m)?.[1];
+    const agent = authoredCatalogs.get(locale).extensions.features.agentChat;
+    const title = table.match(/^"智能体对话" = "([^"]+)";/m)?.[1];
+    const plugins = table.match(/^"插件" = "([^"]+)";/m)?.[1];
+    assert.equal(agent.title, title, locale);
+    assert.ok(plugins && agent.description.includes(plugins), locale);
+    for (const lines of readmes) {
+      const guide = lines.find(line => line.includes('dev.zisla.agent-chat'));
+      assert.ok(guide?.includes(title) && guide.includes(plugins) && guide.includes(agent.detail),
+        locale + ' must document the official chat plugin and chat lifetime');
+    }
     const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glide')));
     assert.ok(holdHint && [description, ...glideGuides].every(text => text?.includes(holdHint)),
       `${locale} Glide hold instructions must match the app`);
@@ -752,7 +762,7 @@ test('command palette help and documentation are authored in all 17 languages', 
 
 test('command palette homepage feature is authored and rendered in all 17 languages', () => {
   assert.equal(site.launchFilmFeatureIds.length, 19);
-  assert.deepEqual([...site.crossModuleFeatureIds], [...site.launchFilmFeatureIds, 'localPlugins', 'commandPalette']);
+  assert.deepEqual([...site.crossModuleFeatureIds], [...site.launchFilmFeatureIds, 'agentChat', 'localPlugins', 'commandPalette']);
   assert.equal(site.crossModuleFeatureIcons.commandPalette, 'command');
   const registeredIcons = new Set(iconNames);
   for (const [featureId, iconName] of Object.entries(site.crossModuleFeatureIcons)) {

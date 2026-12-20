@@ -257,6 +257,11 @@ export const en: SiteContent = {
           "Optionally show the date, status and now playing on the macOS lock screen.",
         detail: "Opt in · Never takes focus",
       },
+      agentChat: {
+        title: "Agent Chat",
+        description: "This official plugin is off by default. Enable it in Settings → Plugins, then open it from the sidebar or Command Palette. Chat with a local model or an OpenAI-compatible or Anthropic API, manage tasks, check the time and find settings. Review each note before saving it.",
+        detail: "Chats clear when Zisla quits",
+      },
       localPlugins: {
         title: "Plugin directory",
         description: "In Settings → Plugins, filter by official or third-party plugins and search by name, ID, or URL. Import a folder or ZIP to preview the message in its manifest. Enable the official Glide plugin (temporary name, off by default) to guide or control your Mac with voice or text using a vision-capable model; only the current display frame is sent per turn and sensitive actions pause for confirmation. Hold the shortcut for 1 second to speak or 2 seconds to type or speak. Glide can open apps and play music locally. Check Glide’s status in AI Info → Run task. Press Esc once to close Glide and stop the task. Enabled plugins with settings appear under a Plugins group below Others.",

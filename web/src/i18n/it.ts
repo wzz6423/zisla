@@ -257,6 +257,11 @@ export const it = createCatalog({
           "Mostra facoltativamente data, stato e contenuti in riproduzione nella schermata di blocco di macOS.",
         detail: "Attivazione volontaria · Non ruba il focus",
       },
+      agentChat: {
+        title: "Chat agente",
+        description: "Il plugin ufficiale è disattivato per impostazione predefinita. Attivalo in Impostazioni → Plugin e aprilo dalla barra laterale o dalla Tavolozza dei comandi. Chatta con un modello locale o usa una API compatibile con OpenAI o Anthropic. Gestisci le attività, controlla l’ora e cerca le impostazioni. Rivedi e conferma ogni nota prima di salvarla.",
+        detail: "Le chat si cancellano alla chiusura di Zisla",
+      },
       localPlugins: {
         title: "Catalogo dei plugin",
         description: "In Impostazioni → Plugin, cerca i link ufficiali e di terze parti per nome, ID o URL. Importa una cartella o un file ZIP. Seleziona Prova per leggere il messaggio del manifest o Elimina per rimuovere la voce locale. Nella stessa pagina puoi attivare il plugin ufficiale Glide (nome provvisorio, disattivato per impostazione predefinita) per guidare o controllare il Mac con voce o testo usando un modello compatibile con le immagini; viene inviata solo l’immagine attuale e le azioni sensibili attendono conferma. Tieni premuta la scorciatoia per 1 secondo per parlare o per 2 secondi per scrivere o parlare. Glide può aprire app e riprodurre musica in locale. Controlla lo stato di Glide in Info AI → Esegui l’attività. Premi Esc una volta per chiudere Glide e interrompere l’attività. I plugin attivi con impostazioni compaiono nel gruppo Plugin sotto Altri.",

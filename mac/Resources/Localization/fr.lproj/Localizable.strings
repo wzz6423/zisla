@@ -4210,3 +4210,21 @@
 "悬停在任意内容上，点击即可选择" = "Survolez un élément et cliquez pour le sélectionner";
 "选择目标" = "Sélectionner une cible";
 "屏幕区域" = "Zone de l’écran";
+
+/* Agent Chat official plugin */
+"智能体对话" = "Chat d'agent";
+"新建对话" = "Nouvelle discussion";
+"退出 Zisla 时清除对话" = "Discussions effacées à la fermeture de Zisla";
+"删除对话？" = "Supprimer la discussion ?";
+"配置模型" = "Configurer les modèles";
+"如何更改 Zisla 的界面语言？" = "Comment changer la langue de Zisla ?";
+"帮我列一份周报准备清单" = "Créer une liste pour mon rapport hebdomadaire";
+"任务清单" = "Tâches";
+"工具调用" = "Outils";
+"保存到系统备忘录？" = "Enregistrer dans Notes ?";
+"停止生成" = "Arrêter";
+"请检查模型配置，或新建对话选择其他模型。" = "Vérifiez la configuration du modèle ou démarrez une discussion avec un autre modèle.";
+"请求失败，请检查模型和网络。" = "Échec de la requête. Vérifiez le modèle et le réseau.";
+"已达到本轮工具调用上限。" = "Limite d'appels d'outils atteinte pour ce tour.";
+"正在处理" = "Traitement";
+"对话和工具结果会发送给所选模型。" = "Les messages et les résultats des outils sont envoyés au modèle sélectionné.";

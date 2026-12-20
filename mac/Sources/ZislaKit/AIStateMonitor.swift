@@ -83,9 +83,9 @@ public final class AIStateMonitor: ObservableObject {
     private static let usageHistoryWeeks = 24
 
     @Published public private(set) var state: AIState = .empty
-    public var inAppTask: AIProgressTask? {
+    public var inAppTasks: [String: AIProgressTask] = [:] {
         didSet {
-            guard oldValue != inAppTask else { return }
+            guard oldValue != inAppTasks else { return }
             state.tasks = mergedTasks()
         }
     }
@@ -1389,9 +1389,9 @@ public final class AIStateMonitor: ObservableObject {
             return currentTime.timeIntervalSince(task.updatedAt) > activeTaskTTL
         }
         // In-process work ends explicitly, independently of external provider availability and log age.
-        if let inAppTask {
-            tasks.removeAll { $0.id == inAppTask.id }
-            tasks.append(inAppTask)
+        if !inAppTasks.isEmpty {
+            tasks.removeAll { inAppTasks[$0.id] != nil }
+            tasks.append(contentsOf: inAppTasks.values.sorted { $0.id < $1.id })
         }
         return tasks
     }

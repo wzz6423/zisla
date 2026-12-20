@@ -4214,3 +4214,21 @@
 "悬停在任意内容上，点击即可选择" = "Arahkan kursor ke item mana saja lalu klik untuk memilih";
 "选择目标" = "Pilih target";
 "屏幕区域" = "Area layar";
+
+/* Agent Chat official plugin */
+"智能体对话" = "Chat Agen";
+"新建对话" = "Chat Baru";
+"退出 Zisla 时清除对话" = "Chat dihapus saat Zisla ditutup";
+"删除对话？" = "Hapus chat?";
+"配置模型" = "Atur Model";
+"如何更改 Zisla 的界面语言？" = "Bagaimana cara mengubah bahasa Zisla?";
+"帮我列一份周报准备清单" = "Buat daftar periksa untuk laporan mingguan";
+"任务清单" = "Tugas";
+"工具调用" = "Alat";
+"保存到系统备忘录？" = "Simpan ke Apple Notes?";
+"停止生成" = "Hentikan";
+"请检查模型配置，或新建对话选择其他模型。" = "Periksa pengaturan model, atau mulai chat baru dengan model lain.";
+"请求失败，请检查模型和网络。" = "Permintaan gagal. Periksa model dan koneksi jaringan.";
+"已达到本轮工具调用上限。" = "Giliran ini mencapai batas pemanggilan alat.";
+"正在处理" = "Memproses";
+"对话和工具结果会发送给所选模型。" = "Pesan dan hasil alat dikirim ke model yang dipilih.";

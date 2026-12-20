@@ -8,6 +8,7 @@ struct SettingsView: View {
     let model: AppModel
     private let petController: IslandPetController
     @ObservedObject private var settingsStore: FeatureSettingsStore
+    @ObservedObject private var agentChat: AgentChatPlugin
     @ObservedObject private var glide: GlidePlugin
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
@@ -58,6 +59,7 @@ struct SettingsView: View {
         self.petController = petController
         _input = StateObject(wrappedValue: input)
         _settingsStore = ObservedObject(wrappedValue: model.settingsStore)
+        _agentChat = ObservedObject(wrappedValue: model.agentChat)
         _glide = ObservedObject(wrappedValue: model.glide)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
@@ -66,7 +68,7 @@ struct SettingsView: View {
     }
 
     private var enabledPluginSections: Set<SettingsSection> {
-        glide.options.enabled ? [.glide] : []
+        model.enabledPluginSections
     }
 
     var body: some View {
@@ -125,8 +127,16 @@ struct SettingsView: View {
         .onChange(of: settingsStore.settings) { _, _ in
             ensureSelectionIsVisible()
         }
-        .onChange(of: glide.options.enabled) { _, _ in
+        .onChange(of: enabledPluginSections) { _, _ in
             ensureSelectionIsVisible()
+        }
+        .onChange(of: input.searchTarget) { _, target in
+            guard input.selection == .plugins, case let .row(key) = target else { return }
+            if BuiltInOfficialPlugin.all.contains(where: { $0.titleKey == key }) {
+                pluginFilter = .official
+            } else if key == "添加插件" {
+                pluginFilter = .thirdParty
+            }
         }
         .sheet(item: $petImportSource) { source in
             PetImportView(sourceURL: source.url) { entry in
@@ -320,7 +330,12 @@ struct SettingsView: View {
                 featuresContent
             })
         case .plugins:
-            AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, filter: pluginFilter, onOpenSettings: { selectSettingsSection($0) }))
+            AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat,
+                                       filter: pluginFilter, onOpenSettings: { selectSettingsSection($0) }))
+        case .agentChat:
+            AnyView(LiveObservedSection(model.aiAgent.store) {
+                agentChatContent
+            })
         case .glide:
             AnyView(GlideSettingsView(plugin: glide, store: model.aiAgent.store))
         case .keyboardSound:
@@ -2074,9 +2089,40 @@ struct SettingsView: View {
         }
     }
 
+    private var agentChatContent: some View {
+        let models = AgentChatModel.available(in: model.aiAgent.store.state)
+        return settingsGroup("官方插件") {
+            settingRow(symbol: AgentChatPlugin.symbol, title: AgentChatPlugin.titleKey, detail: "退出 Zisla 时清除对话") {
+                Button(AppLocalization.text("打开")) { agentChat.open(model: model) }
+                    .buttonStyle(SettingsTintedButtonStyle())
+                Toggle(AppLocalization.text("启用"), isOn: $agentChat.options.enabled)
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+            }
+            Divider()
+            settingRow(title: "新建对话", detail: "对话和工具结果会发送给所选模型。") {
+                if !models.isEmpty {
+                    Picker(AppLocalization.text("选择 AI 模型"), selection: $agentChat.options.model) {
+                        Text(AppLocalization.text("自动")).tag(Optional<AIModelConfigurationReference>.none)
+                        if let saved = agentChat.options.model, !models.contains(where: { $0.reference == saved }) {
+                            Text(AppLocalization.text("请先选择已配置的 AI 模型")).tag(Optional(saved))
+                        }
+                        ForEach(models, id: \.reference) { option in
+                            Text(verbatim: option.title(locale: locale)).tag(Optional(option.reference))
+                        }
+                    }
+                    .frame(maxWidth: 260)
+                    .labelsHidden()
+                    .settingsGlassMenuPicker()
+                }
+                Button(AppLocalization.text("配置模型")) { agentChat.configureModels?() }
+            }
+        }
+    }
+
     private var aiContent: some View {
         VStack(alignment: .leading, spacing: 20) {
-            aiAccountBalanceSettings
+            if settingsStore.settings.aiProgressEnabled { aiAccountBalanceSettings }
             settingsGroup("本地模型") {
                 AIAgentModuleView(model: model, configurationScope: .localModels)
             }

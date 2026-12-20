@@ -11,6 +11,7 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
     private let agent: AIAgentWorkspace
     private let shortcutService = AppleShortcutService()
     private let hotkey = GlobalHotkeyManager()
+    private let enabledPlugins: () -> Set<SettingsSection>
     private let canPresent: () -> Bool
     private let perform: (CommandPaletteCommand.Action) -> Void
     private let feedback: (String) -> Void
@@ -28,6 +29,7 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
         settingsStore: FeatureSettingsStore,
         languageStore: AppLanguageStore,
         agent: AIAgentWorkspace,
+        enabledPlugins: @escaping () -> Set<SettingsSection>,
         canPresent: @escaping () -> Bool,
         perform: @escaping (CommandPaletteCommand.Action) -> Void,
         feedback: @escaping (String) -> Void,
@@ -36,6 +38,7 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
         self.settingsStore = settingsStore
         self.languageStore = languageStore
         self.agent = agent
+        self.enabledPlugins = enabledPlugins
         self.canPresent = canPresent
         self.perform = perform
         self.feedback = feedback
@@ -185,7 +188,8 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
         let displayIDs = NSScreen.screens.compactMap { ScreenSnapshot(screen: $0)?.persistentID }
         session.updateCommands(CommandPaletteCatalog.commands(
             settings: settings, locale: session.locale, shortcuts: shortcuts ?? [],
-            cliProfiles: availableProfiles(settings: settings), displayIDs: displayIDs
+            cliProfiles: availableProfiles(settings: settings), displayIDs: displayIDs,
+            enabledPlugins: enabledPlugins()
         ))
     }
 

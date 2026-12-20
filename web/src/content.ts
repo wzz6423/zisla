@@ -104,7 +104,7 @@ export const launchFilmFeatureIds = [
   'recommendedTools',
 ] as const;
 
-export const crossModuleFeatureIds = [...launchFilmFeatureIds, 'localPlugins', 'commandPalette'] as const;
+export const crossModuleFeatureIds = [...launchFilmFeatureIds, 'agentChat', 'localPlugins', 'commandPalette'] as const;
 export type CrossModuleFeatureId = (typeof crossModuleFeatureIds)[number];
 
 export const crossModuleFeatureIcons: Record<CrossModuleFeatureId, string> = {
@@ -126,6 +126,7 @@ export const crossModuleFeatureIcons: Record<CrossModuleFeatureId, string> = {
   pdf: 'image',
   permissions: 'shield',
   lockScreen: 'lock',
+  agentChat: 'bot',
   localPlugins: 'puzzle',
   recommendedTools: 'external-link',
   commandPalette: 'command',

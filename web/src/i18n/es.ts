@@ -257,6 +257,11 @@ export const es = createCatalog({
           "Muestra opcionalmente fecha, estado y reproducción en la pantalla bloqueada de macOS.",
         detail: "Activación voluntaria · No roba el foco",
       },
+      agentChat: {
+        title: "Chat de agente",
+        description: "El complemento oficial está desactivado de forma predeterminada. Actívalo en Ajustes → Complementos y ábrelo desde la barra lateral o la Paleta de comandos. Habla con un modelo local o usa una API compatible con OpenAI o Anthropic. Gestiona tareas, consulta la hora y busca ajustes. Revisa cada nota antes de confirmar que se guarde.",
+        detail: "Los chats se borran al salir de Zisla",
+      },
       localPlugins: {
         title: "Catálogo de complementos",
         description: "En Ajustes → Complementos, busca enlaces oficiales y de terceros por nombre, ID o URL. Importa una carpeta o un ZIP. Selecciona Probar para ver el mensaje del manifiesto o Eliminar para quitar el registro local. Activa en la misma página el complemento oficial Glide (nombre provisional, desactivado por defecto) para guiar u operar tu Mac con voz o texto mediante un modelo compatible con imágenes; solo se envía la pantalla actual y las acciones sensibles esperan confirmación. Mantén pulsado el atajo 1 segundo para hablar o 2 segundos para escribir o hablar. Glide puede abrir apps y reproducir música localmente. Consulta el estado de Glide en Info de IA → Ejecutar la tarea. Pulsa Esc una vez para cerrar Glide y detener la tarea. Los complementos activos con ajustes aparecen en el grupo Complementos debajo de Otros.",

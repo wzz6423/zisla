@@ -38,6 +38,7 @@ struct PluginDirectoryFilterSelector: View {
 struct PluginSettingsView: View {
     @ObservedObject var library: PluginLibrary
     @ObservedObject var glide: GlidePlugin
+    @ObservedObject var agentChat: AgentChatPlugin
     var filter: PluginDirectoryFilter = .all
     var onOpenSettings: (SettingsSection) -> Void = { _ in }
     @Environment(\.colorScheme) private var colorScheme
@@ -50,24 +51,19 @@ struct PluginSettingsView: View {
 
     var body: some View {
         let results = PluginDirectoryResults(catalog: catalog, installed: library.installed,
+                                             builtInOfficial: BuiltInOfficialPlugin.all,
                                              filter: filter, query: query, locale: locale)
-        let showGlide = filter != .thirdParty && PluginDirectoryResults.matches(
-            id: GlidePlugin.id,
-            values: [GlidePlugin.name, "Skydive", AppLocalization.string("官方插件", locale: locale)],
-            query: query,
-            locale: locale
-        )
         VStack(alignment: .leading, spacing: 16) {
             TextField(AppLocalization.string("搜索名称、网址或 ID", locale: locale), text: $query)
 
             if filter != .thirdParty {
-                officialSection(entries: results.official, showGlide: showGlide)
+                officialSection(entries: results.official, builtIns: results.builtInOfficial)
             }
             if filter != .official {
                 directorySection(title: "第三方插件", entries: results.thirdParty, installed: results.installed)
                 importTarget
             }
-            if hasQuery && results.isEmpty && !showGlide {
+            if hasQuery && results.isEmpty {
                 AppLocalizedText("没有匹配的插件")
                     .foregroundStyle(.secondary)
             }
@@ -94,18 +90,19 @@ struct PluginSettingsView: View {
         }
     }
 
-    private func officialSection(entries: [PluginDirectoryEntry], showGlide: Bool) -> some View {
+    private func officialSection(entries: [PluginDirectoryEntry], builtIns: [BuiltInOfficialPlugin]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             AppLocalizedText("官方插件")
                 .font(.system(size: 13, weight: .medium))
-            if !showGlide && entries.isEmpty {
+            if builtIns.isEmpty && entries.isEmpty {
                 if !hasQuery { emptyState }
             } else {
                 VStack(spacing: 0) {
-                    if showGlide {
-                        glideRow
+                    ForEach(Array(builtIns.enumerated()), id: \.element.id) { index, plugin in
+                        if index > 0 { Divider() }
+                        officialRow(plugin)
                     }
-                    if showGlide && !entries.isEmpty { Divider() }
+                    if !builtIns.isEmpty && !entries.isEmpty { Divider() }
                     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 { Divider() }
                         directoryRow(entry)
@@ -118,34 +115,35 @@ struct PluginSettingsView: View {
         }
     }
 
-    private var glideRow: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "cursorarrow.motionlines")
+    private func officialRow(_ plugin: BuiltInOfficialPlugin) -> some View {
+        let enabled = plugin.section == .glide ? $glide.options.enabled : $agentChat.options.enabled
+        return HStack(spacing: 12) {
+            Image(systemName: plugin.symbol)
                 .font(.system(size: 18))
                 .foregroundStyle(Color(nsColor: .systemBlue))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: GlidePlugin.name)
+                AppLocalizedText(plugin.titleKey)
                     .font(.system(size: 13, weight: .medium))
-                AppLocalizedText("用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。")
+                AppLocalizedText(plugin.section == .glide ? "用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" : plugin.section.subtitle)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            if glide.options.enabled {
+            if enabled.wrappedValue {
                 Button(AppLocalization.text("打开设置")) {
-                    onOpenSettings(.glide)
+                    onOpenSettings(plugin.section)
                 }
             }
-            Toggle(AppLocalization.text("启用"), isOn: $glide.options.enabled)
+            Toggle(AppLocalization.text("启用"), isOn: enabled)
                 .toggleStyle(.switch)
                 .labelsHidden()
-                .accessibilityLabel(GlidePlugin.name)
+                .accessibilityLabel(AppLocalization.text(plugin.titleKey))
         }
         .padding(.vertical, 10)
         .frame(minHeight: 56)
-        .settingsSearchAnchor(.row(GlidePlugin.name))
+        .settingsSearchAnchor(.row(AppLocalization.string(plugin.titleKey, locale: locale)))
     }
 
     private func directorySection(title: String, entries: [PluginDirectoryEntry],

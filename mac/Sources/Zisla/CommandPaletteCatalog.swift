@@ -11,6 +11,7 @@ struct CommandPaletteCommand: Identifiable, Equatable {
         case screenshot
         case recording
         case notesEditor
+        case agentChat
         case teleprompter
         case mirror
         case keepDisplayAwake
@@ -34,7 +35,8 @@ enum CommandPaletteCatalog {
         locale: Locale,
         shortcuts: [AppleShortcut] = [],
         cliProfiles: [AgentAccount] = [],
-        displayIDs: [String]? = nil
+        displayIDs: [String]? = nil,
+        enabledPlugins: Set<SettingsSection> = []
     ) -> [CommandPaletteCommand] {
         func localized(_ key: String) -> String { AppLocalization.string(key, locale: locale) }
 
@@ -60,6 +62,10 @@ enum CommandPaletteCatalog {
                     aliases: [module.rawValue] + (moduleAliases[module] ?? []))
         }
         items.append(command(.settings, "设置", "zisla", "gearshape", aliases: ["settings", "preferences"]))
+        if enabledPlugins.contains(.agentChat) {
+            items.append(command(.agentChat, AgentChatPlugin.titleKey, "官方插件", AgentChatPlugin.symbol,
+                                 aliases: ["agent chat"]))
+        }
 
         let toggles: [(WritableKeyPath<FeatureSettings, Bool>, String, String)] = [
             (\.notificationsMuted, "静音 Zisla 通知", "bell.slash"),
@@ -87,7 +93,7 @@ enum CommandPaletteCatalog {
             items.append(command(.keepDisplayAwake, "保持亮屏", IslandModule.toolbox.title,
                                  ToolboxReminder.displayAwakeSymbol, aliases: ["亮屏"]))
         }
-        items += SettingsSection.allCases.filter { $0.isVisible(settings: settings) }.map { section in
+        items += SettingsSection.allCases.filter { $0.isVisible(settings: settings, enabledPlugins: enabledPlugins) }.map { section in
             command(.section(section, nil), section.title, "设置", section.symbol,
                     aliases: [section.rawValue, "settings", "preferences"])
         }
@@ -107,10 +113,12 @@ enum CommandPaletteCatalog {
                 )
             }
         }
-        items += SettingsSearchIndex.items(settings: settings, displayIDs: displayIDs).map { item in
-            command(.section(item.section, item.anchor), item.title, item.section.title, item.section.symbol,
-                    aliases: item.keywords)
-        }
+        items += SettingsSearchIndex.items(settings: settings, displayIDs: displayIDs, enabledPlugins: enabledPlugins)
+            .filter { $0.section.group != .plugins }
+            .map { item in
+                command(.section(item.section, item.anchor), item.title, item.section.title, item.section.symbol,
+                        aliases: item.keywords)
+            }
         var seen: Set<CommandPaletteCommand.Action> = []
         return items.filter { seen.insert($0.action).inserted }
     }

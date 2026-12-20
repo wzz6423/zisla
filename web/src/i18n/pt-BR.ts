@@ -257,6 +257,11 @@ export const ptBR = createCatalog({
           "Mostre opcionalmente data, estado e reprodução na tela bloqueada do macOS.",
         detail: "Ativação opcional · Não rouba o foco",
       },
+      agentChat: {
+        title: "Chat de agente",
+        description: "O plug-in oficial vem desativado por padrão. Ative-o em Ajustes → Plug-ins e abra-o na barra lateral ou na Paleta de comandos. Converse com um modelo local ou use uma API compatível com OpenAI ou Anthropic. Gerencie tarefas, consulte a hora e busque ajustes. Revise e confirme cada nota antes de salvar.",
+        detail: "Conversas limpas ao encerrar o Zisla",
+      },
       localPlugins: {
         title: "Catálogo de plug-ins",
         description: "Em Ajustes → Plug-ins, pesquise links oficiais e de terceiros por nome, ID ou URL. Importe uma pasta ou um ZIP. Use Testar para ver a mensagem do manifesto ou Excluir para remover o registro local. Na mesma página, ative o plug-in oficial Glide (nome provisório, desativado por padrão) para orientar ou controlar o Mac por voz ou texto com um modelo compatível com imagens; apenas a tela atual é enviada e ações sensíveis pausam para confirmação. Mantenha o atalho pressionado por 1 segundo para falar ou por 2 segundos para digitar ou falar. O Glide pode abrir apps e reproduzir música localmente. Confira o status do Glide em Info de IA → Executar a tarefa. Pressione Esc uma vez para fechar o Glide e parar a tarefa. Plug-ins ativados com configurações aparecem em um grupo Plug-ins abaixo de Outros.",

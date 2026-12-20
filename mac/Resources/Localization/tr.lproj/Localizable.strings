@@ -4214,3 +4214,21 @@
 "悬停在任意内容上，点击即可选择" = "Herhangi bir öğenin üzerine gelin ve seçmek için tıklayın";
 "选择目标" = "Hedef seç";
 "屏幕区域" = "Ekran bölgesi";
+
+/* Agent Chat official plugin */
+"智能体对话" = "Ajan Sohbeti";
+"新建对话" = "Yeni Sohbet";
+"退出 Zisla 时清除对话" = "Zisla kapatıldığında sohbetler silinir";
+"删除对话？" = "Sohbet silinsin mi?";
+"配置模型" = "Modelleri Yapılandır";
+"如何更改 Zisla 的界面语言？" = "Zisla dilini nasıl değiştiririm?";
+"帮我列一份周报准备清单" = "Haftalık raporum için kontrol listesi oluştur";
+"任务清单" = "Görevler";
+"工具调用" = "Araçlar";
+"保存到系统备忘录？" = "Apple Notlar'a kaydedilsin mi?";
+"停止生成" = "Durdur";
+"请检查模型配置，或新建对话选择其他模型。" = "Model ayarlarını kontrol edin veya başka bir modelle yeni sohbet başlatın.";
+"请求失败，请检查模型和网络。" = "İstek başarısız oldu. Modeli ve ağı kontrol edin.";
+"已达到本轮工具调用上限。" = "Bu turda araç çağrısı sınırına ulaşıldı.";
+"正在处理" = "İşleniyor";
+"对话和工具结果会发送给所选模型。" = "Mesajlar ve araç sonuçları seçilen modele gönderilir.";

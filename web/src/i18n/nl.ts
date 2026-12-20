@@ -257,6 +257,11 @@ export const nl = createCatalog({
           "Toon optioneel datum, status en huidige media op het macOS-vergrendelscherm.",
         detail: "Opt-in · Neemt geen focus",
       },
+      agentChat: {
+        title: "Agent-chat",
+        description: "Deze officiële plug-in staat standaard uit. Schakel hem in via Instellingen → Plug-ins en open hem via de zijbalk of het Opdrachtenpalet. Chat met een lokaal model of via een OpenAI-compatibele API of Anthropic. Beheer taken, vraag de tijd op en zoek instellingen. Controleer en bevestig elke notitie voordat je deze opslaat.",
+        detail: "Chats worden gewist bij afsluiten van Zisla",
+      },
       localPlugins: {
         title: "Plug-incatalogus",
         description: "Zoek op de pagina Instellingen → Plug-ins naar officiële links en links van derden op naam, ID of URL. Importeer een map of ZIP-bestand. Kies Uitproberen om het bericht uit het manifest te lezen of Verwijder om de lokale registratie te wissen. Schakel op dezelfde pagina de officiële plug-in Glide (voorlopige naam, standaard uit) in om je Mac met spraak of tekst te begeleiden of bedienen via een beeldgeschikt model; alleen het huidige schermbeeld wordt verzonden en gevoelige acties wachten op bevestiging. Houd de sneltoets 1 seconde ingedrukt om te spreken of 2 seconden om te typen of te spreken. Glide kan lokaal apps openen en muziek afspelen. Bekijk de status van Glide onder AI-info → Taak uitvoeren. Druk één keer op Esc om Glide te sluiten en de taak te stoppen. Ingeschakelde plug-ins met instellingen verschijnen in een groep Plug-ins onder Overig.",

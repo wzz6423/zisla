@@ -400,6 +400,14 @@ final class AppModel: ObservableObject {
     let voiceInput = VoiceInputController()
     let voiceHistory = VoiceHistoryStore()
     let aiAgent = AIAgentWorkspace()
+    private(set) lazy var agentChat = AgentChatPlugin(monitor: aiMonitor)
+    var enabledPluginSections: Set<SettingsSection> {
+        var sections: Set<SettingsSection> = []
+        if glide.options.enabled { sections.insert(.glide) }
+        if agentChat.options.enabled { sections.insert(.agentChat) }
+        return sections
+    }
+
     private(set) lazy var glide = GlidePlugin(store: aiAgent.store, language: languageStore, media: media)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
