@@ -296,6 +296,8 @@ struct IslandRootView: View {
                                                             QuickNoteModuleView(model: model)
                                                         case .agentChat:
                                                             AgentChatView(plugin: model.agentChat, model: model)
+                                                        case .orbit:
+                                                            AgentChatView(plugin: model.orbit, model: model)
                                                         case .volumeMixer:
                                                             ApplicationVolumeMixerModuleView(
                                                                 service: model.applicationVolumes,

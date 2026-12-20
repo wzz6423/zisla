@@ -52,6 +52,7 @@ enum CommandPaletteCatalog {
             .clipboard: ["剪贴板历史", "clipboard history"],
             .aiMonitor: ["AI", "token"],
             .agentChat: ["agent chat", "智能体对话"],
+            .orbit: ["Grok Bot", "桌面助手"],
             .agenda: ["天气", "日历", "weather", "calendar"],
             .volumeMixer: ["音量", "亮度", "屏幕亮度", "应用音量", "麦克风", "volume", "brightness", "app volume", "microphone"],
             .toolbox: ["工具箱", "timer", "pomodoro"],

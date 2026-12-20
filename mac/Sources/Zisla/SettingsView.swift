@@ -10,6 +10,7 @@ struct SettingsView: View {
     @ObservedObject private var settingsStore: FeatureSettingsStore
     @ObservedObject private var languageStore: AppLanguageStore
     @ObservedObject private var agentChat: AgentChatPlugin
+    @ObservedObject private var orbit: AgentChatPlugin
     @ObservedObject private var glide: GlidePlugin
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
@@ -67,6 +68,7 @@ struct SettingsView: View {
         _settingsStore = ObservedObject(wrappedValue: model.settingsStore)
         _languageStore = ObservedObject(wrappedValue: model.languageStore)
         _agentChat = ObservedObject(wrappedValue: model.agentChat)
+        _orbit = ObservedObject(wrappedValue: model.orbit)
         _glide = ObservedObject(wrappedValue: model.glide)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
@@ -385,11 +387,11 @@ struct SettingsView: View {
                 featuresContent
             })
         case .plugins:
-            AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat,
+            AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
                                        filter: pluginFilter, onOpenSettings: { selectSettingsSection($0) }))
-        case .agentChat:
+        case .agentChat, .orbit:
             AnyView(LiveObservedSection(model.aiAgent.store) {
-                agentChatContent
+                agentChatContent(input.selection == .orbit ? orbit : agentChat)
             })
         case .glide:
             AnyView(GlideSettingsView(plugin: glide, store: model.aiAgent.store))
@@ -1716,7 +1718,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             settingsGroup("灵动岛功能顺序") {
                 let order = IslandModuleOrder.includingPlugins(model.settingsStore.settings.moduleOrder, enabledPlugins: enabledPluginSections)
-                    .filter { $0 != .agentChat || agentChat.options.enabled }
+                    .filter { ($0 != .agentChat || agentChat.options.enabled) && ($0 != .orbit || orbit.options.enabled) }
                 ForEach(Array(order.enumerated()), id: \.element) { index, module in
                     if index > 0 { rowDivider }
                     reorderSettingRow(
@@ -2145,33 +2147,40 @@ struct SettingsView: View {
         }
     }
 
-    private var agentChatContent: some View {
+    private func agentChatContent(_ agentChat: AgentChatPlugin) -> some View {
         let models = AgentChatModel.available(in: model.aiAgent.store.state)
-        return settingsGroup("官方插件") {
-            settingRow(symbol: AgentChatPlugin.symbol, title: AgentChatPlugin.titleKey, detail: "退出 Zisla 时清除对话") {
-                Toggle(AppLocalization.text("启用"), isOn: $agentChat.options.enabled)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-            }
-            Divider()
-            settingRow(title: "新建对话", detail: "对话和工具结果会发送给所选模型。") {
-                if !models.isEmpty {
-                    Picker(AppLocalization.text("选择 AI 模型"), selection: $agentChat.options.model) {
-                        Text(AppLocalization.text("自动")).tag(Optional<AIModelConfigurationReference>.none)
-                        if let saved = agentChat.options.model, !models.contains(where: { $0.reference == saved }) {
-                            Text(AppLocalization.text("请先选择已配置的 AI 模型")).tag(Optional(saved))
+        return VStack(alignment: .leading, spacing: 20) {
+            settingsGroup("官方插件") {
+                settingRow(symbol: agentChat.isOrbit ? IslandModule.orbit.symbol : AgentChatPlugin.symbol, title: agentChat.titleKey, detail: "对话和归档保存在本机。") {
+                    Toggle(AppLocalization.text("启用"), isOn: Binding(get: { agentChat.options.enabled }, set: { agentChat.options.enabled = $0 }))
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                }
+                Divider()
+                settingRow(title: "新建对话", detail: "对话和工具结果会发送给所选模型。") {
+                    if !models.isEmpty {
+                        Picker(AppLocalization.text("选择 AI 模型"), selection: Binding(get: { agentChat.options.model }, set: { agentChat.options.model = $0 })) {
+                            Text(AppLocalization.text("自动")).tag(Optional<AIModelConfigurationReference>.none)
+                            if let saved = agentChat.options.model, !models.contains(where: { $0.reference == saved }) {
+                                Text(AppLocalization.text("请先选择已配置的 AI 模型")).tag(Optional(saved))
+                            }
+                            ForEach(models, id: \.reference) { option in
+                                Text(verbatim: option.title(locale: locale)).tag(Optional(option.reference))
+                            }
                         }
-                        ForEach(models, id: \.reference) { option in
-                            Text(verbatim: option.title(locale: locale)).tag(Optional(option.reference))
-                        }
+                        .frame(maxWidth: 260)
+                        .labelsHidden()
+                        .settingsGlassMenuPicker()
+                    } else {
+                        AppLocalizedText("请先在「设置 → AI」中添加模型。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: 260)
-                    .labelsHidden()
-                    .settingsGlassMenuPicker()
-                } else {
-                    AppLocalizedText("请先在「设置 → AI」中添加模型。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                }
+            }
+            if !agentChat.archived.isEmpty {
+                settingsGroup("已归档的对话") {
+                    ArchivedChats(plugin: agentChat)
                 }
             }
         }
@@ -2191,6 +2200,14 @@ struct SettingsView: View {
             }
             settingsGroup("远端模型与凭据") {
                 AIAgentModuleView(model: model, configurationScope: .remoteModels)
+                rowDivider
+                AssistantGatewayRow(store: model.aiAgent.store)
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 8)
+                rowDivider
+                OfficialAccountSignInRow(store: model.aiAgent.store)
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 8)
             }
             settingsGroup("CLI 与 Skills") {
                 AIAgentModuleView(model: model, configurationScope: .tools)
@@ -2199,6 +2216,101 @@ struct SettingsView: View {
                         await model.aiAgent.refreshCLIs()
                     }
             }
+        }
+    }
+
+    struct OfficialAccountSignInRow: View {
+        @ObservedObject var store: AIAgentStore
+        @State private var selectedCLI: AgentCLIKind?
+
+        private var installedCLIs: [AgentCLIKind] {
+            Self.installedRelayCLIs(in: store.state)
+        }
+
+        private var cliChannels: [AgentChannel] {
+            store.state.channels.filter { $0.officialCLI != nil }
+        }
+
+        var body: some View {
+            DisclosureGroup(AppLocalization.text("官方账号登录")) {
+                HStack(spacing: 7) {
+                    Picker(AppLocalization.text("官方账号登录"), selection: $selectedCLI) {
+                        ForEach(installedCLIs, id: \.self) { kind in
+                            Text(verbatim: kind.displayName).tag(Optional(kind))
+                        }
+                    }
+                    .labelsHidden()
+                    .settingsGlassMenuPicker()
+                    .frame(width: 140)
+                    .disabled(installedCLIs.isEmpty)
+                    Button(AppLocalization.text("添加")) {
+                        guard let kind = selectedCLI, installedCLIs.contains(kind) else { return }
+                        Self.upsertChannel(for: kind, in: store)
+                    }
+                    .disabled(selectedCLI.map { !installedCLIs.contains($0) } ?? true)
+                    Spacer()
+                }
+                ForEach(cliChannels) { channel in
+                    HStack(spacing: 7) {
+                        Toggle("", isOn: Binding(
+                            get: { channel.isEnabled },
+                            set: { isEnabled in
+                                var updated = channel
+                                updated.isEnabled = isEnabled
+                                store.upsertChannel(updated)
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .accessibilityLabel(AppLocalization.text("启用远端模型"))
+                        Text(verbatim: channel.name)
+                        Spacer()
+                        Button {
+                            store.removeChannel(id: channel.id)
+                        } label: {
+                            Image(systemName: "trash")
+                                .frame(width: 24, height: 24)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(AppLocalization.text("删除远端模型"))
+                        .help(AppLocalization.text("删除远端模型"))
+                    }
+                }
+                AppLocalizedText("使用当前 CLI 账号和配置进行文字对话。切换账号或代理后，后续请求会随之切换。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .onAppear { syncSelection() }
+            .onChange(of: installedCLIs) { _, _ in syncSelection() }
+        }
+
+        private func syncSelection() {
+            if let selectedCLI, installedCLIs.contains(selectedCLI) { return }
+            selectedCLI = installedCLIs.first
+        }
+
+        static func installedRelayCLIs(in state: AIAgentState) -> [AgentCLIKind] {
+            let installed = Set(state.cliStatuses.filter { $0.executablePath != nil }.map(\.kind))
+            return AgentCLIKind.relayCases.filter { installed.contains($0) }
+        }
+
+        @MainActor
+        static func upsertChannel(for kind: AgentCLIKind, in store: AIAgentStore) {
+            if var existing = store.state.channels.first(where: { $0.officialCLI == kind }) {
+                existing.isEnabled = true
+                store.upsertChannel(existing)
+                return
+            }
+            store.upsertChannel(AgentChannel(
+                name: kind.displayName,
+                protocolKind: .openAICompatible,
+                defaultModel: "",
+                endpointGroups: [],
+                isEnabled: true,
+                officialCLI: kind
+            ))
         }
     }
 
@@ -2247,7 +2359,7 @@ struct SettingsView: View {
                                 .fitsMenuItem(maxWidth: 170)
                                 .tag(Optional(reference))
                         }
-                        ForEach(model.aiAgent.store.state.channels.filter(\.isEnabled)) { channel in
+                        ForEach(model.aiAgent.store.state.channels.filter { $0.isEnabled && $0.officialCLI == nil }) { channel in
                             let reference = AIModelConfigurationReference.channel(channel.id)
                             Text(AppLocalization.text("远端 · %@", model.voiceModelConfigurationTitle(reference)))
                                 .fitsMenuItem(maxWidth: 170)
@@ -2310,7 +2422,7 @@ struct SettingsView: View {
                         symbol: "sparkles",
                         title: "尚未选择模型",
                         detail: model.aiAgent.store.state.localModels.filter(\.isEnabled).isEmpty
-                            && model.aiAgent.store.state.channels.filter(\.isEnabled).isEmpty
+                            && model.aiAgent.store.state.channels.filter { $0.isEnabled && $0.officialCLI == nil }.isEmpty
                             ? "在上方添加并启用本地或远端模型后即可选择"
                             : "选择后会对语音转写进行整理"
                     ) {
@@ -4947,6 +5059,7 @@ struct SettingsView: View {
         case .toolbox: "wrench.and.screwdriver.fill"
         case .quickNotes: "note.text"
         case .agentChat: AgentChatPlugin.symbol
+        case .orbit: IslandModule.orbit.symbol
         case .aiMonitor: "chart.xyaxis.line"
         case .keyboardSound: "keyboard.badge.ellipsis"
         case .mail: "envelope.fill"

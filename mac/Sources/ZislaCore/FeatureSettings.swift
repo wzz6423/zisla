@@ -702,6 +702,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
     case pdf
     case volumeMixer
     case agentChat = "plugin:dev.zisla.agent-chat"
+    case orbit = "plugin:dev.zisla.orbit"
 
     public static let defaultOrder: [Self] = [
         .dashboard, .shelf, .clipboard, .download, .agenda, .toolbox,
@@ -741,6 +742,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
         case .pdf: "PDF 工具"
         case .volumeMixer: "应用音量混音器"
         case .agentChat: "Luma"
+        case .orbit: "Orbit"
         }
     }
 }

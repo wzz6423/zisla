@@ -39,6 +39,7 @@ struct PluginSettingsView: View {
     @ObservedObject var library: PluginLibrary
     @ObservedObject var glide: GlidePlugin
     @ObservedObject var agentChat: AgentChatPlugin
+    @ObservedObject var orbit: AgentChatPlugin
     var filter: PluginDirectoryFilter = .all
     var onOpenSettings: (SettingsSection) -> Void = { _ in }
     @Environment(\.colorScheme) private var colorScheme
@@ -116,7 +117,11 @@ struct PluginSettingsView: View {
     }
 
     private func officialRow(_ plugin: BuiltInOfficialPlugin) -> some View {
-        let enabled = plugin.section == .glide ? $glide.options.enabled : $agentChat.options.enabled
+        let enabled = switch plugin.section {
+        case .glide: $glide.options.enabled
+        case .orbit: $orbit.options.enabled
+        default: $agentChat.options.enabled
+        }
         return HStack(spacing: 12) {
             Image(systemName: plugin.symbol)
                 .font(.system(size: 18))

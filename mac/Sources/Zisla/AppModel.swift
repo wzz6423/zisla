@@ -403,7 +403,21 @@ final class AppModel: ObservableObject {
     let voiceInput = VoiceInputController()
     let voiceHistory = VoiceHistoryStore()
     let aiAgent = AIAgentWorkspace()
-    private(set) lazy var agentChat = AgentChatPlugin(monitor: aiMonitor)
+    private(set) lazy var agentChat = AgentChatPlugin(
+        monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Luma/sessions.json")
+    )
+
+    private(set) lazy var orbit: AgentChatPlugin = {
+        let plugin = AgentChatPlugin(
+            monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Orbit/sessions.json"), isOrbit: true
+        )
+        plugin.onRoutine = { [weak self, weak plugin] chat, input in
+            guard let self, let plugin else { return }
+            chat.draft = input
+            plugin.send(chat, using: self)
+        }
+        return plugin
+    }()
 
     var enabledIslandModules: [IslandModule] {
         IslandModule.enabledOrder(settingsStore.settings, enabledPlugins: enabledPluginSections)
@@ -413,6 +427,7 @@ final class AppModel: ObservableObject {
         var sections: Set<SettingsSection> = []
         if glide.options.enabled { sections.insert(.glide) }
         if agentChat.options.enabled { sections.insert(.agentChat) }
+        if orbit.options.enabled { sections.insert(.orbit) }
         return sections
     }
 
@@ -749,7 +764,7 @@ final class AppModel: ObservableObject {
         // Disabling the open module in Settings falls the island back to the dashboard, but the panel sizing pipeline observes only
         // selectedModule; failing to reset selection leaves misaligned NSPanel geometry and stale icon highlighting.
         settingsStore.$settings
-            .combineLatest(agentChat.$options.map(\.enabled).removeDuplicates())
+            .combineLatest(agentChat.$options.map(\.enabled).removeDuplicates(), orbit.$options.map(\.enabled).removeDuplicates())
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
@@ -775,6 +790,7 @@ final class AppModel: ObservableObject {
             focusMode.objectWillChange,
             quickNotes.objectWillChange,
             agentChat.objectWillChange,
+            orbit.objectWillChange,
             mail.objectWillChange,
             voiceHistory.objectWillChange,
             aiAgent.objectWillChange,

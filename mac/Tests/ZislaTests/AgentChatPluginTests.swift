@@ -77,7 +77,7 @@ struct AgentChatPluginTests {
         let item = try #require(BuiltInOfficialPlugin.all.first { $0.id == AgentChatPlugin.id })
         let all = PluginDirectoryResults(catalog: nil, installed: [], builtInOfficial: BuiltInOfficialPlugin.all,
                                          filter: .all, query: "", locale: AppLanguage.english.locale)
-        #expect(all.builtInOfficial.map(\.section) == [.glide, .agentChat])
+        #expect(all.builtInOfficial.map(\.section) == [.glide, .agentChat, .orbit])
         #expect(!all.isEmpty)
 
         let officialByQuery = PluginDirectoryResults(catalog: nil, installed: [], builtInOfficial: BuiltInOfficialPlugin.all,
@@ -145,7 +145,7 @@ struct AgentChatPluginTests {
         )
 
         let available = AgentChatModel.available(in: state)
-        #expect(available.map(\.reference) == [.local(localID), .channel(openAIChannelID), .channel(anthropicChannelID)])
+        #expect(available.map(\.reference) == [.local(localID), .channel(openAIChannelID), .channel(anthropicChannelID), .channel(geminiChannelID)])
     }
 
     @Test
@@ -169,6 +169,126 @@ struct AgentChatPluginTests {
         await #expect(throws: AgentChatSession.Failure.configuration) {
             _ = try await pinned.complete(store: store, prompt: "Hi", messages: [.init(role: .user, content: "Ping")], tools: nil)
         }
+    }
+
+    @Test
+    func officialCLIChannelRoutesThroughRelayWithoutImagesOrTools() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-official-cli-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let store = AIAgentStore(
+            storageURL: dir.appendingPathComponent("ai-agent.json"),
+            secretStore: MemorySecretStore(),
+            persistenceDelay: 0,
+            persistenceWriter: { _, _ in }
+        )
+        store.replaceCLIStatuses([
+            AgentCLIStatus(kind: .claude, executablePath: "/usr/local/bin/claude"),
+            AgentCLIStatus(kind: .codex, executablePath: nil),
+            AgentCLIStatus(kind: .kimi, executablePath: "/usr/local/bin/kimi"),
+        ])
+        #expect(SettingsView.OfficialAccountSignInRow.installedRelayCLIs(in: store.state) == [.claude])
+
+        SettingsView.OfficialAccountSignInRow.upsertChannel(for: .claude, in: store)
+        SettingsView.OfficialAccountSignInRow.upsertChannel(for: .claude, in: store)
+        #expect(store.state.channels.count == 1)
+        #expect(store.state.accounts.isEmpty)
+        var channel = try #require(store.state.channels.first)
+        channel.isEnabled = false
+        store.upsertChannel(channel)
+        #expect(AgentChatModel.available(in: store.state).isEmpty)
+        SettingsView.OfficialAccountSignInRow.upsertChannel(for: .claude, in: store)
+        store.upsertChannel(AgentChannel(name: "Unsupported", officialCLI: .kimi))
+
+        let models = AgentChatModel.available(in: store.state)
+        #expect(models.count == 1)
+        let pinned = try #require(models.first)
+        #expect(pinned.officialCLI == .claude)
+        #expect(pinned.title(locale: AppLanguage.english.locale) == "Remote · Claude")
+
+        let legacyModelData = try JSONEncoder().encode(Self.sampleModel)
+        var legacyObject = try #require(JSONSerialization.jsonObject(with: legacyModelData) as? [String: Any])
+        legacyObject.removeValue(forKey: "officialCLI")
+        let legacyDecoded = try JSONDecoder().decode(AgentChatModel.self, from: JSONSerialization.data(withJSONObject: legacyObject))
+        #expect(legacyDecoded.officialCLI == nil)
+        let roundTrip = try JSONDecoder().decode(AgentChatModel.self, from: JSONEncoder().encode(pinned))
+        #expect(roundTrip == pinned)
+
+        final class RelayCapture: @unchecked Sendable {
+            private let lock = NSLock()
+            var callCount = 0
+            var lastMessages: [AIOutboundMessage] = []
+            var lastModel: String?
+            var lastKind: AgentCLIKind?
+            func record(messages: [AIOutboundMessage], model: String?, kind: AgentCLIKind) {
+                lock.withLock {
+                    callCount += 1
+                    lastMessages = messages
+                    lastModel = model
+                    lastKind = kind
+                }
+            }
+        }
+        let capture = RelayCapture()
+        let fakeRelay: AgentChatModel.Relay = { messages, model, kind in
+            capture.record(messages: messages, model: model, kind: kind)
+            return "relay-reply"
+        }
+
+        let response = try await pinned.complete(
+            store: store,
+            prompt: "System rules",
+            messages: [.init(role: .user, content: "Hello")],
+            tools: AIChatTools(),
+            relay: fakeRelay
+        )
+        #expect(response.content == "relay-reply")
+        #expect(response.toolCalls.isEmpty)
+        #expect(capture.callCount == 1)
+        #expect(capture.lastKind == .claude)
+        #expect(capture.lastModel == nil)
+        #expect(capture.lastMessages.map(\.role) == [.system, .user])
+        #expect(capture.lastMessages.map(\.content) == ["System rules", "Hello"])
+
+        await #expect(throws: AgentChatSession.Failure.configuration) {
+            _ = try await pinned.complete(
+                store: store,
+                prompt: "System rules",
+                messages: [.init(role: .user, content: "Look", jpeg: Data([1, 2, 3]))],
+                tools: nil,
+                relay: fakeRelay
+            )
+        }
+        #expect(capture.callCount == 1)
+
+        let session = AgentChatSession(model: pinned)
+        session.draft = "No tools"
+        session.send(locale: AppLanguage.english.locale, complete: { _, _, _, tools in
+            #expect(tools == nil)
+            return AIChatResponse(content: "ok")
+        }, createNote: { _ in false })
+        await session.run?.value
+        #expect(session.turns.first?.answer == "ok")
+
+        var named = try #require(store.channel(id: channel.id))
+        named.defaultModel = " sonnet "
+        store.upsertChannel(named)
+        let namedModel = try #require(AgentChatModel.available(in: store.state).first)
+        #expect(namedModel.title(locale: AppLanguage.english.locale) == "Remote · sonnet · Claude")
+        _ = try await namedModel.complete(store: store, prompt: "p", messages: [.init(role: .user, content: "hi")], tools: nil, relay: fakeRelay)
+        #expect(capture.lastModel == "sonnet")
+
+        var switched = named
+        switched.officialCLI = .codex
+        store.upsertChannel(switched)
+        await #expect(throws: AgentChatSession.Failure.configuration) {
+            _ = try await pinned.complete(store: store, prompt: "p", messages: [.init(role: .user, content: "hi")], tools: nil, relay: fakeRelay)
+        }
+        #expect(capture.callCount == 2)
+
+        store.removeChannel(id: channel.id)
+        #expect(AgentChatModel.available(in: store.state).isEmpty)
     }
 
     @Test
@@ -234,7 +354,7 @@ struct AgentChatPluginTests {
     }
 
     @Test
-    func sessionHandlesToolLimitsDuplicateCallsAndDisabledTools() async throws {
+    func sessionHandlesToolLimitsDuplicateCallsAndAutomaticTools() async throws {
         let session = AgentChatSession(model: Self.sampleModel)
         let call = try makeCall(id: "dup", name: .currentTime, input: "UTC")
         session.draft = "Repeat"
@@ -257,16 +377,73 @@ struct AgentChatPluginTests {
         #expect(roundSession.turns[0].failure == .limit)
         #expect(roundSession.turns[0].results.count == 6)
 
-        let disabledSession = AgentChatSession(model: Self.sampleModel)
-        disabledSession.toolsEnabled = false
-        disabledSession.draft = "No tools"
-        disabledSession.send(locale: AppLanguage.english.locale, complete: { _, _, _, tools in
-            #expect(tools == nil)
-            return AIChatResponse(content: "", toolCalls: [try makeCall(id: "unexpected", name: .currentTime, input: "UTC")])
+        let automatic = AgentChatSession(model: Self.sampleModel)
+        automatic.draft = "Time"
+        automatic.send(locale: AppLanguage.english.locale, complete: { _, _, _, tools in
+            let tools = try #require(tools)
+            return tools.rounds.isEmpty ? AIChatResponse(content: "", toolCalls: [call]) : AIChatResponse(content: "Done")
         }, createNote: { _ in false })
-        await disabledSession.run?.value
-        #expect(disabledSession.turns[0].failure == .request)
-        #expect(disabledSession.draft == "No tools")
+        await automatic.run?.value
+        #expect(automatic.turns[0].results.count == 1)
+        #expect(automatic.turns[0].finishedAt != nil)
+        #expect(automatic.currentCall == nil)
+    }
+
+    @Test
+    func persistsFoldersArchivesAndConfirmedDeletionWithoutChangingTheModel() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("sessions.json")
+        let defaults = try #require(UserDefaults(suiteName: dir.lastPathComponent))
+        defer { defaults.removePersistentDomain(forName: dir.lastPathComponent) }
+        let plugin = AgentChatPlugin(defaults: defaults, storageURL: url)
+        let chat = plugin.selected
+        chat.model = Self.sampleModel
+        plugin.rename(chat, to: "  用户项目  ")
+        plugin.move(chat, to: dir.appendingPathComponent("one/../one/Project"))
+        chat.draft = "keep"
+        chat.send(locale: AppLanguage.english.locale, complete: { _, _, messages, tools in
+            #expect(!messages.contains { $0.content.contains(dir.path) })
+            if tools?.rounds.isEmpty == true {
+                return AIChatResponse(content: "", toolCalls: [try makeCall(id: "test", name: .currentTime, input: "UTC")])
+            }
+            return AIChatResponse(content: "saved")
+        }, createNote: { _ in false })
+        await chat.run?.value
+        chat.draft = "unsent"
+        plugin.archive(chat)
+        #expect(plugin.selected !== chat && plugin.sessions.count == 1)
+        plugin.move(plugin.selected, to: dir.appendingPathComponent("two/Project"))
+        plugin.flushPendingChanges()
+        let reopened = AgentChatPlugin(defaults: defaults, storageURL: url)
+        let archived = try #require(reopened.archived.first)
+        #expect(archived.id == chat.id)
+        #expect(archived.title == "用户项目")
+        #expect(archived.draft == "unsent")
+        #expect(archived.turns.first?.answer == "saved")
+        #expect(archived.turns.first?.results.first?.input == "UTC")
+        #expect(archived.model == Self.sampleModel)
+        #expect(reopened.projects.count == 2)
+        reopened.unarchive(archived)
+        #expect(reopened.selected === archived && reopened.archived.isEmpty)
+        reopened.move(archived, to: nil)
+        #expect(archived.project == nil)
+        reopened.remove(archived)
+        reopened.flushPendingChanges()
+        let bytes = try String(contentsOf: url, encoding: .utf8)
+        #expect(!bytes.contains("unsent") && !bytes.contains("用户项目") && !bytes.contains("saved"))
+    }
+
+    @Test
+    func corruptedConversationDataIsNotOverwritten() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("broken".utf8).write(to: url)
+        let plugin = AgentChatPlugin(storageURL: url)
+        plugin.newChat(model: nil)
+        plugin.flushPendingChanges()
+        #expect(plugin.storageFailed)
+        #expect(try Data(contentsOf: url) == Data("broken".utf8))
     }
 
     @Test
@@ -506,6 +683,9 @@ struct AgentChatPluginTests {
     private static let indirectKeys = [
         "智能体对话",
         SettingsSection.agentChat.subtitle,
+        SettingsSection.orbit.subtitle,
+        "已归档的对话",
+        "对话和归档保存在本机。",
         "官方插件",
         "如何更改 Zisla 的界面语言？",
         "帮我列一份周报准备清单",
@@ -527,9 +707,11 @@ struct AgentChatPluginTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let folder = packageRoot.appendingPathComponent("Sources/Zisla/Plugins/AgentChat", isDirectory: true)
-        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "swift" }
+        let files = try ["AgentChat", "Orbit"].flatMap { name in
+            let folder = packageRoot.appendingPathComponent("Sources/Zisla/Plugins/\(name)", isDirectory: true)
+            return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+                .filter { $0.pathExtension == "swift" }
+        }
         let call = try NSRegularExpression(pattern: #"(?:AppLocalization\.(?:text|string|format)|AppLocalized(?:Format)?Text|localized)\(([^()]*)\)"#)
         let literal = try NSRegularExpression(pattern: #""((?:[^"\\]|\\.)*)""#)
         var keys = Set(indirectKeys)

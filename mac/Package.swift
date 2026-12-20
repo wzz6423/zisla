@@ -124,6 +124,7 @@ let package = Package(
                 .copy("../../Resources/BrandIcons"),
                 .copy("../../Resources/LanguageLandmarks"),
                 .copy("../../Resources/PluginDirectory.json"),
+                .copy("../../Resources/Orbit"),
                 .copy("../../Resources/ThirdPartyLicenses"),
             ],
             linkerSettings: [

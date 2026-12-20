@@ -1,0 +1,111 @@
+import Foundation
+import ZislaCore
+import ZislaKit
+
+struct OrbitBot: Codable, Equatable, Sendable {
+    enum Avatar: String, Codable, CaseIterable, Sendable {
+        case star, clover, cloud, cat, flower, drop
+    }
+
+    struct Routine: Codable, Equatable, Sendable {
+        let input: String
+        var next: Date
+        let daily: Bool
+    }
+
+    var avatar = Avatar.star
+    var instructions = ""
+    var routine: Routine?
+}
+
+struct OrbitPreset: Identifiable, Sendable {
+    enum Invalid: Error { case source, content }
+    let name: String
+    let avatar: OrbitBot.Avatar
+    let url: URL
+    let official: Bool
+    var id: URL { url }
+    private static let limit = 65536
+
+    private struct Entry: Decodable {
+        let name: String
+        let avatar: OrbitBot.Avatar
+        let source: String
+    }
+
+    static var userFolder: URL { AppPaths.applicationSupport.appendingPathComponent("Orbit/bots", isDirectory: true) }
+
+    static func bundled() throws -> [Self] {
+        #if SWIFT_PACKAGE && !SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE
+            let bundle = Bundle.module
+        #else
+            let bundle = Bundle.main
+        #endif
+        guard let folder = bundle.resourceURL?.appendingPathComponent("Orbit/bots") else { throw Invalid.source }
+        return try load(folder: folder, official: true) + load(folder: folder, official: false)
+    }
+
+    static func load(folder: URL, official: Bool) throws -> [Self] {
+        let url = folder.appendingPathComponent(official ? "official.json" : "third-party.json")
+        let data = try boundedRead(url)
+        let entries = try JSONDecoder().decode([Entry].self, from: data)
+        var seen = Set<URL>()
+        return try entries.map { entry in
+            let source = try resolve(entry.source, under: folder)
+            let name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty, name.count <= 100, seen.insert(source).inserted else { throw Invalid.source }
+            return OrbitPreset(name: name, avatar: entry.avatar, url: source, official: official)
+        }
+    }
+
+    static func resolve(_ source: String, under folder: URL) throws -> URL {
+        if let url = URL(string: source), url.scheme != nil {
+            guard url.scheme == "https", url.host?.isEmpty == false, url.user == nil, url.password == nil,
+                  url.pathExtension.lowercased() == "md" else { throw Invalid.source }
+            return url
+        }
+        let root = folder.standardizedFileURL.resolvingSymlinksInPath()
+        let url = root.appendingPathComponent(source).standardizedFileURL.resolvingSymlinksInPath()
+        guard !source.hasPrefix("/"), url.path.hasPrefix(root.path + "/"),
+              url.pathExtension.lowercased() == "md" else { throw Invalid.source }
+        return url
+    }
+
+    private static func boundedRead(_ url: URL) throws -> Data {
+        guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { throw Invalid.source }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        guard let data = try file.read(upToCount: limit + 1), data.count <= limit else { throw Invalid.content }
+        return data
+    }
+
+    static func markdown(_ data: Data) throws -> String {
+        guard data.count <= limit, let text = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty, !text.contains("\0") else { throw Invalid.content }
+        return text
+    }
+
+    // Preview the exact selected document. Its metadata cannot grant permissions or install tools.
+    func instructions(configuration: URLSessionConfiguration = .ephemeral) async throws -> String {
+        if url.isFileURL { return try Self.markdown(Self.boundedRead(url)) }
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.timeoutIntervalForResource = 15
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(from: url, delegate: RefuseRedirects())
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              response.expectedContentLength <= Self.limit else { throw Invalid.content }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < Self.limit else { throw Invalid.content }
+            data.append(byte)
+        }
+        return try Self.markdown(data)
+    }
+
+    private final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? { nil }
+    }
+}
