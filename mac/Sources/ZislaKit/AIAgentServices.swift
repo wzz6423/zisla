@@ -68,7 +68,7 @@ private enum AIAgentURLBuilder {
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         switch protocolKind {
-        case .openAICompatible:
+        case .openAICompatible, .openAIResponses:
             request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         case .anthropicMessages:
             request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
@@ -299,7 +299,7 @@ public struct AIAgentChannelProbeService: Sendable {
         do {
             var request: URLRequest
             switch route.protocolKind {
-            case .openAICompatible:
+            case .openAICompatible, .openAIResponses:
                 request = AIAgentURLBuilder.request(
                     url: try AIAgentURLBuilder.versionedURL(baseURL: route.baseURL, pathComponents: ["models"]),
                     apiKey: apiKey,
@@ -363,13 +363,14 @@ public struct AIAgentModelCatalogService: Sendable {
             guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw AIAgentServiceError.invalidResponse
             }
-            let models = Self.models(from: object)
-            guard !models.isEmpty else { throw AIAgentServiceError.invalidResponse }
+            let parsed = Self.modelsWithContext(from: object)
+            guard !parsed.models.isEmpty else { throw AIAgentServiceError.invalidResponse }
             return AgentChannelModelCatalog(
                 channelID: route.channelID,
                 endpointGroupID: route.endpointGroupID,
                 baseURL: route.baseURL,
-                models: models
+                models: parsed.models,
+                contextWindows: parsed.contextWindows
             )
         } catch {
             return AgentChannelModelCatalog(
@@ -384,7 +385,7 @@ public struct AIAgentModelCatalogService: Sendable {
 
     private func request(for route: AgentRoute, apiKey: String) throws -> URLRequest {
         switch route.protocolKind {
-        case .openAICompatible, .anthropicMessages:
+        case .openAICompatible, .openAIResponses, .anthropicMessages:
             return AIAgentURLBuilder.request(
                 url: try AIAgentURLBuilder.versionedURL(baseURL: route.baseURL, pathComponents: ["models"]),
                 apiKey: apiKey,
@@ -396,12 +397,21 @@ public struct AIAgentModelCatalogService: Sendable {
         }
     }
 
-    private static func models(from object: [String: Any]) -> [String] {
+    private static func modelsWithContext(from object: [String: Any]) -> (models: [String], contextWindows: [String: Int]) {
         let data = (object["data"] as? [[String: Any]]) ?? (object["models"] as? [[String: Any]]) ?? []
-        return data.compactMap { item in
-            let name = (item["id"] as? String) ?? (item["name"] as? String)
-            return name?.replacingOccurrences(of: "models/", with: "")
+        var names: [String] = []
+        var contextWindows: [String: Int] = [:]
+        for item in data {
+            let rawName = (item["id"] as? String) ?? (item["name"] as? String)
+            guard let cleaned = rawName?.replacingOccurrences(of: "models/", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+                !cleaned.isEmpty else { continue }
+            names.append(cleaned)
+            if let window = AIModelDiscoveryService.extractContextWindow(from: item, modelName: cleaned) {
+                contextWindows[cleaned] = window
+            }
         }
+        return (names, contextWindows)
     }
 }
 

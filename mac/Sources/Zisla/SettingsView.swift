@@ -561,7 +561,9 @@ struct SettingsView: View {
                     .padding(.bottom, 10)
                 }
                 .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string("系统历史", locale: locale)))
+            }
 
+            if settingsStore.settings.systemMonitorEnabled {
                 settingsGroup("电源模式") {
                     featureToggle("自动切换电源模式", detail: "", symbol: "bolt.fill", keyPath: \.automaticPowerModeEnabled)
                     if settingsStore.settings.automaticPowerModeEnabled {
@@ -2195,6 +2197,17 @@ struct SettingsView: View {
                     }
                 }
             }
+            if !agentChat.isOrbit {
+                settingsGroup("定时任务") {
+                    AgentChatAutomationsView(
+                        plugin: agentChat,
+                        store: model.aiAgent.store,
+                        model: model,
+                        onSelectChat: nil,
+                        onBack: nil
+                    )
+                }
+            }
             if !agentChat.archived.isEmpty {
                 settingsGroup("已归档的对话") {
                     ArchivedChats(plugin: agentChat)
@@ -2221,10 +2234,6 @@ struct SettingsView: View {
                 AssistantGatewayRow(store: model.aiAgent.store)
                     .padding(.horizontal, 13)
                     .padding(.vertical, 8)
-                rowDivider
-                OfficialAccountSignInRow(store: model.aiAgent.store)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 8)
             }
             settingsGroup("CLI 与 Skills") {
                 AIAgentModuleView(model: model, configurationScope: .tools)
@@ -2233,101 +2242,6 @@ struct SettingsView: View {
                         await model.aiAgent.refreshCLIs()
                     }
             }
-        }
-    }
-
-    struct OfficialAccountSignInRow: View {
-        @ObservedObject var store: AIAgentStore
-        @State private var selectedCLI: AgentCLIKind?
-
-        private var installedCLIs: [AgentCLIKind] {
-            Self.installedRelayCLIs(in: store.state)
-        }
-
-        private var cliChannels: [AgentChannel] {
-            store.state.channels.filter { $0.officialCLI != nil }
-        }
-
-        var body: some View {
-            DisclosureGroup(AppLocalization.text("官方账号登录")) {
-                HStack(spacing: 7) {
-                    Picker(AppLocalization.text("官方账号登录"), selection: $selectedCLI) {
-                        ForEach(installedCLIs, id: \.self) { kind in
-                            Text(verbatim: kind.displayName).tag(Optional(kind))
-                        }
-                    }
-                    .labelsHidden()
-                    .settingsGlassMenuPicker()
-                    .frame(width: 140)
-                    .disabled(installedCLIs.isEmpty)
-                    Button(AppLocalization.text("添加")) {
-                        guard let kind = selectedCLI, installedCLIs.contains(kind) else { return }
-                        Self.upsertChannel(for: kind, in: store)
-                    }
-                    .disabled(selectedCLI.map { !installedCLIs.contains($0) } ?? true)
-                    Spacer()
-                }
-                ForEach(cliChannels) { channel in
-                    HStack(spacing: 7) {
-                        Toggle("", isOn: Binding(
-                            get: { channel.isEnabled },
-                            set: { isEnabled in
-                                var updated = channel
-                                updated.isEnabled = isEnabled
-                                store.upsertChannel(updated)
-                            }
-                        ))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .accessibilityLabel(AppLocalization.text("启用远端模型"))
-                        Text(verbatim: channel.name)
-                        Spacer()
-                        Button {
-                            store.removeChannel(id: channel.id)
-                        } label: {
-                            Image(systemName: "trash")
-                                .frame(width: 24, height: 24)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(AppLocalization.text("删除远端模型"))
-                        .help(AppLocalization.text("删除远端模型"))
-                    }
-                }
-                AppLocalizedText("使用当前 CLI 账号和配置进行文字对话。切换账号或代理后，后续请求会随之切换。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .onAppear { syncSelection() }
-            .onChange(of: installedCLIs) { _, _ in syncSelection() }
-        }
-
-        private func syncSelection() {
-            if let selectedCLI, installedCLIs.contains(selectedCLI) { return }
-            selectedCLI = installedCLIs.first
-        }
-
-        static func installedRelayCLIs(in state: AIAgentState) -> [AgentCLIKind] {
-            let installed = Set(state.cliStatuses.filter { $0.executablePath != nil }.map(\.kind))
-            return AgentCLIKind.relayCases.filter { installed.contains($0) }
-        }
-
-        @MainActor
-        static func upsertChannel(for kind: AgentCLIKind, in store: AIAgentStore) {
-            if var existing = store.state.channels.first(where: { $0.officialCLI == kind }) {
-                existing.isEnabled = true
-                store.upsertChannel(existing)
-                return
-            }
-            store.upsertChannel(AgentChannel(
-                name: kind.displayName,
-                protocolKind: .openAICompatible,
-                defaultModel: "",
-                endpointGroups: [],
-                isEnabled: true,
-                officialCLI: kind
-            ))
         }
     }
 
@@ -3786,6 +3700,8 @@ struct SettingsView: View {
         case .markdownPreview: "doc.text.magnifyingglass"
         case .keka: "archivebox.fill"
         case .zshell: "terminal.fill"
+        case .ccSwitch: "arrow.triangle.2.circlepath"
+        case .magpie: "network"
         default:
             switch tool.recommendationGroup {
             case .terminalEfficiency: "terminal"

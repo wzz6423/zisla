@@ -17,10 +17,13 @@ struct AIModelDiscoveryServiceTests {
         let models = try await service.models(for: AIEndpoint(name: kind.defaultEndpointName, baseURL: kind.defaultBaseURL, kind: kind))
 
         #expect(models.map(\.name) == ["gemma4:e2b", "qwen3.5:4b"])
-        let request = try #require(DiscoveryStubURLProtocol.lastRequest)
+        let request = try #require(DiscoveryStubURLProtocol.requests.first)
         #expect(request.url?.absoluteString == (kind == .ollama ? "http://127.0.0.1:11434/api/tags" : "http://127.0.0.1:1234/v1/models"))
         #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
         #expect(request.httpBody == nil)
+        if kind == .ollama {
+            #expect(DiscoveryStubURLProtocol.requests.dropFirst().allSatisfy { $0.url?.path == "/api/show" && $0.httpMethod == "POST" })
+        }
     }
 
     @Test
@@ -102,7 +105,7 @@ struct AIModelDiscoveryServiceTests {
         )
         #expect(catalog.serverState == .ready)
         #expect(catalog.models.map(\.name) == [kind == .ollama ? "qwen3.5:4b" : "qwen/qwen3.8-27b"])
-        #expect(DiscoveryStubURLProtocol.lastRequest?.url?.path == (kind == .ollama ? "/api/tags" : "/api/v1/models"))
+        #expect(DiscoveryStubURLProtocol.requests.first?.url?.path == (kind == .ollama ? "/api/tags" : "/api/v1/models"))
     }
 
     @Test(arguments: [404, 405])
@@ -268,9 +271,37 @@ struct AIModelDiscoveryServiceTests {
             #expect(!error.localizedDescription.contains("secret-api-key"))
         }
     }
+
+    @Test
+    func discoveryExtractsContextWindowsFromLMStudioOllamaAndOpenAI() async throws {
+        DiscoveryStubURLProtocol.reset()
+        DiscoveryStubURLProtocol.nextResponseBody = #"{"models":[{"type":"llm","key":"qwen/qwen3.5-9b","max_context_length":262144,"loaded_instances":[{"config":{"context_length":8192}}]},{"type":"llm","key":"llama-3-128k","loaded_instances":[]}]}"#
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [DiscoveryStubURLProtocol.self]
+        let service = AIModelDiscoveryService(session: URLSession(configuration: configuration))
+        let lmCatalog = try await service.localCatalog(for: AIEndpoint(name: "LM Studio", baseURL: "http://127.0.0.1:1234"))
+        #expect(lmCatalog.models.first(where: { $0.name == "qwen/qwen3.5-9b" })?.contextWindow == 8_192)
+        #expect(lmCatalog.models.first(where: { $0.name == "llama-3-128k" })?.contextWindow == 131_072)
+
+        DiscoveryStubURLProtocol.reset()
+        DiscoveryStubURLProtocol.nextResponseBody = #"{"data":[{"id":"gpt-5","context_window":200000},{"id":"vllm-model","max_model_len":32768},{"id":"router-model","top_provider":{"context_length":65536}},{"id":"suffix-128k"}]}"#
+        let openAIModels = try await service.models(for: AIEndpoint(name: "OpenAI", baseURL: "https://api.example/v1"), apiKey: "k")
+        #expect(openAIModels.first(where: { $0.name == "gpt-5" })?.contextWindow == 200_000)
+        #expect(openAIModels.first(where: { $0.name == "vllm-model" })?.contextWindow == 32_768)
+        #expect(openAIModels.first(where: { $0.name == "router-model" })?.contextWindow == 65_536)
+        #expect(openAIModels.first(where: { $0.name == "suffix-128k" })?.contextWindow == 131_072)
+
+        let withNumCtx = Data(#"{"parameters":"temperature 0.2\nnum_ctx 16384","model_info":{"llama.context_length":131072}}"#.utf8)
+        #expect(AIModelDiscoveryService.ollamaContextWindow(from: withNumCtx, modelName: "custom-64k") == 16_384)
+        let withSuffix = Data(#"{"parameters":"temperature 0.2","model_info":{"llama.context_length":131072}}"#.utf8)
+        #expect(AIModelDiscoveryService.ollamaContextWindow(from: withSuffix, modelName: "custom-64k") == 65_536)
+        let withModelInfo = Data(#"{"parameters":"","model_info":{"qwen3.context_length":40960}}"#.utf8)
+        #expect(AIModelDiscoveryService.ollamaContextWindow(from: withModelInfo, modelName: "qwen3") == 40_960)
+    }
 }
 private final class DiscoveryStubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var lastRequest: URLRequest?
+    nonisolated(unsafe) static var requests: [URLRequest] = []
     nonisolated(unsafe) static var nextResponseBody: String?
     nonisolated(unsafe) static var statusCode = 200
     nonisolated(unsafe) static var nextError: URLError?
@@ -282,6 +313,7 @@ private final class DiscoveryStubURLProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         Self.lastRequest = request
+        Self.requests.append(request)
         if let error = Self.nextError {
             client?.urlProtocol(self, didFailWithError: error)
             return
@@ -303,6 +335,7 @@ private final class DiscoveryStubURLProtocol: URLProtocol, @unchecked Sendable {
 
     static func reset() {
         lastRequest = nil
+        requests = []
         nextResponseBody = nil
         statusCode = 200
         nextError = nil

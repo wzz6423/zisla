@@ -145,7 +145,12 @@ struct AgentChatPluginTests {
         )
 
         let available = AgentChatModel.available(in: state)
-        #expect(available.map(\.reference) == [.local(localID), .channel(openAIChannelID), .channel(anthropicChannelID), .channel(geminiChannelID)])
+        #expect(available.map(\.reference) == [
+            .local(localID),
+            .channel(openAIChannelID, modelName: "gpt-test"),
+            .channel(anthropicChannelID, modelName: "claude-test"),
+            .channel(geminiChannelID, modelName: "gemini-test"),
+        ])
     }
 
     @Test
@@ -172,8 +177,8 @@ struct AgentChatPluginTests {
     }
 
     @Test
-    func officialCLIChannelRoutesThroughRelayWithoutImagesOrTools() async throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-official-cli-\(UUID().uuidString)", isDirectory: true)
+    func legacyOfficialCLIChannelIsIgnoredAndMultiModelChannelsExpand() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-multi-channel-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
@@ -183,112 +188,277 @@ struct AgentChatPluginTests {
             persistenceDelay: 0,
             persistenceWriter: { _, _ in }
         )
-        store.replaceCLIStatuses([
-            AgentCLIStatus(kind: .claude, executablePath: "/usr/local/bin/claude"),
-            AgentCLIStatus(kind: .codex, executablePath: nil),
-            AgentCLIStatus(kind: .kimi, executablePath: "/usr/local/bin/kimi"),
-        ])
-        #expect(SettingsView.OfficialAccountSignInRow.installedRelayCLIs(in: store.state) == [.claude])
-
-        SettingsView.OfficialAccountSignInRow.upsertChannel(for: .claude, in: store)
-        SettingsView.OfficialAccountSignInRow.upsertChannel(for: .claude, in: store)
-        #expect(store.state.channels.count == 1)
-        #expect(store.state.accounts.isEmpty)
-        var channel = try #require(store.state.channels.first)
-        channel.isEnabled = false
-        store.upsertChannel(channel)
+        store.upsertChannel(AgentChannel(name: "LegacyCLI", officialCLI: .claude))
         #expect(AgentChatModel.available(in: store.state).isEmpty)
-        SettingsView.OfficialAccountSignInRow.upsertChannel(for: .claude, in: store)
-        store.upsertChannel(AgentChannel(name: "Unsupported", officialCLI: .kimi))
+
+        let account = AgentAccount(name: "RelayKey", provider: "relay", credentialKind: .apiKey)
+        try store.upsertAccount(account, secret: "sk-relay")
+        let channelID = UUID()
+        store.upsertChannel(AgentChannel(
+            id: channelID,
+            name: "Relay",
+            protocolKind: .openAIResponses,
+            models: ["gpt-5", "claude-sonnet-5"],
+            modelContextWindows: ["gpt-5": 200_000, "claude-sonnet-5": 131_072],
+            endpointGroups: [AgentEndpointGroup(name: "g", baseURLs: ["https://relay.example/v1"], accountIDs: [account.id])]
+        ))
 
         let models = AgentChatModel.available(in: store.state)
-        #expect(models.count == 1)
-        let pinned = try #require(models.first)
-        #expect(pinned.officialCLI == .claude)
-        #expect(pinned.title(locale: AppLanguage.english.locale) == "Remote · Claude")
+        #expect(models.map(\.reference) == [
+            .channel(channelID, modelName: "gpt-5"),
+            .channel(channelID, modelName: "claude-sonnet-5"),
+        ])
+        #expect(models.map(\.contextWindow) == [200_000, 131_072])
 
-        let legacyModelData = try JSONEncoder().encode(Self.sampleModel)
-        var legacyObject = try #require(JSONSerialization.jsonObject(with: legacyModelData) as? [String: Any])
-        legacyObject.removeValue(forKey: "officialCLI")
-        let legacyDecoded = try JSONDecoder().decode(AgentChatModel.self, from: JSONSerialization.data(withJSONObject: legacyObject))
-        #expect(legacyDecoded.officialCLI == nil)
-        let roundTrip = try JSONDecoder().decode(AgentChatModel.self, from: JSONEncoder().encode(pinned))
-        #expect(roundTrip == pinned)
+        // Legacy persisted AgentChatModel without contextWindow or modelName still matches.
+        let legacyJSON = try JSONEncoder().encode(models[0])
+        var legacyObj = try #require(JSONSerialization.jsonObject(with: legacyJSON) as? [String: Any])
+        legacyObj.removeValue(forKey: "contextWindow")
+        var legacyRef = try #require(legacyObj["reference"] as? [String: Any])
+        legacyRef.removeValue(forKey: "modelName")
+        legacyObj["reference"] = legacyRef
+        let legacyDecoded = try JSONDecoder().decode(AgentChatModel.self, from: JSONSerialization.data(withJSONObject: legacyObj))
+        #expect(legacyDecoded.contextWindow == nil)
+        #expect(legacyDecoded.matches(models[0]))
 
-        final class RelayCapture: @unchecked Sendable {
-            private let lock = NSLock()
-            var callCount = 0
-            var lastMessages: [AIOutboundMessage] = []
-            var lastModel: String?
-            var lastKind: AgentCLIKind?
-            func record(messages: [AIOutboundMessage], model: String?, kind: AgentCLIKind) {
-                lock.withLock {
-                    callCount += 1
-                    lastMessages = messages
-                    lastModel = model
-                    lastKind = kind
-                }
-            }
-        }
-        let capture = RelayCapture()
-        let fakeRelay: AgentChatModel.Relay = { messages, model, kind in
-            capture.record(messages: messages, model: model, kind: kind)
-            return "relay-reply"
-        }
-
-        let response = try await pinned.complete(
-            store: store,
-            prompt: "System rules",
-            messages: [.init(role: .user, content: "Hello")],
-            tools: AIChatTools(),
-            relay: fakeRelay
+        // Endpoint change invalidates match.
+        let moved = AgentChatModel(
+            reference: models[0].reference,
+            name: models[0].name,
+            endpoint: "https://other.example/v1",
+            accountID: account.id,
+            protocolKind: .openAIResponses
         )
-        #expect(response.content == "relay-reply")
-        #expect(response.toolCalls.isEmpty)
-        #expect(capture.callCount == 1)
-        #expect(capture.lastKind == .claude)
-        #expect(capture.lastModel == nil)
-        #expect(capture.lastMessages.map(\.role) == [.system, .user])
-        #expect(capture.lastMessages.map(\.content) == ["System rules", "Hello"])
+        #expect(!moved.matches(models[0]))
+    }
 
-        await #expect(throws: AgentChatSession.Failure.configuration) {
-            _ = try await pinned.complete(
-                store: store,
-                prompt: "System rules",
-                messages: [.init(role: .user, content: "Look", jpeg: Data([1, 2, 3]))],
-                tools: nil,
-                relay: fakeRelay
+    @Test
+    func sessionSettingsContextTrimmingAndAllFiveToolsAcrossPermissionModes() async throws {
+        let model = AgentChatModel(
+            reference: .local(UUID()),
+            name: "qwen-8k",
+            endpoint: "http://127.0.0.1:1234/v1",
+            accountID: nil,
+            protocolKind: .openAICompatible,
+            contextWindow: 8_192
+        )
+        let session = AgentChatSession(model: model)
+        session.effort = .high
+        session.thinkingDisabled = true
+        session.contextLimit = 16_384
+        session.permissionMode = .autoApprove
+        #expect(session.effectiveContextLimit == 8_192)
+
+        // Round-trip new Record fields and decode legacy Record missing them.
+        let encoded = try JSONEncoder().encode(session.record)
+        let restored = AgentChatSession(record: try JSONDecoder().decode(AgentChatSession.Record.self, from: encoded))
+        #expect(restored.effort == .high)
+        #expect(restored.thinkingDisabled)
+        #expect(restored.contextLimit == 16_384)
+        #expect(restored.permissionMode == .autoApprove)
+
+        var legacyObject = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        for key in ["effort", "thinkingDisabled", "contextLimit", "permissionMode"] {
+            legacyObject.removeValue(forKey: key)
+        }
+        let legacyRecord = try JSONDecoder().decode(AgentChatSession.Record.self, from: JSONSerialization.data(withJSONObject: legacyObject))
+        #expect(legacyRecord.effort == nil && !legacyRecord.thinkingDisabled && legacyRecord.contextLimit == nil && legacyRecord.permissionMode == .askEveryTime)
+
+        // Tool execution across permission modes.
+        let locale = AppLanguage.english.locale
+        let timeResult = await session.executeDetailed(try makeCall(id: "t1", name: .currentTime, input: "UTC"), locale: locale, now: Date(timeIntervalSince1970: 0), createNote: { _ in false }, operateMac: { _, _ in (false, "") })
+        #expect(!timeResult.failed && timeResult.output.contains("1970"))
+        let searchResult = await session.executeDetailed(try makeCall(id: "t2", name: .searchSettings, input: "Luma"), locale: locale, now: Date(), createNote: { _ in false }, operateMac: { _, _ in (false, "") })
+        #expect(!searchResult.failed && !searchResult.output.isEmpty)
+        let taskResult = await session.executeDetailed(try makeCall(id: "t3", name: .updateTasks, input: "[x] Done\n[ ] Next"), locale: locale, now: Date(), createNote: { _ in false }, operateMac: { _, _ in (false, "") })
+        #expect(!taskResult.failed && session.steps.count == 2)
+
+        // askEveryTime requires approval for operate_mac and supports denial.
+        session.permissionMode = .askEveryTime
+        var macCalls: [(String, Bool)] = []
+        let pending = Task {
+            let call = try makeCall(id: "m1", name: .operateMac, input: "open Notes")
+            return await session.executeDetailed(
+                call,
+                locale: locale,
+                now: Date(),
+                createNote: { _ in false },
+                operateMac: { instruction, auto in macCalls.append((instruction, auto)); return (true, "Opened") }
             )
         }
-        #expect(capture.callCount == 1)
-
-        let session = AgentChatSession(model: pinned)
-        session.draft = "No tools"
-        session.send(locale: AppLanguage.english.locale, complete: { _, _, _, tools in
-            #expect(tools == nil)
-            return AIChatResponse(content: "ok")
-        }, createNote: { _ in false })
-        await session.run?.value
-        #expect(session.turns.first?.answer == "ok")
-
-        var named = try #require(store.channel(id: channel.id))
-        named.defaultModel = " sonnet "
-        store.upsertChannel(named)
-        let namedModel = try #require(AgentChatModel.available(in: store.state).first)
-        #expect(namedModel.title(locale: AppLanguage.english.locale) == "Remote · sonnet · Claude")
-        _ = try await namedModel.complete(store: store, prompt: "p", messages: [.init(role: .user, content: "hi")], tools: nil, relay: fakeRelay)
-        #expect(capture.lastModel == "sonnet")
-
-        var switched = named
-        switched.officialCLI = .codex
-        store.upsertChannel(switched)
-        await #expect(throws: AgentChatSession.Failure.configuration) {
-            _ = try await pinned.complete(store: store, prompt: "p", messages: [.init(role: .user, content: "hi")], tools: nil, relay: fakeRelay)
+        for await value in session.$proposedMacAction.values {
+            if value == "open Notes" { break }
         }
-        #expect(capture.callCount == 2)
+        session.decideMacAction(allow: false)
+        let denied = try await pending.value
+        #expect(!denied.failed && macCalls.isEmpty)
 
-        store.removeChannel(id: channel.id)
-        #expect(AgentChatModel.available(in: store.state).isEmpty)
+        // autoApprove dispatches operate_mac with autoApproveSteps = false and auto-saves note.
+        session.permissionMode = .autoApprove
+        var savedNote = ""
+        let noteOK = await session.executeDetailed(
+            try makeCall(id: "n1", name: .createNote, input: "My Note"),
+            locale: locale,
+            now: Date(),
+            createNote: { savedNote = $0; return true },
+            operateMac: { _, _ in (false, "") }
+        )
+        #expect(!noteOK.failed && savedNote == "My Note")
+        let autoMac = await session.executeDetailed(
+            try makeCall(id: "m2", name: .operateMac, input: "play music"),
+            locale: locale,
+            now: Date(),
+            createNote: { _ in false },
+            operateMac: { instruction, auto in macCalls.append((instruction, auto)); return (true, "Playing") }
+        )
+        #expect(!autoMac.failed && autoMac.output == "Playing")
+        #expect(macCalls.count == 1 && macCalls[0].0 == "play music" && macCalls[0].1 == false)
+
+        // fullAccess passes autoApproveSteps = true and propagates failure summary.
+        session.permissionMode = .fullAccess
+        let fullMac = await session.executeDetailed(
+            try makeCall(id: "m3", name: .operateMac, input: "search web"),
+            locale: locale,
+            now: Date(),
+            createNote: { _ in false },
+            operateMac: { instruction, auto in macCalls.append((instruction, auto)); return (false, "Glider busy") }
+        )
+        #expect(fullMac.failed && fullMac.output == "Glider busy")
+        #expect(macCalls.count == 2 && macCalls[1].1 == true)
+
+        // Token-budget trimming drops old turns once context limit is exceeded.
+        let tiny = AgentChatModel(
+            reference: .local(UUID()),
+            name: "tiny",
+            endpoint: "http://127.0.0.1:1234/v1",
+            accountID: nil,
+            protocolKind: .openAICompatible,
+            contextWindow: 2_048
+        )
+        let trimSession = AgentChatSession(model: tiny)
+        trimSession.contextLimit = 2_048
+        let longText = String(repeating: "a", count: 4_000)
+        for i in 0..<3 {
+            trimSession.draft = "\(i)-\(longText)"
+            trimSession.send(locale: locale, complete: { _, _, messages, _ in
+                if i == 2 {
+                    // Only the latest message fits inside the 2048-token budget.
+                    #expect(messages.count < 5)
+                }
+                return AIChatResponse(content: "reply-\(i)")
+            }, createNote: { _ in false })
+            await trimSession.run?.value
+        }
+        #expect(trimSession.estimatedContextTokens > 0)
+    }
+
+    @Test
+    func pluginMarksActivityBlockedWhileWaitingForMacActionApproval() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let monitor = AIStateMonitor()
+        let plugin = AgentChatPlugin(defaults: defaults, monitor: monitor)
+        plugin.options.enabled = true
+        let chat = plugin.selected
+        chat.model = Self.sampleModel
+        chat.permissionMode = .askEveryTime
+        chat.draft = "Open Finder"
+        chat.send(
+            locale: AppLanguage.english.locale,
+            allowsMacControl: true,
+            complete: { _, _, _, tools in
+                #expect(tools?.allowsMacControl == true)
+                return AIChatResponse(content: "", toolCalls: [try makeCall(id: "mac-1", name: .operateMac, input: "Open Finder")])
+            },
+            createNote: { _ in false },
+            operateMac: { _, _ in (true, "Opened") }
+        )
+        for await value in chat.$proposedMacAction.values {
+            if value == "Open Finder" { break }
+        }
+        #expect(monitor.inAppTasks[AgentChatPlugin.id]?.status == .blocked)
+        chat.decideMacAction(allow: false)
+        await chat.run?.value
+    }
+
+    @Test
+    func automationsComputeSchedulesPersistAndRunWithoutBursting() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 8, minute: 0, second: 0))) // Monday
+
+        let future = now.addingTimeInterval(3_600)
+        #expect(AgentChatAutomation(name: "Once", prompt: "hi", schedule: .once(future)).nextDate(after: now, calendar: calendar) == future)
+        #expect(AgentChatAutomation(name: "Past", prompt: "hi", schedule: .once(now.addingTimeInterval(-60))).nextDate(after: now, calendar: calendar) == nil)
+        #expect(AgentChatAutomation(name: "Min", prompt: "hi", schedule: .intervalMinutes(1)).nextDate(after: now, calendar: calendar) == now.addingTimeInterval(300))
+        #expect(AgentChatAutomation(name: "Daily", prompt: "hi", schedule: .daily(hour: 9, minute: 30)).nextDate(after: now, calendar: calendar)
+            == calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 9, minute: 30, second: 0)))
+        #expect(AgentChatAutomation(name: "Weekly", prompt: "hi", schedule: .weekly(weekdays: [4, 6], hour: 10, minute: 0)).nextDate(after: now, calendar: calendar)
+            == calendar.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 10, minute: 0, second: 0)))
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("luma-auto-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let storageURL = dir.appendingPathComponent("sessions.json")
+
+        let plugin = AgentChatPlugin(defaults: defaults, storageURL: storageURL)
+        plugin.options.enabled = true
+        var dispatched: [(AgentChatAutomation, AgentChatSession)] = []
+        plugin.onAutomation = { automation, chat in dispatched.append((automation, chat)) }
+
+        let once = AgentChatAutomation(name: "OneShot", prompt: "Summarize", schedule: .once(now.addingTimeInterval(120)), permissionMode: .autoApprove)
+        plugin.upsertAutomation(once, now: now)
+        let recurring = AgentChatAutomation(name: "EveryHour", prompt: "Ping", schedule: .intervalMinutes(60), permissionMode: .fullAccess)
+        plugin.upsertAutomation(recurring, now: now)
+        #expect(plugin.automations.count == 2)
+
+        // Cap at maxCount = 30.
+        for i in 0..<35 {
+            plugin.upsertAutomation(AgentChatAutomation(name: "Extra \(i)", prompt: "P", schedule: .intervalMinutes(60)), now: now)
+        }
+        #expect(plugin.automations.count == AgentChatAutomation.maxCount)
+
+        // Due run fires each due automation once, disables .once, advances recurring, and does not burst.
+        let later = now.addingTimeInterval(4 * 3_600)
+        plugin.runDue(at: later)
+        plugin.runDue(at: later)
+        #expect(dispatched.count == AgentChatAutomation.maxCount)
+        let savedOnce = try #require(plugin.automations.first { $0.id == once.id })
+        #expect(!savedOnce.isEnabled && savedOnce.nextRunAt == nil && savedOnce.lastRunAt == later)
+        let savedRecurring = try #require(plugin.automations.first { $0.id == recurring.id })
+        let nextRecurring = try #require(savedRecurring.nextRunAt)
+        #expect(savedRecurring.isEnabled && nextRecurring > later)
+        #expect(dispatched[0].1.permissionMode == .autoApprove)
+
+        // triggerAutomationNow reuses dedicated session and skips when draft is present.
+        let reused = try #require(plugin.triggerAutomationNow(id: recurring.id, now: later.addingTimeInterval(10)))
+        #expect(reused.id == savedRecurring.sessionID)
+        reused.draft = "unsent"
+        #expect(plugin.triggerAutomationNow(id: recurring.id, now: later.addingTimeInterval(20)) == nil)
+        reused.draft = ""
+
+        // Toggle off clears nextRunAt, remove deletes.
+        plugin.setAutomationEnabled(recurring.id, enabled: false, now: later)
+        #expect(plugin.automations.first { $0.id == recurring.id }?.nextRunAt == nil)
+        plugin.removeAutomation(id: once.id)
+        plugin.flushPendingChanges()
+
+        // Reload round-trip.
+        let reloaded = AgentChatPlugin(defaults: defaults, storageURL: storageURL)
+        #expect(reloaded.automations.count == AgentChatAutomation.maxCount - 1)
+        #expect(reloaded.automations.first { $0.id == once.id } == nil)
+
+        // Legacy sessions.json without automations decodes cleanly.
+        let raw = try Data(contentsOf: storageURL)
+        var obj = try #require(JSONSerialization.jsonObject(with: raw) as? [String: Any])
+        obj.removeValue(forKey: "automations")
+        let legacyURL = dir.appendingPathComponent("legacy.json")
+        try JSONSerialization.data(withJSONObject: obj).write(to: legacyURL)
+        let legacyLoaded = AgentChatPlugin(defaults: defaults, storageURL: legacyURL)
+        #expect(legacyLoaded.automations.isEmpty)
     }
 
     @Test

@@ -38,8 +38,10 @@ final class GlideSession: ObservableObject {
 
     @Published private(set) var phase = Phase.idle
     @Published private(set) var message = ""
+    private(set) var lastRunSucceeded = false
     private(set) var task: Task<Void, Never>?
     private var approval: CheckedContinuation<Bool, Never>?
+    private var autoApproveSteps = false
     private var history: [AIOutboundMessage] = []
     private var attempted: [String] = []
     private var pendingPrefixLaunch = false
@@ -63,7 +65,7 @@ final class GlideSession: ObservableObject {
         self.highlight = highlight
     }
 
-    func submit(_ instruction: String) {
+    func submit(_ instruction: String, autoApproveSteps: Bool = false) {
         let text = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         if phase == .working { recordAttempted() }
@@ -75,6 +77,8 @@ final class GlideSession: ObservableObject {
         history = recent
         localPlan = nil
         pendingPrefixLaunch = true
+        lastRunSucceeded = false
+        self.autoApproveSteps = autoApproveSteps
         remaining = 32
         run()
     }
@@ -107,6 +111,7 @@ final class GlideSession: ObservableObject {
         cancel()
         localPlan = nil
         pendingPrefixLaunch = false
+        autoApproveSteps = false
         history.removeAll()
         // The island observes the idle transition synchronously to present completed results.
         if !message.isEmpty { message = "" }
@@ -118,6 +123,7 @@ final class GlideSession: ObservableObject {
         cancel()
         localPlan = nil
         pendingPrefixLaunch = false
+        autoApproveSteps = false
         history.removeAll()
         message = GlideError.secure.message
         phase = .idle
@@ -175,6 +181,7 @@ final class GlideSession: ObservableObject {
                     try await execute(using: runtime, waitForInitialChange: launchedPrefix)
                 }
                 Self.logger.notice("finished local=\(completedLocally) duration=\(String(describing: start.duration(to: .now)), privacy: .public)")
+                lastRunSucceeded = true
             } catch {
                 guard !Task.isCancelled else { return }
                 attempted.removeAll()
@@ -193,6 +200,7 @@ final class GlideSession: ObservableObject {
                 }
             }
             guard !Task.isCancelled else { return }
+            autoApproveSteps = false
             phase = .idle
             task = nil
         }
@@ -225,11 +233,13 @@ final class GlideSession: ObservableObject {
             stage = step.action.logName
             Self.logger.notice("local action=\(self.stage, privacy: .public) remaining=\(plan.pending.count)")
             message = step.message
-            if case .search = action { try await confirm(step) }
+            highlight(step.action)
+            if case .search = action, !autoApproveSteps { try await confirm(step) }
             try await plan.perform(action)
             plan.pending.removeFirst()
             try Task.checkCancellation()
         }
+        highlight(nil)
         message = ""
     }
 
@@ -368,7 +378,7 @@ final class GlideSession: ObservableObject {
             try await runtime.sleep(.milliseconds(350))
         default:
             let target = try runtime.target(step.action)
-            if target.requiresReview || step.needsReview(target: target.label) {
+            if !autoApproveSteps, target.requiresReview || step.needsReview(target: target.label) {
                 try await confirm(step)
             } else if speed.delay > .zero {
                 try await runtime.sleep(speed.delay)

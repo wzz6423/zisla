@@ -8,6 +8,7 @@ public struct AIChatTools: Sendable {
         case searchSettings = "search_settings"
         case updateTasks = "update_tasks"
         case createNote = "create_note"
+        case operateMac = "operate_mac"
 
         private var description: String {
             switch self {
@@ -15,6 +16,7 @@ public struct AIChatTools: Sendable {
             case .searchSettings: "Find Zisla settings by a short keyword in the interface language. Returns public labels only."
             case .updateTasks: "Replace this chat's task list with up to 12 lines starting with [ ] or [x]. Mark only finished work as done."
             case .createNote: "Propose one new Quick Note in Apple Notes for the user to approve. Input is the full note text, title first."
+            case .operateMac: "Operate macOS through Glider (launch apps, web search, media playback, click, type, and GUI steps). Input is a clear, concise instruction."
             }
         }
 
@@ -24,8 +26,18 @@ public struct AIChatTools: Sendable {
                 "required": ["input"],
             ]
             if kind != .geminiGenerateContent { schema["additionalProperties"] = false }
+            let parameterKey = kind == .anthropicMessages ? "input_schema" : "parameters"
+            if kind == .openAIResponses {
+                return [
+                    "type": "function",
+                    "name": rawValue,
+                    "description": description,
+                    "parameters": schema,
+                    "strict": false,
+                ]
+            }
             let spec: [String: Any] = [
-                "name": rawValue, "description": description, kind == .anthropicMessages ? "input_schema" : "parameters": schema,
+                "name": rawValue, "description": description, parameterKey: schema,
             ]
             return kind == .openAICompatible ? ["type": "function", "function": spec] : spec
         }
@@ -40,9 +52,20 @@ public struct AIChatTools: Sendable {
         let signature: String?
 
         init(id: String, name: String, arguments: [String: String], providerID: String? = nil, signature: String? = nil) throws {
-            guard !id.isEmpty, id.utf8.count <= 256, let tool = Name(rawValue: name),
-                  arguments.count == 1, let input = arguments["input"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !input.isEmpty, input.utf8.count <= (tool == .createNote ? 32_768 : tool == .updateTasks ? 4_096 : 256) else { throw AIChatClientError.invalidResponse }
+            let limit: Int
+            guard !id.isEmpty, id.utf8.count <= 256, let tool = Name(rawValue: name) else {
+                throw AIChatClientError.invalidResponse
+            }
+            switch tool {
+            case .createNote: limit = 32_768
+            case .updateTasks: limit = 4_096
+            case .operateMac: limit = 2_048
+            case .currentTime, .searchSettings: limit = 256
+            }
+            guard arguments.count == 1,
+                  let input = arguments["input"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !input.isEmpty,
+                  input.utf8.count <= limit else { throw AIChatClientError.invalidResponse }
             self.id = id
             self.name = tool
             self.input = input
@@ -53,11 +76,18 @@ public struct AIChatTools: Sendable {
 
     public typealias Result = (call: Call, output: String)
     public var rounds: [[Result]] = []
+    public var allowsMacControl: Bool
 
-    public init() {}
+    public init(allowsMacControl: Bool = false) {
+        self.allowsMacControl = allowsMacControl
+    }
+
+    var enabledNames: [Name] {
+        Name.allCases.filter { allowsMacControl || $0 != .operateMac }
+    }
 
     func configure(_ body: inout [String: Any], protocolKind: AgentChannelProtocol) throws {
-        let definitions = Name.allCases.map { $0.definition(for: protocolKind) }
+        let definitions = enabledNames.map { $0.definition(for: protocolKind) }
         if protocolKind == .geminiGenerateContent {
             guard var contents = body["contents"] as? [[String: Any]] else { throw AIChatClientError.invalidResponse }
             body["tools"] = [["functionDeclarations": definitions]]
@@ -78,6 +108,29 @@ public struct AIChatTools: Sendable {
                 contents.append(["role": "user", "parts": results])
             }
             body["contents"] = contents
+            return
+        }
+        if protocolKind == .openAIResponses {
+            guard var input = body["input"] as? [[String: Any]] else { throw AIChatClientError.invalidResponse }
+            body["tools"] = definitions
+            for round in rounds {
+                for result in round {
+                    let call = result.call
+                    let arguments = String(decoding: try JSONEncoder().encode(["input": call.input]), as: UTF8.self)
+                    input.append([
+                        "type": "function_call",
+                        "call_id": call.id,
+                        "name": call.name.rawValue,
+                        "arguments": arguments,
+                    ])
+                    input.append([
+                        "type": "function_call_output",
+                        "call_id": call.id,
+                        "output": result.output,
+                    ])
+                }
+            }
+            body["input"] = input
             return
         }
         guard var messages = body["messages"] as? [[String: Any]] else { throw AIChatClientError.invalidResponse }

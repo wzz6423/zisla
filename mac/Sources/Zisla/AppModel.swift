@@ -403,9 +403,21 @@ final class AppModel: ObservableObject {
     let voiceInput = VoiceInputController()
     let voiceHistory = VoiceHistoryStore()
     let aiAgent = AIAgentWorkspace()
-    private(set) lazy var agentChat = AgentChatPlugin(
-        monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Luma/sessions.json")
-    )
+    private(set) lazy var agentChat: AgentChatPlugin = {
+        let plugin = AgentChatPlugin(
+            monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Luma/sessions.json")
+        )
+        plugin.onAutomation = { [weak self, weak plugin] automation, chat in
+            guard let self, let plugin else { return }
+            if chat.model == nil {
+                chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
+            }
+            chat.permissionMode = automation.permissionMode
+            chat.draft = automation.prompt
+            plugin.send(chat, using: self)
+        }
+        return plugin
+    }()
 
     private(set) lazy var orbit: AgentChatPlugin = {
         let plugin = AgentChatPlugin(
@@ -4284,7 +4296,7 @@ final class AppModel: ObservableObject {
         for reference: AIModelConfigurationReference?,
         store: AIAgentStore,
         requiresModel: Bool = true,
-        allowedProtocols: [AgentChannelProtocol] = [.openAICompatible, .anthropicMessages]
+        allowedProtocols: [AgentChannelProtocol] = AgentChannelProtocol.allCases
     ) throws -> AIProcessingTarget? {
         guard let reference else { return nil }
         switch reference.source {
@@ -4307,6 +4319,7 @@ final class AppModel: ObservableObject {
         case .channel:
             guard let channel = store.channel(id: reference.id),
                   channel.isEnabled,
+                  channel.officialCLI == nil,
                   allowedProtocols.contains(channel.protocolKind),
                   let endpointGroup = channel.endpointGroups.first,
                   let baseURL = endpointGroup.baseURLs.first?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -4318,8 +4331,9 @@ final class AppModel: ObservableObject {
                   !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 return nil
             }
-            let model = channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !model.isEmpty else { return nil }
+            let requested = reference.modelName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolved = requested?.isEmpty == false ? requested : (channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? channel.effectiveModels.first : channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard let model = resolved, !model.isEmpty else { return nil }
             return .http(
                 endpoint: AIEndpoint(name: channel.name, baseURL: baseURL, kind: .openAICompatible),
                 protocolKind: channel.protocolKind,
@@ -4536,8 +4550,9 @@ final class AppModel: ObservableObject {
             return modelName.isEmpty ? configuration.name : modelName
         case .channel:
             guard let channel = aiAgent.store.channel(id: reference.id) else { return AppLocalization.text("远端模型") }
-            let modelName = channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
-            return modelName.isEmpty ? channel.name : modelName
+            let candidate = reference.modelName ?? channel.defaultModel
+            let modelName = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+            return modelName.isEmpty ? (channel.effectiveModels.first ?? channel.name) : modelName
         }
     }
 

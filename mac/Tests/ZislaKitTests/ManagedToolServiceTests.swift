@@ -393,9 +393,11 @@ struct ManagedToolServiceTests {
             (.ytt, .homebrewFormula(name: "ytt"), "ytt"),
             (.dockDoor, .homebrewCask(name: "dockdoor"), "DockDoor"),
             (.openScreen, .homebrewCask(name: "getopenscreen/openscreen/openscreen"), "Openscreen"),
+            (.ccSwitch, .homebrewCask(name: "cc-switch"), "cc-switch"),
+            (.magpie, .githubRelease(repository: "yetone/magpie-releases"), "magpie"),
         ]
 
-        #expect(ManagedTool.allCases.count == 51)
+        #expect(ManagedTool.allCases.count == 53)
         #expect(ManagedTool(rawValue: "kero") == nil)
         for (tool, source, executableName) in expected {
             #expect(tool.installationSource == source)
@@ -414,7 +416,7 @@ struct ManagedToolServiceTests {
         #expect(count(.networkAndData) == 7)
         #expect(count(.developmentToolchain) == 21)
         #expect(count(.utility) == 6)
-        #expect(count(.desktopApplication) == 6)
+        #expect(count(.desktopApplication) == 8)
     }
 
     @Test
@@ -1111,6 +1113,49 @@ struct ManagedToolServiceTests {
         let resolved = try #require(service.resolvedExecutable(for: .ytDLP))
         #expect(resolved.location == .managed)
         #expect(resolved.url.path.hasPrefix(tools.resolvingSymlinksInPath().path))
+    }
+
+    @Test
+    func ccSwitchAndMagpieAreRecommendedDesktopApplicationsWithLocalizedPurposes() throws {
+        #expect(ManagedTool.ccSwitch.displayName == "CC Switch")
+        #expect(ManagedTool.ccSwitch.installationSource == .homebrewCask(name: "cc-switch"))
+        #expect(ManagedTool.ccSwitch.executableName == "cc-switch")
+        #expect(ManagedTool.ccSwitch.recommendationGroup == .desktopApplication)
+        #expect(ManagedTool.ccSwitch.usesNativeApplicationVersion)
+        #expect(ManagedToolService.externalPaths(for: .ccSwitch) == ["/Applications/CC Switch.app/Contents/MacOS/cc-switch"])
+
+        #expect(ManagedTool.magpie.displayName == "Magpie")
+        #expect(ManagedTool.magpie.installationSource == .githubRelease(repository: "yetone/magpie-releases"))
+        #expect(ManagedTool.magpie.executableName == "magpie")
+        #expect(ManagedTool.magpie.applicationBundleName == "magpie.app")
+        #expect(ManagedTool.magpie.applicationBundleIdentifier == "com.yetone.magpie")
+        #expect(ManagedTool.magpie.recommendationGroup == .desktopApplication)
+        #expect(ManagedTool.magpie.usesNativeApplicationVersion)
+        #expect(ManagedToolService.externalPaths(for: .magpie) == ["/Applications/magpie.app/Contents/MacOS/magpie"])
+        #if arch(arm64)
+            #expect(ManagedTool.magpie.matchesAsset(name: "magpie-darwin-arm64.zip"))
+            #expect(!ManagedTool.magpie.matchesAsset(name: "magpie-darwin-amd64.zip"))
+        #else
+            #expect(ManagedTool.magpie.matchesAsset(name: "magpie-darwin-amd64.zip"))
+            #expect(!ManagedTool.magpie.matchesAsset(name: "magpie-darwin-arm64.zip"))
+        #endif
+        #expect(!ManagedTool.magpie.matchesAsset(name: "magpie-darwin-arm64.zip.sha256"))
+
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let localizationDir = packageRoot.appendingPathComponent("Resources/Localization", isDirectory: true)
+        let lprojs = try FileManager.default.contentsOfDirectory(at: localizationDir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "lproj" }
+        #expect(lprojs.count == 17)
+        for lproj in lprojs {
+            let table = try #require(NSDictionary(contentsOf: lproj.appendingPathComponent("Localizable.strings")) as? [String: String])
+            for key in ["AI 编码工具配置与代理切换", "AI 账号聚合与本地路由网关"] {
+                let value = try #require(table[key], "\(lproj.lastPathComponent) missing \(key)")
+                #expect(!value.isEmpty)
+            }
+        }
     }
 }
 

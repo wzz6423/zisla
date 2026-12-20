@@ -7,18 +7,38 @@ struct AgentChatView: View {
     @ObservedObject var plugin: AgentChatPlugin
     let model: AppModel
     @State private var deleting: AgentChatSession?
+    @State private var showAutomations = false
 
     var body: some View {
         HStack(spacing: 0) {
-            AgentChatSidebar(plugin: plugin, newChat: { project in
-                plugin.newChat(model: plugin.defaultModel(in: model.aiAgent.store.state), project: project)
-            }, delete: { deleting = $0 })
-                .padding(.leading, -IslandSurfaceGeometry.moduleInset)
+            AgentChatSidebar(
+                plugin: plugin,
+                newChat: { project in
+                    showAutomations = false
+                    plugin.newChat(model: plugin.defaultModel(in: model.aiAgent.store.state), project: project)
+                },
+                delete: { deleting = $0 },
+                onOpenAutomations: plugin.isOrbit ? nil : { showAutomations.toggle() }
+            )
+            .padding(.leading, -IslandSurfaceGeometry.moduleInset)
             Hairline()
-            AgentChatPane(plugin: plugin, chat: plugin.selected, store: model.aiAgent.store, model: model,
-                          selectModel: { plugin.newChat(model: $0, project: plugin.selected.project) },
-                          archive: { plugin.archive(plugin.selected) }, delete: { deleting = plugin.selected })
-                .id(plugin.selected.id)
+            if showAutomations && !plugin.isOrbit {
+                AgentChatAutomationsView(
+                    plugin: plugin,
+                    store: model.aiAgent.store,
+                    model: model,
+                    onSelectChat: { chat in
+                        plugin.selected = chat
+                        showAutomations = false
+                    },
+                    onBack: { showAutomations = false }
+                )
+            } else {
+                AgentChatPane(plugin: plugin, chat: plugin.selected, store: model.aiAgent.store, model: model,
+                              selectModel: { plugin.newChat(model: $0, project: plugin.selected.project) },
+                              archive: { plugin.archive(plugin.selected) }, delete: { deleting = plugin.selected })
+                    .id(plugin.selected.id)
+            }
         }
         .alert(AppLocalization.text("删除对话？"), isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } }
@@ -32,15 +52,18 @@ struct AgentChatView: View {
 struct AgentChatRow: View {
     @ObservedObject var chat: AgentChatSession
     let isOrbit: Bool
+    var hasAutomation: Bool = false
 
     var body: some View {
         HStack(spacing: 8) {
-            if chat.proposedNote != nil {
+            if chat.proposedNote != nil || chat.proposedMacAction != nil {
                 Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
             } else if isOrbit {
                 OrbitAvatar(kind: chat.bot?.avatar ?? .star, working: chat.run != nil).frame(width: 26, height: 26)
             } else if chat.run != nil {
                 ProgressView().controlSize(.small)
+            } else if hasAutomation {
+                Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondary)
             } else {
                 Image(systemName: "bubble.left").foregroundStyle(.secondary)
             }
@@ -109,6 +132,8 @@ private struct AgentChatPane: View {
                 }
                 if let note = chat.proposedNote {
                     noteApproval(note)
+                } else if let action = chat.proposedMacAction {
+                    macActionApproval(action)
                 } else if !chat.steps.isEmpty {
                     DisclosureGroup(isExpanded: $showTasks) {
                         ScrollView {
@@ -156,8 +181,11 @@ private struct AgentChatPane: View {
             pickingFile = nil
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onChange(of: models, initial: true) { _, _ in
+        .onChange(of: models, initial: true) { _, updated in
             plugin.selectDefaultModelIfNeeded(in: store.state)
+            if let current = chat.model, let refreshed = updated.first(where: { current.matches($0) }), refreshed != current {
+                chat.model = refreshed
+            }
         }
         .onChange(of: plugin.options.model) { _, _ in
             plugin.selectDefaultModelIfNeeded(in: store.state)
@@ -181,9 +209,9 @@ private struct AgentChatPane: View {
                 ForEach(models, id: \.self) { option in
                     Button {
                         if chat.turns.isEmpty { chat.model = option }
-                        else if option != chat.model { selectModel(option) }
+                        else if chat.model?.matches(option) != true { selectModel(option) }
                     } label: {
-                        Label(option.title(locale: locale), systemImage: chat.model == option ? "checkmark" : "cpu")
+                        Label(option.title(locale: locale), systemImage: chat.model?.matches(option) == true ? "checkmark" : "cpu")
                     }
                 }
             } label: {
@@ -269,6 +297,26 @@ private struct AgentChatPane: View {
         }
     }
 
+    private func macActionApproval(_ instruction: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(AppLocalization.text("使用 Glider 操作电脑？"), systemImage: "cursorarrow.motionlines").font(.headline)
+            ScrollView {
+                Text(verbatim: instruction).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+            }
+            .thinScrollChrome(scrollerStyle: .overlay)
+            .frame(maxHeight: 100)
+            HStack {
+                Spacer()
+                Button(AppLocalization.text("取消")) { chat.decideMacAction(allow: false) }
+                Button(AppLocalization.text("执行")) { chat.decideMacAction(allow: true) }
+                    .buttonStyle(SettingsTintedButtonStyle())
+            }
+        }
+        .padding(14)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 16)
+    }
+
     private func noteApproval(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(AppLocalization.text("保存到系统备忘录？"), systemImage: "note.text").font(.headline)
@@ -337,9 +385,120 @@ private struct AgentChatPane: View {
             .padding(12)
             .background(.primary.opacity(0.05), in: shape)
             .overlay(shape.strokeBorder(focused ? Color.accentColor : .secondary.opacity(0.25)))
+            composerControls
         }
         .padding(.top, 8)
         .padding(.leading, 10)
+    }
+
+    private var composerControls: some View {
+        let used = AIContextWindowEstimator.formatTokens(chat.estimatedContextTokens)
+        let limit = AIContextWindowEstimator.formatTokens(chat.effectiveContextLimit)
+        return HStack(spacing: 10) {
+            Menu {
+                Button {
+                    chat.thinkingDisabled = false
+                    chat.effort = nil
+                } label: {
+                    Label(AppLocalization.text("默认"), systemImage: !chat.thinkingDisabled && chat.effort == nil ? "checkmark" : "circle")
+                }
+                Button {
+                    chat.thinkingDisabled = true
+                    chat.effort = nil
+                } label: {
+                    Label(AppLocalization.text("关闭"), systemImage: chat.thinkingDisabled ? "checkmark" : "circle")
+                }
+                if chat.model?.reference.source != .local {
+                    Divider()
+                    ForEach(AgentModelEffort.allCases, id: \.self) { level in
+                        Button {
+                            chat.thinkingDisabled = false
+                            chat.effort = level
+                        } label: {
+                            Label(level.displayName, systemImage: !chat.thinkingDisabled && chat.effort == level ? "checkmark" : "circle")
+                        }
+                    }
+                }
+            } label: {
+                Label(effortTitle, systemImage: chat.thinkingDisabled ? "bolt.slash" : "brain")
+                    .lineLimit(1)
+            }
+            .help(AppLocalization.text("思考强度"))
+
+            Menu {
+                Button {
+                    chat.contextLimit = nil
+                } label: {
+                    let defaultLabel = chat.model?.contextWindow.map {
+                        "\(AppLocalization.text("默认")) (\(AIContextWindowEstimator.formatTokens($0)))"
+                    } ?? AppLocalization.text("默认")
+                    Label(defaultLabel, systemImage: chat.contextLimit == nil ? "checkmark" : "circle")
+                }
+                Divider()
+                ForEach(AIContextWindowEstimator.presetLimits(maximum: chat.model?.contextWindow), id: \.self) { size in
+                    Button {
+                        chat.contextLimit = size
+                    } label: {
+                        Label(AIContextWindowEstimator.formatTokens(size), systemImage: chat.contextLimit == size ? "checkmark" : "circle")
+                    }
+                }
+            } label: {
+                Label("\(used)/\(limit)", systemImage: "rectangle.3.group")
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            .help(AppLocalization.text("上下文窗口"))
+
+            Menu {
+                ForEach(AgentPermissionMode.allCases, id: \.self) { mode in
+                    Button {
+                        chat.permissionMode = mode
+                    } label: {
+                        Label(AppLocalization.text(mode.displayName), systemImage: chat.permissionMode == mode ? "checkmark" : permissionSymbol(mode))
+                    }
+                }
+            } label: {
+                Label(AppLocalization.text(chat.permissionMode.displayName), systemImage: permissionSymbol(chat.permissionMode))
+                    .lineLimit(1)
+            }
+            .help(AppLocalization.text("权限"))
+
+            Spacer(minLength: 4)
+
+            Button(action: handOffToGlider) {
+                Label(AppLocalization.text("交给 Glider"), systemImage: "cursorarrow.motionlines")
+                    .lineLimit(1)
+            }
+            .buttonStyle(.borderless)
+            .disabled(chat.run != nil || chat.prompt.isEmpty || chat.attachment != nil || chat.prompt.count > 4000)
+        }
+        .menuStyle(.borderlessButton)
+        .controlSize(.small)
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 4)
+        .padding(.bottom, 2)
+        .disabled(chat.run != nil)
+    }
+
+    private var effortTitle: String {
+        if chat.thinkingDisabled { return AppLocalization.text("关闭") }
+        if let effort = chat.effort { return effort.displayName }
+        return AppLocalization.text("默认")
+    }
+
+    private func permissionSymbol(_ mode: AgentPermissionMode) -> String {
+        switch mode {
+        case .askEveryTime: "shield"
+        case .autoApprove: "checkmark.shield"
+        case .fullAccess: "lock.open"
+        }
+    }
+
+    private func handOffToGlider() {
+        if !model.glide.preview(chat.prompt) {
+            issue = AppLocalization.text("请先启用并配置 Glider，确保没有其他桌面任务。")
+        }
     }
 
     @ViewBuilder private var orbitActions: some View {
@@ -353,12 +512,8 @@ private struct AgentChatPane: View {
                 Button(AppLocalization.text("语音对话"), systemImage: "waveform") { voice.begin(.conversation, chat: chat) }
                     .disabled(!chat.draft.isEmpty || chat.attachment != nil || chat.model == nil)
                 Button(AppLocalization.text("会议便签"), systemImage: "person.2") { voice.begin(.meeting, chat: chat) }
-                Button(AppLocalization.text("交给 Glider"), systemImage: "cursorarrow.motionlines") {
-                    if !model.glide.preview(chat.prompt) {
-                        issue = AppLocalization.text("请先启用并配置 Glider，确保没有其他桌面任务。")
-                    }
-                }
-                .disabled(chat.prompt.isEmpty || chat.attachment != nil || chat.prompt.count > 4000)
+                Button(AppLocalization.text("交给 Glider"), systemImage: "cursorarrow.motionlines", action: handOffToGlider)
+                    .disabled(chat.prompt.isEmpty || chat.attachment != nil || chat.prompt.count > 4000)
                 if plugin.sessions.count > 1 {
                     Divider()
                     ForEach(plugin.sessions.filter { $0 !== chat && !$0.name.isEmpty }) { other in

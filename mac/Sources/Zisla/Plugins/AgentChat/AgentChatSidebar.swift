@@ -7,6 +7,7 @@ struct AgentChatSidebar: View {
     @ObservedObject var plugin: AgentChatPlugin
     let newChat: (URL?) -> Void
     let delete: (AgentChatSession) -> Void
+    var onOpenAutomations: (() -> Void)? = nil
     @StateObject private var pulse = SettingsSidebarFocusPulse()
     @State private var collapsed: Set<URL> = []
     @State private var renaming: AgentChatSession?
@@ -25,6 +26,12 @@ struct AgentChatSidebar: View {
             HStack(spacing: 6) {
                 AppLocalizedText(plugin.titleKey).font(.system(size: 12, weight: .semibold))
                 Spacer()
+                if !plugin.isOrbit, let onOpenAutomations {
+                    Button(action: onOpenAutomations) { Image(systemName: "clock.arrow.circlepath") }
+                        .buttonStyle(.plain)
+                        .help(AppLocalization.text("定时任务"))
+                        .accessibilityLabel(AppLocalization.text("定时任务"))
+                }
                 Button { chooseFolder(for: nil) } label: { Image(systemName: "folder.badge.plus") }
                     .buttonStyle(.plain)
                     .help(AppLocalization.text("选择文件夹"))
@@ -137,9 +144,13 @@ struct AgentChatSidebar: View {
             pulse.select(reduceMotion: reduceMotion)
             plugin.selected = chat
         } label: {
-            AgentChatRow(chat: chat, isOrbit: plugin.isOrbit)
-                .padding(.horizontal, 9).padding(.vertical, 7)
-                .contentShape(Rectangle())
+            AgentChatRow(
+                chat: chat,
+                isOrbit: plugin.isOrbit,
+                hasAutomation: !plugin.isOrbit && plugin.automations.contains { $0.isEnabled && $0.sessionID == chat.id }
+            )
+            .padding(.horizontal, 9).padding(.vertical, 7)
+            .contentShape(Rectangle())
         }
         .id(chat.id)
         .buttonStyle(.plain)

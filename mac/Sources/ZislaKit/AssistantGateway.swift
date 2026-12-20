@@ -17,6 +17,13 @@ public enum AssistantGateway: String, CaseIterable, Sendable {
     }
 
     public func models(port: Int, configuration: URLSessionConfiguration = .ephemeral) async throws -> [String] {
+        try await modelsWithContext(port: port, configuration: configuration).map(\.name)
+    }
+
+    public func modelsWithContext(
+        port: Int,
+        configuration: URLSessionConfiguration = .ephemeral
+    ) async throws -> [(name: String, contextWindow: Int?)] {
         let base = try address(port: port)
         configuration.timeoutIntervalForResource = 6
         configuration.urlCredentialStorage = nil
@@ -36,21 +43,41 @@ public enum AssistantGateway: String, CaseIterable, Sendable {
         try Task.checkCancellation()
         let result = Set(catalog.models.filter { !$0.isEmpty && $0.count <= 256 })
         guard !result.isEmpty else { throw Failure.unavailable }
-        return result.sorted()
+        return result.sorted().map { name in
+            (name: name, contextWindow: catalog.contextWindows[name] ?? AIContextWindowEstimator.inferFromModelName(name))
+        }
     }
 
     @MainActor
-    public func add(model: String, port: Int, to store: AIAgentStore) throws {
+    public func add(model: String, port: Int, contextWindow: Int? = nil, to store: AIAgentStore) throws {
         let base = try address(port: port) + (self == .magpie ? "/v1" : "")
         let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !model.isEmpty, model.count <= 256, model.rangeOfCharacter(from: .controlCharacters) == nil else { throw Failure.model }
         let kind: AgentChannelProtocol = self == .magpie ? .openAICompatible : .anthropicMessages
-        if store.state.channels.contains(where: {
-            $0.defaultModel == model && $0.endpointGroups.first?.baseURLs.first == base && $0.protocolKind == kind
-        }) { return }
+        if var existing = store.state.channels.first(where: {
+            $0.officialCLI == nil && $0.endpointGroups.first?.baseURLs.first == base && $0.protocolKind == kind
+        }) {
+            var list = existing.effectiveModels
+            if !list.contains(model) { list.append(model) }
+            existing.models = list
+            if existing.defaultModel.isEmpty { existing.defaultModel = model }
+            if let contextWindow, contextWindow > 0 {
+                existing.modelContextWindows[model] = contextWindow
+            }
+            store.upsertChannel(existing)
+            return
+        }
         let account = AgentAccount(name: rawValue, provider: rawValue)
         try store.upsertAccount(account, secret: clientLabel)
         let group = AgentEndpointGroup(name: rawValue, baseURLs: [base], accountIDs: [account.id])
-        store.upsertChannel(AgentChannel(name: rawValue, protocolKind: kind, defaultModel: model, endpointGroups: [group]))
+        let windows = contextWindow.flatMap { $0 > 0 ? [model: $0] : nil } ?? [:]
+        store.upsertChannel(AgentChannel(
+            name: rawValue,
+            protocolKind: kind,
+            defaultModel: model,
+            models: [model],
+            modelContextWindows: windows,
+            endpointGroups: [group]
+        ))
     }
 }
