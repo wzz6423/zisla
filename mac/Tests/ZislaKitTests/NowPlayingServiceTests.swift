@@ -6,6 +6,27 @@ import Testing
 
 struct NowPlayingServiceTests {
     @Test
+    func favoriteChecksCurrentStateAndNeverTogglesTwice() async throws {
+        for initial: Bool? in [true, false, nil] {
+            var state = initial
+            var writes = 0
+            let done = try await MediaAppSpecialist.ensureFavorite(read: { state }, add: {
+                writes += 1
+                state = true
+                return true
+            }, sleep: { _ in })
+            #expect(done == (initial != nil))
+            #expect(writes == (initial == false ? 1 : 0))
+        }
+        var writes = 0
+        let stale = try await MediaAppSpecialist.ensureFavorite(read: { false }, add: {
+            writes += 1
+            return true
+        }, sleep: { _ in })
+        #expect(!stale && writes == 1)
+    }
+
+    @Test
     func adapterStreamOmitsArtworkUntilTheDedicatedMetadataRefresh() {
         let arguments = MediaRemoteAdapterClient.streamArguments()
 

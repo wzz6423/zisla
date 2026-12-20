@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import os
 import SwiftUI
 import Testing
 import ZislaCore
@@ -93,6 +94,8 @@ struct GlideStepTests {
                 #expect(text.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil)
             case .key, .wait, .done:
                 break
+            case .local:
+                Issue.record("A model must never emit a local command")
             }
         }
     }
@@ -112,6 +115,217 @@ struct GlideSessionTests {
     }
 
     private static let safeTarget = GlideTarget(pid: 42, label: "Search", requiresReview: false, identity: 7)
+
+    @Test
+    func localSequenceUsesThePlayerAndAsksBeforeSendingTheSearch() async throws {
+        let text = "播放的音乐加入我喜欢暂停播放最小化音乐播放器然后打开百度搜索2027年春节"
+        var events: [GlideLocalAction] = []
+        let session = GlideSession(runtime: {
+            Issue.record("A local workflow must not capture a screen or start a model")
+            throw GlideError.model
+        }, prepareLocal: { _ in { events.append($0) } }, highlight: { _ in })
+        session.submit(text)
+        try await Self.waitUntil { if case .review = session.phase { return true }; return false }
+        #expect(events == [.favorite, .pause, .minimize])
+        #expect(session.message.contains("2027年春节"))
+        session.resume()
+        await session.task?.value
+        #expect(events == [.favorite, .pause, .minimize, .search(.baidu, "2027年春节")])
+        #expect(session.phase == .idle)
+        session.submit("打开百度搜索杭州天气")
+        try await Self.waitUntil { if case .review = session.phase { return true }; return false }
+        session.stop()
+        #expect(events.count == 4)
+    }
+
+    @Test
+    func localSequenceRefusesAmbiguityAndStopsAfterFailure() async throws {
+        #expect(GlideLocalAction.parse("把正在播放的歌曲加入我喜欢，暂停播放，最小化播放器") == [.favorite, .pause, .minimize])
+        #expect(GlideLocalAction.parse("用必应搜索 Swift UI") == [.search(.bing, "Swift UI")])
+        for text in ["不要暂停播放", "暂停播放然后删除文件", "把当前歌曲取消收藏", "打开百度搜索", "选定区域\n暂停播放",
+                     "暂停播放然后", "打开百度搜索天气然后发送消息", "暂停播放暂停播放"] {
+            #expect(GlideLocalAction.parse(text).isEmpty, "\(text)")
+        }
+        var events: [GlideLocalAction] = []
+        let session = GlideSession(runtime: { throw GlideError.model }, prepareLocal: { _ in
+            { events.append($0); throw GlideError.changed }
+        }, highlight: { _ in })
+        session.submit("暂停播放并最小化播放器")
+        await session.task?.value
+        #expect(events == [.pause])
+        #expect(!session.message.isEmpty)
+        #expect(session.phase == .idle)
+    }
+
+    @Test
+    func pauseBeforeRoutingAndDuringLocalWorkNeverReplaysACompletedAction() async throws {
+        var events: [GlideLocalAction] = []
+        var complete: CheckedContinuation<Void, Never>?
+        let session = GlideSession(runtime: { throw GlideError.model }, prepareLocal: { _ in
+            { action in
+                events.append(action)
+                if action == .pause, events.count == 1 {
+                    await withCheckedContinuation { complete = $0 }
+                }
+            }
+        }, highlight: { _ in })
+        session.submit("暂停播放并最小化播放器")
+        session.pause()
+        session.resume()
+        try await Self.waitUntil { complete != nil || session.phase == .idle }
+        let first = try #require(complete)
+        session.pause()
+        session.resume()
+        first.resume()
+        await session.task?.value
+        #expect(events == [.pause, .minimize])
+        #expect(session.phase == .idle)
+    }
+
+    @Test(arguments: [false, true])
+    func aSlowPageResumesPlanningWhenEitherImageOrControlsChange(controlsOnly: Bool) async {
+        var captures = 0
+        var calls = 0
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data() }, captureObservation: { wait in
+                #expect(wait == (captures > 0))
+                captures += 1
+                return GlideObservation(jpeg: Data([captures >= 9 && !controlsOnly ? 2 : 1]),
+                                        axContext: captures >= 9 && controlsOnly ? "Ready" : "")
+            }, plan: { _ in
+                calls += 1
+                return captures >= 9 ? #"["done","Ready",false]"# : #"["wait","Loading",false]"#
+            }, target: { _ in Self.safeTarget }, perform: { _ in }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("Wait for results")
+        await session.task?.value
+        #expect(captures == 9 && calls == 4)
+        #expect(session.message == "Ready")
+    }
+
+    @Test
+    func resumingAPartialStreamReportsAttemptedActionsAndDiscardsQueuedSteps() async throws {
+        var inputs: [[AIOutboundMessage]] = []
+        var performed: [GlideStep.Action] = []
+        var complete: CheckedContinuation<Void, Never>?
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data([1]) }, plan: { _ in "" }, planStream: { messages, onStep in
+                inputs.append(messages)
+                if inputs.count == 1 {
+                    onStep(try GlideStep.parse(#"["press","Choose a song",false,1]"#))
+                    onStep(try GlideStep.parse(#"["press","More",false,2]"#))
+                    return "batch"
+                }
+                onStep(try GlideStep.parse(#"["done","Complete",false]"#))
+                return "done"
+            }, target: { _ in Self.safeTarget }, perform: { step in
+                performed.append(step)
+                await withCheckedContinuation { complete = $0 }
+            }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("Choose a song and open its menu")
+        try await Self.waitUntil { complete != nil }
+        session.pause()
+        complete?.resume()
+        session.resume()
+        await session.task?.value
+        #expect(performed == [.press(1)])
+        let resumed = try #require(inputs.last)
+        #expect(resumed.map(\.role) == [.user, .assistant, .user])
+        #expect(resumed.contains { $0.role == .assistant && $0.content.contains("Choose a song") && !$0.content.contains("More") })
+        #expect(resumed.compactMap(\.jpeg).count == 1)
+    }
+
+    @Test
+    func pausingRightAfterSubmitPreservesPrefixLaunchUntilItRuns() async throws {
+        var events: [String] = []
+        let text = "打开QQ音乐并播放指定歌手的最新专辑"
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) },
+                captureObservation: { waitForChange in
+                    events.append("capture:\(waitForChange)")
+                    return GlideObservation(jpeg: Data([1]), axContext: "")
+                },
+                plan: { messages in
+                    events.append(messages.last?.content ?? "")
+                    return #"["done","Complete",false]"#
+                },
+                target: { _ in Self.safeTarget },
+                perform: { _ in },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, launch: { command in
+            #expect(command == .music(.qqMusic, play: false))
+            events.append("open")
+            return true
+        }, highlight: { _ in })
+        session.submit(text)
+        session.pause()
+        #expect(session.phase == .paused)
+        session.resume()
+        await session.task?.value
+        #expect(events == ["open", "capture:true", text])
+        #expect(session.message == "Complete")
+    }
+
+    @Test
+    func steeringMidStreamRecordsAttemptedActionsWithoutLeakingCompletedTurns() async throws {
+        var inputs: [[AIOutboundMessage]] = []
+        var firstPerformed = false
+        let waitForSteer = AsyncStream<Void>.makeStream()
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data([1]) }, plan: { _ in "" }, planStream: { messages, onStep in
+                inputs.append(messages)
+                if inputs.count == 1 {
+                    onStep(try GlideStep.parse(#"["press","Choose a song",false,1]"#))
+                    for await _ in waitForSteer.stream { break }
+                    return ""
+                }
+                if inputs.count == 2 {
+                    onStep(try GlideStep.parse(#"["press","Play now",false,2]"#))
+                    onStep(try GlideStep.parse(#"["done","Finished",false]"#))
+                    return "[\"press\",\"Play now\",false,2]\n[\"done\",\"Finished\",false]"
+                }
+                onStep(try GlideStep.parse(#"["done","Next",false]"#))
+                return #"["done","Next",false]"#
+            }, target: { _ in Self.safeTarget }, perform: { _ in
+                firstPerformed = true
+            }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("Open a song")
+        try await Self.waitUntil { firstPerformed }
+        session.submit("Play the second song instead")
+        waitForSteer.continuation.finish()
+        await session.task?.value
+        let steered = try #require(inputs.count >= 2 ? inputs[1] : nil)
+        #expect(steered.map(\.role) == [.user, .assistant, .user])
+        #expect(steered.contains { $0.role == .assistant && $0.content.contains("Choose a song") })
+        #expect(steered.last?.content == "Play the second song instead")
+
+        // A follow-up after a completed turn must not carry stale attempted actions from that turn.
+        session.submit("Do something else")
+        await session.task?.value
+        let followUp = try #require(inputs.last)
+        #expect(!followUp.contains { $0.content.contains("Actions attempted before interruption") && $0.content.contains("Play now") })
+    }
+
+    @Test
+    func modelTurnsKeepTheGoalAndBoundRepeatedWork() async {
+        var requests: [[AIOutboundMessage]] = []
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data([1]) }, plan: { messages in
+                requests.append(messages)
+                return #"["wait","Loading",false]"#
+            }, target: { _ in Self.safeTarget }, perform: { _ in }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("Keep this goal")
+        await session.task?.value
+        #expect(requests.count <= 3)
+        #expect(requests.last?.first?.content == "Keep this goal")
+        #expect(session.message == GlideError.limit.message)
+    }
 
     @Test
     func launchRunsLocallyAndUnresolvedNamesStillUseTheOriginalModelRequest() async {
@@ -747,6 +961,15 @@ struct GlideInteractionTests {
         let singleTail = single.finish()
         #expect(singlePush.isEmpty)
         #expect(singleTail == ["[\"done\",\"ok\",false]"])
+
+        var windows = GlideLineBuffer()
+        #expect(windows.push("[\"wait\",\"Loading\",false]\r\n[\"done\",\"Ready\",false]\r\n") ==
+            [#"["wait","Loading",false]"#, #"["done","Ready",false]"#])
+
+        var splitCRLF = GlideLineBuffer()
+        #expect(splitCRLF.push("[\"wait\",\"Loading\",false]\r").isEmpty)
+        #expect(splitCRLF.push("\n[\"done\",\"Ready\",false]") == [#"["wait","Loading",false]"#])
+        #expect(splitCRLF.finish() == [#"["done","Ready",false]"#])
     }
 
     @MainActor
@@ -756,6 +979,7 @@ struct GlideInteractionTests {
         #expect(config.width == 1280)
         #expect(config.height == 800)
         #expect(config.queueDepth == 2)
+        #expect(config.minimumFrameInterval.seconds == 0.125)
 
         var gate = GlideFrameGate()
         let baseline = [UInt8](repeating: 100, count: GlideFrameGate.cols * GlideFrameGate.rows)
@@ -976,6 +1200,48 @@ struct GlideInteractionTests {
 @MainActor
 struct GlideRuntimeTests {
     @Test
+    func acceptsOnlyCompleteBoundedBatchesAndNeverReplaysAStreamedAction() throws {
+        let actions = OSAllocatedUnfairLock(initialState: [GlideStep.Action]())
+        let collect: @Sendable (GlideStep) -> Void = { step in actions.withLock { $0.append(step.action) } }
+        let first = #"["press","Focus",false,1]"#
+        let last = #"["done","Complete",false]"#
+        let batch = "[\(first),\(last)]"
+        let wrapped = GlideStreamCollector(onStep: collect)
+        wrapped.push("[\(first),")
+        wrapped.push("\(last)]")
+        #expect(try wrapped.finish(fallback: batch) == batch)
+        #expect(actions.withLock { $0 } == [.press(1), .done])
+
+        let partial = GlideStreamCollector(onStep: collect)
+        partial.push("\(first)\nmalformed")
+        #expect(throws: GlideError.invalidStep) { try partial.finish(fallback: batch) }
+        for invalid in ["[]", "[\(first),[\"unknown\",\"Test\",false]]", "Prose " + batch,
+                        "[" + Array(repeating: first, count: 5).joined(separator: ",") + "]"] {
+            let collector = GlideStreamCollector(onStep: collect)
+            collector.push(invalid)
+            #expect(throws: GlideError.invalidStep) { try collector.finish(fallback: invalid) }
+        }
+        #expect(actions.withLock { $0 } == [.press(1), .done, .press(1)])
+
+        let trailing = OSAllocatedUnfairLock(initialState: [GlideStep.Action]())
+        let noNewline = GlideStreamCollector { step in trailing.withLock { $0.append(step.action) } }
+        noNewline.push("\(first)\n")
+        noNewline.push(last)
+        #expect(try noNewline.finish(fallback: "") == "\(first)\n\(last)")
+        #expect(trailing.withLock { $0 } == [.press(1), .done])
+    }
+
+    @Test
+    func diagnosticsNeverContainPrivatePayloads() {
+        let secret = "secret-example"
+        #expect(!GlideSession.failureCode(AIChatClientError.invalidEndpoint(secret)).contains(secret))
+        #expect(GlideSession.failureCode(URLError(.timedOut)) == "network_-1001")
+        #expect(GlideSession.failureCode(AIChatClientError.http(statusCode: 429)) == "http_429")
+        #expect(GlideStep.Action.local(.search(.baidu, secret)).logName == "search")
+        #expect(GlideStep.Action.fill(1, secret).logName == "fill")
+    }
+
+    @Test
     func liveRuntimeDisablesLocalThinkingEvenWhenModelPreferenceEnablesIt() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -1032,6 +1298,7 @@ private final class GlideStubURLProtocol: URLProtocol, @unchecked Sendable {
             try #require(json["reasoning_effort"] as? String == "none")
             try #require(json["temperature"] as? Double == 0)
             let streaming = try #require(json["stream"] as? Bool)
+            try #require(json["max_tokens"] == nil)
             let response = HTTPURLResponse(
                 url: request.url!, statusCode: 200, httpVersion: nil,
                 headerFields: ["Content-Type": streaming ? "text/event-stream" : "application/json"]

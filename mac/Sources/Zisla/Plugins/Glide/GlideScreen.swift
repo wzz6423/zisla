@@ -90,7 +90,6 @@ final class GlideScreen {
     let bounds: CGRect
     private let frames = GlideFrames()
     private var stream: SCStream?
-    private var startTask: Task<Void, Error>?
     private var observation: CGImage?
     private var gate = GlideFrameGate()
     private var focus: pid_t?
@@ -99,8 +98,6 @@ final class GlideScreen {
         self.display = display
         bounds = CGDisplayBounds(display)
     }
-
-    var isWarm: Bool { stream != nil }
 
     static func configuration(for bounds: CGRect) -> SCStreamConfiguration {
         let ratio = min(1, 1280 / max(bounds.width, bounds.height))
@@ -112,21 +109,6 @@ final class GlideScreen {
         config.queueDepth = 2
         config.pixelFormat = kCVPixelFormatType_32BGRA
         return config
-    }
-
-    func warm() async throws {
-        if stream != nil, (try? frames.latest()) != nil { return }
-        if let startTask {
-            try await startTask.value
-            return
-        }
-        let task = Task { @MainActor [weak self] in
-            guard let self else { throw CancellationError() }
-            try await self.start()
-        }
-        startTask = task
-        defer { startTask = nil }
-        try await task.value
     }
 
     private func start() async throws {
@@ -149,8 +131,6 @@ final class GlideScreen {
     }
 
     func stop() {
-        startTask?.cancel()
-        startTask = nil
         stream?.stopCapture(completionHandler: nil)
         stream = nil
         observation = nil
@@ -182,32 +162,41 @@ final class GlideScreen {
     }
 
     func captureObservation(waitForChange: Bool = false, accessibility: GlideAccessibility?) async throws -> GlideObservation {
-        if stream == nil { try await warm() }
+        if stream == nil { try await start() }
         try Task.checkCancellation()
         var frame = try current(checkSecureInput: false)
         if waitForChange {
-            for _ in 0..<10 {
-                if let grid = GlideFrameGate.grid(of: frame), gate.hasChanged(grid) {
+            for _ in 0..<6 {
+                if frame !== observation, let grid = GlideFrameGate.grid(of: frame), gate.hasChanged(grid) {
                     break
                 }
-                try await Task.sleep(for: .milliseconds(30))
+                try await Task.sleep(for: .milliseconds(60))
                 try Task.checkCancellation()
                 frame = try current(checkSecureInput: false)
             }
         } else if let grid = GlideFrameGate.grid(of: frame) {
             _ = gate.hasChanged(grid)
         }
-        let snapshot = accessibility?.captureFrontmost(in: bounds)
-        focus = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let snapshot = try await accessibility?.captureFrontmost(in: bounds)
+        try Task.checkCancellation()
+        guard pid == NSWorkspace.shared.frontmostApplication?.processIdentifier else { throw GlideError.changed }
+        focus = pid
         observation = frame
-        let masked = Self.maskSecureFields(in: frame, secureRects: snapshot?.secureRects ?? [], displayBounds: bounds)
-        guard let data = NSBitmapImageRep(cgImage: masked).representation(using: .jpeg, properties: [.compressionFactor: 0.66])
-        else { throw GlideError.changed }
+        let data = try await Self.encode(frame, secureRects: snapshot?.secureRects ?? [], bounds: bounds)
         return GlideObservation(jpeg: data, axContext: snapshot?.promptSummary ?? "")
     }
 
+    nonisolated static func encode(_ frame: CGImage, secureRects: [CGRect], bounds: CGRect) async throws -> Data {
+        try Task.checkCancellation()
+        let masked = maskSecureFields(in: frame, secureRects: secureRects, displayBounds: bounds)
+        guard let data = NSBitmapImageRep(cgImage: masked).representation(using: .jpeg, properties: [.compressionFactor: 0.66])
+        else { throw GlideError.changed }
+        return data
+    }
+
     /// Blacks out password field bounds locally before JPEG encoding (informed by Freefall SecureFieldMask).
-    static func maskSecureFields(in image: CGImage, secureRects: [CGRect], displayBounds: CGRect) -> CGImage {
+    nonisolated static func maskSecureFields(in image: CGImage, secureRects: [CGRect], displayBounds: CGRect) -> CGImage {
         guard !secureRects.isEmpty, displayBounds.width > 0, displayBounds.height > 0 else { return image }
         let pixelWidth = CGFloat(image.width)
         let pixelHeight = CGFloat(image.height)
