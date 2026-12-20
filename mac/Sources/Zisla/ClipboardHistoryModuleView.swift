@@ -608,11 +608,7 @@ struct ClipboardHistoryModuleView: View {
                 pinConfirmation = (UUID(), isPinned)
                 return true
             },
-            onRemove: {
-                withAnimation(reduceMotion ? nil : ZislaMotion.selection) {
-                    store.remove(id: item.id)
-                }
-            }
+            onRemove: { store.remove(id: item.id) }
         )
         .equatable()
         .id(item.id.uuidString + (item.isPinned ? ".pinned" : ".history"))
@@ -860,7 +856,7 @@ private struct ClipboardHistoryItemRow: View, Equatable {
             .help(item.isPinned ? AppLocalization.text("移出常用") : AppLocalization.text("设为常用"))
 
             Button {
-                onRemove()
+                remove()
             } label: {
                 HStack(spacing: 3) {
                     Image(systemName: "xmark")
@@ -904,7 +900,7 @@ private struct ClipboardHistoryItemRow: View, Equatable {
             Button(item.isPinned ? AppLocalization.text("移出常用") : AppLocalization.text("设为常用"), action: togglePinned)
             Divider()
             Button(AppLocalization.text("删除"), role: .destructive) {
-                onRemove()
+                remove()
             }
         }
     }
@@ -920,6 +916,12 @@ private struct ClipboardHistoryItemRow: View, Equatable {
 
     private func togglePinned() {
         if onSetPinned(!item.isPinned) { haptic(.generic) }
+    }
+
+    private func remove() {
+        withAnimation(reduceMotion ? nil : ZislaMotion.selection) {
+            onRemove()
+        }
     }
 
     @ViewBuilder

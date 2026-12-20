@@ -29,6 +29,7 @@ touch "$XCODE_DEVELOPER/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/p
 chmod +x "$XCODE_DEVELOPER/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift"
 cp "$ROOT/Resources/Info.plist" "$TEST_ROOT/Resources/Info.plist"
 cp "$ROOT/Resources/PluginDirectory.json" "$TEST_ROOT/Resources/PluginDirectory.json"
+ditto "$ROOT/Resources/Orbit" "$TEST_ROOT/Resources/Orbit"
 print -r -- day > "$TEST_ROOT/Resources/AppIcon.icns"
 print -r -- night > "$TEST_ROOT/Resources/AppIconNight.icns"
 
@@ -330,6 +331,10 @@ cmp -s "$DEBUG_APP/Contents/Resources/AppIcon.icns" "$DEBUG_APP/Contents/Resourc
 for app in "$TEMPORARY_ROOT/output/zisla.app" "$DEBUG_APP"; do
   cmp -s "$TEST_ROOT/Resources/PluginDirectory.json" "$app/Contents/Resources/PluginDirectory.json" || {
     print -u2 -r -- "FAIL: build-app did not package the plugin directory"
+    exit 1
+  }
+  cmp -s "$TEST_ROOT/Resources/Orbit/bots/official.json" "$app/Contents/Resources/Orbit/bots/official.json" || {
+    print -u2 -r -- "FAIL: build-app did not package Orbit resources"
     exit 1
   }
   cmp -s \

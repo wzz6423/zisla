@@ -57,7 +57,7 @@ Statuskaarten die via zislactl worden verstuurd, verschijnen direct onder Home o
 
 ### Huidige toegangen en werkstromen
 
-Wanneer een andere app de microfoon gebruikt terwijl deze is gedempt, toont het eiland kort de gedempte status.
+Wanneer een andere app de microfoon gebruikt terwijl deze is gedempt, toont het eiland kort de gedempte status. Vereist macOS 14.4+.
 
 Het eiland heeft 12 modules: Home, Overdracht, Klembord, AI-monitor, Toetsenbordgeluiden, Downloads, Agenda, Mail, Notities, Applicatievolumemixer, Hulpprogramma's en Systeem. Batterijgegevens staan onder Systeem; de toegangsschermweergave is apart. Open PDF-, afbeelding- en audiotools via Instellingen; open de opnamestudio via Instellingen of de menubalk. Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland. Elke app toont het pictogram, de naam, de volumeregelaar en de dempknop op één rij. Externe schermen tonen volume links en helderheid rechts op dezelfde rij.
 

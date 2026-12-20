@@ -104,4 +104,30 @@ struct PluginDirectoryTests {
         #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([], version: 2) }
         #expect(throws: PluginDirectoryError.invalidCatalog) { try PluginDirectoryCatalog.decode(Data("{".utf8)) }
     }
+
+    @Test
+    func normalizesCompleteGitRefsWhileKeepingDistinctRefKindsSeparate() throws {
+        var heads = entry("example.heads")
+        heads["sourceURL"] = "https://raw.githubusercontent.com/example/tools/refs/heads/main/example.heads/Plugin.swift"
+        heads["licenseURL"] = "https://github.com/example/tools/blob/main/LICENSE"
+        #expect(try decode([heads]).official.count == 1)
+
+        var tags = entry("example.tags")
+        tags["url"] = "https://github.com/example/tools/tree/v1.0/example.tags"
+        tags["sourceURL"] = "https://raw.githubusercontent.com/example/tools/refs/tags/v1.0/example.tags/Plugin.swift"
+        tags["licenseURL"] = "https://github.com/example/tools/blob/v1.0/LICENSE"
+        #expect(try decode([tags]).official.count == 1)
+
+        var mismatchedKind = heads
+        mismatchedKind["licenseURL"] = "https://raw.githubusercontent.com/example/tools/refs/tags/main/LICENSE"
+        #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([mismatchedKind]) }
+
+        var sameFile = heads
+        sameFile["sourceURL"] = "https://raw.githubusercontent.com/example/tools/refs/heads/main/LICENSE"
+        #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([sameFile]) }
+
+        var unsupportedRef = heads
+        unsupportedRef["sourceURL"] = "https://raw.githubusercontent.com/example/tools/refs/pull/1/head/Plugin.swift"
+        #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([unsupportedRef]) }
+    }
 }

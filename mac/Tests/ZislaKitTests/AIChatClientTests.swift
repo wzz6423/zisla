@@ -43,6 +43,41 @@ struct AIChatClientTests {
         }
     }
 
+    @Test(arguments: AgentChannelProtocol.allCases)
+    func preservesImageOnlyUserTurnsWithoutEmptyTextPart(kind: AgentChannelProtocol) async throws {
+        StubURLProtocol.reset()
+        StubURLProtocol.nextResponseBody = #"{"choices":[{"message":{"content":"ok"}}],"content":[{"text":"ok"}],"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}"#
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        let result = try await AIChatClient(session: session).complete(
+            endpoint: .init(name: "Fixture", baseURL: "https://fixture.test"), protocolKind: kind,
+            model: "vision", systemPrompt: "", messages: [
+                .init(role: .user, content: ""),
+                .init(role: .user, content: "", jpeg: Data([1, 2, 3])),
+            ]
+        )
+        #expect(result.content == "ok")
+        let request = try #require(StubURLProtocol.lastRequest)
+        let data = try #require(requestBody(request))
+        let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let turns = try #require(body[kind == .geminiGenerateContent ? "contents" : "messages"] as? [[String: Any]])
+        try #require(turns.count == 1)
+        #expect(turns[0]["role"] as? String == "user")
+        let parts = try #require(turns[0][kind == .geminiGenerateContent ? "parts" : "content"] as? [[String: Any]])
+        try #require(parts.count == 1)
+        #expect(parts[0]["text"] == nil)
+        switch kind {
+        case .openAICompatible:
+            #expect((parts[0]["image_url"] as? [String: String])?["url"] == "data:image/jpeg;base64,AQID")
+        case .anthropicMessages:
+            #expect(parts[0]["source"] as? [String: String] == ["type": "base64", "media_type": "image/jpeg", "data": "AQID"])
+        case .geminiGenerateContent:
+            #expect(parts[0]["inlineData"] as? [String: String] == ["mimeType": "image/jpeg", "data": "AQID"])
+        }
+    }
+
     @Test
     func imageRequestsBlockRedirectsInsteadOfForwardingScreenshots() async throws {
         StubURLProtocol.reset()
