@@ -602,6 +602,56 @@ public final class NowPlayingService: ObservableObject {
         resolveSnapshot()
     }
 
+    public func currentMusicPlayer() -> NSRunningApplication? {
+        let players = [MediaSourcePreference.qqMusic, .appleMusic, .spotify].flatMap { source in
+            source.bundleIdentifiers.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
+        }
+        let playing = players.filter { AudioPlaybackMonitor.isPlayingAudio(pid: $0.processIdentifier) }
+        if playing.count == 1 { return playing[0] }
+        return (playing.isEmpty ? players : playing).first {
+            $0.processIdentifier == snapshot?.sourcePID && snapshot?.isVideo == false
+        }
+    }
+
+    public func favoriteCurrentTrack(in app: NSRunningApplication, expected: NowPlayingSnapshot?) async throws -> Bool {
+        if let expected, expected.sourcePID == app.processIdentifier {
+            guard let snapshot, snapshot.sourcePID == expected.sourcePID,
+                  ControlIdentity(snapshot) == ControlIdentity(expected) else { return false }
+        }
+        if MediaSourcePreference.appleMusic.matches(bundleIdentifier: app.bundleIdentifier) {
+            return specialist.favoriteAppleMusicTrack()
+        }
+        guard MediaSourcePreference.qqMusic.matches(bundleIdentifier: app.bundleIdentifier),
+              try await MediaAppSpecialist.favoriteQQMusicTrack(pid: app.processIdentifier) else { return false }
+        if let snapshot, snapshot.sourcePID == app.processIdentifier {
+            scheduleSpecialistFavoriteRefresh(for: snapshot)
+        }
+        return true
+    }
+
+    public func pauseMusic(in app: NSRunningApplication) async throws -> Bool {
+        let pid = app.processIdentifier
+        if MediaSourcePreference.qqMusic.matches(bundleIdentifier: app.bundleIdentifier) {
+            let paused = await withTaskGroup(of: Bool.self) { group in
+                group.addTask { MediaAppSpecialist.pressQQMusicMenuItem(pid: pid, labels: ["暂停"]) }
+                return await group.next() ?? false
+            }
+            if !paused { return snapshot?.sourcePID == pid && snapshot?.isPlaying == false && !AudioPlaybackMonitor.isPlayingAudio(pid: pid) }
+        } else if !specialist.sendScriptedPlaybackCommand(.pause, bundleIdentifier: app.bundleIdentifier) {
+            return false
+        }
+        for _ in 0..<12 {
+            try await Task.sleep(for: .milliseconds(100))
+            guard !app.isTerminated else { return false }
+            if !AudioPlaybackMonitor.isPlayingAudio(pid: pid) { return true }
+        }
+        return false
+    }
+
+    public func minimizeMusicPlayer(_ app: NSRunningApplication) async -> Bool {
+        await MediaAppSpecialist.minimizePlayer(pid: app.processIdentifier)
+    }
+
     public func playQQMusicDaily(in app: NSRunningApplication, eventTag: Int64) async throws -> Bool {
         let isValidPlayer = MediaSourcePreference.qqMusic.matches(bundleIdentifier: app.bundleIdentifier)
         let pid = app.processIdentifier

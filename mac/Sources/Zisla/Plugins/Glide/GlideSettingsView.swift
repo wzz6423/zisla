@@ -97,7 +97,7 @@ struct GlideSettingsView: View {
                         TextField(AppLocalization.text("自定义指令"), text: $plugin.options.instructions, axis: .vertical)
                             .lineLimit(1...4)
                             .textFieldStyle(SettingsGlassTextFieldStyle())
-                        AppLocalizedText("按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。")
+                        AppLocalizedText("按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

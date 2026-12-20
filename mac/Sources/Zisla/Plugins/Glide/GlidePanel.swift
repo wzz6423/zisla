@@ -140,31 +140,7 @@ struct GlideIslandView: View {
             .accessibilityLabel(AppLocalization.text("语音输入"))
             .help(AppLocalization.text("语音输入"))
             if !trimmedDraft.isEmpty {
-                Button(action: plugin.send) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 26, height: 26)
-                        .background(.linearGradient(
-                            colors: [Color(white: 0.22), Color(white: 0.06)],
-                            startPoint: .top, endPoint: .bottom
-                        ), in: Circle())
-                        .overlay {
-                            LiquidMetalPerimeterGlow(
-                                shape: Circle(),
-                                preset: .silver,
-                                lineWidth: 1.6,
-                                glowWidth: 3.0,
-                                glowRadius: 2.0,
-                                glowOpacity: 0.48,
-                                innerHighlight: true
-                            )
-                        }
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(AppLocalization.text("发送"))
-                .help(AppLocalization.text("发送"))
+                IslandSendButton(send: plugin.send)
             }
         }
         .padding(.leading, plugin.selectedTarget == nil ? 10 : 5)
@@ -230,7 +206,9 @@ struct GlideIslandView: View {
                 Image(systemName: "hand.raised.fill")
                     .font(.system(size: 11))
                     .foregroundStyle(.orange)
-                if case .type(let text) = step.action {
+                if case .local = step.action {
+                    Text(verbatim: step.message).lineLimit(1).truncationMode(.middle).help(step.message)
+                } else if case .type(let text) = step.action {
                     Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
                 } else if case .fill(_, let text) = step.action {
                     Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
@@ -328,5 +306,39 @@ final class GlideMarker: NSPanel {
             .overlay(shape.inset(by: 1).strokeBorder(.white.opacity(0.95), lineWidth: 2.5)))
         setFrame(rect, display: true)
         orderFrontRegardless()
+    }
+}
+
+struct IslandSendButton: View {
+    let send: () -> Void
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Button(action: send) {
+            Image(systemName: "arrow.up")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(.linearGradient(
+                    colors: [Color(white: 0.22), Color(white: 0.06)],
+                    startPoint: .top, endPoint: .bottom
+                ), in: Circle())
+                .overlay {
+                    LiquidMetalPerimeterGlow(
+                        shape: Circle(),
+                        preset: .silver,
+                        lineWidth: 1.6,
+                        glowWidth: 3.0,
+                        glowRadius: 2.0,
+                        glowOpacity: 0.48,
+                        innerHighlight: true,
+                        isAnimated: enabled
+                    )
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(AppLocalization.text("发送"))
+        .help(AppLocalization.text("发送"))
     }
 }

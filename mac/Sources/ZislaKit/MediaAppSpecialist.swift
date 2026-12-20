@@ -385,6 +385,19 @@ final class MediaAppSpecialist {
         """
     }
 
+    func favoriteAppleMusicTrack() -> Bool {
+        Self.runAppleScript("""
+        if application id "com.apple.Music" is running then
+            tell application id "com.apple.Music"
+                if not (exists current track) then return false
+                set favorited of current track to true
+                return favorited of current track
+            end tell
+        end if
+        return false
+        """)
+    }
+
     private static let appleMusicToggleFavoriteScript = """
     if application id "com.apple.Music" is running then
         tell application id "com.apple.Music"
@@ -812,6 +825,57 @@ final class MediaAppSpecialist {
         guard CFEqual(hit, element) || elementAttribute(kAXParentAttribute, of: hit).map({ CFEqual($0, element) }) == true,
               !Task.isCancelled else { return false }
         return postLeftClick(at: point, pid: pid, eventTag: eventTag)
+    }
+
+    nonisolated static func ensureFavorite(
+        read: () -> Bool?, add: () -> Bool,
+        sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) async throws -> Bool {
+        try Task.checkCancellation()
+        guard let liked = read() else { return false }
+        if liked { return true }
+        try Task.checkCancellation()
+        guard add() else { return false }
+        for delay in [100, 250, 500, 900] {
+            try await sleep(.milliseconds(delay))
+            if read() == true { return true }
+        }
+        return false
+    }
+
+    nonisolated static func favoriteQQMusicTrack(pid: pid_t) async throws -> Bool {
+        try await ensureFavorite {
+            qqMusicFavoriteState(pid: pid, bundleIdentifier: qqMusicBundleIdentifier)
+        } add: {
+            guard let item = qqMusicFavoriteMenuItem(pid: pid)
+                ?? qqMusicControlRoots(pid: pid).lazy.compactMap({ findFavoriteButton(in: $0, depth: 0) }).first,
+                favoriteState(for: accessibilityLabels(of: item)) == false,
+                !Task.isCancelled else { return false }
+            return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+        }
+    }
+
+    nonisolated static func minimizePlayer(pid: pid_t) async -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        let candidates = windows(of: app)
+        guard let window = elementAttribute(kAXMainWindowAttribute, of: app)
+            ?? elementAttribute(kAXFocusedWindowAttribute, of: app)
+            ?? (candidates.count == 1 ? candidates.first : nil) else { return false }
+        configureAccessibilityTimeout(for: window)
+        func minimized() -> Bool {
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &value) == .success
+                && value as? Bool == true
+        }
+        if minimized() { return true }
+        guard !Task.isCancelled,
+              AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success else { return false }
+        for _ in 0..<6 {
+            if minimized() { return true }
+            if Task.isCancelled { return false }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return minimized()
     }
 
     // A launch request must never toggle a playing track or click an approximate screen position.

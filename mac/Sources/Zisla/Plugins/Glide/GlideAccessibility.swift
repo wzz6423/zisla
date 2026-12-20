@@ -22,7 +22,8 @@ final class GlideAccessibility {
         }
     }
 
-    struct Snapshot {
+    // AX references are immutable handles. Only publish them after the worker completes its walk.
+    struct Snapshot: @unchecked Sendable {
         let appName: String
         let pid: pid_t
         let elements: [ElementInfo]
@@ -42,21 +43,21 @@ final class GlideAccessibility {
         }
     }
 
-    private static let interactiveRoles: Set<String> = [
+    nonisolated private static let interactiveRoles: Set<String> = [
         kAXButtonRole, kAXRadioButtonRole, kAXCheckBoxRole, kAXPopUpButtonRole,
         kAXMenuButtonRole, kAXMenuItemRole, kAXTextFieldRole, kAXTextAreaRole,
         kAXComboBoxRole, kAXSliderRole, kAXIncrementorRole, kAXTabGroupRole,
         "AXLink", "AXTab", "AXSwitch", "AXSearchField", "AXDisclosureTriangle",
     ]
 
-    private static let maxVisitedNodes = 220
-    private static let maxElements = 56
-    private static let maxDepth = 9
-    private static let messagingTimeout: Float = 0.06
+    nonisolated private static let maxVisitedNodes = 220
+    nonisolated private static let maxElements = 56
+    nonisolated private static let maxDepth = 9
+    nonisolated private static let messagingTimeout: Float = 0.06
 
     private(set) var latest: Snapshot?
 
-    func captureFrontmost(in displayBounds: CGRect) -> Snapshot? {
+    func captureFrontmost(in displayBounds: CGRect) async throws -> Snapshot? {
         guard AccessibilityPermission.isTrusted,
               let app = NSWorkspace.shared.frontmostApplication,
               app.processIdentifier != getpid(),
@@ -64,7 +65,13 @@ final class GlideAccessibility {
             latest = nil
             return nil
         }
-        let pid = app.processIdentifier
+        let snapshot = try await Self.scan(pid: app.processIdentifier, name: app.localizedName ?? "", in: displayBounds)
+        try Task.checkCancellation()
+        latest = snapshot
+        return snapshot
+    }
+
+    nonisolated private static func scan(pid: pid_t, name: String, in displayBounds: CGRect) async throws -> Snapshot {
         let appElement = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(appElement, Self.messagingTimeout)
 
@@ -87,6 +94,7 @@ final class GlideAccessibility {
         var head = 0
 
         while head < queue.count, visited < Self.maxVisitedNodes, elements.count < Self.maxElements {
+            try Task.checkCancellation()
             let (node, depth) = queue[head]
             head += 1
             let hash = CFHash(node)
@@ -97,10 +105,11 @@ final class GlideAccessibility {
             let subrole = stringAttribute(kAXSubroleAttribute, of: node) ?? ""
             let isSecure = subrole == kAXSecureTextFieldSubrole || role == "AXSecureTextField"
 
-            if let rect = frame(of: node), rect.width >= 4, rect.height >= 4 {
+            if isSecure || Self.interactiveRoles.contains(role),
+               let rect = frame(of: node), rect.width >= 4, rect.height >= 4 {
                 if isSecure {
                     secureRects.append(rect)
-                } else if Self.interactiveRoles.contains(role), displayBounds.intersects(rect) {
+                } else if displayBounds.intersects(rect) {
                     let visible = rect.intersection(displayBounds)
                     if visible.width >= 4, visible.height >= 4 {
                         let title = Self.displayTitle(of: node)
@@ -142,21 +151,20 @@ final class GlideAccessibility {
             }
         }
 
-        let snapshot = Snapshot(
-            appName: app.localizedName ?? "",
+        return Snapshot(
+            appName: name,
             pid: pid,
             elements: elements,
             secureRects: secureRects,
             refs: refs
         )
-        latest = snapshot
-        return snapshot
     }
 
     func target(for id: Int) throws -> GlideTarget {
         guard let entry = latest?.element(id: id) else { throw GlideError.changed }
-        guard entry.info.pid > 0, entry.info.pid != getpid() else { throw GlideError.changed }
-        let subrole = stringAttribute(kAXSubroleAttribute, of: entry.ref)
+        guard entry.info.pid > 0, entry.info.pid == NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              Self.stringAttribute(kAXRoleAttribute, of: entry.ref) != nil else { throw GlideError.changed }
+        let subrole = Self.stringAttribute(kAXSubroleAttribute, of: entry.ref)
         guard !entry.info.isSecure, subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
         let app = NSRunningApplication(processIdentifier: entry.info.pid)
         let sensitiveApp = GlideInput.requiresReview(bundleIdentifier: app?.bundleIdentifier)
@@ -179,7 +187,7 @@ final class GlideAccessibility {
     /// Focuses and populates an AX field directly (`AXValue`) when writable; falls back to focusing + typing.
     func fill(id: Int, text: String, in bounds: CGRect) async throws {
         guard let entry = latest?.element(id: id) else { throw GlideError.changed }
-        let subrole = stringAttribute(kAXSubroleAttribute, of: entry.ref)
+        let subrole = Self.stringAttribute(kAXSubroleAttribute, of: entry.ref)
         guard !entry.info.isSecure, subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
         _ = AXUIElementSetAttributeValue(entry.ref, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         var settable = DarwinBoolean(false)
@@ -197,7 +205,7 @@ final class GlideAccessibility {
         latest = nil
     }
 
-    private static func displayTitle(of element: AXUIElement) -> String {
+    nonisolated private static func displayTitle(of element: AXUIElement) -> String {
         for key in [kAXTitleAttribute, kAXDescriptionAttribute, "AXPlaceholderValue", kAXHelpAttribute] {
             if let value = stringAttribute(key, of: element)?.trimmingCharacters(in: .whitespacesAndNewlines),
                !value.isEmpty {
@@ -207,7 +215,7 @@ final class GlideAccessibility {
         return ""
     }
 
-    private static func shortRole(_ role: String) -> String {
+    nonisolated private static func shortRole(_ role: String) -> String {
         switch role {
         case kAXButtonRole, kAXMenuButtonRole, kAXPopUpButtonRole: "btn"
         case kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSearchField": "field"
@@ -219,31 +227,27 @@ final class GlideAccessibility {
         }
     }
 
-    private static func stringAttribute(_ name: String, of element: AXUIElement) -> String? {
+    nonisolated private static func stringAttribute(_ name: String, of element: AXUIElement) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
         return value as? String
     }
 
-    private func stringAttribute(_ name: String, of element: AXUIElement) -> String? {
-        Self.stringAttribute(name, of: element)
-    }
-
-    private func elementAttribute(_ name: String, of element: AXUIElement) -> AXUIElement? {
+    nonisolated private static func elementAttribute(_ name: String, of element: AXUIElement) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success,
               let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return unsafeDowncast(value, to: AXUIElement.self)
     }
 
-    private func children(of element: AXUIElement) -> [AXUIElement]? {
+    nonisolated private static func children(of element: AXUIElement) -> [AXUIElement]? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) == .success,
               let list = value as? [AXUIElement] else { return nil }
         return list
     }
 
-    private func frame(of element: AXUIElement) -> CGRect? {
+    nonisolated private static func frame(of element: AXUIElement) -> CGRect? {
         var posRef: CFTypeRef?
         var sizeRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &posRef) == .success,

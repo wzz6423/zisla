@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import OSLog
 import ZislaCore
 import ZislaKit
 
@@ -26,6 +27,10 @@ struct GlideTarget: Equatable {
 
 @MainActor
 final class GlideSession: ObservableObject {
+    private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
+    private let prepareLocal: (([GlideLocalAction]) throws -> GlideLocalPlan.Perform)?
+    private var localPlan: GlideLocalPlan?
+    private var stage = "start"
     enum Phase: Equatable {
         case idle, working, paused, review(GlideStep)
     }
@@ -35,6 +40,8 @@ final class GlideSession: ObservableObject {
     private(set) var task: Task<Void, Never>?
     private var approval: CheckedContinuation<Bool, Never>?
     private var history: [AIOutboundMessage] = []
+    private var attempted: [String] = []
+    private var pendingPrefixLaunch = false
     private var remaining = 0
     private let runtime: () throws -> GlideRuntime
     private let highlight: (GlideStep.Action?) -> Void
@@ -44,31 +51,43 @@ final class GlideSession: ObservableObject {
     init(
         runtime: @escaping () throws -> GlideRuntime,
         launch: (@MainActor (GlideLaunchCommand) async throws -> Bool)? = nil,
+        prepareLocal: (([GlideLocalAction]) throws -> GlideLocalPlan.Perform)? = nil,
         highlight: @escaping (GlideStep.Action?) -> Void
     ) {
         self.runtime = runtime
         self.launch = launch
+        self.prepareLocal = prepareLocal
         self.highlight = highlight
     }
 
     func submit(_ instruction: String) {
         let text = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        if phase == .working { recordAttempted() }
         cancel()
         var recent = Array(history.suffix(6))
         while recent.first?.role == .assistant { recent.removeFirst() }
         if recent.last?.role == .user { recent.removeLast() }
         recent.append(.init(role: .user, content: String(text.prefix(4000))))
         history = recent
+        localPlan = nil
+        pendingPrefixLaunch = true
         remaining = 32
-        run(newInstruction: true)
+        run()
     }
 
     func pause() {
         guard phase == .working else { return }
-        cancel()
+        recordAttempted()
+        cancel(pausing: true)
         phase = .paused
         message = AppLocalization.text("已暂停")
+    }
+
+    private func recordAttempted() {
+        guard !attempted.isEmpty else { return }
+        history.append(.init(role: .assistant, content: "Actions attempted before interruption:\n" + attempted.joined(separator: "\n")))
+        history.append(.init(role: .user, content: "Inspect the new screen. Verify the outcome before continuing the original request."))
     }
 
     func resume() {
@@ -83,47 +102,76 @@ final class GlideSession: ObservableObject {
 
     func stop() {
         cancel()
+        localPlan = nil
+        pendingPrefixLaunch = false
         history.removeAll()
         // The island observes the idle transition synchronously to present completed results.
-        message = ""
-        phase = .idle
+        if !message.isEmpty { message = "" }
+        if phase != .idle { phase = .idle }
     }
 
-    private func cancel() {
+    private func cancel(pausing: Bool = false) {
         task?.cancel()
-        task = nil
+        if !pausing { task = nil }
+        attempted.removeAll()
         approval?.resume(returning: false)
         approval = nil
         highlight(nil)
     }
 
-    private func run(newInstruction: Bool = false) {
+    private func run() {
         phase = .working
         message = ""
-        task = Task {
+        task = Task { [previous = task] in
+            // A dispatched AX action can succeed after cancellation. Let it settle before resuming.
+            await previous?.value
+            let start = ContinuousClock.now
             do {
                 try Task.checkCancellation()
+                // Clear only after cancellation passes so pausing before routing still launches the app on resume.
+                let shouldLaunchPrefix = pendingPrefixLaunch
+                pendingPrefixLaunch = false
+                stage = "route"
+                if localPlan == nil, let prepareLocal, let input = history.last?.content {
+                    let actions = GlideLocalAction.parse(input)
+                    if !actions.isEmpty {
+                        localPlan = try GlideLocalPlan(pending: actions[...], perform: prepareLocal(actions))
+                    }
+                }
                 var completedLocally = false
                 var launchedPrefix = false
-                if let launch, let last = history.last, last.role == .user {
+                if localPlan != nil {
+                    try await executeLocal()
+                    completedLocally = true
+                } else if let launch, let last = history.last, last.role == .user {
+                    stage = "launch"
                     if let command = GlideLaunchCommand.parse(last.content) {
                         completedLocally = try await launch(command)
-                    } else if newInstruction, let app = GlideLaunchCommand.firstApp(in: last.content) {
+                    } else if shouldLaunchPrefix, let app = GlideLaunchCommand.firstApp(in: last.content) {
                         launchedPrefix = try await launch(app)
                     }
                 }
                 try Task.checkCancellation()
                 if completedLocally {
+                    localPlan = nil
                     history.removeLast()
                 } else {
+                    stage = "modelSetup"
                     let runtime = try runtime()
                     defer { runtime.finish() }
                     try await execute(using: runtime, waitForInitialChange: launchedPrefix)
                 }
+                Self.logger.notice("finished local=\(completedLocally) duration=\(String(describing: start.duration(to: .now)), privacy: .public)")
             } catch {
                 guard !Task.isCancelled else { return }
+                attempted.removeAll()
+                let code = Self.failureCode(error)
+                Self.logger.error("failed stage=\(self.stage, privacy: .public) reason=\(code, privacy: .public) duration=\(String(describing: start.duration(to: .now)), privacy: .public)")
                 highlight(nil)
-                if let error = error as? GlideError {
+                if let action = localPlan?.pending.first {
+                    message = AppLocalization.text("操作失败：%@", action.title)
+                    localPlan = nil
+                } else if let error = error as? GlideError {
                     message = error.message
                 } else if case AIChatClientError.http(let code) = error {
                     message = AppLocalization.text("模型请求失败（HTTP %ld）", code)
@@ -137,9 +185,48 @@ final class GlideSession: ObservableObject {
         }
     }
 
+    nonisolated static func failureCode(_ error: Error) -> String {
+        switch error {
+        case let error as GlideError: error.rawValue
+        case AIChatClientError.http(let status): "http_\(status)"
+        case AIChatClientError.invalidResponse: "invalidResponse"
+        case AIChatClientError.invalidEndpoint: "invalidEndpoint"
+        case let error as URLError: "network_\(error.code.rawValue)"
+        default: "other"
+        }
+    }
+
+    private func confirm(_ step: GlideStep) async throws {
+        let accepted = await withCheckedContinuation { continuation in
+            approval = continuation
+            phase = .review(step)
+        }
+        guard accepted else { throw CancellationError() }
+        try Task.checkCancellation()
+    }
+
+    private func executeLocal() async throws {
+        while let plan = localPlan, let action = plan.pending.first {
+            try Task.checkCancellation()
+            let step = GlideStep(local: action)
+            stage = step.action.logName
+            Self.logger.notice("local action=\(self.stage, privacy: .public) remaining=\(plan.pending.count)")
+            message = step.message
+            if case .search = action { try await confirm(step) }
+            try await plan.perform(action)
+            plan.pending.removeFirst()
+            try Task.checkCancellation()
+        }
+        message = ""
+    }
+
     private func execute(using runtime: GlideRuntime, waitForInitialChange: Bool) async throws {
         var waitForScreenChange = waitForInitialChange
+        var lastWait: GlideObservation?
+        var identicalWaits = 0
         while remaining > 0 {
+            stage = "capture"
+            let start = ContinuousClock.now
             let observation: GlideObservation
             if let captureObservation = runtime.captureObservation {
                 observation = try await captureObservation(waitForScreenChange)
@@ -147,24 +234,36 @@ final class GlideSession: ObservableObject {
                 let image = try await (waitForScreenChange ? (runtime.captureChanged ?? runtime.capture)() : runtime.capture())
                 observation = GlideObservation(jpeg: image, axContext: "")
             }
-            waitForScreenChange = false
             try Task.checkCancellation()
+            if waitForScreenChange, let lastWait, lastWait.jpeg == observation.jpeg, lastWait.axContext == observation.axContext {
+                identicalWaits += 1
+                if identicalWaits >= 3 {
+                    // Let slow apps finish loading without resending the same image to the model.
+                    guard identicalWaits < 18 else { throw GlideError.limit }
+                    try await runtime.sleep(.seconds(1))
+                    try Task.checkCancellation()
+                    continue
+                }
+            } else { identicalWaits = 0 }
             // Only the current frame and AX snapshot leave the process. Past turns contain text alone.
             var messages = history
             messages[messages.count - 1].jpeg = observation.jpeg
             if !observation.axContext.isEmpty {
                 messages[messages.count - 1].content += "\n\n" + observation.axContext
             }
+            stage = "plan"
+            let count = messages.count
+            Self.logger.notice("plan frameBytes=\(observation.jpeg.count) axBytes=\(observation.axContext.utf8.count) messages=\(count) capture=\(String(describing: start.duration(to: .now)), privacy: .public)")
             if let planStream = runtime.planStream {
                 let outcome = try await executeStreamingTurn(messages: messages, planStream: planStream, using: runtime)
                 try Task.checkCancellation()
                 history.append(.init(role: .assistant, content: outcome.reply))
-                if outcome.ended { return }
+                if outcome.ended {
+                    attempted.removeAll(keepingCapacity: true)
+                    return
+                }
                 waitForScreenChange = outcome.waited
                 history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
-                highlight(nil)
-                try await runtime.sleep(.milliseconds(40))
-                try Task.checkCancellation()
             } else {
                 let reply = try await runtime.plan(messages)
                 try Task.checkCancellation()
@@ -172,13 +271,19 @@ final class GlideSession: ObservableObject {
                 let ended = try await perform(step, using: runtime)
                 try Task.checkCancellation()
                 history.append(.init(role: .assistant, content: reply))
-                if ended { return }
+                if ended {
+                    attempted.removeAll(keepingCapacity: true)
+                    return
+                }
                 waitForScreenChange = step.action == .wait
                 history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
-                highlight(nil)
-                try await runtime.sleep(.milliseconds(40))
-                try Task.checkCancellation()
             }
+            attempted.removeAll(keepingCapacity: true)
+            lastWait = waitForScreenChange ? observation : nil
+            waitForScreenChange = true
+            highlight(nil)
+            try await runtime.sleep(.milliseconds(40))
+            try Task.checkCancellation()
         }
         throw GlideError.limit
     }
@@ -231,6 +336,8 @@ final class GlideSession: ObservableObject {
 
     private func perform(_ step: GlideStep, using runtime: GlideRuntime) async throws -> Bool {
         remaining -= 1
+        stage = step.action.logName
+        Self.logger.notice("action=\(self.stage, privacy: .public) remaining=\(self.remaining)")
         message = step.message
         highlight(step.action)
         switch step.action {
@@ -241,19 +348,16 @@ final class GlideSession: ObservableObject {
         default:
             let target = try runtime.target(step.action)
             if target.requiresReview || step.needsReview(target: target.label) {
-                let accepted = await withCheckedContinuation { continuation in
-                    approval = continuation
-                    phase = .review(step)
-                }
-                guard accepted else { throw CancellationError() }
+                try await confirm(step)
             } else if speed.delay > .zero {
                 try await runtime.sleep(speed.delay)
             }
             try Task.checkCancellation()
             guard try runtime.target(step.action) == target else { throw GlideError.changed }
+            attempted.append("\(step.action.logName): \(step.message)")
             try await runtime.perform(step.action)
-            runtime.refreshObservation?()
             try Task.checkCancellation()
+            runtime.refreshObservation?()
         }
         return false
     }
