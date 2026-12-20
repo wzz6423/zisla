@@ -259,12 +259,17 @@ export const en: SiteContent = {
       },
       agentChat: {
         title: "Luma · Agent Chat",
-        description: "This official plugin is off by default. Enable it in Settings → Plugins, then open it from the Luma page on the Dynamic Island or Command Palette. Chat with a local model or an OpenAI-compatible or Anthropic API, manage tasks, check the time and find settings. Review each note before saving it.",
-        detail: "Chats clear when Zisla quits",
+        description: "Official plugin, off by default. Enable it in Settings → Plugins, then open it from the Luma page on the Dynamic Island or Command Palette. Tools run automatically with an expandable timeline showing inputs and results. Right-click a chat to rename it, group it by Finder folder path or archive it, and restore or delete it under “Archived chats” at the bottom of Luma settings. Supports local models, OpenAI-compatible/Anthropic/Gemini APIs, text-only official CLI sign-in (claude, codex, gemini, grok, opencode; no images or tools), and CC Switch (port 15721) or magpie (port 3425) local gateways (refresh or enter a model manually; Zisla does not copy gateway credentials).",
+        detail: "Chats and archives are saved on this Mac.",
+      },
+      orbit: {
+        title: "Orbit · Desktop assistants (temporary name)",
+        description: "Official plugin, off by default. Enable it in Settings → Plugins, then open it on the Dynamic Island to assign official (offline official.json) or third-party (third-party.json) assistants per chat, with customizable animated avatars (respects Reduce Motion), instructions, voice chat, meeting note drafts, attachments, one-time or daily scheduled tasks and previewed handoff to Glider. Saved locally in Orbit/sessions.json, separately from Luma.",
+        detail: "Manage assistants, voice and scheduled tasks in the Dynamic Island.",
       },
       localPlugins: {
         title: "Plugin directory",
-        description: "In Settings → Plugins, filter by official or third-party plugins and search by name, ID, or URL. Import a folder or ZIP to preview the message in its manifest. Enable the official Glide plugin (temporary name, off by default) to guide or control your Mac with voice or text using a vision-capable model; only the current display frame is sent per turn and sensitive actions pause for confirmation. Hold the shortcut for 1 second to speak or 2 seconds to type or speak. Glide can open apps and play music locally. To play QQ Music’s daily playlist, enter “打开QQ音乐并播放每日30首”. Check Glide’s status in AI Info → Run task. Press Esc once to close Glide and stop the task. Enabled plugins with settings appear under a Plugins group below Others.",
+        description: "In Settings → Plugins, filter by official or third-party plugins and search by name, ID, or URL. Import a folder or ZIP to preview the message in its manifest. Enable the official Glider plugin (temporary name, off by default) to guide or control your Mac with voice or text using a vision-capable model; only the current display frame is sent per turn and sensitive actions pause for confirmation. Hold the shortcut for 1 second to speak or 2 seconds to type or speak. Glider can open apps and play music locally. To play QQ Music’s daily playlist, enter “打开QQ音乐并播放每日30首”. Check Glider’s status in AI Info → Run task. Press Esc once to close Glider and stop the task. Enabled plugins with settings appear under a Plugins group below Others. While music plays, enter “把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后百度搜索周杰伦” so Glider favorites the track, pauses playback and minimizes the player locally, then waits for confirmation before searching Baidu.",
         detail: "Source code · Licenses · Local import",
       },
       recommendedTools: {
@@ -467,6 +472,23 @@ export const en: SiteContent = {
         "shortcuts": "Use the AI monitor or Settings; no fixed global shortcut is required. zislactl accepts the documented command-line options.",
         "permissions": "Local activity detection reads structured state. Allowance checks contact the provider; optional AI text/recording edits use the model or CLI you select.",
         "output": "Task/usage state uses ~/Library/Application Support/zisla/ai-state.sqlite. Quotas are provider samples, not token estimates; unavailable data stays unavailable."
+      },
+      "orbit": {
+        "title": "Orbit · Desktop assistants (temporary name)",
+        "summary": "Configure per-chat assistants, avatars, voice, attachments, scheduled tasks and Glider handoff.",
+        "entry": "Enable Orbit in Settings → Plugins (off by default), then open the Orbit page in the Dynamic Island or switch via Command Palette.",
+        "steps": [
+          "Open the assistant editor. Bundled official.json supplies offline official presets; selecting a preset previews its source, avatar and instructions before you click Save.",
+          "Click Open Folder, add a relative path or direct HTTPS link to a .md file in Orbit/bots/third-party.json, then click Refresh. Remote .md files load only on selection without following redirects.",
+          "Customize the name, instructions and avatar. Avatars animate while working, sleep when archived and respect Reduce Motion.",
+          "Enter a “Scheduled task” prompt and time, and turn on “Every day” to repeat daily. Leave Zisla running after saving; archiving a chat pauses its schedule.",
+          "Use + in the input bar to “Add attachment” (images, PDF or UTF-8 text), start “Voice chat” (sends after a pause and reads replies aloud) or draft “Meeting Notes” (transcript stays in the draft for review).",
+          "For desktop actions, enable and configure Glider with no other desktop task running, choose “Send to Glider” from +, and review the previewed text before sending.",
+          "Models: Luma and Orbit support local models and OpenAI-compatible, Anthropic and Gemini APIs. Under “Official account sign-in”, official CLI sign-in (claude, codex, gemini, grok, opencode) uses the current CLI account/config for text-only chat (no images or tools). Under “Local gateway”, select CC Switch (default port 15721) or magpie (default port 3425), then refresh the model list or enter a model name manually; Zisla does not copy gateway credentials."
+        ],
+        "shortcuts": "⌘D toggles Voice Input or stops playback; ⌘N starts a new chat; ⌘Return sends; Esc stops generation.",
+        "permissions": "Voice requires microphone and speech recognition access. Send to Glider requires Screen Recording and Accessibility. Messages and attachments are sent to the selected model.",
+        "output": "Assistants and chats are saved locally in ~/Library/Application Support/zisla/Orbit/sessions.json, separately from Luma/sessions.json. Custom presets live in ~/Library/Application Support/zisla/Orbit/bots/third-party.json. Archiving pauses scheduled tasks."
       },
       "media-tools": {
         "title": "Process images, audio and PDF",

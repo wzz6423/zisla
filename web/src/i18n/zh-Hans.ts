@@ -254,12 +254,17 @@ export const zhHans: SiteContent = {
       },
       agentChat: {
         title: "Luma · 智能体对话",
-        description: "官方插件默认关闭。在「设置 → 插件」启用后，在灵动岛工具栏选择 Luma，或通过「命令面板」切换到该页面。选择本地模型或兼容 OpenAI、Anthropic 的远端模型，分会话聊天、管理任务清单、查询时间和设置。保存随记前可预览并确认内容。",
-        detail: "退出 Zisla 时清除对话",
+        description: "官方插件，默认关闭。在「设置 → 插件」启用后，在「灵动岛」工具栏选择 Luma，或通过「命令面板」切换。工具调用自动启用，展开时间线可查看输入与结果；右键重命名、按 Finder 文件夹路径分组或归档，并在 Luma 设置底部的「已归档的对话」中恢复或删除。支持本地模型、OpenAI 兼容/Anthropic/Gemini API、claude, codex, gemini, grok, opencode 官方 CLI 登录（纯文字，不含图片或工具），以及 CC Switch（默认端口 15721）和 magpie（默认端口 3425）本机网关（刷新模型列表或手动填写，Zisla 不复制网关凭据）。",
+        detail: "对话和归档保存在本机。",
+      },
+      orbit: {
+        title: "Orbit · 桌面助手（暂定名）",
+        description: "官方插件，默认关闭。在「设置 → 插件」启用后，在「灵动岛」为每段对话选择官方（official.json 离线预设）或第三方（third-party.json）助手，自定义会随工作状态动画并遵循「减少动态效果」的头像与指令；支持语音对话、会议转写草稿、附件、一次性或每日定时任务及「交给 Glider」预览交接。助手与对话保存在本机 Orbit/sessions.json，与 Luma 分开。",
+        detail: "在灵动岛管理助手、语音和定时任务。",
       },
       localPlugins: {
         title: "插件目录",
-        description: "在「设置 → 插件」中筛选官方或第三方插件，按名称、ID 或网址搜索。导入文件夹或 ZIP 后，点按「试用」查看清单消息。 在同一页面可按需启用官方插件 Glide（暂定名，默认关闭），选择支持图片输入的模型后用文字或语音引导或操作 Mac；每轮只发送当前画面，敏感操作会暂停确认。按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。Glide 可在本机打开应用和播放音乐。输入「打开QQ音乐并播放每日随机30首歌」可播放「每日30首」歌单。在「AI 信息」的「运行任务」中可查看 Glide 状态。按一次 Esc 关闭 Glide 并停止任务。 启用带有设置页面的插件后，会在「其他」分组下方出现「插件」分组。",
+        description: "在「设置 → 插件」中筛选官方或第三方插件，按名称、ID 或网址搜索。导入文件夹或 ZIP 后，点按「试用」查看清单消息。 在同一页面可按需启用官方插件 Glider（暂定名，默认关闭），选择支持图片输入的模型后用文字或语音引导或操作 Mac；每轮只发送当前画面，敏感操作会暂停确认。按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。Glider 可在本机打开应用和播放音乐。输入「打开QQ音乐并播放每日随机30首歌」可播放「每日30首」歌单。在「AI 信息」的「运行任务」中可查看 Glider 状态。按一次 Esc 关闭 Glider 并停止任务。 启用带有设置页面的插件后，会在「其他」分组下方出现「插件」分组。 播放音乐时输入「把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后百度搜索周杰伦」，Glider 会先在本机收藏当前歌曲、暂停播放并最小化播放器，确认后再通过百度搜索。",
         detail: "源码 · 开源许可 · 本机导入",
       },
       recommendedTools: {
@@ -460,6 +465,23 @@ export const zhHans: SiteContent = {
         "shortcuts": "使用 AI 监控或设置，无固定全局快捷键。zislactl 使用文档中的命令行参数。",
         "permissions": "本机活动检测读取结构化状态。额度检查访问 Provider；可选文字/录屏 AI 编辑使用所选模型或 CLI。",
         "output": "任务/用量使用 ~/Library/Application Support/zisla/ai-state.sqlite。额度来自 Provider 采样，不由 token 推算；缺失数据保持不可用。"
+      },
+      "orbit": {
+        "title": "Orbit · 桌面助手（暂定名）",
+        "summary": "为每段对话配置独立助手、头像、语音、附件、定时任务与 Glider 交接。",
+        "entry": "在「设置 → 插件」启用 Orbit（默认关闭），然后在「灵动岛」打开 Orbit 页面或通过命令面板切换。",
+        "steps": [
+          "点「助手指令」打开助手编辑页。内置 official.json 提供离线官方助手预设；选中预设后会先预览来源、头像和指令，确认后再「保存」。",
+          "点「打开文件夹」，在 Orbit/bots/third-party.json 添加指向相对路径或 HTTPS 直链的 .md 文件，再点「刷新」。远端 .md 仅在选中时读取，且不跟随重定向。",
+          "自定义名称、指令和头像。头像在助手工作时播放动画，归档后进入休眠，并遵循「减少动态效果」设置。",
+          "填写「定时任务」提示词和时间，勾选「每天」可每日重复；保存后让 Zisla 保持运行。归档对话会暂停其定时任务。",
+          "用输入栏的 + 号「添加附件」（图片、PDF 或 UTF-8 文本）、发起「语音对话」（停顿后自动发送并朗读回复）或「会议便签」（转写先留在草稿供审校）。",
+          "要操作桌面，先启用并配置 Glider，确保没有其他桌面任务，再在 + 菜单选择「交给 Glider」，在预览框检查文字后再发送。",
+          "模型配置：Luma 与 Orbit 支持本地模型及 OpenAI 兼容、Anthropic 和 Gemini API。在「官方账号登录」通过 claude, codex, gemini, grok, opencode 官方 CLI 登录后仅用于纯文字对话（不支持图片或工具）。也可在「本机网关」选择 CC Switch（默认端口 15721）或 magpie（默认端口 3425），刷新模型列表或手动填写模型名；Zisla 不复制网关凭据。"
+        ],
+        "shortcuts": "⌘D 切换「语音输入」或停止朗读；⌘N 新建对话；⌘Return 发送消息；Esc 停止生成。",
+        "permissions": "语音功能需要麦克风和语音识别权限；「交给 Glider」需要屏幕录制和辅助功能权限。消息和附件会发送给所选模型。",
+        "output": "助手与对话保存在本机 ~/Library/Application Support/zisla/Orbit/sessions.json，与 Luma/sessions.json 分开。自定义预设位于 ~/Library/Application Support/zisla/Orbit/bots/third-party.json。归档对话会暂停其定时任务。"
       },
       "media-tools": {
         "title": "处理图片、音频与 PDF",

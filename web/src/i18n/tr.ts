@@ -163,12 +163,17 @@ export const tr = createCatalog({
       lockScreen: { title: 'Kilit ekranı bilgileri', description: "Tarihi, durumu ve çalan içeriği isteğe bağlı olarak macOS kilit ekranında gösterin.", detail: "İsteğe bağlı · Odağı almaz" },
       agentChat: {
         title: "Luma · Ajan Sohbeti",
-        description: "Bu resmî eklenti varsayılan olarak kapalıdır. Ayarlar → Eklentiler bölümünde etkinleştirin ve Dinamik Ada’daki Luma sayfasından veya Komut Paleti üzerinden açın. Yerel bir modelle ya da OpenAI uyumlu bir API veya Anthropic ile sohbet edin, görevleri yönetin, saati öğrenin ve ayarları arayın. Her notu kaydetmeden önce inceleyip onaylayın.",
-        detail: "Zisla kapatıldığında sohbetler silinir",
+        description: "Varsayılan olarak kapalı resmî eklenti. Ayarlar → Eklentiler bölümünde etkinleştirip Dinamik Ada Luma sayfasından veya Komut Paleti’nden açın. Araçlar otomatik etkinleşir ve girdi ile sonuçlar genişletilebilir zaman çizelgesinde görünür. Sağ tıklayıp yeniden adlandırın, Finder klasör yoluna göre gruplayın veya arşivleyin; Luma ayarlarının altındaki “Arşivlenen sohbetler” bölümünden geri yükleyin veya silin. Yerel modelleri, OpenAI/Anthropic/Gemini API’lerini, resmî CLI girişini (claude, codex, gemini, grok, opencode, yalnızca metin; görsel/araç yok) ve kimlik bilgisi kopyalamayan CC Switch (15721) ile magpie (3425) yerel ağ geçitlerini destekler.",
+        detail: "Sohbetler ve arşivler bu Mac’te saklanır.",
+      },
+      orbit: {
+        title: "Orbit · Masaüstü asistanları (geçici ad)",
+        description: "Varsayılan olarak kapalı resmî eklenti. Ayarlar → Eklentiler bölümünde etkinleştirin ve Dinamik Ada üzerinde her sohbet için resmî (çevrimdışı official.json) veya üçüncü taraf (third-party.json) asistan seçin; Hareketi Azalt uyumlu animasyonlu avatar, talimatlar, sesli sohbet, toplantı taslağı, ekler, tek seferlik/günlük görevler ve Glider’a önizlemeli aktarım sunar. Luma’dan ayrı olarak Orbit/sessions.json dosyasında saklanır.",
+        detail: "Asistanları, sesi ve zamanlanmış görevleri Dynamic Island’da yönetin.",
       },
       localPlugins: {
         title: "Eklenti dizini",
-        description: "Ayarlar → Eklentiler sayfasında resmî ve üçüncü taraf eklenti bağlantılarını ada, kimliğe veya URL’ye göre arayın. Bir klasörü veya ZIP dosyasını içe aktarın. Bildirim dosyasındaki iletiyi görmek için Dene’yi, yerel kaydı kaldırmak için Sil’i seçin. Aynı sayfadan resmî Glide eklentisini (geçici ad, varsayılan olarak kapalı) etkinleştirerek görsel destekli bir modelle Mac’inizi ses veya metinle yönlendirebilir veya kontrol edebilirsiniz; her adımda yalnızca geçerli ekran gönderilir ve hassas işlemler onay için duraklar. Konuşmak için kısayolu 1 saniye, yazmak veya konuşmak için 2 saniye basılı tutun. Glide uygulamaları açabilir ve müziği yerel olarak çalabilir. QQ Music’in günlük çalma listesini dinlemek için “打开QQ音乐并播放每日30首” yazın. Glide’ın durumunu AI bilgisi → Görevi çalıştır bölümünde izleyin. Glide’ı kapatıp görevi durdurmak için Esc tuşuna bir kez basın. Ayarları olan etkin eklentiler, Diğer grubunun altındaki Eklentiler grubunda görünür.",
+        description: "Ayarlar → Eklentiler sayfasında resmî ve üçüncü taraf eklenti bağlantılarını ada, kimliğe veya URL’ye göre arayın. Bir klasörü veya ZIP dosyasını içe aktarın. Bildirim dosyasındaki iletiyi görmek için Dene’yi, yerel kaydı kaldırmak için Sil’i seçin. Aynı sayfadan resmî Glider eklentisini (geçici ad, varsayılan olarak kapalı) etkinleştirerek görsel destekli bir modelle Mac’inizi ses veya metinle yönlendirebilir veya kontrol edebilirsiniz; her adımda yalnızca geçerli ekran gönderilir ve hassas işlemler onay için duraklar. Konuşmak için kısayolu 1 saniye, yazmak veya konuşmak için 2 saniye basılı tutun. Glider uygulamaları açabilir ve müziği yerel olarak çalabilir. QQ Music’in günlük çalma listesini dinlemek için “打开QQ音乐并播放每日30首” yazın. Glider’ın durumunu AI bilgisi → Görevi çalıştır bölümünde izleyin. Glider’ı kapatıp görevi durdurmak için Esc tuşuna bir kez basın. Ayarları olan etkin eklentiler, Diğer grubunun altındaki Eklentiler grubunda görünür. Müzik çalarken “把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后百度搜索周杰伦” yazın; Glider parçayı yerelde favorilere ekler, duraklatır, oynatıcıyı küçültür ve Baidu aramasından önce onay ister.",
         detail: "Kaynak kodu · Lisanslar · Yerel içe aktarma",
       },
       recommendedTools: {
@@ -357,6 +362,23 @@ export const tr = createCatalog({
         "shortcuts": "İzleyici veya Ayarlar’ı kullanın; sabit genel kısayol gerekmez. zislactl belgelenmiş bağımsız değişkenleri kullanır.",
         "permissions": "Yerel algılama yapılandırılmış durum okur. Kota kontrolü sağlayıcıya bağlanır; isteğe bağlı AI düzenlemesi seçilen model veya CLI’ı kullanır.",
         "output": "Görev/kullanım: ~/Library/Application Support/zisla/ai-state.sqlite. Kotalar sağlayıcı örnekleridir, token tahmini değildir; eksik veri kullanılamaz kalır."
+      },
+      "orbit": {
+        "title": "Orbit · Masaüstü asistanları (geçici ad)",
+        "summary": "Her sohbet için asistan, avatar, ses, ek, zamanlanmış görev ve Glider aktarımı yapılandırın.",
+        "entry": "Orbit’i Ayarlar → Eklentiler bölümünde etkinleştirin (varsayılan kapalı), ardından Dinamik Ada Orbit sayfasını veya Komut Paleti’ni açın.",
+        "steps": [
+          "Asistan düzenleyicisini açın. Paketlenen official.json çevrimdışı resmî ön ayarları sunar; seçimde kaynak, avatar ve talimatlar “Kaydet” öncesinde önizlenir.",
+          "“Klasörü Aç” seçeneğine tıklayın, Orbit/bots/third-party.json dosyasına göreli yol veya doğrudan HTTPS .md bağlantısı ekleyin ve “Yenile” yapın. Uzak .md dosyaları yalnızca seçildiğinde ve yönlendirme izlemeden yüklenir.",
+          "Ad, talimat ve avatarı özelleştirin. Avatar çalışırken canlanır, arşivlendiğinde uyur ve Hareketi Azalt ayarına uyar.",
+          "“Zamanlanmış görev” metni ve saati girin, günlük tekrar için “Her gün” seçeneğini işaretleyip Zisla’yı açık bırakın. Arşivleme zamanlamayı duraklatır.",
+          "+ menüsünden “Ek ekle” (görsel, PDF veya UTF-8 metin), “Sesli sohbet” (duraklamadan sonra gönderir ve yanıtı sesli okur) veya “Toplantı notları” (metin inceleme için taslakta kalır) başlatın.",
+          "Masaüstü eylemleri için Glider’ı etkinleştirip yapılandırın (başka görev çalışmıyor olmalı), + menüsünden “Glider’a aktar” seçin ve göndermeden önce önizlemeyi kontrol edin.",
+          "Modeller: Luma ve Orbit yerel modelleri ve OpenAI uyumlu, Anthropic ve Gemini API’lerini destekler. “Resmî hesapla giriş” altında resmî CLI girişi (claude, codex, gemini, grok, opencode) yalnızca metindir (görsel/araç yok). “Yerel ağ geçidi” altında CC Switch (15721) veya magpie (3425) seçip listeyi yenileyin ya da model adını girin; Zisla kimlik bilgilerini kopyalamaz."
+        ],
+        "shortcuts": "⌘D “Sesli Giriş” değiştirir veya okumayı durdurur; ⌘N yeni sohbet; ⌘Return gönderir; Esc üretimi durdurur.",
+        "permissions": "Ses için mikrofon ve konuşma tanıma izni; “Glider’a aktar” için Ekran Kaydı ve Erişilebilirlik gerekir. İletiler ve ekler seçilen modele gönderilir.",
+        "output": "Bu Mac’te Luma/sessions.json dosyasından ayrı olarak ~/Library/Application Support/zisla/Orbit/sessions.json konumunda saklanır. Özel ön ayarlar ~/Library/Application Support/zisla/Orbit/bots/third-party.json dosyasındadır. Arşivleme zamanlanmış görevleri duraklatır."
       },
       "media-tools": {
         "title": "Resim, ses ve PDF işleyin",

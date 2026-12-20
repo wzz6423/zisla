@@ -259,12 +259,17 @@ export const nl = createCatalog({
       },
       agentChat: {
         title: "Luma · Agent-chat",
-        description: "Deze officiële plug-in staat standaard uit. Schakel hem in via Instellingen → Plug-ins en open hem via de Luma-pagina op het Dynamic Island of het Opdrachtenpalet. Chat met een lokaal model of via een OpenAI-compatibele API of Anthropic. Beheer taken, vraag de tijd op en zoek instellingen. Controleer en bevestig elke notitie voordat je deze opslaat.",
-        detail: "Chats worden gewist bij afsluiten van Zisla",
+        description: "Officiële plug-in, standaard uit. Schakel in via Instellingen → Plug-ins en open via de Luma-pagina op het Dynamic Island of het Opdrachtenpalet. Hulpmiddelen zijn automatisch actief met uitvouwbare tijdlijn voor invoer en resultaten. Klik rechts om te hernoemen, groeperen op Finder-mappad of archiveren; herstel of verwijder via ‘Gearchiveerde chats’ onderaan de Luma-instellingen. Ondersteunt lokale modellen, OpenAI-compatibele/Anthropic/Gemini-API’s, tekst-alleen CLI-aanmelding (claude, codex, gemini, grok, opencode; geen afbeeldingen/hulpmiddelen) en lokale gateways CC Switch (15721) of magpie (3425) zonder inloggegevens te kopiëren.",
+        detail: "Chats en archieven worden op deze Mac bewaard.",
+      },
+      orbit: {
+        title: "Orbit · Bureaubladassistenten (voorlopige naam)",
+        description: "Officiële plug-in, standaard uit. Schakel in via Instellingen → Plug-ins en open op het Dynamic Island om per chat een officiële (official.json offline) of externe (third-party.json) assistent te kiezen, met geanimeerde avatar (respecteert Verminder beweging), instructies, spraakchat, vergaderconcept, bijlagen, eenmalige of dagelijkse taken en voorbeeldoverdracht naar Glider. Lokaal opgeslagen in Orbit/sessions.json, apart van Luma.",
+        detail: "Beheer assistenten, spraak en geplande taken op het Dynamic Island.",
       },
       localPlugins: {
         title: "Plug-incatalogus",
-        description: "Zoek op de pagina Instellingen → Plug-ins naar officiële links en links van derden op naam, ID of URL. Importeer een map of ZIP-bestand. Kies Uitproberen om het bericht uit het manifest te lezen of Verwijder om de lokale registratie te wissen. Schakel op dezelfde pagina de officiële plug-in Glide (voorlopige naam, standaard uit) in om je Mac met spraak of tekst te begeleiden of bedienen via een beeldgeschikt model; alleen het huidige schermbeeld wordt verzonden en gevoelige acties wachten op bevestiging. Houd de sneltoets 1 seconde ingedrukt om te spreken of 2 seconden om te typen of te spreken. Glide kan lokaal apps openen en muziek afspelen. Typ ‘打开QQ音乐并播放每日30首’ om de dagelijkse afspeellijst van QQ Music af te spelen. Bekijk de status van Glide onder AI-info → Taak uitvoeren. Druk één keer op Esc om Glide te sluiten en de taak te stoppen. Ingeschakelde plug-ins met instellingen verschijnen in een groep Plug-ins onder Overig.",
+        description: "Zoek op de pagina Instellingen → Plug-ins naar officiële links en links van derden op naam, ID of URL. Importeer een map of ZIP-bestand. Kies Uitproberen om het bericht uit het manifest te lezen of Verwijder om de lokale registratie te wissen. Schakel op dezelfde pagina de officiële plug-in Glider (voorlopige naam, standaard uit) in om je Mac met spraak of tekst te begeleiden of bedienen via een beeldgeschikt model; alleen het huidige schermbeeld wordt verzonden en gevoelige acties wachten op bevestiging. Houd de sneltoets 1 seconde ingedrukt om te spreken of 2 seconden om te typen of te spreken. Glider kan lokaal apps openen en muziek afspelen. Typ ‘打开QQ音乐并播放每日30首’ om de dagelijkse afspeellijst van QQ Music af te spelen. Bekijk de status van Glider onder AI-info → Taak uitvoeren. Druk één keer op Esc om Glider te sluiten en de taak te stoppen. Ingeschakelde plug-ins met instellingen verschijnen in een groep Plug-ins onder Overig. Typ tijdens het afspelen ‘把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后百度搜索周杰伦’: Glider zet het nummer bij favorieten, pauzeert en minimaliseert de speler lokaal en vraagt bevestiging voordat bij Baidu wordt gezocht.",
         detail: "Broncode · Licenties · Lokaal importeren",
       },
       recommendedTools: {
@@ -453,6 +458,23 @@ export const nl = createCatalog({
         "shortcuts": "Gebruik monitor of Instellingen; geen vaste globale toets nodig. zislactl gebruikt gedocumenteerde argumenten.",
         "permissions": "Lokale detectie leest gestructureerde status. Limietcontrole benadert de aanbieder; optionele AI-bewerking gebruikt het gekozen model of CLI.",
         "output": "Taken/gebruik: ~/Library/Application Support/zisla/ai-state.sqlite. Limieten komen van de aanbieder en zijn geen token-schattingen; ontbrekende gegevens blijven niet beschikbaar."
+      },
+      "orbit": {
+        "title": "Orbit · Bureaubladassistenten (voorlopige naam)",
+        "summary": "Stel per chat assistenten, avatars, spraak, bijlagen, geplande taken en Glider-overdracht in.",
+        "entry": "Schakel Orbit in via Instellingen → Plug-ins (standaard uit) en open de Orbit-pagina op het Dynamic Island of via het Opdrachtenpalet.",
+        "steps": [
+          "Open de assistent-editor. Meegeleverde official.json biedt offline profielen; kies er een om bron, avatar en instructies te bekijken vóór ‘Bewaar’.",
+          "Klik op ‘Map openen’, voeg in Orbit/bots/third-party.json een relatief pad of directe HTTPS-link naar een .md-bestand toe en klik op ‘Ververs’. Externe .md-bestanden worden pas bij selectie geladen zonder omleidingen.",
+          "Pas naam, instructies en avatar aan. Avatars bewegen tijdens werk, slapen in het archief en respecteren Verminder beweging.",
+          "Vul ‘Geplande taak’ en tijd in, schakel ‘Elke dag’ in voor herhaling en laat Zisla actief. Archiveren pauzeert de planning.",
+          "Gebruik + voor ‘Bijlage toevoegen’ (afbeeldingen, pdf of UTF-8-tekst), ‘Spraakchat’ (verzendt na pauze en leest antwoorden voor) of ‘Vergadernotities’ (transcript blijft als concept).",
+          "Voor bureaubladtaken schakel je Glider in (geen andere taak actief), kies je ‘Naar Glider sturen’ in + en controleer je de tekst vóór verzending.",
+          "Modellen: Luma en Orbit ondersteunen lokale modellen en OpenAI-compatibele, Anthropic- en Gemini-API’s. Onder ‘Aanmelden met officieel account’ werkt officiële CLI-aanmelding (claude, codex, gemini, grok, opencode) alleen voor tekst (geen afbeeldingen/hulpmiddelen). Kies onder ‘Lokale gateway’ CC Switch (poort 15721) of magpie (poort 3425), ververs de lijst of typ een modelnaam; inloggegevens worden niet gekopieerd."
+        ],
+        "shortcuts": "⌘D wisselt ‘Spraakinvoer’ of stopt voorlezen; ⌘N nieuwe chat; ⌘Return verzenden; Esc stopt genereren.",
+        "permissions": "Spraak vereist microfoon en spraakherkenning; ‘Naar Glider sturen’ vereist schermopname en toegankelijkheid. Berichten en bijlagen gaan naar het gekozen model.",
+        "output": "Lokaal opgeslagen in ~/Library/Application Support/zisla/Orbit/sessions.json, apart van Luma/sessions.json. Eigen profielen staan in ~/Library/Application Support/zisla/Orbit/bots/third-party.json. Archiveren pauzeert geplande taken."
       },
       "media-tools": {
         "title": "Verwerk beelden, audio en PDF",

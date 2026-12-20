@@ -259,12 +259,17 @@ export const it = createCatalog({
       },
       agentChat: {
         title: "Luma · Chat agente",
-        description: "Il plugin ufficiale è disattivato per impostazione predefinita. Attivalo in Impostazioni → Plugin e aprilo dalla pagina Luma dell’Isola dinamica o dalla Tavolozza dei comandi. Chatta con un modello locale o usa una API compatibile con OpenAI o Anthropic. Gestisci le attività, controlla l’ora e cerca le impostazioni. Rivedi e conferma ogni nota prima di salvarla.",
-        detail: "Le chat si cancellano alla chiusura di Zisla",
+        description: "Plugin ufficiale disattivato per impostazione predefinita. Attivalo in Impostazioni → Plugin e aprilo dalla pagina Luma dell’Isola dinamica o dalla Tavolozza dei comandi. Gli strumenti si attivano automaticamente con cronologia espandibile di input e risultati. Fai clic destro per rinominare, raggruppare per percorso della cartella Finder o archiviare; ripristina o elimina da “Chat archiviate” in fondo alle impostazioni di Luma. Supporta modelli locali, API compatibili OpenAI/Anthropic/Gemini, accesso CLI ufficiale (claude, codex, gemini, grok, opencode, solo testo senza immagini o strumenti) e gateway locali CC Switch (15721) o magpie (3425) senza copiare credenziali.",
+        detail: "Le chat e gli archivi vengono salvati su questo Mac.",
+      },
+      orbit: {
+        title: "Orbit · Assistenti desktop (nome provvisorio)",
+        description: "Plugin ufficiale disattivato per impostazione predefinita. Attivalo in Impostazioni → Plugin e aprilo nell’Isola dinamica per scegliere un assistente ufficiale (official.json offline) o di terze parti (third-party.json) per chat, con avatar animato (rispetta Riduci movimento), istruzioni, chat vocale, bozza riunione, allegati, attività singole o giornaliere e invio con anteprima a Glider. Salvato in Orbit/sessions.json, separato da Luma.",
+        detail: "Gestisci assistenti, voce e attività pianificate nella Dynamic Island.",
       },
       localPlugins: {
         title: "Catalogo dei plugin",
-        description: "In Impostazioni → Plugin, cerca i link ufficiali e di terze parti per nome, ID o URL. Importa una cartella o un file ZIP. Seleziona Prova per leggere il messaggio del manifest o Elimina per rimuovere la voce locale. Nella stessa pagina puoi attivare il plugin ufficiale Glide (nome provvisorio, disattivato per impostazione predefinita) per guidare o controllare il Mac con voce o testo usando un modello compatibile con le immagini; viene inviata solo l’immagine attuale e le azioni sensibili attendono conferma. Tieni premuta la scorciatoia per 1 secondo per parlare o per 2 secondi per scrivere o parlare. Glide può aprire app e riprodurre musica in locale. Per ascoltare la playlist del giorno di QQ Music, digita «打开QQ音乐并播放每日30首». Controlla lo stato di Glide in Info AI → Esegui l’attività. Premi Esc una volta per chiudere Glide e interrompere l’attività. I plugin attivi con impostazioni compaiono nel gruppo Plugin sotto Altri.",
+        description: "In Impostazioni → Plugin, cerca i link ufficiali e di terze parti per nome, ID o URL. Importa una cartella o un file ZIP. Seleziona Prova per leggere il messaggio del manifest o Elimina per rimuovere la voce locale. Nella stessa pagina puoi attivare il plugin ufficiale Glider (nome provvisorio, disattivato per impostazione predefinita) per guidare o controllare il Mac con voce o testo usando un modello compatibile con le immagini; viene inviata solo l’immagine attuale e le azioni sensibili attendono conferma. Tieni premuta la scorciatoia per 1 secondo per parlare o per 2 secondi per scrivere o parlare. Glider può aprire app e riprodurre musica in locale. Per ascoltare la playlist del giorno di QQ Music, digita «打开QQ音乐并播放每日30首». Controlla lo stato di Glider in Info AI → Esegui l’attività. Premi Esc una volta per chiudere Glider e interrompere l’attività. I plugin attivi con impostazioni compaiono nel gruppo Plugin sotto Altri. Durante la riproduzione digita “把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后百度搜索周杰伦”: Glider aggiunge il brano ai preferiti, mette in pausa e riduce a icona il lettore sul Mac, poi chiede conferma prima di cercare su Baidu.",
         detail: "Codice sorgente · Licenze · Importazione locale",
       },
       recommendedTools: {
@@ -466,6 +471,23 @@ export const it = createCatalog({
         "shortcuts": "Usa monitor o Impostazioni, senza scorciatoia globale fissa. zislactl accetta gli argomenti documentati.",
         "permissions": "Il rilevamento locale legge stato strutturato. Le quote contattano il fornitore; modifiche IA facoltative usano il modello o CLI scelto.",
         "output": "Attività/uso: ~/Library/Application Support/zisla/ai-state.sqlite. Quote rilevate dal fornitore, non stimate dai token; dati mancanti restano indisponibili."
+      },
+      "orbit": {
+        "title": "Orbit · Assistenti desktop (nome provvisorio)",
+        "summary": "Configura assistenti per chat, avatar, voce, allegati, attività pianificate e invio a Glider.",
+        "entry": "Attiva Orbit in Impostazioni → Plugin (disattivato per impostazione predefinita), poi apri la pagina Orbit nell’Isola dinamica o dalla Tavolozza dei comandi.",
+        "steps": [
+          "Apri l’editor dell’assistente. official.json include profili ufficiali offline; scegliendone uno vedi origine, avatar e istruzioni prima di premere “Salva”.",
+          "Fai clic su “Apri cartella”, aggiungi in Orbit/bots/third-party.json un percorso relativo o link HTTPS diretto a un file .md e premi “Aggiorna”. I file .md remoti si caricano solo alla selezione, senza reindirizzamenti.",
+          "Personalizza nome, istruzioni e avatar. L’avatar si anima mentre lavora, dorme nell’archivio e rispetta Riduci movimento.",
+          "Inserisci “Attività pianificata” e orario, attiva “Ogni giorno” per ripetere ogni giorno e lascia Zisla aperto. Archiviare sospende la pianificazione.",
+          "Usa + per “Aggiungi allegato” (immagini, PDF o testo UTF-8), avviare “Chat vocale” (invia dopo una pausa e legge la risposta) o preparare “Note della riunione” (la trascrizione resta in bozza).",
+          "Per agire sul desktop attiva e configura Glider (nessun’altra attività in corso), scegli “Invia a Glider” da + e verifica il testo prima dell’invio.",
+          "Modelli: Luma e Orbit supportano modelli locali e API compatibili OpenAI, Anthropic e Gemini. In “Accesso con account ufficiale”, l’accesso CLI ufficiale (claude, codex, gemini, grok, opencode) è solo testo (senza immagini o strumenti). In “Gateway locale”, scegli CC Switch (porta 15721) o magpie (porta 3425), aggiorna l’elenco o inserisci il nome modello; Zisla non copia le credenziali."
+        ],
+        "shortcuts": "⌘D attiva o ferma “Input Vocale”/lettura; ⌘N nuova chat; ⌘Return invia; Esc interrompe la generazione.",
+        "permissions": "La voce richiede microfono e riconoscimento vocale; “Invia a Glider” richiede registrazione schermo e accessibilità. Messaggi e allegati vanno al modello scelto.",
+        "output": "Salvato su questo Mac in ~/Library/Application Support/zisla/Orbit/sessions.json, separato da Luma/sessions.json. Profili personalizzati in ~/Library/Application Support/zisla/Orbit/bots/third-party.json. Archiviare sospende le attività pianificate."
       },
       "media-tools": {
         "title": "Elabora immagini, audio e PDF",

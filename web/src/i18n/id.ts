@@ -162,12 +162,17 @@ export const id = createCatalog({
       lockScreen: { title: 'Informasi layar terkunci', description: "Tampilkan tanggal, status, dan media yang sedang diputar di layar terkunci macOS secara opsional.", detail: "Pilihan pengguna · Tidak mengambil fokus" },
       agentChat: {
         title: "Luma · Chat Agen",
-        description: "Plugin resmi ini dinonaktifkan secara default. Aktifkan di Pengaturan → Plugin, lalu buka dari halaman Luma di Pulau Dinamis atau Palet Perintah. Gunakan model lokal atau API yang kompatibel dengan OpenAI atau Anthropic untuk mengobrol, mengelola tugas, memeriksa waktu, dan mencari pengaturan. Tinjau dan konfirmasi catatan sebelum menyimpan.",
-        detail: "Chat dihapus saat Zisla ditutup",
+        description: "Plugin resmi, nonaktif secara default. Aktifkan di Pengaturan → Plugin, lalu buka dari halaman Luma di Pulau Dinamis atau Palet Perintah. Alat aktif otomatis dengan linimasa yang dapat dibuka untuk melihat masukan dan hasil. Klik kanan untuk mengubah nama, mengelompokkan berdasarkan jalur folder Finder, atau mengarsipkan; pulihkan atau hapus di “Obrolan diarsipkan” di bagian bawah pengaturan Luma. Mendukung model lokal, API OpenAI/Anthropic/Gemini, masuk CLI resmi (claude, codex, gemini, grok, opencode, teks saja tanpa gambar/alat), serta gateway lokal CC Switch (15721) dan magpie (3425) tanpa menyalin kredensial.",
+        detail: "Obrolan dan arsip disimpan di Mac ini.",
+      },
+      orbit: {
+        title: "Orbit · Asisten desktop (nama sementara)",
+        description: "Plugin resmi, nonaktif secara default. Aktifkan di Pengaturan → Plugin, lalu buka di Pulau Dinamis untuk memilih asisten resmi (official.json luring) atau pihak ketiga (third-party.json) per obrolan, lengkap dengan avatar beranimasi (menghormati Kurangi Gerakan), instruksi, obrolan suara, draf notulen rapat, lampiran, tugas sekali/harian, dan pengiriman berpratinjau ke Glider. Disimpan lokal di Orbit/sessions.json, terpisah dari Luma.",
+        detail: "Kelola asisten, suara, dan tugas terjadwal di Dynamic Island.",
       },
       localPlugins: {
         title: "Direktori plugin",
-        description: "Cari tautan plugin resmi dan pihak ketiga berdasarkan nama, ID, atau URL di halaman Pengaturan → Plugin. Impor folder atau ZIP. Pilih Coba untuk melihat pesan manifes atau Hapus untuk menghapus entri lokal. Di halaman yang sama, aktifkan plugin resmi Glide (nama sementara, nonaktif secara default) untuk memandu atau mengendalikan Mac lewat suara atau teks menggunakan model yang mendukung gambar; hanya layar saat ini yang dikirim dan tindakan sensitif menunggu konfirmasi. Tahan pintasan selama 1 detik untuk berbicara atau 2 detik untuk mengetik atau berbicara. Glide dapat membuka aplikasi dan memutar musik secara lokal. Untuk memutar daftar putar harian QQ Music, ketik “打开QQ音乐并播放每日30首”. Lihat status Glide di Info AI → Jalankan tugas. Tekan Esc sekali untuk menutup Glide dan menghentikan tugas. Plugin aktif yang memiliki pengaturan tampil di grup Plugin di bawah Lainnya.",
+        description: "Cari tautan plugin resmi dan pihak ketiga berdasarkan nama, ID, atau URL di halaman Pengaturan → Plugin. Impor folder atau ZIP. Pilih Coba untuk melihat pesan manifes atau Hapus untuk menghapus entri lokal. Di halaman yang sama, aktifkan plugin resmi Glider (nama sementara, nonaktif secara default) untuk memandu atau mengendalikan Mac lewat suara atau teks menggunakan model yang mendukung gambar; hanya layar saat ini yang dikirim dan tindakan sensitif menunggu konfirmasi. Tahan pintasan selama 1 detik untuk berbicara atau 2 detik untuk mengetik atau berbicara. Glider dapat membuka aplikasi dan memutar musik secara lokal. Untuk memutar daftar putar harian QQ Music, ketik “打开QQ音乐并播放每日30首”. Lihat status Glider di Info AI → Jalankan tugas. Tekan Esc sekali untuk menutup Glider dan menghentikan tugas. Plugin aktif yang memiliki pengaturan tampil di grup Plugin di bawah Lainnya. Saat musik diputar, ketik “把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后百度搜索周杰伦” agar Glider memfavoritkan lagu, menjeda, dan meminimalkan pemutar secara lokal, lalu menunggu konfirmasi sebelum mencari di Baidu.",
         detail: "Kode sumber · Lisensi · Impor lokal",
       },
       recommendedTools: {
@@ -356,6 +361,23 @@ export const id = createCatalog({
         "shortcuts": "Pakai monitor atau Pengaturan, tanpa pintasan global tetap. zislactl memakai argumen yang terdokumentasi.",
         "permissions": "Deteksi lokal membaca status terstruktur. Kuota menghubungi penyedia; edit AI opsional memakai model atau CLI pilihan.",
         "output": "Tugas/pemakaian: ~/Library/Application Support/zisla/ai-state.sqlite. Kuota berasal dari penyedia, bukan perkiraan token; data hilang tetap tidak tersedia."
+      },
+      "orbit": {
+        "title": "Orbit · Asisten desktop (nama sementara)",
+        "summary": "Atur asisten per obrolan, avatar, suara, lampiran, tugas terjadwal, dan pengiriman ke Glider.",
+        "entry": "Aktifkan Orbit di Pengaturan → Plugin (nonaktif secara default), lalu buka halaman Orbit di Pulau Dinamis atau melalui Palet Perintah.",
+        "steps": [
+          "Buka editor asisten. File official.json bawaan menyediakan prasetel resmi luring; memilih prasetel menampilkan pratinjau sumber, avatar, dan instruksi sebelum menekan “Simpan”.",
+          "Klik “Buka Folder”, tambahkan jalur relatif atau tautan HTTPS langsung ke berkas .md di Orbit/bots/third-party.json, lalu klik “Refresh”. Berkas .md jarak jauh hanya dimuat saat dipilih tanpa mengikuti pengalihan.",
+          "Sesuaikan nama, instruksi, dan avatar. Avatar bergerak saat bekerja, tidur saat diarsipkan, dan menghormati Kurangi Gerakan.",
+          "Isi “Tugas terjadwal” dan waktu, centang “Setiap hari” untuk mengulang setiap hari, lalu biarkan Zisla tetap berjalan. Pengarsipan menjeda jadwal.",
+          "Gunakan + untuk “Tambah lampiran” (gambar, PDF, atau teks UTF-8), memulai “Obrolan suara” (mengirim setelah jeda dan membacakan balasan), atau “Catatan Rapat” (transkrip tetap di draf).",
+          "Untuk tindakan desktop, aktifkan dan atur Glider (tanpa tugas lain berjalan), pilih “Kirim ke Glider” di +, lalu periksa teks sebelum mengirim.",
+          "Model: Luma dan Orbit mendukung model lokal serta API yang kompatibel dengan OpenAI, Anthropic, dan Gemini. Di “Masuk dengan akun resmi”, login CLI resmi (claude, codex, gemini, grok, opencode) hanya teks (tanpa gambar/alat). Di “Gerbang lokal”, pilih CC Switch (porta 15721) atau magpie (porta 3425), segarkan daftar, atau isi nama model; Zisla tidak menyalin kredensial."
+        ],
+        "shortcuts": "⌘D beralih “Input Suara” atau menghentikan suara; ⌘N obrolan baru; ⌘Return kirim; Esc menghentikan respons.",
+        "permissions": "Suara memerlukan izin mikrofon dan pengenalan suara; “Kirim ke Glider” memerlukan perekaman layar dan aksesibilitas. Pesan dan lampiran dikirim ke model yang dipilih.",
+        "output": "Disimpan lokal di ~/Library/Application Support/zisla/Orbit/sessions.json, terpisah dari Luma/sessions.json. Prasetel kustom berada di ~/Library/Application Support/zisla/Orbit/bots/third-party.json. Pengarsipan menjeda tugas terjadwal."
       },
       "media-tools": {
         "title": "Proses gambar, audio, dan PDF",
