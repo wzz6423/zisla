@@ -701,6 +701,53 @@ final class MediaAppSpecialist {
         return action
     }
 
+    enum FavoritesPage: Equatable, Sendable {
+        case other(hasFavoritesTab: Bool)
+        case favoritesPlaylist(playButtons: Int)
+    }
+
+    enum FavoritesAction: Equatable, Sendable {
+        case wait, selectFavorites
+        case pressPlay(coordinateFallback: Bool)
+    }
+
+    nonisolated static func nextFavoritesAction(
+        for page: FavoritesPage, state: inout DailyMixState, now: ContinuousClock.Instant
+    ) -> FavoritesAction {
+        let action: FavoritesAction
+        switch page {
+        case .favoritesPlaylist(let buttons):
+            guard buttons == 1 else { return .wait }
+            action = .pressPlay(coordinateFallback: state.playPressCount == 1)
+        case .other(let hasTab):
+            guard hasTab, state.playPressCount == 0 else { return .wait }
+            action = .selectFavorites
+        }
+        let mapped: DailyMixAction = switch action {
+        case .wait: .wait
+        case .selectFavorites: .selectRecommendations
+        case .pressPlay(let fallback): .pressPlay(coordinateFallback: fallback)
+        }
+        let isRepeatedAction: Bool = switch (state.lastAction, mapped) {
+        case (.pressPlay, .pressPlay): true
+        case let (lhs, rhs): lhs == rhs
+        }
+        if let last = state.lastAttemptAt, isRepeatedAction, now - last < .seconds(2) { return .wait }
+        state.lastAttemptAt = now
+        state.lastAction = mapped
+        if case .pressPlay = action { state.playPressCount += 1 }
+        return action
+    }
+
+    nonisolated private static func unminimizeWindowIfNeeded(_ window: AXUIElement) {
+        var value: CFTypeRef?
+        if AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &value) == .success,
+           value as? Bool == true {
+            _ = AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        }
+        _ = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+    }
+
     // The native sidebar does not expose AXPress. The card and playlist live inside the web area.
     nonisolated static func stepQQMusicDailyMix(pid: pid_t, state: inout DailyMixState, eventTag: Int64) {
         guard !Task.isCancelled, AXIsProcessTrusted() else { return }
@@ -710,6 +757,7 @@ final class MediaAppSpecialist {
             ?? elementAttribute(kAXFocusedWindowAttribute, of: app)
             ?? windows(of: app).first
         else { return }
+        unminimizeWindowIfNeeded(window)
 
         func find(
             in root: AXUIElement,
@@ -795,6 +843,155 @@ final class MediaAppSpecialist {
         case .pressPlay(let coordinateFallback):
             guard isForeground(), let button = playButton else { return }
             if !coordinateFallback, AXUIElementPerformAction(button, kAXPressAction as CFString) == .success {
+                succeeded = true
+            } else {
+                succeeded = postVerifiedClick(on: button, pid: pid, eventTag: eventTag)
+            }
+        }
+
+        if succeeded { state = candidateState }
+    }
+
+    nonisolated static func stepQQMusicFavorites(pid: pid_t, state: inout DailyMixState, eventTag: Int64) {
+        guard !Task.isCancelled, AXIsProcessTrusted() else { return }
+        let app = AXUIElementCreateApplication(pid)
+        configureAccessibilityTimeout(for: app)
+        guard let window = elementAttribute(kAXMainWindowAttribute, of: app)
+            ?? elementAttribute(kAXFocusedWindowAttribute, of: app)
+            ?? windows(of: app).first
+        else { return }
+        unminimizeWindowIfNeeded(window)
+
+        func findAll(
+            in root: AXUIElement,
+            maxDepth: Int,
+            budget: Int,
+            skippingRole: String? = nil,
+            where matches: (AXUIElement) -> Bool
+        ) -> [AXUIElement] {
+            var queue: [(element: AXUIElement, depth: Int)] = [(root, 0)]
+            var head = 0
+            var remaining = budget
+            var found: [AXUIElement] = []
+            while head < queue.count, remaining > 0, !Task.isCancelled {
+                let (node, depth) = queue[head]
+                head += 1
+                remaining -= 1
+                let nodeRole = role(of: node)
+                if let skippingRole, nodeRole == skippingRole { continue }
+                if matches(node) { found.append(node) }
+                guard depth < maxDepth else { continue }
+                for child in children(of: node).prefix(40) {
+                    queue.append((child, depth + 1))
+                }
+            }
+            return found
+        }
+
+        func isForeground() -> Bool {
+            guard !Task.isCancelled,
+                  let focused = elementAttribute(kAXFocusedApplicationAttribute, of: AXUIElementCreateSystemWide())
+            else { return false }
+            var actual: pid_t = 0
+            return AXUIElementGetPid(focused, &actual) == .success && actual == pid
+        }
+
+        func isFavoritesLabel(_ labels: [String]) -> Bool {
+            labels.contains {
+                let trimmed = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+                return trimmed == "我喜欢" || (trimmed.contains("我喜欢")
+                    && !trimmed.contains("添加") && !trimmed.contains("删除") && !trimmed.contains("取消"))
+            }
+        }
+
+        let title = "我喜欢"
+        let playAllLabels: Set<String> = ["播放全部", "全部播放"]
+        let web = findAll(in: window, maxDepth: 5, budget: 320, where: { role(of: $0) == "AXWebArea" }).first
+        let webContent: [AXUIElement] = web.map { web in
+            var ignored: CFTypeRef?
+            _ = AXUIElementCopyAttributeValue(web, kAXURLAttribute as CFString, &ignored)
+            _ = AXUIElementCopyAttributeValue(web, "AXLoaded" as CFString, &ignored)
+            return children(of: web)
+        } ?? []
+
+        let outline = findAll(in: window, maxDepth: 4, budget: 180, where: { role(of: $0) == kAXOutlineRole }).first
+        let favoritesTab = outline.flatMap {
+            findAll(in: $0, maxDepth: 5, budget: 240, where: { isFavoritesLabel(accessibilityLabels(of: $0)) }).first
+        }
+
+        let page: FavoritesPage
+        var playButton: AXUIElement?
+
+        let webHasTitle = web != nil && (
+            webContent.contains {
+                let r = role(of: $0)
+                return (r == "AXHeading" || r == kAXStaticTextRole) && accessibilityLabels(of: $0).contains(title)
+            } || !findAll(in: web!, maxDepth: 6, budget: 240, where: {
+                let r = role(of: $0)
+                return (r == "AXHeading" || r == kAXStaticTextRole) && accessibilityLabels(of: $0).contains(title)
+            }).isEmpty
+        )
+        let webPlayButtons: [AXUIElement] = webHasTitle ? webContent.filter {
+            let r = role(of: $0)
+            let labels = accessibilityLabels(of: $0)
+            return (r == "AXLink" || r == kAXButtonRole)
+                && (labels.contains(where: playAllLabels.contains) || labels.contains("播放"))
+                && supportsPress($0)
+        } : []
+        let webAllPlayButtons: [AXUIElement] = webHasTitle && webPlayButtons.isEmpty ? findAll(
+            in: web!, maxDepth: 7, budget: 360,
+            where: {
+                let r = role(of: $0)
+                let labels = accessibilityLabels(of: $0)
+                return (r == "AXLink" || r == kAXButtonRole) && labels.contains(where: playAllLabels.contains) && supportsPress($0)
+            }
+        ) : webPlayButtons
+
+        if !webAllPlayButtons.isEmpty {
+            page = .favoritesPlaylist(playButtons: webAllPlayButtons.count)
+            playButton = webAllPlayButtons.first
+        } else {
+            // Restrict native fallback to "play all" so it can never toggle the bottom player bar.
+            let nativePlayAll = findAll(in: window, maxDepth: 8, budget: 480, skippingRole: kAXOutlineRole, where: {
+                role(of: $0) == kAXButtonRole && accessibilityLabels(of: $0).contains(where: playAllLabels.contains)
+            })
+            let tabSelected: Bool = favoritesTab.map { tab in
+                var selectedRef: CFTypeRef?
+                if AXUIElementCopyAttributeValue(tab, kAXSelectedAttribute as CFString, &selectedRef) == .success,
+                   selectedRef as? Bool == true { return true }
+                if let parent = elementAttribute(kAXParentAttribute, of: tab),
+                   AXUIElementCopyAttributeValue(parent, kAXSelectedAttribute as CFString, &selectedRef) == .success,
+                   selectedRef as? Bool == true { return true }
+                return false
+            } ?? false
+            let nativeHasTitle = tabSelected || !findAll(in: window, maxDepth: 7, budget: 360, skippingRole: kAXOutlineRole, where: {
+                let r = role(of: $0)
+                return (r == "AXHeading" || r == kAXStaticTextRole) && accessibilityLabels(of: $0).contains(title)
+            }).isEmpty
+            if nativeHasTitle, !nativePlayAll.isEmpty {
+                page = .favoritesPlaylist(playButtons: nativePlayAll.count)
+                playButton = nativePlayAll.first
+            } else {
+                page = .other(hasFavoritesTab: favoritesTab != nil)
+            }
+        }
+
+        var candidateState = state
+        let action = nextFavoritesAction(for: page, state: &candidateState, now: .now)
+        let succeeded: Bool
+        switch action {
+        case .wait:
+            return
+        case .selectFavorites:
+            guard isForeground(), let tab = favoritesTab else { return }
+            if supportsPress(tab), AXUIElementPerformAction(tab, kAXPressAction as CFString) == .success {
+                succeeded = true
+            } else {
+                succeeded = postVerifiedClick(on: tab, pid: pid, eventTag: eventTag)
+            }
+        case .pressPlay(let coordinateFallback):
+            guard isForeground(), let button = playButton else { return }
+            if !coordinateFallback, supportsPress(button), AXUIElementPerformAction(button, kAXPressAction as CFString) == .success {
                 succeeded = true
             } else {
                 succeeded = postVerifiedClick(on: button, pid: pid, eventTag: eventTag)

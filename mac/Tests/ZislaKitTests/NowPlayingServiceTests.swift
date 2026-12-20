@@ -918,6 +918,66 @@ struct NowPlayingServiceTests {
             timeout: .milliseconds(600)
         )
         #expect(changedTrack && track.title == "Daily")
+
+        var sameTrack = NowPlayingSnapshot(
+            title: "Same", artist: "Artist", album: nil, artworkData: nil, duration: 180, elapsedTime: 45, isPlaying: true
+        )
+        let restartedSameTrack = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, sameTrack) },
+            step: { state in
+                _ = MediaAppSpecialist.nextDailyMixAction(for: Self.loadedDailyMix, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: {
+                clock += $0
+                sameTrack.elapsedTime = 1
+            },
+            timeout: .milliseconds(600)
+        )
+        #expect(restartedSameTrack)
+
+        var advancingTrack = NowPlayingSnapshot(
+            title: "Same", artist: "Artist", album: nil, artworkData: nil, duration: 180, elapsedTime: 45, isPlaying: true
+        )
+        let stillAdvancing = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, advancingTrack) },
+            step: { state in
+                _ = MediaAppSpecialist.nextDailyMixAction(for: Self.loadedDailyMix, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: {
+                clock += $0
+                advancingTrack.elapsedTime = (advancingTrack.elapsedTime ?? 45) + 1
+            },
+            timeout: .milliseconds(600)
+        )
+        #expect(!stillAdvancing)
+    }
+
+    @Test
+    func qqMusicFavoritesStateMachineNavigatesThrottlesAndCapsRetries() {
+        var state = MediaAppSpecialist.DailyMixState()
+        let start = ContinuousClock.now
+        func next(_ page: MediaAppSpecialist.FavoritesPage, after seconds: Int) -> MediaAppSpecialist.FavoritesAction {
+            MediaAppSpecialist.nextFavoritesAction(for: page, state: &state, now: start + .seconds(seconds))
+        }
+        #expect(next(.other(hasFavoritesTab: false), after: 0) == .wait)
+        #expect(next(.other(hasFavoritesTab: true), after: 0) == .selectFavorites)
+        #expect(next(.other(hasFavoritesTab: true), after: 1) == .wait)
+        #expect(next(.other(hasFavoritesTab: true), after: 2) == .selectFavorites)
+        #expect(next(.favoritesPlaylist(playButtons: 0), after: 2) == .wait)
+        #expect(next(.favoritesPlaylist(playButtons: 2), after: 2) == .wait)
+        #expect(next(.favoritesPlaylist(playButtons: 1), after: 2) == .pressPlay(coordinateFallback: false))
+        #expect(next(.other(hasFavoritesTab: true), after: 5) == .wait)
+        #expect(next(.favoritesPlaylist(playButtons: 1), after: 3) == .wait)
+        #expect(next(.favoritesPlaylist(playButtons: 1), after: 4) == .pressPlay(coordinateFallback: true))
+        #expect(!state.shouldScan(at: start + .seconds(10)))
     }
 
     @Test @MainActor

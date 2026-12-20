@@ -48,11 +48,12 @@ final class GlideAccessibility {
         kAXMenuButtonRole, kAXMenuItemRole, kAXTextFieldRole, kAXTextAreaRole,
         kAXComboBoxRole, kAXSliderRole, kAXIncrementorRole, kAXTabGroupRole,
         "AXLink", "AXTab", "AXSwitch", "AXSearchField", "AXDisclosureTriangle",
+        "AXRow", "AXCell", "AXOutlineRow",
     ]
 
-    nonisolated private static let maxVisitedNodes = 220
+    nonisolated private static let maxVisitedNodes = 400
     nonisolated private static let maxElements = 56
-    nonisolated private static let maxDepth = 9
+    nonisolated private static let maxDepth = 13
     nonisolated private static let messagingTimeout: Float = 0.06
 
     private(set) var latest: Snapshot?
@@ -112,7 +113,7 @@ final class GlideAccessibility {
                 } else if displayBounds.intersects(rect) {
                     let visible = rect.intersection(displayBounds)
                     if visible.width >= 4, visible.height >= 4 {
-                        let title = Self.displayTitle(of: node)
+                        let title = Self.displayTitle(of: node, role: role)
                         if !title.isEmpty || role == kAXTextFieldRole || role == kAXTextAreaRole || role == kAXComboBoxRole {
                             let idx = elements.count + 1
                             let cx = ((visible.midX - displayBounds.minX) / displayBounds.width * 999)
@@ -205,8 +206,12 @@ final class GlideAccessibility {
         latest = nil
     }
 
-    nonisolated private static func displayTitle(of element: AXUIElement) -> String {
-        for key in [kAXTitleAttribute, kAXDescriptionAttribute, "AXPlaceholderValue", kAXHelpAttribute] {
+    nonisolated private static func displayTitle(of element: AXUIElement, role: String = "") -> String {
+        var keys = [kAXTitleAttribute, kAXDescriptionAttribute, "AXPlaceholderValue", kAXHelpAttribute]
+        if ![kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSearchField"].contains(role) {
+            keys.append(kAXValueAttribute)
+        }
+        for key in keys {
             if let value = stringAttribute(key, of: element)?.trimmingCharacters(in: .whitespacesAndNewlines),
                !value.isEmpty {
                 return value

@@ -122,7 +122,13 @@ struct GlideIslandView: View {
                 .textFieldStyle(.plain)
                 .focused($typing)
                 .onAppear { typing = true }
-                .onSubmit { plugin.send() }
+                .onSubmit {
+                    if trimmedDraft.isEmpty && (isReview || isPaused) {
+                        plugin.resumeSession()
+                    } else {
+                        plugin.send()
+                    }
+                }
             Button(action: plugin.toggleVoice) {
                 Image(systemName: plugin.listening ? "waveform" : "mic")
                     .font(.system(size: 12.5, weight: .semibold))
@@ -209,9 +215,9 @@ struct GlideIslandView: View {
                 if case .local = step.action {
                     Text(verbatim: step.message).lineLimit(1).truncationMode(.middle).help(step.message)
                 } else if case .type(let text) = step.action {
-                    Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+                    Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled).help(text)
                 } else if case .fill(_, let text) = step.action {
-                    Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+                    Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled).help(text)
                 } else if case .key(let key) = step.action {
                     Text(verbatim: key.rawValue).monospaced().lineLimit(1)
                 } else {

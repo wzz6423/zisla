@@ -105,20 +105,26 @@ struct GlideStep: Decodable, Equatable {
         message = try values.decode(String.self).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty, message.count <= 300 else { throw GlideError.invalidStep }
         review = try values.decode(Bool.self)
+        func decodeIndex() throws -> Int {
+            if let value = try? values.decode(Int.self) { return value }
+            let number = try values.decode(Double.self)
+            guard number.isFinite else { throw GlideError.invalidStep }
+            return Int(number.rounded())
+        }
         func point() throws -> CGPoint {
-            let x = try values.decode(Int.self)
-            let y = try values.decode(Int.self)
+            let x = try decodeIndex()
+            let y = try decodeIndex()
             guard (0..<1000).contains(x), (0..<1000).contains(y) else { throw GlideError.invalidStep }
             return CGPoint(x: x, y: y)
         }
         switch kind {
         case "click", "doubleClick": action = .click(try point(), count: kind == "click" ? 1 : 2)
         case "press":
-            let id = try values.decode(Int.self)
+            let id = try decodeIndex()
             guard (1...999).contains(id) else { throw GlideError.invalidStep }
             action = .press(id)
         case "fill":
-            let id = try values.decode(Int.self)
+            let id = try decodeIndex()
             guard (1...999).contains(id) else { throw GlideError.invalidStep }
             let text = try values.decode(String.self)
             guard !text.isEmpty, text.utf16.count <= 2048,
@@ -129,11 +135,22 @@ struct GlideStep: Decodable, Equatable {
         case "draw": action = .draw(try point(), try point())
         case "scroll":
             let location = try point()
-            let lines = try values.decode(Int.self)
+            let lines = try decodeIndex()
             guard (-12...12).contains(lines), lines != 0 else { throw GlideError.invalidStep }
             action = .scroll(location, lines)
         case "key":
-            guard let key = Key(rawValue: try values.decode(String.self)) else { throw GlideError.invalidStep }
+            let raw = try values.decode(String.self).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let alias: Key? = switch raw {
+            case "enter": .enter
+            case "esc": .escape
+            case "backspace": .delete
+            case "arrowup": .up
+            case "arrowdown": .down
+            case "arrowleft": .left
+            case "arrowright": .right
+            default: nil
+            }
+            guard let key = Key(rawValue: raw) ?? alias else { throw GlideError.invalidStep }
             action = .key(key)
         case "type":
             let text = try values.decode(String.self)
@@ -158,9 +175,19 @@ struct GlideStep: Decodable, Equatable {
         default: break
         }
         let label = (message + " " + target).lowercased()
-        return ["send", "submit", "delete", "remove", "trash", "purchase", "buy", "pay", "share", "publish",
-                "allow", "transfer", "replace", "发送", "提交", "删除", "移除", "废纸篓", "购买", "支付", "分享",
-                "共享", "发布", "允许", "转账", "替换"].contains { label.contains($0) }
+        let substrings = [
+            "send", "submit", "delete", "remove", "trash", "purchase", "buy", "pay", "share", "publish",
+            "allow", "transfer", "replace",
+            "发送", "提交", "删除", "移除", "废纸篓", "购买", "支付", "分享", "共享", "发布", "允许", "转账", "替换",
+            "envoyer", "enviar", "löschen", "supprimer", "eliminar", "送信", "削除", "전송", "삭제",
+            "отправить", "удалить", "gönder", "verwijderen", "verzenden", "invia", "elimina",
+            "kirim", "hapus", "gửi", "xóa", "ส่ง", "ลบ", "إرسال", "حذف",
+            "acheter", "comprar", "kaufen", "購入", "구매", "купить", "satın al",
+            "payer", "pagar", "bezahlen", "支払", "결제", "оплатить",
+        ]
+        if substrings.contains(where: { label.contains($0) }) { return true }
+        let words = label.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        return words.contains { $0 == "sil" || $0 == "öde" }
     }
 }
 

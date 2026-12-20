@@ -430,7 +430,7 @@ final class AppModel: ObservableObject {
         return sections
     }
 
-    private(set) lazy var glide = GlidePlugin(store: aiAgent.store, language: languageStore, media: media)
+    private(set) lazy var glide = GlidePlugin(store: aiAgent.store, language: languageStore, media: media, settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(

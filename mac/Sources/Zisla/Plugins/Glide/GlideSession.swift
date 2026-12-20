@@ -29,6 +29,7 @@ struct GlideTarget: Equatable {
 final class GlideSession: ObservableObject {
     private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
     private let prepareLocal: (([GlideLocalAction]) throws -> GlideLocalPlan.Perform)?
+    private let parseLocal: (String) -> [GlideLocalAction]
     private var localPlan: GlideLocalPlan?
     private var stage = "start"
     enum Phase: Equatable {
@@ -52,11 +53,13 @@ final class GlideSession: ObservableObject {
         runtime: @escaping () throws -> GlideRuntime,
         launch: (@MainActor (GlideLaunchCommand) async throws -> Bool)? = nil,
         prepareLocal: (([GlideLocalAction]) throws -> GlideLocalPlan.Perform)? = nil,
+        parseLocal: @escaping (String) -> [GlideLocalAction] = { GlideLocalAction.parse($0) },
         highlight: @escaping (GlideStep.Action?) -> Void
     ) {
         self.runtime = runtime
         self.launch = launch
         self.prepareLocal = prepareLocal
+        self.parseLocal = parseLocal
         self.highlight = highlight
     }
 
@@ -110,6 +113,16 @@ final class GlideSession: ObservableObject {
         if phase != .idle { phase = .idle }
     }
 
+    func stopForSecureInput() {
+        guard phase != .idle else { return }
+        cancel()
+        localPlan = nil
+        pendingPrefixLaunch = false
+        history.removeAll()
+        message = GlideError.secure.message
+        phase = .idle
+    }
+
     private func cancel(pausing: Bool = false) {
         task?.cancel()
         if !pausing { task = nil }
@@ -133,7 +146,7 @@ final class GlideSession: ObservableObject {
                 pendingPrefixLaunch = false
                 stage = "route"
                 if localPlan == nil, let prepareLocal, let input = history.last?.content {
-                    let actions = GlideLocalAction.parse(input)
+                    let actions = parseLocal(input)
                     if !actions.isEmpty {
                         localPlan = try GlideLocalPlan(pending: actions[...], perform: prepareLocal(actions))
                     }
@@ -317,7 +330,15 @@ final class GlideSession: ObservableObject {
                 let step = try item.get()
                 executedCount += 1
                 waited = step.action == .wait
-                let ended = try await perform(step, using: runtime)
+                let ended: Bool
+                do {
+                    ended = try await perform(step, using: runtime)
+                } catch GlideError.changed where executedCount > 1 {
+                    // An earlier action in this batch changed the screen; re-observe before continuing.
+                    producer.cancel()
+                    let summary = attempted.isEmpty ? step.message : "Actions attempted before screen changed:\n" + attempted.joined(separator: "\n")
+                    return (summary, false, false)
+                }
                 if ended {
                     producer.cancel()
                     let reply = await producer.value
