@@ -142,7 +142,7 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
 
     static let all = [
         Self(id: GlidePlugin.id, section: .glide, keywords: ["Skydive"]),
-        Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat"]),
+        Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat", "智能体对话"]),
     ]
 }
 
@@ -169,10 +169,11 @@ struct PluginDirectoryResults {
             )
         }
         official = filter == .thirdParty ? [] : (catalog?.official ?? []).filter(include)
-        self.builtInOfficial = filter == .thirdParty ? [] : builtInOfficial.filter {
-            Self.matches(id: $0.id, values: [$0.titleKey, AppLocalization.string($0.titleKey, locale: locale),
-                                             AppLocalization.string("官方插件", locale: locale)] + $0.keywords,
-                         query: query, locale: locale)
+        self.builtInOfficial = filter == .thirdParty ? [] : builtInOfficial.filter { plugin in
+            let keys = [plugin.titleKey] + plugin.keywords
+            let names = keys.flatMap { [$0, AppLocalization.string($0, locale: locale)] }
+            return Self.matches(id: plugin.id, values: names + [AppLocalization.string("官方插件", locale: locale)],
+                                query: query, locale: locale)
         }
         thirdParty = filter == .official ? [] : (catalog?.thirdParty ?? []).filter(include)
         self.installed = filter == .official ? [] : installed.filter {

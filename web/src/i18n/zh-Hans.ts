@@ -253,8 +253,8 @@ export const zhHans: SiteContent = {
         detail: "按需开启 · 不抢焦点",
       },
       agentChat: {
-        title: "智能体对话",
-        description: "官方插件默认关闭。在「设置 → 插件」启用后，从侧栏或「命令面板」打开。选择本地模型或兼容 OpenAI、Anthropic 的远端模型，分会话聊天、管理任务清单、查询时间和设置。保存随记前可预览并确认内容。",
+        title: "Luma · 智能体对话",
+        description: "官方插件默认关闭。在「设置 → 插件」启用后，在灵动岛工具栏选择 Luma，或通过「命令面板」切换到该页面。选择本地模型或兼容 OpenAI、Anthropic 的远端模型，分会话聊天、管理任务清单、查询时间和设置。保存随记前可预览并确认内容。",
         detail: "退出 Zisla 时清除对话",
       },
       localPlugins: {

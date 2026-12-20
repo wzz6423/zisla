@@ -9,28 +9,26 @@ struct AgentChatView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(spacing: 10) {
-                HStack {
-                    AppLocalizedText(AgentChatPlugin.titleKey).font(.headline)
+            VStack(spacing: 6) {
+                HStack(spacing: 4) {
+                    AppLocalizedText(AgentChatPlugin.titleKey).font(.system(size: 12, weight: .semibold))
                     Spacer()
-                    Button {
-                        plugin.newChat(model: plugin.defaultModel(in: model.aiAgent.store.state))
-                    } label: {
-                        Label(AppLocalization.text("新建对话"), systemImage: "square.and.pencil")
-                    }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
+                    Text("\(plugin.sessions.count)").font(.islandMicro()).foregroundStyle(.secondary)
+                    MechanicalCircularActionButton(
+                        flatSymbol: "plus", iconAnimation: .penOnPaper,
+                        accentColor: .accentColor, help: AppLocalization.text("新建对话"),
+                        action: { plugin.newChat(model: plugin.defaultModel(in: model.aiAgent.store.state)) }
+                    )
                     .keyboardShortcut("n")
-                    .help(AppLocalization.text("新建对话"))
                 }
-                .padding(.horizontal, 10)
-                .frame(height: 32)
+                .padding(.horizontal, 4)
+                .frame(height: 28)
                 ScrollView {
                     LazyVStack(spacing: 3) {
                         ForEach(plugin.sessions) { chat in
                             Button { plugin.selected = chat } label: {
                                 AgentChatRow(chat: chat)
-                                    .padding(10)
+                                    .padding(7)
                                     .background {
                                         if plugin.selected === chat {
                                             SettingsSelectionGlass(shape: RoundedRectangle(cornerRadius: 9), showsShadow: false)
@@ -49,11 +47,10 @@ struct AgentChatView: View {
                 AppLocalizedText("退出 Zisla 时清除对话")
                     .font(.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
             }
-            .padding(10)
-            .frame(width: 212)
-            .background(.regularMaterial)
-            Divider()
+            .frame(width: 152)
+            Hairline()
             AgentChatPane(chat: plugin.selected, store: model.aiAgent.store, model: model,
                           selectModel: { plugin.newChat(model: $0) }, delete: { deleting = plugin.selected })
                 .id(plugin.selected.id)
@@ -81,7 +78,7 @@ private struct AgentChatRow: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: chat.turns.first?.question ?? AppLocalization.text("新建对话"))
-                    .fontWeight(.medium).lineLimit(1)
+                    .font(.system(size: 11, weight: .medium)).lineLimit(1)
                 HStack {
                     Text(verbatim: chat.model?.name ?? AppLocalization.text("选择 AI 模型")).lineLimit(1)
                     if !chat.steps.isEmpty {
@@ -110,13 +107,13 @@ private struct AgentChatPane: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
+            Hairline()
             if chat.turns.isEmpty {
                 VStack(spacing: 14) {
                     Image(systemName: AgentChatPlugin.symbol).font(.system(size: 30)).foregroundStyle(Color.accentColor)
                     if models.isEmpty {
-                        Button(AppLocalization.text("配置模型")) { model.agentChat.configureModels?() }
-                            .buttonStyle(SettingsTintedButtonStyle())
+                        AppLocalizedText("请先在「设置 → AI」中添加模型。")
+                            .foregroundStyle(.secondary)
                     } else {
                         starter("如何更改 Zisla 的界面语言？", symbol: "globe")
                         starter("帮我列一份周报准备清单", symbol: "checklist")
@@ -139,12 +136,12 @@ private struct AgentChatPane: View {
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxHeight: 112)
+                    .frame(maxHeight: 86)
                     .disabled(chat.run != nil)
                 } label: {
                     AppLocalizedText("任务清单").fontWeight(.medium)
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 12)
             }
             composer
         }
@@ -179,15 +176,13 @@ private struct AgentChatPane: View {
                         Label(option.title(locale: locale), systemImage: chat.model == option ? "checkmark" : "cpu")
                     }
                 }
-                Divider()
-                Button(AppLocalization.text("配置模型")) { model.agentChat.configureModels?() }
             } label: {
                 Text(verbatim: chat.model?.title(locale: locale) ?? AppLocalization.text("选择 AI 模型"))
                     .lineLimit(1).truncationMode(.middle)
             }
             .menuStyle(.borderlessButton)
             .fixedSize(horizontal: false, vertical: true)
-            .disabled(chat.run != nil)
+            .disabled(chat.run != nil || models.isEmpty)
             Spacer(minLength: 4)
             Toggle(AppLocalization.text("工具调用"), isOn: $chat.toolsEnabled)
                 .toggleStyle(.switch).controlSize(.small).disabled(chat.run != nil)
@@ -196,14 +191,14 @@ private struct AgentChatPane: View {
             }
             .buttonStyle(.borderless).labelStyle(.iconOnly)
         }
-        .padding(.horizontal, 18)
-        .frame(height: 48)
+        .padding(.horizontal, 12)
+        .frame(height: 32)
     }
 
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
+                LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(chat.turns) { turn in
                         Text(verbatim: turn.question)
                             .textSelection(.enabled)
@@ -238,7 +233,7 @@ private struct AgentChatPane: View {
                         .id(turn.id)
                     }
                 }
-                .padding(20)
+                .padding(12)
             }
             .onChange(of: chat.turns.last?.id, initial: true) { _, id in
                 if let id { proxy.scrollTo(id, anchor: .top) }
@@ -261,7 +256,7 @@ private struct AgentChatPane: View {
             ScrollView {
                 Text(verbatim: text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
             }
-            .frame(maxHeight: 140)
+            .frame(maxHeight: 100)
             HStack {
                 Spacer()
                 Button(AppLocalization.text("取消")) { chat.decideNote(allow: false) }
@@ -275,7 +270,11 @@ private struct AgentChatPane: View {
     }
 
     private var composer: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let shape = IslandSurfaceGeometry.moduleContentShape(
+            cornerRadius: 14,
+            bottomTrailingRadius: IslandSurfaceGeometry.moduleOuterBottomCornerRadius
+        )
+        return VStack(alignment: .leading, spacing: 6) {
             if chat.tooLong {
                 AppLocalizedFormatText("提示词最多 %ld 个字符", CommandPaletteSession.maximumPromptLength)
                     .foregroundStyle(.secondary)
@@ -283,9 +282,9 @@ private struct AgentChatPane: View {
             HStack(alignment: .bottom, spacing: 10) {
                 TextField(AppLocalization.text("输入 AI 提示词"), text: $chat.draft, axis: .vertical)
                     .textFieldStyle(.plain)
-                    .lineLimit(2...7)
+                    .lineLimit(1...4)
                     .focused($focused)
-                    .disabled(chat.run != nil)
+                    .disabled(chat.run != nil || models.isEmpty)
                     .onSubmit(send)
                 if chat.run != nil {
                     Button(action: chat.stop) {
@@ -298,20 +297,22 @@ private struct AgentChatPane: View {
                         Label(AppLocalization.text("发送"), systemImage: "arrow.up.circle.fill")
                     }
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(!chat.canSend)
+                    .disabled(!chat.canSend || models.isEmpty)
                 }
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .font(.body)
             .padding(12)
-            .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(focused ? Color.accentColor : .secondary.opacity(0.25)))
+            .background(.primary.opacity(0.05), in: shape)
+            .overlay(shape.strokeBorder(focused ? Color.accentColor : .secondary.opacity(0.25)))
         }
-        .padding(16)
+        .padding(.top, 8)
+        .padding(.leading, 10)
     }
 
     private func send() {
+        guard model.agentChat.options.enabled else { return }
         chat.send(locale: locale, complete: { option, instructions, messages, tools in
             try await option.complete(store: store, prompt: instructions, messages: messages, tools: tools)
         }, createNote: { text in

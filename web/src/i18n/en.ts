@@ -258,8 +258,8 @@ export const en: SiteContent = {
         detail: "Opt in · Never takes focus",
       },
       agentChat: {
-        title: "Agent Chat",
-        description: "This official plugin is off by default. Enable it in Settings → Plugins, then open it from the sidebar or Command Palette. Chat with a local model or an OpenAI-compatible or Anthropic API, manage tasks, check the time and find settings. Review each note before saving it.",
+        title: "Luma · Agent Chat",
+        description: "This official plugin is off by default. Enable it in Settings → Plugins, then open it from the Luma page on the Dynamic Island or Command Palette. Chat with a local model or an OpenAI-compatible or Anthropic API, manage tasks, check the time and find settings. Review each note before saving it.",
         detail: "Chats clear when Zisla quits",
       },
       localPlugins: {

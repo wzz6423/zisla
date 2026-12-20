@@ -189,7 +189,8 @@ final class AppModel: ObservableObject {
         else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, let target = self.moduleNavigation.takePendingSelection() else { return }
-            guard target != self.selectedModule else { return }
+            guard target != self.selectedModule,
+                  target.isEnabled(in: self.settingsStore.settings, enabledPlugins: self.enabledPluginSections) else { return }
             self.selectedModule = target
         }
     }
@@ -197,7 +198,8 @@ final class AppModel: ObservableObject {
     func selectAdjacentModule(in direction: IslandModuleNavigation.Direction, isRightToLeft: Bool) {
         selectModule(
             moduleNavigation.adjacentTarget(
-                in: direction, selectedModule: selectedModule, settings: settingsStore.settings, isRightToLeft: isRightToLeft
+                in: direction, selectedModule: selectedModule, settings: settingsStore.settings,
+                enabledPlugins: enabledPluginSections, isRightToLeft: isRightToLeft
             )
         )
     }
@@ -401,6 +403,11 @@ final class AppModel: ObservableObject {
     let voiceHistory = VoiceHistoryStore()
     let aiAgent = AIAgentWorkspace()
     private(set) lazy var agentChat = AgentChatPlugin(monitor: aiMonitor)
+
+    var enabledIslandModules: [IslandModule] {
+        IslandModule.enabledOrder(settingsStore.settings, enabledPlugins: enabledPluginSections)
+    }
+
     var enabledPluginSections: Set<SettingsSection> {
         var sections: Set<SettingsSection> = []
         if glide.options.enabled { sections.insert(.glide) }
@@ -741,11 +748,12 @@ final class AppModel: ObservableObject {
         // Disabling the open module in Settings falls the island back to the dashboard, but the panel sizing pipeline observes only
         // selectedModule; failing to reset selection leaves misaligned NSPanel geometry and stale icon highlighting.
         settingsStore.$settings
+            .combineLatest(agentChat.$options.map(\.enabled).removeDuplicates())
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     // Read the live value rather than the emitted snapshot to avoid an incorrect fallback during rapid toggles.
-                    guard !self.selectedModule.isEnabled(in: self.settingsStore.settings) else { return }
+                    guard !self.selectedModule.isEnabled(in: self.settingsStore.settings, enabledPlugins: self.enabledPluginSections) else { return }
                     self.selectedModule = .dashboard
                 }
             }
@@ -765,6 +773,7 @@ final class AppModel: ObservableObject {
             battery.objectWillChange,
             focusMode.objectWillChange,
             quickNotes.objectWillChange,
+            agentChat.objectWillChange,
             mail.objectWillChange,
             voiceHistory.objectWillChange,
             aiAgent.objectWillChange,

@@ -411,11 +411,13 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
     const agent = authoredCatalogs.get(locale).extensions.features.agentChat;
     const title = table.match(/^"智能体对话" = "([^"]+)";/m)?.[1];
     const plugins = table.match(/^"插件" = "([^"]+)";/m)?.[1];
-    assert.equal(agent.title, title, locale);
+    const island = table.match(/^"灵动岛" = "([^"]+)";/m)?.[1];
+    assert.equal(agent.title, 'Luma · ' + title, locale);
+    assert.ok(island && agent.description.includes(island), locale);
     assert.ok(plugins && agent.description.includes(plugins), locale);
     for (const lines of readmes) {
       const guide = lines.find(line => line.includes('dev.zisla.agent-chat'));
-      assert.ok(guide?.includes(title) && guide.includes(plugins) && guide.includes(agent.detail),
+      assert.ok(guide?.includes(agent.title) && guide.includes(island) && guide.includes(plugins) && guide.includes(agent.detail),
         locale + ' must document the official chat plugin and chat lifetime');
     }
     const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glide')));

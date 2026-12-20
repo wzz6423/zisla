@@ -258,8 +258,8 @@ export const es = createCatalog({
         detail: "Activación voluntaria · No roba el foco",
       },
       agentChat: {
-        title: "Chat de agente",
-        description: "El complemento oficial está desactivado de forma predeterminada. Actívalo en Ajustes → Complementos y ábrelo desde la barra lateral o la Paleta de comandos. Habla con un modelo local o usa una API compatible con OpenAI o Anthropic. Gestiona tareas, consulta la hora y busca ajustes. Revisa cada nota antes de confirmar que se guarde.",
+        title: "Luma · Chat de agente",
+        description: "El complemento oficial está desactivado de forma predeterminada. Actívalo en Ajustes → Complementos y ábrelo desde la página de Luma en la Isla dinámica o la Paleta de comandos. Habla con un modelo local o usa una API compatible con OpenAI o Anthropic. Gestiona tareas, consulta la hora y busca ajustes. Revisa cada nota antes de confirmar que se guarde.",
         detail: "Los chats se borran al salir de Zisla",
       },
       localPlugins: {

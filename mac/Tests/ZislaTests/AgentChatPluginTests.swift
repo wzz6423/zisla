@@ -20,18 +20,51 @@ struct AgentChatPluginTests {
         settings.voiceInputEnabled = false
         settings.aiProgressEnabled = false
         let disabled = CommandPaletteCatalog.commands(settings: settings, locale: AppLanguage.english.locale)
-        #expect(!disabled.contains { $0.action == .agentChat })
+        #expect(!disabled.contains { $0.action == .module(.agentChat) })
         #expect(!SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.glide]))
         #expect(SettingsSection.ai.isVisible(settings: settings, enabledPlugins: [.agentChat]))
         let commands = CommandPaletteCatalog.commands(settings: settings, locale: AppLanguage.english.locale, enabledPlugins: [.agentChat])
-        let item = try #require(commands.first { $0.action == .agentChat })
-        #expect(item.title == "Agent Chat")
-        #expect(item.detail == "Official plugins")
+        let item = try #require(commands.first { $0.action == .module(.agentChat) })
+        #expect(item.title == "Luma")
+        #expect(item.detail == AppLocalization.string("灵动岛", locale: AppLanguage.english.locale))
         #expect(item.aliases.contains("agent chat"))
     }
 
     @Test
+    func islandPageFollowsPluginVisibilityOrderAndKeyboardNavigation() throws {
+        var settings = FeatureSettings.default
+        settings.quickNotesEnabled = false
+        settings.aiProgressEnabled = false
+        let enabled: Set<SettingsSection> = [.agentChat]
+        let original = IslandModule.enabledOrder(settings, enabledPlugins: [.glide])
+        #expect(!original.contains(.agentChat))
+        #expect(!settings.moduleOrder.contains(.agentChat))
+        #expect(IslandModule.enabledOrder(settings, enabledPlugins: enabled) == original + [.agentChat])
+        #expect(IslandModule.agentChat.layout == .notes)
+        #expect(IslandModule.agentChat.title == "Luma")
+        #expect(IslandModule.agentChat.symbol == AgentChatPlugin.symbol)
+        #expect(IslandModule.agentChat.allowsIslandKeyboardFocus)
+        #expect(IslandModuleOrder.agentChat.rawValue == "plugin:\(AgentChatPlugin.id)")
+        settings.moduleOrder = [.dashboard, .agentChat, .shelf, .agentChat]
+        let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
+        #expect(!IslandModule.enabledOrder(restored).contains(.agentChat))
+        #expect(IslandModuleOrder.includingPlugins(restored.moduleOrder, enabledPlugins: []).firstIndex(of: .agentChat) == 1)
+        let order = IslandModule.enabledOrder(restored, enabledPlugins: enabled)
+        #expect(order.prefix(3) == [.dashboard, .agentChat, .shelf])
+        #expect(order.filter { $0 == .agentChat }.count == 1)
+        let navigation = IslandModuleNavigation()
+        #expect(navigation.adjacentTarget(in: .next, selectedModule: .dashboard, settings: restored,
+                                          enabledPlugins: enabled) == .agentChat)
+        #expect(navigation.adjacentTarget(in: .previous, selectedModule: .dashboard, settings: restored,
+                                          enabledPlugins: enabled, isRightToLeft: true) == .agentChat)
+        #expect(navigation.adjacentTarget(in: .next, selectedModule: .dashboard, settings: restored) == .shelf)
+    }
+
+    @Test
     func settingsSearchFindsOfficialPluginInChineseAndEnglish() {
+        let byName = SettingsSearchIndex.results(for: "Luma", settings: .default, locale: AppLanguage.english.locale,
+                                                 displayCount: 1, enabledPlugins: [.agentChat])
+        #expect(byName.first?.section == .agentChat)
         let zhMatches = SettingsSearchIndex.results(for: "智能体对话", settings: .default, locale: AppLanguage.simplifiedChinese.locale, displayCount: 1)
         #expect(zhMatches.contains { $0.section == .plugins && $0.title == AgentChatPlugin.titleKey })
         let enMatches = SettingsSearchIndex.results(for: "Agent Chat", settings: .default, locale: AppLanguage.english.locale,
@@ -52,10 +85,12 @@ struct AgentChatPluginTests {
                                                      locale: AppLanguage.english.locale)
         #expect(officialByQuery.builtInOfficial == [item])
 
-        let officialByZh = PluginDirectoryResults(catalog: nil, installed: [], builtInOfficial: BuiltInOfficialPlugin.all,
-                                                  filter: .official, query: "智能体对话",
-                                                  locale: AppLanguage.simplifiedChinese.locale)
-        #expect(officialByZh.builtInOfficial == [item])
+        for language in AppLanguage.allCases {
+            let query = AppLocalization.string("智能体对话", language: language)
+            let byName = PluginDirectoryResults(catalog: nil, installed: [], builtInOfficial: BuiltInOfficialPlugin.all,
+                                                filter: .official, query: query, locale: language.locale)
+            #expect(byName.builtInOfficial == [item], "Missing previous name for \(language.rawValue)")
+        }
 
         let thirdParty = PluginDirectoryResults(catalog: nil, installed: [], builtInOfficial: BuiltInOfficialPlugin.all,
                                                 filter: .thirdParty, query: "Agent Chat",
@@ -469,10 +504,9 @@ struct AgentChatPluginTests {
     }
 
     private static let indirectKeys = [
-        AgentChatPlugin.titleKey,
+        "智能体对话",
         SettingsSection.agentChat.subtitle,
         "官方插件",
-        "打开",
         "如何更改 Zisla 的界面语言？",
         "帮我列一份周报准备清单",
         "本地 · %@",
