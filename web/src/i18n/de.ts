@@ -272,6 +272,11 @@ export const de: SiteContent = {
           "Zeig bei Bedarf Datum, Status und laufende Wiedergabe im Sperrbildschirm von macOS.",
         detail: "Selbst aktivieren · Nimmt keinen Fokus",
       },
+      agentChat: {
+        title: "Agent-Chat",
+        description: "Das offizielle Plug-in ist standardmäßig deaktiviert. Aktiviere es unter Einstellungen → Plug-ins und öffne es über die Seitenleiste oder die Befehlspalette. Chatte mit einem lokalen Modell oder über eine OpenAI-kompatible API oder Anthropic. Verwalte Aufgaben, prüfe die Uhrzeit und finde Einstellungen. Bestätige Notizen vor dem Speichern.",
+        detail: "Chats werden beim Beenden von Zisla gelöscht",
+      },
       localPlugins: {
         title: "Plug-in-Verzeichnis",
         description: "Unter Einstellungen → Plug-ins können Sie offizielle Plug-ins und Plug-ins von Drittanbietern nach Name, ID oder URL suchen. Importieren Sie einen Ordner oder eine ZIP-Datei. „Ausprobieren“ zeigt die Meldung aus dem Manifest an. „Löschen“ entfernt den lokalen Eintrag. Aktivieren Sie auf derselben Seite das offizielle Plug-in Glide (vorläufiger Name, standardmäßig aus), um Ihren Mac per Sprache oder Text mit einem bildfähigen Modell anzuleiten oder zu steuern; pro Schritt wird nur das aktuelle Bild gesendet und sensible Aktionen warten auf Bestätigung. Halten Sie das Tastenkürzel 1 Sekunde lang gedrückt, um zu sprechen, oder 2 Sekunden, um zu tippen oder zu sprechen. Glide kann lokal Apps öffnen und Musik abspielen. Den Status von Glide sehen Sie unter KI-Info → Aufgabe ausführen. Drücken Sie einmal Esc, um Glide zu schließen und die Aufgabe zu stoppen. Aktivierte Plug-ins mit eigener Seite erscheinen in der Gruppe Plug-ins unter Sonstige.",

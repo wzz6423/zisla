@@ -1,0 +1,78 @@
+import Foundation
+import ZislaCore
+
+/// Native tool exchanges belong to one turn. Only the final answer enters the next turn's history.
+public struct AIChatTools: Sendable {
+    public enum Name: String, CaseIterable, Sendable {
+        case currentTime = "current_time"
+        case searchSettings = "search_settings"
+        case updateTasks = "update_tasks"
+        case createNote = "create_note"
+
+        private var description: String {
+            switch self {
+            case .currentTime: "Read the current date and time. Input is an IANA time zone such as Asia/Tokyo, or local."
+            case .searchSettings: "Find Zisla settings by a short keyword in the interface language. Returns public labels only."
+            case .updateTasks: "Replace this chat's task list with up to 12 lines starting with [ ] or [x]. Mark only finished work as done."
+            case .createNote: "Propose one new Quick Note in Apple Notes for the user to approve. Input is the full note text, title first."
+            }
+        }
+
+        func definition(openAI: Bool) -> [String: Any] {
+            let schema: [String: Any] = [
+                "type": "object", "properties": ["input": ["type": "string"]],
+                "required": ["input"], "additionalProperties": false,
+            ]
+            let spec: [String: Any] = [
+                "name": rawValue, "description": description, openAI ? "parameters" : "input_schema": schema,
+            ]
+            return openAI ? ["type": "function", "function": spec] : spec
+        }
+    }
+
+    public struct Call: Sendable, Equatable {
+        public let id: String
+        public let name: Name
+        public let input: String
+
+        init(id: String, name: String, arguments: [String: String]) throws {
+            guard !id.isEmpty, id.utf8.count <= 256, let tool = Name(rawValue: name),
+                  arguments.count == 1, let input = arguments["input"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !input.isEmpty, input.utf8.count <= (tool == .createNote ? 32_768 : tool == .updateTasks ? 4_096 : 256) else { throw AIChatClientError.invalidResponse }
+            self.id = id
+            self.name = tool
+            self.input = input
+        }
+    }
+
+    public typealias Result = (call: Call, output: String)
+    public var rounds: [[Result]] = []
+
+    public init() {}
+
+    func configure(_ body: inout [String: Any], protocolKind: AgentChannelProtocol) throws {
+        guard var messages = body["messages"] as? [[String: Any]] else { throw AIChatClientError.invalidResponse }
+        let openAI = protocolKind == .openAICompatible
+        body["tools"] = Name.allCases.map { $0.definition(openAI: openAI) }
+        for round in rounds {
+            let calls = try round.map { result -> [String: Any] in
+                let call = result.call
+                let input = ["input": call.input]
+                if openAI {
+                    let arguments = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
+                    return ["type": "function", "id": call.id, "function": ["name": call.name.rawValue, "arguments": arguments]]
+                }
+                return ["type": "tool_use", "id": call.id, "name": call.name.rawValue, "input": input]
+            }
+            if openAI {
+                messages.append(["role": "assistant", "tool_calls": calls])
+                messages += round.map { ["role": "tool", "tool_call_id": $0.call.id, "content": $0.output] }
+            } else {
+                messages.append(["role": "assistant", "content": calls])
+                let results = round.map { ["type": "tool_result", "tool_use_id": $0.call.id, "content": $0.output] }
+                messages.append(["role": "user", "content": results])
+            }
+        }
+        body["messages"] = messages
+    }
+}

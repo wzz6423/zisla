@@ -95,9 +95,11 @@ enum SettingsSearchIndex {
               keywords: ["官方插件", "第三方插件", "插件来源", "插件目录", "网址"])
         entry(.plugins, "添加插件", anchor: .row("添加插件"),
               keywords: ["插件", "将插件文件夹或 ZIP 拖到此处"])
-        entry(enabledPlugins.contains(.glide) ? .glide : .plugins, GlidePlugin.name,
-              anchor: .row(GlidePlugin.name),
-              keywords: ["官方插件", "Skydive", "plugin:\(GlidePlugin.id)"])
+        for plugin in BuiltInOfficialPlugin.all {
+            entry(enabledPlugins.contains(plugin.section) ? plugin.section : .plugins, plugin.titleKey,
+                  anchor: .row(plugin.titleKey),
+                  keywords: ["官方插件", "plugin:\(plugin.id)"] + plugin.keywords)
+        }
 
         rows(.features, [
             "每日简报",
@@ -253,22 +255,24 @@ enum SettingsSearchIndex {
         rows(.recording, RecordingShortcutAction.allCases.map(\.title))
         rows(.recording, ["恢复默认快捷键"])
 
-        rows(.ai, ["低额度提醒", "收起态额度样式", "AI 任务结果扫光"])
-        entry(.ai, "活动与用量监控", anchor: .group("活动与用量监控"))
-        if supportsPersistentAIAccountBalance {
-            entry(.ai, "常驻额度信息", anchor: .row("常驻额度信息"), keywords: ["其他位置常驻额度"])
+        if settings.aiProgressEnabled {
+            rows(.ai, ["低额度提醒", "收起态额度样式", "AI 任务结果扫光"])
+            entry(.ai, "活动与用量监控", anchor: .group("活动与用量监控"))
+            if supportsPersistentAIAccountBalance {
+                entry(.ai, "常驻额度信息", anchor: .row("常驻额度信息"), keywords: ["其他位置常驻额度"])
+            }
+            entry(.ai, "各供应商额度", anchor: .group("各供应商额度"),
+                  keywords: ["监控额度", "展示额度", "Qoder 监控地区"] + AIAccountBalanceQoderRegion.allCases.map(\.title)
+                      + AIProvider.allCases.map(AIAccountBalanceCatalog.providerName)
+                      + AIAccountBalanceAntigravityGroup.allCases.map(\.title) + AIAccountBalanceGeminiSource.allCases.map(\.title))
+            let websites = AIAccountBalanceWebsite.selected(for: availableProviders,
+                                                            qoderRegions: Set(AIAccountBalanceQoderRegion.allCases))
+            if !websites.isEmpty {
+                entry(.ai, "网站额度凭据", anchor: .group("网站额度凭据"),
+                      keywords: ["粘贴网站 Cookie", "从默认浏览器导入"] + websites.map(\.title))
+            }
+            entry(.ai, "用量历史", anchor: .group("用量历史"), keywords: ["AI 用量历史", "Token 消耗趋势", "每日模型用量", "查看历史记录", "导出", "清空"])
         }
-        entry(.ai, "各供应商额度", anchor: .group("各供应商额度"),
-              keywords: ["监控额度", "展示额度", "Qoder 监控地区"] + AIAccountBalanceQoderRegion.allCases.map(\.title)
-                  + AIProvider.allCases.map(AIAccountBalanceCatalog.providerName)
-                  + AIAccountBalanceAntigravityGroup.allCases.map(\.title) + AIAccountBalanceGeminiSource.allCases.map(\.title))
-        let websites = AIAccountBalanceWebsite.selected(for: availableProviders,
-                                                        qoderRegions: Set(AIAccountBalanceQoderRegion.allCases))
-        if !websites.isEmpty {
-            entry(.ai, "网站额度凭据", anchor: .group("网站额度凭据"),
-                  keywords: ["粘贴网站 Cookie", "从默认浏览器导入"] + websites.map(\.title))
-        }
-        entry(.ai, "用量历史", anchor: .group("用量历史"), keywords: ["AI 用量历史", "Token 消耗趋势", "每日模型用量", "查看历史记录", "导出", "清空"])
         entry(.ai, "CLI 与 Skills", anchor: .group("CLI 与 Skills"), keywords: ["自动更新 CLI", "下载命令", "更新命令"])
         rows(.voice, ["录音模式", "使用模型", "格式化整理", "保留原始录音", "记录目录", "自定义热词"])
         entry(.voice, "快捷键", anchor: .row("快捷键"), keywords: ["输入监控"])

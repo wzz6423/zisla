@@ -1,4 +1,6 @@
 import Foundation
+import ZislaCore
+import ZislaKit
 
 struct PluginDirectoryEntry: Decodable, Equatable, Identifiable {
     let id: String
@@ -130,14 +132,32 @@ enum PluginDirectoryFilter: CaseIterable {
     }
 }
 
+struct BuiltInOfficialPlugin: Equatable, Identifiable {
+    let id: String
+    let section: SettingsSection
+    let keywords: [String]
+
+    var titleKey: String { section.title }
+    var symbol: String { section.symbol }
+
+    static let all = [
+        Self(id: GlidePlugin.id, section: .glide, keywords: ["Skydive"]),
+        Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat"]),
+    ]
+}
+
 struct PluginDirectoryResults {
     let official: [PluginDirectoryEntry]
+    let builtInOfficial: [BuiltInOfficialPlugin]
     let thirdParty: [PluginDirectoryEntry]
     let installed: [LocalPluginManifest]
 
-    var isEmpty: Bool { official.isEmpty && thirdParty.isEmpty && installed.isEmpty }
+    var isEmpty: Bool {
+        official.isEmpty && builtInOfficial.isEmpty && thirdParty.isEmpty && installed.isEmpty
+    }
 
     init(catalog: PluginDirectoryCatalog?, installed: [LocalPluginManifest],
+         builtInOfficial: [BuiltInOfficialPlugin] = [],
          filter: PluginDirectoryFilter, query: String, locale: Locale) {
         func include(_ entry: PluginDirectoryEntry) -> Bool {
             Self.matches(
@@ -149,6 +169,11 @@ struct PluginDirectoryResults {
             )
         }
         official = filter == .thirdParty ? [] : (catalog?.official ?? []).filter(include)
+        self.builtInOfficial = filter == .thirdParty ? [] : builtInOfficial.filter {
+            Self.matches(id: $0.id, values: [$0.titleKey, AppLocalization.string($0.titleKey, locale: locale),
+                                             AppLocalization.string("官方插件", locale: locale)] + $0.keywords,
+                         query: query, locale: locale)
+        }
         thirdParty = filter == .official ? [] : (catalog?.thirdParty ?? []).filter(include)
         self.installed = filter == .official ? [] : installed.filter {
             Self.matches(id: $0.id, values: [$0.title, $0.version, $0.message], query: query, locale: locale)

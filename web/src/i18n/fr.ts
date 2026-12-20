@@ -277,6 +277,11 @@ export const fr: SiteContent = {
           "Affichez au besoin la date, l’état et la lecture en cours sur l’écran verrouillé de macOS.",
         detail: "Activation au choix · Ne prend jamais le focus",
       },
+      agentChat: {
+        title: "Chat d'agent",
+        description: "Cette extension officielle est désactivée par défaut. Activez-la dans Réglages → Extensions et ouvrez-la depuis la barre latérale ou la Palette de commandes. Discutez avec un modèle local ou via une API compatible avec OpenAI ou Anthropic. Gérez les tâches, consultez l’heure et recherchez des réglages. Vérifiez chaque note avant de confirmer son enregistrement.",
+        detail: "Discussions effacées à la fermeture de Zisla",
+      },
       localPlugins: {
         title: "Catalogue des extensions",
         description: "Dans Réglages → Extensions, recherchez les liens officiels et tiers par nom, ID ou URL. Importez un dossier ou un fichier ZIP. Cliquez sur Essayer pour afficher le message du manifeste ou sur Supprimer pour retirer l’entrée locale. Activez sur la même page l’extension officielle Glide (nom provisoire, désactivée par défaut) pour guider ou piloter votre Mac à la voix ou au texte avec un modèle compatible image ; seule la capture actuelle est envoyée et les actions sensibles attendent confirmation. Maintenez le raccourci enfoncé 1 seconde pour parler ou 2 secondes pour écrire ou parler. Glide peut ouvrir des apps et lire de la musique en local. Suivez l’état de Glide dans Infos IA → Exécuter la tâche. Appuyez une fois sur Esc pour fermer Glide et arrêter la tâche. Les extensions actives dotées de réglages apparaissent dans un groupe Extensions sous Autre.",

@@ -318,6 +318,7 @@ struct SettingsNavigationTests {
             "宠物",
             "推荐",
             "Glide",
+            "智能体对话",
             "权限",
             "反馈与更新",
         ])
@@ -424,7 +425,7 @@ struct SettingsNavigationTests {
         let settings = FeatureSettings()
         let visibleSections = SettingsSection.allCases.filter { $0.isVisible(settings: settings) }
 
-        #expect(visibleSections == SettingsSection.allCases.filter { $0 != .glide })
+        #expect(visibleSections == SettingsSection.allCases.filter { $0.group != .plugins })
         #expect(visibleSections.map(\.rawValue).contains("info"))
         #expect(visibleSections.map(\.rawValue).contains("mail"))
         for page in [SettingsSection.dailyBriefing, .notifications, .workflow, .systemAV] {
@@ -610,7 +611,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.allCases.filter { $0.group == .aiAndVoice } == [.ai, .voice])
         #expect(SettingsSection.allCases.filter { $0.group == .others }
             == [.scheduledCleanup, .saveLocations, .download, .networkProxy, .pet, .recommendations])
-        #expect(SettingsSection.allCases.filter { $0.group == .plugins } == [.glide])
+        #expect(SettingsSection.allCases.filter { $0.group == .plugins } == [.glide, .agentChat])
         #expect(SettingsSection.allCases.filter { $0.group == .recommendationsAndUpdates } == [.updates])
     }
 

@@ -230,7 +230,7 @@ final class GlidePlugin: ObservableObject {
             guard let self else { return }
             let previous = lastPhase
             lastPhase = phase
-            monitor.inAppTask = Self.progressTask(for: phase, startedAt: monitor.inAppTask?.startedAt)
+            monitor.inAppTasks[Self.id] = Self.progressTask(for: phase, startedAt: monitor.inAppTasks[Self.id]?.startedAt)
             if case .review = phase {
                 reveal(autoListen: false)
             } else if previous == .working, phase == .idle, !session.message.isEmpty {

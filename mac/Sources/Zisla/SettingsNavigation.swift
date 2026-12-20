@@ -61,6 +61,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case pet
     case recommendations
     case glide
+    case agentChat
     case permissions
     case updates
 
@@ -75,7 +76,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .screenshot, .recording: .capture
         case .ai, .voice: .aiAndVoice
         case .download, .saveLocations, .scheduledCleanup, .networkProxy, .pet, .recommendations: .others
-        case .glide: .plugins
+        case .glide, .agentChat: .plugins
         case .permissions: .permissions
         case .updates: .recommendationsAndUpdates
         }
@@ -114,6 +115,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .weather: "天气"
         case .informationOthers: "其他"
         case .glide: GlidePlugin.name
+        case .agentChat: AgentChatPlugin.titleKey
         case .permissions: "权限"
         case .updates: "反馈与更新"
         case .recommendations: "推荐"
@@ -148,6 +150,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .weather: "cloud.sun.fill"
         case .informationOthers: "ellipsis.circle.fill"
         case .glide: "cursorarrow.motionlines"
+        case .agentChat: AgentChatPlugin.symbol
         case .permissions: "lock.shield"
         case .updates: "arrow.up.circle"
         case .recommendations: "sparkles"
@@ -157,7 +160,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var iconColor: Color {
         switch self {
         case .general, .features, .informationOthers, .keyboardSound, .permissions: Color(nsColor: .systemGray)
-        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather, .glide: Color(nsColor: .systemBlue)
+        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather, .glide, .agentChat: Color(nsColor: .systemBlue)
         case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations, .plugins: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
         case .workflow, .download, .updates: Color(nsColor: .systemGreen)
@@ -239,6 +242,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .weather: "管理天气显示、地点和刷新。"
         case .informationOthers: "快捷键"
         case .glide: "用语音或文字操作 Mac。"
+        case .agentChat: "对话和工具结果会发送给所选模型。"
         case .permissions: "管理 zisla 使用的系统权限。"
         case .updates: "提交问题反馈、管理版本检查与自动更新。"
         case .recommendations: "一键下载和更新精选效率、网络、开发与桌面工具。"
@@ -251,8 +255,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general, .features, .plugins, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
-        case .glide:
-            return enabledPlugins.contains(.glide)
+        case .glide, .agentChat:
+            return enabledPlugins.contains(self)
         case .recommendations:
             return settings.recommendedToolsEnabled
         case .keyboardSound:
@@ -274,7 +278,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .mail:
             return settings.mailEnabled
         case .ai:
-            return settings.aiProgressEnabled
+            return settings.aiProgressEnabled || !enabledPlugins.isEmpty
         case .voice:
             return settings.voiceInputEnabled
         case .pet:
