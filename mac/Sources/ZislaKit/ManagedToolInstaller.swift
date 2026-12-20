@@ -78,6 +78,8 @@ public enum ManagedTool: String, CaseIterable, Identifiable, Sendable {
     case quietMD
     case zshell
     case dockDoor
+    case ccSwitch
+    case magpie
 
     public var id: String { rawValue }
 
@@ -134,6 +136,8 @@ public enum ManagedTool: String, CaseIterable, Identifiable, Sendable {
         case .quietMD: "Quiet.md"
         case .zshell: "Zshell"
         case .dockDoor: "DockDoor"
+        case .ccSwitch: "CC Switch"
+        case .magpie: "Magpie"
         }
     }
 
@@ -190,6 +194,8 @@ public enum ManagedTool: String, CaseIterable, Identifiable, Sendable {
         case .quietMD: "本地优先的原生笔记应用"
         case .zshell: "原生 macOS 终端工作区"
         case .dockDoor: "Dock 窗口预览与应用切换"
+        case .ccSwitch: "AI 编码工具配置与代理切换"
+        case .magpie: "AI 账号聚合与本地路由网关"
         }
     }
 
@@ -247,6 +253,8 @@ public enum ManagedTool: String, CaseIterable, Identifiable, Sendable {
         case .quietMD: "quiet_md"
         case .zshell: "zshell"
         case .dockDoor: "DockDoor"
+        case .ccSwitch: "cc-switch"
+        case .magpie: "magpie"
         }
     }
 
@@ -303,6 +311,8 @@ public enum ManagedTool: String, CaseIterable, Identifiable, Sendable {
         case .quietMD: .githubRelease(repository: "s1dashu/quiet-md")
         case .zshell: .homebrewCask(name: "wzz6423/tap/zshell")
         case .dockDoor: .homebrewCask(name: "dockdoor")
+        case .ccSwitch: .homebrewCask(name: "cc-switch")
+        case .magpie: .githubRelease(repository: "yetone/magpie-releases")
         }
     }
 
@@ -328,14 +338,14 @@ public enum ManagedTool: String, CaseIterable, Identifiable, Sendable {
             .developmentToolchain
         case .ytDLP, .ffmpeg, .libreOffice, .keka, .libvips, .libavif:
             .utility
-        case .openScreen, .kaku, .markdownPreview, .quietMD, .zshell, .dockDoor:
+        case .openScreen, .kaku, .markdownPreview, .quietMD, .zshell, .dockDoor, .ccSwitch, .magpie:
             .desktopApplication
         }
     }
 
     var usesNativeApplicationVersion: Bool {
         switch self {
-        case .openScreen, .kaku, .markdownPreview, .quietMD, .keka, .zshell, .dockDoor: true
+        case .openScreen, .kaku, .markdownPreview, .quietMD, .keka, .zshell, .dockDoor, .ccSwitch, .magpie: true
         default: false
         }
     }
@@ -346,7 +356,19 @@ public enum ManagedTool: String, CaseIterable, Identifiable, Sendable {
     }
 
     var applicationBundleName: String? {
-        self == .quietMD ? "quiet.md.app" : nil
+        switch self {
+        case .quietMD: "quiet.md.app"
+        case .magpie: "magpie.app"
+        default: nil
+        }
+    }
+
+    var applicationBundleIdentifier: String? {
+        switch self {
+        case .quietMD: "com.s1dashu.quietmd"
+        case .magpie: "com.yetone.magpie"
+        default: nil
+        }
     }
 
     var usesHomebrewFormula: Bool {
@@ -418,6 +440,12 @@ public enum ManagedTool: String, CaseIterable, Identifiable, Sendable {
                 return name.hasPrefix("quiet-md-") && name.hasSuffix("-macos-arm64.zip")
             #else
                 return false
+            #endif
+        case .magpie:
+            #if arch(arm64)
+                return name == "magpie-darwin-arm64.zip"
+            #else
+                return name == "magpie-darwin-amd64.zip"
             #endif
         default: return false
         }

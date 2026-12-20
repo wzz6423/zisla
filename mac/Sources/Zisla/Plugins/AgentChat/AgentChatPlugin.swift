@@ -26,6 +26,34 @@ final class AgentChatPlugin: ObservableObject {
         let active: [AgentChatSession.Record]
         let archived: [AgentChatSession.Record]
         let projects: [URL]
+        let automations: [AgentChatAutomation]
+
+        init(
+            selected: UUID,
+            active: [AgentChatSession.Record],
+            archived: [AgentChatSession.Record],
+            projects: [URL],
+            automations: [AgentChatAutomation] = []
+        ) {
+            self.selected = selected
+            self.active = active
+            self.archived = archived
+            self.projects = projects
+            self.automations = automations
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case selected, active, archived, projects, automations
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            selected = try container.decode(UUID.self, forKey: .selected)
+            active = try container.decode([AgentChatSession.Record].self, forKey: .active)
+            archived = try container.decode([AgentChatSession.Record].self, forKey: .archived)
+            projects = try container.decode([URL].self, forKey: .projects)
+            automations = try container.decodeIfPresent([AgentChatAutomation].self, forKey: .automations) ?? []
+        }
     }
 
     private var storageURL: URL?
@@ -36,10 +64,14 @@ final class AgentChatPlugin: ObservableObject {
     var onRoutine: ((AgentChatSession, String) -> Void)? {
         didSet { scheduleRoutine() }
     }
+    var onAutomation: ((AgentChatAutomation, AgentChatSession) -> Void)? {
+        didSet { scheduleRoutine() }
+    }
     private var observations: [UUID: AnyCancellable] = [:]
     @Published private(set) var storageFailed = false
     @Published private(set) var archived: [AgentChatSession] = []
     @Published private(set) var projects: [URL] = []
+    @Published private(set) var automations: [AgentChatAutomation] = []
 
     @Published var options: Options {
         didSet {
@@ -78,6 +110,7 @@ final class AgentChatPlugin: ObservableObject {
         selected = active.first { $0.id == saved?.selected } ?? active[0]
         archived = saved?.archived.map(AgentChatSession.init(record:)) ?? []
         projects = saved?.projects ?? []
+        automations = saved?.automations ?? []
         for chat in sessions + archived { observe(chat) }
     }
 
@@ -87,7 +120,13 @@ final class AgentChatPlugin: ObservableObject {
     }
 
     private var library: Library {
-        Library(selected: selected.id, active: sessions.map(\.record), archived: archived.map(\.record), projects: projects)
+        Library(
+            selected: selected.id,
+            active: sessions.map(\.record),
+            archived: archived.map(\.record),
+            projects: projects,
+            automations: automations
+        )
     }
 
     nonisolated private static func save(_ library: Library, at url: URL) -> Bool {
@@ -135,7 +174,7 @@ final class AgentChatPlugin: ObservableObject {
             monitor.inAppTasks[identifier] = nil
             return
         }
-        let waiting = active.contains { $0.proposedNote != nil }
+        let waiting = active.contains { $0.proposedNote != nil || $0.proposedMacAction != nil }
         let now = Date()
         monitor.inAppTasks[identifier] = AIProgressTask(
             id: identifier, provider: .harness, title: AppLocalization.text(titleKey),
@@ -207,7 +246,11 @@ final class AgentChatPlugin: ObservableObject {
     func defaultModel(in state: AIAgentState) -> AgentChatModel? {
         let available = AgentChatModel.available(in: state)
         guard let preference = options.model else { return available.first }
-        return available.first { $0.reference == preference }
+        if let exact = available.first(where: { $0.reference == preference }) {
+            return exact
+        }
+        guard preference.source == .channel, preference.modelName == nil else { return nil }
+        return available.first { $0.reference.source == .channel && $0.reference.id == preference.id }
     }
 
     func selectDefaultModelIfNeeded(in state: AIAgentState) {
@@ -218,24 +261,28 @@ final class AgentChatPlugin: ObservableObject {
 
     func send(_ chat: AgentChatSession, using model: AppModel) {
         guard options.enabled, sessions.contains(where: { $0 === chat }) else { return }
-        let settings = model.settingsStore.settings
-        var cli = AIAgentCLIService()
-        cli.setNetworkProxy(url: settings.networkProxyURL, enabled: settings.networkProxyEnabled)
-        let relayService = cli
-        chat.send(locale: AppLocalization.currentLanguage.locale, complete: { option, instructions, messages, tools in
-            try await option.complete(
-                store: model.aiAgent.store,
-                prompt: instructions,
-                messages: messages,
-                tools: tools,
-                relay: { relayMessages, relayModel, kind in
-                    try await relayService.relay(messages: relayMessages, model: relayModel, to: kind)
-                }
-            )
-        }, createNote: { text in
-            guard model.settingsStore.settings.quickNotesEnabled else { return false }
-            return await model.quickNotes.create(markdown: text)
-        })
+        let allowsMacControl = model.glide.options.enabled && model.glide.selected != nil
+        chat.send(
+            locale: AppLocalization.currentLanguage.locale,
+            allowsMacControl: allowsMacControl,
+            complete: { option, instructions, messages, tools in
+                try await option.complete(
+                    store: model.aiAgent.store,
+                    prompt: instructions,
+                    messages: messages,
+                    tools: tools,
+                    effort: chat.effort,
+                    thinkingDisabled: chat.thinkingDisabled
+                )
+            },
+            createNote: { text in
+                guard model.settingsStore.settings.quickNotesEnabled else { return false }
+                return await model.quickNotes.create(markdown: text)
+            },
+            operateMac: { instruction, autoApprove in
+                await model.glide.runFromAssistant(instruction, autoApproveSteps: autoApprove)
+            }
+        )
     }
 
     func configure(_ chat: AgentChatSession, name: String, bot: OrbitBot) {
@@ -250,10 +297,113 @@ final class AgentChatPlugin: ObservableObject {
         return matches.count == 1 ? matches.first : nil
     }
 
+    func upsertAutomation(_ automation: AgentChatAutomation, now: Date = Date()) {
+        var entry = AgentChatAutomation(
+            id: automation.id,
+            name: automation.name,
+            prompt: automation.prompt,
+            schedule: automation.schedule,
+            isEnabled: automation.isEnabled,
+            model: automation.model,
+            permissionMode: automation.permissionMode,
+            sessionID: automation.sessionID,
+            nextRunAt: automation.nextRunAt,
+            lastRunAt: automation.lastRunAt
+        )
+        guard !entry.name.isEmpty, !entry.prompt.isEmpty else { return }
+        if entry.isEnabled {
+            if case .once(let target) = entry.schedule, target > now {
+                entry.nextRunAt = target
+            } else {
+                entry.nextRunAt = entry.nextDate(after: now)
+                if entry.nextRunAt == nil { entry.isEnabled = false }
+            }
+        } else {
+            entry.nextRunAt = nil
+        }
+        if let index = automations.firstIndex(where: { $0.id == entry.id }) {
+            automations[index] = entry
+        } else if automations.count < AgentChatAutomation.maxCount {
+            automations.append(entry)
+        } else {
+            return
+        }
+        scheduleSave()
+        scheduleRoutine()
+    }
+
+    func setAutomationEnabled(_ id: UUID, enabled: Bool, now: Date = Date()) {
+        guard let index = automations.firstIndex(where: { $0.id == id }) else { return }
+        automations[index].isEnabled = enabled
+        if enabled {
+            if case .once(let target) = automations[index].schedule, target > now {
+                automations[index].nextRunAt = target
+            } else {
+                automations[index].nextRunAt = automations[index].nextDate(after: now)
+                if automations[index].nextRunAt == nil {
+                    automations[index].isEnabled = false
+                }
+            }
+        } else {
+            automations[index].nextRunAt = nil
+        }
+        scheduleSave()
+        scheduleRoutine()
+    }
+
+    func removeAutomation(id: UUID) {
+        automations.removeAll { $0.id == id }
+        scheduleSave()
+        scheduleRoutine()
+    }
+
+    func resolveAutomationModel(_ reference: AIModelConfigurationReference?, in state: AIAgentState) -> AgentChatModel? {
+        let available = AgentChatModel.available(in: state)
+        guard let reference else { return defaultModel(in: state) }
+        if let exact = available.first(where: { $0.reference == reference }) {
+            return exact
+        }
+        guard reference.source == .channel, reference.modelName == nil else { return defaultModel(in: state) }
+        return available.first { $0.reference.source == .channel && $0.reference.id == reference.id }
+            ?? defaultModel(in: state)
+    }
+
+    func session(for automation: AgentChatAutomation, defaultModel: AgentChatModel?) -> AgentChatSession {
+        if let existingID = automation.sessionID,
+           let existing = sessions.first(where: { $0.id == existingID }) {
+            return existing
+        }
+        let chat = AgentChatSession(model: defaultModel)
+        chat.name = automation.name
+        chat.permissionMode = automation.permissionMode
+        observe(chat)
+        sessions.insert(chat, at: 0)
+        return chat
+    }
+
+    @discardableResult
+    func triggerAutomationNow(id: UUID, now: Date = Date(), defaultModel: AgentChatModel? = nil) -> AgentChatSession? {
+        guard let index = automations.firstIndex(where: { $0.id == id }) else { return nil }
+        let chat = session(for: automations[index], defaultModel: defaultModel)
+        guard chat.run == nil, chat.draft.isEmpty, chat.attachment == nil else { return nil }
+        automations[index].sessionID = chat.id
+        automations[index].lastRunAt = now
+        scheduleSave()
+        onAutomation?(automations[index], chat)
+        return chat
+    }
+
     private func scheduleRoutine() {
         wakeup?.cancel()
-        guard options.enabled, onRoutine != nil,
-              let next = sessions.compactMap({ $0.bot?.routine?.next }).min() else { return }
+        guard options.enabled else { return }
+        var upcoming: [Date] = []
+        if onRoutine != nil {
+            upcoming.append(contentsOf: sessions.compactMap { $0.bot?.routine?.next })
+        }
+        if onAutomation != nil {
+            upcoming.append(contentsOf: automations.compactMap { $0.isEnabled ? $0.nextRunAt : nil })
+        }
+        guard let next = upcoming.min() else { return }
         // One timer per workspace. A busy assistant keeps its due task without stealing the draft.
         let delay = next.timeIntervalSinceNow
         wakeup = Task { [weak self] in
@@ -263,19 +413,44 @@ final class AgentChatPlugin: ObservableObject {
     }
 
     func runDue(at now: Date) {
-        guard options.enabled, let onRoutine else { return }
-        for chat in sessions {
-            guard var job = chat.bot?.routine, job.next <= now, chat.run == nil, chat.draft.isEmpty, chat.attachment == nil else { continue }
-            if job.daily, let next = Calendar.current.nextDate(after: now, matching: Calendar.current.dateComponents(
-                [.hour, .minute, .second], from: job.next
-            ), matchingPolicy: .nextTime) {
-                job.next = next
-                chat.bot?.routine = job
-            } else {
-                chat.bot?.routine = nil
+        guard options.enabled else { return }
+        if let onRoutine {
+            for chat in sessions {
+                guard var job = chat.bot?.routine, job.next <= now, chat.run == nil, chat.draft.isEmpty, chat.attachment == nil else { continue }
+                if job.daily, let next = Calendar.current.nextDate(after: now, matching: Calendar.current.dateComponents(
+                    [.hour, .minute, .second], from: job.next
+                ), matchingPolicy: .nextTime) {
+                    job.next = next
+                    chat.bot?.routine = job
+                } else {
+                    chat.bot?.routine = nil
+                }
+                onRoutine(chat, job.input)
             }
-            onRoutine(chat, job.input)
         }
+        var changed = false
+        for index in automations.indices {
+            guard automations[index].isEnabled,
+                  let due = automations[index].nextRunAt,
+                  due <= now else { continue }
+            // Advance the schedule before dispatch so waking from sleep never bursts missed runs.
+            if case .once = automations[index].schedule {
+                automations[index].isEnabled = false
+                automations[index].nextRunAt = nil
+            } else {
+                automations[index].nextRunAt = automations[index].nextDate(after: now)
+            }
+            changed = true
+            if let onAutomation {
+                let chat = session(for: automations[index], defaultModel: nil)
+                if chat.run == nil, chat.draft.isEmpty, chat.attachment == nil {
+                    automations[index].sessionID = chat.id
+                    automations[index].lastRunAt = now
+                    onAutomation(automations[index], chat)
+                }
+            }
+        }
+        if changed { scheduleSave() }
         scheduleRoutine()
     }
 

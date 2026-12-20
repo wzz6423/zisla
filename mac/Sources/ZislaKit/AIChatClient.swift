@@ -28,6 +28,18 @@ public struct AIOutboundMessage: Sendable {
     }
 
     fileprivate func payload(_ kind: AgentChannelProtocol) -> Any {
+        if kind == .openAIResponses {
+            var parts: [[String: Any]] = []
+            if role == .assistant {
+                if !content.isEmpty { parts.append(["type": "output_text", "text": content]) }
+                return parts
+            }
+            if !content.isEmpty { parts.append(["type": "input_text", "text": content]) }
+            if let jpeg {
+                parts.append(["type": "input_image", "image_url": "data:image/jpeg;base64," + jpeg.base64EncodedString()])
+            }
+            return parts
+        }
         if kind == .geminiGenerateContent {
             var parts: [[String: Any]] = content.isEmpty ? [] : [["text": content]]
             if let jpeg { parts.append(["inlineData": ["mimeType": "image/jpeg", "data": jpeg.base64EncodedString()]]) }
@@ -102,6 +114,7 @@ public struct AIChatClient: Sendable {
         effort: AgentModelEffort? = nil,
         localInference: Bool = false,
         localThinkingEnabled: Bool = false,
+        maxOutputTokens: Int? = nil,
         tools: AIChatTools? = nil
     ) async throws -> AIChatResponse {
         let request = try makeRequest(
@@ -115,6 +128,7 @@ public struct AIChatClient: Sendable {
             localInference: localInference,
             localThinkingEnabled: localThinkingEnabled,
             stream: false,
+            maxOutputTokens: maxOutputTokens,
             tools: tools
         )
         let blocker = messages.contains { $0.jpeg != nil } ? SubscriptionRedirectBlocker() : nil
@@ -130,7 +144,7 @@ public struct AIChatClient: Sendable {
             guard data.count < limit else { throw AIChatClientError.invalidResponse }
             data.append(byte)
         }
-        let reply = try decodeResponse(data, protocolKind: protocolKind, toolsEnabled: tools != nil)
+        let reply = try decodeResponse(data, protocolKind: protocolKind, tools: tools)
         if !reply.toolCalls.isEmpty {
             guard reply.toolCalls.count <= 4, Set(reply.toolCalls.map(\.id)).count == reply.toolCalls.count
             else { throw AIChatClientError.invalidResponse }
@@ -183,7 +197,7 @@ public struct AIChatClient: Sendable {
                 guard data.count < limit else { throw AIChatClientError.invalidResponse }
                 data.append(byte)
             }
-            let content = try decodeResponse(data, protocolKind: protocolKind, toolsEnabled: false).content
+            let content = try decodeResponse(data, protocolKind: protocolKind, tools: nil).content
             let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { throw AIChatClientError.invalidResponse }
             if localInference, ["<think>", "</think>"].contains(where: { trimmed.localizedCaseInsensitiveContains($0) }) {
@@ -226,6 +240,7 @@ public struct AIChatClient: Sendable {
         localInference: Bool,
         localThinkingEnabled: Bool,
         stream: Bool,
+        maxOutputTokens: Int? = nil,
         tools: AIChatTools? = nil
     ) throws -> URLRequest {
         var url = try completionURL(for: endpoint, protocolKind: protocolKind, model: model, stream: stream)
@@ -245,7 +260,7 @@ public struct AIChatClient: Sendable {
         let apiKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !apiKey.isEmpty {
             switch protocolKind {
-            case .openAICompatible:
+            case .openAICompatible, .openAIResponses:
                 request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
             case .anthropicMessages:
                 request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
@@ -260,15 +275,41 @@ public struct AIChatClient: Sendable {
             systemPrompt: systemPrompt,
             messages: messages,
             effort: effort,
-            stream: stream
+            stream: stream,
+            maxOutputTokens: maxOutputTokens
         )
-        if localInference, protocolKind == .openAICompatible {
-            body["temperature"] = 0
-            body["reasoning_effort"] = localThinkingEnabled ? (effort ?? .medium).rawValue : "none"
+        if localInference {
+            switch protocolKind {
+            case .openAICompatible:
+                body["temperature"] = 0
+                body["reasoning_effort"] = localThinkingEnabled ? (effort ?? .medium).rawValue : "none"
+            case .openAIResponses:
+                body["reasoning"] = ["effort": localThinkingEnabled ? Self.openAIReasoningEffort(effort ?? .medium) : "none"]
+            case .anthropicMessages, .geminiGenerateContent:
+                break
+            }
         }
         try tools?.configure(&body, protocolKind: protocolKind)
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return request
+    }
+
+    private static func openAIReasoningEffort(_ effort: AgentModelEffort) -> String {
+        switch effort {
+        case .low, .medium, .high, .xhigh: effort.rawValue
+        case .max, .ultra: "xhigh"
+        }
+    }
+
+    private static func geminiThinkingBudget(_ effort: AgentModelEffort) -> Int {
+        switch effort {
+        case .low: 1_024
+        case .medium: 4_096
+        case .high: 8_192
+        case .xhigh: 16_384
+        case .max: 24_576
+        case .ultra: 32_768
+        }
     }
 
     private static func streamDelta(from data: Data, protocolKind: AgentChannelProtocol) -> String? {
@@ -276,6 +317,10 @@ public struct AIChatClient: Sendable {
         case .openAICompatible:
             return try? JSONDecoder().decode(ChatCompletionStreamChunk.self, from: data)
                 .choices.first?.delta.content
+        case .openAIResponses:
+            guard let event = try? JSONDecoder().decode(OpenAIResponsesStreamChunk.self, from: data),
+                  event.type == "response.output_text.delta" else { return nil }
+            return event.delta
         case .anthropicMessages:
             guard let event = try? JSONDecoder().decode(AnthropicStreamChunk.self, from: data),
                   event.type == "content_block_delta" else { return nil }
@@ -299,11 +344,20 @@ public struct AIChatClient: Sendable {
         switch protocolKind {
         case .openAICompatible:
             let path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            if url.lastPathComponent == "completions" { url.deleteLastPathComponent() }
+            if url.lastPathComponent == "chat" { url.deleteLastPathComponent() }
             if !path.split(separator: "/").contains("v1") {
                 url.appendPathComponent("v1", isDirectory: true)
             }
             url.appendPathComponent("chat")
             url.appendPathComponent("completions")
+        case .openAIResponses:
+            if url.lastPathComponent == "responses" { url.deleteLastPathComponent() }
+            let path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            if !path.split(separator: "/").contains("v1") {
+                url.appendPathComponent("v1", isDirectory: true)
+            }
+            url.appendPathComponent("responses")
         case .anthropicMessages:
             let parts = url.path.split(separator: "/").map(String.init)
             if !parts.contains("v1") { url.appendPathComponent("v1", isDirectory: true) }
@@ -324,7 +378,8 @@ public struct AIChatClient: Sendable {
         systemPrompt: String,
         messages: [AIOutboundMessage],
         effort: AgentModelEffort?,
-        stream: Bool = false
+        stream: Bool = false,
+        maxOutputTokens: Int? = nil
     ) -> [String: Any] {
         switch protocolKind {
         case .openAICompatible:
@@ -334,12 +389,27 @@ public struct AIChatClient: Sendable {
                 "messages": makeMessages(systemPrompt: systemPrompt, messages: messages),
             ]
             if let effort { body["reasoning_effort"] = effort.rawValue }
+            if let maxOutputTokens, maxOutputTokens > 0 { body["max_tokens"] = maxOutputTokens }
+            return body
+        case .openAIResponses:
+            var body: [String: Any] = [
+                "model": model,
+                "stream": stream,
+                "input": messages.compactMap { message -> [String: Any]? in
+                    guard !message.content.isEmpty || message.jpeg != nil else { return nil }
+                    let role = message.role == .assistant ? "assistant" : "user"
+                    return ["role": role, "content": message.payload(.openAIResponses)]
+                },
+            ]
+            if !systemPrompt.isEmpty { body["instructions"] = systemPrompt }
+            if let effort { body["reasoning"] = ["effort": Self.openAIReasoningEffort(effort)] }
+            if let maxOutputTokens, maxOutputTokens > 0 { body["max_output_tokens"] = maxOutputTokens }
             return body
         case .anthropicMessages:
             var body: [String: Any] = [
                 "model": model,
                 "stream": stream,
-                "max_tokens": 4_096,
+                "max_tokens": maxOutputTokens.flatMap { $0 > 0 ? $0 : nil } ?? 4_096,
                 "messages": messages.compactMap { message -> [String: Any]? in
                     guard !message.content.isEmpty || message.jpeg != nil else { return nil }
                     let role = message.role == .assistant ? "assistant" : "user"
@@ -360,11 +430,36 @@ public struct AIChatClient: Sendable {
             if !systemPrompt.isEmpty {
                 body["systemInstruction"] = ["parts": [["text": systemPrompt]]]
             }
+            var generationConfig: [String: Any] = [:]
+            if let maxOutputTokens, maxOutputTokens > 0 {
+                generationConfig["maxOutputTokens"] = maxOutputTokens
+            }
+            let lowerModel = model.lowercased()
+            if let effort,
+               lowerModel.contains("2.5") || lowerModel.contains("thinking") || lowerModel.contains("gemini-3") {
+                generationConfig["thinkingConfig"] = ["thinkingBudget": Self.geminiThinkingBudget(effort)]
+            }
+            if !generationConfig.isEmpty {
+                body["generationConfig"] = generationConfig
+            }
             return body
         }
     }
 
-    private func decodeResponse(_ data: Data, protocolKind: AgentChannelProtocol, toolsEnabled: Bool) throws -> AIChatResponse {
+    private func decodeResponse(_ data: Data, protocolKind: AgentChannelProtocol, tools: AIChatTools?) throws -> AIChatResponse {
+        let toolsEnabled = tools != nil
+        let allowedTools = Set(tools?.enabledNames ?? [])
+        func validatedToolCall(
+            id: String,
+            name: String,
+            arguments: [String: String],
+            providerID: String? = nil,
+            signature: String? = nil
+        ) throws -> AIChatTools.Call {
+            let call = try AIChatTools.Call(id: id, name: name, arguments: arguments, providerID: providerID, signature: signature)
+            guard allowedTools.contains(call.name) else { throw AIChatClientError.invalidResponse }
+            return call
+        }
         do {
             switch protocolKind {
             case .openAICompatible:
@@ -375,24 +470,47 @@ public struct AIChatClient: Sendable {
                 let calls = try (toolsEnabled ? message.tool_calls ?? [] : []).map { call in
                     guard call.type == "function" else { throw AIChatClientError.invalidResponse }
                     let input = try JSONDecoder().decode([String: String].self, from: Data(call.function.arguments.utf8))
-                    return try AIChatTools.Call(id: call.id, name: call.function.name, arguments: input)
+                    return try validatedToolCall(id: call.id, name: call.function.name, arguments: input)
                 }
                 return AIChatResponse(content: message.content ?? "", toolCalls: calls)
+            case .openAIResponses:
+                let response = try JSONDecoder().decode(OpenAIResponsesResponse.self, from: data)
+                var textParts: [String] = []
+                var calls: [AIChatTools.Call] = []
+                for item in response.output ?? [] {
+                    switch item.type {
+                    case "message":
+                        for part in item.content ?? [] where part.type == "output_text" {
+                            if let text = part.text, !text.isEmpty { textParts.append(text) }
+                        }
+                    case "function_call":
+                        guard toolsEnabled, let name = item.name, let rawArguments = item.arguments else { continue }
+                        let id = item.call_id ?? item.id ?? UUID().uuidString
+                        let input = try JSONDecoder().decode([String: String].self, from: Data(rawArguments.utf8))
+                        calls.append(try validatedToolCall(id: id, name: name, arguments: input))
+                    default:
+                        continue
+                    }
+                }
+                if textParts.isEmpty, let fallback = response.output_text, !fallback.isEmpty {
+                    textParts.append(fallback)
+                }
+                return AIChatResponse(content: textParts.joined(separator: "\n"), toolCalls: calls)
             case .anthropicMessages:
                 let blocks = try JSONDecoder().decode(AnthropicMessagesResponse.self, from: data).content
                 let calls = try blocks.filter { toolsEnabled && $0.type == "tool_use" }.map { block in
                     guard let id = block.id, let name = block.name, let input = block.input else {
                         throw AIChatClientError.invalidResponse
                     }
-                    return try AIChatTools.Call(id: id, name: name, arguments: input)
+                    return try validatedToolCall(id: id, name: name, arguments: input)
                 }
                 return AIChatResponse(content: blocks.compactMap(\.text).joined(separator: "\n"), toolCalls: calls)
             case .geminiGenerateContent:
                 let parts = try JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data).candidates.first?.content.parts ?? []
                 let calls = try parts.compactMap { part -> AIChatTools.Call? in
                     guard toolsEnabled, let call = part.functionCall else { return nil }
-                    return try AIChatTools.Call(id: call.id ?? UUID().uuidString, name: call.name, arguments: call.args,
-                                                providerID: call.id, signature: part.thoughtSignature)
+                    return try validatedToolCall(id: call.id ?? UUID().uuidString, name: call.name, arguments: call.args,
+                                                 providerID: call.id, signature: part.thoughtSignature)
                 }
                 return AIChatResponse(content: parts.compactMap(\.visibleText).joined(separator: "\n"), toolCalls: calls)
             }
@@ -434,6 +552,30 @@ private struct ChatCompletionResponse: Decodable {
     }
 
     var choices: [Choice]
+}
+
+private struct OpenAIResponsesStreamChunk: Decodable {
+    var type: String
+    var delta: String?
+}
+
+private struct OpenAIResponsesResponse: Decodable {
+    struct OutputItem: Decodable {
+        var id: String?
+        var call_id: String?
+        var type: String
+        var content: [ContentPart]?
+        var name: String?
+        var arguments: String?
+    }
+
+    struct ContentPart: Decodable {
+        var type: String
+        var text: String?
+    }
+
+    var output: [OutputItem]?
+    var output_text: String?
 }
 
 private struct ChatCompletionStreamChunk: Decodable {

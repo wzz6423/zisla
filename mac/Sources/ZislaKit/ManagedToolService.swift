@@ -204,6 +204,12 @@ public final class ManagedToolService: ObservableObject {
         if tool == .dockDoor {
             return ["/Applications/DockDoor.app/Contents/MacOS/DockDoor"]
         }
+        if tool == .ccSwitch {
+            return ["/Applications/CC Switch.app/Contents/MacOS/cc-switch"]
+        }
+        if tool == .magpie {
+            return ["/Applications/magpie.app/Contents/MacOS/magpie"]
+        }
         if tool == .markdownPreview {
             return [
                 "/opt/homebrew/bin/mdp",
@@ -901,7 +907,7 @@ public final class ManagedToolService: ObservableObject {
         let destination = updatingExisting?.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             ?? applicationsDirectory.appendingPathComponent(bundleName, isDirectory: true)
         try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let staging = destination.deletingLastPathComponent().appendingPathComponent(".quiet-md-\(UUID().uuidString)", isDirectory: true)
+        let staging = destination.deletingLastPathComponent().appendingPathComponent(".\(tool.rawValue)-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? fileManager.removeItem(at: staging) }
         guard case .success = await Self.runProcess(
@@ -911,7 +917,8 @@ public final class ManagedToolService: ObservableObject {
         }
         let application = staging.appendingPathComponent(bundleName, isDirectory: true)
         let executable = application.appendingPathComponent("Contents/MacOS/\(tool.executableName)")
-        guard Bundle(url: application)?.bundleIdentifier == "com.s1dashu.quietmd",
+        guard let expectedIdentifier = tool.applicationBundleIdentifier,
+              Bundle(url: application)?.bundleIdentifier == expectedIdentifier,
               trustedExecutable(executable) != nil,
               let version = await Self.readVersion(of: tool, at: executable),
               case .success = await Self.runProcess(

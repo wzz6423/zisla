@@ -36,7 +36,26 @@ struct GlideOptions: Codable, Equatable {
     )
     var model: AIModelConfigurationReference?
     var speed = Speed.balanced
+    var showCursor = true
     var instructions = ""
+    var skills: [GlideSkill] = []
+
+    init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case enabled, hotkey, model, speed, showCursor, instructions, skills
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        hotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .hotkey) ?? GlideOptions().hotkey
+        model = try container.decodeIfPresent(AIModelConfigurationReference.self, forKey: .model)
+        speed = try container.decodeIfPresent(Speed.self, forKey: .speed) ?? .balanced
+        showCursor = try container.decodeIfPresent(Bool.self, forKey: .showCursor) ?? true
+        instructions = try container.decodeIfPresent(String.self, forKey: .instructions) ?? ""
+        skills = try container.decodeIfPresent([GlideSkill].self, forKey: .skills) ?? []
+    }
 }
 
 enum GlidePresentationMode: Equatable {
@@ -118,6 +137,7 @@ final class GlidePlugin: ObservableObject {
     private var pauseDetector = GlidePauseDetector()
     private var lastPhase = GlideSession.Phase.idle
     private var display: CGDirectDisplayID?
+    private var assistantRunToken: UUID?
     private var locked = false
     private var utterance: Task<Void, Never>?
     let voice = VoiceInputController(transcriptOnly: true)
@@ -133,7 +153,7 @@ final class GlidePlugin: ObservableObject {
     @Published private(set) var listening = false
     @Published var draft = ""
 
-    lazy var session = GlideSession(
+    lazy var session: GlideSession = GlideSession(
         runtime: { [weak self] in
             guard let self, options.enabled, !locked, let display, let choice = selected else { throw GlideError.model }
             let screen = GlideScreen(display: display)
@@ -142,7 +162,8 @@ final class GlidePlugin: ObservableObject {
                 accessibility: accessibility,
                 choice: choice,
                 store: store,
-                instructions: options.instructions
+                instructions: options.instructions,
+                skills: options.skills
             )
         },
         launch: { [weak self] command in
@@ -165,18 +186,18 @@ final class GlidePlugin: ObservableObject {
         },
         highlight: { [weak self] action in
             guard let self else { return }
-            let resolved: GlideStep.Action?
+            guard let action, action != .done else { marker?.orderOut(nil); return }
+            let resolved: GlideStep.Action
             switch action {
             case .press(let id), .fill(let id, _):
-                resolved = accessibility.latest?.element(id: id).map { .point($0.info.center) }
+                resolved = accessibility.latest?.element(id: id).map { .point($0.info.center) } ?? action
             default:
                 resolved = action
             }
-            guard resolved?.start != nil else { marker?.orderOut(nil); return }
             let screen = hostWindow()?.screen
                 ?? NSScreen.screens.first { ScreenshotCaptureService.displayID(for: $0) == self.display }
             if marker == nil { marker = GlideMarker() }
-            marker?.show(resolved, on: screen)
+            marker?.show(resolved, message: session.message, showCursor: options.showCursor, on: screen)
         }
     )
 
@@ -185,6 +206,7 @@ final class GlidePlugin: ObservableObject {
             defaults.set(try? JSONEncoder().encode(options), forKey: Self.id)
             if options.enabled != oldValue.enabled || options.hotkey != oldValue.hotkey { registerShortcut() }
             if !options.enabled || options.model != oldValue.model { close() }
+            if !options.showCursor { marker?.reset() }
             session.speed = options.speed
         }
     }
@@ -219,20 +241,27 @@ final class GlidePlugin: ObservableObject {
                 guard config.isEnabled, config.endpoint.isEnabled, !config.modelName.isEmpty else { return nil }
                 return Choice(id: .local(config.id), model: config.modelName, baseURL: config.endpoint.baseURL)
             }
-            let channels = source == .local ? [] : state.channels.compactMap { channel -> Choice? in
-                guard channel.isEnabled, !channel.defaultModel.isEmpty,
+            let channels = source == .local ? [] : state.channels.flatMap { channel -> [Choice] in
+                guard channel.isEnabled, channel.officialCLI == nil,
                       let group = channel.endpointGroups.first, group.isEnabled,
                       let url = group.baseURLs.first, let accountID = group.accountIDs.first,
                       let account = state.accounts.first(where: { $0.id == accountID }),
-                      account.credentialKind == .apiKey, account.isEligible() else { return nil }
-                return Choice(id: .channel(channel.id), model: channel.defaultModel, baseURL: url)
+                      account.credentialKind == .apiKey, account.isEligible() else { return [] }
+                return channel.effectiveModels.map { modelID in
+                    Choice(id: .channel(channel.id, modelName: modelID), model: modelID, baseURL: url)
+                }
             }
             return local + channels
         }
     }
 
     var selected: Choice? {
-        Choice.available(in: store.state).first { $0.id == options.model }
+        let choices = Choice.available(in: store.state)
+        if let exact = choices.first(where: { $0.id == options.model }) {
+            return exact
+        }
+        guard let model = options.model, model.source == .channel, model.modelName == nil else { return nil }
+        return choices.first { $0.id.source == .channel && $0.id.id == model.id }
     }
 
     func start(monitor: AIStateMonitor) {
@@ -336,6 +365,7 @@ final class GlidePlugin: ObservableObject {
         mute()
         if !draft.isEmpty { draft = "" }
         pauseDetector.reset(at: nil)
+        marker?.reset()
         session.stopForSecureInput()
         reveal(autoListen: false)
         return true
@@ -389,6 +419,45 @@ final class GlidePlugin: ObservableObject {
                 }
             }
         }
+    }
+
+    func runFromAssistant(_ instruction: String, autoApproveSteps: Bool) async -> (succeeded: Bool, summary: String) {
+        let trimmed = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, options.enabled, !locked, selected != nil, session.phase == .idle, !isPicking else {
+            return (false, AppLocalization.text("请先启用并配置 Glider，确保没有其他桌面任务。"))
+        }
+        if display == nil {
+            guard let screen = WindowPlacement.screenUnderMouse(),
+                  let id = ScreenshotCaptureService.displayID(for: screen) else {
+                return (false, AppLocalization.text("请先启用并配置 Glider，确保没有其他桌面任务。"))
+            }
+            display = id
+            presentationPoint = NSEvent.mouseLocation
+            monitorInput()
+        }
+        let token = UUID()
+        assistantRunToken = token
+        session.submit(trimmed, autoApproveSteps: autoApproveSteps)
+        let running = session.task
+        await withTaskCancellationHandler {
+            await running?.value
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, self.assistantRunToken == token else { return }
+                self.stop()
+            }
+        }
+        if assistantRunToken == token {
+            assistantRunToken = nil
+        }
+        if !isPresented, session.phase == .idle {
+            releaseDisplay()
+        }
+        let succeeded = session.lastRunSucceeded
+        let summary = session.message.isEmpty
+            ? AppLocalization.text(succeeded ? "已完成" : "操作失败")
+            : session.message
+        return (succeeded, summary)
     }
 
     func preview(_ instruction: String) -> Bool {
@@ -495,6 +564,7 @@ final class GlidePlugin: ObservableObject {
         mute()
         if !draft.isEmpty { draft = "" }
         pauseDetector.reset(at: nil)
+        marker?.reset()
         session.stop()
     }
 
@@ -693,12 +763,37 @@ final class GlideStreamCollector: @unchecked Sendable {
 }
 
 extension GlideRuntime {
+    static func systemPrompt(
+        instructions: String,
+        skills: [GlideSkill],
+        frontAppName: String,
+        frontBundleID: String,
+        userInstruction: String
+    ) -> String {
+        var prompt = GlideStep.prompt
+        let trimmed = String(instructions.prefix(2000)).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            prompt += "\nUser preferences:\n" + trimmed
+        }
+        let skillSection = GlideSkill.promptSection(
+            for: skills,
+            frontAppName: frontAppName,
+            frontBundleID: frontBundleID,
+            instruction: userInstruction
+        )
+        if !skillSection.isEmpty {
+            prompt += "\n\n" + skillSection
+        }
+        return prompt
+    }
+
     static func live(
         screen: GlideScreen,
         accessibility: GlideAccessibility,
         choice: GlidePlugin.Choice,
         store: AIAgentStore,
         instructions: String,
+        skills: [GlideSkill] = [],
         sessionConfiguration: URLSessionConfiguration = .ephemeral
     ) throws -> Self {
         // Glide streams real-time NDJSON actions and cannot stall inside an unbounded local reasoning pass.
@@ -707,7 +802,16 @@ extension GlideRuntime {
         ) else { throw GlideError.model }
         let network = URLSession(configuration: sessionConfiguration)
         let client = AIChatClient(session: network)
-        let prompt = GlideStep.prompt + "\nUser preferences:\n" + instructions.prefix(2000)
+        func prompt(for messages: [AIOutboundMessage]) -> String {
+            let userInstruction = messages.first { $0.role == .user }?.content ?? ""
+            return Self.systemPrompt(
+                instructions: instructions,
+                skills: skills,
+                frontAppName: screen.frontAppName,
+                frontBundleID: screen.frontBundleID,
+                userInstruction: userInstruction
+            )
+        }
         return Self(
             capture: { try await screen.capture(waitForChange: false) },
             captureObservation: { waitForChange in
@@ -715,13 +819,13 @@ extension GlideRuntime {
             },
             captureChanged: { try await screen.capture(waitForChange: true) },
             plan: { messages in
-                try await client.complete(endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt,
+                try await client.complete(endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt(for: messages),
                                           messages: messages, apiKey: key, effort: effort, localInference: local).content
             },
             planStream: { messages, onStep in
                 let collector = GlideStreamCollector(onStep: onStep)
                 let response = try await client.stream(
-                    endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt,
+                    endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt(for: messages),
                     messages: messages, apiKey: key, effort: effort, localInference: local
                 ) { delta in
                     collector.push(delta)

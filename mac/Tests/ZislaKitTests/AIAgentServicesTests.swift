@@ -2025,6 +2025,112 @@ private actor CLIAutoUpdateClock {
     }
 }
 
+@Suite(.serialized)
+struct AIAgentProtocolDetectorTests {
+    @Test
+    func normalizesBaseURLsAcrossAllFourProtocols() {
+        #expect(AIAgentProtocolDetector.normalizeBaseURL("https://relay.example/v1/chat/completions", for: .openAICompatible) == "https://relay.example/v1")
+        #expect(AIAgentProtocolDetector.normalizeBaseURL("https://relay.example", for: .openAIResponses) == "https://relay.example/v1")
+        #expect(AIAgentProtocolDetector.normalizeBaseURL("https://relay.example/v1/responses/", for: .openAIResponses) == "https://relay.example/v1")
+        #expect(AIAgentProtocolDetector.normalizeBaseURL("https://relay.example/v1/messages", for: .anthropicMessages) == "https://relay.example")
+        #expect(AIAgentProtocolDetector.normalizeBaseURL("https://relay.example/v1/", for: .anthropicMessages) == "https://relay.example")
+        #expect(AIAgentProtocolDetector.normalizeBaseURL("https://relay.example", for: .geminiGenerateContent) == "https://relay.example/v1beta")
+        #expect(AIAgentProtocolDetector.normalizeBaseURL("https://relay.example/v1", for: .geminiGenerateContent) == "https://relay.example/v1beta")
+        #expect(AIAgentProtocolDetector.normalizeBaseURL("https://relay.example/v1beta/models/gemini-2.5-pro:generateContent", for: .geminiGenerateContent) == "https://relay.example/v1beta")
+    }
+
+    @Test
+    func detectsAllProtocolsAcceptsReasoningEnvelopeAndRetriesResponsesWithoutReasoning() async throws {
+        final class DetectorStub: URLProtocol, @unchecked Sendable {
+            nonisolated(unsafe) static var responsesRequests = 0
+            override class func canInit(with request: URLRequest) -> Bool { true }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+            override func startLoading() {
+                let path = request.url?.path ?? ""
+                var status = 200
+                var body = "{}"
+                switch path {
+                case "/v1/chat/completions":
+                    body = #"{"choices":[{"message":{"content":""}}]}"#
+                case "/v1/responses":
+                    Self.responsesRequests += 1
+                    if Self.responsesRequests == 1 {
+                        status = 400
+                        body = #"{"error":"reasoning unsupported"}"#
+                    } else {
+                        body = #"{"output":[{"type":"reasoning","summary":[]}]}"#
+                    }
+                case "/v1/messages":
+                    body = #"{"content":[{"type":"text","text":"ok"}]}"#
+                default:
+                    if path.contains(":generateContent") {
+                        body = #"{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}"#
+                    } else {
+                        status = 404
+                    }
+                }
+                let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(body.utf8))
+                client?.urlProtocolDidFinishLoading(self)
+            }
+
+            override func stopLoading() {}
+        }
+
+        DetectorStub.responsesRequests = 0
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DetectorStub.self]
+        let detector = AIAgentProtocolDetector(session: URLSession(configuration: config))
+
+        let results = await detector.detectProtocols(baseURL: "https://relay.example", apiKey: "sk-test", probeModel: "gpt-5")
+        #expect(results.count == 4)
+        #expect(results.allSatisfy { $0.supported })
+        #expect(DetectorStub.responsesRequests == 2)
+
+        let insecure = await detector.detectProtocols(baseURL: "http://relay.example", apiKey: "sk-test", probeModel: "gpt-5")
+        #expect(insecure.allSatisfy { !$0.supported })
+
+        let perModel = await detector.testModels(baseURL: "https://relay.example/v1", protocolKind: .openAICompatible, apiKey: "sk-test", models: ["m1", "m2"])
+        #expect(perModel.map(\.model) == ["m1", "m2"])
+        #expect(perModel.allSatisfy { $0.succeeded })
+    }
+
+    @Test
+    func iconServiceEnforcesHTTPSAndResizesImagesWithinBounds() async throws {
+        await #expect(throws: AIAgentIconService.IconError.invalidURL) {
+            try await AIAgentIconService.fetchFavicon(for: "http://api.example/v1")
+        }
+        #expect(throws: AIAgentIconService.IconError.invalidImage) {
+            try AIAgentIconService.normalizeImageData(Data("not an image".utf8))
+        }
+
+        let onePixelPNG = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+        let normalized = try AIAgentIconService.normalizeImageData(onePixelPNG)
+        #expect(!normalized.isEmpty && normalized.count <= AgentChannelIcon.maximumImageBytes)
+
+        final class IconStub: URLProtocol, @unchecked Sendable {
+            nonisolated(unsafe) static var imageData = Data()
+            override class func canInit(with request: URLRequest) -> Bool { true }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+            override func startLoading() {
+                let status = request.url?.path == "/apple-touch-icon.png" ? 404 : 200
+                let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "image/png"])!
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                if status == 200 { client?.urlProtocol(self, didLoad: Self.imageData) }
+                client?.urlProtocolDidFinishLoading(self)
+            }
+            override func stopLoading() {}
+        }
+        IconStub.imageData = onePixelPNG
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [IconStub.self]
+        let fetched = try await AIAgentIconService.fetchFavicon(for: "https://provider.example/v1", session: URLSession(configuration: config))
+        #expect(!fetched.isEmpty && fetched.count <= AgentChannelIcon.maximumImageBytes)
+    }
+}
+
 private final class AIAgentURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responseData = Data()
     nonisolated(unsafe) static var statusCode = 200

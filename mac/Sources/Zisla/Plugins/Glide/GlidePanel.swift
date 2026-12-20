@@ -277,6 +277,16 @@ struct GlideIslandView: View {
 
 @MainActor
 final class GlideMarker: NSPanel {
+    struct CursorLayout: Equatable {
+        let frame: CGRect
+        let tipInView: CGPoint
+        let badgeOnLeft: Bool
+        let badgeAbove: Bool
+    }
+
+    private var lastPoint: CGPoint?
+    private var lastDisplayID: CGDirectDisplayID?
+
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
@@ -288,30 +298,235 @@ final class GlideMarker: NSPanel {
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
     }
 
-    func show(_ action: GlideStep.Action?, on screen: NSScreen?) {
-        guard let screen, let action, let point = action.start else { orderOut(nil); return }
+    static func cursorLayout(tip: CGPoint, screenFrame: CGRect, badgeSize: CGSize) -> CursorLayout {
+        let ringHalf: CGFloat = 14
+        let badgeOffsetX: CGFloat = 14
+        let badgeOffsetY: CGFloat = 16
+        let padding: CGFloat = 4
+        let badgeWidth = min(220, max(56, badgeSize.width))
+        let badgeHeight = max(24, badgeSize.height)
+
+        let badgeOnLeft = (tip.x + badgeOffsetX + badgeWidth + padding) > screenFrame.maxX
+        let badgeAbove = (tip.y - badgeOffsetY - badgeHeight - padding) < screenFrame.minY
+
+        let badgeRect = CGRect(
+            x: badgeOnLeft ? (tip.x - badgeOffsetX - badgeWidth) : (tip.x + badgeOffsetX),
+            y: badgeAbove ? (tip.y + badgeOffsetY) : (tip.y - badgeOffsetY - badgeHeight),
+            width: badgeWidth,
+            height: badgeHeight
+        )
+        let ringRect = CGRect(
+            x: tip.x - ringHalf,
+            y: tip.y - ringHalf,
+            width: ringHalf * 2,
+            height: ringHalf * 2
+        )
+        var frame = ringRect.union(badgeRect).insetBy(dx: -padding, dy: -padding)
+        let maxX = max(screenFrame.minX, screenFrame.maxX - frame.width)
+        let maxY = max(screenFrame.minY, screenFrame.maxY - frame.height)
+        frame.origin.x = min(max(frame.origin.x, screenFrame.minX), maxX)
+        frame.origin.y = min(max(frame.origin.y, screenFrame.minY), maxY)
+
+        let tipInView = CGPoint(x: tip.x - frame.minX, y: tip.y - frame.minY)
+        return CursorLayout(frame: frame, tipInView: tipInView, badgeOnLeft: badgeOnLeft, badgeAbove: badgeAbove)
+    }
+
+    func reset() {
+        lastPoint = nil
+        lastDisplayID = nil
+        orderOut(nil)
+    }
+
+    func show(_ action: GlideStep.Action?, message: String = "", showCursor: Bool = true, on screen: NSScreen?) {
+        guard let screen, let action, action != .done else {
+            orderOut(nil)
+            return
+        }
         func position(_ p: CGPoint) -> CGPoint {
             let relative = GlideStep.location(p, in: CGRect(origin: .zero, size: screen.frame.size))
             return CGPoint(x: screen.frame.minX + relative.x, y: screen.frame.maxY - relative.y)
         }
-        let p = position(point)
-        let rect: CGRect
-        let radius: CGFloat
-        switch action {
-        case .draw(_, let end), .drag(_, let end):
-            let q = position(end)
-            rect = CGRect(x: p.x, y: p.y, width: q.x - p.x, height: q.y - p.y).standardized.insetBy(dx: -5, dy: -5)
-            radius = 6
-        default:
-            rect = CGRect(x: p.x - 15, y: p.y - 15, width: 30, height: 30)
-            radius = 15
+
+        if !showCursor {
+            guard let point = action.start else {
+                orderOut(nil)
+                return
+            }
+            let p = position(point)
+            let rect: CGRect
+            let radius: CGFloat
+            switch action {
+            case .draw(_, let end), .drag(_, let end):
+                let q = position(end)
+                rect = CGRect(x: p.x, y: p.y, width: q.x - p.x, height: q.y - p.y).standardized.insetBy(dx: -5, dy: -5)
+                radius = 6
+            default:
+                rect = CGRect(x: p.x - 15, y: p.y - 15, width: 30, height: 30)
+                radius = 15
+            }
+            let shape = RoundedRectangle(cornerRadius: radius)
+            contentView = NSHostingView(rootView: shape.fill(.white.opacity(0.10))
+                .overlay(shape.strokeBorder(.black.opacity(0.75), lineWidth: 5))
+                .overlay(shape.inset(by: 1).strokeBorder(.white.opacity(0.95), lineWidth: 2.5)))
+            setFrame(rect, display: true)
+            orderFrontRegardless()
+            return
         }
-        let shape = RoundedRectangle(cornerRadius: radius)
-        contentView = NSHostingView(rootView: shape.fill(.white.opacity(0.10))
-            .overlay(shape.strokeBorder(.black.opacity(0.75), lineWidth: 5))
-            .overlay(shape.inset(by: 1).strokeBorder(.white.opacity(0.95), lineWidth: 2.5)))
-        setFrame(rect, display: true)
+
+        let displayID = ScreenshotCaptureService.displayID(for: screen)
+        let showsRing: Bool
+        let tip: CGPoint
+        switch action {
+        case .click(let p, _), .scroll(let p, _), .point(let p):
+            tip = position(p)
+            showsRing = true
+        case .drag(_, let end), .draw(_, let end):
+            tip = position(end)
+            showsRing = true
+        case .press, .fill:
+            showsRing = true
+            tip = lastDisplayID == displayID ? (lastPoint ?? fallbackPoint(on: screen)) : fallbackPoint(on: screen)
+        case .type, .key, .wait, .local, .done:
+            showsRing = false
+            tip = lastDisplayID == displayID ? (lastPoint ?? fallbackPoint(on: screen)) : fallbackPoint(on: screen)
+        }
+
+        let labelText = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let displayLabel = labelText.isEmpty ? GlidePlugin.name : labelText
+        let font = NSFont.systemFont(ofSize: 11.5, weight: .medium)
+        let measuredWidth = ceil((displayLabel as NSString).size(withAttributes: [.font: font]).width)
+        let badgeSize = CGSize(width: min(220, max(56, measuredWidth + 34)), height: 26)
+        let layout = Self.cursorLayout(tip: tip, screenFrame: screen.frame, badgeSize: badgeSize)
+        let symbol = Self.symbol(for: action)
+
+        contentView = NSHostingView(
+            rootView: GlideCursorOverlayView(
+                layout: layout,
+                badgeSize: badgeSize,
+                symbol: symbol,
+                label: displayLabel,
+                showsRing: showsRing
+            )
+        )
+
+        let canAnimate = isVisible && lastDisplayID == displayID && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if canAnimate {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.14
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                animator().setFrame(layout.frame, display: true)
+            }
+        } else {
+            setFrame(layout.frame, display: true)
+        }
+        lastPoint = tip
+        lastDisplayID = displayID
         orderFrontRegardless()
+    }
+
+    private func fallbackPoint(on screen: NSScreen) -> CGPoint {
+        let mouse = NSEvent.mouseLocation
+        let safe = screen.visibleFrame.insetBy(dx: 24, dy: 24)
+        if safe.width > 0, safe.height > 0, screen.frame.contains(mouse) {
+            return CGPoint(
+                x: min(max(mouse.x, safe.minX), safe.maxX),
+                y: min(max(mouse.y, safe.minY), safe.maxY)
+            )
+        }
+        return CGPoint(x: screen.frame.midX, y: screen.frame.midY)
+    }
+
+    private static func symbol(for action: GlideStep.Action) -> String {
+        switch action {
+        case .click, .point, .press: "cursorarrow.click"
+        case .drag, .draw: "cursorarrow.motionlines"
+        case .scroll: "arrow.up.and.down"
+        case .type, .fill, .key: "keyboard"
+        case .wait: "hourglass"
+        case .local(.search): "magnifyingglass"
+        case .local(.favorite), .local(.pause), .local(.minimize): "music.note"
+        case .done: "checkmark"
+        }
+    }
+}
+
+private struct GlideCursorOverlayView: View {
+    let layout: GlideMarker.CursorLayout
+    let badgeSize: CGSize
+    let symbol: String
+    let label: String
+    let showsRing: Bool
+
+    var body: some View {
+        let tipX = layout.tipInView.x
+        let tipY = layout.frame.height - layout.tipInView.y
+        let badgeCenterX = layout.badgeOnLeft
+            ? (tipX - 14 - badgeSize.width / 2)
+            : (tipX + 14 + badgeSize.width / 2)
+        let badgeCenterY = layout.badgeAbove
+            ? (tipY - 16 - badgeSize.height / 2)
+            : (tipY + 16 + badgeSize.height / 2)
+
+        ZStack {
+            if showsRing {
+                Circle()
+                    .strokeBorder(Color(red: 0.23, green: 0.51, blue: 0.96).opacity(0.85), lineWidth: 2)
+                    .background(Circle().fill(Color(red: 0.23, green: 0.51, blue: 0.96).opacity(0.16)))
+                    .frame(width: 24, height: 24)
+                    .position(x: tipX, y: tipY)
+            }
+
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.56, green: 0.78, blue: 1.0))
+                Text(verbatim: label)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .padding(.horizontal, 9)
+            .frame(width: badgeSize.width, height: badgeSize.height, alignment: .leading)
+            .background(Color.black.opacity(0.82), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+            .shadow(color: .black.opacity(0.32), radius: 5, x: 0, y: 2)
+            .position(x: badgeCenterX, y: badgeCenterY)
+
+            GlidePointerShape()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.15, green: 0.39, blue: 0.92),
+                            Color(red: 0.23, green: 0.51, blue: 0.96),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(GlidePointerShape().stroke(.white, lineWidth: 1.8))
+                .frame(width: 18, height: 22)
+                .shadow(color: .black.opacity(0.35), radius: 3, x: 0, y: 1.5)
+                .position(x: tipX + 9, y: tipY + 11)
+        }
+        .frame(width: layout.frame.width, height: layout.frame.height)
+    }
+}
+
+private struct GlidePointerShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.92, y: rect.minY + h * 0.56))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.52, y: rect.minY + h * 0.62))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.72, y: rect.minY + h * 0.96))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.54, y: rect.minY + h))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.34, y: rect.minY + h * 0.67))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.04, y: rect.minY + h * 0.84))
+        path.closeSubpath()
+        return path
     }
 }
 

@@ -99,6 +99,32 @@ struct AssistantGatewayTests {
             #expect(decoded.officialCLI == cli)
         }
     }
+
+    @Test @MainActor
+    func multiModelGatewayAddMergesContextWindowsAndIgnoresLegacyCLIChannels() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let secrets = GatewaySecrets()
+        let store = AIAgentStore(storageURL: root.appendingPathComponent("test.json"), secretStore: secrets)
+        store.upsertChannel(AgentChannel(
+            name: "Legacy CLI",
+            protocolKind: .openAICompatible,
+            defaultModel: "legacy",
+            endpointGroups: [AgentEndpointGroup(name: "g", baseURLs: ["http://127.0.0.1:3425/v1"], accountIDs: [])],
+            officialCLI: .claude
+        ))
+        try AssistantGateway.magpie.add(model: "org/chat", port: 3425, contextWindow: 131_072, to: store)
+        try AssistantGateway.magpie.add(model: "org/agent", port: 3425, contextWindow: 200_000, to: store)
+        let httpChannels = store.state.channels.filter { $0.officialCLI == nil }
+        try #require(httpChannels.count == 1)
+        #expect(httpChannels[0].effectiveModels == ["org/chat", "org/agent"])
+        #expect(httpChannels[0].modelContextWindows == ["org/chat": 131_072, "org/agent": 200_000])
+
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [GatewayStub.self]
+        let discovered = try await AssistantGateway.magpie.modelsWithContext(port: 3425, configuration: config)
+        #expect(discovered.map(\.name) == ["org/agent", "org/chat"])
+    }
 }
 
 private final class GatewaySecrets: AIAgentSecretStoring, @unchecked Sendable {

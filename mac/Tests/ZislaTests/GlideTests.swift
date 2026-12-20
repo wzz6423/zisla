@@ -938,7 +938,7 @@ struct GlideChoiceTests {
         let state = AIAgentState(accounts: [account], channels: [channel], localModels: [local])
         #expect(GlidePlugin.Choice.available(in: state).count == 2)
         #expect(GlidePlugin.Choice.available(in: state, source: .local).map(\.id) == [.local(localID)])
-        #expect(GlidePlugin.Choice.available(in: state, source: .channel).map(\.id) == [.channel(channelID)])
+        #expect(GlidePlugin.Choice.available(in: state, source: .channel).map(\.id) == [.channel(channelID, modelName: "vision-remote")])
     }
 }
 
@@ -1518,6 +1518,303 @@ struct GlideRuntimeTests {
         #expect(streamed == #"["done","stream",false]"#)
         #expect(completed == #"["done","complete",false]"#)
         #expect(store.state.localModels.first?.thinkingEnabled == true)
+    }
+
+    @Test
+    func choiceExpandsMultiModelChannelsExcludesLegacyCLIAndKeepsLegacySelection() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = AIAgentStore(storageURL: dir.appendingPathComponent("ai.json"), secretStore: GlideEmptySecretStore())
+        let account = AgentAccount(name: "Key", provider: "relay", credentialKind: .apiKey)
+        try store.upsertAccount(account, secret: "sk-test")
+        let channelID = UUID()
+        store.upsertChannel(AgentChannel(
+            id: channelID,
+            name: "Relay",
+            protocolKind: .openAIResponses,
+            models: ["gpt-5", "gpt-5-mini"],
+            endpointGroups: [AgentEndpointGroup(name: "g", baseURLs: ["https://relay.example/v1"], accountIDs: [account.id])]
+        ))
+        store.upsertChannel(AgentChannel(name: "LegacyCLI", officialCLI: .claude))
+
+        let choices = GlidePlugin.Choice.available(in: store.state)
+        #expect(choices.map(\.id) == [
+            .channel(channelID, modelName: "gpt-5"),
+            .channel(channelID, modelName: "gpt-5-mini"),
+        ])
+        #expect(choices.map(\.title) == ["gpt-5 · relay.example", "gpt-5-mini · relay.example"])
+
+        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults)
+        plugin.options.model = .channel(channelID)
+        #expect(plugin.selected?.model == "gpt-5")
+    }
+
+    @Test
+    func commonOperationsMatrixParsesMediaSearchAndGUISteps() throws {
+        #expect(GlideLocalAction.parse("暂停播放", defaultEngine: .baidu) == [.pause])
+        #expect(GlideLocalAction.parse("把当前播放的歌曲加入我喜欢", defaultEngine: .baidu) == [.favorite])
+        #expect(GlideLocalAction.parse("收藏这首音乐", defaultEngine: .baidu) == [.favorite])
+        #expect(GlideLocalAction.parse("最小化播放器", defaultEngine: .baidu) == [.minimize])
+        #expect(GlideLocalAction.parse("打开百度搜索 Swift 6", defaultEngine: .google) == [.search(.baidu, "Swift 6")])
+        #expect(GlideLaunchCommand.parse("打开备忘录") != nil)
+        #expect(GlideLaunchCommand.parse("open Safari") != nil)
+
+        let steps: [(String, GlideStep.Action)] = [
+            (#"["click","Open",false,120,240]"#, .click(CGPoint(x: 120, y: 240), count: 1)),
+            (#"["doubleClick","Launch",false,300,400]"#, .click(CGPoint(x: 300, y: 400), count: 2)),
+            (#"["drag","Move",false,10,20,300,400]"#, .drag(CGPoint(x: 10, y: 20), CGPoint(x: 300, y: 400))),
+            (#"["scroll","Down",false,500,500,-4]"#, .scroll(CGPoint(x: 500, y: 500), -4)),
+            (#"["type","Search",false,"hello"]"#, .type("hello")),
+            (#"["key","Enter",false,"return"]"#, .key(.enter)),
+            (#"["press","Play",false,7]"#, .press(7)),
+            (#"["fill","Box",false,9,"query"]"#, .fill(9, "query")),
+            (#"["wait","Loading",false]"#, .wait),
+            (#"["done","Finished",false]"#, .done),
+        ]
+        for (raw, expected) in steps {
+            #expect(try GlideStep.parse(raw).action == expected, "\(raw)")
+        }
+    }
+
+    @Test
+    func runFromAssistantRespectsAutoApproveAndHardSecureInputBoundary() async throws {
+        var actions: [GlideLocalAction] = []
+        let session = GlideSession(
+            runtime: {
+                Issue.record("Local action should not start the vision loop")
+                throw GlideError.model
+            },
+            prepareLocal: { _ in { actions.append($0) } },
+            highlight: { _ in }
+        )
+
+        // autoApproveSteps: false pauses at search confirmation.
+        session.submit("打开百度搜索测试", autoApproveSteps: false)
+        for _ in 0..<100 {
+            if case .review = session.phase { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        guard case .review = session.phase else {
+            Issue.record("Expected review phase when autoApproveSteps is false")
+            return
+        }
+        session.resume()
+        await session.task?.value
+        #expect(session.lastRunSucceeded)
+        #expect(actions == [.search(.baidu, "测试")])
+
+        // autoApproveSteps: true skips search confirmation.
+        actions.removeAll()
+        session.submit("打开百度搜索自动", autoApproveSteps: true)
+        await session.task?.value
+        #expect(session.lastRunSucceeded)
+        #expect(actions == [.search(.baidu, "自动")])
+
+        // Secure Input still stops even if autoApproveSteps is true.
+        session.submit("打开百度搜索安全", autoApproveSteps: false)
+        for _ in 0..<100 {
+            if case .review = session.phase { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        session.stopForSecureInput()
+        #expect(session.phase == .idle)
+        #expect(session.message == GlideError.secure.message)
+        #expect(!session.lastRunSucceeded)
+    }
+
+    @Test
+    func runFromAssistantReturnsUnavailableWhenDisabledOrUnconfigured() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AIAgentStore(storageURL: dir.appendingPathComponent("ai.json"), secretStore: GlideEmptySecretStore())
+        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults)
+
+        let disabled = await plugin.runFromAssistant("打开备忘录", autoApproveSteps: false)
+        #expect(!disabled.succeeded)
+        #expect(!disabled.summary.isEmpty)
+
+        plugin.options.enabled = true
+        let noModel = await plugin.runFromAssistant("打开备忘录", autoApproveSteps: true)
+        #expect(!noModel.succeeded)
+        #expect(!noModel.summary.isEmpty)
+    }
+
+    @Test
+    func glideOptionsDefaultCursorAndSkillsForLegacyDataAndRoundTrip() throws {
+        let legacyJSON = #"{"enabled":true,"speed":"fast","instructions":"Be terse"}"#
+        let legacy = try JSONDecoder().decode(GlideOptions.self, from: Data(legacyJSON.utf8))
+        #expect(legacy.enabled)
+        #expect(legacy.speed == .fast)
+        #expect(legacy.showCursor)
+        #expect(legacy.skills.isEmpty)
+
+        var configured = GlideOptions()
+        configured.showCursor = false
+        configured.skills = [GlideSkill(name: "QQ Music", appMatchers: ["QQMusic"], instructions: "Press Space to toggle playback.")]
+        let decoded = try JSONDecoder().decode(GlideOptions.self, from: JSONEncoder().encode(configured))
+        #expect(!decoded.showCursor)
+        #expect(decoded.skills == configured.skills)
+    }
+
+    @Test
+    func cursorLayoutAlignsTipExactlyAndFlipsBadgesAtAllCornersAndNegativeDisplay() {
+        let displays = [
+            CGRect(x: 0, y: 0, width: 1440, height: 900),
+            CGRect(x: -1920, y: -200, width: 1920, height: 1080),
+        ]
+        let badge = CGSize(width: 140, height: 26)
+        for screen in displays {
+            let corners = [
+                CGPoint(x: screen.midX, y: screen.midY),
+                CGPoint(x: screen.minX + 4, y: screen.maxY - 4),
+                CGPoint(x: screen.maxX - 4, y: screen.maxY - 4),
+                CGPoint(x: screen.minX + 4, y: screen.minY + 4),
+                CGPoint(x: screen.maxX - 4, y: screen.minY + 4),
+            ]
+            for tip in corners {
+                let layout = GlideMarker.cursorLayout(tip: tip, screenFrame: screen, badgeSize: badge)
+                #expect(abs((layout.frame.minX + layout.tipInView.x) - tip.x) < 0.001)
+                #expect(abs((layout.frame.minY + layout.tipInView.y) - tip.y) < 0.001)
+                #expect(layout.frame.minX >= screen.minX - 0.001)
+                #expect(layout.frame.maxX <= screen.maxX + 0.001)
+                #expect(layout.frame.minY >= screen.minY - 0.001)
+                #expect(layout.frame.maxY <= screen.maxY + 0.001)
+            }
+            let topRight = GlideMarker.cursorLayout(tip: CGPoint(x: screen.maxX - 10, y: screen.maxY - 10), screenFrame: screen, badgeSize: badge)
+            #expect(topRight.badgeOnLeft)
+            #expect(!topRight.badgeAbove)
+            let bottomLeft = GlideMarker.cursorLayout(tip: CGPoint(x: screen.minX + 10, y: screen.minY + 10), screenFrame: screen, badgeSize: badge)
+            #expect(!bottomLeft.badgeOnLeft)
+            #expect(bottomLeft.badgeAbove)
+        }
+    }
+
+    @Test
+    func glideSkillMatchingBudgetSafetyAndMarkdownImportWork() throws {
+        #expect(GlideSkill.parseAppMatchers("QQ Music, com.tencent.QQMusicMac；QQ Music\nSafari") == [
+            "QQ Music", "com.tencent.QQMusicMac", "Safari",
+        ])
+
+        let general = GlideSkill(name: "General", appMatchers: [], instructions: "Prefer AX press.")
+        let instructionMatch = GlideSkill(name: "Safari Tips", appMatchers: ["Safari"], instructions: "Use cmd+l for address bar.")
+        let frontMatch = GlideSkill(name: "QQ Music", appMatchers: ["com.tencent.QQMusicMac"], instructions: "Heart button toggles favorite.")
+        let disabled = GlideSkill(name: "Disabled", appMatchers: ["QQ Music"], instructions: "Ignored.", isEnabled: false)
+        let unrelated = GlideSkill(name: "Xcode", appMatchers: ["Xcode"], instructions: "Not matched.")
+
+        #expect(frontMatch.matchPriority(frontAppName: "QQ音乐", frontBundleID: "com.tencent.QQMusicMac", instruction: "play") == 3)
+        #expect(instructionMatch.matchPriority(frontAppName: "Finder", frontBundleID: "com.apple.finder", instruction: "Open Safari") == 2)
+        #expect(general.matchPriority(frontAppName: "Finder", frontBundleID: "com.apple.finder", instruction: "hi") == 1)
+        #expect(disabled.matchPriority(frontAppName: "QQ Music", frontBundleID: "", instruction: "QQ Music") == nil)
+        #expect(unrelated.matchPriority(frontAppName: "Finder", frontBundleID: "com.apple.finder", instruction: "hi") == nil)
+
+        let section = GlideSkill.promptSection(
+            for: [general, instructionMatch, frontMatch, disabled, unrelated],
+            frontAppName: "QQ音乐",
+            frontBundleID: "com.tencent.QQMusicMac",
+            instruction: "Open Safari then play"
+        )
+        #expect(section.contains("never override safety, privacy, or review rules"))
+        let frontRange = try #require(section.range(of: "### QQ Music"))
+        let safariRange = try #require(section.range(of: "### Safari Tips"))
+        let generalRange = try #require(section.range(of: "### General"))
+        #expect(frontRange.lowerBound < safariRange.lowerBound)
+        #expect(safariRange.lowerBound < generalRange.lowerBound)
+        #expect(!section.contains("Disabled") && !section.contains("Xcode"))
+
+        let largeSkills = (0..<5).map { GlideSkill(name: "Big\($0)", instructions: String(repeating: "x", count: 1_500)) }
+        let capped = GlideSkill.promptSection(for: largeSkills, frontAppName: "", frontBundleID: "", instruction: "")
+        #expect(capped.count <= GlideSkill.maxPromptLength)
+
+        let frontmatterMD = """
+        ---
+        name: "Finder Tips"
+        apps:
+          - Finder
+          - com.apple.finder
+        ---
+        Use Cmd+Shift+G to go to a folder.
+        """
+        let imported = try GlideSkill.parseMarkdown(Data(frontmatterMD.utf8), fallbackName: "fallback")
+        #expect(imported.name == "Finder Tips")
+        #expect(imported.appMatchers == ["Finder", "com.apple.finder"])
+        #expect(imported.instructions == "Use Cmd+Shift+G to go to a folder.")
+
+        let headingMD = "# Notes Workflow\nUse Cmd+N for a new note."
+        let headingSkill = try GlideSkill.parseMarkdown(Data(headingMD.utf8), fallbackName: "notes")
+        #expect(headingSkill.name == "Notes Workflow")
+        #expect(headingSkill.appMatchers.isEmpty)
+
+        #expect(throws: GlideSkill.ImportError.empty) {
+            try GlideSkill.parseMarkdown(Data("   ".utf8), fallbackName: "empty")
+        }
+        #expect(throws: GlideSkill.ImportError.tooLarge) {
+            try GlideSkill.parseMarkdown(Data(repeating: 65, count: GlideSkill.maxImportFileBytes + 1), fallbackName: "big")
+        }
+        #expect(throws: GlideSkill.ImportError.invalidFormat) {
+            try GlideSkill.parseMarkdown(Data([65, 0, 66]), fallbackName: "bin")
+        }
+    }
+
+    @Test
+    func liveRuntimeInjectsMatchingSkillIntoOutgoingSystemPrompt() async throws {
+        final class PromptCaptureStub: URLProtocol, @unchecked Sendable {
+            nonisolated(unsafe) static var capturedSystemPrompt = ""
+            override class func canInit(with request: URLRequest) -> Bool { true }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+            override func startLoading() {
+                let stream = request.httpBodyStream ?? request.httpBody.map(InputStream.init(data:))
+                if let stream {
+                    stream.open()
+                    defer { stream.close() }
+                    if let json = try? JSONSerialization.jsonObject(with: stream) as? [String: Any],
+                       let messages = json["messages"] as? [[String: Any]],
+                       let sys = messages.first(where: { $0["role"] as? String == "system" })?["content"] as? String {
+                        Self.capturedSystemPrompt = sys
+                    }
+                }
+                let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(#"{"choices":[{"message":{"content":"[\"done\",\"ok\",false]"}}]}"#.utf8))
+                client?.urlProtocolDidFinishLoading(self)
+            }
+            override func stopLoading() {}
+        }
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = AIAgentStore(storageURL: directory.appendingPathComponent("models.json"), secretStore: GlideEmptySecretStore())
+        store.upsertLocalModel(AIAgentLocalModel(
+            name: "LM Studio",
+            endpoint: AIEndpoint(name: "LM Studio", baseURL: "http://127.0.0.1:1234", isEnabled: true),
+            modelName: "qwen/qwen3.5-9b"
+        ))
+        let choice = try #require(GlidePlugin.Choice.available(in: store.state).first)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [PromptCaptureStub.self]
+        let skill = GlideSkill(name: "Safari Tips", appMatchers: ["Safari"], instructions: "Press Cmd+L to focus URL bar.")
+        let runtime = try GlideRuntime.live(
+            screen: GlideScreen(display: CGMainDisplayID()),
+            accessibility: GlideAccessibility(),
+            choice: choice,
+            store: store,
+            instructions: "Speak briefly.",
+            skills: [skill],
+            sessionConfiguration: config
+        )
+        defer { runtime.finish() }
+
+        PromptCaptureStub.capturedSystemPrompt = ""
+        _ = try await runtime.plan([AIOutboundMessage(role: .user, content: "Open Safari and search")])
+        #expect(PromptCaptureStub.capturedSystemPrompt.contains("Speak briefly."))
+        #expect(PromptCaptureStub.capturedSystemPrompt.contains("Safari Tips"))
+        #expect(PromptCaptureStub.capturedSystemPrompt.contains("Press Cmd+L to focus URL bar."))
     }
 }
 

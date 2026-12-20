@@ -202,4 +202,76 @@ struct OrbitTests {
         #expect(sent == ["summary", "once"] && chat.bot?.routine == nil)
         orbit.stopAll()
     }
+
+    @Test
+    func foldersArchivePersistenceAndGliderHandoffWorkAcrossAllPermissionModes() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-full-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let storage = dir.appendingPathComponent("sessions.json")
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: storage, isOrbit: true)
+        orbit.options.enabled = true
+
+        let chat = orbit.selected
+        let folder = dir.appendingPathComponent("workspace", isDirectory: true)
+        chat.model = AgentChatModel(
+            reference: .local(UUID()),
+            name: "qwen",
+            endpoint: "http://127.0.0.1:1234/v1",
+            accountID: nil,
+            protocolKind: .openAICompatible,
+            contextWindow: 16_384
+        )
+        orbit.configure(chat, name: "Pilot", bot: OrbitBot(avatar: .drop, instructions: "be concise"))
+        orbit.move(chat, to: folder)
+        #expect(orbit.projects == [folder.standardizedFileURL])
+        chat.effort = .medium
+        chat.contextLimit = 8_192
+        chat.permissionMode = .fullAccess
+        orbit.flushPendingChanges()
+
+        let reloaded = AgentChatPlugin(defaults: defaults, storageURL: storage, isOrbit: true)
+        let restored = try #require(reloaded.recipient(for: "@Pilot go"))
+        #expect(restored.project == folder.standardizedFileURL)
+        #expect(restored.effort == .medium)
+        #expect(restored.contextLimit == 8_192)
+        #expect(restored.permissionMode == .fullAccess)
+        #expect(restored.effectiveContextLimit == 8_192)
+
+        var receivedAutoApprove: Bool?
+        restored.draft = "open QQ Music"
+        restored.send(
+            locale: AppLanguage.english.locale,
+            allowsMacControl: true,
+            complete: { _, instructions, _, tools in
+                #expect(instructions.contains("operate_mac"))
+                #expect(tools?.allowsMacControl == true)
+                if tools?.rounds.isEmpty == true {
+                    let call = try AIChatTools.Call(id: "g1", name: AIChatTools.Name.operateMac.rawValue, arguments: ["input": "open QQ Music"])
+                    return AIChatResponse(content: "", toolCalls: [call])
+                }
+                return AIChatResponse(content: "Done")
+            },
+            createNote: { _ in false },
+            operateMac: { _, auto in
+                receivedAutoApprove = auto
+                return (true, "Opened QQ Music")
+            }
+        )
+        await restored.run?.value
+        #expect(receivedAutoApprove == true)
+        #expect(restored.turns.last?.answer == "Done")
+        #expect(restored.turns.last?.results.first?.name == .operateMac)
+
+        reloaded.removeProject(folder.standardizedFileURL)
+        #expect(reloaded.projects.isEmpty && restored.project == nil)
+        reloaded.archive(restored)
+        #expect(reloaded.archived.count == 1)
+        reloaded.unarchive(restored)
+        #expect(reloaded.archived.isEmpty && reloaded.selected === restored)
+        reloaded.remove(restored)
+        #expect(reloaded.sessions.count == 1 && reloaded.selected !== restored)
+    }
 }

@@ -10,7 +10,7 @@ struct AIChatClientTests {
     @Test(arguments: AgentChannelProtocol.allCases)
     func sendsOnlyTheCurrentScreenWithTheUserTurn(kind: AgentChannelProtocol) async throws {
         StubURLProtocol.reset()
-        StubURLProtocol.nextResponseBody = #"{"choices":[{"message":{"content":"ok"}}],"content":[{"text":"ok"}],"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}"#
+        StubURLProtocol.nextResponseBody = #"{"choices":[{"message":{"content":"ok"}}],"content":[{"text":"ok"}],"candidates":[{"content":{"parts":[{"text":"ok"}]}}],"output":[{"type":"message","content":[{"type":"output_text","text":"ok"}]}]}"#
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         let session = URLSession(configuration: configuration)
@@ -26,7 +26,12 @@ struct AIChatClientTests {
         let request = try #require(StubURLProtocol.lastRequest)
         let data = try #require(requestBody(request))
         let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let turns = try #require(body[kind == .geminiGenerateContent ? "contents" : "messages"] as? [[String: Any]])
+        let turnsKey = switch kind {
+        case .geminiGenerateContent: "contents"
+        case .openAIResponses: "input"
+        case .openAICompatible, .anthropicMessages: "messages"
+        }
+        let turns = try #require(body[turnsKey] as? [[String: Any]])
         try #require(turns.count == 2)
         #expect(!String(describing: turns[0]).contains("AQID"))
         #expect(turns[1]["role"] as? String == "user")
@@ -36,6 +41,12 @@ struct AIChatClientTests {
         switch kind {
         case .openAICompatible:
             #expect((parts[1]["image_url"] as? [String: String])?["url"] == "data:image/jpeg;base64,AQID")
+        case .openAIResponses:
+            #expect(parts[0]["type"] as? String == "input_text")
+            #expect(parts[1]["type"] as? String == "input_image")
+            #expect(parts[1]["image_url"] as? String == "data:image/jpeg;base64,AQID")
+            let assistantParts = try #require(turns[0]["content"] as? [[String: Any]])
+            #expect(assistantParts.first?["type"] as? String == "output_text")
         case .anthropicMessages:
             #expect(parts[1]["source"] as? [String: String] == ["type": "base64", "media_type": "image/jpeg", "data": "AQID"])
         case .geminiGenerateContent:
@@ -46,7 +57,7 @@ struct AIChatClientTests {
     @Test(arguments: AgentChannelProtocol.allCases)
     func preservesImageOnlyUserTurnsWithoutEmptyTextPart(kind: AgentChannelProtocol) async throws {
         StubURLProtocol.reset()
-        StubURLProtocol.nextResponseBody = #"{"choices":[{"message":{"content":"ok"}}],"content":[{"text":"ok"}],"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}"#
+        StubURLProtocol.nextResponseBody = #"{"choices":[{"message":{"content":"ok"}}],"content":[{"text":"ok"}],"candidates":[{"content":{"parts":[{"text":"ok"}]}}],"output":[{"type":"message","content":[{"type":"output_text","text":"ok"}]}]}"#
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         let session = URLSession(configuration: configuration)
@@ -62,7 +73,12 @@ struct AIChatClientTests {
         let request = try #require(StubURLProtocol.lastRequest)
         let data = try #require(requestBody(request))
         let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let turns = try #require(body[kind == .geminiGenerateContent ? "contents" : "messages"] as? [[String: Any]])
+        let turnsKey = switch kind {
+        case .geminiGenerateContent: "contents"
+        case .openAIResponses: "input"
+        case .openAICompatible, .anthropicMessages: "messages"
+        }
+        let turns = try #require(body[turnsKey] as? [[String: Any]])
         try #require(turns.count == 1)
         #expect(turns[0]["role"] as? String == "user")
         let parts = try #require(turns[0][kind == .geminiGenerateContent ? "parts" : "content"] as? [[String: Any]])
@@ -71,6 +87,9 @@ struct AIChatClientTests {
         switch kind {
         case .openAICompatible:
             #expect((parts[0]["image_url"] as? [String: String])?["url"] == "data:image/jpeg;base64,AQID")
+        case .openAIResponses:
+            #expect(parts[0]["type"] as? String == "input_image")
+            #expect(parts[0]["image_url"] as? String == "data:image/jpeg;base64,AQID")
         case .anthropicMessages:
             #expect(parts[0]["source"] as? [String: String] == ["type": "base64", "media_type": "image/jpeg", "data": "AQID"])
         case .geminiGenerateContent:
@@ -245,7 +264,7 @@ struct AIChatClientTests {
         #expect(body["messages"] == nil)
         let groups = try #require(body["tools"] as? [[String: Any]])
         let definitions = try #require(groups.first?["functionDeclarations"] as? [[String: Any]])
-        #expect(definitions.compactMap { $0["name"] as? String } == AIChatTools.Name.allCases.map(\.rawValue))
+        #expect(definitions.compactMap { $0["name"] as? String } == ["current_time", "search_settings", "update_tasks", "create_note"])
         #expect(definitions.allSatisfy { $0["parameters"] != nil })
         let turns = try #require(body["contents"] as? [[String: Any]])
         try #require(turns.compactMap { $0["role"] as? String } == ["user", "model", "user"])
@@ -259,6 +278,143 @@ struct AIChatClientTests {
         #expect(results[1]["functionResponse"]?["id"] == nil)
         #expect(results[1]["functionResponse"]?["name"] as? String == "search_settings")
         #expect(results[1]["functionResponse"]?["response"] as? [String: String] == ["output": "Font"])
+    }
+
+    @Test
+    func openAIResponsesSupportsCompleteStreamToolsEffortAndMacControlGating() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        let client = AIChatClient(session: session)
+        let endpoint = AIEndpoint(name: "Responses", baseURL: "https://responses.example/v1")
+
+        // Non-streaming with effort and maxOutputTokens.
+        StubURLProtocol.reset()
+        StubURLProtocol.nextResponseBody = #"{"output":[{"type":"message","content":[{"type":"output_text","text":"OK"}]}]}"#
+        let reply = try await client.complete(
+            endpoint: endpoint,
+            protocolKind: .openAIResponses,
+            model: "gpt-5",
+            systemPrompt: "Be brief",
+            messages: [.init(role: .user, content: "Say OK")],
+            apiKey: "sk-resp",
+            effort: .low,
+            maxOutputTokens: 32
+        )
+        #expect(reply.content == "OK")
+        let req = try #require(StubURLProtocol.lastRequest)
+        #expect(req.url?.absoluteString == "https://responses.example/v1/responses")
+        #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer sk-resp")
+        let reqData = try #require(requestBody(req))
+        let reqBody = try #require(try JSONSerialization.jsonObject(with: reqData) as? [String: Any])
+        #expect(reqBody["instructions"] as? String == "Be brief")
+        #expect(reqBody["max_output_tokens"] as? Int == 32)
+        #expect((reqBody["reasoning"] as? [String: String])?["effort"] == "low")
+
+        // Streaming delta.
+        final class ChunkBox: @unchecked Sendable {
+            private let lock = NSLock()
+            private var values: [String] = []
+            func append(_ value: String) { lock.withLock { values.append(value) } }
+            func snapshot() -> [String] { lock.withLock { values } }
+        }
+        StubURLProtocol.reset()
+        StubURLProtocol.nextContentType = "text/event-stream"
+        StubURLProtocol.nextResponseBody = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"He\"}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"llo\"}\n\n"
+        let chunks = ChunkBox()
+        let streamed = try await client.stream(
+            endpoint: endpoint,
+            protocolKind: .openAIResponses,
+            model: "gpt-5",
+            systemPrompt: "",
+            messages: [.init(role: .user, content: "Hi")],
+            apiKey: "sk-resp",
+            localInference: true,
+            localThinkingEnabled: false
+        ) { chunks.append($0) }
+        #expect(chunks.snapshot() == ["He", "llo"])
+        #expect(streamed.content == "Hello")
+        let streamData = try #require(StubURLProtocol.lastRequest.flatMap(requestBody))
+        let streamBody = try #require(try JSONSerialization.jsonObject(with: streamData) as? [String: Any])
+        #expect((streamBody["reasoning"] as? [String: String])?["effort"] == "none")
+
+        // Tool round trip with operate_mac enabled.
+        StubURLProtocol.reset()
+        StubURLProtocol.nextResponseBody = #"{"output":[{"type":"function_call","call_id":"fc_1","name":"operate_mac","arguments":"{\"input\":\"open music\"}"}]}"#
+        var tools = AIChatTools(allowsMacControl: true)
+        let toolReply = try await client.complete(
+            endpoint: endpoint,
+            protocolKind: .openAIResponses,
+            model: "gpt-5",
+            systemPrompt: "",
+            messages: [.init(role: .user, content: "Open music")],
+            apiKey: "sk-resp",
+            tools: tools
+        )
+        let toolReqData = try #require(StubURLProtocol.lastRequest.flatMap(requestBody))
+        let toolReqJSON = try #require(try JSONSerialization.jsonObject(with: toolReqData) as? [String: Any])
+        let defs = try #require(toolReqJSON["tools"] as? [[String: Any]])
+        #expect(defs.compactMap { $0["name"] as? String }.contains("operate_mac"))
+        let call = try #require(toolReply.toolCalls.first)
+        #expect(call.name == .operateMac && call.id == "fc_1" && call.input == "open music")
+
+        tools.rounds.append([(call, "Done")])
+        StubURLProtocol.nextResponseBody = #"{"output_text":"Opened"}"#
+        let done = try await client.complete(
+            endpoint: endpoint,
+            protocolKind: .openAIResponses,
+            model: "gpt-5",
+            systemPrompt: "",
+            messages: [.init(role: .user, content: "Open music")],
+            apiKey: "sk-resp",
+            tools: tools
+        )
+        #expect(done.content == "Opened")
+        let inputData = try #require(StubURLProtocol.lastRequest.flatMap(requestBody))
+        let inputJSON = try #require(try JSONSerialization.jsonObject(with: inputData) as? [String: Any])
+        let inputItems = try #require(inputJSON["input"] as? [[String: Any]])
+        #expect(inputItems.contains { $0["type"] as? String == "function_call" && $0["call_id"] as? String == "fc_1" })
+        #expect(inputItems.contains { $0["type"] as? String == "function_call_output" && $0["output"] as? String == "Done" })
+
+        // Unauthorized operate_mac must be rejected when allowsMacControl is false.
+        StubURLProtocol.reset()
+        StubURLProtocol.nextResponseBody = #"{"output":[{"type":"function_call","call_id":"fc_2","name":"operate_mac","arguments":"{\"input\":\"click\"}"}]}"#
+        await #expect(throws: AIChatClientError.invalidResponse) {
+            try await client.complete(
+                endpoint: endpoint,
+                protocolKind: .openAIResponses,
+                model: "gpt-5",
+                systemPrompt: "",
+                messages: [.init(role: .user, content: "Click")],
+                apiKey: "sk-resp",
+                tools: AIChatTools(allowsMacControl: false)
+            )
+        }
+    }
+
+    @Test
+    func geminiThinkingBudgetAppliesToReasoningModelsWhenEffortIsSet() async throws {
+        StubURLProtocol.reset()
+        StubURLProtocol.nextResponseBody = #"{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}"#
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        _ = try await AIChatClient(session: session).complete(
+            endpoint: AIEndpoint(name: "Gemini", baseURL: "https://gemini.example"),
+            protocolKind: .geminiGenerateContent,
+            model: "gemini-2.5-pro",
+            systemPrompt: "",
+            messages: [.init(role: .user, content: "Hi")],
+            apiKey: "key",
+            effort: .low
+        )
+        let data = try #require(StubURLProtocol.lastRequest.flatMap(requestBody))
+        let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let generation = try #require(body["generationConfig"] as? [String: Any])
+        let thinking = try #require(generation["thinkingConfig"] as? [String: Any])
+        #expect(thinking["thinkingBudget"] as? Int != nil)
     }
 
     @Test

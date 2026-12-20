@@ -34,6 +34,15 @@ private final class GlideFrames: NSObject, SCStreamOutput, SCStreamDelegate, @un
 struct GlideObservation: Sendable {
     let jpeg: Data
     let axContext: String
+    let appName: String
+    let bundleID: String
+
+    init(jpeg: Data, axContext: String, appName: String = "", bundleID: String = "") {
+        self.jpeg = jpeg
+        self.axContext = axContext
+        self.appName = appName
+        self.bundleID = bundleID
+    }
 }
 
 /// Dense 256x160 luma change gate informed by Freefall (MIT, walidboulanouar/freefall).
@@ -94,6 +103,8 @@ final class GlideScreen {
     private var gate = GlideFrameGate()
     private var focus: pid_t?
     private var focusedIdentity: CFHashCode?
+    private(set) var frontAppName = ""
+    private(set) var frontBundleID = ""
 
     init(display: CGDirectDisplayID) {
         self.display = display
@@ -137,6 +148,8 @@ final class GlideScreen {
         observation = nil
         focus = nil
         focusedIdentity = nil
+        frontAppName = ""
+        frontBundleID = ""
         gate.reset()
     }
 
@@ -181,15 +194,20 @@ final class GlideScreen {
         } else if let grid = GlideFrameGate.grid(of: frame) {
             _ = gate.hasChanged(grid)
         }
-        let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let frontApp = NSWorkspace.shared.frontmostApplication
+        let pid = frontApp?.processIdentifier
+        let appName = frontApp?.localizedName ?? ""
+        let bundleID = frontApp?.bundleIdentifier ?? ""
         let snapshot = try await accessibility?.captureFrontmost(in: bounds)
         try Task.checkCancellation()
         guard pid == NSWorkspace.shared.frontmostApplication?.processIdentifier else { throw GlideError.changed }
         focus = pid
+        frontAppName = appName
+        frontBundleID = bundleID
         focusedIdentity = GlideInput.focusedIdentity()
         observation = frame
         let data = try await Self.encode(frame, secureRects: snapshot?.secureRects ?? [], bounds: bounds)
-        return GlideObservation(jpeg: data, axContext: snapshot?.promptSummary ?? "")
+        return GlideObservation(jpeg: data, axContext: snapshot?.promptSummary ?? "", appName: appName, bundleID: bundleID)
     }
 
     nonisolated static func encode(_ frame: CGImage, secureRects: [CGRect], bounds: CGRect) async throws -> Data {
