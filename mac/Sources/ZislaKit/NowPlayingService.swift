@@ -676,6 +676,30 @@ public final class NowPlayingService: ObservableObject {
         )
     }
 
+    public func playQQMusicFavorites(in app: NSRunningApplication, eventTag: Int64) async throws -> Bool {
+        let isValidPlayer = MediaSourcePreference.qqMusic.matches(bundleIdentifier: app.bundleIdentifier)
+        let pid = app.processIdentifier
+        return try await runQQMusicDailyLoop(
+            isValidPlayer: isValidPlayer,
+            isTerminated: { app.isTerminated },
+            isReadyAndActive: { app.isFinishedLaunching && app.isActive },
+            playback: {
+                let track = self.snapshot.flatMap { $0.sourcePID == pid ? $0 : nil }
+                return (track?.isPlaying == true || AudioPlaybackMonitor.isPlayingAudio(pid: pid), track)
+            },
+            step: { state in
+                state = await withTaskGroup(of: MediaAppSpecialist.DailyMixState.self) { group in
+                    group.addTask { [state] in
+                        var updated = state
+                        MediaAppSpecialist.stepQQMusicFavorites(pid: pid, state: &updated, eventTag: eventTag)
+                        return updated
+                    }
+                    return await group.next() ?? state
+                }
+            }
+        )
+    }
+
     func runQQMusicDailyLoop(
         isValidPlayer: Bool,
         isTerminated: () -> Bool,
@@ -691,6 +715,7 @@ public final class NowPlayingService: ObservableObject {
         let deadline = now() + timeout
         var wasPlaying = false
         var previousTrack: ControlIdentity?
+        var previousElapsed: TimeInterval?
         while true {
             try Task.checkCancellation()
             guard !isTerminated() else { return false }
@@ -699,11 +724,16 @@ public final class NowPlayingService: ObservableObject {
             if state.playPressCount == 0 {
                 wasPlaying = current.playing
                 previousTrack = current.track.map(ControlIdentity.init)
+                previousElapsed = current.track?.elapsedTime
             } else if !current.playing {
                 wasPlaying = false
             } else if !wasPlaying {
                 return true
             } else if let previousTrack, let track = current.track, previousTrack != ControlIdentity(track) {
+                return true
+            } else if let previousElapsed, let elapsed = current.track?.elapsedTime,
+                      previousElapsed >= 3, elapsed < previousElapsed - 2 {
+                // Pressing play-all can restart the same track from the beginning.
                 return true
             }
             let time = now()

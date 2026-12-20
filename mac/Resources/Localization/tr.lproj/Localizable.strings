@@ -4210,7 +4210,7 @@
 "快速" = "Hızlı";
 "操作速度" = "Eylem hızı";
 "自定义指令" = "Özel talimatlar";
-"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Sesli girişi açıp kapatmak için ⌘D tuşuna basın. Glider’ı kapatıp görevi durdurmak için Esc tuşuna bir kez basın.";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Glider paneli odaktayken sesli girişi açıp kapatmak için ⌘D tuşuna basın. Glider’ı kapatıp görevi durdurmak için Esc tuşuna bir kez basın.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Çalma başlamadı. Oynatıcıda bir şarkı seçip yeniden deneyin.";
 "未能确认 QQ 音乐正在播放「每日30首」。" = "QQ Music’te “每日30首” listesinin çaldığı doğrulanamadı.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Konuşmak için kısayolu 1 saniye, yazmak veya konuşmak için 2 saniye basılı tutun.";

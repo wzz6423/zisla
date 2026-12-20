@@ -4210,7 +4210,7 @@
 "快速" = "Fast";
 "操作速度" = "Action speed";
 "自定义指令" = "Custom instructions";
-"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Press ⌘D to toggle voice. Press Esc once to close Glider and stop the task.";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Press ⌘D while the Glider panel is focused to toggle voice. Press Esc once to close Glider and stop the task.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Playback did not start. Select a song in the player and try again.";
 "未能确认 QQ 音乐正在播放「每日30首」。" = "Could not confirm playback of “每日30首” in QQ Music.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Hold the shortcut for 1 second to speak or 2 seconds to type or speak.";

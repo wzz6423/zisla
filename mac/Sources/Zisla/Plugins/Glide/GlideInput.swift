@@ -18,6 +18,10 @@ enum GlideInput {
         return unsafeDowncast(value, to: AXUIElement.self)
     }
 
+    static func focusedIdentity() -> CFHashCode? {
+        focusedElement().map { CFHash($0) }
+    }
+
     static func checkSecureInput() throws {
         guard !IsSecureEventInputEnabled() else { throw GlideError.secure }
         if let focus = focusedElement(), attribute(kAXSubroleAttribute, of: focus) as? String == kAXSecureTextFieldSubrole {
@@ -30,6 +34,13 @@ enum GlideInput {
          "com.apple.ScriptEditor2", "com.apple.Passwords"].contains(bundleIdentifier ?? "")
     }
 
+    static func intersectsDisplay(origin: CGPoint, size: CGSize?, bounds: CGRect) -> Bool {
+        guard let size, size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else {
+            return bounds.contains(origin)
+        }
+        return CGRect(origin: origin, size: size).intersects(bounds)
+    }
+
     static func target(_ action: GlideStep.Action, in bounds: CGRect) throws -> GlideTarget {
         let element: AXUIElement
         if let point = action.start {
@@ -38,9 +49,17 @@ enum GlideInput {
             guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(location.x), Float(location.y), &hit) == .success,
                   let hit else { throw GlideError.changed }
             element = hit
-        } else {
-            guard let focus = focusedElement() else { throw GlideError.changed }
+        } else if let focus = focusedElement() {
             element = focus
+        } else if case .key = action,
+                  let front = NSWorkspace.shared.frontmostApplication,
+                  front.processIdentifier != getpid(),
+                  let window = (attribute(kAXFocusedWindowAttribute, of: AXUIElementCreateApplication(front.processIdentifier))
+                      ?? attribute(kAXMainWindowAttribute, of: AXUIElementCreateApplication(front.processIdentifier))),
+                  CFGetTypeID(window) == AXUIElementGetTypeID() {
+            element = unsafeDowncast(window, to: AXUIElement.self)
+        } else {
+            throw GlideError.changed
         }
         var pid: pid_t = 0
         guard AXUIElementGetPid(element, &pid) == .success, pid > 0, pid != getpid(),
@@ -50,20 +69,50 @@ enum GlideInput {
             guard app.isActive, let position = attribute(kAXPositionAttribute, of: element),
                   CFGetTypeID(position) == AXValueGetTypeID() else { throw GlideError.changed }
             var point = CGPoint.zero
-            guard AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &point),
-                  bounds.contains(point) else { throw GlideError.changed }
+            guard AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &point) else { throw GlideError.changed }
+            var rectSize: CGSize?
+            if let sizeValue = attribute(kAXSizeAttribute, of: element), CFGetTypeID(sizeValue) == AXValueGetTypeID() {
+                var size = CGSize.zero
+                if AXValueGetValue(unsafeDowncast(sizeValue, to: AXValue.self), .cgSize, &size) {
+                    rectSize = size
+                }
+            }
+            guard intersectsDisplay(origin: point, size: rectSize, bounds: bounds) else { throw GlideError.changed }
         }
         let subrole = attribute(kAXSubroleAttribute, of: element) as? String
         guard subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
-        let label = [kAXTitleAttribute, kAXDescriptionAttribute, kAXIdentifierAttribute]
-            .compactMap { attribute($0, of: element) as? String }.joined(separator: " ")
+        let inputRoles = [kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole, "AXSearchField"]
+        var label = [kAXTitleAttribute, kAXDescriptionAttribute, kAXIdentifierAttribute]
+            .compactMap { attribute($0, of: element) as? String }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        if label.isEmpty {
+            var extras = [kAXHelpAttribute]
+            if !inputRoles.contains(role) { extras.append(kAXValueAttribute) }
+            label = extras
+                .compactMap { attribute($0, of: element) as? String }
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+        }
+        if label.isEmpty,
+           let parentRef = attribute(kAXParentAttribute, of: element),
+           CFGetTypeID(parentRef) == AXUIElementGetTypeID() {
+            let parent = unsafeDowncast(parentRef, to: AXUIElement.self)
+            label = [kAXTitleAttribute, kAXDescriptionAttribute]
+                .compactMap { attribute($0, of: parent) as? String }
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+        }
         let sensitiveApp = requiresReview(bundleIdentifier: app.bundleIdentifier)
         let review: Bool
         switch action {
         case .click:
-            review = label.isEmpty && ![kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole].contains(role)
+            review = label.isEmpty && !inputRoles.contains(role)
         case .type:
-            review = ![kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole].contains(role)
+            review = !inputRoles.contains(role)
         default: review = false
         }
         return GlideTarget(pid: pid, label: label, requiresReview: sensitiveApp || review, identity: CFHash(element))

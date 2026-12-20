@@ -93,6 +93,7 @@ final class GlideScreen {
     private var observation: CGImage?
     private var gate = GlideFrameGate()
     private var focus: pid_t?
+    private var focusedIdentity: CFHashCode?
 
     init(display: CGDirectDisplayID) {
         self.display = display
@@ -134,6 +135,8 @@ final class GlideScreen {
         stream?.stopCapture(completionHandler: nil)
         stream = nil
         observation = nil
+        focus = nil
+        focusedIdentity = nil
         gate.reset()
     }
 
@@ -141,6 +144,7 @@ final class GlideScreen {
         if let frame = try? frames.latest() {
             observation = frame
             focus = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            focusedIdentity = GlideInput.focusedIdentity()
         }
     }
 
@@ -182,6 +186,7 @@ final class GlideScreen {
         try Task.checkCancellation()
         guard pid == NSWorkspace.shared.frontmostApplication?.processIdentifier else { throw GlideError.changed }
         focus = pid
+        focusedIdentity = GlideInput.focusedIdentity()
         observation = frame
         let data = try await Self.encode(frame, secureRects: snapshot?.secureRects ?? [], bounds: bounds)
         return GlideObservation(jpeg: data, axContext: snapshot?.promptSummary ?? "")
@@ -231,7 +236,24 @@ final class GlideScreen {
         let latest = try current(checkSecureInput: true)
         guard let observation, focus == NSWorkspace.shared.frontmostApplication?.processIdentifier else { throw GlideError.changed }
         if let point = action.start, !Self.matches(observation, latest, at: point) { throw GlideError.changed }
-        return try GlideInput.target(action, in: bounds)
+        let resolved = try GlideInput.target(action, in: bounds)
+        guard Self.matchesCapturedFocus(action: action, captured: focusedIdentity, current: resolved.identity) else {
+            throw GlideError.changed
+        }
+        return resolved
+    }
+
+    nonisolated static func matchesCapturedFocus(action: GlideStep.Action, captured: CFHashCode?, current: CFHashCode) -> Bool {
+        switch action {
+        case .type:
+            guard let captured else { return false }
+            return captured == current
+        case .key:
+            guard let captured else { return true }
+            return captured == current
+        default:
+            return true
+        }
     }
 
     // A dialog or a page transition can replace a target while the model is responding.

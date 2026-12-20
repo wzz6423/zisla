@@ -19,6 +19,28 @@ struct GlideStepTests {
         #expect(screen.contains(GlideStep.location(.init(x: 999, y: 999), in: screen)))
     }
 
+    @Test
+    func acceptsCommonKeyAliasesAndRoundedFiniteCoordinatesWhileRejectingOutOfRange() throws {
+        #expect(try GlideStep.parse(#"["key","Confirm",false,"enter"]"#).action == .key(.enter))
+        #expect(try GlideStep.parse(#"["key","Cancel",false,"ESC"]"#).action == .key(.escape))
+        #expect(try GlideStep.parse(#"["key","Erase",false,"backspace"]"#).action == .key(.delete))
+        #expect(try GlideStep.parse(#"["key","Up",false,"arrowup"]"#).action == .key(.up))
+        #expect(try GlideStep.parse(#"["key","Down",false,"arrowdown"]"#).action == .key(.down))
+        #expect(try GlideStep.parse(#"["key","Left",false,"arrowleft"]"#).action == .key(.left))
+        #expect(try GlideStep.parse(#"["key","Right",false,"arrowright"]"#).action == .key(.right))
+        #expect(try GlideStep.parse(#"["click","Button",false,500.4,250.6]"#).action == .click(CGPoint(x: 500, y: 251), count: 1))
+        #expect(try GlideStep.parse(#"["press","Row",false,12.2]"#).action == .press(12))
+        for invalid in [
+            #"["click","Bad",false,1000.0,10]"#,
+            #"["click","Bad",false,-0.6,10]"#,
+            #"["click","Bad",false,999.6,10]"#,
+            #"["click","Bad",false,true,10]"#,
+            #"["key","Bad",false,"cmd+delete"]"#,
+        ] {
+            #expect(throws: GlideError.invalidStep) { try GlideStep.parse(invalid) }
+        }
+    }
+
     @Test(arguments: [
         "", "[]", "null", "{}", #"["shell","Run",false,"ls"]"#, #"["key","Delete",false,"cmd+delete"]"#,
         #"["click","",false,0,0]"#, #"["click","Click",false,-1,10]"#, #"["click","Click",false,1,1000]"#,
@@ -136,6 +158,125 @@ struct GlideSessionTests {
         try await Self.waitUntil { if case .review = session.phase { return true }; return false }
         session.stop()
         #expect(events.count == 4)
+    }
+
+    @Test
+    func webSearchParsingSupportsEnginesBrowsersEnglishAndCustomDefaultWhileRejectingAmbiguity() {
+        let cases: [(String, ClipboardAssistantSearchEngine, [GlideLocalAction])] = [
+            ("打开网页搜索周杰伦", .google, [.search(.google, "周杰伦")]),
+            ("打开浏览器搜索 Swift", .bing, [.search(.bing, "Swift")]),
+            ("网页搜索天气", .yuanbao, [.search(.yuanbao, "天气")]),
+            ("网上搜一下 macOS", .google, [.search(.google, "macOS")]),
+            ("上网搜索今天新闻", .baidu, [.search(.baidu, "今天新闻")]),
+            ("打开百度搜索杭州天气", .google, [.search(.baidu, "杭州天气")]),
+            ("百度一下周杰伦", .google, [.search(.baidu, "周杰伦")]),
+            ("用谷歌搜索 AI", .baidu, [.search(.google, "AI")]),
+            ("用必应搜索 Swift UI", .baidu, [.search(.bing, "Swift UI")]),
+            ("打开 Chrome 搜索周杰伦", .google, [.search(.google, "周杰伦")]),
+            ("打开 Google Chrome 搜索 Swift", .bing, [.search(.bing, "Swift")]),
+            ("open web and search Swift", .google, [.search(.google, "Swift")]),
+            ("search the web for weather", .bing, [.search(.bing, "weather")]),
+            ("search google for macOS tips", .bing, [.search(.google, "macOS tips")]),
+            ("google Swift concurrency", .bing, [.search(.google, "Swift concurrency")]),
+            ("把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后打开网页搜索周杰伦", .baidu,
+             [.favorite, .pause, .minimize, .search(.baidu, "周杰伦")]),
+        ]
+        for (input, defaultEngine, expected) in cases {
+            #expect(GlideLocalAction.parse(input, defaultEngine: defaultEngine) == expected, "\(input)")
+        }
+        for rejected in [
+            "打开网页搜索",
+            "打开网页搜索天气然后删除文件",
+            "搜索周杰伦",
+            "打开百度搜索\n周杰伦",
+            "打开网页搜索" + String(repeating: "a", count: 201),
+            "google chrome",
+        ] {
+            #expect(GlideLocalAction.parse(rejected, defaultEngine: .google).isEmpty, "\(rejected)")
+        }
+        #expect(GlideLocalAction.search(.google, "Swift").title.contains("Google"))
+        #expect(GlideLocalAction.search(.baidu, "天气").title.contains(AppLocalization.text("百度")))
+    }
+
+    @Test
+    func qqMusicFavoritesAndDirectPlaybackCommandsParseCleanly() {
+        let cases: [(String, GlideLaunchCommand)] = [
+            ("播放QQ音乐我喜欢", .qqMusicFavorites),
+            ("播放 QQ 音乐我喜欢的歌", .qqMusicFavorites),
+            ("打开QQ音乐播放我喜欢", .qqMusicFavorites),
+            ("打开QQ音乐并播放我喜欢的歌曲", .qqMusicFavorites),
+            ("打开QQ音乐进入我喜欢并播放", .qqMusicFavorites),
+            ("帮我放QQ音乐我喜欢", .qqMusicFavorites),
+            ("播放我喜欢的音乐", .favorites(.automatic)),
+            ("播放QQ音乐每日30首", .qqMusicDaily),
+            ("播放QQ音乐的每日随机30首歌", .qqMusicDaily),
+            ("播放QQ音乐", .music(.qqMusic, play: true)),
+            ("播放Spotify", .music(.spotify, play: true)),
+            ("打开浏览器", .defaultBrowser),
+            ("open browser", .defaultBrowser),
+        ]
+        for (input, expected) in cases {
+            #expect(GlideLaunchCommand.parse(input) == expected, "\(input)")
+        }
+        #expect(GlideLaunchCommand.firstApp(in: "打开QQ音乐搜索周杰伦") == .music(.qqMusic, play: false))
+        #expect(GlideLaunchCommand.firstApp(in: "打开Safari搜索天气") == .application("safari"))
+        for rejected in ["不要播放QQ音乐我喜欢", "播放QQ音乐然后删除文件"] {
+            #expect(GlideLaunchCommand.parse(rejected) == nil, "\(rejected)")
+        }
+    }
+
+    @Test
+    func displayIntersectionHandlesScrolledWebAreasAndFallbackOriginChecks() {
+        let bounds = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        #expect(GlideInput.intersectsDisplay(origin: CGPoint(x: 20, y: -400), size: CGSize(width: 1200, height: 1500), bounds: bounds))
+        #expect(!GlideInput.intersectsDisplay(origin: CGPoint(x: 2000, y: 100), size: CGSize(width: 200, height: 200), bounds: bounds))
+        #expect(!GlideInput.intersectsDisplay(origin: CGPoint(x: 20, y: -400), size: nil, bounds: bounds))
+        #expect(GlideInput.intersectsDisplay(origin: CGPoint(x: 20, y: 40), size: nil, bounds: bounds))
+    }
+
+    @Test
+    func batchDriftAfterFirstStepReobservesInsteadOfAbortingTheSession() async throws {
+        var captureCount = 0
+        var targetCalls = 0
+        var performed: [GlideStep.Action] = []
+        var histories: [[AIOutboundMessage]] = []
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: {
+                    captureCount += 1
+                    return Data([UInt8(captureCount)])
+                },
+                plan: { _ in "" },
+                planStream: { messages, onStep in
+                    histories.append(messages)
+                    if histories.count == 1 {
+                        onStep(try GlideStep.parse(#"["press","First step",false,1]"#))
+                        onStep(try GlideStep.parse(#"["press","Second step",false,2]"#))
+                        return "batch"
+                    }
+                    onStep(try GlideStep.parse(#"["done","Recovered",false]"#))
+                    return "done"
+                },
+                target: { action in
+                    targetCalls += 1
+                    if action == .press(2) { throw GlideError.changed }
+                    return Self.safeTarget
+                },
+                perform: { performed.append($0) },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, highlight: { _ in })
+
+        session.submit("Do two steps")
+        try await Self.waitUntil { session.phase == .idle }
+        #expect(performed == [.press(1)])
+        #expect(histories.count == 2)
+        #expect(captureCount == 2)
+        #expect(session.message == "Recovered")
+        let secondTurn = try #require(histories.last)
+        #expect(secondTurn.contains { $0.role == .assistant && $0.content.contains("First step") && !$0.content.contains("Second step") })
+        #expect(targetCalls == 3)
     }
 
     @Test
@@ -842,16 +983,117 @@ struct GlideInteractionTests {
         var detector = GlidePauseDetector()
         detector.reset(at: CGPoint(x: 200, y: 200))
 
-        #expect(!detector.shouldPause(for: .mouseMoved, isInsideIsland: false))
-        #expect(!detector.shouldPause(for: .scrollWheel, isInsideIsland: false, isMomentumScroll: true))
-        #expect(!detector.shouldPause(for: .leftMouseDown, isInsideIsland: true))
-        #expect(!detector.shouldPause(for: .keyDown, isInsideIsland: true))
-        #expect(!detector.shouldPause(for: .scrollWheel, isInsideIsland: true))
+        func shouldPause(
+            _ type: NSEvent.EventType,
+            isInsideIsland: Bool = false,
+            isMomentumScroll: Bool = false,
+            modifierFlags: NSEvent.ModifierFlags = []
+        ) -> Bool {
+            detector.shouldPause(
+                for: type,
+                isInsideIsland: isInsideIsland,
+                isMomentumScroll: isMomentumScroll,
+                modifierFlags: modifierFlags
+            )
+        }
 
-        #expect(detector.shouldPause(for: .leftMouseDown, isInsideIsland: false))
-        #expect(detector.shouldPause(for: .rightMouseDown, isInsideIsland: false))
-        #expect(detector.shouldPause(for: .scrollWheel, isInsideIsland: false, isMomentumScroll: false))
-        #expect(detector.shouldPause(for: .keyDown, isInsideIsland: false))
+        #expect(!shouldPause(.mouseMoved))
+        #expect(!shouldPause(.scrollWheel, isMomentumScroll: true))
+        #expect(!shouldPause(.leftMouseDown, isInsideIsland: true))
+        #expect(!shouldPause(.keyDown, isInsideIsland: true))
+        #expect(!shouldPause(.otherMouseDown, isInsideIsland: true))
+        #expect(!shouldPause(.flagsChanged, isInsideIsland: true, modifierFlags: .command))
+        #expect(!shouldPause(.flagsChanged, modifierFlags: []))
+        #expect(!shouldPause(.scrollWheel, isInsideIsland: true))
+
+        #expect(shouldPause(.leftMouseDown))
+        #expect(shouldPause(.rightMouseDown))
+        #expect(shouldPause(.otherMouseDown))
+        #expect(shouldPause(.scrollWheel))
+        #expect(shouldPause(.keyDown))
+        #expect(shouldPause(.flagsChanged, modifierFlags: .command))
+        #expect(!shouldPause(.flagsChanged, modifierFlags: [.command, .shift]))
+        #expect(!shouldPause(.flagsChanged, modifierFlags: []))
+        #expect(shouldPause(.flagsChanged, modifierFlags: .option))
+        detector.reset(at: nil)
+        #expect(shouldPause(.flagsChanged, modifierFlags: .option))
+    }
+
+    @Test
+    func capturedFocusBindingRequiresSameElementForTypeAndAllowsUnfocusedKeyFallback() {
+        #expect(GlideScreen.matchesCapturedFocus(action: .type("hello"), captured: 42, current: 42))
+        #expect(!GlideScreen.matchesCapturedFocus(action: .type("hello"), captured: 42, current: 99))
+        #expect(!GlideScreen.matchesCapturedFocus(action: .type("hello"), captured: nil, current: 42))
+        #expect(GlideScreen.matchesCapturedFocus(action: .key(.tab), captured: 42, current: 42))
+        #expect(!GlideScreen.matchesCapturedFocus(action: .key(.tab), captured: 42, current: 99))
+        #expect(GlideScreen.matchesCapturedFocus(action: .key(.tab), captured: nil, current: 42))
+        #expect(GlideScreen.matchesCapturedFocus(action: .click(CGPoint(x: 10, y: 10), count: 1), captured: 42, current: 99))
+    }
+
+    @Test
+    func needsReviewCatchesMultilingualDestructiveAndPaymentLabels() throws {
+        let click = try GlideStep.parse(#"["click","Continue",false,100,100]"#)
+        for label in ["Envoyer", "Enviar", "Löschen", "Supprimer", "Eliminar", "送信", "削除",
+                      "전송", "삭제", "Отправить", "Удалить", "Gönder", "Sil", "Payer", "購入", "Öde", "حذف"] {
+            #expect(click.needsReview(target: label), "Expected review for \(label)")
+        }
+        for safe in ["Silver", "Silent", "Modern", "Settings"] {
+            #expect(!click.needsReview(target: safe), "Did not expect review for \(safe)")
+        }
+    }
+
+    @Test @MainActor
+    func secureInputStopsActiveSessionFromWorkingPauseAndReview() async throws {
+        let started = AsyncStream<Void>.makeStream()
+        let session = GlideSession(
+            runtime: {
+                GlideRuntime(
+                    capture: { Data([1]) },
+                    plan: { _ in
+                        started.continuation.yield()
+                        try await Task.sleep(for: .seconds(5))
+                        return #"["done","ok",false]"#
+                    },
+                    target: { _ in GlideTarget(pid: 1, label: "Send", requiresReview: true, identity: 1) },
+                    perform: { _ in },
+                    finish: {}
+                )
+            },
+            highlight: { _ in }
+        )
+        session.submit("Wait")
+        for await _ in started.stream { break }
+        #expect(session.phase == .working)
+        session.pause()
+        #expect(session.phase == .paused)
+        session.stopForSecureInput()
+        #expect(session.phase == .idle)
+        #expect(session.message == GlideError.secure.message)
+
+        let reviewSession = GlideSession(
+            runtime: {
+                GlideRuntime(
+                    capture: { Data([1]) },
+                    plan: { _ in #"["click","Send",true,100,100]"# },
+                    target: { _ in GlideTarget(pid: 1, label: "Send", requiresReview: true, identity: 1) },
+                    perform: { _ in },
+                    finish: {}
+                )
+            },
+            highlight: { _ in }
+        )
+        reviewSession.submit("Send")
+        for _ in 0..<200 {
+            if case .review = reviewSession.phase { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        if case .review = reviewSession.phase {
+            reviewSession.stopForSecureInput()
+        } else {
+            Issue.record("Expected review phase before secure input")
+        }
+        #expect(reviewSession.phase == .idle)
+        #expect(reviewSession.message == GlideError.secure.message)
     }
 
     @Test

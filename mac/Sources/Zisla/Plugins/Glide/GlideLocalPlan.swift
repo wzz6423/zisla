@@ -12,12 +12,12 @@ enum GlideLocalAction: Equatable {
         case .pause: AppLocalization.text("暂停")
         case .minimize: AppLocalization.text("最小化")
         case .search(let engine, let query):
-            "\(AppLocalization.text("搜索")) · \(engine == .baidu ? AppLocalization.text("百度") : engine.rawValue.capitalized) · \(query)"
+            "\(AppLocalization.text("搜索")) · \(AppLocalization.text(engine.displayName)) · \(query)"
         }
     }
 
     // Only consume a complete, direct instruction. Never treat a selected AX label as an instruction.
-    static func parse(_ input: String) -> [Self] {
+    static func parse(_ input: String, defaultEngine: ClipboardAssistantSearchEngine = .regionalDefault()) -> [Self] {
         guard input.count <= 512, input.rangeOfCharacter(from: .controlCharacters) == nil else { return [] }
         var rest = input.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "。！!")))
         if let prefix = rest.prefixMatch(of: /^(?:请帮我|帮我|请)\s*/) { rest.removeFirst(prefix.0.count) }
@@ -33,16 +33,8 @@ enum GlideLocalAction: Equatable {
             } else if let match = rest.prefixMatch(of: /^最小化(?:音乐播放器|播放器)(?:窗口)?/) {
                 rest.removeFirst(match.0.count)
                 action = .minimize
-            } else if let match = rest.wholeMatch(of: /(?:打开|使用|用|在)?\s*(百度|必应|谷歌|[Gg]oogle|[Bb]ing)\s*(?:并|然后)?搜(?:索|一下)\s*(.+)/) {
-                let query = match.2.trimmingCharacters(in: .whitespaces)
-                guard !query.isEmpty, query.count <= 200,
-                      !["然后", "接着", "并且", "再打开", "，", "；", ";"].contains(where: query.contains) else { return [] }
-                let engine: ClipboardAssistantSearchEngine = switch match.1.lowercased() {
-                case "百度": .baidu
-                case "必应", "bing": .bing
-                default: .google
-                }
-                return actions + [.search(engine, query)]
+            } else if let search = parseSearch(rest, defaultEngine: defaultEngine) {
+                return actions + [search]
             } else { return [] }
             guard !actions.contains(action) else { return [] }
             actions.append(action)
@@ -52,6 +44,56 @@ enum GlideLocalAction: Equatable {
             }
         }
         return actions
+    }
+
+    private static func parseSearch(_ text: String, defaultEngine: ClipboardAssistantSearchEngine) -> Self? {
+        func validated(_ engine: ClipboardAssistantSearchEngine, _ rawQuery: Substring) -> Self? {
+            let query = rawQuery.trimmingCharacters(in: .whitespaces)
+            guard !query.isEmpty, query.count <= 200,
+                  !["然后", "接着", "并且", "再打开", "，", "；", ";"].contains(where: query.contains) else { return nil }
+            return .search(engine, query)
+        }
+        func engine(for name: Substring) -> ClipboardAssistantSearchEngine {
+            switch name.lowercased() {
+            case "百度": .baidu
+            case "必应", "bing": .bing
+            case "谷歌", "google": .google
+            case "元宝", "元宝搜索": .yuanbao
+            case "搜狗": .sogou
+            case "夸克": .quark
+            case "360", "360搜索": .so360
+            case "duckduckgo": .duckduckgo
+            case "brave": .brave
+            case "yandex": .yandex
+            default: defaultEngine
+            }
+        }
+        if let match = text.wholeMatch(of: /(?:打开|使用|用|在)?\s*(百度|必应|元宝搜索|元宝|搜狗|夸克|360搜索|360|谷歌|[Gg]oogle|[Bb]ing|[Dd]uck[Dd]uck[Gg]o|[Bb]rave|[Yy]andex)\s*(?:里|中|上)?\s*(?:并|然后)?\s*(?:搜(?:索|一下)|查(?:一下|找)?)\s*(.+)/) {
+            return validated(engine(for: match.1), match.2)
+        }
+        if let match = text.wholeMatch(of: /百度一下\s*(.+)/) {
+            return validated(.baidu, match.1)
+        }
+        if let match = text.wholeMatch(of: /(?i:search\s+(google|bing|baidu|duckduckgo|brave|yandex)\s+for)\s+(.+)/) {
+            return validated(engine(for: match.1), match.2)
+        }
+        if let match = text.wholeMatch(of: /(?:打开|使用|用|在)\s*(?i:safari|google\s*chrome|chrome|microsoft\s*edge|edge|arc|firefox|brave|opera|vivaldi|dia)\s*(?:浏览器)?(?:里|中|上)?\s*(?:并|然后)?\s*(?:搜(?:索|一下)|查(?:一下)?)\s*(.+)/) {
+            return validated(defaultEngine, match.1)
+        }
+        if let match = text.wholeMatch(of: /(?:打开|使用|用|在)?\s*(?:默认)?(?:网页|浏览器|网上|上网|网络)(?:里|中|上)?\s*(?:并|然后)?\s*(?:搜(?:索|一下)|查(?:一下)?)\s*(.+)/) {
+            return validated(defaultEngine, match.1)
+        }
+        if let match = text.wholeMatch(of: /(?:网页|网上|上网|在线)\s*(?:搜(?:索|一下)|查一下)\s*(.+)/) {
+            return validated(defaultEngine, match.1)
+        }
+        if let match = text.wholeMatch(of: /(?i:open\s+(?:the\s+)?(?:web|browser)\s+(?:and\s+)?search(?:\s+for)?|search\s+(?:the\s+)?web\s+for|web\s+search(?:\s+for)?)\s+(.+)/) {
+            return validated(defaultEngine, match.1)
+        }
+        if let match = text.wholeMatch(of: /([Gg]oogle|[Bb]ing|[Dd]uck[Dd]uck[Gg]o)\s+(.+)/),
+           !match.2.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("chrome") {
+            return validated(engine(for: match.1), match.2)
+        }
+        return nil
     }
 }
 
@@ -66,7 +108,7 @@ final class GlideLocalPlan {
         self.perform = perform
     }
 
-    static func prepare(_ actions: [GlideLocalAction], media: NowPlayingService) throws -> Perform {
+    static func prepare(_ actions: [GlideLocalAction], media: NowPlayingService, customSearchURL: String = "") throws -> Perform {
         let player: NSRunningApplication?
         if case .search = actions.first {
             player = nil
@@ -79,7 +121,10 @@ final class GlideLocalPlan {
             try Task.checkCancellation()
             try GlideInput.checkSecureInput()
             if case .search(let engine, let query) = action {
-                guard let url = engine.queryURL(for: query),
+                let candidate = engine.queryURL(for: query, customURL: customSearchURL)
+                    ?? (engine == .custom ? ClipboardAssistantSearchEngine.regionalDefault().queryURL(for: query) : nil)
+                guard let url = candidate,
+                      let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
                       NSWorkspace.shared.open(url) else { throw GlideError.launch }
                 return
             }

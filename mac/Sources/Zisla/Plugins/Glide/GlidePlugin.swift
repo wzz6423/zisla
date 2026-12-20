@@ -62,17 +62,30 @@ enum GlidePresentationMode: Equatable {
 }
 
 struct GlidePauseDetector: Equatable {
-    mutating func reset(at point: CGPoint?) {}
+    private var hasActiveModifierFlags = false
 
-    func shouldPause(
+    mutating func reset(at point: CGPoint?) {
+        hasActiveModifierFlags = false
+    }
+
+    mutating func shouldPause(
         for type: NSEvent.EventType,
         isInsideIsland: Bool,
-        isMomentumScroll: Bool = false
+        isMomentumScroll: Bool = false,
+        modifierFlags: NSEvent.ModifierFlags = []
     ) -> Bool {
+        let activeModifiers = !modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty
+        defer {
+            if type == .flagsChanged {
+                hasActiveModifierFlags = activeModifiers
+            }
+        }
         guard !isInsideIsland else { return false }
         switch type {
-        case .leftMouseDown, .rightMouseDown, .keyDown:
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown:
             return true
+        case .flagsChanged:
+            return activeModifiers && !hasActiveModifierFlags
         case .scrollWheel:
             return !isMomentumScroll
         default:
@@ -89,6 +102,7 @@ final class GlidePlugin: ObservableObject {
     let store: AIAgentStore
     private let language: AppLanguageStore
     private let media: NowPlayingService
+    private let settingsStore: FeatureSettingsStore?
     private let defaults: UserDefaults
 
     private let hotkey = GlobalHotkeyManager(observeModifierHold: true)
@@ -100,6 +114,7 @@ final class GlidePlugin: ObservableObject {
     private var observers = Set<AnyCancellable>()
     private var globalMonitor: Any?
     private var localMonitor: Any?
+    private var secureInputTask: Task<Void, Never>?
     private var pauseDetector = GlidePauseDetector()
     private var lastPhase = GlideSession.Phase.idle
     private var display: CGDirectDisplayID?
@@ -136,7 +151,17 @@ final class GlidePlugin: ObservableObject {
         },
         prepareLocal: { [weak self] actions in
             guard let self, options.enabled, !locked else { throw CancellationError() }
-            return try GlideLocalPlan.prepare(actions, media: media)
+            return try GlideLocalPlan.prepare(
+                actions,
+                media: media,
+                customSearchURL: settingsStore?.settings.clipboardAssistantCustomSearchURL ?? ""
+            )
+        },
+        parseLocal: { [weak self] input in
+            GlideLocalAction.parse(
+                input,
+                defaultEngine: self?.settingsStore?.settings.clipboardAssistantSearchEngine ?? .regionalDefault()
+            )
         },
         highlight: { [weak self] action in
             guard let self else { return }
@@ -164,10 +189,17 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
-    init(store: AIAgentStore, language: AppLanguageStore, media: NowPlayingService, defaults: UserDefaults = .standard) {
+    init(
+        store: AIAgentStore,
+        language: AppLanguageStore,
+        media: NowPlayingService,
+        settingsStore: FeatureSettingsStore? = nil,
+        defaults: UserDefaults = .standard
+    ) {
         self.media = media
         self.store = store
         self.language = language
+        self.settingsStore = settingsStore
         self.defaults = defaults
         options = defaults.data(forKey: Self.id).flatMap { try? JSONDecoder().decode(GlideOptions.self, from: $0) } ?? GlideOptions()
     }
@@ -239,7 +271,13 @@ final class GlidePlugin: ObservableObject {
                 reveal(autoListen: false)
             }
             if phase == .idle || phase == .paused { accessibility.clear() }
-            if phase == .idle, !isPresented { releaseDisplay() }
+            if phase == .idle {
+                secureInputTask?.cancel()
+                secureInputTask = nil
+                if !isPresented { releaseDisplay() }
+            } else {
+                startSecureInputMonitorIfNeeded()
+            }
         }.store(in: &observers)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)
             .merge(with: NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification))
@@ -263,9 +301,44 @@ final class GlidePlugin: ObservableObject {
     }
 
     func shutdown() {
+        secureInputTask?.cancel()
+        secureInputTask = nil
         close()
         hotkey.unregister()
         observers.removeAll()
+    }
+
+    private func startSecureInputMonitorIfNeeded() {
+        guard secureInputTask == nil else { return }
+        secureInputTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.session.phase != .idle else { break }
+                if self.handleSecureInput(isEnabled: IsSecureEventInputEnabled()) { break }
+                do {
+                    try await Task.sleep(for: .milliseconds(250))
+                } catch {
+                    break
+                }
+            }
+            self?.secureInputTask = nil
+        }
+    }
+
+    @discardableResult
+    func handleSecureInput(isEnabled: Bool) -> Bool {
+        guard isEnabled, session.phase != .idle else { return false }
+        if isPicking {
+            picker.cancel(notify: false)
+            isPicking = false
+        }
+        if selectedTarget != nil { selectedTarget = nil }
+        accessibility.clear()
+        mute()
+        if !draft.isEmpty { draft = "" }
+        pauseDetector.reset(at: nil)
+        session.stopForSecureInput()
+        reveal(autoListen: false)
+        return true
     }
 
     func setScreenLocked(_ value: Bool) {
@@ -517,7 +590,7 @@ final class GlidePlugin: ObservableObject {
     }
 
     private func monitorInput() {
-        let mask: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]
+        let mask: NSEvent.EventTypeMask = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
             self?.handle(event)
         }
@@ -551,7 +624,8 @@ final class GlidePlugin: ObservableObject {
         if wasWorking, pauseDetector.shouldPause(
             for: event.type,
             isInsideIsland: isInsideIsland,
-            isMomentumScroll: isMomentumScroll
+            isMomentumScroll: isMomentumScroll,
+            modifierFlags: event.modifierFlags
         ) {
             pauseDetector.reset(at: location)
             Self.logger.info("pause reason=event type=\(event.type.rawValue, privacy: .public) inside=\(isInsideIsland, privacy: .public)")
