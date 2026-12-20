@@ -258,8 +258,8 @@ export const ptBR = createCatalog({
         detail: "Ativação opcional · Não rouba o foco",
       },
       agentChat: {
-        title: "Chat de agente",
-        description: "O plug-in oficial vem desativado por padrão. Ative-o em Ajustes → Plug-ins e abra-o na barra lateral ou na Paleta de comandos. Converse com um modelo local ou use uma API compatível com OpenAI ou Anthropic. Gerencie tarefas, consulte a hora e busque ajustes. Revise e confirme cada nota antes de salvar.",
+        title: "Luma · Chat de agente",
+        description: "O plug-in oficial vem desativado por padrão. Ative-o em Ajustes → Plug-ins e abra-o na página do Luma na Ilha Dinâmica ou na Paleta de comandos. Converse com um modelo local ou use uma API compatível com OpenAI ou Anthropic. Gerencie tarefas, consulte a hora e busque ajustes. Revise e confirme cada nota antes de salvar.",
         detail: "Conversas limpas ao encerrar o Zisla",
       },
       localPlugins: {

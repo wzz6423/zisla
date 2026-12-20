@@ -256,8 +256,8 @@ export const ko: SiteContent = {
         detail: "선택해서 켜기 · 포커스를 가져가지 않음",
       },
       agentChat: {
-        title: "에이전트 채팅",
-        description: "기본적으로 꺼져 있는 공식 플러그인입니다. 설정 → 플러그인에서 켠 다음 사이드바 또는 명령 팔레트에서 여세요. 로컬 모델이나 OpenAI 호환 API 또는 Anthropic API로 대화하고 작업 목록을 관리하며 시간과 설정을 조회할 수 있습니다. 메모는 내용을 확인한 뒤 저장합니다.",
+        title: "Luma · 에이전트 채팅",
+        description: "기본적으로 꺼져 있는 공식 플러그인입니다. 설정 → 플러그인에서 켠 다음 다이내믹 아일랜드의 Luma 페이지 또는 명령 팔레트에서 여세요. 로컬 모델이나 OpenAI 호환 API 또는 Anthropic API로 대화하고 작업 목록을 관리하며 시간과 설정을 조회할 수 있습니다. 메모는 내용을 확인한 뒤 저장합니다.",
         detail: "Zisla 종료 시 대화 삭제",
       },
       localPlugins: {

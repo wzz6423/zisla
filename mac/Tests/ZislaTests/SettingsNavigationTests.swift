@@ -318,7 +318,7 @@ struct SettingsNavigationTests {
             "宠物",
             "推荐",
             "Glide",
-            "智能体对话",
+            "Luma",
             "权限",
             "反馈与更新",
         ])

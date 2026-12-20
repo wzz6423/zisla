@@ -11,7 +11,6 @@ struct CommandPaletteCommand: Identifiable, Equatable {
         case screenshot
         case recording
         case notesEditor
-        case agentChat
         case teleprompter
         case mirror
         case keepDisplayAwake
@@ -52,20 +51,17 @@ enum CommandPaletteCatalog {
             .shelf: ["文件", "file shelf", "handoff"],
             .clipboard: ["剪贴板历史", "clipboard history"],
             .aiMonitor: ["AI", "token"],
+            .agentChat: ["agent chat", "智能体对话"],
             .agenda: ["天气", "日历", "weather", "calendar"],
             .volumeMixer: ["音量", "亮度", "屏幕亮度", "应用音量", "麦克风", "volume", "brightness", "app volume", "microphone"],
             .toolbox: ["工具箱", "timer", "pomodoro"],
             .system: ["系统监控", "电池", "system monitor", "battery"],
         ]
-        var items = IslandModule.enabledOrder(settings).map { module in
+        var items = IslandModule.enabledOrder(settings, enabledPlugins: enabledPlugins).map { module in
             command(.module(module), module.title, "灵动岛", module.symbol,
                     aliases: [module.rawValue] + (moduleAliases[module] ?? []))
         }
         items.append(command(.settings, "设置", "zisla", "gearshape", aliases: ["settings", "preferences"]))
-        if enabledPlugins.contains(.agentChat) {
-            items.append(command(.agentChat, AgentChatPlugin.titleKey, "官方插件", AgentChatPlugin.symbol,
-                                 aliases: ["agent chat"]))
-        }
 
         let toggles: [(WritableKeyPath<FeatureSettings, Bool>, String, String)] = [
             (\.notificationsMuted, "静音 Zisla 通知", "bell.slash"),

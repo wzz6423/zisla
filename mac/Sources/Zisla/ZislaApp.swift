@@ -1130,10 +1130,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             showSettings()
         }
         registerRecordingHotkeys()
-        model.agentChat.configureModels = { [weak self, weak model] in
-            guard let model else { return }
-            self?.performCommandPaletteAction(.section(.ai, .group("本地模型")), model: model)
-        }
         commandPalette = CommandPaletteController(
             settingsStore: model.settingsStore, languageStore: model.languageStore, agent: model.aiAgent,
             enabledPlugins: { [weak model] in model?.enabledPluginSections ?? [] },
@@ -1502,7 +1498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         contextNoteController?.stop()
         commandPalette?.stop()
         commandPalette = nil
-        runningModel.agentChat.close()
+        runningModel.agentChat.stopAll()
         runningModel.glide.shutdown()
         lockScreenOverlayController?.stop()
         lidCloseController?.stop()
@@ -2824,8 +2820,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             model.presentScreenRecording()
         case .notesEditor:
             openQuickNotesEditor()
-        case .agentChat:
-            model.agentChat.open(model: model)
         case .teleprompter:
             model.presentTeleprompter()
         case .mirror:

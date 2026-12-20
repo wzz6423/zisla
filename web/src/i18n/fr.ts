@@ -278,8 +278,8 @@ export const fr: SiteContent = {
         detail: "Activation au choix · Ne prend jamais le focus",
       },
       agentChat: {
-        title: "Chat d'agent",
-        description: "Cette extension officielle est désactivée par défaut. Activez-la dans Réglages → Extensions et ouvrez-la depuis la barre latérale ou la Palette de commandes. Discutez avec un modèle local ou via une API compatible avec OpenAI ou Anthropic. Gérez les tâches, consultez l’heure et recherchez des réglages. Vérifiez chaque note avant de confirmer son enregistrement.",
+        title: "Luma · Chat d'agent",
+        description: "Cette extension officielle est désactivée par défaut. Activez-la dans Réglages → Extensions et ouvrez-la depuis la page Luma de la Dynamic Island ou la Palette de commandes. Discutez avec un modèle local ou via une API compatible avec OpenAI ou Anthropic. Gérez les tâches, consultez l’heure et recherchez des réglages. Vérifiez chaque note avant de confirmer son enregistrement.",
         detail: "Discussions effacées à la fermeture de Zisla",
       },
       localPlugins: {

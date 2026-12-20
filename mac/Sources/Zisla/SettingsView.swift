@@ -1715,7 +1715,8 @@ struct SettingsView: View {
     private var infoContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             settingsGroup("灵动岛功能顺序") {
-                let order = model.settingsStore.settings.moduleOrder
+                let order = IslandModuleOrder.includingPlugins(model.settingsStore.settings.moduleOrder, enabledPlugins: enabledPluginSections)
+                    .filter { $0 != .agentChat || agentChat.options.enabled }
                 ForEach(Array(order.enumerated()), id: \.element) { index, module in
                     if index > 0 { rowDivider }
                     reorderSettingRow(
@@ -1746,7 +1747,7 @@ struct SettingsView: View {
                     ) {
                         model.settingsStore.settings.moduleOrder = IslandModuleOrder.defaultOrder
                     }
-                    .disabled(order == IslandModuleOrder.defaultOrder)
+                    .disabled(order == IslandModuleOrder.includingPlugins(IslandModuleOrder.defaultOrder, enabledPlugins: enabledPluginSections))
                 }
             }
 
@@ -2148,8 +2149,6 @@ struct SettingsView: View {
         let models = AgentChatModel.available(in: model.aiAgent.store.state)
         return settingsGroup("官方插件") {
             settingRow(symbol: AgentChatPlugin.symbol, title: AgentChatPlugin.titleKey, detail: "退出 Zisla 时清除对话") {
-                Button(AppLocalization.text("打开")) { agentChat.open(model: model) }
-                    .buttonStyle(SettingsTintedButtonStyle())
                 Toggle(AppLocalization.text("启用"), isOn: $agentChat.options.enabled)
                     .toggleStyle(.switch)
                     .labelsHidden()
@@ -2169,8 +2168,11 @@ struct SettingsView: View {
                     .frame(maxWidth: 260)
                     .labelsHidden()
                     .settingsGlassMenuPicker()
+                } else {
+                    AppLocalizedText("请先在「设置 → AI」中添加模型。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                Button(AppLocalization.text("配置模型")) { agentChat.configureModels?() }
             }
         }
     }
@@ -4829,7 +4831,7 @@ struct SettingsView: View {
     }
 
     private func moveModuleOrder(_ module: IslandModuleOrder, to destination: IslandModuleOrder) {
-        var order = model.settingsStore.settings.moduleOrder
+        var order = IslandModuleOrder.includingPlugins(model.settingsStore.settings.moduleOrder, enabledPlugins: enabledPluginSections)
         guard module != destination,
               let sourceIndex = order.firstIndex(of: module),
               let destinationIndex = order.firstIndex(of: destination)
@@ -4944,6 +4946,7 @@ struct SettingsView: View {
         case .agenda: "calendar"
         case .toolbox: "wrench.and.screwdriver.fill"
         case .quickNotes: "note.text"
+        case .agentChat: AgentChatPlugin.symbol
         case .aiMonitor: "chart.xyaxis.line"
         case .keyboardSound: "keyboard.badge.ellipsis"
         case .mail: "envelope.fill"

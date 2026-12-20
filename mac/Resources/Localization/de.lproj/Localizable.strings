@@ -4225,7 +4225,7 @@
 "新建对话" = "Neuer Chat";
 "退出 Zisla 时清除对话" = "Chats werden beim Beenden von Zisla gelöscht";
 "删除对话？" = "Chat löschen?";
-"配置模型" = "Modelle konfigurieren";
+"请先在「设置 → AI」中添加模型。" = "Füge zuerst unter „Einstellungen → AI“ ein Modell hinzu.";
 "如何更改 Zisla 的界面语言？" = "Wie ändere ich die Sprache von Zisla?";
 "帮我列一份周报准备清单" = "Checkliste für meinen Wochenbericht erstellen";
 "任务清单" = "Aufgaben";

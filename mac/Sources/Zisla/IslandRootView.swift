@@ -294,6 +294,8 @@ struct IslandRootView: View {
                                                             )
                                                         case .quickNotes:
                                                             QuickNoteModuleView(model: model)
+                                                        case .agentChat:
+                                                            AgentChatView(plugin: model.agentChat, model: model)
                                                         case .volumeMixer:
                                                             ApplicationVolumeMixerModuleView(
                                                                 service: model.applicationVolumes,
@@ -757,7 +759,7 @@ struct IslandRootView: View {
     }
 
     private var enabledModules: [IslandModule] {
-        IslandModule.enabledOrder(model.settingsStore.settings)
+        model.enabledIslandModules
     }
 
     private var activeModule: IslandModule? {
@@ -1352,7 +1354,7 @@ private struct ModuleSelector: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(visibleModules) { module in
+            ForEach(model.enabledIslandModules) { module in
                 let isSelected = model.selectedModule.navigationTarget == module
                 Button {
                     model.selectModule(module)
@@ -1380,9 +1382,5 @@ private struct ModuleSelector: View {
             }
         }
         .animation(reduceMotion ? nil : ZislaMotion.selection, value: model.selectedModule)
-    }
-
-    private var visibleModules: [IslandModule] {
-        IslandModule.enabledOrder(model.settingsStore.settings)
     }
 }

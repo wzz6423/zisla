@@ -258,8 +258,8 @@ export const it = createCatalog({
         detail: "Attivazione volontaria · Non ruba il focus",
       },
       agentChat: {
-        title: "Chat agente",
-        description: "Il plugin ufficiale è disattivato per impostazione predefinita. Attivalo in Impostazioni → Plugin e aprilo dalla barra laterale o dalla Tavolozza dei comandi. Chatta con un modello locale o usa una API compatibile con OpenAI o Anthropic. Gestisci le attività, controlla l’ora e cerca le impostazioni. Rivedi e conferma ogni nota prima di salvarla.",
+        title: "Luma · Chat agente",
+        description: "Il plugin ufficiale è disattivato per impostazione predefinita. Attivalo in Impostazioni → Plugin e aprilo dalla pagina Luma dell’Isola dinamica o dalla Tavolozza dei comandi. Chatta con un modello locale o usa una API compatibile con OpenAI o Anthropic. Gestisci le attività, controlla l’ora e cerca le impostazioni. Rivedi e conferma ogni nota prima di salvarla.",
         detail: "Le chat si cancellano alla chiusura di Zisla",
       },
       localPlugins: {

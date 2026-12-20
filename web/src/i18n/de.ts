@@ -273,8 +273,8 @@ export const de: SiteContent = {
         detail: "Selbst aktivieren · Nimmt keinen Fokus",
       },
       agentChat: {
-        title: "Agent-Chat",
-        description: "Das offizielle Plug-in ist standardmäßig deaktiviert. Aktiviere es unter Einstellungen → Plug-ins und öffne es über die Seitenleiste oder die Befehlspalette. Chatte mit einem lokalen Modell oder über eine OpenAI-kompatible API oder Anthropic. Verwalte Aufgaben, prüfe die Uhrzeit und finde Einstellungen. Bestätige Notizen vor dem Speichern.",
+        title: "Luma · Agent-Chat",
+        description: "Das offizielle Plug-in ist standardmäßig deaktiviert. Aktiviere es unter Einstellungen → Plug-ins und öffne es über die Luma-Seite der Dynamic Island oder die Befehlspalette. Chatte mit einem lokalen Modell oder über eine OpenAI-kompatible API oder Anthropic. Verwalte Aufgaben, prüfe die Uhrzeit und finde Einstellungen. Bestätige Notizen vor dem Speichern.",
         detail: "Chats werden beim Beenden von Zisla gelöscht",
       },
       localPlugins: {

@@ -253,8 +253,8 @@ export const zhHant: SiteContent = {
         detail: "隨需開啟 · 不搶焦點",
       },
       agentChat: {
-        title: "智慧體對話",
-        description: "官方外掛程式預設關閉。在「設定 → 外掛程式」啟用後，從側邊欄或「命令面板」開啟。選擇本機模型或相容 OpenAI、Anthropic 的遠端模型，分開交談、管理工作清單、查詢時間和設定。儲存隨記前可預覽並確認內容。",
+        title: "Luma · 智慧體對話",
+        description: "官方外掛程式預設關閉。在「設定 → 外掛程式」啟用後，在動態島工具列選擇 Luma，或透過「命令面板」切換到該頁面。選擇本機模型或相容 OpenAI、Anthropic 的遠端模型，分開交談、管理工作清單、查詢時間和設定。儲存隨記前可預覽並確認內容。",
         detail: "結束 Zisla 時清除對話",
       },
       localPlugins: {
