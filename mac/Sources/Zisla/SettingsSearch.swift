@@ -154,6 +154,8 @@ enum SettingsSearchIndex {
         }
         rows(.features, ["自动更新依赖组件"])
         if settings.systemMonitorEnabled {
+            entry(.scheduledCleanup, "记录历史", anchor: .row("记录历史"),
+                  keywords: ["系统历史", "系统状态与清理", "查看历史记录", "导出", "清空", "按分钟记录 CPU、GPU、内存、硬盘、风扇与网络，可随时查看趋势并导出表格"])
             entry(.scheduledCleanup, "自动清理系统垃圾", anchor: .row("自动清理系统垃圾"),
                   keywords: ["系统状态与清理"] + VoiceRecordingCleanupPolicy.allCases.map(\.menuTitle))
             entry(.scheduledCleanup, "清理范围", anchor: .row("清理范围"),
@@ -212,7 +214,6 @@ enum SettingsSearchIndex {
                 "蓝牙音量颜色",
             ] + (settings.supportsHeadphoneConnectionAnimation
                 ? ["连接时短暂显示耳机图标", "优先显示网络错误", "耳机图标大小"] : []))
-            entry(.workflow, "记录历史", anchor: .row("记录历史"), keywords: ["按分钟记录 CPU、GPU、内存、硬盘、风扇与网络，可随时查看趋势并导出表格"])
         }
         if settings.lockScreenInfoEnabled {
             rows(.notifications, ["锁屏文字", "显示农历"])

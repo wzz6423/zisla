@@ -41,6 +41,7 @@ struct PluginSettingsView: View {
     @ObservedObject var agentChat: AgentChatPlugin
     @ObservedObject var orbit: AgentChatPlugin
     var filter: PluginDirectoryFilter = .all
+    @Binding var query: String
     var onOpenSettings: (SettingsSection) -> Void = { _ in }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
@@ -48,7 +49,6 @@ struct PluginSettingsView: View {
     @State private var importing = false
     @State private var notice: Notice?
     @State private var catalog: PluginDirectoryCatalog?
-    @State private var query = ""
 
     var body: some View {
         let results = PluginDirectoryResults(catalog: catalog, installed: library.installed,

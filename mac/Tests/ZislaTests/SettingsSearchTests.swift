@@ -381,7 +381,7 @@ struct SettingsSearchTests {
             ("监控样式", .workflow, .row("监控样式")),
             ("合并", .workflow, .group("settings-search-monitor-layout")),
             ("合并状态图标", .workflow, .group("settings-search-monitor-layout")),
-            ("记录历史", .workflow, .row("记录历史")),
+            ("记录历史", .scheduledCleanup, .row("记录历史")),
         ] + SystemMonitorMenuBarMetric.allCases.map { ($0.menuTitle, .workflow, .row($0.menuTitle)) }
         let input = SettingsInput()
         input.weatherQuery = "synthetic location"
@@ -498,7 +498,9 @@ struct SettingsSearchTests {
         let systemTitle = AppLocalization.string("系统信息", language: language)
         let systemMatches = results(systemTitle, locale: language.locale).filter { $0.section == .workflow }
         #expect(systemMatches.contains { $0.title == "播放来源" && $0.anchor == .row("播放来源") })
-        #expect(systemMatches.contains { $0.title == "记录历史" && $0.anchor == .row("记录历史") })
+        let cleanupTitle = AppLocalization.string("系统状态与清理", language: language)
+        let cleanupMatches = results(cleanupTitle, locale: language.locale).filter { $0.section == .scheduledCleanup }
+        #expect(cleanupMatches.contains { $0.title == "记录历史" && $0.anchor == .row("记录历史") })
         let dependencyTitle = AppLocalization.string("依赖组件", language: language)
         let matches = results(dependencyTitle, locale: language.locale)
         let dependencies = matches.filter { $0.section == .download }

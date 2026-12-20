@@ -23,7 +23,6 @@ struct IslandRootView: View {
     @Environment(\.locale) private var locale
     @StateObject private var dropState = IslandDropState()
     @StateObject private var cleanupPanelPresentation = SystemCleanupPanelPresentationState()
-    @StateObject private var historyPanelPresentation = SystemMetricsHistoryPanelPresentationState()
     @State private var mailSelection = MailSelection()
     @State private var pageEntryOffset: CGFloat = 0
     @State private var wasExpanded = false
@@ -495,12 +494,6 @@ struct IslandRootView: View {
                 service: model.systemMonitor
             )
         )
-        .background(
-            SystemMetricsHistoryPanelPresenter(
-                presentationState: historyPanelPresentation,
-                service: model.systemMonitor
-            )
-        )
         .clipped()
         .ignoresSafeArea(edges: .top)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
@@ -521,15 +514,20 @@ struct IslandRootView: View {
         model.isMirrorPresented || model.isTeleprompterPresented || glide.isPresented
     }
 
+    nonisolated static func showsNavMonitorStrip(systemMonitorEnabled: Bool, activeModule: IslandModule?) -> Bool {
+        systemMonitorEnabled && activeModule != .system && activeModule != .battery
+    }
+
     private var toolRail: some View {
-        HStack(spacing: 0) {
-            ModuleSelector(model: model)
-            Spacer(minLength: 12)
+        HStack(spacing: 12) {
+            ModuleSelector(
+                modules: model.enabledIslandModules,
+                selectedModule: model.selectedModule.navigationTarget,
+                onSelect: { model.selectModule($0) }
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
-                if activeModule == .system, settingsStore.settings.systemMonitorEnabled {
-                    historyButton
-                }
-                if settingsStore.settings.systemMonitorEnabled {
+                if Self.showsNavMonitorStrip(systemMonitorEnabled: settingsStore.settings.systemMonitorEnabled, activeModule: activeModule) {
                     NavMonitorStrip(monitor: model.systemMonitor) {
                         model.selectModule(.system)
                     }
@@ -552,15 +550,9 @@ struct IslandRootView: View {
                     onSettingsRequested()
                 }
             }
+            .fixedSize(horizontal: true, vertical: false)
         }
         .frame(height: 30)
-    }
-
-    /// Opens the metrics history window while the system page is active, sitting just left of the
-    /// thumbnail monitor strip in the shared top rail. The label shrinks with the shared single-line
-    /// fit rather than ellipsizing when the rail runs tight, so glyph and full copy coexist.
-    private var historyButton: some View {
-        HistoryReportButton(action: historyPanelPresentation.present)
     }
 
     private var isIslandCollapsed: Bool {
@@ -1108,48 +1100,6 @@ private final class IslandDropState: ObservableObject {
     @Published var shelfTargeted = false
 }
 
-private struct HistoryReportButton: View {
-    let action: () -> Void
-    @Environment(\.islandControlStyle) private var controlStyle
-    @State private var isHovered = false
-    @State private var burstToken = 0
-
-    var body: some View {
-        Button {
-            burstToken += 1
-            action()
-        } label: {
-            HStack(spacing: 5) {
-                if controlStyle == .skeuomorphic {
-                    MechanicalActionIcon(
-                        kind: .reportChart,
-                        accentColor: .accentColor,
-                        isHovered: isHovered,
-                        isActive: false,
-                        burstToken: burstToken,
-                        size: 15
-                    )
-                } else {
-                    Image(systemName: "chart.xyaxis.line")
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                Text(AppLocalization.text("查看历史记录"))
-                    .font(.system(size: 10, weight: .semibold))
-                    .fitsSingleLine(0.7)
-            }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background { ControlGlassBackground(isCapsule: true) }
-        }
-        .buttonStyle(PressableStyle())
-        .onHover { hovering in
-            isHovered = hovering
-        }
-        .help(AppLocalization.text("按时间范围查看 CPU、GPU、内存、硬盘、风扇与网络的趋势"))
-    }
-}
-
 private struct BackgroundSoundControl: View {
     @ObservedObject var service: SystemBackgroundSoundService
     let selectedSound: SystemBackgroundSound
@@ -1349,40 +1299,61 @@ private struct NavMonitorStrip: View {
     }
 }
 
-private struct ModuleSelector: View {
-    @ObservedObject var model: AppModel
+struct ModuleSelector: View {
+    let modules: [IslandModule]
+    let selectedModule: IslandModule
+    let onSelect: (IslandModule) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var selectionNamespace
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(model.enabledIslandModules) { module in
-                let isSelected = model.selectedModule.navigationTarget == module
-                Button {
-                    model.selectModule(module)
-                } label: {
-                    IconButtonLabel(
-                        symbol: module.symbol,
-                        isActive: isSelected,
-                        activeColor: .primary,
-                        size: .compact,
-                        dimmedWhenInactive: true,
-                        // The moving focus lens below provides the active surface.
-                        showsActiveBackground: false,
-                        showsInactiveBackground: false
-                    )
-                }
-                .frame(width: 28, height: 30)
-                .buttonStyle(PressableStyle(hoverScale: 1.08))
-                .background {
-                    if isSelected {
-                        MotionFocusLens(cornerRadius: 8)
-                            .matchedGeometryEffect(id: "module-selection", in: selectionNamespace)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(modules) { module in
+                        let isSelected = selectedModule == module
+                        Button {
+                            onSelect(module)
+                        } label: {
+                            IconButtonLabel(
+                                symbol: module.symbol,
+                                isActive: isSelected,
+                                activeColor: .primary,
+                                size: .compact,
+                                dimmedWhenInactive: true,
+                                // The moving focus lens below provides the active surface.
+                                showsActiveBackground: false,
+                                showsInactiveBackground: false
+                            )
+                        }
+                        .frame(width: 28, height: 30)
+                        .buttonStyle(PressableStyle(hoverScale: 1.08))
+                        .background {
+                            if isSelected {
+                                MotionFocusLens(cornerRadius: 8)
+                                    .matchedGeometryEffect(id: "module-selection", in: selectionNamespace)
+                            }
+                        }
+                        .help(AppLocalization.text(module.title))
+                        .id(module)
                     }
                 }
-                .help(AppLocalization.text(module.title))
+                .animation(reduceMotion ? nil : ZislaMotion.selection, value: selectedModule)
+            }
+            .frame(height: 30)
+            .clipped()
+            .onAppear {
+                proxy.scrollTo(selectedModule, anchor: .center)
+            }
+            .onChange(of: selectedModule) { _, next in
+                if reduceMotion {
+                    proxy.scrollTo(next, anchor: .center)
+                } else {
+                    withAnimation(ZislaMotion.selection) {
+                        proxy.scrollTo(next, anchor: .center)
+                    }
+                }
             }
         }
-        .animation(reduceMotion ? nil : ZislaMotion.selection, value: model.selectedModule)
     }
 }
