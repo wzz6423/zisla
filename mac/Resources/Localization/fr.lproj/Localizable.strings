@@ -2075,6 +2075,11 @@
 "正在准备录音" = "Préparation de l'enregistrement";
 "正在播放音频" = "Lecture de l'audio en cours";
 "添加本地模型" = "Ajouter un modèle local";
+"官方账号登录" = "Connexion au compte officiel";
+"使用当前 CLI 账号和配置进行文字对话。切换账号或代理后，后续请求会随之切换。" = "Les discussions utilisent le compte et la configuration actuels de la CLI. Tout changement de compte ou de proxy affecte les requêtes suivantes.";
+"本机网关" = "Passerelle locale";
+"请求由网关转发。切换网关账号或路由会改变后续请求的目标。" = "La passerelle relaie les requêtes. Changer de compte ou de route modifie la destination des requêtes suivantes.";
+"无法读取网关模型列表。请检查网关或手动输入模型名。" = "Impossible de charger les modèles. Vérifiez la passerelle ou saisissez le nom du modèle.";
 "添加远端模型" = "Ajouter un modèle distant";
 "清空语音记录" = "Effacer les enregistrements vocaux";
 "源文件不存在" = "Le fichier source n'existe pas";
@@ -4190,14 +4195,14 @@
 "未找到匹配内容" = "Aucun contenu correspondant";
 "智能打码失败：%@" = "Échec du masquage intelligent : %@";
 
-/* Glide official plugin */
+/* Glider official plugin */
 "停止" = "Arrêter";
 "慢速" = "Lent";
 "均衡" = "Équilibré";
 "快速" = "Rapide";
 "操作速度" = "Vitesse d’action";
 "自定义指令" = "Instructions personnalisées";
-"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Appuyez sur ⌘D pour basculer la saisie vocale. Appuyez une fois sur Esc pour fermer Glide et arrêter la tâche.";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Appuyez sur ⌘D pour basculer la saisie vocale. Appuyez une fois sur Esc pour fermer Glider et arrêter la tâche.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "La lecture n’a pas démarré. Choisissez un morceau dans le lecteur et réessayez.";
 "未能确认 QQ 音乐正在播放「每日30首」。" = "Impossible de confirmer la lecture de « 每日30首 » dans QQ Music.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Maintenez le raccourci enfoncé 1 seconde pour parler ou 2 secondes pour écrire ou parler.";
@@ -4215,7 +4220,28 @@
 /* Agent Chat official plugin */
 "智能体对话" = "Chat d'agent";
 "新建对话" = "Nouvelle discussion";
-"退出 Zisla 时清除对话" = "Discussions effacées à la fermeture de Zisla";
+"重命名" = "Renommer";
+"归档" = "Archiver";
+"取消归档" = "Désarchiver";
+"已归档的对话" = "Discussions archivées";
+"移出文件夹" = "Sortir du dossier";
+"对话" = "Discussions";
+"无法保存对话" = "Enregistrement des discussions impossible";
+"对话和归档保存在本机。" = "Les discussions et les archives sont enregistrées sur ce Mac.";
+"在灵动岛管理助手、语音和定时任务。" = "Gérez les assistants, la voix et les tâches planifiées dans la Dynamic Island.";
+"选择助手" = "Choisir un assistant";
+"官方助手" = "Assistants officiels";
+"第三方助手" = "Assistants tiers";
+"助手指令" = "Instructions de l’assistant";
+"定时任务" = "Tâche planifiée";
+"无法加载助手预设" = "Impossible de charger le modèle d’assistant";
+"语音对话" = "Discussion vocale";
+"朗读" = "Lire à voix haute";
+"无法读取附件" = "Impossible de lire la pièce jointe";
+"请将以下会议转写整理为会议纪要、决定和待办事项。" = "Transforme cette transcription en compte rendu avec les décisions et les actions à mener.";
+"交给 Glider" = "Confier à Glider";
+"请先启用并配置 Glider，确保没有其他桌面任务。" = "Activez et configurez Glider, puis attendez la fin des tâches de bureau.";
+"助手正在工作或已有草稿" = "Cet assistant est occupé ou a un brouillon";
 "删除对话？" = "Supprimer la discussion ?";
 "请先在「设置 → AI」中添加模型。" = "Ajoutez d’abord un modèle dans Réglages → AI.";
 "如何更改 Zisla 的界面语言？" = "Comment changer la langue de Zisla ?";

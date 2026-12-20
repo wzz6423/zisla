@@ -1215,6 +1215,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         commandPalette?.stop()
         commandPalette = nil
         runningModel.agentChat.stopAll()
+        runningModel.agentChat.flushPendingChanges()
+        runningModel.orbit.stopAll()
+        runningModel.orbit.flushPendingChanges()
         runningModel.glide.shutdown()
         lockScreenOverlayController?.stop()
         lidCloseController?.stop()

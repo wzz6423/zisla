@@ -2079,6 +2079,11 @@
 "正在准备录音" = "Menyiapkan rekaman";
 "正在播放音频" = "Memutar audio";
 "添加本地模型" = "Tambah model lokal";
+"官方账号登录" = "Masuk dengan akun resmi";
+"使用当前 CLI 账号和配置进行文字对话。切换账号或代理后，后续请求会随之切换。" = "Obrolan teks menggunakan akun dan pengaturan CLI saat ini. Perubahan akun atau proksi berlaku untuk permintaan berikutnya.";
+"本机网关" = "Gerbang lokal";
+"请求由网关转发。切换网关账号或路由会改变后续请求的目标。" = "Gerbang meneruskan permintaan. Perubahan akun atau rute mengubah tujuan permintaan berikutnya.";
+"无法读取网关模型列表。请检查网关或手动输入模型名。" = "Daftar model tidak dapat dimuat. Periksa gerbang atau masukkan nama model secara manual.";
 "添加远端模型" = "Tambah model jarak jauh";
 "清空语音记录" = "Hapus semua rekaman suara";
 "源文件不存在" = "Berkas sumber tidak ada";
@@ -4194,14 +4199,14 @@
 "未找到匹配内容" = "Tidak ada konten yang cocok";
 "智能打码失败：%@" = "Penyamaran cerdas gagal: %@";
 
-/* Glide official plugin */
+/* Glider official plugin */
 "停止" = "Hentikan";
 "慢速" = "Pelan";
 "均衡" = "Seimbang";
 "快速" = "Cepat";
 "操作速度" = "Kecepatan aksi";
 "自定义指令" = "Instruksi kustom";
-"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Tekan ⌘D untuk beralih suara. Tekan Esc sekali untuk menutup Glide dan menghentikan tugas.";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Tekan ⌘D untuk beralih suara. Tekan Esc sekali untuk menutup Glider dan menghentikan tugas.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Pemutaran tidak dimulai. Pilih lagu di pemutar lalu coba lagi.";
 "未能确认 QQ 音乐正在播放「每日30首」。" = "Pemutaran “每日30首” di QQ Music tidak dapat dikonfirmasi.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Tahan pintasan selama 1 detik untuk berbicara atau 2 detik untuk mengetik atau berbicara.";
@@ -4219,7 +4224,28 @@
 /* Agent Chat official plugin */
 "智能体对话" = "Chat Agen";
 "新建对话" = "Chat Baru";
-"退出 Zisla 时清除对话" = "Chat dihapus saat Zisla ditutup";
+"重命名" = "Ubah nama";
+"归档" = "Arsipkan";
+"取消归档" = "Keluarkan dari arsip";
+"已归档的对话" = "Obrolan diarsipkan";
+"移出文件夹" = "Keluarkan dari folder";
+"对话" = "Obrolan";
+"无法保存对话" = "Obrolan tidak dapat disimpan";
+"对话和归档保存在本机。" = "Obrolan dan arsip disimpan di Mac ini.";
+"在灵动岛管理助手、语音和定时任务。" = "Kelola asisten, suara, dan tugas terjadwal di Dynamic Island.";
+"选择助手" = "Pilih asisten";
+"官方助手" = "Asisten resmi";
+"第三方助手" = "Asisten pihak ketiga";
+"助手指令" = "Instruksi asisten";
+"定时任务" = "Tugas terjadwal";
+"无法加载助手预设" = "Prasetel asisten tidak dapat dimuat";
+"语音对话" = "Obrolan suara";
+"朗读" = "Bacakan";
+"无法读取附件" = "Lampiran tidak dapat dibaca";
+"请将以下会议转写整理为会议纪要、决定和待办事项。" = "Rangkum transkrip berikut menjadi notulen rapat, keputusan, dan tindak lanjut.";
+"交给 Glider" = "Kirim ke Glider";
+"请先启用并配置 Glider，确保没有其他桌面任务。" = "Aktifkan dan atur Glider. Tunggu sampai tugas desktop selesai.";
+"助手正在工作或已有草稿" = "Asisten sedang sibuk atau memiliki draf";
 "删除对话？" = "Hapus chat?";
 "请先在「设置 → AI」中添加模型。" = "Tambahkan model di Pengaturan → AI terlebih dahulu.";
 "如何更改 Zisla 的界面语言？" = "Bagaimana cara mengubah bahasa Zisla?";

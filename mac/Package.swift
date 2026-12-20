@@ -123,6 +123,7 @@ let package = Package(
                 .copy("../../Resources/QuickNotes"),
                 .copy("../../Resources/BrandIcons"),
                 .copy("../../Resources/PluginDirectory.json"),
+                .copy("../../Resources/Orbit"),
                 .copy("../../Resources/ThirdPartyLicenses"),
             ],
             linkerSettings: [

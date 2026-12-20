@@ -1,0 +1,7 @@
+[
+  {"name":"Nova", "avatar":"star", "source":"profiles/nova.md"},
+  {"name":"Clover", "avatar":"clover", "source":"profiles/clover.md"},
+  {"name":"Echo", "avatar":"cloud", "source":"profiles/echo.md"},
+  {"name":"Pixel", "avatar":"cat", "source":"profiles/pixel.md"},
+  {"name":"Bloom", "avatar":"flower", "source":"profiles/bloom.md"}
+]

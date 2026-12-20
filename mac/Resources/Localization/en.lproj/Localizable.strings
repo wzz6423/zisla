@@ -2084,6 +2084,11 @@
 "正在准备录音" = "Preparing to record";
 "正在播放音频" = "Playing audio";
 "添加本地模型" = "Add local model";
+"官方账号登录" = "Official account sign-in";
+"使用当前 CLI 账号和配置进行文字对话。切换账号或代理后，后续请求会随之切换。" = "Text chats use the current CLI account and configuration. Switching accounts or proxies affects subsequent requests.";
+"本机网关" = "Local gateway";
+"请求由网关转发。切换网关账号或路由会改变后续请求的目标。" = "The gateway forwards requests. Switching its account or route changes where subsequent requests go.";
+"无法读取网关模型列表。请检查网关或手动输入模型名。" = "Couldn’t load the gateway’s models. Check the gateway or enter the model name manually.";
 "添加远端模型" = "Add remote model";
 "清空语音记录" = "Clear voice records";
 "源文件不存在" = "Source file does not exist";
@@ -4194,14 +4199,14 @@
 "未找到匹配内容" = "No matching content found";
 "智能打码失败：%@" = "Smart redaction failed: %@";
 
-/* Glide official plugin */
+/* Glider official plugin */
 "停止" = "Stop";
 "慢速" = "Deliberate";
 "均衡" = "Balanced";
 "快速" = "Fast";
 "操作速度" = "Action speed";
 "自定义指令" = "Custom instructions";
-"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Press ⌘D to toggle voice. Press Esc once to close Glide and stop the task.";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Press ⌘D to toggle voice. Press Esc once to close Glider and stop the task.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Playback did not start. Select a song in the player and try again.";
 "未能确认 QQ 音乐正在播放「每日30首」。" = "Could not confirm playback of “每日30首” in QQ Music.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Hold the shortcut for 1 second to speak or 2 seconds to type or speak.";
@@ -4219,7 +4224,28 @@
 /* Agent Chat official plugin */
 "智能体对话" = "Agent Chat";
 "新建对话" = "New Chat";
-"退出 Zisla 时清除对话" = "Chats clear when Zisla quits";
+"重命名" = "Rename";
+"归档" = "Archive";
+"取消归档" = "Unarchive";
+"已归档的对话" = "Archived chats";
+"移出文件夹" = "Move out of folder";
+"对话" = "Chats";
+"无法保存对话" = "Couldn’t save chats";
+"对话和归档保存在本机。" = "Chats and archives are saved on this Mac.";
+"在灵动岛管理助手、语音和定时任务。" = "Manage assistants, voice and scheduled tasks in the Dynamic Island.";
+"选择助手" = "Choose assistant";
+"官方助手" = "Official assistants";
+"第三方助手" = "Third-party assistants";
+"助手指令" = "Assistant instructions";
+"定时任务" = "Scheduled task";
+"无法加载助手预设" = "Couldn’t load assistant preset";
+"语音对话" = "Voice chat";
+"朗读" = "Read aloud";
+"无法读取附件" = "Couldn’t read attachment";
+"请将以下会议转写整理为会议纪要、决定和待办事项。" = "Turn the following transcript into meeting notes, decisions and action items.";
+"交给 Glider" = "Send to Glider";
+"请先启用并配置 Glider，确保没有其他桌面任务。" = "Enable and configure Glider first. Wait for any desktop task to finish.";
+"助手正在工作或已有草稿" = "This assistant is busy or has a draft";
 "删除对话？" = "Delete chat?";
 "请先在「设置 → AI」中添加模型。" = "Add a model in Settings → AI first.";
 "如何更改 Zisla 的界面语言？" = "How do I change Zisla's language?";

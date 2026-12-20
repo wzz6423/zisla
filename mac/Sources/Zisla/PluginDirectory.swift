@@ -141,8 +141,9 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
     var symbol: String { section.symbol }
 
     static let all = [
-        Self(id: GlidePlugin.id, section: .glide, keywords: ["Skydive"]),
+        Self(id: GlidePlugin.id, section: .glide, keywords: ["Glide", "Skydive"]),
         Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat", "智能体对话"]),
+        Self(id: AgentChatPlugin.orbitID, section: .orbit, keywords: ["Grok Bot", "桌面助手"]),
     ]
 }
 

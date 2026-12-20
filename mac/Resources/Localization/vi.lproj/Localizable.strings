@@ -2079,6 +2079,11 @@
 "正在准备录音" = "Đang chuẩn bị ghi âm";
 "正在播放音频" = "Đang phát âm thanh";
 "添加本地模型" = "Thêm mô hình cục bộ";
+"官方账号登录" = "Đăng nhập tài khoản chính thức";
+"使用当前 CLI 账号和配置进行文字对话。切换账号或代理后，后续请求会随之切换。" = "Trò chuyện văn bản dùng tài khoản và cấu hình CLI hiện tại. Việc đổi tài khoản hoặc proxy sẽ áp dụng cho các yêu cầu tiếp theo.";
+"本机网关" = "Cổng cục bộ";
+"请求由网关转发。切换网关账号或路由会改变后续请求的目标。" = "Cổng chuyển tiếp yêu cầu. Đổi tài khoản hoặc tuyến sẽ thay đổi đích của các yêu cầu tiếp theo.";
+"无法读取网关模型列表。请检查网关或手动输入模型名。" = "Không tải được danh sách mô hình. Kiểm tra cổng hoặc nhập tên mô hình.";
 "添加远端模型" = "Thêm mô hình từ xa";
 "清空语音记录" = "Xoá toàn bộ bản ghi giọng nói";
 "源文件不存在" = "Tệp nguồn không tồn tại";
@@ -4194,14 +4199,14 @@
 "未找到匹配内容" = "Không tìm thấy nội dung phù hợp";
 "智能打码失败：%@" = "Không thể che thông tin: %@";
 
-/* Glide official plugin */
+/* Glider official plugin */
 "停止" = "Dừng";
 "慢速" = "Chậm";
 "均衡" = "Cân bằng";
 "快速" = "Nhanh";
 "操作速度" = "Tốc độ thao tác";
 "自定义指令" = "Hướng dẫn tùy chỉnh";
-"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Nhấn ⌘D để bật tắt giọng nói. Nhấn Esc một lần để đóng Glide và dừng tác vụ.";
+"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Nhấn ⌘D để bật tắt giọng nói. Nhấn Esc một lần để đóng Glider và dừng tác vụ.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Không thể bắt đầu phát. Hãy chọn một bài hát trong trình phát rồi thử lại.";
 "未能确认 QQ 音乐正在播放「每日30首」。" = "Không thể xác nhận QQ Music đang phát “每日30首”.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Giữ phím tắt 1 giây để nói hoặc 2 giây để nhập văn bản hay nói.";
@@ -4219,7 +4224,28 @@
 /* Agent Chat official plugin */
 "智能体对话" = "Trò chuyện tác nhân";
 "新建对话" = "Cuộc trò chuyện mới";
-"退出 Zisla 时清除对话" = "Xóa cuộc trò chuyện khi thoát Zisla";
+"重命名" = "Đổi tên";
+"归档" = "Lưu trữ";
+"取消归档" = "Bỏ lưu trữ";
+"已归档的对话" = "Cuộc trò chuyện đã lưu trữ";
+"移出文件夹" = "Chuyển ra khỏi thư mục";
+"对话" = "Cuộc trò chuyện";
+"无法保存对话" = "Không thể lưu cuộc trò chuyện";
+"对话和归档保存在本机。" = "Cuộc trò chuyện và mục lưu trữ được lưu trên máy Mac này.";
+"在灵动岛管理助手、语音和定时任务。" = "Quản lý trợ lý, giọng nói và tác vụ theo lịch trên Dynamic Island.";
+"选择助手" = "Chọn trợ lý";
+"官方助手" = "Trợ lý chính thức";
+"第三方助手" = "Trợ lý bên thứ ba";
+"助手指令" = "Chỉ dẫn cho trợ lý";
+"定时任务" = "Tác vụ theo lịch";
+"无法加载助手预设" = "Không thể tải mẫu trợ lý";
+"语音对话" = "Trò chuyện bằng giọng nói";
+"朗读" = "Đọc to";
+"无法读取附件" = "Không thể đọc tệp đính kèm";
+"请将以下会议转写整理为会议纪要、决定和待办事项。" = "Hãy chuyển bản chép lời sau thành biên bản họp, quyết định và việc cần làm.";
+"交给 Glider" = "Chuyển cho Glider";
+"请先启用并配置 Glider，确保没有其他桌面任务。" = "Bật và thiết lập Glider, sau đó chờ các tác vụ trên màn hình hoàn tất.";
+"助手正在工作或已有草稿" = "Trợ lý đang bận hoặc đã có bản nháp";
 "删除对话？" = "Xóa cuộc trò chuyện?";
 "请先在「设置 → AI」中添加模型。" = "Trước tiên, hãy thêm mô hình trong Cài đặt → AI.";
 "如何更改 Zisla 的界面语言？" = "Làm thế nào để đổi ngôn ngữ của Zisla?";

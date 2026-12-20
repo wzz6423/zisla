@@ -101,6 +101,7 @@ enum AIMascotIdentity: String, CaseIterable, Identifiable {
     case deepseekHarness
     case glide
     case agentChat
+    case orbit
     case doubao
     case cursor
     case grokBot
@@ -123,6 +124,10 @@ enum AIMascotIdentity: String, CaseIterable, Identifiable {
         }
         if provider == .harness, taskID == AgentChatPlugin.id || taskID == "ai-active-harness-\(AgentChatPlugin.id)" {
             self = .agentChat
+            return
+        }
+        if provider == .harness, taskID == AgentChatPlugin.orbitID || taskID == "ai-active-harness-\(AgentChatPlugin.orbitID)" {
+            self = .orbit
             return
         }
         if provider == .harness, title == "DeepSeek Harness" {
@@ -218,6 +223,7 @@ enum AIMascotIdentity: String, CaseIterable, Identifiable {
     var displayName: String {
         if self == .glide { return GlidePlugin.name }
         if self == .agentChat { return AppLocalization.text(AgentChatPlugin.titleKey) }
+        if self == .orbit { return IslandModuleOrder.orbit.title }
         if self == .deepseekHarness { return "DeepSeek Harness" }
         return provider.map(AIMascotLibrary.providerDisplayName(for:)) ?? rawValue
     }
@@ -245,7 +251,7 @@ enum AIMascotIdentity: String, CaseIterable, Identifiable {
         case .opencode: .opencode
         case .pi: .pi
         case .harness: .harness
-        case .deepseekHarness, .glide, .agentChat: nil
+        case .deepseekHarness, .glide, .agentChat, .orbit: nil
         case .doubao: .doubao
         case .cursor: .cursor
         case .grokBot: .grokBot
@@ -312,7 +318,9 @@ struct AIMascotView: View {
 
     var body: some View {
         Group {
-            if identity == .glide || identity == .agentChat {
+            if identity == .orbit {
+                OrbitAvatar(kind: .star)
+            } else if identity == .glide || identity == .agentChat {
                 Image(systemName: identity == .glide ? SettingsSection.glide.symbol : AgentChatPlugin.symbol)
                     .resizable()
                     .scaledToFit()
