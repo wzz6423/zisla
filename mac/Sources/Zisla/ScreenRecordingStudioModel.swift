@@ -257,7 +257,7 @@ final class ScreenRecordingStudioModel: ObservableObject {
             let reference = AIModelConfigurationReference.local(configuration.id)
             return (reference, AppLocalization.text("本地 · %@", appModel.voiceModelConfigurationTitle(reference)))
         }
-        let remote = appModel.aiAgent.store.state.channels.filter(\.isEnabled).map { channel in
+        let remote = appModel.aiAgent.store.state.channels.filter { $0.isEnabled && $0.officialCLI == nil }.map { channel in
             let reference = AIModelConfigurationReference.channel(channel.id)
             return (reference, AppLocalization.text("远端 · %@", appModel.voiceModelConfigurationTitle(reference)))
         }

@@ -3,7 +3,7 @@ import ZislaCore
 
 /// Native tool exchanges belong to one turn. Only the final answer enters the next turn's history.
 public struct AIChatTools: Sendable {
-    public enum Name: String, CaseIterable, Sendable {
+    public enum Name: String, CaseIterable, Sendable, Codable {
         case currentTime = "current_time"
         case searchSettings = "search_settings"
         case updateTasks = "update_tasks"
@@ -18,15 +18,16 @@ public struct AIChatTools: Sendable {
             }
         }
 
-        func definition(openAI: Bool) -> [String: Any] {
-            let schema: [String: Any] = [
+        func definition(for kind: AgentChannelProtocol) -> [String: Any] {
+            var schema: [String: Any] = [
                 "type": "object", "properties": ["input": ["type": "string"]],
-                "required": ["input"], "additionalProperties": false,
+                "required": ["input"],
             ]
+            if kind != .geminiGenerateContent { schema["additionalProperties"] = false }
             let spec: [String: Any] = [
-                "name": rawValue, "description": description, openAI ? "parameters" : "input_schema": schema,
+                "name": rawValue, "description": description, kind == .anthropicMessages ? "input_schema" : "parameters": schema,
             ]
-            return openAI ? ["type": "function", "function": spec] : spec
+            return kind == .openAICompatible ? ["type": "function", "function": spec] : spec
         }
     }
 
@@ -34,14 +35,19 @@ public struct AIChatTools: Sendable {
         public let id: String
         public let name: Name
         public let input: String
+        // Gemini signs individual parts. Keep the provider ID optional and the signature in this turn only.
+        let providerID: String?
+        let signature: String?
 
-        init(id: String, name: String, arguments: [String: String]) throws {
+        init(id: String, name: String, arguments: [String: String], providerID: String? = nil, signature: String? = nil) throws {
             guard !id.isEmpty, id.utf8.count <= 256, let tool = Name(rawValue: name),
                   arguments.count == 1, let input = arguments["input"]?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !input.isEmpty, input.utf8.count <= (tool == .createNote ? 32_768 : tool == .updateTasks ? 4_096 : 256) else { throw AIChatClientError.invalidResponse }
             self.id = id
             self.name = tool
             self.input = input
+            self.providerID = providerID
+            self.signature = signature
         }
     }
 
@@ -51,9 +57,32 @@ public struct AIChatTools: Sendable {
     public init() {}
 
     func configure(_ body: inout [String: Any], protocolKind: AgentChannelProtocol) throws {
+        let definitions = Name.allCases.map { $0.definition(for: protocolKind) }
+        if protocolKind == .geminiGenerateContent {
+            guard var contents = body["contents"] as? [[String: Any]] else { throw AIChatClientError.invalidResponse }
+            body["tools"] = [["functionDeclarations": definitions]]
+            for round in rounds {
+                let calls = round.map { result -> [String: Any] in
+                    var call: [String: Any] = ["name": result.call.name.rawValue, "args": ["input": result.call.input]]
+                    call["id"] = result.call.providerID
+                    var part: [String: Any] = ["functionCall": call]
+                    part["thoughtSignature"] = result.call.signature
+                    return part
+                }
+                let results = round.map { result -> [String: Any] in
+                    var response: [String: Any] = ["name": result.call.name.rawValue, "response": ["output": result.output]]
+                    response["id"] = result.call.providerID
+                    return ["functionResponse": response]
+                }
+                contents.append(["role": "model", "parts": calls])
+                contents.append(["role": "user", "parts": results])
+            }
+            body["contents"] = contents
+            return
+        }
         guard var messages = body["messages"] as? [[String: Any]] else { throw AIChatClientError.invalidResponse }
         let openAI = protocolKind == .openAICompatible
-        body["tools"] = Name.allCases.map { $0.definition(openAI: openAI) }
+        body["tools"] = definitions
         for round in rounds {
             let calls = try round.map { result -> [String: Any] in
                 let call = result.call

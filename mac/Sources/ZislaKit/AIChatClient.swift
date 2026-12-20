@@ -200,7 +200,8 @@ public struct AIChatClient: Sendable {
             guard totalBytes <= limit else { throw AIChatClientError.invalidResponse }
             guard line.hasPrefix("data:") else { continue }
             let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-            if payload.isEmpty || payload == "[DONE]" { continue }
+            if payload == "[DONE]" { break }
+            if payload.isEmpty { continue }
             guard let chunk = Self.streamDelta(from: Data(payload.utf8), protocolKind: protocolKind),
                   !chunk.isEmpty else { continue }
             accumulated += chunk
@@ -281,7 +282,7 @@ public struct AIChatClient: Sendable {
             return event.delta?.text
         case .geminiGenerateContent:
             return try? JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data)
-                .candidates.first?.content.parts.compactMap(\.text).joined()
+                .candidates.first?.content.parts.compactMap(\.visibleText).joined()
         }
     }
 
@@ -387,8 +388,13 @@ public struct AIChatClient: Sendable {
                 }
                 return AIChatResponse(content: blocks.compactMap(\.text).joined(separator: "\n"), toolCalls: calls)
             case .geminiGenerateContent:
-                let candidates = try JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data).candidates
-                return AIChatResponse(content: candidates.first?.content.parts.compactMap(\.text).joined(separator: "\n") ?? "")
+                let parts = try JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data).candidates.first?.content.parts ?? []
+                let calls = try parts.compactMap { part -> AIChatTools.Call? in
+                    guard toolsEnabled, let call = part.functionCall else { return nil }
+                    return try AIChatTools.Call(id: call.id ?? UUID().uuidString, name: call.name, arguments: call.args,
+                                                providerID: call.id, signature: part.thoughtSignature)
+                }
+                return AIChatResponse(content: parts.compactMap(\.visibleText).joined(separator: "\n"), toolCalls: calls)
             }
         } catch let error as AIChatClientError {
             throw error
@@ -462,6 +468,19 @@ private struct AnthropicMessagesResponse: Decodable {
 private struct GeminiGenerateContentResponse: Decodable {
     struct Candidate: Decodable { var content: Content }
     struct Content: Decodable { var parts: [Part] }
-    struct Part: Decodable { var text: String? }
+    struct Part: Decodable {
+        let text: String?
+        let thought: Bool?
+        let functionCall: FunctionCall?
+        let thoughtSignature: String?
+        var visibleText: String? { thought == true ? nil : text }
+    }
+
+    struct FunctionCall: Decodable {
+        let id: String?
+        let name: String
+        let args: [String: String]
+    }
+
     var candidates: [Candidate]
 }

@@ -167,14 +167,63 @@ struct AIChatClientTests {
             )
         }
 
-        // Gemini requests do not support the OpenAI/Anthropic tool payload wrapper.
         StubURLProtocol.reset()
+        StubURLProtocol.nextResponseBody = #"{"candidates":[{"content":{"parts":[{"functionCall":{"name":"unknown","args":{"input":"UTC"}}}]}}]}"#
         await #expect(throws: AIChatClientError.invalidResponse) {
             try await client.complete(
                 endpoint: endpoint, protocolKind: .geminiGenerateContent, model: "gemini", systemPrompt: "",
                 messages: [.init(role: .user, content: "Hi")], apiKey: "test-key", tools: AIChatTools()
             )
         }
+    }
+
+    @Test
+    func geminiNativeToolsPreserveSignaturesIDsAndParallelResultOrder() async throws {
+        StubURLProtocol.reset()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        var tools = AIChatTools()
+        func complete() async throws -> AIChatResponse {
+            try await AIChatClient(session: session).complete(
+                endpoint: AIEndpoint(name: "Gemini", baseURL: "https://gemini.example"),
+                protocolKind: .geminiGenerateContent, model: "gemini", systemPrompt: "",
+                messages: [.init(role: .user, content: "Time and settings")], apiKey: "test-key", tools: tools
+            )
+        }
+        StubURLProtocol.nextResponseBody = """
+        {"candidates":[{"content":{"parts":[
+            {"functionCall":{"id":"call-1","name":"current_time","args":{"input":"UTC"}},"thoughtSignature":"opaque"},
+            {"functionCall":{"name":"search_settings","args":{"input":"Size"}}}
+        ]}}]}
+        """
+        let calls = try await complete().toolCalls
+        try #require(calls.count == 2)
+        #expect(calls[0].id == "call-1" && !calls[1].id.isEmpty)
+        tools.rounds.append([(calls[0], "12:00"), (calls[1], "Font")])
+        StubURLProtocol.nextResponseBody = #"{"candidates":[{"content":{"parts":[{"thought":true,"text":"internal"},{"text":"done"}]}}]}"#
+        let answer = try await complete()
+        #expect(answer.content == "done")
+        let data = try #require(StubURLProtocol.lastRequest.flatMap(requestBody))
+        let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(body["messages"] == nil)
+        let groups = try #require(body["tools"] as? [[String: Any]])
+        let definitions = try #require(groups.first?["functionDeclarations"] as? [[String: Any]])
+        #expect(definitions.compactMap { $0["name"] as? String } == AIChatTools.Name.allCases.map(\.rawValue))
+        #expect(definitions.allSatisfy { $0["parameters"] != nil })
+        let turns = try #require(body["contents"] as? [[String: Any]])
+        try #require(turns.compactMap { $0["role"] as? String } == ["user", "model", "user"])
+        let sent = try #require(turns[1]["parts"] as? [[String: Any]])
+        let results = try #require(turns[2]["parts"] as? [[String: [String: Any]]])
+        try #require(sent.count == 2 && results.count == 2)
+        #expect(sent[0]["thoughtSignature"] as? String == "opaque")
+        #expect(sent[1]["thoughtSignature"] == nil)
+        #expect((sent[0]["functionCall"] as? [String: Any])?["id"] as? String == "call-1")
+        #expect(results[0]["functionResponse"]?["id"] as? String == "call-1")
+        #expect(results[1]["functionResponse"]?["id"] == nil)
+        #expect(results[1]["functionResponse"]?["name"] as? String == "search_settings")
+        #expect(results[1]["functionResponse"]?["response"] as? [String: String] == ["output": "Font"])
     }
 
     @Test

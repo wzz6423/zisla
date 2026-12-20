@@ -286,6 +286,7 @@ public struct AgentChannel: Identifiable, Codable, Equatable, Sendable {
     public var effort: AgentModelEffort
     public var endpointGroups: [AgentEndpointGroup]
     public var isEnabled: Bool
+    public var officialCLI: AgentCLIKind?
 
     public init(
         id: UUID = UUID(),
@@ -294,7 +295,8 @@ public struct AgentChannel: Identifiable, Codable, Equatable, Sendable {
         defaultModel: String = "",
         effort: AgentModelEffort = .high,
         endpointGroups: [AgentEndpointGroup] = [],
-        isEnabled: Bool = true
+        isEnabled: Bool = true,
+        officialCLI: AgentCLIKind? = nil
     ) {
         self.id = id
         self.name = name
@@ -303,6 +305,7 @@ public struct AgentChannel: Identifiable, Codable, Equatable, Sendable {
         self.effort = effort
         self.endpointGroups = endpointGroups
         self.isEnabled = isEnabled
+        self.officialCLI = officialCLI
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -313,6 +316,7 @@ public struct AgentChannel: Identifiable, Codable, Equatable, Sendable {
         case effort
         case endpointGroups
         case isEnabled
+        case officialCLI
     }
 
     public init(from decoder: Decoder) throws {
@@ -324,6 +328,7 @@ public struct AgentChannel: Identifiable, Codable, Equatable, Sendable {
         effort = try container.decodeIfPresent(AgentModelEffort.self, forKey: .effort) ?? .high
         endpointGroups = try container.decode([AgentEndpointGroup].self, forKey: .endpointGroups)
         isEnabled = try container.decode(Bool.self, forKey: .isEnabled)
+        officialCLI = try container.decodeIfPresent(AgentCLIKind.self, forKey: .officialCLI)
     }
 }
 

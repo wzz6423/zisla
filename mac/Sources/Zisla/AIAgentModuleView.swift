@@ -61,12 +61,13 @@ struct AIAgentModuleView: View {
     }
 
     private var channelContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(agent.store.state.channels) { channel in
+        let channels = agent.store.state.channels.filter { $0.officialCLI == nil }
+        return VStack(alignment: .leading, spacing: 8) {
+            ForEach(channels) { channel in
                 remoteModelRow(channel)
             }
             emptyModelRow(
-                title: agent.store.state.channels.isEmpty ? AppLocalization.text("尚未配置远端模型") : AppLocalization.text("添加远端模型"),
+                title: channels.isEmpty ? AppLocalization.text("尚未配置远端模型") : AppLocalization.text("添加远端模型"),
                 symbol: "cloud.slash",
                 help: AppLocalization.text("添加远端模型"),
                 action: addProvider
