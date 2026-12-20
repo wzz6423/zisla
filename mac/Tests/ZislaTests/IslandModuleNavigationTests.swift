@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import Testing
 import ZislaCore
 
@@ -113,5 +115,33 @@ struct IslandModuleNavigationTests {
             #expect(!selected)
             #expect(navigation.pendingSelection == nil)
         }
+    }
+
+    @Test
+    func islandWidthMatchesStableReleaseAndHidesNavMonitorOnSystemPages() {
+        #expect(IslandModuleLayout.standard.islandSize.width == 776)
+        #expect(IslandModuleLayout.system.islandSize.width == 776)
+        #expect(IslandModuleLayout.resolved(for: .system, dashboardCardCount: 0).islandSize.width == 776)
+        #expect(IslandModuleLayout.resolved(for: .agentChat, dashboardCardCount: 0).islandSize.width == 776)
+        #expect(IslandModuleLayout.resolved(for: .orbit, dashboardCardCount: 0).islandSize.width == 776)
+
+        #expect(!IslandRootView.showsNavMonitorStrip(systemMonitorEnabled: true, activeModule: .system))
+        #expect(!IslandRootView.showsNavMonitorStrip(systemMonitorEnabled: true, activeModule: .battery))
+        #expect(IslandRootView.showsNavMonitorStrip(systemMonitorEnabled: true, activeModule: .dashboard))
+        #expect(IslandRootView.showsNavMonitorStrip(systemMonitorEnabled: true, activeModule: .agentChat))
+        #expect(IslandRootView.showsNavMonitorStrip(systemMonitorEnabled: true, activeModule: .orbit))
+        #expect(!IslandRootView.showsNavMonitorStrip(systemMonitorEnabled: false, activeModule: .dashboard))
+    }
+
+    @Test @MainActor
+    func moduleSelectorScrollsWithoutExpandingBeyondStableIslandWidth() {
+        let modules = IslandModule.enabledOrder(.default, enabledPlugins: [.agentChat, .orbit])
+        #expect(modules.count >= 12)
+        let host = NSHostingView(
+            rootView: ModuleSelector(modules: modules, selectedModule: .orbit, onSelect: { _ in })
+                .frame(width: 280, height: 30)
+        )
+        host.layoutSubtreeIfNeeded()
+        #expect(host.fittingSize.width <= 752)
     }
 }

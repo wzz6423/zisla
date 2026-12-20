@@ -31,6 +31,7 @@ struct SettingsView: View {
     @State private var pendingRecommendedToolAction: RecommendedToolAction?
     @StateObject private var pluginLibrary = PluginLibrary()
     @State private var pluginFilter = PluginDirectoryFilter.all
+    @State private var pluginQuery = ""
     @State private var isVoiceHistoryClearConfirmationPresented = false
     @State private var isVoiceHistoryBatchDeleteConfirmationPresented = false
     @State private var voiceHistorySelectionMode = false
@@ -116,6 +117,7 @@ struct SettingsView: View {
             model.refreshAssistantAccessibility()
             model.aiMonitor.refreshAvailableProviders()
             ensureSelectionIsVisible()
+            applyPluginSearchTarget(input.searchTarget)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             launchAtLogin.refresh()
@@ -128,17 +130,17 @@ struct SettingsView: View {
         }
         .onChange(of: settingsStore.settings) { _, _ in
             ensureSelectionIsVisible()
+            applyPluginSearchTarget(input.searchTarget)
         }
         .onChange(of: enabledPluginSections) { _, _ in
             ensureSelectionIsVisible()
+            applyPluginSearchTarget(input.searchTarget)
         }
         .onChange(of: input.searchTarget) { _, target in
-            guard input.selection == .plugins, case let .row(key) = target else { return }
-            if BuiltInOfficialPlugin.all.contains(where: { $0.titleKey == key }) {
-                pluginFilter = .official
-            } else if key == "添加插件" {
-                pluginFilter = .thirdParty
-            }
+            applyPluginSearchTarget(target)
+        }
+        .onChange(of: input.selection) { _, _ in
+            applyPluginSearchTarget(input.searchTarget)
         }
         .sheet(item: $petImportSource) { source in
             PetImportView(sourceURL: source.url) { entry in
@@ -322,6 +324,17 @@ struct SettingsView: View {
         selectSettingsSection(input.selection.group == .plugins ? .plugins : .features)
     }
 
+    private func applyPluginSearchTarget(_ target: SettingsSearchAnchor?) {
+        guard input.selection == .plugins, case let .row(key) = target else { return }
+        if BuiltInOfficialPlugin.all.contains(where: { $0.titleKey == key }) {
+            pluginFilter = .official
+            pluginQuery = ""
+        } else if key == "添加插件" {
+            pluginFilter = .thirdParty
+            pluginQuery = ""
+        }
+    }
+
     // Erase each page before WMO expands the combined SwiftUI type past the substitution limit.
     private var selectedContent: AnyView {
         switch input.selection {
@@ -333,7 +346,8 @@ struct SettingsView: View {
             })
         case .plugins:
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
-                                       filter: pluginFilter, onOpenSettings: { selectSettingsSection($0) }))
+                                       filter: pluginFilter, query: $pluginQuery,
+                                       onOpenSettings: { selectSettingsSection($0) }))
         case .agentChat, .orbit:
             AnyView(LiveObservedSection(model.aiAgent.store) {
                 agentChatContent(input.selection == .orbit ? orbit : agentChat)
@@ -467,6 +481,32 @@ struct SettingsView: View {
     private var scheduledCleanupContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             if settingsStore.settings.systemMonitorEnabled {
+                settingsGroup("系统历史") {
+                    settingRow(
+                        symbol: "chart.xyaxis.line",
+                        title: "记录历史",
+                        detail: "按分钟记录 CPU、GPU、内存、硬盘、风扇与网络，可随时查看趋势并导出表格"
+                    ) {
+                        Toggle(
+                            "",
+                            isOn: Binding(
+                                get: { model.settingsStore.settings.systemMetricsHistoryEnabled },
+                                set: { model.settingsStore.settings.systemMetricsHistoryEnabled = $0 }
+                            )
+                        )
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                    }
+                    SystemMetricsHistorySettingsActions(
+                        service: model.systemMonitor,
+                        onViewHistory: historyPanelPresentation.present
+                    )
+                    .padding(.leading, 46)
+                    .padding(.trailing, 4)
+                    .padding(.bottom, 10)
+                }
+                .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string("系统历史", locale: locale)))
+
                 settingsGroup("电源模式") {
                     featureToggle("自动切换电源模式", detail: "", symbol: "bolt.fill", keyPath: \.automaticPowerModeEnabled)
                     if settingsStore.settings.automaticPowerModeEnabled {
@@ -780,29 +820,6 @@ struct SettingsView: View {
                     rowDivider
                     SystemMonitorMenuBarSettingsView(settingsStore: model.settingsStore)
                         .settingsSearchAnchor(SettingsSearchAnchor.group("settings-search-monitor-layout"))
-                    rowDivider
-                    settingRow(
-                        symbol: "chart.xyaxis.line",
-                        title: "记录历史",
-                        detail: "按分钟记录 CPU、GPU、内存、硬盘、风扇与网络，可随时查看趋势并导出表格"
-                    ) {
-                        Toggle(
-                            "",
-                            isOn: Binding(
-                                get: { model.settingsStore.settings.systemMetricsHistoryEnabled },
-                                set: { model.settingsStore.settings.systemMetricsHistoryEnabled = $0 }
-                            )
-                        )
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                    }
-                    SystemMetricsHistorySettingsActions(
-                        service: model.systemMonitor,
-                        onViewHistory: historyPanelPresentation.present
-                    )
-                    .padding(.leading, 46)
-                    .padding(.trailing, 4)
-                    .padding(.bottom, 8)
                 }
             }
         }
