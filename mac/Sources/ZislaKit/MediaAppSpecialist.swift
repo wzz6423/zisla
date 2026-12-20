@@ -485,7 +485,7 @@ final class MediaAppSpecialist {
         }
     }
 
-    nonisolated private static func postLeftClick(at point: CGPoint, pid: pid_t) -> Bool {
+    nonisolated private static func postLeftClick(at point: CGPoint, pid: pid_t, eventTag: Int64? = nil) -> Bool {
         let source = CGEventSource(stateID: .privateState)
         guard
             let down = CGEvent(
@@ -501,8 +501,13 @@ final class MediaAppSpecialist {
                 mouseButton: .left
             )
         else { return false }
-        down.postToPid(pid)
-        up.postToPid(pid)
+        for event in [down, up] {
+            if let eventTag {
+                event.setIntegerValueField(.mouseEventClickState, value: 1)
+                event.setIntegerValueField(.eventSourceUserData, value: eventTag)
+            }
+            event.postToPid(pid)
+        }
         return true
     }
 
@@ -636,6 +641,177 @@ final class MediaAppSpecialist {
               let actions = actionsRef as? [String]
         else { return false }
         return actions.contains(kAXPressAction as String)
+    }
+
+    enum DailyMixPage: Equatable, Sendable {
+        case other(hasRecommendationsTab: Bool)
+        case recommendationsCard
+        case dailyPlaylist(playLinks: Int, groupSizes: [Int])
+    }
+
+    enum DailyMixAction: Equatable, Sendable {
+        case wait, selectRecommendations, openCard
+        case pressPlay(coordinateFallback: Bool)
+    }
+
+    struct DailyMixState: Sendable {
+        var lastAction: DailyMixAction?
+        var lastAttemptAt: ContinuousClock.Instant?
+        var playPressCount = 0
+
+        func shouldScan(at now: ContinuousClock.Instant) -> Bool {
+            guard playPressCount > 0, let lastAttemptAt else { return true }
+            return playPressCount == 1 && now - lastAttemptAt >= .seconds(2)
+        }
+    }
+
+    nonisolated static func nextDailyMixAction(
+        for page: DailyMixPage, state: inout DailyMixState, now: ContinuousClock.Instant
+    ) -> DailyMixAction {
+        let action: DailyMixAction
+        switch page {
+        case .dailyPlaylist(let links, let sizes):
+            // A heading can appear before the tracks load. Never use the player bar to resume the old queue.
+            guard links == 1, sizes.contains(30) else { return .wait }
+            action = .pressPlay(coordinateFallback: state.playPressCount == 1)
+        case .recommendationsCard:
+            guard state.playPressCount == 0 else { return .wait }
+            action = .openCard
+        case .other(let hasTab):
+            guard hasTab, state.playPressCount == 0, state.lastAction != .openCard else { return .wait }
+            action = .selectRecommendations
+        }
+        if let last = state.lastAttemptAt, state.lastAction == action, now - last < .seconds(2) { return .wait }
+        state.lastAttemptAt = now
+        state.lastAction = action
+        if case .pressPlay = action { state.playPressCount += 1 }
+        return action
+    }
+
+    // The native sidebar does not expose AXPress. The card and playlist live inside the web area.
+    nonisolated static func stepQQMusicDailyMix(pid: pid_t, state: inout DailyMixState, eventTag: Int64) {
+        guard !Task.isCancelled, AXIsProcessTrusted() else { return }
+        let app = AXUIElementCreateApplication(pid)
+        configureAccessibilityTimeout(for: app)
+        guard let window = elementAttribute(kAXMainWindowAttribute, of: app)
+            ?? elementAttribute(kAXFocusedWindowAttribute, of: app)
+            ?? windows(of: app).first
+        else { return }
+
+        func find(
+            in root: AXUIElement,
+            maxDepth: Int,
+            budget: Int,
+            where matches: (AXUIElement) -> Bool
+        ) -> AXUIElement? {
+            var queue: [(element: AXUIElement, depth: Int)] = [(root, 0)]
+            var head = 0
+            var remaining = budget
+            while head < queue.count, remaining > 0, !Task.isCancelled {
+                let (node, depth) = queue[head]
+                head += 1
+                remaining -= 1
+                if matches(node) { return node }
+                guard depth < maxDepth else { continue }
+                for child in children(of: node).prefix(40) {
+                    queue.append((child, depth + 1))
+                }
+            }
+            return nil
+        }
+
+        func isForeground() -> Bool {
+            guard !Task.isCancelled,
+                  let focused = elementAttribute(kAXFocusedApplicationAttribute, of: AXUIElementCreateSystemWide())
+            else { return false }
+            var actual: pid_t = 0
+            return AXUIElementGetPid(focused, &actual) == .success && actual == pid
+        }
+
+        let web = find(in: window, maxDepth: 5, budget: 320, where: { role(of: $0) == "AXWebArea" })
+        let content: [AXUIElement] = web.map { web in
+            // QQ Music can expose an empty web area until its loading attributes are queried.
+            var ignored: CFTypeRef?
+            _ = AXUIElementCopyAttributeValue(web, kAXURLAttribute as CFString, &ignored)
+            _ = AXUIElementCopyAttributeValue(web, "AXLoaded" as CFString, &ignored)
+            return children(of: web)
+        } ?? []
+
+        let title = "每日30首"
+        let page: DailyMixPage
+        var playButton: AXUIElement?
+        var dailyCard: AXUIElement?
+        var recommendationsTab: AXUIElement?
+
+        if content.contains(where: { role(of: $0) == "AXHeading" && accessibilityLabels(of: $0).contains(title) }) {
+            let playLinks = content.filter {
+                role(of: $0) == "AXLink" && accessibilityLabels(of: $0).contains("播放") && supportsPress($0)
+            }
+            let sizes = content.compactMap { role(of: $0) == "AXGroup" ? children(of: $0).count : nil }
+            page = .dailyPlaylist(playLinks: playLinks.count, groupSizes: sizes)
+            playButton = playLinks.first
+        } else if let web, !content.isEmpty,
+                  let label = find(in: web, maxDepth: 7, budget: 480, where: {
+                      role(of: $0) == kAXStaticTextRole && accessibilityLabels(of: $0).contains(title)
+                  }),
+                  let card = pressableAncestor(of: label),
+                  role(of: card) == "AXGroup" {
+            dailyCard = card
+            page = .recommendationsCard
+        } else {
+            let outline = find(in: window, maxDepth: 4, budget: 160, where: { role(of: $0) == kAXOutlineRole })
+            let tab = outline.flatMap {
+                find(in: $0, maxDepth: 4, budget: 160, where: { accessibilityLabels(of: $0).contains("推荐") })
+            }
+            recommendationsTab = tab
+            page = .other(hasRecommendationsTab: tab != nil)
+        }
+
+        var candidateState = state
+        let action = nextDailyMixAction(for: page, state: &candidateState, now: .now)
+        let succeeded: Bool
+        switch action {
+        case .wait:
+            return
+        case .selectRecommendations:
+            guard isForeground(), let tab = recommendationsTab else { return }
+            succeeded = postVerifiedClick(on: tab, pid: pid, eventTag: eventTag)
+        case .openCard:
+            guard isForeground(), let card = dailyCard else { return }
+            succeeded = AXUIElementPerformAction(card, kAXPressAction as CFString) == .success
+        case .pressPlay(let coordinateFallback):
+            guard isForeground(), let button = playButton else { return }
+            if !coordinateFallback, AXUIElementPerformAction(button, kAXPressAction as CFString) == .success {
+                succeeded = true
+            } else {
+                succeeded = postVerifiedClick(on: button, pid: pid, eventTag: eventTag)
+            }
+        }
+
+        if succeeded { state = candidateState }
+    }
+
+    nonisolated private static func postVerifiedClick(on element: AXUIElement, pid: pid_t, eventTag: Int64) -> Bool {
+        guard CGPreflightPostEventAccess(),
+              let rect = frame(of: element),
+              let point = clickPoint(position: rect.position, size: rect.size)
+        else { return false }
+        var hit: AXUIElement?
+        var hitPID: pid_t = 0
+        guard AXUIElementCopyElementAtPosition(
+                  AXUIElementCreateSystemWide(),
+                  Float(point.x),
+                  Float(point.y),
+                  &hit
+              ) == .success,
+              let hit,
+              AXUIElementGetPid(hit, &hitPID) == .success,
+              hitPID == pid
+        else { return false }
+        // A sheet or player bar from the same PID may now cover the original control.
+        guard CFEqual(hit, element) || elementAttribute(kAXParentAttribute, of: hit).map({ CFEqual($0, element) }) == true,
+              !Task.isCancelled else { return false }
+        return postLeftClick(at: point, pid: pid, eventTag: eventTag)
     }
 
     // A launch request must never toggle a playing track or click an approximate screen position.

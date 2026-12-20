@@ -6,6 +6,21 @@ import ZislaKit
 enum GlideLaunchCommand: Equatable {
     case application(String)
     case music(MediaSourcePreference, play: Bool)
+    case qqMusicDaily
+
+    /// Only the leading, explicitly named app can be opened before the planner sees the full request.
+    static func firstApp(in input: String) -> Self? {
+        guard input.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        let text = InstalledApplicationCatalog.matchKey(for: input)
+        let separators = ["并且", "然后", "接着", "并", "，", ",", " and ", " then ", "播放"]
+        guard let split = separators.compactMap({ text.range(of: $0) }).min(by: { $0.lowerBound < $1.lowerBound }),
+              !text[split.upperBound...].trimmingCharacters(in: .whitespaces).isEmpty,
+              let app = parse(String(text[..<split.lowerBound])) else { return nil }
+        switch app {
+        case .application, .music(_, play: false): return app
+        default: return nil
+        }
+    }
 
     static func parse(_ input: String) -> Self? {
         let punctuation = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "。.!！?？"))
@@ -18,6 +33,10 @@ enum GlideLaunchCommand: Equatable {
         if playback.contains(text) { return .music(.automatic, play: true) }
         guard let verb = ["打开", "启动", "open ", "launch "].first(where: text.hasPrefix) else { return nil }
         var name = text.dropFirst(verb.count).trimmingCharacters(in: .whitespaces)
+        let compact = name.replacingOccurrences(of: " ", with: "")
+        if compact.wholeMatch(of: /(?:qq音乐|qqmusic)[，,]?(?:并且|然后|并|接着)?(?:帮我|给我)?(?:随机)?(?:播放|放)(?:歌单)?(?:每日(?:推荐)?(?:随机)?(?:30|三十)首(?:歌|歌曲)?|每日推荐)/) != nil {
+            return .qqMusicDaily
+        }
         let suffix = (playback + ["播放", " play"]).first(where: name.hasSuffix)
         if let suffix {
             name = name.dropLast(suffix.count).trimmingCharacters(in: .whitespaces)
@@ -35,7 +54,7 @@ enum GlideLaunchCommand: Equatable {
         default:
             guard suffix == nil, !name.isEmpty,
                   name.rangeOfCharacter(from: CharacterSet(charactersIn: "/:，,;；")) == nil,
-                  !["然后", "并", " and ", " then "].contains(where: name.contains) else { return nil }
+                  !["然后", "并", "接着", "播放", " and ", " then "].contains(where: name.contains) else { return nil }
             return .application(name)
         }
         return .music(source, play: suffix != nil)
@@ -64,6 +83,10 @@ enum GlideLaunchCommand: Equatable {
                   !GlideInput.requiresReview(bundleIdentifier: app.bundleIdentifier) else { return false }
             id = app.bundleIdentifier
             play = false
+        case .qqMusicDaily:
+            guard let bundle = MediaSourcePreference.qqMusic.bundleIdentifier else { throw GlideError.launch }
+            id = bundle
+            play = true
         case .music(let requested, let shouldPlay):
             let source = Self.player(
                 requested: requested, preferred: media.preferredSource,
@@ -80,13 +103,26 @@ enum GlideLaunchCommand: Equatable {
         try GlideInput.checkSecureInput()
         guard let app = await AppModel.launchInstalledApplication(bundleIdentifier: id),
               app.bundleIdentifier == id else { throw GlideError.launch }
-        guard play else { return true }
+        if !play {
+            // Visual planning must not start in the previous foreground application.
+            for _ in 0..<30 {
+                try Task.checkCancellation()
+                if app.isTerminated { break }
+                if app.isFinishedLaunching && app.isActive { return true }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            throw GlideError.launch
+        }
         try Task.checkCancellation()
         try GlideInput.checkSecureInput()
         if MediaSourcePreference.qqMusic.matches(bundleIdentifier: id), !AccessibilityPermission.isTrusted {
             throw GlideError.control
         }
-        guard try await media.playMusic(in: app) else { throw GlideError.playback }
+        if self == .qqMusicDaily {
+            guard try await media.playQQMusicDaily(in: app, eventTag: GlideInput.tag) else { throw GlideError.dailyMix }
+        } else if try await !media.playMusic(in: app) {
+            throw GlideError.playback
+        }
         return true
     }
 }

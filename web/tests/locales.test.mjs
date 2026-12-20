@@ -421,6 +421,8 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
         locale + ' must document the official chat plugin and chat lifetime');
     }
     const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glide')));
+    assert.ok([description, ...glideGuides].every(text => text?.includes('每日30首')),
+      `${locale} must identify the QQ Music playlist by its in-app name`);
     assert.ok(holdHint && [description, ...glideGuides].every(text => text?.includes(holdHint)),
       `${locale} Glide hold instructions must match the app`);
     const exitHint = table.match(/^"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "([^"]+)";/m)?.[1];
