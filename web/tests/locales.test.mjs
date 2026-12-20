@@ -29,7 +29,7 @@ const motionStyles = [...stylesSource.matchAll(/@media \(prefers-reduced-motion:
 
 const changedFeatureIds = [
   'floatingIsland', 'dailyBriefing', 'userCare', 'contextNotes', 'recording', 'permissions', 'capture', 'pdf',
-  'imageTools', 'audioTools', 'lockScreen', 'agentChat', 'localPlugins', 'commandPalette',
+  'imageTools', 'audioTools', 'lockScreen', 'agentChat', 'orbit', 'localPlugins', 'commandPalette',
 ];
 const english = site.getSiteContent('en');
 // Read authored overrides before createCatalog can silently merge missing fields from English.
@@ -409,29 +409,71 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
     const guides = readmes.map(lines => lines.find(line => line.includes('mac/Resources/PluginDirectory.json')));
     const holdHint = table.match(/^"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "([^"]+)";/m)?.[1];
     const agent = authoredCatalogs.get(locale).extensions.features.agentChat;
+    const orbit = authoredCatalogs.get(locale).extensions.features.orbit;
+    const tutorial = authoredCatalogs.get(locale).help.guides.orbit;
+    const storage = table.match(/^"对话和归档保存在本机。" = "([^"]+)";/m)?.[1];
+    const archived = table.match(/^"已归档的对话" = "([^"]+)";/m)?.[1];
     const title = table.match(/^"智能体对话" = "([^"]+)";/m)?.[1];
     const plugins = table.match(/^"插件" = "([^"]+)";/m)?.[1];
     const island = table.match(/^"灵动岛" = "([^"]+)";/m)?.[1];
     assert.equal(agent.title, 'Luma · ' + title, locale);
     assert.ok(island && agent.description.includes(island), locale);
     assert.ok(plugins && agent.description.includes(plugins), locale);
+    assert.equal(agent.detail, storage, locale + ' must describe persistent chats');
+    assert.ok(archived && agent.description.includes(archived) && agent.description.includes('Finder'), locale);
+    for (const stale of [
+      '退出 Zisla 时清除对话', '結束 Zisla 時清除對話', 'Chats clear when Zisla quits',
+      'Zisla 終了時にチャットを消去', 'Zisla 종료 시 대화 삭제',
+      'Discussions effacées à la fermeture de Zisla', 'Chats werden beim Beenden von Zisla gelöscht',
+      'Los chats se borran al salir de Zisla', 'Conversas limpas ao encerrar o Zisla',
+      'Le chat si cancellano alla chiusura di Zisla', 'Chats worden gewist bij afsluiten van Zisla',
+      'Чаты очищаются при выходе из Zisla', 'تُمسح المحادثات عند إنهاء Zisla',
+      'ล้างแชทเมื่อออกจาก Zisla', 'Chat dihapus saat Zisla ditutup',
+      'Xóa cuộc trò chuyện khi thoát Zisla', 'Zisla kapatıldığında sohbetler silinir',
+    ]) {
+      assert.ok(!agent.detail.includes(stale) && !agent.description.includes(stale),
+        `${locale} must not keep stale clear-on-quit claim: ${stale}`);
+      for (const lines of readmes) {
+        assert.ok(!lines.some(line => line.includes(stale)),
+          `${locale} README must not keep stale clear-on-quit claim: ${stale}`);
+      }
+    }
+    for (const token of ['15721', '3425', 'claude', 'codex', 'gemini', 'grok', 'opencode']) {
+      assert.ok(agent.description.includes(token), `${locale} Luma card must document ${token}`);
+      assert.ok(tutorial.steps.some(step => step.includes(token)), `${locale} Orbit guide must document ${token}`);
+    }
+    assert.ok(orbit && tutorial && orbit.title === tutorial.title, locale + ' must author the Orbit card and guide');
+    assert.ok(orbit.description.includes('Orbit/sessions.json') && tutorial.output.includes('Orbit/sessions.json'),
+      locale + ' must document Orbit/sessions.json');
+    assert.ok(tutorial.entry.includes(plugins) && tutorial.entry.includes(island), locale);
+    for (const keyword of ['official.json', 'third-party.json', '.md', 'HTTPS', 'Glider']) {
+      assert.ok(tutorial.steps.some(step => step.includes(keyword)), locale + ' Orbit guide must include ' + keyword);
+    }
+    assert.ok(tutorial.shortcuts.includes('⌘D') && tutorial.shortcuts.includes('⌘N'), locale);
     for (const lines of readmes) {
       const guide = lines.find(line => line.includes('dev.zisla.agent-chat'));
       assert.ok(guide?.includes(agent.title) && guide.includes(island) && guide.includes(plugins) && guide.includes(agent.detail),
         locale + ' must document the official chat plugin and chat lifetime');
+      const orbitGuide = lines.find(line => line.includes('dev.zisla.orbit'));
+      assert.ok(orbitGuide?.includes(orbit.title) && orbitGuide.includes('?lang=' + locale + '#guide-orbit'),
+        locale + ' must link to its Orbit guide');
     }
-    const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glide')));
+    assert.ok(readmes[1].some(line => line.includes('Orbit/bots') && line.includes('third-party.json')),
+      locale + ' must document the local preset directory');
+    const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glider')));
     assert.ok([description, ...glideGuides].every(text => text?.includes('每日30首')),
       `${locale} must identify the QQ Music playlist by its in-app name`);
+    assert.ok([description, ...glideGuides].every(text => text.includes('百度') && !/\bGlide\b/.test(text)),
+      locale + ' must use Glider and describe search confirmation');
     assert.ok(holdHint && [description, ...glideGuides].every(text => text?.includes(holdHint)),
-      `${locale} Glide hold instructions must match the app`);
-    const exitHint = table.match(/^"按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "([^"]+)";/m)?.[1];
-    assert.ok(exitHint && [exitHint, description, ...glideGuides].every(text => text?.includes('Esc') && text.includes('Glide')),
-      `${locale} Glide must document Escape in settings, on the website and in both guides`);
+      `${locale} Glider hold instructions must match the app`);
+    const exitHint = table.match(/^"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "([^"]+)";/m)?.[1];
+    assert.ok(exitHint && [exitHint, description, ...glideGuides].every(text => text?.includes('Esc') && text.includes('Glider')),
+      `${locale} Glider must document Escape in settings, on the website and in both guides`);
     for (const key of ['AI 信息', '运行任务']) {
       const label = table.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
       assert.ok(label && [description, ...glideGuides].every(text => text.includes(label)),
-        `${locale} Glide task location must match ${key}`);
+        `${locale} Glider task location must match ${key}`);
     }
     assert.ok(glideGuides[1].includes('L⌃') && !glideGuides[1].includes('⌃Space'));
     for (const key of ['插件']) {
@@ -766,7 +808,7 @@ test('command palette help and documentation are authored in all 17 languages', 
 
 test('command palette homepage feature is authored and rendered in all 17 languages', () => {
   assert.equal(site.launchFilmFeatureIds.length, 19);
-  assert.deepEqual([...site.crossModuleFeatureIds], [...site.launchFilmFeatureIds, 'agentChat', 'localPlugins', 'commandPalette']);
+  assert.deepEqual([...site.crossModuleFeatureIds], [...site.launchFilmFeatureIds, 'agentChat', 'orbit', 'localPlugins', 'commandPalette']);
   assert.equal(site.crossModuleFeatureIcons.commandPalette, 'command');
   const registeredIcons = new Set(iconNames);
   for (const [featureId, iconName] of Object.entries(site.crossModuleFeatureIcons)) {
@@ -1859,7 +1901,7 @@ for (const locale of siteLocales) {
     assert.match(content.extensions.features.recommendedTools.description, /Zshell/);
     assert.doesNotMatch(content.extensions.features.recommendedTools.description, /Quiet\.md/);
     assert.match(content.extensions.features.localPlugins.description, /ZIP/);
-    assert.match(content.extensions.features.localPlugins.description, /Glide/);
+    assert.match(content.extensions.features.localPlugins.description, /Glider/);
     const authored = new Map(strings(authoredCatalogs.get(locale), '').map(([path, value]) => [path.slice(1), value]));
     const baseline = new Map(updatedStrings(english));
     for (const [path, value] of updatedStrings(content)) {

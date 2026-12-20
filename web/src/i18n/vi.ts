@@ -162,12 +162,17 @@ export const vi = createCatalog({
       lockScreen: { title: 'Thông tin màn hình khóa', description: "Tùy chọn hiển thị ngày, trạng thái và nội dung đang phát trên màn hình khóa macOS.", detail: "Tùy chọn bật · Không chiếm tiêu điểm" },
       agentChat: {
         title: "Luma · Trò chuyện tác nhân",
-        description: "Phần bổ trợ chính thức này mặc định tắt. Bật trong Cài đặt → Phần bổ trợ, rồi mở từ trang Luma trên Đảo động hoặc Bảng lệnh. Trò chuyện với mô hình cục bộ hoặc qua API tương thích OpenAI hoặc Anthropic, quản lý tác vụ, xem giờ và tìm cài đặt. Xem lại và xác nhận trước khi lưu ghi chú.",
-        detail: "Xóa cuộc trò chuyện khi thoát Zisla",
+        description: "Phần bổ trợ chính thức, mặc định tắt. Bật trong Cài đặt → Phần bổ trợ, rồi mở từ trang Luma trên Đảo động hoặc Bảng lệnh. Công cụ tự động bật với dòng thời gian mở rộng xem đầu vào và kết quả. Nhấp chuột phải để đổi tên, nhóm theo đường dẫn thư mục Finder hoặc lưu trữ; khôi phục hoặc xóa tại “Cuộc trò chuyện đã lưu trữ” ở cuối cài đặt Luma. Hỗ trợ mô hình cục bộ, API OpenAI/Anthropic/Gemini, đăng nhập CLI chính thức (claude, codex, gemini, grok, opencode, chỉ văn bản, không ảnh/công cụ) và cổng cục bộ CC Switch (15721) hoặc magpie (3425) không sao chép thông tin xác thực.",
+        detail: "Cuộc trò chuyện và mục lưu trữ được lưu trên máy Mac này.",
+      },
+      orbit: {
+        title: "Orbit · Trợ lý màn hình (tên tạm)",
+        description: "Phần bổ trợ chính thức, mặc định tắt. Bật trong Cài đặt → Phần bổ trợ, rồi mở trên Đảo động để chọn trợ lý chính thức (official.json ngoại tuyến) hoặc bên thứ ba (third-party.json) cho từng cuộc trò chuyện, với hình đại diện động (tôn trọng Giảm chuyển động), chỉ dẫn, trò chuyện giọng nói, nháp ghi chú cuộc họp, tệp đính kèm, tác vụ một lần/hằng ngày và chuyển xem trước sang Glider. Lưu cục bộ tại Orbit/sessions.json, tách biệt với Luma.",
+        detail: "Quản lý trợ lý, giọng nói và tác vụ theo lịch trên Dynamic Island.",
       },
       localPlugins: {
         title: "Danh mục phần bổ trợ",
-        description: "Tìm liên kết phần bổ trợ chính thức và bên thứ ba theo tên, ID hoặc URL trên trang Cài đặt → Phần bổ trợ. Nhập thư mục hoặc tệp ZIP. Chọn Dùng thử để xem thông báo trong tệp kê khai hoặc Xóa để bỏ mục đã đăng ký trên máy. Ngay trên trang này, bạn có thể bật phần bổ trợ chính thức Glide (tên tạm, tắt mặc định) để hướng dẫn hoặc điều khiển Mac bằng giọng nói hoặc văn bản với mô hình hỗ trợ hình ảnh; mỗi lượt chỉ gửi màn hình hiện tại và thao tác nhạy cảm sẽ tạm dừng chờ xác nhận. Giữ phím tắt 1 giây để nói hoặc 2 giây để nhập văn bản hay nói. Glide có thể mở ứng dụng và phát nhạc ngay trên máy. Để phát danh sách nhạc hằng ngày của QQ Music, hãy nhập “打开QQ音乐并播放每日30首”. Xem trạng thái Glide trong Thông tin AI → Chạy nhiệm vụ. Nhấn Esc một lần để đóng Glide và dừng tác vụ. Các phần bổ trợ đã bật có trang cài đặt sẽ hiển thị trong nhóm Phần bổ trợ bên dưới Khác.",
+        description: "Tìm liên kết phần bổ trợ chính thức và bên thứ ba theo tên, ID hoặc URL trên trang Cài đặt → Phần bổ trợ. Nhập thư mục hoặc tệp ZIP. Chọn Dùng thử để xem thông báo trong tệp kê khai hoặc Xóa để bỏ mục đã đăng ký trên máy. Ngay trên trang này, bạn có thể bật phần bổ trợ chính thức Glider (tên tạm, tắt mặc định) để hướng dẫn hoặc điều khiển Mac bằng giọng nói hoặc văn bản với mô hình hỗ trợ hình ảnh; mỗi lượt chỉ gửi màn hình hiện tại và thao tác nhạy cảm sẽ tạm dừng chờ xác nhận. Giữ phím tắt 1 giây để nói hoặc 2 giây để nhập văn bản hay nói. Glider có thể mở ứng dụng và phát nhạc ngay trên máy. Để phát danh sách nhạc hằng ngày của QQ Music, hãy nhập “打开QQ音乐并播放每日30首”. Xem trạng thái Glider trong Thông tin AI → Chạy nhiệm vụ. Nhấn Esc một lần để đóng Glider và dừng tác vụ. Các phần bổ trợ đã bật có trang cài đặt sẽ hiển thị trong nhóm Phần bổ trợ bên dưới Khác. Khi nhạc đang phát, hãy nhập “把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后百度搜索周杰伦” để Glider thêm bài vào yêu thích, tạm dừng và thu nhỏ trình phát trên máy, rồi chờ xác nhận trước khi tìm trên Baidu.",
         detail: "Mã nguồn · Giấy phép · Nhập từ máy",
       },
       recommendedTools: {
@@ -356,6 +361,23 @@ export const vi = createCatalog({
         "shortcuts": "Dùng bảng theo dõi hoặc Cài đặt, không cần phím toàn cục cố định. zislactl nhận tham số theo tài liệu.",
         "permissions": "Phát hiện cục bộ đọc trạng thái có cấu trúc. Hạn mức truy vấn nhà cung cấp; sửa bằng AI tùy chọn dùng mô hình hoặc CLI đã chọn.",
         "output": "Tác vụ/mức dùng: ~/Library/Application Support/zisla/ai-state.sqlite. Hạn mức lấy từ nhà cung cấp, không ước tính bằng token; dữ liệu thiếu vẫn không khả dụng."
+      },
+      "orbit": {
+        "title": "Orbit · Trợ lý màn hình (tên tạm)",
+        "summary": "Thiết lập trợ lý theo từng cuộc trò chuyện, hình đại diện, giọng nói, tệp đính kèm, lịch chạy và chuyển sang Glider.",
+        "entry": "Bật Orbit trong Cài đặt → Phần bổ trợ (mặc định tắt), rồi mở trang Orbit trên Đảo động hoặc qua Bảng lệnh.",
+        "steps": [
+          "Mở trình sửa trợ lý. Tệp official.json đi kèm cung cấp hồ sơ chính thức ngoại tuyến; chọn hồ sơ để xem trước nguồn, hình đại diện và chỉ dẫn trước khi nhấn “Lưu”.",
+          "Nhấn “Mở thư mục”, thêm đường dẫn tương đối hoặc liên kết HTTPS trực tiếp đến tệp .md trong Orbit/bots/third-party.json rồi nhấn “Làm mới”. Tệp .md từ xa chỉ tải khi chọn và không theo chuyển hướng.",
+          "Tùy chỉnh tên, chỉ dẫn và hình đại diện. Hình đại diện chuyển động khi làm việc, ngủ khi lưu trữ và tôn trọng Giảm chuyển động.",
+          "Điền “Tác vụ theo lịch” và thời gian, chọn “Hằng ngày” để lặp hằng ngày và giữ Zisla chạy. Lưu trữ sẽ tạm dừng lịch.",
+          "Dùng nút + để “Thêm tệp đính kèm” (ảnh, PDF hoặc văn bản UTF-8), mở “Trò chuyện bằng giọng nói” (tự gửi sau khi ngừng nói và đọc phản hồi) hoặc “Ghi chú cuộc họp” (bản chép lời giữ ở bản nháp).",
+          "Để thao tác màn hình, hãy bật và cấu hình Glider (không có tác vụ nào khác đang chạy), chọn “Chuyển cho Glider” trong + và xem lại văn bản trước khi gửi.",
+          "Mô hình: Luma và Orbit hỗ trợ mô hình cục bộ cùng API tương thích OpenAI, Anthropic và Gemini. Trong “Đăng nhập tài khoản chính thức”, đăng nhập CLI chính thức (claude, codex, gemini, grok, opencode) chỉ dùng văn bản (không ảnh/công cụ). Trong “Cổng cục bộ”, chọn CC Switch (cổng 15721) hoặc magpie (cổng 3425), làm mới danh sách hoặc nhập tên mô hình; Zisla không sao chép thông tin xác thực."
+        ],
+        "shortcuts": "⌘D bật tắt “Nhập Giọng nói” hoặc dừng đọc; ⌘N cuộc trò chuyện mới; ⌘Return gửi; Esc dừng tạo.",
+        "permissions": "Giọng nói cần quyền micro và nhận dạng giọng nói; “Chuyển cho Glider” cần ghi màn hình và trợ năng. Tin nhắn và tệp đính kèm được gửi tới mô hình đã chọn.",
+        "output": "Lưu cục bộ tại ~/Library/Application Support/zisla/Orbit/sessions.json, tách biệt với Luma/sessions.json. Hồ sơ tùy chỉnh nằm ở ~/Library/Application Support/zisla/Orbit/bots/third-party.json. Lưu trữ tạm dừng tác vụ theo lịch."
       },
       "media-tools": {
         "title": "Xử lý ảnh, âm thanh và PDF",

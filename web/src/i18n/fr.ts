@@ -279,12 +279,17 @@ export const fr: SiteContent = {
       },
       agentChat: {
         title: "Luma · Chat d'agent",
-        description: "Cette extension officielle est désactivée par défaut. Activez-la dans Réglages → Extensions et ouvrez-la depuis la page Luma de la Dynamic Island ou la Palette de commandes. Discutez avec un modèle local ou via une API compatible avec OpenAI ou Anthropic. Gérez les tâches, consultez l’heure et recherchez des réglages. Vérifiez chaque note avant de confirmer son enregistrement.",
-        detail: "Discussions effacées à la fermeture de Zisla",
+        description: "Extension officielle désactivée par défaut. Activez-la dans Réglages → Extensions, puis ouvrez-la depuis la page Luma de la Dynamic Island ou la Palette de commandes. Les outils s’activent automatiquement avec une chronologie dépliable (entrées et résultats). Un clic droit permet de renommer, regrouper par chemin de dossier Finder ou archiver ; restaurez ou supprimez dans « Discussions archivées » au bas des réglages de Luma. Prend en charge modèles locaux, API compatibles OpenAI/Anthropic/Gemini, connexion CLI officielle (claude, codex, gemini, grok, opencode, texte uniquement sans images ni outils) et passerelles locales CC Switch (15721) ou magpie (3425) sans copier les identifiants.",
+        detail: "Les discussions et les archives sont enregistrées sur ce Mac.",
+      },
+      orbit: {
+        title: "Orbit · Assistants de bureau (nom provisoire)",
+        description: "Extension officielle désactivée par défaut. Activez-la dans Réglages → Extensions, puis ouvrez-la dans la Dynamic Island pour choisir un assistant officiel (official.json hors ligne) ou tiers (third-party.json) par discussion, avec avatar animé (respecte Réduire les animations), instructions, discussion vocale, brouillon de réunion, pièces jointes, tâches ponctuelles ou quotidiennes et transfert avec aperçu vers Glider. Enregistré localement dans Orbit/sessions.json, séparément de Luma.",
+        detail: "Gérez les assistants, la voix et les tâches planifiées dans la Dynamic Island.",
       },
       localPlugins: {
         title: "Catalogue des extensions",
-        description: "Dans Réglages → Extensions, recherchez les liens officiels et tiers par nom, ID ou URL. Importez un dossier ou un fichier ZIP. Cliquez sur Essayer pour afficher le message du manifeste ou sur Supprimer pour retirer l’entrée locale. Activez sur la même page l’extension officielle Glide (nom provisoire, désactivée par défaut) pour guider ou piloter votre Mac à la voix ou au texte avec un modèle compatible image ; seule la capture actuelle est envoyée et les actions sensibles attendent confirmation. Maintenez le raccourci enfoncé 1 seconde pour parler ou 2 secondes pour écrire ou parler. Glide peut ouvrir des apps et lire de la musique en local. Pour écouter la playlist du jour de QQ Music, saisissez « 打开QQ音乐并播放每日30首 ». Suivez l’état de Glide dans Infos IA → Exécuter la tâche. Appuyez une fois sur Esc pour fermer Glide et arrêter la tâche. Les extensions actives dotées de réglages apparaissent dans un groupe Extensions sous Autre.",
+        description: "Dans Réglages → Extensions, recherchez les liens officiels et tiers par nom, ID ou URL. Importez un dossier ou un fichier ZIP. Cliquez sur Essayer pour afficher le message du manifeste ou sur Supprimer pour retirer l’entrée locale. Activez sur la même page l’extension officielle Glider (nom provisoire, désactivée par défaut) pour guider ou piloter votre Mac à la voix ou au texte avec un modèle compatible image ; seule la capture actuelle est envoyée et les actions sensibles attendent confirmation. Maintenez le raccourci enfoncé 1 seconde pour parler ou 2 secondes pour écrire ou parler. Glider peut ouvrir des apps et lire de la musique en local. Pour écouter la playlist du jour de QQ Music, saisissez « 打开QQ音乐并播放每日30首 ». Suivez l’état de Glider dans Infos IA → Exécuter la tâche. Appuyez une fois sur Esc pour fermer Glider et arrêter la tâche. Les extensions actives dotées de réglages apparaissent dans un groupe Extensions sous Autre. Pendant la lecture, saisissez « 把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后百度搜索周杰伦 » : Glider ajoute le morceau aux favoris, met en pause et réduit le lecteur sur ce Mac, puis attend confirmation avant de rechercher sur Baidu.",
         detail: "Code source · Licences · Import local",
       },
       recommendedTools: {
@@ -489,6 +494,23 @@ export const fr: SiteContent = {
         "shortcuts": "Utilisez le moniteur ou Réglages, sans raccourci global fixe. zislactl prend les arguments documentés.",
         "permissions": "La détection locale lit un état structuré. Les quotas contactent le fournisseur ; les modifications IA facultatives utilisent le modèle ou CLI choisi.",
         "output": "Tâches et usage : ~/Library/Application Support/zisla/ai-state.sqlite. Quotas issus du fournisseur, sans estimation par token ; données absentes indiquées indisponibles."
+      },
+      "orbit": {
+        "title": "Orbit · Assistants de bureau (nom provisoire)",
+        "summary": "Configurez des assistants par discussion, avatars, voix, pièces jointes, tâches planifiées et transfert vers Glider.",
+        "entry": "Activez Orbit dans Réglages → Extensions (désactivée par défaut), puis ouvrez la page Orbit dans la Dynamic Island ou via la Palette de commandes.",
+        "steps": [
+          "Ouvrez l’éditeur d’assistant. official.json fournit des profils officiels hors ligne ; sélectionnez un profil pour prévisualiser sa source, son avatar et ses instructions avant de cliquer sur « Enregistrer ».",
+          "Cliquez sur « Ouvrir le dossier », ajoutez dans Orbit/bots/third-party.json un chemin relatif ou un lien HTTPS direct vers un fichier .md, puis cliquez sur « Actualiser ». Les fichiers .md distants ne se chargent qu’à la sélection, sans redirection.",
+          "Personnalisez le nom, les instructions et l’avatar. L’avatar s’anime pendant le travail, s’endort lorsqu’il est archivé et respecte Réduire les animations.",
+          "Saisissez une « Tâche planifiée » et une heure, et cochez « Chaque jour » pour la répéter chaque jour. Laissez Zisla ouvert ; l’archivage suspend la planification.",
+          "Utilisez + pour « Ajouter une pièce jointe » (images, PDF ou texte UTF-8), lancer « Discussion vocale » (envoi après une pause et lecture vocale de la réponse) ou préparer « Notes de réunion » (la transcription reste en brouillon).",
+          "Pour agir sur le bureau, activez et configurez Glider (aucune autre tâche en cours), choisissez « Confier à Glider » dans + et vérifiez le texte avant d’envoyer.",
+          "Modèles : Luma et Orbit gèrent les modèles locaux et les API compatibles OpenAI, Anthropic et Gemini. Dans « Connexion au compte officiel », la connexion CLI officielle (claude, codex, gemini, grok, opencode) est limitée au texte seul (sans images ni outils). Dans « Passerelle locale », choisissez CC Switch (port 15721) ou magpie (port 3425), actualisez la liste ou saisissez un modèle ; Zisla ne copie aucun identifiant."
+        ],
+        "shortcuts": "⌘D bascule « Entrée vocale » ou coupe la lecture ; ⌘N crée une discussion ; ⌘Return envoie ; Esc arrête la génération.",
+        "permissions": "La voix requiert le micro et la reconnaissance vocale ; « Confier à Glider » requiert l’enregistrement de l’écran et l’accessibilité. Messages et pièces jointes vont au modèle choisi.",
+        "output": "Enregistré sur ce Mac dans ~/Library/Application Support/zisla/Orbit/sessions.json, séparément de Luma/sessions.json. Profils personnalisés dans ~/Library/Application Support/zisla/Orbit/bots/third-party.json. L’archivage suspend les tâches planifiées."
       },
       "media-tools": {
         "title": "Traiter images, audio et PDF",
