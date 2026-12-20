@@ -438,9 +438,22 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
           `${locale} README must not keep stale clear-on-quit claim: ${stale}`);
       }
     }
-    for (const token of ['15721', '3425', 'claude', 'codex', 'gemini', 'grok', 'opencode']) {
+    for (const token of ['15721', '3425', 'OpenAI Responses', 'Glider']) {
       assert.ok(agent.description.includes(token), `${locale} Luma card must document ${token}`);
       assert.ok(tutorial.steps.some(step => step.includes(token)), `${locale} Orbit guide must document ${token}`);
+    }
+    const agentReadmeLines = readmes.map(lines => lines.find(line => line.includes('dev.zisla.agent-chat')) || '');
+    for (const staleRelay of [
+      'claude, codex, gemini, grok, opencode', 'official CLI', '官方账号登录', '官方帳號登入', '官方 CLI',
+      'text-only', '纯文字', '純文字', 'テキスト専用', '텍스트 전용', 'texte seul', 'Nur Text', 'solo texto',
+      'apenas texto', 'solo testo', 'alleen tekst', 'только текст', 'للنص فقط', 'เฉพาะข้อความ', 'hanya teks',
+      'chỉ văn bản', 'yalnızca metin', 'Anthropic Messages', 'Gemini GenerateContent',
+    ]) {
+      assert.ok(!agent.description.includes(staleRelay), `${locale} Luma card must not keep stale relay claim: ${staleRelay}`);
+      assert.ok(!tutorial.steps.some(step => step.includes(staleRelay)), `${locale} Orbit guide must not keep stale relay claim: ${staleRelay}`);
+      for (const line of agentReadmeLines) {
+        assert.ok(!line.includes(staleRelay), `${locale} README must not keep stale relay claim: ${staleRelay}`);
+      }
     }
     assert.ok(orbit && tutorial && orbit.title === tutorial.title, locale + ' must author the Orbit card and guide');
     assert.ok(orbit.description.includes('Orbit/sessions.json') && tutorial.output.includes('Orbit/sessions.json'),
