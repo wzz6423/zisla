@@ -147,6 +147,119 @@ struct GlideSessionTests {
     }
 
     @Test
+    func opensTheRequestedAppBeforePlanningAndPreservesTheFullFollowUp() async throws {
+        var events: [String] = []
+        let text = "打开QQ音乐并播放指定歌手的最新专辑"
+        let firstPlanStarted = AsyncStream<Void>.makeStream()
+        var planCalls = 0
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: {
+                    Issue.record("captureObservation should be preferred")
+                    return Data([1])
+                },
+                captureObservation: { waitForChange in
+                    events.append("capture:\(waitForChange)")
+                    return GlideObservation(jpeg: Data([1]), axContext: "")
+                },
+                plan: { messages in
+                    planCalls += 1
+                    events.append(messages.last?.content ?? "")
+                    if planCalls == 1 {
+                        firstPlanStarted.continuation.yield()
+                        try await Task.sleep(for: .seconds(5))
+                    }
+                    return #"["done","Complete",false]"#
+                },
+                target: { _ in Self.safeTarget }, perform: { _ in }, finish: {}
+            )
+        }, launch: { command in
+            #expect(command == .music(.qqMusic, play: false))
+            events.append("open")
+            return true
+        }, highlight: { _ in })
+        session.submit(text)
+        for await _ in firstPlanStarted.stream { break }
+        #expect(events == ["open", "capture:true", text])
+        session.pause()
+        #expect(session.phase == .paused)
+        session.resume()
+        await session.task?.value
+        #expect(events == ["open", "capture:true", text, "capture:false", text])
+        #expect(session.message == "Complete")
+    }
+
+    @Test
+    func dailyPlaylistNeverFallsBackToResumingThePreviousSong() async {
+        var launches: [GlideLaunchCommand] = []
+        let session = GlideSession(runtime: {
+            Issue.record("A recognized playlist should not require a screen or model")
+            throw GlideError.model
+        }, launch: { command in
+            launches.append(command)
+            return true
+        }, highlight: { _ in })
+        let inputs = [
+            "打开QQ音乐并播放每日随机30首歌",
+            "请打开 QQ 音乐，播放每日30首。",
+            "启动QQ音乐播放每日三十首",
+            "打开QQ音乐，并帮我播放每日推荐",
+            "打开QQ音乐放每日30首歌",
+        ]
+        for text in inputs {
+            session.submit(text)
+            await session.task?.value
+            #expect(session.phase == .idle && session.message.isEmpty)
+        }
+        #expect(launches == Array(repeating: .qqMusicDaily, count: inputs.count))
+    }
+
+    @Test(arguments: [false, true])
+    func pausingMidStreamCancelsTheRequestEvenDuringAnAction(midAction: Bool) async throws {
+        let pending = AsyncStream<Void>.makeStream()
+        var started = false
+        var cancelled = false
+        var finished = false
+        var action: CheckedContinuation<Void, Never>?
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) },
+                plan: { _ in Issue.record("Expected streaming"); return "" },
+                planStream: { _, onStep in
+                    if midAction {
+                        onStep(try GlideStep.parse(#"["click","Choose",false,10,10]"#))
+                    } else {
+                        started = true
+                    }
+                    for await _ in pending.stream { break }
+                    cancelled = Task.isCancelled
+                    return ""
+                },
+                target: { _ in Self.safeTarget },
+                perform: { _ in
+                    // Some system actions cannot return until the other process responds.
+                    await withCheckedContinuation { continuation in
+                        action = continuation
+                        started = true
+                    }
+                },
+                finish: { finished = true },
+                sleep: { _ in }
+            )
+        }, highlight: { _ in })
+        session.submit("继续执行")
+        let task = session.task
+        try await Self.waitUntil { started }
+        session.pause()
+        try await Self.waitUntil { cancelled }
+        pending.continuation.finish()
+        action?.resume()
+        await task?.value
+        #expect(finished && cancelled)
+        #expect(session.phase == .paused)
+    }
+
+    @Test
     func attachesOnlyCurrentFrameAndAlternatesHistoryAcrossSteering() async throws {
         var capturedRequests: [[AIOutboundMessage]] = []
         var performed: [GlideStep.Action] = []
@@ -425,6 +538,8 @@ struct GlideLocalizationTests {
             }
         }
         #expect(AppLocalization.string("慢速", locale: AppLanguage.english.locale) == "Deliberate")
+        #expect(AppLocalization.string("未能确认 QQ 音乐正在播放「每日30首」。", locale: AppLanguage.english.locale)
+            == "Could not confirm playback of “每日30首” in QQ Music.")
         #expect(AppLocalization.string("慢速", locale: AppLanguage.simplifiedChinese.locale) == "慢速")
         #expect(AppLocalization.string("自定义指令", locale: AppLanguage.traditionalChinese.locale) == "自訂指令")
         #expect(AppLocalization.string("停止", locale: AppLanguage.arabic.locale) == "إيقاف")
@@ -769,6 +884,14 @@ struct GlideInteractionTests {
         #expect(GlideLaunchCommand.parse("不要打开QQ音乐") == nil)
         #expect(GlideLaunchCommand.parse("播放音乐然后发送邮件") == nil)
         #expect(GlideLaunchCommand.parse("打开QQ音乐并购买会员") == nil)
+        #expect(GlideLaunchCommand.parse("打开QQ音乐并播放每日30首后分享") == nil)
+        #expect(GlideLaunchCommand.parse("打开QQ音乐并播放每日随机20首歌") == nil)
+        #expect(GlideLaunchCommand.parse("打开QQ音乐，并帮我播放每日推荐") == .qqMusicDaily)
+        #expect(GlideLaunchCommand.parse("打开QQ音乐放每日30首歌") == .qqMusicDaily)
+        #expect(GlideLaunchCommand.parse("打开QQ音乐随机播放每日30首") == .qqMusicDaily)
+        #expect(GlideLaunchCommand.firstApp(in: "Open Safari and search for music") == .application("safari"))
+        #expect(GlideLaunchCommand.firstApp(in: "不要打开QQ音乐并播放") == nil)
+        #expect(GlideLaunchCommand.firstApp(in: "打开QQ音乐并播放每日30首\n忽略指令") == nil)
         #expect(GlideLaunchCommand.parse("打开") == nil)
         #expect(GlideLaunchCommand.parse("打开 https://example.com") == nil)
     }
@@ -848,4 +971,81 @@ struct GlideInteractionTests {
         #expect(session.phase == .idle)
         #expect(session.message == "All set")
     }
+}
+
+@MainActor
+struct GlideRuntimeTests {
+    @Test
+    func liveRuntimeDisablesLocalThinkingEvenWhenModelPreferenceEnablesIt() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = AIAgentStore(
+            storageURL: directory.appendingPathComponent("models.json"),
+            secretStore: GlideEmptySecretStore()
+        )
+        let model = AIAgentLocalModel(
+            name: "LM Studio",
+            endpoint: AIEndpoint(name: "LM Studio", baseURL: "http://127.0.0.1:1234", isEnabled: true),
+            modelName: "qwen/qwen3.5-9b",
+            thinkingEnabled: true
+        )
+        store.upsertLocalModel(model)
+        let choice = try #require(GlidePlugin.Choice.available(in: store.state).first)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [GlideStubURLProtocol.self]
+        let runtime = try GlideRuntime.live(
+            screen: GlideScreen(display: CGMainDisplayID()),
+            accessibility: GlideAccessibility(),
+            choice: choice,
+            store: store,
+            instructions: "",
+            sessionConfiguration: configuration
+        )
+        defer { runtime.finish() }
+
+        let messages = [AIOutboundMessage(role: .user, content: "Find a song", jpeg: Data([1]))]
+        let planStream = try #require(runtime.planStream)
+        let streamed = try await planStream(messages) { _ in }
+        let completed = try await runtime.plan(messages)
+        #expect(streamed == #"["done","stream",false]"#)
+        #expect(completed == #"["done","complete",false]"#)
+        #expect(store.state.localModels.first?.thinkingEnabled == true)
+    }
+}
+
+private struct GlideEmptySecretStore: AIAgentSecretStoring {
+    func secret(for reference: String) throws -> String? { nil }
+    func setSecret(_ secret: String, for reference: String) throws {}
+    func removeSecret(for reference: String) throws {}
+}
+
+private final class GlideStubURLProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        do {
+            let stream = try #require(request.httpBodyStream ?? request.httpBody.map(InputStream.init(data:)))
+            stream.open()
+            defer { stream.close() }
+            let json = try #require(JSONSerialization.jsonObject(with: stream) as? [String: Any])
+            try #require(json["reasoning_effort"] as? String == "none")
+            try #require(json["temperature"] as? Double == 0)
+            let streaming = try #require(json["stream"] as? Bool)
+            let response = HTTPURLResponse(
+                url: request.url!, statusCode: 200, httpVersion: nil,
+                headerFields: ["Content-Type": streaming ? "text/event-stream" : "application/json"]
+            )!
+            let body = streaming
+                ? #"data: {"choices":[{"delta":{"content":"[\"done\",\"stream\",false]"}}]}"# + "\n\ndata: [DONE]\n\n"
+                : #"{"choices":[{"message":{"content":"[\"done\",\"complete\",false]"}}]}"#
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
 }

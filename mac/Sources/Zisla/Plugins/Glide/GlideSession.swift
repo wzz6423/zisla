@@ -61,7 +61,7 @@ final class GlideSession: ObservableObject {
         recent.append(.init(role: .user, content: String(text.prefix(4000))))
         history = recent
         remaining = 32
-        run()
+        run(newInstruction: true)
     }
 
     func pause() {
@@ -97,21 +97,28 @@ final class GlideSession: ObservableObject {
         highlight(nil)
     }
 
-    private func run() {
+    private func run(newInstruction: Bool = false) {
         phase = .working
         message = ""
         task = Task {
             do {
                 try Task.checkCancellation()
-                if let launch, let last = history.last, last.role == .user,
-                   let command = GlideLaunchCommand.parse(last.content), try await launch(command) {
-                    try Task.checkCancellation()
+                var completedLocally = false
+                var launchedPrefix = false
+                if let launch, let last = history.last, last.role == .user {
+                    if let command = GlideLaunchCommand.parse(last.content) {
+                        completedLocally = try await launch(command)
+                    } else if newInstruction, let app = GlideLaunchCommand.firstApp(in: last.content) {
+                        launchedPrefix = try await launch(app)
+                    }
+                }
+                try Task.checkCancellation()
+                if completedLocally {
                     history.removeLast()
                 } else {
-                    try Task.checkCancellation()
                     let runtime = try runtime()
                     defer { runtime.finish() }
-                    try await execute(using: runtime)
+                    try await execute(using: runtime, waitForInitialChange: launchedPrefix)
                 }
             } catch {
                 guard !Task.isCancelled else { return }
@@ -130,8 +137,8 @@ final class GlideSession: ObservableObject {
         }
     }
 
-    private func execute(using runtime: GlideRuntime) async throws {
-        var waitForScreenChange = false
+    private func execute(using runtime: GlideRuntime, waitForInitialChange: Bool) async throws {
+        var waitForScreenChange = waitForInitialChange
         while remaining > 0 {
             let observation: GlideObservation
             if let captureObservation = runtime.captureObservation {
@@ -197,27 +204,29 @@ final class GlideSession: ObservableObject {
         }
         defer { producer.cancel() }
 
-        var executedCount = 0
-        var waited = false
-        for await item in stream {
+        return try await withTaskCancellationHandler {
+            var executedCount = 0
+            var waited = false
+            for await item in stream {
+                try Task.checkCancellation()
+                let step = try item.get()
+                executedCount += 1
+                waited = step.action == .wait
+                let ended = try await perform(step, using: runtime)
+                if ended {
+                    producer.cancel()
+                    let reply = await producer.value
+                    return (reply.isEmpty ? step.message : reply, true, false)
+                }
+                if remaining <= 0 { throw GlideError.limit }
+            }
             try Task.checkCancellation()
-            let step = try item.get()
-            executedCount += 1
-            waited = step.action == .wait
-            let ended = try await perform(step, using: runtime)
-            if ended {
-                producer.cancel()
-                let reply = await producer.value
-                return (reply.isEmpty ? step.message : reply, true, false)
-            }
-            if remaining <= 0 {
-                producer.cancel()
-                throw GlideError.limit
-            }
+            let reply = await producer.value
+            guard executedCount > 0, !reply.isEmpty else { throw GlideError.invalidStep }
+            return (reply, false, waited)
+        } onCancel: {
+            producer.cancel()
         }
-        let reply = await producer.value
-        guard executedCount > 0, !reply.isEmpty else { throw GlideError.invalidStep }
-        return (reply, false, waited)
     }
 
     private func perform(_ step: GlideStep, using runtime: GlideRuntime) async throws -> Bool {

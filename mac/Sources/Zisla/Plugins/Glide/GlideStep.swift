@@ -2,7 +2,7 @@ import Foundation
 import ZislaCore
 
 enum GlideError: Error, Equatable {
-    case invalidStep, model, screen, control, changed, limit, secure, launch, playback
+    case invalidStep, model, screen, control, changed, limit, secure, launch, playback, dailyMix
 
     var message: String {
         switch self {
@@ -15,6 +15,7 @@ enum GlideError: Error, Equatable {
         case .secure: AppLocalization.text("安全输入期间已停止操作。")
         case .launch: AppLocalization.text("无法打开应用")
         case .playback: AppLocalization.text("未能开始播放。请在播放器中选择一首歌后重试。")
+        case .dailyMix: AppLocalization.text("未能确认 QQ 音乐正在播放「每日30首」。")
         }
     }
 }

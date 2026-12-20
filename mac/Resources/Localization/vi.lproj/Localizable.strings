@@ -4203,6 +4203,7 @@
 "自定义指令" = "Hướng dẫn tùy chỉnh";
 "按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Nhấn ⌘D để bật tắt giọng nói. Nhấn Esc một lần để đóng Glide và dừng tác vụ.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Không thể bắt đầu phát. Hãy chọn một bài hát trong trình phát rồi thử lại.";
+"未能确认 QQ 音乐正在播放「每日30首」。" = "Không thể xác nhận QQ Music đang phát “每日30首”.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Giữ phím tắt 1 giây để nói hoặc 2 giây để nhập văn bản hay nói.";
 "用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Điều khiển Mac bằng giọng nói hoặc văn bản. Trong khi thực hiện tác vụ, phần bổ trợ gửi hình ảnh màn hình hiện tại và hướng dẫn của bạn tới mô hình đã chọn và điều khiển chuột cùng bàn phím.";
 "请选择支持图片输入的 AI 模型。" = "Chọn mô hình AI hỗ trợ đầu vào hình ảnh.";

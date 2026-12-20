@@ -612,12 +612,19 @@ private final class GlideStreamCollector: @unchecked Sendable {
 }
 
 extension GlideRuntime {
-    static func live(screen: GlideScreen, accessibility: GlideAccessibility, choice: GlidePlugin.Choice,
-                     store: AIAgentStore, instructions: String) throws -> Self {
-        guard case let .http(endpoint, kind, model, key, effort, local, thinking) = try AppModel.voicePostProcessingTarget(
+    static func live(
+        screen: GlideScreen,
+        accessibility: GlideAccessibility,
+        choice: GlidePlugin.Choice,
+        store: AIAgentStore,
+        instructions: String,
+        sessionConfiguration: URLSessionConfiguration = .ephemeral
+    ) throws -> Self {
+        // Glide streams real-time NDJSON actions and cannot stall inside an unbounded local reasoning pass.
+        guard case let .http(endpoint, kind, model, key, effort, local, _) = try AppModel.voicePostProcessingTarget(
             for: choice.id, store: store, allowedProtocols: AgentChannelProtocol.allCases
         ) else { throw GlideError.model }
-        let network = URLSession(configuration: .ephemeral)
+        let network = URLSession(configuration: sessionConfiguration)
         let client = AIChatClient(session: network)
         let prompt = GlideStep.prompt + "\nUser preferences:\n" + instructions.prefix(2000)
         return Self(
@@ -628,15 +635,13 @@ extension GlideRuntime {
             captureChanged: { try await screen.capture(waitForChange: true) },
             plan: { messages in
                 try await client.complete(endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt,
-                                          messages: messages, apiKey: key, effort: effort, localInference: local,
-                                          localThinkingEnabled: thinking).content
+                                          messages: messages, apiKey: key, effort: effort, localInference: local).content
             },
             planStream: { messages, onStep in
                 let collector = GlideStreamCollector(onStep: onStep)
                 let response = try await client.stream(
                     endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt,
-                    messages: messages, apiKey: key, effort: effort, localInference: local,
-                    localThinkingEnabled: thinking
+                    messages: messages, apiKey: key, effort: effort, localInference: local
                 ) { delta in
                     collector.push(delta)
                 }

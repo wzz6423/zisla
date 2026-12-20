@@ -787,6 +787,175 @@ struct NowPlayingServiceTests {
         )
     }
 
+    private static let loadedDailyMix = MediaAppSpecialist.DailyMixPage.dailyPlaylist(playLinks: 1, groupSizes: [1, 4, 30])
+
+    @Test
+    func qqMusicDailyMixRequiresAnUnambiguousLoadedPlaylistBeforePlaying() {
+        var state = MediaAppSpecialist.DailyMixState()
+        let start = ContinuousClock.now
+        func next(_ page: MediaAppSpecialist.DailyMixPage, after seconds: Int) -> MediaAppSpecialist.DailyMixAction {
+            let time = start + .seconds(seconds)
+            return MediaAppSpecialist.nextDailyMixAction(for: page, state: &state, now: time)
+        }
+        let other = MediaAppSpecialist.DailyMixPage.other(hasRecommendationsTab: true)
+        #expect(next(.other(hasRecommendationsTab: false), after: 0) == .wait)
+        #expect(next(other, after: 0) == .selectRecommendations)
+        #expect(next(other, after: 1) == .wait)
+        #expect(next(other, after: 2) == .selectRecommendations)
+        #expect(next(.recommendationsCard, after: 2) == .openCard)
+        #expect(next(other, after: 3) == .wait)
+        #expect(next(.dailyPlaylist(playLinks: 1, groupSizes: [1, 4, 10]), after: 3) == .wait)
+        #expect(next(.dailyPlaylist(playLinks: 0, groupSizes: [30]), after: 3) == .wait)
+        #expect(next(.dailyPlaylist(playLinks: 2, groupSizes: [30]), after: 3) == .wait)
+        #expect(next(Self.loadedDailyMix, after: 3) == .pressPlay(coordinateFallback: false))
+        #expect(next(.recommendationsCard, after: 5) == .wait)
+        #expect(next(other, after: 5) == .wait)
+        #expect(!state.shouldScan(at: start + .seconds(4)))
+        #expect(next(Self.loadedDailyMix, after: 5) == .pressPlay(coordinateFallback: true))
+        #expect(!state.shouldScan(at: start + .seconds(8)))
+    }
+
+    @Test @MainActor
+    func qqMusicDailyLoopWaitsForPlaylistPlayRequestBeforeAcceptingAudio() async throws {
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) }
+        )
+
+        var clock = ContinuousClock.now
+        var steps = 0
+        var playing = false
+        let playedAfterRequest = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (playing, nil) },
+            step: { state in
+                steps += 1
+                let page: MediaAppSpecialist.DailyMixPage = steps == 1
+                    ? .recommendationsCard
+                    : Self.loadedDailyMix
+                if steps == 2 { playing = true }
+                _ = MediaAppSpecialist.nextDailyMixAction(for: page, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: { clock += $0 },
+            timeout: .seconds(2)
+        )
+        #expect(playedAfterRequest)
+        #expect(steps == 2)
+
+        var scans = 0
+        let unchangedAudio = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, nil) },
+            step: { state in
+                scans += 1
+                _ = MediaAppSpecialist.nextDailyMixAction(for: Self.loadedDailyMix, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: { clock += $0 },
+            timeout: .seconds(5)
+        )
+        #expect(scans == 2, "Do not scan the accessibility tree while waiting for playback")
+        #expect(!unchangedAudio, "A previous track can keep playing even when the playlist button does nothing")
+
+        var active = false
+        let changedBeforePress = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { active },
+            playback: { (active, nil) },
+            step: { state in
+                #expect(active)
+                _ = MediaAppSpecialist.nextDailyMixAction(for: Self.loadedDailyMix, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: { clock += $0; active = true },
+            timeout: .milliseconds(600)
+        )
+        #expect(!changedBeforePress, "Restoring the previous queue during a cold launch must not confirm the playlist")
+
+        var track = NowPlayingSnapshot(
+            title: "Previous", artist: "Artist", album: nil, artworkData: nil, duration: 180, elapsedTime: 1, isPlaying: true
+        )
+        let changedTrack = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, track) },
+            step: { state in
+                _ = MediaAppSpecialist.nextDailyMixAction(for: Self.loadedDailyMix, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: {
+                clock += $0
+                if track.elapsedTime == 2 { track.title = "Daily" }
+                track.elapsedTime = 2
+            },
+            timeout: .milliseconds(600)
+        )
+        #expect(changedTrack && track.title == "Daily")
+    }
+
+    @Test @MainActor
+    func qqMusicDailyLoopStopsForInvalidTerminatedTimedOutAndCancelledPlayers() async throws {
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) }
+        )
+        var clock = ContinuousClock.now
+        let invalidPlayer = try await service.runQQMusicDailyLoop(
+            isValidPlayer: false,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, nil) },
+            step: { _ in Issue.record("Invalid player must fail before stepping") },
+            now: { clock },
+            sleep: { clock += $0 }
+        )
+        #expect(!invalidPlayer)
+
+        var terminated = false
+        let stoppedWhenTerminated = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { terminated },
+            isReadyAndActive: { true },
+            playback: { (false, nil) },
+            step: { _ in terminated = true },
+            now: { clock },
+            sleep: { clock += $0 }
+        )
+        #expect(!stoppedWhenTerminated)
+
+        var timeoutClock = ContinuousClock.now
+        let timedOut = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (false, nil) },
+            step: { _ in },
+            now: { timeoutClock },
+            sleep: { timeoutClock += $0 },
+            timeout: .milliseconds(600)
+        )
+        #expect(!timedOut)
+
+        let cancelledTask = Task { @MainActor in
+            try await service.runQQMusicDailyLoop(
+                isValidPlayer: true,
+                isTerminated: { false },
+                isReadyAndActive: { true },
+                playback: { (false, nil) },
+                step: { _ in }
+            )
+        }
+        cancelledTask.cancel()
+        await #expect(throws: CancellationError.self) {
+            _ = try await cancelledTask.value
+        }
+    }
+
     @Test
     func playbackCommandsProduceImmediateOptimisticState() {
         #expect(NowPlayingService.optimisticPlaybackValue(after: .play, current: false) == true)

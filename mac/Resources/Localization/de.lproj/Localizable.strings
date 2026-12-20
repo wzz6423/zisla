@@ -4204,6 +4204,7 @@
 "自定义指令" = "Eigene Anweisungen";
 "按 ⌘D 切换语音，按一次 Esc 关闭 Glide 并停止任务。" = "Mit ⌘D wechseln Sie die Spracheingabe. Drücken Sie einmal Esc, um Glide zu schließen und die Aufgabe zu stoppen.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Die Wiedergabe konnte nicht gestartet werden. Wählen Sie einen Titel im Player und versuchen Sie es erneut.";
+"未能确认 QQ 音乐正在播放「每日30首」。" = "Die Wiedergabe von „每日30首“ in QQ Music konnte nicht bestätigt werden.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Halten Sie das Tastenkürzel 1 Sekunde lang gedrückt, um zu sprechen, oder 2 Sekunden, um zu tippen oder zu sprechen.";
 "用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Steuern Sie Ihren Mac per Sprache oder Text. Während einer Aufgabe sendet dieses Plug-in das aktuelle Bildschirmbild und Ihre Anweisungen an das ausgewählte Modell und steuert Maus und Tastatur.";
 "请选择支持图片输入的 AI 模型。" = "Wählen Sie ein KI-Modell mit Bildunterstützung aus.";

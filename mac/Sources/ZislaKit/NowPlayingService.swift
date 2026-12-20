@@ -602,6 +602,69 @@ public final class NowPlayingService: ObservableObject {
         resolveSnapshot()
     }
 
+    public func playQQMusicDaily(in app: NSRunningApplication, eventTag: Int64) async throws -> Bool {
+        let isValidPlayer = MediaSourcePreference.qqMusic.matches(bundleIdentifier: app.bundleIdentifier)
+        let pid = app.processIdentifier
+        return try await runQQMusicDailyLoop(
+            isValidPlayer: isValidPlayer,
+            isTerminated: { app.isTerminated },
+            isReadyAndActive: { app.isFinishedLaunching && app.isActive },
+            playback: {
+                let track = self.snapshot.flatMap { $0.sourcePID == pid ? $0 : nil }
+                return (track?.isPlaying == true || AudioPlaybackMonitor.isPlayingAudio(pid: pid), track)
+            },
+            step: { state in
+                state = await withTaskGroup(of: MediaAppSpecialist.DailyMixState.self) { group in
+                    group.addTask { [state] in
+                        var updated = state
+                        MediaAppSpecialist.stepQQMusicDailyMix(pid: pid, state: &updated, eventTag: eventTag)
+                        return updated
+                    }
+                    return await group.next() ?? state
+                }
+            }
+        )
+    }
+
+    func runQQMusicDailyLoop(
+        isValidPlayer: Bool,
+        isTerminated: () -> Bool,
+        isReadyAndActive: () -> Bool,
+        playback: () -> (playing: Bool, track: NowPlayingSnapshot?),
+        step: (inout MediaAppSpecialist.DailyMixState) async -> Void,
+        now: () -> ContinuousClock.Instant = { .now },
+        sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        timeout: Duration = .seconds(15)
+    ) async throws -> Bool {
+        guard isValidPlayer else { return false }
+        var state = MediaAppSpecialist.DailyMixState()
+        let deadline = now() + timeout
+        var wasPlaying = false
+        var previousTrack: ControlIdentity?
+        while true {
+            try Task.checkCancellation()
+            guard !isTerminated() else { return false }
+            let current = playback()
+            // Audio from the old queue can continue even if the playlist ignores AXPress.
+            if state.playPressCount == 0 {
+                wasPlaying = current.playing
+                previousTrack = current.track.map(ControlIdentity.init)
+            } else if !current.playing {
+                wasPlaying = false
+            } else if !wasPlaying {
+                return true
+            } else if let previousTrack, let track = current.track, previousTrack != ControlIdentity(track) {
+                return true
+            }
+            let time = now()
+            guard time < deadline else { return false }
+            if state.shouldScan(at: time), isReadyAndActive() {
+                await step(&state)
+            }
+            try await sleep(.milliseconds(200))
+        }
+    }
+
     /// Launching an app does not transfer the system media keys to it. Address the player directly.
     public func playMusic(in app: NSRunningApplication) async throws -> Bool {
         guard let id = app.bundleIdentifier, !app.isTerminated else { return false }
