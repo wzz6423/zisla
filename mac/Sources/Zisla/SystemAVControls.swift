@@ -141,6 +141,7 @@ final class SystemAVControls: ObservableObject {
     private var useState: [SystemAVUsage: Bool] = [:]
     private var microphoneInactiveSince: Date?
     private var microphoneUsageNoticeActive = false
+    private var lastEffectiveInputID: UInt32?
     private var allowsMicrophoneShortcut = true
     private var requestedShortcut: VoiceInputHotkeyPreset?
     private var shortcutListeningAllowed = false
@@ -243,11 +244,13 @@ final class SystemAVControls: ObservableObject {
     func refresh() {
         update(\.output, to: !suspended && settings.outputVolumeEnabled ? hardware.readOutput() : nil)
         update(\.brightness, to: !suspended && settings.displayBrightnessEnabled ? hardware.readBrightness() : nil)
-        let previousInputID = input?.deviceID
+        let previousInputID = lastEffectiveInputID
         update(\.input, to: !suspended && settings.microphoneMuteEnabled ? hardware.readInput() : nil)
+        let effectiveInput = input ?? (!suspended && settings.microphoneNoticeEnabled ? hardware.readInput() : nil)
         if let hud, case .microphoneMuted(let muted) = hud.value,
-           input?.isMuted != muted || previousInputID != input?.deviceID { clearHUD() }
-        let microphoneMuted = (input ?? (settings.microphoneNoticeEnabled ? hardware.readInput() : nil))?.isMuted == true
+           effectiveInput?.isMuted != muted || previousInputID != effectiveInput?.deviceID { clearHUD() }
+        lastEffectiveInputID = effectiveInput?.deviceID
+        let microphoneMuted = effectiveInput?.isMuted == true
         refreshUsage(.camera, enabled: !suspended && settings.cameraNoticeEnabled, read: hardware.cameraInUse)
         refreshMicrophoneUsage(enabled: !suspended && settings.microphoneNoticeEnabled, muted: microphoneMuted)
         refreshMicrophoneMeter()
@@ -292,7 +295,20 @@ final class SystemAVControls: ObservableObject {
 
     private func refreshMicrophoneUsage(enabled: Bool, muted: Bool) {
         let use = SystemAVUsage.microphone
-        let active = enabled ? hardware.microphoneInUse() : nil
+        guard enabled else {
+            microphoneInactiveSince = nil
+            useState.removeValue(forKey: use)
+            if microphoneUsageNoticeActive {
+                onUsageChange?(use, false)
+                microphoneUsageNoticeActive = false
+            }
+            return
+        }
+        if muted, microphoneUsageNoticeActive {
+            onUsageChange?(use, false)
+            microphoneUsageNoticeActive = false
+        }
+        let active = hardware.microphoneInUse()
         if active == false, useState[use] == true {
             let date = now()
             if let microphoneInactiveSince {
@@ -304,21 +320,9 @@ final class SystemAVControls: ObservableObject {
             }
         }
         microphoneInactiveSince = nil
-        guard enabled else {
-            useState.removeValue(forKey: use)
-            if microphoneUsageNoticeActive {
-                onUsageChange?(use, false)
-                microphoneUsageNoticeActive = false
-            }
-            return
-        }
         guard let active else { return }
         let wasActive = useState.updateValue(active, forKey: use) == true
         if active, muted {
-            if microphoneUsageNoticeActive {
-                onUsageChange?(use, false)
-                microphoneUsageNoticeActive = false
-            }
             if !wasActive { present(.microphoneMuted(true)) }
         } else if active, !microphoneUsageNoticeActive {
             onUsageChange?(use, true)

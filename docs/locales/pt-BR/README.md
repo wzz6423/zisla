@@ -57,7 +57,7 @@ Os cartões de status enviados pelo zislactl aparecem diretamente na aba Início
 
 ### Acessos e fluxos atuais
 
-Quando outro app usa o microfone enquanto ele está silenciado, a ilha mostra brevemente esse estado.
+Quando outro app usa o microfone enquanto ele está silenciado, a ilha mostra brevemente esse estado. Requer macOS 14.4+.
 
 A ilha tem 12 módulos: Início, Transferência, Área de transferência, Monitoramento de IA, Sons do teclado, Downloads, Agenda, E-mail, Notas, Mixer de volume de aplicações, Utilitários e Sistema. A bateria fica em Sistema; a apresentação na tela bloqueada é separada. Abra ferramentas PDF, de imagem e áudio em Ajustes; o estúdio abre em Ajustes ou na barra de menus. Ajuste o volume de saída e o brilho da tela lado a lado no mixer da ilha ou silencie o microfone padrão. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida. Cada app mostra ícone, nome, controle de volume e botão de silenciar em uma linha. Monitores externos mostram o volume à esquerda e o brilho à direita na mesma linha.
 

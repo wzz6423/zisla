@@ -21,7 +21,7 @@ struct PluginDirectoryEntry: Decodable, Equatable, Identifiable {
               !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               Self.supportedLicenses.contains(license),
               let source = RepositoryFile(sourceURL), let notice = RepositoryFile(licenseURL),
-              source.root == notice.root, source.path.first == notice.path.first, source.path != notice.path
+              source.root == notice.root, source.matchesRef(notice), source.filePath != notice.filePath
         else { return false }
         let page = url.absoluteString.hasSuffix("/") ? String(url.absoluteString.dropLast()) : url.absoluteString
         return page == source.root || (page.hasPrefix(source.root + "/") && source.tree.hasPrefix(page + "/"))
@@ -30,7 +30,9 @@ struct PluginDirectoryEntry: Decodable, Equatable, Identifiable {
 
 private struct RepositoryFile {
     let root: String
-    let path: [Substring]
+    let refKind: String
+    let ref: Substring
+    let filePath: [Substring]
     let tree: String
 
     init?(_ url: URL) {
@@ -47,8 +49,22 @@ private struct RepositoryFile {
               isRaw || parts[marker] == "blob" || (host != "github.com" && parts[marker] == "raw")
         else { return nil }
         root = "https://" + (isRaw ? "github.com" : host) + "/" + parts.prefix(end).joined(separator: "/")
-        path = Array(parts.dropFirst(start))
-        tree = root + (isGitLab ? "/-/tree/" : "/tree/") + path.joined(separator: "/")
+        let rawPath = Array(parts.dropFirst(start))
+        if rawPath[0] == "refs" {
+            guard rawPath.count >= 4, rawPath[1] == "heads" || rawPath[1] == "tags" else { return nil }
+            refKind = String(rawPath[1])
+            ref = rawPath[2]
+            filePath = Array(rawPath.dropFirst(3))
+        } else {
+            refKind = "short"
+            ref = rawPath[0]
+            filePath = Array(rawPath.dropFirst())
+        }
+        tree = root + (isGitLab ? "/-/tree/" : "/tree/") + ref + "/" + filePath.joined(separator: "/")
+    }
+
+    func matchesRef(_ other: Self) -> Bool {
+        ref == other.ref && (refKind == other.refKind || refKind == "short" || other.refKind == "short")
     }
 }
 

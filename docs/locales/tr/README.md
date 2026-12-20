@@ -57,7 +57,7 @@ zislactl ile gönderilen durum kartları, isteğe bağlı bir hızlı eylemle bi
 
 ### Güncel giriş noktaları ve iş akışları
 
-Mikrofon susturulmuşken başka bir uygulama onu kullanırsa ada, susturulmuş durumunu kısa süre gösterir.
+Mikrofon susturulmuşken başka bir uygulama onu kullanırsa ada, susturulmuş durumunu kısa süre gösterir. macOS 14.4+ gerektirir.
 
 Adada 12 modül vardır: Ana Sayfa, Aktarım, Pano, Yapay Zekâ İzleme, Klavye Sesleri, İndirmeler, Ajanda, Posta, Notlar, Uygulama Ses Düzeyi Karıştırıcısı, Araçlar ve Sistem. Pil ayrıntıları Sistem altında bulunur; kilit ekranı sunumu ayrıdır. PDF, görüntü ve ses araçlarını Ayarlar'dan; kayıt stüdyosunu Ayarlar'dan veya menü çubuğundan açın. Adadaki mikserde yan yana bulunan denetimlerle çıkış sesini ve ekran parlaklığını ayarlayın veya varsayılan mikrofonu susturun. Kamera ve mikrofon kullanım uyarıları daraltılmış adada görünür. Her uygulama simgesini, adını, ses sürgüsünü ve susturma düğmesini tek satırda gösterir. Harici ekranlarda aynı satırın solunda ses, sağında parlaklık bulunur.
 

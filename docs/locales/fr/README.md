@@ -57,7 +57,7 @@ Les cartes d’état envoyées via zislactl apparaissent directement dans l’on
 
 ### Points d'accès et procédures actuels
 
-Lorsqu’une autre app utilise le micro alors qu’il est coupé, l’îlot affiche brièvement son état de sourdine.
+Lorsqu’une autre app utilise le micro alors qu’il est coupé, l’îlot affiche brièvement son état de sourdine. Nécessite macOS 14.4+.
 
 L'îlot comporte 12 modules : Accueil, Transfert, Presse-papiers, Surveillance de l'IA, Sons du clavier, Téléchargements, Agenda, Courrier, Notes, Mixeur de volume des applications, Utilitaires et Système. Les détails de la batterie se trouvent dans Système ; l'affichage de l'écran verrouillé est distinct. Ouvrez les outils PDF, image et audio depuis les réglages ; ouvrez le studio d'enregistrement depuis les réglages ou la barre des menus. Réglez côte à côte le volume de sortie et la luminosité dans le mixeur de l’îlot, ou coupez le micro par défaut. Les alertes d’utilisation de la caméra et du micro apparaissent dans l’îlot replié. Chaque app affiche son icône, son nom, son curseur de volume et son bouton de sourdine sur une ligne. Pour chaque écran externe, le volume est à gauche et la luminosité à droite sur la même ligne.
 

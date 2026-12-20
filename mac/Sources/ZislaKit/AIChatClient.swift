@@ -29,7 +29,7 @@ public struct AIOutboundMessage: Sendable {
 
     fileprivate func payload(_ kind: AgentChannelProtocol) -> Any {
         if kind == .geminiGenerateContent {
-            var parts: [[String: Any]] = [["text": content]]
+            var parts: [[String: Any]] = content.isEmpty ? [] : [["text": content]]
             if let jpeg { parts.append(["inlineData": ["mimeType": "image/jpeg", "data": jpeg.base64EncodedString()]]) }
             return parts
         }
@@ -38,7 +38,7 @@ public struct AIOutboundMessage: Sendable {
         let image: [String: Any] = kind == .anthropicMessages
             ? ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": data]]
             : ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + data]]
-        return [["type": "text", "text": content], image]
+        return content.isEmpty ? [image] : [["type": "text", "text": content], image]
     }
 }
 
@@ -341,7 +341,7 @@ public struct AIChatClient: Sendable {
                 "stream": stream,
                 "max_tokens": 4_096,
                 "messages": messages.compactMap { message -> [String: Any]? in
-                    guard !message.content.isEmpty else { return nil }
+                    guard !message.content.isEmpty || message.jpeg != nil else { return nil }
                     let role = message.role == .assistant ? "assistant" : "user"
                     return ["role": role, "content": message.payload(protocolKind)]
                 },
@@ -352,7 +352,7 @@ public struct AIChatClient: Sendable {
         case .geminiGenerateContent:
             var body: [String: Any] = [
                 "contents": messages.compactMap { message -> [String: Any]? in
-                    guard !message.content.isEmpty else { return nil }
+                    guard !message.content.isEmpty || message.jpeg != nil else { return nil }
                     let role = message.role == .assistant ? "model" : "user"
                     return ["role": role, "parts": message.payload(protocolKind)]
                 },
@@ -409,7 +409,7 @@ public struct AIChatClient: Sendable {
             result.append(["role": AIChatRole.system.rawValue, "content": systemPrompt])
         }
         for message in messages {
-            if message.content.isEmpty { continue }
+            if message.content.isEmpty, message.jpeg == nil { continue }
             result.append(["role": message.role.rawValue, "content": message.payload(.openAICompatible)])
         }
         return result
