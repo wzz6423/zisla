@@ -124,7 +124,6 @@ using namespace metal;
 #define MFX_PI 3.14159265358979323846
 #define MFX_TEXEL (1.0 / 192.0)
 
-static inline float mfx_mod(float x, float y) { return x - y * floor(x / y); }
 static inline float2 mfx_mod(float2 x, float y) { return x - y * floor(x / y); }
 static inline float3 mfx_mod(float3 x, float y) { return x - y * floor(x / y); }
 
