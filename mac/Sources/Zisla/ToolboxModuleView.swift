@@ -53,7 +53,8 @@ struct ToolboxModuleView: View {
                         accentColor: .cyan,
                         isActive: model.screenCleaning.isScreenCleaning,
                         height: rowHeight,
-                        iconAnimation: .screenWipe
+                        iconAnimation: .screenWipe,
+                        usesPureWhiteIdleIcon: true
                     ) {
                         model.startScreenCleaning(from: NSEvent.mouseLocation)
                     }
@@ -67,7 +68,8 @@ struct ToolboxModuleView: View {
                         accentColor: Color.zislaWarning,
                         isActive: isKeyboardCleaning,
                         height: rowHeight,
-                        iconAnimation: .keyboardSweep
+                        iconAnimation: .keyboardSweep,
+                        usesPureWhiteIdleIcon: true
                     ) {
                         if isKeyboardCleaning {
                             model.screenCleaning.endKeyboardCleaning()
@@ -154,7 +156,8 @@ struct ToolboxModuleView: View {
                     help: AppLocalization.text("立即清理"),
                     accentColor: Color.zislaSuccess,
                     rotatesIconOnHover: true,
-                    iconAnimation: .broomSweep
+                    iconAnimation: .broomSweep,
+                    usesPureWhiteIdleIcon: true
                 ) {
                     immediateCleanup.start(settings: model.settingsStore.settings)
                 }
@@ -166,6 +169,7 @@ struct ToolboxModuleView: View {
                     help: AppLocalization.text("清空废纸篓（不可撤销，会先确认）"),
                     accentColor: Color.zislaWarning,
                     iconAnimation: .trashDump,
+                    usesPureWhiteIdleIcon: true,
                     bottomTrailingRadius: IslandSurfaceGeometry.moduleOuterBottomCornerRadius
                 ) {
                     model.emptyTrash()
@@ -375,6 +379,7 @@ struct ToolboxModuleView: View {
         let accentColor: Color
         let rotatesIconOnHover: Bool
         let iconAnimation: MechanicalActionIconKind?
+        let usesPureWhiteIdleIcon: Bool
         let bottomTrailingRadius: CGFloat
         let action: () -> Void
 
@@ -385,6 +390,7 @@ struct ToolboxModuleView: View {
             accentColor: Color = .accentColor,
             rotatesIconOnHover: Bool = false,
             iconAnimation: MechanicalActionIconKind? = nil,
+            usesPureWhiteIdleIcon: Bool = false,
             bottomTrailingRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius,
             action: @escaping () -> Void
         ) {
@@ -394,6 +400,7 @@ struct ToolboxModuleView: View {
             self.accentColor = accentColor
             self.rotatesIconOnHover = rotatesIconOnHover
             self.iconAnimation = iconAnimation
+            self.usesPureWhiteIdleIcon = usesPureWhiteIdleIcon
             self.bottomTrailingRadius = bottomTrailingRadius
             self.action = action
         }
@@ -413,6 +420,7 @@ struct ToolboxModuleView: View {
                     height: Metrics.controlHeight(for: controlStyle),
                     rotatesIconOnHover: rotatesIconOnHover,
                     iconAnimation: iconAnimation,
+                    usesPureWhiteIdleIcon: usesPureWhiteIdleIcon,
                     action: action
                 )
                 .accessibilityLabel(title)

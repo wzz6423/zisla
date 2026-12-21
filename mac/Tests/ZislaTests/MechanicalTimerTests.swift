@@ -675,7 +675,12 @@ struct MechanicalTimerTests {
 
     @Test
     func mechanicalMicPlugAndMicroAnimationsRenderDistinctInteractiveStates() throws {
-        func render(_ view: some View, size: CGSize, background: Color = .black) throws -> NSBitmapImageRep {
+        func render(
+            _ view: some View,
+            size: CGSize,
+            background: Color = .black,
+            usesPureWhiteIdleStyle: Bool = false
+        ) throws -> NSBitmapImageRep {
             let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height)
                 .background(background)
                 .environment(\.colorScheme, .dark)
@@ -786,17 +791,31 @@ struct MechanicalTimerTests {
             .trashDump: 15,
             .screenWipe: 20,
             .keyboardSweep: 20,
-            .penOnEnvelope: 30,
-            .envelopeStack: 30,
-            .penOnPaper: 30,
         ]
+        let otherActionKinds: Set<MechanicalActionIconKind> = [.penOnEnvelope, .envelopeStack, .penOnPaper]
         for (kind, accent) in allActionKinds {
             let resting = try render(
-                MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: false, isActive: false, burstToken: 0, size: 16),
+                MechanicalActionIcon(
+                    kind: kind,
+                    accentColor: accent,
+                    isHovered: false,
+                    isActive: false,
+                    burstToken: 0,
+                    size: 16,
+                    usesPureWhiteIdleStyle: false
+                ),
                 size: CGSize(width: 24, height: 24)
             )
             let hovered = try render(
-                MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: true, isActive: false, burstToken: 0, size: 16),
+                MechanicalActionIcon(
+                    kind: kind,
+                    accentColor: accent,
+                    isHovered: true,
+                    isActive: false,
+                    burstToken: 0,
+                    size: 16,
+                    usesPureWhiteIdleStyle: false
+                ),
                 size: CGSize(width: 24, height: 24)
             )
             let restingMaxChroma = maxChroma(in: resting)
@@ -804,7 +823,22 @@ struct MechanicalTimerTests {
             #expect(restingMaxChroma < 0.05, "Resting \(kind) icon must stay monochrome white")
             #expect(hoveredMaxChroma > 0.12, "Hovered \(kind) icon must become colored")
             if let minimum = pureWhitePixelMinimums[kind] {
-                #expect(pureWhitePixelCount(in: resting) >= minimum, "Resting \(kind) icon must render a pure white shape")
+                let pureWhiteResting = try render(
+                    MechanicalActionIcon(
+                        kind: kind,
+                        accentColor: accent,
+                        isHovered: false,
+                        isActive: false,
+                        burstToken: 0,
+                        size: 16,
+                        usesPureWhiteIdleStyle: true
+                    ),
+                    size: CGSize(width: 24, height: 24)
+                )
+                #expect(pureWhitePixelCount(in: pureWhiteResting) >= minimum,
+                        "Resting \(kind) icon must render a pure white shape on Toolbox")
+            } else if otherActionKinds.contains(kind) {
+                #expect(pureWhitePixelCount(in: resting) < 20, "Other circular action icons must keep their existing appearance")
             }
         }
 
@@ -816,14 +850,32 @@ struct MechanicalTimerTests {
         ]
         for (kind, accent, point, tolerance) in interiorFillCases {
             let resting = try render(
-                MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: false, isActive: false, burstToken: 0, size: 16),
+                MechanicalActionIcon(
+                    kind: kind,
+                    accentColor: accent,
+                    isHovered: false,
+                    isActive: false,
+                    burstToken: 0,
+                    size: 16,
+                    usesPureWhiteIdleStyle: true
+                ),
                 size: CGSize(width: 24, height: 24),
-                background: transparentBackground
+                background: transparentBackground,
+                usesPureWhiteIdleStyle: true
             )
             let hovered = try render(
-                MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: true, isActive: false, burstToken: 0, size: 16),
+                MechanicalActionIcon(
+                    kind: kind,
+                    accentColor: accent,
+                    isHovered: true,
+                    isActive: false,
+                    burstToken: 0,
+                    size: 16,
+                    usesPureWhiteIdleStyle: true
+                ),
                 size: CGSize(width: 24, height: 24),
-                background: transparentBackground
+                background: transparentBackground,
+                usesPureWhiteIdleStyle: true
             )
             let restingInterior = try #require(resting.colorAt(x: Int(point.x), y: Int(point.y)))
             let hoveredInterior = try #require(hovered.colorAt(x: Int(point.x), y: Int(point.y)))

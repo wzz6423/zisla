@@ -367,6 +367,7 @@ struct LuminousActionCard<Surface: InsettableShape>: View {
     var height: CGFloat = 48
     var rotatesIconOnHover: Bool = false
     var iconAnimation: MechanicalActionIconKind?
+    var usesPureWhiteIdleIcon = false
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var burstToken = 0
@@ -385,6 +386,7 @@ struct LuminousActionCard<Surface: InsettableShape>: View {
                 height: height,
                 rotatesIconOnHover: rotatesIconOnHover,
                 iconAnimation: iconAnimation,
+                usesPureWhiteIdleIcon: usesPureWhiteIdleIcon,
                 burstToken: burstToken,
                 reduceMotion: reduceMotion
             )
@@ -403,6 +405,7 @@ private struct LuminousActionCardBody<Surface: InsettableShape>: View {
     let height: CGFloat
     let rotatesIconOnHover: Bool
     let iconAnimation: MechanicalActionIconKind?
+    let usesPureWhiteIdleIcon: Bool
     let burstToken: Int
     let reduceMotion: Bool
     @Environment(\.islandControlPressed) private var isPressed
@@ -453,7 +456,8 @@ private struct LuminousActionCardBody<Surface: InsettableShape>: View {
                             isHovered: isHovering && isEnabled,
                             isActive: isActive && isEnabled,
                             burstToken: burstToken,
-                            size: 16
+                            size: 16,
+                            usesPureWhiteIdleStyle: usesPureWhiteIdleIcon
                         )
                     } else {
                         Image(systemName: symbol)

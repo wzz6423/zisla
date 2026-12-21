@@ -1155,25 +1155,25 @@ test('keep-awake recovery instructions are authored and rendered in every locale
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
 
-test('skeuomorphic action icons stay pure white at rest in every locale', () => {
+test('skeuomorphic toolbox icons stay pure white at rest in every locale', () => {
   const localizedBehavior = {
-    'zh-Hans': ['空闲时保持纯白色', '内部区域在悬停'],
-    'zh-Hant': ['閒置時保持純白色', '內部區域在懸停'],
-    en: ['pure white at rest', 'interiors remain transparent until hover'],
-    ja: ['通常時に純白', '内側は、ホバー'],
-    ko: ['대기 중에 순백색', '내부는 호버'],
-    fr: ['blanc pur au repos', 'reste transparent jusqu’au survol'],
-    de: ['im Ruhezustand reinweiß', 'bleiben bis zum Darüberfahren'],
-    es: ['blanco puro en reposo', 'permanece transparente hasta pasar'],
-    'pt-BR': ['brancos puros em repouso', 'permanece transparente até o cursor passar'],
-    it: ['bianche pure a riposo', 'resta trasparente fino al passaggio'],
-    nl: ['in rust zuiver wit', 'blijft transparant tot aanwijzen'],
-    ru: ['чисто-белыми', 'остаётся прозрачной до наведения'],
-    ar: ['باللون الأبيض الناصع أثناء السكون', 'شفافة حتى التحويم'],
-    th: ['เป็นสีขาวล้วนขณะพัก', 'จะโปร่งใสจนกว่าจะชี้เมาส์'],
-    id: ['berwarna putih murni saat diam', 'tetap transparan sampai diarahkan'],
-    vi: ['có màu trắng tinh khi nghỉ', 'vẫn trong suốt cho đến khi rê chuột'],
-    tr: ['boşta saf beyaz görünür', 'saydam kalır'],
+    'zh-Hans': ['小工具页面的', '空闲时保持纯白色', '内部区域在悬停'],
+    'zh-Hant': ['工具箱頁面的', '閒置時保持純白色', '內部區域在懸停'],
+    en: ['In the Skeuomorphic Toolbox', 'pure white at rest', 'interiors remain transparent until hover'],
+    ja: ['ツールボックスでは', '通常時に純白', '内側は、ホバー'],
+    ko: ['도구 상자에서는', '대기 중에 순백색', '내부는 호버'],
+    fr: ['Dans la boîte à outils en style skeuomorphique', 'blanc pur au repos', 'reste transparent jusqu’au survol'],
+    de: ['Im skeuomorphen Toolbox-Modul', 'im Ruhezustand reinweiß', 'bleiben bis zum Darüberfahren'],
+    es: ['En la caja de herramientas con estilo esqueumórfico', 'blanco puro en reposo', 'permanece transparente hasta pasar'],
+    'pt-BR': ['Na caixa de ferramentas no estilo skeuomórfico', 'brancos puros em repouso', 'permanece transparente até o cursor passar'],
+    it: ['Nello stile scheumorfico del Toolbox', 'bianche pure a riposo', 'resta trasparente fino al passaggio'],
+    nl: ['In de skeuomorfe Toolbox', 'in rust zuiver wit', 'blijft transparant tot aanwijzen'],
+    ru: ['скевоморфном модуле инструментов', 'чисто-белыми', 'остаётся прозрачной до наведения'],
+    ar: ['في صندوق الأدوات بالنمط المجسم', 'باللون الأبيض الناصع أثناء السكون', 'شفافة حتى التحويم'],
+    th: ['ในกล่องเครื่องมือสไตล์สคิวมอร์ฟิก', 'เป็นสีขาวล้วนขณะพัก', 'จะโปร่งใสจนกว่าจะชี้เมาส์'],
+    id: ['Dalam Kotak Alat bergaya skeuomorfik', 'berwarna putih murni saat diam', 'tetap transparan sampai diarahkan'],
+    vi: ['Trong Hộp công cụ kiểu skeuomorphic', 'có màu trắng tinh khi nghỉ', 'vẫn trong suốt cho đến khi rê chuột'],
+    tr: ['Skeuomorfik Araç Kutusu’nda', 'boşta saf beyaz görünür', 'saydam kalır'],
   };
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {
