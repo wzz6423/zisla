@@ -65,7 +65,7 @@ jobs:
       SWIFT_TEST_WORKERS: ${{ matrix.shard == 'compatibility' && '1' || '3' }}
       SWIFT_TEST_SHARD_COUNT: ${{ matrix.shard_count }}
       SWIFT_TEST_SHARD_INDEX: ${{ matrix.shard == 'compatibility' && '0' || matrix.shard }}
-      SWIFT_TEST_COMPATIBILITY_SUITES: 'ZislaTests\.(AIProgressModuleViewTests|AIProgressTaskListRegressionTests|ImageToolsRecognitionTests|ScreenRecordingAudioDetachmentTests|ScreenshotRecognitionTests|ScreenshotRegionDetectionTests|WeatherFallbackPresentationTests)'
+      SWIFT_TEST_COMPATIBILITY_SUITES: 'ZislaTests\.(AIProgressModuleViewTests|AIProgressTaskListRegressionTests|ImageToolsRecognitionTests|ScreenRecordingAudioDetachmentTests|ScreenshotRecognitionTests|ScreenshotRegionDetectionTests|ThinScrollChromeTests|WeatherFallbackPresentationTests)'
     defaults:
       run:
         working-directory: mac
