@@ -7,6 +7,7 @@ struct BatteryPowerModeButton: View {
     let isLowPowerMode: Bool
 
     @StateObject private var controller = BatteryPowerModeController()
+    @State private var requestedMode: BatteryPowerMode?
     @Environment(\.islandVisualStyle) private var visualStyle
     @Environment(\.islandHaptic) private var haptic
 
@@ -16,19 +17,24 @@ struct BatteryPowerModeButton: View {
             powerSource: controller.powerSource,
             supportedModes: controller.supportedModes,
             isChanging: controller.isChanging,
-            error: controller.error
+            error: controller.error,
+            requestedMode: requestedMode
         )
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Self.modeButtons(
-                currentMode: controller.currentMode,
+                currentMode: presentation.selectedMode,
                 presentation: presentation,
                 usesLiquidGlass: visualStyle == .transparent,
                 onDragSelectionChange: { haptic(.alignment) }
             ) { mode in
-                Task { await controller.setMode(mode) }
+                requestedMode = mode
+                Task {
+                    await controller.setMode(mode)
+                    if requestedMode == mode { requestedMode = nil }
+                }
             }
             if let messageKey = presentation.messageKey {
                 HStack(spacing: 6) {
@@ -73,6 +79,7 @@ struct BatteryPowerModeButton: View {
             ),
             options: BatteryPowerMode.allCases,
             selectionID: "battery-power-mode-selection",
+            keepsIntrinsicWidth: false,
             usesLiquidGlass: usesLiquidGlass,
             accessibilityLabel: { AppLocalization.text(BatteryPowerModePresentation.titleKey(for: $0)) },
             optionIsEnabled: presentation.canSelect,
@@ -80,16 +87,18 @@ struct BatteryPowerModeButton: View {
         ) { mode, isActive in
             AppLocalizedText(BatteryPowerModePresentation.titleKey(for: mode))
                 .fitsSingleLine()
-                .font(.system(size: 10, weight: isActive ? .semibold : .medium))
-                .foregroundStyle(isActive ? Color.primary : Color.secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(isActive ? .primary : .secondary)
+                .padding(.horizontal, 11)
+                .frame(minHeight: 20)
+                .skeuomorphicHoverGroup()
         }
         .disabled(!presentation.canSelect)
     }
 }
 
 struct BatteryPowerModePresentation {
+    let selectedMode: BatteryPowerMode?
     let titleKey: String
     let messageKey: String?
     let isBusy: Bool
@@ -101,13 +110,15 @@ struct BatteryPowerModePresentation {
         powerSource: BatteryPowerSource?,
         supportedModes: [BatteryPowerMode],
         isChanging: Bool,
-        error: BatteryPowerModeError?
+        error: BatteryPowerModeError?,
+        requestedMode: BatteryPowerMode? = nil
     ) {
         self.supportedModes = supportedModes
-        titleKey = currentMode.map(Self.titleKey) ?? "电源模式"
-        isBusy = isChanging || (powerSource == nil && error == nil)
+        selectedMode = requestedMode ?? currentMode
+        titleKey = selectedMode.map(Self.titleKey) ?? "电源模式"
+        isBusy = isChanging || requestedMode != nil || (powerSource == nil && error == nil)
         canSelect = !isBusy && error == nil && !supportedModes.isEmpty
-        if isChanging {
+        if isChanging || requestedMode != nil {
             messageKey = "正在切换电源模式…"
         } else if let error {
             messageKey = Self.messageKey(for: error)
