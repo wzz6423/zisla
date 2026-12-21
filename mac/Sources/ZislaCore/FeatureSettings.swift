@@ -76,7 +76,8 @@ public enum ClipboardAssistantDisplayDuration: String, Codable, CaseIterable, Se
     }
 }
 
-/// Appearance mode for regular UI (Settings window, etc.). The Dynamic Island is always dark and unaffected by this setting.
+/// Appearance mode for regular UI and the expanded Dynamic Island's day/night surface tone.
+/// Island panels keep dark foreground chrome for legibility in both modes.
 public enum AppearanceMode: String, Codable, CaseIterable, Sendable, Equatable {
     case system
     case light

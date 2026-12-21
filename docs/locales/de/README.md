@@ -135,6 +135,7 @@ Zubehörbatterien, Anwendungskatalog und Kalender werden zeitlich versetzt alle 
 - Aktiviere unter Einstellungen → Mitteilungen und Wohlbefinden die Option „Insel im Leerlauf anzeigen“. Im Aussparungsmodus und an der Kameraposition erscheint die Insel ohne Aktivität mit dem gewählten Material für den eingeklappten Zustand. Schalte die Option aus, um die Insel im Leerlauf auszublenden. Inseln an eigenen Positionen bleiben sichtbar. Bei unterschiedlichen Layouts nennt die Einstellung die betroffenen Bildschirme.
 - Im verborgenen Zustand gibt es keine dauerhafte transparente Auslösefensterfläche und keine Bildschleife; globale Ereignisüberwachung und Geometrieprüfungen lösen das Aufklappen aus.
 - Nutzt ein Systemmaterial und wechselt bei aktivierter Transparenzreduzierung zu einem undurchsichtigen Hintergrund.
+- Die geöffnete Insel und gemeinsame Glasflächen (etwa Befehlspalette und Schnellaktionen) folgen sowohl im Modus Liquid Glass als auch bei Mattglas der Einstellung unter Einstellungen → Allgemein → Erscheinungsbild: In Hell verläuft der untere Bereich zu einem helleren, weißlich durchscheinenden Ton, in Dunkel zu einem rauchgrauen Ton (bei „Transparenz reduzieren“ mit entsprechenden undurchsichtigen Verläufen).
 - Erkennt eine physische Notch anhand des sicheren Systembereichs; externe Displays ohne Notch erhalten ein Overlay mit demselben Umriss.
 
 Die [Architektur- und Leistungsplanung](mac/Docs/architecture.md) erläutert die Implementierungsentscheidungen.

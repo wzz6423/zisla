@@ -136,6 +136,7 @@ Baterias de acessórios, catálogo de aplicativos e calendários são atualizado
 - Em Ajustes → Notificações e bem-estar, ative “Mostrar ilha quando inativa” para exibir uma ilha com o material escolhido para o estado recolhido no modo de recorte ou na posição da câmera quando não houver atividades. Desative a opção para ocultar a ilha inativa. Ilhas em posições personalizadas continuam visíveis. Se as telas usarem modos diferentes, o ajuste indica onde se aplica.
 - Oculto, não mantém janela transparente permanente de ativação nem ciclo de quadros; eventos globais e geometria disparam expansão.
 - Usa um material do sistema e fundo opaco quando Reduzir Transparência está ativo.
+- A ilha expandida e as superfícies de vidro compartilhadas (como a Paleta de comandos e as Ações rápidas) seguem Ajustes → Geral → Aparência nos modos Liquid Glass e Vidro Fosco: o modo Claro transita para uma base translúcida esbranquiçada mais luminosa, enquanto o modo Escuro transita para um cinza esfumaçado (com gradientes opacos correspondentes quando Reduzir Transparência está ativado).
 - Detecta recorte físico pela área segura; telas externas sem recorte usam sobreposição de mesmo contorno.
 
 Veja decisões no [projeto de arquitetura e desempenho](mac/Docs/architecture.md).

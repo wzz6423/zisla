@@ -136,6 +136,7 @@ Le batterie degli accessori, il catalogo delle app e i calendari si aggiornano o
 - In Impostazioni → Notifiche e benessere, attiva «Mostra l’isola quando è inattiva» per vedere un’isola con il materiale scelto per lo stato compresso in modalità tacca o nella posizione della fotocamera quando non ci sono attività. Disattiva l’opzione per nasconderla quando è inattiva. Le isole in posizione personalizzata restano visibili. Se gli schermi usano modalità diverse, l’impostazione indica quelli interessati.
 - Lo stato nascosto non usa una finestra trasparente permanente né un ciclo di rendering; l'espansione dipende da eventi globali e controlli geometrici.
 - Usa un solo materiale di sistema e passa a uno sfondo opaco quando è attiva Riduci trasparenza.
+- L’isola espansa e le superfici in vetro condivise (come la tavolozza dei comandi e le azioni rapide) seguono Impostazioni → Generale → Aspetto sia in modalità Liquid Glass sia in Vetro Smerigliato: la modalità Chiaro sfuma verso una parte inferiore traslucida bianco sporco più luminosa, mentre la modalità Scuro sfuma verso un grigio fumé (con sfumature opache equivalenti quando Riduci trasparenza è attivo).
 - Rileva il notch fisico tramite l'area sicura di sistema; sugli schermi esterni senza notch usa una sovrapposizione con lo stesso contorno.
 
 Consulta [architettura e prestazioni](mac/Docs/architecture.md) per le scelte implementative.

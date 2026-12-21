@@ -10,6 +10,7 @@ struct IslandRootView: View {
     @ObservedObject private var voiceInput: VoiceInputController
     @ObservedObject private var backgroundSounds: SystemBackgroundSoundService
     @ObservedObject private var resultSweep: AIResultSweepController
+    @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
     var onPointerEntered: () -> Void
     var onPointerExited: () -> Void
     var onPinChanged: (Bool) -> Void
@@ -384,6 +385,7 @@ struct IslandRootView: View {
                 ))
                 .environment(\.colorScheme, .dark)
                 .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+                .environment(\.islandSurfaceTone, systemAppearance.surfaceTone(for: settingsStore.settings.appearanceMode))
                 .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
                 .environment(\.mediaVisualizationStyle, settingsStore.settings.mediaVisualizationStyle)
                 .contentShape(IslandSilhouette(

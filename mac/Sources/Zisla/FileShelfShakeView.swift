@@ -5,6 +5,7 @@ import ZislaKit
 
 struct FileShelfShakeView: View {
     @ObservedObject var settingsStore: FeatureSettingsStore
+    @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
     var presetActions: ShelfContextActions? = nil
     var onPresetDrop: (ShelfDropPreset.ID, [FileShelfDropItem]) -> Bool = { _, _ in false }
     let onItems: ([FileShelfDropItem]) -> Void
@@ -33,6 +34,7 @@ struct FileShelfShakeView: View {
         }
         .environment(\.layoutDirection, .leftToRight)
         .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+        .environment(\.islandSurfaceTone, systemAppearance.surfaceTone(for: settingsStore.settings.appearanceMode))
         .environment(\.colorScheme, .dark)
     }
 

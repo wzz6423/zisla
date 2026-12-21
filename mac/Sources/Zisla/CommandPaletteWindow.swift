@@ -38,6 +38,7 @@ final class CommandPaletteWindow: NSPanel {
 struct CommandPaletteView: View {
     @ObservedObject var session: CommandPaletteSession
     @ObservedObject var settingsStore: FeatureSettingsStore
+    @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
     let choose: (CommandPaletteCommand) -> Void
     let submit: () -> Void
     let back: () -> Void
@@ -69,6 +70,7 @@ struct CommandPaletteView: View {
             }
         }
         .environment(\.islandVisualStyle, visualStyle)
+        .environment(\.islandSurfaceTone, systemAppearance.surfaceTone(for: settingsStore.settings.appearanceMode))
         .environment(\.colorScheme, .dark)
         .onAppear { focusedField = preferredFocus }
         .onChange(of: preferredFocus) { _, field in focusedField = field }

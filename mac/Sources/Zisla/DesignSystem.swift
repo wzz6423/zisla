@@ -1,4 +1,5 @@
 import ZislaCore
+import ZislaKit
 import SwiftUI
 
 /// Zisla's design tokens and base component library.
@@ -112,6 +113,10 @@ private struct IslandVisualStyleKey: EnvironmentKey {
     static let defaultValue: IslandVisualStyle = .frosted
 }
 
+private struct IslandSurfaceToneKey: EnvironmentKey {
+    static let defaultValue: IslandSurfaceTone = .day
+}
+
 private struct IslandControlStyleKey: EnvironmentKey {
     static let defaultValue: IslandControlStyle = .flat
 }
@@ -144,6 +149,11 @@ extension EnvironmentValues {
         get { self[IslandVisualStyleKey.self] }
         set { self[IslandVisualStyleKey.self] = newValue }
     }
+
+    var islandSurfaceTone: IslandSurfaceTone {
+        get { self[IslandSurfaceToneKey.self] }
+        set { self[IslandSurfaceToneKey.self] = newValue }
+    }
 }
 
 enum IslandGlassSurfaceKind {
@@ -163,6 +173,7 @@ struct IslandGlassStandaloneBacking: View {
 
 private struct IslandGlassSurface: ViewModifier {
     @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.islandSurfaceTone) private var surfaceTone
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let kind: IslandGlassSurfaceKind
     let cornerRadius: CGFloat
@@ -195,7 +206,10 @@ private struct IslandGlassSurface: ViewModifier {
             shape.fill(reducedTransparencyFill)
         } else if usesNativeLiquidGlass {
             ZStack {
-                LiquidGlassPaneBackground(cornerRadius: cornerRadius)
+                LiquidGlassPaneBackground(cornerRadius: cornerRadius, appearance: .darkAqua)
+                if surfaceTone.glassCardNightScrimOpacity > 0 {
+                    shape.fill(Color(white: 0.12).opacity(surfaceTone.glassCardNightScrimOpacity))
+                }
                 if kind == .input {
                     // The native pane remains clear underneath; this only gives the typing area
                     // the same black crown → transparent lower reveal as the Liquid Glass island.
@@ -259,8 +273,8 @@ private struct IslandGlassSurface: ViewModifier {
         switch (visualStyle, kind) {
         case (.transparent, .input): .black.opacity(0.12)
         case (.transparent, .card): .black.opacity(0.08)
-        case (.frosted, .input): .white.opacity(0.05)
-        case (.frosted, .card): .white.opacity(0.08)
+        case (.frosted, .input): .white.opacity(surfaceTone.frostedCardTintOpacity(isInput: true))
+        case (.frosted, .card): .white.opacity(surfaceTone.frostedCardTintOpacity(isInput: false))
         }
     }
 

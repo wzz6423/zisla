@@ -700,6 +700,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             onCaptureFailure: { point in
                 let message = AppLocalization.text("无法识别当前位置，请检查辅助功能权限")
                 model.clipboardAssistant.presentation.notchBackground = model.settingsStore.settings.islandNotchBackground
+                model.clipboardAssistant.presentation.appearanceMode = model.settingsStore.settings.appearanceMode
                 model.clipboardAssistant.present(ClipboardAssistantDetection(kind: .text, title: message, fullContent: message),
                                                  visualStyle: model.settingsStore.settings.islandVisualStyle, at: point)
             },

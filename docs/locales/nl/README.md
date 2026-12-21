@@ -136,6 +136,7 @@ Accessoirebatterijen, appcatalogus en agenda’s verversen elke 180 seconden op 
 - Zet in Instellingen → Meldingen en welzijn ‘Toon eiland in rust’ aan om tussen activiteiten een eiland met het gekozen materiaal voor de ingeklapte toestand te zien in de inkepingsmodus of op de camerapositie. Zet de optie uit om het eiland in rust te verbergen. Eilanden op een eigen positie blijven zichtbaar. Bij verschillende indelingen toont de instelling de schermen waarop ze van toepassing is.
 - De verborgen toestand heeft geen permanent transparant venster en geen renderlus; globale gebeurtenissen en geometrie activeren het uitklappen.
 - Gebruikt één systeemmateriaal en een ondoorzichtige achtergrond wanneer Verminder transparantie is ingeschakeld.
+- Het uitgeklapte eiland en gedeelde glasvlakken (zoals het Opdrachtenpalet en Snelle acties) volgen Instellingen → Algemeen → Uiterlijk in zowel Liquid Glass als Mat glas: de modus Licht verloopt naar een lichtere, gebroken witte doorschijnende onderkant, terwijl Donker verloopt naar rookgrijs (met bijpassende ondoorzichtige verlopen wanneer Verminder transparantie actief is).
 - Vindt een fysieke notch via het veilige systeemgebied; externe schermen zonder notch krijgen een overlay met dezelfde omtrek.
 
 De [architectuur- en prestatiegids](mac/Docs/architecture.md) beschrijft de implementatiekeuzes.

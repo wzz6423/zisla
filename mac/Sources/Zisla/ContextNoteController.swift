@@ -503,6 +503,7 @@ enum ContextNoteReminderPresenter {
         controller.isLightweightMode = settings.clipboardAssistantLightweightMode
         controller.presentation.progressGlowEnabled = settings.collapsedProgressGlowEnabled
         controller.presentation.notchBackground = settings.islandNotchBackground
+        controller.presentation.appearanceMode = settings.appearanceMode
         return controller.present(detection, visualStyle: settings.islandVisualStyle, at: point) != nil
     }
 }
