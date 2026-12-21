@@ -54,7 +54,7 @@ struct BatteryChargeToFullButton: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
                 .background {
-                    ControlGlassBackground(cornerRadius: 5)
+                    ControlGlassBackground(cornerRadius: 6)
                 }
         }
         .buttonStyle(.plain)
