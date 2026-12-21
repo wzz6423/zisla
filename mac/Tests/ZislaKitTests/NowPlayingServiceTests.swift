@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 
@@ -978,6 +979,123 @@ struct NowPlayingServiceTests {
         #expect(next(.favoritesPlaylist(playButtons: 1), after: 3) == .wait)
         #expect(next(.favoritesPlaylist(playButtons: 1), after: 4) == .pressPlay(coordinateFallback: true))
         #expect(!state.shouldScan(at: start + .seconds(10)))
+    }
+
+    @Test
+    func qqMusicFavoritesHelpersMatchLabelsWindowsAndDeduplicateTargets() {
+        #expect(MediaAppSpecialist.isQQMusicPlayAllLabel(["播放全部"]))
+        #expect(MediaAppSpecialist.isQQMusicPlayAllLabel(["全部播放"]))
+        #expect(MediaAppSpecialist.isQQMusicPlayAllLabel(["播放全部 128"]))
+        #expect(MediaAppSpecialist.isQQMusicPlayAllLabel(["播放全部(128)"]))
+        #expect(!MediaAppSpecialist.isQQMusicPlayAllLabel(["播放"]))
+        #expect(!MediaAppSpecialist.isQQMusicPlayAllLabel(["播放控制栏"]))
+        #expect(!MediaAppSpecialist.isQQMusicPlayAllLabel(["播放模式"]))
+        #expect(!MediaAppSpecialist.isQQMusicPlayAllLabel(["全部下载"]))
+
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["我喜欢"]) == 2)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["我喜欢(99)"]) == 1)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["我喜欢歌曲 50首歌曲"]) == 1)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["我喜欢歌曲 50首歌曲", "我喜欢"]) == 2)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["添加到我喜欢"]) == 0)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["从我喜欢删除"]) == 0)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["取消喜欢"]) == 0)
+
+        #expect(MediaAppSpecialist.isAllowedParentHitRole("AXGroup"))
+        #expect(MediaAppSpecialist.isAllowedParentHitRole("AXCell"))
+        #expect(MediaAppSpecialist.isAllowedParentHitRole("AXRow"))
+        #expect(MediaAppSpecialist.isAllowedParentHitRole("AXButton"))
+        #expect(MediaAppSpecialist.isAllowedParentHitRole("AXStaticText"))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole(nil))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXWindow"))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXSheet"))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXDialog"))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXPopover"))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXScrollArea"))
+
+        let selected = MediaAppSpecialist.selectPrimaryWindowIndex(from: [
+            (rect: CGRect(x: 0, y: 0, width: 1512, height: 33), isMain: false, isFocused: false, isStandard: false),
+            (rect: CGRect(x: 0, y: 482, width: 500, height: 500), isMain: false, isFocused: false, isStandard: false),
+            (rect: CGRect(x: 162, y: 122, width: 1180, height: 722), isMain: false, isFocused: false, isStandard: true),
+        ])
+        #expect(selected == 2)
+
+        let deduped = MediaAppSpecialist.deduplicateClickTargets([
+            (element: "staticText", center: CGPoint(x: 420, y: 240), priority: 1),
+            (element: "button", center: CGPoint(x: 432, y: 244), priority: 3),
+            (element: "otherButton", center: CGPoint(x: 560, y: 244), priority: 3),
+        ])
+        #expect(deduped == ["button", "otherButton"])
+    }
+
+    @Test @MainActor
+    func qqMusicDailyLoopDetectsRestartFromLiveElapsedAndFreshTimestamp() async throws {
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) }
+        )
+
+        var clock = ContinuousClock.now
+        let startWall = Date(timeIntervalSince1970: 1_000)
+        var wall = startWall
+        var liveTrack = NowPlayingSnapshot(
+            title: "Same",
+            artist: "Artist",
+            album: nil,
+            artworkData: nil,
+            duration: 180,
+            elapsedTime: 0,
+            timestamp: startWall.addingTimeInterval(-10),
+            isPlaying: true
+        )
+        let restartedFromLiveElapsed = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, liveTrack) },
+            step: { state in
+                _ = MediaAppSpecialist.nextFavoritesAction(for: .favoritesPlaylist(playButtons: 1), state: &state, now: clock)
+            },
+            now: { clock },
+            wallClock: { wall },
+            sleep: {
+                clock += $0
+                wall = wall.addingTimeInterval(0.2)
+                liveTrack.elapsedTime = 0
+                liveTrack.timestamp = wall
+            },
+            timeout: .milliseconds(600)
+        )
+        #expect(restartedFromLiveElapsed)
+
+        var tsClock = ContinuousClock.now
+        let tsWall = Date(timeIntervalSince1970: 2_000)
+        var freshTrack = NowPlayingSnapshot(
+            title: "Same",
+            artist: "Artist",
+            album: nil,
+            artworkData: nil,
+            duration: 180,
+            elapsedTime: 0.5,
+            timestamp: tsWall,
+            isPlaying: true
+        )
+        let restartedWithFreshTimestamp = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, freshTrack) },
+            step: { state in
+                _ = MediaAppSpecialist.nextFavoritesAction(for: .favoritesPlaylist(playButtons: 1), state: &state, now: tsClock)
+            },
+            now: { tsClock },
+            wallClock: { tsWall.addingTimeInterval(0.5) },
+            sleep: {
+                tsClock += $0
+                freshTrack.elapsedTime = 0.2
+                freshTrack.timestamp = tsWall.addingTimeInterval(1)
+            },
+            timeout: .milliseconds(600)
+        )
+        #expect(restartedWithFreshTimestamp)
     }
 
     @Test @MainActor
