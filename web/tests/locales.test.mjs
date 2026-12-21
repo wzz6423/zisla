@@ -1155,6 +1155,37 @@ test('keep-awake recovery instructions are authored and rendered in every locale
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
 
+test('skeuomorphic toolbox icons stay hollow at rest in every locale', () => {
+  const localizedBehavior = {
+    'zh-Hans': '保持镂空，悬停',
+    'zh-Hant': '保持空心，懸停',
+    en: 'stay hollow at rest and show filled details',
+    ja: '通常時に塗りつぶさず',
+    ko: '채워지지 않으며',
+    fr: 'sans remplissage au repos',
+    de: 'im Ruhezustand ungefüllt',
+    es: 'permanecen sin relleno en reposo',
+    'pt-BR': 'ficam sem preenchimento em repouso',
+    it: 'restano vuote a riposo',
+    nl: 'in rust ongevuld',
+    ru: 'остаются без заливки в покое',
+    ar: 'بلا تعبئة في وضع السكون',
+    th: 'ไม่มีสีเติมขณะพัก',
+    id: 'tetap tanpa isian saat tidak disorot',
+    vi: 'không có phần tô khi nghỉ',
+    tr: 'boşta dolgusuz kalır',
+  };
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const caption = authoredCatalogs.get(locale)?.showcase?.modules?.toolbox?.caption;
+    const behavior = localizedBehavior[locale];
+    assert.equal(typeof caption, 'string', `${locale} must author the toolbox icon behavior`);
+    assert.ok(caption.includes(behavior), `${locale} must describe hollow resting icons`);
+    assert.equal(site.getSiteContent(locale).showcase.modules.toolbox.caption, caption);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(behavior)), `${locale} must render its translated behavior`);
+  }
+});
+
 test('every shelf overview and guide renders its own LAN transfer details', () => {
   const englishSteps = english.help.guides.shelf.steps.slice(-5, -2);
   assert.match(englishSteps[0], /on by default.*enter.*1 to 60 minutes.*10 by default.*Start Sharing/);

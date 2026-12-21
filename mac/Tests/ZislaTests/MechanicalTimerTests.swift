@@ -675,9 +675,9 @@ struct MechanicalTimerTests {
 
     @Test
     func mechanicalMicPlugAndMicroAnimationsRenderDistinctInteractiveStates() throws {
-        func render(_ view: some View, size: CGSize) throws -> NSBitmapImageRep {
+        func render(_ view: some View, size: CGSize, background: Color = .black) throws -> NSBitmapImageRep {
             let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height)
-                .background(.black)
+                .background(background)
                 .environment(\.colorScheme, .dark)
                 .environment(\.islandControlStyle, .skeuomorphic))
             renderer.scale = 1
@@ -794,6 +794,35 @@ struct MechanicalTimerTests {
             let hoveredMaxChroma = maxChroma(in: hovered)
             #expect(restingMaxChroma < 0.05, "Resting \(kind) icon must stay monochrome white")
             #expect(hoveredMaxChroma > 0.12, "Hovered \(kind) icon must become colored")
+        }
+
+        let transparentBackground = Color(red: 0.19, green: 0.42, blue: 0.71)
+        let interiorFillCases: [(kind: MechanicalActionIconKind, accent: Color, point: CGPoint)] = [
+            (.screenWipe, .cyan, CGPoint(x: 12, y: 12)),
+            (.keyboardSweep, .zislaWarning, CGPoint(x: 12, y: 12)),
+            (.trashDump, .zislaWarning, CGPoint(x: 9, y: 10)),
+        ]
+        for (kind, accent, point) in interiorFillCases {
+            let resting = try render(
+                MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: false, isActive: false, burstToken: 0, size: 16),
+                size: CGSize(width: 24, height: 24),
+                background: transparentBackground
+            )
+            let hovered = try render(
+                MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: true, isActive: false, burstToken: 0, size: 16),
+                size: CGSize(width: 24, height: 24),
+                background: transparentBackground
+            )
+            let restingInterior = try #require(resting.colorAt(x: Int(point.x), y: Int(point.y)))
+            let hoveredInterior = try #require(hovered.colorAt(x: Int(point.x), y: Int(point.y)))
+            #expect(abs(restingInterior.redComponent - 0.19) < 0.06
+                    && abs(restingInterior.greenComponent - 0.42) < 0.06
+                    && abs(restingInterior.blueComponent - 0.71) < 0.06,
+                    "Resting \(kind) icon interior must show the background")
+            #expect(abs(hoveredInterior.redComponent - 0.19) > 0.08
+                    || abs(hoveredInterior.greenComponent - 0.42) > 0.08
+                    || abs(hoveredInterior.blueComponent - 0.71) > 0.08,
+                    "Hovered \(kind) icon must keep its highlighted fill")
         }
 
         if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {

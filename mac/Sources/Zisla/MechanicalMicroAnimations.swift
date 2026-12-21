@@ -517,16 +517,16 @@ private struct TrashDumpCanvas: View {
                 bodyPath.addLine(to: CGPoint(x: s * 0.68, y: s * 0.88))
                 bodyPath.addLine(to: CGPoint(x: s * 0.32, y: s * 0.88))
                 bodyPath.closeSubpath()
-                layer.fill(
-                    bodyPath,
-                    with: .linearGradient(
-                        Gradient(colors: highlighted
-                            ? [Color(white: 0.84), Color(white: 0.52)]
-                            : [Color.white.opacity(0.90), Color.white.opacity(0.74)]),
-                        startPoint: CGPoint(x: s * 0.26, y: s * 0.36),
-                        endPoint: CGPoint(x: s * 0.74, y: s * 0.88)
+                if highlighted {
+                    layer.fill(
+                        bodyPath,
+                        with: .linearGradient(
+                            Gradient(colors: [Color(white: 0.84), Color(white: 0.52)]),
+                            startPoint: CGPoint(x: s * 0.26, y: s * 0.36),
+                            endPoint: CGPoint(x: s * 0.74, y: s * 0.88)
+                        )
                     )
-                )
+                }
                 layer.stroke(bodyPath, with: .color(.white.opacity(0.32)), lineWidth: 0.65)
 
                 // Vertical ribs.
@@ -573,7 +573,9 @@ private struct ScreenWipeCanvas: View {
             let frameRect = CGRect(x: s * 0.10, y: s * 0.18, width: s * 0.80, height: s * 0.64)
             let framePath = Path(roundedRect: frameRect, cornerRadius: s * 0.12)
 
-            context.fill(framePath, with: .color(Color.black.opacity(0.35)))
+            if highlighted {
+                context.fill(framePath, with: .color(Color.black.opacity(0.35)))
+            }
             context.stroke(
                 framePath,
                 with: .color(highlighted ? accentColor : Color.white.opacity(0.90)),
@@ -621,7 +623,9 @@ private struct KeyboardSweepCanvas: View {
             let s = min(size.width, size.height)
             let deck = CGRect(x: s * 0.08, y: s * 0.22, width: s * 0.84, height: s * 0.56)
             let deckPath = Path(roundedRect: deck, cornerRadius: s * 0.12)
-            context.fill(deckPath, with: .color(Color.black.opacity(0.32)))
+            if highlighted {
+                context.fill(deckPath, with: .color(Color.black.opacity(0.32)))
+            }
             context.stroke(
                 deckPath,
                 with: .color(highlighted ? accentColor : Color.primary.opacity(0.82)),
