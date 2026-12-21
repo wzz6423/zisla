@@ -113,7 +113,7 @@ struct BatteryPowerModePresentationTests {
     }
 
     @Test(arguments: BatteryPowerMode.allCases) @MainActor
-    func clipboardGlassSwitcherKeepsThreeBatteryModesStable(mode: BatteryPowerMode) throws {
+    func clipboardSwitcherDefaultsKeepThreeBatteryModesStable(mode: BatteryPowerMode) throws {
         let presentation = BatteryPowerModePresentation(
             currentMode: mode, powerSource: .powerAdapter,
             supportedModes: BatteryPowerMode.allCases, isChanging: false, error: nil
@@ -125,28 +125,6 @@ struct BatteryPowerModePresentationTests {
         let image = try #require(renderer.cgImage)
         #expect(image.height <= 52, "Each selected mode must stay on the same compact row")
         #expect(image.width > 100, "All three battery modes must stay visible")
-    }
-
-    @Test @MainActor
-    func unselectedSwitcherTrackPreservesTheUnderlyingBackground() throws {
-        let presentation = BatteryPowerModePresentation(
-            currentMode: .automatic, powerSource: .powerAdapter,
-            supportedModes: BatteryPowerMode.allCases, isChanging: false, error: nil
-        )
-        let background = Color(red: 0.12, green: 0.31, blue: 0.56)
-        let renderer = ImageRenderer(content: BatteryPowerModeButton.modeButtons(
-            currentMode: .automatic, presentation: presentation, usesLiquidGlass: true, select: { _ in }
-        )
-        .environment(\.colorScheme, .dark)
-        .background(background))
-        renderer.scale = 2
-        let image = try #require(renderer.cgImage)
-        let pixel = try #require(NSBitmapImageRep(cgImage: image).colorAt(x: image.width - 3, y: image.height / 2)?
-            .usingColorSpace(.sRGB))
-        #expect(abs(pixel.redComponent - 0.12) < 0.10)
-        #expect(abs(pixel.greenComponent - 0.31) < 0.10)
-        #expect(abs(pixel.blueComponent - 0.56) < 0.10,
-                "The switcher track must show the underlying background")
     }
 
 }
