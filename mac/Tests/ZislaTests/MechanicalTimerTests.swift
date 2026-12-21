@@ -816,13 +816,13 @@ struct MechanicalTimerTests {
             let restingInterior = try #require(resting.colorAt(x: Int(point.x), y: Int(point.y)))
             let hoveredInterior = try #require(hovered.colorAt(x: Int(point.x), y: Int(point.y)))
             #expect(abs(restingInterior.redComponent - 0.19) < 0.06
-                    && abs(restingInterior.greenComponent - 0.42) < 0.06
-                    && abs(restingInterior.blueComponent - 0.71) < 0.06,
-                    "Resting \(kind) icon interior must show the background")
+                && abs(restingInterior.greenComponent - 0.42) < 0.06
+                && abs(restingInterior.blueComponent - 0.71) < 0.06,
+                "Resting \(kind) icon interior must show the background")
             #expect(abs(hoveredInterior.redComponent - 0.19) > 0.08
-                    || abs(hoveredInterior.greenComponent - 0.42) > 0.08
-                    || abs(hoveredInterior.blueComponent - 0.71) > 0.08,
-                    "Hovered \(kind) icon must keep its highlighted fill")
+                || abs(hoveredInterior.greenComponent - 0.42) > 0.08
+                || abs(hoveredInterior.blueComponent - 0.71) > 0.08,
+                "Hovered \(kind) icon must keep its highlighted fill")
         }
 
         if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
