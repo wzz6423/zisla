@@ -167,7 +167,8 @@ final class GlideSession: ObservableObject {
                     if let command = GlideLaunchCommand.parse(last.content) {
                         Self.logger.notice("launch command=\(command.logName, privacy: .public)")
                         completedLocally = try await launch(command)
-                    } else if shouldLaunchPrefix, let app = GlideLaunchCommand.firstApp(in: last.content) {
+                    }
+                    if !completedLocally, shouldLaunchPrefix, let app = GlideLaunchCommand.firstApp(in: last.content) {
                         Self.logger.notice("launch prefix=\(app.logName, privacy: .public)")
                         launchedPrefix = try await launch(app)
                     }

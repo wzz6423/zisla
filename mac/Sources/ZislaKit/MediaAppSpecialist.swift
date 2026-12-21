@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import CoreGraphics
+import Darwin
 import Foundation
 import OSLog
 import ScreenCaptureKit
@@ -528,43 +529,83 @@ final class MediaAppSpecialist {
         return true
     }
 
-    // QQ Music's SVGKButton checks mouseLocationOutsideOfEventStream on mouseUp,
-    // which ignores postToPid events because they do not move the global cursor.
-    nonisolated private static func postForegroundLeftClick(at point: CGPoint, eventTag: Int64) -> Bool {
+    nonisolated static func qqMusicWindowID(
+        pid: pid_t,
+        frame: CGRect,
+        windows: [[String: Any]]
+    ) -> CGWindowID? {
+        for window in windows {
+            guard (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid,
+                  (window[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+                  ((window[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) > 0.01,
+                  let rawBounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  CGRect(dictionaryRepresentation: rawBounds) == frame,
+                  let number = window[kCGWindowNumber as String] as? NSNumber,
+                  number.intValue > 0 else { continue }
+            return CGWindowID(number.uint32Value)
+        }
+        return nil
+    }
+
+    nonisolated private static func postBackgroundLeftClick(
+        at point: CGPoint,
+        pid: pid_t,
+        frame: CGRect,
+        eventTag: Int64
+    ) -> Bool {
+        guard frame.contains(point),
+              CGPreflightPostEventAccess(),
+              let windows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
+              let windowID = qqMusicWindowID(pid: pid, frame: frame, windows: windows) else { return false }
+        return postQQMusicWindowClick(at: point, pid: pid, windowID: windowID, frame: frame, eventTag: eventTag)
+    }
+
+    nonisolated static func postQQMusicWindowClick(
+        at point: CGPoint,
+        pid: pid_t,
+        windowID: CGWindowID,
+        frame: CGRect,
+        eventTag: Int64,
+        hasAccess: () -> Bool = CGPreflightPostEventAccess,
+        setWindowLocation: (CGEvent, CGPoint) -> Bool = bindWindowLocation,
+        postEvent: (CGEvent, pid_t) -> Void = { $0.postToPid($1) }
+    ) -> Bool {
+        guard frame.contains(point), pid > 0, windowID > 0, hasAccess() else { return false }
         let source = CGEventSource(stateID: .privateState)
-        guard
-            let moved = CGEvent(
-                mouseEventSource: source,
-                mouseType: .mouseMoved,
-                mouseCursorPosition: point,
-                mouseButton: .left
-            ),
-            let down = CGEvent(
-                mouseEventSource: source,
-                mouseType: .leftMouseDown,
-                mouseCursorPosition: point,
-                mouseButton: .left
-            ),
-            let up = CGEvent(
-                mouseEventSource: source,
-                mouseType: .leftMouseUp,
-                mouseCursorPosition: point,
-                mouseButton: .left
-            )
+        guard let down = CGEvent(
+                  mouseEventSource: source,
+                  mouseType: .leftMouseDown,
+                  mouseCursorPosition: point,
+                  mouseButton: .left
+              ),
+              let up = CGEvent(
+                  mouseEventSource: source,
+                  mouseType: .leftMouseUp,
+                  mouseCursorPosition: point,
+                  mouseButton: .left
+              )
         else { return false }
-        for event in [moved, down, up] {
-            // Clear modifiers so a held launch hotkey (e.g. Left Control) never turns clicks into right-clicks.
+        for event in [down, up] {
             event.flags = []
             event.setIntegerValueField(.eventSourceUserData, value: eventTag)
+            event.setIntegerValueField(CGEventField(rawValue: 51)!, value: Int64(windowID))
+            guard setWindowLocation(event, CGPoint(x: point.x - frame.minX, y: point.y - frame.minY)) else { return false }
         }
         down.setIntegerValueField(.mouseEventClickState, value: 1)
         up.setIntegerValueField(.mouseEventClickState, value: 1)
-        moved.post(tap: .cghidEventTap)
+        postEvent(down, pid)
         Thread.sleep(forTimeInterval: 0.015)
-        guard !Task.isCancelled else { return false }
-        down.post(tap: .cghidEventTap)
-        Thread.sleep(forTimeInterval: 0.025)
-        up.post(tap: .cghidEventTap)
+        let cancelled = Task.isCancelled
+        postEvent(up, pid)
+        return !cancelled
+    }
+
+    nonisolated private static func bindWindowLocation(_ event: CGEvent, _ point: CGPoint) -> Bool {
+        guard let handle = dlopen(nil, RTLD_LAZY) else { return false }
+        defer { dlclose(handle) }
+        guard let symbol = dlsym(handle, "CGEventSetWindowLocation") else { return false }
+        typealias Setter = @convention(c) (CGEvent, CGPoint) -> Void
+        unsafeBitCast(symbol, to: Setter.self)(event, point)
         return true
     }
 
@@ -804,7 +845,8 @@ final class MediaAppSpecialist {
         var best = 0
         for raw in labels {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed == "我喜欢" { return 2 }
+            // QQ Music 11.11.1 exposes the sidebar count in AXValue. Bare "喜欢" is a track action.
+            if trimmed == "我喜欢" || trimmed.wholeMatch(of: /喜欢\s*[·•]\s*[0-9]+/) != nil { return 2 }
             if trimmed.contains("我喜欢"),
                !trimmed.contains("添加"),
                !trimmed.contains("删除"),
@@ -934,23 +976,12 @@ final class MediaAppSpecialist {
         return false
     }
 
-    nonisolated private static func unminimizeWindowIfNeeded(_ window: AXUIElement) {
-        var value: CFTypeRef?
-        if AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &value) == .success,
-           value as? Bool == true {
-            _ = AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-        }
-        _ = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
-    }
-
     // The native sidebar does not expose AXPress. The card and playlist live inside the web area.
     nonisolated static func stepQQMusicDailyMix(pid: pid_t, state: inout DailyMixState, eventTag: Int64) {
         guard !Task.isCancelled, AXIsProcessTrusted() else { return }
         let app = AXUIElementCreateApplication(pid)
         configureAccessibilityTimeout(for: app)
         guard let window = qqMusicPrimaryWindow(of: app) else { return }
-        unminimizeWindowIfNeeded(window)
-
         func find(
             in root: AXUIElement,
             maxDepth: Int,
@@ -977,12 +1008,8 @@ final class MediaAppSpecialist {
             return nil
         }
 
-        func isForeground() -> Bool {
-            guard !Task.isCancelled,
-                  let focused = elementAttribute(kAXFocusedApplicationAttribute, of: AXUIElementCreateSystemWide())
-            else { return false }
-            var actual: pid_t = 0
-            return AXUIElementGetPid(focused, &actual) == .success && actual == pid
+        func canControl() -> Bool {
+            !Task.isCancelled && NSRunningApplication(processIdentifier: pid)?.isTerminated == false
         }
 
         let web = find(in: window, maxDepth: 5, budget: 320, where: { role(of: $0) == "AXWebArea" })
@@ -1037,13 +1064,13 @@ final class MediaAppSpecialist {
         case .wait:
             return
         case .selectRecommendations:
-            guard isForeground(), let tab = recommendationsTab else { return }
+            guard canControl(), let tab = recommendationsTab else { return }
             succeeded = postVerifiedClick(on: tab, pid: pid, eventTag: eventTag)
         case .openCard:
-            guard isForeground(), let card = dailyCard else { return }
+            guard canControl(), let card = dailyCard else { return }
             succeeded = AXUIElementPerformAction(card, kAXPressAction as CFString) == .success
         case .pressPlay(let coordinateFallback):
-            guard isForeground(), let button = playButton else { return }
+            guard canControl(), let button = playButton else { return }
             if !coordinateFallback, AXUIElementPerformAction(button, kAXPressAction as CFString) == .success {
                 succeeded = true
             } else {
@@ -1140,7 +1167,7 @@ final class MediaAppSpecialist {
         expectedRect: CGRect?
     ) async -> (image: CGImage, frame: CGRect)? {
         guard CGPreflightScreenCaptureAccess(), !Task.isCancelled else { return nil }
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false),
               !Task.isCancelled
         else { return nil }
         let candidates = content.windows.filter {
@@ -1212,7 +1239,7 @@ final class MediaAppSpecialist {
         var hit: AXUIElement?
         var hitPID: pid_t = 0
         guard AXUIElementCopyElementAtPosition(
-                  AXUIElementCreateSystemWide(),
+                  AXUIElementCreateApplication(pid),
                   Float(point.x),
                   Float(point.y),
                   &hit
@@ -1246,7 +1273,6 @@ final class MediaAppSpecialist {
             }
             return
         }
-        unminimizeWindowIfNeeded(window)
         let windowRect = frame(of: window).map { CGRect(origin: $0.position, size: $0.size) }
 
         func elapsedMs() -> Int {
@@ -1279,12 +1305,8 @@ final class MediaAppSpecialist {
             return nil
         }
 
-        func isForeground() -> Bool {
-            guard !Task.isCancelled,
-                  let focused = elementAttribute(kAXFocusedApplicationAttribute, of: AXUIElementCreateSystemWide())
-            else { return false }
-            var actual: pid_t = 0
-            return AXUIElementGetPid(focused, &actual) == .success && actual == pid
+        func canControl() -> Bool {
+            !Task.isCancelled && NSRunningApplication(processIdentifier: pid)?.isTerminated == false
         }
 
         let outlineSkipRoles: Set<String> = [
@@ -1679,7 +1701,7 @@ final class MediaAppSpecialist {
             logDiagnostics(succeeded: nil)
             return
         case .selectFavorites:
-            guard isForeground() else {
+            guard canControl() else {
                 logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoTab")
                 return
             }
@@ -1690,13 +1712,14 @@ final class MediaAppSpecialist {
                     logDiagnostics(succeeded: nil, skipped: "ocrHitFailedOrNoPostAccess")
                     return
                 }
-                succeeded = postForegroundLeftClick(at: point, eventTag: eventTag)
+                guard let windowRect else { return }
+                succeeded = postBackgroundLeftClick(at: point, pid: pid, frame: windowRect, eventTag: eventTag)
             } else {
                 logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoTab")
                 return
             }
         case .pressPlay(let coordinateFallback):
-            guard isForeground() else {
+            guard canControl() else {
                 logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoButton")
                 return
             }
@@ -1711,7 +1734,8 @@ final class MediaAppSpecialist {
                     logDiagnostics(succeeded: nil, skipped: "ocrHitFailedOrNoPostAccess")
                     return
                 }
-                succeeded = postForegroundLeftClick(at: point, eventTag: eventTag)
+                guard let windowRect else { return }
+                succeeded = postBackgroundLeftClick(at: point, pid: pid, frame: windowRect, eventTag: eventTag)
             } else {
                 logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoButton")
                 return
@@ -1733,7 +1757,7 @@ final class MediaAppSpecialist {
         var hit: AXUIElement?
         var hitPID: pid_t = 0
         guard AXUIElementCopyElementAtPosition(
-                  AXUIElementCreateSystemWide(),
+                  AXUIElementCreateApplication(pid),
                   Float(point.x),
                   Float(point.y),
                   &hit
@@ -1772,7 +1796,10 @@ final class MediaAppSpecialist {
               !Task.isCancelled,
               let point = verifyHitPoint(on: element, container: container, pid: pid)
         else { return false }
-        return postForegroundLeftClick(at: point, eventTag: eventTag)
+        let app = AXUIElementCreateApplication(pid)
+        guard let window = qqMusicPrimaryWindow(of: app),
+              let rect = frame(of: window).map({ CGRect(origin: $0.position, size: $0.size) }) else { return false }
+        return postBackgroundLeftClick(at: point, pid: pid, frame: rect, eventTag: eventTag)
     }
 
     nonisolated static func ensureFavorite(

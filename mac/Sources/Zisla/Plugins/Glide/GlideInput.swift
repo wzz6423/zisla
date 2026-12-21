@@ -2,30 +2,114 @@ import AppKit
 import Carbon.HIToolbox
 import ZislaKit
 
+struct GlideWindow: Equatable, Sendable {
+    let pid: pid_t
+    let id: CGWindowID
+    let bounds: CGRect
+
+    var displayID: CGDirectDisplayID? {
+        var identifiers = [CGDirectDisplayID](repeating: 0, count: 8)
+        var count: UInt32 = 0
+        let result = identifiers.withUnsafeMutableBufferPointer {
+            CGGetDisplaysWithRect(bounds, UInt32($0.count), $0.baseAddress, &count)
+        }
+        guard result == .success else { return nil }
+        return identifiers.prefix(Int(count)).max { lhs, rhs in
+            let left = bounds.intersection(CGDisplayBounds(lhs)).area
+            let right = bounds.intersection(CGDisplayBounds(rhs)).area
+            return left < right
+        }
+    }
+
+    func matches(pid: pid_t?, id: CGWindowID, layer: Int, frame: CGRect) -> Bool {
+        self.pid == pid && self.id == id && layer == 0 && bounds == frame
+    }
+
+    static func accepts(subrole: String?, modal: Bool, hasSheet: Bool) -> Bool {
+        subrole == kAXStandardWindowSubrole && !modal && !hasSheet
+    }
+
+    static func resolve(pid: pid_t, windowID: CGWindowID? = nil) throws -> (window: Self, element: AXUIElement) {
+        guard pid > 0, pid != getpid() else { throw GlideError.changed }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.06)
+        let focused = GlideAccessibility.elementAttribute(kAXFocusedWindowAttribute, of: app)
+        let main = GlideAccessibility.elementAttribute(kAXMainWindowAttribute, of: app)
+        let available = ([focused, main].compactMap { $0 }
+            + (GlideInput.attribute(kAXWindowsAttribute, of: app) as? [AXUIElement] ?? []))
+            .reduce(into: [AXUIElement]()) { result, candidate in
+                if !result.contains(where: { CFEqual($0, candidate) }) { result.append(candidate) }
+            }
+        let element: AXUIElement?
+        if let windowID {
+            element = available.first {
+                WindowPreviewAccessibleWindow(element: $0, frame: nil).id == windowID
+            }
+        } else {
+            element = focused ?? main
+        }
+        guard let element,
+              windowID != nil || (main.map { CFEqual($0, element) } ?? true),
+              GlideInput.attribute(kAXRoleAttribute, of: element) as? String == kAXWindowRole,
+              GlideInput.attribute(kAXMinimizedAttribute, of: element) as? Bool != true,
+              let children = GlideInput.attribute(kAXChildrenAttribute, of: element) as? [AXUIElement],
+              accepts(
+                  subrole: GlideInput.attribute(kAXSubroleAttribute, of: element) as? String,
+                  modal: GlideInput.attribute(kAXModalAttribute, of: element) as? Bool == true,
+                  hasSheet: children.contains { GlideInput.attribute(kAXRoleAttribute, of: $0) as? String == kAXSheetRole }
+              ),
+              let frame = GlideAccessibility.frame(of: element), !frame.isEmpty,
+              let id = WindowPreviewAccessibleWindow(element: element, frame: nil).id, id > 0
+        else { throw GlideError.changed }
+        return (Self(pid: pid, id: id, bounds: frame), element)
+    }
+
+    func validate() throws -> AXUIElement {
+        let current = try Self.resolve(pid: pid, windowID: id)
+        guard current.window == self else { throw GlideError.changed }
+        return current.element
+    }
+
+    func contains(_ element: AXUIElement) -> Bool {
+        var owner: pid_t = 0
+        guard AXUIElementGetPid(element, &owner) == .success, owner == pid else { return false }
+        let roots = [
+            GlideAccessibility.elementAttribute(kAXTopLevelUIElementAttribute, of: element),
+            GlideAccessibility.elementAttribute(kAXWindowAttribute, of: element),
+            element,
+        ].compactMap { $0 }
+        return roots.contains {
+            GlideInput.attribute(kAXRoleAttribute, of: $0) as? String == kAXWindowRole
+                && WindowPreviewAccessibleWindow(element: $0, frame: nil).id == id
+        }
+    }
+
+    var focusedElement: AXUIElement? {
+        GlideAccessibility.elementAttribute(kAXFocusedUIElementAttribute, of: AXUIElementCreateApplication(pid))
+    }
+}
+
+private extension CGRect {
+    var area: CGFloat { width * height }
+}
+
 @MainActor
 enum GlideInput {
     static let tag: Int64 = 0x5A474C494445
 
-    private static func attribute(_ name: String, of element: AXUIElement) -> CFTypeRef? {
+    nonisolated fileprivate static func attribute(_ name: String, of element: AXUIElement) -> CFTypeRef? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
         return value
     }
 
-    private static func focusedElement() -> AXUIElement? {
-        guard let value = attribute(kAXFocusedUIElementAttribute, of: AXUIElementCreateSystemWide()),
-              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        return unsafeDowncast(value, to: AXUIElement.self)
-    }
-
-    static func focusedIdentity() -> CFHashCode? {
-        focusedElement().map { CFHash($0) }
-    }
-
-    static func checkSecureInput() throws {
+    static func checkSecureInput(in window: GlideWindow? = nil) throws {
         guard !IsSecureEventInputEnabled() else { throw GlideError.secure }
-        if let focus = focusedElement(), attribute(kAXSubroleAttribute, of: focus) as? String == kAXSecureTextFieldSubrole {
-            throw GlideError.secure
+        let root = window.map { AXUIElementCreateApplication($0.pid) } ?? AXUIElementCreateSystemWide()
+        if let focus = GlideAccessibility.elementAttribute(kAXFocusedUIElementAttribute, of: root) {
+            guard attribute(kAXSubroleAttribute, of: focus) as? String != kAXSecureTextFieldSubrole,
+                  attribute(kAXRoleAttribute, of: focus) as? String != "AXSecureTextField" else { throw GlideError.secure }
+            if let window, !window.contains(focus) { throw GlideError.changed }
         }
     }
 
@@ -41,32 +125,27 @@ enum GlideInput {
         return CGRect(origin: origin, size: size).intersects(bounds)
     }
 
-    static func target(_ action: GlideStep.Action, in bounds: CGRect) throws -> GlideTarget {
+    static func target(_ action: GlideStep.Action, in window: GlideWindow) throws -> GlideTarget {
+        let bounds = window.bounds
         let element: AXUIElement
         if let point = action.start {
             let location = GlideStep.location(point, in: bounds)
             var hit: AXUIElement?
-            guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(location.x), Float(location.y), &hit) == .success,
+            guard AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(window.pid), Float(location.x), Float(location.y), &hit) == .success,
                   let hit else { throw GlideError.changed }
             element = hit
-        } else if let focus = focusedElement() {
+        } else if let focus = window.focusedElement {
             element = focus
-        } else if case .key = action,
-                  let front = NSWorkspace.shared.frontmostApplication,
-                  front.processIdentifier != getpid(),
-                  let window = (attribute(kAXFocusedWindowAttribute, of: AXUIElementCreateApplication(front.processIdentifier))
-                      ?? attribute(kAXMainWindowAttribute, of: AXUIElementCreateApplication(front.processIdentifier))),
-                  CFGetTypeID(window) == AXUIElementGetTypeID() {
-            element = unsafeDowncast(window, to: AXUIElement.self)
+        } else if case .key = action {
+            element = try window.validate()
         } else {
             throw GlideError.changed
         }
-        var pid: pid_t = 0
-        guard AXUIElementGetPid(element, &pid) == .success, pid > 0, pid != getpid(),
-              let app = NSRunningApplication(processIdentifier: pid),
+        guard window.contains(element),
+              let app = NSRunningApplication(processIdentifier: window.pid),
               let role = attribute(kAXRoleAttribute, of: element) as? String else { throw GlideError.changed }
         if action.start == nil {
-            guard app.isActive, let position = attribute(kAXPositionAttribute, of: element),
+            guard let position = attribute(kAXPositionAttribute, of: element),
                   CFGetTypeID(position) == AXValueGetTypeID() else { throw GlideError.changed }
             var point = CGPoint.zero
             guard AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &point) else { throw GlideError.changed }
@@ -80,7 +159,7 @@ enum GlideInput {
             guard intersectsDisplay(origin: point, size: rectSize, bounds: bounds) else { throw GlideError.changed }
         }
         let subrole = attribute(kAXSubroleAttribute, of: element) as? String
-        guard subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
+        guard role != "AXSecureTextField", subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
         let inputRoles = [kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole, "AXSearchField"]
         var label = [kAXTitleAttribute, kAXDescriptionAttribute, kAXIdentifierAttribute]
             .compactMap { attribute($0, of: element) as? String }
@@ -115,7 +194,7 @@ enum GlideInput {
             review = !inputRoles.contains(role)
         default: review = false
         }
-        return GlideTarget(pid: pid, label: label, requiresReview: sensitiveApp || review, identity: CFHash(element))
+        return GlideTarget(pid: window.pid, label: label, requiresReview: sensitiveApp || review, identity: CFHash(element))
     }
 
     static func events(for action: GlideStep.Action, in bounds: CGRect) throws -> [CGEvent] {
@@ -123,6 +202,7 @@ enum GlideInput {
         func mouse(_ type: CGEventType, _ point: CGPoint, count: Int64 = 1) throws -> CGEvent {
             guard let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
             else { throw GlideError.control }
+            event.flags = []
             event.setIntegerValueField(.mouseEventClickState, value: count)
             return event
         }
@@ -153,6 +233,7 @@ enum GlideInput {
         case let .scroll(point, lines):
             guard let wheel = CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 1,
                                       wheel1: Int32(lines), wheel2: 0, wheel3: 0) else { throw GlideError.control }
+            wheel.flags = []
             wheel.location = GlideStep.location(point, in: bounds)
             events = [wheel]
         case let .key(key):
@@ -173,21 +254,69 @@ enum GlideInput {
         return events
     }
 
-    static func perform(_ action: GlideStep.Action, in bounds: CGRect) async throws {
-        let events = try events(for: action, in: bounds)
-        if case .drag = action, let up = events.last {
-            var last = events[0].location
-            defer {
+    static func perform(_ action: GlideStep.Action, in app: NSRunningApplication) async throws {
+        guard !app.isTerminated, AccessibilityPermission.isTrusted else { throw GlideError.changed }
+        let window = try GlideWindow.resolve(pid: app.processIdentifier).window
+        try checkSecureInput(in: window)
+        guard try !target(action, in: window).requiresReview else { throw GlideError.control }
+        try await post(action, in: window)
+    }
+
+    static func post(
+        _ action: GlideStep.Action, in window: GlideWindow,
+        hasAccess: () -> Bool = CGPreflightPostEventAccess,
+        windowInfo: (CGWindowID) -> [[String: Any]]? = {
+            CGWindowListCopyWindowInfo(.optionIncludingWindow, $0) as? [[String: Any]]
+        },
+        deliver: (CGEvent, pid_t) -> Void = { $0.postToPid($1) }
+    ) async throws {
+        try Task.checkCancellation()
+        guard hasAccess(), window.pid > 0, window.pid != getpid(), window.id > 0 else { throw GlideError.control }
+        let events = try events(for: action, in: window.bounds)
+        guard let point = action.start else {
+            let center = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+            let windows = windowInfo(window.id)
+            guard let target = ScreenshotLongCaptureAutoScroll.targetWindow(
+                at: center, processIdentifier: window.pid, windows: windows
+            ), target.number == Int64(window.id), target.bounds == window.bounds else {
+                throw GlideError.changed
+            }
+            for event in events {
+                event.location = center
+                guard ScreenshotLongCaptureAutoScroll.post(
+                    event, to: window.pid, hasAccess: hasAccess, windowInfo: { windows }, postEvent: deliver
+                ) else { throw GlideError.control }
+            }
+            return
+        }
+        let windows = windowInfo(window.id)
+        guard let target = ScreenshotLongCaptureAutoScroll.targetWindow(
+            at: GlideStep.location(point, in: window.bounds), processIdentifier: window.pid, windows: windows
+        ), target.number == Int64(window.id), target.bounds == window.bounds else { throw GlideError.changed }
+
+        // AppKit needs both the window number and coordinates relative to that window for direct PID delivery.
+        func send(_ event: CGEvent) throws {
+            guard ScreenshotLongCaptureAutoScroll.post(
+                event, to: window.pid, hasAccess: hasAccess, windowInfo: { windows }, postEvent: deliver
+            ) else { throw GlideError.control }
+        }
+        if case .drag = action, let down = events.first, let up = events.last {
+            try send(down)
+            var last = down.location
+            do {
+                for event in events.dropFirst().dropLast() {
+                    try await Task.sleep(for: .milliseconds(12))
+                    try send(event)
+                    last = event.location
+                }
+            } catch {
                 up.location = last
-                up.post(tap: .cghidEventTap)
+                try? send(up)
+                throw error
             }
-            for event in events.dropLast() {
-                last = event.location
-                event.post(tap: .cghidEventTap)
-                try await Task.sleep(for: .milliseconds(12))
-            }
+            try send(up)
         } else {
-            for event in events { event.post(tap: .cghidEventTap) }
+            for event in events { try send(event) }
         }
     }
 }

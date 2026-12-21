@@ -4210,7 +4210,7 @@
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Het afspelen is niet gestart. Kies een nummer in de speler en probeer het opnieuw.";
 "未能确认 QQ 音乐正在播放「每日30首」。" = "Het afspelen van ‘每日30首’ in QQ Music kon niet worden bevestigd.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Houd de sneltoets 1 seconde ingedrukt om te spreken of 2 seconden om te typen of te spreken.";
-"用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Bedien je Mac met spraak of tekst. Tijdens een taak stuurt deze plug-in het huidige schermbeeld en je instructies naar het gekozen model en bedient muis en toetsenbord.";
+"用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。" = "Bedien je Mac met spraak of tekst. Tijdens een taak stuurt Glider alleen een afbeelding van het doelvenster en je instructies naar het gekozen model. Het stuurt invoer naar die app zonder de systeemaanwijzer te verplaatsen of de focus te wijzigen. De taak stopt als het doelvenster niet kan worden gecontroleerd.";
 "请选择支持图片输入的 AI 模型。" = "Selecteer een AI-model dat afbeeldingsinvoer ondersteunt.";
 "请允许辅助功能以控制电脑。" = "Sta Toegankelijkheid toe om je computer te bedienen.";
 "操作目标已变化，请重试。" = "Het doel is gewijzigd. Probeer het opnieuw.";

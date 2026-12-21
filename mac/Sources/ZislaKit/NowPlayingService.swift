@@ -660,7 +660,7 @@ public final class NowPlayingService: ObservableObject {
         return try await runQQMusicDailyLoop(
             isValidPlayer: isValidPlayer,
             isTerminated: { app.isTerminated },
-            isReadyAndActive: { app.isFinishedLaunching && app.isActive },
+            isReadyAndActive: { app.isFinishedLaunching },
             playback: {
                 let track = self.snapshot.flatMap { $0.sourcePID == pid ? $0 : nil }
                 return (track?.isPlaying == true || AudioPlaybackMonitor.isPlayingAudio(pid: pid), track)
@@ -684,7 +684,7 @@ public final class NowPlayingService: ObservableObject {
         return try await runQQMusicDailyLoop(
             isValidPlayer: isValidPlayer,
             isTerminated: { app.isTerminated },
-            isReadyAndActive: { app.isFinishedLaunching && app.isActive },
+            isReadyAndActive: { app.isFinishedLaunching },
             playback: {
                 let track = self.snapshot.flatMap { $0.sourcePID == pid ? $0 : nil }
                 return (track?.isPlaying == true || AudioPlaybackMonitor.isPlayingAudio(pid: pid), track)

@@ -78,39 +78,6 @@ enum GlidePresentationMode: Equatable {
     }
 }
 
-struct GlidePauseDetector: Equatable {
-    private var hasActiveModifierFlags = false
-
-    mutating func reset(at point: CGPoint?) {
-        hasActiveModifierFlags = false
-    }
-
-    mutating func shouldPause(
-        for type: NSEvent.EventType,
-        isInsideIsland: Bool,
-        isMomentumScroll: Bool = false,
-        modifierFlags: NSEvent.ModifierFlags = []
-    ) -> Bool {
-        let activeModifiers = !modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty
-        defer {
-            if type == .flagsChanged {
-                hasActiveModifierFlags = activeModifiers
-            }
-        }
-        guard !isInsideIsland else { return false }
-        switch type {
-        case .leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown:
-            return true
-        case .flagsChanged:
-            return activeModifiers && !hasActiveModifierFlags
-        case .scrollWheel:
-            return !isMomentumScroll
-        default:
-            return false
-        }
-    }
-}
-
 @MainActor
 final class GlidePlugin: ObservableObject {
     private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
@@ -132,9 +99,10 @@ final class GlidePlugin: ObservableObject {
     private var globalMonitor: Any?
     private var localMonitor: Any?
     private var secureInputTask: Task<Void, Never>?
-    private var pauseDetector = GlidePauseDetector()
     private var lastPhase = GlideSession.Phase.idle
     private var display: CGDirectDisplayID?
+    private var targetApplication: NSRunningApplication?
+    private var targetWindow: GlideWindow?
     private var assistantRunToken: UUID?
     private var locked = false
     private var utterance: Task<Void, Never>?
@@ -153,8 +121,20 @@ final class GlidePlugin: ObservableObject {
 
     lazy var session: GlideSession = GlideSession(
         runtime: { [weak self] in
-            guard let self, options.enabled, !locked, let display, let choice = selected else { throw GlideError.model }
-            let screen = GlideScreen(display: display)
+            guard let self, options.enabled, !locked, let display, let choice = selected,
+                  let application = targetApplication ?? Self.userFacingApplication(),
+                  !application.isTerminated else { throw GlideError.changed }
+            targetApplication = application
+            let window: GlideWindow
+            if let targetWindow {
+                window = targetWindow
+            } else {
+                window = try GlideWindow.resolve(pid: application.processIdentifier).window
+            }
+            let targetDisplay = window.displayID ?? display
+            targetWindow = window
+            self.display = targetDisplay
+            let screen = GlideScreen(display: targetDisplay, application: application, expectedWindow: window)
             return try GlideRuntime.live(
                 screen: screen,
                 accessibility: accessibility,
@@ -165,7 +145,10 @@ final class GlidePlugin: ObservableObject {
         },
         launch: { [weak self] command in
             guard let self, options.enabled, !locked else { throw CancellationError() }
-            return try await command.perform(using: media)
+            return try await command.perform(using: media) { application in
+                self.targetApplication = application
+                self.targetWindow = nil
+            }
         },
         prepareLocal: { [weak self] actions in
             guard let self, options.enabled, !locked else { throw CancellationError() }
@@ -191,10 +174,18 @@ final class GlidePlugin: ObservableObject {
             default:
                 resolved = action
             }
-            let screen = hostWindow()?.screen
-                ?? NSScreen.screens.first { ScreenshotCaptureService.displayID(for: $0) == self.display }
+            let targetDisplay = targetWindow?.displayID ?? display
+            let screen = targetDisplay.flatMap { id in
+                NSScreen.screens.first { ScreenshotCaptureService.displayID(for: $0) == id }
+            } ?? hostWindow()?.screen
             if marker == nil { marker = GlideMarker() }
-            marker?.show(resolved, message: session.message, showCursor: options.showCursor, on: screen)
+            marker?.show(
+                resolved,
+                message: session.message,
+                showCursor: options.showCursor,
+                on: screen,
+                targetBounds: targetWindow?.bounds
+            )
         }
     )
 
@@ -300,6 +291,10 @@ final class GlidePlugin: ObservableObject {
             if phase == .idle {
                 secureInputTask?.cancel()
                 secureInputTask = nil
+                if previous != .idle {
+                    targetApplication = nil
+                    targetWindow = nil
+                }
                 if !isPresented { releaseDisplay() }
             } else {
                 startSecureInputMonitorIfNeeded()
@@ -361,7 +356,6 @@ final class GlidePlugin: ObservableObject {
         accessibility.clear()
         mute()
         if !draft.isEmpty { draft = "" }
-        pauseDetector.reset(at: nil)
         marker?.reset()
         session.stopForSecureInput()
         reveal(autoListen: false)
@@ -423,6 +417,17 @@ final class GlidePlugin: ObservableObject {
         guard !trimmed.isEmpty, options.enabled, !locked, selected != nil, session.phase == .idle, !isPicking else {
             return (false, AppLocalization.text("请先启用并配置 Glider，确保没有其他桌面任务。"))
         }
+        if let window = selectedTarget?.targetWindow {
+            targetWindow = window
+            targetApplication = NSRunningApplication(processIdentifier: window.pid)
+            display = window.displayID ?? display
+        } else {
+            targetApplication = Self.userFacingApplication()
+            targetWindow = nil
+        }
+        guard targetApplication != nil else {
+            return (false, GlideError.changed.message)
+        }
         if display == nil {
             guard let screen = WindowPlacement.screenUnderMouse(),
                   let id = ScreenshotCaptureService.displayID(for: screen) else {
@@ -469,6 +474,16 @@ final class GlidePlugin: ObservableObject {
         let start = ContinuousClock.now
         guard options.enabled, !locked, selected != nil else { return }
         let wasPresented = isPresented
+        if !wasPresented, session.phase == .idle {
+            if let window = selectedTarget?.targetWindow {
+                targetWindow = window
+                targetApplication = NSRunningApplication(processIdentifier: window.pid)
+                display = window.displayID ?? display
+            } else {
+                targetApplication = Self.userFacingApplication()
+                targetWindow = nil
+            }
+        }
         if display == nil {
             guard let screen = WindowPlacement.screenUnderMouse(),
                   let id = ScreenshotCaptureService.displayID(for: screen) else { return }
@@ -502,6 +517,11 @@ final class GlidePlugin: ObservableObject {
             if let selection {
                 selectedTarget = selection
                 display = selection.display
+                if let window = selection.targetWindow {
+                    targetWindow = window
+                    targetApplication = NSRunningApplication(processIdentifier: window.pid)
+                    display = window.displayID ?? display
+                }
                 reveal(autoListen: true)
             } else {
                 reveal(autoListen: false)
@@ -546,7 +566,6 @@ final class GlidePlugin: ObservableObject {
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         globalMonitor = nil
         localMonitor = nil
-        pauseDetector.reset(at: nil)
         presentationPoint = nil
         display = nil
     }
@@ -560,7 +579,6 @@ final class GlidePlugin: ObservableObject {
         accessibility.clear()
         mute()
         if !draft.isEmpty { draft = "" }
-        pauseDetector.reset(at: nil)
         marker?.reset()
         session.stop()
     }
@@ -570,21 +588,28 @@ final class GlidePlugin: ObservableObject {
         guard selected != nil, !trimmed.isEmpty else { return }
         let wasListening = listening
         let hasTarget = selectedTarget != nil
+        if let window = selectedTarget?.targetWindow {
+            targetWindow = window
+            targetApplication = NSRunningApplication(processIdentifier: window.pid)
+            display = window.displayID ?? display
+        }
+        if targetApplication == nil {
+            targetApplication = Self.userFacingApplication()
+        }
         dismiss()
         mute()
         draft = ""
-        pauseDetector.reset(at: NSEvent.mouseLocation)
         if let fast = GlideFastCommand.match(trimmed, hasSelectedTarget: hasTarget),
-           let display,
+           let application = targetApplication,
+           let window = targetWindow ?? (try? GlideWindow.resolve(pid: application.processIdentifier).window),
            AccessibilityPermission.isTrusted,
            CGPreflightPostEventAccess(),
            !IsSecureEventInputEnabled() {
             Self.logger.info("fastCommand len=\(trimmed.count, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
-            let bounds = CGDisplayBounds(display)
             session.stop()
             releaseDisplay()
             Task { @MainActor in
-                do { try await GlideInput.perform(fast.action, in: bounds) }
+                do { try await GlideInput.post(fast.action, in: window) }
                 catch {
                     Self.logger.error("fastCommand failed reason=\(GlideSession.failureCode(error), privacy: .public)")
                 }
@@ -601,7 +626,6 @@ final class GlidePlugin: ObservableObject {
         let wasListening = listening
         dismiss()
         mute()
-        pauseDetector.reset(at: NSEvent.mouseLocation)
         Self.logger.info("resume mutedVoice=\(wasListening, privacy: .public)")
         session.resume()
     }
@@ -657,7 +681,7 @@ final class GlidePlugin: ObservableObject {
     }
 
     private func monitorInput() {
-        let mask: NSEvent.EventTypeMask = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        let mask: NSEvent.EventTypeMask = [.keyDown]
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
             self?.handle(event)
         }
@@ -666,40 +690,51 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
-    static func shouldCloseOnEscape(isPresented: Bool, phase: GlideSession.Phase, repeating: Bool) -> Bool {
-        !repeating && (isPresented || phase != .idle)
+    static func shouldCloseOnEscape(
+        isGliderFocused: Bool,
+        isPresented: Bool,
+        phase: GlideSession.Phase,
+        repeating: Bool
+    ) -> Bool {
+        isGliderFocused && !repeating && (isPresented || phase != .idle)
     }
 
     @discardableResult
     func handle(_ event: NSEvent) -> Bool {
         guard !isPicking else { return false }
-        let location = NSEvent.mouseLocation
         if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == GlideInput.tag {
-            pauseDetector.reset(at: location)
             return false
         }
         if event.type == .keyDown, event.keyCode == kVK_Escape {
-            guard Self.shouldCloseOnEscape(isPresented: isPresented, phase: session.phase, repeating: event.isARepeat) else { return false }
+            guard let host = hostWindow(),
+                  Self.shouldCloseOnEscape(
+                      isGliderFocused: host.isKeyWindow || event.window === host,
+                      isPresented: isPresented,
+                      phase: session.phase,
+                      repeating: event.isARepeat
+                  ) else { return false }
             close()
             return true
         }
-        let host = hostWindow()
-        let isInsideIsland = (event.window != nil && event.window === host)
-            || (host?.isVisible == true && host?.frame.contains(location) == true)
-        let isMomentumScroll = event.type == .scrollWheel && !event.momentumPhase.isEmpty
-        let wasWorking = session.phase == .working
-        if wasWorking, pauseDetector.shouldPause(
-            for: event.type,
-            isInsideIsland: isInsideIsland,
-            isMomentumScroll: isMomentumScroll,
-            modifierFlags: event.modifierFlags
-        ) {
-            pauseDetector.reset(at: location)
-            Self.logger.info("pause reason=event type=\(event.type.rawValue, privacy: .public) inside=\(isInsideIsland, privacy: .public)")
-            session.pause()
-        }
-        if wasWorking, session.phase == .paused, !isPresented { reveal(autoListen: false) }
         return false
+    }
+
+    private static func userFacingApplication() -> NSRunningApplication? {
+        let ownPID = getpid()
+        if let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != ownPID, !app.isTerminated {
+            return app
+        }
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        guard let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else { return nil }
+        for window in windows {
+            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, pid != ownPID,
+                  (window[kCGWindowLayer as String] as? Int) == 0,
+                  (window[kCGWindowAlpha as String] as? Double ?? 0) > 0.01,
+                  let app = NSRunningApplication(processIdentifier: pid),
+                  !app.isTerminated, app.activationPolicy == .regular else { continue }
+            return app
+        }
+        return nil
     }
 }
 
@@ -823,22 +858,10 @@ extension GlideRuntime {
                 return try collector.finish(fallback: response.content)
             },
             target: { action in
-                switch action {
-                case .press(let id), .fill(let id, _):
-                    return try accessibility.target(for: id)
-                default:
-                    return try screen.target(for: action)
-                }
+                try screen.target(for: action, accessibility: accessibility)
             },
             perform: { action in
-                switch action {
-                case .press(let id):
-                    try await accessibility.press(id: id, in: screen.bounds)
-                case .fill(let id, let text):
-                    try await accessibility.fill(id: id, text: text, in: screen.bounds)
-                default:
-                    try await GlideInput.perform(action, in: screen.bounds)
-                }
+                try await screen.perform(action, accessibility: accessibility)
             },
             refreshObservation: {
                 screen.refreshObservation()

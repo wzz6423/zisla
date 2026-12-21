@@ -2980,12 +2980,18 @@ final class AppModel: ObservableObject {
     /// Launches a locally installed application by bundle identifier. The assistant
     /// fires from a collapsed island, so activation must go through the workspace
     /// API rather than `open(_:)` on a file URL.
-    static func launchInstalledApplication(bundleIdentifier: String) async -> NSRunningApplication? {
+    static func launchInstalledApplication(bundleIdentifier: String, activates: Bool = true) async -> NSRunningApplication? {
         let workspace = NSWorkspace.shared
         guard let url = workspace.urlForApplication(withBundleIdentifier: bundleIdentifier) else { return nil }
+        return try? await workspace.openApplication(
+            at: url, configuration: applicationOpenConfiguration(activates: activates)
+        )
+    }
+
+    static func applicationOpenConfiguration(activates: Bool) -> NSWorkspace.OpenConfiguration {
         let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        return try? await workspace.openApplication(at: url, configuration: configuration)
+        configuration.activates = activates
+        return configuration
     }
 
     private func openInstalledApplication(bundleIdentifier: String) {

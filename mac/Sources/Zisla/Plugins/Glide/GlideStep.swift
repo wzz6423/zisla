@@ -108,8 +108,8 @@ struct GlideStep: Decodable, Equatable {
         func decodeIndex() throws -> Int {
             if let value = try? values.decode(Int.self) { return value }
             let number = try values.decode(Double.self)
-            guard number.isFinite else { throw GlideError.invalidStep }
-            return Int(number.rounded())
+            guard let index = Int(exactly: number.rounded()) else { throw GlideError.invalidStep }
+            return index
         }
         func point() throws -> CGPoint {
             let x = try decodeIndex()

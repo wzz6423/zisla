@@ -120,7 +120,10 @@ enum GlideLaunchCommand: Equatable {
     }
 
     @MainActor
-    func perform(using media: NowPlayingService) async throws -> Bool {
+    func perform(
+        using media: NowPlayingService,
+        onLaunched: (NSRunningApplication) throws -> Void = { _ in }
+    ) async throws -> Bool {
         let id: String
         let play: Bool
         var playFavorites = false
@@ -167,17 +170,15 @@ enum GlideLaunchCommand: Equatable {
         }
         try Task.checkCancellation()
         try GlideInput.checkSecureInput()
-        guard let app = await AppModel.launchInstalledApplication(bundleIdentifier: id),
+        guard let app = await AppModel.launchInstalledApplication(bundleIdentifier: id, activates: false),
               app.bundleIdentifier == id else { throw GlideError.launch }
-        if !app.isActive {
-            app.activate()
-        }
+        try onLaunched(app)
         if !play {
-            // Visual planning must not start in the previous foreground application.
+            // Wait until the requested app can provide its target window.
             for _ in 0..<30 {
                 try Task.checkCancellation()
                 if app.isTerminated { break }
-                if app.isFinishedLaunching && app.isActive { return true }
+                if app.isFinishedLaunching { return true }
                 try await Task.sleep(for: .milliseconds(50))
             }
             throw GlideError.launch

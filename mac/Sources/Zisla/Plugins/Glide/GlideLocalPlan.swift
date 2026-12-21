@@ -55,7 +55,7 @@ enum GlideLocalAction: Equatable {
         }
         func engine(for name: Substring) -> ClipboardAssistantSearchEngine {
             switch name.lowercased() {
-            case "百度": .baidu
+            case "百度", "baidu": .baidu
             case "必应", "bing": .bing
             case "谷歌", "google": .google
             case "元宝", "元宝搜索": .yuanbao
@@ -68,7 +68,7 @@ enum GlideLocalAction: Equatable {
             default: defaultEngine
             }
         }
-        if let match = text.wholeMatch(of: /(?:打开|使用|用|在)?\s*(百度|必应|元宝搜索|元宝|搜狗|夸克|360搜索|360|谷歌|[Gg]oogle|[Bb]ing|[Dd]uck[Dd]uck[Gg]o|[Bb]rave|[Yy]andex)\s*(?:里|中|上)?\s*(?:并|然后)?\s*(?:搜(?:索|一下)|查(?:一下|找)?)\s*(.+)/) {
+        if let match = text.wholeMatch(of: /(?:打开|使用|用|在)?\s*(百度|必应|元宝搜索|元宝|搜狗|夸克|360搜索|360|谷歌|[Gg]oogle|[Bb]ing|[Dd]uck[Dd]uck[Gg]o|[Bb]rave|[Yy]andex)\s*(?:里|中|上)?\s*(?:[，,。]\s*)?(?:并|然后)?\s*(?:搜(?:索|一下)|查(?:一下|找)?)\s*(.+)/) {
             return validated(engine(for: match.1), match.2)
         }
         if let match = text.wholeMatch(of: /百度一下\s*(.+)/) {
@@ -77,10 +77,10 @@ enum GlideLocalAction: Equatable {
         if let match = text.wholeMatch(of: /(?i:search\s+(google|bing|baidu|duckduckgo|brave|yandex)\s+for)\s+(.+)/) {
             return validated(engine(for: match.1), match.2)
         }
-        if let match = text.wholeMatch(of: /(?:打开|使用|用|在)\s*(?i:safari|google\s*chrome|chrome|microsoft\s*edge|edge|arc|firefox|brave|opera|vivaldi|dia)\s*(?:浏览器)?(?:里|中|上)?\s*(?:并|然后)?\s*(?:搜(?:索|一下)|查(?:一下)?)\s*(.+)/) {
+        if let match = text.wholeMatch(of: /(?:打开|使用|用|在)\s*(?i:safari|google\s*chrome|chrome|microsoft\s*edge|edge|arc|firefox|brave|opera|vivaldi|dia)\s*(?:浏览器)?(?:里|中|上)?\s*(?:[，,。]\s*)?(?:并|然后)?\s*(?:搜(?:索|一下)|查(?:一下)?)\s*(.+)/) {
             return validated(defaultEngine, match.1)
         }
-        if let match = text.wholeMatch(of: /(?:打开|使用|用|在)?\s*(?:默认)?(?:网页|浏览器|网上|上网|网络)(?:里|中|上)?\s*(?:并|然后)?\s*(?:搜(?:索|一下)|查(?:一下)?)\s*(.+)/) {
+        if let match = text.wholeMatch(of: /(?:打开|使用|用|在)?\s*(?:默认)?(?:网页|浏览器|网上|上网|网络)(?:里|中|上)?\s*(?:[，,。]\s*)?(?:并|然后)?\s*(?:搜(?:索|一下)|查(?:一下)?)\s*(.+)/) {
             return validated(defaultEngine, match.1)
         }
         if let match = text.wholeMatch(of: /(?:网页|网上|上网|在线)\s*(?:搜(?:索|一下)|查一下)\s*(.+)/) {
@@ -125,7 +125,7 @@ final class GlideLocalPlan {
                     ?? (engine == .custom ? ClipboardAssistantSearchEngine.regionalDefault().queryURL(for: query) : nil)
                 guard let url = candidate,
                       let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
-                      NSWorkspace.shared.open(url) else { throw GlideError.launch }
+                      await Self.openWithoutActivating(url) else { throw GlideError.launch }
                 return
             }
             guard let player, !player.isTerminated else { throw GlideError.changed }
@@ -139,5 +139,11 @@ final class GlideLocalPlan {
             }
             guard succeeded else { throw GlideError.changed }
         }
+    }
+
+    private static func openWithoutActivating(_ url: URL) async -> Bool {
+        (try? await NSWorkspace.shared.open(
+            url, configuration: AppModel.applicationOpenConfiguration(activates: false)
+        )) != nil
     }
 }
