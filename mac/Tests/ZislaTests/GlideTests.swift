@@ -207,6 +207,8 @@ struct GlideSessionTests {
             ("打开QQ音乐并播放我喜欢的歌曲", .qqMusicFavorites),
             ("打开QQ音乐进入我喜欢并播放", .qqMusicFavorites),
             ("打开QQ音乐并播放我喜欢", .qqMusicFavorites),
+            ("打开QQ音乐。播放我喜欢", .qqMusicFavorites),
+            ("打开QQ音乐、播放我喜欢", .qqMusicFavorites),
             ("打开QQ音乐并播放我的喜欢", .qqMusicFavorites),
             ("打开QQ音乐并播放我的收藏", .qqMusicFavorites),
             ("打开QQ音乐播放我喜欢里的歌", .qqMusicFavorites),
@@ -1766,6 +1768,66 @@ struct GlideRuntimeTests {
         #expect(throws: GlideSkill.ImportError.invalidFormat) {
             try GlideSkill.parseMarkdown(Data([65, 0, 66]), fallbackName: "bin")
         }
+    }
+
+    @Test
+    func glideSkillImportFromURLSupportsFilesDirectoriesAndSymlinkSafety() throws {
+        let fm = FileManager.default
+        let tempRoot = fm.temporaryDirectory.appendingPathComponent("glide-skill-import-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tempRoot) }
+
+        let singleFile = tempRoot.appendingPathComponent("safari.md")
+        try "---\nname: Safari Tips\napps: [Safari]\n---\nUse Cmd+L.".write(to: singleFile, atomically: true, encoding: .utf8)
+        let singleImported = try GlideSkill.importFromURL(singleFile)
+        #expect(singleImported.count == 1)
+        #expect(singleImported[0].name == "Safari Tips")
+        #expect(singleImported[0].appMatchers == ["Safari"])
+
+        let skillDir = tempRoot.appendingPathComponent("qq-music", isDirectory: true)
+        try fm.createDirectory(at: skillDir, withIntermediateDirectories: true)
+        try "Press Space to toggle playback.".write(to: skillDir.appendingPathComponent("skill.md"), atomically: true, encoding: .utf8)
+        let dirImported = try GlideSkill.importFromURL(skillDir)
+        #expect(dirImported.count == 1)
+        #expect(dirImported[0].name == "qq-music")
+        #expect(dirImported[0].instructions == "Press Space to toggle playback.")
+
+        let collection = tempRoot.appendingPathComponent("collection", isDirectory: true)
+        let nestedDir = collection.appendingPathComponent("finder", isDirectory: true)
+        try fm.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        try "# Finder Workflow\nUse Cmd+Shift+G.".write(to: nestedDir.appendingPathComponent("SKILL.md"), atomically: true, encoding: .utf8)
+        try "Use Cmd+K.".write(to: collection.appendingPathComponent("notes.txt"), atomically: true, encoding: .utf8)
+        try "Should be skipped.".write(to: collection.appendingPathComponent(".hidden.md"), atomically: true, encoding: .utf8)
+        try Data().write(to: collection.appendingPathComponent("empty.md"))
+
+        let outsideFile = tempRoot.appendingPathComponent("outside.md")
+        try "Outside content.".write(to: outsideFile, atomically: true, encoding: .utf8)
+        try? fm.createSymbolicLink(at: collection.appendingPathComponent("escape.md"), withDestinationURL: outsideFile)
+
+        let collectionImported = try GlideSkill.importFromURL(collection)
+        #expect(collectionImported.map(\.name) == ["Finder Workflow", "notes"])
+
+        let emptyDir = tempRoot.appendingPathComponent("empty", isDirectory: true)
+        try fm.createDirectory(at: emptyDir, withIntermediateDirectories: true)
+        #expect(throws: GlideSkill.ImportError.empty) {
+            try GlideSkill.importFromURL(emptyDir)
+        }
+    }
+
+    @Test
+    func glideSkillMergeUpdatesByNameAndEnforcesMaxCount() {
+        let original = GlideSkill(name: "Safari Tips", appMatchers: ["Safari"], instructions: "Old", isEnabled: false)
+        let replacement = GlideSkill(name: "safari tips", appMatchers: ["Safari", "com.apple.Safari"], instructions: "New", isEnabled: true)
+        let extraA = GlideSkill(name: "Alpha", instructions: "A")
+        let extraB = GlideSkill(name: "Beta", instructions: "B")
+
+        let merged = GlideSkill.merge([replacement, extraA, extraB], into: [original], maxCount: 2)
+        #expect(merged.count == 2)
+        #expect(merged[0].id == original.id)
+        #expect(merged[0].isEnabled == false)
+        #expect(merged[0].instructions == "New")
+        #expect(merged[0].appMatchers == ["Safari", "com.apple.Safari"])
+        #expect(merged[1].name == "Alpha")
     }
 
     @Test

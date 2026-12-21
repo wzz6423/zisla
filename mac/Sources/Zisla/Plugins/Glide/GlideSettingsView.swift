@@ -11,8 +11,6 @@ struct GlideSettingsView: View {
     @Environment(\.islandVisualStyle) private var visualStyle
     @Environment(\.islandHaptic) private var haptic
     @State private var modelSource: AIModelConfigurationSource = .local
-    @State private var editingSkill: GlideSkill?
-    @State private var isCreatingSkill = false
     @State private var skillImportError: String?
 
     private var availableChoices: [GlidePlugin.Choice] {
@@ -124,22 +122,6 @@ struct GlideSettingsView: View {
             skillsCard
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sheet(isPresented: $isCreatingSkill) {
-            GlideSkillEditorSheet(skill: nil) { created in
-                saveSkill(created)
-                isCreatingSkill = false
-            } onCancel: {
-                isCreatingSkill = false
-            }
-        }
-        .sheet(item: $editingSkill) { skill in
-            GlideSkillEditorSheet(skill: skill) { updated in
-                saveSkill(updated)
-                editingSkill = nil
-            } onCancel: {
-                editingSkill = nil
-            }
-        }
         .onAppear {
             if let source = plugin.options.model?.source {
                 modelSource = source
@@ -190,20 +172,11 @@ struct GlideSettingsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 12)
-                    HStack(spacing: 8) {
-                        Button(AppLocalization.text("导入 Markdown")) {
-                            importSkillMarkdown()
-                        }
-                        .keepsIntrinsicWidth()
-                        .disabled(plugin.options.skills.count >= GlideSkill.maxCount)
-                        Button(AppLocalization.text("添加 Skill")) {
-                            skillImportError = nil
-                            isCreatingSkill = true
-                        }
-                        .buttonStyle(SettingsTintedButtonStyle())
-                        .keepsIntrinsicWidth()
-                        .disabled(plugin.options.skills.count >= GlideSkill.maxCount)
+                    Button(AppLocalization.text("导入 Skill")) {
+                        importSkills()
                     }
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .keepsIntrinsicWidth()
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -268,12 +241,6 @@ struct GlideSettingsView: View {
                     .truncationMode(.tail)
             }
             Spacer(minLength: 8)
-            Button(AppLocalization.text("编辑")) {
-                skillImportError = nil
-                editingSkill = skill
-            }
-            .buttonStyle(.borderless)
-            .keepsIntrinsicWidth()
             Button(role: .destructive) {
                 plugin.options.skills.removeAll { $0.id == skill.id }
             } label: {
@@ -286,29 +253,26 @@ struct GlideSettingsView: View {
         .padding(.vertical, 10)
     }
 
-    private func saveSkill(_ skill: GlideSkill) {
-        if let index = plugin.options.skills.firstIndex(where: { $0.id == skill.id }) {
-            plugin.options.skills[index] = skill
-        } else if plugin.options.skills.count < GlideSkill.maxCount {
-            plugin.options.skills.append(skill)
-        }
-    }
-
-    private func importSkillMarkdown() {
+    private func importSkills() {
         skillImportError = nil
         let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
         panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText, .plainText]
-        panel.allowsMultipleSelection = false
         WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            let data = try Data(contentsOf: url)
-            let fallbackName = url.deletingPathExtension().lastPathComponent
-            let skill = try GlideSkill.parseMarkdown(data, fallbackName: fallbackName)
-            saveSkill(skill)
-        } catch {
-            skillImportError = AppLocalization.text("无法导入 Skill 文件")
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        var imported: [GlideSkill] = []
+        for url in panel.urls {
+            if let skills = try? GlideSkill.importFromURL(url) {
+                imported.append(contentsOf: skills)
+            }
         }
+        guard !imported.isEmpty else {
+            skillImportError = AppLocalization.text("无法导入 Skill 文件")
+            return
+        }
+        plugin.options.skills = GlideSkill.merge(imported, into: plugin.options.skills)
     }
 
     private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -339,100 +303,5 @@ struct GlideSettingsView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-    }
-}
-
-private struct GlideSkillEditorSheet: View {
-    let existing: GlideSkill?
-    let onSave: (GlideSkill) -> Void
-    let onCancel: () -> Void
-
-    @State private var name = ""
-    @State private var appsText = ""
-    @State private var instructions = ""
-    @State private var didLoad = false
-
-    init(skill: GlideSkill?, onSave: @escaping (GlideSkill) -> Void, onCancel: @escaping () -> Void) {
-        existing = skill
-        self.onSave = onSave
-        self.onCancel = onCancel
-    }
-
-    private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                AppLocalizedText(existing == nil ? "添加 Skill" : "编辑 Skill")
-                    .font(.system(size: 14, weight: .semibold))
-                Spacer()
-                Button(AppLocalization.text("取消"), action: onCancel)
-                Button(AppLocalization.text("保存")) {
-                    let skill = GlideSkill(
-                        id: existing?.id ?? UUID(),
-                        name: name,
-                        appMatchers: GlideSkill.parseAppMatchers(appsText),
-                        instructions: instructions,
-                        isEnabled: existing?.isEnabled ?? true
-                    )
-                    onSave(skill)
-                }
-                .buttonStyle(SettingsTintedButtonStyle())
-                .disabled(!canSave)
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                AppLocalizedText("名称")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                TextField(AppLocalization.text("例如 QQ 音乐操控技巧"), text: $name)
-                    .textFieldStyle(SettingsGlassTextFieldStyle())
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                AppLocalizedText("适用应用")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                TextField(AppLocalization.text("应用名称或 Bundle ID，逗号分隔 · 留空则对所有应用生效"), text: $appsText)
-                    .textFieldStyle(SettingsGlassTextFieldStyle())
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    AppLocalizedText("操控方案与技巧")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(verbatim: "\(instructions.count)/\(GlideSkill.maxInstructionsLength)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-                TextEditor(text: $instructions)
-                    .font(.system(size: 12))
-                    .frame(minHeight: 160)
-                    .padding(6)
-                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.12)))
-                    .onChange(of: instructions) { _, next in
-                        if next.count > GlideSkill.maxInstructionsLength {
-                            instructions = String(next.prefix(GlideSkill.maxInstructionsLength))
-                        }
-                    }
-            }
-        }
-        .padding(18)
-        .frame(width: 520)
-        .onAppear {
-            guard !didLoad else { return }
-            didLoad = true
-            if let existing {
-                name = existing.name
-                appsText = existing.appMatchers.joined(separator: ", ")
-                instructions = existing.instructions
-            }
-        }
     }
 }

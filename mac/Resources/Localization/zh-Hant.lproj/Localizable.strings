@@ -4304,6 +4304,7 @@
 "应用操控 Skill" = "應用程式操控 Skill";
 "添加应用操控方案或快捷键技巧，Glider 操作对应应用时会自动参考。" = "加入應用程式操控方案或快速鍵技巧，Glider 操作對應應用程式時會自動參考。";
 "添加 Skill" = "加入 Skill";
+"导入 Skill" = "匯入 Skill";
 "编辑 Skill" = "編輯 Skill";
 "导入 Markdown" = "匯入 Markdown";
 "无法导入 Skill 文件" = "無法匯入 Skill 檔案";

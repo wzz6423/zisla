@@ -1101,4 +1101,31 @@ extension OverlayCoordinatorTests {
         try await Task.sleep(for: .milliseconds(10))
         #expect(panel.keepsNativeGlassActive == true)
     }
+
+    @Test @MainActor
+    func releaseKeyboardFocusKeepsPanelOrderedWithoutCallingOrderOutHandler() throws {
+        let contentView = NSView()
+        let coordinator = OverlayCoordinator(contentView: contentView, collapseDelay: .zero)
+        defer { coordinator.stop() }
+
+        coordinator.updateScreens([Self.builtInScreen], repositionVisiblePanel: false)
+        coordinator.selectActiveDisplay(at: CGPoint(x: 720, y: 450))
+        coordinator.setDragging(true)
+        coordinator.setAllowsKeyWindow(true)
+
+        let panel = try #require(contentView.window as? IslandPanel)
+        var orderOutCount = 0
+        panel.panelOrderOutHandler = { _ in orderOutCount += 1 }
+        panel.makeKey()
+        let wasKey = panel.isKeyWindow
+
+        coordinator.releaseKeyboardFocus()
+
+        #expect(orderOutCount == 0)
+        #expect(panel.isVisible)
+        if wasKey {
+            #expect(!panel.allowsKeyWindow)
+            #expect(!panel.isKeyWindow)
+        }
+    }
 }

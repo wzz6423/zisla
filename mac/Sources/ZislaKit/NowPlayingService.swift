@@ -3,6 +3,7 @@ import Combine
 import Darwin
 import Dispatch
 import Foundation
+import OSLog
 import ZislaCore
 
 public enum NowPlayingPlaybackMode: String, CaseIterable, Equatable, Sendable {
@@ -130,6 +131,7 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
 
 @MainActor
 public final class NowPlayingService: ObservableObject {
+    private static let qqMusicLogger = Logger(subsystem: "dev.wzz.zisla", category: "MediaAppSpecialist")
     enum RemotePlaybackState: Equatable, Sendable {
         case unavailable
         case pending
@@ -750,7 +752,13 @@ public final class NowPlayingService: ObservableObject {
                 return true
             }
             let time = now()
-            guard time < deadline else { return false }
+            guard time < deadline else {
+                let readyAndActive = isReadyAndActive()
+                Self.qqMusicLogger.notice(
+                    "qqMusicLoop timeout playPressCount=\(state.playPressCount, privacy: .public) wasPlaying=\(wasPlaying, privacy: .public) readyAndActive=\(readyAndActive, privacy: .public)"
+                )
+                return false
+            }
             if state.shouldScan(at: time), isReadyAndActive() {
                 await step(&state)
             }
