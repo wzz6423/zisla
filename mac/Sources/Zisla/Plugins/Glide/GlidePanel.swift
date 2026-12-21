@@ -337,14 +337,24 @@ final class GlideMarker: NSPanel {
         orderOut(nil)
     }
 
-    func show(_ action: GlideStep.Action?, message: String = "", showCursor: Bool = true, on screen: NSScreen?) {
+    func show(
+        _ action: GlideStep.Action?,
+        message: String = "",
+        showCursor: Bool = true,
+        on screen: NSScreen?,
+        targetBounds: CGRect? = nil
+    ) {
         guard let screen, let action, action != .done else {
             orderOut(nil)
             return
         }
+        guard let displayID = ScreenshotCaptureService.displayID(for: screen) else {
+            orderOut(nil)
+            return
+        }
+        let quartzBounds = CGDisplayBounds(displayID)
         func position(_ p: CGPoint) -> CGPoint {
-            let relative = GlideStep.location(p, in: CGRect(origin: .zero, size: screen.frame.size))
-            return CGPoint(x: screen.frame.minX + relative.x, y: screen.frame.maxY - relative.y)
+            Self.appKitPoint(p, targetBounds: targetBounds, quartzDisplayBounds: quartzBounds, screenFrame: screen.frame)
         }
 
         if !showCursor {
@@ -373,7 +383,6 @@ final class GlideMarker: NSPanel {
             return
         }
 
-        let displayID = ScreenshotCaptureService.displayID(for: screen)
         let showsRing: Bool
         let tip: CGPoint
         switch action {
@@ -422,6 +431,20 @@ final class GlideMarker: NSPanel {
         lastPoint = tip
         lastDisplayID = displayID
         orderFrontRegardless()
+    }
+
+    static func appKitPoint(
+        _ point: CGPoint,
+        targetBounds: CGRect?,
+        quartzDisplayBounds: CGRect,
+        screenFrame: CGRect
+    ) -> CGPoint {
+        let coordinateBounds = targetBounds ?? quartzDisplayBounds
+        let quartzPoint = GlideStep.location(point, in: coordinateBounds)
+        return CGPoint(
+            x: screenFrame.minX + quartzPoint.x - quartzDisplayBounds.minX,
+            y: screenFrame.maxY - quartzPoint.y + quartzDisplayBounds.minY
+        )
     }
 
     private func fallbackPoint(on screen: NSScreen) -> CGPoint {

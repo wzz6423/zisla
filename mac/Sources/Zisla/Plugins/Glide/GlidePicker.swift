@@ -6,6 +6,19 @@ struct GlideSelection: Equatable, Sendable {
     let display: CGDirectDisplayID
     let normalizedRect: CGRect
     let label: String
+    let targetWindow: GlideWindow?
+
+    init(
+        display: CGDirectDisplayID,
+        normalizedRect: CGRect,
+        label: String,
+        targetWindow: GlideWindow? = nil
+    ) {
+        self.display = display
+        self.normalizedRect = normalizedRect
+        self.label = label
+        self.targetWindow = targetWindow
+    }
 
     var chipTitle: String {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -13,15 +26,38 @@ struct GlideSelection: Equatable, Sendable {
     }
 
     var promptContext: String {
-        let minX = Int(normalizedRect.minX.rounded())
-        let minY = Int(normalizedRect.minY.rounded())
-        let maxX = Int(normalizedRect.maxX.rounded())
-        let maxY = Int(normalizedRect.maxY.rounded())
+        let rect = promptRect
+        let minX = Int(rect.minX.rounded())
+        let minY = Int(rect.minY.rounded())
+        let maxX = Int(rect.maxX.rounded())
+        let maxY = Int(rect.maxY.rounded())
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             return "Selected screen region at normalized rect (\(minX),\(minY))-(\(maxX),\(maxY))."
         }
         return "Selected target \"\(trimmed.prefix(120))\" at normalized rect (\(minX),\(minY))-(\(maxX),\(maxY))."
+    }
+
+    private var promptRect: CGRect {
+        guard let targetWindow else { return normalizedRect }
+        return Self.normalizedTargetRect(
+            normalizedRect, displayBounds: CGDisplayBounds(display), targetBounds: targetWindow.bounds
+        )
+    }
+
+    static func normalizedTargetRect(
+        _ selection: CGRect,
+        displayBounds: CGRect,
+        targetBounds: CGRect
+    ) -> CGRect {
+        guard displayBounds.width > 0, displayBounds.height > 0 else { return .zero }
+        let screenRect = CGRect(
+            x: displayBounds.minX + selection.minX / 999 * displayBounds.width,
+            y: displayBounds.minY + selection.minY / 999 * displayBounds.height,
+            width: selection.width / 999 * displayBounds.width,
+            height: selection.height / 999 * displayBounds.height
+        )
+        return normalizedRect(from: screenRect, in: targetBounds)
     }
 
     static func normalizedRect(from quartzRect: CGRect, in displayBounds: CGRect) -> CGRect {
@@ -152,7 +188,10 @@ final class GlidePicker {
         )
     }
 
-    fileprivate static func hitTarget(at quartzPoint: CGPoint, display: CGDirectDisplayID) -> (rect: CGRect, label: String)? {
+    fileprivate static func hitTarget(
+        at quartzPoint: CGPoint,
+        display: CGDirectDisplayID
+    ) -> (rect: CGRect, label: String, targetWindow: GlideWindow)? {
         let ownPID = getpid()
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
@@ -167,9 +206,11 @@ final class GlidePicker {
                   return bounds.contains(quartzPoint)
               }),
               let pid = window[kCGWindowOwnerPID as String] as? pid_t,
+              let windowNumber = (window[kCGWindowNumber as String] as? NSNumber).map({ CGWindowID($0.uint32Value) }),
               let rawBounds = window[kCGWindowBounds as String] as? [String: Any],
               let windowBounds = CGRect(dictionaryRepresentation: rawBounds as CFDictionary)
         else { return nil }
+        let targetWindow = GlideWindow(pid: pid, id: windowNumber, bounds: windowBounds)
 
         let ownerName = (window[kCGWindowOwnerName as String] as? String) ?? ""
         let appElement = AXUIElementCreateApplication(pid)
@@ -182,9 +223,9 @@ final class GlidePicker {
                 .compactMap { stringAttribute($0, of: element) }
                 .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
                 ?? ownerName
-            return (rect, label)
+            return (rect, label, targetWindow)
         }
-        return (windowBounds, ownerName)
+        return (windowBounds, ownerName, targetWindow)
     }
 
     private static func stringAttribute(_ name: String, of element: AXUIElement) -> String? {
@@ -217,7 +258,7 @@ private final class GlidePickerView: NSView {
     private let onPick: (GlideSelection) -> Void
     private let onCancel: () -> Void
 
-    private var hovered: (rect: CGRect, label: String)?
+    private var hovered: (rect: CGRect, label: String, targetWindow: GlideWindow)?
     private var cursorLocation: CGPoint?
     private var dragOrigin: CGPoint?
     private var dragCurrent: CGPoint?
@@ -301,7 +342,9 @@ private final class GlidePickerView: NSView {
             let quartzRect = GlidePicker.quartzRect(from: appKitRect)
             let normalized = GlideSelection.normalizedRect(from: quartzRect, in: displayBounds)
             guard !normalized.isEmpty else { onCancel(); return }
-            onPick(GlideSelection(display: display, normalizedRect: normalized, label: ""))
+            let center = CGPoint(x: quartzRect.midX, y: quartzRect.midY)
+            let targetWindow = GlidePicker.hitTarget(at: center, display: display)?.targetWindow
+            onPick(GlideSelection(display: display, normalizedRect: normalized, label: "", targetWindow: targetWindow))
             return
         }
         let screenPoint = CGPoint(x: screenFrame.minX + end.x, y: screenFrame.minY + end.y)
@@ -309,7 +352,9 @@ private final class GlidePickerView: NSView {
         guard let target else { onCancel(); return }
         let normalized = GlideSelection.normalizedRect(from: target.rect, in: displayBounds)
         guard !normalized.isEmpty else { onCancel(); return }
-        onPick(GlideSelection(display: display, normalizedRect: normalized, label: target.label))
+        onPick(GlideSelection(
+            display: display, normalizedRect: normalized, label: target.label, targetWindow: target.targetWindow
+        ))
     }
 
     override func rightMouseDown(with event: NSEvent) {

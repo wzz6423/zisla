@@ -181,7 +181,7 @@ struct IslandSurface<Content: View>: View {
     /// Compact surfaces may keep their pill radius while reusing the standard reveal path.
     private var rimBottomCornerRadius: CGFloat {
         bottomCornerRadius
-            ?? (usesCompactGlassSurface
+            ?? (effectiveCrownMode == .compact
                 ? VoiceRecordingIslandGeometry.bottomCornerRadius
                 : IslandSurfaceGeometry.expandedBottomCornerRadius)
     }
@@ -511,7 +511,7 @@ struct IslandSurface<Content: View>: View {
     /// out toward the bottom) gives the body its smoked contrast — on the full expanded
     /// surface and the compact recording surface alike.
     private var transparentLiquidGlassShell: some View {
-        // The recording surface keeps the collapsed pill's rounded bottom corners.
+        // Keep the original shell through the fold instead of mounting a second glass layer.
         let shellCornerRadius = usesCompactGlassSurface
             ? VoiceRecordingIslandGeometry.bottomCornerRadius
             : IslandSurfaceGeometry.expandedBottomCornerRadius

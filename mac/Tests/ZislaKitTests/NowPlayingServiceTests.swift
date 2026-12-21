@@ -1027,6 +1027,66 @@ struct NowPlayingServiceTests {
         #expect(deduped == ["button", "otherButton"])
     }
 
+    @Test
+    func qqMusicBackgroundClickTargetsItsWindowWithoutMovingTheSystemPointer() {
+        let frame = CGRect(x: 100, y: 200, width: 900, height: 600)
+        let point = CGPoint(x: 300, y: 450)
+        var locations: [CGPoint] = []
+        var delivered: [(CGEvent, pid_t)] = []
+        let sent = MediaAppSpecialist.postQQMusicWindowClick(
+            at: point,
+            pid: 1234,
+            windowID: 56,
+            frame: frame,
+            eventTag: 77,
+            hasAccess: { true },
+            setWindowLocation: { _, location in
+                locations.append(location)
+                return true
+            },
+            postEvent: { event, pid in delivered.append((event, pid)) }
+        )
+        #expect(sent)
+        #expect(locations == [CGPoint(x: 200, y: 250), CGPoint(x: 200, y: 250)])
+        #expect(delivered.map(\.0.type) == [.leftMouseDown, .leftMouseUp])
+        #expect(delivered.allSatisfy {
+            $0.1 == 1234
+                && $0.0.getIntegerValueField(.eventSourceUserData) == 77
+                && $0.0.getIntegerValueField(CGEventField(rawValue: 51)!) == 56
+                && $0.0.location == point
+        })
+        #expect(!MediaAppSpecialist.postQQMusicWindowClick(
+            at: CGPoint(x: frame.maxX + 1, y: point.y),
+            pid: 1234,
+            windowID: 56,
+            frame: frame,
+            eventTag: 77,
+            hasAccess: { true },
+            setWindowLocation: { _, _ in true },
+            postEvent: { _, _ in Issue.record("An out-of-window click must not be delivered") }
+        ))
+    }
+
+    @Test
+    func qqMusicBackgroundClickRejectsAnotherProcessWindow() {
+        let frame = CGRect(x: 100, y: 200, width: 900, height: 600)
+        func window(pid: Int, id: Int, layer: Int = 0, frame: CGRect = frame) -> [String: Any] {
+            [
+                kCGWindowOwnerPID as String: NSNumber(value: pid),
+                kCGWindowLayer as String: NSNumber(value: layer),
+                kCGWindowNumber as String: NSNumber(value: id),
+                kCGWindowAlpha as String: NSNumber(value: 1),
+                kCGWindowBounds as String: frame.dictionaryRepresentation,
+            ]
+        }
+        #expect(MediaAppSpecialist.qqMusicWindowID(pid: 1234, frame: frame, windows: [window(pid: 1234, id: 56)]) == 56)
+        #expect(MediaAppSpecialist.qqMusicWindowID(pid: 1234, frame: frame, windows: [window(pid: 4321, id: 56)]) == nil)
+        #expect(MediaAppSpecialist.qqMusicWindowID(pid: 1234, frame: frame, windows: [window(pid: 1234, id: 56, layer: 1)]) == nil)
+        #expect(MediaAppSpecialist.qqMusicWindowID(
+            pid: 1234, frame: frame, windows: [window(pid: 1234, id: 56, frame: frame.offsetBy(dx: 1, dy: 0))]
+        ) == nil)
+    }
+
     @Test @MainActor
     func qqMusicDailyLoopDetectsRestartFromLiveElapsedAndFreshTimestamp() async throws {
         let service = NowPlayingService(
@@ -1956,6 +2016,21 @@ struct NowPlayingServiceTests {
             imageHeight: 1400
         )
         #expect(tiny == nil)
+    }
+
+    @Test
+    func qqMusicCountedFavoritesLabelMatchesTheSidebarButNotTrackActions() {
+        let box = CGRect(x: 0.1, y: 0.5, width: 0.4, height: 0.04)
+        let crop = CGRect(x: 50, y: 75, width: 230, height: 520)
+        for text in ["喜欢·128", "喜欢 · 0", "喜欢•42"] {
+            #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank([text]) == 2)
+            #expect(MediaAppSpecialist.selectQQMusicFavoritesOCRPoint(
+                observations: [.init(text: text, boundingBox: box)], cropRect: crop
+            ) == MediaAppSpecialist.screenPoint(forVisionBoundingBox: box, inScreenCropRect: crop))
+        }
+        for text in ["喜欢", "喜欢·", "喜欢的歌曲", "取消喜欢·42", "喜欢·42首推荐", "最近·42", "添加到我喜欢"] {
+            #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank([text]) == 0)
+        }
     }
 
     @Test

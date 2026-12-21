@@ -281,6 +281,17 @@ struct SettingsView: View {
                                 PluginDirectoryFilterSelector(selection: $pluginFilter)
                             }
                             .frame(maxWidth: .infinity)
+                        } else if input.selection == .glide {
+                            VStack(alignment: .leading, spacing: 5) {
+                                AppLocalizedText(input.selection.title)
+                                    .font(.system(size: 23, weight: .semibold))
+                                AppLocalizedText("按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .id(input.selection.rawValue)
+                            .transition(.opacity)
                         } else {
                             HStack(alignment: .center, spacing: 12) {
                                 AppLocalizedText(input.selection.title)

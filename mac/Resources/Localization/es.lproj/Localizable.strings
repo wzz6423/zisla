@@ -4214,7 +4214,7 @@
 "未能开始播放。请在播放器中选择一首歌后重试。" = "No se inició la reproducción. Selecciona una canción en el reproductor e inténtalo de nuevo.";
 "未能确认 QQ 音乐正在播放「每日30首」。" = "No se pudo confirmar la reproducción de «每日30首» en QQ Music.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Mantén pulsado el atajo 1 segundo para hablar o 2 segundos para escribir o hablar.";
-"用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Controla tu Mac con voz o texto. Durante una tarea, este complemento envía la imagen de la pantalla actual y tus instrucciones al modelo elegido y controla el ratón y el teclado.";
+"用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。" = "Controla tu Mac con voz o texto. Durante una tarea, Glider solo envía al modelo elegido la imagen de la ventana de la app de destino y tus instrucciones. Envía las acciones a esa app sin mover el puntero del sistema ni cambiar el foco. La tarea se detiene si no puede verificar la ventana de destino.";
 "请选择支持图片输入的 AI 模型。" = "Selecciona un modelo de IA que admita entrada de imágenes.";
 "请允许辅助功能以控制电脑。" = "Permite el acceso de Accesibilidad para controlar el ordenador.";
 "操作目标已变化，请重试。" = "El objetivo ha cambiado. Inténtalo de nuevo.";

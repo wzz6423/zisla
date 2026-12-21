@@ -95,20 +95,22 @@ struct GlideFrameGate: Sendable {
 
 @MainActor
 final class GlideScreen {
-    let display: CGDirectDisplayID
-    let bounds: CGRect
+    private(set) var display: CGDirectDisplayID
+    private let application: NSRunningApplication?
+    private(set) var window: GlideWindow?
+    var bounds: CGRect { window?.bounds ?? .zero }
     private let frames = GlideFrames()
     private var stream: SCStream?
     private var observation: CGImage?
     private var gate = GlideFrameGate()
-    private var focus: pid_t?
     private var focusedIdentity: CFHashCode?
     private(set) var frontAppName = ""
     private(set) var frontBundleID = ""
 
-    init(display: CGDirectDisplayID) {
+    init(display: CGDirectDisplayID, application: NSRunningApplication? = nil, expectedWindow: GlideWindow? = nil) {
         self.display = display
-        bounds = CGDisplayBounds(display)
+        self.application = application
+        window = expectedWindow
     }
 
     static func configuration(for bounds: CGRect) -> SCStreamConfiguration {
@@ -119,18 +121,27 @@ final class GlideScreen {
         )
         config.minimumFrameInterval = CMTime(value: 1, timescale: 8)
         config.queueDepth = 2
+        config.ignoreShadowsSingleWindow = true
+        if #available(macOS 14.2, *) { config.includeChildWindows = false }
         config.pixelFormat = kCVPixelFormatType_32BGRA
         return config
     }
 
     private func start() async throws {
+        guard let application, !application.isTerminated else { throw GlideError.changed }
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else { throw GlideError.screen }
         guard AccessibilityPermission.isTrusted || AccessibilityPermission.promptIfNeeded() else { throw GlideError.control }
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let target = try GlideWindow.resolve(pid: application.processIdentifier, windowID: window?.id).window
+        if let window, window != target { throw GlideError.changed }
+        try GlideInput.checkSecureInput(in: target)
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         try Task.checkCancellation()
-        guard let screen = content.displays.first(where: { $0.displayID == display }) else { throw GlideError.changed }
-        let ownApps = content.applications.filter { $0.processID == getpid() }
-        let filter = SCContentFilter(display: screen, excludingApplications: ownApps, exceptingWindows: [])
+        guard !application.isTerminated, let captured = content.windows.first(where: {
+            target.matches(pid: $0.owningApplication?.processID, id: $0.windowID, layer: $0.windowLayer, frame: $0.frame)
+        }) else { throw GlideError.changed }
+        window = target
+        display = target.displayID ?? display
+        let filter = SCContentFilter(desktopIndependentWindow: captured)
         let stream = SCStream(filter: filter, configuration: Self.configuration(for: bounds), delegate: frames)
         try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: GlidePlugin.id))
         self.stream = stream
@@ -146,7 +157,6 @@ final class GlideScreen {
         stream?.stopCapture(completionHandler: nil)
         stream = nil
         observation = nil
-        focus = nil
         focusedIdentity = nil
         frontAppName = ""
         frontBundleID = ""
@@ -156,29 +166,29 @@ final class GlideScreen {
     func refreshObservation() {
         if let frame = try? frames.latest() {
             observation = frame
-            focus = NSWorkspace.shared.frontmostApplication?.processIdentifier
-            focusedIdentity = GlideInput.focusedIdentity()
+            focusedIdentity = window?.focusedElement.map { CFHash($0) }
         }
     }
 
     private func current(checkSecureInput: Bool) throws -> CGImage {
         guard CGPreflightScreenCaptureAccess() else { throw GlideError.screen }
         guard AccessibilityPermission.isTrusted, CGPreflightPostEventAccess() else { throw GlideError.control }
+        guard let window, application?.isTerminated == false, CGDisplayIsActive(display) != 0,
+              let frame = try frames.latest() else { throw GlideError.changed }
         if checkSecureInput {
-            try GlideInput.checkSecureInput()
+            _ = try window.validate()
+            try GlideInput.checkSecureInput(in: window)
         } else if IsSecureEventInputEnabled() {
             throw GlideError.secure
         }
-        guard CGDisplayIsActive(display) != 0, CGDisplayBounds(display) == bounds,
-              let frame = try frames.latest() else { throw GlideError.changed }
         return frame
     }
 
     func capture(waitForChange: Bool = false) async throws -> Data {
-        try await captureObservation(waitForChange: waitForChange, accessibility: nil).jpeg
+        try await captureObservation(waitForChange: waitForChange, accessibility: GlideAccessibility()).jpeg
     }
 
-    func captureObservation(waitForChange: Bool = false, accessibility: GlideAccessibility?) async throws -> GlideObservation {
+    func captureObservation(waitForChange: Bool = false, accessibility: GlideAccessibility) async throws -> GlideObservation {
         if stream == nil { try await start() }
         try Task.checkCancellation()
         var frame = try current(checkSecureInput: false)
@@ -194,20 +204,18 @@ final class GlideScreen {
         } else if let grid = GlideFrameGate.grid(of: frame) {
             _ = gate.hasChanged(grid)
         }
-        let frontApp = NSWorkspace.shared.frontmostApplication
-        let pid = frontApp?.processIdentifier
-        let appName = frontApp?.localizedName ?? ""
-        let bundleID = frontApp?.bundleIdentifier ?? ""
-        let snapshot = try await accessibility?.captureFrontmost(in: bounds)
+        guard let window, let application else { throw GlideError.changed }
+        let appName = application.localizedName ?? ""
+        let bundleID = application.bundleIdentifier ?? ""
+        let snapshot = try await accessibility.capture(in: window, name: appName)
         try Task.checkCancellation()
-        guard pid == NSWorkspace.shared.frontmostApplication?.processIdentifier else { throw GlideError.changed }
-        focus = pid
+        _ = try current(checkSecureInput: true)
         frontAppName = appName
         frontBundleID = bundleID
-        focusedIdentity = GlideInput.focusedIdentity()
+        focusedIdentity = window.focusedElement.map { CFHash($0) }
         observation = frame
-        let data = try await Self.encode(frame, secureRects: snapshot?.secureRects ?? [], bounds: bounds)
-        return GlideObservation(jpeg: data, axContext: snapshot?.promptSummary ?? "", appName: appName, bundleID: bundleID)
+        let data = try await Self.encode(frame, secureRects: snapshot.secureRects, bounds: bounds)
+        return GlideObservation(jpeg: data, axContext: snapshot.promptSummary, appName: appName, bundleID: bundleID)
     }
 
     nonisolated static func encode(_ frame: CGImage, secureRects: [CGRect], bounds: CGRect) async throws -> Data {
@@ -250,15 +258,34 @@ final class GlideScreen {
         return context.makeImage() ?? image
     }
 
-    func target(for action: GlideStep.Action) throws -> GlideTarget {
+    func target(for action: GlideStep.Action, accessibility: GlideAccessibility) throws -> GlideTarget {
         let latest = try current(checkSecureInput: true)
-        guard let observation, focus == NSWorkspace.shared.frontmostApplication?.processIdentifier else { throw GlideError.changed }
-        if let point = action.start, !Self.matches(observation, latest, at: point) { throw GlideError.changed }
-        let resolved = try GlideInput.target(action, in: bounds)
-        guard Self.matchesCapturedFocus(action: action, captured: focusedIdentity, current: resolved.identity) else {
-            throw GlideError.changed
+        guard let window, let observation else { throw GlideError.changed }
+        switch action {
+        case .press(let id), .fill(let id, _):
+            return try accessibility.target(for: id, in: window)
+        default:
+            if let point = action.start, !Self.matches(observation, latest, at: point) { throw GlideError.changed }
+            let resolved = try GlideInput.target(action, in: window)
+            guard Self.matchesCapturedFocus(action: action, captured: focusedIdentity, current: resolved.identity) else {
+                throw GlideError.changed
+            }
+            return resolved
         }
-        return resolved
+    }
+
+    func perform(_ action: GlideStep.Action, accessibility: GlideAccessibility) async throws {
+        try Task.checkCancellation()
+        guard let window else { throw GlideError.changed }
+        _ = try target(for: action, accessibility: accessibility)
+        switch action {
+        case .press(let id):
+            try await accessibility.press(id: id, in: window)
+        case .fill(let id, let text):
+            try await accessibility.fill(id: id, text: text, in: window)
+        default:
+            try await GlideInput.post(action, in: window)
+        }
     }
 
     nonisolated static func matchesCapturedFocus(action: GlideStep.Action, captured: CFHashCode?, current: CFHashCode) -> Bool {

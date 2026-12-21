@@ -4214,7 +4214,7 @@
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Không thể bắt đầu phát. Hãy chọn một bài hát trong trình phát rồi thử lại.";
 "未能确认 QQ 音乐正在播放「每日30首」。" = "Không thể xác nhận QQ Music đang phát “每日30首”.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Giữ phím tắt 1 giây để nói hoặc 2 giây để nhập văn bản hay nói.";
-"用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" = "Điều khiển Mac bằng giọng nói hoặc văn bản. Trong khi thực hiện tác vụ, phần bổ trợ gửi hình ảnh màn hình hiện tại và hướng dẫn của bạn tới mô hình đã chọn và điều khiển chuột cùng bàn phím.";
+"用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。" = "Điều khiển Mac bằng giọng nói hoặc văn bản. Trong khi thực hiện tác vụ, Glider chỉ gửi hình ảnh cửa sổ ứng dụng đích và hướng dẫn của bạn tới mô hình đã chọn. Glider gửi thao tác đến ứng dụng đó mà không di chuyển con trỏ hệ thống hoặc đổi tiêu điểm. Tác vụ dừng nếu không thể xác minh cửa sổ đích.";
 "请选择支持图片输入的 AI 模型。" = "Chọn mô hình AI hỗ trợ đầu vào hình ảnh.";
 "请允许辅助功能以控制电脑。" = "Cho phép quyền Trợ năng để điều khiển máy tính.";
 "操作目标已变化，请重试。" = "Mục tiêu đã thay đổi. Vui lòng thử lại.";

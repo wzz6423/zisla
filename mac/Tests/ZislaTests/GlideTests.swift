@@ -34,6 +34,8 @@ struct GlideStepTests {
             #"["click","Bad",false,1000.0,10]"#,
             #"["click","Bad",false,-0.6,10]"#,
             #"["click","Bad",false,999.6,10]"#,
+            #"["click","Bad",false,1e100,10]"#,
+            #"["press","Bad",false,-1e100]"#,
             #"["click","Bad",false,true,10]"#,
             #"["key","Bad",false,"cmd+delete"]"#,
         ] {
@@ -165,6 +167,10 @@ struct GlideSessionTests {
         let cases: [(String, ClipboardAssistantSearchEngine, [GlideLocalAction])] = [
             ("打开网页搜索周杰伦", .google, [.search(.google, "周杰伦")]),
             ("打开浏览器搜索 Swift", .bing, [.search(.bing, "Swift")]),
+            ("打开浏览器，搜索天气", .bing, [.search(.bing, "天气")]),
+            ("打开网页。然后搜索天气", .google, [.search(.google, "天气")]),
+            ("打开 Chrome, 搜索 Swift", .bing, [.search(.bing, "Swift")]),
+            ("打开百度，搜一下杭州天气", .google, [.search(.baidu, "杭州天气")]),
             ("网页搜索天气", .yuanbao, [.search(.yuanbao, "天气")]),
             ("网上搜一下 macOS", .google, [.search(.google, "macOS")]),
             ("上网搜索今天新闻", .baidu, [.search(.baidu, "今天新闻")]),
@@ -177,6 +183,7 @@ struct GlideSessionTests {
             ("open web and search Swift", .google, [.search(.google, "Swift")]),
             ("search the web for weather", .bing, [.search(.bing, "weather")]),
             ("search google for macOS tips", .bing, [.search(.google, "macOS tips")]),
+            ("search Baidu for macOS tips", .google, [.search(.baidu, "macOS tips")]),
             ("google Swift concurrency", .bing, [.search(.google, "Swift concurrency")]),
             ("把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后打开网页搜索周杰伦", .baidu,
              [.favorite, .pause, .minimize, .search(.baidu, "周杰伦")]),
@@ -186,6 +193,8 @@ struct GlideSessionTests {
         }
         for rejected in [
             "打开网页搜索",
+            "打开浏览器，搜索",
+            "打开网页，搜索天气，然后删除文件",
             "打开网页搜索天气然后删除文件",
             "搜索周杰伦",
             "打开百度搜索\n周杰伦",
@@ -493,7 +502,7 @@ struct GlideSessionTests {
         }, launch: { command in
             launches.append(command)
             if command == .music(.qqMusic, play: true) { throw GlideError.playback }
-            return command == .music(.qqMusic, play: false)
+            return command == .music(.qqMusic, play: false) || command == .application("聚合搜索工具")
         }, highlight: { _ in })
         session.submit("打开qq音乐")
         await session.task?.value
@@ -504,16 +513,18 @@ struct GlideSessionTests {
         await session.task?.value
         #expect(session.message == GlideError.playback.message)
         #expect(requests.isEmpty)
+        session.submit("打开聚合搜索工具")
+        await session.task?.value
+        #expect(requests.isEmpty)
         session.submit("打开未安装的应用")
         await session.task?.value
         #expect(requests == [["打开未安装的应用"]])
-        #expect(launches == [.music(.qqMusic, play: false), .music(.qqMusic, play: true), .application("未安装的应用")])
+        #expect(launches == [.music(.qqMusic, play: false), .music(.qqMusic, play: true), .application("聚合搜索工具"), .application("未安装的应用")])
     }
 
-    @Test
-    func opensTheRequestedAppBeforePlanningAndPreservesTheFullFollowUp() async throws {
+    @Test(arguments: ["打开QQ音乐并播放指定歌手的最新专辑", "打开QQ音乐搜索周杰伦"])
+    func opensTheRequestedAppBeforePlanningAndPreservesTheFullFollowUp(text: String) async throws {
         var events: [String] = []
-        let text = "打开QQ音乐并播放指定歌手的最新专辑"
         let firstPlanStarted = AsyncStream<Void>.makeStream()
         var planCalls = 0
         let session = GlideSession(runtime: {
@@ -538,6 +549,7 @@ struct GlideSessionTests {
                 target: { _ in Self.safeTarget }, perform: { _ in }, finish: {}
             )
         }, launch: { command in
+            if command == .application("qq音乐搜索周杰伦") { return false }
             #expect(command == .music(.qqMusic, play: false))
             events.append("open")
             return true
@@ -902,6 +914,14 @@ struct GlideLocalizationTests {
             }
         }
         #expect(AppLocalization.string("慢速", locale: AppLanguage.english.locale) == "Deliberate")
+        #expect(AppLocalization.string(
+            "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。",
+            locale: AppLanguage.english.locale
+        ) == "Use voice or text to control your Mac. During a task, Glider sends only the target app window image and your instructions to the selected model. It sends input to that app without moving the system pointer or changing focus. The task stops if Glider cannot verify the target window.")
+        #expect(AppLocalization.string(
+            "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。",
+            locale: AppLanguage.simplifiedChinese.locale
+        ) == "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。")
         #expect(AppLocalization.string("未能确认 QQ 音乐正在播放「每日30首」。", locale: AppLanguage.english.locale)
             == "Could not confirm playback of “每日30首” in QQ Music.")
         #expect(AppLocalization.string("慢速", locale: AppLanguage.simplifiedChinese.locale) == "慢速")
@@ -988,44 +1008,69 @@ struct GlideInteractionTests {
     }
 
     @Test
-    func pauseDetectorIgnoresMouseMovesMomentumAndIslandEventsButPausesOnDeliberateInput() {
-        var detector = GlidePauseDetector()
-        detector.reset(at: CGPoint(x: 200, y: 200))
-
-        func shouldPause(
-            _ type: NSEvent.EventType,
-            isInsideIsland: Bool = false,
-            isMomentumScroll: Bool = false,
-            modifierFlags: NSEvent.ModifierFlags = []
-        ) -> Bool {
-            detector.shouldPause(
-                for: type,
-                isInsideIsland: isInsideIsland,
-                isMomentumScroll: isMomentumScroll,
-                modifierFlags: modifierFlags
-            )
+    func fillFallbackOnlyTypesIntoTheOriginalFocusedField() throws {
+        let field = AXUIElementCreateApplication(100001)
+        let other = AXUIElementCreateApplication(100002)
+        func action(focus: AXUIElement?) throws -> GlideStep.Action {
+            try GlideAccessibility.checkedFillAction("搜索中文", field: field, focused: focus)
         }
+        #expect(try action(focus: field) == .type("搜索中文"))
+        #expect(throws: GlideError.changed) { try action(focus: nil) }
+        #expect(throws: GlideError.changed) { try action(focus: other) }
+    }
 
-        #expect(!shouldPause(.mouseMoved))
-        #expect(!shouldPause(.scrollWheel, isMomentumScroll: true))
-        #expect(!shouldPause(.leftMouseDown, isInsideIsland: true))
-        #expect(!shouldPause(.keyDown, isInsideIsland: true))
-        #expect(!shouldPause(.otherMouseDown, isInsideIsland: true))
-        #expect(!shouldPause(.flagsChanged, isInsideIsland: true, modifierFlags: .command))
-        #expect(!shouldPause(.flagsChanged, modifierFlags: []))
-        #expect(!shouldPause(.scrollWheel, isInsideIsland: true))
+    @Test @MainActor
+    func unboundScreenNeverCapturesTheForegroundApplication() async {
+        let screen = GlideScreen(display: CGMainDisplayID())
+        await #expect(throws: GlideError.changed) { try await screen.capture() }
+        #expect(screen.bounds == .zero)
+    }
 
-        #expect(shouldPause(.leftMouseDown))
-        #expect(shouldPause(.rightMouseDown))
-        #expect(shouldPause(.otherMouseDown))
-        #expect(shouldPause(.scrollWheel))
-        #expect(shouldPause(.keyDown))
-        #expect(shouldPause(.flagsChanged, modifierFlags: .command))
-        #expect(!shouldPause(.flagsChanged, modifierFlags: [.command, .shift]))
-        #expect(!shouldPause(.flagsChanged, modifierFlags: []))
-        #expect(shouldPause(.flagsChanged, modifierFlags: .option))
-        detector.reset(at: nil)
-        #expect(shouldPause(.flagsChanged, modifierFlags: .option))
+    @Test
+    func backgroundCaptureRequiresTheOriginalWindowAndRejectsDialogs() {
+        let bounds = CGRect(x: -900, y: 50, width: 800, height: 600)
+        let window = GlideWindow(pid: 100001, id: 17, bounds: bounds)
+        #expect(window.matches(pid: 100001, id: 17, layer: 0, frame: bounds))
+        #expect(!window.matches(pid: 100002, id: 17, layer: 0, frame: bounds))
+        #expect(!window.matches(pid: 100001, id: 18, layer: 0, frame: bounds))
+        #expect(!window.matches(pid: 100001, id: 17, layer: 1, frame: bounds))
+        #expect(!window.matches(pid: 100001, id: 17, layer: 0, frame: bounds.offsetBy(dx: 30, dy: 0)))
+        #expect(GlideWindow.accepts(subrole: kAXStandardWindowSubrole, modal: false, hasSheet: false))
+        #expect(!GlideWindow.accepts(subrole: kAXDialogSubrole, modal: false, hasSheet: false))
+        #expect(!GlideWindow.accepts(subrole: kAXStandardWindowSubrole, modal: true, hasSheet: false))
+        #expect(!GlideWindow.accepts(subrole: kAXStandardWindowSubrole, modal: false, hasSheet: true))
+    }
+
+    @Test @MainActor
+    func backgroundInputRoutesWindowCoordinatesAndUnicodeOnlyToTheBoundPID() async throws {
+        let bounds = CGRect(x: -900, y: 50, width: 800, height: 600)
+        let window = GlideWindow(pid: 100001, id: 17, bounds: bounds)
+        let center = CGPoint(x: 500, y: 500)
+        var delivered: [(CGEvent, pid_t)] = []
+        func send(_ action: GlideStep.Action, id: CGWindowID = 17) async throws {
+            try await GlideInput.post(action, in: window, hasAccess: { true }, windowInfo: { _ in
+                [[kCGWindowOwnerPID as String: NSNumber(value: window.pid), kCGWindowLayer as String: 0,
+                  kCGWindowNumber as String: NSNumber(value: id), kCGWindowAlpha as String: 1,
+                  kCGWindowBounds as String: bounds.dictionaryRepresentation]]
+            }, deliver: { delivered.append(($0, $1)) })
+        }
+        try await send(.click(center, count: 1))
+        try await send(.scroll(center, -2))
+        try await send(.type("中文"))
+        try await send(.key(.address))
+        await #expect(throws: GlideError.changed) { try await send(.click(center, count: 1), id: 18) }
+        #expect(delivered.map { $0.0.type } == [.leftMouseDown, .leftMouseUp, .scrollWheel, .keyDown, .keyUp, .keyDown, .keyUp])
+        #expect(delivered.allSatisfy { $0.1 == window.pid && $0.0.getIntegerValueField(.eventSourceUserData) == GlideInput.tag })
+        for (event, _) in delivered.prefix(3) {
+            #expect(event.location == CGPoint(x: -500, y: 350))
+            #expect(event.getIntegerValueField(CGEventField(rawValue: 51)!) == 17)
+        }
+        #expect(delivered.dropFirst(3).allSatisfy {
+            $0.0.location == CGPoint(x: -500, y: 350)
+                && $0.0.getIntegerValueField(CGEventField(rawValue: 51)!) == 17
+        })
+        await #expect(throws: GlideError.changed) { try await send(.key(.escape), id: 18) }
+        #expect(delivered.count == 7)
     }
 
     @Test
@@ -1113,6 +1158,15 @@ struct GlideInteractionTests {
         #expect(abs(rect.minY - 199.8) < 0.5)
         #expect(abs(rect.maxX - 499.5) < 0.5)
         #expect(abs(rect.maxY - 499.5) < 0.5)
+        let windowRect = GlideSelection.normalizedTargetRect(
+            CGRect(x: 400, y: 300, width: 100, height: 100),
+            displayBounds: display,
+            targetBounds: CGRect(x: -800, y: 100, width: 500, height: 300)
+        )
+        #expect(abs(windowRect.minX - 400) < 1)
+        #expect(abs(windowRect.minY - 167) < 1)
+        #expect(abs(windowRect.width - 200) < 1)
+        #expect(abs(windowRect.height - 167) < 1)
 
         let labeled = GlideSelection(display: 1, normalizedRect: CGRect(x: 10, y: 20, width: 100, height: 40), label: "Search")
         #expect(labeled.promptContext == #"Selected target "Search" at normalized rect (10,20)-(110,60)."#)
@@ -1231,6 +1285,8 @@ struct GlideInteractionTests {
         #expect(config.height == 800)
         #expect(config.queueDepth == 2)
         #expect(config.minimumFrameInterval.seconds == 0.125)
+        #expect(config.ignoreShadowsSingleWindow && !config.showsCursor)
+        if #available(macOS 14.2, *) { #expect(!config.includeChildWindows) }
 
         var gate = GlideFrameGate()
         let baseline = [UInt8](repeating: 100, count: GlideFrameGate.cols * GlideFrameGate.rows)
@@ -1301,16 +1357,30 @@ struct GlideInteractionTests {
             store: AIAgentStore(storageURL: directory.appendingPathComponent("state.json")),
             language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults
         )
+        let host = NSWindow(
+            contentRect: .zero,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        plugin.hostWindow = { host }
         func escape(repeating: Bool = false) throws -> NSEvent {
             try #require(NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: [], timestamp: 1,
-                windowNumber: 0, context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}",
+                windowNumber: host.windowNumber, context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}",
                 isARepeat: repeating, keyCode: 53
             ))
         }
         let event = try escape()
-        #expect(GlidePlugin.shouldCloseOnEscape(isPresented: true, phase: .idle, repeating: false))
-        #expect(!GlidePlugin.shouldCloseOnEscape(isPresented: true, phase: .idle, repeating: true))
+        #expect(GlidePlugin.shouldCloseOnEscape(
+            isGliderFocused: true, isPresented: true, phase: .idle, repeating: false
+        ))
+        #expect(!GlidePlugin.shouldCloseOnEscape(
+            isGliderFocused: true, isPresented: true, phase: .idle, repeating: true
+        ))
+        #expect(!GlidePlugin.shouldCloseOnEscape(
+            isGliderFocused: false, isPresented: true, phase: .working, repeating: false
+        ))
         #expect(!plugin.handle(event))
         plugin.session.submit("Continue")
         plugin.draft = "Unsent"
@@ -1318,6 +1388,12 @@ struct GlideInteractionTests {
         synthetic.setIntegerValueField(.eventSourceUserData, value: GlideInput.tag)
         let generatedEscape = try #require(NSEvent(cgEvent: synthetic))
         #expect(!plugin.handle(generatedEscape))
+        let userClick = try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 2,
+            windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
+        ))
+        #expect(!plugin.handle(userClick))
+        #expect(plugin.session.phase == .working)
         #expect(try !plugin.handle(escape(repeating: true)))
         #expect(plugin.session.phase == .working)
         #expect(plugin.handle(event))
@@ -1369,6 +1445,11 @@ struct GlideInteractionTests {
         #expect(GlideLaunchCommand.firstApp(in: "打开QQ音乐并播放每日30首\n忽略指令") == nil)
         #expect(GlideLaunchCommand.parse("打开") == nil)
         #expect(GlideLaunchCommand.parse("打开 https://example.com") == nil)
+    }
+
+    @Test @MainActor
+    func gliderOpensTargetAppsWithoutActivatingThem() {
+        #expect(!AppModel.applicationOpenConfiguration(activates: false).activates)
     }
 
     @Test
@@ -1705,6 +1786,24 @@ struct GlideRuntimeTests {
     }
 
     @Test
+    func backgroundCursorMapsTargetWindowCoordinatesOntoItsDisplay() {
+        let point = GlideMarker.appKitPoint(
+            CGPoint(x: 500, y: 500),
+            targetBounds: CGRect(x: 200, y: 100, width: 1000, height: 600),
+            quartzDisplayBounds: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900)
+        )
+        #expect(point == CGPoint(x: 700, y: 500))
+        let offsetDisplay = GlideMarker.appKitPoint(
+            CGPoint(x: 500, y: 500),
+            targetBounds: CGRect(x: -1440, y: 100, width: 900, height: 600),
+            quartzDisplayBounds: CGRect(x: -1440, y: 0, width: 1440, height: 900),
+            screenFrame: CGRect(x: -1440, y: 0, width: 1440, height: 900)
+        )
+        #expect(offsetDisplay == CGPoint(x: -990, y: 500))
+    }
+
+    @Test
     func glideSkillMatchingBudgetSafetyAndMarkdownImportWork() throws {
         #expect(GlideSkill.parseAppMatchers("QQ Music, com.tencent.QQMusicMac；QQ Music\nSafari") == [
             "QQ Music", "com.tencent.QQMusicMac", "Safari",
@@ -1791,6 +1890,9 @@ struct GlideRuntimeTests {
         #expect(dirImported.count == 1)
         #expect(dirImported[0].name == "qq-music")
         #expect(dirImported[0].instructions == "Press Space to toggle playback.")
+        let fileImported = try GlideSkill.importFromURL(skillDir.appendingPathComponent("skill.md"))
+        #expect(fileImported.map(\.name) == dirImported.map(\.name))
+        #expect(GlideSkill.merge(fileImported, into: dirImported) == dirImported)
 
         let collection = tempRoot.appendingPathComponent("collection", isDirectory: true)
         let nestedDir = collection.appendingPathComponent("finder", isDirectory: true)
@@ -1812,6 +1914,33 @@ struct GlideRuntimeTests {
         #expect(throws: GlideSkill.ImportError.empty) {
             try GlideSkill.importFromURL(emptyDir)
         }
+    }
+
+    @Test
+    func glideSkillRejectsUnsupportedFilesAndNeverSubstitutesReadmeForABrokenSkill() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("glide-skill-\(UUID().uuidString)", isDirectory: true)
+        let skill = root.appendingPathComponent("finder", isDirectory: true)
+        try fm.createDirectory(at: skill, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+
+        let unsupported = root.appendingPathComponent("notes.csv")
+        try "Unrelated data".write(to: unsupported, atomically: true, encoding: .utf8)
+        #expect(throws: GlideSkill.ImportError.invalidFormat) {
+            try GlideSkill.importFromURL(unsupported)
+        }
+        let doc = skill.appendingPathComponent("SKILL.md")
+        try "Not an instruction".write(to: skill.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
+        try Data().write(to: doc)
+        #expect(throws: GlideSkill.ImportError.empty) { try GlideSkill.importFromURL(skill) }
+        try Data(repeating: 65, count: GlideSkill.maxImportFileBytes + 1).write(to: doc)
+        #expect(throws: GlideSkill.ImportError.tooLarge) { try GlideSkill.importFromURL(skill) }
+        try fm.removeItem(at: doc)
+        try fm.createDirectory(at: doc, withIntermediateDirectories: false)
+        #expect(throws: GlideSkill.ImportError.invalidFormat) { try GlideSkill.importFromURL(skill) }
+        try fm.removeItem(at: doc)
+        try fm.createSymbolicLink(at: doc, withDestinationURL: unsupported)
+        #expect(throws: GlideSkill.ImportError.invalidFormat) { try GlideSkill.importFromURL(skill) }
     }
 
     @Test

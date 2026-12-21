@@ -204,33 +204,29 @@ struct GlideSkill: Identifiable, Codable, Equatable, Sendable {
         guard maxCount > 0 else { return [] }
         let root = url.resolvingSymlinksInPath().standardizedFileURL
         let rootPath = root.path
-        let rootValues = try root.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey])
-
-        if rootValues.isDirectory != true {
-            let fileValues = try root.resourceValues(forKeys: [.fileSizeKey])
-            if let fileSize = fileValues.fileSize, fileSize > maxImportFileBytes {
-                throw ImportError.tooLarge
-            }
-            let data = try Data(contentsOf: root)
-            return [try parseMarkdown(data, fallbackName: root.deletingPathExtension().lastPathComponent)]
-        }
-
         let fm = FileManager.default
-        let isWithinRoot: (URL) -> Bool = { candidate in
-            let resolvedPath = candidate.resolvingSymlinksInPath().standardizedFileURL.path
-            if rootPath == "/" { return resolvedPath.hasPrefix("/") }
-            return resolvedPath == rootPath || resolvedPath.hasPrefix(rootPath + "/")
+        func resolve(_ candidate: URL) throws -> URL {
+            let resolved = candidate.resolvingSymlinksInPath().standardizedFileURL
+            guard rootPath == "/" || resolved.path == rootPath || resolved.path.hasPrefix(rootPath + "/") else {
+                throw ImportError.invalidFormat
+            }
+            return resolved
         }
 
-        let loadFileIfValid: (URL, String) -> GlideSkill? = { fileURL, fallbackName in
-            guard isWithinRoot(fileURL) else { return nil }
-            let resolved = fileURL.resolvingSymlinksInPath().standardizedFileURL
-            guard let values = try? resolved.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
-                  values.isRegularFile == true,
-                  (values.fileSize ?? 0) <= maxImportFileBytes,
-                  let data = try? Data(contentsOf: resolved)
-            else { return nil }
-            return try? parseMarkdown(data, fallbackName: fallbackName)
+        func loadFile(_ fileURL: URL, fallbackName: String) throws -> GlideSkill {
+            guard supportedFileExtensions.contains(fileURL.pathExtension.lowercased()) else { throw ImportError.invalidFormat }
+            let resolved = try resolve(fileURL)
+            let values = try resolved.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard values.isRegularFile == true else { throw ImportError.invalidFormat }
+            if let size = values.fileSize, size > maxImportFileBytes { throw ImportError.tooLarge }
+            return try parseMarkdown(Data(contentsOf: resolved), fallbackName: fallbackName)
+        }
+
+        if try root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory != true {
+            let name = root.lastPathComponent.lowercased() == "skill.md"
+                ? root.deletingLastPathComponent().lastPathComponent
+                : root.deletingPathExtension().lastPathComponent
+            return [try loadFile(root, fallbackName: name)]
         }
 
         let entries = try fm.contentsOfDirectory(
@@ -241,17 +237,16 @@ struct GlideSkill: Identifiable, Codable, Equatable, Sendable {
         .filter { !$0.lastPathComponent.hasPrefix(".") }
         .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
 
-        if let skillDoc = entries.first(where: { $0.lastPathComponent.lowercased() == "skill.md" }),
-           let skill = loadFileIfValid(skillDoc, root.lastPathComponent) {
-            return [skill]
+        // A broken entry point must not turn sibling documentation into model instructions.
+        if let skillDoc = entries.first(where: { $0.lastPathComponent.lowercased() == "skill.md" }) {
+            return [try loadFile(skillDoc, fallbackName: root.lastPathComponent)]
         }
 
         var imported: [GlideSkill] = []
         for entry in entries {
             guard imported.count < maxCount else { break }
-            guard isWithinRoot(entry) else { continue }
-            let resolved = entry.resolvingSymlinksInPath().standardizedFileURL
-            let values = try? resolved.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey])
+            guard let resolved = try? resolve(entry) else { continue }
+            let values = try? resolved.resourceValues(forKeys: [.isDirectoryKey])
             if values?.isDirectory == true {
                 let subEntries = (try? fm.contentsOfDirectory(
                     at: resolved,
@@ -261,12 +256,10 @@ struct GlideSkill: Identifiable, Codable, Equatable, Sendable {
                 if let subSkillDoc = subEntries.first(where: {
                        !$0.lastPathComponent.hasPrefix(".") && $0.lastPathComponent.lowercased() == "skill.md"
                    }),
-                   let skill = loadFileIfValid(subSkillDoc, entry.lastPathComponent) {
+                   let skill = try? loadFile(subSkillDoc, fallbackName: entry.lastPathComponent) {
                     imported.append(skill)
                 }
-            } else if values?.isRegularFile == true,
-                      supportedFileExtensions.contains(entry.pathExtension.lowercased()),
-                      let skill = loadFileIfValid(entry, entry.deletingPathExtension().lastPathComponent) {
+            } else if let skill = try? loadFile(entry, fallbackName: entry.deletingPathExtension().lastPathComponent) {
                 imported.append(skill)
             }
         }

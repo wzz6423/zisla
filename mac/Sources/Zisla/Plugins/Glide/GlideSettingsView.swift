@@ -34,7 +34,7 @@ struct GlideSettingsView: View {
                     Image(systemName: "cursorarrow.motionlines")
                         .font(.title2)
                         .foregroundStyle(Color(nsColor: .systemBlue))
-                    AppLocalizedText("用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。")
+                    AppLocalizedText("用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 12)
@@ -110,12 +110,6 @@ struct GlideSettingsView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-                    Divider()
-                    AppLocalizedText("按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
                 }
             }
 
@@ -189,7 +183,7 @@ struct GlideSettingsView: View {
                         .padding(.bottom, 10)
                 }
 
-                ForEach(plugin.options.skills) { skill in
+                ForEach($plugin.options.skills) { skill in
                     Divider()
                     skillRow(skill)
                 }
@@ -197,20 +191,9 @@ struct GlideSettingsView: View {
         }
     }
 
-    private func skillRow(_ skill: GlideSkill) -> some View {
-        HStack(spacing: 10) {
-            Toggle("", isOn: Binding(
-                get: { skill.isEnabled },
-                set: { enabled in
-                    if let index = plugin.options.skills.firstIndex(where: { $0.id == skill.id }) {
-                        plugin.options.skills[index].isEnabled = enabled
-                    }
-                }
-            ))
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .accessibilityLabel(skill.name)
-
+    private func skillRow(_ binding: Binding<GlideSkill>) -> some View {
+        let skill = binding.wrappedValue
+        return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(verbatim: skill.name)
@@ -241,13 +224,20 @@ struct GlideSettingsView: View {
                     .truncationMode(.tail)
             }
             Spacer(minLength: 8)
+            Toggle(skill.name, isOn: binding.isEnabled)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .fixedSize()
             Button(role: .destructive) {
                 plugin.options.skills.removeAll { $0.id == skill.id }
             } label: {
                 Image(systemName: "trash")
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(AppLocalization.text("删除"))
+            .help(AppLocalization.text("删除"))
+            .accessibilityLabel(Text(AppLocalization.text("删除") + " " + skill.name))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -259,7 +249,7 @@ struct GlideSettingsView: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText, .plainText]
+        panel.allowedContentTypes = GlideSkill.supportedFileExtensions.sorted().compactMap { UTType(filenameExtension: $0) }
         WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
         var imported: [GlideSkill] = []

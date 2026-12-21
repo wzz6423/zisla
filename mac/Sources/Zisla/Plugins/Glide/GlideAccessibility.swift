@@ -4,7 +4,7 @@ import Foundation
 import ZislaKit
 
 /// On-demand, strictly bounded Accessibility snapshot and direct AX executor.
-/// Architecture informed by Freefall (MIT, walidboulanouar/freefall): bounded front-window walk,
+/// Architecture informed by Freefall (MIT, walidboulanouar/freefall): bounded single-window walk,
 /// short per-app messaging timeout, zero background polling, and local password-field rect masking.
 @MainActor
 final class GlideAccessibility {
@@ -32,7 +32,7 @@ final class GlideAccessibility {
 
         var promptSummary: String {
             guard !elements.isEmpty else { return "" }
-            let header = "Front app: \(appName). Interactive elements (use press #id or fill #id \"text\"):"
+            let header = "Target app: \(appName). Interactive elements (use press #id or fill #id \"text\"):"
             let rows = elements.map(\.summaryLine).joined(separator: "\n")
             return header + "\n" + rows
         }
@@ -54,35 +54,21 @@ final class GlideAccessibility {
     nonisolated private static let maxVisitedNodes = 400
     nonisolated private static let maxElements = 56
     nonisolated private static let maxDepth = 13
-    nonisolated private static let messagingTimeout: Float = 0.06
 
     private(set) var latest: Snapshot?
 
-    func captureFrontmost(in displayBounds: CGRect) async throws -> Snapshot? {
-        guard AccessibilityPermission.isTrusted,
-              let app = NSWorkspace.shared.frontmostApplication,
-              app.processIdentifier != getpid(),
-              displayBounds.width > 0, displayBounds.height > 0 else {
-            latest = nil
-            return nil
-        }
-        let snapshot = try await Self.scan(pid: app.processIdentifier, name: app.localizedName ?? "", in: displayBounds)
+    func capture(in window: GlideWindow, name: String) async throws -> Snapshot {
+        let snapshot = try await Self.scan(window: window, name: name)
         try Task.checkCancellation()
         latest = snapshot
         return snapshot
     }
 
-    nonisolated private static func scan(pid: pid_t, name: String, in displayBounds: CGRect) async throws -> Snapshot {
-        let appElement = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(appElement, Self.messagingTimeout)
-
-        var roots: [AXUIElement] = []
-        if let focusedWindow = elementAttribute(kAXFocusedWindowAttribute, of: appElement) {
-            roots.append(focusedWindow)
-        } else if let mainWindow = elementAttribute(kAXMainWindowAttribute, of: appElement) {
-            roots.append(mainWindow)
-        }
-        if let focused = elementAttribute(kAXFocusedUIElementAttribute, of: appElement) {
+    nonisolated private static func scan(window: GlideWindow, name: String) async throws -> Snapshot {
+        let displayBounds = window.bounds
+        let pid = window.pid
+        var roots = [try window.validate()]
+        if let focused = window.focusedElement, window.contains(focused) {
             roots.append(focused)
         }
 
@@ -142,16 +128,6 @@ final class GlideAccessibility {
             }
         }
 
-        // Also check system-wide focused element for password prompts owned by another process.
-        if let sysFocused = elementAttribute(kAXFocusedUIElementAttribute, of: AXUIElementCreateSystemWide()) {
-            let role = stringAttribute(kAXRoleAttribute, of: sysFocused) ?? ""
-            let subrole = stringAttribute(kAXSubroleAttribute, of: sysFocused) ?? ""
-            if (subrole == kAXSecureTextFieldSubrole || role == "AXSecureTextField"),
-               let rect = frame(of: sysFocused), rect.width >= 4, rect.height >= 4 {
-                secureRects.append(rect)
-            }
-        }
-
         return Snapshot(
             appName: name,
             pid: pid,
@@ -161,12 +137,11 @@ final class GlideAccessibility {
         )
     }
 
-    func target(for id: Int) throws -> GlideTarget {
-        guard let entry = latest?.element(id: id) else { throw GlideError.changed }
-        guard entry.info.pid > 0, entry.info.pid == NSWorkspace.shared.frontmostApplication?.processIdentifier,
-              Self.stringAttribute(kAXRoleAttribute, of: entry.ref) != nil else { throw GlideError.changed }
+    func target(for id: Int, in window: GlideWindow) throws -> GlideTarget {
+        guard let entry = latest?.element(id: id), entry.info.pid == window.pid, window.contains(entry.ref),
+              let role = Self.stringAttribute(kAXRoleAttribute, of: entry.ref) else { throw GlideError.changed }
         let subrole = Self.stringAttribute(kAXSubroleAttribute, of: entry.ref)
-        guard !entry.info.isSecure, subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
+        guard !entry.info.isSecure, role != "AXSecureTextField", subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
         let app = NSRunningApplication(processIdentifier: entry.info.pid)
         let sensitiveApp = GlideInput.requiresReview(bundleIdentifier: app?.bundleIdentifier)
         return GlideTarget(
@@ -177,29 +152,32 @@ final class GlideAccessibility {
         )
     }
 
-    /// Executes `AXPress` directly without hijacking the user's cursor; falls back to coordinate click if unsupported.
-    func press(id: Int, in bounds: CGRect) async throws {
+    func press(id: Int, in window: GlideWindow) async throws {
         guard let entry = latest?.element(id: id) else { throw GlideError.changed }
         let result = AXUIElementPerformAction(entry.ref, kAXPressAction as CFString)
         if result == .success { return }
-        try await GlideInput.perform(.click(entry.info.center, count: 1), in: bounds)
+        let click = GlideStep.Action.click(entry.info.center, count: 1)
+        guard result == .actionUnsupported, try GlideInput.target(click, in: window).identity == CFHash(entry.ref)
+        else { throw GlideError.changed }
+        try await GlideInput.post(click, in: window)
     }
 
-    /// Focuses and populates an AX field directly (`AXValue`) when writable; falls back to focusing + typing.
-    func fill(id: Int, text: String, in bounds: CGRect) async throws {
-        guard let entry = latest?.element(id: id) else { throw GlideError.changed }
-        let subrole = Self.stringAttribute(kAXSubroleAttribute, of: entry.ref)
-        guard !entry.info.isSecure, subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
-        _ = AXUIElementSetAttributeValue(entry.ref, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    func fill(id: Int, text: String, in window: GlideWindow) async throws {
+        guard let entry = latest?.element(id: id), entry.info.role == "field" else { throw GlideError.changed }
         var settable = DarwinBoolean(false)
         if AXUIElementIsAttributeSettable(entry.ref, kAXValueAttribute as CFString, &settable) == .success,
            settable.boolValue,
            AXUIElementSetAttributeValue(entry.ref, kAXValueAttribute as CFString, text as CFTypeRef) == .success {
             return
         }
-        try await GlideInput.perform(.click(entry.info.center, count: 1), in: bounds)
-        try await Task.sleep(for: .milliseconds(30))
-        try await GlideInput.perform(.type(text), in: bounds)
+        // Never focus another app to type. Only an existing target-app field can receive this fallback.
+        let action = try Self.checkedFillAction(text, field: entry.ref, focused: window.focusedElement)
+        try await GlideInput.post(action, in: window)
+    }
+
+    nonisolated static func checkedFillAction(_ text: String, field: AXUIElement, focused: AXUIElement?) throws -> GlideStep.Action {
+        guard let focused, CFEqual(field, focused) else { throw GlideError.changed }
+        return .type(text)
     }
 
     func clear() {
@@ -238,7 +216,7 @@ final class GlideAccessibility {
         return value as? String
     }
 
-    nonisolated private static func elementAttribute(_ name: String, of element: AXUIElement) -> AXUIElement? {
+    nonisolated static func elementAttribute(_ name: String, of element: AXUIElement) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success,
               let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
@@ -252,7 +230,7 @@ final class GlideAccessibility {
         return list
     }
 
-    nonisolated private static func frame(of element: AXUIElement) -> CGRect? {
+    nonisolated static func frame(of element: AXUIElement) -> CGRect? {
         var posRef: CFTypeRef?
         var sizeRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &posRef) == .success,
