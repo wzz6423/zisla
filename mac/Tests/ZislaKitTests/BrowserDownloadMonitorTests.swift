@@ -1316,9 +1316,11 @@ struct BrowserDownloadMonitorLifecycleTests {
         progress.publish()
         defer { progress.unpublish() }
 
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while monitor.snapshot?.fraction != 0.4 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
         }
+        #expect(monitor.snapshot?.fraction == 0.4)
         #expect(monitor.snapshot?.isFinished == false)
         try FileManager.default.moveItem(at: temporary, to: completed)
         monitor.poll(at: Date())
@@ -1351,9 +1353,11 @@ struct BrowserDownloadMonitorLifecycleTests {
         progress.publish()
         defer { progress.unpublish() }
 
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while monitor.snapshot?.fraction != 0.4 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
         }
+        #expect(monitor.snapshot?.fraction == 0.4)
         #expect(monitor.snapshot?.isFinished == false)
         monitor.poll(at: Date())
         try FileManager.default.moveItem(at: temporary, to: completed)
