@@ -283,6 +283,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
     private let cornerRadius: CGFloat?
     private let trackInset: CGFloat
     private let spacing: CGFloat
+    private let selectionExtraBounce: CGFloat
     private let fillsWidth: Bool
     private let keepsIntrinsicWidth: Bool
     private let usesGlassSelection: Bool
@@ -325,6 +326,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         cornerRadius: CGFloat? = nil,
         trackInset: CGFloat = 3,
         spacing: CGFloat = 2,
+        selectionExtraBounce: CGFloat = 0.08,
         fillsWidth: Bool = false,
         keepsIntrinsicWidth: Bool = true,
         usesGlassSelection: Bool = true,
@@ -345,6 +347,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         self.cornerRadius = cornerRadius
         self.trackInset = trackInset
         self.spacing = spacing
+        self.selectionExtraBounce = selectionExtraBounce
         self.fillsWidth = fillsWidth
         self.keepsIntrinsicWidth = keepsIntrinsicWidth
         self.usesGlassSelection = usesGlassSelection
@@ -485,7 +488,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                             ? nil
                             : (isFrostedDrag || isToolbarLens
                                 ? .interactiveSpring(response: 0.18, dampingFraction: 0.84)
-                                : (isPressing ? nil : .snappy(duration: 0.26, extraBounce: 0.08))),
+                                : (isPressing ? nil : .snappy(duration: 0.26, extraBounce: selectionExtraBounce))),
                         value: thumb
                     )
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: chromaticLensActive)
@@ -731,10 +734,10 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         let targetX = hasDragged ? value.location.x - (grabOffset ?? 0) : value.location.x
         let target = resolvedOptionIndex(forLocationX: targetX, frames: frames)
         let feedback = hasDragged ? onDragSelectionChange : nil
-        resetDragState()
         if let target, options.indices.contains(target) {
             select(options[target], feedback: feedback)
         }
+        resetDragState()
     }
 
     private func resolvedOptionIndex(forLocationX x: CGFloat, frames: [CGRect]) -> Int? {
