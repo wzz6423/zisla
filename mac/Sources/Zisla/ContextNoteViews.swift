@@ -64,6 +64,7 @@ private struct ContextNoteTextField: NSViewRepresentable {
 struct ContextNoteInputView: View {
     @ObservedObject var draft: ContextNoteDraft
     @ObservedObject var settingsStore: FeatureSettingsStore
+    @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
     let onSave: () -> Void
     let onDiscard: () -> Void
 
@@ -109,6 +110,7 @@ struct ContextNoteInputView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .islandGlassSurface(.input, cornerRadius: 14, isStandalone: true)
         .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+        .environment(\.islandSurfaceTone, systemAppearance.surfaceTone(for: settingsStore.settings.appearanceMode))
         .environment(\.colorScheme, .dark)
         .onChange(of: draft.text) { _, _ in draft.error = nil }
     }

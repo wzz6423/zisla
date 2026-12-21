@@ -91,6 +91,7 @@ struct SystemAVHUDView: View {
     let edge: IslandEdge
     let layoutStyle: IslandLayoutStyle
     let settings: FeatureSettings
+    @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -112,6 +113,7 @@ struct SystemAVHUDView: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        .environment(\.islandSurfaceTone, systemAppearance.surfaceTone(for: settings.appearanceMode))
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AppLocalization.text(value.label))

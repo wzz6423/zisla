@@ -2503,3 +2503,49 @@ test('user care message variations are authored and rendered in every locale', (
     }
   }
 });
+
+test('expanded island day and night appearance guidance is authored across all 17 locales and docs', () => {
+  const englishTokens = new Map([
+    ['en', 'Settings → General → Appearance'],
+    ['zh-Hans', '设置 → 通用 → 外观'],
+    ['zh-Hant', '設定 → 一般 → 外觀'],
+    ['ja', '設定 → 一般 → 外観'],
+    ['ko', '설정 → 일반 → 외관'],
+    ['de', 'Einstellungen → Allgemein → Erscheinungsbild'],
+    ['fr', 'Réglages → Général → Apparence'],
+    ['es', 'Ajustes → General → Apariencia'],
+    ['it', 'Impostazioni → Generale → Aspetto'],
+    ['nl', 'Instellingen → Algemeen → Uiterlijk'],
+    ['pt-BR', 'Ajustes → Geral → Aparência'],
+    ['ru', 'Настройки → Основные → Внешний вид'],
+    ['ar', 'الإعدادات ← عام ← المظهر'],
+    ['tr', 'Ayarlar → Genel → Görünüm'],
+    ['vi', 'Cài đặt → Chung → Giao diện'],
+    ['id', 'Pengaturan → Umum → Tampilan'],
+    ['th', 'การตั้งค่า → ทั่วไป → ลักษณะ'],
+  ]);
+  const englishSentence = 'The expanded island and shared glass surfaces (such as Command Palette and Quick Actions) follow Settings → General → Appearance in both Liquid Glass and Frosted Glass modes: Light mode transitions to a lighter off-white translucent bottom, while Dark mode transitions to a smoked gray bottom (with matching opaque gradients when Reduce Transparency is enabled).';
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const token = englishTokens.get(locale);
+    assert.ok(token, `${locale} has an expected localized appearance path`);
+    const authored = authoredCatalogs.get(locale)?.extensions?.features?.floatingIsland?.description;
+    assert.equal(typeof authored, 'string', `${locale} authors floatingIsland description`);
+    assert.equal(authored, site.getSiteContent(locale).extensions.features.floatingIsland.description,
+      `${locale} avoids English fallback for floatingIsland`);
+    assert.ok(authored.includes(token), `${locale} web catalog documents ${token}`);
+    assert.ok(authored.includes('Liquid Glass'), `${locale} web catalog names Liquid Glass`);
+    if (locale !== 'en') {
+      assert.ok(!authored.includes(englishSentence), `${locale} web catalog must not copy English sentence`);
+    }
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    for (const rel of [`${root}README${suffix}`, `${root}mac/README${suffix}`, `${root}mac/Docs/architecture${suffix}`]) {
+      const markdown = readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
+      assert.ok(markdown.includes(token), `${rel} documents ${token}`);
+      if (locale !== 'en') {
+        assert.ok(!markdown.includes(englishSentence), `${rel} must not copy English sentence`);
+      }
+    }
+  }
+});

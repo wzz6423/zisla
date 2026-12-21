@@ -60,7 +60,8 @@ public final class IslandPanel: NSPanel {
     /// appearance separates the two: measured pixel-identical to a key window's glass with
     /// `isKeyWindow` still false, which is what lets automatic refreshes (track changes, notice
     /// updates, repositioning) leave focus completely alone. Unconditional on purpose — there is no
-    /// inactive look to preserve, since the island is always dark and never follows the system
+    /// inactive look to preserve, since the panel keeps dark foreground chrome and expanded
+    /// surfaces handle day/night tone in SwiftUI, and a state-dependent answer would need an invalidation hook AppKit only fires on
     /// appearance, and a state-dependent answer would need an invalidation hook AppKit only fires on
     /// real key changes. If a future AppKit stops asking, the island simply falls back to today's
     /// frosted rendering.
@@ -128,7 +129,7 @@ public final class IslandPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications, .stationary, .ignoresCycle]
         isOpaque = false
         backgroundColor = .clear
-        // The island is always dark; it does not follow the system light/dark mode toggle.
+        // Keep panel chrome in darkAqua for light-text legibility; expanded surfaces adapt day/night tone via IslandSurfaceTone.
         appearance = NSAppearance(named: .darkAqua)
         hasShadow = false
         hidesOnDeactivate = false

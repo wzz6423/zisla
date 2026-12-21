@@ -48,6 +48,7 @@ final class ClipboardAssistantPresentation: ObservableObject {
     /// Matches the surface to the Dynamic Island appearance selected in Settings.
     @Published var visualStyle: IslandVisualStyle = .transparent
     @Published var notchBackground: IslandNotchBackground = .black
+    @Published var appearanceMode: AppearanceMode = .system
     /// The crown remains the same height as the notch the prompt expands from.
     @Published var islandTopHeight: CGFloat = ScreenLayoutConfiguration().simulatedIslandSize.height
     @Published var physicalNotchWidth: CGFloat = 0
@@ -938,6 +939,7 @@ final class ClipboardAssistantController: ObservableObject {
 struct ClipboardAssistantToastView: View {
     @ObservedObject var presentation: ClipboardAssistantPresentation
     @ObservedObject var controller: ClipboardAssistantController
+    @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
 
     @Environment(\.locale) private var locale
     @Environment(\.layoutDirection) private var layoutDirection
@@ -1013,6 +1015,7 @@ struct ClipboardAssistantToastView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
+        .environment(\.islandSurfaceTone, systemAppearance.surfaceTone(for: presentation.appearanceMode))
         .environment(\.colorScheme, .dark)
         .background {
             if #available(macOS 15.0, *) {

@@ -92,6 +92,7 @@ enum BrowserDownloadQuickActionPresenter {
         controller.displayDuration = settings.clipboardAssistantDisplayDuration
         controller.presentation.progressGlowEnabled = settings.collapsedProgressGlowEnabled
         controller.presentation.notchBackground = settings.islandNotchBackground
+        controller.presentation.appearanceMode = settings.appearanceMode
         return controller.present(detection, visualStyle: settings.islandVisualStyle) != nil
     }
 }
@@ -2424,6 +2425,7 @@ final class AppModel: ObservableObject {
                 )
                 self.clipboardAssistant.presentation.progressGlowEnabled = settings.collapsedProgressGlowEnabled
                 self.clipboardAssistant.presentation.notchBackground = settings.islandNotchBackground
+                self.clipboardAssistant.presentation.appearanceMode = settings.appearanceMode
                 guard let presentationGeneration = self.clipboardAssistant.present(detection, visualStyle: settings.islandVisualStyle),
                       self.clipboardAssistant.presentation.detection == detection else { return .unavailable }
                 self.clipboardAssistantContent = content
@@ -3749,8 +3751,11 @@ final class AppModel: ObservableObject {
             enabled: settings.windowPreviewsEnabled,
             requestPermissions: requestWindowPreviewPermissions
         )
-        // Regular UI appearance is controlled by user settings; the island panel is separately pinned to dark at the window level (see IslandPanel).
+        // Regular UI follows user settings. IslandPanel stays pinned to darkAqua for light-text
+        // legibility while the expanded surface adapts its day/night tone from appearanceMode.
         NSApp.appearance = settings.appearanceMode.nsAppearance
+        SystemAppearanceObserver.shared.refresh()
+        clipboardAssistant.presentation.appearanceMode = settings.appearanceMode
         applyKeyboardSettings(settings)
         media.setPreferredSource(settings.mediaSource)
         voiceInput.setContextualStrings(

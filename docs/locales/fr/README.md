@@ -136,6 +136,7 @@ Les batteries d’accessoires, le catalogue d’applications et les calendriers 
 - Dans Réglages → Notifications et bien-être, activez « Afficher l’îlot au repos » pour afficher un îlot avec le matériau replié choisi en mode encoche ou à la position de la caméra en l’absence d’activité. Désactivez l’option pour masquer l’îlot au repos. Les îlots en position personnalisée restent visibles. Si les écrans utilisent des modes différents, le réglage indique les écrans concernés.
 - L'état masqué n'a aucune fenêtre transparente permanente de zone de déclenchement et n'exécute aucune boucle de rendu ; la surveillance globale des événements et les vérifications géométriques déclenchent le déploiement.
 - Utilise un seul matériau système et passe à un fond opaque lorsque Réduire la transparence est activé.
+- L’îlot déployé et les surfaces vitrées partagées (comme la palette de commandes et les actions rapides) suivent Réglages → Général → Apparence en modes Liquid Glass et Verre dépoli : le mode Clair se fond vers un bas translucide blanc cassé plus lumineux, tandis que le mode Sombre se fond vers un gris fumé (avec des dégradés opaques correspondants lorsque Réduire la transparence est activé).
 - Détecte une encoche physique à partir de la zone de sécurité du système ; les écrans externes sans encoche utilisent une superposition de même contour.
 
 Consultez la [conception de l'architecture et des performances](mac/Docs/architecture.md) pour les compromis d'implémentation.

@@ -77,13 +77,14 @@ struct VoiceRecordingIslandGeometry: Equatable {
     }
 }
 
-/// The island's visual surface: a solid-black top that smoothly fades through a
-/// smoked transition into a transmissive frosted-glass bottom. The frosted glass
-/// is rendered in dark appearance so it reads as a smoked, non-white translucent
-/// material that refracts the desktop behind — an iOS 27 Siri–like feel.
+/// The island's visual surface: a solid-black top that smoothly fades into a
+/// translucent lower body adapted to `islandSurfaceTone`. Day mode transitions
+/// toward a lighter off-white translucent bottom; night mode keeps a deeper
+/// smoked-gray translucent bottom for comfortable contrast in dark mode.
 struct IslandSurface<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.islandSurfaceTone) private var surfaceTone
     @Environment(\.layoutDirection) private var layoutDirection
     @ViewBuilder private let content: () -> Content
     private let isCollapsed: Bool
@@ -343,11 +344,12 @@ struct IslandSurface<Content: View>: View {
         let blendWidth = min(expandedSize.width, crownWidth + 60)
         return ZStack {
             if reduceTransparency {
-                Color(white: 0.10)
+                Color(white: surfaceTone.compactSideOpaqueWhite)
             } else if visualStyle == .transparent {
                 transparentLiquidGlassShell
             } else {
                 glassBody
+                frostedBodyVeil
             }
             LinearGradient(
                 stops: [
@@ -365,18 +367,20 @@ struct IslandSurface<Content: View>: View {
         ZStack(alignment: .top) {
             Color.black
             if !reduceTransparency {
-                // Bottom transmissive frosted glass (smoked, refracts the desktop, no white bloom).
+                // Bottom transmissive frosted glass tinted by the active day/night surface tone.
                 glassBody
-                // Solid-black crown on top + smoked transition. Deliberately no ambient light
+                // Keep the veil below the crown so `IslandCrownFade`'s zero-slope curve has no seam.
+                frostedBodyVeil
+                // Solid-black crown on top + smooth transition. Deliberately no ambient light
                 // overlays: their additive plusLighter white reads as blurry line-shaped patches
-                // on the smoked glass rather than ambience, so the surface stays a smooth gradient.
+                // on the glass rather than ambience, so the surface stays a smooth gradient.
                 if effectiveCrownMode == .full {
                     crown
                 } else if effectiveCrownMode == .compact {
                     compactCrown
                 }
             } else {
-                // Accessibility: opaque black → smoked gradient.
+                // Accessibility: opaque black → day/night vertical gradient.
                 surfaceGradient
             }
         }
@@ -394,6 +398,7 @@ struct IslandSurface<Content: View>: View {
                 transparentLiquidGlassShell
                 // Same reasoning as `frostedSurface`: no additive white overlays on the glass.
                 if effectiveCrownMode == .full {
+                    liquidGlassBodyVeil
                     transparentCrown
                 } else if effectiveCrownMode == .compact {
                     compactCrown
@@ -507,17 +512,14 @@ struct IslandSurface<Content: View>: View {
             NativeLiquidGlassShell(
                 isCollapsed: renderingPolicy.nativeGlassIsCollapsed,
                 material: .clear,
-                cornerRadius: shellCornerRadius
+                cornerRadius: shellCornerRadius,
+                surfaceTone: surfaceTone
             )
 
             if usesCompactGlassSurface {
-                // The recording surface uses only `.clear` with a subtle black gradient to avoid `.regular`'s gray cast.
+                // The recording surface uses only `.clear` with a tone-matched gradient overlay.
                 LinearGradient(
-                    stops: [
-                        .init(color: .black.opacity(0.15), location: 0),
-                        .init(color: .black.opacity(0.08), location: 0.6),
-                        .init(color: .clear, location: 1),
-                    ],
+                    stops: Self.gradientStops(from: surfaceTone.compactLiquidGlassOverlayStops),
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -526,11 +528,12 @@ struct IslandSurface<Content: View>: View {
                 NativeLiquidGlassShell(
                     isCollapsed: renderingPolicy.nativeGlassIsCollapsed,
                     material: .regular,
-                    cornerRadius: shellCornerRadius
+                    cornerRadius: shellCornerRadius,
+                    surfaceTone: surfaceTone
                 )
                 .mask(alignment: .bottom) {
                     LinearGradient(
-                        stops: expandedLiquidGlassMaskStops,
+                        stops: Self.gradientStops(from: surfaceTone.expandedLiquidGlassMaskStops),
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -540,28 +543,26 @@ struct IslandSurface<Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// The expanded Liquid Glass mask fades at the bottom to reveal edge refraction.
-    private var expandedLiquidGlassMaskStops: [Gradient.Stop] {
-        [
-            .init(color: .black, location: 0),
-            .init(color: .black, location: 0.72),
-            .init(color: .black.opacity(0.92), location: 0.78),
-            .init(color: .black.opacity(0.70), location: 0.84),
-            .init(color: .black.opacity(0.38), location: 0.90),
-            .init(color: .black.opacity(0.12), location: 0.96),
-            .init(color: .clear, location: 1),
-        ]
+    private var frostedBodyVeil: some View {
+        LinearGradient(
+            stops: Self.gradientStops(from: surfaceTone.frostedBodyVeilStops),
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .allowsHitTesting(false)
     }
 
-    /// The compact recording mask preserves contrast at the top, then fades sharply to reveal the `.clear` layer's refraction.
-    private var compactLiquidGlassMaskStops: [Gradient.Stop] {
-        [
-            .init(color: .black, location: 0),
-            .init(color: .black.opacity(0.85), location: 0.5),
-            .init(color: .black.opacity(0.35), location: 0.75),
-            .init(color: .black.opacity(0.08), location: 0.92),
-            .init(color: .clear, location: 1),
-        ]
+    private var liquidGlassBodyVeil: some View {
+        LinearGradient(
+            stops: Self.gradientStops(from: surfaceTone.liquidGlassBodyVeilStops),
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .allowsHitTesting(false)
+    }
+
+    private static func gradientStops(from specs: [IslandSurfaceTone.GradientStopSpec]) -> [Gradient.Stop] {
+        specs.map { .init(color: Color(white: $0.white).opacity($0.opacity), location: $0.location) }
     }
 
     /// The top remains completely opaque: Liquid Glass starts below the crown, where the module content lives.
@@ -581,18 +582,13 @@ struct IslandSurface<Content: View>: View {
 
     private let transparentCrownBlend = IslandCrownGeometry.crownBlendHeight
 
-    // MARK: - Surface gradient (accessibility: opaque black → smoked)
+    // MARK: - Surface gradient (accessibility: opaque black → day/night tone)
 
-    /// Accessibility (Reduce Transparency) mode: opaque black → smoked vertical gradient,
+    /// Accessibility (Reduce Transparency) mode: opaque black → day/night vertical gradient,
     /// removes frosted glass and transparency while preserving contrast for light-colored text.
     private var surfaceGradient: some View {
         LinearGradient(
-            stops: [
-                .init(color: .black, location: 0.00),
-                .init(color: .black, location: 0.40),
-                .init(color: Color(white: 0.10), location: 0.62),
-                .init(color: Color(white: 0.16), location: 1.00),
-            ],
+            stops: Self.gradientStops(from: surfaceTone.opaqueFallbackStops),
             startPoint: .top,
             endPoint: .bottom
         )
@@ -780,6 +776,7 @@ struct VisualEffectBackground: NSViewRepresentable {
 /// macOS 26+ only — `IslandGlassSurface` falls back to the frosted material on older systems.
 struct LiquidGlassPaneBackground: NSViewRepresentable {
     var cornerRadius: CGFloat
+    var appearance: NSAppearance.Name? = nil
 
     func makeNSView(context: Context) -> NSView {
         guard #available(macOS 26.0, *) else { return NSView() }
@@ -804,6 +801,7 @@ struct LiquidGlassPaneBackground: NSViewRepresentable {
     private func configure(_ view: NSGlassEffectView) {
         // `.regular` plus a dark tint reads as frosted; the clear material keeps the input
         // pane visibly distinct from the frosted-mode branch while retaining native refraction.
+        view.appearance = appearance.flatMap(NSAppearance.init(named:))
         view.style = .clear
         view.tintColor = nil
         view.cornerRadius = cornerRadius
@@ -821,15 +819,18 @@ struct NativeLiquidGlassShell: NSViewRepresentable {
     let isCollapsed: Bool
     let material: NativeLiquidGlassMaterial
     let cornerRadius: CGFloat
+    let surfaceTone: IslandSurfaceTone
 
     init(
         isCollapsed: Bool,
         material: NativeLiquidGlassMaterial = .regular,
-        cornerRadius: CGFloat = IslandSurfaceGeometry.expandedBottomCornerRadius
+        cornerRadius: CGFloat = IslandSurfaceGeometry.expandedBottomCornerRadius,
+        surfaceTone: IslandSurfaceTone = .day
     ) {
         self.isCollapsed = isCollapsed
         self.material = material
         self.cornerRadius = cornerRadius
+        self.surfaceTone = surfaceTone
     }
 
     func makeNSView(context: Context) -> NSView {
@@ -851,10 +852,14 @@ struct NativeLiquidGlassShell: NSViewRepresentable {
 
     @available(macOS 26.0, *)
     private func configure(_ view: LiquidGlassShellView) {
+        // Pin the native shell to dark appearance so light-mode host windows such as
+        // CommandPaletteWindow do not wash out white island content.
+        view.appearance = NSAppearance(named: .darkAqua)
         switch material {
         case .regular:
+            let tint = surfaceTone.regularLiquidGlassTint
             view.style = .regular
-            view.tintColor = NSColor.black.withAlphaComponent(0.23)
+            view.tintColor = NSColor(white: tint.white, alpha: tint.alpha)
         case .clear:
             view.style = .clear
             view.tintColor = nil

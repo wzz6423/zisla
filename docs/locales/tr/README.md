@@ -136,6 +136,7 @@ Aksesuar pilleri, uygulama kataloğu ve takvimler farklı zamanlarda 180 saniyed
 - Ayarlar → Bildirimler ve Sağlık bölümünde “Boştayken adayı göster” seçeneğini açın. Etkinlik olmadığında çentik modunda veya kamera konumunda daraltılmış durum için seçilen malzemeyle bir ada görünür. Boştaki adayı gizlemek için seçeneği kapatın. Özel konumdaki adalar görünür kalır. Ekranlar farklı modlar kullanıyorsa ayar, hangi ekranlarda geçerli olduğunu gösterir.
 - Gizli durumda kalıcı saydam tetikleme penceresi veya kare döngüsü yoktur; genel olay izleme ve geometrik denetimler genişlemeyi tetikler.
 - Tek sistem malzemesi kullanır; Saydamlığı Azalt açıkken opak arka plana geçer.
+- Genişletilmiş ada ve paylaşılan cam yüzeyler (Komut Paleti ve Hızlı Eylemler gibi), hem Liquid Glass hem de Buzlu Cam modlarında Ayarlar → Genel → Görünüm ayarını izler: Açık mod alt kısımda daha aydınlık kırık beyaz yarı saydam tona, Koyu mod ise dumanlı gri tona geçer (Saydamlığı Azalt açıkken eşdeğer opak geçişler korunur).
 - Fiziksel çentiği sistemin güvenli alanından algılar; çentiksiz harici ekranlarda aynı hatlara sahip kaplama kullanır.
 
 Uygulama tercihleri için [mimari ve performans tasarımına](mac/Docs/architecture.md) bakın.

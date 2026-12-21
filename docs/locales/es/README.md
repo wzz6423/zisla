@@ -135,6 +135,7 @@ Las baterías de accesorios, el catálogo de aplicaciones y los calendarios se a
 - En Ajustes → Notificaciones y bienestar, activa «Mostrar la isla cuando está inactiva» para ver una isla con el material elegido para el estado contraído en el modo muesca o en la posición de la cámara cuando no haya actividad. Desactiva la opción para ocultarla en reposo. Las islas en posiciones personalizadas permanecen visibles. Si las pantallas usan distintos modos, el ajuste indica a cuáles se aplica.
 - El estado oculto no tiene una ventana transparente permanente de activación ni ejecuta un bucle de fotogramas; los eventos globales y comprobaciones geométricas disparan la expansión.
 - Usa un solo material del sistema y pasa a un fondo opaco cuando se activa Reducir transparencia.
+- La isla expandida y las superficies de cristal compartidas (como la paleta de comandos y las acciones rápidas) siguen Ajustes → General → Apariencia tanto en modo Liquid Glass como en Vidrio Esmerilado: el modo Claro degrada hacia una parte inferior translúcida blanquecina y el modo Oscuro hacia un gris ahumado (con degradados opacos equivalentes cuando Reducir transparencia está activado).
 - Detecta la muesca física a partir del área segura del sistema; las pantallas externas sin muesca usan una superposición con el mismo contorno.
 
 Consulta el [diseño de arquitectura y rendimiento](mac/Docs/architecture.md) para las decisiones de implementación.

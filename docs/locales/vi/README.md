@@ -136,6 +136,7 @@ Pin phụ kiện, danh mục ứng dụng và lịch được làm mới mỗi 1
 - Trong Cài đặt → Thông báo và chăm sóc, bật «Hiện đảo khi không có hoạt động» để hiện đảo với vật liệu thu gọn đã chọn ở chế độ phần khuyết hoặc vị trí camera khi không có hoạt động. Tắt tùy chọn để ẩn đảo ở trạng thái này. Đảo ở vị trí tùy chỉnh vẫn hiển thị. Khi các màn hình dùng chế độ khác nhau, mục cài đặt sẽ nêu tên màn hình được áp dụng.
 - Khi ẩn không có cửa sổ trong suốt thường trực bắt chuột hoặc vòng khung hình; theo dõi sự kiện toàn cục và kiểm tra hình học kích hoạt mở.
 - Dùng một vật liệu hệ thống; chuyển nền đục khi Reduce Transparency bật.
+- Đảo mở rộng và các bề mặt kính dùng chung (như Bảng lệnh và Tác vụ nhanh) tuân theo Cài đặt → Chung → Giao diện ở cả chế độ Liquid Glass và Kính Mờ: chế độ Sáng chuyển dần xuống phần đáy trong mờ hơi trắng sáng hơn, còn chế độ Tối chuyển dần xuống màu xám khói (giữ dải chuyển màu đục tương ứng khi bật Giảm độ trong suốt).
 - Phát hiện phần khuyết thật từ vùng an toàn hệ thống; màn hình ngoài không có dùng lớp phủ cùng đường viền.
 
 Xem [thiết kế kiến trúc và hiệu năng](mac/Docs/architecture.md) về lựa chọn triển khai.

@@ -136,6 +136,7 @@ Baterai aksesori, katalog aplikasi, dan kalender diperbarui setiap 180 detik den
 - Di Pengaturan → Notifikasi dan Kesehatan, aktifkan “Tampilkan island saat tidak aktif” agar island dengan material tampilan ciut yang dipilih muncul saat tidak ada aktivitas dalam mode takik atau di posisi kamera. Nonaktifkan opsi ini untuk menyembunyikannya saat tidak aktif. Island di posisi khusus tetap terlihat. Jika tata letak layar berbeda, pengaturan mencantumkan layar tempat opsi ini berlaku.
 - Keadaan tersembunyi tidak memiliki jendela transparan permanen sebagai area sentuh dan tidak menjalankan loop frame; pemantauan peristiwa global dan pemeriksaan geometri memicu pembukaan.
 - Memakai satu material sistem dan beralih ke latar buram ketika Reduce Transparency aktif.
+- Island yang diperluas dan permukaan kaca bersama (seperti Palet Perintah dan Tindakan Cepat) mengikuti Pengaturan → Umum → Tampilan di mode Liquid Glass maupun Kaca Buram: mode Terang bergradasi ke bagian bawah putih lembut yang tembus cahaya, sedangkan mode Gelap bergradasi ke abu-abu asap (dengan gradasi buram yang setara saat Kurangi Transparansi aktif).
 - Mendeteksi notch fisik dari area aman sistem; layar eksternal tanpa notch memakai overlay dengan bentuk yang sama.
 
 Lihat [desain arsitektur dan kinerja](mac/Docs/architecture.md) untuk pertimbangan implementasinya.
