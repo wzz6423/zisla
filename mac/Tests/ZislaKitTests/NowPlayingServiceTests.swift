@@ -8,6 +8,149 @@ import XCTest
 @testable import ZislaKit
 
 struct NowPlayingServiceTests {
+    enum LiveQQMusicScenario: String, CaseIterable, Sendable {
+        case minimized
+        case otherAppFrontmost
+        case otherPlaylist
+        case anotherTrackPlaying
+    }
+
+    private static func liveQQMusicAXValue(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        _ = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+        return value
+    }
+
+    private static func liveQQMusicAXLabels(_ element: AXUIElement) -> [String] {
+        ["AXTitle", "AXValue", "AXDescription", "AXHelp"].compactMap {
+            liveQQMusicAXValue(element, $0) as? String
+        }
+    }
+
+    private static func liveQQMusicApplication(_ pid: pid_t) -> AXUIElement {
+        let application = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(application, 0.2)
+        return application
+    }
+
+    private static func liveQQMusicFindLabel(
+        pid: pid_t,
+        matching labels: [String]
+    ) -> AXUIElement? {
+        let application = liveQQMusicApplication(pid)
+        let windows = liveQQMusicAXValue(application, "AXWindows") as? [AXUIElement] ?? []
+        var queue = windows.map { (element: $0, depth: 0) }
+        var head = 0
+        var budget = 500
+        while head < queue.count, budget > 0 {
+            let item = queue[head]
+            head += 1
+            budget -= 1
+            let values = liveQQMusicAXLabels(item.element)
+            if values.contains(where: labels.contains) { return item.element }
+            guard item.depth < 14 else { continue }
+            let children = liveQQMusicAXValue(item.element, "AXChildren") as? [AXUIElement] ?? []
+            queue.append(contentsOf: children.prefix(40).map { (element: $0, depth: item.depth + 1) })
+        }
+        return nil
+    }
+
+    private static func liveQQMusicPressLabel(pid: pid_t, labels: [String]) -> Bool {
+        guard let element = liveQQMusicFindLabel(pid: pid, matching: labels) else { return false }
+        return AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
+    }
+
+    private static func liveQQMusicSetMinimized(pid: pid_t, _ minimized: Bool) -> Bool {
+        let application = liveQQMusicApplication(pid)
+        guard let window = (Self.liveQQMusicAXValue(application, "AXWindows") as? [AXUIElement])?.first else {
+            return false
+        }
+        return AXUIElementSetAttributeValue(
+            window,
+            kAXMinimizedAttribute as CFString,
+            minimized ? kCFBooleanTrue : kCFBooleanFalse
+        ) == .success
+    }
+
+    @Test(arguments: LiveQQMusicScenario.allCases)
+    @MainActor
+    func liveQQMusicFavoritesScenarios(_ scenario: LiveQQMusicScenario) async throws {
+        guard ProcessInfo.processInfo.environment["ZISLA_LIVE_QQ_MUSIC_SCENARIOS"] == "1" else { return }
+        let initialIdle = min(
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown),
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+        )
+        guard initialIdle > 180 else { return }
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.tencent.QQMusicMac").first else {
+            return
+        }
+        guard !app.isActive,
+              let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              frontmostPID != app.processIdentifier else { return }
+
+        let application = Self.liveQQMusicApplication(app.processIdentifier)
+        let window = (Self.liveQQMusicAXValue(application, "AXWindows") as? [AXUIElement])?.first
+        let wasMinimized = window.flatMap { Self.liveQQMusicAXValue($0, "AXMinimized") as? Bool } ?? true
+        let cursorBefore = NSEvent.mouseLocation
+        let setMinimized = { (value: Bool) in
+            _ = Self.liveQQMusicSetMinimized(pid: app.processIdentifier, value)
+        }
+        defer {
+            _ = MediaAppSpecialist.pressQQMusicMenuItem(pid: app.processIdentifier, labels: ["暂停"])
+            setMinimized(wasMinimized)
+        }
+
+        if AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier) {
+            _ = MediaAppSpecialist.pressQQMusicMenuItem(pid: app.processIdentifier, labels: ["暂停"])
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        switch scenario {
+        case .minimized, .otherAppFrontmost:
+            setMinimized(true)
+        case .otherPlaylist:
+            setMinimized(false)
+            try await Task.sleep(for: .milliseconds(300))
+            guard Self.liveQQMusicPressLabel(pid: app.processIdentifier, labels: ["最近·N", "最近"]) else {
+                setMinimized(wasMinimized)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(500))
+            setMinimized(true)
+        case .anotherTrackPlaying:
+            setMinimized(false)
+            try await Task.sleep(for: .milliseconds(300))
+            guard MediaAppSpecialist.pressQQMusicMenuItem(pid: app.processIdentifier, labels: ["播放", "继续播放"]) else {
+                setMinimized(wasMinimized)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(700))
+            guard MediaAppSpecialist.pressQQMusicMenuItem(pid: app.processIdentifier, labels: ["下一首", "下一曲", "下一首歌"]) else {
+                setMinimized(wasMinimized)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(700))
+            setMinimized(true)
+        }
+
+        var state = MediaAppSpecialist.DailyMixState()
+        let deadline = ContinuousClock.now + .seconds(15)
+        while !AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier), ContinuousClock.now < deadline {
+            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+            guard idle > 2,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == frontmostPID,
+                  NSEvent.mouseLocation == cursorBefore else { return }
+            await MediaAppSpecialist.stepQQMusicFavorites(
+                pid: app.processIdentifier, state: &state, eventTag: 0x5A474C494445
+            )
+            try await Task.sleep(for: .milliseconds(200))
+        }
+
+        #expect(state.playPressCount == 1)
+        #expect(AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier))
+        #expect(NSEvent.mouseLocation == cursorBefore)
+        #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == frontmostPID)
+    }
+
     @Test
     func favoriteChecksCurrentStateAndNeverTogglesTwice() async throws {
         for initial: Bool? in [true, false, nil] {
