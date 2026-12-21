@@ -65,7 +65,8 @@ jobs:
       SWIFT_TEST_WORKERS: ${{ matrix.shard == 'compatibility' && '1' || '3' }}
       SWIFT_TEST_SHARD_COUNT: ${{ matrix.shard_count }}
       SWIFT_TEST_SHARD_INDEX: ${{ matrix.shard == 'compatibility' && '0' || matrix.shard }}
-      SWIFT_TEST_COMPATIBILITY_SUITES: 'ZislaTests\.(AIProgressModuleViewTests|AIProgressTaskListRegressionTests|ImageToolsRecognitionTests|ScreenRecordingAudioDetachmentTests|ScreenshotRecognitionTests|ScreenshotRegionDetectionTests|ThinScrollChromeTests|WeatherFallbackPresentationTests)'
+      SWIFT_TEST_COMPATIBILITY_SUITES: 'ZislaTests\.(AIProgressModuleViewTests|AIProgressTaskListRegressionTests|ImageToolsRecognitionTests|ScreenRecordingAudioDetachmentTests|ScreenshotRecognitionTests|ScreenshotRegionDetectionTests|WeatherFallbackPresentationTests)'
+      SWIFT_TEST_SUITE_EXCLUDE: ${{ matrix.shard == 'compatibility' && '' || '^ZislaTests[.]ThinScrollChromeTests$' }}
     defaults:
       run:
         working-directory: mac
@@ -100,6 +101,9 @@ jobs:
           SWIFT_TEST_SUITE_FILTER: ${{ matrix.shard == 'compatibility' && format('^{0}$', env.SWIFT_TEST_COMPATIBILITY_SUITES) || format('^(?!{0}$)', env.SWIFT_TEST_COMPATIBILITY_SUITES) }}
         run: |
           zsh Scripts/swift-test-suites.sh ZislaKitTests,ZislaTests --skip-build
+      - name: Run serialized AppKit scrollbar tests
+        if: matrix.shard == 1
+        run: swift test --skip-build --no-parallel --filter ThinScrollChromeTests
       - name: Remove test artifacts
         if: always()
         run: rm -rf .build
