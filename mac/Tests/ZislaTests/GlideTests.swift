@@ -973,6 +973,94 @@ struct GlideChoiceTests {
 
 struct GlideInteractionTests {
     @MainActor
+    private func assertBackgroundWorkflow(
+        bundleIdentifier: String,
+        actions: [GlideStep.Action],
+        requiresReview: Bool,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        let bounds = CGRect(x: -900, y: 50, width: 800, height: 600)
+        let window = GlideWindow(pid: 100_021, id: 31, bounds: bounds)
+        var delivered: [(event: CGEvent, pid: pid_t)] = []
+        var expected: [(pid: pid_t, windowID: CGWindowID, point: CGPoint)] = []
+        let pointer = NSEvent.mouseLocation
+        #expect(GlideInput.requiresReview(bundleIdentifier: bundleIdentifier) == requiresReview, sourceLocation: sourceLocation)
+
+        for action in actions {
+            let expectedEvents = try GlideInput.events(for: action, in: bounds)
+            let point = action.start.map { GlideStep.location($0, in: bounds) }
+                ?? CGPoint(x: bounds.midX, y: bounds.midY)
+            expected.append(contentsOf: expectedEvents.map { _ in (window.pid, window.id, point) })
+            try await GlideInput.post(
+                action,
+                in: window,
+                hasAccess: { true },
+                windowInfo: { windowID in
+                    [[
+                        kCGWindowOwnerPID as String: NSNumber(value: window.pid),
+                        kCGWindowLayer as String: 0,
+                        kCGWindowNumber as String: NSNumber(value: windowID),
+                        kCGWindowAlpha as String: 1,
+                        kCGWindowBounds as String: bounds.dictionaryRepresentation,
+                    ]]
+                },
+                deliver: { delivered.append((event: $0, pid: $1)) }
+            )
+        }
+
+        #expect(delivered.count == expected.count, sourceLocation: sourceLocation)
+        for (delivery, target) in zip(delivered, expected) {
+            #expect(delivery.pid == target.pid, sourceLocation: sourceLocation)
+            #expect(delivery.event.getIntegerValueField(.eventSourceUserData) == GlideInput.tag, sourceLocation: sourceLocation)
+            #expect(delivery.event.getIntegerValueField(CGEventField(rawValue: 51)!) == Int64(target.windowID), sourceLocation: sourceLocation)
+            #expect(delivery.event.location == target.point, sourceLocation: sourceLocation)
+        }
+        #expect(NSEvent.mouseLocation == pointer, sourceLocation: sourceLocation)
+    }
+
+    @Test @MainActor
+    func safariWebPageWorkflowRoutesAddressActionsToItsBackgroundWindow() async throws {
+        try await assertBackgroundWorkflow(
+            bundleIdentifier: "com.apple.Safari",
+            actions: [.key(.newTab), .key(.address), .type("https://example.test"), .key(.enter)],
+            requiresReview: false
+        )
+        let navigate = try GlideStep.parse(#"["key","Open the test page",false,"return"]"#)
+        #expect(navigate.needsReview(target: "address bar"))
+    }
+
+    @Test @MainActor
+    func chromeWebPageWorkflowRoutesAddressActionsToItsBackgroundWindow() async throws {
+        try await assertBackgroundWorkflow(
+            bundleIdentifier: "com.google.Chrome",
+            actions: [.key(.newTab), .key(.address), .type("https://example.test"), .key(.enter)],
+            requiresReview: false
+        )
+        let navigate = try GlideStep.parse(#"["key","Open the test page",false,"return"]"#)
+        #expect(navigate.needsReview(target: "address bar"))
+    }
+
+    @Test @MainActor
+    func textEditDocumentWorkflowRoutesDraftEditingToItsBackgroundWindow() async throws {
+        try await assertBackgroundWorkflow(
+            bundleIdentifier: "com.apple.TextEdit",
+            actions: [.click(CGPoint(x: 420, y: 320), count: 1), .type("Draft paragraph")],
+            requiresReview: false
+        )
+        let save = try GlideStep.parse(#"["key","Save the draft",false,"cmd+s"]"#)
+        #expect(save.needsReview(target: "document"))
+    }
+
+    @Test @MainActor
+    func terminalInspectionWorkflowRoutesReadOnlyCommandAndRequiresReview() async throws {
+        try await assertBackgroundWorkflow(
+            bundleIdentifier: "com.apple.Terminal",
+            actions: [.type("pwd"), .key(.enter)],
+            requiresReview: true
+        )
+    }
+
+    @MainActor
     @Test
     func holdThresholdsAreAbsoluteAndKeyUpCancelsPendingModes() async {
         let start = ContinuousClock.now

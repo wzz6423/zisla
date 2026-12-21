@@ -105,8 +105,10 @@ struct NowPlayingServiceTests {
             try await Task.sleep(for: .milliseconds(500))
         }
         switch scenario {
-        case .minimized, .otherAppFrontmost:
+        case .minimized:
             setMinimized(true)
+        case .otherAppFrontmost:
+            setMinimized(false)
         case .otherPlaylist:
             setMinimized(false)
             try await Task.sleep(for: .milliseconds(300))
