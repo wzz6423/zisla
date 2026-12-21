@@ -193,11 +193,11 @@ struct QuickNoteNavigationShortcutTests {
         defer { panel.contentView = nil; panel.close() }
         await layout(host)
 
-        let scrollView = try #require(scrollView(in: host))
-        let document = try #require(scrollView.documentView)
-        #expect(document.bounds.height > scrollView.contentView.bounds.height,
+        let notesScrollView = try #require(scrollView(in: host))
+        let document = try #require(notesScrollView.documentView)
+        #expect(document.bounds.height > notesScrollView.contentView.bounds.height,
                 "The fixture must overflow so the scrollbar gutter is measured")
-        #expect(abs(scrollView.frame.maxX - host.bounds.maxX) < 0.5,
+        #expect(abs(notesScrollView.frame.maxX - host.bounds.maxX) < 0.5,
                 "The overflowing note list must reach its column edge without a blank gutter")
     }
 

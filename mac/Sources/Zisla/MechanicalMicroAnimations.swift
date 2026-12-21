@@ -441,7 +441,7 @@ private struct BroomSweepCanvas: View {
                                 Color(red: 0.88, green: 0.70, blue: 0.44),
                                 Color(red: 0.66, green: 0.46, blue: 0.24),
                             ]
-                            : [Color.white.opacity(0.92), Color.white.opacity(0.76)]),
+                            : [.white, .white]),
                         startPoint: CGPoint(x: s * 0.68, y: s * 0.10),
                         endPoint: CGPoint(x: s * 0.44, y: s * 0.56)
                     ),
@@ -460,7 +460,7 @@ private struct BroomSweepCanvas: View {
                     with: .linearGradient(
                         Gradient(colors: highlighted
                             ? [Color(red: 1.0, green: 0.86, blue: 0.44), accentColor.opacity(0.9)]
-                            : [Color.white.opacity(0.94), Color.white.opacity(0.74)]),
+                            : [.white, .white]),
                         startPoint: CGPoint(x: s * 0.44, y: s * 0.55),
                         endPoint: CGPoint(x: s * 0.28, y: s * 0.88)
                     )
@@ -472,7 +472,7 @@ private struct BroomSweepCanvas: View {
                 band.addLine(to: CGPoint(x: s * 0.53, y: s * 0.61))
                 layer.stroke(
                     band,
-                    with: .color(highlighted ? .white.opacity(0.75) : .black.opacity(0.32)),
+                    with: .color(highlighted ? .white.opacity(0.75) : .white),
                     style: StrokeStyle(lineWidth: s * 0.08, lineCap: .round)
                 )
             }
@@ -527,14 +527,18 @@ private struct TrashDumpCanvas: View {
                         )
                     )
                 }
-                layer.stroke(bodyPath, with: .color(.white.opacity(0.32)), lineWidth: 0.65)
+                layer.stroke(bodyPath, with: .color(highlighted ? .white.opacity(0.32) : .white), lineWidth: 0.65)
 
                 // Vertical ribs.
                 for rx in [0.41, 0.50, 0.59] {
                     var rib = Path()
                     rib.move(to: CGPoint(x: s * rx, y: s * 0.45))
                     rib.addLine(to: CGPoint(x: s * rx, y: s * 0.80))
-                    layer.stroke(rib, with: .color(.black.opacity(0.34)), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
+                    layer.stroke(
+                        rib,
+                        with: .color(highlighted ? .black.opacity(0.34) : .white),
+                        style: StrokeStyle(lineWidth: 0.9, lineCap: .round)
+                    )
                 }
 
                 // Hinged lid opening from top-right hinge.
@@ -547,12 +551,12 @@ private struct TrashDumpCanvas: View {
                     let lidRect = CGRect(x: s * 0.20, y: s * 0.24, width: s * 0.60, height: s * 0.10)
                     lidLayer.fill(
                         Path(roundedRect: lidRect, cornerRadius: s * 0.04),
-                        with: .color(highlighted ? accentColor : Color.white.opacity(0.94))
+                        with: .color(highlighted ? accentColor : .white)
                     )
                     let handleRect = CGRect(x: s * 0.40, y: s * 0.14, width: s * 0.20, height: s * 0.10)
                     lidLayer.stroke(
                         Path(roundedRect: handleRect, cornerRadius: s * 0.04),
-                        with: .color(highlighted ? accentColor : Color.white.opacity(0.94)),
+                        with: .color(highlighted ? accentColor : .white),
                         lineWidth: 1.1
                     )
                 }
@@ -578,7 +582,7 @@ private struct ScreenWipeCanvas: View {
             }
             context.stroke(
                 framePath,
-                with: .color(highlighted ? accentColor : Color.white.opacity(0.90)),
+                with: .color(highlighted ? accentColor : .white),
                 lineWidth: 1.25
             )
 
@@ -593,19 +597,19 @@ private struct ScreenWipeCanvas: View {
                 sheen.addLine(to: CGPoint(x: wipeX + s * 0.04, y: frameRect.minY))
                 sheen.addLine(to: CGPoint(x: wipeX - s * 0.14, y: frameRect.maxY))
                 sheen.closeSubpath()
-                clipLayer.fill(
-                    sheen,
-                    with: .color(highlighted
-                        ? accentColor.opacity(phase > 0.001 ? 0.45 : 0.24)
-                        : Color.white.opacity(0.18))
-                )
+                if highlighted {
+                    clipLayer.fill(
+                        sheen,
+                        with: .color(accentColor.opacity(phase > 0.001 ? 0.45 : 0.24))
+                    )
+                }
                 // Mini wiper blade bar gliding left-to-right.
                 var blade = Path()
                 blade.move(to: CGPoint(x: wipeX, y: frameRect.minY + 1.5))
                 blade.addLine(to: CGPoint(x: wipeX - s * 0.12, y: frameRect.maxY - 1.5))
                 clipLayer.stroke(
                     blade,
-                    with: .color(highlighted ? .white : Color.white.opacity(0.88)),
+                    with: .color(.white),
                     style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
                 )
             }
@@ -628,7 +632,7 @@ private struct KeyboardSweepCanvas: View {
             }
             context.stroke(
                 deckPath,
-                with: .color(highlighted ? accentColor : Color.primary.opacity(0.82)),
+                with: .color(highlighted ? accentColor : .white),
                 lineWidth: 1.15
             )
 
@@ -642,7 +646,7 @@ private struct KeyboardSweepCanvas: View {
                 let keyRect = CGRect(x: kx, y: ky, width: keyW, height: keyH)
                 context.fill(
                     Path(roundedRect: keyRect, cornerRadius: 1.0),
-                    with: .color(highlighted ? accentColor.opacity(0.9) : Color.white.opacity(0.75))
+                    with: .color(highlighted ? accentColor.opacity(0.9) : .white)
                 )
             }
             // Spacebar along the bottom row.
@@ -650,7 +654,7 @@ private struct KeyboardSweepCanvas: View {
             let spaceRect = CGRect(x: s * 0.26, y: s * 0.57 - spaceBounce, width: s * 0.48, height: s * 0.11)
             context.fill(
                 Path(roundedRect: spaceRect, cornerRadius: 1.0),
-                with: .color(highlighted ? .white.opacity(0.92) : Color.white.opacity(0.65))
+                with: .color(.white),
             )
         }
     }
@@ -859,21 +863,25 @@ private struct PenOnEnvelopeCanvas: View {
             let s = min(size.width, size.height)
             let env = CGRect(x: s * 0.08, y: s * 0.24, width: s * 0.78, height: s * 0.58)
             let envPath = Path(roundedRect: env, cornerRadius: s * 0.09)
-            context.fill(envPath, with: .color(Color(white: highlighted ? 0.90 : 0.78)))
-            context.stroke(envPath, with: .color(.white.opacity(0.35)), lineWidth: 0.6)
+            context.fill(envPath, with: .color(highlighted ? Color(white: 0.90) : .white))
+            context.stroke(envPath, with: .color(highlighted ? .white.opacity(0.35) : .white), lineWidth: 0.6)
 
             // Envelope flap crease.
             var flap = Path()
             flap.move(to: CGPoint(x: env.minX + s * 0.04, y: env.minY + s * 0.04))
             flap.addLine(to: CGPoint(x: env.midX, y: env.minY + s * 0.24))
             flap.addLine(to: CGPoint(x: env.maxX - s * 0.04, y: env.minY + s * 0.04))
-            context.stroke(flap, with: .color(.black.opacity(0.28)), style: StrokeStyle(lineWidth: 0.8, lineCap: .round, lineJoin: .round))
+            context.stroke(
+                flap,
+                with: .color(highlighted ? .black.opacity(0.28) : .white),
+                style: StrokeStyle(lineWidth: 0.8, lineCap: .round, lineJoin: .round)
+            )
 
             // Tiny stamp on top-right.
             let stamp = CGRect(x: env.maxX - s * 0.18, y: env.minY + s * 0.08, width: s * 0.11, height: s * 0.12)
             context.fill(
                 Path(roundedRect: stamp, cornerRadius: 0.6),
-                with: .color(highlighted ? Color.zislaError.opacity(0.85) : Color.black.opacity(0.28))
+                with: .color(highlighted ? Color.zislaError.opacity(0.85) : .white)
             )
 
             // Live writing lines across the envelope front.
@@ -889,13 +897,21 @@ private struct PenOnEnvelopeCanvas: View {
                 var stroke1 = Path()
                 stroke1.move(to: CGPoint(x: lineStartX, y: line1Y))
                 stroke1.addLine(to: CGPoint(x: lineStartX + lineWidth * CGFloat(line1End), y: line1Y))
-                context.stroke(stroke1, with: .color(Color(white: 0.22)), style: StrokeStyle(lineWidth: 1.0, lineCap: .round))
+                context.stroke(
+                    stroke1,
+                    with: .color(highlighted ? Color(white: 0.22) : .white),
+                    style: StrokeStyle(lineWidth: 1.0, lineCap: .round)
+                )
             }
             if line2End > 0.02 {
                 var stroke2 = Path()
                 stroke2.move(to: CGPoint(x: lineStartX, y: line2Y))
                 stroke2.addLine(to: CGPoint(x: lineStartX + lineWidth * 0.8 * CGFloat(line2End), y: line2Y))
-                context.stroke(stroke2, with: .color(Color(white: 0.22)), style: StrokeStyle(lineWidth: 1.0, lineCap: .round))
+                context.stroke(
+                    stroke2,
+                    with: .color(highlighted ? Color(white: 0.22) : .white),
+                    style: StrokeStyle(lineWidth: 1.0, lineCap: .round)
+                )
             }
 
             // Angled fountain pen gliding over the active ink tip.
@@ -904,7 +920,7 @@ private struct PenOnEnvelopeCanvas: View {
             var pen = Path()
             pen.move(to: CGPoint(x: tipX, y: tipY))
             pen.addLine(to: CGPoint(x: tipX + s * 0.30, y: tipY - s * 0.34))
-            if !highlighted {
+            if highlighted {
                 context.stroke(pen, with: .color(Color.black.opacity(0.42)), style: StrokeStyle(lineWidth: s * 0.21, lineCap: .round))
             }
             context.stroke(
@@ -916,7 +932,7 @@ private struct PenOnEnvelopeCanvas: View {
             let nib = CGRect(x: tipX - s * 0.04, y: tipY - s * 0.04, width: s * 0.08, height: s * 0.08)
             context.fill(
                 Path(ellipseIn: nib),
-                with: .color(highlighted ? Color(red: 0.98, green: 0.82, blue: 0.34) : Color(white: 0.22))
+                with: .color(highlighted ? Color(red: 0.98, green: 0.82, blue: 0.34) : .white)
             )
         }
     }
@@ -939,16 +955,20 @@ private struct EnvelopeStackCanvas: View {
                 let baseX = s * (0.14 + CGFloat(idx) * 0.05)
                 let rect = CGRect(x: baseX, y: baseY, width: s * 0.64, height: s * 0.34)
                 let card = Path(roundedRect: rect, cornerRadius: s * 0.06)
-                let shade = highlighted ? (0.64 + Double(idx) * 0.12) : (0.74 + Double(idx) * 0.10)
+                let shade = highlighted ? (0.64 + Double(idx) * 0.12) : 1.0
                 context.fill(card, with: .color(Color(white: shade).opacity(motion.opacity)))
-                context.stroke(card, with: .color(.black.opacity(0.35 * motion.opacity)), lineWidth: 0.65)
+                context.stroke(
+                    card,
+                    with: .color(highlighted ? .black.opacity(0.35 * motion.opacity) : .white.opacity(motion.opacity)),
+                    lineWidth: 0.65
+                )
                 var flap = Path()
                 flap.move(to: CGPoint(x: rect.minX + s * 0.04, y: rect.minY + s * 0.04))
                 flap.addLine(to: CGPoint(x: rect.midX, y: rect.minY + s * 0.16))
                 flap.addLine(to: CGPoint(x: rect.maxX - s * 0.04, y: rect.minY + s * 0.04))
                 context.stroke(
                     flap,
-                    with: .color(.black.opacity(0.32 * motion.opacity)),
+                    with: .color(highlighted ? .black.opacity(0.32 * motion.opacity) : .white.opacity(motion.opacity)),
                     style: StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round)
                 )
             }
@@ -962,7 +982,7 @@ private struct EnvelopeStackCanvas: View {
                 check.addLine(to: CGPoint(x: s * 0.90, y: s * 0.12))
                 context.stroke(
                     check,
-                    with: .color(highlighted ? accentColor : Color.white.opacity(0.95)),
+                    with: .color(highlighted ? accentColor : .white),
                     style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
                 )
             }
@@ -980,8 +1000,8 @@ private struct PenOnPaperCanvas: View {
             let s = min(size.width, size.height)
             let sheet = CGRect(x: s * 0.12, y: s * 0.10, width: s * 0.62, height: s * 0.80)
             let sheetPath = Path(roundedRect: sheet, cornerRadius: s * 0.08)
-            context.fill(sheetPath, with: .color(Color(white: highlighted ? 0.92 : 0.82)))
-            context.stroke(sheetPath, with: .color(.white.opacity(0.35)), lineWidth: 0.6)
+            context.fill(sheetPath, with: .color(highlighted ? Color(white: 0.92) : .white))
+            context.stroke(sheetPath, with: .color(highlighted ? .white.opacity(0.35) : .white), lineWidth: 0.6)
 
             // Faint ruled guide lines on the paper.
             let lineStartX = sheet.minX + s * 0.10
@@ -991,7 +1011,7 @@ private struct PenOnPaperCanvas: View {
                 var guide = Path()
                 guide.move(to: CGPoint(x: lineStartX, y: ly))
                 guide.addLine(to: CGPoint(x: lineEndX, y: ly))
-                context.stroke(guide, with: .color(.black.opacity(0.14)), lineWidth: 0.65)
+                context.stroke(guide, with: .color(highlighted ? .black.opacity(0.14) : .white), lineWidth: 0.65)
             }
 
             // Active written ink strokes appearing behind the pen nib.
@@ -1003,13 +1023,21 @@ private struct PenOnPaperCanvas: View {
                 var ink1 = Path()
                 ink1.move(to: CGPoint(x: lineStartX, y: lineYs[0]))
                 ink1.addLine(to: CGPoint(x: lineStartX + span * CGFloat(w1), y: lineYs[0]))
-                context.stroke(ink1, with: .color(Color(white: 0.18)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+                context.stroke(
+                    ink1,
+                    with: .color(highlighted ? Color(white: 0.18) : .white),
+                    style: StrokeStyle(lineWidth: 1.1, lineCap: .round)
+                )
             }
             if w2 > 0.02 {
                 var ink2 = Path()
                 ink2.move(to: CGPoint(x: lineStartX, y: lineYs[1]))
                 ink2.addLine(to: CGPoint(x: lineStartX + span * 0.85 * CGFloat(w2), y: lineYs[1]))
-                context.stroke(ink2, with: .color(Color(white: 0.18)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+                context.stroke(
+                    ink2,
+                    with: .color(highlighted ? Color(white: 0.18) : .white),
+                    style: StrokeStyle(lineWidth: 1.1, lineCap: .round)
+                )
             }
 
             // Tilted amber/gold pen gliding across the paper.
@@ -1018,7 +1046,7 @@ private struct PenOnPaperCanvas: View {
             var pen = Path()
             pen.move(to: CGPoint(x: tipX, y: tipY))
             pen.addLine(to: CGPoint(x: tipX + s * 0.30, y: tipY - s * 0.30))
-            if !highlighted {
+            if highlighted {
                 context.stroke(pen, with: .color(Color.black.opacity(0.42)), style: StrokeStyle(lineWidth: s * 0.21, lineCap: .round))
             }
             context.stroke(
@@ -1027,7 +1055,7 @@ private struct PenOnPaperCanvas: View {
                 style: StrokeStyle(lineWidth: s * 0.13, lineCap: .round)
             )
             let nib = CGRect(x: tipX - s * 0.04, y: tipY - s * 0.04, width: s * 0.08, height: s * 0.08)
-            context.fill(Path(ellipseIn: nib), with: .color(Color(white: 0.18)))
+            context.fill(Path(ellipseIn: nib), with: .color(highlighted ? Color(white: 0.18) : .white))
         }
     }
 }

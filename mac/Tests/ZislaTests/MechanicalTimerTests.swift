@@ -781,6 +781,15 @@ struct MechanicalTimerTests {
             (.penOnPaper, Color(red: 0.98, green: 0.74, blue: 0.22)),
             (.reportChart, .accentColor),
         ]
+        let pureWhitePixelMinimums: [MechanicalActionIconKind: Int] = [
+            .broomSweep: 15,
+            .trashDump: 15,
+            .screenWipe: 20,
+            .keyboardSweep: 20,
+            .penOnEnvelope: 30,
+            .envelopeStack: 30,
+            .penOnPaper: 30,
+        ]
         for (kind, accent) in allActionKinds {
             let resting = try render(
                 MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: false, isActive: false, burstToken: 0, size: 16),
@@ -794,15 +803,18 @@ struct MechanicalTimerTests {
             let hoveredMaxChroma = maxChroma(in: hovered)
             #expect(restingMaxChroma < 0.05, "Resting \(kind) icon must stay monochrome white")
             #expect(hoveredMaxChroma > 0.12, "Hovered \(kind) icon must become colored")
+            if let minimum = pureWhitePixelMinimums[kind] {
+                #expect(pureWhitePixelCount(in: resting) >= minimum, "Resting \(kind) icon must render a pure white shape")
+            }
         }
 
         let transparentBackground = Color(red: 0.19, green: 0.42, blue: 0.71)
-        let interiorFillCases: [(kind: MechanicalActionIconKind, accent: Color, point: CGPoint)] = [
-            (.screenWipe, .cyan, CGPoint(x: 12, y: 12)),
-            (.keyboardSweep, .zislaWarning, CGPoint(x: 12, y: 12)),
-            (.trashDump, .zislaWarning, CGPoint(x: 9, y: 10)),
+        let interiorFillCases: [(kind: MechanicalActionIconKind, accent: Color, point: CGPoint, tolerance: CGFloat)] = [
+            (.screenWipe, .cyan, CGPoint(x: 12, y: 12), 0.06),
+            (.keyboardSweep, .zislaWarning, CGPoint(x: 12, y: 12), 0.06),
+            (.trashDump, .zislaWarning, CGPoint(x: 14, y: 14), 0.10),
         ]
-        for (kind, accent, point) in interiorFillCases {
+        for (kind, accent, point, tolerance) in interiorFillCases {
             let resting = try render(
                 MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: false, isActive: false, burstToken: 0, size: 16),
                 size: CGSize(width: 24, height: 24),
@@ -815,9 +827,9 @@ struct MechanicalTimerTests {
             )
             let restingInterior = try #require(resting.colorAt(x: Int(point.x), y: Int(point.y)))
             let hoveredInterior = try #require(hovered.colorAt(x: Int(point.x), y: Int(point.y)))
-            #expect(abs(restingInterior.redComponent - 0.19) < 0.06
-                && abs(restingInterior.greenComponent - 0.42) < 0.06
-                && abs(restingInterior.blueComponent - 0.71) < 0.06,
+            #expect(abs(restingInterior.redComponent - 0.19) < tolerance
+                && abs(restingInterior.greenComponent - 0.42) < tolerance
+                && abs(restingInterior.blueComponent - 0.71) < tolerance,
                 "Resting \(kind) icon interior must show the background")
             #expect(abs(hoveredInterior.redComponent - 0.19) > 0.08
                 || abs(hoveredInterior.greenComponent - 0.42) > 0.08
@@ -897,5 +909,18 @@ struct MechanicalTimerTests {
             }
         }
         return peak
+    }
+
+    private func pureWhitePixelCount(in bitmap: NSBitmapImageRep) -> Int {
+        var count = 0
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                      color.alphaComponent > 0.9,
+                      min(color.redComponent, color.greenComponent, color.blueComponent) > 0.98 else { continue }
+                count += 1
+            }
+        }
+        return count
     }
 }

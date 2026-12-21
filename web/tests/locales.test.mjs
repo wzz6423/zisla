@@ -1155,34 +1155,38 @@ test('keep-awake recovery instructions are authored and rendered in every locale
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
 
-test('skeuomorphic toolbox icons stay hollow at rest in every locale', () => {
+test('skeuomorphic action icons stay pure white at rest in every locale', () => {
   const localizedBehavior = {
-    'zh-Hans': '保持镂空，悬停',
-    'zh-Hant': '保持空心，懸停',
-    en: 'stay hollow at rest and show filled details',
-    ja: '通常時に塗りつぶさず',
-    ko: '채워지지 않으며',
-    fr: 'sans remplissage au repos',
-    de: 'im Ruhezustand ungefüllt',
-    es: 'permanecen sin relleno en reposo',
-    'pt-BR': 'ficam sem preenchimento em repouso',
-    it: 'restano vuote a riposo',
-    nl: 'in rust ongevuld',
-    ru: 'остаются без заливки в покое',
-    ar: 'بلا تعبئة في وضع السكون',
-    th: 'ไม่มีสีเติมขณะพัก',
-    id: 'tetap tanpa isian saat tidak disorot',
-    vi: 'không có phần tô khi nghỉ',
-    tr: 'boşta dolgusuz kalır',
+    'zh-Hans': ['空闲时保持纯白色', '内部区域在悬停'],
+    'zh-Hant': ['閒置時保持純白色', '內部區域在懸停'],
+    en: ['pure white at rest', 'interiors remain transparent until hover'],
+    ja: ['通常時に純白', '内側は、ホバー'],
+    ko: ['대기 중에 순백색', '내부는 호버'],
+    fr: ['blanc pur au repos', 'reste transparent jusqu’au survol'],
+    de: ['im Ruhezustand reinweiß', 'bleiben bis zum Darüberfahren'],
+    es: ['blanco puro en reposo', 'permanece transparente hasta pasar'],
+    'pt-BR': ['brancos puros em repouso', 'permanece transparente até o cursor passar'],
+    it: ['bianche pure a riposo', 'resta trasparente fino al passaggio'],
+    nl: ['in rust zuiver wit', 'blijft transparant tot aanwijzen'],
+    ru: ['чисто-белыми', 'остаётся прозрачной до наведения'],
+    ar: ['باللون الأبيض الناصع أثناء السكون', 'شفافة حتى التحويم'],
+    th: ['เป็นสีขาวล้วนขณะพัก', 'จะโปร่งใสจนกว่าจะชี้เมาส์'],
+    id: ['berwarna putih murni saat diam', 'tetap transparan sampai diarahkan'],
+    vi: ['có màu trắng tinh khi nghỉ', 'vẫn trong suốt cho đến khi rê chuột'],
+    tr: ['boşta saf beyaz görünür', 'saydam kalır'],
   };
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {
     const caption = authoredCatalogs.get(locale)?.showcase?.modules?.toolbox?.caption;
     const behavior = localizedBehavior[locale];
     assert.equal(typeof caption, 'string', `${locale} must author the toolbox icon behavior`);
-    assert.ok(caption.includes(behavior), `${locale} must describe hollow resting icons`);
+    for (const phrase of behavior) {
+      assert.ok(caption.includes(phrase), `${locale} must describe pure white resting icons and transparent interiors`);
+    }
     assert.equal(site.getSiteContent(locale).showcase.modules.toolbox.caption, caption);
-    assert.ok(renderInMemory(locale).html.includes(escapedText(behavior)), `${locale} must render its translated behavior`);
+    for (const phrase of behavior) {
+      assert.ok(renderInMemory(locale).html.includes(escapedText(phrase)), `${locale} must render its translated behavior`);
+    }
   }
 });
 
