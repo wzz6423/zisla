@@ -180,7 +180,6 @@ struct LiveLocalModelTests {
         // Verify Glider step JSON output with an injected custom app skill.
         let skill = GlideSkill(name: "Notes Tips", appMatchers: ["Notes"], instructions: "When nothing needs clicking, finish immediately with done.")
         let skilledPrompt = GlideRuntime.systemPrompt(
-            instructions: "Respond tersely.",
             skills: [skill],
             frontAppName: "Notes",
             frontBundleID: "com.apple.Notes",

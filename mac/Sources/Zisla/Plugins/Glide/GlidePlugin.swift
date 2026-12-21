@@ -37,13 +37,12 @@ struct GlideOptions: Codable, Equatable {
     var model: AIModelConfigurationReference?
     var speed = Speed.balanced
     var showCursor = true
-    var instructions = ""
     var skills: [GlideSkill] = []
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case enabled, hotkey, model, speed, showCursor, instructions, skills
+        case enabled, hotkey, model, speed, showCursor, skills
     }
 
     init(from decoder: Decoder) throws {
@@ -53,7 +52,6 @@ struct GlideOptions: Codable, Equatable {
         model = try container.decodeIfPresent(AIModelConfigurationReference.self, forKey: .model)
         speed = try container.decodeIfPresent(Speed.self, forKey: .speed) ?? .balanced
         showCursor = try container.decodeIfPresent(Bool.self, forKey: .showCursor) ?? true
-        instructions = try container.decodeIfPresent(String.self, forKey: .instructions) ?? ""
         skills = try container.decodeIfPresent([GlideSkill].self, forKey: .skills) ?? []
     }
 }
@@ -162,7 +160,6 @@ final class GlidePlugin: ObservableObject {
                 accessibility: accessibility,
                 choice: choice,
                 store: store,
-                instructions: options.instructions,
                 skills: options.skills
             )
         },
@@ -764,17 +761,12 @@ final class GlideStreamCollector: @unchecked Sendable {
 
 extension GlideRuntime {
     static func systemPrompt(
-        instructions: String,
         skills: [GlideSkill],
         frontAppName: String,
         frontBundleID: String,
         userInstruction: String
     ) -> String {
         var prompt = GlideStep.prompt
-        let trimmed = String(instructions.prefix(2000)).trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            prompt += "\nUser preferences:\n" + trimmed
-        }
         let skillSection = GlideSkill.promptSection(
             for: skills,
             frontAppName: frontAppName,
@@ -792,7 +784,6 @@ extension GlideRuntime {
         accessibility: GlideAccessibility,
         choice: GlidePlugin.Choice,
         store: AIAgentStore,
-        instructions: String,
         skills: [GlideSkill] = [],
         sessionConfiguration: URLSessionConfiguration = .ephemeral
     ) throws -> Self {
@@ -805,7 +796,6 @@ extension GlideRuntime {
         func prompt(for messages: [AIOutboundMessage]) -> String {
             let userInstruction = messages.first { $0.role == .user }?.content ?? ""
             return Self.systemPrompt(
-                instructions: instructions,
                 skills: skills,
                 frontAppName: screen.frontAppName,
                 frontBundleID: screen.frontBundleID,

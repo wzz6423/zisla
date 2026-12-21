@@ -36,9 +36,10 @@ enum GlideLaunchCommand: Equatable {
         if compact.wholeMatch(of: /(?:打开|启动)(?:默认)?(?:浏览器|网页)|(?:open|launch)(?:the)?(?:default)?browser/) != nil {
             return .defaultBrowser
         }
-        if compact.wholeMatch(of: /(?:播放|放|听)(?:一下)?(?:qq音乐|qqmusic)(?:里|中|上)?的?(?:随机)?(?:全部)?(?:歌单)?[「“"']?(?:我喜欢的?(?:歌|歌曲|音乐|歌单)?|喜欢的(?:歌|歌曲|音乐|歌单))[」”"']?/) != nil
-            || compact.wholeMatch(of: /(?:打开|启动|用|在)(?:qq音乐|qqmusic)[，,]?(?:并且|然后|并|接着)?(?:进入|打开)?(?:帮我|给我)?(?:随机)?(?:播放|放|听)(?:一下|全部)?(?:歌单)?[「“"']?(?:我喜欢的?(?:歌|歌曲|音乐|歌单)?|喜欢的(?:歌|歌曲|音乐|歌单))[」”"']?/) != nil
-            || compact.wholeMatch(of: /(?:打开|启动)(?:qq音乐|qqmusic)[，,]?(?:并且|然后|并|接着)?(?:进入|打开)[「“"']?我喜欢[」”"']?[，,]?(?:并且|然后|并|接着|再)?(?:随机)?(?:播放|放|全部播放|播放全部)/) != nil {
+        if compact.wholeMatch(of: /(?:播放|放|听)(?:一下)?(?:qq音乐|qqmusic)(?:里|中|上)?的?(?:随机)?(?:全部)?(?:歌单)?[「“"']?(?:(?:我|我的)喜欢的?(?:里|中)?的?(?:歌|歌曲|音乐|歌单)?|喜欢的(?:歌|歌曲|音乐|歌单)|我的收藏|红心歌单)[」”"']?/) != nil
+            || compact.wholeMatch(of: /(?:打开|启动|用|在)(?:qq音乐|qqmusic)[，,]?(?:并且|然后|并|接着)?(?:进入|打开)?(?:帮我|给我)?(?:随机)?(?:播放|放|听)(?:一下|全部)?(?:歌单)?[「“"']?(?:(?:我|我的)喜欢的?(?:里|中)?的?(?:歌|歌曲|音乐|歌单)?|喜欢的(?:歌|歌曲|音乐|歌单)|我的收藏|红心歌单)[」”"']?/) != nil
+            || compact.wholeMatch(of: /(?:打开|启动)(?:qq音乐|qqmusic)[，,]?(?:并且|然后|并|接着)?(?:进入|打开)[「“"']?(?:我喜欢|我的喜欢|我的收藏|红心歌单)[」”"']?[，,]?(?:并且|然后|并|接着|再)?(?:随机)?(?:播放|放|全部播放|播放全部)/) != nil
+            || compact.wholeMatch(of: /(?:open|launch)qqmusic(?:and|then)?play(?:my)?favorites|playqqmusicfavorites|play(?:my)?favoritesinqqmusic/) != nil {
             return .qqMusicFavorites
         }
         if compact.wholeMatch(of: /(?:随机)?(?:播放|放|听)(?:一下)?(?:我喜欢的?(?:歌|歌曲|音乐|歌单)?|喜欢的(?:歌|歌曲|音乐|歌单)|红心歌单)/) != nil {
@@ -172,7 +173,8 @@ enum GlideLaunchCommand: Equatable {
         }
         try Task.checkCancellation()
         try GlideInput.checkSecureInput()
-        if MediaSourcePreference.qqMusic.matches(bundleIdentifier: id), !AccessibilityPermission.isTrusted {
+        if MediaSourcePreference.qqMusic.matches(bundleIdentifier: id),
+           !AccessibilityPermission.isTrusted || !CGPreflightPostEventAccess() {
             throw GlideError.control
         }
         if self == .qqMusicDaily {

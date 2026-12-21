@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
+import OSLog
 
 /// Specialized configuration for player apps with incomplete MediaRemote support.
 /// When MediaRemote does not expose capabilities such as favorites or playback modes,
@@ -31,6 +32,7 @@ struct PlaybackModeControlResolution: Sendable, Equatable {
 /// Executes control commands targeting a specific player app.
 @MainActor
 final class MediaAppSpecialist {
+    nonisolated private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "MediaAppSpecialist")
     static let shared = MediaAppSpecialist()
     private var hasRequestedQQMusicAccessibilityAccess = false
 
@@ -524,6 +526,46 @@ final class MediaAppSpecialist {
         return true
     }
 
+    // QQ Music's SVGKButton checks mouseLocationOutsideOfEventStream on mouseUp,
+    // which ignores postToPid events because they do not move the global cursor.
+    nonisolated private static func postForegroundLeftClick(at point: CGPoint, eventTag: Int64) -> Bool {
+        let source = CGEventSource(stateID: .privateState)
+        guard
+            let moved = CGEvent(
+                mouseEventSource: source,
+                mouseType: .mouseMoved,
+                mouseCursorPosition: point,
+                mouseButton: .left
+            ),
+            let down = CGEvent(
+                mouseEventSource: source,
+                mouseType: .leftMouseDown,
+                mouseCursorPosition: point,
+                mouseButton: .left
+            ),
+            let up = CGEvent(
+                mouseEventSource: source,
+                mouseType: .leftMouseUp,
+                mouseCursorPosition: point,
+                mouseButton: .left
+            )
+        else { return false }
+        for event in [moved, down, up] {
+            // Clear modifiers so a held launch hotkey (e.g. Left Control) never turns clicks into right-clicks.
+            event.flags = []
+            event.setIntegerValueField(.eventSourceUserData, value: eventTag)
+        }
+        down.setIntegerValueField(.mouseEventClickState, value: 1)
+        up.setIntegerValueField(.mouseEventClickState, value: 1)
+        moved.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.015)
+        guard !Task.isCancelled else { return false }
+        down.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.025)
+        up.post(tap: .cghidEventTap)
+        return true
+    }
+
     // MARK: - Accessibility
 
     nonisolated private static let playModeKeywords = [
@@ -739,6 +781,156 @@ final class MediaAppSpecialist {
         return action
     }
 
+    nonisolated static func isQQMusicPlayAllLabel(_ labels: [String]) -> Bool {
+        let prefixes = ["播放全部", "全部播放"]
+        let allowedSuffixStarts: Set<Character> = ["(", "（", "[", "【", "·"]
+        return labels.contains { raw in
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            for prefix in prefixes where trimmed.hasPrefix(prefix) {
+                if trimmed == prefix { return true }
+                guard let next = trimmed.dropFirst(prefix.count).first else { return true }
+                if next.isWhitespace || next.isNumber || allowedSuffixStarts.contains(next) {
+                    return true
+                }
+            }
+            return false
+        }
+    }
+
+    nonisolated static func qqMusicFavoritesLabelRank(_ labels: [String]) -> Int {
+        var best = 0
+        for raw in labels {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed == "我喜欢" { return 2 }
+            if trimmed.contains("我喜欢"),
+               !trimmed.contains("添加"),
+               !trimmed.contains("删除"),
+               !trimmed.contains("取消"),
+               !trimmed.contains("移除") {
+                best = max(best, 1)
+            }
+        }
+        return best
+    }
+
+    nonisolated static func isAllowedParentHitRole(_ role: String?) -> Bool {
+        guard let role else { return false }
+        let disallowed: Set<String> = [
+            kAXWindowRole, kAXApplicationRole, kAXSheetRole,
+            "AXDialog", "AXPopover", kAXMenuRole, kAXMenuBarRole,
+            "AXScrollArea", "AXSplitGroup",
+        ]
+        return !disallowed.contains(role)
+    }
+
+    nonisolated static func selectPrimaryWindowIndex(
+        from windows: [(rect: CGRect?, isMain: Bool, isFocused: Bool, isStandard: Bool)]
+    ) -> Int? {
+        guard !windows.isEmpty else { return nil }
+        func isValid(_ rect: CGRect?) -> Bool {
+            guard let rect else { return false }
+            return rect.width >= 400 && rect.height >= 300
+        }
+        func area(_ rect: CGRect?) -> CGFloat {
+            guard let rect else { return 0 }
+            return max(0, rect.width) * max(0, rect.height)
+        }
+        if let index = windows.firstIndex(where: { $0.isMain && isValid($0.rect) }) {
+            return index
+        }
+        if let index = windows.firstIndex(where: { $0.isFocused && isValid($0.rect) }) {
+            return index
+        }
+        if let index = windows.enumerated()
+            .filter({ $0.element.isStandard && isValid($0.element.rect) })
+            .max(by: { area($0.element.rect) < area($1.element.rect) })?.offset {
+            return index
+        }
+        if let index = windows.enumerated()
+            .filter({ isValid($0.element.rect) })
+            .max(by: { area($0.element.rect) < area($1.element.rect) })?.offset {
+            return index
+        }
+        if let index = windows.firstIndex(where: \.isMain) {
+            return index
+        }
+        if let index = windows.firstIndex(where: \.isFocused) {
+            return index
+        }
+        return 0
+    }
+
+    nonisolated static func deduplicateClickTargets<T>(
+        _ candidates: [(element: T, center: CGPoint, priority: Int)],
+        threshold: CGFloat = 24
+    ) -> [T] {
+        let sorted = candidates.enumerated().sorted { lhs, rhs in
+            if lhs.element.priority != rhs.element.priority {
+                return lhs.element.priority > rhs.element.priority
+            }
+            return lhs.offset < rhs.offset
+        }
+        var kept: [(element: T, center: CGPoint)] = []
+        for entry in sorted {
+            let center = entry.element.center
+            let overlaps = kept.contains { existing in
+                max(abs(center.x - existing.center.x), abs(center.y - existing.center.y)) <= threshold
+            }
+            if !overlaps {
+                kept.append((entry.element.element, center))
+            }
+        }
+        return kept.map(\.element)
+    }
+
+    nonisolated private static func qqMusicPrimaryWindow(of app: AXUIElement) -> AXUIElement? {
+        var elements: [AXUIElement] = []
+        var flags: [(isMain: Bool, isFocused: Bool)] = []
+        func register(_ window: AXUIElement, isMain: Bool = false, isFocused: Bool = false) {
+            if let existing = elements.firstIndex(where: { CFEqual($0, window) }) {
+                flags[existing].isMain = flags[existing].isMain || isMain
+                flags[existing].isFocused = flags[existing].isFocused || isFocused
+            } else {
+                elements.append(window)
+                flags.append((isMain, isFocused))
+            }
+        }
+        if let main = elementAttribute(kAXMainWindowAttribute, of: app) {
+            register(main, isMain: true)
+        }
+        if let focused = elementAttribute(kAXFocusedWindowAttribute, of: app) {
+            register(focused, isFocused: true)
+        }
+        for window in windows(of: app) {
+            register(window)
+        }
+        let descriptors: [(rect: CGRect?, isMain: Bool, isFocused: Bool, isStandard: Bool)] =
+            zip(elements, flags).map { window, flag in
+                let rect = frame(of: window).map { CGRect(origin: $0.position, size: $0.size) }
+                var subroleRef: CFTypeRef?
+                let isStandard = AXUIElementCopyAttributeValue(
+                    window, kAXSubroleAttribute as CFString, &subroleRef
+                ) == .success && (subroleRef as? String) == kAXStandardWindowSubrole
+                return (rect, flag.isMain, flag.isFocused, isStandard)
+            }
+        guard let index = selectPrimaryWindowIndex(from: descriptors) else { return nil }
+        return elements[index]
+    }
+
+    nonisolated private static func isDescendant(
+        _ child: AXUIElement,
+        of ancestor: AXUIElement,
+        maxHops: Int
+    ) -> Bool {
+        var current = child
+        for _ in 0..<maxHops {
+            guard let parent = elementAttribute(kAXParentAttribute, of: current) else { return false }
+            if CFEqual(parent, ancestor) { return true }
+            current = parent
+        }
+        return false
+    }
+
     nonisolated private static func unminimizeWindowIfNeeded(_ window: AXUIElement) {
         var value: CFTypeRef?
         if AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &value) == .success,
@@ -753,10 +945,7 @@ final class MediaAppSpecialist {
         guard !Task.isCancelled, AXIsProcessTrusted() else { return }
         let app = AXUIElementCreateApplication(pid)
         configureAccessibilityTimeout(for: app)
-        guard let window = elementAttribute(kAXMainWindowAttribute, of: app)
-            ?? elementAttribute(kAXFocusedWindowAttribute, of: app)
-            ?? windows(of: app).first
-        else { return }
+        guard let window = qqMusicPrimaryWindow(of: app) else { return }
         unminimizeWindowIfNeeded(window)
 
         func find(
@@ -856,17 +1045,19 @@ final class MediaAppSpecialist {
         guard !Task.isCancelled, AXIsProcessTrusted() else { return }
         let app = AXUIElementCreateApplication(pid)
         configureAccessibilityTimeout(for: app)
-        guard let window = elementAttribute(kAXMainWindowAttribute, of: app)
-            ?? elementAttribute(kAXFocusedWindowAttribute, of: app)
-            ?? windows(of: app).first
-        else { return }
+        guard let window = qqMusicPrimaryWindow(of: app) else {
+            Self.logger.notice("favorites skipped=noWindow")
+            return
+        }
         unminimizeWindowIfNeeded(window)
+        let windowRect = frame(of: window).map { CGRect(origin: $0.position, size: $0.size) }
 
         func findAll(
             in root: AXUIElement,
             maxDepth: Int,
             budget: Int,
-            skippingRole: String? = nil,
+            skippingRoles: Set<String> = [],
+            skippingControlBar: Bool = false,
             where matches: (AXUIElement) -> Bool
         ) -> [AXUIElement] {
             var queue: [(element: AXUIElement, depth: Int)] = [(root, 0)]
@@ -877,8 +1068,10 @@ final class MediaAppSpecialist {
                 let (node, depth) = queue[head]
                 head += 1
                 remaining -= 1
-                let nodeRole = role(of: node)
-                if let skippingRole, nodeRole == skippingRole { continue }
+                if let nodeRole = role(of: node), skippingRoles.contains(nodeRole) { continue }
+                if skippingControlBar, accessibilityLabels(of: node).contains(where: { $0.contains(qqMusicControlBarLabel) }) {
+                    continue
+                }
                 if matches(node) { found.append(node) }
                 guard depth < maxDepth else { continue }
                 for child in children(of: node).prefix(40) {
@@ -896,84 +1089,195 @@ final class MediaAppSpecialist {
             return AXUIElementGetPid(focused, &actual) == .success && actual == pid
         }
 
-        func isFavoritesLabel(_ labels: [String]) -> Bool {
-            labels.contains {
-                let trimmed = $0.trimmingCharacters(in: .whitespacesAndNewlines)
-                return trimmed == "我喜欢" || (trimmed.contains("我喜欢")
-                    && !trimmed.contains("添加") && !trimmed.contains("删除") && !trimmed.contains("取消"))
-            }
-        }
+        let outlines = findAll(in: window, maxDepth: 7, budget: 360, where: { role(of: $0) == kAXOutlineRole })
+        let outline: AXUIElement? = outlines.first { candidate in
+            guard let windowRect, let rect = frame(of: candidate) else { return true }
+            return rect.size.width < windowRect.width * 0.5
+        } ?? outlines.first
+        let outlineRect = outline.flatMap { frame(of: $0).map { CGRect(origin: $0.position, size: $0.size) } }
+        let controlBarRect = findControlBar(in: window, depth: 0)
+            .flatMap { frame(of: $0).map { CGRect(origin: $0.position, size: $0.size) } }
 
-        let title = "我喜欢"
-        let playAllLabels: Set<String> = ["播放全部", "全部播放"]
-        let web = findAll(in: window, maxDepth: 5, budget: 320, where: { role(of: $0) == "AXWebArea" }).first
-        let webContent: [AXUIElement] = web.map { web in
-            var ignored: CFTypeRef?
-            _ = AXUIElementCopyAttributeValue(web, kAXURLAttribute as CFString, &ignored)
-            _ = AXUIElementCopyAttributeValue(web, "AXLoaded" as CFString, &ignored)
-            return children(of: web)
-        } ?? []
-
-        let outline = findAll(in: window, maxDepth: 4, budget: 180, where: { role(of: $0) == kAXOutlineRole }).first
-        let favoritesTab = outline.flatMap {
-            findAll(in: $0, maxDepth: 5, budget: 240, where: { isFavoritesLabel(accessibilityLabels(of: $0)) }).first
-        }
-
-        let page: FavoritesPage
-        var playButton: AXUIElement?
-
-        let webHasTitle = web != nil && (
-            webContent.contains {
-                let r = role(of: $0)
-                return (r == "AXHeading" || r == kAXStaticTextRole) && accessibilityLabels(of: $0).contains(title)
-            } || !findAll(in: web!, maxDepth: 6, budget: 240, where: {
-                let r = role(of: $0)
-                return (r == "AXHeading" || r == kAXStaticTextRole) && accessibilityLabels(of: $0).contains(title)
-            }).isEmpty
-        )
-        let webPlayButtons: [AXUIElement] = webHasTitle ? webContent.filter {
-            let r = role(of: $0)
-            let labels = accessibilityLabels(of: $0)
-            return (r == "AXLink" || r == kAXButtonRole)
-                && (labels.contains(where: playAllLabels.contains) || labels.contains("播放"))
-                && supportsPress($0)
-        } : []
-        let webAllPlayButtons: [AXUIElement] = webHasTitle && webPlayButtons.isEmpty ? findAll(
-            in: web!, maxDepth: 7, budget: 360,
-            where: {
-                let r = role(of: $0)
-                let labels = accessibilityLabels(of: $0)
-                return (r == "AXLink" || r == kAXButtonRole) && labels.contains(where: playAllLabels.contains) && supportsPress($0)
-            }
-        ) : webPlayButtons
-
-        if !webAllPlayButtons.isEmpty {
-            page = .favoritesPlaylist(playButtons: webAllPlayButtons.count)
-            playButton = webAllPlayButtons.first
-        } else {
-            // Restrict native fallback to "play all" so it can never toggle the bottom player bar.
-            let nativePlayAll = findAll(in: window, maxDepth: 8, budget: 480, skippingRole: kAXOutlineRole, where: {
-                role(of: $0) == kAXButtonRole && accessibilityLabels(of: $0).contains(where: playAllLabels.contains)
-            })
-            let tabSelected: Bool = favoritesTab.map { tab in
-                var selectedRef: CFTypeRef?
-                if AXUIElementCopyAttributeValue(tab, kAXSelectedAttribute as CFString, &selectedRef) == .success,
-                   selectedRef as? Bool == true { return true }
-                if let parent = elementAttribute(kAXParentAttribute, of: tab),
-                   AXUIElementCopyAttributeValue(parent, kAXSelectedAttribute as CFString, &selectedRef) == .success,
-                   selectedRef as? Bool == true { return true }
-                return false
-            } ?? false
-            let nativeHasTitle = tabSelected || !findAll(in: window, maxDepth: 7, budget: 360, skippingRole: kAXOutlineRole, where: {
-                let r = role(of: $0)
-                return (r == "AXHeading" || r == kAXStaticTextRole) && accessibilityLabels(of: $0).contains(title)
-            }).isEmpty
-            if nativeHasTitle, !nativePlayAll.isEmpty {
-                page = .favoritesPlaylist(playButtons: nativePlayAll.count)
-                playButton = nativePlayAll.first
+        // Read AXRows directly so AXColumn duplicates cannot exhaust the walk budget.
+        var favoritesItem: (row: AXUIElement?, element: AXUIElement)?
+        if let outline {
+            var rowsRef: CFTypeRef?
+            let rawRows: [AXUIElement]
+            if AXUIElementCopyAttributeValue(outline, kAXRowsAttribute as CFString, &rowsRef) == .success,
+               let rows = rowsRef as? [AXUIElement], !rows.isEmpty {
+                rawRows = rows
             } else {
-                page = .other(hasFavoritesTab: favoritesTab != nil)
+                let kids = children(of: outline)
+                let onlyRows = kids.filter { role(of: $0) == kAXRowRole }
+                rawRows = onlyRows.isEmpty ? kids : onlyRows
             }
+            var fallback: (row: AXUIElement?, element: AXUIElement)?
+            for row in rawRows.prefix(45) {
+                let matches = findAll(in: row, maxDepth: 4, budget: 24) {
+                    qqMusicFavoritesLabelRank(accessibilityLabels(of: $0)) > 0
+                }
+                if let exact = matches.first(where: { qqMusicFavoritesLabelRank(accessibilityLabels(of: $0)) == 2 }) {
+                    favoritesItem = (role(of: row) == kAXRowRole ? row : nil, exact)
+                    break
+                }
+                if fallback == nil, let partial = matches.first {
+                    fallback = (role(of: row) == kAXRowRole ? row : nil, partial)
+                }
+            }
+            if favoritesItem == nil { favoritesItem = fallback }
+        }
+
+        func isSelectedInOutline(_ start: AXUIElement) -> Bool {
+            var current: AXUIElement? = start
+            for _ in 0..<4 {
+                guard let node = current, role(of: node) != kAXOutlineRole else { return false }
+                var selectedRef: CFTypeRef?
+                if AXUIElementCopyAttributeValue(node, kAXSelectedAttribute as CFString, &selectedRef) == .success,
+                   selectedRef as? Bool == true {
+                    return true
+                }
+                current = elementAttribute(kAXParentAttribute, of: node)
+            }
+            return false
+        }
+
+        let tabSelected: Bool = favoritesItem.map { item in
+            (item.row.map(isSelectedInOutline) ?? false) || isSelectedInOutline(item.element)
+        } ?? false
+
+        func isPointInContentArea(_ point: CGPoint) -> Bool {
+            if let windowRect, !windowRect.contains(point) { return false }
+            if let outlineRect, outlineRect.contains(point) { return false }
+            if let controlBarRect, controlBarRect.contains(point) { return false }
+            return true
+        }
+
+        func visiblePlayCandidates(from nodes: [AXUIElement]) -> [AXUIElement] {
+            var raw: [(element: AXUIElement, center: CGPoint, priority: Int)] = []
+            for node in nodes {
+                let roleName = role(of: node) ?? ""
+                let candidate: AXUIElement
+                let priority: Int
+                if roleName == kAXButtonRole || roleName == "AXLink" {
+                    candidate = node
+                    priority = 3
+                } else if let ancestor = pressableAncestor(of: node),
+                          !accessibilityLabels(of: ancestor).contains(where: { $0.contains(qqMusicControlBarLabel) }),
+                          let ancestorFrame = frame(of: ancestor),
+                          ancestorFrame.size.width <= 360, ancestorFrame.size.height <= 120 {
+                    candidate = ancestor
+                    priority = 3
+                } else if roleName == kAXGroupRole {
+                    candidate = node
+                    priority = 2
+                } else {
+                    candidate = node
+                    priority = 1
+                }
+                guard let rect = frame(of: candidate),
+                      rect.size.width >= 16, rect.size.height >= 10,
+                      rect.size.width <= 360, rect.size.height <= 120,
+                      let center = clickPoint(position: rect.position, size: rect.size),
+                      isPointInContentArea(center),
+                      verifyHitPoint(on: candidate, container: nil, pid: pid) != nil
+                else { continue }
+                raw.append((candidate, center, priority))
+            }
+            return deduplicateClickTargets(raw)
+        }
+
+        // QQ Music 11.11.1 renders Favorites natively as LoveSongListVC with an SVGKImageTextButton
+        // whose label lives on a child AXStaticText instead of an AXButton.
+        let nativeNodes = findAll(
+            in: window,
+            maxDepth: 14,
+            budget: 900,
+            skippingRoles: [kAXOutlineRole, kAXTableRole, "AXWebArea"],
+            skippingControlBar: true,
+            where: { node in
+                let r = role(of: node)
+                let labels = accessibilityLabels(of: node)
+                if (r == "AXHeading" || r == kAXStaticTextRole), qqMusicFavoritesLabelRank(labels) > 0 {
+                    return true
+                }
+                let clickableRoles: Set<String> = [
+                    kAXButtonRole, "AXLink", kAXGroupRole, kAXStaticTextRole, kAXMenuButtonRole, kAXUnknownRole,
+                ]
+                return r.map(clickableRoles.contains) == true && isQQMusicPlayAllLabel(labels)
+            }
+        )
+        let nativeHasTitle = tabSelected || nativeNodes.contains { node in
+            let r = role(of: node)
+            guard r == "AXHeading" || r == kAXStaticTextRole,
+                  qqMusicFavoritesLabelRank(accessibilityLabels(of: node)) > 0 else { return false }
+            guard let rect = frame(of: node),
+                  let center = clickPoint(position: rect.position, size: rect.size) else { return true }
+            return isPointInContentArea(center)
+        }
+        let nativePlayMatches = nativeHasTitle ? nativeNodes.filter { node in
+            let r = role(of: node)
+            let clickableRoles: Set<String> = [
+                kAXButtonRole, "AXLink", kAXGroupRole, kAXStaticTextRole, kAXMenuButtonRole, kAXUnknownRole,
+            ]
+            return r.map(clickableRoles.contains) == true && isQQMusicPlayAllLabel(accessibilityLabels(of: node))
+        } : []
+        let nativePlayCandidates = visiblePlayCandidates(from: nativePlayMatches)
+
+        var webPlayCandidates: [AXUIElement] = []
+        if nativePlayCandidates.isEmpty {
+            let webAreas = findAll(in: window, maxDepth: 7, budget: 360, where: { role(of: $0) == "AXWebArea" })
+            let web = webAreas.first { candidate in
+                guard let rect = frame(of: candidate),
+                      let center = clickPoint(position: rect.position, size: rect.size) else { return true }
+                return windowRect.map { $0.contains(center) } ?? true
+            } ?? webAreas.first
+            if let web {
+                var ignored: CFTypeRef?
+                _ = AXUIElementCopyAttributeValue(web, kAXURLAttribute as CFString, &ignored)
+                _ = AXUIElementCopyAttributeValue(web, "AXLoaded" as CFString, &ignored)
+                let webContent = children(of: web)
+                let webHasTitle = webContent.contains {
+                    let r = role(of: $0)
+                    return (r == "AXHeading" || r == kAXStaticTextRole)
+                        && qqMusicFavoritesLabelRank(accessibilityLabels(of: $0)) > 0
+                } || !findAll(in: web, maxDepth: 6, budget: 240, where: {
+                    let r = role(of: $0)
+                    return (r == "AXHeading" || r == kAXStaticTextRole)
+                        && qqMusicFavoritesLabelRank(accessibilityLabels(of: $0)) > 0
+                }).isEmpty
+                if webHasTitle {
+                    let topMatches = webContent.filter {
+                        let r = role(of: $0)
+                        let labels = accessibilityLabels(of: $0)
+                        return (r == "AXLink" || r == kAXButtonRole)
+                            && (isQQMusicPlayAllLabel(labels) || labels.contains("播放"))
+                            && supportsPress($0)
+                    }
+                    let webMatches = topMatches.isEmpty ? findAll(
+                        in: web,
+                        maxDepth: 7,
+                        budget: 360,
+                        where: {
+                            let r = role(of: $0)
+                            let clickableRoles: Set<String> = ["AXLink", kAXButtonRole, kAXGroupRole, kAXStaticTextRole]
+                            return r.map(clickableRoles.contains) == true
+                                && isQQMusicPlayAllLabel(accessibilityLabels(of: $0))
+                        }
+                    ) : topMatches
+                    webPlayCandidates = visiblePlayCandidates(from: webMatches)
+                }
+            }
+        }
+
+        let playCandidates = nativePlayCandidates.isEmpty ? webPlayCandidates : nativePlayCandidates
+        let page: FavoritesPage
+        let playButton: AXUIElement?
+        if !playCandidates.isEmpty {
+            page = .favoritesPlaylist(playButtons: playCandidates.count)
+            playButton = playCandidates.first
+        } else {
+            page = .other(hasFavoritesTab: favoritesItem != nil)
+            playButton = nil
         }
 
         var candidateState = state
@@ -983,29 +1287,35 @@ final class MediaAppSpecialist {
         case .wait:
             return
         case .selectFavorites:
-            guard isForeground(), let tab = favoritesTab else { return }
-            if supportsPress(tab), AXUIElementPerformAction(tab, kAXPressAction as CFString) == .success {
-                succeeded = true
-            } else {
-                succeeded = postVerifiedClick(on: tab, pid: pid, eventTag: eventTag)
+            guard isForeground(), let item = favoritesItem else {
+                Self.logger.notice("favorites action=selectFavorites skipped=notForegroundOrNoTab tabFound=\(favoritesItem != nil, privacy: .public) tabSelected=\(tabSelected, privacy: .public)")
+                return
             }
+            succeeded = postVerifiedClick(on: item.element, container: item.row, pid: pid, eventTag: eventTag)
         case .pressPlay(let coordinateFallback):
-            guard isForeground(), let button = playButton else { return }
+            guard isForeground(), let button = playButton else {
+                Self.logger.notice("favorites action=pressPlay skipped=notForegroundOrNoButton nativeCount=\(nativePlayCandidates.count, privacy: .public) webCount=\(webPlayCandidates.count, privacy: .public)")
+                return
+            }
             if !coordinateFallback, supportsPress(button), AXUIElementPerformAction(button, kAXPressAction as CFString) == .success {
                 succeeded = true
             } else {
-                succeeded = postVerifiedClick(on: button, pid: pid, eventTag: eventTag)
+                succeeded = postVerifiedClick(on: button, container: nil, pid: pid, eventTag: eventTag)
             }
         }
 
+        Self.logger.notice("favorites tabFound=\(favoritesItem != nil, privacy: .public) tabSelected=\(tabSelected, privacy: .public) nativeCount=\(nativePlayCandidates.count, privacy: .public) webCount=\(webPlayCandidates.count, privacy: .public) action=\(String(describing: action), privacy: .public) succeeded=\(succeeded, privacy: .public)")
         if succeeded { state = candidateState }
     }
 
-    nonisolated private static func postVerifiedClick(on element: AXUIElement, pid: pid_t, eventTag: Int64) -> Bool {
-        guard CGPreflightPostEventAccess(),
-              let rect = frame(of: element),
+    nonisolated private static func verifyHitPoint(
+        on element: AXUIElement,
+        container: AXUIElement?,
+        pid: pid_t
+    ) -> CGPoint? {
+        guard let rect = frame(of: element),
               let point = clickPoint(position: rect.position, size: rect.size)
-        else { return false }
+        else { return nil }
         var hit: AXUIElement?
         var hitPID: pid_t = 0
         guard AXUIElementCopyElementAtPosition(
@@ -1017,11 +1327,28 @@ final class MediaAppSpecialist {
               let hit,
               AXUIElementGetPid(hit, &hitPID) == .success,
               hitPID == pid
+        else { return nil }
+        let inTargetChain = CFEqual(hit, element)
+            || isDescendant(hit, of: element, maxHops: 4)
+            || (container.map { CFEqual(hit, $0) || isDescendant(hit, of: $0, maxHops: 4) } ?? false)
+            || (isAllowedParentHitRole(role(of: hit))
+                && !accessibilityLabels(of: hit).contains(where: { $0.contains(qqMusicControlBarLabel) })
+                && (isDescendant(element, of: hit, maxHops: 3)
+                    || (container.map { isDescendant($0, of: hit, maxHops: 2) } ?? false)))
+        return inTargetChain ? point : nil
+    }
+
+    nonisolated private static func postVerifiedClick(
+        on element: AXUIElement,
+        container: AXUIElement? = nil,
+        pid: pid_t,
+        eventTag: Int64
+    ) -> Bool {
+        guard CGPreflightPostEventAccess(),
+              !Task.isCancelled,
+              let point = verifyHitPoint(on: element, container: container, pid: pid)
         else { return false }
-        // A sheet or player bar from the same PID may now cover the original control.
-        guard CFEqual(hit, element) || elementAttribute(kAXParentAttribute, of: hit).map({ CFEqual($0, element) }) == true,
-              !Task.isCancelled else { return false }
-        return postLeftClick(at: point, pid: pid, eventTag: eventTag)
+        return postForegroundLeftClick(at: point, eventTag: eventTag)
     }
 
     nonisolated static func ensureFavorite(

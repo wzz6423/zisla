@@ -206,6 +206,13 @@ struct GlideSessionTests {
             ("打开QQ音乐播放我喜欢", .qqMusicFavorites),
             ("打开QQ音乐并播放我喜欢的歌曲", .qqMusicFavorites),
             ("打开QQ音乐进入我喜欢并播放", .qqMusicFavorites),
+            ("打开QQ音乐并播放我喜欢", .qqMusicFavorites),
+            ("打开QQ音乐并播放我的喜欢", .qqMusicFavorites),
+            ("打开QQ音乐并播放我的收藏", .qqMusicFavorites),
+            ("打开QQ音乐播放我喜欢里的歌", .qqMusicFavorites),
+            ("播放QQ音乐红心歌单", .qqMusicFavorites),
+            ("open qq music and play my favorites", .qqMusicFavorites),
+            ("play qq music favorites", .qqMusicFavorites),
             ("帮我放QQ音乐我喜欢", .qqMusicFavorites),
             ("播放我喜欢的音乐", .favorites(.automatic)),
             ("播放QQ音乐每日30首", .qqMusicDaily),
@@ -1506,7 +1513,6 @@ struct GlideRuntimeTests {
             accessibility: GlideAccessibility(),
             choice: choice,
             store: store,
-            instructions: "",
             sessionConfiguration: configuration
         )
         defer { runtime.finish() }
@@ -1804,7 +1810,6 @@ struct GlideRuntimeTests {
             accessibility: GlideAccessibility(),
             choice: choice,
             store: store,
-            instructions: "Speak briefly.",
             skills: [skill],
             sessionConfiguration: config
         )
@@ -1812,7 +1817,6 @@ struct GlideRuntimeTests {
 
         PromptCaptureStub.capturedSystemPrompt = ""
         _ = try await runtime.plan([AIOutboundMessage(role: .user, content: "Open Safari and search")])
-        #expect(PromptCaptureStub.capturedSystemPrompt.contains("Speak briefly."))
         #expect(PromptCaptureStub.capturedSystemPrompt.contains("Safari Tips"))
         #expect(PromptCaptureStub.capturedSystemPrompt.contains("Press Cmd+L to focus URL bar."))
     }

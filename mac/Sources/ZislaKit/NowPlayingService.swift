@@ -707,15 +707,20 @@ public final class NowPlayingService: ObservableObject {
         playback: () -> (playing: Bool, track: NowPlayingSnapshot?),
         step: (inout MediaAppSpecialist.DailyMixState) async -> Void,
         now: () -> ContinuousClock.Instant = { .now },
+        wallClock: () -> Date = { .now },
         sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         timeout: Duration = .seconds(15)
     ) async throws -> Bool {
         guard isValidPlayer else { return false }
+        func effectiveElapsed(_ track: NowPlayingSnapshot?) -> TimeInterval? {
+            track?.elapsedTime(at: wallClock()) ?? track?.elapsedTime
+        }
         var state = MediaAppSpecialist.DailyMixState()
         let deadline = now() + timeout
         var wasPlaying = false
         var previousTrack: ControlIdentity?
         var previousElapsed: TimeInterval?
+        var previousTimestamp: Date?
         while true {
             try Task.checkCancellation()
             guard !isTerminated() else { return false }
@@ -724,16 +729,24 @@ public final class NowPlayingService: ObservableObject {
             if state.playPressCount == 0 {
                 wasPlaying = current.playing
                 previousTrack = current.track.map(ControlIdentity.init)
-                previousElapsed = current.track?.elapsedTime
+                previousElapsed = effectiveElapsed(current.track)
+                previousTimestamp = current.track?.timestamp
             } else if !current.playing {
                 wasPlaying = false
             } else if !wasPlaying {
                 return true
             } else if let previousTrack, let track = current.track, previousTrack != ControlIdentity(track) {
                 return true
-            } else if let previousElapsed, let elapsed = current.track?.elapsedTime,
+            } else if let previousElapsed, let elapsed = effectiveElapsed(current.track),
                       previousElapsed >= 3, elapsed < previousElapsed - 2 {
                 // Pressing play-all can restart the same track from the beginning.
+                return true
+            } else if let previousTimestamp,
+                      let currentTimestamp = current.track?.timestamp,
+                      currentTimestamp > previousTimestamp,
+                      let rawElapsed = current.track?.elapsedTime,
+                      rawElapsed <= 1.5 {
+                // Restarting a track emits a fresh MediaRemote timestamp near zero elapsed time.
                 return true
             }
             let time = now()
