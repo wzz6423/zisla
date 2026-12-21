@@ -89,6 +89,8 @@ let package = Package(
                 .linkedFramework("IOKit"),
                 .linkedFramework("CoreBluetooth"),
                 .linkedFramework("Security"),
+                .linkedFramework("ScreenCaptureKit"),
+                .linkedFramework("Vision"),
                 .linkedLibrary("sqlite3"),
             ],
             plugins: [.plugin(name: "DraggableGlassShaders")]
