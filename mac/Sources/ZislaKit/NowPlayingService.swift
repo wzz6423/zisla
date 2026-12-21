@@ -693,7 +693,7 @@ public final class NowPlayingService: ObservableObject {
                 state = await withTaskGroup(of: MediaAppSpecialist.DailyMixState.self) { group in
                     group.addTask { [state] in
                         var updated = state
-                        MediaAppSpecialist.stepQQMusicFavorites(pid: pid, state: &updated, eventTag: eventTag)
+                        await MediaAppSpecialist.stepQQMusicFavorites(pid: pid, state: &updated, eventTag: eventTag)
                         return updated
                     }
                     return await group.next() ?? state

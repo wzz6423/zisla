@@ -1920,4 +1920,103 @@ struct NowPlayingServiceTests {
         #expect(!snapshot.isPlaying)
         #expect(snapshot.elapsedTime(at: later) == 30)
     }
+
+    @Test
+    func visionScreenPointConvertsBottomLeftToQuartzTopLeft() {
+        let crop = CGRect(x: 100, y: 200, width: 400, height: 600)
+        let box = CGRect(x: 0.25, y: 0.70, width: 0.10, height: 0.20)
+        let point = MediaAppSpecialist.screenPoint(forVisionBoundingBox: box, inScreenCropRect: crop)
+        #expect(abs(point.x - 220) < 0.001)
+        #expect(abs(point.y - 320) < 0.001)
+    }
+
+    @Test
+    func pixelCropRectScalesClampsAndRejectsTinyOrDisjointRects() {
+        let windowFrame = CGRect(x: 100, y: 50, width: 1000, height: 700)
+        let valid = MediaAppSpecialist.pixelCropRect(
+            forScreenRect: CGRect(x: 80, y: 50, width: 300, height: 200),
+            inWindowFrame: windowFrame,
+            imageWidth: 2000,
+            imageHeight: 1400
+        )
+        #expect(valid == CGRect(x: 0, y: 0, width: 560, height: 400))
+
+        let disjoint = MediaAppSpecialist.pixelCropRect(
+            forScreenRect: CGRect(x: 2000, y: 2000, width: 100, height: 100),
+            inWindowFrame: windowFrame,
+            imageWidth: 2000,
+            imageHeight: 1400
+        )
+        #expect(disjoint == nil)
+
+        let tiny = MediaAppSpecialist.pixelCropRect(
+            forScreenRect: CGRect(x: 100, y: 50, width: 2, height: 2),
+            inWindowFrame: windowFrame,
+            imageWidth: 2000,
+            imageHeight: 1400
+        )
+        #expect(tiny == nil)
+    }
+
+    @Test
+    func selectQQMusicFavoritesOCRPointPrefersExactMatchAndRejectsMutations() {
+        let crop = CGRect(x: 100, y: 100, width: 200, height: 600)
+        let rejected = MediaAppSpecialist.selectQQMusicFavoritesOCRPoint(
+            observations: [
+                .init(text: "添加到我喜欢", boundingBox: CGRect(x: 0.1, y: 0.8, width: 0.5, height: 0.05)),
+                .init(text: "本地和下载", boundingBox: CGRect(x: 0.1, y: 0.6, width: 0.5, height: 0.05)),
+            ],
+            cropRect: crop
+        )
+        #expect(rejected == nil)
+
+        let exact = MediaAppSpecialist.selectQQMusicFavoritesOCRPoint(
+            observations: [
+                .init(text: "我喜欢的音乐", boundingBox: CGRect(x: 0.1, y: 0.9, width: 0.5, height: 0.04)),
+                .init(text: "我喜欢", boundingBox: CGRect(x: 0.1, y: 0.5, width: 0.3, height: 0.04)),
+            ],
+            cropRect: crop
+        )
+        let expected = MediaAppSpecialist.screenPoint(
+            forVisionBoundingBox: CGRect(x: 0.1, y: 0.5, width: 0.3, height: 0.04),
+            inScreenCropRect: crop
+        )
+        #expect(exact == expected)
+    }
+
+    @Test
+    func selectQQMusicPlayAllOCRPointRequiresTitleAndPrefersExplicitPlayAll() {
+        let crop = CGRect(x: 300, y: 100, width: 800, height: 300)
+        let noTitle = MediaAppSpecialist.selectQQMusicPlayAllOCRPoint(
+            observations: [
+                .init(text: "播放全部", boundingBox: CGRect(x: 0.1, y: 0.5, width: 0.1, height: 0.1)),
+            ],
+            cropRect: crop,
+            hasFavoritesTitle: false
+        )
+        #expect(noTitle == nil)
+
+        let playAllBox = CGRect(x: 0.2, y: 0.3, width: 0.1, height: 0.1)
+        let explicit = MediaAppSpecialist.selectQQMusicPlayAllOCRPoint(
+            observations: [
+                .init(text: "播放", boundingBox: CGRect(x: 0.1, y: 0.8, width: 0.1, height: 0.1)),
+                .init(text: "全部播放", boundingBox: playAllBox),
+                .init(text: "我喜欢", boundingBox: CGRect(x: 0.1, y: 0.9, width: 0.2, height: 0.08)),
+            ],
+            cropRect: crop,
+            hasFavoritesTitle: false
+        )
+        #expect(explicit == MediaAppSpecialist.screenPoint(forVisionBoundingBox: playAllBox, inScreenCropRect: crop))
+
+        let visualBox = CGRect(x: 0.1, y: 0.4, width: 0.08, height: 0.08)
+        let visual = MediaAppSpecialist.selectQQMusicPlayAllOCRPoint(
+            observations: [
+                .init(text: "下载", boundingBox: CGRect(x: 0.3, y: 0.4, width: 0.08, height: 0.08)),
+                .init(text: "播放", boundingBox: visualBox),
+            ],
+            cropRect: crop,
+            hasFavoritesTitle: true
+        )
+        #expect(visual == MediaAppSpecialist.screenPoint(forVisionBoundingBox: visualBox, inScreenCropRect: crop))
+    }
 }
