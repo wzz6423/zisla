@@ -53,7 +53,9 @@ struct BatteryChargeToFullButton: View {
                 .foregroundStyle(Color.white)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
-                .background(Color.blue, in: RoundedRectangle(cornerRadius: 5))
+                .background {
+                    ControlGlassBackground(cornerRadius: 5, selected: true)
+                }
         }
         .buttonStyle(.plain)
         .keepsIntrinsicWidth()

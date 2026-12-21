@@ -112,6 +112,35 @@ struct BatteryChargeToFullButtonTests {
             == "Couldn't charge to 100% now. Please try again.")
     }
 
+    @Test @MainActor
+    func chargeActionUsesLiquidGlassOnTransparentIslandStyle() throws {
+        guard #available(macOS 26, *) else { return }
+        func render(style: IslandVisualStyle) throws -> NSBitmapImageRep {
+            let renderer = ImageRenderer(content: BatteryChargeToFullButton.chargeButton(
+                isRequesting: false, locale: Locale(identifier: "en"), action: {}
+            )
+            .padding(8)
+            .background(Color(red: 0.08, green: 0.55, blue: 0.82))
+            .environment(\.colorScheme, .dark)
+            .environment(\.islandVisualStyle, style))
+            renderer.scale = 2
+            return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        }
+        let liquid = try render(style: .transparent)
+        let frosted = try render(style: .frosted)
+        var totalDifference: CGFloat = 0
+        for y in 0..<liquid.pixelsHigh {
+            for x in 0..<liquid.pixelsWide {
+                let liquidPixel = try #require(liquid.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                let frostedPixel = try #require(frosted.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                totalDifference += abs(liquidPixel.redComponent - frostedPixel.redComponent)
+                    + abs(liquidPixel.greenComponent - frostedPixel.greenComponent)
+                    + abs(liquidPixel.blueComponent - frostedPixel.blueComponent)
+            }
+        }
+        #expect(totalDifference > 10, "The charge button must show the Liquid Glass background in transparent island style")
+    }
+
     /// The shared header must preserve the intrinsic action beside all three power modes, including RTL.
     @Test(arguments: AppLanguage.allCases, [false, true]) @MainActor
     func buttonFitsTheExistingCompactHeaderInEveryLanguage(language: AppLanguage, isRequesting: Bool) throws {

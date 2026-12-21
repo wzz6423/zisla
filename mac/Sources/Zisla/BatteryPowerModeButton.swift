@@ -73,6 +73,9 @@ struct BatteryPowerModeButton: View {
             ),
             options: BatteryPowerMode.allCases,
             selectionID: "battery-power-mode-selection",
+            trackStyle: .toolbar,
+            trackInset: 0,
+            spacing: 0,
             usesLiquidGlass: usesLiquidGlass,
             accessibilityLabel: { AppLocalization.text(BatteryPowerModePresentation.titleKey(for: $0)) },
             optionIsEnabled: presentation.canSelect,
@@ -82,8 +85,8 @@ struct BatteryPowerModeButton: View {
                 .fitsSingleLine()
                 .font(.system(size: 10, weight: isActive ? .semibold : .medium))
                 .foregroundStyle(isActive ? Color.primary : Color.secondary)
-                .padding(.horizontal, 11)
-                .frame(minHeight: 20)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
         }
         .disabled(!presentation.canSelect)
     }
