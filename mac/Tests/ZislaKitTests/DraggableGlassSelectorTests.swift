@@ -42,6 +42,37 @@ struct DraggableGlassSelectorTests {
         #expect(!panel.isKeyWindow)
     }
 
+    @Test @MainActor
+    func disabledSegmentDoesNotSelectWhenTapped() async throws {
+        let selection = DragSelection()
+        selection.option = 0
+        let host = NSHostingView(rootView: DisabledOptionCards(selection: selection))
+        host.sizingOptions = []
+        let panel = NSPanel(contentRect: CGRect(x: -100_000, y: -100_000, width: 300, height: 44),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        panel.orderFrontRegardless()
+        defer { panel.contentView = nil; panel.close() }
+        for _ in 0..<6 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        func click(_ x: CGFloat) throws {
+            let point = host.convert(CGPoint(x: x, y: 22), to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                panel.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                                                timestamp: ProcessInfo.processInfo.systemUptime,
+                                                                windowNumber: panel.windowNumber, context: nil, eventNumber: 1,
+                                                                clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)))
+            }
+        }
+        try click(250)
+        #expect(selection.option == 0, "A disabled segment must ignore pointer selection")
+        try click(150)
+        #expect(selection.option == 1, "An enabled segment must remain selectable")
+    }
+
     @Test(.serialized, .enabled(if: ProcessInfo.processInfo.environment["ZISLA_NATIVE_GLASS_TESTS"] == "1"),
           arguments: [ColorScheme.light, .dark]) @MainActor
     func appearanceLensPreservesCompositedPreview(colorScheme: ColorScheme) async throws {
@@ -185,6 +216,29 @@ struct DraggableGlassSelectorTests {
             .padding(30)
             .background(Color(white: colorScheme == .dark ? 0.145 : 0.968))
             .environment(\.colorScheme, colorScheme)
+        }
+    }
+
+    private struct DisabledOptionCards: View {
+        @ObservedObject var selection: DragSelection
+
+        var body: some View {
+            DraggableGlassSelector(
+                selection: $selection.option,
+                options: [0, 1, 2],
+                selectionID: "disabled-option-fixture",
+                fillsWidth: true,
+                keepsIntrinsicWidth: false,
+                usesLiquidGlass: false,
+                accessibilityLabel: { "Option \($0)" },
+                optionIsEnabled: { $0 != 2 }
+            ) { option, isActive in
+                Text("Option \(option)")
+                    .font(.system(size: 11, weight: isActive ? .semibold : .medium))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 30)
+            }
+            .frame(width: 300, height: 44)
         }
     }
 

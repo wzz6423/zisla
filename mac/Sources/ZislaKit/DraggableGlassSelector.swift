@@ -283,6 +283,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
     private let cornerRadius: CGFloat?
     private let trackInset: CGFloat
     private let spacing: CGFloat
+    private let selectionExtraBounce: CGFloat
     private let fillsWidth: Bool
     private let keepsIntrinsicWidth: Bool
     private let usesGlassSelection: Bool
@@ -290,6 +291,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
     private let glowColor: Color?
     private let accessibilityLabel: (Option) -> String
     private let optionAccessibilityIdentifier: ((Option) -> String)?
+    private let optionIsEnabled: (Option) -> Bool
     private let optionHelp: ((Option) -> String)?
     private let chromaticLensBounds: ((CGRect) -> CGRect)?
     private let onDragSelectionChange: (() -> Void)?
@@ -324,6 +326,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         cornerRadius: CGFloat? = nil,
         trackInset: CGFloat = 3,
         spacing: CGFloat = 2,
+        selectionExtraBounce: CGFloat = 0.08,
         fillsWidth: Bool = false,
         keepsIntrinsicWidth: Bool = true,
         usesGlassSelection: Bool = true,
@@ -332,6 +335,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         chromaticLensBounds: ((CGRect) -> CGRect)? = nil,
         accessibilityLabel: @escaping (Option) -> String,
         optionAccessibilityIdentifier: ((Option) -> String)? = nil,
+        optionIsEnabled: @escaping (Option) -> Bool = { _ in true },
         optionHelp: ((Option) -> String)? = nil,
         onDragSelectionChange: (() -> Void)? = nil,
         @ViewBuilder content: @escaping (_ option: Option, _ isActive: Bool) -> OptionContent
@@ -343,6 +347,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         self.cornerRadius = cornerRadius
         self.trackInset = trackInset
         self.spacing = spacing
+        self.selectionExtraBounce = selectionExtraBounce
         self.fillsWidth = fillsWidth
         self.keepsIntrinsicWidth = keepsIntrinsicWidth
         self.usesGlassSelection = usesGlassSelection
@@ -351,6 +356,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         self.chromaticLensBounds = chromaticLensBounds
         self.accessibilityLabel = accessibilityLabel
         self.optionAccessibilityIdentifier = optionAccessibilityIdentifier
+        self.optionIsEnabled = optionIsEnabled
         self.optionHelp = optionHelp
         self.onDragSelectionChange = onDragSelectionChange
         optionContent = content
@@ -482,7 +488,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                             ? nil
                             : (isFrostedDrag || isToolbarLens
                                 ? .interactiveSpring(response: 0.18, dampingFraction: 0.84)
-                                : (isPressing ? nil : .snappy(duration: 0.26, extraBounce: 0.08))),
+                                : (isPressing ? nil : .snappy(duration: 0.26, extraBounce: selectionExtraBounce))),
                         value: thumb
                     )
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: chromaticLensActive)
@@ -552,6 +558,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                 }
         }
         .buttonStyle(.plain)
+        .disabled(!optionIsEnabled(option))
         .accessibilityLabel(accessibilityLabel(option))
         .accessibilityIdentifier(optionAccessibilityIdentifier?(option) ?? "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -727,23 +734,26 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         let targetX = hasDragged ? value.location.x - (grabOffset ?? 0) : value.location.x
         let target = resolvedOptionIndex(forLocationX: targetX, frames: frames)
         let feedback = hasDragged ? onDragSelectionChange : nil
-        resetDragState()
         if let target, options.indices.contains(target) {
             select(options[target], feedback: feedback)
         }
+        resetDragState()
     }
 
     private func resolvedOptionIndex(forLocationX x: CGFloat, frames: [CGRect]) -> Int? {
         if !frames.isEmpty {
-            return DraggableGlassSelectionGeometry.targetIndex(forLocationX: x, frames: frames)
+            guard let index = DraggableGlassSelectionGeometry.targetIndex(forLocationX: x, frames: frames),
+                  options.indices.contains(index), optionIsEnabled(options[index]) else { return nil }
+            return index
         }
         let innerWidth = max(0, containerWidth - trackInset * 2)
-        return DraggableGlassSelectionGeometry.fallbackIndex(
+        guard let index = DraggableGlassSelectionGeometry.fallbackIndex(
             forLocationX: x - trackInset,
             totalWidth: innerWidth,
             optionCount: options.count,
             layoutDirection: layoutDirection
-        )
+        ), options.indices.contains(index), optionIsEnabled(options[index]) else { return nil }
+        return index
     }
 
     private func resetDragState() {

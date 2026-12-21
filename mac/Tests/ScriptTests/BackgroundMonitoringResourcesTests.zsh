@@ -123,9 +123,21 @@ struct LidProbe {
         precondition(LidAngleSensor.reads - before == 480)
         precondition(timer.timeInterval == 0.125)
         LidAngleSensor.value = 119
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+        timer.fire()
+        precondition(Timer.active.count == 1 && Timer.active[0].timeInterval == 0.125,
+                     "Ordinary open-lid positions must keep idle polling")
+        LidAngleSensor.value = 95
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
         timer.fire()
         precondition(Timer.active.count == 1 && Timer.active[0].timeInterval == 1.0 / 30,
-                     "Lid movement must keep the original fast sampling cadence")
+                     "Fast polling must begin near the lid-close trigger")
+        let fastTimer = Timer.active[0]
+        LidAngleSensor.value = 105
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+        fastTimer.fire()
+        precondition(Timer.active.count == 1 && Timer.active[0].timeInterval == 0.125,
+                     "Fast polling must return to idle after the lid opens away from the trigger")
         LidAngleSensor.value = 135
         store.settings.lidCloseAnimationEnabled = false
         let stoppedReads = LidAngleSensor.reads

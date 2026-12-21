@@ -43,6 +43,23 @@ struct BatteryPowerModePresentationTests {
     }
 
     @Test
+    func pendingModeRemainsSelectedUntilTheSystemConfirmsIt() {
+        let presentation = BatteryPowerModePresentation(
+            currentMode: .automatic,
+            powerSource: .powerAdapter,
+            supportedModes: BatteryPowerMode.allCases,
+            isChanging: false,
+            error: nil,
+            requestedMode: .highPower
+        )
+        #expect(presentation.selectedMode == .highPower)
+        #expect(presentation.titleKey == BatteryPowerModePresentation.titleKey(for: .highPower))
+        #expect(presentation.messageKey == "正在切换电源模式…")
+        #expect(presentation.isBusy)
+        #expect(!presentation.canSelect)
+    }
+
+    @Test
     func authorizationKeepsTheLastVerifiedModeAndDisablesAnotherSubmission() {
         let presentation = BatteryPowerModePresentation(
             currentMode: .automatic, powerSource: .battery, supportedModes: BatteryPowerMode.allCases,
@@ -103,13 +120,44 @@ struct BatteryPowerModePresentationTests {
             supportedModes: BatteryPowerMode.allCases, isChanging: false, error: nil
         )
         let renderer = ImageRenderer(content: BatteryPowerModeButton.modeButtons(
-            currentMode: .automatic, presentation: presentation, select: { _ in }
+            currentMode: .automatic, presentation: presentation, usesLiquidGlass: true, select: { _ in }
         ).environment(\.locale, language.locale)
             .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
         renderer.scale = 2
         let image = try #require(renderer.cgImage)
         #expect(image.height <= 52, "All modes must remain in a single compact row")
         #expect(image.width > 100, "The modes must be visible without opening a menu")
+    }
+
+    @Test(arguments: BatteryPowerMode.allCases) @MainActor
+    func clipboardSwitcherDefaultsKeepThreeBatteryModesStable(mode: BatteryPowerMode) throws {
+        let presentation = BatteryPowerModePresentation(
+            currentMode: mode, powerSource: .powerAdapter,
+            supportedModes: BatteryPowerMode.allCases, isChanging: false, error: nil
+        )
+        let renderer = ImageRenderer(content: BatteryPowerModeButton.modeButtons(
+            currentMode: mode, presentation: presentation, usesLiquidGlass: true, select: { _ in }
+        ).environment(\.colorScheme, .dark))
+        renderer.scale = 2
+        let image = try #require(renderer.cgImage)
+        #expect(image.height <= 52, "Each selected mode must stay on the same compact row")
+        #expect(image.width > 100, "All three battery modes must stay visible")
+    }
+
+    @Test @MainActor
+    func movingTheSelectionKeepsTheSwitcherWidthConstant() throws {
+        let presentation = BatteryPowerModePresentation(
+            currentMode: .automatic, powerSource: .powerAdapter,
+            supportedModes: BatteryPowerMode.allCases, isChanging: false, error: nil
+        )
+        let widths = try BatteryPowerMode.allCases.map { mode in
+            let renderer = ImageRenderer(content: BatteryPowerModeButton.modeButtons(
+                currentMode: mode, presentation: presentation, usesLiquidGlass: true, select: { _ in }
+            ).environment(\.locale, Locale(identifier: "en")))
+            renderer.scale = 2
+            return try #require(renderer.cgImage).width
+        }
+        #expect(Set(widths).count == 1, "Changing the active label weight must not resize the selector segments")
     }
 
 }

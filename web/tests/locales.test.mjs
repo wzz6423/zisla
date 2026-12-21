@@ -1155,6 +1155,41 @@ test('keep-awake recovery instructions are authored and rendered in every locale
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
 
+test('skeuomorphic toolbox icons stay pure white at rest in every locale', () => {
+  const localizedBehavior = {
+    'zh-Hans': ['小工具页面的', '空闲时保持纯白色', '内部区域在悬停'],
+    'zh-Hant': ['工具箱頁面的', '閒置時保持純白色', '內部區域在懸停'],
+    en: ['In the Skeuomorphic Toolbox', 'pure white at rest', 'interiors remain transparent until hover'],
+    ja: ['ツールボックスでは', '通常時に純白', '内側は、ホバー'],
+    ko: ['도구 상자에서는', '대기 중에 순백색', '내부는 호버'],
+    fr: ['Dans la boîte à outils en style skeuomorphique', 'blanc pur au repos', 'reste transparent jusqu’au survol'],
+    de: ['Im skeuomorphen Toolbox-Modul', 'im Ruhezustand reinweiß', 'bleiben bis zum Darüberfahren'],
+    es: ['En la caja de herramientas con estilo esqueumórfico', 'blanco puro en reposo', 'permanece transparente hasta pasar'],
+    'pt-BR': ['Na caixa de ferramentas no estilo skeuomórfico', 'brancos puros em repouso', 'permanece transparente até o cursor passar'],
+    it: ['Nello stile scheumorfico del Toolbox', 'bianche pure a riposo', 'resta trasparente fino al passaggio'],
+    nl: ['In de skeuomorfe Toolbox', 'in rust zuiver wit', 'blijft transparant tot aanwijzen'],
+    ru: ['скевоморфном модуле инструментов', 'чисто-белыми', 'остаётся прозрачной до наведения'],
+    ar: ['في صندوق الأدوات بالنمط المجسم', 'باللون الأبيض الناصع أثناء السكون', 'شفافة حتى التحويم'],
+    th: ['ในกล่องเครื่องมือสไตล์สคิวมอร์ฟิก', 'เป็นสีขาวล้วนขณะพัก', 'จะโปร่งใสจนกว่าจะชี้เมาส์'],
+    id: ['Dalam Kotak Alat bergaya skeuomorfik', 'berwarna putih murni saat diam', 'tetap transparan sampai diarahkan'],
+    vi: ['Trong Hộp công cụ kiểu skeuomorphic', 'có màu trắng tinh khi nghỉ', 'vẫn trong suốt cho đến khi rê chuột'],
+    tr: ['Skeuomorfik Araç Kutusu’nda', 'boşta saf beyaz görünür', 'saydam kalır'],
+  };
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const caption = authoredCatalogs.get(locale)?.showcase?.modules?.toolbox?.caption;
+    const behavior = localizedBehavior[locale];
+    assert.equal(typeof caption, 'string', `${locale} must author the toolbox icon behavior`);
+    for (const phrase of behavior) {
+      assert.ok(caption.includes(phrase), `${locale} must describe pure white resting icons and transparent interiors`);
+    }
+    assert.equal(site.getSiteContent(locale).showcase.modules.toolbox.caption, caption);
+    for (const phrase of behavior) {
+      assert.ok(renderInMemory(locale).html.includes(escapedText(phrase)), `${locale} must render its translated behavior`);
+    }
+  }
+});
+
 test('every shelf overview and guide renders its own LAN transfer details', () => {
   const englishSteps = english.help.guides.shelf.steps.slice(-5, -2);
   assert.match(englishSteps[0], /on by default.*enter.*1 to 60 minutes.*10 by default.*Start Sharing/);

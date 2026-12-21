@@ -675,9 +675,14 @@ struct MechanicalTimerTests {
 
     @Test
     func mechanicalMicPlugAndMicroAnimationsRenderDistinctInteractiveStates() throws {
-        func render(_ view: some View, size: CGSize) throws -> NSBitmapImageRep {
+        func render(
+            _ view: some View,
+            size: CGSize,
+            background: Color = .black,
+            usesPureWhiteIdleStyle: Bool = false
+        ) throws -> NSBitmapImageRep {
             let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height)
-                .background(.black)
+                .background(background)
                 .environment(\.colorScheme, .dark)
                 .environment(\.islandControlStyle, .skeuomorphic))
             renderer.scale = 1
@@ -781,19 +786,107 @@ struct MechanicalTimerTests {
             (.penOnPaper, Color(red: 0.98, green: 0.74, blue: 0.22)),
             (.reportChart, .accentColor),
         ]
+        let pureWhitePixelMinimums: [MechanicalActionIconKind: Int] = [
+            .broomSweep: 15,
+            .trashDump: 15,
+            .screenWipe: 20,
+            .keyboardSweep: 20,
+        ]
+        let otherActionKinds: Set<MechanicalActionIconKind> = [.penOnEnvelope, .envelopeStack, .penOnPaper]
         for (kind, accent) in allActionKinds {
             let resting = try render(
-                MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: false, isActive: false, burstToken: 0, size: 16),
+                MechanicalActionIcon(
+                    kind: kind,
+                    accentColor: accent,
+                    isHovered: false,
+                    isActive: false,
+                    burstToken: 0,
+                    size: 16,
+                    usesPureWhiteIdleStyle: false
+                ),
                 size: CGSize(width: 24, height: 24)
             )
             let hovered = try render(
-                MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: true, isActive: false, burstToken: 0, size: 16),
+                MechanicalActionIcon(
+                    kind: kind,
+                    accentColor: accent,
+                    isHovered: true,
+                    isActive: false,
+                    burstToken: 0,
+                    size: 16,
+                    usesPureWhiteIdleStyle: false
+                ),
                 size: CGSize(width: 24, height: 24)
             )
             let restingMaxChroma = maxChroma(in: resting)
             let hoveredMaxChroma = maxChroma(in: hovered)
             #expect(restingMaxChroma < 0.05, "Resting \(kind) icon must stay monochrome white")
             #expect(hoveredMaxChroma > 0.12, "Hovered \(kind) icon must become colored")
+            if let minimum = pureWhitePixelMinimums[kind] {
+                let pureWhiteResting = try render(
+                    MechanicalActionIcon(
+                        kind: kind,
+                        accentColor: accent,
+                        isHovered: false,
+                        isActive: false,
+                        burstToken: 0,
+                        size: 16,
+                        usesPureWhiteIdleStyle: true
+                    ),
+                    size: CGSize(width: 24, height: 24)
+                )
+                #expect(pureWhitePixelCount(in: pureWhiteResting) >= minimum,
+                        "Resting \(kind) icon must render a pure white shape on Toolbox")
+            } else if otherActionKinds.contains(kind) {
+                #expect(pureWhitePixelCount(in: resting) < 20, "Other circular action icons must keep their existing appearance")
+            }
+        }
+
+        let transparentBackground = Color(red: 0.19, green: 0.42, blue: 0.71)
+        let interiorFillCases: [(kind: MechanicalActionIconKind, accent: Color, point: CGPoint, tolerance: CGFloat)] = [
+            (.screenWipe, .cyan, CGPoint(x: 12, y: 12), 0.06),
+            (.keyboardSweep, .zislaWarning, CGPoint(x: 12, y: 12), 0.06),
+            (.trashDump, .zislaWarning, CGPoint(x: 14, y: 14), 0.10),
+        ]
+        for (kind, accent, point, tolerance) in interiorFillCases {
+            let resting = try render(
+                MechanicalActionIcon(
+                    kind: kind,
+                    accentColor: accent,
+                    isHovered: false,
+                    isActive: false,
+                    burstToken: 0,
+                    size: 16,
+                    usesPureWhiteIdleStyle: true
+                ),
+                size: CGSize(width: 24, height: 24),
+                background: transparentBackground,
+                usesPureWhiteIdleStyle: true
+            )
+            let hovered = try render(
+                MechanicalActionIcon(
+                    kind: kind,
+                    accentColor: accent,
+                    isHovered: true,
+                    isActive: false,
+                    burstToken: 0,
+                    size: 16,
+                    usesPureWhiteIdleStyle: true
+                ),
+                size: CGSize(width: 24, height: 24),
+                background: transparentBackground,
+                usesPureWhiteIdleStyle: true
+            )
+            let restingInterior = try #require(resting.colorAt(x: Int(point.x), y: Int(point.y)))
+            let hoveredInterior = try #require(hovered.colorAt(x: Int(point.x), y: Int(point.y)))
+            #expect(abs(restingInterior.redComponent - 0.19) < tolerance
+                && abs(restingInterior.greenComponent - 0.42) < tolerance
+                && abs(restingInterior.blueComponent - 0.71) < tolerance,
+                "Resting \(kind) icon interior must show the background")
+            #expect(abs(hoveredInterior.redComponent - 0.19) > 0.08
+                || abs(hoveredInterior.greenComponent - 0.42) > 0.08
+                || abs(hoveredInterior.blueComponent - 0.71) > 0.08,
+                "Hovered \(kind) icon must keep its highlighted fill")
         }
 
         if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
@@ -868,5 +961,18 @@ struct MechanicalTimerTests {
             }
         }
         return peak
+    }
+
+    private func pureWhitePixelCount(in bitmap: NSBitmapImageRep) -> Int {
+        var count = 0
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                      color.alphaComponent > 0.9,
+                      min(color.redComponent, color.greenComponent, color.blueComponent) > 0.98 else { continue }
+                count += 1
+            }
+        }
+        return count
     }
 }

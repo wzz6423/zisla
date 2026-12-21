@@ -18,8 +18,6 @@ extension Notification.Name {
 @MainActor
 final class LidCloseController: NSObject {
     private enum Tuning {
-        /// Degrees above the trigger angle at which polling speeds up.
-        static let fastPollMargin = 30.0
         /// Lid travel the effect spans before it reaches full depth.
         static let fullEffectSpan = 60.0
         static let idlePollInterval: TimeInterval = 1.0 / 8
@@ -197,8 +195,7 @@ final class LidCloseController: NSObject {
         let now = CACurrentMediaTime()
         motion.record(angle: angle, at: now)
         if !isEffectActive {
-            let shouldPollFast = angle < motion.tuning.thresholdAngle + Tuning.fastPollMargin
-            let interval = shouldPollFast ? Tuning.activePollInterval : Tuning.idlePollInterval
+            let interval = motion.shouldPollFast(at: angle) ? Tuning.activePollInterval : Tuning.idlePollInterval
             if pollTimer?.timeInterval != interval {
                 schedulePolling(interval: interval)
             }

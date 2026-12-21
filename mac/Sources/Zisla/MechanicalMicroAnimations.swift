@@ -304,6 +304,7 @@ struct MechanicalActionIcon: View {
     let isActive: Bool
     let burstToken: Int
     var size: CGFloat = 16
+    var usesPureWhiteIdleStyle = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isPlayingOnce = false
@@ -320,7 +321,7 @@ struct MechanicalActionIcon: View {
             let phase = isAnimatingNow
                 ? MechanicalMicroAnimationMath.oneShotPhase(elapsed: elapsed, duration: cycleDuration)
                 : 0
-            iconCanvas(phase: phase, highlighted: isHovered || isActive || isPlayingOnce)
+            iconCanvas(phase: phase, highlighted: isHovered || isActive || isPlayingOnce, usesPureWhiteIdleStyle: usesPureWhiteIdleStyle)
         }
         .frame(width: size, height: size)
         .onChange(of: isHovered) { wasHovered, hovered in
@@ -367,16 +368,16 @@ struct MechanicalActionIcon: View {
     }
 
     @ViewBuilder
-    private func iconCanvas(phase: Double, highlighted: Bool) -> some View {
+    private func iconCanvas(phase: Double, highlighted: Bool, usesPureWhiteIdleStyle: Bool) -> some View {
         switch kind {
         case .broomSweep:
-            BroomSweepCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
+            BroomSweepCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted, usesPureWhiteIdleStyle: usesPureWhiteIdleStyle)
         case .trashDump:
-            TrashDumpCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
+            TrashDumpCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted, usesPureWhiteIdleStyle: usesPureWhiteIdleStyle)
         case .screenWipe:
-            ScreenWipeCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
+            ScreenWipeCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted, usesPureWhiteIdleStyle: usesPureWhiteIdleStyle)
         case .keyboardSweep:
-            KeyboardSweepCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
+            KeyboardSweepCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted, usesPureWhiteIdleStyle: usesPureWhiteIdleStyle)
         case .teleprompterScroll:
             TeleprompterScrollCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
         case .mirrorReflect:
@@ -399,6 +400,7 @@ private struct BroomSweepCanvas: View {
     let phase: Double
     let accentColor: Color
     let highlighted: Bool
+    let usesPureWhiteIdleStyle: Bool
 
     var body: some View {
         Canvas { context, size in
@@ -441,7 +443,7 @@ private struct BroomSweepCanvas: View {
                                 Color(red: 0.88, green: 0.70, blue: 0.44),
                                 Color(red: 0.66, green: 0.46, blue: 0.24),
                             ]
-                            : [Color.white.opacity(0.92), Color.white.opacity(0.76)]),
+                            : (usesPureWhiteIdleStyle ? [.white, .white] : [Color.white.opacity(0.92), Color.white.opacity(0.76)])),
                         startPoint: CGPoint(x: s * 0.68, y: s * 0.10),
                         endPoint: CGPoint(x: s * 0.44, y: s * 0.56)
                     ),
@@ -460,7 +462,7 @@ private struct BroomSweepCanvas: View {
                     with: .linearGradient(
                         Gradient(colors: highlighted
                             ? [Color(red: 1.0, green: 0.86, blue: 0.44), accentColor.opacity(0.9)]
-                            : [Color.white.opacity(0.94), Color.white.opacity(0.74)]),
+                            : (usesPureWhiteIdleStyle ? [.white, .white] : [Color.white.opacity(0.94), Color.white.opacity(0.74)])),
                         startPoint: CGPoint(x: s * 0.44, y: s * 0.55),
                         endPoint: CGPoint(x: s * 0.28, y: s * 0.88)
                     )
@@ -472,7 +474,7 @@ private struct BroomSweepCanvas: View {
                 band.addLine(to: CGPoint(x: s * 0.53, y: s * 0.61))
                 layer.stroke(
                     band,
-                    with: .color(highlighted ? .white.opacity(0.75) : .black.opacity(0.32)),
+                    with: .color(highlighted ? .white.opacity(0.75) : (usesPureWhiteIdleStyle ? .white : .black.opacity(0.32))),
                     style: StrokeStyle(lineWidth: s * 0.08, lineCap: .round)
                 )
             }
@@ -484,6 +486,7 @@ private struct TrashDumpCanvas: View {
     let phase: Double
     let accentColor: Color
     let highlighted: Bool
+    let usesPureWhiteIdleStyle: Bool
 
     var body: some View {
         Canvas { context, size in
@@ -517,24 +520,26 @@ private struct TrashDumpCanvas: View {
                 bodyPath.addLine(to: CGPoint(x: s * 0.68, y: s * 0.88))
                 bodyPath.addLine(to: CGPoint(x: s * 0.32, y: s * 0.88))
                 bodyPath.closeSubpath()
-                layer.fill(
-                    bodyPath,
-                    with: .linearGradient(
-                        Gradient(colors: highlighted
-                            ? [Color(white: 0.84), Color(white: 0.52)]
-                            : [Color.white.opacity(0.90), Color.white.opacity(0.74)]),
-                        startPoint: CGPoint(x: s * 0.26, y: s * 0.36),
-                        endPoint: CGPoint(x: s * 0.74, y: s * 0.88)
+                if highlighted || !usesPureWhiteIdleStyle {
+                    layer.fill(
+                        bodyPath,
+                        with: .linearGradient(
+                            Gradient(colors: highlighted
+                                ? [Color(white: 0.84), Color(white: 0.52)]
+                                : [Color.white.opacity(0.90), Color.white.opacity(0.74)]),
+                            startPoint: CGPoint(x: s * 0.26, y: s * 0.36),
+                            endPoint: CGPoint(x: s * 0.74, y: s * 0.88)
+                        )
                     )
-                )
-                layer.stroke(bodyPath, with: .color(.white.opacity(0.32)), lineWidth: 0.65)
+                }
+                layer.stroke(bodyPath, with: .color(usesPureWhiteIdleStyle && !highlighted ? .white : .white.opacity(0.32)), lineWidth: 0.65)
 
                 // Vertical ribs.
                 for rx in [0.41, 0.50, 0.59] {
                     var rib = Path()
                     rib.move(to: CGPoint(x: s * rx, y: s * 0.45))
                     rib.addLine(to: CGPoint(x: s * rx, y: s * 0.80))
-                    layer.stroke(rib, with: .color(.black.opacity(0.34)), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
+                    layer.stroke(rib, with: .color(usesPureWhiteIdleStyle && !highlighted ? .white : .black.opacity(0.34)), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
                 }
 
                 // Hinged lid opening from top-right hinge.
@@ -547,12 +552,12 @@ private struct TrashDumpCanvas: View {
                     let lidRect = CGRect(x: s * 0.20, y: s * 0.24, width: s * 0.60, height: s * 0.10)
                     lidLayer.fill(
                         Path(roundedRect: lidRect, cornerRadius: s * 0.04),
-                        with: .color(highlighted ? accentColor : Color.white.opacity(0.94))
+                        with: .color(highlighted ? accentColor : (usesPureWhiteIdleStyle ? .white : Color.white.opacity(0.94)))
                     )
                     let handleRect = CGRect(x: s * 0.40, y: s * 0.14, width: s * 0.20, height: s * 0.10)
                     lidLayer.stroke(
                         Path(roundedRect: handleRect, cornerRadius: s * 0.04),
-                        with: .color(highlighted ? accentColor : Color.white.opacity(0.94)),
+                        with: .color(highlighted ? accentColor : (usesPureWhiteIdleStyle ? .white : Color.white.opacity(0.94))),
                         lineWidth: 1.1
                     )
                 }
@@ -565,6 +570,7 @@ private struct ScreenWipeCanvas: View {
     let phase: Double
     let accentColor: Color
     let highlighted: Bool
+    let usesPureWhiteIdleStyle: Bool
 
     var body: some View {
         Canvas { context, size in
@@ -573,10 +579,12 @@ private struct ScreenWipeCanvas: View {
             let frameRect = CGRect(x: s * 0.10, y: s * 0.18, width: s * 0.80, height: s * 0.64)
             let framePath = Path(roundedRect: frameRect, cornerRadius: s * 0.12)
 
-            context.fill(framePath, with: .color(Color.black.opacity(0.35)))
+            if highlighted || !usesPureWhiteIdleStyle {
+                context.fill(framePath, with: .color(Color.black.opacity(0.35)))
+            }
             context.stroke(
                 framePath,
-                with: .color(highlighted ? accentColor : Color.white.opacity(0.90)),
+                with: .color(highlighted ? accentColor : (usesPureWhiteIdleStyle ? .white : Color.white.opacity(0.90))),
                 lineWidth: 1.25
             )
 
@@ -591,19 +599,18 @@ private struct ScreenWipeCanvas: View {
                 sheen.addLine(to: CGPoint(x: wipeX + s * 0.04, y: frameRect.minY))
                 sheen.addLine(to: CGPoint(x: wipeX - s * 0.14, y: frameRect.maxY))
                 sheen.closeSubpath()
-                clipLayer.fill(
-                    sheen,
-                    with: .color(highlighted
-                        ? accentColor.opacity(phase > 0.001 ? 0.45 : 0.24)
-                        : Color.white.opacity(0.18))
-                )
+                if highlighted {
+                    clipLayer.fill(sheen, with: .color(accentColor.opacity(phase > 0.001 ? 0.45 : 0.24)))
+                } else if !usesPureWhiteIdleStyle {
+                    clipLayer.fill(sheen, with: .color(Color.white.opacity(0.18)))
+                }
                 // Mini wiper blade bar gliding left-to-right.
                 var blade = Path()
                 blade.move(to: CGPoint(x: wipeX, y: frameRect.minY + 1.5))
                 blade.addLine(to: CGPoint(x: wipeX - s * 0.12, y: frameRect.maxY - 1.5))
                 clipLayer.stroke(
                     blade,
-                    with: .color(highlighted ? .white : Color.white.opacity(0.88)),
+                    with: .color(highlighted || usesPureWhiteIdleStyle ? .white : Color.white.opacity(0.88)),
                     style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
                 )
             }
@@ -615,16 +622,19 @@ private struct KeyboardSweepCanvas: View {
     let phase: Double
     let accentColor: Color
     let highlighted: Bool
+    let usesPureWhiteIdleStyle: Bool
 
     var body: some View {
         Canvas { context, size in
             let s = min(size.width, size.height)
             let deck = CGRect(x: s * 0.08, y: s * 0.22, width: s * 0.84, height: s * 0.56)
             let deckPath = Path(roundedRect: deck, cornerRadius: s * 0.12)
-            context.fill(deckPath, with: .color(Color.black.opacity(0.32)))
+            if highlighted || !usesPureWhiteIdleStyle {
+                context.fill(deckPath, with: .color(Color.black.opacity(0.32)))
+            }
             context.stroke(
                 deckPath,
-                with: .color(highlighted ? accentColor : Color.primary.opacity(0.82)),
+                with: .color(highlighted ? accentColor : (usesPureWhiteIdleStyle ? .white : Color.primary.opacity(0.82))),
                 lineWidth: 1.15
             )
 
@@ -638,7 +648,7 @@ private struct KeyboardSweepCanvas: View {
                 let keyRect = CGRect(x: kx, y: ky, width: keyW, height: keyH)
                 context.fill(
                     Path(roundedRect: keyRect, cornerRadius: 1.0),
-                    with: .color(highlighted ? accentColor.opacity(0.9) : Color.white.opacity(0.75))
+                    with: .color(highlighted ? accentColor.opacity(0.9) : (usesPureWhiteIdleStyle ? .white : Color.white.opacity(0.75)))
                 )
             }
             // Spacebar along the bottom row.
@@ -646,7 +656,7 @@ private struct KeyboardSweepCanvas: View {
             let spaceRect = CGRect(x: s * 0.26, y: s * 0.57 - spaceBounce, width: s * 0.48, height: s * 0.11)
             context.fill(
                 Path(roundedRect: spaceRect, cornerRadius: 1.0),
-                with: .color(highlighted ? .white.opacity(0.92) : Color.white.opacity(0.65))
+                with: .color(highlighted || usesPureWhiteIdleStyle ? .white : Color.white.opacity(0.65))
             )
         }
     }
