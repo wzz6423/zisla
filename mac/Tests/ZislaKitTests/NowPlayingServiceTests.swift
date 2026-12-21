@@ -1031,6 +1031,7 @@ struct NowPlayingServiceTests {
     func qqMusicBackgroundClickTargetsItsWindowWithoutMovingTheSystemPointer() {
         let frame = CGRect(x: 100, y: 200, width: 900, height: 600)
         let point = CGPoint(x: 300, y: 450)
+        let cursor = CGPoint(x: 720, y: 520)
         var locations: [CGPoint] = []
         var delivered: [(CGEvent, pid_t)] = []
         let sent = MediaAppSpecialist.postQQMusicWindowClick(
@@ -1044,6 +1045,7 @@ struct NowPlayingServiceTests {
                 locations.append(location)
                 return true
             },
+            cursorPosition: { cursor },
             postEvent: { event, pid in delivered.append((event, pid)) }
         )
         #expect(sent)
@@ -1053,8 +1055,19 @@ struct NowPlayingServiceTests {
             $0.1 == 1234
                 && $0.0.getIntegerValueField(.eventSourceUserData) == 77
                 && $0.0.getIntegerValueField(CGEventField(rawValue: 51)!) == 56
-                && $0.0.location == point
+                && $0.0.location == cursor
         })
+        #expect(!MediaAppSpecialist.postQQMusicWindowClick(
+            at: point,
+            pid: 1234,
+            windowID: 56,
+            frame: frame,
+            eventTag: 77,
+            hasAccess: { true },
+            setWindowLocation: { _, _ in true },
+            cursorPosition: { nil },
+            postEvent: { _, _ in Issue.record("A click without a system cursor position must not be delivered") }
+        ))
         #expect(!MediaAppSpecialist.postQQMusicWindowClick(
             at: CGPoint(x: frame.maxX + 1, y: point.y),
             pid: 1234,
