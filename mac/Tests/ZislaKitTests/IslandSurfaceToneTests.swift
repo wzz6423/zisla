@@ -24,7 +24,7 @@ struct IslandSurfaceToneTests {
     @Test(arguments: IslandSurfaceTone.allCases)
     func gradientStopsAreNormalizedAndMonotonic(tone: IslandSurfaceTone) throws {
         let suites: [(String, [IslandSurfaceTone.GradientStopSpec])] = [
-            ("expandedLiquidGlassMaskStops", tone.expandedLiquidGlassMaskStops),
+            ("expandedLiquidGlassMaskStops", IslandSurfaceTone.expandedLiquidGlassMaskStops),
             ("liquidGlassBodyVeilStops", tone.liquidGlassBodyVeilStops),
             ("compactLiquidGlassOverlayStops", tone.compactLiquidGlassOverlayStops),
             ("frostedBodyVeilStops", tone.frostedBodyVeilStops),
@@ -51,25 +51,32 @@ struct IslandSurfaceToneTests {
         let night = IslandSurfaceTone.night
 
         #expect(night.regularLiquidGlassTint.alpha > day.regularLiquidGlassTint.alpha)
+        #expect(night.regularLiquidGlassTint.alpha < 0.45)
         #expect(night.regularLiquidGlassTint.white < 0.25)
 
-        let dayMaskTail = try #require(day.expandedLiquidGlassMaskStops.last)
-        let nightMaskTail = try #require(night.expandedLiquidGlassMaskStops.last)
-        #expect(nightMaskTail.opacity > dayMaskTail.opacity)
+        let mask = IslandSurfaceTone.expandedLiquidGlassMaskStops
+        #expect(try #require(mask.first).opacity == 1)
+        #expect(try #require(mask.first { $0.location == 0.72 }).opacity == 1)
+        #expect(try #require(mask.last).opacity == 0)
 
-        let dayGlassVeilTail = try #require(day.liquidGlassBodyVeilStops.last)
-        let nightGlassVeilTail = try #require(night.liquidGlassBodyVeilStops.last)
-        #expect(dayGlassVeilTail.white == 1 && dayGlassVeilTail.opacity > 0)
-        #expect(nightGlassVeilTail.white < 0.25 && nightGlassVeilTail.opacity > 0)
+        let dayGlassVeilPeak = try #require(day.liquidGlassBodyVeilStops.max { $0.opacity < $1.opacity })
+        let nightGlassVeilPeak = try #require(night.liquidGlassBodyVeilStops.max { $0.opacity < $1.opacity })
+        #expect(dayGlassVeilPeak.white == 1 && dayGlassVeilPeak.opacity > 0)
+        #expect(nightGlassVeilPeak.white < 0.25 && nightGlassVeilPeak.opacity > 0)
+        #expect(try #require(day.liquidGlassBodyVeilStops.last).opacity == 0)
+        #expect(try #require(night.liquidGlassBodyVeilStops.last).opacity == 0)
 
         let dayFrostedVeilTail = try #require(day.frostedBodyVeilStops.last)
         let nightFrostedVeilTail = try #require(night.frostedBodyVeilStops.last)
         #expect(dayFrostedVeilTail.white == 1 && dayFrostedVeilTail.opacity > 0)
         #expect(nightFrostedVeilTail.white < 0.25 && nightFrostedVeilTail.opacity > 0)
+        #expect(nightFrostedVeilTail.opacity < 0.30)
 
-        let dayCompactTail = try #require(day.compactLiquidGlassOverlayStops.last)
-        let nightCompactTail = try #require(night.compactLiquidGlassOverlayStops.last)
-        #expect(dayCompactTail.opacity < nightCompactTail.opacity)
+        let dayCompactMid = try #require(day.compactLiquidGlassOverlayStops.dropFirst().first)
+        let nightCompactMid = try #require(night.compactLiquidGlassOverlayStops.dropFirst().first)
+        #expect(nightCompactMid.opacity > dayCompactMid.opacity)
+        #expect(try #require(day.compactLiquidGlassOverlayStops.last).opacity == 0)
+        #expect(try #require(night.compactLiquidGlassOverlayStops.last).opacity == 0)
 
         let dayOpaqueHead = try #require(day.opaqueFallbackStops.first)
         let nightOpaqueHead = try #require(night.opaqueFallbackStops.first)

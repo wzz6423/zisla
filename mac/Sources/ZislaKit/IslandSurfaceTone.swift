@@ -42,52 +42,41 @@ public enum IslandSurfaceTone: String, CaseIterable, Sendable, Equatable, Hashab
     public var regularLiquidGlassTint: RegularGlassTint {
         switch self {
         case .day: RegularGlassTint(white: 0, alpha: 0.23)
-        case .night: RegularGlassTint(white: 0.08, alpha: 0.52)
+        case .night: RegularGlassTint(white: 0.12, alpha: 0.38)
         }
     }
 
-    /// Alpha mask fading the `.regular` Liquid Glass layer toward the bottom edge.
-    /// Day reveals more bottom refraction; night retains more smoked coverage.
-    public var expandedLiquidGlassMaskStops: [GradientStopSpec] {
-        switch self {
-        case .day:
-            [
-                .init(white: 0, opacity: 1, location: 0),
-                .init(white: 0, opacity: 1, location: 0.72),
-                .init(white: 0, opacity: 0.92, location: 0.78),
-                .init(white: 0, opacity: 0.70, location: 0.84),
-                .init(white: 0, opacity: 0.38, location: 0.90),
-                .init(white: 0, opacity: 0.12, location: 0.96),
-                .init(white: 0, opacity: 0, location: 1),
-            ]
-        case .night:
-            [
-                .init(white: 0, opacity: 1, location: 0),
-                .init(white: 0, opacity: 1, location: 0.76),
-                .init(white: 0, opacity: 0.94, location: 0.82),
-                .init(white: 0, opacity: 0.78, location: 0.88),
-                .init(white: 0, opacity: 0.54, location: 0.94),
-                .init(white: 0, opacity: 0.28, location: 1),
-            ]
-        }
-    }
+    /// Alpha mask fading the `.regular` Liquid Glass layer toward the bottom edge so both
+    /// day and night keep the full `.clear` refraction zone at the bottom.
+    public static let expandedLiquidGlassMaskStops: [GradientStopSpec] = [
+        .init(white: 0, opacity: 1, location: 0),
+        .init(white: 0, opacity: 1, location: 0.72),
+        .init(white: 0, opacity: 0.92, location: 0.78),
+        .init(white: 0, opacity: 0.70, location: 0.84),
+        .init(white: 0, opacity: 0.38, location: 0.90),
+        .init(white: 0, opacity: 0.12, location: 0.96),
+        .init(white: 0, opacity: 0, location: 1),
+    ]
 
     /// Subtle body gradient layered under the solid-black crown on Liquid Glass surfaces.
+    /// Peaks in the mid-lower body and fades to transparent at the bottom edge.
     public var liquidGlassBodyVeilStops: [GradientStopSpec] {
         switch self {
         case .day:
             [
                 .init(white: 1, opacity: 0, location: 0),
                 .init(white: 1, opacity: 0, location: 0.42),
-                .init(white: 1, opacity: 0.05, location: 0.74),
-                .init(white: 1, opacity: 0.11, location: 1),
+                .init(white: 1, opacity: 0.08, location: 0.70),
+                .init(white: 1, opacity: 0.04, location: 0.86),
+                .init(white: 1, opacity: 0, location: 1),
             ]
         case .night:
             [
-                .init(white: 0.14, opacity: 0, location: 0),
-                .init(white: 0.14, opacity: 0, location: 0.42),
-                .init(white: 0.14, opacity: 0.26, location: 0.72),
-                .init(white: 0.16, opacity: 0.38, location: 1),
+                .init(white: 0.16, opacity: 0, location: 0),
+                .init(white: 0.16, opacity: 0, location: 0.42),
+                .init(white: 0.16, opacity: 0.24, location: 0.68),
+                .init(white: 0.16, opacity: 0.10, location: 0.84),
+                .init(white: 0.16, opacity: 0, location: 1),
             ]
         }
     }
@@ -103,9 +92,9 @@ public enum IslandSurfaceTone: String, CaseIterable, Sendable, Equatable, Hashab
             ]
         case .night:
             [
-                .init(white: 0.08, opacity: 0.42, location: 0),
-                .init(white: 0.14, opacity: 0.34, location: 0.6),
-                .init(white: 0.16, opacity: 0.28, location: 1),
+                .init(white: 0.12, opacity: 0.30, location: 0),
+                .init(white: 0.15, opacity: 0.16, location: 0.55),
+                .init(white: 0.16, opacity: 0, location: 1),
             ]
         }
     }
@@ -118,14 +107,14 @@ public enum IslandSurfaceTone: String, CaseIterable, Sendable, Equatable, Hashab
                 .init(white: 1, opacity: 0, location: 0),
                 .init(white: 1, opacity: 0, location: 0.42),
                 .init(white: 1, opacity: 0.10, location: 0.72),
-                .init(white: 1, opacity: 0.18, location: 1),
+                .init(white: 1, opacity: 0.16, location: 1),
             ]
         case .night:
             [
-                .init(white: 0.10, opacity: 0, location: 0),
-                .init(white: 0.10, opacity: 0, location: 0.42),
-                .init(white: 0.11, opacity: 0.34, location: 0.72),
-                .init(white: 0.13, opacity: 0.42, location: 1),
+                .init(white: 0.12, opacity: 0, location: 0),
+                .init(white: 0.12, opacity: 0, location: 0.42),
+                .init(white: 0.13, opacity: 0.28, location: 0.72),
+                .init(white: 0.14, opacity: 0.22, location: 1),
             ]
         }
     }

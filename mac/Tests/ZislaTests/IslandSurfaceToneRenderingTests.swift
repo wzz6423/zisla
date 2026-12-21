@@ -152,7 +152,7 @@ struct IslandSurfaceToneRenderingTests {
         let nightRegular = try #require(nightGlass.first { $0.style == .regular })
         let nightClear = try #require(nightGlass.first { $0.style == .clear })
         #expect(nightClear.tintColor == nil)
-        #expect(abs(try #require(nightRegular.tintColor).alphaComponent - 0.52) < 0.02)
+        #expect(abs(try #require(nightRegular.tintColor).alphaComponent - 0.38) < 0.02)
     }
 
     @Test
@@ -247,7 +247,7 @@ struct IslandSurfaceToneRenderingTests {
             await drain(paletteHost)
             let darkRegular = try #require(descendants(of: paletteHost)
                 .compactMap { $0 as? NSGlassEffectView }.first { $0.style == .regular })
-            #expect(abs(try #require(darkRegular.tintColor).alphaComponent - 0.52) < 0.02)
+            #expect(abs(try #require(darkRegular.tintColor).alphaComponent - 0.38) < 0.02)
         }
 
         let toastSize = CGSize(width: 320, height: 140)

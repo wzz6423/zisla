@@ -533,7 +533,7 @@ struct IslandSurface<Content: View>: View {
                 )
                 .mask(alignment: .bottom) {
                     LinearGradient(
-                        stops: Self.gradientStops(from: surfaceTone.expandedLiquidGlassMaskStops),
+                        stops: Self.gradientStops(from: IslandSurfaceTone.expandedLiquidGlassMaskStops),
                         startPoint: .top,
                         endPoint: .bottom
                     )
