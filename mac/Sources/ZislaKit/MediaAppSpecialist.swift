@@ -568,20 +568,22 @@ final class MediaAppSpecialist {
         eventTag: Int64,
         hasAccess: () -> Bool = CGPreflightPostEventAccess,
         setWindowLocation: (CGEvent, CGPoint) -> Bool = bindWindowLocation,
+        cursorPosition: () -> CGPoint? = { CGEvent(source: nil)?.location },
         postEvent: (CGEvent, pid_t) -> Void = { $0.postToPid($1) }
     ) -> Bool {
-        guard frame.contains(point), pid > 0, windowID > 0, hasAccess() else { return false }
+        guard frame.contains(point), pid > 0, windowID > 0, hasAccess(),
+              let cursorPosition = cursorPosition() else { return false }
         let source = CGEventSource(stateID: .privateState)
         guard let down = CGEvent(
                   mouseEventSource: source,
                   mouseType: .leftMouseDown,
-                  mouseCursorPosition: point,
+                  mouseCursorPosition: cursorPosition,
                   mouseButton: .left
               ),
               let up = CGEvent(
                   mouseEventSource: source,
                   mouseType: .leftMouseUp,
-                  mouseCursorPosition: point,
+                  mouseCursorPosition: cursorPosition,
                   mouseButton: .left
               )
         else { return false }
