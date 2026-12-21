@@ -8,6 +8,14 @@ import Testing
 /// threshold, or one being opened, never covers the display by itself.
 struct LidCloseMotionTests {
     @Test
+    func fastPollingIsLimitedToTheFinalLidClosingRange() {
+        let motion = LidCloseMotion()
+        #expect(!motion.shouldPollFast(at: 110), "Ordinary open-lid positions must use idle polling")
+        #expect(motion.shouldPollFast(at: 95), "Polling must speed up near the trigger angle")
+        #expect(motion.shouldPollFast(at: 90), "Polling must remain fast at the trigger angle")
+    }
+
+    @Test
     func restingLidBelowThresholdNeverEngages() {
         var motion = LidCloseMotion()
         // A lid parked at 60 degrees keeps reporting the same angle.

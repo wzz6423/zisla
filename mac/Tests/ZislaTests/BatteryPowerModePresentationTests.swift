@@ -103,13 +103,28 @@ struct BatteryPowerModePresentationTests {
             supportedModes: BatteryPowerMode.allCases, isChanging: false, error: nil
         )
         let renderer = ImageRenderer(content: BatteryPowerModeButton.modeButtons(
-            currentMode: .automatic, presentation: presentation, select: { _ in }
+            currentMode: .automatic, presentation: presentation, usesLiquidGlass: true, select: { _ in }
         ).environment(\.locale, language.locale)
             .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
         renderer.scale = 2
         let image = try #require(renderer.cgImage)
         #expect(image.height <= 52, "All modes must remain in a single compact row")
         #expect(image.width > 100, "The modes must be visible without opening a menu")
+    }
+
+    @Test(arguments: BatteryPowerMode.allCases) @MainActor
+    func selectingEachModeKeepsTheGlassSwitcherOnOneRow(mode: BatteryPowerMode) throws {
+        let presentation = BatteryPowerModePresentation(
+            currentMode: mode, powerSource: .powerAdapter,
+            supportedModes: BatteryPowerMode.allCases, isChanging: false, error: nil
+        )
+        let renderer = ImageRenderer(content: BatteryPowerModeButton.modeButtons(
+            currentMode: mode, presentation: presentation, usesLiquidGlass: true, select: { _ in }
+        ).environment(\.colorScheme, .dark))
+        renderer.scale = 2
+        let image = try #require(renderer.cgImage)
+        #expect(image.height <= 52, "Changing the selected mode must keep all three options on one row")
+        #expect(image.width > 100, "All three modes must remain visible")
     }
 
 }

@@ -7,6 +7,8 @@ struct BatteryPowerModeButton: View {
     let isLowPowerMode: Bool
 
     @StateObject private var controller = BatteryPowerModeController()
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.islandHaptic) private var haptic
 
     private var presentation: BatteryPowerModePresentation {
         BatteryPowerModePresentation(
@@ -22,7 +24,9 @@ struct BatteryPowerModeButton: View {
         VStack(alignment: .leading, spacing: 4) {
             Self.modeButtons(
                 currentMode: controller.currentMode,
-                presentation: presentation
+                presentation: presentation,
+                usesLiquidGlass: visualStyle == .transparent,
+                onDragSelectionChange: { haptic(.alignment) }
             ) { mode in
                 Task { await controller.setMode(mode) }
             }
@@ -55,30 +59,33 @@ struct BatteryPowerModeButton: View {
     static func modeButtons(
         currentMode: BatteryPowerMode?,
         presentation: BatteryPowerModePresentation,
+        usesLiquidGlass: Bool = false,
+        onDragSelectionChange: (() -> Void)? = nil,
         select: @escaping (BatteryPowerMode) -> Void
     ) -> some View {
-        HStack(spacing: 4) {
-            ForEach(BatteryPowerMode.allCases, id: \.rawValue) { mode in
-                Button {
+        DraggableGlassSelector(
+            selection: Binding(
+                get: { currentMode ?? .automatic },
+                set: { mode in
+                    guard presentation.canSelect(mode) else { return }
                     select(mode)
-                } label: {
-                    AppLocalizedText(BatteryPowerModePresentation.titleKey(for: mode))
-                        .font(.system(size: 10, weight: .medium))
-                        .lineLimit(1)
-                        .foregroundStyle(currentMode == mode ? Color.white : Color.primary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(
-                            currentMode == mode ? Color.blue : Color.fillControl,
-                            in: RoundedRectangle(cornerRadius: 5)
-                        )
                 }
-                .buttonStyle(.plain)
-                .disabled(!presentation.canSelect(mode))
-                .accessibilityAddTraits(currentMode == mode ? .isSelected : [])
-            }
+            ),
+            options: BatteryPowerMode.allCases,
+            selectionID: "battery-power-mode-selection",
+            usesLiquidGlass: usesLiquidGlass,
+            accessibilityLabel: { AppLocalization.text(BatteryPowerModePresentation.titleKey(for: $0)) },
+            optionIsEnabled: presentation.canSelect,
+            onDragSelectionChange: onDragSelectionChange
+        ) { mode, isActive in
+            AppLocalizedText(BatteryPowerModePresentation.titleKey(for: mode))
+                .fitsSingleLine()
+                .font(.system(size: 10, weight: isActive ? .semibold : .medium))
+                .foregroundStyle(isActive ? Color.primary : Color.secondary)
+                .padding(.horizontal, 11)
+                .frame(minHeight: 20)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .disabled(!presentation.canSelect)
     }
 }
 

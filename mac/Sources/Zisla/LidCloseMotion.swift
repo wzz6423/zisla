@@ -11,6 +11,8 @@ struct LidCloseMotion {
     struct Tuning {
         /// Angle at or below which the effect may start.
         var thresholdAngle: Double = 90
+        /// Degrees above the trigger angle where sensor polling runs at display rate.
+        var fastPollMargin: Double = 10
         /// Degrees above `thresholdAngle` the lid must reach to release the effect.
         var releaseHysteresis: Double = 5
         /// Closing speed, in degrees per second, that counts as a deliberate
@@ -75,6 +77,10 @@ struct LidCloseMotion {
     func shouldEngage(at now: CFTimeInterval) -> Bool {
         guard now - lastClosingTime < tuning.closingMemory else { return false }
         return predictedAngle(at: now) <= tuning.thresholdAngle
+    }
+
+    func shouldPollFast(at angle: Double) -> Bool {
+        angle < tuning.thresholdAngle + tuning.fastPollMargin
     }
 
     /// Whether the lid has opened far enough to release the effect.
