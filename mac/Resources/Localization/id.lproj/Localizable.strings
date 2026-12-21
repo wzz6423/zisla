@@ -4310,6 +4310,7 @@
 "应用操控 Skill" = "Skill Operasi Aplikasi";
 "添加应用操控方案或快捷键技巧，Glider 操作对应应用时会自动参考。" = "Tambahkan alur kerja atau pintasan yang dirujuk Glider secara otomatis saat mengoperasikan aplikasi terkait.";
 "添加 Skill" = "Tambah Skill";
+"导入 Skill" = "Impor Skill";
 "编辑 Skill" = "Edit Skill";
 "导入 Markdown" = "Impor Markdown";
 "无法导入 Skill 文件" = "Tidak dapat mengimpor file skill";

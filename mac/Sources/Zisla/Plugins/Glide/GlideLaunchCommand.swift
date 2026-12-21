@@ -11,6 +11,17 @@ enum GlideLaunchCommand: Equatable {
     case qqMusicFavorites
     case favorites(MediaSourcePreference)
 
+    var logName: String {
+        switch self {
+        case .application: "application"
+        case .defaultBrowser: "defaultBrowser"
+        case .music(_, let play): play ? "musicPlay" : "musicOpen"
+        case .qqMusicDaily: "qqMusicDaily"
+        case .qqMusicFavorites: "qqMusicFavorites"
+        case .favorites: "favorites"
+        }
+    }
+
     /// Only the leading, explicitly named app can be opened before the planner sees the full request.
     static func firstApp(in input: String) -> Self? {
         guard input.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
@@ -37,8 +48,8 @@ enum GlideLaunchCommand: Equatable {
             return .defaultBrowser
         }
         if compact.wholeMatch(of: /(?:播放|放|听)(?:一下)?(?:qq音乐|qqmusic)(?:里|中|上)?的?(?:随机)?(?:全部)?(?:歌单)?[「“"']?(?:(?:我|我的)喜欢的?(?:里|中)?的?(?:歌|歌曲|音乐|歌单)?|喜欢的(?:歌|歌曲|音乐|歌单)|我的收藏|红心歌单)[」”"']?/) != nil
-            || compact.wholeMatch(of: /(?:打开|启动|用|在)(?:qq音乐|qqmusic)[，,]?(?:并且|然后|并|接着)?(?:进入|打开)?(?:帮我|给我)?(?:随机)?(?:播放|放|听)(?:一下|全部)?(?:歌单)?[「“"']?(?:(?:我|我的)喜欢的?(?:里|中)?的?(?:歌|歌曲|音乐|歌单)?|喜欢的(?:歌|歌曲|音乐|歌单)|我的收藏|红心歌单)[」”"']?/) != nil
-            || compact.wholeMatch(of: /(?:打开|启动)(?:qq音乐|qqmusic)[，,]?(?:并且|然后|并|接着)?(?:进入|打开)[「“"']?(?:我喜欢|我的喜欢|我的收藏|红心歌单)[」”"']?[，,]?(?:并且|然后|并|接着|再)?(?:随机)?(?:播放|放|全部播放|播放全部)/) != nil
+            || compact.wholeMatch(of: /(?:打开|启动|用|在)(?:qq音乐|qqmusic)[，,。、；;]?(?:并且|然后|并|接着)?(?:进入|打开)?(?:帮我|给我)?(?:随机)?(?:播放|放|听)(?:一下|全部)?(?:歌单)?[「“"']?(?:(?:我|我的)喜欢的?(?:里|中)?的?(?:歌|歌曲|音乐|歌单)?|喜欢的(?:歌|歌曲|音乐|歌单)|我的收藏|红心歌单)[」”"']?/) != nil
+            || compact.wholeMatch(of: /(?:打开|启动)(?:qq音乐|qqmusic)[，,。、；;]?(?:并且|然后|并|接着)?(?:进入|打开)[「“"']?(?:我喜欢|我的喜欢|我的收藏|红心歌单)[」”"']?[，,。、；;]?(?:并且|然后|并|接着|再)?(?:随机)?(?:播放|放|全部播放|播放全部)/) != nil
             || compact.wholeMatch(of: /(?:open|launch)qqmusic(?:and|then)?play(?:my)?favorites|playqqmusicfavorites|play(?:my)?favoritesinqqmusic/) != nil {
             return .qqMusicFavorites
         }
@@ -69,7 +80,7 @@ enum GlideLaunchCommand: Equatable {
         guard let verb = ["打开", "启动", "open ", "launch "].first(where: text.hasPrefix) else { return nil }
         var name = text.dropFirst(verb.count).trimmingCharacters(in: .whitespaces)
         let compactName = name.replacingOccurrences(of: " ", with: "")
-        if compactName.wholeMatch(of: /(?:qq音乐|qqmusic)[，,]?(?:并且|然后|并|接着)?(?:帮我|给我)?(?:随机)?(?:播放|放)(?:歌单)?(?:每日(?:推荐)?(?:随机)?(?:30|三十)首(?:歌|歌曲)?|每日推荐)/) != nil {
+        if compactName.wholeMatch(of: /(?:qq音乐|qqmusic)[，,。、；;]?(?:并且|然后|并|接着)?(?:帮我|给我)?(?:随机)?(?:播放|放)(?:歌单)?(?:每日(?:推荐)?(?:随机)?(?:30|三十)首(?:歌|歌曲)?|每日推荐)/) != nil {
             return .qqMusicDaily
         }
         let suffix = (playback + ["播放", " play"]).first(where: name.hasSuffix)

@@ -77,9 +77,12 @@ struct IslandRootView: View {
             let usesCompactSurface = usesCompactGlide
                 || voiceInput.isCapturingInput
                 || (showsCompactTransientNotice && customTransientPresentation == nil)
+            let isRecyclingCompactSurface = isIslandCollapsed && !usesCompactSurface
+                && !reduceMotion && (wasCompactSurface || recyclingCompactSurfaceSize != nil)
+            let isCompactOrRecycling = usesCompactSurface || isRecyclingCompactSurface
             let reservesPetSlot = !isIslandToolPresented
                 && model.settingsStore.settings.petEnabled
-                && !usesCompactSurface
+                && !isCompactOrRecycling
                 && islandLayoutStyle == .notch
             let petSlotWidth = reservesPetSlot
                 ? min(
@@ -105,8 +108,11 @@ struct IslandRootView: View {
                 availableSize: surfaceSize,
                 edge: model.islandEdge
             )
-            let isRecyclingCompactSurface = isIslandCollapsed && !usesCompactSurface
-                && !reduceMotion && (wasCompactSurface || recyclingCompactSurfaceSize != nil)
+            let activeSurfaceAlignment = islandSurfaceAlignment(isCompactOrRecycling: isCompactOrRecycling)
+            let activeContainerAlignment = Self.containerAlignment(
+                layoutStyle: islandLayoutStyle,
+                surfaceAlignment: activeSurfaceAlignment
+            )
             let renderedSurfaceSize: CGSize = if usesCompactGlide {
                 surfaceSize
             } else if usesCompactSurface {
@@ -396,7 +402,7 @@ struct IslandRootView: View {
                 .modifier(IslandSurfacePlacement(
                     surfaceSize: renderedSurfaceSize,
                     panelSize: panelSize,
-                    alignment: islandContainerAlignment,
+                    alignment: activeContainerAlignment,
                     offsetX: notchCenterOffsetX,
                     animation: surfacePlacementAnimation
                 ))
@@ -442,11 +448,11 @@ struct IslandRootView: View {
                 }
             }
             .frame(
-                width: panelSize.width,
-                height: surfaceSize.height,
-                alignment: islandSurfaceAlignment
+                width: isRecyclingCompactSurface ? renderedSurfaceSize.width : panelSize.width,
+                height: isRecyclingCompactSurface ? renderedSurfaceSize.height : surfaceSize.height,
+                alignment: activeSurfaceAlignment
             )
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: islandContainerAlignment)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: activeContainerAlignment)
             .onChange(of: usesCompactSurface) { oldCompact, newCompact in
                 wasCompactSurface = newCompact
                 compactRecycleTask?.cancel()
@@ -497,8 +503,8 @@ struct IslandRootView: View {
         .clipped()
         .ignoresSafeArea(edges: .top)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
-        .animation(reduceMotion ? nil : ZislaMotion.surfaceResize, value: glide.hasDetailRow)
-        .animation(reduceMotion ? nil : ZislaMotion.surfaceResize, value: glide.presentationMode)
+        .animation(reduceMotion || isIslandCollapsed ? nil : ZislaMotion.surfaceResize, value: glide.hasDetailRow)
+        .animation(reduceMotion || isIslandCollapsed ? nil : ZislaMotion.surfaceResize, value: glide.presentationMode)
         .onChange(of: isIslandCollapsed) { _, collapsed in
             wasExpanded = !collapsed
             if collapsed { pageEntryOffset = 0 }
@@ -686,7 +692,7 @@ struct IslandRootView: View {
 
     /// Matches `reservesPetSlot`: the surface keeps hugging the same panel edge while collapsed, so
     /// the recycle fold starts exactly where the expanded surface stood.
-    private var islandSurfaceAlignment: Alignment {
+    private func islandSurfaceAlignment(isCompactOrRecycling: Bool) -> Alignment {
         if islandLayoutStyle == .pill {
             let sideAnchorsAtTop = model.islandScreenLayout.map {
                 $0.collapsedFrame.midY >= $0.screenFrame.midY
@@ -696,7 +702,7 @@ struct IslandRootView: View {
         guard model.settingsStore.settings.petEnabled, !isIslandToolPresented else { return .top }
         return Self.notchAlignment(
             petSide: model.settingsStore.settings.petSide,
-            usesCompactSurface: voiceInput.isCapturingInput || showsCompactTransientNotice
+            usesCompactSurface: isCompactOrRecycling
         )
     }
 
@@ -717,10 +723,6 @@ struct IslandRootView: View {
         surfaceAlignment: Alignment
     ) -> Alignment {
         layoutStyle == .pill ? surfaceAlignment : .top
-    }
-
-    private var islandContainerAlignment: Alignment {
-        Self.containerAlignment(layoutStyle: islandLayoutStyle, surfaceAlignment: islandSurfaceAlignment)
     }
 
     nonisolated static func notchAlignment(petSide: PetSide, usesCompactSurface: Bool) -> Alignment {

@@ -7,6 +7,7 @@ struct GlideSkill: Identifiable, Codable, Equatable, Sendable {
     static let maxPromptLength = 4_000
     static let maxImportFileBytes = 65_536
     static let maxAppMatchers = 16
+    static let supportedFileExtensions: Set<String> = ["md", "markdown", "txt"]
 
     enum ImportError: Error, Equatable {
         case empty
@@ -197,6 +198,98 @@ struct GlideSkill: Identifiable, Codable, Equatable, Sendable {
         let finalName = resolvedName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !finalName.isEmpty else { throw ImportError.invalidFormat }
         return GlideSkill(name: finalName, appMatchers: matchers, instructions: body)
+    }
+
+    static func importFromURL(_ url: URL, maxCount: Int = GlideSkill.maxCount) throws -> [GlideSkill] {
+        guard maxCount > 0 else { return [] }
+        let root = url.resolvingSymlinksInPath().standardizedFileURL
+        let rootPath = root.path
+        let rootValues = try root.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey])
+
+        if rootValues.isDirectory != true {
+            let fileValues = try root.resourceValues(forKeys: [.fileSizeKey])
+            if let fileSize = fileValues.fileSize, fileSize > maxImportFileBytes {
+                throw ImportError.tooLarge
+            }
+            let data = try Data(contentsOf: root)
+            return [try parseMarkdown(data, fallbackName: root.deletingPathExtension().lastPathComponent)]
+        }
+
+        let fm = FileManager.default
+        let isWithinRoot: (URL) -> Bool = { candidate in
+            let resolvedPath = candidate.resolvingSymlinksInPath().standardizedFileURL.path
+            if rootPath == "/" { return resolvedPath.hasPrefix("/") }
+            return resolvedPath == rootPath || resolvedPath.hasPrefix(rootPath + "/")
+        }
+
+        let loadFileIfValid: (URL, String) -> GlideSkill? = { fileURL, fallbackName in
+            guard isWithinRoot(fileURL) else { return nil }
+            let resolved = fileURL.resolvingSymlinksInPath().standardizedFileURL
+            guard let values = try? resolved.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                  values.isRegularFile == true,
+                  (values.fileSize ?? 0) <= maxImportFileBytes,
+                  let data = try? Data(contentsOf: resolved)
+            else { return nil }
+            return try? parseMarkdown(data, fallbackName: fallbackName)
+        }
+
+        let entries = try fm.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        )
+        .filter { !$0.lastPathComponent.hasPrefix(".") }
+        .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+
+        if let skillDoc = entries.first(where: { $0.lastPathComponent.lowercased() == "skill.md" }),
+           let skill = loadFileIfValid(skillDoc, root.lastPathComponent) {
+            return [skill]
+        }
+
+        var imported: [GlideSkill] = []
+        for entry in entries {
+            guard imported.count < maxCount else { break }
+            guard isWithinRoot(entry) else { continue }
+            let resolved = entry.resolvingSymlinksInPath().standardizedFileURL
+            let values = try? resolved.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey])
+            if values?.isDirectory == true {
+                let subEntries = (try? fm.contentsOfDirectory(
+                    at: resolved,
+                    includingPropertiesForKeys: [.isRegularFileKey],
+                    options: [.skipsHiddenFiles]
+                )) ?? []
+                if let subSkillDoc = subEntries.first(where: {
+                       !$0.lastPathComponent.hasPrefix(".") && $0.lastPathComponent.lowercased() == "skill.md"
+                   }),
+                   let skill = loadFileIfValid(subSkillDoc, entry.lastPathComponent) {
+                    imported.append(skill)
+                }
+            } else if values?.isRegularFile == true,
+                      supportedFileExtensions.contains(entry.pathExtension.lowercased()),
+                      let skill = loadFileIfValid(entry, entry.deletingPathExtension().lastPathComponent) {
+                imported.append(skill)
+            }
+        }
+
+        guard !imported.isEmpty else { throw ImportError.empty }
+        return imported
+    }
+
+    static func merge(_ incoming: [GlideSkill], into existing: [GlideSkill], maxCount: Int = GlideSkill.maxCount) -> [GlideSkill] {
+        var result = existing
+        for skill in incoming {
+            let key = skill.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if let index = result.firstIndex(where: {
+                $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == key
+            }) {
+                result[index].name = skill.name
+                result[index].appMatchers = skill.appMatchers
+                result[index].instructions = skill.instructions
+            } else if result.count < maxCount {
+                result.append(skill)
+            }
+        }
+        return result
     }
 
     private static func unquoteYAML(_ raw: String) -> String {

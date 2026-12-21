@@ -713,6 +713,7 @@ final class MediaAppSpecialist {
         var lastAction: DailyMixAction?
         var lastAttemptAt: ContinuousClock.Instant?
         var playPressCount = 0
+        var lastDiagnosticSignature: String?
 
         func shouldScan(at now: ContinuousClock.Instant) -> Bool {
             guard playPressCount > 0, let lastAttemptAt else { return true }
@@ -952,6 +953,7 @@ final class MediaAppSpecialist {
             in root: AXUIElement,
             maxDepth: Int,
             budget: Int,
+            skippingRoles: Set<String> = [],
             where matches: (AXUIElement) -> Bool
         ) -> AXUIElement? {
             var queue: [(element: AXUIElement, depth: Int)] = [(root, 0)]
@@ -961,6 +963,9 @@ final class MediaAppSpecialist {
                 let (node, depth) = queue[head]
                 head += 1
                 remaining -= 1
+                if !skippingRoles.isEmpty, let nodeRole = role(of: node), skippingRoles.contains(nodeRole) {
+                    continue
+                }
                 if matches(node) { return node }
                 guard depth < maxDepth else { continue }
                 for child in children(of: node).prefix(40) {
@@ -1009,7 +1014,13 @@ final class MediaAppSpecialist {
             dailyCard = card
             page = .recommendationsCard
         } else {
-            let outline = find(in: window, maxDepth: 4, budget: 160, where: { role(of: $0) == kAXOutlineRole })
+            let outline = find(
+                in: window,
+                maxDepth: 4,
+                budget: 160,
+                skippingRoles: ["AXWebArea"],
+                where: { role(of: $0) == kAXOutlineRole }
+            )
             let tab = outline.flatMap {
                 find(in: $0, maxDepth: 4, budget: 160, where: { accessibilityLabels(of: $0).contains("推荐") })
             }
@@ -1042,43 +1053,49 @@ final class MediaAppSpecialist {
     }
 
     nonisolated static func stepQQMusicFavorites(pid: pid_t, state: inout DailyMixState, eventTag: Int64) {
+        let scanStart = ContinuousClock.now
         guard !Task.isCancelled, AXIsProcessTrusted() else { return }
         let app = AXUIElementCreateApplication(pid)
         configureAccessibilityTimeout(for: app)
         guard let window = qqMusicPrimaryWindow(of: app) else {
-            Self.logger.notice("favorites skipped=noWindow")
+            let signature = "noWindow"
+            if state.lastDiagnosticSignature != signature {
+                state.lastDiagnosticSignature = signature
+                Self.logger.notice("favorites skipped=noWindow")
+            }
             return
         }
         unminimizeWindowIfNeeded(window)
         let windowRect = frame(of: window).map { CGRect(origin: $0.position, size: $0.size) }
 
-        func findAll(
+        func elapsedMs() -> Int {
+            let duration = scanStart.duration(to: .now)
+            return Int(duration.components.seconds * 1_000 + duration.components.attoseconds / 1_000_000_000_000_000)
+        }
+
+        func findFirst(
             in root: AXUIElement,
             maxDepth: Int,
             budget: Int,
             skippingRoles: Set<String> = [],
-            skippingControlBar: Bool = false,
-            where matches: (AXUIElement) -> Bool
-        ) -> [AXUIElement] {
+            where matches: (AXUIElement, String?) -> Bool
+        ) -> AXUIElement? {
             var queue: [(element: AXUIElement, depth: Int)] = [(root, 0)]
             var head = 0
             var remaining = budget
-            var found: [AXUIElement] = []
             while head < queue.count, remaining > 0, !Task.isCancelled {
                 let (node, depth) = queue[head]
                 head += 1
                 remaining -= 1
-                if let nodeRole = role(of: node), skippingRoles.contains(nodeRole) { continue }
-                if skippingControlBar, accessibilityLabels(of: node).contains(where: { $0.contains(qqMusicControlBarLabel) }) {
-                    continue
-                }
-                if matches(node) { found.append(node) }
+                let nodeRole = role(of: node)
+                if let nodeRole, skippingRoles.contains(nodeRole) { continue }
+                if matches(node, nodeRole) { return node }
                 guard depth < maxDepth else { continue }
                 for child in children(of: node).prefix(40) {
                     queue.append((child, depth + 1))
                 }
             }
-            return found
+            return nil
         }
 
         func isForeground() -> Bool {
@@ -1089,42 +1106,116 @@ final class MediaAppSpecialist {
             return AXUIElementGetPid(focused, &actual) == .success && actual == pid
         }
 
-        let outlines = findAll(in: window, maxDepth: 7, budget: 360, where: { role(of: $0) == kAXOutlineRole })
-        let outline: AXUIElement? = outlines.first { candidate in
-            guard let windowRect, let rect = frame(of: candidate) else { return true }
+        let outlineSkipRoles: Set<String> = [
+            "AXWebArea", kAXTableRole, kAXMenuBarRole, kAXToolbarRole, kAXScrollBarRole, "AXImage",
+        ]
+        var fallbackOutline: AXUIElement?
+        let outline = findFirst(in: window, maxDepth: 6, budget: 140, skippingRoles: outlineSkipRoles) { node, nodeRole in
+            guard nodeRole == kAXOutlineRole else { return false }
+            if fallbackOutline == nil { fallbackOutline = node }
+            guard let windowRect, let rect = frame(of: node) else { return true }
             return rect.size.width < windowRect.width * 0.5
-        } ?? outlines.first
+        } ?? fallbackOutline
         let outlineRect = outline.flatMap { frame(of: $0).map { CGRect(origin: $0.position, size: $0.size) } }
-        let controlBarRect = findControlBar(in: window, depth: 0)
-            .flatMap { frame(of: $0).map { CGRect(origin: $0.position, size: $0.size) } }
+        var controlBarRect: CGRect?
 
-        // Read AXRows directly so AXColumn duplicates cannot exhaust the walk budget.
+        let rowLabelRoles: Set<String> = [
+            kAXStaticTextRole, "AXCell", kAXRowRole, kAXButtonRole, kAXGroupRole, "AXHeading", kAXMenuButtonRole, kAXUnknownRole,
+        ]
+        var rowCount = 0
+        // Read AXVisibleRows / AXRows directly so AXColumn duplicates cannot exhaust the walk budget.
         var favoritesItem: (row: AXUIElement?, element: AXUIElement)?
         if let outline {
             var rowsRef: CFTypeRef?
             let rawRows: [AXUIElement]
-            if AXUIElementCopyAttributeValue(outline, kAXRowsAttribute as CFString, &rowsRef) == .success,
-               let rows = rowsRef as? [AXUIElement], !rows.isEmpty {
+            if AXUIElementCopyAttributeValue(outline, kAXVisibleRowsAttribute as CFString, &rowsRef) == .success,
+               let visibleRows = rowsRef as? [AXUIElement], !visibleRows.isEmpty {
+                rawRows = visibleRows
+            } else if AXUIElementCopyAttributeValue(outline, kAXRowsAttribute as CFString, &rowsRef) == .success,
+                      let rows = rowsRef as? [AXUIElement], !rows.isEmpty {
                 rawRows = rows
             } else {
                 let kids = children(of: outline)
                 let onlyRows = kids.filter { role(of: $0) == kAXRowRole }
                 rawRows = onlyRows.isEmpty ? kids : onlyRows
             }
+            rowCount = rawRows.count
             var fallback: (row: AXUIElement?, element: AXUIElement)?
-            for row in rawRows.prefix(45) {
-                let matches = findAll(in: row, maxDepth: 4, budget: 24) {
-                    qqMusicFavoritesLabelRank(accessibilityLabels(of: $0)) > 0
+            for row in rawRows.prefix(40) {
+                guard !Task.isCancelled else { break }
+                var partialMatch: AXUIElement?
+                let exactMatch = findFirst(in: row, maxDepth: 4, budget: 18, skippingRoles: ["AXImage"]) { node, nodeRole in
+                    guard let nodeRole, rowLabelRoles.contains(nodeRole) else { return false }
+                    let rank = qqMusicFavoritesLabelRank(accessibilityLabels(of: node))
+                    if rank == 2 { return true }
+                    if rank == 1, partialMatch == nil { partialMatch = node }
+                    return false
                 }
-                if let exact = matches.first(where: { qqMusicFavoritesLabelRank(accessibilityLabels(of: $0)) == 2 }) {
-                    favoritesItem = (role(of: row) == kAXRowRole ? row : nil, exact)
+                if let exactMatch {
+                    favoritesItem = (role(of: row) == kAXRowRole ? row : nil, exactMatch)
                     break
                 }
-                if fallback == nil, let partial = matches.first {
-                    fallback = (role(of: row) == kAXRowRole ? row : nil, partial)
+                if fallback == nil, let partialMatch {
+                    fallback = (role(of: row) == kAXRowRole ? row : nil, partialMatch)
                 }
             }
             if favoritesItem == nil { favoritesItem = fallback }
+        }
+
+        let nativeLabelRoles: Set<String> = [
+            kAXGroupRole, kAXStaticTextRole, "AXHeading", kAXButtonRole, "AXLink", kAXMenuButtonRole, kAXUnknownRole,
+        ]
+        let clickableRoles: Set<String> = [
+            kAXButtonRole, "AXLink", kAXGroupRole, kAXStaticTextRole, kAXMenuButtonRole, kAXUnknownRole,
+        ]
+        if favoritesItem == nil {
+            let sidebarSkipRoles: Set<String> = [
+                "AXWebArea", kAXMenuBarRole, kAXToolbarRole, kAXScrollBarRole, "AXImage",
+            ]
+            var partialSidebar: AXUIElement?
+            var queue: [(element: AXUIElement, depth: Int)] = [(window, 0)]
+            var head = 0
+            var remaining = 120
+            while head < queue.count, remaining > 0, !Task.isCancelled {
+                let (node, depth) = queue[head]
+                head += 1
+                remaining -= 1
+                let nodeRole = role(of: node)
+                if let nodeRole, sidebarSkipRoles.contains(nodeRole) { continue }
+                if let nodeRole, nativeLabelRoles.contains(nodeRole) {
+                    let labels = accessibilityLabels(of: node)
+                    if labels.contains(where: { $0.contains(qqMusicControlBarLabel) }) {
+                        if controlBarRect == nil {
+                            controlBarRect = frame(of: node).map { CGRect(origin: $0.position, size: $0.size) }
+                        }
+                        continue
+                    }
+                    let rank = qqMusicFavoritesLabelRank(labels)
+                    if rank > 0 {
+                        let isLeftSide: Bool = {
+                            guard let windowRect,
+                                  let rect = frame(of: node),
+                                  let center = clickPoint(position: rect.position, size: rect.size)
+                            else { return windowRect == nil }
+                            return center.x < windowRect.minX + windowRect.width * 0.35
+                        }()
+                        if isLeftSide {
+                            if rank == 2 {
+                                favoritesItem = (nil, node)
+                                break
+                            }
+                            if partialSidebar == nil { partialSidebar = node }
+                        }
+                    }
+                }
+                guard depth < 6 else { continue }
+                for child in children(of: node).prefix(40) {
+                    queue.append((child, depth + 1))
+                }
+            }
+            if favoritesItem == nil, let partialSidebar {
+                favoritesItem = (nil, partialSidebar)
+            }
         }
 
         func isSelectedInOutline(_ start: AXUIElement) -> Bool {
@@ -1188,82 +1279,91 @@ final class MediaAppSpecialist {
 
         // QQ Music 11.11.1 renders Favorites natively as LoveSongListVC with an SVGKImageTextButton
         // whose label lives on a child AXStaticText instead of an AXButton.
-        let nativeNodes = findAll(
-            in: window,
-            maxDepth: 14,
-            budget: 900,
-            skippingRoles: [kAXOutlineRole, kAXTableRole, "AXWebArea"],
-            skippingControlBar: true,
-            where: { node in
-                let r = role(of: node)
-                let labels = accessibilityLabels(of: node)
-                if (r == "AXHeading" || r == kAXStaticTextRole), qqMusicFavoritesLabelRank(labels) > 0 {
-                    return true
+        let nativeSkipRoles: Set<String> = [
+            kAXOutlineRole, kAXTableRole, "AXWebArea", kAXMenuBarRole, kAXToolbarRole, kAXScrollBarRole, "AXImage",
+        ]
+        var nativeTitleNodes: [AXUIElement] = []
+        var nativePlayMatches: [AXUIElement] = []
+        do {
+            var queue: [(element: AXUIElement, depth: Int)] = [(window, 0)]
+            var head = 0
+            var remaining = 240
+            while head < queue.count, remaining > 0, !Task.isCancelled {
+                let (node, depth) = queue[head]
+                head += 1
+                remaining -= 1
+                let nodeRole = role(of: node)
+                if let nodeRole, nativeSkipRoles.contains(nodeRole) { continue }
+                if let nodeRole, nativeLabelRoles.contains(nodeRole) {
+                    let labels = accessibilityLabels(of: node)
+                    if labels.contains(where: { $0.contains(qqMusicControlBarLabel) }) {
+                        if controlBarRect == nil {
+                            controlBarRect = frame(of: node).map { CGRect(origin: $0.position, size: $0.size) }
+                        }
+                        continue
+                    }
+                    if (nodeRole == "AXHeading" || nodeRole == kAXStaticTextRole),
+                       qqMusicFavoritesLabelRank(labels) > 0 {
+                        nativeTitleNodes.append(node)
+                    }
+                    if clickableRoles.contains(nodeRole), isQQMusicPlayAllLabel(labels) {
+                        nativePlayMatches.append(node)
+                    }
                 }
-                let clickableRoles: Set<String> = [
-                    kAXButtonRole, "AXLink", kAXGroupRole, kAXStaticTextRole, kAXMenuButtonRole, kAXUnknownRole,
-                ]
-                return r.map(clickableRoles.contains) == true && isQQMusicPlayAllLabel(labels)
+                guard depth < 12 else { continue }
+                for child in children(of: node).prefix(40) {
+                    queue.append((child, depth + 1))
+                }
             }
-        )
-        let nativeHasTitle = tabSelected || nativeNodes.contains { node in
-            let r = role(of: node)
-            guard r == "AXHeading" || r == kAXStaticTextRole,
-                  qqMusicFavoritesLabelRank(accessibilityLabels(of: node)) > 0 else { return false }
+        }
+        let nativeHasTitle = tabSelected || nativeTitleNodes.contains { node in
             guard let rect = frame(of: node),
                   let center = clickPoint(position: rect.position, size: rect.size) else { return true }
             return isPointInContentArea(center)
         }
-        let nativePlayMatches = nativeHasTitle ? nativeNodes.filter { node in
-            let r = role(of: node)
-            let clickableRoles: Set<String> = [
-                kAXButtonRole, "AXLink", kAXGroupRole, kAXStaticTextRole, kAXMenuButtonRole, kAXUnknownRole,
-            ]
-            return r.map(clickableRoles.contains) == true && isQQMusicPlayAllLabel(accessibilityLabels(of: node))
-        } : []
-        let nativePlayCandidates = visiblePlayCandidates(from: nativePlayMatches)
+        let nativePlayCandidates = nativeHasTitle ? visiblePlayCandidates(from: nativePlayMatches) : []
 
         var webPlayCandidates: [AXUIElement] = []
-        if nativePlayCandidates.isEmpty {
-            let webAreas = findAll(in: window, maxDepth: 7, budget: 360, where: { role(of: $0) == "AXWebArea" })
-            let web = webAreas.first { candidate in
-                guard let rect = frame(of: candidate),
+        if nativePlayCandidates.isEmpty, favoritesItem == nil || tabSelected {
+            let webSkipRoles: Set<String> = [kAXOutlineRole, kAXTableRole, kAXMenuBarRole, kAXToolbarRole]
+            let web = findFirst(in: window, maxDepth: 5, budget: 100, skippingRoles: webSkipRoles) { node, nodeRole in
+                guard nodeRole == "AXWebArea" else { return false }
+                guard let rect = frame(of: node),
                       let center = clickPoint(position: rect.position, size: rect.size) else { return true }
                 return windowRect.map { $0.contains(center) } ?? true
-            } ?? webAreas.first
+            }
             if let web {
                 var ignored: CFTypeRef?
                 _ = AXUIElementCopyAttributeValue(web, kAXURLAttribute as CFString, &ignored)
                 _ = AXUIElementCopyAttributeValue(web, "AXLoaded" as CFString, &ignored)
-                let webContent = children(of: web)
-                let webHasTitle = webContent.contains {
-                    let r = role(of: $0)
-                    return (r == "AXHeading" || r == kAXStaticTextRole)
-                        && qqMusicFavoritesLabelRank(accessibilityLabels(of: $0)) > 0
-                } || !findAll(in: web, maxDepth: 6, budget: 240, where: {
-                    let r = role(of: $0)
-                    return (r == "AXHeading" || r == kAXStaticTextRole)
-                        && qqMusicFavoritesLabelRank(accessibilityLabels(of: $0)) > 0
-                }).isEmpty
-                if webHasTitle {
-                    let topMatches = webContent.filter {
-                        let r = role(of: $0)
-                        let labels = accessibilityLabels(of: $0)
-                        return (r == "AXLink" || r == kAXButtonRole)
-                            && (isQQMusicPlayAllLabel(labels) || labels.contains("播放"))
-                            && supportsPress($0)
-                    }
-                    let webMatches = topMatches.isEmpty ? findAll(
-                        in: web,
-                        maxDepth: 7,
-                        budget: 360,
-                        where: {
-                            let r = role(of: $0)
-                            let clickableRoles: Set<String> = ["AXLink", kAXButtonRole, kAXGroupRole, kAXStaticTextRole]
-                            return r.map(clickableRoles.contains) == true
-                                && isQQMusicPlayAllLabel(accessibilityLabels(of: $0))
+                var webHasTitle = false
+                var webMatches: [AXUIElement] = []
+                var queue: [(element: AXUIElement, depth: Int)] = [(web, 0)]
+                var head = 0
+                var remaining = 140
+                let webClickableRoles: Set<String> = ["AXLink", kAXButtonRole, kAXGroupRole, kAXStaticTextRole]
+                while head < queue.count, remaining > 0, !Task.isCancelled {
+                    let (node, depth) = queue[head]
+                    head += 1
+                    remaining -= 1
+                    let nodeRole = role(of: node)
+                    if let nodeRole, nativeLabelRoles.contains(nodeRole) {
+                        let labels = accessibilityLabels(of: node)
+                        if (nodeRole == "AXHeading" || nodeRole == kAXStaticTextRole),
+                           qqMusicFavoritesLabelRank(labels) > 0 {
+                            webHasTitle = true
                         }
-                    ) : topMatches
+                        if webClickableRoles.contains(nodeRole),
+                           isQQMusicPlayAllLabel(labels) || (depth == 1 && (nodeRole == "AXLink" || nodeRole == kAXButtonRole) && labels.contains("播放") && supportsPress(node)) {
+                            webMatches.append(node)
+                        }
+                    }
+                    guard depth < 5 else { continue }
+                    for child in children(of: node).prefix(40) {
+                        queue.append((child, depth + 1))
+                    }
+                }
+                if webHasTitle {
                     webPlayCandidates = visiblePlayCandidates(from: webMatches)
                 }
             }
@@ -1282,19 +1382,36 @@ final class MediaAppSpecialist {
 
         var candidateState = state
         let action = nextFavoritesAction(for: page, state: &candidateState, now: .now)
+        let signature = "\(outline != nil)|\(rowCount)|\(favoritesItem != nil)|\(tabSelected)|\(nativeHasTitle)|\(nativePlayCandidates.count)|\(webPlayCandidates.count)|\(action)"
+
+        func logDiagnostics(succeeded: Bool?, skipped: String? = nil) {
+            let ms = elapsedMs()
+            let shouldLog = action != .wait || skipped != nil || state.lastDiagnosticSignature != signature
+            state.lastDiagnosticSignature = signature
+            guard shouldLog else { return }
+            let actionName = String(describing: action)
+            if let skipped {
+                Self.logger.notice("favorites outlineFound=\(outline != nil, privacy: .public) rowCount=\(rowCount, privacy: .public) tabFound=\(favoritesItem != nil, privacy: .public) tabSelected=\(tabSelected, privacy: .public) nativeHasTitle=\(nativeHasTitle, privacy: .public) nativeCount=\(nativePlayCandidates.count, privacy: .public) webCount=\(webPlayCandidates.count, privacy: .public) action=\(actionName, privacy: .public) skipped=\(skipped, privacy: .public) elapsedMs=\(ms, privacy: .public)")
+            } else {
+                let succeededValue = succeeded ?? false
+                Self.logger.notice("favorites outlineFound=\(outline != nil, privacy: .public) rowCount=\(rowCount, privacy: .public) tabFound=\(favoritesItem != nil, privacy: .public) tabSelected=\(tabSelected, privacy: .public) nativeHasTitle=\(nativeHasTitle, privacy: .public) nativeCount=\(nativePlayCandidates.count, privacy: .public) webCount=\(webPlayCandidates.count, privacy: .public) action=\(actionName, privacy: .public) succeeded=\(succeededValue, privacy: .public) elapsedMs=\(ms, privacy: .public)")
+            }
+        }
+
         let succeeded: Bool
         switch action {
         case .wait:
+            logDiagnostics(succeeded: nil)
             return
         case .selectFavorites:
             guard isForeground(), let item = favoritesItem else {
-                Self.logger.notice("favorites action=selectFavorites skipped=notForegroundOrNoTab tabFound=\(favoritesItem != nil, privacy: .public) tabSelected=\(tabSelected, privacy: .public)")
+                logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoTab")
                 return
             }
             succeeded = postVerifiedClick(on: item.element, container: item.row, pid: pid, eventTag: eventTag)
         case .pressPlay(let coordinateFallback):
             guard isForeground(), let button = playButton else {
-                Self.logger.notice("favorites action=pressPlay skipped=notForegroundOrNoButton nativeCount=\(nativePlayCandidates.count, privacy: .public) webCount=\(webPlayCandidates.count, privacy: .public)")
+                logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoButton")
                 return
             }
             if !coordinateFallback, supportsPress(button), AXUIElementPerformAction(button, kAXPressAction as CFString) == .success {
@@ -1304,7 +1421,7 @@ final class MediaAppSpecialist {
             }
         }
 
-        Self.logger.notice("favorites tabFound=\(favoritesItem != nil, privacy: .public) tabSelected=\(tabSelected, privacy: .public) nativeCount=\(nativePlayCandidates.count, privacy: .public) webCount=\(webPlayCandidates.count, privacy: .public) action=\(String(describing: action), privacy: .public) succeeded=\(succeeded, privacy: .public)")
+        logDiagnostics(succeeded: succeeded)
         if succeeded { state = candidateState }
     }
 
@@ -1327,14 +1444,24 @@ final class MediaAppSpecialist {
               let hit,
               AXUIElementGetPid(hit, &hitPID) == .success,
               hitPID == pid
-        else { return nil }
+        else {
+            let elemRole = role(of: element) ?? "nil"
+            let hitRole = hit.flatMap(role(of:)) ?? "nil"
+            Self.logger.notice("verifyHitPoint failed hitPID=\(hitPID, privacy: .public) expectedPID=\(pid, privacy: .public) elemRole=\(elemRole, privacy: .public) hitRole=\(hitRole, privacy: .public) inTargetChain=false")
+            return nil
+        }
+        let hitRole = role(of: hit)
         let inTargetChain = CFEqual(hit, element)
             || isDescendant(hit, of: element, maxHops: 4)
             || (container.map { CFEqual(hit, $0) || isDescendant(hit, of: $0, maxHops: 4) } ?? false)
-            || (isAllowedParentHitRole(role(of: hit))
+            || (isAllowedParentHitRole(hitRole)
                 && !accessibilityLabels(of: hit).contains(where: { $0.contains(qqMusicControlBarLabel) })
                 && (isDescendant(element, of: hit, maxHops: 3)
                     || (container.map { isDescendant($0, of: hit, maxHops: 2) } ?? false)))
+        if !inTargetChain {
+            let elemRole = role(of: element) ?? "nil"
+            Self.logger.notice("verifyHitPoint failed hitPID=\(hitPID, privacy: .public) expectedPID=\(pid, privacy: .public) elemRole=\(elemRole, privacy: .public) hitRole=\(hitRole ?? "nil", privacy: .public) inTargetChain=false")
+        }
         return inTargetChain ? point : nil
     }
 
@@ -1672,12 +1799,16 @@ final class MediaAppSpecialist {
 
     nonisolated private static func findControlBar(in element: AXUIElement, depth: Int) -> AXUIElement? {
         guard depth < 6 else { return nil }
+        if let nodeRole = role(of: element),
+           nodeRole == "AXWebArea" || nodeRole == kAXOutlineRole || nodeRole == kAXTableRole || nodeRole == "AXImage" {
+            return nil
+        }
         if accessibilityLabels(of: element).contains(where: {
             $0.contains(qqMusicControlBarLabel)
         }) {
             return element
         }
-        for child in children(of: element) {
+        for child in children(of: element).prefix(40) {
             if let bar = findControlBar(in: child, depth: depth + 1) {
                 return bar
             }

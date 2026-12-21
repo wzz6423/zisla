@@ -9,6 +9,7 @@ import Speech
 /// Microphone and speech recognition permissions are requested only after the user explicitly taps.
 @MainActor
 final class VoiceInputController: ObservableObject {
+    private static let audioTeardownQueue = DispatchQueue(label: "dev.wzz.zisla.voice.teardown", qos: .userInitiated)
     private static let maximumSystemDictationFormatRetries = 2
 
     @Published private(set) var isRecording = false
@@ -536,15 +537,22 @@ final class VoiceInputController: ObservableObject {
     }
 
     private func stopAudioCapture() {
-        guard tapInstalled || isRecording else { return }
-        if tapInstalled {
-            engine?.inputNode.removeTap(onBus: 0)
-            tapInstalled = false
-        }
-        engine?.stop()
+        guard tapInstalled || isRecording || engine != nil else { return }
+        let engineToStop = engine
+        let shouldRemoveTap = tapInstalled
+        engine = nil
+        tapInstalled = false
         request?.endAudio()
         systemDictationSession?.finishInput()
         isRecording = false
+        if let engineToStop {
+            Self.audioTeardownQueue.async {
+                if shouldRemoveTap {
+                    engineToStop.inputNode.removeTap(onBus: 0)
+                }
+                engineToStop.stop()
+            }
+        }
     }
 
     private func finishRecording(recordingID: UUID) {
