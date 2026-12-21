@@ -475,7 +475,7 @@ final class MediaAppSpecialist {
         return result.stringValue
     }
 
-    static func qqMusicMenuLabels(for command: NowPlayingService.Command) -> [String]? {
+    nonisolated static func qqMusicMenuLabels(for command: NowPlayingService.Command) -> [String]? {
         switch command {
         case .play:
             ["播放", "继续播放"]
@@ -590,7 +590,9 @@ final class MediaAppSpecialist {
         for event in [down, up] {
             event.flags = []
             event.setIntegerValueField(.eventSourceUserData, value: eventTag)
-            event.setIntegerValueField(CGEventField(rawValue: 51)!, value: Int64(windowID))
+            for field: UInt32 in [51, 91, 92] {
+                event.setIntegerValueField(CGEventField(rawValue: field)!, value: Int64(windowID))
+            }
             guard setWindowLocation(event, CGPoint(x: point.x - frame.minX, y: point.y - frame.minY)) else { return false }
         }
         down.setIntegerValueField(.mouseEventClickState, value: 1)
@@ -1682,6 +1684,7 @@ final class MediaAppSpecialist {
         let action = nextFavoritesAction(for: page, state: &candidateState, now: .now)
         let screenCaptured = cachedWindowCapture != nil
         let signature = "\(outline != nil)|\(rowCount)|\(hasFavoritesTab)|\(tabSelected)|\(nativeHasTitle)|\(nativePlayCandidates.count)|\(webPlayCandidates.count)|\(screenCaptured)|\(usedSidebarOCR)|\(usedPlayOCR)|\(action)"
+        var menuFallback = false
 
         func logDiagnostics(succeeded: Bool?, skipped: String? = nil) {
             let ms = elapsedMs()
@@ -1693,7 +1696,7 @@ final class MediaAppSpecialist {
                 Self.logger.notice("favorites outlineFound=\(outline != nil, privacy: .public) rowCount=\(rowCount, privacy: .public) tabFound=\(hasFavoritesTab, privacy: .public) tabSelected=\(tabSelected, privacy: .public) nativeHasTitle=\(nativeHasTitle, privacy: .public) nativeCount=\(nativePlayCandidates.count, privacy: .public) webCount=\(webPlayCandidates.count, privacy: .public) screenCapture=\(screenCaptured, privacy: .public) sidebarOCR=\(usedSidebarOCR, privacy: .public) playOCR=\(usedPlayOCR, privacy: .public) action=\(actionName, privacy: .public) skipped=\(skipped, privacy: .public) elapsedMs=\(ms, privacy: .public)")
             } else {
                 let succeededValue = succeeded ?? false
-                Self.logger.notice("favorites outlineFound=\(outline != nil, privacy: .public) rowCount=\(rowCount, privacy: .public) tabFound=\(hasFavoritesTab, privacy: .public) tabSelected=\(tabSelected, privacy: .public) nativeHasTitle=\(nativeHasTitle, privacy: .public) nativeCount=\(nativePlayCandidates.count, privacy: .public) webCount=\(webPlayCandidates.count, privacy: .public) screenCapture=\(screenCaptured, privacy: .public) sidebarOCR=\(usedSidebarOCR, privacy: .public) playOCR=\(usedPlayOCR, privacy: .public) action=\(actionName, privacy: .public) succeeded=\(succeededValue, privacy: .public) elapsedMs=\(ms, privacy: .public)")
+                Self.logger.notice("favorites outlineFound=\(outline != nil, privacy: .public) rowCount=\(rowCount, privacy: .public) tabFound=\(hasFavoritesTab, privacy: .public) tabSelected=\(tabSelected, privacy: .public) nativeHasTitle=\(nativeHasTitle, privacy: .public) nativeCount=\(nativePlayCandidates.count, privacy: .public) webCount=\(webPlayCandidates.count, privacy: .public) screenCapture=\(screenCaptured, privacy: .public) sidebarOCR=\(usedSidebarOCR, privacy: .public) playOCR=\(usedPlayOCR, privacy: .public) action=\(actionName, privacy: .public) menuFallback=\(menuFallback, privacy: .public) succeeded=\(succeededValue, privacy: .public) elapsedMs=\(ms, privacy: .public)")
             }
         }
 
@@ -1725,6 +1728,7 @@ final class MediaAppSpecialist {
                 logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoButton")
                 return
             }
+            let wasPlaying = AudioPlaybackMonitor.isPlayingAudio(pid: pid)
             if let button = playButton {
                 if !coordinateFallback, supportsPress(button), AXUIElementPerformAction(button, kAXPressAction as CFString) == .success {
                     succeeded = true
@@ -1742,10 +1746,19 @@ final class MediaAppSpecialist {
                 logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoButton")
                 return
             }
+            if !wasPlaying {
+                for _ in 0..<15 where !Task.isCancelled && !AudioPlaybackMonitor.isPlayingAudio(pid: pid) {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                if !AudioPlaybackMonitor.isPlayingAudio(pid: pid),
+                   let labels = Self.qqMusicMenuLabels(for: .play) {
+                    menuFallback = pressQQMusicMenuItem(pid: pid, labels: labels)
+                }
+            }
         }
 
-        logDiagnostics(succeeded: succeeded)
-        if succeeded { state = candidateState }
+        logDiagnostics(succeeded: succeeded || menuFallback)
+        if succeeded || menuFallback { state = candidateState }
     }
 
     nonisolated private static func verifyHitPoint(

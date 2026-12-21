@@ -1,6 +1,8 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
+import XCTest
 
 @testable import ZislaCore
 @testable import ZislaKit
@@ -1028,6 +1030,44 @@ struct NowPlayingServiceTests {
     }
 
     @Test
+    @MainActor
+    func liveQQMusicFavoritesClickRunsWithoutChangingTheUserPointerOrFocus() async throws {
+        guard ProcessInfo.processInfo.environment["ZISLA_LIVE_QQ_MUSIC_CLICK"] == "1" else { return }
+        let initialIdle = min(
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown),
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+        )
+        guard initialIdle > 180 else { throw XCTSkip("Desktop input was active") }
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.tencent.QQMusicMac").first else {
+            throw XCTSkip("QQ Music is not running")
+        }
+        guard !app.isActive,
+              let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              frontmostPID != app.processIdentifier else { throw XCTSkip("QQ Music is active") }
+        guard !AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier) else {
+            throw XCTSkip("QQ Music is already playing")
+        }
+
+        let cursorBefore = NSEvent.mouseLocation
+        var state = MediaAppSpecialist.DailyMixState()
+        let deadline = ContinuousClock.now + .seconds(15)
+        while !AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier), ContinuousClock.now < deadline {
+            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+            guard idle > 2,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == frontmostPID,
+                  NSEvent.mouseLocation == cursorBefore else { throw XCTSkip("Desktop input or focus changed") }
+            await MediaAppSpecialist.stepQQMusicFavorites(
+                pid: app.processIdentifier, state: &state, eventTag: 0x5A474C494445
+            )
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        #expect(state.playPressCount == 1)
+        #expect(AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier))
+        #expect(NSEvent.mouseLocation == cursorBefore)
+        #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == frontmostPID)
+    }
+
+    @Test
     func qqMusicBackgroundClickTargetsItsWindowWithoutMovingTheSystemPointer() {
         let frame = CGRect(x: 100, y: 200, width: 900, height: 600)
         let point = CGPoint(x: 300, y: 450)
@@ -1051,11 +1091,13 @@ struct NowPlayingServiceTests {
         #expect(sent)
         #expect(locations == [CGPoint(x: 200, y: 250), CGPoint(x: 200, y: 250)])
         #expect(delivered.map(\.0.type) == [.leftMouseDown, .leftMouseUp])
-        #expect(delivered.allSatisfy {
-            $0.1 == 1234
-                && $0.0.getIntegerValueField(.eventSourceUserData) == 77
-                && $0.0.getIntegerValueField(CGEventField(rawValue: 51)!) == 56
-                && $0.0.location == cursor
+        #expect(delivered.allSatisfy { delivery in
+            delivery.1 == 1234
+                && delivery.0.getIntegerValueField(.eventSourceUserData) == 77
+                && [UInt32(51), 91, 92].allSatisfy { field in
+                    delivery.0.getIntegerValueField(CGEventField(rawValue: field)!) == 56
+                }
+                && delivery.0.location == cursor
         })
         #expect(!MediaAppSpecialist.postQQMusicWindowClick(
             at: point,
