@@ -26,6 +26,24 @@ struct IslandRecycleAnimationTests {
         #expect(ZislaMotion.islandRecycleSettleDelay == .milliseconds(340))
     }
 
+    @Test(arguments: [
+        (false, false, false), (false, false, true),
+        (false, true, false), (false, true, true),
+        (true, false, false), (true, false, true),
+        (true, true, false), (true, true, true),
+    ])
+    func expandedPetStaysMountedOnlyDuringAnimatedCollapse(_ scenario: (Bool, Bool, Bool)) {
+        let (wasCollapsed, isCollapsed, reduceMotion) = scenario
+        #expect(
+            IslandRootView.keepsExpandedPetDuringRecycle(
+                wasCollapsed: wasCollapsed,
+                isCollapsed: isCollapsed,
+                petEnabled: true,
+                reduceMotion: reduceMotion
+            ) == (!wasCollapsed && isCollapsed && !reduceMotion)
+        )
+    }
+
     @Test(arguments: [IslandLayoutStyle.notch, .pill])
     @MainActor
     func expandingAnimatesTheRevealMaskThroughAnIntermediateFrame(layoutStyle: IslandLayoutStyle) async throws {
