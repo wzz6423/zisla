@@ -265,6 +265,30 @@ struct OverlayCoordinatorTests {
     }
 
     @Test @MainActor
+    func persistentPetRemainsMountedWhileExpandedIslandRecycles() throws {
+        let probe = PersistentPetPanelProbe()
+        let content = NSView()
+        let coordinator = OverlayCoordinator(
+            contentView: content,
+            persistentContentViewProvider: { probe.contentView(for: $0) },
+            persistentPanelFrameProvider: { $0.collapsedFrame }
+        )
+        defer { coordinator.stop() }
+
+        coordinator.screenSnapshotProvider = { [Self.builtInScreen] }
+        coordinator.updateScreens([Self.builtInScreen], repositionVisiblePanel: false)
+        let point = CGPoint(x: Self.builtInScreen.frame.midX, y: Self.builtInScreen.frame.midY)
+        coordinator.showExpanded(at: point)
+        let petPanel = try #require(probe.panel(for: Self.builtInID))
+        #expect(!petPanel.isVisible, "The active display must hide the independent pet while expanded")
+
+        coordinator.collapseImmediately()
+
+        #expect(petPanel.isVisible, "The pet must return while the island recycle animation is visible")
+        #expect(coordinator.persistentPanelDisplayIDs == [Self.builtInID])
+    }
+
+    @Test @MainActor
     func collapsedIslandAtBottomKeepsExpandedCanvasForCenteredReveal() throws {
         let contentView = NSView()
         let coordinator = OverlayCoordinator(contentView: contentView, collapseDelay: .zero)

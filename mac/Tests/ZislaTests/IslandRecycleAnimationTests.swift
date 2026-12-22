@@ -3,6 +3,7 @@ import Foundation
 import SwiftUI
 import Testing
 import ZislaCore
+import ZislaKit
 @testable import Zisla
 
 /// The island used to blink out of existence: the reveal mask animated back into the pill while the
@@ -27,21 +28,56 @@ struct IslandRecycleAnimationTests {
     }
 
     @Test(arguments: [
-        (false, false, false), (false, false, true),
-        (false, true, false), (false, true, true),
-        (true, false, false), (true, false, true),
-        (true, true, false), (true, true, true),
+        (false, false, false, false), (false, false, false, true),
+        (false, false, true, false), (false, false, true, true),
+        (false, true, false, false), (false, true, false, true),
+        (false, true, true, false), (false, true, true, true),
+        (true, false, false, false), (true, false, false, true),
+        (true, false, true, false), (true, false, true, true),
+        (true, true, false, false), (true, true, false, true),
+        (true, true, true, false), (true, true, true, true),
     ])
-    func expandedPetStaysMountedOnlyDuringAnimatedCollapse(_ scenario: (Bool, Bool, Bool)) {
-        let (wasCollapsed, isCollapsed, reduceMotion) = scenario
+    func expandedPetStaysMountedOnlyDuringAnimatedCollapse(_ scenario: (Bool, Bool, Bool, Bool)) {
+        let (wasCollapsed, isCollapsed, reduceMotion, isToolPresented) = scenario
         #expect(
             IslandRootView.keepsExpandedPetDuringRecycle(
                 wasCollapsed: wasCollapsed,
                 isCollapsed: isCollapsed,
                 petEnabled: true,
-                reduceMotion: reduceMotion
-            ) == (!wasCollapsed && isCollapsed && !reduceMotion)
+                reduceMotion: reduceMotion,
+                isToolPresented: isToolPresented
+            ) == (!wasCollapsed && isCollapsed && !reduceMotion && !isToolPresented)
         )
+    }
+
+    @Test(arguments: [PetSide.left, .right])
+    func expandedPetRecycleOffsetEndsAtItsCollapsedNotchSlot(side: PetSide) throws {
+        let screen = ScreenSnapshot(
+            displayID: 7,
+            frame: CGRect(x: 0, y: 0, width: 1_512, height: 982),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1_512, height: 950),
+            safeAreaInsets: ScreenInsets(top: 32),
+            auxiliaryTopLeftArea: CGRect(x: 0, y: 950, width: 716, height: 32),
+            auxiliaryTopRightArea: CGRect(x: 796, y: 950, width: 716, height: 32)
+        )
+        let panelSize = ExpandedPetLayout.panelSize(for: CGSize(width: 776, height: 340), includesPet: true)
+        let layout = ScreenLayoutEngine(configuration: ScreenLayoutConfiguration(
+            expandedSize: panelSize, layoutStyle: .notch
+        )).layout(for: screen)
+        let aspectRatio = CGFloat(182) / 136
+        let parentOffsetX = layout.collapsedFrame.midX - layout.expandedFrame.midX
+        let pet = try #require(CollapsedPetLayout.petFrame(for: layout, petAspectRatio: aspectRatio, side: side))
+        let offset = try #require(IslandRootView.expandedPetRecycleOffset(
+            layout: layout, panelSize: panelSize, side: side,
+            parentOffsetX: parentOffsetX, petAspectRatio: aspectRatio
+        ))
+        let start = CGPoint(
+            x: side == .right ? panelSize.width - ExpandedPetLayout.outerInset - ExpandedPetLayout.size / 2
+                : ExpandedPetLayout.outerInset + ExpandedPetLayout.size / 2,
+            y: ExpandedPetLayout.topInset + ExpandedPetLayout.size / 2
+        )
+        #expect(start.x + parentOffsetX + offset.width == pet.midX - layout.expandedFrame.minX)
+        #expect(start.y + offset.height == layout.expandedFrame.maxY - pet.midY)
     }
 
     @Test(arguments: [IslandLayoutStyle.notch, .pill])
