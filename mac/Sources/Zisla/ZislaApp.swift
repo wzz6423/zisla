@@ -389,6 +389,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var currentApplicationIconTheme: ApplicationIconTheme?
     private var expandedSizeUpdateTask: Task<Void, Never>?
     private var islandClipboardHandoffTask: Task<Void, Never>?
+    private var persistentPetRecycleTask: Task<Void, Never>?
     /// Last panel size actually applied to the coordinator; basis for the two-phase
     /// (union → target) resize that keeps the SwiftUI surface spring unclipped.
     private var lastAppliedPanelGeometry: ExpandedPanelGeometry?
@@ -571,10 +572,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if visible {
                 self?.islandClipboardHandoffTask?.cancel()
                 self?.islandClipboardHandoffTask = nil
+                self?.persistentPetRecycleTask?.cancel()
+                self?.persistentPetRecycleTask = nil
                 model.islandDidReexpand()
                 self?.noticePresenter?.setExpandedIslandDisplayID(model.islandScreenLayout?.displayID)
             } else if wasVisible {
                 model.islandDidBeginRecycling()
+                coordinator.setPersistentContentVisible(false)
+                self?.persistentPetRecycleTask?.cancel()
+                self?.persistentPetRecycleTask = Task { @MainActor [weak self, weak coordinator] in
+                    try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
+                    guard !Task.isCancelled, let self, let coordinator else { return }
+                    coordinator.setPersistentContentVisible(model.settingsStore.settings.petEnabled)
+                    self.persistentPetRecycleTask = nil
+                }
                 self?.islandClipboardHandoffTask?.cancel()
                 self?.islandClipboardHandoffTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
@@ -1245,6 +1256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         petController?.stop()
         overlayCoordinator?.stop()
         islandClipboardHandoffTask?.cancel()
+        persistentPetRecycleTask?.cancel()
     }
 
     private func observeSystemAVHUD(_ model: AppModel) {

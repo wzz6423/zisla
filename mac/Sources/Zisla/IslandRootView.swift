@@ -29,6 +29,8 @@ struct IslandRootView: View {
     @State private var lastCompactSurfaceSize: CGSize?
     @State private var recyclingCompactSurfaceSize: CGSize?
     @State private var compactRecycleTask: Task<Void, Never>?
+    @State private var recyclingExpandedPet = false
+    @State private var expandedPetRecycleTask: Task<Void, Never>?
 
     private var islandLayoutStyle: IslandLayoutStyle {
         model.islandScreenLayout?.style ?? settingsStore.settings.islandLayoutStyle
@@ -425,7 +427,8 @@ struct IslandRootView: View {
                 )
                 .zIndex(1)
 
-                if petSlotWidth == ExpandedPetLayout.sideSlotWidth, !isIslandCollapsed {
+                if petSlotWidth == ExpandedPetLayout.sideSlotWidth,
+                   (!isIslandCollapsed || recyclingExpandedPet) {
                     expandedPetOverlay
                         .frame(
                             width: panelSize.width,
@@ -490,6 +493,8 @@ struct IslandRootView: View {
             .onDisappear {
                 compactRecycleTask?.cancel()
                 compactRecycleTask = nil
+                expandedPetRecycleTask?.cancel()
+                expandedPetRecycleTask = nil
             }
         }
         .background(
@@ -503,15 +508,39 @@ struct IslandRootView: View {
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
         .animation(reduceMotion || isIslandCollapsed ? nil : ZislaMotion.surfaceResize, value: glide.hasDetailRow)
         .animation(reduceMotion || isIslandCollapsed ? nil : ZislaMotion.surfaceResize, value: glide.presentationMode)
-        .onChange(of: isIslandCollapsed) { _, collapsed in
+        .onChange(of: isIslandCollapsed) { wasCollapsed, collapsed in
             wasExpanded = !collapsed
             if collapsed { pageEntryOffset = 0 }
+            expandedPetRecycleTask?.cancel()
+            expandedPetRecycleTask = nil
+            if Self.keepsExpandedPetDuringRecycle(
+                wasCollapsed: wasCollapsed,
+                isCollapsed: collapsed,
+                petEnabled: model.settingsStore.settings.petEnabled,
+                reduceMotion: reduceMotion
+            ) {
+                recyclingExpandedPet = true
+                expandedPetRecycleTask = Task { @MainActor in
+                    try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
+                    guard !Task.isCancelled else { return }
+                    recyclingExpandedPet = false
+                    expandedPetRecycleTask = nil
+                }
+            } else {
+                recyclingExpandedPet = false
+            }
             if !collapsed {
                 compactRecycleTask?.cancel()
                 compactRecycleTask = nil
                 recyclingCompactSurfaceSize = nil
             }
         }
+    }
+
+    nonisolated static func keepsExpandedPetDuringRecycle(
+        wasCollapsed: Bool, isCollapsed: Bool, petEnabled: Bool, reduceMotion: Bool
+    ) -> Bool {
+        !wasCollapsed && isCollapsed && petEnabled && !reduceMotion
     }
 
     private var isIslandToolPresented: Bool {
