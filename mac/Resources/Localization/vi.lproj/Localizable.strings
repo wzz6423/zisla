@@ -853,6 +853,10 @@
 "添加图片" = "Thêm ảnh";
 "添加链接" = "Thêm liên kết";
 "添加附件" = "Thêm tệp đính kèm";
+"评论" = "Bình luận";
+"从此处分叉" = "Tạo nhánh từ đây";
+"分叉对话" = "Cuộc trò chuyện đã tách nhánh";
+"分叉：%@" = "Nhánh: %@";
 "添加页码" = "Thêm số trang";
 "清除格式" = "Xóa định dạng";
 "磁盘清理" = "Dọn dẹp ổ đĩa";

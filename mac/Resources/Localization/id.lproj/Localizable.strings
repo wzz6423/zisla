@@ -853,6 +853,10 @@
 "添加图片" = "Tambah gambar";
 "添加链接" = "Tambah tautan";
 "添加附件" = "Tambah lampiran";
+"评论" = "Komentari";
+"从此处分叉" = "Buat cabang dari sini";
+"分叉对话" = "Percakapan bercabang";
+"分叉：%@" = "Cabang: %@";
 "添加页码" = "Tambah nomor halaman";
 "清除格式" = "Hapus format";
 "磁盘清理" = "Bersihkan disk";

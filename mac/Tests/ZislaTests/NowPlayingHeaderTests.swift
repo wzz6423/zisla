@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import ZislaCore
 
 @testable import Zisla
 @testable import ZislaKit
@@ -8,10 +9,14 @@ struct NowPlayingHeaderTests {
     @Test
     func backgroundSoundSnapshotDisplaysSourceAndLocalizedSoundName() {
         let snapshot = MediaTextFormatting.backgroundSoundSnapshot(for: .rain)
+        let title = AppLocalization.text("背景音")
+        let artist = AppLocalization.text("雨声")
 
         #expect(snapshot.isPlaying)
         #expect(!snapshot.supportsControls)
-        #expect(MediaTextFormatting.titleArtistText(snapshot) == "背景音 · 雨声")
+        #expect(snapshot.title == title)
+        #expect(snapshot.artist == artist)
+        #expect(MediaTextFormatting.titleArtistText(snapshot) == title + " · " + artist)
     }
 
     @Test

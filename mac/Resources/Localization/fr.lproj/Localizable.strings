@@ -849,6 +849,10 @@
 "添加图片" = "Ajouter une image";
 "添加链接" = "Ajouter un lien";
 "添加附件" = "Ajouter une pièce jointe";
+"评论" = "Commenter";
+"从此处分叉" = "Créer une branche depuis ici";
+"分叉对话" = "Conversation dérivée";
+"分叉：%@" = "Branche : %@";
 "添加页码" = "Ajouter des numéros de page";
 "清除格式" = "Effacer la mise en forme";
 "磁盘清理" = "Nettoyage du disque";

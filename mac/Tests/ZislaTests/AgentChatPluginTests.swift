@@ -6,6 +6,22 @@ import ZislaCore
 
 @MainActor
 struct AgentChatPluginTests {
+    @Test
+    func quotedSelectionPreservesMultilineTextForCommentsAndReplies() {
+        #expect(AgentChatSession.quotedSelection("第一行\n第二行", action: .comment) == "评论：\n> 第一行\n> 第二行\n\n")
+        #expect(AgentChatSession.quotedSelection("选择的句子", action: .reply) == "回复：\n> 选择的句子\n\n")
+        #expect(AgentChatSession.quotedSelection("  \n ", action: .comment).isEmpty)
+    }
+
+    @Test
+    func selectedTextUsesTextViewUTF16RangesAndRejectsInvalidBounds() {
+        let message = "A😀BC"
+        let selected = (message as NSString).range(of: "😀B")
+        #expect(AgentChatTextSelection.text(in: message, range: selected) == "😀B")
+        #expect(AgentChatTextSelection.text(in: message, range: NSRange(location: NSNotFound, length: 2)).isEmpty)
+        #expect(AgentChatTextSelection.text(in: message, range: NSRange(location: 5, length: 3)).isEmpty)
+    }
+
     private static let sampleModel = AgentChatModel(
         reference: .local(UUID()),
         name: "qwen-test",
@@ -350,6 +366,27 @@ struct AgentChatPluginTests {
             await trimSession.run?.value
         }
         #expect(trimSession.estimatedContextTokens > 0)
+    }
+
+    @Test
+    func forkedConversationKeepsHistoryThroughTheSelectedTurn() async {
+        let session = AgentChatSession(model: Self.sampleModel)
+        session.draft = "第一问"
+        session.send(locale: AppLanguage.simplifiedChinese.locale, complete: { _, _, _, _ in
+            AIChatResponse(content: "第一答")
+        }, createNote: { _ in false })
+        await session.run?.value
+        session.draft = "第二问"
+        session.send(locale: AppLanguage.simplifiedChinese.locale, complete: { _, _, _, _ in
+            AIChatResponse(content: "第二答")
+        }, createNote: { _ in false })
+        await session.run?.value
+
+        let fork = session.forked(through: session.turns[0].id, locale: AppLanguage.simplifiedChinese.locale)
+        #expect(fork.name == "分叉对话")
+        #expect(fork.turns.count == 1)
+        #expect(fork.turns[0].question == "第一问")
+        #expect(fork.turns[0].answer == "第一答")
     }
 
     @Test

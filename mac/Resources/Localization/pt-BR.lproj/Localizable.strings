@@ -853,6 +853,10 @@
 "添加图片" = "Adicionar imagem";
 "添加链接" = "Adicionar link";
 "添加附件" = "Adicionar anexo";
+"评论" = "Comentar";
+"从此处分叉" = "Criar ramificação a partir daqui";
+"分叉对话" = "Conversa ramificada";
+"分叉：%@" = "Ramificação: %@";
 "添加页码" = "Adicionar números de página";
 "清除格式" = "Limpar a formatação";
 "磁盘清理" = "Limpeza de disco";
