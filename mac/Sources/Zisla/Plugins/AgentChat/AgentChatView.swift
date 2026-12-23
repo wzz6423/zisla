@@ -306,10 +306,10 @@ private struct AgentChatPane: View {
                                 )
                             }
                         }
-                            .padding(.horizontal, 14).padding(.vertical, 10)
-                            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                            .padding(.leading, 40)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                        .padding(.leading, 40)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                         VStack(alignment: .leading, spacing: 8) {
                             AgentChatActivity(turn: turn, running: turn.id == chat.turns.last?.id ? chat.currentCall : nil)
                             if let answer = turn.answer {
@@ -679,11 +679,11 @@ private struct AgentChatSelectableAnswer: View {
         AgentChatSelectableMessage(
             text: rendered ?? AttributedString(answer), onComment: onComment, onReply: onReply, onFork: onFork
         )
-            .task(id: answer) {
-                rendered = try? AttributedString(
-                    markdown: answer, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-                )
-            }
+        .task(id: answer) {
+            rendered = try? AttributedString(
+                markdown: answer, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+            )
+        }
     }
 }
 
