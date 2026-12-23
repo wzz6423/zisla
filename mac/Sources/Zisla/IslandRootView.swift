@@ -116,7 +116,6 @@ struct IslandRootView: View {
                     layout: model.islandScreenLayout,
                     panelSize: panelSize,
                     side: settingsStore.settings.petSide,
-                    parentOffsetX: notchCenterOffsetX,
                     petAspectRatio: petController.sprite.map { $0.frameSize.width / $0.frameSize.height } ?? 1
                 ) ?? .zero
                 : .zero
@@ -566,7 +565,7 @@ struct IslandRootView: View {
 
     nonisolated static func expandedPetRecycleOffset(
         layout: ScreenOverlayLayout?, panelSize: CGSize, side: PetSide,
-        parentOffsetX: CGFloat, petAspectRatio: CGFloat
+        petAspectRatio: CGFloat
     ) -> CGSize? {
         guard let layout, layout.style == .notch,
               let target = CollapsedPetLayout.petFrame(for: layout, petAspectRatio: petAspectRatio, side: side) else {
@@ -579,7 +578,7 @@ struct IslandRootView: View {
         )
         let destination = CGPoint(x: target.midX - layout.expandedFrame.minX,
                                   y: layout.expandedFrame.maxY - target.midY)
-        return CGSize(width: destination.x - start.x - parentOffsetX, height: destination.y - start.y)
+        return CGSize(width: destination.x - start.x, height: destination.y - start.y)
     }
 
     private var isIslandToolPresented: Bool {

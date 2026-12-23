@@ -858,6 +858,10 @@
 "添加图片" = "Add image";
 "添加链接" = "Add link";
 "添加附件" = "Add attachment";
+"评论" = "Comment";
+"从此处分叉" = "Fork from here";
+"分叉对话" = "Forked Conversation";
+"分叉：%@" = "Fork: %@";
 "添加页码" = "Add page numbers";
 "清除格式" = "Clear formatting";
 "磁盘清理" = "Disk cleanup";

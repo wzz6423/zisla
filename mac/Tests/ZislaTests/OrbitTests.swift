@@ -1,5 +1,8 @@
+import AppKit
 import Foundation
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 import ZislaCore
 @testable import ZislaKit
 @testable import Zisla
@@ -128,6 +131,53 @@ struct OrbitTests {
         let binary = dir.appendingPathComponent("nul.txt")
         try Data([65, 0, 66]).write(to: binary)
         await #expect(throws: OrbitPreset.Invalid.self) { try await OrbitAttachment.read(binary) }
+    }
+
+    @Test
+    func pastedTIFFAndPNGImagesDecodeWithoutTemporaryFiles() throws {
+        let context = try #require(CGContext(
+            data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(NSColor.systemBlue.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        let image = try #require(context.makeImage())
+
+        func encoded(_ type: UTType) throws -> Data {
+            let data = NSMutableData()
+            let destination = try #require(CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, image, nil)
+            #expect(CGImageDestinationFinalize(destination))
+            return data as Data
+        }
+
+        for type in [UTType.tiff, .png, .jpeg] {
+            let attachment = try OrbitAttachment.readImage(
+                encoded(type), name: "Pasted.\(type.preferredFilenameExtension ?? "image")",
+                contentTypeIdentifier: type.identifier
+            )
+            #expect(attachment.text == nil)
+            let jpeg = try #require(attachment.jpeg)
+            let source = try #require(CGImageSourceCreateWithData(jpeg as CFData, nil))
+            #expect(CGImageSourceGetType(source) as String? == UTType.jpeg.identifier)
+            #expect(CGImageSourceCreateImageAtIndex(source, 0, nil)?.width == 2)
+        }
+    }
+
+    @Test
+    func pastedImageRejectsInvalidOrOversizedData() {
+        #expect(throws: OrbitPreset.Invalid.self) {
+            try OrbitAttachment.readImage(Data([0, 1, 2]), name: "bad.tiff", contentTypeIdentifier: UTType.tiff.identifier)
+        }
+        #expect(throws: OrbitPreset.Invalid.self) {
+            try OrbitAttachment.readImage(
+                Data(repeating: 0, count: 8 * 1024 * 1024 + 1),
+                name: "large.png", contentTypeIdentifier: UTType.png.identifier
+            )
+        }
+        #expect(throws: OrbitPreset.Invalid.self) {
+            try OrbitAttachment.readImage(Data([1]), name: "note.txt", contentTypeIdentifier: UTType.plainText.identifier)
+        }
     }
 
     @Test

@@ -60,24 +60,26 @@ struct IslandRecycleAnimationTests {
             auxiliaryTopLeftArea: CGRect(x: 0, y: 950, width: 716, height: 32),
             auxiliaryTopRightArea: CGRect(x: 796, y: 950, width: 716, height: 32)
         )
-        let panelSize = ExpandedPetLayout.panelSize(for: CGSize(width: 776, height: 340), includesPet: true)
+        let surfaceSize = CGSize(width: 776, height: 340)
+        let panelSize = ExpandedPetLayout.panelSize(for: surfaceSize, includesPet: true)
+        let panelCenterOffsetX = (panelSize.width - surfaceSize.width) / 2
+            * (side == .right ? 1 : -1)
         let layout = ScreenLayoutEngine(configuration: ScreenLayoutConfiguration(
-            expandedSize: panelSize, layoutStyle: .notch
+            expandedSize: panelSize, expandedCenterOffsetX: panelCenterOffsetX, layoutStyle: .notch
         )).layout(for: screen)
         let aspectRatio = CGFloat(182) / 136
-        let parentOffsetX = layout.collapsedFrame.midX - layout.expandedFrame.midX
         let pet = try #require(CollapsedPetLayout.petFrame(for: layout, petAspectRatio: aspectRatio, side: side))
         let offset = try #require(IslandRootView.expandedPetRecycleOffset(
             layout: layout, panelSize: panelSize, side: side,
-            parentOffsetX: parentOffsetX, petAspectRatio: aspectRatio
+            petAspectRatio: aspectRatio
         ))
         let start = CGPoint(
             x: side == .right ? panelSize.width - ExpandedPetLayout.outerInset - ExpandedPetLayout.size / 2
                 : ExpandedPetLayout.outerInset + ExpandedPetLayout.size / 2,
             y: ExpandedPetLayout.topInset + ExpandedPetLayout.size / 2
         )
-        #expect(start.x + parentOffsetX + offset.width == pet.midX - layout.expandedFrame.minX)
-        #expect(start.y + offset.height == layout.expandedFrame.maxY - pet.midY)
+        #expect(abs(start.x + offset.width - (pet.midX - layout.expandedFrame.minX)) < 0.001)
+        #expect(abs(start.y + offset.height - (layout.expandedFrame.maxY - pet.midY)) < 0.001)
     }
 
     @Test(arguments: [IslandLayoutStyle.notch, .pill])

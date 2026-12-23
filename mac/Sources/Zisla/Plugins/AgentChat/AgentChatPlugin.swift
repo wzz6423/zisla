@@ -192,6 +192,13 @@ final class AgentChatPlugin: ObservableObject {
         selected = chat
     }
 
+    func fork(_ chat: AgentChatSession, through turnID: UUID, locale: Locale = AppLocalization.currentLanguage.locale) {
+        let copy = chat.forked(through: turnID, locale: locale)
+        observe(copy)
+        sessions.insert(copy, at: 0)
+        selected = copy
+    }
+
     func rename(_ chat: AgentChatSession, to title: String) {
         chat.name = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
     }

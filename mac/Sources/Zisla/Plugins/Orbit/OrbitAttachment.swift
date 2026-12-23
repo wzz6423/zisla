@@ -13,7 +13,19 @@ struct OrbitAttachment: Codable, Sendable {
         guard info.isRegularFile == true, let size = info.fileSize, size > 0, size <= 8 * 1024 * 1024,
               let type = info.contentType else { throw OrbitPreset.Invalid.content }
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
-        let name = url.lastPathComponent
+        return try read(name: url.lastPathComponent, data: data, type: type)
+    }
+
+    static func readImage(_ data: Data, name: String, contentTypeIdentifier: String) throws -> Self {
+        guard data.count <= 8 * 1024 * 1024,
+              let type = UTType(contentTypeIdentifier), type.conforms(to: .image) else {
+            throw OrbitPreset.Invalid.content
+        }
+        return try read(name: name, data: data, type: type)
+    }
+
+    private static func read(name: String, data: Data, type: UTType) throws -> Self {
+        guard !data.isEmpty, data.count <= 8 * 1024 * 1024 else { throw OrbitPreset.Invalid.content }
         if type.conforms(to: .image) {
             guard let source = CGImageSourceCreateWithData(data as CFData, nil),
                   let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

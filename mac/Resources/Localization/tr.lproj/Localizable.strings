@@ -853,6 +853,10 @@
 "添加图片" = "Görsel ekle";
 "添加链接" = "Bağlantı ekle";
 "添加附件" = "Ek ekle";
+"评论" = "Yorum yap";
+"从此处分叉" = "Buradan dallan";
+"分叉对话" = "Dallanmış Sohbet";
+"分叉：%@" = "Dal: %@";
 "添加页码" = "Sayfa numarası ekle";
 "清除格式" = "Biçimlendirmeyi temizle";
 "磁盘清理" = "Disk temizliği";

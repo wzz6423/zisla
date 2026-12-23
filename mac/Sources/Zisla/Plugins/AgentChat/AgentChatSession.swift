@@ -167,6 +167,11 @@ final class AgentChatSession: ObservableObject, Identifiable {
         }
     }
 
+    enum QuoteAction: Equatable {
+        case comment
+        case reply
+    }
+
     struct Record: Codable, Sendable {
         let id: UUID
         let model: AgentChatModel?
@@ -323,6 +328,36 @@ final class AgentChatSession: ObservableObject, Identifiable {
             turns[turns.count - 1].failure = .stopped
             turns[turns.count - 1].finishedAt = last.startedAt
         }
+    }
+
+    func forked(through turnID: UUID, locale: Locale = AppLocalization.currentLanguage.locale) -> AgentChatSession {
+        let copy = AgentChatSession(model: model)
+        copy.name = name.isEmpty
+            ? AppLocalization.string("分叉对话", locale: locale)
+            : AppLocalization.format("分叉：%@", locale: locale, [name])
+        if let index = turns.firstIndex(where: { $0.id == turnID }) {
+            copy.turns = Array(turns.prefix(through: index))
+        }
+        copy.steps = steps
+        copy.effort = effort
+        copy.thinkingDisabled = thinkingDisabled
+        copy.contextLimit = contextLimit
+        copy.permissionMode = permissionMode
+        return copy
+    }
+
+    static func quotedSelection(
+        _ selection: String,
+        action: QuoteAction,
+        actionLabel: String? = nil
+    ) -> String {
+        let text = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return "" }
+        let quote = text.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { "> " + $0 }
+            .joined(separator: "\n")
+        let prefix = actionLabel ?? (action == .comment ? "评论" : "回复")
+        return "\(prefix)：\n\(quote)\n\n"
     }
 
     func send(

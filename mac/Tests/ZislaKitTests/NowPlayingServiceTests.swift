@@ -21,10 +21,26 @@ struct NowPlayingServiceTests {
         return value
     }
 
+    private static func liveQQMusicAXElement(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+        guard let value = liveQQMusicAXValue(element, attribute) else { return nil }
+        return unsafeDowncast(value, to: AXUIElement.self)
+    }
+
     private static func liveQQMusicAXLabels(_ element: AXUIElement) -> [String] {
         ["AXTitle", "AXValue", "AXDescription", "AXHelp"].compactMap {
             liveQQMusicAXValue(element, $0) as? String
         }
+    }
+
+    private static func liveQQMusicFrame(_ element: AXUIElement) -> CGRect? {
+        guard let positionRef = liveQQMusicAXValue(element, kAXPositionAttribute as String),
+              let sizeRef = liveQQMusicAXValue(element, kAXSizeAttribute as String) else { return nil }
+        let position = positionRef as! AXValue
+        let size = sizeRef as! AXValue
+        var origin = CGPoint.zero
+        var extent = CGSize.zero
+        guard AXValueGetValue(position, .cgPoint, &origin), AXValueGetValue(size, .cgSize, &extent) else { return nil }
+        return CGRect(origin: origin, size: extent)
     }
 
     private static func liveQQMusicApplication(_ pid: pid_t) -> AXUIElement {
@@ -38,16 +54,60 @@ struct NowPlayingServiceTests {
         matching labels: [String]
     ) -> AXUIElement? {
         let application = liveQQMusicApplication(pid)
-        let windows = liveQQMusicAXValue(application, "AXWindows") as? [AXUIElement] ?? []
-        var queue = windows.map { (element: $0, depth: 0) }
+        let windows = [
+            liveQQMusicAXElement(application, kAXMainWindowAttribute as String),
+            liveQQMusicAXElement(application, kAXFocusedWindowAttribute as String),
+        ].compactMap { $0 }
+            + (liveQQMusicAXValue(application, kAXWindowsAttribute as String) as? [AXUIElement] ?? [])
+        let uniqueWindows = windows.reduce(into: [AXUIElement]()) { result, candidate in
+            if !result.contains(where: { CFEqual($0, candidate) }) { result.append(candidate) }
+        }
+        for window in uniqueWindows {
+            var outlineQueue: [AXUIElement] = [window]
+            var outlineHead = 0
+            var outlineBudget = 180
+            while outlineHead < outlineQueue.count, outlineBudget > 0 {
+                let node = outlineQueue[outlineHead]
+                outlineHead += 1
+                outlineBudget -= 1
+                if liveQQMusicAXValue(node, kAXRoleAttribute as String) as? String == kAXOutlineRole {
+                    let rows = (liveQQMusicAXValue(node, kAXVisibleRowsAttribute as String) as? [AXUIElement] ?? [])
+                        + (liveQQMusicAXValue(node, kAXRowsAttribute as String) as? [AXUIElement] ?? [])
+                    for row in rows {
+                        var rowQueue: [AXUIElement] = [row]
+                        var rowHead = 0
+                        var rowBudget = 48
+                        while rowHead < rowQueue.count, rowBudget > 0 {
+                            let candidate = rowQueue[rowHead]
+                            rowHead += 1
+                            rowBudget -= 1
+                            if liveQQMusicAXLabels(candidate).contains(where: { value in labels.contains(where: { value.contains($0) }) }) {
+                                return row
+                            }
+                            rowQueue.append(contentsOf: (liveQQMusicAXValue(candidate, kAXChildrenAttribute as String) as? [AXUIElement] ?? []).prefix(16))
+                        }
+                    }
+                }
+                outlineQueue.append(contentsOf: (liveQQMusicAXValue(node, kAXChildrenAttribute as String) as? [AXUIElement] ?? []).prefix(32))
+            }
+        }
+        var queue = uniqueWindows.map { (element: $0, depth: 0) }
         var head = 0
-        var budget = 500
+        var budget = 2_000
         while head < queue.count, budget > 0 {
             let item = queue[head]
             head += 1
             budget -= 1
             let values = liveQQMusicAXLabels(item.element)
-            if values.contains(where: labels.contains) { return item.element }
+            if values.contains(where: { value in labels.contains(where: { value.contains($0) }) }) { return item.element }
+            let role = liveQQMusicAXValue(item.element, kAXRoleAttribute as String) as? String
+            if role == kAXOutlineRole {
+                for attribute in [kAXVisibleRowsAttribute as String, kAXRowsAttribute as String] {
+                    if let rows = liveQQMusicAXValue(item.element, attribute) as? [AXUIElement] {
+                        queue.append(contentsOf: rows.map { (element: $0, depth: item.depth + 1) })
+                    }
+                }
+            }
             guard item.depth < 14 else { continue }
             let children = liveQQMusicAXValue(item.element, "AXChildren") as? [AXUIElement] ?? []
             queue.append(contentsOf: children.prefix(40).map { (element: $0, depth: item.depth + 1) })
@@ -55,14 +115,55 @@ struct NowPlayingServiceTests {
         return nil
     }
 
-    private static func liveQQMusicPressLabel(pid: pid_t, labels: [String]) -> Bool {
-        guard let element = liveQQMusicFindLabel(pid: pid, matching: labels) else { return false }
-        return AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
+    private static func liveQQMusicPressLabel(pid: pid_t, labels: [String]) async -> Bool {
+        let previousFrontmostPID = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        let activated = await MainActor.run {
+            guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else { return false }
+            if app.isActive { return true }
+            _ = app.unhide()
+            return app.activate(options: [.activateAllWindows])
+        }
+        guard activated else {
+            print("QQ Music activation request failed frontmost=\(previousFrontmostPID.map(String.init) ?? "nil")")
+            return false
+        }
+        if await MainActor.run(body: { NSWorkspace.shared.frontmostApplication?.processIdentifier != pid }) {
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        guard let element = liveQQMusicFindLabel(pid: pid, matching: labels) else {
+            Issue.record("QQ Music accessibility tree did not contain the requested sidebar label")
+            await MainActor.run {
+                if previousFrontmostPID != pid,
+                   NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                   let app = previousFrontmostPID.flatMap(NSRunningApplication.init(processIdentifier:)) {
+                    _ = app.activate(options: [])
+                }
+            }
+            return false
+        }
+        let row = MediaAppSpecialist.qqMusicSidebarRow(around: element)
+        let target = row ?? element
+        let clicked = await MediaAppSpecialist.postVerifiedForegroundClick(
+            on: row ?? element, pid: pid, eventTag: 0x5A474C494445
+        )
+        let isSelected = liveQQMusicAXValue(target, kAXSelectedAttribute as String) as? Bool ?? false
+        print("QQ Music sidebar row scenario labels=\(labels.joined(separator: ",")) row=\(row != nil) frame=\(liveQQMusicFrame(target).map(NSStringFromRect) ?? "nil") clicked=\(clicked) selected=\(isSelected)")
+        try? await Task.sleep(for: .milliseconds(80))
+        await MainActor.run {
+            if previousFrontmostPID != pid,
+               NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+               let app = previousFrontmostPID.flatMap(NSRunningApplication.init(processIdentifier:)) {
+                _ = app.activate(options: [])
+            }
+        }
+        return clicked
     }
 
     private static func liveQQMusicSetMinimized(pid: pid_t, _ minimized: Bool) -> Bool {
         let application = liveQQMusicApplication(pid)
-        guard let window = (Self.liveQQMusicAXValue(application, "AXWindows") as? [AXUIElement])?.first else {
+        guard let window = Self.liveQQMusicAXElement(application, kAXMainWindowAttribute as String)
+            ?? Self.liveQQMusicAXElement(application, kAXFocusedWindowAttribute as String)
+            ?? (Self.liveQQMusicAXValue(application, kAXWindowsAttribute as String) as? [AXUIElement])?.first else {
             return false
         }
         return AXUIElementSetAttributeValue(
@@ -72,21 +173,34 @@ struct NowPlayingServiceTests {
         ) == .success
     }
 
-    @Test(arguments: LiveQQMusicScenario.allCases)
+    @Test(.serialized, arguments: LiveQQMusicScenario.allCases)
     @MainActor
     func liveQQMusicFavoritesScenarios(_ scenario: LiveQQMusicScenario) async throws {
         guard ProcessInfo.processInfo.environment["ZISLA_LIVE_QQ_MUSIC_SCENARIOS"] == "1" else { return }
+        if let selected = ProcessInfo.processInfo.environment["ZISLA_LIVE_QQ_MUSIC_SCENARIO"],
+           selected != scenario.rawValue { return }
         let initialIdle = min(
             CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown),
             CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
         )
-        guard initialIdle > 180 else { return }
+        guard initialIdle > 180 else {
+            print("Skipped live QQ Music scenario because the desktop was active")
+            return
+        }
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.tencent.QQMusicMac").first else {
+            print("Skipped live QQ Music scenario because QQ Music is not running")
             return
         }
         guard !app.isActive,
               let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-              frontmostPID != app.processIdentifier else { return }
+              frontmostPID != app.processIdentifier else {
+            print("Skipped live QQ Music scenario because QQ Music is already the active app")
+            return
+        }
+        guard !AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier) else {
+            print("Skipped live QQ Music scenario because QQ Music is already playing")
+            return
+        }
 
         let application = Self.liveQQMusicApplication(app.processIdentifier)
         let window = (Self.liveQQMusicAXValue(application, "AXWindows") as? [AXUIElement])?.first
@@ -100,10 +214,6 @@ struct NowPlayingServiceTests {
             setMinimized(wasMinimized)
         }
 
-        if AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier) {
-            _ = MediaAppSpecialist.pressQQMusicMenuItem(pid: app.processIdentifier, labels: ["暂停"])
-            try await Task.sleep(for: .milliseconds(500))
-        }
         switch scenario {
         case .minimized:
             setMinimized(true)
@@ -112,7 +222,8 @@ struct NowPlayingServiceTests {
         case .otherPlaylist:
             setMinimized(false)
             try await Task.sleep(for: .milliseconds(300))
-            guard Self.liveQQMusicPressLabel(pid: app.processIdentifier, labels: ["最近·N", "最近"]) else {
+            guard await Self.liveQQMusicPressLabel(pid: app.processIdentifier, labels: ["最近·N", "最近"]) else {
+                Issue.record("The Recent sidebar row must open before Favorites playback starts")
                 setMinimized(wasMinimized)
                 return
             }
@@ -122,11 +233,13 @@ struct NowPlayingServiceTests {
             setMinimized(false)
             try await Task.sleep(for: .milliseconds(300))
             guard MediaAppSpecialist.pressQQMusicMenuItem(pid: app.processIdentifier, labels: ["播放", "继续播放"]) else {
+                Issue.record("QQ Music must start its current track before switching playlists")
                 setMinimized(wasMinimized)
                 return
             }
             try await Task.sleep(for: .milliseconds(700))
             guard MediaAppSpecialist.pressQQMusicMenuItem(pid: app.processIdentifier, labels: ["下一首", "下一曲", "下一首歌"]) else {
+                Issue.record("QQ Music must advance to another track before Favorites playback starts")
                 setMinimized(wasMinimized)
                 return
             }
@@ -137,10 +250,12 @@ struct NowPlayingServiceTests {
         var state = MediaAppSpecialist.DailyMixState()
         let deadline = ContinuousClock.now + .seconds(15)
         while !AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier), ContinuousClock.now < deadline {
-            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
-            guard idle > 2,
+            guard CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) > 2,
                   NSWorkspace.shared.frontmostApplication?.processIdentifier == frontmostPID,
-                  NSEvent.mouseLocation == cursorBefore else { return }
+                  NSEvent.mouseLocation == cursorBefore else {
+                print("Skipped live QQ Music scenario because desktop input or focus changed")
+                return
+            }
             await MediaAppSpecialist.stepQQMusicFavorites(
                 pid: app.processIdentifier, state: &state, eventTag: 0x5A474C494445
             )
@@ -1154,6 +1269,10 @@ struct NowPlayingServiceTests {
         #expect(MediaAppSpecialist.isAllowedParentHitRole("AXStaticText"))
         #expect(!MediaAppSpecialist.isAllowedParentHitRole(nil))
         #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXWindow"))
+        #expect(MediaAppSpecialist.acceptsWindowHitForTarget("AXWindow", targetIsDescendant: true, isControlBar: false))
+        #expect(!MediaAppSpecialist.acceptsWindowHitForTarget("AXWindow", targetIsDescendant: false, isControlBar: false))
+        #expect(!MediaAppSpecialist.acceptsWindowHitForTarget("AXWindow", targetIsDescendant: true, isControlBar: true))
+        #expect(!MediaAppSpecialist.acceptsWindowHitForTarget("AXButton", targetIsDescendant: true, isControlBar: false))
         #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXSheet"))
         #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXDialog"))
         #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXPopover"))
@@ -1285,6 +1404,35 @@ struct NowPlayingServiceTests {
         #expect(MediaAppSpecialist.qqMusicWindowID(
             pid: 1234, frame: frame, windows: [window(pid: 1234, id: 56, frame: frame.offsetBy(dx: 1, dy: 0))]
         ) == nil)
+    }
+
+    @Test
+    func qqMusicForegroundClickMovesAndRestoresThePointerWithTaggedMouseEvents() {
+        let frame = CGRect(x: 100, y: 200, width: 900, height: 600)
+        let point = CGPoint(x: 300, y: 450)
+        let cursor = CGPoint(x: 720, y: 520)
+        var events: [CGEvent] = []
+        var warped: [CGPoint] = []
+        var waits: [TimeInterval] = []
+        let sent = MediaAppSpecialist.postQQMusicForegroundClick(
+            at: point, windowFrame: frame, eventTag: 77,
+            hasAccess: { true }, cursorPosition: { cursor },
+            warpCursor: { warped.append($0); return true },
+            postEvent: { events.append($0) }, wait: { waits.append($0) }
+        )
+
+        #expect(sent)
+        #expect(events.map { $0.type } == [.mouseMoved, .leftMouseDown, .leftMouseUp, .mouseMoved])
+        #expect(events.map { $0.location } == [point, point, point, cursor])
+        #expect(events.allSatisfy { $0.getIntegerValueField(.eventSourceUserData) == 77 })
+        #expect(warped == [point, cursor])
+        #expect(waits == [0.015, 0.015, 0.03])
+        #expect(!MediaAppSpecialist.postQQMusicForegroundClick(
+            at: CGPoint(x: frame.maxX + 1, y: point.y), windowFrame: frame, eventTag: 77,
+            hasAccess: { true }, cursorPosition: { cursor },
+            warpCursor: { _ in Issue.record("An out-of-window target must not move the pointer"); return true },
+            postEvent: { _ in Issue.record("An out-of-window foreground click must not be delivered") }
+        ))
     }
 
     @Test @MainActor

@@ -854,6 +854,10 @@
 "添加图片" = "Bild hinzufügen";
 "添加链接" = "Link hinzufügen";
 "添加附件" = "Anhang hinzufügen";
+"评论" = "Kommentieren";
+"从此处分叉" = "Hier verzweigen";
+"分叉对话" = "Abgezweigter Chat";
+"分叉：%@" = "Abzweigung: %@";
 "添加页码" = "Seitenzahlen hinzufügen";
 "清除格式" = "Formatierung entfernen";
 "磁盘清理" = "Festplatte aufräumen";

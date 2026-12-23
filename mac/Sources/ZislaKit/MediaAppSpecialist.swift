@@ -872,6 +872,10 @@ final class MediaAppSpecialist {
         return !disallowed.contains(role)
     }
 
+    nonisolated static func acceptsWindowHitForTarget(_ role: String?, targetIsDescendant: Bool, isControlBar: Bool) -> Bool {
+        role == kAXWindowRole && targetIsDescendant && !isControlBar
+    }
+
     nonisolated static func selectPrimaryWindowIndex(
         from windows: [(rect: CGRect?, isMain: Bool, isFocused: Bool, isStandard: Bool)]
     ) -> Int? {
@@ -1711,37 +1715,47 @@ final class MediaAppSpecialist {
                 return
             }
             if let item = favoritesItem {
-                succeeded = postVerifiedClick(on: item.element, container: item.row, pid: pid, eventTag: eventTag)
+                let row = item.row ?? qqMusicSidebarRow(around: item.element)
+                let clicked = await postVerifiedForegroundClick(
+                    on: row ?? item.element, pid: pid, eventTag: eventTag
+                )
+                if let row, !isSelectedInOutline(row) {
+                    succeeded = pressQQMusicSidebarRow(row, eventTag: eventTag) || clicked
+                } else {
+                    succeeded = clicked
+                }
             } else if let point = favoritesClickPoint {
                 guard CGPreflightPostEventAccess(), verifyOCRHitPoint(point, pid: pid) != nil else {
                     logDiagnostics(succeeded: nil, skipped: "ocrHitFailedOrNoPostAccess")
                     return
                 }
                 guard let windowRect else { return }
-                succeeded = postBackgroundLeftClick(at: point, pid: pid, frame: windowRect, eventTag: eventTag)
+                succeeded = await postQQMusicForegroundClick(
+                    at: point, windowFrame: windowRect, pid: pid, eventTag: eventTag
+                )
             } else {
                 logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoTab")
                 return
             }
-        case .pressPlay(let coordinateFallback):
+        case .pressPlay:
             guard canControl() else {
                 logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoButton")
                 return
             }
             let wasPlaying = AudioPlaybackMonitor.isPlayingAudio(pid: pid)
             if let button = playButton {
-                if !coordinateFallback, supportsPress(button), AXUIElementPerformAction(button, kAXPressAction as CFString) == .success {
-                    succeeded = true
-                } else {
-                    succeeded = postVerifiedClick(on: button, container: nil, pid: pid, eventTag: eventTag)
-                }
+                succeeded = await postVerifiedForegroundClick(
+                    on: button, pid: pid, eventTag: eventTag
+                )
             } else if let point = ocrPlayPoint {
                 guard CGPreflightPostEventAccess(), verifyOCRHitPoint(point, pid: pid) != nil else {
                     logDiagnostics(succeeded: nil, skipped: "ocrHitFailedOrNoPostAccess")
                     return
                 }
                 guard let windowRect else { return }
-                succeeded = postBackgroundLeftClick(at: point, pid: pid, frame: windowRect, eventTag: eventTag)
+                succeeded = await postQQMusicForegroundClick(
+                    at: point, windowFrame: windowRect, pid: pid, eventTag: eventTag
+                )
             } else {
                 logDiagnostics(succeeded: nil, skipped: "notForegroundOrNoButton")
                 return
@@ -1759,6 +1773,151 @@ final class MediaAppSpecialist {
 
         logDiagnostics(succeeded: succeeded || menuFallback)
         if succeeded || menuFallback { state = candidateState }
+    }
+
+    nonisolated static func postQQMusicForegroundClick(
+        at point: CGPoint, windowFrame: CGRect, eventTag: Int64,
+        hasAccess: () -> Bool = CGPreflightPostEventAccess,
+        cursorPosition: () -> CGPoint? = { CGEvent(source: nil)?.location },
+        warpCursor: (CGPoint) -> Bool = { CGWarpMouseCursorPosition($0) == .success },
+        postEvent: (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) },
+        wait: (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) }
+    ) -> Bool {
+        guard windowFrame.contains(point), hasAccess(), let previousPoint = cursorPosition(),
+              let source = CGEventSource(stateID: .privateState),
+              let move = CGEvent(mouseEventSource: source, mouseType: .mouseMoved,
+                                 mouseCursorPosition: point, mouseButton: .left),
+              let down = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown,
+                                 mouseCursorPosition: point, mouseButton: .left),
+              let up = CGEvent(mouseEventSource: source, mouseType: .leftMouseUp,
+                               mouseCursorPosition: point, mouseButton: .left) else { return false }
+        for event in [move, down, up] {
+            event.flags = []
+            event.setIntegerValueField(.eventSourceUserData, value: eventTag)
+        }
+        down.setIntegerValueField(.mouseEventClickState, value: 1)
+        up.setIntegerValueField(.mouseEventClickState, value: 1)
+        guard warpCursor(point) else { return false }
+        postEvent(move)
+        wait(0.015)
+        postEvent(down)
+        wait(0.015)
+        postEvent(up)
+        wait(0.03)
+        let cursorRestored = warpCursor(previousPoint)
+        if cursorRestored {
+            Self.logger.notice("foregroundClick sent=true cursorRestored=true")
+        } else {
+            Self.logger.error("QQ Music foreground click could not restore the cursor")
+        }
+        if previousPoint != point,
+           let restore = CGEvent(mouseEventSource: source, mouseType: .mouseMoved,
+                                 mouseCursorPosition: previousPoint, mouseButton: .left) {
+            restore.setIntegerValueField(.eventSourceUserData, value: eventTag)
+            postEvent(restore)
+        }
+        return true
+    }
+
+    nonisolated static func qqMusicSidebarRow(around element: AXUIElement) -> AXUIElement? {
+        var current: AXUIElement? = element
+        for _ in 0..<8 {
+            guard let node = current else { return nil }
+            if role(of: node) == kAXRowRole { return node }
+            current = elementAttribute(kAXParentAttribute, of: node)
+        }
+        return nil
+    }
+
+    nonisolated private static func pressQQMusicSidebarRow(_ row: AXUIElement, eventTag: Int64) -> Bool {
+        var pid: pid_t = 0
+        guard role(of: row) == kAXRowRole, AXUIElementGetPid(row, &pid) == .success, pid > 0 else { return false }
+        var current: AXUIElement? = row
+        var selectionRoot: AXUIElement?
+        for _ in 0..<6 {
+            guard let node = current else { break }
+            if role(of: node) == kAXTableRole || role(of: node) == kAXOutlineRole {
+                selectionRoot = node
+                break
+            }
+            current = elementAttribute(kAXParentAttribute, of: node)
+        }
+        if let selectionRoot {
+            _ = AXUIElementSetAttributeValue(selectionRoot, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+            _ = AXUIElementSetAttributeValue(row, kAXSelectedAttribute as CFString, kCFBooleanTrue)
+            _ = AXUIElementSetAttributeValue(selectionRoot, kAXSelectedRowsAttribute as CFString, [row] as CFArray)
+        }
+        for action in [kAXPressAction as String, "AXSelect", "AXConfirm"] {
+            guard !Task.isCancelled else { return false }
+            if AXUIElementPerformAction(row, action as CFString) == .success { return true }
+        }
+        guard CGPreflightPostEventAccess(),
+              let source = CGEventSource(stateID: .privateState),
+              let down = CGEvent(keyboardEventSource: source, virtualKey: 36, keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: 36, keyDown: false) else { return false }
+        for event in [down, up] {
+            event.flags = []
+            event.setIntegerValueField(.eventSourceUserData, value: eventTag)
+            event.postToPid(pid)
+        }
+        return true
+    }
+
+    nonisolated private static func postQQMusicForegroundClick(
+        at point: CGPoint, windowFrame: CGRect, pid: pid_t, eventTag: Int64
+    ) async -> Bool {
+        let previousFrontmostPID = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        let wasFrontmost = previousFrontmostPID == pid
+        guard await MainActor.run(body: {
+            guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else { return false }
+            return app.isActive || app.activate(options: [])
+        }) else { return false }
+        if !wasFrontmost { try? await Task.sleep(for: .milliseconds(80)) }
+        guard !Task.isCancelled, await MainActor.run(body: {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+        }) else { return false }
+        let clicked = postQQMusicForegroundClick(at: point, windowFrame: windowFrame, eventTag: eventTag)
+        if previousFrontmostPID != pid {
+            try? await Task.sleep(for: .milliseconds(45))
+            await MainActor.run { restoreFrontmostApplication(previousFrontmostPID, targetPID: pid) }
+        }
+        return clicked
+    }
+
+    @MainActor private static func restoreFrontmostApplication(_ pid: pid_t?, targetPID: pid_t) {
+        guard let pid, pid != targetPID,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID,
+              let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else { return }
+        _ = app.activate(options: [])
+    }
+
+    nonisolated static func postVerifiedForegroundClick(
+        on element: AXUIElement, pid: pid_t, eventTag: Int64
+    ) async -> Bool {
+        guard CGPreflightPostEventAccess(), !Task.isCancelled,
+              let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
+              let window = qqMusicPrimaryWindow(of: AXUIElementCreateApplication(pid)),
+              let rect = frame(of: window).map({ CGRect(origin: $0.position, size: $0.size) }),
+              let elementRect = frame(of: element).map({ CGRect(origin: $0.position, size: $0.size) }),
+              let point = clickPoint(position: elementRect.origin, size: elementRect.size),
+              rect.contains(point), elementRect.intersects(rect) else { return false }
+        let previousFrontmostPID = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        let wasActive = await MainActor.run { app.isActive }
+        if !wasActive {
+            guard await MainActor.run(body: { app.activate(options: []) }) else { return false }
+            try? await Task.sleep(for: .milliseconds(80))
+        }
+        let isActive = await MainActor.run { app.isActive }
+        guard !Task.isCancelled, isActive else {
+            await MainActor.run { restoreFrontmostApplication(previousFrontmostPID, targetPID: pid) }
+            return false
+        }
+        let sent = postQQMusicForegroundClick(at: point, windowFrame: rect, eventTag: eventTag)
+        if previousFrontmostPID != pid {
+            try? await Task.sleep(for: .milliseconds(45))
+            await MainActor.run { restoreFrontmostApplication(previousFrontmostPID, targetPID: pid) }
+        }
+        return sent
     }
 
     nonisolated private static func verifyHitPoint(
@@ -1787,16 +1946,35 @@ final class MediaAppSpecialist {
             return nil
         }
         let hitRole = role(of: hit)
+        let controlBarHit = accessibilityLabels(of: hit).contains { $0.contains(qqMusicControlBarLabel) }
+            || accessibilityLabels(of: element).contains { $0.contains(qqMusicControlBarLabel) }
+            || (container.map { accessibilityLabels(of: $0).contains { $0.contains(qqMusicControlBarLabel) } } ?? false)
+        let windowAncestorHit = Self.acceptsWindowHitForTarget(
+            hitRole,
+            targetIsDescendant: isDescendant(element, of: hit, maxHops: 8)
+                || (container.map { isDescendant($0, of: hit, maxHops: 8) } ?? false),
+            isControlBar: controlBarHit
+        )
         let inTargetChain = CFEqual(hit, element)
             || isDescendant(hit, of: element, maxHops: 4)
             || (container.map { CFEqual(hit, $0) || isDescendant(hit, of: $0, maxHops: 4) } ?? false)
             || (isAllowedParentHitRole(hitRole)
-                && !accessibilityLabels(of: hit).contains(where: { $0.contains(qqMusicControlBarLabel) })
+                && !controlBarHit
                 && (isDescendant(element, of: hit, maxHops: 3)
                     || (container.map { isDescendant($0, of: hit, maxHops: 2) } ?? false)))
+            || windowAncestorHit
         if !inTargetChain {
             let elemRole = role(of: element) ?? "nil"
-            Self.logger.notice("verifyHitPoint failed hitPID=\(hitPID, privacy: .public) expectedPID=\(pid, privacy: .public) elemRole=\(elemRole, privacy: .public) hitRole=\(hitRole ?? "nil", privacy: .public) inTargetChain=false")
+            let elementRect = frame(of: element).map { CGRect(origin: $0.position, size: $0.size) }
+            let windowRect = qqMusicPrimaryWindow(of: AXUIElementCreateApplication(pid))
+                .flatMap { frame(of: $0).map { CGRect(origin: $0.position, size: $0.size) } }
+            let elementFrameText = elementRect.map {
+                String(format: "%.1f,%.1f,%.1f,%.1f", $0.minX, $0.minY, $0.width, $0.height)
+            } ?? "nil"
+            let windowFrameText = windowRect.map {
+                String(format: "%.1f,%.1f,%.1f,%.1f", $0.minX, $0.minY, $0.width, $0.height)
+            } ?? "nil"
+            Self.logger.notice("verifyHitPoint failed hitPID=\(hitPID, privacy: .public) expectedPID=\(pid, privacy: .public) elemRole=\(elemRole, privacy: .public) hitRole=\(hitRole ?? "nil", privacy: .public) point=\(point.x, privacy: .public),\(point.y, privacy: .public) elementFrame=\(elementFrameText, privacy: .public) windowFrame=\(windowFrameText, privacy: .public) inTargetChain=false")
         }
         return inTargetChain ? point : nil
     }
