@@ -2,6 +2,16 @@
 
 [English](README.md) | **简体中文**
 
+Glider 直接编译 [Skyfall 0.3.1](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7)
+的 Swift 推理、决策和模型下载源码。推理程序使用 Zisla 提供的窗口快照，跳过 Skyfall 的个人语音词典。
+Copyright (c) 2026 Kamil Pyć。MIT 许可证见 `Skyfall-LICENSE.txt`。
+
+Google 的 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 和
+[LiteRT](https://github.com/google-ai-edge/LiteRT) Apple Core AI 调度库沿用该版本的 `config/runtime.lock`。
+可选的 [Gemma 4 E2B 模型](https://huggingface.co/wzz6423/zisla-glider) 来自
+[KamilPyc 的 Skyfall 模型](https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai)。
+这些组件采用 Apache License 2.0，许可证全文见 `MacTools-LICENSE.txt`。
+
 Zed token 用量解码使用 zstd.swift v1.0.2 和 Zstandard：
 
 https://github.com/awxkee/zstd.swift

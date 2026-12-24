@@ -2,6 +2,18 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
+Glider builds the Swift inference, planning and model download code from
+[Skyfall 0.3.1](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7).
+The helper uses Zisla's window snapshots and omits Skyfall's personal speech dictionary.
+Copyright (c) 2026 Kamil Pyć. See `Skyfall-LICENSE.txt` (MIT).
+
+Google's [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and
+[LiteRT](https://github.com/google-ai-edge/LiteRT) Apple Core AI dispatch library
+use the versions in that revision's `config/runtime.lock`. The optional
+[Gemma 4 E2B model](https://huggingface.co/wzz6423/zisla-glider) is a copy of
+[KamilPyc's Skyfall model](https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai).
+These components use Apache License 2.0. See `MacTools-LICENSE.txt` for the license text.
+
 Zed token usage decoding uses zstd.swift v1.0.2 and Zstandard:
 
 https://github.com/awxkee/zstd.swift

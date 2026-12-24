@@ -93,6 +93,12 @@ final class VoiceInputController: ObservableObject {
         stopAudioInput(for: recordingID)
     }
 
+    func stopAndWaitForFinalTranscript() async {
+        stop()
+        let finalization = finalizationTask
+        await finalization?.value
+    }
+
     func cancel() {
         pendingStartID = nil
         isPreparing = false

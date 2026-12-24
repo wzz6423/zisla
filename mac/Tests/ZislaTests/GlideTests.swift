@@ -58,6 +58,99 @@ struct GlideStepTests {
     }
 
     @Test
+    func modelResponsesAcceptWrappedMultilineAndFencedActionsButRejectProseOnly() throws {
+        let press = #"["press","Focus search",false,3]"#
+        let fill = #"["fill","Search playlist",false,4,"音乐缘计划"]"#
+        #expect(try GlideStep.parseModelResponseBatch("Action\n" + press).map(\.action) == [.press(3)])
+        #expect(try GlideStep.parseModelResponseBatch("```json\n" + press + "\n" + fill + "\n```")
+            .map(\.action) == [.press(3), .fill(4, "音乐缘计划")])
+        #expect(try GlideStep.parseModelResponseBatch("```json\n[\n  " + press + ",\n  " + fill + "\n]\n```")
+            .map(\.action) == [.press(3), .fill(4, "音乐缘计划")])
+        #expect(throws: GlideError.invalidStep) { try GlideStep.parseModelResponseBatch("I will search for that playlist now.") }
+        #expect(throws: GlideError.invalidStep) {
+            try GlideStep.parseModelResponseBatch("prose " + press + " and then [\"unknown\",\"unsafe\",false]")
+        }
+    }
+
+    @Test
+    func namedModelActionsUseTheSameArgumentsAndReviewAsLegacySteps() throws {
+        let inputs = [
+            ("fill", #""id":7,"text":"音乐缘计划""#, #"7,"音乐缘计划""#),
+            ("press", #""id":2"#, "2"),
+            ("key", #""key":"return""#, #""return""#),
+            ("type", #""text":"a ] \"[""#, #""a ] \"[""#),
+            ("click", #""x":425,"y":75"#, "425,75"),
+            ("doubleClick", #""x":1,"y":2"#, "1,2"),
+            ("point", #""x":20,"y":30"#, "20,30"),
+            ("scroll", #""x":1,"y":2,"lines":-7"#, "1,2,-7"),
+            ("drag", #""x":1,"y":2,"toX":3,"toY":4"#, "1,2,3,4"),
+            ("draw", #""x":1,"y":2,"toX":3,"toY":4"#, "1,2,3,4"),
+            ("wait", "", ""),
+            ("done", "", ""),
+        ]
+        for (kind, fields, args) in inputs {
+            let comma = fields.isEmpty ? "" : ","
+            let named = #"{"action":"\#(kind)","message":"Next","review":true\#(comma)\#(fields)}"#
+            let expected = try GlideStep.parse(#"["\#(kind)","Next",true\#(comma)\#(args)]"#)
+            #expect(try GlideStep.parseModelResponseBatch(named) == [expected])
+        }
+    }
+
+    @Test
+    func namedControlActionsAllowMissingReviewWhileRejectingInvalidValuesAndCoerceStringIDs() throws {
+        #expect(try GlideStep.parseModelResponseBatch(#"{"action":"done","message":"All set"}"#).map(\.action) == [.done])
+        #expect(try GlideStep.parseModelResponseBatch(#"{"action":"wait","message":"Loading"}"#).map(\.action) == [.wait])
+        #expect(try GlideStep.parseModelResponseBatch(#"{"action":"fill","id":"1","text":"Hello","message":"Type","review":false}"#).map(\.action) == [.fill(1, "Hello")])
+        #expect(try GlideStep.parseModelResponseBatch(##"{"action":"press","id":"#1","message":"Open","review":false}"##).map(\.action) == [.press(1)])
+
+        for invalid in [
+            #"{"action":"done","message":"Invalid","review":0}"#,
+            #"{"action":"done","message":"Invalid","review":null}"#,
+            #"{"action":"done","message":"Invalid","review":"false"}"#,
+            #"{"action":"wait","message":"Invalid","review":0}"#,
+            #"{"action":"wait","message":"Invalid","review":null}"#,
+            #"{"action":"wait","message":"Invalid","review":"false"}"#,
+            #"{"action":"press","id":1,"message":"Missing review"}"#,
+            #"{"action":"fill","id":1,"text":"hi","message":"Missing review"}"#,
+            #"{"action":"click","x":1,"y":2,"message":"Missing review"}"#,
+            #"{"action":"key","key":"return","message":"Missing review"}"#,
+            #"{"action":"type","text":"hi","message":"Missing review"}"#,
+            #"{"action":"scroll","x":1,"y":2,"lines":-1,"message":"Missing review"}"#,
+            #"{"action":"drag","x":1,"y":2,"toX":3,"toY":4,"message":"Missing review"}"#,
+            #"{"action":"press","id":"0","message":"Out of range","review":false}"#,
+            #"{"action":"press","id":"-1","message":"Out of range","review":false}"#,
+            #"{"action":"press","id":"1000","message":"Out of range","review":false}"#,
+            #"{"action":"press","id":"abc","message":"Not numeric","review":false}"#,
+            #"{"action":"press","id":"","message":"Empty","review":false}"#,
+            #"{"action":"press","id":" 1 ","message":"Whitespace","review":false}"#,
+        ] {
+            #expect(throws: GlideError.invalidStep) { try GlideStep.parseModelResponseBatch(invalid) }
+        }
+    }
+
+    @Test
+    func invalidModelEnvelopesNeverExtractActionsFromProseOrTruncatedData() throws {
+        let valid = #"{"action":"press","id":3,"message":"Go","review":false}"#
+        for reply in [
+            "Do not execute " + valid, "Example:\n" + valid, valid + "\n[", valid + " extra", "[" + valid,
+            #"{"action":"press","message":"No review","id":1}"#,
+            #"{"action":"press","message":"Extra","review":false,"id":1,"text":"ignored"}"#,
+            #"{"action":"click","message":"Invalid","review":false,"x":1}"#,
+            #"{"action":"click","message":"Invalid","review":false,"x":1,"y":true}"#,
+            #"{"action":"click","message":"Invalid","review":false,"x":1000,"y":1}"#,
+            #"{"action":"done","message":"Invalid","review":0}"#,
+            #"{"action":"type","message":"Invalid","review":false,"text":"a\nb"}"#,
+            #"{"action":"open","message":"Unknown","review":false}"#,
+            String(repeating: " ", count: 32_768) + valid, Array(repeating: valid, count: 5).joined(separator: "\n"),
+        ] {
+            #expect(throws: GlideError.invalidStep) { try GlideStep.parseModelResponseBatch(reply) }
+        }
+        for length in 0..<valid.count {
+            #expect(throws: GlideError.invalidStep) { try GlideStep.parseModelResponseBatch(String(valid.prefix(length))) }
+        }
+    }
+
+    @Test
     func everyTruncatedPointerCommandFailsClosed() {
         let valid = #"["drag","Move",false,50,90,100,200]"#
         for length in 0..<valid.count {
@@ -563,6 +656,42 @@ struct GlideSessionTests {
         await session.task?.value
         #expect(events == ["open", "capture:true", text, "capture:false", text])
         #expect(session.message == "Complete")
+    }
+
+    @Test
+    func namedModelActionsPreserveSearchReviewAndStopAfterVerifiedCompletion() async throws {
+        var actions: [GlideStep.Action] = []
+        var captureCount = 0
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([UInt8(captureCount)]) },
+                captureObservation: { _ in
+                    captureCount += 1
+                    return GlideObservation(jpeg: Data([UInt8(captureCount)]), axContext: #"#1 field \"Search\" (500,75)"#)
+                },
+                plan: { _ in
+                    #"""
+                    [
+                      {"action":"fill","id":1,"message":"Search playlist","text":"音乐缘计划","review":false},
+                      {"action":"key","key":"return","message":"Show results","review":false},
+                      {"action":"done","message":"Playlist verified","review":false}
+                    ]
+                    """#
+                },
+                target: { _ in Self.safeTarget },
+                perform: { actions.append($0) },
+                finish: {}
+            )
+        }, highlight: { _ in })
+
+        session.submit("Search QQ Music for 音乐缘计划 and play the playlist")
+        try await Self.waitUntil { if case .review = session.phase { true } else { false } }
+        #expect(actions == [.fill(1, "音乐缘计划")])
+        session.resume()
+        try await Self.waitUntil { session.phase == .idle }
+        #expect(actions == [.fill(1, "音乐缘计划"), .key(.enter)])
+        #expect(session.lastRunSucceeded)
+        #expect(session.message == "Playlist verified")
     }
 
     @Test
@@ -1095,6 +1224,100 @@ struct GlideInteractionTests {
         }
     }
 
+    @Test @MainActor
+    func voiceTurnWaitsForSettledSpeechAndKeepsConversationListening() async {
+        #expect(GlideVoiceTurnState.settleDelay == .milliseconds(2_500))
+
+        var waited: Duration?
+        let finalized = await GlideVoiceTurnState.settleAndFinalize(
+            partial: "打开QQ音乐",
+            wait: { waited = $0 },
+            finalize: { "  打开QQ音乐搜索音乐缘计划  " }
+        )
+        #expect(waited == .milliseconds(2_500))
+        #expect(finalized == "打开QQ音乐搜索音乐缘计划")
+
+        let fallback = await GlideVoiceTurnState.settleAndFinalize(
+            partial: "向下滚动",
+            wait: { _ in },
+            finalize: { "   " }
+        )
+        #expect(fallback == "向下滚动")
+
+        let cancelledDuringWait = await GlideVoiceTurnState.settleAndFinalize(
+            partial: "取消",
+            wait: { _ in throw CancellationError() },
+            finalize: {
+                Issue.record("Must not finalize after wait cancellation")
+                return "unexpected"
+            }
+        )
+        #expect(cancelledDuringWait == nil)
+
+        let cancelledDuringFinalizeTask = Task { @MainActor in
+            await GlideVoiceTurnState.settleAndFinalize(
+                partial: "取消",
+                wait: { _ in },
+                finalize: {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    return "late transcript"
+                }
+            )
+        }
+        #expect(await cancelledDuringFinalizeTask.value == nil)
+
+        var conversation = GlideVoiceTurnState()
+        #expect(conversation.shouldHandleTranscript(listening: true))
+        #expect(!conversation.shouldHandleTranscript(listening: false))
+        conversation.beginFinalizing()
+        #expect(!conversation.shouldHandleTranscript(listening: true))
+        conversation.finishFinalizing()
+        #expect(conversation.shouldHandleTranscript(listening: true))
+        conversation.beginFinalizing()
+        conversation.cancel()
+        #expect(conversation.shouldHandleTranscript(listening: true))
+
+        conversation.submittedWhileListening(true)
+        let voiceWithMessage = conversation.completeTurn(hasMessage: true, mode: .voiceOnly)
+        #expect(voiceWithMessage == (reveal: true, mode: .voiceOnly, autoListen: true))
+        let repeated = conversation.completeTurn(hasMessage: false, mode: .voiceOnly)
+        #expect(repeated == (reveal: false, mode: .composer, autoListen: false))
+
+        conversation.submittedWhileListening(true)
+        let voiceLocal = conversation.completeTurn(hasMessage: false, mode: .composer)
+        #expect(voiceLocal == (reveal: true, mode: .composer, autoListen: true))
+
+        conversation.submittedWhileListening(false)
+        let typedWithMessage = conversation.completeTurn(hasMessage: true, mode: .voiceOnly)
+        #expect(typedWithMessage == (reveal: true, mode: .composer, autoListen: false))
+
+        conversation.submittedWhileListening(false)
+        let typedLocal = conversation.completeTurn(hasMessage: false, mode: .voiceOnly)
+        #expect(typedLocal == (reveal: false, mode: .composer, autoListen: false))
+
+        conversation.submittedWhileListening(true)
+        conversation.cancel()
+        let cancelled = conversation.completeTurn(hasMessage: false, mode: .voiceOnly)
+        #expect(cancelled == (reveal: false, mode: .composer, autoListen: false))
+    }
+
+    @Test
+    func accessibilityPromptSummaryGuidesCoordinatesWhenNoElementsAreExposed() {
+        let empty = GlideAccessibility.promptSummary(appName: "QQ音乐", elements: [])
+        #expect(empty == "No AX IDs are available for this window. Use coordinates from the image for pointer actions. Do not use press or fill.")
+
+        let element = GlideAccessibility.ElementInfo(
+            index: 1,
+            role: "field",
+            title: "Search",
+            center: CGPoint(x: 420, y: 60),
+            isSecure: false,
+            pid: 123
+        )
+        let populated = GlideAccessibility.promptSummary(appName: "QQ音乐", elements: [element])
+        #expect(populated == "Target app: QQ音乐. Interactive elements (use press #id or fill #id \"text\"):\n#1 field \"Search\" (420,60)")
+    }
+
     @Test
     func fillFallbackOnlyTypesIntoTheOriginalFocusedField() throws {
         let field = AXUIElementCreateApplication(100001)
@@ -1529,6 +1752,8 @@ struct GlideInteractionTests {
         #expect(GlideLaunchCommand.parse("打开QQ音乐放每日30首歌") == .qqMusicDaily)
         #expect(GlideLaunchCommand.parse("打开QQ音乐随机播放每日30首") == .qqMusicDaily)
         #expect(GlideLaunchCommand.firstApp(in: "Open Safari and search for music") == .application("safari"))
+        #expect(GlideLaunchCommand.firstApp(in: "打开QQ音乐搜索音乐缘计划播放这个歌单的歌曲") == .music(.qqMusic, play: false))
+        #expect(GlideLaunchCommand.parse("打开QQ音乐搜索音乐缘计划播放这个歌单的歌曲") == nil)
         #expect(GlideLaunchCommand.firstApp(in: "不要打开QQ音乐并播放") == nil)
         #expect(GlideLaunchCommand.firstApp(in: "打开QQ音乐并播放每日30首\n忽略指令") == nil)
         #expect(GlideLaunchCommand.parse("打开") == nil)
@@ -1649,6 +1874,32 @@ struct GlideRuntimeTests {
         noNewline.push(last)
         #expect(try noNewline.finish(fallback: "") == "\(first)\n\(last)")
         #expect(trailing.withLock { $0 } == [.press(1), .done])
+
+        let recovered = OSAllocatedUnfairLock(initialState: [GlideStep.Action]())
+        let recovering = GlideStreamCollector { step in recovered.withLock { $0.append(step.action) } }
+        let formatted = "Action plan:\n```json\n[\n  \(first),\n  \(last)\n]\n```"
+        recovering.push(formatted)
+        #expect(try recovering.finish(fallback: "") == formatted)
+        #expect(recovered.withLock { $0 } == [.press(1), .done])
+    }
+
+    @Test
+    func formattedStreamRequiresACompleteEnvelopeAndWorksAcrossEverySplit() throws {
+        let reply = "```json\r\n{\n\"action\":\"fill\",\n\"id\":1,\n\"message\":\"Search\",\n\"text\":\"音乐缘计划\",\n\"review\":false\n}\n```"
+        for index in reply.indices {
+            let actions = OSAllocatedUnfairLock(initialState: [GlideStep.Action]())
+            let collector = GlideStreamCollector { step in actions.withLock { $0.append(step.action) } }
+            collector.push(String(reply[..<index]))
+            collector.push(String(reply[index...]))
+            #expect(try collector.finish(fallback: reply) == reply)
+            #expect(actions.withLock { $0 } == [.fill(1, "音乐缘计划")])
+        }
+        let first = #"["press","Choose",false,2]"#
+        for broken in ["Do not run this:\n" + first, "[" + first, first + "[", String(repeating: " ", count: 32_768) + first] {
+            let collector = GlideStreamCollector { _ in Issue.record("Invalid stream performed an action") }
+            collector.push(broken)
+            #expect(throws: GlideError.invalidStep) { try collector.finish(fallback: first) }
+        }
     }
 
     @Test

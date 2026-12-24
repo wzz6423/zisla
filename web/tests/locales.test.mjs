@@ -496,6 +496,51 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
   }
 });
 
+test('Glider continuous voice guidance is authored and synced across all 17 locales and READMEs', () => {
+  const voiceSentences = {
+    en: 'Voice turns wait for a brief pause to finish transcription before sending, and keep listening for the next voice command after a turn finishes until you stop or close Glider.',
+    'zh-Hans': '语音输入会在短暂停顿并完成最终转写后再发送，并在语音指令完成后继续监听下一句，直到手动停止或关闭 Glider。',
+    'zh-Hant': '語音輸入會在短暫停頓並完成最終轉寫後再送出，並在語音指令完成後繼續聆聽下一句，直到手動停止或關閉 Glider。',
+    ja: '音声入力は短い休止後に最終文字起こしを終えてから送信し、操作完了後も停止または Glider を閉じるまで次の音声コマンドを待ち受け続けます。',
+    ko: '음성 입력은 짧은 멈춤 뒤 최종 받아쓰기를 마친 다음 전송하며, 작업이 끝난 뒤에도 중지하거나 Glider를 닫을 때까지 다음 음성 명령을 계속 듣습니다.',
+    fr: 'La dictée vocale attend une courte pause pour finaliser la transcription avant l’envoi, puis continue d’écouter la commande suivante jusqu’à ce que vous arrêtiez ou fermiez Glider.',
+    de: 'Spracheingaben warten eine kurze Pause bis zur endgültigen Transkription ab, bevor sie gesendet werden, und hören nach Abschluss weiter auf den nächsten Sprachbefehl, bis Sie Glider stoppen oder schließen.',
+    es: 'Las órdenes de voz esperan una breve pausa para completar la transcripción antes de enviarse y siguen escuchando la siguiente orden al terminar hasta que detengas o cierres Glider.',
+    'pt-BR': 'Os comandos de voz aguardam uma breve pausa para concluir a transcrição antes do envio e continuam ouvindo o próximo comando após o término até você parar ou fechar o Glider.',
+    ru: 'Голосовой ввод ждёт короткой паузы для завершения распознавания перед отправкой и продолжает слушать следующую команду после выполнения, пока вы не остановите или не закроете Glider.',
+    it: 'I comandi vocali attendono una breve pausa per completare la trascrizione prima dell’invio e restano in ascolto del comando successivo al termine finché non fermi o chiudi Glider.',
+    nl: 'Spraakopdrachten wachten na een korte pauze tot de definitieve transcriptie klaar is voordat ze worden verzonden, en blijven na afloop luisteren naar de volgende opdracht totdat je Glider stopt of sluit.',
+    tr: 'Sesli komutlar gönderilmeden önce yazıya aktarmanın tamamlanması için kısa bir duraklama bekler ve işlem bittikten sonra Glider’ı durdurana veya kapatana kadar sonraki komutu dinlemeye devam eder.',
+    vi: 'Lệnh giọng nói chờ một khoảng ngừng ngắn để hoàn tất chuyển văn bản trước khi gửi, và tiếp tục lắng nghe lệnh tiếp theo sau khi hoàn thành cho đến khi bạn dừng hoặc đóng Glider.',
+    th: 'คำสั่งเสียงจะรอให้หยุดพูดสักครู่เพื่อถอดความขั้นสุดท้ายให้เสร็จก่อนส่ง และจะฟังคำสั่งถัดไปต่อเนื่องหลังทำรายการเสร็จจนกว่าคุณจะหยุดหรือปิด Glider',
+    id: 'Perintah suara menunggu jeda singkat untuk menyelesaikan transkripsi sebelum dikirim, lalu terus mendengarkan perintah berikutnya setelah selesai hingga Anda menghentikan atau menutup Glider.',
+    ar: 'تنتظر الأوامر الصوتية توقفًا قصيرًا لإتمام التفريغ النصي قبل الإرسال، وتواصل الاستماع إلى الأمر التالي بعد الانتهاء حتى توقف Glider أو تغلقه.',
+  };
+  for (const locale of siteLocales) {
+    const expected = voiceSentences[locale];
+    assert.ok(expected, `${locale}: expected voice guidance sentence`);
+    const authored = authoredCatalogs.get(locale).extensions?.features?.localPlugins?.description;
+    assert.ok(authored?.includes(expected), `${locale}: authored catalog must include Glider voice guidance`);
+    if (locale !== 'en') {
+      assert.notEqual(expected, voiceSentences.en, `${locale}: voice guidance must be translated`);
+      assert.ok(!authored.includes(voiceSentences.en), `${locale}: must not fall back to English voice guidance`);
+    }
+    const content = site.getSiteContent(locale);
+    assert.ok(content.extensions.features.localPlugins.description.includes(expected));
+    assert.ok(renderInMemory(locale).html.includes(escapedText(expected)), `${locale}: website renders Glider voice guidance`);
+    const readmePaths = locale === 'en'
+      ? ['../../README.md', '../../mac/README.md']
+      : locale === 'zh-Hans'
+        ? ['../../README.zh-CN.md', '../../mac/README.zh-CN.md']
+        : [`../../docs/locales/${locale}/README.md`, `../../docs/locales/${locale}/mac/README.md`];
+    for (const rel of readmePaths) {
+      const text = readFileSync(new URL(rel, import.meta.url), 'utf8');
+      assert.ok(text.includes(expected), `${locale}: ${rel} must include Glider voice guidance`);
+      assert.ok(!/\bGlide\b/.test(text.split('\n').find(line => line.includes('Glider')) || ''), `${locale}: ${rel} must not contain bare Glide`);
+    }
+  }
+});
+
 test('the recording guide uses the local teleprompter opt-in label in every language', () => {
   for (const locale of siteLocales) {
     const table = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');

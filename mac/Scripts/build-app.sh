@@ -269,6 +269,10 @@ if [[ -d "$ROOT/Vendor/MediaRemoteAdapter.framework" ]]; then
   ditto "$ROOT/Vendor/MediaRemoteAdapter.framework" "$CONTENTS/Frameworks/MediaRemoteAdapter.framework"
 fi
 
+if (( ${ARCHITECTURES[(I)arm64]} && ${SDK_VERSION%%.*} >= 27 )); then
+  /bin/zsh "$ROOT/Scripts/build-glider.sh" "$BUILD_SCRATCH_DIRECTORY/glider" "$CONTENTS"
+fi
+
 if [[ -d "$ROOT/Vendor/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" ]]; then
   ditto \
     "$ROOT/Vendor/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" \

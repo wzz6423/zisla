@@ -15,6 +15,7 @@ final class GlideAccessibility {
         let center: CGPoint
         let isSecure: Bool
         let pid: pid_t
+        var axRole = ""
 
         var summaryLine: String {
             let safeTitle = title.replacingOccurrences(of: "\"", with: "'")
@@ -31,16 +32,22 @@ final class GlideAccessibility {
         fileprivate let refs: [Int: AXUIElement]
 
         var promptSummary: String {
-            guard !elements.isEmpty else { return "" }
-            let header = "Target app: \(appName). Interactive elements (use press #id or fill #id \"text\"):"
-            let rows = elements.map(\.summaryLine).joined(separator: "\n")
-            return header + "\n" + rows
+            GlideAccessibility.promptSummary(appName: appName, elements: elements)
         }
 
         func element(id: Int) -> (info: ElementInfo, ref: AXUIElement)? {
             guard let info = elements.first(where: { $0.index == id }), let ref = refs[id] else { return nil }
             return (info, ref)
         }
+    }
+
+    nonisolated static func promptSummary(appName: String, elements: [ElementInfo]) -> String {
+        guard !elements.isEmpty else {
+            return "No AX IDs are available for this window. Use coordinates from the image for pointer actions. Do not use press or fill."
+        }
+        let header = "Target app: \(appName). Interactive elements (use press #id or fill #id \"text\"):"
+        let rows = elements.map(\.summaryLine).joined(separator: "\n")
+        return header + "\n" + rows
     }
 
     nonisolated private static let interactiveRoles: Set<String> = [
@@ -112,7 +119,8 @@ final class GlideAccessibility {
                                 title: String(title.prefix(48)),
                                 center: CGPoint(x: cx, y: cy),
                                 isSecure: false,
-                                pid: pid
+                                pid: pid,
+                                axRole: role
                             )
                             elements.append(info)
                             refs[idx] = node
