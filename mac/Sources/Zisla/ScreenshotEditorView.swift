@@ -4656,11 +4656,7 @@ struct ScreenshotEditorView: View {
         let localBounds = CGRect(origin: .zero, size: canvasRect.size)
         let scale = geometry.scale
         let radius = ScreenshotRoundedCornerGeometry.clampedRadius(annotation.cornerRadius ?? 0, in: rect.size) * scale
-        let position = ScreenshotRoundedCornerGeometry.handlePosition(
-            in: localBounds,
-            radius: radius,
-            within: localBounds
-        )
+        let position = ScreenshotRoundedCornerGeometry.handlePosition(onTopEdgeOf: localBounds, radius: radius)
         return ZStack {
             Circle()
                 .fill(Color.accentColor)

@@ -29,4 +29,12 @@ enum ScreenshotRoundedCornerGeometry {
         }
         return position
     }
+
+    static func handlePosition(onTopEdgeOf selection: CGRect, radius: CGFloat) -> CGPoint {
+        handlePosition(
+            in: selection,
+            radius: radius,
+            within: selection.insetBy(dx: 0, dy: -handleSize / 2)
+        )
+    }
 }
