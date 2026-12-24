@@ -12,6 +12,8 @@ struct GlideSettingsView: View {
     @Environment(\.islandHaptic) private var haptic
     @State private var modelSource: AIModelConfigurationSource = .local
     @State private var skillImportError: String?
+    @State private var gemmaProgress: Int?
+    @State private var gemmaDownload: Task<Void, Never>?
 
     private var availableChoices: [GlidePlugin.Choice] {
         GlidePlugin.Choice.available(in: store.state, source: modelSource)
@@ -78,6 +80,29 @@ struct GlideSettingsView: View {
                             .settingsGlassMenuPicker()
                         }
                     }
+                    if modelSource == .local, GlideGemma.executable != nil {
+                        Divider()
+                        HStack(spacing: 10) {
+                            Text(verbatim: GlideGemma.name)
+                                .font(.system(size: 13))
+                            Spacer()
+                            if GlideGemma.isInstalled {
+                                AppLocalizedText("已安装")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else if gemmaDownload != nil {
+                                Text(verbatim: AppLocalization.text("正在下载 %ld%%", gemmaProgress ?? 0))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Button(AppLocalization.text("取消")) { gemmaDownload?.cancel() }
+                                    .buttonStyle(.borderless)
+                            } else {
+                                Button(AppLocalization.text("下载"), action: downloadGemma)
+                                    .buttonStyle(.borderless)
+                            }
+                        }
+                        .padding(.vertical, 11)
+                    }
                     Divider()
                     shortcutRow
                     Divider()
@@ -127,6 +152,18 @@ struct GlideSettingsView: View {
             }
         }
         .settingsSearchAnchor(.row(GlidePlugin.name))
+        .onDisappear { gemmaDownload?.cancel() }
+    }
+
+    private func downloadGemma() {
+        guard gemmaDownload == nil else { return }
+        gemmaProgress = 0
+        gemmaDownload = Task { @MainActor in
+            do {
+                try await GlideGemma.install { gemmaProgress = $0 }
+            } catch {}
+            gemmaDownload = nil
+        }
     }
 
     var shortcutRow: some View {

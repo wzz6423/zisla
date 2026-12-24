@@ -140,8 +140,7 @@ struct LiveLocalModelTests {
             localInference: true,
             localThinkingEnabled: false
         )
-        let firstLine = stepReply.content.split(whereSeparator: \.isNewline).first.map(String.init) ?? stepReply.content
-        let parsed = try GlideStep.parse(firstLine)
+        let parsed = try #require(GlideStep.parseModelResponseBatch(stepReply.content).first)
         #expect(!parsed.message.isEmpty)
 
         // Verify live local model invokes operate_mac tool cleanly when asked to operate macOS.
@@ -194,8 +193,7 @@ struct LiveLocalModelTests {
             localInference: true,
             localThinkingEnabled: false
         )
-        let skilledLine = skilledReply.content.split(whereSeparator: \.isNewline).first.map(String.init) ?? skilledReply.content
-        let skilledStep = try GlideStep.parse(skilledLine)
+        let skilledStep = try #require(GlideStep.parseModelResponseBatch(skilledReply.content).first)
         #expect(!skilledStep.message.isEmpty)
 
         // Verify Luma automation trigger executes end-to-end against live local model.

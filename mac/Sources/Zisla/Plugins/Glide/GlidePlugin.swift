@@ -78,6 +78,61 @@ enum GlidePresentationMode: Equatable {
     }
 }
 
+struct GlideVoiceTurnState {
+    static let settleDelay = Duration.milliseconds(2_500)
+
+    private(set) var resumesAfterTurn = false
+    private(set) var isFinalizing = false
+
+    func shouldHandleTranscript(listening: Bool) -> Bool {
+        listening && !isFinalizing
+    }
+
+    mutating func beginFinalizing() {
+        isFinalizing = true
+    }
+
+    mutating func finishFinalizing() {
+        isFinalizing = false
+    }
+
+    mutating func submittedWhileListening(_ listening: Bool) {
+        resumesAfterTurn = listening
+    }
+
+    mutating func completeTurn(
+        hasMessage: Bool,
+        mode: GlidePresentationMode
+    ) -> (reveal: Bool, mode: GlidePresentationMode, autoListen: Bool) {
+        let resumes = resumesAfterTurn
+        resumesAfterTurn = false
+        guard resumes || hasMessage else { return (false, .composer, false) }
+        return (true, resumes ? mode : .composer, resumes)
+    }
+
+    mutating func cancel() {
+        resumesAfterTurn = false
+        isFinalizing = false
+    }
+
+    @MainActor
+    static func settleAndFinalize(
+        partial: String,
+        wait: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        finalize: () async -> String
+    ) async -> String? {
+        do {
+            try await wait(settleDelay)
+        } catch {
+            return nil
+        }
+        guard !Task.isCancelled else { return nil }
+        let finalTranscript = await finalize().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !Task.isCancelled else { return nil }
+        return finalTranscript.isEmpty ? partial : finalTranscript
+    }
+}
+
 @MainActor
 final class GlidePlugin: ObservableObject {
     private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
@@ -104,6 +159,7 @@ final class GlidePlugin: ObservableObject {
     private var targetApplication: NSRunningApplication?
     private var targetWindow: GlideWindow?
     private var assistantRunToken: UUID?
+    private var voiceConversation = GlideVoiceTurnState()
     private var locked = false
     private var utterance: Task<Void, Never>?
     let voice = VoiceInputController(transcriptOnly: true)
@@ -135,6 +191,10 @@ final class GlidePlugin: ObservableObject {
             targetWindow = window
             self.display = targetDisplay
             let screen = GlideScreen(display: targetDisplay, application: application, expectedWindow: window)
+            if choice.isGemma {
+                guard GlideGemma.isInstalled else { throw GlideError.model }
+                return GlideRuntime.gemma(screen: screen, accessibility: accessibility)
+            }
             return try GlideRuntime.live(
                 screen: screen,
                 accessibility: accessibility,
@@ -220,9 +280,12 @@ final class GlidePlugin: ObservableObject {
         let baseURL: String
 
         var title: String {
+            if id == GlideGemma.reference { return GlideGemma.name }
             let host = URL(string: baseURL)?.host ?? ""
             return model + " · " + host
         }
+
+        var isGemma: Bool { id == GlideGemma.reference }
 
         static func available(in state: AIAgentState, source: AIModelConfigurationSource? = nil) -> [Choice] {
             let local = source == .channel ? [] : state.localModels.compactMap { config -> Choice? in
@@ -239,7 +302,10 @@ final class GlidePlugin: ObservableObject {
                     Choice(id: .channel(channel.id, modelName: modelID), model: modelID, baseURL: url)
                 }
             }
-            return local + channels
+            let gemma: [Choice] = source != .channel && GlideGemma.executable != nil
+                ? [Choice(id: GlideGemma.reference, model: GlideGemma.name, baseURL: "")]
+                : []
+            return local + gemma + channels
         }
     }
 
@@ -263,6 +329,7 @@ final class GlidePlugin: ObservableObject {
             self?.heard(text)
         }.store(in: &observers)
         voice.$errorDescription.compactMap { $0 }.sink { [weak self] _ in
+            self?.voiceConversation.cancel()
             self?.mute()
         }.store(in: &observers)
         Publishers.CombineLatest4($listening, voice.$transcript, voice.$errorDescription, session.$phase)
@@ -282,11 +349,6 @@ final class GlidePlugin: ObservableObject {
             let previous = lastPhase
             lastPhase = phase
             monitor.inAppTasks[Self.id] = Self.progressTask(for: phase, startedAt: monitor.inAppTasks[Self.id]?.startedAt)
-            if case .review = phase {
-                reveal(autoListen: false)
-            } else if previous == .working, phase == .idle, !session.message.isEmpty {
-                reveal(autoListen: false)
-            }
             if phase == .idle || phase == .paused { accessibility.clear() }
             if phase == .idle {
                 secureInputTask?.cancel()
@@ -295,6 +357,13 @@ final class GlidePlugin: ObservableObject {
                     targetApplication = nil
                     targetWindow = nil
                 }
+            }
+            if case .review = phase {
+                reveal(autoListen: false)
+            } else if previous == .working, phase == .idle {
+                completeVoiceTurn(hasMessage: !session.message.isEmpty)
+            }
+            if phase == .idle {
                 if !isPresented { releaseDisplay() }
             } else {
                 startSecureInputMonitorIfNeeded()
@@ -353,6 +422,7 @@ final class GlidePlugin: ObservableObject {
             isPicking = false
         }
         if selectedTarget != nil { selectedTarget = nil }
+        voiceConversation.cancel()
         accessibility.clear()
         mute()
         if !draft.isEmpty { draft = "" }
@@ -493,10 +563,17 @@ final class GlidePlugin: ObservableObject {
         }
         presentationMode = mode
         if !wasPresented { isPresented = true }
-        if !wasPresented, autoListen, !listening, session.phase == .idle {
+        if autoListen, !listening, session.phase == .idle {
             startListening()
         }
         Self.logger.info("reveal voice=\(autoListen, privacy: .public) duration=\(String(describing: start.duration(to: .now)), privacy: .public)")
+    }
+
+    private func completeVoiceTurn(hasMessage: Bool) {
+        let next = voiceConversation.completeTurn(hasMessage: hasMessage, mode: presentationMode)
+        if next.reveal {
+            reveal(mode: next.mode, autoListen: next.autoListen)
+        }
     }
 
     private func dismiss() {
@@ -541,6 +618,7 @@ final class GlidePlugin: ObservableObject {
     }
 
     func minimize() {
+        voiceConversation.cancel()
         if isPicking {
             picker.cancel(notify: false)
             isPicking = false
@@ -571,6 +649,7 @@ final class GlidePlugin: ObservableObject {
     }
 
     func stop() {
+        voiceConversation.cancel()
         if isPicking {
             picker.cancel(notify: false)
             isPicking = false
@@ -587,6 +666,7 @@ final class GlidePlugin: ObservableObject {
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard selected != nil, !trimmed.isEmpty else { return }
         let wasListening = listening
+        voiceConversation.submittedWhileListening(wasListening)
         let hasTarget = selectedTarget != nil
         if let window = selectedTarget?.targetWindow {
             targetWindow = window
@@ -608,11 +688,13 @@ final class GlidePlugin: ObservableObject {
             Self.logger.info("fastCommand len=\(trimmed.count, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
             session.stop()
             releaseDisplay()
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 do { try await GlideInput.post(fast.action, in: window) }
                 catch {
                     Self.logger.error("fastCommand failed reason=\(GlideSession.failureCode(error), privacy: .public)")
                 }
+                guard let self, session.phase == .idle else { return }
+                completeVoiceTurn(hasMessage: false)
             }
             return
         }
@@ -632,7 +714,21 @@ final class GlidePlugin: ObservableObject {
 
     func toggleVoice() {
         if listening {
-            mute()
+            voiceStart?.cancel()
+            voiceStart = nil
+            voiceConversation.cancel()
+            utterance?.cancel()
+            voiceConversation.beginFinalizing()
+            utterance = Task { [weak self] in
+                guard let self else { return }
+                await voice.stopAndWaitForFinalTranscript()
+                guard !Task.isCancelled else { return }
+                voiceConversation.finishFinalizing()
+                let transcript = voice.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                listening = false
+                utterance = nil
+                if !transcript.isEmpty { draft = transcript }
+            }
         } else if selected != nil {
             startListening()
         }
@@ -656,6 +752,7 @@ final class GlidePlugin: ObservableObject {
         voiceStart = nil
         utterance?.cancel()
         utterance = nil
+        voiceConversation.finishFinalizing()
         guard listening else { return }
         listening = false
         let start = ContinuousClock.now
@@ -665,17 +762,23 @@ final class GlidePlugin: ObservableObject {
 
     private func heard(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard listening, !trimmed.isEmpty else { return }
+        guard voiceConversation.shouldHandleTranscript(listening: listening), !trimmed.isEmpty else { return }
         if session.phase == .working, trimmed.count >= 2 {
             Self.logger.info("pause reason=voice chars=\(trimmed.count, privacy: .public)")
             session.pause()
         }
         utterance?.cancel()
-        let settleMs = GlideFastCommand.match(trimmed, hasSelectedTarget: selectedTarget != nil) != nil ? 220 : 450
         utterance = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(settleMs)) } catch { return }
-            guard let self, listening else { return }
-            draft = trimmed
+            let final = await GlideVoiceTurnState.settleAndFinalize(partial: trimmed) { [weak self] in
+                guard let self, listening else { return "" }
+                voiceConversation.beginFinalizing()
+                await voice.stopAndWaitForFinalTranscript()
+                guard !Task.isCancelled else { return "" }
+                voiceConversation.finishFinalizing()
+                return voice.transcript
+            }
+            guard let self, let final, listening else { return }
+            draft = final
             send()
         }
     }
@@ -745,8 +848,9 @@ final class GlideStreamCollector: @unchecked Sendable {
     private let lock = NSLock()
     private let onStep: @Sendable (GlideStep) -> Void
     private var parser = GlideLineBuffer()
-    private var emittedLines: [String] = []
-    private var parseFailure: Error?
+    private var response = ""
+    private var emittedCount = 0
+    private var buffered = false
 
     init(onStep: @escaping @Sendable (GlideStep) -> Void) {
         self.onStep = onStep
@@ -758,38 +862,36 @@ final class GlideStreamCollector: @unchecked Sendable {
                 Self.logger.notice("model firstDelta=\(String(describing: self.start.duration(to: .now)), privacy: .public)")
             }
             byteCount += delta.utf8.count
-            guard byteCount <= 32768, parseFailure == nil else { parseFailure = GlideError.invalidStep; return }
+            guard byteCount <= 32_768 else { return }
+            response += delta
+            guard !buffered else { return }
             emitLocked(parser.push(delta))
         }
     }
 
     func finish(fallback: String) throws -> String {
-        let (failure, lines) = lock.withLock { () -> (Error?, [String]) in
-            emitLocked(parser.finish())
-            return (parseFailure, emittedLines)
+        try lock.withLock {
+            guard byteCount <= 32_768 else { throw GlideError.invalidStep }
+            if !buffered { emitLocked(parser.finish()) }
+            let reply = response.isEmpty ? fallback : response
+            if emittedCount == 0 {
+                for step in try GlideStep.parseModelResponseBatch(reply) { onStep(step) }
+            } else if buffered {
+                // A partial stream may already have changed the target. Never replay it.
+                throw GlideError.invalidStep
+            }
+            return reply.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        // Some compatible endpoints wrap a batch in a JSON array. Never replay an already emitted action.
-        if let failure {
-            guard lines.isEmpty, fallback.utf8.count <= 32768,
-                  let steps = try? JSONDecoder().decode([GlideStep].self, from: Data(fallback.utf8)),
-                  (1...4).contains(steps.count) else { throw failure }
-            for step in steps { onStep(step) }
-            return fallback
-        }
-        return lines.isEmpty ? fallback : lines.joined(separator: "\n")
     }
 
     private func emitLocked(_ lines: [String]) {
         for line in lines {
-            guard parseFailure == nil else { return }
-            do {
-                guard emittedLines.count < 4 else { throw GlideError.invalidStep }
-                let step = try GlideStep.parse(line)
-                emittedLines.append(line)
-                onStep(step)
-            } catch {
-                parseFailure = error
+            guard emittedCount < 4, let step = try? GlideStep.parse(line) else {
+                buffered = true
+                return
             }
+            emittedCount += 1
+            onStep(step)
         }
     }
 }

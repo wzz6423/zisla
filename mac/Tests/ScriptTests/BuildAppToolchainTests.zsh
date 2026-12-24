@@ -24,6 +24,9 @@ mkdir -p "$TEST_ROOT/Scripts" "$TEST_ROOT/Resources" "$FAKE_BIN" \
   "$XCODE_DEVELOPER/Toolchains/XcodeDefault.xctoolchain/usr/bin" \
   "$XCODE_DEVELOPER/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins"
 cp "$ROOT/Scripts/build-app.sh" "$TEST_ROOT/Scripts/build-app.sh"
+cat > "$TEST_ROOT/Scripts/build-glider.sh" <<'SCRIPT'
+[[ "$1" == */glider && -d "$2/Frameworks" && -d "$2/MacOS" && -d "$2/Resources" ]]
+SCRIPT
 touch "$XCODE_DEVELOPER/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift"
 touch "$XCODE_DEVELOPER/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib"
 chmod +x "$XCODE_DEVELOPER/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift"

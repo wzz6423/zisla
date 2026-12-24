@@ -275,7 +275,7 @@ final class GlideSession: ObservableObject {
             var messages = history
             messages[messages.count - 1].jpeg = observation.jpeg
             if !observation.axContext.isEmpty {
-                messages[messages.count - 1].content += "\n\n" + observation.axContext
+                messages[messages.count - 1].content += "\n\n<AX snapshot>\n" + observation.axContext
             }
             stage = "plan"
             let count = messages.count
@@ -293,15 +293,19 @@ final class GlideSession: ObservableObject {
             } else {
                 let reply = try await runtime.plan(messages)
                 try Task.checkCancellation()
-                let step = try GlideStep.parse(reply)
-                let ended = try await perform(step, using: runtime)
+                let steps = try GlideStep.parseModelResponseBatch(reply)
+                var ended = false
+                for step in steps {
+                    ended = try await perform(step, using: runtime)
+                    if ended { break }
+                }
                 try Task.checkCancellation()
                 history.append(.init(role: .assistant, content: reply))
                 if ended {
                     attempted.removeAll(keepingCapacity: true)
                     return
                 }
-                waitForScreenChange = step.action == .wait
+                waitForScreenChange = steps.last?.action == .wait
                 history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
             }
             attempted.removeAll(keepingCapacity: true)

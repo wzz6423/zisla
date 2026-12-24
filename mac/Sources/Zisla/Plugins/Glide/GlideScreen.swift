@@ -36,6 +36,7 @@ struct GlideObservation: Sendable {
     let axContext: String
     let appName: String
     let bundleID: String
+    var elements: [GlideInferenceRequest.Element] = []
 
     init(jpeg: Data, axContext: String, appName: String = "", bundleID: String = "") {
         self.jpeg = jpeg
@@ -215,7 +216,12 @@ final class GlideScreen {
         focusedIdentity = window.focusedElement.map { CFHash($0) }
         observation = frame
         let data = try await Self.encode(frame, secureRects: snapshot.secureRects, bounds: bounds)
-        return GlideObservation(jpeg: data, axContext: snapshot.promptSummary, appName: appName, bundleID: bundleID)
+        var result = GlideObservation(jpeg: data, axContext: snapshot.promptSummary, appName: appName, bundleID: bundleID)
+        result.elements = snapshot.elements.compactMap { item in
+            guard !item.isSecure else { return nil }
+            return .init(id: item.index, role: item.axRole, label: item.title, x: Int(item.center.x), y: Int(item.center.y))
+        }
+        return result
     }
 
     nonisolated static func encode(_ frame: CGImage, secureRects: [CGRect], bounds: CGRect) async throws -> Data {
