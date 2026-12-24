@@ -42,3 +42,17 @@ The package is local so SwiftPM does not fetch it during normal builds. To updat
 The package is local so SwiftPM does not fetch it during normal builds. To update it, replace `zstd.swift` with a verified upstream snapshot, retain its license and binary slices, and update the version and commit recorded above. The bundled Zstandard library remains covered by `Resources/ThirdPartyLicenses/Zstandard-LICENSE.txt`.
 
 The DDC/CI wire format and macOS transport in `Sources/ZislaKit/ExternalDisplayDDC.swift` adapt the MIT-licensed Apple silicon and Intel implementations from [MonitorControl](https://github.com/MonitorControl/MonitorControl/tree/7cfe64500d19cbbcbf82121a91c826f658a403bd) at revision `7cfe64500d19cbbcbf82121a91c826f658a403bd`. Zisla retains only capability discovery, monitor identity matching, and VCP reads and writes for brightness and speaker volume. The [license](../Resources/ThirdPartyLicenses/MonitorControl-LICENSE.txt) ships with the app. No package or executable is downloaded for DDC/CI.
+
+`LipflowKit` is vendored as a trimmed source snapshot from [Lipflow](https://github.com/amywork777/lipflow) at commit `748ff059067b7f9c4bc3d851d09f4aabaa49d11b`:
+
+- Source: `https://github.com/amywork777/lipflow`
+- Commit: `748ff059067b7f9c4bc3d851d09f4aabaa49d11b`
+- License: MIT, copied to `Resources/ThirdPartyLicenses/LipflowKit-LICENSE.txt`
+- Retained scope: `Apple/FaceTracker.swift` and `Core/{Types,Alignment,Warp,Resample,MouthCrops,Normalize,CTCGreedy,Tokens,WordErrorRate}.swift` for Vision face/mouth tracking, affine mouth alignment, tensor normalization, CTC greedy decoding, and word-error matching. Upstream Core ML models, beam search, and Python app code are omitted.
+
+The C API headers `onnxruntime_c_api.h` and `onnxruntime_ep_c_api.h` under `Sources/CLipReadingORT` are vendored unmodified from ONNX Runtime 1.23.2:
+
+- Source: `https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2`
+- Version: `1.23.2`
+- License: MIT, copied to `Resources/ThirdPartyLicenses/ONNXRuntime-LICENSE.txt`
+- Runtime library: `libonnxruntime.1.23.2.dylib` is downloaded on demand with SHA-256 verification when the user installs the optional Lip Reading Enhancement model.

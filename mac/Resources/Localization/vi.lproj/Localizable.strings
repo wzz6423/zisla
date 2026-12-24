@@ -4336,3 +4336,17 @@
 "下次执行" = "Lần tới";
 "上次执行" = "Lần trước";
 "AI 模型" = "Mô hình AI";
+"唇读增强" = "Tăng cường đọc khẩu hình";
+"在英文语音输入中同步识别唇语，并结合声音候选提高准确度。" = "Nhận diện khẩu hình cùng các phương án âm thanh khi nhập giọng nói tiếng Anh để tăng độ chính xác.";
+"本地唇读模型" = "Mô hình đọc khẩu hình cục bộ";
+"用于英文唇语识别的 INT8 ONNX 模型与本地运行时，仅在本机运行。" = "Mô hình INT8 ONNX và runtime cục bộ cho đọc khẩu hình tiếng Anh, chạy hoàn toàn trên máy Mac này.";
+"下载中 %d%%" = "Đang tải %d%%";
+"摄像头权限" = "Quyền máy ảnh";
+"仅在英文语音输入且本插件开启时采集画面，不保存或上传视频。" = "Chỉ thu khung hình khi nhập giọng nói tiếng Anh và plugin này đang bật; không lưu hay tải video lên.";
+"允许访问" = "Cho phép truy cập";
+"模型内存管理" = "Bộ nhớ mô hình";
+"已加载 · 空闲 %d 秒后卸载" = "Đã nạp · Giải phóng sau %d giây rảnh";
+"未加载 · 录音时自动加载" = "Chưa nạp · Tự động nạp khi ghi âm";
+"立即卸载" = "Giải phóng ngay";
+"支持范围" = "Phạm vi hỗ trợ";
+"仅支持英文语音输入；仅当唇语与另一条音频候选更一致时才修正结果。" = "Chỉ hỗ trợ giọng nói tiếng Anh; chỉ sửa kết quả khi đọc khẩu hình khớp rõ hơn với phương án âm thanh khác.";

@@ -237,7 +237,7 @@ export const fr: SiteContent = {
       voice: {
         title: 'Dictée et mise en forme',
         description:
-          'Basculez avec une touche ou maintenez-la pour parler, avec la reconnaissance vocale du système, des vocabulaires spécialisés et des mots-clés personnalisés. Utilisez au besoin Ollama, LM Studio ou un modèle distant pour corriger la transcription en préservant le sens et mettre en forme les éléments explicitement énumérés. Réglages → Moniteur système et nettoyage peut supprimer les fichiers audio de plus de 7, 15 ou 30 jours en conservant les transcriptions ; le nettoyage automatique est désactivé par défaut.',
+          'Basculez avec une touche ou maintenez-la pour parler, avec la reconnaissance vocale du système, des vocabulaires spécialisés et des mots-clés personnalisés. Utilisez au besoin Ollama, LM Studio ou un modèle distant pour corriger la transcription en préservant le sens et mettre en forme les éléments explicitement énumérés. Réglages → Moniteur système et nettoyage peut supprimer les fichiers audio de plus de 7, 15 ou 30 jours en conservant les transcriptions ; le nettoyage automatique est désactivé par défaut. L’extension officielle facultative « Lecture labiale » (dev.zisla.lip-reading, désactivée par défaut) exécute un modèle ONNX INT8 local pendant la dictée en anglais et le décharge automatiquement en cas d’inactivité.',
         detail: 'Deux modes d’enregistrement · Vocabulaires et mots-clés · Modèle facultatif',
       },
       media: {

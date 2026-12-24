@@ -109,12 +109,38 @@ let package = Package(
                 .linkedLibrary("sqlite3"),
             ]
         ),
+        .target(
+            name: "LipflowKit",
+            path: "Vendor/LipflowKit",
+            linkerSettings: [
+                .linkedFramework("Vision"),
+                .linkedFramework("Accelerate"),
+            ]
+        ),
+        .target(
+            name: "CLipReadingORT",
+            path: "Sources/CLipReadingORT",
+            publicHeadersPath: "include"
+        ),
+        .target(
+            name: "ZislaLipReading",
+            dependencies: [
+                "LipflowKit",
+                "CLipReadingORT",
+            ],
+            linkerSettings: [
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("CoreMedia"),
+                .linkedFramework("CoreVideo"),
+            ]
+        ),
         .executableTarget(
             name: "Zisla",
             dependencies: [
                 "ZislaCore",
                 "ZislaKit",
                 "KeyboardKit",
+                "ZislaLipReading",
                 "Sparkle",
                 .product(name: "SkyLightWindow", package: "SkyLightWindow"),
             ],
@@ -165,7 +191,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ZislaTests",
-            dependencies: ["Zisla", "ZislaCore", "KeyboardKit", "Sparkle"],
+            dependencies: ["Zisla", "ZislaCore", "ZislaLipReading", "KeyboardKit", "Sparkle"],
             linkerSettings: [
                 .unsafeFlags([
                     "-Xlinker", "-rpath",

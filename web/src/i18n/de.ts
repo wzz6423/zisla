@@ -232,7 +232,7 @@ export const de: SiteContent = {
       voice: {
         title: 'Spracheingabe und Aufbereitung',
         description:
-          'Mit einer Taste umschalten oder zum Sprechen gedrückt halten: Die Spracherkennung des Systems lässt sich mit Fachwortlisten und eigenen Schlüsselwörtern ergänzen. Optional korrigieren Ollama, LM Studio oder ein entferntes Modell das Transkript unter Beibehaltung des Sinns und formatieren ausdrücklich aufgezählte Punkte. Einstellungen → Systemmonitor und Bereinigung kann gespeicherte Audiodateien nach 7, 15 oder 30 Tagen löschen und Transkripte behalten; die automatische Bereinigung ist standardmäßig aus.',
+          'Mit einer Taste umschalten oder zum Sprechen gedrückt halten: Die Spracherkennung des Systems lässt sich mit Fachwortlisten und eigenen Schlüsselwörtern ergänzen. Optional korrigieren Ollama, LM Studio oder ein entferntes Modell das Transkript unter Beibehaltung des Sinns und formatieren ausdrücklich aufgezählte Punkte. Einstellungen → Systemmonitor und Bereinigung kann gespeicherte Audiodateien nach 7, 15 oder 30 Tagen löschen und Transkripte behalten; die automatische Bereinigung ist standardmäßig aus. Das optionale offizielle Plugin „Lippenlese-Verstärkung“ (dev.zisla.lip-reading, standardmäßig aus) führt bei englischer Spracheingabe ein lokales INT8-ONNX-Modell aus und entlädt es im Leerlauf automatisch.',
         detail: 'Zwei Aufnahmearten · Wortlisten und Schlüsselwörter · Modell optional',
       },
       media: {

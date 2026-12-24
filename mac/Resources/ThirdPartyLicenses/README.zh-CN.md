@@ -6,6 +6,12 @@ Glider 将 [Skyfall 0.3.1](https://github.com/PycKamil/skyfall/tree/0a81ba1096de
 的 Swift 推理、决策和模型下载源码放在 \`mac/Vendor/Skyfall\` 后直接编译。推理程序使用 Zisla 提供的窗口快照，跳过 Skyfall 的个人语音词典。
 Copyright (c) 2026 Kamil Pyć。MIT 许可证见 `Skyfall-LICENSE.txt`。
 
+唇读增强插件引入了 [LipflowKit](https://github.com/amywork777/lipflow/tree/748ff059067b7f9c4bc3d851d09f4aabaa49d11b)
+的裁剪 Swift 子集（位于 `mac/Vendor/LipflowKit`，MIT 许可证见 `LipflowKit-LICENSE.txt`），以及
+[ONNX Runtime 1.23.2](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2)
+的 C API 头文件（位于 `mac/Sources/CLipReadingORT`，MIT 许可证见 `ONNXRuntime-LICENSE.txt`）。
+可选英文唇读模型权重按需从 `eschmechel/auto-avsr-lrs3-vsr-int8-onnx` 下载（受上游模型卡的非商业研究许可约束）。
+
 Google 的 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 和
 [LiteRT](https://github.com/google-ai-edge/LiteRT) Apple Core AI 调度库沿用该版本的 `config/runtime.lock`。
 可选的 [Gemma 4 E2B 模型](https://huggingface.co/wzz6423/zisla-glider) 来自

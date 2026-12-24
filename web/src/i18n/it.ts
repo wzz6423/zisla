@@ -219,7 +219,7 @@ export const it = createCatalog({
       voice: {
         title: 'Input vocale e pulizia',
         description:
-          'Attiva con un tasto o tienilo premuto per parlare usando il riconoscimento di sistema, con vocabolari specialistici e parole personalizzate. Se vuoi, usa Ollama, LM Studio o un modello remoto per correggere la trascrizione mantenendone il senso e formattare gli elementi elencati esplicitamente. Impostazioni → Monitor Sistema e Pulizia può eliminare l’audio più vecchio di 7, 15 o 30 giorni mantenendo le trascrizioni; la pulizia automatica è disattivata per impostazione predefinita.',
+          'Attiva con un tasto o tienilo premuto per parlare usando il riconoscimento di sistema, con vocabolari specialistici e parole personalizzate. Se vuoi, usa Ollama, LM Studio o un modello remoto per correggere la trascrizione mantenendone il senso e formattare gli elementi elencati esplicitamente. Impostazioni → Monitor Sistema e Pulizia può eliminare l’audio più vecchio di 7, 15 o 30 giorni mantenendo le trascrizioni; la pulizia automatica è disattivata per impostazione predefinita. Il plugin ufficiale facoltativo «Lettura labiale» (dev.zisla.lip-reading, disattivato per impostazione predefinita) esegue un modello ONNX INT8 locale durante la dettatura in inglese e lo scarica automaticamente quando inattivo.',
         detail: 'Due modalità di registrazione · Vocabolari e parole chiave · Pulizia opzionale',
       },
       media: {

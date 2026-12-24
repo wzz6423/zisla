@@ -439,10 +439,12 @@ final class AppModel: ObservableObject {
         if glide.options.enabled { sections.insert(.glide) }
         if agentChat.options.enabled { sections.insert(.agentChat) }
         if orbit.options.enabled { sections.insert(.orbit) }
+        if lipReading.isEnabled { sections.insert(.lipReading) }
         return sections
     }
 
     private(set) lazy var glide = GlidePlugin(store: aiAgent.store, language: languageStore, media: media, settingsStore: settingsStore)
+    private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -616,7 +618,9 @@ final class AppModel: ObservableObject {
         aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+        lipReading.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         Task { await downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
+        voiceInput.lipReading = lipReading
         sharingPickerDelegate.onCompletion = { [weak self] picker in
             self?.sharingPickerDidComplete(picker)
         }
@@ -848,6 +852,7 @@ final class AppModel: ObservableObject {
                 self?.aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+                self?.lipReading.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 Task { await self?.downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
             }
             .store(in: &cancellables)
@@ -1235,6 +1240,7 @@ final class AppModel: ObservableObject {
         voiceInputTargetProcessIdentifier = nil
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
+        lipReading.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         backgroundSounds.cancelAllDownloads()

@@ -4336,3 +4336,17 @@
 "下次执行" = "Next run";
 "上次执行" = "Last run";
 "AI 模型" = "AI Model";
+"唇读增强" = "Lip Reading Enhancement";
+"在英文语音输入中同步识别唇语，并结合声音候选提高准确度。" = "Reads lip movements alongside audio candidates during English voice input to improve recognition accuracy.";
+"本地唇读模型" = "Local Lip-Reading Model";
+"用于英文唇语识别的 INT8 ONNX 模型与本地运行时，仅在本机运行。" = "INT8 ONNX model and local runtime for English visual speech recognition, running entirely on this Mac.";
+"下载中 %d%%" = "Downloading %d%%";
+"摄像头权限" = "Camera Permission";
+"仅在英文语音输入且本插件开启时采集画面，不保存或上传视频。" = "Captures frames only during English voice input while this plugin is enabled; video is never saved or uploaded.";
+"允许访问" = "Allow Access";
+"模型内存管理" = "Model Memory";
+"已加载 · 空闲 %d 秒后卸载" = "Loaded · Unloads after %d s idle";
+"未加载 · 录音时自动加载" = "Not loaded · Loads automatically during recording";
+"立即卸载" = "Unload Now";
+"支持范围" = "Scope";
+"仅支持英文语音输入；仅当唇语与另一条音频候选更一致时才修正结果。" = "English voice input only; updates the transcript only when lip reading clearly matches an alternative audio candidate.";

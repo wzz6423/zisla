@@ -40,6 +40,7 @@ struct PluginSettingsView: View {
     @ObservedObject var glide: GlidePlugin
     @ObservedObject var agentChat: AgentChatPlugin
     @ObservedObject var orbit: AgentChatPlugin
+    @ObservedObject var lipReading: LipReadingPlugin
     var filter: PluginDirectoryFilter = .all
     @Binding var query: String
     var onOpenSettings: (SettingsSection) -> Void = { _ in }
@@ -120,6 +121,7 @@ struct PluginSettingsView: View {
         let enabled = switch plugin.section {
         case .glide: $glide.options.enabled
         case .orbit: $orbit.options.enabled
+        case .lipReading: Binding(get: { lipReading.isEnabled }, set: { lipReading.isEnabled = $0 })
         default: $agentChat.options.enabled
         }
         return HStack(spacing: 12) {

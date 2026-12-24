@@ -100,6 +100,9 @@ enum SettingsSearchIndex {
                   anchor: .row(plugin.titleKey),
                   keywords: ["官方插件", "plugin:\(plugin.id)"] + plugin.keywords)
         }
+        if enabledPlugins.contains(.lipReading) {
+            rows(.lipReading, ["本地唇读模型", "摄像头权限", "模型内存管理", "支持范围"])
+        }
 
         rows(.features, [
             "每日简报",

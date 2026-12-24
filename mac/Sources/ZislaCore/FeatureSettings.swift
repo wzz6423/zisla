@@ -1027,6 +1027,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var voiceCustomHotwords: [String]
     /// Whether to format explicitly enumerated items into numbered lists during voice transcript cleanup.
     public var voiceStructuredFormattingEnabled: Bool
+    /// Whether the built-in lip-reading plugin assists English voice recognition during recording.
+    public var voiceLipReadingEnabled: Bool
     /// Whether screenshot capture and its global hotkeys are enabled.
     public var screenshotEnabled: Bool
     /// Global hotkey for capturing a screenshot.
@@ -1208,6 +1210,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceEnabledLexicons: Set<VoiceLexicon> = VoiceLexicon.defaultEnabled,
         voiceCustomHotwords: [String] = [],
         voiceStructuredFormattingEnabled: Bool = true,
+        voiceLipReadingEnabled: Bool = false,
         screenshotEnabled: Bool = true,
         screenshotHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.capture,
         screenshotPinHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.pin,
@@ -1397,6 +1400,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.voiceEnabledLexicons = voiceEnabledLexicons
         self.voiceCustomHotwords = VoiceLexicon.normalizedCustomTerms(voiceCustomHotwords)
         self.voiceStructuredFormattingEnabled = voiceStructuredFormattingEnabled
+        self.voiceLipReadingEnabled = voiceLipReadingEnabled
         self.screenshotEnabled = screenshotEnabled
         self.screenshotHotkey = screenshotHotkey
         self.screenshotPinHotkey = screenshotPinHotkey
@@ -1606,6 +1610,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case voiceEnabledLexicons
         case voiceCustomHotwords
         case voiceStructuredFormattingEnabled
+        case voiceLipReadingEnabled
         case screenshotEnabled
         case screenshotHotkey
         case screenshotPinHotkey
@@ -2096,6 +2101,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .voiceStructuredFormattingEnabled
         ) ?? defaults.voiceStructuredFormattingEnabled
+        voiceLipReadingEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .voiceLipReadingEnabled
+        ) ?? defaults.voiceLipReadingEnabled
         screenshotEnabled = try container.decodeIfPresent(
             Bool.self,
             forKey: .screenshotEnabled

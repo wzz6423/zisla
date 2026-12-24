@@ -8,6 +8,15 @@ under \`mac/Vendor/Skyfall\`.
 The helper uses Zisla's window snapshots and omits Skyfall's personal speech dictionary.
 Copyright (c) 2026 Kamil Pyć. See `Skyfall-LICENSE.txt` (MIT).
 
+Lip Reading Enhancement vendors a trimmed Swift subset of
+[LipflowKit](https://github.com/amywork777/lipflow/tree/748ff059067b7f9c4bc3d851d09f4aabaa49d11b)
+under `mac/Vendor/LipflowKit` (MIT, see `LipflowKit-LICENSE.txt`) and the C API
+headers from [ONNX Runtime 1.23.2](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2)
+under `mac/Sources/CLipReadingORT` (MIT, see `ONNXRuntime-LICENSE.txt`).
+The optional English lip-reading weights download on demand from
+`eschmechel/auto-avsr-lrs3-vsr-int8-onnx` (non-commercial research license;
+see upstream model card).
+
 Google's [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and
 [LiteRT](https://github.com/google-ai-edge/LiteRT) Apple Core AI dispatch library
 use the versions in that revision's `config/runtime.lock`. The optional

@@ -217,7 +217,7 @@ export const en: SiteContent = {
       voice: {
         title: 'Voice input and cleanup',
         description:
-          'Toggle with a key or hold to talk using system speech recognition, with domain vocabularies and custom hot words. Optionally use Ollama, LM Studio or a remote model to correct the transcript while preserving your meaning, and format explicitly listed items. Settings → System Monitor and Cleanup can delete saved audio older than 7, 15 or 30 days while preserving transcripts; automatic cleanup is off by default.',
+          'Toggle with a key or hold to talk using system speech recognition, with domain vocabularies and custom hot words. Optionally use Ollama, LM Studio or a remote model to correct the transcript while preserving your meaning, and format explicitly listed items. Settings → System Monitor and Cleanup can delete saved audio older than 7, 15 or 30 days while preserving transcripts; automatic cleanup is off by default. Optional official Lip Reading Enhancement plugin (dev.zisla.lip-reading, off by default) runs a local INT8 ONNX model during English voice input and unloads automatically when idle.',
         detail: 'Two recording modes · Vocabularies and hot words · Optional model cleanup',
       },
       media: {
