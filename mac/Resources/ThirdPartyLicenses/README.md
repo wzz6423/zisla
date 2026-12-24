@@ -2,8 +2,9 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Glider builds the Swift inference, planning and model download code from
-[Skyfall 0.3.1](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7).
+Glider vendors and builds the Swift inference, planning and model download code from
+[Skyfall 0.3.1](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7)
+under \`mac/Vendor/Skyfall\`.
 The helper uses Zisla's window snapshots and omits Skyfall's personal speech dictionary.
 Copyright (c) 2026 Kamil Pyć. See `Skyfall-LICENSE.txt` (MIT).
 

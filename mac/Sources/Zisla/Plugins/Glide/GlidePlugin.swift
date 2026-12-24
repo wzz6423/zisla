@@ -193,6 +193,7 @@ final class GlidePlugin: ObservableObject {
             let screen = GlideScreen(display: targetDisplay, application: application, expectedWindow: window)
             if choice.isGemma {
                 guard GlideGemma.isInstalled else { throw GlideError.model }
+                GlideInference.warmUp()
                 return GlideRuntime.gemma(screen: screen, accessibility: accessibility)
             }
             return try GlideRuntime.live(

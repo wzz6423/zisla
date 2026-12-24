@@ -1100,6 +1100,24 @@ struct GlideChoiceTests {
     }
 }
 
+struct GlideInferenceLifecycleTests {
+    @Test
+    func unloadBackoffStartsAtThirtySecondsAndCapsAtFiveMinutes() {
+        var backoff = GlideInferenceIdleBackoff()
+        #expect(backoff.seconds == 30)
+        backoff.didReuseAfterUnload()
+        #expect(backoff.seconds == 60)
+        backoff.didReuseAfterUnload()
+        #expect(backoff.seconds == 120)
+        backoff.didReuseAfterUnload()
+        #expect(backoff.seconds == 240)
+        backoff.didReuseAfterUnload()
+        #expect(backoff.seconds == 300)
+        backoff.didReuseAfterUnload()
+        #expect(backoff.seconds == 300)
+    }
+}
+
 struct GlideInteractionTests {
     @MainActor
     private func assertBackgroundWorkflow(

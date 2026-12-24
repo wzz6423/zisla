@@ -2,8 +2,8 @@
 
 [English](README.md) | **简体中文**
 
-Glider 直接编译 [Skyfall 0.3.1](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7)
-的 Swift 推理、决策和模型下载源码。推理程序使用 Zisla 提供的窗口快照，跳过 Skyfall 的个人语音词典。
+Glider 将 [Skyfall 0.3.1](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7)
+的 Swift 推理、决策和模型下载源码放在 \`mac/Vendor/Skyfall\` 后直接编译。推理程序使用 Zisla 提供的窗口快照，跳过 Skyfall 的个人语音词典。
 Copyright (c) 2026 Kamil Pyć。MIT 许可证见 `Skyfall-LICENSE.txt`。
 
 Google 的 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 和

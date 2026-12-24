@@ -9,6 +9,11 @@ package="$cache/Glider"
 mkdir -p "$cache" "$package/Sources/GliderInference" "$package/Sources/SkyfallOnboarding"
 temp="$(mktemp -d "$cache/fetch.XXXXXX")"
 trap 'find "$temp" -depth -delete' EXIT
+vendor="$root/Vendor/Skyfall"
+[[ -d "$vendor/swift/Sources" && -f "$vendor/config/runtime.lock" && -f "$vendor/keymap.json" ]] || {
+  print -u2 "vendored Skyfall sources are missing"
+  exit 1
+}
 
 function verified() {
   [[ -f "$1" && "$(shasum -a 256 "$1" | cut -d' ' -f1)" == "$2" ]]
@@ -18,15 +23,7 @@ function fetch() {
   curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 20 --retry 3 "$@"
 }
 
-source_hash=2f3086768e98868c7668e6ceebc034af9330a606c652ab1b479bfcac0dd8a6b9
-if ! verified "$cache/skyfall.tar.gz" "$source_hash"; then
-  fetch "https://codeload.github.com/PycKamil/skyfall/tar.gz/$revision" -o "$temp/source.tar.gz"
-  verified "$temp/source.tar.gz" "$source_hash" || { print -u2 "Skyfall source checksum mismatch"; exit 1; }
-  mv "$temp/source.tar.gz" "$cache/skyfall.tar.gz"
-fi
-tar -xzf "$cache/skyfall.tar.gz" -C "$temp" --strip-components 1 \
-  "skyfall-$revision/config/runtime.lock" "skyfall-$revision/keymap.json" "skyfall-$revision/swift/Sources"
-source "$temp/config/runtime.lock"
+source "$vendor/config/runtime.lock"
 
 lm=liblitert-lm.dylib
 dispatch=libLiteRtDispatch_AppleCoreAI.dylib
@@ -48,9 +45,11 @@ if ! verified "$cache/$dispatch" "$DISPATCH_LIB_SHA256"; then
   mv "$temp/$dispatch" "$cache/$dispatch"
 fi
 
-sources="$temp/swift/Sources"
-sed -i '' 's/CustomWords.apply(args.task)/CustomWords.apply(args.task, user: [:])/g' "$sources/SkyfallCore/Cascade.swift"
-touch -r "$sources/SkyfallCore/Model.swift" "$sources/SkyfallCore/Cascade.swift"
+sources="$vendor/swift/Sources"
+rsync -a "$sources/" "$temp/sources/"
+sed -i '' 's/CustomWords.apply(args.task)/CustomWords.apply(args.task, user: [:])/g' "$temp/sources/SkyfallCore/Cascade.swift"
+touch -r "$temp/sources/SkyfallCore/Model.swift" "$temp/sources/SkyfallCore/Cascade.swift"
+sources="$temp/sources"
 rsync -a --delete "$sources/SkyfallLiteRT" "$sources/SkyfallCore" "$sources/SkyfallL10n" "$package/Sources/"
 rsync -a "$sources/SkyfallOnboarding/"{DownloadManager,DownloadFooter,ModelsLock}.swift "$package/Sources/SkyfallOnboarding/"
 rsync -a "$root/Helpers/Glider/Package.swift" "$package/"
@@ -61,5 +60,5 @@ bin="$("${build[@]}" --show-bin-path)"
 install -m 0755 "$bin/GliderInference" "$contents/MacOS/GliderInference"
 install -m 0755 "$cache/$lm" "$cache/$dispatch" "$contents/Frameworks/"
 ln -sf liblitert-lm.dylib "$contents/Frameworks/liblitert-lm.so"
-install -m 0644 "$temp/keymap.json" "$contents/Resources/keymap.json"
+install -m 0644 "$vendor/keymap.json" "$contents/Resources/keymap.json"
 ditto "$bin/Glider_SkyfallL10n.bundle" "$contents/Resources/Glider_SkyfallL10n.bundle"
