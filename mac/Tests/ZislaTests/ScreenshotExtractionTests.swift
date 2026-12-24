@@ -224,6 +224,22 @@ struct ScreenshotExtractionTests {
         #expect(model.annotations.isEmpty, "Extraction must create exactly one undo step")
     }
 
+    @Test
+    func failedMosaicCannotBeFlattenedIntoAnExtraction() async throws {
+        let model = ScreenshotEditorModel(image: try sourceImage(pixelScale: 2))
+        let region = ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 4, y: 4, width: 32, height: 16),
+                                          obscureEffect: .pixelate)
+        model.add(region)
+        model.renderingDependencies.makeMaskImage = { _ in nil }
+        let task = try #require(model.selectExtractionMode(.foreground) { source, _ in
+            Issue.record("Extraction must never receive the unredacted image")
+            return source
+        })
+        await task.value
+        #expect(!model.hasExtractedImage && model.annotations == [region])
+        #expect(model.statusMessage == AppLocalization.text("无法读取图片"))
+    }
+
     @Test(arguments: [ScreenshotExtractionMode.foreground, .background])
     func automaticModesUseTheAnnotatedSourceAndKeepCanvasSize(mode: ScreenshotExtractionMode) async throws {
         let model = ScreenshotEditorModel(image: try sourceImage(pixelScale: 2))

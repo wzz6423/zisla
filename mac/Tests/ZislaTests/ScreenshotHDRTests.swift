@@ -304,14 +304,19 @@ struct ScreenshotHDRTests {
     }
 
     @Test(arguments: [ScreenshotObscureEffect.blur, .pixelate])
-    func obscureEffectsPreserveHDRInsideAndOutsideTheEditedRegion(effect: ScreenshotObscureEffect) throws {
+    func mosaicReplacesHDRWhileBlurRetainsHDR(effect: ScreenshotObscureEffect) throws {
         let model = ScreenshotEditorModel(image: NSImage(cgImage: try Self.hdrImage(width: 80, height: 60),
                                                          size: CGSize(width: 80, height: 60)))
         model.preservesHDR = true
         model.add(ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 12, y: 12, width: 30, height: 30),
                                        obscureEffect: effect, obscureStrength: 2))
         let image = try #require(model.imageApplyingMosaics().cgImage(forProposedRect: nil, context: nil, hints: nil))
-        #expect(try Self.pixel(image, x: 24, y: 30)[0] > 3.9)
+        let inside = try Self.pixel(image, x: 24, y: 30)[0]
+        if effect == .pixelate {
+            #expect(inside <= 1.001)
+        } else {
+            #expect(inside > 3.9)
+        }
         #expect(try Self.pixel(image, x: 65, y: 30)[0] > 3.9)
         #expect(image.bitmapInfo.contains(.floatComponents))
     }

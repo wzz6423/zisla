@@ -164,7 +164,8 @@ struct ScreenshotStashTests {
         if isLong { model.completeLongCapturePreview() }
         let arrow = ScreenshotAnnotation(kind: .arrow, points: [CGPoint(x: 80, y: 23), CGPoint(x: 125, y: 37)],
                                          color: .white, arrowStyle: .tapered, rotation: 0.15)
-        let text = ScreenshotAnnotation(kind: .text, rect: CGRect(x: 70, y: 40, width: 82, height: 35), fontSize: 15)
+        let text = ScreenshotAnnotation(kind: .text, points: [CGPoint(x: 70, y: 40)],
+                                        rect: CGRect(x: 70, y: 40, width: 82, height: 35), fontSize: 15)
         let mask = ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 5, y: 5, width: 60, height: 45),
                                         obscureEffect: .pixelate, obscureStrength: 12)
         model.add(arrow)
