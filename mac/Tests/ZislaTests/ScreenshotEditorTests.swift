@@ -3031,7 +3031,7 @@ struct ScreenshotEditorTests {
             else { return false }
             return colorDistance(before, after) > 8
         }
-        #expect(changedInside, "马赛克选区内至少应有像素被真实重采样")
+        #expect(changedInside, "马赛克应替换选区内的像素")
     }
 
     @Test
@@ -3513,92 +3513,132 @@ struct ScreenshotEditorTests {
         )
     }
 
-    @Test
-    func mosaicBlurRefractsWhatEachBlockSamplesWhileTheGridStaysHard() throws {
-        let region = CGRect(x: 12, y: 12, width: 96, height: 96)
-        let blockSize = 12
-        func obscured(_ source: NSImage, blurStrength: CGFloat) throws -> CGImage {
+    @Test(arguments: ScreenshotObscureShape.allCases, [CGFloat(0), ScreenshotAnnotation.obscureStrengthUpperBound])
+    func mosaicExportDiscardsSourcePixels(shape: ScreenshotObscureShape, softness: CGFloat) throws {
+        func export(_ source: NSImage) throws -> [UInt8] {
             let model = ScreenshotEditorModel(image: source)
             model.add(ScreenshotAnnotation(
                 kind: .mosaic,
-                rect: region,
-                obscureShape: .rectangle,
+                points: [CGPoint(x: 10, y: 10), CGPoint(x: 38, y: 38)],
+                rect: CGRect(x: 8.4, y: 8.4, width: 31.2, height: 31.2),
+                lineWidth: 2,
+                obscureShape: shape,
                 obscureEffect: .pixelate,
-                obscureStrength: 4,
-                obscureBlurStrength: blurStrength
+                obscureStrength: 1,
+                obscureBlurStrength: softness
             ))
-            return try #require(
-                model.imageApplyingMosaics().cgImage(forProposedRect: nil, context: nil, hints: nil)
-            )
+            let png = try #require(model.pngData())
+            let output = try #require(NSBitmapImageRep(data: png)?.cgImage)
+            return try #require(rgbaPixels(in: output))
         }
 
-        // Coarse blocks of colour, the shape of a real screenshot's panels: what a mosaic has to keep
-        // looking like a mosaic on.
-        let coarse = try #require(
-            makeClusteredNoiseImage(width: 120, height: 120, clusterSize: 24)
-        )
-        let coarseOriginal = try #require(
-            coarse.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        )
-        let plainBlocks = try obscured(coarse, blurStrength: 0)
-        let refracted = try obscured(
-            coarse,
-            blurStrength: ScreenshotAnnotation.obscureStrengthUpperBound
-        )
-
-        // Blurring the source before the blocks sample it makes neighbours converge on each other,
-        // which reads as a blur however hard the geometry is; displacing the content must not.
-        let plainContrast = try #require(
-            adjacentBlockContrast(in: plainBlocks, blockSize: blockSize, within: region)
-        )
-        let refractedContrast = try #require(
-            adjacentBlockContrast(in: refracted, blockSize: blockSize, within: region)
-        )
-        #expect(
-            Double(refractedContrast) >= Double(plainContrast) * 0.7,
-            "相邻格子之间应仍然跳变，否则整片看起来就是模糊，实测 \(plainContrast) → \(refractedContrast)"
-        )
-        try expectPixelsOutside(region, unchangedFrom: coarseOriginal, to: refracted)
-        try expectPixelsOutside(region, unchangedFrom: coarseOriginal, to: plainBlocks)
-
-        // Fine detail, the shape of text: here the slider has to visibly bend what each block picks
-        // up, which a coarse panel cannot show because a displaced sample lands on the same colour.
-        let fine = try #require(makeClusteredNoiseImage(width: 120, height: 120, clusterSize: 8))
-        let finePlain = try obscured(fine, blurStrength: 0)
-        let fineRefracted = try obscured(
-            fine,
-            blurStrength: ScreenshotAnnotation.obscureStrengthUpperBound
-        )
-        // The grid has to survive the slider too, which only shows where neighbouring blocks differ:
-        // a pass that softens the blocks themselves leaves no flat centre and reads as a plain blur.
-        let blockRun = try #require(
-            longestFlatRun(in: fineRefracted, alongRow: 60, from: 24, through: 95)
-        )
-        #expect(
-            blockRun >= blockSize - 2,
-            "格子内部应仍是纯色、边界锐利，实测最长同色段 \(blockRun) 像素"
-        )
-        let finePlainPixels = try #require(rgbaPixels(in: finePlain))
-        let fineRefractedPixels = try #require(rgbaPixels(in: fineRefracted))
-        var movedBlocks = 0
-        var totalBlocks = 0
-        var y = Int(region.minY) + blockSize / 2
-        while y < Int(region.maxY) - blockSize / 2 {
-            var x = Int(region.minX) + blockSize / 2
-            while x < Int(region.maxX) - blockSize / 2 {
-                let offset = y * fineRefracted.width * 4 + x * 4
-                totalBlocks += 1
-                if abs(Int(finePlainPixels[offset]) - Int(fineRefractedPixels[offset])) > 8 {
-                    movedBlocks += 1
-                }
-                x += blockSize
+        let firstSource = try #require(makeGradientImage(width: 48, height: 48))
+        let secondSource = try #require(makeClusteredNoiseImage(width: 48, height: 48, clusterSize: 4))
+        let firstCGImage = try #require(firstSource.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let secondCGImage = try #require(secondSource.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let firstOriginal = try #require(rgbaPixels(in: firstCGImage))
+        let secondOriginal = try #require(rgbaPixels(in: secondCGImage))
+        let first = try export(firstSource)
+        let second = try export(secondSource)
+        var replacedPixels = 0
+        var leakedPixels = 0
+        for offset in stride(from: 0, to: first.count, by: 4) {
+            let firstOut = first[offset..<(offset + 4)]
+            let secondOut = second[offset..<(offset + 4)]
+            if firstOut == secondOut {
+                #expect(first[offset + 3] == 255)
+                replacedPixels += 1
+            } else if firstOut != firstOriginal[offset..<(offset + 4)]
+                || secondOut != secondOriginal[offset..<(offset + 4)] {
+                leakedPixels += 1
             }
-            y += blockSize
         }
-        #expect(
-            movedBlocks * 3 >= totalBlocks,
-            "折射应改变多数格子取到的内容，实测 \(movedBlocks)/\(totalBlocks) 个格子变化"
+        #expect(replacedPixels > 400)
+        #expect(leakedPixels == 0)
+    }
+
+    @Test
+    func mosaicPrecedesBlurSoSecretsCannotBleedIntoBlurredNeighbors() throws {
+        func source(secretColor: NSColor) throws -> NSImage {
+            let bitmap = try #require(NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 80, pixelsHigh: 40,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+            ))
+            bitmap.size = CGSize(width: 80, height: 40)
+            for y in 0..<40 {
+                for x in 0..<80 {
+                    bitmap.setColor(x < 40 ? secretColor : NSColor(deviceRed: 0.5, green: 0.5, blue: 0.5, alpha: 1),
+                                    atX: x, y: y)
+                }
+            }
+            let image = NSImage(size: bitmap.size)
+            image.addRepresentation(bitmap)
+            return image
+        }
+        func export(_ image: NSImage) throws -> [UInt8] {
+            let model = ScreenshotEditorModel(image: image)
+            model.add(ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 32, y: 0, width: 48, height: 40),
+                                           obscureEffect: .blur, obscureStrength: 8))
+            model.add(ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 0, y: 0, width: 40, height: 40),
+                                           obscureEffect: .pixelate, obscureStrength: 4))
+            let png = try #require(model.pngData())
+            let output = try #require(NSBitmapImageRep(data: png)?.cgImage)
+            return try #require(rgbaPixels(in: output))
+        }
+
+        let redSecret = try export(source(secretColor: NSColor(deviceRed: 1, green: 0, blue: 0, alpha: 1)))
+        let blueSecret = try export(source(secretColor: NSColor(deviceRed: 0, green: 0, blue: 1, alpha: 1)))
+        #expect(redSecret.elementsEqual(blueSecret))
+    }
+
+    @Test
+    func mosaicFailurePreventsPinningUnredactedImage() throws {
+        let image = try #require(makeGradientImage(width: 120, height: 80))
+        let pixels = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let controller = ScreenshotEditorWindowController(
+            image: image, screenImage: image, screenCGImage: pixels, screen: nil,
+            captureRect: CGRect(origin: .zero, size: image.size), capturedApplication: nil,
+            onStash: { _, _, _ in }, writeImageToPasteboard: { _ in true },
+            presentSavePanel: { _, _ in }, onClose: {}
         )
+        defer { controller.close() }
+        let window = try #require(controller.window as? ScreenshotEditorWindow)
+        window.alphaValue = 0
+        let host = try #require(window.contentView as? NSHostingView<AppLanguageEnvironment<ScreenshotEditorView>>)
+        let model = host.rootView.content.model
+        model.add(ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 10, y: 10, width: 40, height: 24),
+                                       obscureEffect: .pixelate))
+        model.renderingDependencies.makeMaskImage = { _ in nil }
+        controller.setPinned(true)
+        #expect(!controller.isPinnedPresentation && !model.isPinned)
+        #expect(model.statusMessage == AppLocalization.text("图片生成失败"))
+    }
+
+    @Test
+    func mosaicSoftnessReducesContrastButKeepsSharpBlocks() throws {
+        let region = CGRect(x: 12, y: 12, width: 96, height: 96)
+        let source = try #require(makeClusteredNoiseImage(width: 120, height: 120, clusterSize: 24))
+        let original = try #require(source.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        func obscured(blurStrength: CGFloat) throws -> CGImage {
+            let model = ScreenshotEditorModel(image: source)
+            model.add(ScreenshotAnnotation(
+                kind: .mosaic, rect: region, obscureEffect: .pixelate,
+                obscureStrength: 4, obscureBlurStrength: blurStrength
+            ))
+            return try #require(model.imageApplyingMosaics().cgImage(forProposedRect: nil, context: nil, hints: nil))
+        }
+
+        let plain = try obscured(blurStrength: 0)
+        let soft = try obscured(blurStrength: ScreenshotAnnotation.obscureStrengthUpperBound)
+        let plainContrast = try #require(adjacentBlockContrast(in: plain, blockSize: 12, within: region))
+        let softContrast = try #require(adjacentBlockContrast(in: soft, blockSize: 12, within: region))
+        #expect(softContrast < plainContrast)
+        #expect(Double(softContrast) >= Double(plainContrast) * 0.7)
+        let blockRun = try #require(longestFlatRun(in: soft, alongRow: 60, from: 24, through: 95))
+        #expect(blockRun >= 10)
+        try expectPixelsOutside(region, unchangedFrom: original, to: plain)
+        try expectPixelsOutside(region, unchangedFrom: original, to: soft)
     }
 
     @Test

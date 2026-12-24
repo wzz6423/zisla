@@ -26,6 +26,17 @@ struct ImageToolsEditorTests {
         #expect(try rgba(pixels(source)) == original)
     }
 
+    @Test(arguments: [1, 2])
+    func mosaicReplacesTransparentPixelsWithOpaqueBlocks(pixelScale: Int) throws {
+        let session = ImageToolsEditorSession(image: try image(pixelScale: pixelScale))
+        session.model.add(ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 10.8, y: 0, width: 30, height: 20),
+                                               obscureEffect: .pixelate))
+        let output = NSBitmapImageRep(cgImage: try #require(session.apply()))
+        let edge = Int(10.8 * Double(pixelScale))
+        #expect(try #require(output.colorAt(x: edge, y: pixelScale)).alphaComponent == 1)
+        #expect(try #require(output.colorAt(x: edge - 1, y: pixelScale)).alphaComponent == 0)
+    }
+
     @Test(arguments: ScreenshotObscureEffect.allCases, [1, 2])
     func applyingLocalObscuresPreservesUnselectedPixelsTransparencyAndResolution(
         effect: ScreenshotObscureEffect, pixelScale: Int
@@ -153,7 +164,7 @@ struct ImageToolsEditorTests {
         #expect(try rgba(output) == preview, "A retry must keep and apply the same obscure intent")
     }
 
-    @Test(arguments: ["CIBlendWithMask", "CIPixellate", "CIGaussianBlur", "CIGlassDistortion", "CIRadialGradient", "CIAffineTile"],
+    @Test(arguments: ["CIBlendWithMask", "CIAffineTile", "CIGaussianBlur"],
           [false, true])
     func everyRequiredObscureFilterAndItsOutputMustSucceed(filterName: String, failOutput: Bool) throws {
         let session = ImageToolsEditorSession(image: try image())
@@ -217,7 +228,8 @@ struct ImageToolsEditorTests {
         session.copyImage { _ in Issue.record("Partially obscured images must never be copied"); return true }
         #expect(session.model.annotations.count == 2)
         #expect(session.model.statusMessage == AppLocalization.text("图片生成失败"))
-        #expect(session.model.pngData() != nil, "Existing screenshot consumers keep their rendering compatibility")
+        #expect(session.model.pngData() == nil, "Default PNG export must refuse partially obscured output")
+        #expect(session.model.pngData(requireCompleteRendering: false) != nil)
     }
 
     @Test(arguments: [false, true])

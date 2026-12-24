@@ -2584,3 +2584,53 @@ test('expanded island day and night appearance guidance is authored across all 1
     }
   }
 });
+
+test('synthetic mosaic redaction guidance is authored across all 17 locales and docs', () => {
+  const localizedSentences = new Map([
+    ['en', 'Mosaic replaces covered areas with opaque synthetic blocks instead of sampling original pixels.'],
+    ['zh-Hans', '马赛克用不透明的合成色块替换覆盖区域，不采样原图像素。'],
+    ['zh-Hant', '馬賽克以不透明的合成色塊取代覆蓋區域，不取樣原圖像素。'],
+    ['ja', 'モザイクは元画像のピクセルを参照せず、不透明な合成ブロックで覆った領域を置き換えます。'],
+    ['ko', '모자이크는 원본 픽셀을 참조하지 않고 불투명한 합성 블록으로 가린 영역을 대체합니다.'],
+    ['fr', 'La mosaïque remplace la zone couverte par des blocs synthétiques opaques sans échantillonner les pixels d’origine.'],
+    ['de', 'Mosaik ersetzt den abgedeckten Bereich durch deckende synthetische Blöcke, ohne Originalpixel abzutasten.'],
+    ['es', 'El mosaico sustituye el área cubierta por bloques sintéticos opacos sin muestrear los píxeles originales.'],
+    ['pt-BR', 'O mosaico substitui a área coberta por blocos sintéticos opacos, sem amostrar os pixels originais.'],
+    ['it', 'Il mosaico sostituisce l’area coperta con blocchi sintetici opachi senza campionare i pixel originali.'],
+    ['nl', 'Mozaïek vervangt het bedekte gebied door ondoorzichtige synthetische blokken zonder originele pixels te bemonsteren.'],
+    ['ru', 'Мозаика заменяет закрытую область непрозрачными синтетическими блоками и не считывает исходные пиксели.'],
+    ['ar', 'تستبدل الفسيفساء المنطقة المغطاة بكتل اصطناعية معتمة من دون أخذ عينات من وحدات البكسل الأصلية.'],
+    ['th', 'โมเสกจะแทนที่พื้นที่ที่ปิดด้วยบล็อกสังเคราะห์แบบทึบโดยไม่ดึงค่าพิกเซลต้นฉบับ'],
+    ['id', 'Mosaik mengganti area yang ditutup dengan blok sintetis buram tanpa mengambil sampel piksel asli.'],
+    ['vi', 'Khảm thay vùng được che bằng các khối tổng hợp mờ đục thay vì lấy mẫu điểm ảnh gốc.'],
+    ['tr', 'Mozaik, özgün pikselleri örneklemek yerine kapatılan alanı opak sentetik bloklarla değiştirir.'],
+  ]);
+  const englishSentence = localizedSentences.get('en');
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const expected = localizedSentences.get(locale);
+    assert.ok(expected, `${locale} has localized synthetic mosaic guidance`);
+    const authored = authoredCatalogs.get(locale);
+    const feature = authored?.extensions?.features?.capture?.description;
+    const guide = authored?.help?.guides?.capture?.steps?.at(-1);
+    assert.equal(typeof feature, 'string', `${locale} authors capture feature description`);
+    assert.equal(typeof guide, 'string', `${locale} authors capture smart redaction guide`);
+    assert.ok(feature.includes(expected), `${locale} feature documents synthetic mosaic`);
+    assert.ok(guide.includes(expected), `${locale} guide documents synthetic mosaic`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(expected)), `${locale} home renders synthetic mosaic`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(expected)), `${locale} help renders synthetic mosaic`);
+    if (locale !== 'en') {
+      assert.ok(!feature.includes(englishSentence), `${locale} feature avoids English fallback`);
+      assert.ok(!guide.includes(englishSentence), `${locale} guide avoids English fallback`);
+    }
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    for (const rel of [`${root}README${suffix}`, `${root}mac/README${suffix}`]) {
+      const markdown = readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
+      assert.ok(markdown.includes(expected), `${rel} documents synthetic mosaic`);
+      if (locale !== 'en') {
+        assert.ok(!markdown.includes(englishSentence), `${rel} avoids English fallback`);
+      }
+    }
+  }
+});

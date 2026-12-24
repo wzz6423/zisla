@@ -390,16 +390,12 @@ struct ScreenshotAnnotation: Identifiable, Equatable, Codable {
     var arrowStyle: ScreenshotArrowStyle = .straight
     var fontSize: CGFloat = ScreenshotTextRendering.defaultFontSize
     var number = 1
-    /// Upper bound of the obscure strength sliders. A mosaic's refraction is expressed as a
-    /// fraction of it, so the popover and the render pass cannot drift apart.
     static let obscureStrengthUpperBound: CGFloat = 12
 
     var obscureShape: ScreenshotObscureShape = .rectangle
     var obscureEffect: ScreenshotObscureEffect = .blur
     var obscurePixelateStrength: CGFloat = 3
-    /// For a mosaic this is how far each block refracts what sits under it; 0 leaves the content
-    /// unbent, which is the plain mosaic. A blur region always gets a real value written through
-    /// `obscureStrength`, so the default only ever applies to pixelate.
+    /// Softens the contrast of synthetic blocks without sampling the original image.
     var obscureBlurStrength: CGFloat = 0
     var rotation: CGFloat = 0
     var cornerRadius: CGFloat? = nil
@@ -423,9 +419,6 @@ struct ScreenshotAnnotation: Identifiable, Equatable, Codable {
         }
     }
 
-    /// The strength each effect drives itself with: block size for pixelate, radius for blur. A
-    /// mosaic keeps how far its blocks refract in `obscureBlurStrength`, so the two knobs move
-    /// independently.
     var obscureStrength: CGFloat {
         get {
             switch obscureEffect {
@@ -1135,7 +1128,6 @@ final class ScreenshotEditorModel: ObservableObject {
     @Published var obscureEffect: ScreenshotObscureEffect = .blur
     @Published var pixelateStrength: CGFloat = 3
     @Published var blurStrength: CGFloat = ScreenshotSmartRedaction.defaultBlurStrength
-    /// How far a mosaic block refracts what sits under it; 0 by default, the plain mosaic.
     @Published var mosaicBlurStrength: CGFloat = 0
     @Published private var redaction = RedactionState()
     @Published private(set) var isRedacting = false
@@ -1169,7 +1161,6 @@ final class ScreenshotEditorModel: ObservableObject {
         lastLongCapturePlacement ?? .append
     }
 
-    /// Blur amount: the blur effect's own strength, or how far a mosaic's blocks refract.
     var obscureBlurStrength: CGFloat {
         switch obscureEffect {
         case .pixelate: mosaicBlurStrength
@@ -1389,8 +1380,8 @@ final class ScreenshotEditorModel: ObservableObject {
                 }
                 guard extractionOperation === operation, !Task.isCancelled else { return }
                 // Export commits drafts, so render a copy until extraction has a successful result.
-                let rendered = renderModel.renderedImage(preservingHDR: true)
-                guard let source = rendered.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                guard let rendered = try? renderModel.renderedImage(requireCompleteRendering: true, preservingHDR: true),
+                      let source = rendered.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
                     statusMessage = AppLocalization.text("无法读取图片")
                     return
                 }
@@ -1510,6 +1501,7 @@ final class ScreenshotEditorModel: ObservableObject {
 
     private func extractionRenderModel(_ source: ExtractionSource) -> ScreenshotEditorModel {
         let model = ScreenshotEditorModel(image: source.image, sdrImage: source.sdrImage)
+        model.renderingDependencies = renderingDependencies
         model.annotations = source.annotations
         model.nextNumber = source.nextNumber
         model.pendingTextDraft = source.pendingTextDraft
@@ -2261,7 +2253,7 @@ final class ScreenshotEditorModel: ObservableObject {
         return NSImage(cgImage: output, size: image.size)
     }
 
-    func pngData(requireCompleteRendering: Bool = false) -> Data? {
+    func pngData(requireCompleteRendering: Bool = true) -> Data? {
         let rendered: NSImage
         if requireCompleteRendering {
             guard let output = try? renderedImage(requireCompleteRendering: true) else { return nil }
@@ -2331,6 +2323,8 @@ final class ScreenshotEditorModel: ObservableObject {
             return image
         }
 
+        // Remove sensitive pixels before any blur can spread them outside their masks.
+        obscures.sort { $0.obscureEffect == .pixelate && $1.obscureEffect == .blur }
         var output = CIImage(cgImage: source)
         let extent = output.extent
         let scaleX = extent.width / image.size.width
@@ -2364,42 +2358,7 @@ final class ScreenshotEditorModel: ObservableObject {
             switch annotation.obscureEffect {
             case .pixelate:
                 let blockSize = max(8, annotation.obscureStrength * 3) * max(scaleX, scaleY)
-                // Bends what sits under each block through a lens the size of that block, so the
-                // slider raises how far the block's own content is refracted and displaced while
-                // CIPixellate still runs last and leaves every block edge hard. Any pass that
-                // blurs the blocks themselves instead bleeds them together until they all sit at
-                // one colour, which reads as a plain blur however hard the grid still is.
-                // CIGlassDistortion displaces along the texture's gradient, and that gradient
-                // flattens as the lens grows, so the scale has to follow the square of the block
-                // size for the distortion to stay proportional to it: measured across 9pt, 16pt and
-                // 36pt blocks, a scale linear in the block size all but vanishes at 36pt.
-                let refraction = blockSize * blockSize * 0.47 * min(
-                    1,
-                    annotation.obscureBlurStrength / ScreenshotAnnotation.obscureStrengthUpperBound
-                )
-                var sampled = output
-                if refraction > 0 {
-                    if let glass = renderingDependencies.makeFilter("CIGlassDistortion"),
-                       let texture = lensTexture(blockSize: blockSize, extent: extent) {
-                        glass.setValue(output.clamped(to: extent), forKey: kCIInputImageKey)
-                        glass.setValue(texture, forKey: "inputTexture")
-                        glass.setValue(CIVector(x: extent.midX, y: extent.midY), forKey: kCIInputCenterKey)
-                        glass.setValue(refraction, forKey: kCIInputScaleKey)
-                        if let refracted = renderingDependencies.filterOutput(glass)?.clamped(to: extent).cropped(to: extent) {
-                            sampled = refracted
-                        } else if requireCompleteRendering {
-                            throw RenderingError.unavailable
-                        }
-                    } else if requireCompleteRendering {
-                        throw RenderingError.unavailable
-                    }
-                }
-                let pixelate = renderingDependencies.makeFilter("CIPixellate")
-                pixelate?.setValue(sampled, forKey: kCIInputImageKey)
-                pixelate?.setValue(blockSize, forKey: kCIInputScaleKey)
-                // Aligns the block grid with the lens tiling, which starts at the image origin.
-                pixelate?.setValue(CIVector(x: 0, y: 0), forKey: kCIInputCenterKey)
-                filtered = pixelate.flatMap(renderingDependencies.filterOutput)?.clamped(to: extent).cropped(to: extent)
+                filtered = mosaicPattern(blockSize: blockSize, softness: annotation.obscureBlurStrength, extent: extent)
             case .blur:
                 let blur = renderingDependencies.makeFilter("CIGaussianBlur")
                 blur?.setValue(output, forKey: kCIInputImageKey)
@@ -2444,25 +2403,26 @@ final class ScreenshotEditorModel: ObservableObject {
         }
     }
 
-    /// One spherical lens per mosaic block, tiled from the image origin: a radial white-to-black
-    /// gradient is the height field CIGlassDistortion refracts through, so each block bends only
-    /// what sits under it.
-    private func lensTexture(blockSize: CGFloat, extent: CGRect) -> CIImage? {
-        guard blockSize > 0,
-              let gradient = renderingDependencies.makeFilter("CIRadialGradient"),
-              let tile = renderingDependencies.makeFilter("CIAffineTile")
-        else { return nil }
-        gradient.setValue(CIVector(x: blockSize / 2, y: blockSize / 2), forKey: kCIInputCenterKey)
-        gradient.setValue(0, forKey: "inputRadius0")
-        gradient.setValue(blockSize / 2, forKey: "inputRadius1")
-        gradient.setValue(CIColor(red: 1, green: 1, blue: 1), forKey: "inputColor0")
-        gradient.setValue(CIColor(red: 0, green: 0, blue: 0), forKey: "inputColor1")
-        guard let cell = renderingDependencies.filterOutput(gradient)?.cropped(
-            to: CGRect(x: 0, y: 0, width: blockSize, height: blockSize)
-        ) else { return nil }
-        tile.setValue(cell, forKey: kCIInputImageKey)
-        tile.setValue(CGAffineTransform.identity, forKey: kCIInputTransformKey)
-        return renderingDependencies.filterOutput(tile)?.clamped(to: extent).cropped(to: extent)
+    private func mosaicPattern(blockSize: CGFloat, softness: CGFloat, extent: CGRect) -> CIImage? {
+        guard let tile = renderingDependencies.makeFilter("CIAffineTile") else { return nil }
+        // A fixed tile keeps previews and exports identical, including on transparent sources.
+        let contrast = 1 - 0.25 * min(1, max(0, softness / ScreenshotAnnotation.obscureStrengthUpperBound))
+        let shades: [Int] = [
+            64, 160, 96, 192, 128, 80, 176, 112,
+            144, 96, 208, 112, 64, 160, 128, 192,
+            80, 176, 128, 160, 192, 112, 64, 144,
+            192, 112, 64, 144, 96, 208, 160, 80,
+            128, 208, 160, 80, 176, 128, 96, 192,
+            96, 144, 80, 192, 112, 64, 208, 160,
+            176, 64, 128, 96, 160, 192, 112, 80,
+            112, 192, 144, 208, 80, 144, 96, 176,
+        ]
+        let data = Data(shades.map { UInt8(128 + CGFloat($0 - 128) * contrast) })
+        let pattern = CIImage(bitmapData: data, bytesPerRow: 8, size: CGSize(width: 8, height: 8),
+                              format: .L8, colorSpace: CGColorSpaceCreateDeviceGray())
+        tile.setValue(pattern, forKey: kCIInputImageKey)
+        return renderingDependencies.filterOutput(tile)?.samplingNearest()
+            .transformed(by: CGAffineTransform(scaleX: blockSize, y: blockSize)).cropped(to: extent)
     }
 
     private func obscureMask(
@@ -2482,7 +2442,7 @@ final class ScreenshotEditorModel: ObservableObject {
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
         context.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-        context.setShouldAntialias(true)
+        context.setShouldAntialias(annotation.obscureEffect != .pixelate)
 
         switch annotation.obscureShape {
         case .rectangle:
@@ -7339,11 +7299,15 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
 
     private func switchToPinnedImagePresentation() {
         guard let window, !isPinnedImagePresentation else { return }
+        guard let pinnedImage = try? model.renderedImage(requireCompleteRendering: true) else {
+            model.isPinned = false
+            model.statusMessage = AppLocalization.text("图片生成失败")
+            return
+        }
         isPinnedImagePresentation = true
         pinnedFocusState.isSelected = false
         pinnedFocusState.isPointerInside = false
         pinnedFocusState.windowIsKey = window.isKeyWindow
-        let pinnedImage = model.renderedImage()
         self.pinnedImage = pinnedImage
         pinnedScale = initialPinnedScale(for: pinnedImage.size)
         pinnedOpacity = 1
