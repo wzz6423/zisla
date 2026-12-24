@@ -1,0 +1,136 @@
+{
+  "note": "Per-app command shortcuts for the instant layer. Grammar commands map to a key combination through the frontmost app's bundle id; commands absent from an app decline instead of guessing ('TextEdit has nothing to reload.'). Browsers share one block; '*' applies to every app; 'scroll'/'press'/'type'/'open'/session-control words are grammar-native and never need a keymap entry. 'descriptions' gives each command the natural phrasing the press route scores: the keymap descriptions are the press route's element list.",
+  "browsers": [
+    "com.apple.Safari",
+    "com.google.Chrome",
+    "org.mozilla.firefox",
+    "com.microsoft.edgemac",
+    "com.brave.Browser",
+    "company.thebrowser.Browser"
+  ],
+  "commands": {
+    "*": {
+      "undo": "cmd+z",
+      "redo": "cmd+shift+z",
+      "find": "cmd+f",
+      "select_all": "cmd+a",
+      "save": "cmd+s",
+      "print": "cmd+p",
+      "copy": "cmd+c",
+      "paste": "cmd+v",
+      "cut": "cmd+x"
+    },
+    "com.apple.Safari": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.google.Chrome": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "org.mozilla.firefox": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.microsoft.edgemac": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.brave.Browser": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "company.thebrowser.Browser": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.apple.TextEdit": {
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.apple.finder": {
+      "back": "cmd+[",
+      "forward": "cmd+]"
+    },
+    "com.apple.Calculator": {
+      "clear": "escape"
+    }
+  },
+  "descriptions": {
+    "back": "go back to the previous page",
+    "forward": "go forward to the next page",
+    "reload": "reload this page",
+    "next_tab": "go to the next tab",
+    "prev_tab": "go to the previous tab",
+    "new_tab": "open a new tab",
+    "close_tab": "close this tab",
+    "actual_size": "zoom to actual size",
+    "zoom_in": "zoom in",
+    "zoom_out": "zoom out",
+    "find": "find on this page",
+    "undo": "undo",
+    "redo": "redo",
+    "select_all": "select everything",
+    "save": "save",
+    "print": "print",
+    "copy": "copy",
+    "paste": "paste",
+    "cut": "cut",
+    "clear": "clear the calculator"
+  }
+}

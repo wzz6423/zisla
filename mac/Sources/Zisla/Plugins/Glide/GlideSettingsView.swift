@@ -19,6 +19,10 @@ struct GlideSettingsView: View {
         GlidePlugin.Choice.available(in: store.state, source: modelSource)
     }
 
+    private var configuredChoices: [GlidePlugin.Choice] {
+        availableChoices.filter { !$0.isGemma }
+    }
+
     private var modelSelection: Binding<AIModelConfigurationReference?> {
         Binding(
             get: {
@@ -51,6 +55,8 @@ struct GlideSettingsView: View {
 
             card {
                 VStack(alignment: .leading, spacing: 0) {
+                    recommendedModelRow
+                    Divider()
                     row("使用模型") {
                         DraggableGlassSelector(
                             selection: $modelSource,
@@ -65,43 +71,20 @@ struct GlideSettingsView: View {
                     }
                     Divider()
                     row("选择 AI 模型") {
-                        if availableChoices.isEmpty {
+                        if configuredChoices.isEmpty {
                             AppLocalizedText(modelSource == .local ? "尚未配置本地模型" : "尚未配置远端模型")
                                 .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                         } else {
                             Picker(AppLocalization.text("选择 AI 模型"), selection: modelSelection) {
                                 Text(AppLocalization.text("选择 AI 模型")).tag(Optional<AIModelConfigurationReference>.none)
-                                ForEach(availableChoices) { choice in
+                                ForEach(configuredChoices) { choice in
                                     Text(verbatim: choice.title).tag(Optional(choice.id))
                                 }
                             }
                             .labelsHidden()
                             .settingsGlassMenuPicker()
                         }
-                    }
-                    if modelSource == .local, GlideGemma.executable != nil {
-                        Divider()
-                        HStack(spacing: 10) {
-                            Text(verbatim: GlideGemma.name)
-                                .font(.system(size: 13))
-                            Spacer()
-                            if GlideGemma.isInstalled {
-                                AppLocalizedText("已安装")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            } else if gemmaDownload != nil {
-                                Text(verbatim: AppLocalization.text("正在下载 %ld%%", gemmaProgress ?? 0))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Button(AppLocalization.text("取消")) { gemmaDownload?.cancel() }
-                                    .buttonStyle(.borderless)
-                            } else {
-                                Button(AppLocalization.text("下载"), action: downloadGemma)
-                                    .buttonStyle(.borderless)
-                            }
-                        }
-                        .padding(.vertical, 11)
                     }
                     Divider()
                     shortcutRow
@@ -164,6 +147,38 @@ struct GlideSettingsView: View {
             } catch {}
             gemmaDownload = nil
         }
+    }
+
+    private var recommendedModelRow: some View {
+        guard modelSource == .local, GlideGemma.executable != nil else { return AnyView(EmptyView()) }
+        return AnyView(HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: GlideGemma.name)
+                    .font(.system(size: 13))
+                AppLocalizedText("推荐")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if GlideGemma.isInstalled {
+                Button(
+                    AppLocalization.text("使用模型")
+                ) {
+                    plugin.options.model = GlideGemma.reference
+                }
+                .buttonStyle(.borderless)
+            } else if gemmaDownload != nil {
+                Text(verbatim: AppLocalization.text("正在下载 %ld%%", gemmaProgress ?? 0))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button(AppLocalization.text("取消")) { gemmaDownload?.cancel() }
+                    .buttonStyle(.borderless)
+            } else {
+                Button(AppLocalization.text("下载"), action: downloadGemma)
+                    .buttonStyle(.borderless)
+            }
+        }
+        .padding(.vertical, 11))
     }
 
     var shortcutRow: some View {

@@ -1,0 +1,16 @@
+"appName" = "Skyfall";
+"ok" = "好";
+"cancel" = "取消";
+"confirm" = "确认";
+"close" = "关闭";
+"stop" = "停止";
+"resume" = "继续";
+"undo" = "撤销";
+"yes" = "是";
+"no" = "否";
+"allow" = "允许";
+"mute" = "将麦克风静音";
+"unmute" = "取消麦克风静音";
+"request" = "请求";
+"typeRequest" = "输入请求…";
+"voiceInput" = "语音输入";

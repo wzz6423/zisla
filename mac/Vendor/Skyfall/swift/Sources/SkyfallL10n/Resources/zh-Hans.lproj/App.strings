@@ -1,0 +1,68 @@
+// Menu bar
+"menu.toggleBar" = "显示或隐藏悬浮栏";
+"menu.reset" = "还原悬浮栏位置";
+"menu.policy" = "Skyfall 找到可执行的操作时";
+"menu.history" = "历史记录…";
+"menu.settings" = "设置…";
+"menu.checkUpdates" = "检查更新…";
+"menu.updateTo" = "更新到 %@…";
+"menu.working" = "正在为 %@ 执行任务";
+"menu.quit" = "退出";
+
+// App permissions
+"policy.ask" = "逐个 App 询问";
+"policy.showOnly" = "仅显示操作";
+"policy.always" = "允许在所有 App 中操作";
+"policy.neverAsk" = "从不询问，发送或删除前也不询问";
+"policy.neverTitle" = "关闭所有操作确认？";
+"policy.neverDetail" = "Skyfall 在任何 App 中执行发送、删除、购买或关闭操作前都不会询问你。如果它听错了或点错了按钮，你可能无法撤销操作。\n\n移动鼠标或按任意键可暂停，按 ⇧⌘Esc 可停止。";
+"policy.neverButton" = "从不询问";
+"policy.allTitle" = "允许 Skyfall 在所有 App 中操作？";
+"policy.allDetail" = "Skyfall 可直接点按和输入，无需逐个 App 询问。发送、删除或购买前仍会先询问你。\n\n移动鼠标或按任意键可暂停，按 ⇧⌘Esc 可停止。";
+"policy.allButton" = "允许在所有 App 中操作";
+
+// Voice
+"voice.preview" = "你好，我是 Skyfall。这是我的声音。";
+"voice.runtime" = "语音运行库";
+"voice.parakeet" = "Parakeet 语音模型";
+"voice.detector" = "语音检测器";
+"voice.missing" = "语音已关闭，尚未安装%@。请前往“设置”›“模型”下载";
+"voice.microphone" = "麦克风";
+"voice.lidClosed" = "没有声音。合盖后，%@ 已关闭。请在“设置”›“语音”中选用其他麦克风。";
+"voice.silence" = "%@ 没有声音。请在“设置”›“语音”中检查麦克风。";
+
+// Another copy
+"copy.title" = "Skyfall 已在运行";
+"copy.running" = "Skyfall 已在运行。";
+"copy.runningFrom" = "Skyfall 已从 %@ 启动。";
+"copy.detail" = "要使用此副本，请先从菜单栏退出正在运行的 Skyfall。";
+"copy.detailFrom" = "正在运行的 Skyfall 位于 %@。要使用此副本，请先从菜单栏退出正在运行的 Skyfall。";
+
+// Snapshot command and sample data
+"cli.checkFailed" = "real-check 检查失败，%@";
+"cli.debugOnly" = "--onboarding-autopilot 仅供调试，请使用调试版本或设置 SKYFALL_DEBUG=1";
+"cli.autopilotFailed" = "自动引导设置失败，%@";
+"cli.noOnboarding" = "引导控制器不可用";
+"cli.axFailed" = "ax-dump 导出失败，%@";
+"snapshot.wrote" = "已写入 %@.png";
+"snapshot.wroteSize" = "已写入 %@（%@×%@）";
+"sample.finder" = "访达";
+"sample.pizza" = "披萨";
+"snapshot.languageUsage" = "--snapshot-language 的参数必须为以下之一：%@";
+"snapshot.failed" = "生成快照失败，%@";
+"sample.request" = "把第三季度的收据放进名为 Finance 的文件夹";
+"sample.desktop" = "桌面";
+"sample.weather" = "天气预报";
+"sample.weatherLower" = "天气预报";
+"sample.weatherQuoted" = "“天气预报”";
+"sample.proceed" = "“继续”";
+"sample.clickFolder" = "点按“新建文件夹”";
+"sample.readFinder" = "读取访达";
+"sample.notes" = "备忘录";
+"sample.address" = "地址";
+"sample.calculator" = "计算器";
+"sample.answer" = "页面上显示的是披萨的搜索结果。";
+"sample.decline" = "“文本编辑”中没有可重新载入的内容。";
+"sample.searchWeb" = "搜索网页";
+"sample.newFolder" = "新建文件夹";
+"sample.share" = "共享";
