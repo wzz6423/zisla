@@ -3607,11 +3607,13 @@ struct ScreenshotEditorTests {
         window.alphaValue = 0
         let host = try #require(window.contentView as? NSHostingView<AppLanguageEnvironment<ScreenshotEditorView>>)
         let model = host.rootView.content.model
+        model.beginLongCapturePreview()
         model.add(ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 10, y: 10, width: 40, height: 24),
                                        obscureEffect: .pixelate))
         model.renderingDependencies.makeMaskImage = { _ in nil }
         controller.setPinned(true)
         #expect(!controller.isPinnedPresentation && !model.isPinned)
+        #expect(model.isLongCapturePreviewing)
         #expect(model.statusMessage == AppLocalization.text("图片生成失败"))
     }
 

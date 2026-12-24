@@ -37,6 +37,28 @@ struct ImageToolsEditorTests {
         #expect(try #require(output.colorAt(x: edge - 1, y: pixelScale)).alphaComponent == 0)
     }
 
+    @Test(arguments: [1, 2])
+    func mosaicStaysOpaqueWhenBlurOverlapsTransparentPixels(pixelScale: Int) throws {
+        let session = ImageToolsEditorSession(image: try image(pixelScale: pixelScale))
+        let mosaic = CGRect(x: 24, y: 4, width: 48, height: 26)
+        session.model.add(ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 24, y: 0, width: 48, height: 40),
+                                               obscureEffect: .blur, obscureStrength: 8))
+        session.model.add(ScreenshotAnnotation(kind: .mosaic, rect: mosaic,
+                                               obscureEffect: .pixelate, obscureStrength: 4))
+        let output = NSBitmapImageRep(cgImage: try #require(session.apply()))
+        let bounds = CGRect(x: mosaic.minX * CGFloat(pixelScale), y: mosaic.minY * CGFloat(pixelScale),
+                            width: mosaic.width * CGFloat(pixelScale), height: mosaic.height * CGFloat(pixelScale))
+        var translucentPixels = 0
+        for y in Int(bounds.minY)..<Int(bounds.maxY) {
+            for x in Int(bounds.minX)..<Int(bounds.maxX) {
+                if try #require(output.colorAt(x: x, y: y)).alphaComponent != 1 {
+                    translucentPixels += 1
+                }
+            }
+        }
+        #expect(translucentPixels == 0)
+    }
+
     @Test(arguments: ScreenshotObscureEffect.allCases, [1, 2])
     func applyingLocalObscuresPreservesUnselectedPixelsTransparencyAndResolution(
         effect: ScreenshotObscureEffect, pixelScale: Int

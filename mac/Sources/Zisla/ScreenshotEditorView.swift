@@ -2329,6 +2329,8 @@ final class ScreenshotEditorModel: ObservableObject {
         let extent = output.extent
         let scaleX = extent.width / image.size.width
         let scaleY = extent.height / image.size.height
+        var mosaicOutput: CIImage?
+        var mosaicMasks: [CIImage] = []
 
         // Combine masks only for rendering so one scan does not allocate a full-size bitmap per match.
         var remaining = obscures[...]
@@ -2379,8 +2381,29 @@ final class ScreenshotEditorModel: ObservableObject {
             blend.setValue(mask, forKey: kCIInputMaskImageKey)
             if let blended = renderingDependencies.filterOutput(blend)?.cropped(to: extent) {
                 output = blended
+                if annotation.obscureEffect == .pixelate {
+                    mosaicOutput = output
+                    mosaicMasks.append(mask)
+                }
             } else if requireCompleteRendering {
                 throw RenderingError.unavailable
+            }
+        }
+
+        if let mosaicOutput, obscures.contains(where: { $0.obscureEffect == .blur }) {
+            for mask in mosaicMasks {
+                guard let blend = renderingDependencies.makeFilter("CIBlendWithMask") else {
+                    if requireCompleteRendering { throw RenderingError.unavailable }
+                    continue
+                }
+                blend.setValue(mosaicOutput, forKey: kCIInputImageKey)
+                blend.setValue(output, forKey: kCIInputBackgroundImageKey)
+                blend.setValue(mask, forKey: kCIInputMaskImageKey)
+                if let restored = renderingDependencies.filterOutput(blend)?.cropped(to: extent) {
+                    output = restored
+                } else if requireCompleteRendering {
+                    throw RenderingError.unavailable
+                }
             }
         }
 
@@ -7225,16 +7248,24 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
     func setPinned(_ pinned: Bool) {
         guard !model.isRedacting else { return }
         model.commitPendingTextDraft()
-        if pinned && model.isLongCapturePreviewing {
-            invalidateLongCaptureSession(preservingLongCaptureResult: true)
-        }
-        model.isPinned = pinned
         if pinned {
-            switchToPinnedImagePresentation()
+            guard let window, !isPinnedImagePresentation else { return }
+            guard let pinnedImage = try? model.renderedImage(requireCompleteRendering: true) else {
+                model.isPinned = false
+                model.statusMessage = AppLocalization.text("图片生成失败")
+                onHotkeyContextChanged?()
+                return
+            }
+            if model.isLongCapturePreviewing {
+                invalidateLongCaptureSession(preservingLongCaptureResult: true)
+            }
+            model.isPinned = true
+            switchToPinnedImagePresentation(pinnedImage, in: window)
         } else if isPinnedImagePresentation {
             close()
         } else {
-            window?.level = pinned ? .floating : WindowPlacement.modalWindowLevel
+            model.isPinned = false
+            window?.level = WindowPlacement.modalWindowLevel
         }
         onHotkeyContextChanged?()
     }
@@ -7297,13 +7328,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         )
     }
 
-    private func switchToPinnedImagePresentation() {
-        guard let window, !isPinnedImagePresentation else { return }
-        guard let pinnedImage = try? model.renderedImage(requireCompleteRendering: true) else {
-            model.isPinned = false
-            model.statusMessage = AppLocalization.text("图片生成失败")
-            return
-        }
+    private func switchToPinnedImagePresentation(_ pinnedImage: NSImage, in window: NSWindow) {
+        guard !isPinnedImagePresentation else { return }
         isPinnedImagePresentation = true
         pinnedFocusState.isSelected = false
         pinnedFocusState.isPointerInside = false
