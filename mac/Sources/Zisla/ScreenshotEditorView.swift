@@ -220,6 +220,22 @@ struct ScreenshotRGBA: Equatable, Codable {
         self.blue = blue
         self.alpha = alpha
     }
+
+    static func hsb(hue: CGFloat, saturation: CGFloat, brightness: CGFloat, alpha: CGFloat = 1) -> ScreenshotRGBA {
+        let sector = ((hue.truncatingRemainder(dividingBy: 1)) + 1).truncatingRemainder(dividingBy: 1) * 6
+        let chroma = brightness * saturation
+        let secondary = chroma * (1 - abs(sector.truncatingRemainder(dividingBy: 2) - 1))
+        let offset = brightness - chroma
+        let (red, green, blue): (CGFloat, CGFloat, CGFloat) = switch Int(sector) {
+        case 0: (chroma, secondary, 0)
+        case 1: (secondary, chroma, 0)
+        case 2: (0, chroma, secondary)
+        case 3: (0, secondary, chroma)
+        case 4: (secondary, 0, chroma)
+        default: (chroma, 0, secondary)
+        }
+        return ScreenshotRGBA(red: red + offset, green: green + offset, blue: blue + offset, alpha: alpha)
+    }
 }
 
 enum ScreenshotTextRendering {
@@ -385,6 +401,7 @@ struct ScreenshotAnnotation: Identifiable, Equatable, Codable {
     var rect: CGRect = .zero
     var text = ""
     var color = ScreenshotRGBA.accent
+    var fillColor: ScreenshotRGBA?
     var lineWidth: CGFloat = 3
     var highlighterShowsMarkers = true
     var arrowStyle: ScreenshotArrowStyle = .straight
@@ -448,6 +465,7 @@ struct ScreenshotAnnotation: Identifiable, Equatable, Codable {
         rect: CGRect = .zero,
         text: String = "",
         color: ScreenshotRGBA = .accent,
+        fillColor: ScreenshotRGBA? = nil,
         lineWidth: CGFloat = 3,
         highlighterShowsMarkers: Bool = true,
         arrowStyle: ScreenshotArrowStyle = .straight,
@@ -466,6 +484,7 @@ struct ScreenshotAnnotation: Identifiable, Equatable, Codable {
         self.rect = rect
         self.text = text
         self.color = color
+        self.fillColor = fillColor
         self.lineWidth = lineWidth
         self.highlighterShowsMarkers = highlighterShowsMarkers
         self.arrowStyle = arrowStyle
@@ -1125,6 +1144,8 @@ final class ScreenshotEditorModel: ObservableObject {
         }
     }
     @Published var color = ScreenshotRGBA.accent
+    @Published var fillColor: ScreenshotRGBA?
+    @Published var isEditingFillColor = false
     @Published var lineWidth: CGFloat = 3
     @Published var annotationCornerRadius: CGFloat = 0
     @Published var highlighterShowsMarkers = true
@@ -1257,6 +1278,11 @@ final class ScreenshotEditorModel: ObservableObject {
               state.imageSize.height > 0, state.imageSize.height <= CGFloat(Int32.max),
               state.nextNumber > 0, state.nextNumber < Int.max else {
             throw CocoaError(.fileReadCorruptFile)
+        }
+        for annotation in state.annotations {
+            if let fillColor = annotation.fillColor,
+               !(fillColor.red.isFinite && fillColor.green.isFinite
+                 && fillColor.blue.isFinite && fillColor.alpha.isFinite) { throw CocoaError(.fileReadCorruptFile) }
         }
         for annotation in state.annotations where annotation.textSelection != nil {
             guard annotation.rect.width > 0, annotation.rect.height > 0, !annotation.outlineRows.isEmpty,
@@ -1776,6 +1802,7 @@ final class ScreenshotEditorModel: ObservableObject {
             kind: isRectangle ? .rectangle : .highlighter,
             rect: bounds,
             color: color,
+            fillColor: isRectangle ? fillColor : nil,
             lineWidth: lineWidth,
             highlighterShowsMarkers: highlighterShowsMarkers,
             cornerRadius: isRectangle ? ScreenshotRoundedCornerGeometry.clampedRadius(annotationCornerRadius, in: bounds.size) : nil
@@ -1865,6 +1892,14 @@ final class ScreenshotEditorModel: ObservableObject {
         if saveUndo { saveUndoPoint() }
         annotations[index] = annotation
         if changesMosaic { refreshMosaicPreview() }
+    }
+
+    func applySelectedFill(to annotationID: UUID, fillColor: ScreenshotRGBA?) {
+        guard var shape = annotations.first(where: { $0.id == annotationID }),
+              shape.kind == .rectangle || shape.kind == .ellipse,
+              shape.fillColor != fillColor else { return }
+        shape.fillColor = fillColor
+        update(shape)
     }
 
     func applySelectedStyle(
@@ -2614,11 +2649,16 @@ final class ScreenshotEditorModel: ObservableObject {
             context?.scaleBy(x: 1, y: -1)
             context?.setLineWidth(annotation.lineWidth)
             context?.addPath(ScreenshotRegionOutline.path(for: annotation.outlineRows, cornerRadius: annotation.cornerRadius ?? 0))
-            context?.strokePath()
+            annotation.fillColor?.nsColor.setFill()
+            context?.drawPath(using: annotation.fillColor == nil ? .stroke : .fillStroke)
         case .ellipse:
             let rect = appKitRect(annotation.rect, imageHeight: imageSize.height)
             let path = NSBezierPath(ovalIn: rect)
             path.lineWidth = annotation.lineWidth
+            if let fill = annotation.fillColor {
+                fill.nsColor.setFill()
+                path.fill()
+            }
             path.stroke()
         case .brush:
             drawLine(annotation.points, imageHeight: imageSize.height, lineWidth: annotation.lineWidth)
@@ -3964,6 +4004,7 @@ struct ScreenshotEditorView: View {
             model.color = annotation.color
             switch annotation.kind {
             case .rectangle, .ellipse:
+                model.fillColor = annotation.fillColor
                 model.lineWidth = annotation.lineWidth
                 if annotation.kind == .rectangle {
                     model.annotationCornerRadius = annotation.cornerRadius ?? 0
@@ -3998,6 +4039,10 @@ struct ScreenshotEditorView: View {
             .onChange(of: model.color) { _, newValue in
                 guard let annotationID = selectionState.selectedAnnotationID else { return }
                 model.applySelectedStyle(to: annotationID, color: newValue)
+            }
+            .onChange(of: model.fillColor) { _, newValue in
+                guard let annotationID = selectionState.selectedAnnotationID else { return }
+                model.applySelectedFill(to: annotationID, fillColor: newValue)
             }
             .onChange(of: model.lineWidth) { _, newValue in
                 guard let annotationID = selectionState.selectedAnnotationID else { return }
@@ -4448,6 +4493,7 @@ struct ScreenshotEditorView: View {
             let outline = Path(ScreenshotRegionOutline.path(for: rows, cornerRadius: (annotation.cornerRadius ?? 0) * geometry.scale))
             ZStack {
                 if annotation.kind == .rectangle {
+                    if let fill = annotation.fillColor { outline.fill(fill.swiftUIColor) }
                     outline.stroke(color, lineWidth: max(1, annotation.lineWidth * geometry.scale))
                 } else {
                     outline.fill(color.opacity(Double(ScreenshotHighlighterGeometry.opacity)))
@@ -4463,6 +4509,7 @@ struct ScreenshotEditorView: View {
             .position(canvasRect.center)
         case .ellipse:
             Ellipse()
+                .fill(annotation.fillColor?.swiftUIColor ?? .clear)
                 .stroke(color, lineWidth: max(1, annotation.lineWidth * geometry.scale))
                 .frame(
                     width: geometry.canvasRect(from: annotation.rect).width,
@@ -4728,6 +4775,7 @@ struct ScreenshotEditorView: View {
                     ) * geometry.scale,
                     style: .circular
                 )
+                .fill(model.fillColor?.swiftUIColor ?? .clear)
                 .stroke(
                     model.color.swiftUIColor,
                     style: StrokeStyle(
@@ -4739,6 +4787,7 @@ struct ScreenshotEditorView: View {
                 .position(geometry.canvasPoint(from: draftRect.standardized.center))
             } else {
                 Ellipse()
+                    .fill(model.fillColor?.swiftUIColor ?? .clear)
                     .stroke(
                         model.color.swiftUIColor,
                         style: StrokeStyle(
@@ -5085,6 +5134,7 @@ struct ScreenshotEditorView: View {
                 kind: .ellipse,
                 rect: draftRect,
                 color: model.color,
+                fillColor: model.fillColor,
                 lineWidth: model.lineWidth
             )
         case .mosaic:
@@ -5415,7 +5465,7 @@ struct ScreenshotEditorView: View {
         ScreenshotToolAttributesRow(spacing: tool.supportsSmartRegion ? 4 : 10) {
             switch tool {
             case .rectangle, .highlighter:
-                colorPicker(compact: true)
+                colorPicker(compact: true, shape: tool == .rectangle)
                 Divider().frame(height: 24)
                 lineWidthSlider(compact: true)
                 Divider().frame(height: 24)
@@ -5427,7 +5477,7 @@ struct ScreenshotEditorView: View {
                 }
                 smartRegionControl
             case .ellipse, .brush:
-                colorPicker()
+                colorPicker(shape: tool == .ellipse)
                 Divider().frame(height: 24)
                 lineWidthSlider()
             case .arrow:
@@ -5522,40 +5572,28 @@ struct ScreenshotEditorView: View {
         })
     }
 
-    private func colorPicker(compact: Bool = false) -> some View {
-        HStack(spacing: compact ? 2 : 8) {
-            Text(AppLocalization.text("颜色")).font(.system(size: 12, weight: .semibold))
-            ForEach(Array(Self.colorPresets.enumerated()), id: \.offset) { _, preset in
-                Button {
-                    model.color = preset
-                } label: {
-                    Circle()
-                        .fill(preset.swiftUIColor)
-                        .frame(width: 20, height: 20)
-                        .overlay(Circle().stroke(
-                            model.color == preset ? Color.accentColor : .white.opacity(0.65),
-                            lineWidth: model.color == preset ? 2 : 1
-                        ))
-                }
-                .buttonStyle(.plain)
-            }
-            Divider().frame(height: 22)
-            Button {
-                sampleColor { model.color = ScreenshotRGBA($0) }
-            } label: {
-                if compact {
-                    Image(systemName: "eyedropper")
-                        .font(.system(size: 11, weight: .medium))
-                } else {
-                    Label(model.color.hex, systemImage: "eyedropper")
-                        .font(.system(size: 11, weight: .medium))
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(AppLocalization.text("取色"))
-            .accessibilityValue(model.color.hex)
-            .help(model.color.hex)
+    private func colorPicker(compact: Bool = false, shape: Bool = false) -> some View {
+        ScreenshotColorPicker(
+            model: model,
+            compact: compact,
+            shape: shape,
+            presets: Self.colorPresets,
+            paletteColors: Self.paletteColors,
+            onSampleColor: { receive in sampleColor(receive) }
+        )
+    }
+
+    static let paletteColors: [ScreenshotRGBA] = (0..<120).map { index in
+        let row = index / 12
+        let column = CGFloat(index % 12)
+        if row == 0 {
+            let gray = column / 11
+            return ScreenshotRGBA(red: gray, green: gray, blue: gray)
         }
+        return ScreenshotRGBA.hsb(
+            hue: column / 12, saturation: min(1, CGFloat(row) / 5),
+            brightness: min(1, CGFloat(10 - row) / 5)
+        )
     }
 
     @ViewBuilder
@@ -5605,6 +5643,187 @@ struct ScreenshotEditorView: View {
             selectionState.deselect()
         }
         model.tool = tool
+    }
+
+    private struct ScreenshotColorPicker: View {
+        @ObservedObject var model: ScreenshotEditorModel
+        let compact: Bool
+        let shape: Bool
+        let presets: [ScreenshotRGBA]
+        let paletteColors: [ScreenshotRGBA]
+        let onSampleColor: (@escaping @MainActor (NSColor) -> Void) -> Void
+        @State private var showingColorPalette = false
+
+        var body: some View {
+            let fill = shape && model.isEditingFillColor
+            let selected = fill ? model.fillColor : model.color
+            let value = selected?.hex ?? AppLocalization.text("透明")
+            let swatchSize: CGFloat = compact ? 16 : 20
+            let customSelected = selected.map { !presets.contains($0) } ?? false
+            let choose: (ScreenshotRGBA) -> Void = { color in
+                if fill { model.fillColor = color } else { model.color = color }
+            }
+            return HStack(spacing: compact ? 2 : 8) {
+                Text(AppLocalization.text("颜色")).font(.system(size: 12, weight: .semibold))
+                if shape {
+                    colorTarget(fill: false)
+                    colorTarget(fill: true)
+                }
+                if fill {
+                    Button { model.fillColor = nil } label: {
+                        transparentSwatch(size: swatchSize, selected: selected == nil)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(AppLocalization.text("透明"))
+                    .help(AppLocalization.text("透明"))
+                }
+                ForEach(Array(presets.enumerated()), id: \.offset) { _, preset in
+                    Button {
+                        choose(preset)
+                    } label: {
+                        Circle()
+                            .fill(preset.swiftUIColor)
+                            .frame(width: swatchSize, height: swatchSize)
+                            .overlay(Circle().stroke(
+                                selected == preset ? Color.accentColor : .white.opacity(0.65),
+                                lineWidth: selected == preset ? 2 : 1
+                            ))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(preset.hex)
+                }
+                Button { showingColorPalette.toggle() } label: {
+                    Image(systemName: "paintpalette.fill")
+                        .symbolRenderingMode(.multicolor)
+                        .font(.system(size: compact ? 13 : 14))
+                        .frame(width: compact ? 20 : 22, height: compact ? 20 : 22)
+                        .background(customSelected ? Color.accentColor.opacity(0.18) : .clear, in: Circle())
+                        .overlay(Circle().stroke(customSelected ? Color.accentColor : .clear, lineWidth: 1.25))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(AppLocalization.text("色板"))
+                .help(AppLocalization.text("色板"))
+                .popover(isPresented: $showingColorPalette) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(20), spacing: 2), count: 12), spacing: 2) {
+                            ForEach(Array(paletteColors.enumerated()), id: \.offset) { _, color in
+                                Button {
+                                    choose(color)
+                                    showingColorPalette = false
+                                } label: {
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .fill(color.swiftUIColor)
+                                        .frame(width: 20, height: 20)
+                                        .overlay {
+                                            if color == selected {
+                                                Image(systemName: "checkmark")
+                                                    .font(.system(size: 10, weight: .bold))
+                                                    .foregroundStyle(ScreenshotRGBA.contrastingTextColor(for: color).swiftUIColor)
+                                            }
+                                        }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(color.hex)
+                                .help(color.hex)
+                            }
+                        }
+                        if fill {
+                            Button {
+                                model.fillColor = nil
+                                showingColorPalette = false
+                            } label: {
+                                HStack(spacing: 6) {
+                                    transparentSwatch(size: 16, selected: selected == nil)
+                                    Text(AppLocalization.text("透明"))
+                                        .font(.system(size: 12))
+                                    Spacer()
+                                    if selected == nil {
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 10, weight: .bold))
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .frame(width: 262)
+                    .padding(10)
+                }
+                Button {
+                    showingColorPalette = false
+                    onSampleColor { choose(ScreenshotRGBA($0)) }
+                } label: {
+                    if compact {
+                        Image(systemName: "eyedropper")
+                            .font(.system(size: 11, weight: .medium))
+                    } else {
+                        Label(value, systemImage: "eyedropper")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(AppLocalization.text("取色"))
+                .accessibilityValue(value)
+                .help(value)
+            }
+        }
+
+        private func transparentSwatch(size: CGFloat, selected: Bool, cornerRadius: CGFloat? = nil) -> some View {
+            let slash = Path { path in
+                path.move(to: CGPoint(x: size * 0.22, y: size * 0.78))
+                path.addLine(to: CGPoint(x: size * 0.78, y: size * 0.22))
+            }
+            return ZStack {
+                if let cornerRadius {
+                    RoundedRectangle(cornerRadius: cornerRadius)
+                        .stroke(.primary.opacity(0.35), lineWidth: 1)
+                    slash.stroke(.red, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                } else {
+                    Circle()
+                        .fill(.white.opacity(0.9))
+                    slash.stroke(.red, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    Circle()
+                        .stroke(selected ? Color.accentColor : .white.opacity(0.65), lineWidth: selected ? 2 : 1)
+                }
+            }
+            .frame(width: size, height: size)
+        }
+
+        private func colorTarget(fill: Bool) -> some View {
+            let title = AppLocalization.text(fill ? "填充颜色" : "边框颜色")
+            let value = fill ? (model.fillColor?.hex ?? AppLocalization.text("透明")) : model.color.hex
+            return Button {
+                model.isEditingFillColor = fill
+            } label: {
+                Group {
+                    if !fill {
+                        RoundedRectangle(cornerRadius: 3)
+                            .stroke(model.color.swiftUIColor, lineWidth: 2.5)
+                            .frame(width: 13, height: 13)
+                            .overlay(RoundedRectangle(cornerRadius: 3.5).stroke(.primary.opacity(0.22), lineWidth: 0.5))
+                    } else if let fillColor = model.fillColor {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(fillColor.swiftUIColor)
+                            .frame(width: 14, height: 14)
+                            .overlay(RoundedRectangle(cornerRadius: 3).stroke(.primary.opacity(0.22), lineWidth: 0.5))
+                    } else {
+                        transparentSwatch(size: 14, selected: false, cornerRadius: 3)
+                    }
+                }
+                .frame(width: 22, height: 24)
+                .background(model.isEditingFillColor == fill ? Color.accentColor.opacity(0.22) : .clear,
+                            in: RoundedRectangle(cornerRadius: 5))
+                .overlay(RoundedRectangle(cornerRadius: 5)
+                    .stroke(model.isEditingFillColor == fill ? Color.accentColor : .clear, lineWidth: 1.25))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(value)
+            .accessibilityAddTraits(model.isEditingFillColor == fill ? .isSelected : [])
+            .help(title)
+        }
     }
 
     private func extractionButton(popoverEdge: Edge) -> some View {

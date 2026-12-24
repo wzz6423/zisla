@@ -2894,6 +2894,10 @@
 "onboarding.permission.full_disk_access.title" = "Akses Disk Penuh";
 "onboarding.permission.full_disk_access.body" = "Digunakan untuk membaca Durasi Layar sistem, indeks email lokal, atau cookie browser. Aktifkan di Pengaturan Sistem sesuai kebutuhan.";
 "荧光笔" = "Pena penyorot";
+"边框颜色" = "Warna garis tepi";
+"填充颜色" = "Warna isian";
+"色板" = "Palet warna";
+"透明" = "Transparan";
 "保留左右标记" = "Pertahankan penanda di kedua ujung";
 "提取" = "Ekstrak";
 "提取主体" = "Ekstrak subjek";

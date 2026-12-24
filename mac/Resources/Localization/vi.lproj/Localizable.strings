@@ -2894,6 +2894,10 @@
 "onboarding.permission.full_disk_access.title" = "Truy cập toàn bộ ổ đĩa";
 "onboarding.permission.full_disk_access.body" = "Dùng để đọc thời gian sử dụng màn hình của hệ thống, chỉ mục thư cục bộ hoặc cookie của trình duyệt. Bật trong Cài đặt hệ thống khi cần.";
 "荧光笔" = "Bút tô sáng";
+"边框颜色" = "Màu viền";
+"填充颜色" = "Màu tô";
+"色板" = "Bảng màu";
+"透明" = "Trong suốt";
 "保留左右标记" = "Giữ dấu ở hai đầu";
 "提取" = "Tách ảnh";
 "提取主体" = "Tách chủ thể";

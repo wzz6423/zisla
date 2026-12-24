@@ -2899,6 +2899,10 @@
 "onboarding.permission.full_disk_access.title" = "Full Disk Access";
 "onboarding.permission.full_disk_access.body" = "Used to read system Screen Time, local mail indexes, or browser cookies. Enable in System Settings as needed.";
 "荧光笔" = "Highlighter";
+"边框颜色" = "Border color";
+"填充颜色" = "Fill color";
+"色板" = "Color palette";
+"透明" = "Transparent";
 "保留左右标记" = "Keep end markers";
 "提取" = "Extract";
 "提取主体" = "Extract Subject";

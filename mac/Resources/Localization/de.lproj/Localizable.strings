@@ -2895,6 +2895,10 @@
 "onboarding.permission.full_disk_access.title" = "Festplattenvollzugriff";
 "onboarding.permission.full_disk_access.body" = "Zum Lesen der Bildschirmzeit des Systems, lokaler E-Mail-Indizes oder Browser-Cookies. Aktivieren Sie den Zugriff bei Bedarf in den Systemeinstellungen.";
 "荧光笔" = "Textmarker";
+"边框颜色" = "Randfarbe";
+"填充颜色" = "Füllfarbe";
+"色板" = "Farbpalette";
+"透明" = "Transparent";
 "保留左右标记" = "Endmarkierungen beibehalten";
 "提取" = "Freistellen";
 "提取主体" = "Motiv freistellen";

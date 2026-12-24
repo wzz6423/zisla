@@ -60,18 +60,34 @@ struct ScreenshotToolAttributesLayoutTests {
         }
         if tool.supportsSmartRegion { #expect(host.fittingSize.width <= 720) }
         var frames: [String: [CGRect]] = [:]
-        func visit(_ object: NSObject) {
-            func value(_ key: String) -> Any? {
-                object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) : nil
+        var elementsByLabel: [String: [NSObject]] = [:]
+        var dividerFrames: [CGRect] = []
+        func collectAccessibility() {
+            frames.removeAll()
+            elementsByLabel.removeAll()
+            dividerFrames.removeAll()
+            func visit(_ object: NSObject) {
+                func value(_ key: String) -> Any? {
+                    object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) : nil
+                }
+                let role = value("accessibilityRole") as? String
+                let label = ["accessibilityTitle", "accessibilityLabel", "accessibilityValue"]
+                    .compactMap { value($0) as? String }.first { !$0.isEmpty }
+                if let element = object as? any NSAccessibilityElementProtocol {
+                    let frame = host.convert(window.convertFromScreen(element.accessibilityFrame()), from: nil)
+                    if role == NSAccessibility.Role.splitter.rawValue {
+                        dividerFrames.append(frame)
+                    }
+                    if let label {
+                        frames[label, default: []].append(frame)
+                        elementsByLabel[label, default: []].append(object)
+                    }
+                }
+                for child in value("accessibilityChildren") as? [NSObject] ?? [] { visit(child) }
             }
-            let label = ["accessibilityTitle", "accessibilityLabel", "accessibilityValue"]
-                .compactMap { value($0) as? String }.first { !$0.isEmpty }
-            if let element = object as? any NSAccessibilityElementProtocol, let label {
-                frames[label, default: []].append(host.convert(window.convertFromScreen(element.accessibilityFrame()), from: nil))
-            }
-            for child in value("accessibilityChildren") as? [NSObject] ?? [] { visit(child) }
+            visit(host)
         }
-        visit(host)
+        collectAccessibility()
         #expect(host.fittingSize.height == ScreenshotToolbarLayout.height)
         if tool == .mosaic {
             for key in ["矩形", "画笔", "智能打码"] {
@@ -197,6 +213,26 @@ struct ScreenshotToolAttributesLayoutTests {
             }
             return
         }
+        if tool == .rectangle || tool == .ellipse {
+            for key in ["边框颜色", "填充颜色", "色板", "取色"] {
+                let label = AppLocalization.string(key, language: language)
+                #expect(frames[label]?.count == 1, "Missing control: \(label)")
+            }
+        }
+        let preset = try #require(frames["#FFFFFF"]?.first)
+        let palette = try #require(frames[AppLocalization.string("色板", language: language)]?.first)
+        let sampler = try #require(frames[AppLocalization.string("取色", language: language)]?.first)
+        #expect((preset.midX - palette.midX) * (sampler.midX - palette.midX) < 0)
+        #expect(abs(preset.midY - palette.midY) <= 1 && abs(palette.midY - sampler.midY) <= 1)
+        let colorRowRange = min(preset.minX, sampler.minX)...max(preset.maxX, sampler.maxX)
+        #expect(!dividerFrames.contains { colorRowRange.contains($0.midX) },
+                "Fixed colors, palette, and eyedropper must not have dividers between them")
+        let gapPresetPalette = language.isRightToLeft ? preset.minX - palette.maxX : palette.minX - preset.maxX
+        let gapPaletteSampler = language.isRightToLeft ? palette.minX - sampler.maxX : sampler.minX - palette.maxX
+        #expect(gapPresetPalette >= -1 && gapPresetPalette <= 13,
+                "\(tool.rawValue) \(language.rawValue) gapPresetPalette=\(gapPresetPalette) preset=\(preset) palette=\(palette)")
+        #expect(gapPaletteSampler >= -1 && gapPaletteSampler <= 13,
+                "\(tool.rawValue) \(language.rawValue) gapPaletteSampler=\(gapPaletteSampler) palette=\(palette) sampler=\(sampler)")
         let keys = switch tool {
         case .rectangle: ["颜色", "粗细", "圆角"]
         case .highlighter: ["颜色", "粗细", "保留左右标记"]
@@ -225,6 +261,67 @@ struct ScreenshotToolAttributesLayoutTests {
         #expect(frames[AppLocalization.string("批注（可选）", language: language)] == nil)
         #expect(model.image === image && model.annotations.isEmpty && !model.canUndo)
         #expect(model.highlighterShowsMarkers)
+        if tool == .rectangle || tool == .ellipse {
+            func press(_ key: String, rawLabel: String? = nil) async throws {
+                let label = rawLabel ?? AppLocalization.string(key, language: language)
+                let target = try #require(elementsByLabel[label]?.first, "Missing pressable control: \(label)")
+                let pressSelector = NSSelectorFromString("accessibilityPerformPress")
+                #expect(target.responds(to: pressSelector))
+                _ = target.perform(pressSelector)
+                for _ in 0..<3 {
+                    window.setContentSize(host.fittingSize)
+                    host.layoutSubtreeIfNeeded()
+                    await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+                }
+                collectAccessibility()
+            }
+            try await press("填充颜色")
+            #expect(host.fittingSize.height == ScreenshotToolbarLayout.height)
+            if tool.supportsSmartRegion {
+                #expect(host.fittingSize.width <= 720,
+                        "\(tool.rawValue) \(language.rawValue) fill-mode width \(host.fittingSize.width)pt exceeded 720pt")
+            }
+            let transparent = try #require(frames[AppLocalization.string("透明", language: language)]?.first)
+            #expect(host.bounds.insetBy(dx: -1, dy: -1).contains(transparent))
+            #expect(abs(transparent.midY - host.bounds.midY) <= 1)
+            try await press("", rawLabel: "#FFFFFF")
+            #expect(model.fillColor == .white)
+            #expect(model.color == .accent)
+            try await press("透明")
+            #expect(model.fillColor == nil)
+            try await press("边框颜色")
+            try await press("", rawLabel: "#FFFFFF")
+            #expect(model.color == .white)
+            #expect(model.fillColor == nil)
+        }
         #expect(!window.isVisible && !window.isKeyWindow)
+    }
+
+    @Test(arguments: AppLanguage.allCases)
+    func shapeColorControlsAreLocalizedForEveryLanguage(language: AppLanguage) throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let table = try #require(NSDictionary(contentsOf: root.appendingPathComponent(
+            "Resources/Localization/\(language.rawValue).lproj/Localizable.strings"
+        )) as? [String: String])
+        let english = try #require(NSDictionary(contentsOf: root.appendingPathComponent(
+            "Resources/Localization/en.lproj/Localizable.strings"
+        )) as? [String: String])
+        for key in ["边框颜色", "填充颜色", "色板", "透明"] {
+            let value = try #require(table[key], "\(language.rawValue) is missing \(key)")
+            #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            #expect(AppLocalization.string(key, locale: language.locale) == value)
+            let allowedSameAsChinese = language == .simplifiedChinese
+                || (key == "透明" && (language == .traditionalChinese || language == .japanese))
+            if !allowedSameAsChinese {
+                #expect(value != key, "\(language.rawValue) must translate \(key)")
+            }
+            let allowedSameAsEnglish = language == .english
+                || (key == "透明" && (language == .french || language == .german))
+            if !allowedSameAsEnglish {
+                #expect(value != english[key], "\(language.rawValue) must not fall back to English for \(key)")
+            }
+        }
+        #expect(AppLanguage.allCases.count == 17)
     }
 }

@@ -2894,6 +2894,10 @@
 "onboarding.permission.full_disk_access.title" = "Tam Disk Erişimi";
 "onboarding.permission.full_disk_access.body" = "Sistemin Ekran Süresi verilerini, yerel posta dizinlerini veya tarayıcı çerezlerini okumak için kullanılır. Gerektiğinde Sistem Ayarları’nda etkinleştirin.";
 "荧光笔" = "Fosforlu kalem";
+"边框颜色" = "Kenarlık rengi";
+"填充颜色" = "Dolgu rengi";
+"色板" = "Renk paleti";
+"透明" = "Saydam";
 "保留左右标记" = "Uç işaretlerini koru";
 "提取" = "Ayıkla";
 "提取主体" = "Nesneyi ayıkla";

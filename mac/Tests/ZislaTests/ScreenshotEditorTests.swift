@@ -1446,6 +1446,108 @@ struct ScreenshotEditorTests {
         #expect(model.annotations.last?.kind == .rectangle)
     }
 
+    @Test(arguments: [ScreenshotAnnotation.Kind.rectangle, .ellipse])
+    func shapeColorsStayIndependentInExportsAndHistory(kind: ScreenshotAnnotation.Kind) throws {
+        let image = try #require(makeGradientImage(width: 100, height: 100))
+        let model = ScreenshotEditorModel(image: image)
+        let rect = CGRect(x: 20, y: 20, width: 60, height: 60)
+        let shape = ScreenshotAnnotation(kind: kind, rect: rect)
+        #expect(shape.color == ScreenshotRGBA(red: 1, green: 0.25, blue: 0.2))
+        #expect(model.fillColor == nil)
+        model.add(shape)
+        let legacy = try model.editableStashData()
+        var propertyList = try #require(
+            PropertyListSerialization.propertyList(from: legacy, format: nil) as? [String: Any]
+        )
+        var storedAnnotations = try #require(propertyList["annotations"] as? [[String: Any]])
+        for index in storedAnnotations.indices {
+            storedAnnotations[index].removeValue(forKey: "fillColor")
+        }
+        propertyList["annotations"] = storedAnnotations
+        let strippedLegacy = try PropertyListSerialization.data(
+            fromPropertyList: propertyList, format: .binary, options: 0
+        )
+        let restored = try ScreenshotEditorModel(editData: strippedLegacy, isLongScreenshot: false)
+        let restoredShape = try #require(restored.annotations.first)
+        #expect(restoredShape.fillColor == nil)
+        func pixel(_ x: Int, _ y: Int) throws -> NSColor {
+            let data = try #require(model.pngData())
+            let bitmap = try #require(NSBitmapImageRep(data: data))
+            return try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+        }
+        let background = try pixel(50, 50)
+        let red = try pixel(20, 50)
+        #expect(red.redComponent > 0.9)
+        #expect(red.redComponent > red.greenComponent && red.greenComponent > red.blueComponent)
+        model.applySelectedFill(to: shape.id, fillColor: .white)
+        #expect(try pixel(20, 50) == red)
+        #expect(try pixel(50, 50) != background)
+        model.applySelectedStyle(to: shape.id, color: .black)
+        #expect(try pixel(50, 50).redComponent > 0.98)
+        #expect(try pixel(20, 50).redComponent < 0.02)
+        let saved = try ScreenshotEditorModel(editData: model.editableStashData(), isLongScreenshot: false)
+        #expect(saved.annotations.first?.fillColor == .white)
+        model.applySelectedFill(to: shape.id, fillColor: nil)
+        #expect(try pixel(50, 50) == background)
+        model.undo()
+        #expect(model.annotations.first?.fillColor == .white)
+        #expect(model.annotations.first?.color == .black)
+        model.redo()
+        #expect(model.annotations.first?.fillColor == nil)
+    }
+
+    @Test
+    func smartRectangleUsesFillWithoutChangingHighlighter() throws {
+        let model = ScreenshotEditorModel(image: NSImage(size: CGSize(width: 120, height: 80)))
+        let rows = [CGRect(x: 10, y: 10, width: 80, height: 20), CGRect(x: 10, y: 30, width: 40, height: 20)]
+        model.fillColor = .black
+        #expect(model.outlineAnnotation(in: rows)?.fillColor == .black)
+        model.tool = .highlighter
+        let highlight = try #require(model.outlineAnnotation(in: rows))
+        model.add(highlight)
+        model.applySelectedFill(to: highlight.id, fillColor: .black)
+        #expect(model.annotations.first?.fillColor == nil)
+    }
+
+    @Test
+    func paletteContainsDeterministicPrimaryAndGrayscaleSwatches() {
+        let colors = ScreenshotEditorView.paletteColors
+        #expect(colors.count == 120)
+        #expect(colors.allSatisfy {
+            $0.red.isFinite && $0.green.isFinite && $0.blue.isFinite && $0.alpha == 1
+        })
+        let hexValues = Set(colors.map(\.hex))
+        for expected in ["#000000", "#FFFFFF", "#FF0000", "#00FF00", "#0000FF"] {
+            #expect(hexValues.contains(expected), "Palette must include \(expected)")
+        }
+    }
+
+    @Test
+    func editableStashRejectsNonfiniteFillColor() throws {
+        let image = try #require(makeGradientImage(width: 80, height: 60))
+        let model = ScreenshotEditorModel(image: image)
+        model.add(ScreenshotAnnotation(
+            kind: .rectangle,
+            rect: CGRect(x: 10, y: 10, width: 30, height: 20),
+            fillColor: .white
+        ))
+        let stashData = try model.editableStashData()
+        var propertyList = try #require(
+            PropertyListSerialization.propertyList(from: stashData, format: nil) as? [String: Any]
+        )
+        var storedAnnotations = try #require(propertyList["annotations"] as? [[String: Any]])
+        storedAnnotations[0]["fillColor"] = [
+            "red": Double.nan, "green": 0.5, "blue": 0.5, "alpha": 1.0,
+        ]
+        propertyList["annotations"] = storedAnnotations
+        let malformed = try PropertyListSerialization.data(
+            fromPropertyList: propertyList, format: .binary, options: 0
+        )
+        #expect(throws: CocoaError.self) {
+            _ = try ScreenshotEditorModel(editData: malformed, isLongScreenshot: false)
+        }
+    }
+
     @Test
     func selectedShapesAndTextApplyStyleChangesImmediately() {
         let model = ScreenshotEditorModel(image: NSImage(size: CGSize(width: 320, height: 200)))
@@ -1882,11 +1984,13 @@ struct ScreenshotEditorTests {
             await Task.yield()
         }
         editor.model.color = .white
+        editor.model.fillColor = .black
         for _ in 0..<3 {
             hostingView.layoutSubtreeIfNeeded()
             await Task.yield()
         }
         #expect(editor.model.annotations.first?.color == .white)
+        #expect(editor.model.annotations.first?.fillColor == .black)
 
         var popoverWindow: NSWindow?
         let popoverState = ScreenshotTestPopoverState()
@@ -1912,6 +2016,8 @@ struct ScreenshotEditorTests {
 
         let data = try #require(copiedData)
         let bitmap = try #require(NSBitmapImageRep(data: data))
+        let fillColor = try #require(bitmap.colorAt(x: 100, y: 90)?.usingColorSpace(.deviceRGB))
+        #expect(fillColor.redComponent < 0.01 && fillColor.greenComponent < 0.01 && fillColor.blueComponent < 0.01)
         let strokeColor = try #require(bitmap.colorAt(x: 50, y: 70)?.usingColorSpace(.deviceRGB))
         #expect(strokeColor.redComponent > 0.99)
         #expect(strokeColor.greenComponent > 0.99)
