@@ -62,10 +62,12 @@ struct ScreenshotToolAttributesLayoutTests {
         var frames: [String: [CGRect]] = [:]
         var elementsByLabel: [String: [NSObject]] = [:]
         var dividerFrames: [CGRect] = []
+        var sliderFrames: [CGRect] = []
         func collectAccessibility() {
             frames.removeAll()
             elementsByLabel.removeAll()
             dividerFrames.removeAll()
+            sliderFrames.removeAll()
             func visit(_ object: NSObject) {
                 func value(_ key: String) -> Any? {
                     object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) : nil
@@ -77,6 +79,9 @@ struct ScreenshotToolAttributesLayoutTests {
                     let frame = host.convert(window.convertFromScreen(element.accessibilityFrame()), from: nil)
                     if role == NSAccessibility.Role.splitter.rawValue {
                         dividerFrames.append(frame)
+                    }
+                    if role == NSAccessibility.Role.slider.rawValue {
+                        sliderFrames.append(frame)
                     }
                     if let label {
                         frames[label, default: []].append(frame)
@@ -229,10 +234,33 @@ struct ScreenshotToolAttributesLayoutTests {
                 "Fixed colors, palette, and eyedropper must not have dividers between them")
         let gapPresetPalette = language.isRightToLeft ? preset.minX - palette.maxX : palette.minX - preset.maxX
         let gapPaletteSampler = language.isRightToLeft ? palette.minX - sampler.maxX : sampler.minX - palette.maxX
-        #expect(gapPresetPalette >= -1 && gapPresetPalette <= 13,
+        let firstPreset = try #require(frames["#FF4033"]?.first)
+        let secondPreset = try #require(frames["#FF8C1A"]?.first)
+        let gapPresets = language.isRightToLeft ? firstPreset.minX - secondPreset.maxX : secondPreset.minX - firstPreset.maxX
+        #expect(gapPresets >= 2.5 && gapPresets <= 10,
+                "\(tool.rawValue) \(language.rawValue) gapPresets=\(gapPresets)")
+        #expect(gapPresetPalette >= 3 && gapPresetPalette <= 13,
                 "\(tool.rawValue) \(language.rawValue) gapPresetPalette=\(gapPresetPalette) preset=\(preset) palette=\(palette)")
-        #expect(gapPaletteSampler >= -1 && gapPaletteSampler <= 13,
+        #expect(gapPaletteSampler >= 3 && gapPaletteSampler <= 13,
                 "\(tool.rawValue) \(language.rawValue) gapPaletteSampler=\(gapPaletteSampler) palette=\(palette) sampler=\(sampler)")
+        if tool == .rectangle {
+            let orderedSliders = sliderFrames.sorted {
+                language.isRightToLeft ? $0.midX > $1.midX : $0.midX < $1.midX
+            }
+            #expect(orderedSliders.count == 2)
+            let lineWidthValue = try #require(frames["3"]?.first)
+            let cornerRadiusValue = try #require(frames["0"]?.first)
+            let gapLineWidth = language.isRightToLeft
+                ? orderedSliders[0].minX - lineWidthValue.maxX
+                : lineWidthValue.minX - orderedSliders[0].maxX
+            let gapCornerRadius = language.isRightToLeft
+                ? orderedSliders[1].minX - cornerRadiusValue.maxX
+                : cornerRadiusValue.minX - orderedSliders[1].maxX
+            #expect(gapLineWidth >= 1 && gapLineWidth <= 8,
+                    "\(language.rawValue) gapLineWidth=\(gapLineWidth) slider=\(orderedSliders[0]) value=\(lineWidthValue)")
+            #expect(gapCornerRadius >= 1 && gapCornerRadius <= 8,
+                    "\(language.rawValue) gapCornerRadius=\(gapCornerRadius) slider=\(orderedSliders[1]) value=\(cornerRadiusValue)")
+        }
         let keys = switch tool {
         case .rectangle: ["颜色", "粗细", "圆角"]
         case .highlighter: ["颜色", "粗细", "保留左右标记"]

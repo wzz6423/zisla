@@ -5462,7 +5462,7 @@ struct ScreenshotEditorView: View {
 
     @ViewBuilder
     func toolAttributesMenu(for tool: ScreenshotTool) -> some View {
-        ScreenshotToolAttributesRow(spacing: tool.supportsSmartRegion ? 4 : 10) {
+        ScreenshotToolAttributesRow(spacing: tool.supportsSmartRegion ? 6 : 10) {
             switch tool {
             case .rectangle, .highlighter:
                 colorPicker(compact: true, shape: tool == .rectangle)
@@ -5498,13 +5498,13 @@ struct ScreenshotEditorView: View {
             case .number:
                 colorPicker()
                 Divider().frame(height: 24)
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     Text(AppLocalization.text("大小")).font(.system(size: 12, weight: .semibold))
                     Slider(value: $model.lineWidth, in: 1...12, step: 1)
                         .frame(width: 130)
                     Text("\(Int(model.lineWidth.rounded()))")
                         .font(.system(size: 12, design: .monospaced))
-                        .frame(width: 18, alignment: .trailing)
+                        .frame(width: 16, alignment: .leading)
                 }
             case .text:
                 colorPicker()
@@ -5533,7 +5533,7 @@ struct ScreenshotEditorView: View {
     }
 
     private var annotationCornerRadiusSlider: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             Text(AppLocalization.text("圆角"))
                 .font(.system(size: 12, weight: .semibold))
             Slider(value: annotationCornerRadiusBinding, in: 0...annotationMaximumRadius, step: 1,
@@ -5541,12 +5541,12 @@ struct ScreenshotEditorView: View {
                        if editing { model.beginAnnotationCornerRadiusAdjustment() }
                        else { model.endAnnotationCornerRadiusAdjustment() }
                    })
-                   .frame(width: 64)
+                   .frame(width: 56)
                    .accessibilityLabel(AppLocalization.text("圆角"))
                    .onDisappear { model.endAnnotationCornerRadiusAdjustment() }
             Text("\(Int(annotationCornerRadiusBinding.wrappedValue.rounded()))")
                 .font(.system(size: 12, design: .monospaced))
-                .frame(minWidth: 24, alignment: .trailing)
+                .frame(minWidth: 16, alignment: .leading)
         }
     }
 
@@ -5615,24 +5615,24 @@ struct ScreenshotEditorView: View {
     }
 
     private func lineWidthSlider(compact: Bool = false) -> some View {
-        HStack(spacing: compact ? 6 : 8) {
+        HStack(spacing: compact ? 4 : 6) {
             Text(AppLocalization.text("粗细")).font(.system(size: 12, weight: .semibold))
             Slider(value: $model.lineWidth, in: 1...12, step: 1)
-                .frame(width: compact ? 64 : 130)
+                .frame(width: compact ? 56 : 130)
             Text("\(Int(model.lineWidth.rounded()))")
                 .font(.system(size: 12, design: .monospaced))
-                .frame(width: 18, alignment: .trailing)
+                .frame(width: 16, alignment: .leading)
         }
     }
 
     private var fontSizeSlider: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Text(AppLocalization.text("字号")).font(.system(size: 12, weight: .semibold))
             Slider(value: $model.fontSize, in: 3...72, step: 1)
                 .frame(width: 130)
             Text("\(Int(model.fontSize.rounded()))")
                 .font(.system(size: 12, design: .monospaced))
-                .frame(width: 24, alignment: .trailing)
+                .frame(width: 20, alignment: .leading)
         }
     }
 
@@ -5663,34 +5663,38 @@ struct ScreenshotEditorView: View {
             let choose: (ScreenshotRGBA) -> Void = { color in
                 if fill { model.fillColor = color } else { model.color = color }
             }
-            return HStack(spacing: compact ? 2 : 8) {
+            return HStack(spacing: compact ? 5 : 8) {
                 Text(AppLocalization.text("颜色")).font(.system(size: 12, weight: .semibold))
                 if shape {
-                    colorTarget(fill: false)
-                    colorTarget(fill: true)
-                }
-                if fill {
-                    Button { model.fillColor = nil } label: {
-                        transparentSwatch(size: swatchSize, selected: selected == nil)
+                    HStack(spacing: compact ? 4 : 6) {
+                        colorTarget(fill: false)
+                        colorTarget(fill: true)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(AppLocalization.text("透明"))
-                    .help(AppLocalization.text("透明"))
                 }
-                ForEach(Array(presets.enumerated()), id: \.offset) { _, preset in
-                    Button {
-                        choose(preset)
-                    } label: {
-                        Circle()
-                            .fill(preset.swiftUIColor)
-                            .frame(width: swatchSize, height: swatchSize)
-                            .overlay(Circle().stroke(
-                                selected == preset ? Color.accentColor : .white.opacity(0.65),
-                                lineWidth: selected == preset ? 2 : 1
-                            ))
+                HStack(spacing: compact ? 4 : 8) {
+                    if fill {
+                        Button { model.fillColor = nil } label: {
+                            transparentSwatch(size: swatchSize, selected: selected == nil)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(AppLocalization.text("透明"))
+                        .help(AppLocalization.text("透明"))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(preset.hex)
+                    ForEach(Array(presets.enumerated()), id: \.offset) { _, preset in
+                        Button {
+                            choose(preset)
+                        } label: {
+                            Circle()
+                                .fill(preset.swiftUIColor)
+                                .frame(width: swatchSize, height: swatchSize)
+                                .overlay(Circle().stroke(
+                                    selected == preset ? Color.accentColor : .white.opacity(0.65),
+                                    lineWidth: selected == preset ? 2 : 1
+                                ))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(preset.hex)
+                    }
                 }
                 Button { showingColorPalette.toggle() } label: {
                     Image(systemName: "paintpalette.fill")
