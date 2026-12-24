@@ -2464,7 +2464,7 @@
 "获取版本信息失败：%@" = "Tidak dapat memperoleh info versi: %@";
 "%@ 没有可用下载" = "Tidak ada unduhan yang tersedia untuk %@";
 "下载地址不可信：%@" = "URL unduhan tidak tepercaya: %@";
-"下载失败：%@" = "Unduhan gagal: %@";
+"下载失败：%@" = "Gagal mengunduh: %@";
 "安装后无法执行：%@" = "Tidak dapat dieksekusi setelah diinstal: %@";
 "Homebrew 执行失败：%@" = "Homebrew gagal: %@";
 "无法读取 %@ 的版本信息" = "Tidak dapat membaca info versi %@";
@@ -4340,3 +4340,17 @@
 "下次执行" = "Berikutnya";
 "上次执行" = "Terakhir";
 "AI 模型" = "Model AI";
+"唇读增强" = "Peningkatan Baca Bibir";
+"在英文语音输入中同步识别唇语，并结合声音候选提高准确度。" = "Membaca gerak bibir bersama kandidat audio saat input suara bahasa Inggris untuk meningkatkan akurasi.";
+"本地唇读模型" = "Model Baca Bibir Lokal";
+"用于英文唇语识别的 INT8 ONNX 模型与本地运行时，仅在本机运行。" = "Model ONNX INT8 dan runtime lokal untuk baca bibir bahasa Inggris, berjalan sepenuhnya di Mac ini.";
+"下载中 %d%%" = "Mengunduh %d%%";
+"摄像头权限" = "Izin Kamera";
+"仅在英文语音输入且本插件开启时采集画面，不保存或上传视频。" = "Hanya mengambil bingkai saat input suara bahasa Inggris dengan plugin ini aktif; video tidak pernah disimpan atau diunggah.";
+"允许访问" = "Izinkan Akses";
+"模型内存管理" = "Memori Model";
+"已加载 · 空闲 %d 秒后卸载" = "Dimuat · Dilepas setelah %d dtk diam";
+"未加载 · 录音时自动加载" = "Belum dimuat · Dimuat otomatis saat merekam";
+"立即卸载" = "Lepas Sekarang";
+"支持范围" = "Cakupan Dukungan";
+"仅支持英文语音输入；仅当唇语与另一条音频候选更一致时才修正结果。" = "Hanya input suara bahasa Inggris; hanya memperbarui hasil jika baca bibir jelas lebih cocok dengan kandidat audio lain.";

@@ -219,7 +219,7 @@ export const nl = createCatalog({
       voice: {
         title: 'Spraakinvoer en opschonen',
         description:
-          'Schakel met een toets of houd die ingedrukt om te praten via de spraakherkenning van het systeem, met vakwoordenlijsten en eigen trefwoorden. Gebruik desgewenst Ollama, LM Studio of een extern model om de transcriptie met behoud van betekenis te corrigeren en expliciet opgesomde punten op te maken. Instellingen → Systeemmonitor en opschonen kan audio ouder dan 7, 15 of 30 dagen verwijderen en transcripties bewaren; automatisch opschonen staat standaard uit.',
+          'Schakel met een toets of houd die ingedrukt om te praten via de spraakherkenning van het systeem, met vakwoordenlijsten en eigen trefwoorden. Gebruik desgewenst Ollama, LM Studio of een extern model om de transcriptie met behoud van betekenis te corrigeren en expliciet opgesomde punten op te maken. Instellingen → Systeemmonitor en opschonen kan audio ouder dan 7, 15 of 30 dagen verwijderen en transcripties bewaren; automatisch opschonen staat standaard uit. De optionele officiële plug-in ‘Lipleesverbetering’ (dev.zisla.lip-reading, standaard uit) draait een lokaal INT8 ONNX-model tijdens Engelse spraakinvoer en ontlaadt automatisch bij inactiviteit.',
         detail: 'Twee opnamemodi · Woordenlijsten en trefwoorden · Optionele modelbewerking',
       },
       media: {

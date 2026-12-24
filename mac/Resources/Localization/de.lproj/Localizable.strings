@@ -4341,3 +4341,17 @@
 "下次执行" = "Nächste Ausführung";
 "上次执行" = "Letzte Ausführung";
 "AI 模型" = "KI-Modell";
+"唇读增强" = "Lippenlese-Verstärkung";
+"在英文语音输入中同步识别唇语，并结合声音候选提高准确度。" = "Erkennt Lippenbewegungen während der englischen Spracheingabe zusammen mit Audiokandidaten für höhere Genauigkeit.";
+"本地唇读模型" = "Lokales Lippenlese-Modell";
+"用于英文唇语识别的 INT8 ONNX 模型与本地运行时，仅在本机运行。" = "INT8-ONNX-Modell und lokale Laufzeit für englisches Lippenlesen, vollständig lokal auf diesem Mac.";
+"下载中 %d%%" = "Wird geladen %d%%";
+"摄像头权限" = "Kameraberechtigung";
+"仅在英文语音输入且本插件开启时采集画面，不保存或上传视频。" = "Erfasst Bilder nur bei aktivierter Erweiterung während englischer Spracheingabe; Videos werden nie gespeichert oder hochgeladen.";
+"允许访问" = "Zugriff erlauben";
+"模型内存管理" = "Modellspeicher";
+"已加载 · 空闲 %d 秒后卸载" = "Geladen · Entlädt nach %d s Leerlauf";
+"未加载 · 录音时自动加载" = "Nicht geladen · Lädt automatisch bei Aufnahme";
+"立即卸载" = "Jetzt entladen";
+"支持范围" = "Unterstützter Bereich";
+"仅支持英文语音输入；仅当唇语与另一条音频候选更一致时才修正结果。" = "Nur für englische Spracheingabe; korrigiert nur, wenn das Lippenlesen eindeutig besser zu einem anderen Audiokandidaten passt.";

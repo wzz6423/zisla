@@ -4336,3 +4336,17 @@
 "下次执行" = "Prochaine exécution";
 "上次执行" = "Dernière exécution";
 "AI 模型" = "Modèle IA";
+"唇读增强" = "Lecture labiale";
+"在英文语音输入中同步识别唇语，并结合声音候选提高准确度。" = "Lit les mouvements des lèvres avec les candidats audio pendant la dictée en anglais pour améliorer la précision.";
+"本地唇读模型" = "Modèle local de lecture labiale";
+"用于英文唇语识别的 INT8 ONNX 模型与本地运行时，仅在本机运行。" = "Modèle ONNX INT8 et moteur local pour la lecture labiale en anglais, exécutés uniquement sur ce Mac.";
+"下载中 %d%%" = "Téléchargement %d%%";
+"摄像头权限" = "Accès à la caméra";
+"仅在英文语音输入且本插件开启时采集画面，不保存或上传视频。" = "Capture uniquement pendant la dictée en anglais lorsque ce module est actif ; aucune vidéo n’est enregistrée ni envoyée.";
+"允许访问" = "Autoriser l’accès";
+"模型内存管理" = "Mémoire du modèle";
+"已加载 · 空闲 %d 秒后卸载" = "Chargé · Déchargement après %d s d’inactivité";
+"未加载 · 录音时自动加载" = "Non chargé · Chargement automatique lors de l’enregistrement";
+"立即卸载" = "Décharger maintenant";
+"支持范围" = "Périmètre pris en charge";
+"仅支持英文语音输入；仅当唇语与另一条音频候选更一致时才修正结果。" = "Dictée en anglais uniquement ; ne modifie le texte que si la lecture labiale correspond mieux à un autre candidat audio.";

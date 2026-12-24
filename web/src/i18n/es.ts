@@ -219,7 +219,7 @@ export const es = createCatalog({
       voice: {
         title: 'Entrada de voz y limpieza',
         description:
-          'Activa con una tecla o mantén pulsado para hablar usando el reconocimiento del sistema, con vocabularios especializados y palabras personalizadas. Opcionalmente, usa Ollama, LM Studio o un modelo remoto para corregir la transcripción sin cambiar el sentido y dar formato a los elementos enumerados explícitamente. Ajustes → Monitor del Sistema y Limpieza puede borrar el audio guardado de más de 7, 15 o 30 días y conservar las transcripciones; la limpieza automática está desactivada por defecto.',
+          'Activa con una tecla o mantén pulsado para hablar usando el reconocimiento del sistema, con vocabularios especializados y palabras personalizadas. Opcionalmente, usa Ollama, LM Studio o un modelo remoto para corregir la transcripción sin cambiar el sentido y dar formato a los elementos enumerados explícitamente. Ajustes → Monitor del Sistema y Limpieza puede borrar el audio guardado de más de 7, 15 o 30 días y conservar las transcripciones; la limpieza automática está desactivada por defecto. El complemento oficial opcional «Mejora por lectura labial» (dev.zisla.lip-reading, desactivado por defecto) ejecuta un modelo ONNX INT8 local durante el dictado en inglés y lo descarga automáticamente al quedar inactivo.',
         detail: 'Dos modos de grabación · Vocabularios y palabras clave · Limpieza opcional',
       },
       media: {
