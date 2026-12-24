@@ -127,6 +127,10 @@ actor GlideInference {
         Task.detached { await shared.prepare() }
     }
 
+    nonisolated static func shutDown(resetBackoff: Bool = true) {
+        Task.detached { await shared.stop(resetBackoff: resetBackoff) }
+    }
+
     func prepare() {
         guard let executable = GlideGemma.executable else { return }
         if worker == nil {

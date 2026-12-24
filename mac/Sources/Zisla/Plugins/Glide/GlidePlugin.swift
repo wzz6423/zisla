@@ -255,6 +255,11 @@ final class GlidePlugin: ObservableObject {
             defaults.set(try? JSONEncoder().encode(options), forKey: Self.id)
             if options.enabled != oldValue.enabled || options.hotkey != oldValue.hotkey { registerShortcut() }
             if !options.enabled || options.model != oldValue.model { close() }
+            if options.enabled, options.model == GlideGemma.reference, GlideGemma.isInstalled {
+                GlideInference.warmUp()
+            } else if options.model != GlideGemma.reference || !options.enabled {
+                GlideInference.shutDown()
+            }
             if !options.showCursor { marker?.reset() }
             session.speed = options.speed
         }
