@@ -321,6 +321,11 @@ struct ScreenshotToolAttributesLayoutTests {
             try await press("", rawLabel: "#FFFFFF")
             #expect(model.color == .white)
             #expect(model.fillColor == nil)
+            try await press("透明")
+            #expect(model.color.alpha == 0)
+            #expect(model.fillColor == nil)
+            try await press("", rawLabel: "#FFFFFF")
+            #expect(model.color == .white)
         }
         #expect(!window.isVisible && !window.isKeyWindow)
     }

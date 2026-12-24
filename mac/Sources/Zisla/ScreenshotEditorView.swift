@@ -3858,6 +3858,7 @@ struct ScreenshotEditorView: View {
     @State private var activeToolMenuID: ScreenshotTool?
     @State private var isCornerRadiusPopoverPresented = false
     @State private var cornerRadiusDragStart: CGFloat?
+    @State private var annotationCornerRadiusDragStart: CGFloat?
     @State private var statusMessage: String?
     @State private var selectionRect: CGRect
     @State private var resizeStartRect: CGRect?
@@ -4340,6 +4341,14 @@ struct ScreenshotEditorView: View {
                     }
                 )
 
+                if let selectedID = selectionState.selectedAnnotationID,
+                   let selected = editPreview?.id == selectedID
+                       ? editPreview
+                       : model.annotations.first(where: { $0.id == selectedID }),
+                   selected.kind == .rectangle {
+                    annotationCornerRadiusHandle(selected, geometry: geometry)
+                }
+
                 if let inlineTextID,
                    let annotation = model.annotations.first(where: { $0.id == inlineTextID }) {
                     inlineTextField(annotation, geometry: geometry)
@@ -4636,6 +4645,77 @@ struct ScreenshotEditorView: View {
         .rotationEffect(.radians(Double(annotation.rotation)))
         .position(geometry.canvasPoint(from: rect.center))
         .allowsHitTesting(false)
+    }
+
+    private func annotationCornerRadiusHandle(
+        _ annotation: ScreenshotAnnotation,
+        geometry: ScreenshotCanvasGeometry
+    ) -> some View {
+        let rect = ScreenshotAnnotationGeometry.bounds(for: annotation)
+        let canvasRect = geometry.canvasRect(from: rect)
+        let localBounds = CGRect(origin: .zero, size: canvasRect.size)
+        let scale = geometry.scale
+        let radius = ScreenshotRoundedCornerGeometry.clampedRadius(annotation.cornerRadius ?? 0, in: rect.size) * scale
+        let position = ScreenshotRoundedCornerGeometry.handlePosition(
+            in: localBounds,
+            radius: radius,
+            within: localBounds
+        )
+        return ZStack {
+            Circle()
+                .fill(Color.accentColor)
+                .overlay(Circle().stroke(.white, lineWidth: 2))
+                .overlay {
+                    ScreenshotPointerInteractionView(
+                        onDrag: { start, current, isComplete in
+                            guard let annotationCornerRadiusDragStart else { return }
+                            let deltaX = current.x - start.x
+                            let deltaY = current.y - start.y
+                            let radiusDelta = (deltaX * cos(annotation.rotation) + deltaY * sin(annotation.rotation)) / scale
+                            let nextRadius = ScreenshotRoundedCornerGeometry.clampedRadius(
+                                annotationCornerRadiusDragStart + radiusDelta,
+                                in: rect.size
+                            )
+                            model.annotationCornerRadius = nextRadius
+                            model.applySelectedStyle(to: annotation.id, cornerRadius: nextRadius)
+                            if isComplete {
+                                model.endAnnotationCornerRadiusAdjustment()
+                                self.annotationCornerRadiusDragStart = nil
+                            }
+                        },
+                        onDragBegan: {
+                            annotationCornerRadiusDragStart = annotation.cornerRadius ?? 0
+                            model.beginAnnotationCornerRadiusAdjustment()
+                        },
+                        usesScreenCoordinatesForDrag: true
+                    )
+                }
+                .frame(width: ScreenshotRoundedCornerGeometry.handleSize,
+                       height: ScreenshotRoundedCornerGeometry.handleSize)
+                .position(position)
+        }
+        .frame(width: canvasRect.width, height: canvasRect.height)
+        .rotationEffect(.radians(Double(annotation.rotation)))
+        .position(geometry.canvasPoint(from: rect.center))
+        .help(AppLocalization.text("圆角"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(AppLocalization.text("圆角"))
+        .accessibilityValue("\(Int((annotation.cornerRadius ?? 0).rounded()))")
+        .accessibilityAdjustableAction { direction in
+            let current = annotation.cornerRadius ?? 0
+            let next: CGFloat
+            switch direction {
+            case .increment: next = current + 1
+            case .decrement: next = current - 1
+            @unknown default: return
+            }
+            model.annotationCornerRadius = ScreenshotRoundedCornerGeometry.clampedRadius(next, in: rect.size)
+            model.applySelectedStyle(to: annotation.id, cornerRadius: model.annotationCornerRadius)
+        }
+        .onDisappear {
+            model.endAnnotationCornerRadiusAdjustment()
+            annotationCornerRadiusDragStart = nil
+        }
     }
 
     private func inlineTextField(
@@ -5656,12 +5736,18 @@ struct ScreenshotEditorView: View {
 
         var body: some View {
             let fill = shape && model.isEditingFillColor
-            let selected = fill ? model.fillColor : model.color
+            let selected: ScreenshotRGBA? = fill
+                ? model.fillColor
+                : (model.color.alpha == 0 ? nil : model.color)
             let value = selected?.hex ?? AppLocalization.text("透明")
             let swatchSize: CGFloat = compact ? 16 : 20
             let customSelected = selected.map { !presets.contains($0) } ?? false
             let choose: (ScreenshotRGBA) -> Void = { color in
-                if fill { model.fillColor = color } else { model.color = color }
+                if fill {
+                    model.fillColor = color
+                } else {
+                    model.color = ScreenshotRGBA(red: color.red, green: color.green, blue: color.blue)
+                }
             }
             return HStack(spacing: compact ? 5 : 8) {
                 Text(AppLocalization.text("颜色")).font(.system(size: 12, weight: .semibold))
@@ -5672,8 +5758,14 @@ struct ScreenshotEditorView: View {
                     }
                 }
                 HStack(spacing: compact ? 4 : 8) {
-                    if fill {
-                        Button { model.fillColor = nil } label: {
+                    if shape {
+                        Button {
+                            if fill {
+                                model.fillColor = nil
+                            } else {
+                                model.color.alpha = 0
+                            }
+                        } label: {
                             transparentSwatch(size: swatchSize, selected: selected == nil)
                         }
                         .buttonStyle(.plain)
@@ -5732,9 +5824,13 @@ struct ScreenshotEditorView: View {
                                 .help(color.hex)
                             }
                         }
-                        if fill {
+                        if shape {
                             Button {
-                                model.fillColor = nil
+                                if fill {
+                                    model.fillColor = nil
+                                } else {
+                                    model.color.alpha = 0
+                                }
                                 showingColorPalette = false
                             } label: {
                                 HStack(spacing: 6) {
@@ -5796,16 +5892,20 @@ struct ScreenshotEditorView: View {
 
         private func colorTarget(fill: Bool) -> some View {
             let title = AppLocalization.text(fill ? "填充颜色" : "边框颜色")
-            let value = fill ? (model.fillColor?.hex ?? AppLocalization.text("透明")) : model.color.hex
+            let value = fill
+                ? (model.fillColor?.hex ?? AppLocalization.text("透明"))
+                : (model.color.alpha == 0 ? AppLocalization.text("透明") : model.color.hex)
             return Button {
                 model.isEditingFillColor = fill
             } label: {
                 Group {
-                    if !fill {
+                    if !fill && model.color.alpha != 0 {
                         RoundedRectangle(cornerRadius: 3)
                             .stroke(model.color.swiftUIColor, lineWidth: 2.5)
                             .frame(width: 13, height: 13)
                             .overlay(RoundedRectangle(cornerRadius: 3.5).stroke(.primary.opacity(0.22), lineWidth: 0.5))
+                    } else if !fill {
+                        transparentSwatch(size: 14, selected: false, cornerRadius: 3)
                     } else if let fillColor = model.fillColor {
                         RoundedRectangle(cornerRadius: 3)
                             .fill(fillColor.swiftUIColor)

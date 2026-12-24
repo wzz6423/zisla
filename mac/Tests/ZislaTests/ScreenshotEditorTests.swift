@@ -1497,6 +1497,35 @@ struct ScreenshotEditorTests {
     }
 
     @Test
+    func transparentShapeBorderKeepsFillAndEditableStashState() throws {
+        let image = try #require(makeGradientImage(width: 100, height: 100))
+        let model = ScreenshotEditorModel(image: image)
+        let shape = ScreenshotAnnotation(
+            kind: .rectangle,
+            rect: CGRect(x: 20, y: 20, width: 60, height: 60),
+            color: ScreenshotRGBA(red: 1, green: 0.25, blue: 0.2, alpha: 0),
+            fillColor: .white
+        )
+        model.add(shape)
+        func pixel(_ x: Int, _ y: Int) throws -> NSColor {
+            let data = try #require(model.pngData())
+            let bitmap = try #require(NSBitmapImageRep(data: data))
+            return try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+        }
+        #expect(try pixel(50, 50).redComponent > 0.98)
+        #expect(try pixel(20, 50).redComponent > 0.98)
+        let saved = try ScreenshotEditorModel(editData: model.editableStashData(), isLongScreenshot: false)
+        #expect(saved.annotations.first?.color.alpha == 0)
+        #expect(saved.annotations.first?.fillColor == .white)
+
+        model.applySelectedFill(to: shape.id, fillColor: nil)
+        let backgroundData = try #require(ScreenshotEditorModel(image: image).pngData())
+        let backgroundBitmap = try #require(NSBitmapImageRep(data: backgroundData))
+        let background = try #require(backgroundBitmap.colorAt(x: 20, y: 50)?.usingColorSpace(.sRGB))
+        #expect(try pixel(20, 50) == background)
+    }
+
+    @Test
     func smartRectangleUsesFillWithoutChangingHighlighter() throws {
         let model = ScreenshotEditorModel(image: NSImage(size: CGSize(width: 120, height: 80)))
         let rows = [CGRect(x: 10, y: 10, width: 80, height: 20), CGRect(x: 10, y: 30, width: 40, height: 20)]
