@@ -1,6 +1,7 @@
 import Foundation
 import SQLite3
 import Testing
+import ZislaCore
 
 @testable import ZislaKit
 
@@ -766,6 +767,127 @@ struct SystemMetricsHistoryExportTests {
 
         let sheet = try #require(try Self.extract(workbook)["xl/worksheets/sheet1.xml"])
         #expect(!sheet.contains("gpu_"))
+    }
+
+    @Test
+    func workbookEscapesSheetNameAndStripsIllegalXMLCharacters() throws {
+        let sheetName = "Metrics \"Q\" & <T> > E\u{0000}\u{0007}\u{000B}\u{000C}\u{001F}\u{FFFE}\u{FFFF}"
+        let workbook = SystemMetricsHistoryExport.workbookData(
+            records: [record(at: now.timeIntervalSince1970)],
+            sheetName: sheetName,
+            timeZone: .gmt,
+            modificationDate: now
+        )
+
+        let extracted = try Self.extract(workbook)
+        let workbookXML = try #require(extracted["xl/workbook.xml"])
+        let sheetXML = try #require(extracted["xl/worksheets/sheet1.xml"])
+        let workbookDelegate = SheetNameParserDelegate()
+        let workbookParser = XMLParser(data: Data(workbookXML.utf8))
+        workbookParser.delegate = workbookDelegate
+        #expect(workbookParser.parse(), "xl/workbook.xml failed XML parsing: \(String(describing: workbookParser.parserError))")
+        #expect(workbookDelegate.sheetName == "Metrics \"Q\" & <T> > E")
+        #expect(workbookXML.contains("name=\"Metrics &quot;Q&quot; &amp; &lt;T&gt; &gt; E\""))
+
+        let sheetParser = XMLParser(data: Data(sheetXML.utf8))
+        #expect(sheetParser.parse(), "xl/worksheets/sheet1.xml failed XML parsing: \(String(describing: sheetParser.parserError))")
+    }
+
+    @Test
+    func workbookClampsZipDOSTimestampYearsToSupportedRange() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        let cases: [(year: Int, expectedDOSYear: Int)] = [
+            (1_970, 1_980),
+            (2_108, 2_107),
+            (2_250, 2_107),
+        ]
+
+        for testCase in cases {
+            let date = try #require(calendar.date(from: DateComponents(
+                calendar: calendar,
+                timeZone: utc,
+                year: testCase.year,
+                month: 6,
+                day: 15,
+                hour: 12
+            )))
+            let metricsWorkbook = SystemMetricsHistoryExport.workbookData(
+                records: [record(at: now.timeIntervalSince1970)],
+                timeZone: .gmt,
+                modificationDate: date
+            )
+            _ = try Self.extract(metricsWorkbook)
+            let metricsYears = try Self.zipHeaderYears(metricsWorkbook)
+            #expect(metricsYears.local == Array(repeating: testCase.expectedDOSYear, count: 6))
+            #expect(metricsYears.central == Array(repeating: testCase.expectedDOSYear, count: 6))
+
+            let usageWorkbook = try AIUsageHistoryExport.workbookData(
+                history: .init(),
+                timeZone: .gmt,
+                modificationDate: date
+            )
+            _ = try Self.extract(usageWorkbook)
+            let usageYears = try Self.zipHeaderYears(usageWorkbook)
+            #expect(usageYears.local == Array(repeating: testCase.expectedDOSYear, count: 6))
+            #expect(usageYears.central == Array(repeating: testCase.expectedDOSYear, count: 6))
+        }
+    }
+
+    private final class SheetNameParserDelegate: NSObject, XMLParserDelegate {
+        var sheetName: String?
+
+        func parser(
+            _: XMLParser,
+            didStartElement elementName: String,
+            namespaceURI _: String?,
+            qualifiedName _: String?,
+            attributes attributeDict: [String: String]
+        ) {
+            if elementName == "sheet" {
+                sheetName = attributeDict["name"]
+            }
+        }
+    }
+
+    private static func zipHeaderYears(_ archive: Data) throws -> (local: [Int], central: [Int]) {
+        let bytes = [UInt8](archive)
+        func readUInt16(_ offset: Int) throws -> UInt16 {
+            try #require(offset + 2 <= bytes.count, "ZIP archive truncated at offset \(offset)")
+            return UInt16(bytes[offset]) | (UInt16(bytes[offset + 1]) << 8)
+        }
+        func readUInt32(_ offset: Int) throws -> UInt32 {
+            try #require(offset + 4 <= bytes.count, "ZIP archive truncated at offset \(offset)")
+            return UInt32(bytes[offset])
+                | (UInt32(bytes[offset + 1]) << 8)
+                | (UInt32(bytes[offset + 2]) << 16)
+                | (UInt32(bytes[offset + 3]) << 24)
+        }
+
+        var offset = 0
+        var localYears: [Int] = []
+        var centralYears: [Int] = []
+
+        while offset + 4 <= bytes.count, try readUInt32(offset) == 0x0403_4B50 {
+            let dosDate = try readUInt16(offset + 12)
+            localYears.append(Int(dosDate >> 9) + 1_980)
+            let compressedSize = Int(try readUInt32(offset + 18))
+            let nameLength = Int(try readUInt16(offset + 26))
+            let extraLength = Int(try readUInt16(offset + 28))
+            offset += 30 + nameLength + extraLength + compressedSize
+        }
+
+        while offset + 4 <= bytes.count, try readUInt32(offset) == 0x0201_4B50 {
+            let dosDate = try readUInt16(offset + 14)
+            centralYears.append(Int(dosDate >> 9) + 1_980)
+            let nameLength = Int(try readUInt16(offset + 28))
+            let extraLength = Int(try readUInt16(offset + 30))
+            let commentLength = Int(try readUInt16(offset + 32))
+            offset += 46 + nameLength + extraLength + commentLength
+        }
+
+        #expect(try readUInt32(offset) == 0x0605_4B50)
+        return (localYears, centralYears)
     }
 
     fileprivate static func extract(_ workbook: Data) throws -> [String: String] {
