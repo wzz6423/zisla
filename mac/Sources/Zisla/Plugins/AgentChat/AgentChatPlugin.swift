@@ -16,7 +16,7 @@ final class AgentChatPlugin: ObservableObject {
 
     struct Options: Codable, Equatable {
         static let defaultNewChatHotkey = VoiceInputHotkeyPreset(
-            keyCode: 20, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "3"
+            keyCode: 8, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "C"
         )
 
         var enabled = false

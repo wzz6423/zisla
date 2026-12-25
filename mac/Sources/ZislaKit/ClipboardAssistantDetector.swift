@@ -298,7 +298,7 @@ public enum ClipboardAssistantDetector {
             return savedContentMatchDetection(for: text, match: savedContentMatch)
         }
         if enabledKinds.contains(.nonSystemLanguageText),
-           isNonCurrentAppLanguageText(text, languageIdentifier: systemLanguageIdentifier ?? locale.identifier) {
+           isSingleWord(text) || isNonCurrentAppLanguageText(text, languageIdentifier: systemLanguageIdentifier ?? locale.identifier) {
             let preview = previewText(text)
             var actions: [ClipboardAssistantAction] = [.translate(text), .autoTranslate(text)]
             if text.count <= ClipboardAssistantDefaults.saveableTextLength {
@@ -927,6 +927,11 @@ public enum ClipboardAssistantDetector {
             return false
         }
         return detectedLanguageCode != appLanguageCode
+    }
+
+    private static func isSingleWord(_ text: String) -> Bool {
+        guard text.count <= 64, !text.isEmpty else { return false }
+        return text.unicodeScalars.allSatisfy { CharacterSet.letters.contains($0) || CharacterSet.nonBaseCharacters.contains($0) }
     }
 
     private static func primaryLanguageCode(from identifier: String?) -> String? {

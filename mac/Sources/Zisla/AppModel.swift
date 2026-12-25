@@ -717,6 +717,13 @@ final class AppModel: ObservableObject {
         clipboardAssistant.onPerformAction = { [weak self] action in
             self?.performClipboardAssistantAction(action)
         }
+        clipboardAssistant.onTranslationFailure = { [weak self] in
+            guard let self else { return }
+            self.notices.enqueue(IslandNotice(
+                title: AppLocalization.text("翻译失败，请重试或使用浏览器翻译"),
+                kind: .error, side: .right, style: .status, symbolName: "character.book.closed"
+            ))
+        }
         browserDownloads.onCompletedTransfer = { [weak self] transfer in
             self?.presentCompletedTransfer(transfer)
         }
@@ -2876,6 +2883,10 @@ final class AppModel: ObservableObject {
             clipboardAssistant.translate(
                 text,
                 targetLanguage: languageStore.language.translateTargetCode,
+                service: .live(
+                    proxyURL: settingsStore.settings.networkProxyURL,
+                    proxyEnabled: settingsStore.settings.networkProxyEnabled
+                ),
                 isSourceCurrent: { NSPasteboard.general.changeCount == sourceChangeCount }
             ) { [weak self] result in
                 guard let self, ClipboardHistoryPasteboard.write(.text(result), onlyIfChangeCount: sourceChangeCount) else {

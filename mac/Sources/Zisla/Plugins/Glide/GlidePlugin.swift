@@ -7,8 +7,8 @@ import ZislaCore
 import ZislaKit
 
 struct GlideOptions: Codable, Equatable {
-    static let defaultVoiceHotkey = VoiceInputHotkeyPreset(keyCode: 18, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "1")
-    static let defaultTextHotkey = VoiceInputHotkeyPreset(keyCode: 19, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "2")
+    static let defaultVoiceHotkey = VoiceInputHotkeyPreset(keyCode: 0, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "A")
+    static let defaultTextHotkey = VoiceInputHotkeyPreset(keyCode: 11, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "B")
     private static let legacyDefaultHotkey = VoiceInputHotkeyPreset(
         keyCode: VoiceInputModifier.leftControl.keyCode,
         carbonModifiers: VoiceInputModifier.leftControl.carbonModifier,
