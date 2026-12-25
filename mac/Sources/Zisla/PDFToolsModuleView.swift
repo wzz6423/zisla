@@ -179,7 +179,8 @@ struct PDFToolsModuleView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 12) {
             if isShowingProcessing {
-                MediaProcessingProgressView(activity: .pdf(operation))
+                MediaProcessingProgressView(activity: .pdf(operation), itemCount: inputURLs.count)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.96, anchor: .top).combined(with: .opacity))
             } else if let statusMessage {
                 Text(statusMessage)
                     .font(.system(size: 12))
@@ -195,6 +196,7 @@ struct PDFToolsModuleView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
+        .animation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch, value: isShowingProcessing)
     }
 
     private var inputDescription: String {

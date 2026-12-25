@@ -43,6 +43,7 @@ struct FirstLaunchGreetingAnimation: View {
     let startedAt: Date?
     let preferredLanguage: AppLanguage
     var artworkForLanguage: (AppLanguage) -> FirstLaunchGreetingArtwork? = FirstLaunchGreetingArtwork.artwork
+    var strokeColors: [Color]? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -64,34 +65,42 @@ struct FirstLaunchGreetingAnimation: View {
 
     @ViewBuilder
     private func greeting(_ frame: FirstLaunchGreetingTimeline.Frame) -> some View {
-        let colors: [Color] = contrast == .increased ? [.primary, .primary] : [.accentColor, .zislaInfo, .accentColor]
-        if let artwork = artworkForLanguage(frame.language) {
-            Canvas { context, size in
-                let strokes = artwork.fittedStrokes(in: size)
-                for (index, stroke) in strokes.enumerated() {
-                    let progress = artwork.strokeProgress(at: frame.progress, index: index)
-                    context.stroke(
-                        stroke.trimmedPath(from: 0, to: progress),
-                        with: .linearGradient(
-                            Gradient(colors: colors),
-                            startPoint: CGPoint(x: 0, y: size.height * (1 - frame.progress)),
-                            endPoint: CGPoint(x: size.width, y: size.height * frame.progress)
-                        ),
-                        style: StrokeStyle(
-                            lineWidth: artwork.fittedLineWidth(in: size, index: index, baseWidth: contrast == .increased ? 6 : 5),
-                            lineCap: .round, lineJoin: .round
-                        )
-                    )
-                }
-            }
+        let usesCustomPalette = strokeColors != nil
+        let colors: [Color] = if let strokeColors {
+            contrast == .increased ? [.white, .white] : strokeColors
         } else {
-            Text(AppLocalization.string("onboarding.hello", language: frame.language))
-                .font(.system(size: 64, weight: .light, design: .rounded))
-                .foregroundStyle(colors[0])
-                .lineLimit(1)
-                .minimumScaleFactor(0.2)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            contrast == .increased ? [.primary, .primary] : [.accentColor, .zislaInfo, .accentColor]
         }
+        Group {
+            if let artwork = artworkForLanguage(frame.language) {
+                Canvas { context, size in
+                    let strokes = artwork.fittedStrokes(in: size)
+                    for (index, stroke) in strokes.enumerated() {
+                        let progress = artwork.strokeProgress(at: frame.progress, index: index)
+                        context.stroke(
+                            stroke.trimmedPath(from: 0, to: progress),
+                            with: .linearGradient(
+                                Gradient(colors: colors),
+                                startPoint: CGPoint(x: 0, y: size.height * (1 - frame.progress)),
+                                endPoint: CGPoint(x: size.width, y: size.height * frame.progress)
+                            ),
+                            style: StrokeStyle(
+                                lineWidth: artwork.fittedLineWidth(in: size, index: index, baseWidth: contrast == .increased ? 6 : 5),
+                                lineCap: .round, lineJoin: .round
+                            )
+                        )
+                    }
+                }
+            } else {
+                Text(AppLocalization.string("onboarding.hello", language: frame.language))
+                    .font(.system(size: 64, weight: .light, design: .rounded))
+                    .foregroundStyle(colors[0])
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.2)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .shadow(color: usesCustomPalette ? .black.opacity(0.22) : .clear, radius: usesCustomPalette ? 6 : 0, y: usesCustomPalette ? 2 : 0)
     }
 }
 

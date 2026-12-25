@@ -233,7 +233,13 @@ struct ImageToolsModuleView: View {
             if isShowingProcessing {
                 let completed = isProcessing ? (recognition.isProcessing ? recognition.completed : store.completed) : 0
                 let total = isProcessing ? (recognition.isProcessing ? recognition.total : store.total) : 0
-                MediaProcessingProgressView(activity: .image(operation), completed: completed, total: total)
+                MediaProcessingProgressView(
+                    activity: .image(operation),
+                    completed: completed,
+                    total: total,
+                    itemCount: store.inputs.count
+                )
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.96, anchor: .top).combined(with: .opacity))
             } else if let message = operation == .recognize ? recognition.message ?? store.message : store.message {
                 Text(message).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -250,6 +256,7 @@ struct ImageToolsModuleView: View {
                 }
             }
         }
+        .animation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch, value: isShowingProcessing)
     }
 
     private var canProcess: Bool {

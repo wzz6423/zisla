@@ -97,6 +97,57 @@ struct MediaProcessingAnimationTests {
         #expect(corner.redComponent > 0.98 && corner.greenComponent > 0.98 && corner.blueComponent > 0.98)
     }
 
+    @Test
+    func zipperProgressClampsExplicitAndInvalidValuesAndFreezesUnderReduceMotion() {
+        #expect(MediaProcessingArtwork.zipperProgress(phase: 0.2, explicitProgress: -0.5, reduceMotion: true) == 0.08)
+        #expect(MediaProcessingArtwork.zipperProgress(phase: 0.2, explicitProgress: 0, reduceMotion: true) == 0.08)
+        #expect(MediaProcessingArtwork.zipperProgress(phase: 0.2, explicitProgress: 1.5, reduceMotion: true) == 0.96)
+        #expect(MediaProcessingArtwork.zipperProgress(phase: 0.2, explicitProgress: .nan, reduceMotion: true) == 0.08)
+        #expect(MediaProcessingArtwork.zipperProgress(phase: 0.2, explicitProgress: .infinity, reduceMotion: true) == 0.08)
+        let low = MediaProcessingArtwork.zipperProgress(phase: 0.25, explicitProgress: 0.15, reduceMotion: true)
+        let high = MediaProcessingArtwork.zipperProgress(phase: 0.25, explicitProgress: 0.85, reduceMotion: true)
+        #expect(high > low)
+        #expect(MediaProcessingArtwork.zipperProgress(phase: 0.1, explicitProgress: nil, reduceMotion: true) == 0.56)
+        #expect(MediaProcessingArtwork.zipperProgress(phase: 0.9, explicitProgress: nil, reduceMotion: true) == 0.56)
+        #expect((0.08...0.96).contains(MediaProcessingArtwork.zipperProgress(phase: -1, explicitProgress: nil, reduceMotion: false)))
+        #expect((0.08...0.96).contains(MediaProcessingArtwork.zipperProgress(phase: .nan, explicitProgress: nil, reduceMotion: false)))
+        #expect(MediaProcessingArtwork.zipperProgress(phase: 0.5, explicitProgress: nil, reduceMotion: false)
+            > MediaProcessingArtwork.zipperProgress(phase: 0.1, explicitProgress: nil, reduceMotion: false))
+    }
+
+    @Test
+    func chipStackCompactsRemainingItemsWithOverflowCount() {
+        #expect(MediaProcessingArtwork.visibleChipCount(completed: 0, total: 10, itemCount: 10) == 3)
+        #expect(MediaProcessingArtwork.overflowChipCount(completed: 0, total: 10, itemCount: 10) == 7)
+        #expect(MediaProcessingArtwork.visibleChipCount(completed: 8, total: 10, itemCount: 10) == 2)
+        #expect(MediaProcessingArtwork.overflowChipCount(completed: 8, total: 10, itemCount: 10) == 0)
+        #expect(MediaProcessingArtwork.visibleChipCount(completed: 10, total: 10, itemCount: 10) == 1)
+        #expect(MediaProcessingArtwork.overflowChipCount(completed: 10, total: 10, itemCount: 10) == 0)
+        #expect(MediaProcessingArtwork.visibleChipCount(completed: 0, total: 0, itemCount: 5) == 3)
+        #expect(MediaProcessingArtwork.overflowChipCount(completed: 0, total: 0, itemCount: 5) == 2)
+        #expect(MediaProcessingArtwork.visibleChipCount(completed: 0, total: 0, itemCount: 0) == 3)
+        #expect(MediaProcessingArtwork.overflowChipCount(completed: 0, total: 0, itemCount: 0) == 0)
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func determinateProgressCardRendersVisibleZipperDifferenceAcrossProgress(colorScheme: ColorScheme) throws {
+        let early = try progressPixels(activity: .image(.compress), completed: 1, total: 10, colorScheme: colorScheme)
+        let late = try progressPixels(activity: .image(.compress), completed: 9, total: 10, colorScheme: colorScheme)
+        #expect(maximumPixelDifference(early, late) > 8,
+                "Determinate zipper folder and capsule fill must visibly progress in \(colorScheme)")
+    }
+
+    private func progressPixels(activity: MediaProcessingActivity, completed: Int, total: Int, colorScheme: ColorScheme) throws -> Data {
+        let bg: Color = colorScheme == .dark ? Color(white: 0.12) : .white
+        let renderer = ImageRenderer(content: MediaProcessingProgressView(activity: activity, completed: completed, total: total, itemCount: total)
+            .frame(width: 360, height: 110)
+            .background(bg)
+            .environment(\.colorScheme, colorScheme))
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        return try #require(image.dataProvider?.data) as Data
+    }
+
     @Test(arguments: AppLanguage.allCases)
     func operationAndStatusLabelsHaveAuthoredTranslations(language: AppLanguage) throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

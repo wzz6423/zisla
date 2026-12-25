@@ -223,9 +223,13 @@ struct AudioToolsModuleView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
             if isShowingProcessing {
-                MediaProcessingProgressView(activity: .audio(operation),
-                                            completed: controller.isProcessing ? controller.completed : 0,
-                                            total: controller.isProcessing ? controller.total : 0)
+                MediaProcessingProgressView(
+                    activity: .audio(operation),
+                    completed: controller.isProcessing ? controller.completed : 0,
+                    total: controller.isProcessing ? controller.total : 0,
+                    itemCount: controller.inputURLs.count
+                )
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.96, anchor: .top).combined(with: .opacity))
                 if controller.isProcessing {
                     Button(AppLocalization.text("取消")) { controller.cancel() }.buttonStyle(SettingsTintedButtonStyle())
                 }
@@ -252,6 +256,7 @@ struct AudioToolsModuleView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
+        .animation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch, value: isShowingProcessing)
     }
 
     private var toolsAvailable: Bool { (try? AudioProcessingService.resolveTools()) != nil }
