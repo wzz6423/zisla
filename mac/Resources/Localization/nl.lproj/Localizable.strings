@@ -2894,6 +2894,10 @@
 "onboarding.permission.full_disk_access.title" = "Volledige schijftoegang";
 "onboarding.permission.full_disk_access.body" = "Voor het lezen van de schermtijd van het systeem, lokale e-mailindexen of browsercookies. Schakel dit indien nodig in Systeeminstellingen in.";
 "荧光笔" = "Markeerstift";
+"边框颜色" = "Randkleur";
+"填充颜色" = "Vulkleur";
+"色板" = "Kleurenpalet";
+"透明" = "Transparant";
 "保留左右标记" = "Markeringen aan de uiteinden behouden";
 "提取" = "Uitsnijden";
 "提取主体" = "Onderwerp uitsnijden";

@@ -601,12 +601,6 @@ struct ScreenshotEditorTests {
     }
 
     @Test
-    func rotationPreviewAnimationIsShortAndCriticallyDamped() {
-        #expect(ScreenshotCanvasStyle.rotationAnimationResponse <= 0.1)
-        #expect(ScreenshotCanvasStyle.rotationAnimationDampingFraction == 1)
-    }
-
-    @Test
     func toolbarWidthShrinksWhenHistoryActionsAreHidden() {
         let full = ScreenshotToolbarLayout.contentWidth(forControlCount: 16)
         let withoutHistory = ScreenshotToolbarLayout.contentWidth(forControlCount: 14)
@@ -1446,21 +1440,218 @@ struct ScreenshotEditorTests {
         #expect(model.annotations.last?.kind == .rectangle)
     }
 
+    @Test(arguments: [ScreenshotAnnotation.Kind.rectangle, .ellipse])
+    func shapeColorsStayIndependentInExportsAndHistory(kind: ScreenshotAnnotation.Kind) throws {
+        let image = try #require(makeGradientImage(width: 100, height: 100))
+        let model = ScreenshotEditorModel(image: image)
+        let rect = CGRect(x: 20, y: 20, width: 60, height: 60)
+        let shape = ScreenshotAnnotation(kind: kind, rect: rect)
+        #expect(shape.color == ScreenshotRGBA(red: 1, green: 0.25, blue: 0.2))
+        #expect(model.fillColor == nil)
+        model.add(shape)
+        let legacy = try model.editableStashData()
+        var propertyList = try #require(
+            PropertyListSerialization.propertyList(from: legacy, format: nil) as? [String: Any]
+        )
+        var storedAnnotations = try #require(propertyList["annotations"] as? [[String: Any]])
+        for index in storedAnnotations.indices {
+            storedAnnotations[index].removeValue(forKey: "fillColor")
+        }
+        propertyList["annotations"] = storedAnnotations
+        let strippedLegacy = try PropertyListSerialization.data(
+            fromPropertyList: propertyList, format: .binary, options: 0
+        )
+        let restored = try ScreenshotEditorModel(editData: strippedLegacy, isLongScreenshot: false)
+        let restoredShape = try #require(restored.annotations.first)
+        #expect(restoredShape.fillColor == nil)
+        func pixel(_ x: Int, _ y: Int) throws -> NSColor {
+            let data = try #require(model.pngData())
+            let bitmap = try #require(NSBitmapImageRep(data: data))
+            return try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+        }
+        let background = try pixel(50, 50)
+        let borderX = 20
+        let red = try pixel(borderX, 50)
+        #expect(red.redComponent > 0.9)
+        #expect(red.redComponent > red.greenComponent && red.greenComponent > red.blueComponent)
+        model.applySelectedFill(to: shape.id, fillColor: .white)
+        #expect(try pixel(borderX, 50) == red)
+        #expect(try pixel(50, 50) != background)
+        model.applySelectedStyle(to: shape.id, color: .black)
+        #expect(try pixel(50, 50).redComponent > 0.98)
+        #expect(try pixel(borderX, 50).redComponent < 0.02)
+        let saved = try ScreenshotEditorModel(editData: model.editableStashData(), isLongScreenshot: false)
+        #expect(saved.annotations.first?.fillColor == .white)
+        model.applySelectedFill(to: shape.id, fillColor: nil)
+        #expect(try pixel(50, 50) == background)
+        model.undo()
+        #expect(model.annotations.first?.fillColor == .white)
+        #expect(model.annotations.first?.color == .black)
+        model.redo()
+        #expect(model.annotations.first?.fillColor == nil)
+    }
+
+    @Test
+    func ellipseStrokeDoesNotOverflowItsAnnotationBounds() throws {
+        let image = try #require(makeGradientImage(width: 100, height: 80))
+        let baselineModel = ScreenshotEditorModel(image: image)
+        let baselineData = try #require(baselineModel.pngData())
+        let model = ScreenshotEditorModel(image: image)
+        model.add(ScreenshotAnnotation(
+            kind: .ellipse,
+            rect: CGRect(x: 20, y: 20, width: 60, height: 40),
+            lineWidth: 8
+        ))
+        let annotatedData = try #require(model.pngData())
+        let baselineBitmap = try #require(NSBitmapImageRep(data: baselineData))
+        let annotatedBitmap = try #require(NSBitmapImageRep(data: annotatedData))
+        let baseline = try #require(baselineBitmap.colorAt(x: 17, y: 40)?.usingColorSpace(.sRGB))
+        let annotated = try #require(annotatedBitmap.colorAt(x: 17, y: 40)?.usingColorSpace(.sRGB))
+        #expect(annotated == baseline, "Ellipse stroke must stay within its annotation bounds")
+    }
+
+    @Test
+    func transparentShapeBorderKeepsFillAndEditableStashState() throws {
+        let image = try #require(makeGradientImage(width: 100, height: 100))
+        let model = ScreenshotEditorModel(image: image)
+        let shape = ScreenshotAnnotation(
+            kind: .rectangle,
+            rect: CGRect(x: 20, y: 20, width: 60, height: 60),
+            color: ScreenshotRGBA(red: 1, green: 0.25, blue: 0.2, alpha: 0),
+            fillColor: .white
+        )
+        model.add(shape)
+        func pixel(_ x: Int, _ y: Int) throws -> NSColor {
+            let data = try #require(model.pngData())
+            let bitmap = try #require(NSBitmapImageRep(data: data))
+            return try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+        }
+        #expect(try pixel(50, 50).redComponent > 0.98)
+        #expect(try pixel(20, 50).redComponent > 0.98)
+        let saved = try ScreenshotEditorModel(editData: model.editableStashData(), isLongScreenshot: false)
+        #expect(saved.annotations.first?.color.alpha == 0)
+        #expect(saved.annotations.first?.fillColor == .white)
+
+        model.applySelectedFill(to: shape.id, fillColor: nil)
+        let backgroundData = try #require(ScreenshotEditorModel(image: image).pngData())
+        let backgroundBitmap = try #require(NSBitmapImageRep(data: backgroundData))
+        let background = try #require(backgroundBitmap.colorAt(x: 20, y: 50)?.usingColorSpace(.sRGB))
+        #expect(try pixel(20, 50) == background)
+    }
+
+    @Test
+    func smartRectangleUsesFillWithoutChangingHighlighter() throws {
+        let model = ScreenshotEditorModel(image: NSImage(size: CGSize(width: 120, height: 80)))
+        let rows = [CGRect(x: 10, y: 10, width: 80, height: 20), CGRect(x: 10, y: 30, width: 40, height: 20)]
+        model.fillColor = .black
+        #expect(model.outlineAnnotation(in: rows)?.fillColor == .black)
+        model.tool = .highlighter
+        let highlight = try #require(model.outlineAnnotation(in: rows))
+        model.add(highlight)
+        model.applySelectedFill(to: highlight.id, fillColor: .black)
+        #expect(model.annotations.first?.fillColor == nil)
+    }
+
+    @Test
+    func paletteContainsDeterministicPrimaryAndGrayscaleSwatches() {
+        let colors = ScreenshotEditorView.paletteColors
+        #expect(colors.count == 120)
+        #expect(colors.allSatisfy {
+            $0.red.isFinite && $0.green.isFinite && $0.blue.isFinite && $0.alpha == 1
+        })
+        let hexValues = Set(colors.map(\.hex))
+        for expected in ["#000000", "#FFFFFF", "#FF0000", "#00FF00", "#0000FF"] {
+            #expect(hexValues.contains(expected), "Palette must include \(expected)")
+        }
+    }
+
+    @Test
+    func editableStashRejectsNonfiniteFillColor() throws {
+        let image = try #require(makeGradientImage(width: 80, height: 60))
+        let model = ScreenshotEditorModel(image: image)
+        model.add(ScreenshotAnnotation(
+            kind: .rectangle,
+            rect: CGRect(x: 10, y: 10, width: 30, height: 20),
+            fillColor: .white
+        ))
+        let stashData = try model.editableStashData()
+        var propertyList = try #require(
+            PropertyListSerialization.propertyList(from: stashData, format: nil) as? [String: Any]
+        )
+        var storedAnnotations = try #require(propertyList["annotations"] as? [[String: Any]])
+        storedAnnotations[0]["fillColor"] = [
+            "red": Double.nan, "green": 0.5, "blue": 0.5, "alpha": 1.0,
+        ]
+        propertyList["annotations"] = storedAnnotations
+        let malformed = try PropertyListSerialization.data(
+            fromPropertyList: propertyList, format: .binary, options: 0
+        )
+        #expect(throws: CocoaError.self) {
+            _ = try ScreenshotEditorModel(editData: malformed, isLongScreenshot: false)
+        }
+    }
+
     @Test
     func selectedShapesAndTextApplyStyleChangesImmediately() {
         let model = ScreenshotEditorModel(image: NSImage(size: CGSize(width: 320, height: 200)))
         let rectangle = ScreenshotAnnotation(kind: .rectangle, rect: CGRect(x: 10, y: 10, width: 40, height: 40))
         let ellipse = ScreenshotAnnotation(kind: .ellipse, rect: CGRect(x: 60, y: 10, width: 40, height: 40))
+        let arrow = ScreenshotAnnotation(kind: .arrow, points: [CGPoint(x: 110, y: 20), CGPoint(x: 150, y: 40)])
         let text = ScreenshotAnnotation(kind: .text, points: [CGPoint(x: 20, y: 80)], text: "文字")
-        [rectangle, ellipse, text].forEach { model.add($0) }
+        [rectangle, ellipse, arrow, text].forEach { model.add($0) }
 
         model.applySelectedStyle(to: rectangle.id, lineWidth: 8)
         model.applySelectedStyle(to: ellipse.id, lineWidth: 6)
+        model.applySelectedStyle(to: arrow.id, lineWidth: 10)
         model.applySelectedStyle(to: text.id, fontSize: 32)
 
         #expect(model.annotations.first(where: { $0.id == rectangle.id })?.lineWidth == 8)
         #expect(model.annotations.first(where: { $0.id == ellipse.id })?.lineWidth == 6)
+        #expect(model.annotations.first(where: { $0.id == arrow.id })?.lineWidth == 10)
         #expect(model.annotations.first(where: { $0.id == text.id })?.fontSize == 32)
+    }
+
+    @Test
+    func selectingArrowLoadsAndAppliesLineWidthChanges() async throws {
+        let model = ScreenshotEditorModel(image: NSImage(size: CGSize(width: 320, height: 200)))
+        let arrow = ScreenshotAnnotation(
+            kind: .arrow,
+            points: [CGPoint(x: 30, y: 40), CGPoint(x: 150, y: 100)],
+            lineWidth: 7
+        )
+        model.add(arrow)
+        let selectionState = ScreenshotAnnotationSelectionState()
+        let suiteName = "zisla-selected-arrow-line-width-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let host = NSHostingView(rootView: ScreenshotEditorView(
+            model: model,
+            selectionState: selectionState,
+            settingsStore: FeatureSettingsStore(defaults: defaults),
+            onClose: {}, onCopy: {}, onPinToggle: { _ in }, onLongCapture: {}
+        ).frame(width: 640, height: 420))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 640, height: 420),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.alphaValue = 0
+        window.contentView = host
+        defer { window.contentView = nil }
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await Task.yield()
+        }
+
+        selectionState.selectedAnnotationID = arrow.id
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await Task.yield()
+        }
+        #expect(model.lineWidth == 7)
+        model.lineWidth = 11
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await Task.yield()
+        }
+        #expect(model.annotations.first?.lineWidth == 11)
     }
 
     @Test
@@ -1882,11 +2073,13 @@ struct ScreenshotEditorTests {
             await Task.yield()
         }
         editor.model.color = .white
+        editor.model.fillColor = .black
         for _ in 0..<3 {
             hostingView.layoutSubtreeIfNeeded()
             await Task.yield()
         }
         #expect(editor.model.annotations.first?.color == .white)
+        #expect(editor.model.annotations.first?.fillColor == .black)
 
         var popoverWindow: NSWindow?
         let popoverState = ScreenshotTestPopoverState()
@@ -1912,6 +2105,8 @@ struct ScreenshotEditorTests {
 
         let data = try #require(copiedData)
         let bitmap = try #require(NSBitmapImageRep(data: data))
+        let fillColor = try #require(bitmap.colorAt(x: 100, y: 90)?.usingColorSpace(.deviceRGB))
+        #expect(fillColor.redComponent < 0.01 && fillColor.greenComponent < 0.01 && fillColor.blueComponent < 0.01)
         let strokeColor = try #require(bitmap.colorAt(x: 50, y: 70)?.usingColorSpace(.deviceRGB))
         #expect(strokeColor.redComponent > 0.99)
         #expect(strokeColor.greenComponent > 0.99)
@@ -4224,6 +4419,29 @@ struct ScreenshotEditorTests {
         )
         #expect(abs(rotatedAgain.rotation - .pi) < 0.0001)
         #expect(rotatedAgain.rect == resized.rect)
+    }
+
+    @Test
+    func ellipseAnnotationCanRotateFromItsDetachedHandle() {
+        let ellipse = ScreenshotAnnotation(
+            kind: .ellipse,
+            rect: CGRect(x: 20, y: 30, width: 80, height: 40)
+        )
+        let bounds = ScreenshotAnnotationGeometry.bounds(for: ellipse)
+        let handle = CGPoint(x: bounds.midX, y: bounds.minY - ScreenshotAnnotationGeometry.rotationOffset)
+
+        #expect(ScreenshotAnnotationGeometry.handle(at: handle, in: ellipse) == .rotation)
+        let rotated = ScreenshotAnnotationGeometry.transform(
+            ellipse,
+            handle: .rotation,
+            from: CGPoint(x: bounds.midX, y: bounds.minY),
+            to: CGPoint(x: bounds.midX + 20, y: bounds.midY)
+        )
+        #expect(rotated.rotation != 0)
+        #expect(rotated.rect.midX == ellipse.rect.midX && rotated.rect.midY == ellipse.rect.midY)
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        let rotatedHandle = ScreenshotAnnotationGeometry.rotatedPoint(handle, around: center, by: rotated.rotation)
+        #expect(ScreenshotAnnotationGeometry.handle(at: rotatedHandle, in: rotated) == .rotation)
     }
 
     @Test

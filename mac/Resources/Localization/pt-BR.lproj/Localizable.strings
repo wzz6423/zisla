@@ -2894,6 +2894,10 @@
 "onboarding.permission.full_disk_access.title" = "Acesso Total ao Disco";
 "onboarding.permission.full_disk_access.body" = "Usado para ler o Tempo de Uso do sistema, índices locais de e-mail ou cookies do navegador. Ative nos Ajustes do Sistema conforme necessário.";
 "荧光笔" = "Marca-texto";
+"边框颜色" = "Cor da borda";
+"填充颜色" = "Cor de preenchimento";
+"色板" = "Paleta de cores";
+"透明" = "Transparente";
 "保留左右标记" = "Manter as marcas nas extremidades";
 "提取" = "Extrair";
 "提取主体" = "Extrair objeto";

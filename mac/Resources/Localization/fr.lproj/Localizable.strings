@@ -2890,6 +2890,10 @@
 "onboarding.permission.full_disk_access.title" = "Accès complet au disque";
 "onboarding.permission.full_disk_access.body" = "Permet de lire le temps d’écran du système, les index de courrier locaux ou les cookies du navigateur. Activez-le dans les Réglages Système selon vos besoins.";
 "荧光笔" = "Surligneur";
+"边框颜色" = "Couleur du contour";
+"填充颜色" = "Couleur de remplissage";
+"色板" = "Palette de couleurs";
+"透明" = "Transparent";
 "保留左右标记" = "Conserver les repères aux extrémités";
 "提取" = "Extraire";
 "提取主体" = "Extraire le sujet";

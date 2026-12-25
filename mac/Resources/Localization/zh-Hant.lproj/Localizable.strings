@@ -2892,6 +2892,10 @@
 "onboarding.permission.full_disk_access.title" = "完整磁碟存取";
 "onboarding.permission.full_disk_access.body" = "用於讀取系統螢幕使用時間、本機郵件索引或瀏覽器 Cookies，可在系統設定中依需要開啟。";
 "荧光笔" = "螢光筆";
+"边框颜色" = "邊框顏色";
+"填充颜色" = "填滿顏色";
+"色板" = "色票";
+"透明" = "透明";
 "保留左右标记" = "保留左右標記";
 "提取" = "擷取";
 "提取主体" = "擷取主體";

@@ -2833,6 +2833,10 @@
 "onboarding.permission.full_disk_access.title" = "完全磁盘访问";
 "onboarding.permission.full_disk_access.body" = "用于读取系统屏幕使用时间、本地邮件索引或浏览器 Cookies，可在系统设置中按需开启。";
 "荧光笔" = "荧光笔";
+"边框颜色" = "边框颜色";
+"填充颜色" = "填充颜色";
+"色板" = "色板";
+"透明" = "透明";
 "保留左右标记" = "保留左右标记";
 "提取" = "提取";
 "提取主体" = "提取主体";

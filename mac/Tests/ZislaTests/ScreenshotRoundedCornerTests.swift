@@ -57,6 +57,15 @@ struct ScreenshotRoundedCornerTests {
         }
     }
 
+    @Test(arguments: [CGFloat(0), 18, 23, 60, 300])
+    func annotationRadiusHandleStaysCenteredOnTheTopEdge(radius: CGFloat) {
+        let rectangle = CGRect(x: 40, y: 20, width: 120, height: 60)
+        let position = ScreenshotRoundedCornerGeometry.handlePosition(onTopEdgeOf: rectangle, radius: radius)
+        #expect(position.y == rectangle.minY)
+        #expect(position.x >= rectangle.minX + ScreenshotRoundedCornerGeometry.handleSize / 2)
+        #expect(position.x <= rectangle.maxX - ScreenshotRoundedCornerGeometry.handleSize / 2)
+    }
+
     @Test(arguments: [
         (CGRect(x: 100, y: 0, width: 200, height: 120), CGRect(x: 0, y: 0, width: 800, height: 600)),
         (CGRect(x: 100, y: 20, width: 200, height: 120), CGRect(x: 0, y: 0, width: 800, height: 600)),
@@ -452,6 +461,51 @@ struct ScreenshotRoundedCornerTests {
         #expect(!model.canUndo)
         model.redo()
         #expect(model.cornerRadius == targetRadius)
+    }
+
+    @Test
+    func rectangleRadiusHandleAdjustsSelectedShapeAndGroupsUndo() async throws {
+        let image = try sourceImage(size: CGSize(width: 200, height: 120))
+        let model = ScreenshotEditorModel(image: image)
+        let annotation = ScreenshotAnnotation(kind: .rectangle, rect: CGRect(x: 30, y: 25, width: 100, height: 60))
+        model.add(annotation)
+        let selectionState = ScreenshotAnnotationSelectionState()
+        selectionState.selectedAnnotationID = annotation.id
+        let suiteName = "zisla-annotation-rounded-corner-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let host = NSHostingView(rootView: ScreenshotEditorView(
+            model: model,
+            selectionState: selectionState,
+            settingsStore: FeatureSettingsStore(defaults: defaults),
+            onClose: {}, onCopy: {}, onPinToggle: { _ in }, onLongCapture: {}
+        ).frame(width: 600, height: 420))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 600, height: 420),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.alphaValue = 0
+        window.contentView = host
+        defer { window.contentView = nil }
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await Task.yield()
+        }
+
+        let handle = try #require(findRadiusHandle(in: host))
+        let drag = try #require(handle.onDrag)
+        let begin = try #require(handle.onDragBegan)
+        #expect(handle.bounds.size == CGSize(width: 8, height: 8))
+        let frame = host.convert(handle.bounds, from: handle)
+        let hitPoint = host.convert(CGPoint(x: frame.midX, y: frame.midY), to: host.superview)
+        #expect(host.hitTest(hitPoint) === handle)
+        begin()
+        drag(.zero, CGPoint(x: 10_000, y: 0), false)
+        drag(.zero, CGPoint(x: 10_000, y: 0), true)
+        #expect(model.annotations.first?.cornerRadius == 30)
+        #expect(model.annotationCornerRadius == 30)
+        model.undo()
+        #expect(model.annotations.first?.cornerRadius == nil)
+        model.redo()
+        #expect(model.annotations.first?.cornerRadius == 30)
     }
 
     @Test(arguments: AppLanguage.allCases)
