@@ -1582,16 +1582,62 @@ struct ScreenshotEditorTests {
         let model = ScreenshotEditorModel(image: NSImage(size: CGSize(width: 320, height: 200)))
         let rectangle = ScreenshotAnnotation(kind: .rectangle, rect: CGRect(x: 10, y: 10, width: 40, height: 40))
         let ellipse = ScreenshotAnnotation(kind: .ellipse, rect: CGRect(x: 60, y: 10, width: 40, height: 40))
+        let arrow = ScreenshotAnnotation(kind: .arrow, points: [CGPoint(x: 110, y: 20), CGPoint(x: 150, y: 40)])
         let text = ScreenshotAnnotation(kind: .text, points: [CGPoint(x: 20, y: 80)], text: "文字")
-        [rectangle, ellipse, text].forEach { model.add($0) }
+        [rectangle, ellipse, arrow, text].forEach { model.add($0) }
 
         model.applySelectedStyle(to: rectangle.id, lineWidth: 8)
         model.applySelectedStyle(to: ellipse.id, lineWidth: 6)
+        model.applySelectedStyle(to: arrow.id, lineWidth: 10)
         model.applySelectedStyle(to: text.id, fontSize: 32)
 
         #expect(model.annotations.first(where: { $0.id == rectangle.id })?.lineWidth == 8)
         #expect(model.annotations.first(where: { $0.id == ellipse.id })?.lineWidth == 6)
+        #expect(model.annotations.first(where: { $0.id == arrow.id })?.lineWidth == 10)
         #expect(model.annotations.first(where: { $0.id == text.id })?.fontSize == 32)
+    }
+
+    @Test
+    func selectingArrowLoadsAndAppliesLineWidthChanges() async throws {
+        let model = ScreenshotEditorModel(image: NSImage(size: CGSize(width: 320, height: 200)))
+        let arrow = ScreenshotAnnotation(
+            kind: .arrow,
+            points: [CGPoint(x: 30, y: 40), CGPoint(x: 150, y: 100)],
+            lineWidth: 7
+        )
+        model.add(arrow)
+        let selectionState = ScreenshotAnnotationSelectionState()
+        let suiteName = "zisla-selected-arrow-line-width-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let host = NSHostingView(rootView: ScreenshotEditorView(
+            model: model,
+            selectionState: selectionState,
+            settingsStore: FeatureSettingsStore(defaults: defaults),
+            onClose: {}, onCopy: {}, onPinToggle: { _ in }, onLongCapture: {}
+        ).frame(width: 640, height: 420))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 640, height: 420),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.alphaValue = 0
+        window.contentView = host
+        defer { window.contentView = nil }
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await Task.yield()
+        }
+
+        selectionState.selectedAnnotationID = arrow.id
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await Task.yield()
+        }
+        #expect(model.lineWidth == 7)
+        model.lineWidth = 11
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await Task.yield()
+        }
+        #expect(model.annotations.first?.lineWidth == 11)
     }
 
     @Test
@@ -4317,6 +4363,25 @@ struct ScreenshotEditorTests {
         )
         #expect(abs(rotatedAgain.rotation - .pi) < 0.0001)
         #expect(rotatedAgain.rect == resized.rect)
+    }
+
+    @Test
+    func ellipseAnnotationCanRotateFromItsDetachedHandle() {
+        let ellipse = ScreenshotAnnotation(
+            kind: .ellipse,
+            rect: CGRect(x: 20, y: 30, width: 80, height: 40)
+        )
+        let bounds = ScreenshotAnnotationGeometry.bounds(for: ellipse)
+        let handle = CGPoint(x: bounds.midX, y: bounds.minY - ScreenshotAnnotationGeometry.rotationOffset)
+
+        #expect(ScreenshotAnnotationGeometry.handle(at: handle, in: ellipse) == .rotation)
+        let rotated = ScreenshotAnnotationGeometry.transform(
+            ellipse,
+            handle: .rotation,
+            from: CGPoint(x: bounds.midX, y: bounds.minY),
+            to: CGPoint(x: bounds.midX + 20, y: bounds.midY)
+        )
+        #expect(rotated.rotation != 0)
     }
 
     @Test

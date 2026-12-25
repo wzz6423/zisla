@@ -807,7 +807,7 @@ enum ScreenshotAnnotationGeometry {
                 (.left, CGPoint(x: rect.minX, y: rect.midY)),
             ]
         }
-        if annotation.kind == .rectangle || annotation.kind == .highlighter
+        if annotation.kind == .rectangle || annotation.kind == .ellipse || annotation.kind == .highlighter
             || annotation.kind == .text || annotation.kind == .arrow {
             candidates.append((.rotation, CGPoint(x: rect.midX, y: rect.minY - rotationOffset)))
         }
@@ -1943,6 +1943,10 @@ final class ScreenshotEditorModel: ObservableObject {
         case .arrow:
             if let arrowStyle, annotation.arrowStyle != arrowStyle {
                 updated.arrowStyle = arrowStyle
+                changed = true
+            }
+            if let lineWidth, annotation.lineWidth != lineWidth {
+                updated.lineWidth = lineWidth
                 changed = true
             }
         case .text:
@@ -4015,6 +4019,7 @@ struct ScreenshotEditorView: View {
                 model.highlighterShowsMarkers = annotation.highlighterShowsMarkers
             case .arrow:
                 model.arrowStyle = annotation.arrowStyle
+                model.lineWidth = annotation.lineWidth
             case .text:
                 model.fontSize = annotation.fontSize
             case .mosaic:
@@ -4590,6 +4595,7 @@ struct ScreenshotEditorView: View {
         let canvasRect = geometry.canvasRect(from: rect)
         let handleSize = max(8, 10 * geometry.scale)
         let showRotationHandle = annotation.kind == .rectangle
+            || annotation.kind == .ellipse
             || annotation.kind == .highlighter
             || annotation.kind == .text
             || annotation.kind == .arrow
