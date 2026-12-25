@@ -4612,7 +4612,10 @@ struct ScreenshotEditorView: View {
             CGPoint(x: 0, y: canvasRect.height / 2),
         ] : [])
         return ZStack {
-            if annotation.relativeOutlineRows != nil {
+            if annotation.kind == .ellipse {
+                Ellipse()
+                    .stroke(Color.accentColor, lineWidth: 1)
+            } else if annotation.relativeOutlineRows != nil {
                 let rows = annotation.outlineRows.map {
                     geometry.canvasRect(from: $0).offsetBy(dx: -canvasRect.minX, dy: -canvasRect.minY)
                 }
