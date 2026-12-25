@@ -7,6 +7,15 @@ import ZislaCore
 import ZislaKit
 
 struct GlideOptions: Codable, Equatable {
+    static let defaultVoiceHotkey = VoiceInputHotkeyPreset(keyCode: 18, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "1")
+    static let defaultTextHotkey = VoiceInputHotkeyPreset(keyCode: 19, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "2")
+    private static let legacyDefaultHotkey = VoiceInputHotkeyPreset(
+        keyCode: VoiceInputModifier.leftControl.keyCode,
+        carbonModifiers: VoiceInputModifier.leftControl.carbonModifier,
+        keyDisplayName: VoiceInputModifier.leftControl.displayName,
+        modifierSides: [.leftControl]
+    )
+
     enum Speed: String, Codable, CaseIterable {
         case deliberate, balanced, fast
 
@@ -28,12 +37,8 @@ struct GlideOptions: Codable, Equatable {
     }
 
     var enabled = false
-    var hotkey = VoiceInputHotkeyPreset(
-        keyCode: VoiceInputModifier.leftControl.keyCode,
-        carbonModifiers: VoiceInputModifier.leftControl.carbonModifier,
-        keyDisplayName: VoiceInputModifier.leftControl.displayName,
-        modifierSides: [.leftControl]
-    )
+    var hotkey = Self.defaultVoiceHotkey
+    var textHotkey = Self.defaultTextHotkey
     var model: AIModelConfigurationReference?
     var speed = Speed.balanced
     var showCursor = true
@@ -42,13 +47,17 @@ struct GlideOptions: Codable, Equatable {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case enabled, hotkey, model, speed, showCursor, skills
+        case enabled, hotkey, textHotkey, model, speed, showCursor, skills
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
-        hotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .hotkey) ?? GlideOptions().hotkey
+        let savedHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .hotkey)
+        let savedTextHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .textHotkey)
+        hotkey = savedTextHotkey == nil && savedHotkey == Self.legacyDefaultHotkey
+            ? Self.defaultVoiceHotkey : savedHotkey ?? Self.defaultVoiceHotkey
+        textHotkey = savedTextHotkey ?? Self.defaultTextHotkey
         model = try container.decodeIfPresent(AIModelConfigurationReference.self, forKey: .model)
         speed = try container.decodeIfPresent(Speed.self, forKey: .speed) ?? .balanced
         showCursor = try container.decodeIfPresent(Bool.self, forKey: .showCursor) ?? true
@@ -58,24 +67,6 @@ struct GlideOptions: Codable, Equatable {
 
 enum GlidePresentationMode: Equatable {
     case voiceOnly, composer
-
-    @MainActor
-    static func followHold(
-        from start: ContinuousClock.Instant,
-        wait: (ContinuousClock.Instant) async throws -> Void = { try await Task.sleep(until: $0, clock: .continuous) },
-        show: (Self) -> Void
-    ) async {
-        for (seconds, mode) in [(1, Self.voiceOnly), (2, .composer)] {
-            do {
-                try await wait(start + .seconds(seconds))
-                // Key-up can win the main actor after the timer fires but before this task resumes.
-                try Task.checkCancellation()
-            } catch {
-                return
-            }
-            show(mode)
-        }
-    }
 }
 
 struct GlideVoiceTurnState {
@@ -138,14 +129,17 @@ final class GlidePlugin: ObservableObject {
     private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
     nonisolated static let id = "dev.wzz.zisla.desktop-assistant"
     nonisolated static let name = "Glider"
+    private static let gemmaDownloadTaskID = "dev.wzz.zisla.glider-model-download"
     let store: AIAgentStore
     private let language: AppLanguageStore
     private let media: NowPlayingService
     private let settingsStore: FeatureSettingsStore?
     private let defaults: UserDefaults
+    private weak var monitor: AIStateMonitor?
+    private var gemmaDownloadTask: Task<Void, Never>?
 
-    private let hotkey = GlobalHotkeyManager(observeModifierHold: true)
-    private var shortcutHold: Task<Void, Never>?
+    private let voiceHotkey = GlobalHotkeyManager()
+    private let textHotkey = GlobalHotkeyManager()
     private var marker: GlideMarker?
     private lazy var picker = GlidePicker()
     private let accessibility = GlideAccessibility()
@@ -174,6 +168,8 @@ final class GlidePlugin: ObservableObject {
     @Published private(set) var hotkeyIssue: String?
     @Published private(set) var listening = false
     @Published var draft = ""
+    @Published private(set) var gemmaDownloadProgress: Int?
+    @Published private(set) var gemmaDownloadFailed = false
 
     lazy var session: GlideSession = GlideSession(
         runtime: { [weak self] in
@@ -253,7 +249,8 @@ final class GlidePlugin: ObservableObject {
     @Published var options: GlideOptions {
         didSet {
             defaults.set(try? JSONEncoder().encode(options), forKey: Self.id)
-            if options.enabled != oldValue.enabled || options.hotkey != oldValue.hotkey { registerShortcut() }
+            if options.enabled != oldValue.enabled || options.hotkey != oldValue.hotkey
+                || options.textHotkey != oldValue.textHotkey { registerShortcut() }
             if !options.enabled || options.model != oldValue.model { close() }
             if options.enabled, options.model == GlideGemma.reference, GlideGemma.isInstalled {
                 GlideInference.warmUp()
@@ -325,6 +322,7 @@ final class GlidePlugin: ObservableObject {
     }
 
     func start(monitor: AIStateMonitor) {
+        self.monitor = monitor
         session.speed = options.speed
         registerShortcut()
         store.$state.map { Choice.available(in: $0) }.removeDuplicates().sink { [weak self] choices in
@@ -396,11 +394,47 @@ final class GlidePlugin: ObservableObject {
         )
     }
 
+    func startGemmaDownload() {
+        guard gemmaDownloadTask == nil, !GlideGemma.isInstalled else { return }
+        let startedAt = Date()
+        gemmaDownloadFailed = false
+        updateGemmaDownloadProgress(0, startedAt: startedAt)
+        gemmaDownloadTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await GlideGemma.install { [weak self] progress in
+                    self?.updateGemmaDownloadProgress(progress, startedAt: startedAt)
+                }
+            } catch {
+                if !Task.isCancelled { self.gemmaDownloadFailed = true }
+            }
+            self.gemmaDownloadTask = nil
+            self.gemmaDownloadProgress = nil
+            self.monitor?.inAppTasks[Self.gemmaDownloadTaskID] = nil
+        }
+    }
+
+    func cancelGemmaDownload() {
+        gemmaDownloadTask?.cancel()
+    }
+
+    private func updateGemmaDownloadProgress(_ progress: Int, startedAt: Date) {
+        gemmaDownloadProgress = progress
+        let now = Date()
+        monitor?.inAppTasks[Self.gemmaDownloadTaskID] = AIProgressTask(
+            id: Self.gemmaDownloadTaskID, provider: .harness, title: Self.name,
+            detail: AppLocalization.text("正在下载 %ld%%", progress), progress: Double(progress) / 100,
+            status: .running, updatedAt: now, startedAt: startedAt
+        )
+    }
+
     func shutdown() {
+        gemmaDownloadTask?.cancel()
         secureInputTask?.cancel()
         secureInputTask = nil
         close()
-        hotkey.unregister()
+        voiceHotkey.unregister()
+        textHotkey.unregister()
         observers.removeAll()
     }
 
@@ -444,48 +478,48 @@ final class GlidePlugin: ObservableObject {
     }
 
     private func registerShortcut() {
-        shortcutHold?.cancel()
-        hotkey.unregister()
+        voiceHotkey.unregister()
+        textHotkey.unregister()
         hotkeyIssue = nil
         guard options.enabled else { return }
-        let key = options.hotkey
-        guard !GlobalHotkeyManager.isSystemShortcut(key) else {
-            hotkeyIssue = AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", Self.name)
-            return
+        let voiceIssue = register(voiceHotkey, preset: options.hotkey) { [weak self] in self?.activateVoiceShortcut() }
+        let textIssue = register(textHotkey, preset: options.textHotkey) { [weak self] in self?.activateTextShortcut() }
+        hotkeyIssue = voiceIssue ?? textIssue
+    }
+
+    private func register(
+        _ manager: GlobalHotkeyManager,
+        preset: VoiceInputHotkeyPreset,
+        action: @escaping () -> Void
+    ) -> String? {
+        guard !GlobalHotkeyManager.isSystemShortcut(preset) else {
+            return AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", Self.name)
         }
-        switch hotkey.register(hotkey: key, onKeyDown: { [weak self] in
-            self?.beginShortcutHold()
-        }, onKeyUp: { [weak self] in
-            self?.shortcutHold?.cancel()
-        }) {
+        switch manager.register(hotkey: preset, onKeyDown: action, onKeyUp: {}) {
         case .registered:
-            break
+            return nil
         case .inputMonitoringPermissionRequired:
-            hotkeyIssue = AppLocalization.text("%@快捷键需要输入监控权限", Self.name)
+            return AppLocalization.text("%@快捷键需要输入监控权限", Self.name)
         case .registrationFailed:
-            hotkeyIssue = AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", Self.name)
+            return AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", Self.name)
         }
     }
 
-    private func beginShortcutHold() {
+    private func activateVoiceShortcut() {
         guard options.enabled, !locked else { return }
-        shortcutHold?.cancel()
-        let start = ContinuousClock.now
-        shortcutHold = Task { [weak self] in
-            await GlidePresentationMode.followHold(from: start) { mode in
-                guard let self else { return }
-                if mode == .composer {
-                    self.presentationMode = .composer
-                } else if self.isPicking {
-                    self.shortcutHold?.cancel()
-                    self.cancelPicking()
-                } else if self.isPresented {
-                    self.minimize()
-                } else {
-                    self.reveal(mode: self.session.phase == .idle ? .voiceOnly : .composer)
-                }
-            }
+        if isPicking { cancelPicking() }
+        if isPresented, listening {
+            toggleVoice()
+        } else {
+            reveal(mode: .voiceOnly, autoListen: true)
         }
+    }
+
+    private func activateTextShortcut() {
+        guard options.enabled, !locked else { return }
+        if isPicking { cancelPicking() }
+        if listening { toggleVoice() }
+        reveal(mode: .composer, autoListen: false)
     }
 
     func runFromAssistant(_ instruction: String, autoApproveSteps: Bool) async -> (succeeded: Bool, summary: String) {
@@ -583,7 +617,6 @@ final class GlidePlugin: ObservableObject {
     }
 
     private func dismiss() {
-        shortcutHold?.cancel()
         guard isPresented else { return }
         onWillDismiss()
         isPresented = false

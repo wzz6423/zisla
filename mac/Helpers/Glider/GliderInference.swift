@@ -1,6 +1,6 @@
 import Foundation
-import SkyfallCore
-import SkyfallOnboarding
+import GliderCore
+import GliderOnboarding
 
 @main
 struct GliderInference {
@@ -17,7 +17,7 @@ struct GliderInference {
             let root = URL(fileURLWithPath: arguments[2], isDirectory: true)
             let artifact = ModelArtifact(
                 id: GlideGemma.filename, group: "model", name: GlideGemma.name, dest: GlideGemma.filename,
-                url: GlideGemma.url, sha256: GlideGemma.sha256, bytes: GlideGemma.bytes,
+                url: GlideGemma.downloadURLs[0], sha256: GlideGemma.sha256, bytes: GlideGemma.bytes,
                 license: "Apache-2.0", licenseURL: "https://www.apache.org/licenses/LICENSE-2.0", gated: false
             )
             let manager = DownloadManager()
@@ -34,8 +34,20 @@ struct GliderInference {
                     manager.onProgress = { progress in
                         write(String(min(99, progress.received * 100 / GlideGemma.bytes)))
                     }
-                    try await manager.fetch(artifact, modelsRoot: root)
-                    try manager.install(artifact, modelsRoot: root)
+                    for (index, url) in GlideGemma.downloadURLs.enumerated() {
+                        var source = artifact
+                        source.url = url
+                        do {
+                            try await manager.fetch(source, modelsRoot: root)
+                            try manager.install(source, modelsRoot: root)
+                            break
+                        } catch is CancellationError {
+                            throw CancellationError()
+                        } catch {
+                            try? FileManager.default.removeItem(at: staged)
+                            if index == GlideGemma.downloadURLs.count - 1 { throw error }
+                        }
+                    }
                 }
                 write("100")
                 return
@@ -105,7 +117,7 @@ struct GliderInference {
             }
         }
         review = review || agentStepNeedsConfirmation(action, frontAppName: request.app, focused: nil)
-        // Skyfall reranks controls and assigns its own IDs. Only a unique match can recover Zisla's AX handle.
+        // The planner reranks controls and assigns new IDs. Only a unique match can recover Zisla's AX handle.
         func identifier(_ element: Element) throws -> Int {
             let matches = elements.filter {
                 $0.role == element.role && $0.label == element.label && $0.x == element.x && $0.y == element.y

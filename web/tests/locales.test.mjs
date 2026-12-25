@@ -496,6 +496,26 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
   }
 });
 
+test('lip-reading mirror guidance is translated and matches both guides', () => {
+  const notes = new Set();
+  for (const locale of siteLocales) {
+    const voice = authoredCatalogs.get(locale).extensions.features.voice.description;
+    assert.ok(voice.includes('dev.zisla.lip-reading'), locale);
+    assert.equal(voice, site.getSiteContent(locale).extensions.features.voice.description);
+    const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const path of [root + readme, root + 'mac/' + readme]) {
+      const markdown = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+      const line = markdown.split('\n').find(text => text.includes('ModelScope') && text.includes('Hugging Face'));
+      assert.ok(line, `${path}: missing lip-reading mirrors`);
+      const note = line.replace(/ \|$/, '').slice(line.indexOf('ModelScope'));
+      assert.ok(voice.endsWith(note), `${path}: mirror priority must match the website`);
+      notes.add(note);
+    }
+  }
+  assert.equal(notes.size, siteLocales.length);
+});
+
 test('Glider continuous voice guidance is authored and synced across all 17 locales and READMEs', () => {
   const voiceSentences = {
     en: 'Voice turns wait for a brief pause to finish transcription before sending, and keep listening for the next voice command after a turn finishes until you stop or close Glider.',

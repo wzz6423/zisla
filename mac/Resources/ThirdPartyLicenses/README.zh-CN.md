@@ -1,21 +1,27 @@
 # 第三方声明
-
 [English](README.md) | **简体中文**
 
-Glider 将 [Skyfall 0.3.1](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7)
-的 Swift 推理、决策和模型下载源码放在 \`mac/Vendor/Skyfall\` 后直接编译。推理程序使用 Zisla 提供的窗口快照，跳过 Skyfall 的个人语音词典。
-Copyright (c) 2026 Kamil Pyć。MIT 许可证见 `Skyfall-LICENSE.txt`。
+Glider 包含来自[上游计算机操作项目](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7)的
+Swift 推理、决策和模型下载源码。源码固定在 commit `0a81ba1096de849c6325734f5a9dd451b71a54a7`，
+并存放在 `mac/Vendor/GliderCore`。推理程序使用 Zisla 提供的窗口快照，并跳过上游个人语音词典。
+Copyright (c) 2026 Kamil Pyć。MIT 许可证见 `GliderCore-LICENSE.txt`。
 
 唇读增强插件引入了 [LipflowKit](https://github.com/amywork777/lipflow/tree/748ff059067b7f9c4bc3d851d09f4aabaa49d11b)
 的裁剪 Swift 子集（位于 `mac/Vendor/LipflowKit`，MIT 许可证见 `LipflowKit-LICENSE.txt`），以及
 [ONNX Runtime 1.23.2](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2)
 的 C API 头文件（位于 `mac/Sources/CLipReadingORT`，MIT 许可证见 `ONNXRuntime-LICENSE.txt`）。
-可选英文唇读模型权重按需从 [wzz6423/Zisla-lip-reading](https://huggingface.co/wzz6423/Zisla-lip-reading) 下载，该仓库复制自 [eschmechel/auto-avsr-lrs3-vsr-int8-onnx](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx)（受上游模型卡的非商业研究许可约束）。
+可选的英文唇读模型权重和词表来自 [eschmechel/auto-avsr-lrs3-vsr-int8-onnx](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx)，
+仅限非商业研究使用（见上游模型卡）。[魔搭](https://modelscope.cn/models/wzz6423/zisla-lip-reading/files)（`553c48d28dde5980c9dc16f18d8561296fded12c`）
+和 [Hugging Face](https://huggingface.co/wzz6423/zisla-lip-reading/tree/0b232a7d002c95214bd40d1b684176e6edb425da) 两个固定版本使用相同的 SHA-256 校验值。
+运行库来自 ONNX Runtime 官方发布页或对应的 GitHub 发布资源 API。
 
 Google 的 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 和
 [LiteRT](https://github.com/google-ai-edge/LiteRT) Apple Core AI 调度库沿用该版本的 `config/runtime.lock`。
-可选的 [Gemma 4 E2B 模型](https://huggingface.co/wzz6423/zisla-glider) 来自
-[KamilPyc 的 Skyfall 模型](https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai)。
+可选的 [Zisla Gemma 4 E2B 模型](https://modelscope.cn/models/wzz6423/zisla-glider)优先从魔搭下载，
+并以固定版本的 [Hugging Face 镜像](https://huggingface.co/wzz6423/zisla-glider)作为备用。
+两个来源都使用相同的 SHA-256 校验。模型源自
+[KamilPyc 的上游模型](https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai)。
+启用 Zisla 代理设置时，模型下载会复用该代理。
 这些组件采用 Apache License 2.0，许可证全文见 `MacTools-LICENSE.txt`。
 
 Zed token 用量解码使用 zstd.swift v1.0.2 和 Zstandard：

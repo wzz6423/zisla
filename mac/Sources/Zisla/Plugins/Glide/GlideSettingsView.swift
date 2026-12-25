@@ -12,15 +12,13 @@ struct GlideSettingsView: View {
     @Environment(\.islandHaptic) private var haptic
     @State private var modelSource: AIModelConfigurationSource = .local
     @State private var skillImportError: String?
-    @State private var gemmaProgress: Int?
-    @State private var gemmaDownload: Task<Void, Never>?
 
     private var availableChoices: [GlidePlugin.Choice] {
         GlidePlugin.Choice.available(in: store.state, source: modelSource)
     }
 
     private var configuredChoices: [GlidePlugin.Choice] {
-        availableChoices.filter { !$0.isGemma }
+        availableChoices.filter { !$0.isGemma || GlideGemma.isInstalled }
     }
 
     private var modelSelection: Binding<AIModelConfigurationReference?> {
@@ -35,24 +33,6 @@ struct GlideSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            card {
-                HStack(spacing: 12) {
-                    Image(systemName: "cursorarrow.motionlines")
-                        .font(.title2)
-                        .foregroundStyle(Color(nsColor: .systemBlue))
-                    AppLocalizedText("用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。")
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 12)
-                    Toggle(AppLocalization.text("启用"), isOn: $plugin.options.enabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                        .accessibilityLabel(GlidePlugin.name)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-            }
-
             card {
                 VStack(alignment: .leading, spacing: 0) {
                     recommendedModelRow
@@ -135,71 +115,84 @@ struct GlideSettingsView: View {
             }
         }
         .settingsSearchAnchor(.row(GlidePlugin.name))
-        .onDisappear { gemmaDownload?.cancel() }
     }
 
-    private func downloadGemma() {
-        guard gemmaDownload == nil else { return }
-        gemmaProgress = 0
-        gemmaDownload = Task { @MainActor in
-            do {
-                try await GlideGemma.install { gemmaProgress = $0 }
-            } catch {}
-            gemmaDownload = nil
-        }
-    }
-
+    @ViewBuilder
     private var recommendedModelRow: some View {
-        guard modelSource == .local, GlideGemma.executable != nil else { return AnyView(EmptyView()) }
-        return AnyView(HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: GlideGemma.name)
-                    .font(.system(size: 13))
-                AppLocalizedText("推荐")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if GlideGemma.isInstalled {
-                Button(
-                    AppLocalization.text("使用模型")
-                ) {
-                    plugin.options.model = GlideGemma.reference
+        if modelSource == .local, GlideGemma.executable != nil {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: GlideGemma.name)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                    Text(verbatim: GlideGemma.isInstalled
+                        ? AppLocalization.text("下载完成")
+                        : plugin.gemmaDownloadFailed ? AppLocalization.text("下载失败")
+                            : AppLocalization.text("推荐") + " · 3.19 GB")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.borderless)
-            } else if gemmaDownload != nil {
-                Text(verbatim: AppLocalization.text("正在下载 %ld%%", gemmaProgress ?? 0))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Button(AppLocalization.text("取消")) { gemmaDownload?.cancel() }
-                    .buttonStyle(.borderless)
-            } else {
-                Button(AppLocalization.text("下载"), action: downloadGemma)
-                    .buttonStyle(.borderless)
+                Spacer(minLength: 8)
+                gemmaDownloadControl
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
         }
-        .padding(.vertical, 11))
+    }
+
+    @ViewBuilder
+    private var gemmaDownloadControl: some View {
+        if plugin.gemmaDownloadProgress != nil {
+            UpdateProgressCapsule(
+                title: AppLocalization.text("下载"), symbol: "arrow.down",
+                phase: .working(plugin.gemmaDownloadProgress.map { Double($0) / 100 }), compact: true,
+                cancel: plugin.cancelGemmaDownload
+            )
+            .fixedSize()
+        } else if GlideGemma.isInstalled {
+            UpdateProgressCapsule(
+                title: AppLocalization.text("下载完成"), symbol: "checkmark",
+                phase: .completed, compact: true
+            )
+            .fixedSize()
+        } else {
+            UpdateProgressCapsule(
+                title: AppLocalization.text("下载"), symbol: "arrow.down",
+                phase: .idle, compact: true, action: plugin.startGemmaDownload
+            )
+            .fixedSize()
+        }
     }
 
     var shortcutRow: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                AppLocalizedText("快捷键")
-                    .font(.system(size: 13))
-                AppLocalizedText("按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .top, spacing: 12) {
+            AppLocalizedText("快捷键")
+                .font(.system(size: 13))
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    AppLocalizedText("语音")
+                        .font(.caption)
+                        .frame(width: 56, alignment: .leading)
+                    HotkeyRecorder(hotkey: Binding(get: { plugin.options.hotkey }, set: { value in
+                        if let value { plugin.options.hotkey = value }
+                    }))
+                }
+                HStack(spacing: 10) {
+                    AppLocalizedText("文字")
+                        .font(.caption)
+                        .frame(width: 56, alignment: .leading)
+                    HotkeyRecorder(hotkey: Binding(get: { plugin.options.textHotkey }, set: { value in
+                        if let value { plugin.options.textHotkey = value }
+                    }))
+                }
                 if let issue = plugin.hotkeyIssue {
                     Text(verbatim: issue)
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
             }
-            Spacer(minLength: 0)
-            HotkeyRecorder(hotkey: Binding(get: { plugin.options.hotkey }, set: { value in
-                if let value { plugin.options.hotkey = value }
-            }))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

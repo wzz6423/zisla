@@ -1207,39 +1207,36 @@ struct GlideInteractionTests {
         )
     }
 
-    @MainActor
     @Test
-    func holdThresholdsAreAbsoluteAndKeyUpCancelsPendingModes() async {
-        let start = ContinuousClock.now
-        #expect(GlideOptions().hotkey.modifierSides == [.leftControl])
-        for release in [0, 1, 2] {
-            var modes = [GlidePresentationMode]()
-            var deadlines = [Duration]()
-            await GlidePresentationMode.followHold(from: start, wait: { deadline in
-                deadlines.append(start.duration(to: deadline))
-                if modes.count == release { throw CancellationError() }
-            }) { modes.append($0) }
-            #expect(modes == Array([GlidePresentationMode.voiceOnly, .composer].prefix(release)))
-            #expect(deadlines == Array([Duration.seconds(1), .seconds(2)].prefix(release + 1)))
+    func shortcutDefaultsAndLegacyMigrationUseSeparateVoiceAndTextKeys() throws {
+        struct LegacyOptions: Encodable {
+            let enabled: Bool
+            let hotkey: VoiceInputHotkeyPreset
         }
-    }
 
-    @Test @MainActor
-    func aReleasedKeyCannotPresentWhenItsTimerHasAlreadyWokenUp() async {
-        for releasedAt in [1, 2] {
-            let task = Task { @MainActor in
-                let start = ContinuousClock.now
-                var modes = [GlidePresentationMode]()
-                await GlidePresentationMode.followHold(from: start, wait: { deadline in
-                    if deadline == start + .seconds(releasedAt) {
-                        withUnsafeCurrentTask { $0?.cancel() }
-                    }
-                }) { modes.append($0) }
-                return modes
-            }
-            let modes = await task.value
-            #expect(modes == (releasedAt == 1 ? [] : [.voiceOnly]))
-        }
+        let options = GlideOptions()
+        #expect(options.hotkey == GlideOptions.defaultVoiceHotkey)
+        #expect(options.hotkey.keyCode == 18)
+        #expect(options.textHotkey == GlideOptions.defaultTextHotkey)
+        #expect(options.textHotkey.keyCode == 19)
+
+        let legacy = LegacyOptions(
+            enabled: true,
+            hotkey: VoiceInputHotkeyPreset(
+                keyCode: VoiceInputModifier.leftControl.keyCode,
+                carbonModifiers: VoiceInputModifier.leftControl.carbonModifier,
+                keyDisplayName: VoiceInputModifier.leftControl.displayName,
+                modifierSides: [.leftControl]
+            )
+        )
+        let migrated = try JSONDecoder().decode(GlideOptions.self, from: JSONEncoder().encode(legacy))
+        #expect(migrated.hotkey == GlideOptions.defaultVoiceHotkey)
+        #expect(migrated.textHotkey == GlideOptions.defaultTextHotkey)
+
+        var customized = options
+        customized.hotkey = VoiceInputHotkeyPreset(keyCode: 20, carbonModifiers: 0x0100, keyDisplayName: "3")
+        let restored = try JSONDecoder().decode(GlideOptions.self, from: JSONEncoder().encode(customized))
+        #expect(restored.hotkey == customized.hotkey)
     }
 
     @Test @MainActor
@@ -1654,7 +1651,7 @@ struct GlideInteractionTests {
     }
 
     @Test @MainActor
-    func shortcutHintFitsUnderItsTitleWithoutAnEmptyLine() throws {
+    func shortcutInputsFitWithoutTimedHoldHint() throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
@@ -1670,7 +1667,7 @@ struct GlideInteractionTests {
             .environment(\.locale, AppLanguage.simplifiedChinese.locale)
             .frame(width: 658)
         let height = NSHostingView(rootView: row).fittingSize.height
-        #expect((48...64).contains(height))
+        #expect((72...96).contains(height))
     }
 
     @Test @MainActor

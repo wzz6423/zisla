@@ -3,6 +3,7 @@ import Foundation
 import LipflowKit
 import Testing
 import ZislaCore
+import ZislaKit
 import ZislaLipReading
 
 @testable import Zisla
@@ -195,6 +196,7 @@ struct LipReadingTests {
             modelSHA256: String(repeating: "0", count: 64),
             tokensURL: tokensSource,
             tokensSHA256: tokensHash,
+            fallbackModelBaseURL: sourceDir,
             runtimeArchiveURL: archiveURL,
             runtimeArchiveSHA256: archiveHash,
             runtimeArchiveMember: "onnxruntime/lib/libonnxruntime.1.23.2.dylib"
@@ -203,6 +205,21 @@ struct LipReadingTests {
             _ = try await LipReadingModelStore.install(into: installDir, manifest: badManifest)
         }
         #expect(LipReadingModelStore.installedFiles(in: installDir) == nil)
+
+        let failedMirror = LipReadingModelManifest(
+            modelURL: tokensSource,
+            modelSHA256: modelHash,
+            tokensURL: sourceDir.appendingPathComponent("missing.json"),
+            tokensSHA256: tokensHash,
+            fallbackModelBaseURL: sourceDir,
+            runtimeArchiveURL: archiveURL,
+            runtimeArchiveSHA256: archiveHash,
+            runtimeArchiveMember: validManifest.runtimeArchiveMember
+        )
+        let recovered = try await LipReadingModelStore.install(into: installDir, manifest: failedMirror)
+        #expect(try Data(contentsOf: recovered.modelURL) == Data(contentsOf: modelSource))
+        #expect(try Data(contentsOf: recovered.tokensURL) == Data(contentsOf: tokensSource))
+        try LipReadingModelStore.removeInstalledFiles(in: installDir)
 
         // Valid install extracts only the expected dylib and passes installedFiles check.
         let installed = try await LipReadingModelStore.install(into: installDir, manifest: validManifest)
@@ -224,18 +241,193 @@ struct LipReadingTests {
     }
 
     @Test
+    func mirrorFailuresRetryOnlyRemoteErrorsAndPreserveInstalledFiles() async throws {
+        final class MirrorProtocol: URLProtocol, @unchecked Sendable {
+            override class func canInit(with request: URLRequest) -> Bool { true }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+            override func startLoading() {
+                let url = request.url!
+                switch url.lastPathComponent {
+                case "timeout":
+                    client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+                case "cancelled":
+                    client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+                case "disk-full":
+                    client?.urlProtocol(self, didFailWithError: CocoaError(.fileWriteOutOfSpace))
+                default:
+                    let status = url.host == "backup.invalid" ? 404 : 503
+                    let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
+                    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                    client?.urlProtocol(self, didLoad: Data("error".utf8))
+                    client?.urlProtocolDidFinishLoading(self)
+                }
+            }
+
+            override func stopLoading() {}
+        }
+
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MirrorProtocol.self]
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-lip-mirrors-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let names = [LipReadingModelManifest.tokensFileName, LipReadingModelManifest.modelFileName,
+                     LipReadingModelManifest.runtimeLibraryFileName]
+        for name in names {
+            try Data(name.utf8).write(to: root.appendingPathComponent(name))
+        }
+
+        func install(_ failure: String, fallback: Bool = true) async throws {
+            let primary = URL(string: "https://primary.invalid/")!
+            let manifest = LipReadingModelManifest(
+                modelURL: primary.appendingPathComponent(LipReadingModelManifest.modelFileName),
+                tokensURL: primary.appendingPathComponent(failure),
+                fallbackModelBaseURL: fallback ? URL(string: "https://backup.invalid/") : nil
+            )
+            _ = try await LipReadingModelStore.install(into: root, manifest: manifest, sessionConfiguration: configuration)
+        }
+
+        for failure in ["timeout", "unavailable"] {
+            await #expect(throws: LipReadingDownloadError.httpError(404)) { try await install(failure) }
+        }
+        await #expect(throws: LipReadingDownloadError.httpError(503)) { try await install("unavailable", fallback: false) }
+        await #expect(throws: LipReadingDownloadError.cancelled) { try await install("cancelled") }
+        await #expect {
+            try await install("disk-full")
+        } throws: { error in
+            (error as? CocoaError)?.code == .fileWriteOutOfSpace
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == names.sorted())
+        for name in names {
+            #expect(try Data(contentsOf: root.appendingPathComponent(name)) == Data(name.utf8))
+        }
+    }
+
+    @Test
+    func runtimeRetriesTheOfficialAssetWithTheSameChecksumOnlyForTheBundledURL() async throws {
+        final class RuntimeProtocol: URLProtocol, @unchecked Sendable {
+            override class func canInit(with request: URLRequest) -> Bool { request.url?.scheme == "https" }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+            override func startLoading() {
+                let url = request.url!
+                #if arch(arm64)
+                    let asset = "308474683"
+                #else
+                    let asset = "308474652"
+                #endif
+                let api = "https://api.github.com/repos/microsoft/onnxruntime/releases/assets/" + asset
+                guard url.absoluteString == api, request.value(forHTTPHeaderField: "Accept") == "application/octet-stream" else {
+                    client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+                    return
+                }
+                let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data("corrupt archive".utf8))
+                client?.urlProtocolDidFinishLoading(self)
+            }
+
+            override func stopLoading() {}
+        }
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-lip-runtime-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("fixture")
+        try Data("fixture".utf8).write(to: source)
+        let hash = try LipReadingModelStore.sha256Hex(of: source)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [RuntimeProtocol.self]
+        func install(_ runtimeURL: URL) async throws {
+            let manifest = LipReadingModelManifest(
+                modelURL: source, modelSHA256: hash, tokensURL: source, tokensSHA256: hash,
+                runtimeArchiveURL: runtimeURL
+            )
+            _ = try await LipReadingModelStore.install(into: root, manifest: manifest, sessionConfiguration: configuration)
+        }
+        await #expect(throws: LipReadingDownloadError.checksumMismatch(file: "onnxruntime.tgz")) {
+            try await install(LipReadingModelManifest.defaultRuntimeArchiveURL)
+        }
+        await #expect {
+            try await install(URL(string: "https://custom.invalid/runtime.tgz")!)
+        } throws: { error in
+            (error as? URLError)?.code == .timedOut
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["fixture"])
+    }
+
+    @Test
+    func cancelledInstallDoesNotRecreateTheModelDirectory() async {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-lip-cancel-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await LipReadingModelStore.install(into: directory)
+        }
+        await #expect(throws: CancellationError.self) { _ = try await task.value }
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+    }
+
+    @Test @MainActor
+    func cancellingDownloadRestoresInstallStateAndAllowsImmediateRetry() throws {
+        let name = "zisla-lip-cancel-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let plugin = LipReadingPlugin(settingsStore: FeatureSettingsStore(defaults: defaults), modelDirectory: directory)
+        plugin.startDownload()
+        plugin.refreshState()
+        #expect(plugin.downloadState == .downloading(0))
+        plugin.cancelDownload()
+        #expect(plugin.downloadState == .notInstalled)
+
+        for file in [LipReadingModelManifest.tokensFileName, LipReadingModelManifest.modelFileName,
+                     LipReadingModelManifest.runtimeLibraryFileName] {
+            try Data(file.utf8).write(to: directory.appendingPathComponent(file))
+        }
+        plugin.startDownload()
+        #expect(plugin.downloadState == .downloading(0))
+        plugin.cancelDownload()
+        #expect(plugin.downloadState == .installed)
+    }
+
+    @Test
+    func mirrorsUseLowercaseRepositoryNameAndRegionalPriority() {
+        let domestic = LipReadingModelManifest.resolved(environment: [:], regionCode: "CN")
+        let international = LipReadingModelManifest.resolved(environment: [:], regionCode: "US")
+        let modelScope = "https://modelscope.cn/models/wzz6423/zisla-lip-reading/resolve/553c48d28dde5980c9dc16f18d8561296fded12c/"
+        let huggingFace = "https://huggingface.co/wzz6423/zisla-lip-reading/resolve/0b232a7d002c95214bd40d1b684176e6edb425da/"
+        #expect(domestic.modelURL.absoluteString == modelScope + "lipread_ctc.int8.onnx?view=false")
+        #expect(domestic.tokensURL.absoluteString == modelScope + "tokens.json?view=false")
+        #expect(international.modelURL.absoluteString == huggingFace + "lipread_ctc.int8.onnx")
+        #expect(international.tokensURL.absoluteString == huggingFace + "tokens.json")
+        #expect(domestic.fallbackModelBaseURL?.appendingPathComponent("tokens.json") == international.tokensURL)
+        #expect(international.fallbackModelBaseURL?.appendingPathComponent("lipread_ctc.int8.onnx") == domestic.modelURL)
+        #expect(LipReadingModelManifest.resolved(environment: [:], regionCode: nil) == international)
+        #expect(domestic.modelSHA256 == international.modelSHA256)
+        #expect(domestic.tokensSHA256 == international.tokensSHA256)
+        #expect(domestic.runtimeArchiveURL == international.runtimeArchiveURL)
+    }
+
+    @Test
     func manifestOverrideAllowsOnlyHTTPSBaseURLs() {
         let custom = LipReadingModelManifest.resolved(environment: [
-            "ZISLA_LIP_READING_MODEL_BASE_URL": "https://huggingface.co/wzz6423/Zisla-lip-reading/resolve/main",
-        ])
-        #expect(custom.modelURL.absoluteString == "https://huggingface.co/wzz6423/Zisla-lip-reading/resolve/main/lipread_ctc.int8.onnx")
-        #expect(custom.tokensURL.absoluteString == "https://huggingface.co/wzz6423/Zisla-lip-reading/resolve/main/tokens.json")
+            "ZISLA_LIP_READING_MODEL_BASE_URL": "https://example.com/custom",
+        ], regionCode: "CN")
+        #expect(custom.modelURL.absoluteString == "https://example.com/custom/lipread_ctc.int8.onnx")
+        #expect(custom.tokensURL.absoluteString == "https://example.com/custom/tokens.json")
+        #expect(custom.fallbackModelBaseURL == nil)
 
-        for rejected in ["http://example.com/model", "file:///tmp/model", "not a url"] {
+        for rejected in ["http://example.com/model", "file:///tmp/model", "https:///missing-host", "not a url"] {
             let fallback = LipReadingModelManifest.resolved(environment: [
                 "ZISLA_LIP_READING_MODEL_BASE_URL": rejected,
-            ])
-            #expect(fallback.modelURL == LipReadingModelManifest.defaultModelBaseURL.appendingPathComponent(LipReadingModelManifest.modelFileName))
+            ], regionCode: "CN")
+            #expect(fallback == LipReadingModelManifest.resolved(environment: [:], regionCode: "CN"))
         }
     }
 

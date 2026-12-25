@@ -30,7 +30,7 @@ final class LipReadingPlugin: ObservableObject {
     private let settingsStore: FeatureSettingsStore
     private var proxyURL = ""
     private var proxyEnabled = false
-    private var downloadTask: Task<Void, Never>?
+    private var download: (id: UUID, task: Task<Void, Never>)?
     private var lifecycle: LipReadingModelLifecycle?
     private var settingsCancellable: AnyCancellable?
 
@@ -77,9 +77,7 @@ final class LipReadingPlugin: ObservableObject {
 
     func refreshState() {
         cameraAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
-        if case .downloading = downloadState {
-            return
-        }
+        guard download == nil else { return }
         downloadState = LipReadingModelStore.installedFiles(in: modelDirectory) != nil ? .installed : .notInstalled
     }
 
@@ -124,44 +122,42 @@ final class LipReadingPlugin: ObservableObject {
     }
 
     func startDownload() {
-        guard downloadTask == nil else { return }
+        guard download == nil else { return }
+        let id = UUID()
         downloadState = .downloading(0)
         let directory = modelDirectory
         let configuration = NetworkProxy.sessionConfiguration(from: proxyURL, enabled: proxyEnabled)
-        downloadTask = Task { [weak self] in
+        let task = Task { [weak self] in
             do {
                 _ = try await LipReadingModelStore.install(
                     into: directory,
                     sessionConfiguration: configuration
                 ) { [weak plugin = self] progress in
                     Task { @MainActor in
-                        guard let plugin, case .downloading = plugin.downloadState else { return }
+                        guard let plugin, plugin.download?.id == id else { return }
                         plugin.downloadState = .downloading(progress)
                     }
                 }
-                guard let self else { return }
-                self.downloadTask = nil
+                guard let self, self.download?.id == id else { return }
+                self.download = nil
                 self.downloadState = .installed
                 self.lifecycle = nil
-            } catch is CancellationError {
-                guard let self else { return }
-                self.downloadTask = nil
-                self.refreshState()
-            } catch LipReadingDownloadError.cancelled {
-                guard let self else { return }
-                self.downloadTask = nil
-                self.refreshState()
             } catch {
-                guard let self else { return }
-                self.downloadTask = nil
-                self.downloadState = .failed(error.localizedDescription)
+                guard let self, self.download?.id == id else { return }
+                self.download = nil
+                if error is CancellationError || (error as? LipReadingDownloadError) == .cancelled {
+                    self.refreshState()
+                } else {
+                    self.downloadState = .failed(error.localizedDescription)
+                }
             }
         }
+        download = (id, task)
     }
 
     func cancelDownload() {
-        downloadTask?.cancel()
-        downloadTask = nil
+        download?.task.cancel()
+        download = nil
         refreshState()
     }
 

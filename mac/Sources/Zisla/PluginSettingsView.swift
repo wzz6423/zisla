@@ -50,6 +50,7 @@ struct PluginSettingsView: View {
     @State private var importing = false
     @State private var notice: Notice?
     @State private var catalog: PluginDirectoryCatalog?
+    @State private var showLumaShortcutPopover = false
 
     var body: some View {
         let results = PluginDirectoryResults(catalog: catalog, installed: library.installed,
@@ -138,7 +139,36 @@ struct PluginSettingsView: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            if enabled.wrappedValue {
+            if plugin.section == .agentChat {
+                Button {
+                    showLumaShortcutPopover.toggle()
+                } label: {
+                    Image(systemName: "keyboard")
+                }
+                .buttonStyle(.borderless)
+                .help(AppLocalization.text("快捷键"))
+                .accessibilityLabel(AppLocalization.text("快捷键"))
+                .popover(isPresented: $showLumaShortcutPopover) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) {
+                            AppLocalizedText("新建对话")
+                                .font(.system(size: 12))
+                            Spacer(minLength: 8)
+                            HotkeyRecorder(hotkey: Binding(get: { agentChat.options.newChatHotkey }, set: { value in
+                                if let value { agentChat.options.newChatHotkey = value }
+                            }))
+                        }
+                        if let hotkeyIssue = agentChat.hotkeyIssue {
+                            Text(verbatim: hotkeyIssue)
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    .padding(14)
+                    .frame(width: 250)
+                }
+            }
+            if enabled.wrappedValue, plugin.section != .agentChat {
                 Button(AppLocalization.text("打开设置")) {
                     onOpenSettings(plugin.section)
                 }

@@ -6,12 +6,12 @@ revision=0a81ba1096de849c6325734f5a9dd451b71a54a7
 cache="$1/$revision"
 contents="$2"
 package="$cache/Glider"
-mkdir -p "$cache" "$package/Sources/GliderInference" "$package/Sources/SkyfallOnboarding"
+mkdir -p "$cache" "$package/Sources/GliderInference" "$package/Sources/GliderOnboarding"
 temp="$(mktemp -d "$cache/fetch.XXXXXX")"
 trap 'find "$temp" -depth -delete' EXIT
-vendor="$root/Vendor/Skyfall"
+vendor="$root/Vendor/GliderCore"
 [[ -d "$vendor/swift/Sources" && -f "$vendor/config/runtime.lock" && -f "$vendor/keymap.json" ]] || {
-  print -u2 "vendored Skyfall sources are missing"
+  print -u2 "vendored Glider sources are missing"
   exit 1
 }
 
@@ -47,11 +47,11 @@ fi
 
 sources="$vendor/swift/Sources"
 rsync -a "$sources/" "$temp/sources/"
-sed -i '' 's/CustomWords.apply(args.task)/CustomWords.apply(args.task, user: [:])/g' "$temp/sources/SkyfallCore/Cascade.swift"
-touch -r "$temp/sources/SkyfallCore/Model.swift" "$temp/sources/SkyfallCore/Cascade.swift"
+sed -i '' 's/CustomWords.apply(args.task)/CustomWords.apply(args.task, user: [:])/g' "$temp/sources/GliderCore/Cascade.swift"
+touch -r "$temp/sources/GliderCore/Model.swift" "$temp/sources/GliderCore/Cascade.swift"
 sources="$temp/sources"
-rsync -a --delete "$sources/SkyfallLiteRT" "$sources/SkyfallCore" "$sources/SkyfallL10n" "$package/Sources/"
-rsync -a "$sources/SkyfallOnboarding/"{DownloadManager,DownloadFooter,ModelsLock}.swift "$package/Sources/SkyfallOnboarding/"
+rsync -a --delete "$sources/GliderLiteRT" "$sources/GliderCore" "$sources/GliderL10n" "$package/Sources/"
+rsync -a "$sources/GliderOnboarding/"{DownloadManager,DownloadFooter,ModelsLock}.swift "$package/Sources/GliderOnboarding/"
 rsync -a "$root/Helpers/Glider/Package.swift" "$package/"
 rsync -a "$root/Helpers/Glider/GliderInference.swift" "$root/Sources/Zisla/Plugins/Glide/GlideInferenceProtocol.swift" "$package/Sources/GliderInference/"
 build=(swift build --package-path "$package" --triple arm64-apple-macosx27.0 -c release)
@@ -61,4 +61,4 @@ install -m 0755 "$bin/GliderInference" "$contents/MacOS/GliderInference"
 install -m 0755 "$cache/$lm" "$cache/$dispatch" "$contents/Frameworks/"
 ln -sf liblitert-lm.dylib "$contents/Frameworks/liblitert-lm.so"
 install -m 0644 "$vendor/keymap.json" "$contents/Resources/keymap.json"
-ditto "$bin/Glider_SkyfallL10n.bundle" "$contents/Resources/Glider_SkyfallL10n.bundle"
+ditto "$bin/Glider_GliderL10n.bundle" "$contents/Resources/Glider_GliderL10n.bundle"

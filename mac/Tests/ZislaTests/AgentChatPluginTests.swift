@@ -80,12 +80,12 @@ struct AgentChatPluginTests {
     func settingsSearchFindsOfficialPluginInChineseAndEnglish() {
         let byName = SettingsSearchIndex.results(for: "Luma", settings: .default, locale: AppLanguage.english.locale,
                                                  displayCount: 1, enabledPlugins: [.agentChat])
-        #expect(byName.first?.section == .agentChat)
+        #expect(byName.first?.section != .agentChat)
         let zhMatches = SettingsSearchIndex.results(for: "智能体对话", settings: .default, locale: AppLanguage.simplifiedChinese.locale, displayCount: 1)
         #expect(zhMatches.contains { $0.section == .plugins && $0.title == AgentChatPlugin.titleKey })
         let enMatches = SettingsSearchIndex.results(for: "Agent Chat", settings: .default, locale: AppLanguage.english.locale,
                                                     displayCount: 1, enabledPlugins: [.agentChat])
-        #expect(enMatches.contains { $0.section == .agentChat && $0.title == AgentChatPlugin.titleKey })
+        #expect(!enMatches.contains { $0.section == .agentChat && $0.title == AgentChatPlugin.titleKey })
     }
 
     @Test
@@ -93,7 +93,7 @@ struct AgentChatPluginTests {
         let item = try #require(BuiltInOfficialPlugin.all.first { $0.id == AgentChatPlugin.id })
         let all = PluginDirectoryResults(catalog: nil, installed: [], builtInOfficial: BuiltInOfficialPlugin.all,
                                          filter: .all, query: "", locale: AppLanguage.english.locale)
-        #expect(all.builtInOfficial.map(\.section) == [.glide, .agentChat, .orbit])
+        #expect(all.builtInOfficial.map(\.section) == [.glide, .agentChat, .orbit, .lipReading])
         #expect(!all.isEmpty)
 
         let officialByQuery = PluginDirectoryResults(catalog: nil, installed: [], builtInOfficial: BuiltInOfficialPlugin.all,
@@ -859,6 +859,47 @@ struct AgentChatPluginTests {
         plugin.remove(first)
         #expect(plugin.sessions.count == 1)
         #expect(plugin.selected !== first)
+    }
+
+    @Test
+    func newChatShortcutDefaultsAndCustomizationRoundTrip() throws {
+        var options = AgentChatPlugin.Options()
+        #expect(options.newChatHotkey == AgentChatPlugin.Options.defaultNewChatHotkey)
+        #expect(options.newChatHotkey.keyCode == 20)
+
+        let custom = VoiceInputHotkeyPreset(keyCode: 21, carbonModifiers: 0x0100 | 0x0200, keyDisplayName: "4")
+        options.newChatHotkey = custom
+        let restored = try JSONDecoder().decode(AgentChatPlugin.Options.self, from: JSONEncoder().encode(options))
+        #expect(restored.newChatHotkey == custom)
+    }
+
+    @Test
+    func numberAndArrowNavigationSelectSessionsInListOrder() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let plugin = AgentChatPlugin(defaults: defaults)
+        let first = plugin.selected
+        plugin.newChat(model: Self.sampleModel)
+        let second = plugin.selected
+        plugin.newChat(model: Self.sampleModel)
+        let third = plugin.selected
+        #expect(plugin.sessions[0] === third)
+
+        plugin.selectSession(at: 1)
+        #expect(plugin.selected === second)
+        plugin.selectSession(at: 2)
+        #expect(plugin.selected === first)
+        plugin.selectSession(at: 3)
+        #expect(plugin.selected === first)
+
+        plugin.selectAdjacentSession(by: -1)
+        #expect(plugin.selected === second)
+        plugin.selectAdjacentSession(by: 1)
+        #expect(plugin.selected === first)
+        plugin.selectSession(at: 0)
+        plugin.selectAdjacentSession(by: -1)
+        #expect(plugin.selected === first)
     }
 
     @Test

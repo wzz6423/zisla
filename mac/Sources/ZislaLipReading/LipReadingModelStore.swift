@@ -8,10 +8,14 @@ public struct LipReadingModelManifest: Sendable, Equatable {
     public static let modelSHA256 = "da02d72ee472eb3d7d50f7dd309bfe81973acb4cac8bb770dd86aa97872f195b"
     public static let tokensSHA256 = "97f0f20cfebadaf51f7cdb9e7a26835fa0fbd6a956701434e899a4f9934d979c"
     public static let defaultModelBaseURL = URL(
-        string: "https://huggingface.co/wzz6423/Zisla-lip-reading/resolve/0b232a7d002c95214bd40d1b684176e6edb425da/"
+        string: "https://huggingface.co/wzz6423/zisla-lip-reading/resolve/0b232a7d002c95214bd40d1b684176e6edb425da/"
+    )!
+    private static let modelScopeBaseURL = URL(
+        string: "https://modelscope.cn/models/wzz6423/zisla-lip-reading/resolve/553c48d28dde5980c9dc16f18d8561296fded12c/?view=false"
     )!
 
     #if arch(arm64)
+        private static let runtimeAssetID = "308474683"
         public static let defaultRuntimeArchiveURL = URL(
             string: "https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-osx-arm64-1.23.2.tgz"
         )!
@@ -20,6 +24,7 @@ public struct LipReadingModelManifest: Sendable, Equatable {
         public static let defaultRuntimeArchiveMember =
             "onnxruntime-osx-arm64-1.23.2/lib/libonnxruntime.1.23.2.dylib"
     #else
+        private static let runtimeAssetID = "308474652"
         public static let defaultRuntimeArchiveURL = URL(
             string: "https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-osx-x86_64-1.23.2.tgz"
         )!
@@ -33,15 +38,25 @@ public struct LipReadingModelManifest: Sendable, Equatable {
     public let modelSHA256: String
     public let tokensURL: URL
     public let tokensSHA256: String
+    public let fallbackModelBaseURL: URL?
     public let runtimeArchiveURL: URL
     public let runtimeArchiveSHA256: String
     public let runtimeArchiveMember: String
+
+    fileprivate var fallbackRuntimeRequest: URLRequest? {
+        guard runtimeArchiveURL == Self.defaultRuntimeArchiveURL else { return nil }
+        let url = URL(string: "https://api.github.com/repos/microsoft/onnxruntime/releases/assets/\(Self.runtimeAssetID)")!
+        var request = URLRequest(url: url)
+        request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
+        return request
+    }
 
     public init(
         modelURL: URL,
         modelSHA256: String = LipReadingModelManifest.modelSHA256,
         tokensURL: URL,
         tokensSHA256: String = LipReadingModelManifest.tokensSHA256,
+        fallbackModelBaseURL: URL? = nil,
         runtimeArchiveURL: URL = LipReadingModelManifest.defaultRuntimeArchiveURL,
         runtimeArchiveSHA256: String = LipReadingModelManifest.defaultRuntimeArchiveSHA256,
         runtimeArchiveMember: String = LipReadingModelManifest.defaultRuntimeArchiveMember
@@ -50,24 +65,31 @@ public struct LipReadingModelManifest: Sendable, Equatable {
         self.modelSHA256 = modelSHA256
         self.tokensURL = tokensURL
         self.tokensSHA256 = tokensSHA256
+        self.fallbackModelBaseURL = fallbackModelBaseURL
         self.runtimeArchiveURL = runtimeArchiveURL
         self.runtimeArchiveSHA256 = runtimeArchiveSHA256
         self.runtimeArchiveMember = runtimeArchiveMember
     }
 
-    public static func resolved(environment: [String: String] = ProcessInfo.processInfo.environment) -> Self {
-        let base: URL
+    public static func resolved(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        regionCode: String? = Locale.current.region?.identifier
+    ) -> Self {
         if let raw = environment["ZISLA_LIP_READING_MODEL_BASE_URL"],
-           let candidate = URL(string: raw.hasSuffix("/") ? raw : raw + "/"),
+           let candidate = URL(string: raw),
            candidate.scheme?.lowercased() == "https",
-           candidate.host != nil {
-            base = candidate
-        } else {
-            base = defaultModelBaseURL
+           candidate.host?.isEmpty == false {
+            return Self(
+                modelURL: candidate.appendingPathComponent(modelFileName),
+                tokensURL: candidate.appendingPathComponent(tokensFileName)
+            )
         }
+        let preferModelScope = regionCode == "CN"
+        let base = preferModelScope ? modelScopeBaseURL : defaultModelBaseURL
         return Self(
             modelURL: base.appendingPathComponent(modelFileName),
-            tokensURL: base.appendingPathComponent(tokensFileName)
+            tokensURL: base.appendingPathComponent(tokensFileName),
+            fallbackModelBaseURL: preferModelScope ? defaultModelBaseURL : modelScopeBaseURL
         )
     }
 }
@@ -152,6 +174,7 @@ public enum LipReadingModelStore {
         sessionConfiguration: URLSessionConfiguration = .ephemeral,
         onProgress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> LipReadingInstalledFiles {
+        try Task.checkCancellation()
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         let stagingDirectory = directory.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
@@ -168,6 +191,7 @@ public enum LipReadingModelStore {
         onProgress(0)
         try await downloadAndVerify(
             from: manifest.tokensURL,
+            fallback: manifest.fallbackModelBaseURL.map { URLRequest(url: $0.appendingPathComponent(tokensStage.lastPathComponent)) },
             to: tokensStage,
             expectedSHA256: manifest.tokensSHA256,
             fileLabel: LipReadingModelManifest.tokensFileName,
@@ -178,6 +202,7 @@ public enum LipReadingModelStore {
 
         try await downloadAndVerify(
             from: manifest.modelURL,
+            fallback: manifest.fallbackModelBaseURL.map { URLRequest(url: $0.appendingPathComponent(modelStage.lastPathComponent)) },
             to: modelStage,
             expectedSHA256: manifest.modelSHA256,
             fileLabel: LipReadingModelManifest.modelFileName,
@@ -188,6 +213,7 @@ public enum LipReadingModelStore {
 
         try await downloadAndVerify(
             from: manifest.runtimeArchiveURL,
+            fallback: manifest.fallbackRuntimeRequest,
             to: runtimeArchiveStage,
             expectedSHA256: manifest.runtimeArchiveSHA256,
             fileLabel: "onnxruntime.tgz",
@@ -271,35 +297,51 @@ public enum LipReadingModelStore {
 
     private static func downloadAndVerify(
         from sourceURL: URL,
+        fallback: URLRequest?,
         to destinationURL: URL,
         expectedSHA256: String,
         fileLabel: String,
         sessionConfiguration: URLSessionConfiguration,
         onProgress: @escaping @Sendable (Double) -> Void
     ) async throws {
-        try await downloadFile(
-            from: sourceURL,
-            to: destinationURL,
-            sessionConfiguration: sessionConfiguration,
-            onProgress: onProgress
-        )
-        try Task.checkCancellation()
-        let actual = try sha256Hex(of: destinationURL)
-        guard actual.caseInsensitiveCompare(expectedSHA256) == .orderedSame else {
-            try? FileManager.default.removeItem(at: destinationURL)
-            throw LipReadingDownloadError.checksumMismatch(file: fileLabel)
+        func attempt(_ request: URLRequest) async throws {
+            try Task.checkCancellation()
+            try await downloadFile(
+                from: request,
+                to: destinationURL,
+                sessionConfiguration: sessionConfiguration,
+                onProgress: onProgress
+            )
+            try Task.checkCancellation()
+            let actual = try sha256Hex(of: destinationURL)
+            guard actual.caseInsensitiveCompare(expectedSHA256) == .orderedSame else {
+                try? FileManager.default.removeItem(at: destinationURL)
+                throw LipReadingDownloadError.checksumMismatch(file: fileLabel)
+            }
+        }
+
+        do {
+            try await attempt(URLRequest(url: sourceURL))
+        } catch {
+            guard let fallback else { throw error }
+            switch error {
+            case is URLError, LipReadingDownloadError.httpError, LipReadingDownloadError.checksumMismatch:
+                try await attempt(fallback)
+            default:
+                throw error
+            }
         }
     }
 
     private static func downloadFile(
-        from sourceURL: URL,
+        from request: URLRequest,
         to destinationURL: URL,
         sessionConfiguration: URLSessionConfiguration,
         onProgress: @escaping @Sendable (Double) -> Void
     ) async throws {
         let delegate = DownloadDelegate(destinationURL: destinationURL, onProgress: onProgress)
         let session = URLSession(configuration: sessionConfiguration, delegate: delegate, delegateQueue: nil)
-        let task = session.downloadTask(with: sourceURL)
+        let task = session.downloadTask(with: request)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 delegate.start(continuation: continuation)

@@ -2,27 +2,31 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Glider vendors and builds the Swift inference, planning and model download code from
-[Skyfall 0.3.1](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7)
-under \`mac/Vendor/Skyfall\`.
-The helper uses Zisla's window snapshots and omits Skyfall's personal speech dictionary.
-Copyright (c) 2026 Kamil Pyć. See `Skyfall-LICENSE.txt` (MIT).
+Glider includes Swift inference, planning and model-download source from the [upstream computer-use project](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7)
+at commit 0a81ba1096de849c6325734f5a9dd451b71a54a7 under `mac/Vendor/GliderCore`.
+The helper uses Zisla window snapshots and omits the upstream personal speech dictionary.
+Copyright (c) 2026 Kamil Pyć. See `GliderCore-LICENSE.txt` (MIT).
 
 Lip Reading Enhancement vendors a trimmed Swift subset of
 [LipflowKit](https://github.com/amywork777/lipflow/tree/748ff059067b7f9c4bc3d851d09f4aabaa49d11b)
 under `mac/Vendor/LipflowKit` (MIT, see `LipflowKit-LICENSE.txt`) and the C API
 headers from [ONNX Runtime 1.23.2](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2)
 under `mac/Sources/CLipReadingORT` (MIT, see `ONNXRuntime-LICENSE.txt`).
-The optional English lip-reading weights download on demand from
-[wzz6423/Zisla-lip-reading](https://huggingface.co/wzz6423/Zisla-lip-reading),
-a copy of [eschmechel/auto-avsr-lrs3-vsr-int8-onnx](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx)
-(non-commercial research license; see upstream model card).
+The optional English lip-reading weights and vocabulary are mirrored from
+[eschmechel/auto-avsr-lrs3-vsr-int8-onnx](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx)
+for non-commercial research only (see the upstream model card). Both pinned sources,
+[ModelScope](https://modelscope.cn/models/wzz6423/zisla-lip-reading/files) (`553c48d28dde5980c9dc16f18d8561296fded12c`)
+and [Hugging Face](https://huggingface.co/wzz6423/zisla-lip-reading/tree/0b232a7d002c95214bd40d1b684176e6edb425da),
+use the same SHA-256 checks. The runtime comes from the official ONNX Runtime release or its GitHub asset API.
 
 Google's [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and
 [LiteRT](https://github.com/google-ai-edge/LiteRT) Apple Core AI dispatch library
 use the versions in that revision's `config/runtime.lock`. The optional
-[Gemma 4 E2B model](https://huggingface.co/wzz6423/zisla-glider) is a copy of
-[KamilPyc's Skyfall model](https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai).
+[Gemma 4 E2B model](https://modelscope.cn/models/wzz6423/zisla-glider) is downloaded from ModelScope first,
+with the pinned [Hugging Face mirror](https://huggingface.co/wzz6423/zisla-glider) as a fallback.
+Both sources are checked against the same SHA-256. The model originates from
+[KamilPyc's upstream Gemma 4 E2B model](https://huggingface.co/KamilPyc/gemma-4-E2B-skyfall-coreai).
+The download uses the proxy configured in Zisla when that option is enabled.
 These components use Apache License 2.0. See `MacTools-LICENSE.txt` for the license text.
 
 Zed token usage decoding uses zstd.swift v1.0.2 and Zstandard:

@@ -15,12 +15,35 @@ final class AgentChatPlugin: ObservableObject {
     var titleKey: String { isOrbit ? IslandModuleOrder.orbit.title : Self.titleKey }
 
     struct Options: Codable, Equatable {
+        static let defaultNewChatHotkey = VoiceInputHotkeyPreset(
+            keyCode: 20, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "3"
+        )
+
         var enabled = false
         var model: AIModelConfigurationReference?
+        var newChatHotkey = Self.defaultNewChatHotkey
+
+        private enum CodingKeys: String, CodingKey {
+            case enabled, model, newChatHotkey
+        }
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+            model = try container.decodeIfPresent(AIModelConfigurationReference.self, forKey: .model)
+            newChatHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .newChatHotkey)
+                ?? Self.defaultNewChatHotkey
+        }
     }
 
     private let defaults: UserDefaults
     private weak var monitor: AIStateMonitor?
+    private let newChatHotkey = GlobalHotkeyManager()
+    var onNewChatShortcut: (() -> Void)? {
+        didSet { registerNewChatShortcut() }
+    }
     private struct Library: Codable, Sendable {
         let selected: UUID
         let active: [AgentChatSession.Record]
@@ -69,6 +92,7 @@ final class AgentChatPlugin: ObservableObject {
     }
     private var observations: [UUID: AnyCancellable] = [:]
     @Published private(set) var storageFailed = false
+    @Published private(set) var hotkeyIssue: String?
     @Published private(set) var archived: [AgentChatSession] = []
     @Published private(set) var projects: [URL] = []
     @Published private(set) var automations: [AgentChatAutomation] = []
@@ -81,6 +105,9 @@ final class AgentChatPlugin: ObservableObject {
             } else {
                 if options.model != oldValue.model, selected.turns.isEmpty { selected.model = nil }
                 scheduleRoutine()
+            }
+            if options.enabled != oldValue.enabled || options.newChatHotkey != oldValue.newChatHotkey {
+                registerNewChatShortcut()
             }
         }
     }
@@ -184,12 +211,45 @@ final class AgentChatPlugin: ObservableObject {
         )
     }
 
+    private func registerNewChatShortcut() {
+        newChatHotkey.unregister()
+        hotkeyIssue = nil
+        guard !isOrbit, options.enabled, onNewChatShortcut != nil else { return }
+        let preset = options.newChatHotkey
+        guard !GlobalHotkeyManager.isSystemShortcut(preset) else {
+            hotkeyIssue = AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", AppLocalization.text(titleKey))
+            return
+        }
+        switch newChatHotkey.register(hotkey: preset, onKeyDown: { [weak self] in
+            self?.onNewChatShortcut?()
+        }, onKeyUp: {}) {
+        case .registered:
+            break
+        case .inputMonitoringPermissionRequired:
+            hotkeyIssue = AppLocalization.text("%@快捷键需要输入监控权限", AppLocalization.text(titleKey))
+        case .registrationFailed:
+            hotkeyIssue = AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", AppLocalization.text(titleKey))
+        }
+    }
+
     func newChat(model: AgentChatModel?, project: URL? = nil) {
         let chat = AgentChatSession(model: model)
         chat.project = project
         observe(chat)
         sessions.insert(chat, at: 0)
         selected = chat
+    }
+
+    func selectSession(at index: Int) {
+        guard sessions.indices.contains(index) else { return }
+        selected = sessions[index]
+    }
+
+    func selectAdjacentSession(by offset: Int) {
+        guard !sessions.isEmpty,
+              let currentIndex = sessions.firstIndex(where: { $0 === selected }) else { return }
+        let nextIndex = (currentIndex + offset % sessions.count + sessions.count) % sessions.count
+        selected = sessions[nextIndex]
     }
 
     func fork(_ chat: AgentChatSession, through turnID: UUID, locale: Locale = AppLocalization.currentLanguage.locale) {

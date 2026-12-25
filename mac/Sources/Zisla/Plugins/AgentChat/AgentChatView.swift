@@ -21,7 +21,6 @@ struct AgentChatView: View {
                 delete: { deleting = $0 },
                 onOpenAutomations: plugin.isOrbit ? nil : { showAutomations.toggle() }
             )
-            .padding(.leading, -IslandSurfaceGeometry.moduleInset)
             Hairline()
             if showAutomations && !plugin.isOrbit {
                 AgentChatAutomationsView(
@@ -35,10 +34,20 @@ struct AgentChatView: View {
                     onBack: { showAutomations = false }
                 )
             } else {
-                AgentChatPane(plugin: plugin, chat: plugin.selected, store: model.aiAgent.store, model: model,
-                              selectModel: { plugin.newChat(model: $0, project: plugin.selected.project) },
-                              archive: { plugin.archive(plugin.selected) }, delete: { deleting = plugin.selected })
-                    .id(plugin.selected.id)
+                ZStack {
+                    AgentChatPane(plugin: plugin, chat: plugin.selected, store: model.aiAgent.store, model: model,
+                                  selectModel: { plugin.newChat(model: $0, project: plugin.selected.project) },
+                                  archive: { plugin.archive(plugin.selected) }, delete: { deleting = plugin.selected })
+                        .id(plugin.selected.id)
+                        .transition(plugin.isOrbit ? .identity : .asymmetric(
+                            insertion: .move(edge: .trailing).combined(with: .opacity),
+                            removal: .move(edge: .leading).combined(with: .opacity)
+                        ))
+                }
+                .animation(plugin.isOrbit ? nil : .snappy(duration: 0.24), value: plugin.selected.id)
+            }
+            if !plugin.isOrbit, !showAutomations {
+                sessionNavigationShortcuts
             }
         }
         .alert(AppLocalization.text("删除对话？"), isPresented: Binding(
@@ -47,6 +56,26 @@ struct AgentChatView: View {
             Button(AppLocalization.text("删除"), role: .destructive) { plugin.remove(chat) }
             Button(AppLocalization.text("取消"), role: .cancel) {}
         }
+    }
+
+    private var sessionNavigationShortcuts: some View {
+        Group {
+            Button("") { plugin.selectSession(at: 0) }
+                .keyboardShortcut("1", modifiers: .command)
+            Button("") { plugin.selectSession(at: 1) }
+                .keyboardShortcut("2", modifiers: .command)
+            Button("") { plugin.selectSession(at: 2) }
+                .keyboardShortcut("3", modifiers: .command)
+            Button("") { plugin.selectSession(at: 3) }
+                .keyboardShortcut("4", modifiers: .command)
+            Button("") { plugin.selectAdjacentSession(by: -1) }
+                .keyboardShortcut(.upArrow, modifiers: .command)
+            Button("") { plugin.selectAdjacentSession(by: 1) }
+                .keyboardShortcut(.downArrow, modifiers: .command)
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 }
 
@@ -143,10 +172,10 @@ private struct AgentChatPane: View {
                     }
                     .padding(.horizontal, 12)
                 }
-                composer
                 if chat.turns.isEmpty || keepsComposerNearShortTranscript {
                     Spacer(minLength: 0)
                 }
+                composer
             }
         }
         .onReceive(voice.input.$transcript.removeDuplicates()) { text in
@@ -398,10 +427,7 @@ private struct AgentChatPane: View {
     }
 
     private var composer: some View {
-        let shape = IslandSurfaceGeometry.moduleContentShape(
-            cornerRadius: 14,
-            bottomTrailingRadius: IslandSurfaceGeometry.moduleOuterBottomCornerRadius
-        )
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return VStack(alignment: .leading, spacing: 6) {
             if let issue {
                 HStack {
@@ -423,7 +449,7 @@ private struct AgentChatPane: View {
                 if plugin.isOrbit { orbitActions }
                 TextField(AppLocalization.text("输入 AI 提示词"), text: $chat.draft, axis: .vertical)
                     .textFieldStyle(.plain)
-                    .lineLimit(2...5)
+                    .lineLimit(1...5)
                     .frame(minHeight: 38)
                     .focused($focused)
                     .disabled(chat.run != nil || models.isEmpty || voice.mode != nil)
@@ -468,7 +494,7 @@ private struct AgentChatPane: View {
                     chat.thinkingDisabled = false
                     chat.effort = nil
                 } label: {
-                    Label(AppLocalization.text("默认"), systemImage: !chat.thinkingDisabled && chat.effort == nil ? "checkmark" : "circle")
+                    Label(AppLocalization.text("开启"), systemImage: !chat.thinkingDisabled && chat.effort == nil ? "checkmark" : "circle")
                 }
                 Button {
                     chat.thinkingDisabled = true
@@ -552,7 +578,7 @@ private struct AgentChatPane: View {
     private var effortTitle: String {
         if chat.thinkingDisabled { return AppLocalization.text("关闭") }
         if let effort = chat.effort { return effort.displayName }
-        return AppLocalization.text("默认")
+        return AppLocalization.text("开启")
     }
 
     private func permissionSymbol(_ mode: AgentPermissionMode) -> String {

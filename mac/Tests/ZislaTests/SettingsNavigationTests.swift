@@ -259,6 +259,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.plugins.group == .basics)
         #expect(!SettingsSection.glide.isVisible(settings: settings))
         #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
+        #expect(!SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
         #expect(!SettingsSection.glide.prefersWideLayout)
         let groups = SettingsSectionGroup.allCases
         #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })
@@ -320,6 +321,7 @@ struct SettingsNavigationTests {
             "Glider",
             "Luma",
             "Orbit",
+            "唇读增强",
             "权限",
             "反馈与更新",
         ])
@@ -363,6 +365,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.plugins.group == .basics)
         #expect(!SettingsSection.glide.isVisible(settings: settings))
         #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
+        #expect(!SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
         #expect(!SettingsSection.glide.prefersWideLayout)
         let groups = SettingsSectionGroup.allCases
         #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })
@@ -612,7 +615,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.allCases.filter { $0.group == .aiAndVoice } == [.ai, .voice])
         #expect(SettingsSection.allCases.filter { $0.group == .others }
             == [.scheduledCleanup, .saveLocations, .download, .networkProxy, .pet, .recommendations])
-        #expect(SettingsSection.allCases.filter { $0.group == .plugins } == [.glide, .agentChat, .orbit])
+        #expect(SettingsSection.allCases.filter { $0.group == .plugins } == [.glide, .agentChat, .orbit, .lipReading])
         #expect(SettingsSection.allCases.filter { $0.group == .recommendationsAndUpdates } == [.updates])
     }
 

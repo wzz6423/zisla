@@ -6,13 +6,13 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.macOS("27.0")],
     targets: [
-        .target(name: "SkyfallLiteRT"),
-        .target(name: "SkyfallCore", dependencies: ["SkyfallLiteRT"]),
-        .target(name: "SkyfallL10n", resources: [.process("Resources")]),
+        .target(name: "GliderLiteRT"),
+        .target(name: "GliderCore", dependencies: ["GliderLiteRT"]),
+        .target(name: "GliderL10n", resources: [.process("Resources")]),
         .target(
-            name: "SkyfallOnboarding", dependencies: ["SkyfallCore", "SkyfallL10n"],
+            name: "GliderOnboarding", dependencies: ["GliderCore", "GliderL10n"],
             sources: ["DownloadManager.swift", "DownloadFooter.swift", "ModelsLock.swift"]
         ),
-        .executableTarget(name: "GliderInference", dependencies: ["SkyfallCore", "SkyfallOnboarding"]),
+        .executableTarget(name: "GliderInference", dependencies: ["GliderCore", "GliderOnboarding"]),
     ]
 )

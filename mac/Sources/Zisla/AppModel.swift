@@ -407,6 +407,11 @@ final class AppModel: ObservableObject {
         let plugin = AgentChatPlugin(
             monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Luma/sessions.json")
         )
+        plugin.onNewChatShortcut = { [weak self, weak plugin] in
+            guard let self, let plugin else { return }
+            plugin.newChat(model: plugin.defaultModel(in: self.aiAgent.store.state))
+            self.selectModule(.agentChat)
+        }
         plugin.onAutomation = { [weak self, weak plugin] automation, chat in
             guard let self, let plugin else { return }
             if chat.model == nil {
@@ -616,6 +621,7 @@ final class AppModel: ObservableObject {
     private init() {
         let networkProxyURL = settingsStore.settings.networkProxyURL
         let networkProxyEnabled = settingsStore.settings.networkProxyEnabled
+        GlideNetworkConfiguration.set(proxyURL: networkProxyURL, enabled: networkProxyEnabled)
         aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
@@ -850,6 +856,7 @@ final class AppModel: ObservableObject {
                 }
                 let networkProxyURL = settings.networkProxyURL
                 let networkProxyEnabled = settings.networkProxyEnabled
+                GlideNetworkConfiguration.set(proxyURL: networkProxyURL, enabled: networkProxyEnabled)
                 self?.aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)

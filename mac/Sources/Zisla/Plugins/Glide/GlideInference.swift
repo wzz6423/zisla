@@ -108,6 +108,11 @@ private final class GlideInferenceWorker: Sendable {
         process.standardInput = stdin
         process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice
+        let proxy = GlideNetworkConfiguration.current
+        process.environment = ProcessInfo.processInfo.environment.merging([
+            "GLIDER_PROXY_URL": proxy.url,
+            "GLIDER_PROXY_ENABLED": proxy.enabled ? "1" : "0",
+        ]) { _, new in new }
         try process.run()
     }
 
