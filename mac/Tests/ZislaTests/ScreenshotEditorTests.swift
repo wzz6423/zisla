@@ -601,12 +601,6 @@ struct ScreenshotEditorTests {
     }
 
     @Test
-    func rotationPreviewAnimationIsShortAndCriticallyDamped() {
-        #expect(ScreenshotCanvasStyle.rotationAnimationResponse <= 0.1)
-        #expect(ScreenshotCanvasStyle.rotationAnimationDampingFraction == 1)
-    }
-
-    @Test
     func toolbarWidthShrinksWhenHistoryActionsAreHidden() {
         let full = ScreenshotToolbarLayout.contentWidth(forControlCount: 16)
         let withoutHistory = ScreenshotToolbarLayout.contentWidth(forControlCount: 14)
@@ -1476,15 +1470,16 @@ struct ScreenshotEditorTests {
             return try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
         }
         let background = try pixel(50, 50)
-        let red = try pixel(20, 50)
+        let borderX = 20
+        let red = try pixel(borderX, 50)
         #expect(red.redComponent > 0.9)
         #expect(red.redComponent > red.greenComponent && red.greenComponent > red.blueComponent)
         model.applySelectedFill(to: shape.id, fillColor: .white)
-        #expect(try pixel(20, 50) == red)
+        #expect(try pixel(borderX, 50) == red)
         #expect(try pixel(50, 50) != background)
         model.applySelectedStyle(to: shape.id, color: .black)
         #expect(try pixel(50, 50).redComponent > 0.98)
-        #expect(try pixel(20, 50).redComponent < 0.02)
+        #expect(try pixel(borderX, 50).redComponent < 0.02)
         let saved = try ScreenshotEditorModel(editData: model.editableStashData(), isLongScreenshot: false)
         #expect(saved.annotations.first?.fillColor == .white)
         model.applySelectedFill(to: shape.id, fillColor: nil)
@@ -1494,6 +1489,25 @@ struct ScreenshotEditorTests {
         #expect(model.annotations.first?.color == .black)
         model.redo()
         #expect(model.annotations.first?.fillColor == nil)
+    }
+
+    @Test
+    func ellipseStrokeDoesNotOverflowItsAnnotationBounds() throws {
+        let image = try #require(makeGradientImage(width: 100, height: 80))
+        let baselineModel = ScreenshotEditorModel(image: image)
+        let baselineData = try #require(baselineModel.pngData())
+        let model = ScreenshotEditorModel(image: image)
+        model.add(ScreenshotAnnotation(
+            kind: .ellipse,
+            rect: CGRect(x: 20, y: 20, width: 60, height: 40),
+            lineWidth: 8
+        ))
+        let annotatedData = try #require(model.pngData())
+        let baselineBitmap = try #require(NSBitmapImageRep(data: baselineData))
+        let annotatedBitmap = try #require(NSBitmapImageRep(data: annotatedData))
+        let baseline = try #require(baselineBitmap.colorAt(x: 17, y: 40)?.usingColorSpace(.sRGB))
+        let annotated = try #require(annotatedBitmap.colorAt(x: 17, y: 40)?.usingColorSpace(.sRGB))
+        #expect(annotated == baseline, "Ellipse stroke must stay within its annotation bounds")
     }
 
     @Test

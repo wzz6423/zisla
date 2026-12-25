@@ -2657,12 +2657,13 @@ final class ScreenshotEditorModel: ObservableObject {
             context?.drawPath(using: annotation.fillColor == nil ? .stroke : .fillStroke)
         case .ellipse:
             let rect = appKitRect(annotation.rect, imageHeight: imageSize.height)
-            let path = NSBezierPath(ovalIn: rect)
-            path.lineWidth = annotation.lineWidth
+            let strokeWidth = min(annotation.lineWidth, min(rect.width, rect.height))
+            let path = NSBezierPath(ovalIn: rect.insetBy(dx: strokeWidth / 2, dy: strokeWidth / 2))
             if let fill = annotation.fillColor {
                 fill.nsColor.setFill()
                 path.fill()
             }
+            path.lineWidth = strokeWidth
             path.stroke()
         case .brush:
             drawLine(annotation.points, imageHeight: imageSize.height, lineWidth: annotation.lineWidth)
@@ -3096,15 +3097,6 @@ struct ScreenshotCanvasGeometry {
 
 enum ScreenshotCanvasStyle {
     static let draftDashPattern: [CGFloat] = []
-    static let rotationAnimationResponse = 0.10
-    static let rotationAnimationDampingFraction = 1.0
-    static var rotationAnimation: Animation {
-        .interactiveSpring(
-            response: rotationAnimationResponse,
-            dampingFraction: rotationAnimationDampingFraction,
-            blendDuration: 0
-        )
-    }
 }
 
 @MainActor
@@ -3832,7 +3824,6 @@ enum ScreenshotEditorMode {
 }
 
 struct ScreenshotEditorView: View {
-    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @ObservedObject private var shortcutSettings: FeatureSettingsStore
     @ObservedObject var model: ScreenshotEditorModel
     @ObservedObject var selectionState: ScreenshotAnnotationSelectionState
@@ -4522,13 +4513,17 @@ struct ScreenshotEditorView: View {
             .rotationEffect(.radians(Double(annotation.rotation)))
             .position(canvasRect.center)
         case .ellipse:
+            let canvasRect = geometry.canvasRect(from: annotation.rect)
+            let strokeWidth = min(
+                max(1, annotation.lineWidth * geometry.scale),
+                min(canvasRect.width, canvasRect.height)
+            )
             Ellipse()
                 .fill(annotation.fillColor?.swiftUIColor ?? .clear)
-                .stroke(color, lineWidth: max(1, annotation.lineWidth * geometry.scale))
-                .frame(
-                    width: geometry.canvasRect(from: annotation.rect).width,
-                    height: geometry.canvasRect(from: annotation.rect).height
-                )
+                .overlay {
+                    Ellipse().strokeBorder(color, lineWidth: strokeWidth)
+                }
+                .frame(width: canvasRect.width, height: canvasRect.height)
                 .position(geometry.canvasPoint(from: annotation.rect.standardized.center))
                 .rotationEffect(.radians(Double(annotation.rotation)))
         case .brush:
@@ -5075,13 +5070,7 @@ struct ScreenshotEditorView: View {
                 to: point,
                 textRightEdge: model.image.size.width
             )
-            if activeAnnotationEdit.handle == .rotation, !accessibilityReduceMotion {
-                withAnimation(ScreenshotCanvasStyle.rotationAnimation) {
-                    editPreview = current
-                }
-            } else {
-                editPreview = current
-            }
+            editPreview = current
             guard isComplete else {
                 model.updatePendingAnnotationDraft(
                     current == activeAnnotationEdit.original ? nil : current
