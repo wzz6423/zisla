@@ -14,8 +14,9 @@ under `mac/Vendor/LipflowKit` (MIT, see `LipflowKit-LICENSE.txt`) and the C API
 headers from [ONNX Runtime 1.23.2](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2)
 under `mac/Sources/CLipReadingORT` (MIT, see `ONNXRuntime-LICENSE.txt`).
 The optional English lip-reading weights download on demand from
-`eschmechel/auto-avsr-lrs3-vsr-int8-onnx` (non-commercial research license;
-see upstream model card).
+[wzz6423/Zisla-lip-reading](https://huggingface.co/wzz6423/Zisla-lip-reading),
+a copy of [eschmechel/auto-avsr-lrs3-vsr-int8-onnx](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx)
+(non-commercial research license; see upstream model card).
 
 Google's [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and
 [LiteRT](https://github.com/google-ai-edge/LiteRT) Apple Core AI dispatch library

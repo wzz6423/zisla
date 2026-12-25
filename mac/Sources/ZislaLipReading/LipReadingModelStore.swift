@@ -8,7 +8,7 @@ public struct LipReadingModelManifest: Sendable, Equatable {
     public static let modelSHA256 = "da02d72ee472eb3d7d50f7dd309bfe81973acb4cac8bb770dd86aa97872f195b"
     public static let tokensSHA256 = "97f0f20cfebadaf51f7cdb9e7a26835fa0fbd6a956701434e899a4f9934d979c"
     public static let defaultModelBaseURL = URL(
-        string: "https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx/resolve/9359b251b8d9b8e2d63bada99013bb92eee3b087/"
+        string: "https://huggingface.co/wzz6423/Zisla-lip-reading/resolve/0b232a7d002c95214bd40d1b684176e6edb425da/"
     )!
 
     #if arch(arm64)
