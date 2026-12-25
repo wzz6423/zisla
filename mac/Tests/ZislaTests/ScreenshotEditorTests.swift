@@ -4396,6 +4396,10 @@ struct ScreenshotEditorTests {
             to: CGPoint(x: bounds.midX + 20, y: bounds.midY)
         )
         #expect(rotated.rotation != 0)
+        #expect(rotated.rect.midX == ellipse.rect.midX && rotated.rect.midY == ellipse.rect.midY)
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        let rotatedHandle = ScreenshotAnnotationGeometry.rotatedPoint(handle, around: center, by: rotated.rotation)
+        #expect(ScreenshotAnnotationGeometry.handle(at: rotatedHandle, in: rotated) == .rotation)
     }
 
     @Test

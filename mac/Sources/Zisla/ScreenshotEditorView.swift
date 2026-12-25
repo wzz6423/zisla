@@ -4524,8 +4524,8 @@ struct ScreenshotEditorView: View {
                     Ellipse().strokeBorder(color, lineWidth: strokeWidth)
                 }
                 .frame(width: canvasRect.width, height: canvasRect.height)
-                .position(geometry.canvasPoint(from: annotation.rect.standardized.center))
                 .rotationEffect(.radians(Double(annotation.rotation)))
+                .position(geometry.canvasPoint(from: annotation.rect.standardized.center))
         case .brush:
             strokePath(
                 annotation.points,
@@ -4643,8 +4643,8 @@ struct ScreenshotEditorView: View {
             }
         }
         .frame(width: canvasRect.width, height: canvasRect.height)
-        .position(geometry.canvasPoint(from: rect.center))
         .rotationEffect(.radians(Double(annotation.rotation)))
+        .position(geometry.canvasPoint(from: rect.center))
         .allowsHitTesting(false)
     }
 
@@ -4692,8 +4692,8 @@ struct ScreenshotEditorView: View {
                 .position(position)
         }
         .frame(width: canvasRect.width, height: canvasRect.height)
-        .position(geometry.canvasPoint(from: rect.center))
         .rotationEffect(.radians(Double(annotation.rotation)))
+        .position(geometry.canvasPoint(from: rect.center))
         .help(AppLocalization.text("圆角"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AppLocalization.text("圆角"))
