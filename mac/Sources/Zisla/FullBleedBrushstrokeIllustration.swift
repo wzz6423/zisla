@@ -1,35 +1,12 @@
 import SwiftUI
 
 enum FullBleedBrushstrokeTheme: CaseIterable, Equatable, Sendable {
-    case welcomeMeadow
     case updateRelease
     case updateInstalled
 
     func palette(for colorScheme: ColorScheme, increasedContrast: Bool = false) -> FullBleedBrushstrokePalette {
         let base: FullBleedBrushstrokePalette
         switch (self, colorScheme) {
-        case (.welcomeMeadow, .dark):
-            base = FullBleedBrushstrokePalette(
-                baseTop: .init(r: 0.08, g: 0.25, b: 0.14),
-                baseMid: .init(r: 0.16, g: 0.42, b: 0.18),
-                baseWarm: .init(r: 0.34, g: 0.56, b: 0.22),
-                deepStroke: .init(r: 0.05, g: 0.19, b: 0.11),
-                midStroke: .init(r: 0.19, g: 0.48, b: 0.19),
-                highlightStroke: .init(r: 0.48, g: 0.68, b: 0.26),
-                sunlitTip: .init(r: 0.72, g: 0.80, b: 0.38),
-                scrimOpacity: 0.18
-            )
-        case (.welcomeMeadow, _):
-            base = FullBleedBrushstrokePalette(
-                baseTop: .init(r: 0.13, g: 0.39, b: 0.20),
-                baseMid: .init(r: 0.28, g: 0.58, b: 0.22),
-                baseWarm: .init(r: 0.62, g: 0.78, b: 0.28),
-                deepStroke: .init(r: 0.08, g: 0.30, b: 0.16),
-                midStroke: .init(r: 0.30, g: 0.63, b: 0.22),
-                highlightStroke: .init(r: 0.68, g: 0.84, b: 0.32),
-                sunlitTip: .init(r: 0.90, g: 0.94, b: 0.52),
-                scrimOpacity: 0.14
-            )
         case (.updateRelease, .dark):
             base = FullBleedBrushstrokePalette(
                 baseTop: .init(r: 0.06, g: 0.26, b: 0.26),
@@ -141,7 +118,6 @@ struct FullBleedBrushstrokeStrokeSpec: Equatable, Sendable {
     static func strokeSpecs(for theme: FullBleedBrushstrokeTheme) -> [FullBleedBrushstrokeStrokeSpec] {
         let seedOffset: Double
         switch theme {
-        case .welcomeMeadow: seedOffset = 0.0
         case .updateRelease: seedOffset = 1.7
         case .updateInstalled: seedOffset = 3.1
         }

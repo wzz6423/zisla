@@ -34,12 +34,12 @@ struct FullBleedBrushstrokeIllustrationTests {
 
     @Test
     func hoverParallaxShiftsArtworkWhenEnabledAndStaysStillUnderReduceMotion() throws {
-        let left = try pixels(theme: .welcomeMeadow, elapsed: 0, hoverPoint: CGPoint(x: 0.08, y: 0.25), colorScheme: .light)
-        let right = try pixels(theme: .welcomeMeadow, elapsed: 0, hoverPoint: CGPoint(x: 0.92, y: 0.75), colorScheme: .light)
+        let left = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.08, y: 0.25), colorScheme: .light)
+        let right = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.92, y: 0.75), colorScheme: .light)
         #expect(maximumPixelDifference(left, right) > 8, "Pointer hover must subtly shift brushstroke strata")
 
-        let frozenLeft = try pixels(theme: .welcomeMeadow, elapsed: 0, hoverPoint: CGPoint(x: 0.08, y: 0.25), colorScheme: .light, reduceMotion: true)
-        let frozenRight = try pixels(theme: .welcomeMeadow, elapsed: 0, hoverPoint: CGPoint(x: 0.92, y: 0.75), colorScheme: .light, reduceMotion: true)
+        let frozenLeft = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.08, y: 0.25), colorScheme: .light, reduceMotion: true)
+        let frozenRight = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.92, y: 0.75), colorScheme: .light, reduceMotion: true)
         #expect(maximumPixelDifference(frozenLeft, frozenRight) <= 1, "Reduce Motion must suppress hover parallax")
     }
 
@@ -47,7 +47,7 @@ struct FullBleedBrushstrokeIllustrationTests {
     func topEdgeBleedsWhileBottomEdgeFeathersIntoSurface() throws {
         let renderer = ImageRenderer(
             content: FullBleedBrushstrokeCanvas(
-                theme: .welcomeMeadow,
+                theme: .updateRelease,
                 elapsed: 0,
                 revealProgress: 1,
                 colorScheme: .light
@@ -121,50 +121,11 @@ struct FullBleedBrushstrokeIllustrationTests {
         let table = try #require(NSDictionary(contentsOf: root.appendingPathComponent(
             "Resources/Localization/\(language.rawValue).lproj/Localizable.strings"
         )) as? [String: String])
-        for key in ["新", "已安装", "onboarding.hello"] {
+        for key in ["新", "已安装"] {
             let value = try #require(table[key], "Missing \(key) for \(language.rawValue)")
             #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             #expect(AppLocalization.string(key, language: language) == value)
         }
-    }
-
-    @Test
-    func customStrokeColorsRenderWhiteCalligraphicGreeting() throws {
-        let artwork = FirstLaunchGreetingArtwork(
-            strokes: [Path { p in
-                p.move(to: CGPoint(x: 20, y: 80))
-                p.addCurve(to: CGPoint(x: 180, y: 40),
-                           control1: CGPoint(x: 70, y: 20),
-                           control2: CGPoint(x: 130, y: 110))
-            }],
-            size: CGSize(width: 200, height: 120),
-            lineWidths: [10]
-        )
-        let renderer = ImageRenderer(
-            content: FirstLaunchGreetingAnimation(
-                timeline: FirstLaunchGreetingTimeline(preferredLanguage: .english),
-                startedAt: nil,
-                preferredLanguage: .english,
-                artworkForLanguage: { _ in artwork },
-                strokeColors: [.white, .white]
-            )
-            .frame(width: 200, height: 120)
-            .background(Color(red: 0.1, green: 0.35, blue: 0.16))
-        )
-        renderer.scale = 1
-        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-        var foundBrightStroke = false
-        for y in 0..<bitmap.pixelsHigh {
-            for x in 0..<bitmap.pixelsWide {
-                if let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
-                   c.redComponent > 0.85 && c.greenComponent > 0.85 && c.blueComponent > 0.85 {
-                    foundBrightStroke = true
-                    break
-                }
-            }
-            if foundBrightStroke { break }
-        }
-        #expect(foundBrightStroke, "Custom white stroke palette must render bright calligraphic lettering over painted headers")
     }
 
     private func pixels(

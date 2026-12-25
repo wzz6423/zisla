@@ -6,7 +6,6 @@ struct FirstLaunchOnboardingView: View {
     @ObservedObject var session: FirstLaunchOnboardingSession
     @ObservedObject var screen: FirstLaunchOnboardingScreen
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @Environment(\.layoutDirection) private var layoutDirection
     @State private var pageTransitionDirection: CGFloat = 1
@@ -180,58 +179,15 @@ struct FirstLaunchOnboardingView: View {
     }
 
     private var greeting: some View {
-        let cardShape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        return VStack(spacing: 0) {
-            ZStack {
-                FullBleedBrushstrokeHeader(
-                    theme: .welcomeMeadow,
-                    hoverInteractive: true,
-                    revealsOnAppear: true
-                )
-                FirstLaunchGreetingAnimation(
-                    timeline: session.greetingTimeline,
-                    startedAt: session.greetingStartedAt,
-                    preferredLanguage: session.preferredLanguage,
-                    strokeColors: [.white, Color(red: 0.94, green: 0.99, blue: 0.90), .white]
-                )
-                .padding(.horizontal, 24)
-                .padding(.vertical, 20)
-                .allowsHitTesting(false)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 220)
-
-            VStack(spacing: 14) {
-                AppLocalizedText("onboarding.hello")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color(red: 0.16, green: 0.48, blue: 0.24))
-                    .brightness(colorScheme == .dark ? 0.34 : 0)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(
-                        Color(red: 0.42, green: 0.78, blue: 0.34).opacity(colorScheme == .dark ? 0.24 : 0.20),
-                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(Color(red: 0.34, green: 0.70, blue: 0.28).opacity(colorScheme == .dark ? 0.42 : 0.28), lineWidth: 0.75)
-                    )
-                thanks
-            }
-            .padding(.horizontal, 28)
-            .padding(.top, 4)
-            .padding(.bottom, 26)
-            .frame(maxWidth: .infinity)
-        }
-        .frame(maxWidth: 540)
-        .background {
-            OnboardingLiquidGlassSurface(
-                shape: cardShape,
-                interactive: false,
-                prominence: .card
+        VStack(spacing: 24) {
+            FirstLaunchGreetingAnimation(
+                timeline: session.greetingTimeline,
+                startedAt: session.greetingStartedAt,
+                preferredLanguage: session.preferredLanguage
             )
+            .frame(height: 180)
+            thanks
         }
-        .clipShape(cardShape)
         .frame(maxWidth: .infinity)
     }
 
