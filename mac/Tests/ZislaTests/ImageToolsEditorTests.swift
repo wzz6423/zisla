@@ -26,6 +26,39 @@ struct ImageToolsEditorTests {
         #expect(try rgba(pixels(source)) == original)
     }
 
+    @Test(arguments: [1, 2])
+    func mosaicReplacesTransparentPixelsWithOpaqueBlocks(pixelScale: Int) throws {
+        let session = ImageToolsEditorSession(image: try image(pixelScale: pixelScale))
+        session.model.add(ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 10.8, y: 0, width: 30, height: 20),
+                                               obscureEffect: .pixelate))
+        let output = NSBitmapImageRep(cgImage: try #require(session.apply()))
+        let edge = Int(10.8 * Double(pixelScale))
+        #expect(try #require(output.colorAt(x: edge, y: pixelScale)).alphaComponent == 1)
+        #expect(try #require(output.colorAt(x: edge - 1, y: pixelScale)).alphaComponent == 0)
+    }
+
+    @Test(arguments: [1, 2])
+    func mosaicStaysOpaqueWhenBlurOverlapsTransparentPixels(pixelScale: Int) throws {
+        let session = ImageToolsEditorSession(image: try image(pixelScale: pixelScale))
+        let mosaic = CGRect(x: 24, y: 4, width: 48, height: 26)
+        session.model.add(ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 24, y: 0, width: 48, height: 40),
+                                               obscureEffect: .blur, obscureStrength: 8))
+        session.model.add(ScreenshotAnnotation(kind: .mosaic, rect: mosaic,
+                                               obscureEffect: .pixelate, obscureStrength: 4))
+        let output = NSBitmapImageRep(cgImage: try #require(session.apply()))
+        let bounds = CGRect(x: mosaic.minX * CGFloat(pixelScale), y: mosaic.minY * CGFloat(pixelScale),
+                            width: mosaic.width * CGFloat(pixelScale), height: mosaic.height * CGFloat(pixelScale))
+        var translucentPixels = 0
+        for y in Int(bounds.minY)..<Int(bounds.maxY) {
+            for x in Int(bounds.minX)..<Int(bounds.maxX) {
+                if try #require(output.colorAt(x: x, y: y)).alphaComponent != 1 {
+                    translucentPixels += 1
+                }
+            }
+        }
+        #expect(translucentPixels == 0)
+    }
+
     @Test(arguments: ScreenshotObscureEffect.allCases, [1, 2])
     func applyingLocalObscuresPreservesUnselectedPixelsTransparencyAndResolution(
         effect: ScreenshotObscureEffect, pixelScale: Int
@@ -153,7 +186,7 @@ struct ImageToolsEditorTests {
         #expect(try rgba(output) == preview, "A retry must keep and apply the same obscure intent")
     }
 
-    @Test(arguments: ["CIBlendWithMask", "CIPixellate", "CIGaussianBlur", "CIGlassDistortion", "CIRadialGradient", "CIAffineTile"],
+    @Test(arguments: ["CIBlendWithMask", "CIAffineTile", "CIGaussianBlur"],
           [false, true])
     func everyRequiredObscureFilterAndItsOutputMustSucceed(filterName: String, failOutput: Bool) throws {
         let session = ImageToolsEditorSession(image: try image())
@@ -217,7 +250,8 @@ struct ImageToolsEditorTests {
         session.copyImage { _ in Issue.record("Partially obscured images must never be copied"); return true }
         #expect(session.model.annotations.count == 2)
         #expect(session.model.statusMessage == AppLocalization.text("图片生成失败"))
-        #expect(session.model.pngData() != nil, "Existing screenshot consumers keep their rendering compatibility")
+        #expect(session.model.pngData() == nil, "Default PNG export must refuse partially obscured output")
+        #expect(session.model.pngData(requireCompleteRendering: false) != nil)
     }
 
     @Test(arguments: [false, true])
