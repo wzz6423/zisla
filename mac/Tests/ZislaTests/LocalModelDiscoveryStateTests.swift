@@ -120,7 +120,7 @@ struct LocalModelDiscoveryStateTests {
             AIDiscoveredModel(name: longName),
         ])
 
-        func measure(selectedModel: String) async throws -> (apiKey: CGRect, modelPicker: CGRect) {
+        func measure(selectedModel: String) async throws -> (apiKey: CGRect, modelPicker: CGRect, enableSwitch: CGRect) {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-local-row-layout-\(UUID())")
             defer { try? FileManager.default.removeItem(at: directory) }
             let store = AIAgentStore(
@@ -170,6 +170,8 @@ struct LocalModelDiscoveryStateTests {
             let views = Self.descendants(in: host)
             let secureFields = views.compactMap { $0 as? NSSecureTextField }
             let apiKeyField = try #require(secureFields.first)
+            let switches = views.compactMap { $0 as? NSSwitch }
+            let enableSwitch = try #require(switches.first)
             let popUps = views
                 .compactMap { $0 as? NSPopUpButton }
                 .sorted { $0.convert($0.bounds, to: host).minX < $1.convert($1.bounds, to: host).minX }
@@ -177,13 +179,19 @@ struct LocalModelDiscoveryStateTests {
             let modelPopUp = try #require(popUps.last)
             return (
                 apiKeyField.convert(apiKeyField.bounds, to: host),
-                modelPopUp.convert(modelPopUp.bounds, to: host)
+                modelPopUp.convert(modelPopUp.bounds, to: host),
+                enableSwitch.convert(enableSwitch.bounds, to: host)
             )
         }
 
         let shortFrames = try await measure(selectedModel: shortName)
         let mediumFrames = try await measure(selectedModel: mediumName)
         let longFrames = try await measure(selectedModel: longName)
+
+        #expect(shortFrames.enableSwitch.minX > shortFrames.modelPicker.maxX,
+                "Enable switch must sit on the trailing side beside the delete button rather than leading the row")
+        #expect(shortFrames.enableSwitch.maxX > 700,
+                "Enable switch must be positioned immediately to the left of the trailing delete button")
 
         #expect(shortFrames.apiKey.width > 160,
                 "Short model names must let the API Key field expand well beyond its 100pt minimum")

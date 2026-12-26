@@ -83,10 +83,6 @@ struct AIAgentModuleView: View {
 
     private func remoteModelRow(_ channel: AgentChannel) -> some View {
         HStack(spacing: 7) {
-            Toggle("", isOn: channelEnabledBinding(channel.id))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .accessibilityLabel(AppLocalization.text("启用远端模型"))
             Picker(AppLocalization.text("协议"), selection: channelProtocolBinding(channel.id)) {
                 ForEach(Self.configurableRemoteProtocols, id: \.self) { proto in
                     Text(proto == .openAICompatible ? "OpenAI" : "Anthropic").tag(proto)
@@ -116,6 +112,10 @@ struct AIAgentModuleView: View {
             .settingsGlassMenuPicker()
             .frame(width: 84)
             .accessibilityLabel("Effort")
+            Toggle("", isOn: channelEnabledBinding(channel.id))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .accessibilityLabel(AppLocalization.text("启用远端模型"))
             Button {
                 agent.store.removeChannel(id: channel.id)
             } label: {
@@ -694,10 +694,6 @@ private struct AILocalModelConfigurationRow: View {
         let hasDiscoveredModels = !discoveredModels.isEmpty
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 7) {
-                Toggle("", isOn: Binding(get: { model.isEnabled }, set: { value in update { $0.isEnabled = value } }))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .accessibilityLabel(AppLocalization.text("启用本地模型"))
                 Picker(AppLocalization.text("本地服务"), selection: Binding(
                     get: { model.endpoint.kind },
                     set: { kind in update { $0.selectEndpointKind(kind) } }
@@ -781,6 +777,10 @@ private struct AILocalModelConfigurationRow: View {
                 .font(.system(size: 10))
                 .keepsIntrinsicWidth()
                 .help(AppLocalization.text("默认关闭以加快语音整理。开启后允许模型思考，可能提高准确性，但会增加等待时间。"))
+                Toggle("", isOn: Binding(get: { model.isEnabled }, set: { value in update { $0.isEnabled = value } }))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .accessibilityLabel(AppLocalization.text("启用本地模型"))
                 Button {
                     do {
                         try store.removeLocalModel(id: model.id)
