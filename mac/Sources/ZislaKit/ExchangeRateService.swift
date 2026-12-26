@@ -45,14 +45,23 @@ public struct ExchangeRateService: Sendable {
     public static func live(session suppliedSession: URLSession? = nil) -> ExchangeRateService {
         let session = suppliedSession ?? makeSession()
         return ExchangeRateService { source, target in
+            try Task.checkCancellation()
             let source = source.uppercased()
             let target = target.uppercased()
+            guard isValidCurrencyCode(source), isValidCurrencyCode(target) else {
+                throw ExchangeRateError.rateUnavailable(
+                    sourceCurrencyCode: source,
+                    targetCurrencyCode: target
+                )
+            }
             do {
                 return try await fetchFromExchangeRateDev(session: session, source: source, target: target)
             } catch {
+                try rethrowIfCancelled(error)
                 do {
                     return try await fetchFromFrankfurter(session: session, source: source, target: target)
                 } catch {
+                    try rethrowIfCancelled(error)
                     return try await fetchFromExchangeRateAPI(session: session, source: source, target: target)
                 }
             }
@@ -65,6 +74,16 @@ public struct ExchangeRateService: Sendable {
         configuration.timeoutIntervalForResource = 12
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: configuration)
+    }
+}
+
+private func isValidCurrencyCode(_ code: String) -> Bool {
+    code.count == 3 && code.utf8.allSatisfy { (65...90).contains($0) }
+}
+
+func rethrowIfCancelled(_ error: any Error) throws {
+    if (error as? URLError)?.code == .cancelled || Task.isCancelled {
+        throw error
     }
 }
 
