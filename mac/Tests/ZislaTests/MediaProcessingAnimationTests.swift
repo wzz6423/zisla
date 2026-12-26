@@ -160,6 +160,17 @@ struct MediaProcessingAnimationTests {
         #expect(darkPixels < 80, "Light-mode progress column must not render a heavy dark/black progress capsule")
     }
 
+    @Test
+    func pdfToolsViewPlacesFooterDirectlyBelowConfigurationLikeImageAndAudioTools() throws {
+        let source = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/Zisla/PDFToolsModuleView.swift"), encoding: .utf8)
+        #expect(source.contains("configuration\n                footer"),
+                "PDFToolsModuleView must place footer directly below configuration without pinning it to the bottom via Spacer")
+    }
+
     private func progressPixels(activity: MediaProcessingActivity, completed: Int, total: Int, colorScheme: ColorScheme) throws -> Data {
         let bg: Color = colorScheme == .dark ? Color(white: 0.12) : .white
         let renderer = ImageRenderer(content: MediaProcessingProgressView(activity: activity, completed: completed, total: total, itemCount: total)

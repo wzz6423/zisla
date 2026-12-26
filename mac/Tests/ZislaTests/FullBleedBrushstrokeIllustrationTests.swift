@@ -33,39 +33,55 @@ struct FullBleedBrushstrokeIllustrationTests {
     }
 
     @Test
-    func hoverBrushPartsNearbyBristlesAndSpringsBackWithoutAffectingFarRegions() throws {
+    func hoverBrushPartsNearbyBristlesAndTitleDabsAndSpringsBack() throws {
         let specs = FullBleedBrushstrokeStrokeSpec.strokeSpecs(for: .updateRelease)
+        let titleDabs = FullBleedBrushstrokeTitleSampler.dabs(for: "v2.0.0")
+        #expect(titleDabs.count >= 40, "Centered version title must be composed of interactive painterly dabs")
         let size = CGSize(width: 280, height: 140)
-        var field = FullBleedBrushstrokeInteraction.SpringField(count: specs.count)
+        var field = FullBleedBrushstrokeInteraction.SpringField(count: specs.count, titleDabCount: titleDabs.count)
 
         let sweep = FullBleedBrushstrokeInteraction.Snapshot(
-            pointer: CGPoint(x: 0.30, y: 0.45),
-            velocity: CGVector(dx: 2.2, dy: 0.3)
+            pointer: CGPoint(x: 0.45, y: 0.40),
+            velocity: CGVector(dx: 0.65, dy: 0.1)
         )
         for _ in 0..<8 {
-            field.step(dt: 1.0 / 60.0, size: size, specs: specs, snapshot: sweep, reduceMotion: false)
+            field.step(dt: 1.0 / 60.0, size: size, specs: specs, titleDabSpecs: titleDabs, snapshot: sweep, reduceMotion: false)
         }
 
-        let nearIndices = specs.indices.filter { hypot(specs[$0].anchorX - 0.30, specs[$0].anchorY - 0.45) < 0.14 }
-        let farIndices = specs.indices.filter { hypot(specs[$0].anchorX - 0.92, specs[$0].anchorY - 0.15) < 0.10 }
+        let nearIndices = specs.indices.filter { hypot(specs[$0].anchorX - 0.45, specs[$0].anchorY - 0.40) < 0.14 }
+        let farIndices = specs.indices.filter { hypot(specs[$0].anchorX - 0.95, specs[$0].anchorY - 0.12) < 0.08 }
         #expect(!nearIndices.isEmpty && !farIndices.isEmpty)
-        #expect(nearIndices.contains { field.bristles[$0].offsetX > 1.5 && abs(field.bristles[$0].angleOffset) > 0.04 },
-                "Sweeping the pointer must physically displace and bend nearby brushstrokes")
+        #expect(nearIndices.contains { field.bristles[$0].offsetX > 3.0 && abs(field.bristles[$0].angleOffset) > 0.10 },
+                "Normal-speed pointer sweep must physically displace and bend nearby brushstrokes")
         #expect(farIndices.allSatisfy { field.bristles[$0].offsetX == 0 && field.bristles[$0].angleOffset == 0 },
                 "Far brushstrokes must remain undisturbed by local brush parting")
+        #expect(field.titleDabs.contains { abs($0.offsetX) > 3.0 },
+                "Sweeping across the centered version lettering must scatter its painted dabs")
 
-        for _ in 0..<120 {
-            field.step(dt: 1.0 / 60.0, size: size, specs: specs, snapshot: .empty, reduceMotion: false)
+        for _ in 0..<150 {
+            field.step(dt: 1.0 / 60.0, size: size, specs: specs, titleDabSpecs: titleDabs, snapshot: .empty, reduceMotion: false)
         }
         #expect(nearIndices.allSatisfy { abs(field.bristles[$0].offsetX) < 0.25 && abs(field.bristles[$0].angleOffset) < 0.02 },
                 "Disturbed brushstrokes must spring back smoothly once the pointer leaves")
+        #expect(field.titleDabs.allSatisfy { abs($0.offsetX) < 0.25 && abs($0.offsetY) < 0.25 },
+                "Scattered version title dabs must reassemble cleanly once the pointer leaves")
 
-        let resting = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: nil, colorScheme: .light)
-        let brushed = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.35, y: 0.45), hoverVelocity: CGVector(dx: 2.0, dy: 0), colorScheme: .light)
-        #expect(maximumPixelDifference(resting, brushed) > 12, "Pointer sweep must visibly part painted bristles")
+        let withoutTitle = try pixels(theme: .updateRelease, elapsed: 0, title: "", colorScheme: .light)
+        let withTitle = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", colorScheme: .light)
+        #expect(maximumPixelDifference(withoutTitle, withTitle) > 40,
+                "Centered painterly version lettering must visibly appear in the meadow")
 
-        let frozenA = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: nil, colorScheme: .light, reduceMotion: true)
-        let frozenB = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.35, y: 0.45), hoverVelocity: CGVector(dx: 2.0, dy: 0), colorScheme: .light, reduceMotion: true)
+        let idleA = try pixels(theme: .updateRelease, elapsed: 0.0, title: "", colorScheme: .light)
+        let idleB = try pixels(theme: .updateRelease, elapsed: 0.9, title: "", colorScheme: .light)
+        #expect(changedPixelCount(idleA, idleB, threshold: 10) > 400,
+                "Meadow brushstrokes must continuously wave across the banner even when untouched")
+
+        let resting = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", hoverPoint: nil, colorScheme: .light)
+        let brushed = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", hoverPoint: CGPoint(x: 0.45, y: 0.40), hoverVelocity: CGVector(dx: 0.8, dy: 0), colorScheme: .light)
+        #expect(maximumPixelDifference(resting, brushed) > 20, "Pointer sweep must visibly part painted bristles and lettering")
+
+        let frozenA = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", hoverPoint: nil, colorScheme: .light, reduceMotion: true)
+        let frozenB = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", hoverPoint: CGPoint(x: 0.45, y: 0.40), hoverVelocity: CGVector(dx: 0.8, dy: 0), colorScheme: .light, reduceMotion: true)
         #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must suppress brushstroke parting")
     }
 
@@ -157,6 +173,7 @@ struct FullBleedBrushstrokeIllustrationTests {
     private func pixels(
         theme: FullBleedBrushstrokeTheme,
         elapsed: TimeInterval,
+        title: String = "",
         reveal: CGFloat = 1,
         hoverPoint: CGPoint? = nil,
         hoverVelocity: CGVector = .zero,
@@ -168,6 +185,7 @@ struct FullBleedBrushstrokeIllustrationTests {
             content: FullBleedBrushstrokeCanvas(
                 theme: theme,
                 elapsed: elapsed,
+                title: title,
                 revealProgress: reveal,
                 hoverPoint: hoverPoint,
                 hoverVelocity: hoverVelocity,
@@ -185,5 +203,22 @@ struct FullBleedBrushstrokeIllustrationTests {
 
     private func maximumPixelDifference(_ first: Data, _ second: Data) -> Int {
         zip(first, second).map { abs(Int($0) - Int($1)) }.max() ?? 0
+    }
+
+    private func changedPixelCount(_ first: Data, _ second: Data, threshold: Int) -> Int {
+        let count = min(first.count, second.count) / 4
+        var changed = 0
+        for idx in 0..<count {
+            let offset = idx * 4
+            let diff = max(
+                abs(Int(first[offset]) - Int(second[offset])),
+                max(
+                    abs(Int(first[offset + 1]) - Int(second[offset + 1])),
+                    abs(Int(first[offset + 2]) - Int(second[offset + 2]))
+                )
+            )
+            if diff > threshold { changed += 1 }
+        }
+        return changed
     }
 }

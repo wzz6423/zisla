@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum FullBleedBrushstrokeTheme: CaseIterable, Equatable, Sendable {
@@ -9,47 +10,55 @@ enum FullBleedBrushstrokeTheme: CaseIterable, Equatable, Sendable {
         switch (self, colorScheme) {
         case (.updateRelease, .dark):
             base = FullBleedBrushstrokePalette(
-                baseTop: .init(r: 0.05, g: 0.25, b: 0.14),
-                baseMid: .init(r: 0.12, g: 0.42, b: 0.19),
-                baseWarm: .init(r: 0.44, g: 0.64, b: 0.22),
-                deepStroke: .init(r: 0.04, g: 0.22, b: 0.13),
-                midStroke: .init(r: 0.15, g: 0.49, b: 0.22),
-                highlightStroke: .init(r: 0.40, g: 0.70, b: 0.26),
-                sunlitTip: .init(r: 0.78, g: 0.85, b: 0.34),
-                scrimOpacity: 0.20
+                baseTop: .init(r: 0.05, g: 0.27, b: 0.14),
+                baseMid: .init(r: 0.12, g: 0.44, b: 0.19),
+                baseWarm: .init(r: 0.46, g: 0.68, b: 0.22),
+                deepStroke: .init(r: 0.04, g: 0.24, b: 0.13),
+                midStroke: .init(r: 0.16, g: 0.52, b: 0.22),
+                highlightStroke: .init(r: 0.42, g: 0.72, b: 0.26),
+                sunlitTip: .init(r: 0.84, g: 0.89, b: 0.36),
+                letterLight: .init(r: 0.96, g: 0.99, b: 0.93),
+                letterWarm: .init(r: 0.90, g: 0.96, b: 0.84),
+                scrimOpacity: 0.14
             )
         case (.updateRelease, _):
             base = FullBleedBrushstrokePalette(
-                baseTop: .init(r: 0.07, g: 0.36, b: 0.18),
-                baseMid: .init(r: 0.18, g: 0.56, b: 0.24),
-                baseWarm: .init(r: 0.66, g: 0.82, b: 0.28),
+                baseTop: .init(r: 0.07, g: 0.37, b: 0.18),
+                baseMid: .init(r: 0.18, g: 0.57, b: 0.24),
+                baseWarm: .init(r: 0.68, g: 0.84, b: 0.28),
                 deepStroke: .init(r: 0.06, g: 0.32, b: 0.16),
                 midStroke: .init(r: 0.20, g: 0.60, b: 0.24),
-                highlightStroke: .init(r: 0.48, g: 0.78, b: 0.28),
-                sunlitTip: .init(r: 0.90, g: 0.92, b: 0.42),
-                scrimOpacity: 0.16
+                highlightStroke: .init(r: 0.48, g: 0.79, b: 0.28),
+                sunlitTip: .init(r: 0.93, g: 0.94, b: 0.44),
+                letterLight: .init(r: 0.98, g: 1.00, b: 0.96),
+                letterWarm: .init(r: 0.92, g: 0.97, b: 0.86),
+                scrimOpacity: 0.10
             )
         case (.updateInstalled, .dark):
             base = FullBleedBrushstrokePalette(
-                baseTop: .init(r: 0.09, g: 0.22, b: 0.18),
-                baseMid: .init(r: 0.16, g: 0.35, b: 0.26),
-                baseWarm: .init(r: 0.34, g: 0.50, b: 0.34),
-                deepStroke: .init(r: 0.07, g: 0.18, b: 0.15),
-                midStroke: .init(r: 0.19, g: 0.40, b: 0.29),
-                highlightStroke: .init(r: 0.36, g: 0.58, b: 0.38),
-                sunlitTip: .init(r: 0.62, g: 0.74, b: 0.48),
-                scrimOpacity: 0.20
+                baseTop: .init(r: 0.09, g: 0.23, b: 0.18),
+                baseMid: .init(r: 0.16, g: 0.36, b: 0.26),
+                baseWarm: .init(r: 0.36, g: 0.52, b: 0.34),
+                deepStroke: .init(r: 0.07, g: 0.19, b: 0.15),
+                midStroke: .init(r: 0.19, g: 0.41, b: 0.29),
+                highlightStroke: .init(r: 0.37, g: 0.60, b: 0.38),
+                sunlitTip: .init(r: 0.66, g: 0.78, b: 0.48),
+                letterLight: .init(r: 0.95, g: 0.98, b: 0.94),
+                letterWarm: .init(r: 0.88, g: 0.94, b: 0.86),
+                scrimOpacity: 0.14
             )
         case (.updateInstalled, _):
             base = FullBleedBrushstrokePalette(
-                baseTop: .init(r: 0.14, g: 0.36, b: 0.28),
-                baseMid: .init(r: 0.25, g: 0.52, b: 0.37),
-                baseWarm: .init(r: 0.54, g: 0.72, b: 0.44),
-                deepStroke: .init(r: 0.11, g: 0.30, b: 0.23),
-                midStroke: .init(r: 0.26, g: 0.54, b: 0.37),
-                highlightStroke: .init(r: 0.48, g: 0.70, b: 0.44),
-                sunlitTip: .init(r: 0.78, g: 0.86, b: 0.54),
-                scrimOpacity: 0.16
+                baseTop: .init(r: 0.14, g: 0.36, b: 0.27),
+                baseMid: .init(r: 0.25, g: 0.52, b: 0.36),
+                baseWarm: .init(r: 0.56, g: 0.74, b: 0.44),
+                deepStroke: .init(r: 0.11, g: 0.30, b: 0.22),
+                midStroke: .init(r: 0.26, g: 0.55, b: 0.36),
+                highlightStroke: .init(r: 0.48, g: 0.72, b: 0.44),
+                sunlitTip: .init(r: 0.82, g: 0.89, b: 0.54),
+                letterLight: .init(r: 0.98, g: 1.00, b: 0.96),
+                letterWarm: .init(r: 0.91, g: 0.96, b: 0.88),
+                scrimOpacity: 0.10
             )
         }
         guard increasedContrast else { return base }
@@ -61,6 +70,8 @@ enum FullBleedBrushstrokeTheme: CaseIterable, Equatable, Sendable {
             midStroke: base.midStroke,
             highlightStroke: base.highlightStroke,
             sunlitTip: base.sunlitTip,
+            letterLight: base.letterLight,
+            letterWarm: base.letterWarm,
             scrimOpacity: max(base.scrimOpacity, 0.34)
         )
     }
@@ -84,6 +95,8 @@ struct FullBleedBrushstrokePalette: Equatable, Sendable {
     let midStroke: RGB
     let highlightStroke: RGB
     let sunlitTip: RGB
+    let letterLight: RGB
+    let letterWarm: RGB
     let scrimOpacity: Double
 }
 
@@ -119,7 +132,6 @@ struct FullBleedBrushstrokeStrokeSpec: Equatable, Sendable {
         let seedOffset: UInt64 = theme == .updateRelease ? 0x5A17_9C21 : 0x3D49_E8B5
         var state = seedOffset
         func nextUnit() -> Double {
-            // Deterministic splitmix-style generator for consistent organic pastel texture.
             state &+= 0x9E37_79B9_7F4A_7C15
             var z = state
             z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
@@ -130,7 +142,7 @@ struct FullBleedBrushstrokeStrokeSpec: Equatable, Sendable {
 
         // Irregular organic lower contour mirroring the reference oil-pastel meadow fringe.
         func fringeContour(at x: Double) -> Double {
-            let centerDip = exp(-pow((x - 0.56) / 0.14, 2)) * 0.12
+            let centerDip = exp(-pow((x - 0.56) / 0.14, 2)) * 0.13
             let leftSweep = exp(-pow((x - 0.16) / 0.18, 2)) * 0.05
             let rightSweep = exp(-pow((x - 0.88) / 0.16, 2)) * 0.04
             let ripple = sin(x * 19.0 + (theme == .updateRelease ? 0.4 : 1.7)) * 0.028
@@ -140,7 +152,6 @@ struct FullBleedBrushstrokeStrokeSpec: Equatable, Sendable {
         var specs: [FullBleedBrushstrokeStrokeSpec] = []
         specs.reserveCapacity(260)
 
-        // 1. Dense top-bleed canopy strokes anchor corners and upper sky in deep pine/emerald.
         for index in 0..<54 {
             let u = (Double(index) + (nextUnit() - 0.5) * 0.7) / 53.0
             let x = -0.05 + u * 1.10
@@ -154,15 +165,14 @@ struct FullBleedBrushstrokeStrokeSpec: Equatable, Sendable {
                 angle: slope,
                 length: 0.24 + nextUnit() * 0.18,
                 width: 0.085 + nextUnit() * 0.055,
-                opacity: 0.72 + nextUnit() * 0.24,
-                flexWeight: 0.45,
-                swayAmplitude: 0.015,
-                swaySpeed: 0.65 + nextUnit() * 0.35,
+                opacity: 0.74 + nextUnit() * 0.22,
+                flexWeight: 0.55,
+                swayAmplitude: 0.08,
+                swaySpeed: 1.55 + nextUnit() * 0.45,
                 phase: nextUnit() * .pi * 2
             ))
         }
 
-        // 2. Layered cross-hatched body bristles form the rich Monet grass texture.
         for index in 0..<92 {
             let u = (Double(index) + (nextUnit() - 0.5) * 0.8) / 91.0
             let x = -0.03 + u * 1.06
@@ -185,15 +195,14 @@ struct FullBleedBrushstrokeStrokeSpec: Equatable, Sendable {
                 angle: slope,
                 length: 0.15 + nextUnit() * 0.14,
                 width: 0.038 + nextUnit() * 0.030,
-                opacity: 0.58 + nextUnit() * 0.30,
-                flexWeight: 0.80,
-                swayAmplitude: 0.025,
-                swaySpeed: 0.82 + nextUnit() * 0.45,
+                opacity: 0.60 + nextUnit() * 0.28,
+                flexWeight: 0.88,
+                swayAmplitude: 0.13,
+                swaySpeed: 1.85 + nextUnit() * 0.55,
                 phase: nextUnit() * .pi * 2
             ))
         }
 
-        // 3. Sunlit yellow-green highlights sweep across lower sides and mid meadow.
         for index in 0..<56 {
             let sideBias = index.isMultiple(of: 3) ? nextUnit() : (index.isMultiple(of: 2) ? nextUnit() * 0.34 : 0.66 + nextUnit() * 0.34)
             let x = -0.02 + sideBias * 1.04
@@ -209,15 +218,14 @@ struct FullBleedBrushstrokeStrokeSpec: Equatable, Sendable {
                 angle: slope,
                 length: 0.12 + nextUnit() * 0.11,
                 width: 0.024 + nextUnit() * 0.022,
-                opacity: 0.52 + nextUnit() * 0.34,
-                flexWeight: 1.05,
-                swayAmplitude: 0.036,
-                swaySpeed: 0.96 + nextUnit() * 0.50,
+                opacity: 0.56 + nextUnit() * 0.32,
+                flexWeight: 1.12,
+                swayAmplitude: 0.17,
+                swaySpeed: 2.05 + nextUnit() * 0.60,
                 phase: nextUnit() * .pi * 2
             ))
         }
 
-        // 4. Jagged dry-brush tufts along the irregular lower contour dissolve naturally into the card.
         for index in 0..<58 {
             let u = (Double(index) + (nextUnit() - 0.5) * 0.65) / 57.0
             let x = -0.02 + u * 1.04
@@ -234,14 +242,153 @@ struct FullBleedBrushstrokeStrokeSpec: Equatable, Sendable {
                 angle: slope,
                 length: 0.10 + nextUnit() * 0.09,
                 width: 0.018 + nextUnit() * 0.018,
-                opacity: 0.64 + nextUnit() * 0.30,
-                flexWeight: 1.25,
-                swayAmplitude: 0.044,
-                swaySpeed: 1.05 + nextUnit() * 0.52,
+                opacity: 0.68 + nextUnit() * 0.28,
+                flexWeight: 1.32,
+                swayAmplitude: 0.21,
+                swaySpeed: 2.25 + nextUnit() * 0.62,
                 phase: nextUnit() * .pi * 2
             ))
         }
         return specs
+    }
+}
+
+/// Painterly cream-white oil-pastel dab sampled from the centered version lettering glyph mask.
+struct FullBleedBrushstrokeTitleDab: Equatable, Sendable {
+    let anchorX: Double
+    let anchorY: Double
+    let angle: Double
+    let length: Double
+    let width: Double
+    let usesWarmTone: Bool
+    let opacity: Double
+    let phase: Double
+}
+
+enum FullBleedBrushstrokeTitleSampler {
+    @MainActor
+    private static var cache: [String: [FullBleedBrushstrokeTitleDab]] = [:]
+
+    @MainActor
+    static func dabs(for title: String) -> [FullBleedBrushstrokeTitleDab] {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        if let cached = cache[trimmed] {
+            return cached
+        }
+        if cache.count >= 24 {
+            cache.removeAll(keepingCapacity: true)
+        }
+        let generated = sampleGlyphDabs(for: trimmed)
+        cache[trimmed] = generated
+        return generated
+    }
+
+    private static func sampleGlyphDabs(for text: String) -> [FullBleedBrushstrokeTitleDab] {
+        let bmpW = 320
+        let bmpH = 84
+        var alphaPixels = [UInt8](repeating: 0, count: bmpW * bmpH)
+        let colorSpace = CGColorSpaceCreateDeviceGray()
+        guard let ctx = CGContext(
+            data: &alphaPixels,
+            width: bmpW,
+            height: bmpH,
+            bitsPerComponent: 8,
+            bytesPerRow: bmpW,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ) else { return [] }
+
+        ctx.setFillColor(gray: 0, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: bmpW, height: bmpH))
+
+        let baseFont = NSFont.systemFont(ofSize: 48, weight: .heavy)
+        let roundedDescriptor = baseFont.fontDescriptor.withDesign(.rounded) ?? baseFont.fontDescriptor
+        var fontSize: CGFloat = 48
+        var font = NSFont(descriptor: roundedDescriptor, size: fontSize) ?? baseFont
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: NSColor.white,
+        ]
+        var measured = (text as NSString).size(withAttributes: attributes)
+        let maxW = CGFloat(bmpW) * 0.84
+        if measured.width > maxW, measured.width > 0 {
+            fontSize = max(18, floor(fontSize * (maxW / measured.width)))
+            font = NSFont(descriptor: roundedDescriptor, size: fontSize) ?? NSFont.systemFont(ofSize: fontSize, weight: .heavy)
+            attributes[.font] = font
+            measured = (text as NSString).size(withAttributes: attributes)
+        }
+
+        let drawRect = CGRect(
+            x: (CGFloat(bmpW) - measured.width) * 0.5,
+            y: (CGFloat(bmpH) - measured.height) * 0.5,
+            width: measured.width,
+            height: measured.height
+        )
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        (text as NSString).draw(in: drawRect, withAttributes: attributes)
+        NSGraphicsContext.restoreGraphicsState()
+
+        // Find tight filled glyph bounds so the version lettering sits centered in the meadow.
+        var minX = bmpW, maxX = -1, minY = bmpH, maxY = -1
+        for y in 0..<bmpH {
+            for x in 0..<bmpW where alphaPixels[y * bmpW + x] > 110 {
+                if x < minX { minX = x }
+                if x > maxX { maxX = x }
+                if y < minY { minY = y }
+                if y > maxY { maxY = y }
+            }
+        }
+        guard maxX >= minX, maxY >= minY else { return [] }
+
+        var hashState: UInt64 = 0x71E4_B3A9
+        for scalar in text.unicodeScalars {
+            hashState = (hashState &* 131) &+ UInt64(scalar.value)
+        }
+        func nextUnit() -> Double {
+            hashState &+= 0x9E37_79B9_7F4A_7C15
+            var z = hashState
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            z ^= z >> 31
+            return Double(z & 0xFFFF_FFFF) / Double(UInt32.max)
+        }
+
+        let glyphW = Double(maxX - minX + 1)
+        let glyphH = Double(maxY - minY + 1)
+        let step = max(3, Int((sqrt((glyphW * glyphH) / 340.0)).rounded()))
+        let targetWidthFraction = min(0.76, max(0.34, glyphW / 290.0))
+        let targetHeightFraction = 0.35
+
+        var result: [FullBleedBrushstrokeTitleDab] = []
+        result.reserveCapacity(360)
+        var y = minY
+        while y <= maxY {
+            var x = minX
+            while x <= maxX {
+                if alphaPixels[y * bmpW + x] > 120 {
+                    let u = (Double(x - minX) + (nextUnit() - 0.5) * Double(step) * 0.55) / max(1, glyphW)
+                    let v = (Double(y - minY) + (nextUnit() - 0.5) * Double(step) * 0.55) / max(1, glyphH)
+                    let anchorX = 0.5 + (u - 0.5) * targetWidthFraction
+                    // Center painted version in the rich upper-middle band of the meadow (like "Welcome" in the video).
+                    let anchorY = 0.39 + (v - 0.5) * targetHeightFraction
+                    result.append(FullBleedBrushstrokeTitleDab(
+                        anchorX: anchorX,
+                        anchorY: anchorY,
+                        angle: -0.45 + (nextUnit() - 0.5) * 1.1,
+                        length: 0.048 + nextUnit() * 0.030,
+                        width: 0.026 + nextUnit() * 0.018,
+                        usesWarmTone: nextUnit() < 0.35,
+                        opacity: 0.86 + nextUnit() * 0.14,
+                        phase: nextUnit() * .pi * 2
+                    ))
+                }
+                x += step
+            }
+            y += step
+        }
+        return result
     }
 }
 
@@ -269,26 +416,31 @@ enum FullBleedBrushstrokeInteraction {
 
     struct SpringField: Equatable, Sendable {
         var bristles: [BristleState]
+        var titleDabs: [BristleState]
 
-        init(count: Int) {
+        init(count: Int, titleDabCount: Int = 0) {
             bristles = Array(repeating: BristleState(), count: count)
+            titleDabs = Array(repeating: BristleState(), count: titleDabCount)
         }
 
         mutating func reset() {
-            for idx in bristles.indices {
-                bristles[idx] = BristleState()
-            }
+            for idx in bristles.indices { bristles[idx] = BristleState() }
+            for idx in titleDabs.indices { titleDabs[idx] = BristleState() }
         }
 
         mutating func step(
             dt rawDT: TimeInterval,
             size: CGSize,
             specs: [FullBleedBrushstrokeStrokeSpec],
+            titleDabSpecs: [FullBleedBrushstrokeTitleDab] = [],
             snapshot: Snapshot,
             reduceMotion: Bool
         ) {
             if bristles.count != specs.count {
                 bristles = Array(repeating: BristleState(), count: specs.count)
+            }
+            if titleDabs.count != titleDabSpecs.count {
+                titleDabs = Array(repeating: BristleState(), count: titleDabSpecs.count)
             }
             guard !reduceMotion, size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else {
                 reset()
@@ -310,45 +462,91 @@ enum FullBleedBrushstrokeInteraction {
                 velPx = .zero
             }
 
-            let brushRadius = min(max(min(size.width, size.height) * 0.48, 38), 64)
+            let brushRadius = min(max(min(size.width, size.height) * 0.46, 36), 60)
+
             for idx in specs.indices {
                 let spec = specs[idx]
-                let cx = spec.anchorX * size.width + bristles[idx].offsetX
-                let cy = spec.anchorY * size.height + bristles[idx].offsetY
-                let stiffness = 68.0 + spec.flexWeight * 22.0
-                let damping = 2.0 * 0.58 * sqrt(stiffness)
+                let stiffness = 62.0 + spec.flexWeight * 20.0
+                let damping = 2.0 * 0.50 * sqrt(stiffness)
+                integrateParticle(
+                    &bristles[idx],
+                    anchorX: spec.anchorX * size.width,
+                    anchorY: spec.anchorY * size.height,
+                    flexWeight: spec.flexWeight,
+                    stiffness: stiffness,
+                    damping: damping,
+                    brushRadius: brushRadius,
+                    pointerPx: pointerPx,
+                    velPx: velPx,
+                    dt: dt
+                )
+            }
 
-                var ax = -stiffness * bristles[idx].offsetX - damping * bristles[idx].vx
-                var ay = -stiffness * bristles[idx].offsetY - damping * bristles[idx].vy
-                var aAngle = -stiffness * 1.1 * bristles[idx].angleOffset - damping * bristles[idx].vAngle
+            // White painted lettering dabs scatter crisply under the cursor and snap back cleanly.
+            let letterRadius = brushRadius * 0.82
+            for idx in titleDabSpecs.indices {
+                let dab = titleDabSpecs[idx]
+                let stiffness = 92.0
+                let damping = 2.0 * 0.54 * sqrt(stiffness)
+                integrateParticle(
+                    &titleDabs[idx],
+                    anchorX: dab.anchorX * size.width,
+                    anchorY: dab.anchorY * size.height,
+                    flexWeight: 1.15,
+                    stiffness: stiffness,
+                    damping: damping,
+                    brushRadius: letterRadius,
+                    pointerPx: pointerPx,
+                    velPx: velPx,
+                    dt: dt
+                )
+            }
+        }
 
-                if let p = pointerPx {
-                    let dx = cx - p.x
-                    let dy = cy - p.y
-                    let dist = hypot(dx, dy)
-                    if dist < brushRadius {
-                        let ratio = 1.0 - dist / brushRadius
-                        let falloff = ratio * ratio * spec.flexWeight
-                        let partX = dx / hypot(dx, 14.0)
-                        let partY = dy / hypot(dy, 14.0)
-                        // Part painted grass bristles smoothly along the cursor sweep without any spotlight halo.
-                        ax += (velPx.dx * 0.58 + partX * 260.0) * falloff
-                        ay += (velPx.dy * 0.52 + partY * 185.0) * falloff
-                        let swirlTorque = (velPx.dx * 0.0042 - partX * 2.2) * falloff
-                        aAngle += swirlTorque * 4.5
-                    }
+        private func integrateParticle(
+            _ state: inout BristleState,
+            anchorX: Double,
+            anchorY: Double,
+            flexWeight: Double,
+            stiffness: Double,
+            damping: Double,
+            brushRadius: Double,
+            pointerPx: CGPoint?,
+            velPx: CGVector,
+            dt: TimeInterval
+        ) {
+            let cx = anchorX + state.offsetX
+            let cy = anchorY + state.offsetY
+
+            var ax = -stiffness * state.offsetX - damping * state.vx
+            var ay = -stiffness * state.offsetY - damping * state.vy
+            var aAngle = -stiffness * 1.05 * state.angleOffset - damping * state.vAngle
+
+            if let p = pointerPx {
+                let dx = cx - p.x
+                let dy = cy - p.y
+                let dist = hypot(dx, dy)
+                if dist < brushRadius {
+                    let ratio = 1.0 - dist / brushRadius
+                    let falloff = ratio * ratio * flexWeight
+                    let partX = dx / hypot(dx, 12.0)
+                    let partY = dy / hypot(dy, 12.0)
+                    // Viscous brush drag + stiffness-scaled parting disperse strokes directly along the cursor wake.
+                    ax += (velPx.dx * 6.5 + stiffness * 22.0 * partX) * falloff
+                    ay += (velPx.dy * 6.0 + stiffness * 16.0 * partY) * falloff
+                    aAngle += (velPx.dx * 0.065 + partX * 36.0) * falloff
                 }
+            }
 
-                bristles[idx].vx = min(max(bristles[idx].vx + ax * dt, -340), 340)
-                bristles[idx].vy = min(max(bristles[idx].vy + ay * dt, -280), 280)
-                bristles[idx].vAngle = min(max(bristles[idx].vAngle + aAngle * dt, -14), 14)
-                bristles[idx].offsetX = min(max(bristles[idx].offsetX + bristles[idx].vx * dt, -18), 18)
-                bristles[idx].offsetY = min(max(bristles[idx].offsetY + bristles[idx].vy * dt, -14), 14)
-                bristles[idx].angleOffset = min(max(bristles[idx].angleOffset + bristles[idx].vAngle * dt, -0.68), 0.68)
+            state.vx = min(max(state.vx + ax * dt, -760), 760)
+            state.vy = min(max(state.vy + ay * dt, -640), 640)
+            state.vAngle = min(max(state.vAngle + aAngle * dt, -24), 24)
+            state.offsetX = min(max(state.offsetX + state.vx * dt, -28), 28)
+            state.offsetY = min(max(state.offsetY + state.vy * dt, -22), 22)
+            state.angleOffset = min(max(state.angleOffset + state.vAngle * dt, -1.1), 1.1)
 
-                if bristles[idx].isAtRest && pointerPx == nil {
-                    bristles[idx] = BristleState()
-                }
+            if state.isAtRest && pointerPx == nil {
+                state = BristleState()
             }
         }
     }
@@ -362,8 +560,8 @@ final class FullBleedBrushstrokePointer {
     private var lastStepTimestamp: TimeInterval?
     private var field: FullBleedBrushstrokeInteraction.SpringField
 
-    init(strokeCount: Int) {
-        self.field = FullBleedBrushstrokeInteraction.SpringField(count: strokeCount)
+    init(strokeCount: Int, titleDabCount: Int = 0) {
+        self.field = FullBleedBrushstrokeInteraction.SpringField(count: strokeCount, titleDabCount: titleDabCount)
     }
 
     func record(normalizedPoint: CGPoint, at timestamp: TimeInterval) {
@@ -400,6 +598,7 @@ final class FullBleedBrushstrokePointer {
         at timestamp: TimeInterval,
         size: CGSize,
         specs: [FullBleedBrushstrokeStrokeSpec],
+        titleDabSpecs: [FullBleedBrushstrokeTitleDab],
         reduceMotion: Bool
     ) -> FullBleedBrushstrokeInteraction.SpringField {
         let activeVelocity: CGVector
@@ -411,7 +610,14 @@ final class FullBleedBrushstrokePointer {
         let snapshot = FullBleedBrushstrokeInteraction.Snapshot(pointer: pointer, velocity: activeVelocity)
         let dt = lastStepTimestamp.map { max(0, timestamp - $0) } ?? (1.0 / 60.0)
         lastStepTimestamp = timestamp
-        field.step(dt: dt, size: size, specs: specs, snapshot: snapshot, reduceMotion: reduceMotion)
+        field.step(
+            dt: dt,
+            size: size,
+            specs: specs,
+            titleDabSpecs: titleDabSpecs,
+            snapshot: snapshot,
+            reduceMotion: reduceMotion
+        )
         return field
     }
 }
@@ -419,6 +625,7 @@ final class FullBleedBrushstrokePointer {
 struct FullBleedBrushstrokeCanvas: View {
     let theme: FullBleedBrushstrokeTheme
     let elapsed: TimeInterval
+    var title: String = ""
     var revealProgress: CGFloat = 1
     var hoverPoint: CGPoint? = nil
     var hoverVelocity: CGVector = .zero
@@ -432,7 +639,6 @@ struct FullBleedBrushstrokeCanvas: View {
         .updateInstalled: FullBleedBrushstrokeStrokeSpec.strokeSpecs(for: .updateInstalled),
     ]
 
-    // Unit tapered dry-brush bristle path reused across all strokes without per-frame allocations.
     private static let unitBristlePath: Path = {
         var p = Path()
         p.move(to: CGPoint(x: -0.5, y: 0))
@@ -442,21 +648,22 @@ struct FullBleedBrushstrokeCanvas: View {
         return p
     }()
 
-    // Chalky dry-brush pastel grain specks echoing oil-pastel paper tooth.
-    private static let grainSpecks: [(x: Double, y: Double, r: Double, alpha: Double)] = (0..<42).map { idx in
+    private static let grainSpecks: [(x: Double, y: Double, r: Double, alpha: Double, phase: Double)] = (0..<48).map { idx in
         let a = Double((idx * 37 + 11) % 97) / 97.0
         let b = Double((idx * 53 + 23) % 89) / 89.0
         return (
             x: 0.03 + a * 0.94,
-            y: 0.04 + b * 0.62,
+            y: 0.04 + b * 0.64,
             r: 0.65 + Double(idx % 3) * 0.40,
-            alpha: 0.14 + Double(idx % 4) * 0.06
+            alpha: 0.14 + Double(idx % 4) * 0.06,
+            phase: Double(idx) * 0.7
         )
     }
 
     var body: some View {
         let palette = theme.palette(for: colorScheme, increasedContrast: increasedContrast)
         let specs = Self.cachedSpecs[theme] ?? FullBleedBrushstrokeStrokeSpec.strokeSpecs(for: theme)
+        let titleDabs = FullBleedBrushstrokeTitleSampler.dabs(for: title)
         let safeElapsed = elapsed.isFinite ? elapsed : 0
         let safeReveal = revealProgress.isFinite ? min(max(Double(revealProgress), 0), 1) : 1
         let time = reduceMotion ? 0 : safeElapsed
@@ -466,24 +673,37 @@ struct FullBleedBrushstrokeCanvas: View {
 
             let field: FullBleedBrushstrokeInteraction.SpringField
             if let pointer {
-                field = pointer.advance(at: time, size: size, specs: specs, reduceMotion: reduceMotion)
+                field = pointer.advance(
+                    at: time,
+                    size: size,
+                    specs: specs,
+                    titleDabSpecs: titleDabs,
+                    reduceMotion: reduceMotion
+                )
             } else if !reduceMotion, let hoverPoint, hoverPoint.x.isFinite, hoverPoint.y.isFinite {
                 let clamped = CGPoint(x: min(max(hoverPoint.x, 0), 1), y: min(max(hoverPoint.y, 0), 1))
                 let snap = FullBleedBrushstrokeInteraction.Snapshot(pointer: clamped, velocity: hoverVelocity)
-                var simulated = FullBleedBrushstrokeInteraction.SpringField(count: specs.count)
+                var simulated = FullBleedBrushstrokeInteraction.SpringField(count: specs.count, titleDabCount: titleDabs.count)
                 for _ in 0..<8 {
-                    simulated.step(dt: 1.0 / 60.0, size: size, specs: specs, snapshot: snap, reduceMotion: false)
+                    simulated.step(
+                        dt: 1.0 / 60.0,
+                        size: size,
+                        specs: specs,
+                        titleDabSpecs: titleDabs,
+                        snapshot: snap,
+                        reduceMotion: false
+                    )
                 }
                 field = simulated
             } else {
-                field = FullBleedBrushstrokeInteraction.SpringField(count: specs.count)
+                field = FullBleedBrushstrokeInteraction.SpringField(count: specs.count, titleDabCount: titleDabs.count)
             }
 
             let yScale = 0.26 + 0.74 * safeReveal
             let baseDim = max(size.height, size.width * 0.24)
 
             // Upper-edge underpainting seals top corners seamlessly without any smooth lower blob edge.
-            let topCapHeight = size.height * 0.50 * yScale
+            let topCapHeight = size.height * 0.52 * yScale
             context.fill(
                 Path(CGRect(x: 0, y: 0, width: size.width, height: topCapHeight)),
                 with: .linearGradient(
@@ -497,15 +717,25 @@ struct FullBleedBrushstrokeCanvas: View {
                 )
             )
 
+            // Draw oil-pastel meadow strokes with continuous diagonal rolling wind + spring brush parting.
             for index in specs.indices {
                 let spec = specs[index]
                 let bristle = field.bristles[index]
-                let breeze = sin(time * spec.swaySpeed + spec.phase) * spec.swayAmplitude
-                let cx = spec.anchorX * size.width + bristle.offsetX
-                let cy = spec.anchorY * size.height * yScale + bristle.offsetY
+                let windWave: Double
+                if reduceMotion {
+                    windWave = 0
+                } else {
+                    let phaseA: Double = spec.anchorX * 7.2 - time * 2.15
+                    let phaseB: Double = spec.anchorY * 2.6 + spec.phase * 0.35
+                    let primary: Double = sin(phaseA + phaseB)
+                    let gust: Double = cos(spec.anchorX * 3.6 - time * 1.15) * 0.45
+                    windWave = (primary + gust) * spec.flexWeight
+                }
+                let cx = spec.anchorX * size.width + windWave * 4.5 + bristle.offsetX
+                let cy = spec.anchorY * size.height * yScale + windWave * 1.8 + bristle.offsetY
                 let length = spec.length * baseDim * 1.35
                 let width = max(2.0, spec.width * baseDim * 1.15)
-                let rotation = spec.angle + breeze + bristle.angleOffset
+                let rotation = spec.angle + windWave * spec.swayAmplitude + bristle.angleOffset
 
                 let rgb: FullBleedBrushstrokePalette.RGB = switch spec.tone {
                 case .deep: palette.deepStroke
@@ -521,31 +751,53 @@ struct FullBleedBrushstrokeCanvas: View {
                 strokeContext.fill(path, with: .color(rgb.color(opacity: spec.opacity)))
             }
 
-            // Fine pastel chalk flecks add authentic dry-brush paper tooth across the upper canopy.
-            for speck in Self.grainSpecks {
-                let r = speck.r
-                let sx = speck.x * size.width
-                let sy = speck.y * size.height * yScale
-                context.fill(
-                    Path(ellipseIn: CGRect(x: sx - r, y: sy - r, width: r * 2, height: r * 2)),
-                    with: .color(Color.white.opacity(speck.alpha * (colorScheme == .dark ? 0.65 : 1.0)))
-                )
-            }
-
-            // Soft contrast scrim keeps overlaid version titles readable in both appearances.
+            // Subtle contrast scrim behind centered painted version lettering.
             let scrimRect = CGRect(x: 0, y: 0, width: size.width, height: size.height * 0.68)
             context.fill(
                 Path(scrimRect),
                 with: .linearGradient(
                     Gradient(stops: [
-                        .init(color: Color.black.opacity(palette.scrimOpacity * 0.9), location: 0),
-                        .init(color: Color.black.opacity(palette.scrimOpacity * 0.75), location: 0.45),
+                        .init(color: Color.black.opacity(palette.scrimOpacity * 0.85), location: 0),
+                        .init(color: Color.black.opacity(palette.scrimOpacity), location: 0.48),
                         .init(color: .clear, location: 1),
                     ]),
                     startPoint: CGPoint(x: size.width * 0.5, y: 0),
                     endPoint: CGPoint(x: size.width * 0.5, y: size.height * 0.68)
                 )
             )
+
+            // Draw centered painterly cream-white version lettering made of interactive pastel dabs (1:1 with reference "Welcome").
+            let dabBase = min(size.width * 0.32, size.height)
+            for index in titleDabs.indices {
+                let dab = titleDabs[index]
+                let spring = index < field.titleDabs.count ? field.titleDabs[index] : .init()
+                let idleX = reduceMotion ? 0 : sin(time * 2.2 + dab.phase + dab.anchorX * 6.0) * 0.9
+                let idleY = reduceMotion ? 0 : cos(time * 1.9 + dab.phase) * 0.6
+                let idleAngle = reduceMotion ? 0 : sin(time * 2.4 + dab.phase) * 0.06
+                let cx = dab.anchorX * size.width + idleX + spring.offsetX
+                let cy = dab.anchorY * size.height * yScale + idleY + spring.offsetY
+                let length = max(4.2, dab.length * dabBase)
+                let width = max(2.6, dab.width * dabBase)
+                let rgb = dab.usesWarmTone ? palette.letterWarm : palette.letterLight
+
+                var dabContext = context
+                dabContext.translateBy(x: cx, y: cy)
+                dabContext.rotate(by: .radians(dab.angle + idleAngle + spring.angleOffset))
+                let path = Self.unitBristlePath.applying(CGAffineTransform(scaleX: length, y: width))
+                dabContext.fill(path, with: .color(rgb.color(opacity: dab.opacity)))
+            }
+
+            // Chalky pastel specks drift softly across the canopy.
+            for speck in Self.grainSpecks {
+                let r = speck.r
+                let driftX = reduceMotion ? 0 : sin(time * 1.4 + speck.phase) * 2.0
+                let sx = speck.x * size.width + driftX
+                let sy = speck.y * size.height * yScale
+                context.fill(
+                    Path(ellipseIn: CGRect(x: sx - r, y: sy - r, width: r * 2, height: r * 2)),
+                    with: .color(Color.white.opacity(speck.alpha * (colorScheme == .dark ? 0.65 : 1.0)))
+                )
+            }
         }
         .accessibilityHidden(true)
     }
@@ -553,6 +805,7 @@ struct FullBleedBrushstrokeCanvas: View {
 
 struct FullBleedBrushstrokeHeader: View {
     let theme: FullBleedBrushstrokeTheme
+    var title: String = ""
     var hoverInteractive = true
     var revealsOnAppear = false
 
@@ -565,15 +818,18 @@ struct FullBleedBrushstrokeHeader: View {
 
     init(
         theme: FullBleedBrushstrokeTheme,
+        title: String = "",
         hoverInteractive: Bool = true,
         revealsOnAppear: Bool = false
     ) {
         self.theme = theme
+        self.title = title
         self.hoverInteractive = hoverInteractive
         self.revealsOnAppear = revealsOnAppear
         _revealProgress = State(initialValue: revealsOnAppear ? 0 : 1)
         _pointer = State(initialValue: FullBleedBrushstrokePointer(
-            strokeCount: FullBleedBrushstrokeStrokeSpec.strokeSpecs(for: theme).count
+            strokeCount: FullBleedBrushstrokeStrokeSpec.strokeSpecs(for: theme).count,
+            titleDabCount: FullBleedBrushstrokeTitleSampler.dabs(for: title).count
         ))
     }
 
@@ -584,6 +840,7 @@ struct FullBleedBrushstrokeHeader: View {
                     FullBleedBrushstrokeCanvas(
                         theme: theme,
                         elapsed: 0,
+                        title: title,
                         revealProgress: 1,
                         colorScheme: colorScheme,
                         reduceMotion: true,
@@ -594,6 +851,7 @@ struct FullBleedBrushstrokeHeader: View {
                         FullBleedBrushstrokeCanvas(
                             theme: theme,
                             elapsed: context.date.timeIntervalSince(startedAt),
+                            title: title,
                             revealProgress: revealProgress,
                             pointer: pointer,
                             colorScheme: colorScheme,
@@ -603,6 +861,7 @@ struct FullBleedBrushstrokeHeader: View {
                     }
                 }
             }
+            .contentShape(Rectangle())
             .onContinuousHover(coordinateSpace: .local) { phase in
                 guard hoverInteractive, !reduceMotion else {
                     pointer.reset()

@@ -298,40 +298,38 @@ struct UpdateFeaturedReleaseCard: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let pillTint = isNew
+            ? Color(red: 0.34, green: 0.80, blue: 0.42)
+            : Color(red: 0.38, green: 0.68, blue: 0.52)
         VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                FullBleedBrushstrokeHeader(
-                    theme: isNew ? .updateRelease : .updateInstalled,
-                    hoverInteractive: true,
-                    revealsOnAppear: isNew
-                )
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("v\(release.id)")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.24), radius: 3, y: 1)
-                        .accessibilityValue(Text(verbatim: statusTitle))
-                    Text(verbatim: statusTitle)
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2.5)
-                        .background(.white.opacity(0.22), in: Capsule())
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.36), lineWidth: 0.6))
-                    Spacer(minLength: 8)
-                    if !release.date.isEmpty {
-                        Text(release.date)
-                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.90))
-                            .shadow(color: .black.opacity(0.20), radius: 2, y: 1)
-                    }
+            FullBleedBrushstrokeHeader(
+                theme: isNew ? .updateRelease : .updateInstalled,
+                title: "v\(release.id)",
+                hoverInteractive: true,
+                revealsOnAppear: isNew
+            )
+            .frame(height: 112)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("v\(release.id)"))
+            .accessibilityValue(Text(verbatim: statusTitle))
+
+            HStack(spacing: 8) {
+                Text(verbatim: statusTitle)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(colorScheme == .dark ? .white.opacity(0.92) : Color(red: 0.08, green: 0.24, blue: 0.12))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3)
+                    .background(pillTint.opacity(colorScheme == .dark ? 0.34 : 0.48), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                if !release.date.isEmpty {
+                    Text(release.date)
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 14)
-                .padding(.bottom, 30)
-                .settingsScrollTopRecede()
             }
-            .frame(minHeight: 86)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 2)
+            .padding(.bottom, 10)
+            .settingsScrollTopRecede()
 
             Group {
                 if notes.isEmpty {

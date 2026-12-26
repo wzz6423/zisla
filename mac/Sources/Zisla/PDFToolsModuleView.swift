@@ -48,7 +48,6 @@ struct PDFToolsModuleView: View {
                 header
                 inputSection
                 configuration
-                Spacer(minLength: 0)
                 footer
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)

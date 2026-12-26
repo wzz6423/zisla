@@ -144,60 +144,60 @@ enum FirstLaunchOnboardingGardenInteraction {
                 velPx = .zero
             }
 
-            let flowerRadius = clamp(min(size.width, size.height) * 0.13, min: 95, max: 145)
+            let flowerRadius = clamp(min(size.width, size.height) * 0.16, min: 115, max: 175)
             let flowerSpecs = FirstLaunchOnboardingAtmosphere.flowerSpecs
-            for idx in min(flowers.count, flowerSpecs.count) == flowers.count ? flowers.indices : 0..<min(flowers.count, flowerSpecs.count) {
+            for idx in 0..<min(flowers.count, flowerSpecs.count) {
                 let spec = flowerSpecs[idx]
                 let baseX = size.width * spec.anchorX
                 let tipX = baseX + size.width * spec.lean + flowers[idx].offsetX
                 let tipY = size.height * (1.0 - spec.stemHeight) + flowers[idx].offsetY
                 let midX = (baseX + tipX) * 0.5
                 let midY = (size.height + tipY) * 0.5
-                let stiffness = 36.0 + (1.0 - spec.stemHeight) * 24.0
-                let damping = 2.0 * 0.54 * sqrt(stiffness)
+                let stiffness = 40.0 + (1.0 - spec.stemHeight) * 22.0
+                let damping = 2.0 * 0.44 * sqrt(stiffness)
 
                 var ax = -stiffness * flowers[idx].offsetX - damping * flowers[idx].vx
-                var ay = -stiffness * 1.35 * flowers[idx].offsetY - damping * 1.15 * flowers[idx].vy
+                var ay = -stiffness * 1.35 * flowers[idx].offsetY - damping * 1.10 * flowers[idx].vy
 
                 if let p = pointerPx {
                     let tipDist = hypot(tipX - p.x, tipY - p.y)
                     let midDist = hypot(midX - p.x, midY - p.y)
-                    let dist = min(tipDist, midDist * 1.15)
+                    let dist = min(tipDist, midDist * 1.08)
                     if dist < flowerRadius {
                         let ratio = 1.0 - dist / flowerRadius
                         let falloff = ratio * ratio
-                        // Brush-through drag pushes stems smoothly in the direction of pointer motion
-                        // with a singularity-free parting bias so crossing center never snaps backward.
+                        // Brush-through viscous drag bends stems smoothly with the cursor sweep,
+                        // paired with a singularity-free parting target scaled to spring stiffness.
                         let dxFromPointer = tipX - p.x
                         let dyFromPointer = tipY - p.y
-                        let smoothPartX = dxFromPointer / hypot(dxFromPointer, 28.0)
-                        let smoothPartY = dyFromPointer / hypot(dyFromPointer, 28.0)
-                        ax += velPx.dx * 0.44 * falloff + smoothPartX * 150.0 * falloff
-                        ay += velPx.dy * 0.18 * falloff + smoothPartY * 55.0 * falloff
+                        let smoothPartX = dxFromPointer / hypot(dxFromPointer, 26.0)
+                        let smoothPartY = dyFromPointer / hypot(dyFromPointer, 26.0)
+                        ax += velPx.dx * 5.8 * falloff + stiffness * 20.0 * smoothPartX * falloff
+                        ay += velPx.dy * 2.2 * falloff + stiffness * 7.5 * smoothPartY * falloff
                     }
                 }
 
-                flowers[idx].vx = clamp(flowers[idx].vx + ax * dt, min: -260, max: 260)
-                flowers[idx].vy = clamp(flowers[idx].vy + ay * dt, min: -110, max: 110)
-                flowers[idx].offsetX = clamp(flowers[idx].offsetX + flowers[idx].vx * dt, min: -26, max: 26)
-                flowers[idx].offsetY = clamp(flowers[idx].offsetY + flowers[idx].vy * dt, min: -10, max: 10)
+                flowers[idx].vx = clamp(flowers[idx].vx + ax * dt, min: -620, max: 620)
+                flowers[idx].vy = clamp(flowers[idx].vy + ay * dt, min: -240, max: 240)
+                flowers[idx].offsetX = clamp(flowers[idx].offsetX + flowers[idx].vx * dt, min: -38, max: 38)
+                flowers[idx].offsetY = clamp(flowers[idx].offsetY + flowers[idx].vy * dt, min: -14, max: 14)
                 if flowers[idx].isAtRest && pointerPx == nil {
                     flowers[idx] = PlantSpringState()
                 }
             }
 
-            let bladeRadius = clamp(min(size.width, size.height) * 0.11, min: 80, max: 125)
+            let bladeRadius = clamp(min(size.width, size.height) * 0.14, min: 100, max: 150)
             let bladeSpecs = FirstLaunchOnboardingAtmosphere.foliageBlades
             for idx in 0..<min(blades.count, bladeSpecs.count) {
                 let spec = bladeSpecs[idx]
                 let baseX = size.width * spec.anchorX
                 let tipX = baseX + size.width * spec.lean + blades[idx].offsetX
                 let tipY = size.height * (1.0 - spec.height) + blades[idx].offsetY
-                let stiffness = 48.0 + (1.0 - spec.height) * 28.0
-                let damping = 2.0 * 0.56 * sqrt(stiffness)
+                let stiffness = 48.0 + (1.0 - spec.height) * 26.0
+                let damping = 2.0 * 0.46 * sqrt(stiffness)
 
                 var ax = -stiffness * blades[idx].offsetX - damping * blades[idx].vx
-                var ay = -stiffness * 1.45 * blades[idx].offsetY - damping * 1.2 * blades[idx].vy
+                var ay = -stiffness * 1.45 * blades[idx].offsetY - damping * 1.15 * blades[idx].vy
 
                 if let p = pointerPx {
                     let dist = hypot(tipX - p.x, tipY - p.y)
@@ -205,16 +205,16 @@ enum FirstLaunchOnboardingGardenInteraction {
                         let ratio = 1.0 - dist / bladeRadius
                         let falloff = ratio * ratio
                         let dxFromPointer = tipX - p.x
-                        let smoothPartX = dxFromPointer / hypot(dxFromPointer, 24.0)
-                        ax += velPx.dx * 0.52 * falloff + smoothPartX * 185.0 * falloff
-                        ay += abs(velPx.dx) * 0.06 * falloff + 36.0 * falloff
+                        let smoothPartX = dxFromPointer / hypot(dxFromPointer, 22.0)
+                        ax += velPx.dx * 6.8 * falloff + stiffness * 22.0 * smoothPartX * falloff
+                        ay += abs(velPx.dx) * 0.45 * falloff + stiffness * 4.5 * falloff
                     }
                 }
 
-                blades[idx].vx = clamp(blades[idx].vx + ax * dt, min: -300, max: 300)
-                blades[idx].vy = clamp(blades[idx].vy + ay * dt, min: -90, max: 90)
-                blades[idx].offsetX = clamp(blades[idx].offsetX + blades[idx].vx * dt, min: -28, max: 28)
-                blades[idx].offsetY = clamp(blades[idx].offsetY + blades[idx].vy * dt, min: -8, max: 8)
+                blades[idx].vx = clamp(blades[idx].vx + ax * dt, min: -680, max: 680)
+                blades[idx].vy = clamp(blades[idx].vy + ay * dt, min: -180, max: 180)
+                blades[idx].offsetX = clamp(blades[idx].offsetX + blades[idx].vx * dt, min: -42, max: 42)
+                blades[idx].offsetY = clamp(blades[idx].offsetY + blades[idx].vy * dt, min: -12, max: 12)
                 if blades[idx].isAtRest && pointerPx == nil {
                     blades[idx] = PlantSpringState()
                 }
@@ -224,24 +224,24 @@ enum FirstLaunchOnboardingGardenInteraction {
         func flowerResponse(at index: Int) -> PlantResponse {
             guard flowers.indices.contains(index) else { return .zero }
             let state = flowers[index]
-            let ox = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetX, limit: 16)
-            let oy = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetY, limit: 5)
+            let ox = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetX, limit: 22)
+            let oy = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetY, limit: 8)
             return PlantResponse(
                 offsetX: ox,
                 offsetY: oy,
-                rotation: FirstLaunchOnboardingGardenInteraction.softLimit(ox / 115.0, limit: 0.14)
+                rotation: FirstLaunchOnboardingGardenInteraction.softLimit(ox / 95.0, limit: 0.22)
             )
         }
 
         func bladeResponse(at index: Int) -> PlantResponse {
             guard blades.indices.contains(index) else { return .zero }
             let state = blades[index]
-            let ox = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetX, limit: 18)
-            let oy = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetY, limit: 4)
+            let ox = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetX, limit: 24)
+            let oy = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetY, limit: 6)
             return PlantResponse(
                 offsetX: ox,
                 offsetY: oy,
-                rotation: FirstLaunchOnboardingGardenInteraction.softLimit(ox / 110.0, limit: 0.16)
+                rotation: FirstLaunchOnboardingGardenInteraction.softLimit(ox / 92.0, limit: 0.24)
             )
         }
     }
@@ -434,7 +434,9 @@ final class FirstLaunchOnboardingPointerObserverView: NSView {
 
     private func refreshMonitoring() {
         stopMonitoring()
-        guard monitoringEnabled, window != nil else { return }
+        guard monitoringEnabled, let window else { return }
+        // Borderless onboarding windows do not deliver mouseMoved events unless explicitly enabled.
+        window.acceptsMouseMovedEvents = true
         // Passive local monitoring lets the garden react even over ScrollView, buttons, and links.
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .mouseExited]) { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) }
