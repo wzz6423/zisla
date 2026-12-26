@@ -51,6 +51,7 @@ struct SettingsView: View {
     @State private var languageSwitchTask: Task<Void, Never>?
     @StateObject private var aiUsageHistoryBox: SettingsAIUsageHistoryBox
     @StateObject private var aiUsageHistoryPresentation = SystemMetricsHistoryPanelPresentationState()
+    @StateObject private var localModelServerActions = LocalModelServerActionsState()
 
     private var aiUsageHistory: AIUsageHistoryController {
         aiUsageHistoryBox.controller
@@ -2127,8 +2128,14 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             voiceInputGroup
 
-            settingsGroup("本地模型") {
-                AIAgentModuleView(model: model, configurationScope: .localModels)
+            settingsGroup("本地模型", headerAction: {
+                AILocalModelServerHeaderActions(state: localModelServerActions)
+            }) {
+                AIAgentModuleView(
+                    model: model,
+                    configurationScope: .localModels,
+                    localModelServerActions: localModelServerActions
+                )
             }
 
             settingsGroup("远端模型与凭据") {
