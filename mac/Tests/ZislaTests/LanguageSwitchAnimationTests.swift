@@ -85,24 +85,25 @@ struct LanguageSwitchAnimationTests {
         #expect(maximumPixelDifference(ltr, rtl) > 8, "RTL Arabic scenery must mirror horizontally relative to LTR")
     }
 
-    @Test(arguments: [
-        AppLanguage.simplifiedChinese,
-        .traditionalChinese,
-        .english,
-        .japanese,
-        .french,
-        .korean,
-    ])
+    @Test(arguments: AppLanguage.allCases)
     func bundledIllustratedLandmarksLoadAnimateFreezeAndMirror(language: AppLanguage) throws {
         let variants = LanguageSwitchLandmarkCatalog.variants(for: language)
-        let first = try #require(variants.first, "Expected bundled artwork for \(language.rawValue)")
+        #expect(variants.count >= 6,
+                "Expected a multi-landmark rotation catalog (>= 6 artworks) for \(language.rawValue), got \(variants.count)")
+        for variant in variants {
+            let decoded = try #require(NSImage(contentsOf: variant.url),
+                                       "Failed to decode bundled landmark artwork \(language.rawValue)/\(variant.id)")
+            #expect(decoded.size.width > 100 && decoded.size.height > 100,
+                    "Unexpectedly small landmark artwork \(language.rawValue)/\(variant.id): \(decoded.size)")
+        }
+
+        let first = try #require(variants.first)
         let image = try #require(NSImage(contentsOf: first.url))
-        #expect(image.size.width > 100 && image.size.height > 100)
 
         let fallback = try pixels(language: language, elapsed: 1.45, colorScheme: .light, artworkImage: nil)
         let illustrated = try pixels(language: language, elapsed: 1.45, colorScheme: .light, artworkImage: image)
         #expect(maximumPixelDifference(fallback, illustrated) > 20,
-                "Illustrated PNG for \(language.rawValue) must replace procedural silhouette")
+                "Illustrated artwork for \(language.rawValue) must replace procedural silhouette")
 
         for scheme in [ColorScheme.light, .dark] {
             let rising = try pixels(language: language, elapsed: 0.25, colorScheme: scheme, artworkImage: image)
@@ -127,10 +128,10 @@ struct LanguageSwitchAnimationTests {
 
     @Test
     func distinctArtworkImagesForTheSameLanguageRenderDistinctPixels() throws {
-        let jaURL = try #require(LanguageSwitchLandmarkCatalog.variants(for: .japanese).first?.url)
-        let frURL = try #require(LanguageSwitchLandmarkCatalog.variants(for: .french).first?.url)
-        let firstImage = try #require(NSImage(contentsOf: jaURL))
-        let secondImage = try #require(NSImage(contentsOf: frURL))
+        let variants = LanguageSwitchLandmarkCatalog.variants(for: .japanese)
+        #expect(variants.count >= 2)
+        let firstImage = try #require(NSImage(contentsOf: variants[0].url))
+        let secondImage = try #require(NSImage(contentsOf: variants[1].url))
 
         let first = try pixels(language: .japanese, elapsed: 1.45, colorScheme: .light, artworkImage: firstImage)
         let second = try pixels(language: .japanese, elapsed: 1.45, colorScheme: .light, artworkImage: secondImage)
