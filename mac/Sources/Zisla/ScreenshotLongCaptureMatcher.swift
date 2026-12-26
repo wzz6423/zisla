@@ -94,6 +94,14 @@ enum ScreenshotLongCaptureMatcher {
         let axisLength: Int
     }
 
+    private struct RefinedProfiles {
+        let previous: [UInt8]
+        let next: [UInt8]
+        let previousAxisLength: Int
+        let nextAxisLength: Int
+        let profileLength: Int
+    }
+
     static func isVisuallyUnchanged(previous: CGImage, next: CGImage) -> Bool {
         guard previous.width == next.width, previous.height == next.height else { return false }
         let sampleSize = CGSize(
@@ -215,34 +223,34 @@ enum ScreenshotLongCaptureMatcher {
             Int((Double(incomingAxisLength) * minimumNewContentFraction).rounded(.up))
         )
 
-        // The coarse pass only proposes candidates: pages with repeating rows offer several offsets that
-        // look alike once they are blurred down, so each proposal is confirmed on native-resolution rows
-        // before it is trusted.
-        var best: (placement: ScreenshotLongCapturePlacement, overlap: Int, score: Double)?
-        for candidate in search.candidates {
-            guard let refined = refinedCandidate(
-                candidate,
-                previous: previous,
-                next: next,
-                direction: direction
-            ) else { continue }
-            if best == nil || isBetterRefinement(
-                overlap: refined.overlap,
-                score: refined.score,
-                than: best!,
-                incomingAxisLength: incomingAxisLength,
-                minimumNewContent: minimumNewContent,
-                expectedNewContent: expectedNewContent
-            ) {
-                best = (candidate.placement, refined.overlap, refined.score)
-            }
-        }
         let nativeAxisLength = min(
             incomingAxisLength,
             direction == .vertical ? previous.height : previous.width
         )
+        let needsRefinement = Double(nativeAxisLength) / Double(primary.axisLength) > 1.01
+
+        // The coarse pass only proposes candidates: pages with repeating rows offer several offsets that
+        // look alike once they are blurred down, so each proposal is confirmed on native-resolution rows
+        // before it is trusted.
+        var best: (placement: ScreenshotLongCapturePlacement, overlap: Int, score: Double)?
+        if needsRefinement,
+           let profiles = refinedProfiles(previous: previous, next: next, direction: direction) {
+            for candidate in search.candidates {
+                guard let refined = refinedCandidate(candidate, profiles: profiles) else { continue }
+                if best == nil || isBetterRefinement(
+                    overlap: refined.overlap,
+                    score: refined.score,
+                    than: best!,
+                    incomingAxisLength: incomingAxisLength,
+                    minimumNewContent: minimumNewContent,
+                    expectedNewContent: expectedNewContent
+                ) {
+                    best = (candidate.placement, refined.overlap, refined.score)
+                }
+            }
+        }
         // A coarse proposal can be a blank band. Do not revive it after native refinement rejected it.
-        guard best != nil || Double(nativeAxisLength) / Double(primary.axisLength) <= 1.01 else {
+        guard best != nil || !needsRefinement else {
             return nil
         }
         let placement = best?.placement ?? primary.placement
@@ -419,27 +427,13 @@ enum ScreenshotLongCaptureMatcher {
         return [ScreenshotLongCapturePlacement.append, .prepend].flatMap { selected[$0] ?? [] }
     }
 
-    /// Re-scores one coarse proposal around its estimate using native-resolution rows, so the reported
-    /// overlap is exact instead of rounded to the coarse sample grid. Returns `nil` when no overlap in
-    /// the window contains enough shared detail to distinguish scrolling from similar blank bands.
-    private static func refinedCandidate(
-        _ coarse: CoarseMatch,
+    /// Builds both native-resolution axis profiles once for a `match` call so every coarse candidate
+    /// reuses the same rasterized strips.
+    private static func refinedProfiles(
         previous: CGImage,
         next: CGImage,
         direction: ScreenshotLongCaptureDirection
-    ) -> (overlap: Int, score: Double)? {
-        let previousAxisLength = direction == .vertical ? previous.height : previous.width
-        let nextAxisLength = direction == .vertical ? next.height : next.width
-        let axisLength = min(previousAxisLength, nextAxisLength)
-        guard axisLength > 0 else { return nil }
-        let scale = Double(axisLength) / Double(max(coarse.axisLength, 1))
-        guard scale > 1.01 else { return nil }
-        let approximate = Int((Double(coarse.overlap) * scale).rounded())
-        let radius = max(3, Int(scale.rounded(.up)) + 2)
-        let lower = max(1, approximate - radius)
-        let upper = min(axisLength - 1, approximate + radius)
-        guard lower <= upper else { return nil }
-
+    ) -> RefinedProfiles? {
         guard let previousProfile = axisProfile(
             in: previous,
             direction: direction,
@@ -449,18 +443,42 @@ enum ScreenshotLongCaptureMatcher {
             direction: direction,
             profileLength: refinedProfileLength
         ) else { return nil }
-
+        let previousAxisLength = direction == .vertical ? previous.height : previous.width
+        let nextAxisLength = direction == .vertical ? next.height : next.width
         let profileLength = previousProfile.count / previousAxisLength
         guard nextProfile.count == profileLength * nextAxisLength else { return nil }
+        return RefinedProfiles(
+            previous: previousProfile,
+            next: nextProfile,
+            previousAxisLength: previousAxisLength,
+            nextAxisLength: nextAxisLength,
+            profileLength: profileLength
+        )
+    }
+
+    /// Re-scores one coarse proposal around its estimate using native-resolution rows, so the reported
+    /// overlap is exact instead of rounded to the coarse sample grid. Returns `nil` when no overlap in
+    /// the window contains enough shared detail to distinguish scrolling from similar blank bands.
+    private static func refinedCandidate(
+        _ coarse: CoarseMatch,
+        profiles: RefinedProfiles
+    ) -> (overlap: Int, score: Double)? {
+        let axisLength = min(profiles.previousAxisLength, profiles.nextAxisLength)
+        let scale = Double(axisLength) / Double(max(coarse.axisLength, 1))
+        let approximate = Int((Double(coarse.overlap) * scale).rounded())
+        let radius = max(3, Int(scale.rounded(.up)) + 2)
+        let lower = max(1, approximate - radius)
+        let upper = min(axisLength - 1, approximate + radius)
+        guard lower <= upper else { return nil }
 
         var best: (overlap: Int, score: Double)?
         for overlap in lower...upper {
             guard let score = refinedScore(
-                previous: previousProfile,
-                next: nextProfile,
-                previousAxisLength: previousAxisLength,
-                nextAxisLength: nextAxisLength,
-                profileLength: profileLength,
+                previous: profiles.previous,
+                next: profiles.next,
+                previousAxisLength: profiles.previousAxisLength,
+                nextAxisLength: profiles.nextAxisLength,
+                profileLength: profiles.profileLength,
                 placement: coarse.placement,
                 overlap: overlap
             ) else { continue }
