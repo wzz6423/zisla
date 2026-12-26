@@ -33,14 +33,40 @@ struct FullBleedBrushstrokeIllustrationTests {
     }
 
     @Test
-    func hoverParallaxShiftsArtworkWhenEnabledAndStaysStillUnderReduceMotion() throws {
-        let left = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.08, y: 0.25), colorScheme: .light)
-        let right = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.92, y: 0.75), colorScheme: .light)
-        #expect(maximumPixelDifference(left, right) > 8, "Pointer hover must subtly shift brushstroke strata")
+    func hoverBrushPartsNearbyBristlesAndSpringsBackWithoutAffectingFarRegions() throws {
+        let specs = FullBleedBrushstrokeStrokeSpec.strokeSpecs(for: .updateRelease)
+        let size = CGSize(width: 280, height: 140)
+        var field = FullBleedBrushstrokeInteraction.SpringField(count: specs.count)
 
-        let frozenLeft = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.08, y: 0.25), colorScheme: .light, reduceMotion: true)
-        let frozenRight = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.92, y: 0.75), colorScheme: .light, reduceMotion: true)
-        #expect(maximumPixelDifference(frozenLeft, frozenRight) <= 1, "Reduce Motion must suppress hover parallax")
+        let sweep = FullBleedBrushstrokeInteraction.Snapshot(
+            pointer: CGPoint(x: 0.30, y: 0.45),
+            velocity: CGVector(dx: 2.2, dy: 0.3)
+        )
+        for _ in 0..<8 {
+            field.step(dt: 1.0 / 60.0, size: size, specs: specs, snapshot: sweep, reduceMotion: false)
+        }
+
+        let nearIndices = specs.indices.filter { hypot(specs[$0].anchorX - 0.30, specs[$0].anchorY - 0.45) < 0.14 }
+        let farIndices = specs.indices.filter { hypot(specs[$0].anchorX - 0.92, specs[$0].anchorY - 0.15) < 0.10 }
+        #expect(!nearIndices.isEmpty && !farIndices.isEmpty)
+        #expect(nearIndices.contains { field.bristles[$0].offsetX > 1.5 && abs(field.bristles[$0].angleOffset) > 0.04 },
+                "Sweeping the pointer must physically displace and bend nearby brushstrokes")
+        #expect(farIndices.allSatisfy { field.bristles[$0].offsetX == 0 && field.bristles[$0].angleOffset == 0 },
+                "Far brushstrokes must remain undisturbed by local brush parting")
+
+        for _ in 0..<120 {
+            field.step(dt: 1.0 / 60.0, size: size, specs: specs, snapshot: .empty, reduceMotion: false)
+        }
+        #expect(nearIndices.allSatisfy { abs(field.bristles[$0].offsetX) < 0.25 && abs(field.bristles[$0].angleOffset) < 0.02 },
+                "Disturbed brushstrokes must spring back smoothly once the pointer leaves")
+
+        let resting = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: nil, colorScheme: .light)
+        let brushed = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.35, y: 0.45), hoverVelocity: CGVector(dx: 2.0, dy: 0), colorScheme: .light)
+        #expect(maximumPixelDifference(resting, brushed) > 12, "Pointer sweep must visibly part painted bristles")
+
+        let frozenA = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: nil, colorScheme: .light, reduceMotion: true)
+        let frozenB = try pixels(theme: .updateRelease, elapsed: 0, hoverPoint: CGPoint(x: 0.35, y: 0.45), hoverVelocity: CGVector(dx: 2.0, dy: 0), colorScheme: .light, reduceMotion: true)
+        #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must suppress brushstroke parting")
     }
 
     @Test
@@ -133,6 +159,7 @@ struct FullBleedBrushstrokeIllustrationTests {
         elapsed: TimeInterval,
         reveal: CGFloat = 1,
         hoverPoint: CGPoint? = nil,
+        hoverVelocity: CGVector = .zero,
         colorScheme: ColorScheme,
         reduceMotion: Bool = false
     ) throws -> Data {
@@ -143,6 +170,7 @@ struct FullBleedBrushstrokeIllustrationTests {
                 elapsed: elapsed,
                 revealProgress: reveal,
                 hoverPoint: hoverPoint,
+                hoverVelocity: hoverVelocity,
                 colorScheme: colorScheme,
                 reduceMotion: reduceMotion
             )

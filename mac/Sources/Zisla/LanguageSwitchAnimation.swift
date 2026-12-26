@@ -15,12 +15,14 @@ enum LanguageSwitchLandmarkCatalog {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        return [
-            Bundle.module.resourceURL,
-            Bundle.main.resourceURL,
-            Bundle.main.bundleURL.appendingPathComponent("zisla_Zisla.bundle", isDirectory: true),
-            sourceRoot.appendingPathComponent("Resources", isDirectory: true),
-        ].compactMap { $0 }
+        var roots: [URL] = []
+        if let appResources = Bundle.main.resourceURL {
+            roots.append(appResources)
+        }
+        // Never access Bundle.module here: it traps in the hand-built .app bundle where resources live in Bundle.main.
+        roots.append(Bundle.main.bundleURL.appendingPathComponent("zisla_Zisla.bundle", isDirectory: true))
+        roots.append(sourceRoot.appendingPathComponent("Resources", isDirectory: true))
+        return roots
     }
 
     static func variants(

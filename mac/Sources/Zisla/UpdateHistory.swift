@@ -327,11 +327,11 @@ struct UpdateFeaturedReleaseCard: View {
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.top, 12)
-                .padding(.bottom, 22)
+                .padding(.top, 14)
+                .padding(.bottom, 30)
                 .settingsScrollTopRecede()
             }
-            .frame(minHeight: 74)
+            .frame(minHeight: 86)
 
             Group {
                 if notes.isEmpty {

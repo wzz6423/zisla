@@ -160,7 +160,7 @@ struct FirstLaunchOnboardingBackdropTests {
         #expect(highContrast.skyOpacity > golden.skyOpacity)
     }
 
-    @Test func gardenPointerClampsIgnoresInvalidSamplesCapsAndExpiresImpulses() {
+    @Test func gardenPointerClampsIgnoresInvalidSamplesAndDecaysIdleVelocity() {
         let pointer = FirstLaunchOnboardingGardenPointer()
         pointer.record(normalizedPoint: CGPoint(x: .nan, y: 0.5), at: 10)
         pointer.record(normalizedPoint: CGPoint(x: 0.5, y: .infinity), at: 10)
@@ -169,194 +169,81 @@ struct FirstLaunchOnboardingBackdropTests {
         pointer.record(normalizedPoint: CGPoint(x: -0.5, y: 1.8), at: 10.0)
         #expect(pointer.snapshot(at: 10.0).pointer == CGPoint(x: 0, y: 1))
 
-        for step in 1...30 {
-            let t = 10.0 + Double(step) * 0.03
-            pointer.record(normalizedPoint: CGPoint(x: Double(step) / 30.0, y: 0.72), at: t)
+        for step in 1...10 {
+            let t = 10.0 + Double(step) * 0.02
+            pointer.record(normalizedPoint: CGPoint(x: Double(step) / 20.0, y: 0.72), at: t)
         }
-        let active = pointer.snapshot(at: 10.9)
-        #expect(active.impulses.count <= FirstLaunchOnboardingGardenInteraction.maxImpulses)
-        #expect(!active.impulses.isEmpty)
+        let active = pointer.snapshot(at: 10.2)
         #expect(active.velocity.dx > 0)
 
-        let paused = pointer.snapshot(at: 11.2)
+        let paused = pointer.snapshot(at: 10.5)
         #expect(paused.velocity == .zero)
 
-        let expired = pointer.snapshot(at: 10.9 + FirstLaunchOnboardingGardenInteraction.impulseLifetime + 0.01)
-        #expect(expired.impulses.isEmpty)
-
         pointer.reset()
-        #expect(pointer.snapshot(at: 10.9) == .empty)
+        #expect(pointer.snapshot(at: 10.5) == .empty)
     }
 
-    @Test func flowerResponseReactsToHoverReboundsAndHonorsReduceMotion() {
+    @Test func gardenSpringFieldBendsWithBrushDirectionNeverSnapsAtCenterAndRecovers() {
         let size = CGSize(width: 1200, height: 800)
-        let anchor = CGPoint(x: 160, y: 816)
-        let tip = CGPoint(x: 190, y: 580)
-        let hover = FirstLaunchOnboardingGardenInteraction.Snapshot(
-            pointer: CGPoint(x: 140.0 / 1200.0, y: 575.0 / 800.0),
-            velocity: CGVector(dx: 1.4, dy: -0.2),
-            impulses: []
-        )
+        let targetIndex = 1 // Left hydrangea near (0.142, 0.69)
+        let spec = FirstLaunchOnboardingAtmosphere.flowerSpecs[targetIndex]
+        let centerX = spec.anchorX + spec.lean
+        let centerY = 1.0 - spec.stemHeight
 
-        let response = FirstLaunchOnboardingGardenInteraction.flowerResponse(
-            anchor: anchor,
-            tip: tip,
-            size: size,
-            snapshot: hover,
-            time: 10.0,
-            reduceMotion: false
-        )
-        #expect(response.offsetX > 0 && response.offsetX <= 10)
-        #expect(abs(response.offsetY) <= 4)
-        #expect(response.bloomScale > 1.01 && response.bloomScale <= 1.06)
-        #expect(response.glowIntensity > 0.10 && response.glowIntensity <= 0.55)
-        #expect(abs(response.rotation) > 0.01 && abs(response.rotation) <= 0.09)
+        var field = FirstLaunchOnboardingGardenInteraction.SpringField()
+        // Sweep left-to-right directly across the flower's center.
+        for step in 0..<10 {
+            let x = centerX - 0.04 + Double(step) * 0.01
+            let snap = FirstLaunchOnboardingGardenInteraction.Snapshot(
+                pointer: CGPoint(x: x, y: centerY),
+                velocity: CGVector(dx: 1.4, dy: 0)
+            )
+            field.step(dt: 1.0 / 60.0, size: size, snapshot: snap, reduceMotion: false)
+        }
 
-        let far = FirstLaunchOnboardingGardenInteraction.Snapshot(
-            pointer: CGPoint(x: 0.9, y: 0.1),
-            velocity: .zero,
-            impulses: []
-        )
-        #expect(FirstLaunchOnboardingGardenInteraction.flowerResponse(
-            anchor: anchor,
-            tip: tip,
-            size: size,
-            snapshot: far,
-            time: 10.0,
-            reduceMotion: false
-        ) == .zero)
+        let duringSweep = field.flowerResponse(at: targetIndex)
+        #expect(duringSweep.offsetX > 1.5 && duringSweep.offsetX <= 16,
+                "Sweeping left-to-right must bend the flower rightward with the brush without snapping backward")
+        #expect(abs(duringSweep.offsetY) <= 5)
+        #expect(duringSweep.rotation > 0 && duringSweep.rotation <= 0.14)
 
-        #expect(FirstLaunchOnboardingGardenInteraction.flowerResponse(
-            anchor: anchor,
-            tip: tip,
-            size: size,
-            snapshot: hover,
-            time: 10.0,
-            reduceMotion: true
-        ) == .zero)
+        // Continue past center: must stay smoothly rightward rather than inverting abruptly.
+        for step in 0..<4 {
+            let x = centerX + 0.05 + Double(step) * 0.01
+            let snap = FirstLaunchOnboardingGardenInteraction.Snapshot(
+                pointer: CGPoint(x: x, y: centerY),
+                velocity: CGVector(dx: 1.4, dy: 0)
+            )
+            field.step(dt: 1.0 / 60.0, size: size, snapshot: snap, reduceMotion: false)
+        }
+        #expect(field.flowerResponse(at: targetIndex).offsetX > 0)
 
-        let waveSnapshot = FirstLaunchOnboardingGardenInteraction.Snapshot(
-            pointer: nil,
-            velocity: .zero,
-            impulses: [.init(point: CGPoint(x: 190.0 / 1200.0, y: 580.0 / 800.0), velocity: CGVector(dx: 2.0, dy: 0), timestamp: 10.0)]
-        )
-        let earlyWave = FirstLaunchOnboardingGardenInteraction.flowerResponse(
-            anchor: anchor,
-            tip: tip,
-            size: size,
-            snapshot: waveSnapshot,
-            time: 10.05,
-            reduceMotion: false
-        )
-        let reboundWave = FirstLaunchOnboardingGardenInteraction.flowerResponse(
-            anchor: anchor,
-            tip: tip,
-            size: size,
-            snapshot: waveSnapshot,
-            time: 10.49,
-            reduceMotion: false
-        )
-        let decayedWave = FirstLaunchOnboardingGardenInteraction.flowerResponse(
-            anchor: anchor,
-            tip: tip,
-            size: size,
-            snapshot: waveSnapshot,
-            time: 11.2,
-            reduceMotion: false
-        )
-        #expect(earlyWave.offsetX > 0)
-        #expect(reboundWave.offsetX < 0, "Impulse wave must oscillate through a damped spring rebound")
-        #expect(decayedWave == .zero)
+        // Release pointer: spring must smoothly recover back to rest.
+        for _ in 0..<120 {
+            field.step(dt: 1.0 / 60.0, size: size, snapshot: .empty, reduceMotion: false)
+        }
+        #expect(abs(field.flowerResponse(at: targetIndex).offsetX) < 0.25)
 
-        let saturatedSnapshot = FirstLaunchOnboardingGardenInteraction.Snapshot(
-            pointer: CGPoint(x: 165.0 / 1200.0, y: 575.0 / 800.0),
-            velocity: CGVector(dx: 5.0, dy: -4.0),
-            impulses: (0..<FirstLaunchOnboardingGardenInteraction.maxImpulses).map { idx in
-                .init(
-                    point: CGPoint(x: 185.0 / 1200.0, y: 580.0 / 800.0),
-                    velocity: CGVector(dx: 6.0, dy: -4.0),
-                    timestamp: 10.0 - Double(idx) * 0.01
-                )
-            }
+        // Extreme sweep stays smoothly bounded by softLimit for both flowers and blades.
+        let extreme = FirstLaunchOnboardingGardenInteraction.Snapshot(
+            pointer: CGPoint(x: centerX, y: 0.85),
+            velocity: CGVector(dx: 8.0, dy: -6.0)
         )
-        let saturated = FirstLaunchOnboardingGardenInteraction.flowerResponse(
-            anchor: anchor,
-            tip: tip,
-            size: size,
-            snapshot: saturatedSnapshot,
-            time: 10.02,
-            reduceMotion: false
-        )
-        #expect(abs(saturated.offsetX) <= 10)
-        #expect(abs(saturated.offsetY) <= 4)
-        #expect(abs(saturated.rotation) <= 0.09)
-        #expect(saturated.bloomScale <= 1.06)
-        #expect(saturated.glowIntensity <= 0.55)
+        for _ in 0..<25 {
+            field.step(dt: 1.0 / 60.0, size: size, snapshot: extreme, reduceMotion: false)
+        }
+        for idx in FirstLaunchOnboardingAtmosphere.flowerSpecs.indices {
+            let r = field.flowerResponse(at: idx)
+            #expect(abs(r.offsetX) <= 16 && abs(r.offsetY) <= 5 && abs(r.rotation) <= 0.14)
+        }
+        for idx in FirstLaunchOnboardingAtmosphere.foliageBlades.indices {
+            let r = field.bladeResponse(at: idx)
+            #expect(abs(r.offsetX) <= 18 && abs(r.offsetY) <= 4 && abs(r.rotation) <= 0.16)
+        }
 
-        let bladeSaturated = FirstLaunchOnboardingGardenInteraction.bladeResponse(
-            base: anchor,
-            tip: tip,
-            size: size,
-            snapshot: saturatedSnapshot,
-            time: 10.02,
-            reduceMotion: false
-        )
-        #expect(abs(bladeSaturated.offsetX) <= 11)
-        #expect(abs(bladeSaturated.offsetY) <= 3.5)
-        #expect(abs(bladeSaturated.rotation) <= 0.10)
-        #expect(bladeSaturated.glowIntensity <= 0.45)
-    }
-
-    @Test func brushedPetalsRequireSweepNearFlowersAndFadeOut() {
-        let size = CGSize(width: 1200, height: 800)
-        let flower = FirstLaunchOnboardingAtmosphere.flowerSpecs[0]
-        let near = CGPoint(x: flower.anchorX + flower.lean, y: 1.0 - flower.stemHeight)
-
-        let fastSweep = FirstLaunchOnboardingGardenInteraction.Snapshot(
-            pointer: near,
-            velocity: CGVector(dx: 1.2, dy: -0.2),
-            impulses: [.init(point: near, velocity: CGVector(dx: 1.2, dy: -0.2), timestamp: 10.0)]
-        )
-        let petals = FirstLaunchOnboardingGardenInteraction.brushedPetals(
-            flowers: FirstLaunchOnboardingAtmosphere.flowerSpecs,
-            size: size,
-            snapshot: fastSweep,
-            time: 10.25,
-            reduceMotion: false
-        )
-        #expect(!petals.isEmpty)
-        #expect(petals.count <= FirstLaunchOnboardingGardenInteraction.maxBrushedPetals)
-        #expect(petals.allSatisfy { $0.opacity > 0 && $0.opacity <= 1 })
-
-        let faded = FirstLaunchOnboardingGardenInteraction.brushedPetals(
-            flowers: FirstLaunchOnboardingAtmosphere.flowerSpecs,
-            size: size,
-            snapshot: fastSweep,
-            time: 10.0 + FirstLaunchOnboardingGardenInteraction.brushedPetalLifetime + 0.1,
-            reduceMotion: false
-        )
-        #expect(faded.isEmpty)
-
-        let gentleHover = FirstLaunchOnboardingGardenInteraction.Snapshot(
-            pointer: near,
-            velocity: CGVector(dx: 0.25, dy: 0),
-            impulses: [.init(point: near, velocity: CGVector(dx: 0.25, dy: 0), timestamp: 10.0)]
-        )
-        #expect(FirstLaunchOnboardingGardenInteraction.brushedPetals(
-            flowers: FirstLaunchOnboardingAtmosphere.flowerSpecs,
-            size: size,
-            snapshot: gentleHover,
-            time: 10.25,
-            reduceMotion: false
-        ).isEmpty)
-
-        #expect(FirstLaunchOnboardingGardenInteraction.brushedPetals(
-            flowers: FirstLaunchOnboardingAtmosphere.flowerSpecs,
-            size: size,
-            snapshot: fastSweep,
-            time: 10.25,
-            reduceMotion: true
-        ).isEmpty)
+        // Reduce Motion resets all spring state immediately.
+        field.step(dt: 1.0 / 60.0, size: size, snapshot: extreme, reduceMotion: true)
+        #expect(field.flowerResponse(at: targetIndex) == .zero)
     }
 
     @Test func pointerObserverViewIsFlippedPassiveAndAccessibleHidden() {
@@ -376,14 +263,13 @@ struct FirstLaunchOnboardingBackdropTests {
         let hoverPoint = CGPoint(x: 0.11, y: 0.72)
         let hoverSnapshot = FirstLaunchOnboardingGardenInteraction.Snapshot(
             pointer: hoverPoint,
-            velocity: CGVector(dx: 1.5, dy: -0.3),
-            impulses: [.init(point: hoverPoint, velocity: CGVector(dx: 1.5, dy: -0.3), timestamp: 9.85)]
+            velocity: CGVector(dx: 1.6, dy: -0.2)
         )
 
         let resting = try canvasPixels(colorScheme: colorScheme, snapshot: .empty, reduceMotion: false)
         let hovered = try canvasPixels(colorScheme: colorScheme, snapshot: hoverSnapshot, reduceMotion: false)
         #expect(maximumPixelDifference(resting, hovered) > 8,
-                "Hovering over the garden must visibly animate flowers and light in \(colorScheme)")
+                "Brushing over the garden must visibly bend flowers in \(colorScheme)")
 
         let frozenResting = try canvasPixels(colorScheme: colorScheme, snapshot: .empty, reduceMotion: true)
         let frozenHovered = try canvasPixels(colorScheme: colorScheme, snapshot: hoverSnapshot, reduceMotion: true)

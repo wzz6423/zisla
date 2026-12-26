@@ -202,6 +202,24 @@ struct LanguageSwitchAnimationTests {
         #expect(!rendered.isEmpty)
     }
 
+    @Test
+    func catalogResolvesPackagedAppResourceLayoutWithoutBundleModule() throws {
+        let roots = LanguageSwitchLandmarkCatalog.defaultSearchRoots()
+        #expect(!roots.isEmpty)
+        let sourceFile = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/Zisla/LanguageSwitchAnimation.swift")
+        let source = try String(contentsOf: sourceFile, encoding: .utf8)
+        let codeLines = source
+            .components(separatedBy: .newlines)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+        #expect(!codeLines.contains("Bundle.module"),
+                "LanguageSwitchAnimation must never access Bundle.module because hand-built .app bundles trap on it")
+    }
+
     private func pixels(
         language: AppLanguage,
         elapsed: TimeInterval,
