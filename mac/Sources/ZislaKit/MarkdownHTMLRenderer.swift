@@ -105,15 +105,18 @@ public enum MarkdownHTMLRenderer {
             return String(repeating: "&nbsp;", count: count)
         }
 
+        // Matches a non-empty URL with one level of balanced parentheses without nested quantifiers.
+        let urlPattern = #"(?=[^)])[^()]*(?:\([^()]*\)[^()]*)*"#
+
         // 2. Image ![alt](url)
-        result = MarkdownRegexReplacement.replace(result, pattern: "!\\[([^\\[]*)\\]\\(([^\\)]+)\\)") { match in
+        result = MarkdownRegexReplacement.replace(result, pattern: #"!\[([^\[\]]*)\]\((\#(urlPattern))\)"#) { match in
             let alt = match[1]
             let url = match[2].trimmingCharacters(in: .whitespaces)
             return "<img src=\"\(attributeEscape(url))\" alt=\"\(attributeEscape(alt))\">"
         }
 
         // 3. Link [text](url)
-        result = MarkdownRegexReplacement.replace(result, pattern: "\\[([^\\[]+)\\]\\(([^\\)]+)\\)") { match in
+        result = MarkdownRegexReplacement.replace(result, pattern: #"\[([^\[\]]+)\]\((\#(urlPattern))\)"#) { match in
             let title = match[1]
             let url = match[2].trimmingCharacters(in: .whitespaces)
             return "<a href=\"\(attributeEscape(url))\">\(title)</a>"

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import ImageIO
 import CoreGraphics
@@ -116,8 +117,8 @@ public enum MarkdownImageInliner {
 
     private static func dataURL(for url: URL) -> String? {
         let key = url.standardizedFileURL.path as NSString
-        let state = fileState(for: url)
-        if let state, let cached = cache.object(forKey: key), cached.state == state {
+        guard let state = fileState(for: url) else { return nil }
+        if let cached = cache.object(forKey: key), cached.state == state {
             return cached.dataURL as String
         }
 
@@ -125,12 +126,12 @@ public enum MarkdownImageInliner {
         let processed: Data
         let processedMime: String
 
-        if let state, state.fileSize > downscaleThreshold,
+        if state.fileSize > downscaleThreshold,
            let downsized = downscale(url: url, maxDimension: downscaleMaxDimension) {
             processed = downsized
             processedMime = "image/jpeg"
         } else {
-            guard state?.fileSize ?? 0 <= maxInlineBytes,
+            guard state.fileSize <= maxInlineBytes,
                   let data = try? Data(contentsOf: url)
             else { return nil }
             processed = data
@@ -141,17 +142,19 @@ public enum MarkdownImageInliner {
 
         let encoded = processed.base64EncodedString()
         let result = "data:\(processedMime);base64,\(encoded)"
-        if let state = fileState(for: url) ?? state {
-            cache.setObject(CacheEntry(state: state, dataURL: result), forKey: key)
-        }
+        cache.setObject(CacheEntry(state: fileState(for: url) ?? state, dataURL: result), forKey: key)
         return result
     }
 
     private static func fileState(for url: URL) -> FileState? {
-        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
-              let fileSize = values.fileSize
+        var info = stat()
+        guard stat(url.path, &info) == 0,
+              (info.st_mode & S_IFMT) == S_IFREG
         else { return nil }
-        return FileState(fileSize: fileSize, modificationDate: values.contentModificationDate)
+        return FileState(
+            fileSize: Int(info.st_size),
+            modificationDate: Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec))
+        )
     }
 
     private static func mimeType(for ext: String) -> String {

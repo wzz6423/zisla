@@ -1,6 +1,7 @@
+import CoreGraphics
+import Darwin
 import Foundation
 import ImageIO
-import CoreGraphics
 import Testing
 @testable import ZislaKit
 
@@ -278,6 +279,53 @@ struct MarkdownRendererTests {
     func preservesIndentationWithInlineFormatting() {
         let html = MarkdownHTMLRenderer.bodyHTML(from: "  **粗体**缩进")
         #expect(html.contains("&nbsp;&nbsp;<strong>粗体</strong>缩进"))
+    }
+
+    @Test
+    func doesNotSwallowBracketedLinkOrTextBeforeParenthesizedNote() {
+        let bracketedLink = MarkdownHTMLRenderer.bodyHTML(from: "[[官网](https://zisla.dev)](备注)")
+        #expect(bracketedLink == #"<p>[<a href="https://zisla.dev">官网</a>](备注)</p>"#)
+        #expect(!bracketedLink.contains(#"href="备注""#))
+
+        let trailingNote = MarkdownHTMLRenderer.bodyHTML(from: "[WIP] status](v2)")
+        #expect(trailingNote == "<p>[WIP] status](v2)</p>")
+        #expect(!trailingNote.contains("<a "))
+
+        let bracketedImageNote = MarkdownHTMLRenderer.bodyHTML(from: "See ![WIP] caption](note) here")
+        #expect(bracketedImageNote == "<p>See ![WIP] caption](note) here</p>")
+        #expect(!bracketedImageNote.contains("<img "))
+    }
+
+    @Test
+    func rendersInlineLinksAndImagesWithBalancedParentheses() {
+        let link = MarkdownHTMLRenderer.bodyHTML(from: "[Function](https://en.wikipedia.org/wiki/Function_(mathematics))")
+        #expect(link == #"<p><a href="https://en.wikipedia.org/wiki/Function_(mathematics)">Function</a></p>"#)
+
+        let image = MarkdownHTMLRenderer.bodyHTML(from: "See ![Shot](/tmp/my shot (1).jpg) here")
+        #expect(image == #"<p>See <img src="/tmp/my shot (1).jpg" alt="Shot"> here</p>"#)
+
+        let badge = MarkdownHTMLRenderer.bodyHTML(from: "[![Badge](https://example.com/b.svg)](https://example.com)")
+        #expect(badge == #"<p><a href="https://example.com"><img src="https://example.com/b.svg" alt="Badge"></a></p>"#)
+
+        let multipleLinks = MarkdownHTMLRenderer.bodyHTML(from: "[A](https://a.com/(1)) and [B](https://b.com/(2))")
+        #expect(multipleLinks == #"<p><a href="https://a.com/(1)">A</a> and <a href="https://b.com/(2)">B</a></p>"#)
+
+        #expect(MarkdownHTMLRenderer.bodyHTML(from: "[empty]()") == "<p>[empty]()</p>")
+        #expect(MarkdownHTMLRenderer.bodyHTML(from: "See ![empty]() here") == "<p>See ![empty]() here</p>")
+    }
+
+    @Test
+    func handlesLongUnclosedLinksAndImagesWithoutBacktrackingHang() {
+        let longUnclosedLink = "[label](" + String(repeating: "a", count: 5_000)
+        let longUnclosedImage = "![alt](" + String(repeating: "a", count: 5_000)
+
+        let linkHTML = MarkdownHTMLRenderer.bodyHTML(from: longUnclosedLink)
+        let imageHTML = MarkdownHTMLRenderer.bodyHTML(from: longUnclosedImage)
+
+        #expect(!linkHTML.contains("<a "))
+        #expect(linkHTML.contains(longUnclosedLink))
+        #expect(!imageHTML.contains("<img "))
+        #expect(imageHTML.contains(longUnclosedImage))
     }
 }
 
@@ -778,5 +826,95 @@ struct NotesAppBridgeTests {
         let second = MarkdownImageInliner.inlineLocalImages(in: html)
 
         #expect(first != second)
+    }
+
+    @Test
+    func fullPipelineInlinesInlineImageWithParenthesesInPath() throws {
+        MarkdownImageInliner.clearCache()
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-md-paren-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let path = dir.appendingPathComponent("my shot (1).jpg").path
+        try makeTestJPEG().write(to: URL(fileURLWithPath: path))
+
+        let html = MarkdownHTMLRenderer.html(from: "See ![Shot](\(path)) here")
+
+        #expect(html.contains("data:image/jpeg;base64,"))
+        #expect(!html.contains(path))
+        #expect(html.contains(#"alt="Shot""#))
+    }
+
+    @Test
+    func inlinesSymlinkToRegularLocalImageAndRefreshesWhenTargetChanges() throws {
+        MarkdownImageInliner.clearCache()
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-md-symlink-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let targetURL = dir.appendingPathComponent("target.jpg")
+        let linkURL = dir.appendingPathComponent("link.jpg")
+        try makeTestJPEG(red: 1, blue: 0).write(to: targetURL)
+        try FileManager.default.createSymbolicLink(at: linkURL, withDestinationURL: targetURL)
+
+        let html = #"<img src="\#(linkURL.path)" alt="x">"#
+        let first = MarkdownImageInliner.inlineLocalImages(in: html)
+        #expect(!first.contains(linkURL.path))
+        #expect(first.contains("data:image/jpeg;base64,"))
+
+        try makeTestJPEG(red: 0, blue: 1).write(to: targetURL)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: 1)],
+            ofItemAtPath: targetURL.path
+        )
+        let second = MarkdownImageInliner.inlineLocalImages(in: html)
+        #expect(second != first)
+    }
+
+    @Test
+    func skipsNonRegularFilePathsWithoutOpeningOrBlocking() throws {
+        MarkdownImageInliner.clearCache()
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-md-nonreg-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let fifoURL = dir.appendingPathComponent("pipe.jpg")
+        try #require(mkfifo(fifoURL.path, 0o600) == 0)
+        let symlinkToFIFO = dir.appendingPathComponent("symlink-pipe.jpg")
+        try FileManager.default.createSymbolicLink(at: symlinkToFIFO, withDestinationURL: fifoURL)
+
+        // Wait on a FIFO writer so any open() from Data(contentsOf:) is observed immediately.
+        let writerStarted = DispatchSemaphore(value: 0)
+        let writerFinished = DispatchSemaphore(value: 0)
+        let fifoPath = fifoURL.path
+        DispatchQueue.global().async {
+            writerStarted.signal()
+            let fd = open(fifoPath, O_WRONLY)
+            if fd >= 0 { close(fd) }
+            writerFinished.signal()
+        }
+        writerStarted.wait()
+        Thread.sleep(forTimeInterval: 0.05)
+
+        var writerDone = false
+        defer {
+            if !writerDone {
+                let readerFD = open(fifoPath, O_RDONLY | O_NONBLOCK)
+                if readerFD >= 0 { close(readerFD) }
+                writerFinished.wait()
+            }
+        }
+
+        for path in [fifoURL.path, symlinkToFIFO.path, dir.path, "/dev/zero"] {
+            let html = #"<img src="\#(path)" alt="x">"#
+            let result = MarkdownImageInliner.inlineLocalImages(in: html)
+            #expect(result == html, "Non-regular path should be left unchanged: \(path)")
+        }
+
+        writerDone = writerFinished.wait(timeout: .now() + 0.05) == .success
+        #expect(!writerDone, "Inliner must not open a FIFO path")
     }
 }
