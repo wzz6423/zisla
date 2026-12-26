@@ -248,6 +248,10 @@ if [[ -d "$ROOT/Resources/BrandIcons" ]]; then
   ditto "$ROOT/Resources/BrandIcons" "$CONTENTS/Resources/BrandIcons"
 fi
 
+if [[ -d "$ROOT/Resources/LanguageLandmarks" ]]; then
+  ditto "$ROOT/Resources/LanguageLandmarks" "$CONTENTS/Resources/LanguageLandmarks"
+fi
+
 if [[ -d "$ROOT/Resources/Pets" ]]; then
   ditto "$ROOT/Resources/Pets" "$CONTENTS/Resources/Pets"
 fi

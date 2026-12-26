@@ -85,12 +85,130 @@ struct LanguageSwitchAnimationTests {
         #expect(maximumPixelDifference(ltr, rtl) > 8, "RTL Arabic scenery must mirror horizontally relative to LTR")
     }
 
+    @Test(arguments: [
+        AppLanguage.simplifiedChinese,
+        .traditionalChinese,
+        .english,
+        .japanese,
+        .french,
+        .korean,
+    ])
+    func bundledIllustratedLandmarksLoadAnimateFreezeAndMirror(language: AppLanguage) throws {
+        let variants = LanguageSwitchLandmarkCatalog.variants(for: language)
+        let first = try #require(variants.first, "Expected bundled artwork for \(language.rawValue)")
+        let image = try #require(NSImage(contentsOf: first.url))
+        #expect(image.size.width > 100 && image.size.height > 100)
+
+        let fallback = try pixels(language: language, elapsed: 1.45, colorScheme: .light, artworkImage: nil)
+        let illustrated = try pixels(language: language, elapsed: 1.45, colorScheme: .light, artworkImage: image)
+        #expect(maximumPixelDifference(fallback, illustrated) > 20,
+                "Illustrated PNG for \(language.rawValue) must replace procedural silhouette")
+
+        for scheme in [ColorScheme.light, .dark] {
+            let rising = try pixels(language: language, elapsed: 0.25, colorScheme: scheme, artworkImage: image)
+            let settled = try pixels(language: language, elapsed: 1.5, colorScheme: scheme, artworkImage: image)
+            let drifting = try pixels(language: language, elapsed: 2.2, colorScheme: scheme, artworkImage: image)
+            #expect(maximumPixelDifference(rising, settled) > 12,
+                    "\(language.rawValue) illustrated scenery must rise visibly in \(scheme)")
+            #expect(maximumPixelDifference(settled, drifting) > 6,
+                    "\(language.rawValue) illustrated scenery must keep subtle ambient motion alive in \(scheme)")
+        }
+
+        let frozenA = try pixels(language: language, elapsed: 0.25, colorScheme: .light, reduceMotion: true, artworkImage: image)
+        let frozenB = try pixels(language: language, elapsed: 2.2, colorScheme: .light, reduceMotion: true, artworkImage: image)
+        #expect(maximumPixelDifference(frozenA, frozenB) <= 1,
+                "Reduce Motion must freeze illustrated \(language.rawValue) scenery")
+
+        let ltr = try pixels(language: language, elapsed: 1.45, colorScheme: .light, layoutDirection: .leftToRight, artworkImage: image)
+        let rtl = try pixels(language: language, elapsed: 1.45, colorScheme: .light, layoutDirection: .rightToLeft, artworkImage: image)
+        #expect(maximumPixelDifference(ltr, rtl) > 12,
+                "Illustrated \(language.rawValue) scenery must mirror horizontally in RTL")
+    }
+
+    @Test
+    func distinctArtworkImagesForTheSameLanguageRenderDistinctPixels() throws {
+        let jaURL = try #require(LanguageSwitchLandmarkCatalog.variants(for: .japanese).first?.url)
+        let frURL = try #require(LanguageSwitchLandmarkCatalog.variants(for: .french).first?.url)
+        let firstImage = try #require(NSImage(contentsOf: jaURL))
+        let secondImage = try #require(NSImage(contentsOf: frURL))
+
+        let first = try pixels(language: .japanese, elapsed: 1.45, colorScheme: .light, artworkImage: firstImage)
+        let second = try pixels(language: .japanese, elapsed: 1.45, colorScheme: .light, artworkImage: secondImage)
+        #expect(maximumPixelDifference(first, second) > 25,
+                "Switching between multiple landmark variants for the same locale must visibly swap the rendered artwork")
+    }
+
+    @Test
+    func catalogDiscoversMultipleSortedVariantsAndIgnoresNonImages() throws {
+        let fm = FileManager.default
+        let tempRoot = fm.temporaryDirectory.appendingPathComponent("zisla-landmarks-\(UUID().uuidString)", isDirectory: true)
+        let emptyRoot = tempRoot.appendingPathComponent("empty", isDirectory: true)
+        let populatedRoot = tempRoot.appendingPathComponent("populated", isDirectory: true)
+        let jaDir = populatedRoot.appendingPathComponent("LanguageLandmarks/ja", isDirectory: true)
+        try fm.createDirectory(at: emptyRoot, withIntermediateDirectories: true)
+        try fm.createDirectory(at: jaDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tempRoot) }
+
+        for name in ["tokyo-tower.png", "fushimi-inari.png", "mount-fuji.JPG", "notes.txt", ".hidden.png"] {
+            try Data([0x01]).write(to: jaDir.appendingPathComponent(name))
+        }
+
+        let discovered = LanguageSwitchLandmarkCatalog.variants(
+            for: .japanese,
+            searchRoots: [emptyRoot, populatedRoot],
+            fileManager: fm
+        )
+        #expect(discovered.map(\.id) == ["fushimi-inari", "mount-fuji", "tokyo-tower"])
+
+        let missing = LanguageSwitchLandmarkCatalog.variants(
+            for: .german,
+            searchRoots: [emptyRoot, populatedRoot],
+            fileManager: fm
+        )
+        #expect(missing.isEmpty)
+    }
+
+    @Test
+    func rotationAvoidsBackToBackRepeatsAcrossMultipleLandmarks() {
+        var rotation = LanguageSwitchLandmarkRotation()
+        #expect(rotation.nextVariant(for: .japanese, from: []) == nil)
+
+        let single = [LanguageSwitchArtworkVariant(id: "only", url: URL(fileURLWithPath: "/tmp/only.png"))]
+        #expect(rotation.nextVariant(for: .korean, from: single)?.id == "only")
+        #expect(rotation.nextVariant(for: .korean, from: single)?.id == "only")
+
+        let variants = [
+            LanguageSwitchArtworkVariant(id: "temple-of-heaven", url: URL(fileURLWithPath: "/tmp/a.png")),
+            LanguageSwitchArtworkVariant(id: "great-wall", url: URL(fileURLWithPath: "/tmp/b.png")),
+            LanguageSwitchArtworkVariant(id: "west-lake", url: URL(fileURLWithPath: "/tmp/c.png")),
+        ]
+        var picks: [String] = []
+        let scriptedIndices = [0, 0, -3, 99, 1, 0, 1, 0]
+        for scripted in scriptedIndices {
+            let picked = rotation.nextVariant(for: .simplifiedChinese, from: variants) { _ in scripted }
+            if let id = picked?.id {
+                if let previous = picks.last {
+                    #expect(id != previous, "Consecutive switches to the same locale must not repeat the same landmark")
+                }
+                picks.append(id)
+            }
+        }
+        #expect(Set(picks) == Set(variants.map(\.id)))
+    }
+
+    @Test
+    func zeroSizeArtworkImageRendersSafelyWithoutCrashing() throws {
+        let rendered = try pixels(language: .english, elapsed: 1.45, colorScheme: .light, artworkImage: NSImage(size: .zero))
+        #expect(!rendered.isEmpty)
+    }
+
     private func pixels(
         language: AppLanguage,
         elapsed: TimeInterval,
         colorScheme: ColorScheme,
         layoutDirection: LayoutDirection = .leftToRight,
-        reduceMotion: Bool = false
+        reduceMotion: Bool = false,
+        artworkImage: NSImage? = nil
     ) throws -> Data {
         let background: Color = colorScheme == .dark ? Color(white: 0.12) : .white
         let renderer = ImageRenderer(
@@ -99,7 +217,8 @@ struct LanguageSwitchAnimationTests {
                 elapsed: elapsed,
                 colorScheme: colorScheme,
                 layoutDirection: layoutDirection,
-                reduceMotion: reduceMotion
+                reduceMotion: reduceMotion,
+                artworkImage: artworkImage
             )
             .frame(width: 420, height: 110)
             .background(background)

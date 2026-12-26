@@ -122,6 +122,7 @@ let package = Package(
                 .copy("../../Resources/Pets"),
                 .copy("../../Resources/QuickNotes"),
                 .copy("../../Resources/BrandIcons"),
+                .copy("../../Resources/LanguageLandmarks"),
                 .copy("../../Resources/PluginDirectory.json"),
                 .copy("../../Resources/ThirdPartyLicenses"),
             ],

@@ -46,6 +46,7 @@ struct SettingsView: View {
     @State private var petPendingRemoval: PetLibrary.Entry?
     @State private var petRemovalError: String?
     @State private var languageSwitchPresentation: LanguageSwitchPresentation?
+    @State private var languageLandmarkRotation = LanguageSwitchLandmarkRotation()
     @State private var languageMorphIntensity: CGFloat = 0
     @State private var languageSwitchTask: Task<Void, Never>?
     @StateObject private var aiUsageHistoryBox: SettingsAIUsageHistoryBox
@@ -291,7 +292,17 @@ struct SettingsView: View {
 
     private func handleLanguageChange(to language: AppLanguage) {
         languageSwitchTask?.cancel()
-        let nextPresentation = LanguageSwitchPresentation(language: language, startedAt: Date())
+        let variant = languageLandmarkRotation.nextVariant(
+            for: language,
+            from: LanguageSwitchLandmarkCatalog.variants(for: language)
+        )
+        let image = variant.flatMap { NSImage(contentsOf: $0.url) }
+        let nextPresentation = LanguageSwitchPresentation(
+            language: language,
+            startedAt: Date(),
+            artworkVariant: variant,
+            artworkImage: image
+        )
         withAnimation(reduceMotion ? .easeInOut(duration: 0.18) : .smooth(duration: 0.24)) {
             languageSwitchPresentation = nextPresentation
         }

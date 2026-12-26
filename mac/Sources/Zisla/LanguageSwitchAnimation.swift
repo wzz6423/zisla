@@ -1,5 +1,71 @@
+import AppKit
 import SwiftUI
 import ZislaCore
+
+struct LanguageSwitchArtworkVariant: Equatable, Hashable, Sendable {
+    let id: String
+    let url: URL
+}
+
+enum LanguageSwitchLandmarkCatalog {
+    private static let supportedExtensions: Set<String> = ["png", "webp", "jpg", "jpeg"]
+
+    static func defaultSearchRoots() -> [URL] {
+        let sourceRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return [
+            Bundle.module.resourceURL,
+            Bundle.main.resourceURL,
+            Bundle.main.bundleURL.appendingPathComponent("zisla_Zisla.bundle", isDirectory: true),
+            sourceRoot.appendingPathComponent("Resources", isDirectory: true),
+        ].compactMap { $0 }
+    }
+
+    static func variants(
+        for language: AppLanguage,
+        searchRoots: [URL] = defaultSearchRoots(),
+        fileManager: FileManager = .default
+    ) -> [LanguageSwitchArtworkVariant] {
+        for root in searchRoots {
+            let directory = root
+                .appendingPathComponent("LanguageLandmarks", isDirectory: true)
+                .appendingPathComponent(language.rawValue, isDirectory: true)
+            guard let contents = try? fileManager.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            ) else { continue }
+            let matched = contents
+                .filter { supportedExtensions.contains($0.pathExtension.lowercased()) }
+                .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+                .map { LanguageSwitchArtworkVariant(id: $0.deletingPathExtension().lastPathComponent, url: $0) }
+            if !matched.isEmpty {
+                return matched
+            }
+        }
+        return []
+    }
+}
+
+struct LanguageSwitchLandmarkRotation: Equatable, Sendable {
+    private var lastVariantIDByLanguage: [AppLanguage: String] = [:]
+
+    mutating func nextVariant(
+        for language: AppLanguage,
+        from variants: [LanguageSwitchArtworkVariant],
+        randomIndex: (Int) -> Int = { Int.random(in: 0..<$0) }
+    ) -> LanguageSwitchArtworkVariant? {
+        guard !variants.isEmpty else { return nil }
+        let candidates = variants.filter { $0.id != lastVariantIDByLanguage[language] }
+        let pool = candidates.isEmpty ? variants : candidates
+        let index = min(max(randomIndex(pool.count), 0), pool.count - 1)
+        let chosen = pool[index]
+        lastVariantIDByLanguage[language] = chosen.id
+        return chosen
+    }
+}
 
 enum LanguageSwitchLandmark: Equatable, Sendable {
     case templeOfHeaven
@@ -91,6 +157,8 @@ struct LanguageSwitchPresentation: Equatable, Identifiable {
     let id = UUID()
     let language: AppLanguage
     let startedAt: Date
+    var artworkVariant: LanguageSwitchArtworkVariant? = nil
+    var artworkImage: NSImage? = nil
 }
 
 struct LanguageSwitchSceneryOverlay: View {
@@ -108,7 +176,8 @@ struct LanguageSwitchSceneryOverlay: View {
                         elapsed: LanguageSwitchSceneryTimeline.heroElapsed,
                         colorScheme: colorScheme,
                         layoutDirection: layoutDirection,
-                        reduceMotion: true
+                        reduceMotion: true,
+                        artworkImage: presentation.artworkImage
                     )
                 } else {
                     TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
@@ -117,7 +186,8 @@ struct LanguageSwitchSceneryOverlay: View {
                             elapsed: context.date.timeIntervalSince(presentation.startedAt),
                             colorScheme: colorScheme,
                             layoutDirection: layoutDirection,
-                            reduceMotion: false
+                            reduceMotion: false,
+                            artworkImage: presentation.artworkImage
                         )
                     }
                 }
@@ -152,6 +222,7 @@ struct LanguageSwitchSceneryArtwork: View {
     let colorScheme: ColorScheme
     var layoutDirection: LayoutDirection = .leftToRight
     var reduceMotion = false
+    var artworkImage: NSImage? = nil
 
     var body: some View {
         let landmark = LanguageSwitchLandmark(language: language)
@@ -169,7 +240,7 @@ struct LanguageSwitchSceneryArtwork: View {
                 context.scaleBy(x: -1, y: 1)
             }
 
-            let horizonY = size.height * 0.90
+            let horizonY = artworkImage == nil ? size.height * 0.90 : size.height - 0.5
             let palette = SceneryPalette(landmark: landmark, dark: dark)
 
             // Atmospheric sky glow concentrates on the visual trailing side away from left labels.
@@ -180,8 +251,8 @@ struct LanguageSwitchSceneryArtwork: View {
                                        width: glowRadius * 2, height: glowRadius * 2)),
                 with: .radialGradient(
                     Gradient(stops: [
-                        .init(color: palette.skyGlow.opacity(dark ? 0.24 : 0.34), location: 0),
-                        .init(color: palette.skyGlow.opacity(0.06), location: 0.55),
+                        .init(color: palette.skyGlow.opacity(dark ? (artworkImage == nil ? 0.24 : 0.16) : (artworkImage == nil ? 0.34 : 0.24)), location: 0),
+                        .init(color: palette.skyGlow.opacity(0.05), location: 0.55),
                         .init(color: .clear, location: 1),
                     ]),
                     center: glowCenter,
@@ -204,14 +275,26 @@ struct LanguageSwitchSceneryArtwork: View {
                 lineWidth: 0.8
             )
 
-            drawLandmark(
-                landmark,
-                in: &context,
-                size: size,
-                horizonY: horizonY,
-                frame: frame,
-                palette: palette
-            )
+            if let artworkImage {
+                drawIllustratedArtwork(
+                    artworkImage,
+                    landmark: landmark,
+                    in: &context,
+                    size: size,
+                    frame: frame,
+                    palette: palette,
+                    dark: dark
+                )
+            } else {
+                drawLandmark(
+                    landmark,
+                    in: &context,
+                    size: size,
+                    horizonY: horizonY,
+                    frame: frame,
+                    palette: palette
+                )
+            }
         }
         .mask {
             LinearGradient(
@@ -221,7 +304,7 @@ struct LanguageSwitchSceneryArtwork: View {
                     .init(color: .white.opacity(0.45), location: 0.34),
                     .init(color: .white, location: 0.56),
                     .init(color: .white, location: 0.90),
-                    .init(color: .white.opacity(0.55), location: 1.0),
+                    .init(color: .white.opacity(artworkImage == nil ? 0.55 : 0.94), location: 1.0),
                 ],
                 startPoint: layoutDirection == .rightToLeft ? .trailing : .leading,
                 endPoint: layoutDirection == .rightToLeft ? .leading : .trailing
@@ -229,6 +312,123 @@ struct LanguageSwitchSceneryArtwork: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func drawIllustratedArtwork(
+        _ image: NSImage,
+        landmark: LanguageSwitchLandmark,
+        in context: inout GraphicsContext,
+        size: CGSize,
+        frame: LanguageSwitchSceneryTimeline.Frame,
+        palette: SceneryPalette,
+        dark: Bool
+    ) {
+        let resolved = context.resolve(Image(nsImage: image))
+        guard resolved.size.width > 0, resolved.size.height > 0 else { return }
+
+        let aspect = resolved.size.width / resolved.size.height
+        let maxHeight = size.height * 0.96
+        let maxWidth = size.width * 0.72
+        let drawWidth = min(maxWidth, maxHeight * aspect)
+        let drawHeight = drawWidth / aspect
+        let scale = 0.965 + frame.landmarkProgress * 0.035
+        let scaledWidth = drawWidth * scale
+        let scaledHeight = drawHeight * scale
+        let rise = (1 - frame.landmarkProgress) * min(size.height * 0.28, 28)
+        let drift = (frame.motionPhase - 0.5) * 6.0
+
+        let rect = CGRect(
+            x: size.width - scaledWidth + drift,
+            y: size.height - scaledHeight + rise,
+            width: scaledWidth,
+            height: scaledHeight
+        )
+        var artworkContext = context
+        artworkContext.opacity = frame.opacity * (dark ? 0.90 : 0.96)
+        artworkContext.draw(resolved, in: rect)
+
+        drawAmbientOverlay(
+            for: landmark,
+            in: &context,
+            size: size,
+            frame: frame,
+            palette: palette
+        )
+    }
+
+    private func drawAmbientOverlay(
+        for landmark: LanguageSwitchLandmark,
+        in context: inout GraphicsContext,
+        size: CGSize,
+        frame: LanguageSwitchSceneryTimeline.Frame,
+        palette: SceneryPalette
+    ) {
+        let baseX = size.width * 0.62
+        let h = min(size.height * 0.80, 96)
+        let horizonY = size.height * 0.92
+        let travel = frame.motionPhase
+
+        switch landmark {
+        case .mountFuji, .nSeoulTower:
+            drawDriftingParticles(
+                in: &context,
+                count: 6,
+                originX: baseX - h * 0.45,
+                spanX: h * 1.9,
+                horizonY: horizonY,
+                height: h,
+                phase: travel,
+                color: palette.skyGlow.opacity(0.82),
+                radius: 2.1
+            )
+        case .templeOfHeaven, .taipei101, .watArun, .haLongBay:
+            drawRisingLanterns(
+                in: &context,
+                x: baseX - h * 0.55,
+                spanX: h * 1.6,
+                horizonY: horizonY,
+                height: h,
+                phase: travel,
+                color: palette.accent
+            )
+        case .newYorkSkyline, .sagradaFamilia:
+            drawBirds(
+                in: &context,
+                x: baseX - h * 0.45 + travel * h * 0.9,
+                y: horizonY - h * 0.80,
+                color: palette.primary.opacity(0.58)
+            )
+        case .eiffelTower, .desertMinaret, .borobudur:
+            drawSparkles(
+                in: &context,
+                centerX: size.width * 0.82,
+                horizonY: horizonY,
+                height: h,
+                phase: travel,
+                color: palette.accent
+            )
+        case .saintBasils:
+            drawDriftingParticles(
+                in: &context,
+                count: 8,
+                originX: baseX - h * 0.5,
+                spanX: h * 1.9,
+                horizonY: horizonY,
+                height: h,
+                phase: travel,
+                color: palette.highlight.opacity(0.85),
+                radius: 1.9
+            )
+        case .blueMosque, .brandenburgGate, .sugarloaf, .colosseum, .windmills:
+            drawSparkles(
+                in: &context,
+                centerX: size.width * 0.78,
+                horizonY: horizonY,
+                height: h,
+                phase: travel,
+                color: palette.skyGlow
+            )
+        }
     }
 
     private struct SceneryPalette {
