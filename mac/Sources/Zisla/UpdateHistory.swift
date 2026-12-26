@@ -298,9 +298,6 @@ struct UpdateFeaturedReleaseCard: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        let pillTint = isNew
-            ? Color(red: 0.34, green: 0.80, blue: 0.42)
-            : Color(red: 0.38, green: 0.68, blue: 0.52)
         VStack(alignment: .leading, spacing: 0) {
             FullBleedBrushstrokeHeader(
                 theme: isNew ? .updateRelease : .updateInstalled,
@@ -308,28 +305,20 @@ struct UpdateFeaturedReleaseCard: View {
                 hoverInteractive: true,
                 revealsOnAppear: isNew
             )
-            .frame(height: 112)
+            .frame(height: 132)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("v\(release.id)"))
             .accessibilityValue(Text(verbatim: statusTitle))
 
-            HStack(spacing: 8) {
-                Text(verbatim: statusTitle)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(colorScheme == .dark ? .white.opacity(0.92) : Color(red: 0.08, green: 0.24, blue: 0.12))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(pillTint.opacity(colorScheme == .dark ? 0.34 : 0.48), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                if !release.date.isEmpty {
-                    Text(release.date)
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                }
+            if !release.date.isEmpty {
+                Text(release.date)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 4)
+                    .settingsScrollTopRecede()
             }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 2)
-            .padding(.bottom, 10)
-            .settingsScrollTopRecede()
 
             Group {
                 if notes.isEmpty {
@@ -356,7 +345,7 @@ struct UpdateFeaturedReleaseCard: View {
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.top, 2)
+            .padding(.top, 4)
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }

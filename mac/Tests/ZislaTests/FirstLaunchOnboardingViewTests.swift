@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import ZislaCore
 import ZislaKit
@@ -444,6 +445,25 @@ struct FirstLaunchOnboardingViewTests {
         }
         #expect(Set(partitionedIDs) == Set(all.map(\.id)))
         #expect(partitionedIDs.count == all.count)
+    }
+
+    @Test(arguments: [OnboardingLiquidGlassButtonStyle.Prominence.secondary, .primary])
+    func navigationButtonsUseClearLiquidGlassWithoutOpaqueAccentFill(
+        prominence: OnboardingLiquidGlassButtonStyle.Prominence
+    ) throws {
+        // Render over a bright magenta backdrop so any opaque gray or solid blue fill would block it.
+        let renderer = ImageRenderer(
+            content: Button("   ") {}
+                .buttonStyle(OnboardingLiquidGlassButtonStyle(prominence: prominence))
+                .frame(width: 120, height: 48)
+                .background(Color(red: 0.92, green: 0.24, blue: 0.62))
+                .environment(\.colorScheme, .light)
+        )
+        renderer.scale = 1
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let center = try #require(bitmap.colorAt(x: 60, y: 24)?.usingColorSpace(.deviceRGB))
+        #expect(center.redComponent > 0.72 && center.greenComponent < 0.48,
+                "Onboarding \(prominence) button must stay transparent clear glass without an opaque gray or blue fill")
     }
 
 }

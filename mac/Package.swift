@@ -91,7 +91,7 @@ let package = Package(
                 .linkedFramework("Security"),
                 .linkedLibrary("sqlite3"),
             ],
-            plugins: [.plugin(name: "DraggableGlassShaders")]
+            plugins: [.plugin(name: "DraggableGlassShaders"), .plugin(name: "FullBleedBrushstrokeShaders")]
         ),
         .target(
             name: "KeyboardKit",
@@ -145,6 +145,7 @@ let package = Package(
         ),
         .plugin(name: "RecordingPortraitKernels", capability: .buildTool()),
         .plugin(name: "DraggableGlassShaders", capability: .buildTool()),
+        .plugin(name: "FullBleedBrushstrokeShaders", capability: .buildTool()),
         .executableTarget(
             name: "zislactl",
             dependencies: ["ZislaCore"]

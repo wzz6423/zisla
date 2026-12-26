@@ -8,89 +8,109 @@ import ZislaKit
 
 @MainActor
 struct FullBleedBrushstrokeIllustrationTests {
+    @Test
+    func compiledBrushstrokeMetalShaderIsAvailable() {
+        #expect(FullBleedBrushstrokeShader.isAvailable,
+                "Compiled FullBleedBrushstroke.metallib must be present in ZislaKit bundle")
+    }
+
     @Test(arguments: FullBleedBrushstrokeTheme.allCases)
-    func themesRenderLayeredPainterlyStrokesWithMotionAndStaticReduceMotion(theme: FullBleedBrushstrokeTheme) throws {
-        let specs = FullBleedBrushstrokeStrokeSpec.strokeSpecs(for: theme)
-        #expect(specs.count >= 28)
-        #expect(Set(specs.map(\.layer)) == [.canopy, .body, .highlight, .fringe])
-
+    func themesRenderDenseOilPastelWithIdleMotionContrastScrimAndStaticReduceMotion(theme: FullBleedBrushstrokeTheme) throws {
         for scheme in [ColorScheme.light, .dark] {
-            let standard = theme.palette(for: scheme)
-            let highContrast = theme.palette(for: scheme, increasedContrast: true)
-            #expect(highContrast.scrimOpacity > standard.scrimOpacity,
-                    "\(theme) in \(scheme) must darken its contrast scrim when Increased Contrast is enabled")
+            let first = try pixels(theme: theme, elapsed: 0.0, title: "v2.0.0", colorScheme: scheme)
+            let later = try pixels(theme: theme, elapsed: 1.4, title: "v2.0.0", colorScheme: scheme)
+            #expect(changedPixelCount(first, later, threshold: 6) > 500,
+                    "\(theme) in \(scheme) must continuously wave its oil-pastel meadow when untouched")
 
-            let first = try pixels(theme: theme, elapsed: 0.0, colorScheme: scheme)
-            let later = try pixels(theme: theme, elapsed: 2.2, colorScheme: scheme)
-            #expect(maximumPixelDifference(first, later) > 8,
-                    "\(theme) in \(scheme) must animate with subtle brushstroke drift")
+            let standard = try pixels(theme: theme, elapsed: 0.0, title: "", colorScheme: scheme, increasedContrast: false)
+            let highContrast = try pixels(theme: theme, elapsed: 0.0, title: "", colorScheme: scheme, increasedContrast: true)
+            #expect(averageLuma(highContrast) < averageLuma(standard) - 4.0,
+                    "\(theme) in \(scheme) must darken its shader canopy scrim when Increased Contrast is enabled")
 
-            let frozenA = try pixels(theme: theme, elapsed: 0.0, colorScheme: scheme, reduceMotion: true)
-            let frozenB = try pixels(theme: theme, elapsed: 2.2, colorScheme: scheme, reduceMotion: true)
+            let frozenA = try pixels(theme: theme, elapsed: 0.0, title: "v2.0.0", colorScheme: scheme, reduceMotion: true)
+            let frozenB = try pixels(theme: theme, elapsed: 1.4, title: "v2.0.0", colorScheme: scheme, reduceMotion: true)
             #expect(maximumPixelDifference(frozenA, frozenB) <= 1,
                     "Reduce Motion must freeze \(theme) in \(scheme)")
         }
     }
 
     @Test
-    func hoverBrushPartsNearbyBristlesAndTitleDabsAndSpringsBack() throws {
-        let specs = FullBleedBrushstrokeStrokeSpec.strokeSpecs(for: .updateRelease)
-        let titleDabs = FullBleedBrushstrokeTitleSampler.dabs(for: "v2.0.0")
-        #expect(titleDabs.count >= 40, "Centered version title must be composed of interactive painterly dabs")
-        let size = CGSize(width: 280, height: 140)
-        var field = FullBleedBrushstrokeInteraction.SpringField(count: specs.count, titleDabCount: titleDabs.count)
-
-        let sweep = FullBleedBrushstrokeInteraction.Snapshot(
-            pointer: CGPoint(x: 0.45, y: 0.40),
-            velocity: CGVector(dx: 0.65, dy: 0.1)
-        )
-        for _ in 0..<8 {
-            field.step(dt: 1.0 / 60.0, size: size, specs: specs, titleDabSpecs: titleDabs, snapshot: sweep, reduceMotion: false)
-        }
-
-        let nearIndices = specs.indices.filter { hypot(specs[$0].anchorX - 0.45, specs[$0].anchorY - 0.40) < 0.14 }
-        let farIndices = specs.indices.filter { hypot(specs[$0].anchorX - 0.95, specs[$0].anchorY - 0.12) < 0.08 }
-        #expect(!nearIndices.isEmpty && !farIndices.isEmpty)
-        #expect(nearIndices.contains { field.bristles[$0].offsetX > 3.0 && abs(field.bristles[$0].angleOffset) > 0.10 },
-                "Normal-speed pointer sweep must physically displace and bend nearby brushstrokes")
-        #expect(farIndices.allSatisfy { field.bristles[$0].offsetX == 0 && field.bristles[$0].angleOffset == 0 },
-                "Far brushstrokes must remain undisturbed by local brush parting")
-        #expect(field.titleDabs.contains { abs($0.offsetX) > 3.0 },
-                "Sweeping across the centered version lettering must scatter its painted dabs")
-
-        for _ in 0..<150 {
-            field.step(dt: 1.0 / 60.0, size: size, specs: specs, titleDabSpecs: titleDabs, snapshot: .empty, reduceMotion: false)
-        }
-        #expect(nearIndices.allSatisfy { abs(field.bristles[$0].offsetX) < 0.25 && abs(field.bristles[$0].angleOffset) < 0.02 },
-                "Disturbed brushstrokes must spring back smoothly once the pointer leaves")
-        #expect(field.titleDabs.allSatisfy { abs($0.offsetX) < 0.25 && abs($0.offsetY) < 0.25 },
-                "Scattered version title dabs must reassemble cleanly once the pointer leaves")
-
-        let withoutTitle = try pixels(theme: .updateRelease, elapsed: 0, title: "", colorScheme: .light)
-        let withTitle = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", colorScheme: .light)
-        #expect(maximumPixelDifference(withoutTitle, withTitle) > 40,
-                "Centered painterly version lettering must visibly appear in the meadow")
-
-        let idleA = try pixels(theme: .updateRelease, elapsed: 0.0, title: "", colorScheme: .light)
-        let idleB = try pixels(theme: .updateRelease, elapsed: 0.9, title: "", colorScheme: .light)
-        #expect(changedPixelCount(idleA, idleB, threshold: 10) > 400,
-                "Meadow brushstrokes must continuously wave across the banner even when untouched")
-
-        let resting = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", hoverPoint: nil, colorScheme: .light)
-        let brushed = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", hoverPoint: CGPoint(x: 0.45, y: 0.40), hoverVelocity: CGVector(dx: 0.8, dy: 0), colorScheme: .light)
-        #expect(maximumPixelDifference(resting, brushed) > 20, "Pointer sweep must visibly part painted bristles and lettering")
-
-        let frozenA = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", hoverPoint: nil, colorScheme: .light, reduceMotion: true)
-        let frozenB = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", hoverPoint: CGPoint(x: 0.45, y: 0.40), hoverVelocity: CGVector(dx: 0.8, dy: 0), colorScheme: .light, reduceMotion: true)
-        #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must suppress brushstroke parting")
+    func missingShaderLibraryDegradesToReadableFallbackBanner() throws {
+        let withoutTitle = try pixels(theme: .updateRelease, elapsed: 0, title: "", colorScheme: .light, shaderLibrary: nil)
+        let withTitle = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", colorScheme: .light, shaderLibrary: nil)
+        #expect(changedPixelCount(withoutTitle, withTitle, threshold: 40) > 200,
+                "Fallback banner must still render readable version lettering if the Metal shader fails to load")
     }
 
     @Test
-    func topEdgeBleedsWhileBottomEdgeFeathersIntoSurface() throws {
+    func wakeFieldTracksLocalBrushTrailAndDecaysCleanly() throws {
+        var field = FullBleedBrushstrokeInteraction.WakeField()
+        for step in 0..<24 {
+            let x = 0.20 + Double(step) * 0.025
+            field.emit(normalizedPoint: CGPoint(x: x, y: 0.42), velocity: CGVector(dx: 0.9, dy: -0.15), reduceMotion: false)
+        }
+        #expect(field.impulses.count == FullBleedBrushstrokeInteraction.maxImpulses,
+                "Wake trail must stay bounded to the shader impulse budget")
+        let uniforms = field.packedUniforms(for: CGSize(width: 400, height: 132))
+        #expect(uniforms.count == FullBleedBrushstrokeInteraction.maxImpulses * FullBleedBrushstrokeInteraction.floatsPerImpulse)
+
+        // Advance past recovery duration — every impulse must decay and prune back to zero.
+        for _ in 0..<180 {
+            field.step(dt: 1.0 / 60.0, reduceMotion: false)
+        }
+        #expect(field.impulses.isEmpty, "Brush wake impulses must decay cleanly once the cursor leaves")
+        #expect(field.packedUniforms(for: CGSize(width: 400, height: 132)) == [0, 0, 0, 0, 0])
+
+        // Reduce Motion must suppress impulse emission and clear active trails immediately.
+        field.emit(normalizedPoint: CGPoint(x: 0.5, y: 0.42), velocity: CGVector(dx: 1, dy: 0), reduceMotion: true)
+        #expect(field.impulses.isEmpty)
+        field.emit(
+            normalizedPoint: CGPoint(x: CGFloat.nan, y: CGFloat.infinity),
+            velocity: CGVector(dx: CGFloat.nan, dy: 0),
+            reduceMotion: false
+        )
+        #expect(field.impulses.isEmpty)
+    }
+
+    @Test
+    func centeredVersionLetteringIsCrispAndLocallyDispersesUnderCursor() throws {
+        let withoutTitle = try pixels(theme: .updateRelease, elapsed: 0, title: "", colorScheme: .light)
+        let withTitle = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", colorScheme: .light)
+        #expect(changedPixelCount(withoutTitle, withTitle, threshold: 50) > 1200,
+                "Centered cream-white painted version lettering must cover a solid, readable glyph core")
+
+        let resting = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", hoverPoint: nil, colorScheme: .light)
+        let brushed = try pixels(
+            theme: .updateRelease,
+            elapsed: 0,
+            title: "v2.0.0",
+            hoverPoint: CGPoint(x: 0.46, y: 0.42),
+            hoverVelocity: CGVector(dx: 0.9, dy: -0.2),
+            colorScheme: .light
+        )
+        #expect(changedPixelCount(resting, brushed, threshold: 16) > 120,
+                "Pointer sweep across the version lettering must visibly disperse painted chalk and bristles")
+
+        let frozenA = try pixels(theme: .updateRelease, elapsed: 0, title: "v2.0.0", hoverPoint: nil, colorScheme: .light, reduceMotion: true)
+        let frozenB = try pixels(
+            theme: .updateRelease,
+            elapsed: 0,
+            title: "v2.0.0",
+            hoverPoint: CGPoint(x: 0.46, y: 0.42),
+            hoverVelocity: CGVector(dx: 0.9, dy: -0.2),
+            colorScheme: .light,
+            reduceMotion: true
+        )
+        #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must suppress interactive brush parting")
+    }
+
+    @Test
+    func topEdgeBleedsSolidlyWhileBottomEdgeFeathersIntoSurface() throws {
         let renderer = ImageRenderer(
             content: FullBleedBrushstrokeCanvas(
                 theme: .updateRelease,
                 elapsed: 0,
+                title: "v2.0.0",
                 revealProgress: 1,
                 colorScheme: .light
             )
@@ -101,27 +121,42 @@ struct FullBleedBrushstrokeIllustrationTests {
         renderer.scale = 1
         let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
         let topLeft = try #require(bitmap.colorAt(x: 2, y: 2)?.usingColorSpace(.deviceRGB))
+        let topCenter = try #require(bitmap.colorAt(x: 140, y: 6)?.usingColorSpace(.deviceRGB))
         let topRight = try #require(bitmap.colorAt(x: 277, y: 2)?.usingColorSpace(.deviceRGB))
-        let bottomEdge = try #require(bitmap.colorAt(x: 140, y: 138)?.usingColorSpace(.deviceRGB))
-        #expect(topLeft.greenComponent > topLeft.redComponent && topLeft.redComponent < 0.85,
-                "Full-bleed illustration must paint up to the top-left corner")
-        #expect(topRight.greenComponent > topRight.redComponent && topRight.redComponent < 0.85,
-                "Full-bleed illustration must paint up to the top-right corner")
+        let bottomEdge = try #require(bitmap.colorAt(x: 260, y: 138)?.usingColorSpace(.deviceRGB))
+        #expect(topLeft.greenComponent > topLeft.redComponent && topLeft.redComponent < 0.75,
+                "Full-bleed oil-pastel meadow must paint solidly up to the top-left corner")
+        #expect(topCenter.greenComponent > topCenter.redComponent && topCenter.redComponent < 0.50,
+                "Upper-center canopy must stay rich dark emerald behind the version text")
+        #expect(topRight.greenComponent > topRight.redComponent && topRight.redComponent < 0.75,
+                "Full-bleed oil-pastel meadow must paint solidly up to the top-right corner")
         #expect(bottomEdge.redComponent > 0.92 && bottomEdge.greenComponent > 0.92 && bottomEdge.blueComponent > 0.92,
-                "Lower brushstroke edge must dissolve cleanly into the white card surface")
+                "Lower brushstroke edge must feather cleanly into the white card surface")
+    }
+
+    @Test
+    func revealProgressEasesMonotonicallyAndLocksToFullUnderReduceMotion() {
+        #expect(FullBleedBrushstrokeHeader.revealProgress(elapsed: 0, revealsOnAppear: false, reduceMotion: false) == 1)
+        #expect(FullBleedBrushstrokeHeader.revealProgress(elapsed: 0, revealsOnAppear: true, reduceMotion: true) == 1)
+        let start = FullBleedBrushstrokeHeader.revealProgress(elapsed: 0, revealsOnAppear: true, reduceMotion: false)
+        let mid = FullBleedBrushstrokeHeader.revealProgress(elapsed: 0.36, revealsOnAppear: true, reduceMotion: false)
+        let end = FullBleedBrushstrokeHeader.revealProgress(elapsed: 1.0, revealsOnAppear: true, reduceMotion: false)
+        #expect(start == 0 && mid > 0.7 && mid < 1 && end == 1)
+        #expect(FullBleedBrushstrokeHeader.revealProgress(elapsed: .nan, revealsOnAppear: true, reduceMotion: false) == 0)
     }
 
     @Test
     func nonFiniteInputsAndZeroSizeRenderSafely() throws {
         for elapsed in [Double.nan, .infinity, -.infinity] {
             for reveal in [CGFloat.nan, .infinity, -2, 3] {
-                let data = try pixels(theme: .updateRelease, elapsed: elapsed, reveal: reveal, colorScheme: .dark)
+                let data = try pixels(theme: .updateRelease, elapsed: elapsed, title: "v0.0.0-debug", reveal: reveal, colorScheme: .dark)
                 #expect(!data.isEmpty)
             }
         }
         let host = NSHostingView(rootView: FullBleedBrushstrokeCanvas(
             theme: .updateInstalled,
             elapsed: 0,
+            title: "v2.0.0",
             colorScheme: .light
         ))
         host.frame = .zero
@@ -129,10 +164,10 @@ struct FullBleedBrushstrokeIllustrationTests {
     }
 
     @Test(arguments: [true, false])
-    func featuredReleaseCardRendersPaintedHeaderAndRetainsLocalizedBadge(isNew: Bool) throws {
+    func featuredReleaseCardRendersPaintedHeaderWithoutStatusPill(isNew: Bool) throws {
         let release = UpdateHistoryRelease(
             version: "2.0.0",
-            date: "2026-12-25",
+            date: "",
             baseNotes: ["Full-bleed release notes artwork"],
             translations: [:]
         )
@@ -154,6 +189,10 @@ struct FullBleedBrushstrokeIllustrationTests {
         let topCorner = try #require(bitmap.colorAt(x: 12, y: 12)?.usingColorSpace(.deviceRGB))
         #expect(topCorner.greenComponent > topCorner.redComponent,
                 "Featured release card header must paint full-bleed color across its top corners")
+        // Verify no green status pill sits centered directly below the 132pt painted header.
+        let belowHeaderCenter = try #require(bitmap.colorAt(x: 210, y: 138)?.usingColorSpace(.deviceRGB))
+        #expect(belowHeaderCenter.redComponent > 0.88 && belowHeaderCenter.greenComponent > 0.88 && belowHeaderCenter.blueComponent > 0.88,
+                "Featured release card must not render a green status badge pill below the header")
     }
 
     @Test(arguments: AppLanguage.allCases)
@@ -178,7 +217,9 @@ struct FullBleedBrushstrokeIllustrationTests {
         hoverPoint: CGPoint? = nil,
         hoverVelocity: CGVector = .zero,
         colorScheme: ColorScheme,
-        reduceMotion: Bool = false
+        reduceMotion: Bool = false,
+        increasedContrast: Bool = false,
+        shaderLibrary: ShaderLibrary? = FullBleedBrushstrokeShader.library
     ) throws -> Data {
         let bg: Color = colorScheme == .dark ? Color(white: 0.12) : .white
         let renderer = ImageRenderer(
@@ -190,7 +231,9 @@ struct FullBleedBrushstrokeIllustrationTests {
                 hoverPoint: hoverPoint,
                 hoverVelocity: hoverVelocity,
                 colorScheme: colorScheme,
-                reduceMotion: reduceMotion
+                reduceMotion: reduceMotion,
+                increasedContrast: increasedContrast,
+                shaderLibrary: shaderLibrary
             )
             .frame(width: 280, height: 140)
             .background(bg)
@@ -199,6 +242,17 @@ struct FullBleedBrushstrokeIllustrationTests {
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
         return try #require(image.dataProvider?.data) as Data
+    }
+
+    private func averageLuma(_ data: Data) -> Double {
+        let count = data.count / 4
+        guard count > 0 else { return 0 }
+        var total = 0.0
+        for idx in 0..<count {
+            let offset = idx * 4
+            total += 0.2126 * Double(data[offset]) + 0.7152 * Double(data[offset + 1]) + 0.0722 * Double(data[offset + 2])
+        }
+        return total / Double(count)
     }
 
     private func maximumPixelDifference(_ first: Data, _ second: Data) -> Int {
