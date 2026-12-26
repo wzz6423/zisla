@@ -605,14 +605,81 @@ struct ClipboardAssistantDetectorTests {
             "from pathlib import Path\np = Path.home()",
             ".card {\n  color: red;\n}",
             "SELECT name FROM users",
+            "SELECT name FROM users;",
+            "SELECT * FROM users WHERE id = 1",
+            "(SELECT DISTINCT id FROM accounts)",
+            "DELETE FROM tmp; SELECT id FROM users",
+            "-- active users\nSELECT id FROM users",
+            "SELECT id FROM users ORDER BY created_at DESC",
+            "SELECT id FROM users LIMIT 10",
             "@State private var isOn = false",
             "viewModel.reload(force: true)",
+            "builder\n  .build()",
             "{\"name\": \"zisla\", \"pinned\": true}",
             "<div class=\"row\">",
             "    total += price\n    count += 1",
         ] {
             let detection = ClipboardAssistantDetector.detect(text: snippet, enabledKinds: allKinds)
             #expect(detection?.kind == .code, "expected code for: \(snippet)")
+        }
+
+        // Qualified aliases ending in `.id` match the URL detector ahead of code detection, so
+        // exercise the code classification path directly for these SQL shapes.
+        for sql in [
+            "select u.id, count(*) as total from public.users group by u.id;",
+            "SELECT a.id FROM accounts JOIN users ON users.account_id = a.id",
+        ] {
+            let detection = ClipboardAssistantDetector.detect(text: sql, enabledKinds: [.code])
+            #expect(detection?.kind == .code, "expected code for: \(sql)")
+        }
+    }
+
+    @Test
+    func proseWithParentheticalsAndFilenamesStaysText() {
+        for prose in [
+            "We finished the first draft. Tomorrow (Monday) we will review it.",
+            "End of sentence. Next(1)",
+            "Open report.pdf (attached) before noon.",
+        ] {
+            let detection = ClipboardAssistantDetector.detect(
+                text: prose,
+                enabledKinds: allKinds,
+                systemLanguageIdentifier: "en"
+            )
+            #expect(detection?.kind == .text, "expected text for: \(prose)")
+            let expectedAction: ClipboardAssistantAction = prose.count > ClipboardAssistantDefaults.saveableTextLength
+                ? .saveText(prose)
+                : .search(prose)
+            #expect(detection?.actions.contains(expectedAction) == true, "expected \(expectedAction) for: \(prose)")
+        }
+    }
+
+    @Test
+    func proseWithSelectAndFromStaysTextAndPreservesAutoTranslate() {
+        for prose in [
+            "Please select an option from the menu.",
+            "Select an option from the menu.",
+            "Select files from Finder.",
+            "Users select tools carefully.\nResults vary from team to team.",
+        ] {
+            let english = ClipboardAssistantDetector.detect(
+                text: prose,
+                enabledKinds: allKinds,
+                systemLanguageIdentifier: "en"
+            )
+            #expect(english?.kind == .text, "expected text for: \(prose)")
+
+            let foreign = ClipboardAssistantDetector.detect(
+                text: prose,
+                enabledKinds: allKinds,
+                locale: Locale(identifier: "zh-Hans")
+            )
+            #expect(foreign?.kind == .nonSystemLanguageText, "expected nonSystemLanguageText for: \(prose)")
+            #expect(foreign?.actions.contains(.autoTranslate(prose)) == true, "expected autoTranslate for: \(prose)")
+            let expectedAction: ClipboardAssistantAction = prose.count > ClipboardAssistantDefaults.saveableTextLength
+                ? .saveText(prose)
+                : .search(prose)
+            #expect(foreign?.actions.contains(expectedAction) == true, "expected \(expectedAction) for: \(prose)")
         }
     }
 

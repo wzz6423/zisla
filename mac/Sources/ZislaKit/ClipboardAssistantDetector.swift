@@ -995,7 +995,12 @@ public enum ClipboardAssistantDetector {
         if codeSignaturePatterns.contains(where: { sample.range(of: $0, options: .regularExpression) != nil }) {
             return true
         }
-        if sample.range(of: #"\bselect\b[\s\S]*\bfrom\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
+        // Require a statement-opening SELECT with a SQL-like projection and clause/end boundary
+        // so English sentences like "Select an option from the menu." stay prose.
+        let sqlIdentifier = #"[A-Za-z_]\w*"#
+        let sqlProjectionItem = #"(?:\*|\#(sqlIdentifier)(?:\.\w+)?(?:\s*\([^)]*\))?(?:\s+as\s+\#(sqlIdentifier))?)"#
+        let sqlSelectPattern = #"(?im)(?:^|[;(])\s*select\s+(?:distinct\s+)?\#(sqlProjectionItem)(?:\s*,\s*\#(sqlProjectionItem))*\s+from\s+\#(sqlIdentifier)(?:\.\w+)?(?:\s*(?:$|[;)]|\b(?:where|join|group|order|limit)\b))"#
+        if sample.range(of: sqlSelectPattern, options: .regularExpression) != nil {
             return true
         }
 
@@ -1079,7 +1084,7 @@ public enum ClipboardAssistantDetector {
         // Print and logging calls
         #"\b(print|println|printf|NSLog|echo|puts)\s*\("#,
         #"\b(console|logger|System\.out)\s*\.\s*\w+\s*\("#,
-        #"\b[A-Za-z_$][\w$]*\s*\.\s*[A-Za-z_$][\w$]*\s*\("#,
+        #"\b[A-Za-z_$][\w$]*\s*\.[A-Za-z_$][\w$]*\("#,
         // Quoted keys of JSON and object literals
         #""[\w-]+"\s*:"#,
         // Lines made only of closing punctuation
