@@ -16,8 +16,141 @@ enum ZislaMain {
     }
 }
 
+enum SettingsWindowLayout {
+    static let standardWidth: CGFloat = 960
+    static let wideWidth: CGFloat = 1120
+    static let height: CGFloat = 680
+    static let resizeDuration: TimeInterval = 0.28
+
+    static func preferredContentWidth(for section: SettingsSection) -> CGFloat {
+        preferredContentWidth(prefersWideLayout: section.prefersWideLayout)
+    }
+
+    static func preferredContentWidth(prefersWideLayout: Bool) -> CGFloat {
+        prefersWideLayout ? wideWidth : standardWidth
+    }
+
+    static func shouldAnimateTransition(reduceMotion: Bool, isWindowVisible: Bool) -> Bool {
+        !reduceMotion && isWindowVisible
+    }
+
+    /// Expands or contracts symmetrically around the current horizontal center while staying on screen.
+    static func targetFrame(
+        from currentFrame: CGRect,
+        targetWidth: CGFloat,
+        visibleFrame: CGRect?
+    ) -> CGRect {
+        var originX = currentFrame.midX - targetWidth / 2
+        if let visibleFrame {
+            if visibleFrame.width >= targetWidth {
+                originX = min(max(originX, visibleFrame.minX), visibleFrame.maxX - targetWidth)
+            } else {
+                originX = visibleFrame.midX - targetWidth / 2
+            }
+        }
+        return CGRect(
+            x: originX,
+            y: currentFrame.origin.y,
+            width: targetWidth,
+            height: currentFrame.height
+        )
+    }
+}
+
 @MainActor
 final class SettingsWindow: NSWindow {
+    private var layoutCancellable: AnyCancellable?
+    private var targetLayoutWidth: CGFloat?
+    private var isAnimatingLayoutWidth = false
+    private var layoutAnimationToken: UInt64 = 0
+    private(set) var lastLayoutTransitionAnimated = false
+
+    func bindLayoutWidth(
+        to input: SettingsInput,
+        fallbackScreen: @escaping @MainActor () -> NSScreen? = { nil },
+        reduceMotion: @escaping @MainActor () -> Bool = {
+            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        }
+    ) {
+        layoutCancellable = input.$selection
+            .map(\.prefersWideLayout)
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] prefersWide in
+                guard let self else { return }
+                self.applyPreferredContentWidth(
+                    SettingsWindowLayout.preferredContentWidth(prefersWideLayout: prefersWide),
+                    animated: !reduceMotion(),
+                    fallbackScreen: fallbackScreen()
+                )
+            }
+    }
+
+    func unbindLayoutWidth() {
+        layoutCancellable = nil
+    }
+
+    func applyPreferredContentWidth(
+        _ contentWidth: CGFloat,
+        animated: Bool,
+        fallbackScreen: NSScreen? = nil
+    ) {
+        let targetWidth = frameRect(
+            forContentRect: CGRect(
+                origin: .zero,
+                size: CGSize(width: contentWidth, height: SettingsWindowLayout.height)
+            )
+        ).size.width
+        if let targetLayoutWidth,
+           abs(targetLayoutWidth - targetWidth) < 0.5 {
+            if abs(frame.width - targetWidth) < 0.5 && !isAnimatingLayoutWidth {
+                return
+            }
+            if animated && isAnimatingLayoutWidth {
+                return
+            }
+        }
+        let wasAnimating = isAnimatingLayoutWidth
+        targetLayoutWidth = targetWidth
+        if !wasAnimating && abs(frame.width - targetWidth) < 0.5 {
+            return
+        }
+
+        let visibleFrame = (screen ?? fallbackScreen)?.visibleFrame
+        let nextFrame = SettingsWindowLayout.targetFrame(
+            from: frame,
+            targetWidth: targetWidth,
+            visibleFrame: visibleFrame
+        )
+        let shouldAnimate = SettingsWindowLayout.shouldAnimateTransition(
+            reduceMotion: !animated,
+            isWindowVisible: isVisible
+        )
+        lastLayoutTransitionAnimated = shouldAnimate
+
+        if shouldAnimate {
+            layoutAnimationToken &+= 1
+            let token = layoutAnimationToken
+            isAnimatingLayoutWidth = true
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = SettingsWindowLayout.resizeDuration
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+                // Keep content views laying out flush to the window edge on every animation frame.
+                context.allowsImplicitAnimation = false
+                self.animator().setFrame(nextFrame, display: true)
+            }, completionHandler: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, self.layoutAnimationToken == token else { return }
+                    self.isAnimatingLayoutWidth = false
+                }
+            })
+        } else {
+            layoutAnimationToken &+= 1
+            isAnimatingLayoutWidth = false
+            setFrame(nextFrame, display: true, animate: false)
+        }
+    }
+
     override func performClose(_ sender: Any?) {
         close()
     }
@@ -2486,8 +2619,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let input = settingsInput ?? SettingsInput()
             settingsInput = input
             let rootView = SettingsView(model: runningModel, petController: petController, input: input)
+            let initialWidth = SettingsWindowLayout.preferredContentWidth(for: input.selection)
             let window = SettingsWindow(
-                contentRect: CGRect(x: 0, y: 0, width: 960, height: 680),
+                contentRect: CGRect(x: 0, y: 0, width: initialWidth, height: SettingsWindowLayout.height),
                 styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                 backing: .buffered,
                 defer: false
@@ -2497,11 +2631,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(
+            // Disable hosting-view sizing constraints so AppKit owns the animated 960 <-> 1120 transition
+            // without SwiftUI animating a narrower split view inside an already-snapped window.
+            let hostingView = NSHostingView(
                 rootView: AppLanguageEnvironment(
                     languageStore: AppModel.shared.languageStore,
                     content: rootView
                 )
+            )
+            hostingView.sizingOptions = []
+            window.contentView = hostingView
+            window.bindLayoutWidth(
+                to: input,
+                fallbackScreen: { [weak self] in self?.settingsWindowScreen }
             )
             window.delegate = self
             let controller = NSWindowController(window: window)
@@ -2512,18 +2654,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NSApp.activate(ignoringOtherApps: true)
         settingsWindowController?.showWindow(nil)
         if let window = settingsWindowController?.window {
+            if let settingsWindow = window as? SettingsWindow, let input = settingsInput {
+                settingsWindow.applyPreferredContentWidth(
+                    SettingsWindowLayout.preferredContentWidth(for: input.selection),
+                    animated: false,
+                    fallbackScreen: targetScreen
+                )
+            }
             WindowPlacement.center(window, on: targetScreen)
             window.makeKeyAndOrderFront(nil)
         }
     }
 
-    func windowDidResize(_ notification: Notification) {
-        guard let window = notification.object as? SettingsWindow else { return }
-        WindowPlacement.center(window, on: settingsWindowScreen)
-    }
-
     func windowWillClose(_ notification: Notification) {
-        if notification.object as? SettingsWindow != nil {
+        if let window = notification.object as? SettingsWindow {
+            window.unbindLayoutWidth()
             let input = settingsInput
             settingsInput = nil
             if let input {

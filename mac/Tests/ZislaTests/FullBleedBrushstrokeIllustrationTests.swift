@@ -132,6 +132,30 @@ struct FullBleedBrushstrokeIllustrationTests {
                 "Full-bleed oil-pastel meadow must paint solidly up to the top-right corner")
         #expect(bottomEdge.redComponent > 0.92 && bottomEdge.greenComponent > 0.92 && bottomEdge.blueComponent > 0.92,
                 "Lower brushstroke edge must feather cleanly into the white card surface")
+
+        // Verify the lower feathered contour stays level across left, center, and right without a protruding center spike.
+        func averagePaintedBottomY(xRange: ClosedRange<Int>) -> Double {
+            var sum = 0.0
+            var count = 0.0
+            for x in xRange {
+                var lastPainted = 0
+                for y in 0..<140 {
+                    if let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                       c.redComponent < 0.94 || c.greenComponent < 0.94 || c.blueComponent < 0.94 {
+                        lastPainted = y
+                    }
+                }
+                sum += Double(lastPainted)
+                count += 1
+            }
+            return sum / max(count, 1)
+        }
+        let leftBottom = averagePaintedBottomY(xRange: 25...65)
+        let centerBottom = averagePaintedBottomY(xRange: 118...162)
+        let rightBottom = averagePaintedBottomY(xRange: 215...255)
+        let sidesAvg = (leftBottom + rightBottom) * 0.5
+        #expect(abs(centerBottom - sidesAvg) < 10.0,
+                "Lower feathered edge must stay level across the card (left=\(leftBottom), center=\(centerBottom), right=\(rightBottom))")
     }
 
     @Test

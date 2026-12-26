@@ -85,10 +85,7 @@ struct SettingsView: View {
         }
         .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
         .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
-        .frame(
-            width: input.selection.prefersWideLayout ? 1120 : 960,
-            height: 680
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
         .background(AIUsageHistoryPanelPresenter(presentationState: aiUsageHistoryPresentation,
                                                  controller: aiUsageHistory, languageStore: model.languageStore))

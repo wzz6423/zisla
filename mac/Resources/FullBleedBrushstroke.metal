@@ -85,22 +85,17 @@ static inline float bristleStrands(float2 p, float fixedAngle, float stretch, fl
     return r1 * 0.58 + r2 * 0.42;
 }
 
-// Lush horizontal meadow lower contour with the signature central diagonal grass tuft.
+// Level horizontal meadow lower contour with fine diagonal painted grass tips.
 static inline float lowerContour(float u, float2 pt, float h, float time, float variant) {
-    float centerTuft = exp(-pow((u - 0.47) / 0.072, 2.0)) * 0.115;
-    float tuftShoulder = exp(-pow((u - 0.54) / 0.13, 2.0)) * 0.025;
-    float leftFullness = exp(-pow((u - 0.16) / 0.20, 2.0)) * 0.028;
-    float rightFullness = exp(-pow((u - 0.84) / 0.18, 2.0)) * 0.026;
-    float edgeTaper = pow(abs(u - 0.50) * 2.0, 3.2) * 0.030;
-    float macroWave = sin(u * 15.0 + variant * 1.9) * 0.012 + cos(u * 27.0 - variant) * 0.008;
+    float macroWave = sin(u * 13.0 + variant * 1.9) * 0.008 + cos(u * 25.0 - variant) * 0.005;
 
     float2 tipCoord = rot2(pt / max(h, 1.0) * 22.0, 0.78);
     float wind = sin(u * 8.0 - time * 2.25) * 0.35;
     float mediumBlades = valueNoise(float2(tipCoord.x * 0.24 - time * 0.45, tipCoord.y * 1.55 + wind));
     float fineTips = valueNoise(float2(tipCoord.x * 0.48 - time * 0.70, tipCoord.y * 3.40 + wind * 1.25));
-    float jagged = (mediumBlades - 0.5) * 0.066 + (fineTips - 0.5) * 0.040;
+    float jagged = (mediumBlades - 0.5) * 0.052 + (fineTips - 0.5) * 0.036;
 
-    return clamp(0.790 + centerTuft + tuftShoulder + leftFullness + rightFullness - edgeTaper + macroWave + jagged, 0.60, 0.955);
+    return clamp(0.845 + macroWave + jagged, 0.75, 0.94);
 }
 
 static inline float sampleGlyph(SwiftUI::Layer layer, float2 pos) {

@@ -97,9 +97,11 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         detailHost.sizingOptions = []
         let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebarHost)
         sidebarItem.minimumThickness = 250
+        sidebarItem.holdingPriority = NSLayoutConstraint.Priority(260)
         sidebarItem.titlebarSeparatorStyle = .none
         addSplitViewItem(sidebarItem)
         let detailItem = NSSplitViewItem(viewController: detailHost)
+        detailItem.holdingPriority = NSLayoutConstraint.Priority(250)
         detailItem.titlebarSeparatorStyle = .none
         addSplitViewItem(detailItem)
         configureNavigationButton(backButton, symbol: "chevron.backward", identifier: "settings-history-back", action: #selector(goBack(_:)))

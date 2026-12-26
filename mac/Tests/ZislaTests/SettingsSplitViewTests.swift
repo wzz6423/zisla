@@ -612,6 +612,189 @@ struct SettingsSplitViewTests {
         #expect(!window.isVisible)
     }
 
+    @Test
+    func settingsWindowLayoutPreservesCenterAndClampsToVisibleScreen() {
+        let visible = CGRect(x: 0, y: 25, width: 1440, height: 875)
+
+        let centeredStandard = CGRect(x: 240, y: 120, width: SettingsWindowLayout.standardWidth, height: SettingsWindowLayout.height)
+        let widened = SettingsWindowLayout.targetFrame(
+            from: centeredStandard,
+            targetWidth: SettingsWindowLayout.wideWidth,
+            visibleFrame: visible
+        )
+        #expect(abs(widened.width - SettingsWindowLayout.wideWidth) < 0.01)
+        #expect(abs(widened.midX - centeredStandard.midX) < 0.01)
+        #expect(widened.origin.y == centeredStandard.origin.y)
+        #expect(widened.height == centeredStandard.height)
+
+        let narrowed = SettingsWindowLayout.targetFrame(
+            from: widened,
+            targetWidth: SettingsWindowLayout.standardWidth,
+            visibleFrame: visible
+        )
+        #expect(narrowed == centeredStandard)
+
+        // Near the left edge: expanding must clamp inside the visible screen instead of drifting off-screen.
+        let nearLeft = CGRect(x: 30, y: 120, width: SettingsWindowLayout.standardWidth, height: SettingsWindowLayout.height)
+        let clampedLeft = SettingsWindowLayout.targetFrame(
+            from: nearLeft,
+            targetWidth: SettingsWindowLayout.wideWidth,
+            visibleFrame: visible
+        )
+        #expect(clampedLeft.minX == visible.minX)
+        #expect(clampedLeft.width == SettingsWindowLayout.wideWidth)
+
+        // Near the right edge: expanding must clamp so maxX stays inside the visible screen.
+        let nearRight = CGRect(x: 450, y: 120, width: SettingsWindowLayout.standardWidth, height: SettingsWindowLayout.height)
+        let clampedRight = SettingsWindowLayout.targetFrame(
+            from: nearRight,
+            targetWidth: SettingsWindowLayout.wideWidth,
+            visibleFrame: visible
+        )
+        #expect(clampedRight.maxX == visible.maxX)
+        #expect(clampedRight.width == SettingsWindowLayout.wideWidth)
+
+        // Animation only runs when Reduce Motion is off and the window is visible.
+        #expect(SettingsWindowLayout.shouldAnimateTransition(reduceMotion: false, isWindowVisible: true))
+        #expect(!SettingsWindowLayout.shouldAnimateTransition(reduceMotion: true, isWindowVisible: true))
+        #expect(!SettingsWindowLayout.shouldAnimateTransition(reduceMotion: false, isWindowVisible: false))
+        #expect(!SettingsWindowLayout.shouldAnimateTransition(reduceMotion: true, isWindowVisible: false))
+    }
+
+    @Test
+    func settingsWindowWidthTransitionsKeepSidebarPinnedFlushWithZeroLeftGap() async throws {
+        _ = NSApplication.shared
+        let input = SettingsInput()
+        let state = State()
+        let window = SettingsWindow(
+            contentRect: CGRect(x: 240, y: 120, width: SettingsWindowLayout.standardWidth, height: SettingsWindowLayout.height),
+            styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.toolbarStyle = .unified
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        let hostingView = NSHostingView(rootView: FlexiblePage(input: input, state: state))
+        hostingView.sizingOptions = []
+        window.contentView = hostingView
+        window.bindLayoutWidth(to: input, reduceMotion: { false })
+        defer {
+            window.unbindLayoutWidth()
+            window.contentView = nil
+            window.close()
+        }
+
+        func settle() async {
+            for _ in 0..<12 {
+                hostingView.layoutSubtreeIfNeeded()
+                hostingView.displayIfNeeded()
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+            }
+        }
+        func descendants(in root: NSView) -> [NSView] {
+            var result = [root]
+            var index = 0
+            while index < result.count {
+                result.append(contentsOf: result[index].subviews)
+                index += 1
+            }
+            return result
+        }
+
+        await settle()
+        let splitControllers = descendants(in: hostingView)
+            .compactMap { ($0 as? NSSplitView)?.delegate as? SettingsSplitViewController }
+        let split = try #require(splitControllers.first)
+        #expect(split.splitViewItems[0].holdingPriority > split.splitViewItems[1].holdingPriority,
+                "Sidebar holding priority must exceed detail so width transitions widen only the detail pane")
+
+        let sidebarView = split.splitViewItems[0].viewController.view
+        let detailView = split.splitViewItems[1].viewController.view
+        let initialSidebarWidth = sidebarView.frame.width
+        let initialDetailWidth = detailView.frame.width
+        #expect(abs(window.frame.width - SettingsWindowLayout.standardWidth) < 1)
+        #expect(abs(split.splitView.frame.minX) < 0.5)
+        #expect(abs(sidebarView.frame.minX) < 0.5)
+
+        // Switch from standard (960) to wide (.ai, 1120) and verify flush leading edge and detail growth.
+        let beforeMidX = window.frame.midX
+        input.select(.ai)
+        await settle()
+        #expect(abs(window.frame.width - SettingsWindowLayout.wideWidth) < 1)
+        #expect(abs(split.splitView.frame.minX) < 0.5,
+                "Split view must stay flush to the leading edge with zero left white gap")
+        #expect(abs(split.splitView.frame.width - hostingView.bounds.width) < 1)
+        #expect(abs(sidebarView.frame.minX) < 0.5,
+                "Sidebar must remain flush to x = 0 after widening")
+        #expect(abs(sidebarView.frame.width - initialSidebarWidth) < 1,
+                "Sidebar thickness must not stretch when switching to a wide settings page")
+        #expect(detailView.frame.width > initialDetailWidth + 150)
+        if let visible = window.screen?.visibleFrame,
+           beforeMidX - SettingsWindowLayout.wideWidth / 2 >= visible.minX,
+           beforeMidX + SettingsWindowLayout.wideWidth / 2 <= visible.maxX {
+            #expect(abs(window.frame.midX - beforeMidX) < 1)
+        }
+
+        // Switching between two wide sections (.ai -> .voice) must keep the wide width intact.
+        let wideFrameBeforeVoice = window.frame
+        input.select(.voice)
+        await settle()
+        #expect(window.frame == wideFrameBeforeVoice)
+
+        // Verify every intermediate width step stays flush at minX == 0 without stretching the sidebar.
+        for stepWidth: CGFloat in [1080, 1040, 1000, SettingsWindowLayout.wideWidth] {
+            var stepped = window.frame
+            stepped.origin.x = stepped.midX - stepWidth / 2
+            stepped.size.width = stepWidth
+            window.setFrame(stepped, display: true, animate: false)
+            hostingView.layoutSubtreeIfNeeded()
+            #expect(abs(split.splitView.frame.minX) < 0.5)
+            #expect(abs(split.splitView.frame.width - hostingView.bounds.width) < 1)
+            #expect(abs(sidebarView.frame.minX) < 0.5)
+            #expect(abs(sidebarView.frame.width - initialSidebarWidth) < 1)
+        }
+
+        // Switching back to a standard section (.general) contracts cleanly to 960 with zero left gap.
+        input.select(.general)
+        await settle()
+        #expect(abs(window.frame.width - SettingsWindowLayout.standardWidth) < 1)
+        #expect(abs(split.splitView.frame.minX) < 0.5)
+        #expect(abs(sidebarView.frame.minX) < 0.5)
+        #expect(abs(sidebarView.frame.width - initialSidebarWidth) < 1)
+        #expect(abs(detailView.frame.width - initialDetailWidth) < 1)
+        #expect(!window.lastLayoutTransitionAnimated)
+        #expect(!window.isVisible)
+    }
+
+    private struct FlexiblePage: View {
+        @ObservedObject var input: SettingsInput
+        @ObservedObject var state: State
+        @FocusState private var searchFocused: Bool
+
+        var body: some View {
+            SettingsSplitView(input: input, settings: state.settings, onNavigate: {
+                input.navigate(backward: $0, settings: state.settings)
+            }) {
+                SettingsSidebar(
+                    input: input, settings: state.settings, appVersion: "1.0",
+                    settingsSearchFieldFocused: $searchFocused,
+                    onSelect: { input.select($0) }, onSubmitSearch: {}
+                )
+            } detail: {
+                EnvironmentProbeView()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.locale, state.language.locale)
+            .environment(\.layoutDirection, state.language.isRightToLeft ? .rightToLeft : .leftToRight)
+            .environment(\.colorScheme, state.colorScheme)
+            .environment(\.isEnabled, state.isEnabled)
+        }
+    }
+
     private struct GlassScrollTestPage: View {
         @ObservedObject var input: SettingsInput
         @ObservedObject var settingsStore: FeatureSettingsStore
