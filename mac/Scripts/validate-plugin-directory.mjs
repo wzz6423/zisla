@@ -49,11 +49,24 @@ export function parseRepositoryFileURL(value, label = 'Source URL') {
   const repository = `${provider}/${repo}`;
   const prefix = `https://${repository}/${gitlab ? '-/' : ''}`;
   const raw = provider === 'github.com' ? `https://raw.githubusercontent.com/${repo}/` : prefix + 'raw/';
+  let refKind = 'short';
+  let ref = file[0];
+  let filePath = file.slice(1);
+  if (file[0] === 'refs') {
+    if (!['heads', 'tags'].includes(file[1]) || file.length < 4) {
+      throw new Error(`${label} uses an unsupported Git ref form.`);
+    }
+    refKind = file[1];
+    ref = file[2];
+    filePath = file.slice(3);
+  }
   return {
     repository,
-    ref: file[0],
+    refKind,
+    ref,
+    filePath: filePath.join('/'),
     rawURL: new URL(raw + file.join('/')),
-    treeURL: prefix + 'tree/' + file.join('/'),
+    treeURL: `${prefix}tree/${ref}/${filePath.join('/')}`,
   };
 }
 
@@ -99,8 +112,10 @@ function validateEntry(entry, ids) {
   if (landing !== root && !(landing.startsWith(root + '/') && source.treeURL.startsWith(landing + '/'))) {
     throw new Error(`${entry.id} must link to its source repository or a containing directory.`);
   }
-  if (source.repository !== license.repository || source.ref !== license.ref
-      || source.rawURL.href === license.rawURL.href || /\.(md|txt|rst)$/i.test(source.rawURL.pathname)) {
+  const sameRef = source.ref === license.ref
+    && (source.refKind === license.refKind || source.refKind === 'short' || license.refKind === 'short');
+  if (source.repository !== license.repository || !sameRef
+      || source.filePath === license.filePath || /\.(md|txt|rst)$/i.test(source.rawURL.pathname)) {
     throw new Error(`${entry.id} requires separate source and license files in the same repository and revision.`);
   }
   return { entry, page, source, license };

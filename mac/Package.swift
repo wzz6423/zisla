@@ -89,6 +89,8 @@ let package = Package(
                 .linkedFramework("IOKit"),
                 .linkedFramework("CoreBluetooth"),
                 .linkedFramework("Security"),
+                .linkedFramework("ScreenCaptureKit"),
+                .linkedFramework("Vision"),
                 .linkedLibrary("sqlite3"),
             ],
             plugins: [.plugin(name: "DraggableGlassShaders"), .plugin(name: "FullBleedBrushstrokeShaders")]
@@ -107,12 +109,39 @@ let package = Package(
                 .linkedLibrary("sqlite3"),
             ]
         ),
+        .target(
+            name: "LipflowKit",
+            path: "Vendor/LipflowKit",
+            linkerSettings: [
+                .linkedFramework("Vision"),
+                .linkedFramework("Accelerate"),
+            ]
+        ),
+        .target(
+            name: "CLipReadingORT",
+            path: "Sources/CLipReadingORT",
+            publicHeadersPath: "include"
+        ),
+        .target(
+            name: "ZislaLipReading",
+            dependencies: [
+                "LipflowKit",
+                "CLipReadingORT",
+            ],
+            resources: [.copy("../../Resources/cnvsrc2025.onnx")],
+            linkerSettings: [
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("CoreMedia"),
+                .linkedFramework("CoreVideo"),
+            ]
+        ),
         .executableTarget(
             name: "Zisla",
             dependencies: [
                 "ZislaCore",
                 "ZislaKit",
                 "KeyboardKit",
+                "ZislaLipReading",
                 "Sparkle",
                 .product(name: "SkyLightWindow", package: "SkyLightWindow"),
             ],
@@ -124,6 +153,7 @@ let package = Package(
                 .copy("../../Resources/BrandIcons"),
                 .copy("../../Resources/LanguageLandmarks"),
                 .copy("../../Resources/PluginDirectory.json"),
+                .copy("../../Resources/Orbit"),
                 .copy("../../Resources/ThirdPartyLicenses"),
             ],
             linkerSettings: [
@@ -164,7 +194,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ZislaTests",
-            dependencies: ["Zisla", "ZislaCore", "KeyboardKit", "Sparkle"],
+            dependencies: ["Zisla", "ZislaCore", "ZislaLipReading", "KeyboardKit", "Sparkle"],
             linkerSettings: [
                 .unsafeFlags([
                     "-Xlinker", "-rpath",

@@ -82,11 +82,17 @@ public struct ClipboardTranslationService: Sendable {
         throw CancellationError()
     }
 
-    public static func live(session suppliedSession: URLSession? = nil) -> Self {
+    public static func live(
+        session suppliedSession: URLSession? = nil,
+        proxyURL: String = "",
+        proxyEnabled: Bool = false
+    ) -> Self {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 12
         configuration.timeoutIntervalForResource = 15
-        let session = suppliedSession ?? URLSession(configuration: configuration)
+        let session = suppliedSession ?? URLSession(configuration: NetworkProxy.sessionConfiguration(
+            from: proxyURL, enabled: proxyEnabled, base: configuration
+        ))
         return Self(providers: [
             { try await google(text: $0, targetLanguage: $1, session: session) },
             { try await myMemory(text: $0, targetLanguage: $1, session: session) },

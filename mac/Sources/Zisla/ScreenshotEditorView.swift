@@ -1273,7 +1273,7 @@ final class ScreenshotEditorModel: ObservableObject {
         for annotation in state.annotations {
             if let fillColor = annotation.fillColor,
                !(fillColor.red.isFinite && fillColor.green.isFinite
-                 && fillColor.blue.isFinite && fillColor.alpha.isFinite) { throw CocoaError(.fileReadCorruptFile) }
+                   && fillColor.blue.isFinite && fillColor.alpha.isFinite) { throw CocoaError(.fileReadCorruptFile) }
         }
         for annotation in state.annotations where annotation.textSelection != nil {
             guard annotation.rect.width > 0, annotation.rect.height > 0, !annotation.outlineRows.isEmpty,
@@ -4322,8 +4322,8 @@ struct ScreenshotEditorView: View {
 
                 if let selectedID = selectionState.selectedAnnotationID,
                    let selected = editPreview?.id == selectedID
-                       ? editPreview
-                       : model.annotations.first(where: { $0.id == selectedID }),
+                   ? editPreview
+                   : model.annotations.first(where: { $0.id == selectedID }),
                    selected.kind == .rectangle {
                     annotationCornerRadiusHandle(selected, geometry: geometry)
                 }

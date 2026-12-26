@@ -1,0 +1,10 @@
+# SHA-256 of the runtime dylibs scripts/build_app.sh copies into
+# Contents/Frameworks/. Written by scripts/fetch_runtime.sh from the wheels
+# pinned in config/app.env; verified on every fetch and every build.
+LITERT_LM_NIGHTLY_VERSION=0.21.0.dev20261217
+APPLE_COREAI_NIGHTLY_VERSION=2.6.0.dev20261218
+LIBLITERT_LM_SHA256=2cf700abd2b3ccce104a8728689c2e2e9ca2bdcbc530707f3ae6f132ad56c5a8
+DISPATCH_LIB_SHA256=cbc11f6b32e828cf7664760e52b01db5e51fd0e012e2a0dfea034b26bb388f91
+SHERPA_ONNX_VERSION=2.0.4
+LIBSHERPA_SHA256=5668326ab575752b9a3414ac1b7a5c5be482a4ac9dc83a94d7a9badeb56e82e2
+LIBONNXRUNTIME_SHA256=3567d114f7299d559993e536d605a6f46d7bc9d2542004accc80ee9bf5457f0b

@@ -11,6 +11,7 @@ struct IslandRootView: View {
     @ObservedObject private var backgroundSounds: SystemBackgroundSoundService
     @ObservedObject private var resultSweep: AIResultSweepController
     @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
+    @ObservedObject private var glide: GlidePlugin
     var onPointerEntered: () -> Void
     var onPointerExited: () -> Void
     var onPinChanged: (Bool) -> Void
@@ -22,7 +23,6 @@ struct IslandRootView: View {
     @Environment(\.locale) private var locale
     @StateObject private var dropState = IslandDropState()
     @StateObject private var cleanupPanelPresentation = SystemCleanupPanelPresentationState()
-    @StateObject private var historyPanelPresentation = SystemMetricsHistoryPanelPresentationState()
     @State private var mailSelection = MailSelection()
     @State private var pageEntryOffset: CGFloat = 0
     @State private var wasExpanded = false
@@ -30,6 +30,7 @@ struct IslandRootView: View {
     @State private var lastCompactSurfaceSize: CGSize?
     @State private var recyclingCompactSurfaceSize: CGSize?
     @State private var compactRecycleTask: Task<Void, Never>?
+    @State private var expandedPetRecycleTask: Task<Void, Never>?
 
     private var islandLayoutStyle: IslandLayoutStyle {
         model.islandScreenLayout?.style ?? settingsStore.settings.islandLayoutStyle
@@ -54,6 +55,7 @@ struct IslandRootView: View {
         _voiceInput = ObservedObject(wrappedValue: model.voiceInput)
         _backgroundSounds = ObservedObject(wrappedValue: model.backgroundSounds)
         _resultSweep = ObservedObject(wrappedValue: model.aiResultSweep)
+        _glide = ObservedObject(wrappedValue: model.glide)
         self.onPointerEntered = onPointerEntered
         self.onPointerExited = onPointerExited
         self.onPinChanged = onPinChanged
@@ -71,11 +73,17 @@ struct IslandRootView: View {
                 contentSize: layout.panelSize,
                 availableSize: proxy.size
             )
-            let usesCompactSurface = voiceInput.isCapturingInput
+            let usesCompactGlide = glide.isPresented
+                && !model.isMirrorPresented && !model.isTeleprompterPresented
+            let usesCompactSurface = usesCompactGlide
+                || voiceInput.isCapturingInput
                 || (showsCompactTransientNotice && customTransientPresentation == nil)
+            let isRecyclingCompactSurface = isIslandCollapsed && !usesCompactSurface
+                && !reduceMotion && (wasCompactSurface || recyclingCompactSurfaceSize != nil)
+            let isCompactOrRecycling = usesCompactSurface || isRecyclingCompactSurface
             let reservesPetSlot = !isIslandToolPresented
                 && model.settingsStore.settings.petEnabled
-                && !usesCompactSurface
+                && !isCompactOrRecycling
                 && islandLayoutStyle == .notch
             let petSlotWidth = reservesPetSlot
                 ? min(
@@ -96,14 +104,34 @@ struct IslandRootView: View {
                 fittedSurfaceSize, panelWidth: panelSize.width, petSlotWidth: petSlotWidth,
                 petSide: settingsStore.settings.petSide, notchCenterOffsetX: notchCenterOffsetX
             )
+            let expandedPetIsRecycling = Self.keepsExpandedPetDuringRecycle(
+                wasCollapsed: !wasExpanded,
+                isCollapsed: isIslandCollapsed,
+                petEnabled: model.settingsStore.settings.petEnabled,
+                reduceMotion: reduceMotion,
+                isToolPresented: isIslandToolPresented
+            )
+            let expandedPetRecycleOffset = expandedPetIsRecycling
+                ? Self.expandedPetRecycleOffset(
+                    layout: model.islandScreenLayout,
+                    panelSize: panelSize,
+                    side: settingsStore.settings.petSide,
+                    petAspectRatio: petController.sprite.map { $0.frameSize.width / $0.frameSize.height } ?? 1
+                ) ?? .zero
+                : .zero
             let voiceRecordingGeometry = VoiceRecordingIslandGeometry(
                 collapsedSize: model.collapsedIslandSize,
                 availableSize: surfaceSize,
                 edge: model.islandEdge
             )
-            let isRecyclingCompactSurface = isIslandCollapsed && !usesCompactSurface
-                && !reduceMotion && (wasCompactSurface || recyclingCompactSurfaceSize != nil)
-            let renderedSurfaceSize: CGSize = if usesCompactSurface {
+            let activeSurfaceAlignment = islandSurfaceAlignment(isCompactOrRecycling: isCompactOrRecycling)
+            let activeContainerAlignment = Self.containerAlignment(
+                layoutStyle: islandLayoutStyle,
+                surfaceAlignment: activeSurfaceAlignment
+            )
+            let renderedSurfaceSize: CGSize = if usesCompactGlide {
+                surfaceSize
+            } else if usesCompactSurface {
                 voiceRecordingGeometry.surfaceSize
             } else if isRecyclingCompactSurface {
                 recyclingCompactSurfaceSize ?? lastCompactSurfaceSize ?? voiceRecordingGeometry.surfaceSize
@@ -127,7 +155,7 @@ struct IslandRootView: View {
                             symbol: "square.and.arrow.up",
                             title: "共享",
                             detail: hintDetail,
-                            color: .cyan,
+                            color: .zislaInfo,
                             targeted: dropState.shareTargeted
                         ) {
                             shareDetectedLink()
@@ -178,6 +206,7 @@ struct IslandRootView: View {
                     visualStyle: settingsStore.settings.islandVisualStyle,
                     notchBackground: model.islandScreenLayout?.notchBackground ?? settingsStore.settings.islandNotchBackground,
                     usesCompactGlassSurface: usesCompactSurface,
+                    showsLiquidMetalRim: usesCompactGlide,
                     resultSweep: model.aiResultSweep,
                     layoutStyle: islandLayoutStyle,
                     collapsedFrame: pillCollapsedFrame(in: renderedSurfaceSize, panelSize: proxy.size, direction: .leftToRight),
@@ -193,10 +222,16 @@ struct IslandRootView: View {
                                         CameraMirrorView(onClose: model.dismissMirror)
                                             .frame(width: surfaceSize.width, height: surfaceSize.height)
                                     }
-                                } else {
+                                } else if model.isTeleprompterPresented {
                                     DeferredMount {
                                         TeleprompterView(onClose: model.dismissTeleprompter)
                                             .frame(width: surfaceSize.width, height: surfaceSize.height)
+                                    }
+                                } else {
+                                    DeferredMount {
+                                        GlideIslandView(plugin: glide, session: glide.session, voice: glide.voice,
+                                                        topBarHeight: model.collapsedIslandSize.height)
+                                            .frame(width: surfaceSize.width, height: surfaceSize.height, alignment: .top)
                                     }
                                 }
                             }
@@ -280,6 +315,10 @@ struct IslandRootView: View {
                                                             )
                                                         case .quickNotes:
                                                             QuickNoteModuleView(model: model)
+                                                        case .agentChat:
+                                                            AgentChatView(plugin: model.agentChat, model: model)
+                                                        case .orbit:
+                                                            AgentChatView(plugin: model.orbit, model: model)
                                                         case .volumeMixer:
                                                             ApplicationVolumeMixerModuleView(
                                                                 service: model.applicationVolumes,
@@ -379,7 +418,7 @@ struct IslandRootView: View {
                 .modifier(IslandSurfacePlacement(
                     surfaceSize: renderedSurfaceSize,
                     panelSize: panelSize,
-                    alignment: islandContainerAlignment,
+                    alignment: activeContainerAlignment,
                     offsetX: notchCenterOffsetX,
                     animation: surfacePlacementAnimation
                 ))
@@ -404,13 +443,15 @@ struct IslandRootView: View {
                 )
                 .zIndex(1)
 
-                if petSlotWidth == ExpandedPetLayout.sideSlotWidth, !isIslandCollapsed {
+                if petSlotWidth == ExpandedPetLayout.sideSlotWidth, (!isIslandCollapsed || wasExpanded) {
                     expandedPetOverlay
                         .frame(
                             width: panelSize.width,
                             height: surfaceSize.height,
                             alignment: expandedPetAlignment
                         )
+                        .offset(x: expandedPetRecycleOffset.width, y: expandedPetRecycleOffset.height)
+                        .animation(reduceMotion ? nil : ZislaMotion.islandRecycle, value: expandedPetIsRecycling)
                         .environment(\.layoutDirection, .leftToRight)
                         .zIndex(2)
                 }
@@ -425,17 +466,17 @@ struct IslandRootView: View {
                 }
             }
             .frame(
-                width: panelSize.width,
-                height: surfaceSize.height,
-                alignment: islandSurfaceAlignment
+                width: isRecyclingCompactSurface ? renderedSurfaceSize.width : panelSize.width,
+                height: isRecyclingCompactSurface ? renderedSurfaceSize.height : surfaceSize.height,
+                alignment: activeSurfaceAlignment
             )
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: islandContainerAlignment)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: activeContainerAlignment)
             .onChange(of: usesCompactSurface) { oldCompact, newCompact in
                 wasCompactSurface = newCompact
                 compactRecycleTask?.cancel()
                 compactRecycleTask = nil
                 if newCompact {
-                    lastCompactSurfaceSize = voiceRecordingGeometry.surfaceSize
+                    lastCompactSurfaceSize = usesCompactGlide ? surfaceSize : voiceRecordingGeometry.surfaceSize
                     recyclingCompactSurfaceSize = nil
                 } else if oldCompact, isIslandCollapsed, !reduceMotion {
                     recyclingCompactSurfaceSize = lastCompactSurfaceSize ?? voiceRecordingGeometry.surfaceSize
@@ -450,7 +491,12 @@ struct IslandRootView: View {
                 }
             }
             .onChange(of: voiceRecordingGeometry.surfaceSize) { _, newSize in
-                if usesCompactSurface {
+                if usesCompactSurface && !usesCompactGlide {
+                    lastCompactSurfaceSize = newSize
+                }
+            }
+            .onChange(of: surfaceSize) { _, newSize in
+                if usesCompactGlide {
                     lastCompactSurfaceSize = newSize
                 }
             }
@@ -458,12 +504,14 @@ struct IslandRootView: View {
                 wasExpanded = !isIslandCollapsed
                 wasCompactSurface = usesCompactSurface
                 if usesCompactSurface {
-                    lastCompactSurfaceSize = voiceRecordingGeometry.surfaceSize
+                    lastCompactSurfaceSize = usesCompactGlide ? surfaceSize : voiceRecordingGeometry.surfaceSize
                 }
             }
             .onDisappear {
                 compactRecycleTask?.cancel()
                 compactRecycleTask = nil
+                expandedPetRecycleTask?.cancel()
+                expandedPetRecycleTask = nil
             }
         }
         .background(
@@ -472,18 +520,34 @@ struct IslandRootView: View {
                 service: model.systemMonitor
             )
         )
-        .background(
-            SystemMetricsHistoryPanelPresenter(
-                presentationState: historyPanelPresentation,
-                service: model.systemMonitor
-            )
-        )
         .clipped()
         .ignoresSafeArea(edges: .top)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
-        .onChange(of: isIslandCollapsed) { _, collapsed in
-            wasExpanded = !collapsed
+        .animation(reduceMotion || isIslandCollapsed ? nil : ZislaMotion.surfaceResize, value: glide.hasDetailRow)
+        .animation(reduceMotion || isIslandCollapsed ? nil : ZislaMotion.surfaceResize, value: glide.presentationMode)
+        .onChange(of: isIslandCollapsed) { wasCollapsed, collapsed in
             if collapsed { pageEntryOffset = 0 }
+            expandedPetRecycleTask?.cancel()
+            expandedPetRecycleTask = nil
+            if !collapsed {
+                wasExpanded = true
+            } else if Self.keepsExpandedPetDuringRecycle(
+                wasCollapsed: wasCollapsed,
+                isCollapsed: collapsed,
+                petEnabled: model.settingsStore.settings.petEnabled,
+                reduceMotion: reduceMotion
+            ) {
+                expandedPetRecycleTask = Task { @MainActor in
+                    try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
+                    guard !Task.isCancelled else { return }
+                    withTransaction(Transaction(animation: nil)) {
+                        wasExpanded = false
+                    }
+                    expandedPetRecycleTask = nil
+                }
+            } else {
+                wasExpanded = false
+            }
             if !collapsed {
                 compactRecycleTask?.cancel()
                 compactRecycleTask = nil
@@ -492,19 +556,49 @@ struct IslandRootView: View {
         }
     }
 
+    nonisolated static func keepsExpandedPetDuringRecycle(
+        wasCollapsed: Bool, isCollapsed: Bool, petEnabled: Bool, reduceMotion: Bool,
+        isToolPresented: Bool = false
+    ) -> Bool {
+        !wasCollapsed && isCollapsed && petEnabled && !reduceMotion && !isToolPresented
+    }
+
+    nonisolated static func expandedPetRecycleOffset(
+        layout: ScreenOverlayLayout?, panelSize: CGSize, side: PetSide,
+        petAspectRatio: CGFloat
+    ) -> CGSize? {
+        guard let layout, layout.style == .notch,
+              let target = CollapsedPetLayout.petFrame(for: layout, petAspectRatio: petAspectRatio, side: side) else {
+            return nil
+        }
+        let start = CGPoint(
+            x: side == .right ? panelSize.width - ExpandedPetLayout.outerInset - ExpandedPetLayout.size / 2
+                : ExpandedPetLayout.outerInset + ExpandedPetLayout.size / 2,
+            y: ExpandedPetLayout.topInset + ExpandedPetLayout.size / 2
+        )
+        let destination = CGPoint(x: target.midX - layout.expandedFrame.minX,
+                                  y: layout.expandedFrame.maxY - target.midY)
+        return CGSize(width: destination.x - start.x, height: destination.y - start.y)
+    }
+
     private var isIslandToolPresented: Bool {
-        model.isMirrorPresented || model.isTeleprompterPresented
+        model.isMirrorPresented || model.isTeleprompterPresented || glide.isPresented
+    }
+
+    nonisolated static func showsNavMonitorStrip(systemMonitorEnabled: Bool, activeModule: IslandModule?) -> Bool {
+        systemMonitorEnabled && activeModule != .system && activeModule != .battery
     }
 
     private var toolRail: some View {
-        HStack(spacing: 0) {
-            ModuleSelector(model: model)
-            Spacer(minLength: 12)
+        HStack(spacing: 12) {
+            ModuleSelector(
+                modules: model.enabledIslandModules,
+                selectedModule: model.selectedModule.navigationTarget,
+                onSelect: { model.selectModule($0) }
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
-                if activeModule == .system, settingsStore.settings.systemMonitorEnabled {
-                    historyButton
-                }
-                if settingsStore.settings.systemMonitorEnabled {
+                if Self.showsNavMonitorStrip(systemMonitorEnabled: settingsStore.settings.systemMonitorEnabled, activeModule: activeModule) {
                     NavMonitorStrip(monitor: model.systemMonitor) {
                         model.selectModule(.system)
                     }
@@ -527,20 +621,14 @@ struct IslandRootView: View {
                     onSettingsRequested()
                 }
             }
+            .fixedSize(horizontal: true, vertical: false)
         }
         .frame(height: 30)
     }
 
-    /// Opens the metrics history window while the system page is active, sitting just left of the
-    /// thumbnail monitor strip in the shared top rail. The label shrinks with the shared single-line
-    /// fit rather than ellipsizing when the rail runs tight, so glyph and full copy coexist.
-    private var historyButton: some View {
-        HistoryReportButton(action: historyPanelPresentation.present)
-    }
-
     private var isIslandCollapsed: Bool {
-        (!model.isIslandVisible && !model.isMirrorPresented && !model.isTeleprompterPresented)
-            || (voiceInput.isCapturingInput && !model.isMirrorPresented && !model.isTeleprompterPresented)
+        (!model.isIslandVisible && !isIslandToolPresented)
+            || (voiceInput.isCapturingInput && !isIslandToolPresented)
     }
 
     private var hidesIslandSurface: Bool {
@@ -550,7 +638,8 @@ struct IslandRootView: View {
             isCapturingInput: voiceInput.isCapturingInput,
             showsTransientNotice: showsTransientNotice,
             isMirrorPresented: model.isMirrorPresented,
-            isTeleprompterPresented: model.isTeleprompterPresented
+            isTeleprompterPresented: model.isTeleprompterPresented,
+            isGlidePresented: glide.isPresented
         )
     }
 
@@ -560,10 +649,11 @@ struct IslandRootView: View {
         isCapturingInput: Bool,
         showsTransientNotice: Bool,
         isMirrorPresented: Bool,
-        isTeleprompterPresented: Bool
+        isTeleprompterPresented: Bool,
+        isGlidePresented: Bool = false
     ) -> Bool {
         !isOnboardingActive && !isIslandVisible && !isCapturingInput
-            && !showsTransientNotice && !isMirrorPresented && !isTeleprompterPresented
+            && !showsTransientNotice && !isMirrorPresented && !isTeleprompterPresented && !isGlidePresented
     }
 
     private var showsTransientNotice: Bool {
@@ -571,8 +661,7 @@ struct IslandRootView: View {
             : AIResultSweepController.presentationMessage(model.transientMessage, sweep: resultSweep.current)
         return message != nil
             && !voiceInput.isCapturingInput
-            && !model.isMirrorPresented
-            && !model.isTeleprompterPresented
+            && !isIslandToolPresented
     }
 
     /// While the island is idle the notice borrows the voice-recording surface — pill plus one row.
@@ -668,7 +757,7 @@ struct IslandRootView: View {
 
     /// Matches `reservesPetSlot`: the surface keeps hugging the same panel edge while collapsed, so
     /// the recycle fold starts exactly where the expanded surface stood.
-    private var islandSurfaceAlignment: Alignment {
+    private func islandSurfaceAlignment(isCompactOrRecycling: Bool) -> Alignment {
         if islandLayoutStyle == .pill {
             let sideAnchorsAtTop = model.islandScreenLayout.map {
                 $0.collapsedFrame.midY >= $0.screenFrame.midY
@@ -678,7 +767,7 @@ struct IslandRootView: View {
         guard model.settingsStore.settings.petEnabled, !isIslandToolPresented else { return .top }
         return Self.notchAlignment(
             petSide: model.settingsStore.settings.petSide,
-            usesCompactSurface: voiceInput.isCapturingInput || showsCompactTransientNotice
+            usesCompactSurface: isCompactOrRecycling
         )
     }
 
@@ -699,10 +788,6 @@ struct IslandRootView: View {
         surfaceAlignment: Alignment
     ) -> Alignment {
         layoutStyle == .pill ? surfaceAlignment : .top
-    }
-
-    private var islandContainerAlignment: Alignment {
-        Self.containerAlignment(layoutStyle: islandLayoutStyle, surfaceAlignment: islandSurfaceAlignment)
     }
 
     nonisolated static func notchAlignment(petSide: PetSide, usesCompactSurface: Bool) -> Alignment {
@@ -735,7 +820,7 @@ struct IslandRootView: View {
     }
 
     private var enabledModules: [IslandModule] {
-        IslandModule.enabledOrder(model.settingsStore.settings)
+        model.enabledIslandModules
     }
 
     private var activeModule: IslandModule? {
@@ -757,6 +842,13 @@ struct IslandRootView: View {
         }
         if model.isTeleprompterPresented {
             return .teleprompter
+        }
+        if glide.isPresented {
+            return IslandModuleLayout.glide(
+                collapsedSize: model.collapsedIslandSize,
+                mode: glide.presentationMode,
+                hasDetail: glide.hasDetailRow
+            )
         }
         if voiceInput.isCapturingInput || (showsCompactTransientNotice && customTransientPresentation == nil) {
             return IslandModuleLayout.compactSurface(
@@ -1075,48 +1167,6 @@ private final class IslandDropState: ObservableObject {
     @Published var shelfTargeted = false
 }
 
-private struct HistoryReportButton: View {
-    let action: () -> Void
-    @Environment(\.islandControlStyle) private var controlStyle
-    @State private var isHovered = false
-    @State private var burstToken = 0
-
-    var body: some View {
-        Button {
-            burstToken += 1
-            action()
-        } label: {
-            HStack(spacing: 5) {
-                if controlStyle == .skeuomorphic {
-                    MechanicalActionIcon(
-                        kind: .reportChart,
-                        accentColor: .accentColor,
-                        isHovered: isHovered,
-                        isActive: false,
-                        burstToken: burstToken,
-                        size: 15
-                    )
-                } else {
-                    Image(systemName: "chart.xyaxis.line")
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                Text(AppLocalization.text("查看历史记录"))
-                    .font(.system(size: 10, weight: .semibold))
-                    .fitsSingleLine(0.7)
-            }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background { ControlGlassBackground(isCapsule: true) }
-        }
-        .buttonStyle(PressableStyle())
-        .onHover { hovering in
-            isHovered = hovering
-        }
-        .help(AppLocalization.text("按时间范围查看 CPU、GPU、内存、硬盘、风扇与网络的趋势"))
-    }
-}
-
 private struct BackgroundSoundControl: View {
     @ObservedObject var service: SystemBackgroundSoundService
     let selectedSound: SystemBackgroundSound
@@ -1316,44 +1366,61 @@ private struct NavMonitorStrip: View {
     }
 }
 
-private struct ModuleSelector: View {
-    @ObservedObject var model: AppModel
+struct ModuleSelector: View {
+    let modules: [IslandModule]
+    let selectedModule: IslandModule
+    let onSelect: (IslandModule) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var selectionNamespace
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(visibleModules) { module in
-                let isSelected = model.selectedModule.navigationTarget == module
-                Button {
-                    model.selectModule(module)
-                } label: {
-                    IconButtonLabel(
-                        symbol: module.symbol,
-                        isActive: isSelected,
-                        activeColor: .primary,
-                        size: .compact,
-                        dimmedWhenInactive: true,
-                        // The moving focus lens below provides the active surface.
-                        showsActiveBackground: false,
-                        showsInactiveBackground: false
-                    )
-                }
-                .frame(width: 28, height: 30)
-                .buttonStyle(PressableStyle(hoverScale: 1.08))
-                .background {
-                    if isSelected {
-                        MotionFocusLens(cornerRadius: 8)
-                            .matchedGeometryEffect(id: "module-selection", in: selectionNamespace)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(modules) { module in
+                        let isSelected = selectedModule == module
+                        Button {
+                            onSelect(module)
+                        } label: {
+                            IconButtonLabel(
+                                symbol: module.symbol,
+                                isActive: isSelected,
+                                activeColor: .primary,
+                                size: .compact,
+                                dimmedWhenInactive: true,
+                                // The moving focus lens below provides the active surface.
+                                showsActiveBackground: false,
+                                showsInactiveBackground: false
+                            )
+                        }
+                        .frame(width: 28, height: 30)
+                        .buttonStyle(PressableStyle(hoverScale: 1.08))
+                        .background {
+                            if isSelected {
+                                MotionFocusLens(cornerRadius: 8)
+                                    .matchedGeometryEffect(id: "module-selection", in: selectionNamespace)
+                            }
+                        }
+                        .help(AppLocalization.text(module.title))
+                        .id(module)
                     }
                 }
-                .help(AppLocalization.text(module.title))
+                .animation(reduceMotion ? nil : ZislaMotion.selection, value: selectedModule)
+            }
+            .frame(height: 30)
+            .clipped()
+            .onAppear {
+                proxy.scrollTo(selectedModule, anchor: .center)
+            }
+            .onChange(of: selectedModule) { _, next in
+                if reduceMotion {
+                    proxy.scrollTo(next, anchor: .center)
+                } else {
+                    withAnimation(ZislaMotion.selection) {
+                        proxy.scrollTo(next, anchor: .center)
+                    }
+                }
             }
         }
-        .animation(reduceMotion ? nil : ZislaMotion.selection, value: model.selectedModule)
-    }
-
-    private var visibleModules: [IslandModule] {
-        IslandModule.enabledOrder(model.settingsStore.settings)
     }
 }

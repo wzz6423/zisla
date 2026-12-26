@@ -199,6 +199,38 @@ test('bounds the expanded catalog before checking individual plugin pages', asyn
   assert.equal(requests, 2);
 });
 
+test('normalizes complete Git refs without equating distinct revisions or allowing unsupported refs', async () => {
+  const headSource = 'https://raw.githubusercontent.com/example/plugin/refs/heads/main/Sources/Plugin.swift';
+  const headParsed = parseRepositoryFileURL(headSource);
+  assert.equal(headParsed.ref, 'main');
+  assert.equal(headParsed.refKind, 'heads');
+  assert.equal(headParsed.rawURL.href, headSource);
+  assert.equal(headParsed.treeURL, 'https://github.com/example/plugin/tree/main/Sources/Plugin.swift');
+
+  await validatePluginDirectory(catalog([entry({
+    sourceURL: headSource,
+    licenseURL: 'https://github.com/example/plugin/blob/main/LICENSE',
+  })]), { fetchImpl: respond });
+
+  await validatePluginDirectory(catalog([entry({
+    sourceURL: 'https://raw.githubusercontent.com/example/plugin/refs/tags/v1.0/Sources/Plugin.swift',
+    licenseURL: 'https://github.com/example/plugin/blob/v1.0/LICENSE',
+  })]), { fetchImpl: respond });
+
+  await assert.rejects(validatePluginDirectory(catalog([entry({
+    sourceURL: headSource,
+    licenseURL: 'https://raw.githubusercontent.com/example/plugin/refs/tags/main/LICENSE',
+  })]), { fetchImpl: respond }), /same repository and revision/);
+
+  await assert.rejects(validatePluginDirectory(catalog([entry({
+    sourceURL: 'https://raw.githubusercontent.com/example/plugin/refs/heads/main/LICENSE',
+    licenseURL: 'https://github.com/example/plugin/blob/main/LICENSE',
+  })]), { fetchImpl: respond }), /separate source/);
+
+  assert.throws(() => parseRepositoryFileURL('https://raw.githubusercontent.com/example/plugin/refs/pull/1/head/Plugin.swift'));
+  assert.throws(() => parseRepositoryFileURL('https://raw.githubusercontent.com/example/plugin/refs/heads/main'));
+});
+
 test('rejects malformed entries without echoing the input or reaching the network', async () => {
   let seed = 17;
   let requests = 0;

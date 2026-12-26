@@ -255,6 +255,14 @@ struct SettingsNavigationTests {
     func recommendationVisibilityFollowsItsFeatureToggle() {
         var settings = FeatureSettings()
         #expect(SettingsSection.recommendations.isVisible(settings: settings))
+        #expect(SettingsSection.plugins.isVisible(settings: settings))
+        #expect(SettingsSection.plugins.group == .basics)
+        #expect(!SettingsSection.glide.isVisible(settings: settings))
+        #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
+        #expect(!SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
+        #expect(!SettingsSection.glide.prefersWideLayout)
+        let groups = SettingsSectionGroup.allCases
+        #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })
         settings.recommendedToolsEnabled = false
         settings.recommendedToolsAutomaticUpdatesEnabled = true
         #expect(!SettingsSection.recommendations.isVisible(settings: settings))
@@ -286,6 +294,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.allCases.map(\.title) == [
             "通用",
             "功能",
+            "插件",
             "灵动岛布局",
             "系统信息",
             "快捷操作",
@@ -301,7 +310,7 @@ struct SettingsNavigationTests {
             "图片工具",
             "音频工具",
             "AI",
-            "语音",
+            "语音输入",
             "键盘音效",
             "系统状态与清理",
             "保存位置",
@@ -309,13 +318,17 @@ struct SettingsNavigationTests {
             "网络",
             "宠物",
             "推荐",
+            "Glider",
+            "Luma",
+            "Orbit",
+            "LipSense",
             "权限",
             "反馈与更新",
         ])
         #expect(SettingsSection.general.subtitle == "调整语言、外观、启动与展开方式。")
         #expect(SettingsSection.clipboardAssistant.subtitle == "复制、浏览器下载或 AirDrop 接收完成后显示下一步操作")
         #expect(SettingsSection.ai.subtitle == "管理 AI CLI 与 Skills。")
-        #expect(SettingsSection.voice.subtitle == "配置语音输入、整理模型与本机记录。")
+        #expect(SettingsSection.voice.subtitle == "选择识别语言，配置快捷键、录音模式和本机记录。")
         #expect(SettingsSection.keyboardSound.subtitle == "键盘音效与输入统计。")
         #expect(!SettingsSection.keyboardSound.prefersWideLayout)
         #expect(SettingsSection.networkProxy.subtitle == "配置本地代理，用于更新、安装、下载与 GitHub 访问。")
@@ -348,6 +361,14 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.keyboardSound.isVisible(settings: settings))
         #expect(SettingsSection.networkProxy.isVisible(settings: settings))
         #expect(SettingsSection.recommendations.isVisible(settings: settings))
+        #expect(SettingsSection.plugins.isVisible(settings: settings))
+        #expect(SettingsSection.plugins.group == .basics)
+        #expect(!SettingsSection.glide.isVisible(settings: settings))
+        #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
+        #expect(!SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
+        #expect(!SettingsSection.glide.prefersWideLayout)
+        let groups = SettingsSectionGroup.allCases
+        #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })
 
         var disabledSettings = settings
         disabledSettings.keyboardEnabled = false
@@ -408,7 +429,7 @@ struct SettingsNavigationTests {
         let settings = FeatureSettings()
         let visibleSections = SettingsSection.allCases.filter { $0.isVisible(settings: settings) }
 
-        #expect(visibleSections == SettingsSection.allCases)
+        #expect(visibleSections == SettingsSection.allCases.filter { $0.group != .plugins })
         #expect(visibleSections.map(\.rawValue).contains("info"))
         #expect(visibleSections.map(\.rawValue).contains("mail"))
         for page in [SettingsSection.dailyBriefing, .notifications, .workflow, .systemAV] {
@@ -583,9 +604,9 @@ struct SettingsNavigationTests {
     @Test
     func sidebarGroupsSeparatePDFAndCaptureAndCollectTheOtherPages() {
         #expect(SettingsSectionGroup.allCases.map(\.title) == [
-            "基础功能", "信息", "工具", "截图与录屏", "AI 与语音", "声音", "其他", "权限", "关于",
+            "基础功能", "信息", "工具", "截图与录屏", "AI 与语音", "声音", "其他", "插件", "权限", "关于",
         ])
-        #expect(SettingsSection.allCases.filter { $0.group == .basics } == [.general, .features])
+        #expect(SettingsSection.allCases.filter { $0.group == .basics } == [.general, .features, .plugins])
         #expect(SettingsSection.allCases.filter { $0.group == .information }
             == [.info, .workflow, .clipboardAssistant, .notifications, .dailyBriefing, .systemAV, .mail, .weather, .informationOthers])
         #expect(SettingsSection.allCases.filter { $0.group == .sound } == [.keyboardSound])
@@ -594,6 +615,7 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.allCases.filter { $0.group == .aiAndVoice } == [.ai, .voice])
         #expect(SettingsSection.allCases.filter { $0.group == .others }
             == [.scheduledCleanup, .saveLocations, .download, .networkProxy, .pet, .recommendations])
+        #expect(SettingsSection.allCases.filter { $0.group == .plugins } == [.glide, .agentChat, .orbit, .lipReading])
         #expect(SettingsSection.allCases.filter { $0.group == .recommendationsAndUpdates } == [.updates])
     }
 
@@ -915,6 +937,29 @@ struct SettingsNavigationTests {
         #expect(input.selection == .voice)
         #expect(input.searchTarget == .row("录音模式"))
         #expect(input.voicePage == .settings)
+    }
+
+    @Test
+    func badgeSymbolFontSizeFitsEverySectionInsideSidebarAndRowBadges() throws {
+        for section in SettingsSection.allCases {
+            let sidebarPointSize = SettingsSection.badgeSymbolFontSize(for: section.symbol, base: 15, maxExtent: 20)
+            let sidebarImage = try #require(
+                NSImage(systemSymbolName: section.symbol, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(.init(pointSize: sidebarPointSize, weight: .medium)),
+                "Missing symbol for \(section.rawValue): \(section.symbol)"
+            )
+            #expect(sidebarImage.size.width <= 21 && sidebarImage.size.height <= 21,
+                    "\(section.rawValue) (\(section.symbol)) overflows 24pt sidebar badge: \(sidebarImage.size)")
+
+            let rowPointSize = SettingsSection.badgeSymbolFontSize(for: section.symbol, base: 15, maxExtent: 24)
+            let rowImage = try #require(
+                NSImage(systemSymbolName: section.symbol, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(.init(pointSize: rowPointSize, weight: .medium))
+            )
+            #expect(rowImage.size.width <= 25 && rowImage.size.height <= 25,
+                    "\(section.rawValue) (\(section.symbol)) overflows 32pt row badge: \(rowImage.size)")
+        }
+        #expect(SettingsSection.badgeSymbolFontSize(for: IslandModule.orbit.symbol, base: 15, maxExtent: 20) < 15)
     }
 
     private static var settingsViewSourceURL: URL {

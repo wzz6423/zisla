@@ -81,8 +81,18 @@ public final class AIStateMonitor: ObservableObject {
     public static let defaultDetectorRefreshInterval: TimeInterval = 60
     public static let defaultUsageRefreshInterval: TimeInterval = 5 * 60
     private static let usageHistoryWeeks = 24
+    private static let modelDownloadTaskIDs: Set<String> = [
+        "dev.wzz.zisla.glider-model-download", "dev.wzz.zisla.lipsense-model-download",
+    ]
 
     @Published public private(set) var state: AIState = .empty
+    public var inAppTasks: [String: AIProgressTask] = [:] {
+        didSet {
+            guard oldValue != inAppTasks else { return }
+            state.tasks = mergedTasks()
+        }
+    }
+
     @Published public private(set) var errorDescription: String?
     @Published public private(set) var usageHistoryState: AIUsageHistoryState = .idle
     @Published public private(set) var failedUsageProviders: Set<AIProvider> = []
@@ -1381,6 +1391,12 @@ public final class AIStateMonitor: ObservableObject {
             guard task.status.isActive else { return false }
             return currentTime.timeIntervalSince(task.updatedAt) > activeTaskTTL
         }
+        // In-process work ends explicitly, independently of external provider availability and log age.
+        if !inAppTasks.isEmpty {
+            tasks.removeAll { inAppTasks[$0.id] != nil }
+            tasks.append(contentsOf: inAppTasks.values.sorted { $0.id < $1.id })
+        }
+        tasks.removeAll { $0.provider == .harness && Self.modelDownloadTaskIDs.contains($0.id) }
         return tasks
     }
 

@@ -190,7 +190,8 @@ final class AppModel: ObservableObject {
         else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, let target = self.moduleNavigation.takePendingSelection() else { return }
-            guard target != self.selectedModule else { return }
+            guard target != self.selectedModule,
+                  target.isEnabled(in: self.settingsStore.settings, enabledPlugins: self.enabledPluginSections) else { return }
             self.selectedModule = target
         }
     }
@@ -198,7 +199,8 @@ final class AppModel: ObservableObject {
     func selectAdjacentModule(in direction: IslandModuleNavigation.Direction, isRightToLeft: Bool) {
         selectModule(
             moduleNavigation.adjacentTarget(
-                in: direction, selectedModule: selectedModule, settings: settingsStore.settings, isRightToLeft: isRightToLeft
+                in: direction, selectedModule: selectedModule, settings: settingsStore.settings,
+                enabledPlugins: enabledPluginSections, isRightToLeft: isRightToLeft
             )
         )
     }
@@ -401,6 +403,57 @@ final class AppModel: ObservableObject {
     let voiceInput = VoiceInputController()
     let voiceHistory = VoiceHistoryStore()
     let aiAgent = AIAgentWorkspace()
+    private(set) lazy var agentChat: AgentChatPlugin = {
+        let plugin = AgentChatPlugin(
+            monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Luma/sessions.json")
+        )
+        plugin.onNewChatShortcut = { [weak self, weak plugin] in
+            guard let self, let plugin else { return }
+            plugin.newChat(model: plugin.defaultModel(in: self.aiAgent.store.state))
+            self.selectModule(.agentChat)
+            self.islandExpansionRequested = true
+        }
+        plugin.onAutomation = { [weak self, weak plugin] automation, chat in
+            guard let self, let plugin else { return }
+            if chat.model == nil {
+                chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
+            }
+            chat.permissionMode = automation.permissionMode
+            chat.draft = automation.prompt
+            plugin.send(chat, using: self)
+        }
+        return plugin
+    }()
+
+    private(set) lazy var orbit: AgentChatPlugin = {
+        let plugin = AgentChatPlugin(
+            monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Orbit/bots.sqlite"), isOrbit: true
+        )
+        plugin.onRoutine = { [weak self, weak plugin] chat, input in
+            guard let self, let plugin else { return }
+            chat.draft = input
+            plugin.send(chat, using: self)
+        }
+        return plugin
+    }()
+
+    var enabledIslandModules: [IslandModule] {
+        IslandModule.enabledOrder(settingsStore.settings, enabledPlugins: enabledPluginSections)
+    }
+
+    var enabledPluginSections: Set<SettingsSection> {
+        var sections: Set<SettingsSection> = []
+        if glide.options.enabled { sections.insert(.glide) }
+        if agentChat.options.enabled { sections.insert(.agentChat) }
+        if orbit.options.enabled { sections.insert(.orbit) }
+        if lipReading.isEnabled { sections.insert(.lipReading) }
+        return sections
+    }
+
+    private(set) lazy var glide = GlidePlugin(
+        store: aiAgent.store, language: languageStore, media: media, lipReading: lipReading, settingsStore: settingsStore
+    )
+    private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -571,10 +624,13 @@ final class AppModel: ObservableObject {
     private init() {
         let networkProxyURL = settingsStore.settings.networkProxyURL
         let networkProxyEnabled = settingsStore.settings.networkProxyEnabled
+        GlideNetworkConfiguration.set(proxyURL: networkProxyURL, enabled: networkProxyEnabled)
         aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+        lipReading.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         Task { await downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
+        voiceInput.lipReading = lipReading
         sharingPickerDelegate.onCompletion = { [weak self] picker in
             self?.sharingPickerDidComplete(picker)
         }
@@ -664,6 +720,10 @@ final class AppModel: ObservableObject {
         clipboardAssistant.onPerformAction = { [weak self] action in
             self?.performClipboardAssistantAction(action)
         }
+        clipboardAssistant.onTranslationFailure = { [weak self] in
+            guard let self else { return }
+            self.transientMessage = AppLocalization.text("翻译失败，请重试或使用浏览器翻译")
+        }
         browserDownloads.onCompletedTransfer = { [weak self] transfer in
             self?.presentCompletedTransfer(transfer)
         }
@@ -733,11 +793,12 @@ final class AppModel: ObservableObject {
         // Disabling the open module in Settings falls the island back to the dashboard, but the panel sizing pipeline observes only
         // selectedModule; failing to reset selection leaves misaligned NSPanel geometry and stale icon highlighting.
         settingsStore.$settings
+            .combineLatest(agentChat.$options.map(\.enabled).removeDuplicates(), orbit.$options.map(\.enabled).removeDuplicates())
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     // Read the live value rather than the emitted snapshot to avoid an incorrect fallback during rapid toggles.
-                    guard !self.selectedModule.isEnabled(in: self.settingsStore.settings) else { return }
+                    guard !self.selectedModule.isEnabled(in: self.settingsStore.settings, enabledPlugins: self.enabledPluginSections) else { return }
                     self.selectedModule = .dashboard
                 }
             }
@@ -757,6 +818,8 @@ final class AppModel: ObservableObject {
             battery.objectWillChange,
             focusMode.objectWillChange,
             quickNotes.objectWillChange,
+            agentChat.objectWillChange,
+            orbit.objectWillChange,
             mail.objectWillChange,
             voiceHistory.objectWillChange,
             aiAgent.objectWillChange,
@@ -800,9 +863,11 @@ final class AppModel: ObservableObject {
                 }
                 let networkProxyURL = settings.networkProxyURL
                 let networkProxyEnabled = settings.networkProxyEnabled
+                GlideNetworkConfiguration.set(proxyURL: networkProxyURL, enabled: networkProxyEnabled)
                 self?.aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+                self?.lipReading.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 Task { await self?.downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
             }
             .store(in: &cancellables)
@@ -954,6 +1019,8 @@ final class AppModel: ObservableObject {
         Publishers.MergeMany(
             pomodoro.objectWillChange.eraseToAnyPublisher(),
             aiMonitor.$state.map { _ in () }.eraseToAnyPublisher(),
+            glide.$gemmaDownloadProgress.map { _ in () }.eraseToAnyPublisher(),
+            lipReading.$downloadStates.map { _ in () }.eraseToAnyPublisher(),
             scriptStatusMonitor.$cards.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
@@ -985,7 +1052,13 @@ final class AppModel: ObservableObject {
         ).count
         let browserDownloadCount = settings.showsBrowserDownloadProgress
             ? browserDownloads.snapshots.count : 0
+        let modelDownloadCount = ModelDownload.active(
+            glider: glide.gemmaDownloadProgress,
+            lipSense: lipReading.downloadStates[.english]?.progress,
+            lipSenseMandarin: lipReading.downloadStates[.mandarin]?.progress
+        ).count
         return [pomodoro.phase != .idle, dashboardMediaItem != nil, hasActiveDownloads].filter { $0 }.count
+            + modelDownloadCount
             + aiCardCount + browserDownloadCount + notices.screenRecordingOperations.count
             + scriptStatusMonitor.cards.count
     }
@@ -1190,6 +1263,7 @@ final class AppModel: ObservableObject {
         voiceInputTargetProcessIdentifier = nil
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
+        lipReading.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         backgroundSounds.cancelAllDownloads()
@@ -2817,6 +2891,10 @@ final class AppModel: ObservableObject {
             clipboardAssistant.translate(
                 text,
                 targetLanguage: languageStore.language.translateTargetCode,
+                service: .live(
+                    proxyURL: settingsStore.settings.networkProxyURL,
+                    proxyEnabled: settingsStore.settings.networkProxyEnabled
+                ),
                 isSourceCurrent: { NSPasteboard.general.changeCount == sourceChangeCount }
             ) { [weak self] result in
                 guard let self, ClipboardHistoryPasteboard.write(.text(result), onlyIfChangeCount: sourceChangeCount) else {
@@ -2936,16 +3014,23 @@ final class AppModel: ObservableObject {
     /// Launches a locally installed application by bundle identifier. The assistant
     /// fires from a collapsed island, so activation must go through the workspace
     /// API rather than `open(_:)` on a file URL.
-    private func openInstalledApplication(bundleIdentifier: String) {
-        guard let applicationURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
-            transientMessage = clipboardAssistantMessage("无法打开应用")
-            return
-        }
+    static func launchInstalledApplication(bundleIdentifier: String, activates: Bool = true) async -> NSRunningApplication? {
+        let workspace = NSWorkspace.shared
+        guard let url = workspace.urlForApplication(withBundleIdentifier: bundleIdentifier) else { return nil }
+        return try? await workspace.openApplication(
+            at: url, configuration: applicationOpenConfiguration(activates: activates)
+        )
+    }
+
+    static func applicationOpenConfiguration(activates: Bool) -> NSWorkspace.OpenConfiguration {
         let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        NSWorkspace.shared.openApplication(at: applicationURL, configuration: configuration) { [weak self] _, error in
-            guard error != nil else { return }
-            Task { @MainActor [weak self] in
+        configuration.activates = activates
+        return configuration
+    }
+
+    private func openInstalledApplication(bundleIdentifier: String) {
+        Task { [weak self] in
+            if await Self.launchInstalledApplication(bundleIdentifier: bundleIdentifier) == nil {
                 self?.transientMessage = self?.clipboardAssistantMessage("无法打开应用")
             }
         }
@@ -4248,7 +4333,8 @@ final class AppModel: ObservableObject {
     static func voicePostProcessingTarget(
         for reference: AIModelConfigurationReference?,
         store: AIAgentStore,
-        requiresModel: Bool = true
+        requiresModel: Bool = true,
+        allowedProtocols: [AgentChannelProtocol] = AgentChannelProtocol.allCases
     ) throws -> AIProcessingTarget? {
         guard let reference else { return nil }
         switch reference.source {
@@ -4271,7 +4357,8 @@ final class AppModel: ObservableObject {
         case .channel:
             guard let channel = store.channel(id: reference.id),
                   channel.isEnabled,
-                  channel.protocolKind == .openAICompatible || channel.protocolKind == .anthropicMessages,
+                  channel.officialCLI == nil,
+                  allowedProtocols.contains(channel.protocolKind),
                   let endpointGroup = channel.endpointGroups.first,
                   let baseURL = endpointGroup.baseURLs.first?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !baseURL.isEmpty,
@@ -4282,8 +4369,9 @@ final class AppModel: ObservableObject {
                   !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 return nil
             }
-            let model = channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !model.isEmpty else { return nil }
+            let requested = reference.modelName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolved = requested?.isEmpty == false ? requested : (channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? channel.effectiveModels.first : channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard let model = resolved, !model.isEmpty else { return nil }
             return .http(
                 endpoint: AIEndpoint(name: channel.name, baseURL: baseURL, kind: .openAICompatible),
                 protocolKind: channel.protocolKind,
@@ -4500,8 +4588,9 @@ final class AppModel: ObservableObject {
             return modelName.isEmpty ? configuration.name : modelName
         case .channel:
             guard let channel = aiAgent.store.channel(id: reference.id) else { return AppLocalization.text("远端模型") }
-            let modelName = channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
-            return modelName.isEmpty ? channel.name : modelName
+            let candidate = reference.modelName ?? channel.defaultModel
+            let modelName = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+            return modelName.isEmpty ? (channel.effectiveModels.first ?? channel.name) : modelName
         }
     }
 

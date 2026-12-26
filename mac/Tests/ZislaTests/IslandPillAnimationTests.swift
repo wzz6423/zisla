@@ -240,7 +240,7 @@ struct IslandPillAnimationTests {
         let content = try #require(source.range(of: "                            Group {", range: rail.upperBound..<source.endIndex))
         #expect(header.lowerBound < rail.lowerBound && rail.lowerBound < content.lowerBound)
         #expect(!source.contains("sideChrome") && !source.contains("return .side"))
-        let selector = try #require(source.range(of: "private struct ModuleSelector"))
+        let selector = try #require(source.range(of: "struct ModuleSelector"))
         #expect(source[selector.lowerBound...].contains("HStack(spacing: 2)"))
         let app = try String(contentsOf: sourceURL("ZislaApp.swift"), encoding: .utf8)
         #expect(!app.contains("return .side"))

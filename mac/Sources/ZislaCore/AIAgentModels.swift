@@ -3,15 +3,120 @@ import Foundation
 /// Protocols supported by remote model providers. Custom providers can use the OpenAI-compatible protocol.
 public enum AgentChannelProtocol: String, Codable, CaseIterable, Sendable {
     case openAICompatible
+    case openAIResponses
     case anthropicMessages
     case geminiGenerateContent
 
     public var displayName: String {
         switch self {
         case .openAICompatible: "OpenAI 兼容"
-        case .anthropicMessages: "Anthropic Messages"
-        case .geminiGenerateContent: "Gemini"
+        case .openAIResponses: "OpenAI Responses"
+        case .anthropicMessages: "Anthropic 兼容"
+        case .geminiGenerateContent: "Gemini 兼容"
         }
+    }
+}
+
+public enum AgentChannelIcon: Codable, Equatable, Hashable, Sendable {
+    public static let maximumImageBytes = 128 * 1_024
+
+    case symbol(String)
+    case imageData(String)
+
+    public var decodedImageData: Data? {
+        guard case let .imageData(base64) = self,
+              let data = Data(base64Encoded: base64),
+              !data.isEmpty,
+              data.count <= Self.maximumImageBytes
+        else { return nil }
+        return data
+    }
+
+    public static func validatedImage(_ data: Data) -> Self? {
+        guard !data.isEmpty, data.count <= maximumImageBytes else { return nil }
+        return .imageData(data.base64EncodedString())
+    }
+}
+
+public enum AgentPermissionMode: String, Codable, CaseIterable, Sendable {
+    case askEveryTime
+    case autoApprove
+    case fullAccess
+
+    public var displayName: String {
+        switch self {
+        case .askEveryTime: "每次询问"
+        case .autoApprove: "自动审批"
+        case .fullAccess: "完整访问权限"
+        }
+    }
+}
+
+public enum AIContextWindowEstimator {
+    public static let minimumTokens = 1_024
+    public static let maximumTokens = 4_194_304
+    private static let standardTiers = [8_192, 16_384, 32_768, 65_536, 131_072, 200_000, 262_144, 524_288, 1_048_576]
+
+    /// Extracts an explicit context-window suffix such as `-128k` or `-1m` without matching parameter counts like `9b`.
+    public static func inferFromModelName(_ name: String) -> Int? {
+        let lower = name.lowercased()
+        let pattern = #"(?:^|[^a-z0-9])(\d+(?:\.\d+)?)\s*(k|m)(?:$|[^a-z0-9])"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let range = NSRange(lower.startIndex..., in: lower)
+        let matches = regex.matches(in: lower, range: range)
+        for match in matches.reversed() {
+            guard let valueRange = Range(match.range(at: 1), in: lower),
+                  let unitRange = Range(match.range(at: 2), in: lower),
+                  let raw = Double(lower[valueRange])
+            else { continue }
+            let unit = lower[unitRange]
+            let scaled = unit == "m" ? raw * 1_048_576 : raw * 1_024
+            let rounded = Int(scaled.rounded())
+            if (minimumTokens...maximumTokens).contains(rounded) {
+                return rounded
+            }
+        }
+        return nil
+    }
+
+    public static func presetLimits(maximum: Int?) -> [Int] {
+        guard let maximum, maximum >= minimumTokens else {
+            return Array(standardTiers.prefix(6))
+        }
+        var tiers = standardTiers.filter { $0 <= maximum }
+        if !tiers.contains(maximum) {
+            tiers.append(maximum)
+        }
+        return tiers.sorted()
+    }
+
+    public static func formatTokens(_ count: Int) -> String {
+        if count >= 1_000_000 {
+            if count % 1_048_576 == 0 { return "\(count / 1_048_576)M" }
+            let value = Double(count) / 1_000_000
+            return value.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(value))M" : String(format: "%.1fM", value)
+        }
+        if count >= 1_000 {
+            if count % 1_024 == 0 { return "\(count / 1_024)K" }
+            let value = Double(count) / 1_000
+            return value.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(value))K" : String(format: "%.1fK", value)
+        }
+        return "\(count)"
+    }
+
+    public static func estimateTokens(text: String, hasImage: Bool = false) -> Int {
+        var ascii = 0
+        var nonASCII = 0
+        for scalar in text.unicodeScalars {
+            if scalar.isASCII {
+                ascii += 1
+            } else {
+                nonASCII += 1
+            }
+        }
+        let textTokens = (ascii + 3) / 4 + (nonASCII * 2 + 2) / 3
+        let total = textTokens + (hasImage ? 1_024 : 0)
+        return text.isEmpty && !hasImage ? 0 : max(1, total)
     }
 }
 
@@ -283,26 +388,61 @@ public struct AgentChannel: Identifiable, Codable, Equatable, Sendable {
     public var name: String
     public var protocolKind: AgentChannelProtocol
     public var defaultModel: String
+    public var models: [String]
+    public var modelContextWindows: [String: Int]
+    public var icon: AgentChannelIcon?
     public var effort: AgentModelEffort
     public var endpointGroups: [AgentEndpointGroup]
     public var isEnabled: Bool
+    /// Retained solely to decode legacy persisted configurations and exclude them from active routing.
+    public var officialCLI: AgentCLIKind?
 
     public init(
         id: UUID = UUID(),
         name: String,
         protocolKind: AgentChannelProtocol = .openAICompatible,
         defaultModel: String = "",
+        models: [String] = [],
+        modelContextWindows: [String: Int] = [:],
+        icon: AgentChannelIcon? = nil,
         effort: AgentModelEffort = .high,
         endpointGroups: [AgentEndpointGroup] = [],
-        isEnabled: Bool = true
+        isEnabled: Bool = true,
+        officialCLI: AgentCLIKind? = nil
     ) {
         self.id = id
         self.name = name
         self.protocolKind = protocolKind
-        self.defaultModel = defaultModel
+        let normalizedDefault = defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedModels = Self.deduplicatedModels(models)
+        self.defaultModel = normalizedDefault.isEmpty ? (normalizedModels.first ?? "") : normalizedDefault
+        self.models = normalizedModels
+        self.modelContextWindows = modelContextWindows.filter { !$0.key.isEmpty && $0.value > 0 }
+        self.icon = icon
         self.effort = effort
         self.endpointGroups = endpointGroups
         self.isEnabled = isEnabled
+        self.officialCLI = officialCLI
+    }
+
+    public var effectiveModels: [String] {
+        let parsed = Self.deduplicatedModels(models)
+        if !parsed.isEmpty { return parsed }
+        let trimmed = defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? [] : [trimmed]
+    }
+
+    public static func parseModelList(_ raw: String) -> [String] {
+        deduplicatedModels(raw.components(separatedBy: CharacterSet(charactersIn: ",\n\r")))
+    }
+
+    private static func deduplicatedModels(_ raw: [String]) -> [String] {
+        var seen = Set<String>()
+        return raw.compactMap { entry in
+            let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, trimmed.count <= 256, seen.insert(trimmed).inserted else { return nil }
+            return trimmed
+        }
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -310,9 +450,13 @@ public struct AgentChannel: Identifiable, Codable, Equatable, Sendable {
         case name
         case protocolKind
         case defaultModel
+        case models
+        case modelContextWindows
+        case icon
         case effort
         case endpointGroups
         case isEnabled
+        case officialCLI
     }
 
     public init(from decoder: Decoder) throws {
@@ -321,9 +465,14 @@ public struct AgentChannel: Identifiable, Codable, Equatable, Sendable {
         name = try container.decode(String.self, forKey: .name)
         protocolKind = try container.decode(AgentChannelProtocol.self, forKey: .protocolKind)
         defaultModel = try container.decode(String.self, forKey: .defaultModel)
+        models = Self.deduplicatedModels(try container.decodeIfPresent([String].self, forKey: .models) ?? [])
+        modelContextWindows = (try container.decodeIfPresent([String: Int].self, forKey: .modelContextWindows) ?? [:])
+            .filter { !$0.key.isEmpty && $0.value > 0 }
+        icon = try container.decodeIfPresent(AgentChannelIcon.self, forKey: .icon)
         effort = try container.decodeIfPresent(AgentModelEffort.self, forKey: .effort) ?? .high
         endpointGroups = try container.decode([AgentEndpointGroup].self, forKey: .endpointGroups)
         isEnabled = try container.decode(Bool.self, forKey: .isEnabled)
+        officialCLI = try container.decodeIfPresent(AgentCLIKind.self, forKey: .officialCLI)
     }
 }
 
@@ -335,6 +484,7 @@ public struct AIAgentLocalModel: Identifiable, Codable, Equatable, Sendable {
     public var modelName: String
     public var isEnabled: Bool
     public var thinkingEnabled: Bool
+    public var contextWindow: Int?
 
     public var secretReference: String { "local-model.\(id.uuidString)" }
 
@@ -344,7 +494,8 @@ public struct AIAgentLocalModel: Identifiable, Codable, Equatable, Sendable {
         endpoint: AIEndpoint,
         modelName: String,
         isEnabled: Bool = true,
-        thinkingEnabled: Bool = false
+        thinkingEnabled: Bool = false,
+        contextWindow: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -352,6 +503,7 @@ public struct AIAgentLocalModel: Identifiable, Codable, Equatable, Sendable {
         self.modelName = modelName
         self.isEnabled = isEnabled
         self.thinkingEnabled = thinkingEnabled
+        self.contextWindow = contextWindow.flatMap { $0 > 0 ? $0 : nil }
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -361,6 +513,7 @@ public struct AIAgentLocalModel: Identifiable, Codable, Equatable, Sendable {
         case modelName
         case isEnabled
         case thinkingEnabled
+        case contextWindow
     }
 
     public init(from decoder: Decoder) throws {
@@ -371,6 +524,7 @@ public struct AIAgentLocalModel: Identifiable, Codable, Equatable, Sendable {
         modelName = try container.decode(String.self, forKey: .modelName)
         isEnabled = try container.decode(Bool.self, forKey: .isEnabled)
         thinkingEnabled = try container.decodeIfPresent(Bool.self, forKey: .thinkingEnabled) ?? false
+        contextWindow = try container.decodeIfPresent(Int.self, forKey: .contextWindow).flatMap { $0 > 0 ? $0 : nil }
     }
 
     public mutating func selectEndpointKind(_ kind: AIEndpointKind) {
@@ -600,6 +754,7 @@ public struct AgentChannelModelCatalog: Identifiable, Codable, Equatable, Sendab
     public var endpointGroupID: UUID
     public var baseURL: String
     public var models: [String]
+    public var contextWindows: [String: Int]
     public var checkedAt: Date
     public var detail: String?
 
@@ -608,6 +763,7 @@ public struct AgentChannelModelCatalog: Identifiable, Codable, Equatable, Sendab
         endpointGroupID: UUID,
         baseURL: String,
         models: [String],
+        contextWindows: [String: Int] = [:],
         checkedAt: Date = Date(),
         detail: String? = nil
     ) {
@@ -616,8 +772,31 @@ public struct AgentChannelModelCatalog: Identifiable, Codable, Equatable, Sendab
         self.baseURL = baseURL
         self.models = Array(Set(models.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }))
             .sorted()
+        self.contextWindows = contextWindows.filter { !$0.key.isEmpty && $0.value > 0 }
         self.checkedAt = checkedAt
         self.detail = detail
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case channelID
+        case endpointGroupID
+        case baseURL
+        case models
+        case contextWindows
+        case checkedAt
+        case detail
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        channelID = try container.decode(UUID.self, forKey: .channelID)
+        endpointGroupID = try container.decode(UUID.self, forKey: .endpointGroupID)
+        baseURL = try container.decode(String.self, forKey: .baseURL)
+        models = try container.decode([String].self, forKey: .models)
+        contextWindows = (try container.decodeIfPresent([String: Int].self, forKey: .contextWindows) ?? [:])
+            .filter { !$0.key.isEmpty && $0.value > 0 }
+        checkedAt = try container.decode(Date.self, forKey: .checkedAt)
+        detail = try container.decodeIfPresent(String.self, forKey: .detail)
     }
 }
 

@@ -47,7 +47,7 @@ struct SystemAVControlsView: View {
                 value: output?.level,
                 writable: output?.canSetLevel == true,
                 isMuted: output?.isMuted == true,
-                accentColor: .cyan,
+                accentColor: .zislaInfo,
                 knobAccentColor: NSColor(calibratedRed: 0.24, green: 0.78, blue: 0.98, alpha: 1),
                 knobIdentifier: "systemAV.knob.output",
                 set: { value in
@@ -285,7 +285,7 @@ struct SystemAVControlsView: View {
                                     title: AppLocalization.string(key, locale: locale),
                                     value: level,
                                     isEnabled: true,
-                                    accentColor: control == .volume ? .cyan : Color(red: 0.98, green: 0.74, blue: 0.22)
+                                    accentColor: control == .volume ? .zislaInfo : Color(red: 0.98, green: 0.74, blue: 0.22)
                                 ) {
                                     service.setExternalLevel($0, control: control, for: display)
                                 }
@@ -555,7 +555,7 @@ struct SystemAVSettingsView: View {
         HStack(spacing: 10) {
             if !isNested, let symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: SettingsSection.badgeSymbolFontSize(for: symbol, base: 15, maxExtent: 24), weight: .medium))
                     .foregroundStyle(.white)
                     .skeuomorphicSymbolMotion(symbol)
                     .frame(width: 32, height: 32)

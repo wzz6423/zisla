@@ -11,6 +11,7 @@ enum SettingsSectionGroup: CaseIterable, Identifiable, Hashable {
     case aiAndVoice
     case sound
     case others
+    case plugins
     case permissions
     case recommendationsAndUpdates
 
@@ -25,6 +26,7 @@ enum SettingsSectionGroup: CaseIterable, Identifiable, Hashable {
         case .capture: "截图与录屏"
         case .aiAndVoice: "AI 与语音"
         case .others: "其他"
+        case .plugins: "插件"
         case .permissions: "权限"
         case .recommendationsAndUpdates: "关于"
         }
@@ -34,6 +36,7 @@ enum SettingsSectionGroup: CaseIterable, Identifiable, Hashable {
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general
     case features
+    case plugins
     case info
     case workflow
     case clipboardAssistant
@@ -57,6 +60,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case networkProxy
     case pet
     case recommendations
+    case glide
+    case agentChat
+    case orbit
+    case lipReading
     case permissions
     case updates
 
@@ -64,13 +71,14 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var group: SettingsSectionGroup {
         switch self {
-        case .general, .features: .basics
+        case .general, .features, .plugins: .basics
         case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .systemAV, .mail, .weather, .informationOthers: .information
         case .keyboardSound: .sound
         case .pdfTools, .imageTools, .audioTools: .files
         case .screenshot, .recording: .capture
         case .ai, .voice: .aiAndVoice
         case .download, .saveLocations, .scheduledCleanup, .networkProxy, .pet, .recommendations: .others
+        case .glide, .agentChat, .orbit, .lipReading: .plugins
         case .permissions: .permissions
         case .updates: .recommendationsAndUpdates
         }
@@ -85,6 +93,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: "通用"
         case .features: "功能"
+        case .plugins: "插件"
         case .keyboardSound: "键盘音效"
         case .clipboardAssistant: "快捷操作"
         case .screenshot: "截图"
@@ -99,7 +108,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .systemAV: "系统音视频设置"
         case .mail: "邮件"
         case .ai: "AI"
-        case .voice: "语音"
+        case .voice: "语音输入"
         case .pet: "宠物"
         case .download: "依赖组件"
         case .saveLocations: "保存位置"
@@ -107,6 +116,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .networkProxy: "网络"
         case .weather: "天气"
         case .informationOthers: "其他"
+        case .glide: GlidePlugin.name
+        case .agentChat: AgentChatPlugin.titleKey
+        case .orbit: IslandModuleOrder.orbit.title
+        case .lipReading: LipReadingPlugin.titleKey
         case .permissions: "权限"
         case .updates: "反馈与更新"
         case .recommendations: "推荐"
@@ -117,6 +130,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape.fill"
         case .features: "switch.2"
+        case .plugins: "puzzlepiece.extension.fill"
         case .keyboardSound: "keyboard.badge.ellipsis"
         case .clipboardAssistant: "sparkles.rectangle.stack"
         case .screenshot: "camera.viewfinder"
@@ -139,17 +153,30 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .networkProxy: "network"
         case .weather: "cloud.sun.fill"
         case .informationOthers: "ellipsis.circle.fill"
+        case .glide: "cursorarrow.motionlines"
+        case .agentChat: AgentChatPlugin.symbol
+        case .orbit: IslandModule.orbit.symbol
+        case .lipReading: LipReadingPlugin.symbol
         case .permissions: "lock.shield"
         case .updates: "arrow.up.circle"
         case .recommendations: "sparkles"
         }
     }
 
+    static func badgeSymbolFontSize(for symbol: String, base: CGFloat, maxExtent: CGFloat) -> CGFloat {
+        let configuration = NSImage.SymbolConfiguration(pointSize: base, weight: .medium)
+        guard let size = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(configuration)?.size else { return base }
+        let extent = max(size.width, size.height)
+        guard extent > maxExtent, extent > 0 else { return base }
+        return max(8, (base * maxExtent / extent).rounded(.down))
+    }
+
     var iconColor: Color {
         switch self {
         case .general, .features, .informationOthers, .keyboardSound, .permissions: Color(nsColor: .systemGray)
-        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather: Color(nsColor: .systemBlue)
-        case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations: Color(nsColor: .systemIndigo)
+        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather, .glide, .agentChat, .orbit, .lipReading: Color(nsColor: .systemBlue)
+        case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations, .plugins: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
         case .workflow, .download, .updates: Color(nsColor: .systemGreen)
         case .pet: Color(nsColor: .systemOrange)
@@ -206,6 +233,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: "调整语言、外观、启动与展开方式。"
         case .features: "集中开启或关闭所有功能模块。"
+        case .plugins: "管理插件开关、目录与本机安装。"
         case .keyboardSound: "键盘音效与输入统计。"
         case .clipboardAssistant: "复制、浏览器下载或 AirDrop 接收完成后显示下一步操作"
         case .screenshot: "启用截图、钉图与全局快捷键"
@@ -220,7 +248,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .systemAV: "调节系统音量和亮度，管理摄像头和麦克风提醒。"
         case .mail: "读取已配置的 Mail.app 账户并提醒新邮件"
         case .ai: "管理 AI CLI 与 Skills。"
-        case .voice: "配置语音输入、整理模型与本机记录。"
+        case .voice: "选择识别语言，配置快捷键、录音模式和本机记录。"
         case .pet: "设置灵动岛内部的宠物形象。"
         case .download: "管理下载与文档转换所需组件。"
         case .saveLocations: "分别设置各类内容的默认保存位置。"
@@ -228,6 +256,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .networkProxy: "配置本地代理，用于更新、安装、下载与 GitHub 访问。"
         case .weather: "管理天气显示、地点和刷新。"
         case .informationOthers: "快捷键"
+        case .glide: "用语音或文字操作 Mac。"
+        case .agentChat: "对话和工具结果会发送给所选模型。"
+        case .orbit: "在灵动岛管理助手、语音和定时任务。"
+        case .lipReading: LipReadingPlugin.subtitleKey
         case .permissions: "管理 zisla 使用的系统权限。"
         case .updates: "提交问题反馈、管理版本检查与自动更新。"
         case .recommendations: "一键下载和更新精选效率、网络、开发与桌面工具。"
@@ -235,11 +267,15 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 
     /// Information configuration stays reachable when its optional features are disabled.
-    func isVisible(settings: FeatureSettings) -> Bool {
+    func isVisible(settings: FeatureSettings, enabledPlugins: Set<SettingsSection> = []) -> Bool {
         switch self {
-        case .general, .features, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
+        case .general, .features, .plugins, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
+        case .glide, .orbit, .lipReading:
+            return enabledPlugins.contains(self)
+        case .agentChat:
+            return false
         case .recommendations:
             return settings.recommendedToolsEnabled
         case .keyboardSound:
@@ -261,7 +297,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .mail:
             return settings.mailEnabled
         case .ai:
-            return settings.aiProgressEnabled
+            return settings.aiProgressEnabled || !enabledPlugins.isEmpty
         case .voice:
             return settings.voiceInputEnabled
         case .pet:
@@ -279,6 +315,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 struct SettingsSidebar: View {
     @ObservedObject var input: SettingsInput
     let settings: FeatureSettings
+    var enabledPluginSections: Set<SettingsSection> = []
     let appVersion: String
     var settingsSearchFieldFocused: FocusState<Bool>.Binding
     let onSelect: (SettingsSection) -> Void
@@ -298,8 +335,10 @@ struct SettingsSidebar: View {
     var body: some View {
         let selection = input.selection
         let raised = focusPulse.isRaised && !reduceMotion
-        let focus = SettingsSidebarFocus(visible: SettingsSection.allCases.filter { $0.isVisible(settings: settings) },
-                                         selection: raised ? selection : nil)
+        let focus = SettingsSidebarFocus(
+            visible: SettingsSection.allCases.filter { $0.isVisible(settings: settings, enabledPlugins: enabledPluginSections) },
+            selection: raised ? selection : nil
+        )
         VStack(alignment: .leading, spacing: 0) {
             settingsSearchField
                 .padding(.trailing, 12)
@@ -426,7 +465,7 @@ struct SettingsSidebar: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: section.symbol)
-                    .font(.system(size: section == .keyboardSound ? 13 : 15, weight: .medium))
+                    .font(.system(size: SettingsSection.badgeSymbolFontSize(for: section.symbol, base: 15, maxExtent: 20), weight: .medium))
                     .foregroundStyle(.white)
                     .skeuomorphicSymbolMotion(section.symbol)
                     .frame(width: 24, height: 24)
@@ -591,12 +630,12 @@ final class SettingsInput: ObservableObject {
         settings.trashCleanupPolicy = policy
     }
 
-    func canNavigate(backward: Bool, settings: FeatureSettings) -> Bool {
-        destinationIndex(backward: backward, settings: settings) != nil
+    func canNavigate(backward: Bool, settings: FeatureSettings, enabledPlugins: Set<SettingsSection> = []) -> Bool {
+        destinationIndex(backward: backward, settings: settings, enabledPlugins: enabledPlugins) != nil
     }
 
-    func navigate(backward: Bool, settings: FeatureSettings) {
-        guard let index = destinationIndex(backward: backward, settings: settings) else { return }
+    func navigate(backward: Bool, settings: FeatureSettings, enabledPlugins: Set<SettingsSection> = []) {
+        guard let index = destinationIndex(backward: backward, settings: settings, enabledPlugins: enabledPlugins) else { return }
         let destination = history[index]
         isRestoringDestination = true
         selection = destination.section
@@ -620,13 +659,14 @@ final class SettingsInput: ObservableObject {
         historyIndex = history.count - 1
     }
 
-    private func destinationIndex(backward: Bool, settings: FeatureSettings) -> Int? {
+    private func destinationIndex(backward: Bool, settings: FeatureSettings, enabledPlugins: Set<SettingsSection>) -> Int? {
         stride(
             from: historyIndex + (backward ? -1 : 1),
             to: backward ? -1 : history.count,
             by: backward ? -1 : 1
         ).first { index in
-            history[index].section.isVisible(settings: settings) && history[index] != history[historyIndex]
+            history[index].section.isVisible(settings: settings, enabledPlugins: enabledPlugins)
+                && history[index] != history[historyIndex]
         }
     }
 }

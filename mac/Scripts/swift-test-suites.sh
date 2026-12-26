@@ -42,6 +42,10 @@ try:
     suite_filter = re.compile(os.environ.get("SWIFT_TEST_SUITE_FILTER", ""))
 except re.error as error:
     sys.exit(f"Invalid SWIFT_TEST_SUITE_FILTER: {error}")
+try:
+    excluded_suite_filter = re.compile(os.environ.get("SWIFT_TEST_SUITE_EXCLUDE") or "(?!)")
+except re.error as error:
+    sys.exit(f"Invalid SWIFT_TEST_SUITE_EXCLUDE: {error}")
 
 def interrupted(signum, _frame):
     sys.exit(128 + signum)
@@ -152,7 +156,7 @@ with tempfile.TemporaryDirectory(prefix="zisla-swift-test-suites.") as temporary
     }
     tasks = {}
     for suite, command in suites.items():
-        if not suite_filter.search(suite):
+        if not suite_filter.search(suite) or excluded_suite_filter.search(suite):
             continue
         if suite in ("ZislaTests.LongCaptureRealWorldTests", "ZislaKitTests.ClipboardAssistantSmartActionsTests"):
             # Independent scenarios use separate hosts to spread long suites across workers and shards.

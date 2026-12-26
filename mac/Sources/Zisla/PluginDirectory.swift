@@ -1,4 +1,6 @@
 import Foundation
+import ZislaCore
+import ZislaKit
 
 struct PluginDirectoryEntry: Decodable, Equatable, Identifiable {
     let id: String
@@ -19,7 +21,7 @@ struct PluginDirectoryEntry: Decodable, Equatable, Identifiable {
               !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               Self.supportedLicenses.contains(license),
               let source = RepositoryFile(sourceURL), let notice = RepositoryFile(licenseURL),
-              source.root == notice.root, source.path.first == notice.path.first, source.path != notice.path
+              source.root == notice.root, source.matchesRef(notice), source.filePath != notice.filePath
         else { return false }
         let page = url.absoluteString.hasSuffix("/") ? String(url.absoluteString.dropLast()) : url.absoluteString
         return page == source.root || (page.hasPrefix(source.root + "/") && source.tree.hasPrefix(page + "/"))
@@ -28,7 +30,9 @@ struct PluginDirectoryEntry: Decodable, Equatable, Identifiable {
 
 private struct RepositoryFile {
     let root: String
-    let path: [Substring]
+    let refKind: String
+    let ref: Substring
+    let filePath: [Substring]
     let tree: String
 
     init?(_ url: URL) {
@@ -45,8 +49,22 @@ private struct RepositoryFile {
               isRaw || parts[marker] == "blob" || (host != "github.com" && parts[marker] == "raw")
         else { return nil }
         root = "https://" + (isRaw ? "github.com" : host) + "/" + parts.prefix(end).joined(separator: "/")
-        path = Array(parts.dropFirst(start))
-        tree = root + (isGitLab ? "/-/tree/" : "/tree/") + path.joined(separator: "/")
+        let rawPath = Array(parts.dropFirst(start))
+        if rawPath[0] == "refs" {
+            guard rawPath.count >= 4, rawPath[1] == "heads" || rawPath[1] == "tags" else { return nil }
+            refKind = String(rawPath[1])
+            ref = rawPath[2]
+            filePath = Array(rawPath.dropFirst(3))
+        } else {
+            refKind = "short"
+            ref = rawPath[0]
+            filePath = Array(rawPath.dropFirst())
+        }
+        tree = root + (isGitLab ? "/-/tree/" : "/tree/") + ref + "/" + filePath.joined(separator: "/")
+    }
+
+    func matchesRef(_ other: Self) -> Bool {
+        ref == other.ref && (refKind == other.refKind || refKind == "short" || other.refKind == "short")
     }
 }
 
@@ -120,30 +138,76 @@ enum PluginDirectoryFilter: CaseIterable {
         case .thirdParty: "第三方插件"
         }
     }
+
+    var symbol: String {
+        switch self {
+        case .all: "square.grid.2x2"
+        case .official: "checkmark.seal"
+        case .thirdParty: "puzzlepiece.extension"
+        }
+    }
+}
+
+struct BuiltInOfficialPlugin: Equatable, Identifiable {
+    let id: String
+    let section: SettingsSection
+    let keywords: [String]
+
+    var titleKey: String { section.title }
+    var symbol: String { section.symbol }
+
+    static func ownsTask(_ task: AIProgressTask) -> Bool {
+        all.contains { $0.id == task.id }
+    }
+
+    static let all = [
+        Self(id: GlidePlugin.id, section: .glide, keywords: ["Glide", "Skydive", "Gemma", "下载"]),
+        Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat", "智能体对话"]),
+        Self(id: AgentChatPlugin.orbitID, section: .orbit, keywords: ["Grok Bot", "桌面助手"]),
+        Self(id: LipReadingPlugin.id, section: .lipReading, keywords: ["唇读增强", "Lip Reading Enhancement", "Lip Reading", "唇读", "语音识别", "ONNX"]),
+    ]
 }
 
 struct PluginDirectoryResults {
     let official: [PluginDirectoryEntry]
+    let builtInOfficial: [BuiltInOfficialPlugin]
     let thirdParty: [PluginDirectoryEntry]
     let installed: [LocalPluginManifest]
 
-    var isEmpty: Bool { official.isEmpty && thirdParty.isEmpty && installed.isEmpty }
+    var isEmpty: Bool {
+        official.isEmpty && builtInOfficial.isEmpty && thirdParty.isEmpty && installed.isEmpty
+    }
 
     init(catalog: PluginDirectoryCatalog?, installed: [LocalPluginManifest],
+         builtInOfficial: [BuiltInOfficialPlugin] = [],
          filter: PluginDirectoryFilter, query: String, locale: Locale) {
-        let terms = query.split(whereSeparator: \.isWhitespace)
-        func matches(_ id: String, _ values: String...) -> Bool {
-            let content = (["plugin:" + id] + values).joined(separator: "\n")
-            return terms.allSatisfy {
-                content.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale) != nil
-            }
-        }
         func include(_ entry: PluginDirectoryEntry) -> Bool {
-            matches(entry.id, entry.title, entry.url.absoluteString, entry.sourceURL.absoluteString,
-                    entry.licenseURL.absoluteString, entry.license)
+            Self.matches(
+                id: entry.id,
+                values: [entry.title, entry.url.absoluteString, entry.sourceURL.absoluteString,
+                         entry.licenseURL.absoluteString, entry.license],
+                query: query,
+                locale: locale
+            )
         }
         official = filter == .thirdParty ? [] : (catalog?.official ?? []).filter(include)
+        self.builtInOfficial = filter == .thirdParty ? [] : builtInOfficial.filter { plugin in
+            let keys = [plugin.titleKey] + plugin.keywords
+            let names = keys.flatMap { [$0, AppLocalization.string($0, locale: locale)] }
+            return Self.matches(id: plugin.id, values: names + [AppLocalization.string("官方插件", locale: locale)],
+                                query: query, locale: locale)
+        }
         thirdParty = filter == .official ? [] : (catalog?.thirdParty ?? []).filter(include)
-        self.installed = filter == .official ? [] : installed.filter { matches($0.id, $0.title, $0.version, $0.message) }
+        self.installed = filter == .official ? [] : installed.filter {
+            Self.matches(id: $0.id, values: [$0.title, $0.version, $0.message], query: query, locale: locale)
+        }
+    }
+
+    static func matches(id: String, values: [String], query: String, locale: Locale) -> Bool {
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        let content = (["plugin:" + id] + values).joined(separator: "\n")
+        return terms.allSatisfy {
+            content.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale) != nil
+        }
     }
 }

@@ -50,7 +50,7 @@ struct ToolboxModuleView: View {
                         title: AppLocalization.text("清理屏幕"),
                         symbol: "rectangle.dashed",
                         shape: keyShape,
-                        accentColor: .cyan,
+                        accentColor: .zislaInfo,
                         isActive: model.screenCleaning.isScreenCleaning,
                         height: rowHeight,
                         iconAnimation: .screenWipe,
@@ -134,7 +134,7 @@ struct ToolboxModuleView: View {
                     title: AppLocalization.text("提词器"),
                     symbol: "text.viewfinder",
                     help: AppLocalization.text("打开提词器"),
-                    accentColor: .cyan,
+                    accentColor: .zislaInfo,
                     iconAnimation: .teleprompterScroll
                 ) {
                     model.presentTeleprompter()

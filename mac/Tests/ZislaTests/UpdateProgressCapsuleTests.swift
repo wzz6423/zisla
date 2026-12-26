@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+import ZislaCore
 
 @testable import Zisla
 
@@ -8,6 +9,27 @@ struct UpdateProgressCapsuleTests {
     @Test(arguments: [Double?.none, .some(.nan), .some(.infinity), .some(-.infinity)])
     func unavailableProgressHasNoPercentage(_ value: Double?) {
         #expect(UpdateProgressCapsule.Phase.working(value).progress == nil)
+    }
+
+    @Test
+    func modelDownloadShowsOnlyActionsForTheCurrentStage() {
+        var starts = 0
+        var cancels = 0
+        func control(_ percent: Int?, installed: Bool = false, failed: Bool = false) -> UpdateProgressCapsule {
+            .modelDownload(progress: percent, installed: installed, failed: failed,
+                           start: { starts += 1 }, cancel: { cancels += 1 })
+        }
+        let idle = control(nil)
+        #expect(idle.compact && idle.phase == .idle && idle.cancel == nil)
+        idle.action?()
+        let active = control(42, installed: true)
+        #expect(active.compact && active.phase == .working(0.42) && active.action == nil)
+        active.cancel?()
+        let failed = control(nil, failed: true)
+        #expect(failed.phase == .idle && failed.title == AppLocalization.text("下载失败") && failed.action != nil)
+        let completed = control(nil, installed: true)
+        #expect(completed.phase == .completed && completed.action == nil && completed.cancel == nil)
+        #expect(starts == 1 && cancels == 1)
     }
 
     @Test

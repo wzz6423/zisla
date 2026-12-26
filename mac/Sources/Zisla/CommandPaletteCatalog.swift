@@ -34,7 +34,8 @@ enum CommandPaletteCatalog {
         locale: Locale,
         shortcuts: [AppleShortcut] = [],
         cliProfiles: [AgentAccount] = [],
-        displayIDs: [String]? = nil
+        displayIDs: [String]? = nil,
+        enabledPlugins: Set<SettingsSection> = []
     ) -> [CommandPaletteCommand] {
         func localized(_ key: String) -> String { AppLocalization.string(key, locale: locale) }
 
@@ -50,12 +51,14 @@ enum CommandPaletteCatalog {
             .shelf: ["文件", "file shelf", "handoff"],
             .clipboard: ["剪贴板历史", "clipboard history"],
             .aiMonitor: ["AI", "token"],
+            .agentChat: ["agent chat", "智能体对话"],
+            .orbit: ["Grok Bot", "桌面助手"],
             .agenda: ["天气", "日历", "weather", "calendar"],
             .volumeMixer: ["音量", "亮度", "屏幕亮度", "应用音量", "麦克风", "volume", "brightness", "app volume", "microphone"],
             .toolbox: ["工具箱", "timer", "pomodoro"],
             .system: ["系统监控", "电池", "system monitor", "battery"],
         ]
-        var items = IslandModule.enabledOrder(settings).map { module in
+        var items = IslandModule.enabledOrder(settings, enabledPlugins: enabledPlugins).map { module in
             command(.module(module), module.title, "灵动岛", module.symbol,
                     aliases: [module.rawValue] + (moduleAliases[module] ?? []))
         }
@@ -87,7 +90,7 @@ enum CommandPaletteCatalog {
             items.append(command(.keepDisplayAwake, "保持亮屏", IslandModule.toolbox.title,
                                  ToolboxReminder.displayAwakeSymbol, aliases: ["亮屏"]))
         }
-        items += SettingsSection.allCases.filter { $0.isVisible(settings: settings) }.map { section in
+        items += SettingsSection.allCases.filter { $0.isVisible(settings: settings, enabledPlugins: enabledPlugins) }.map { section in
             command(.section(section, nil), section.title, "设置", section.symbol,
                     aliases: [section.rawValue, "settings", "preferences"])
         }
@@ -107,10 +110,12 @@ enum CommandPaletteCatalog {
                 )
             }
         }
-        items += SettingsSearchIndex.items(settings: settings, displayIDs: displayIDs).map { item in
-            command(.section(item.section, item.anchor), item.title, item.section.title, item.section.symbol,
-                    aliases: item.keywords)
-        }
+        items += SettingsSearchIndex.items(settings: settings, displayIDs: displayIDs, enabledPlugins: enabledPlugins)
+            .filter { $0.section.group != .plugins }
+            .map { item in
+                command(.section(item.section, item.anchor), item.title, item.section.title, item.section.symbol,
+                        aliases: item.keywords)
+            }
         var seen: Set<CommandPaletteCommand.Action> = []
         return items.filter { seen.insert($0.action).inserted }
     }

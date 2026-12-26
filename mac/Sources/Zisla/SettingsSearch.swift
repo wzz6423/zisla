@@ -31,13 +31,14 @@ struct SettingsSearchItem: Identifiable, Equatable {
 enum SettingsSearchIndex {
     static func results(for query: String, settings: FeatureSettings, locale: Locale,
                         displayCount: Int = NSScreen.screens.count, displayIDs: [String]? = nil,
-                        availableProviders: Set<AIProvider> = Set(AIProvider.allCases)) -> [SettingsSearchItem] {
+                        availableProviders: Set<AIProvider> = Set(AIProvider.allCases),
+                        enabledPlugins: Set<SettingsSection> = []) -> [SettingsSearchItem] {
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !terms.isEmpty else { return [] }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
 
         let matches = items(settings: settings, displayCount: displayCount, displayIDs: displayIDs,
-                            availableProviders: availableProviders).filter { item in
+                            availableProviders: availableProviders, enabledPlugins: enabledPlugins).filter { item in
             let keys = [item.title, item.section.title] + item.keywords
             let text = keys.flatMap {
                 [$0, AppLocalization.string($0, locale: locale)]
@@ -62,7 +63,8 @@ enum SettingsSearchIndex {
 
     /// Aliases stay attached to typed destinations so localized searches retain row targets and feature visibility.
     static func items(settings: FeatureSettings, displayCount: Int = NSScreen.screens.count,
-                      displayIDs: [String]? = nil, availableProviders: Set<AIProvider> = Set(AIProvider.allCases)) -> [SettingsSearchItem] {
+                      displayIDs: [String]? = nil, availableProviders: Set<AIProvider> = Set(AIProvider.allCases),
+                      enabledPlugins: Set<SettingsSection> = []) -> [SettingsSearchItem] {
         var items: [SettingsSearchItem] = []
         let supportsCustomIsland = displayIDs.map { settings.supportsStatusIconsInIsland(on: $0) }
             ?? settings.supportsStatusIconsInIsland
@@ -89,10 +91,21 @@ enum SettingsSearchIndex {
             if settings.islandLayoutStyle == .pill { rows(.general, ["灵动岛位置"]) }
         }
         entry(.general, "登录时启动", anchor: .row("登录时启动"), keywords: ["开机或登录后自动在后台运行", "需要系统批准"])
-        entry(.features, "插件", anchor: .group("插件"),
+        entry(.plugins, "插件", anchor: .group("插件"),
               keywords: ["官方插件", "第三方插件", "插件来源", "插件目录", "网址"])
-        entry(.features, "添加插件", anchor: .row("添加插件"),
+        entry(.plugins, "添加插件", anchor: .row("添加插件"),
               keywords: ["插件", "将插件文件夹或 ZIP 拖到此处"])
+        for plugin in BuiltInOfficialPlugin.all {
+            entry(enabledPlugins.contains(plugin.section) ? plugin.section : .plugins, plugin.titleKey,
+                  anchor: .row(plugin.titleKey),
+                  keywords: ["官方插件", "plugin:\(plugin.id)"] + plugin.keywords)
+        }
+        if enabledPlugins.contains(.lipReading) {
+            rows(.lipReading, ["LipSense（英文）", "LipSense（中文）"])
+        }
+        if settings.voiceInputEnabled {
+            rows(.voice, ["组合识别"])
+        }
 
         rows(.features, [
             "每日简报",
@@ -147,6 +160,8 @@ enum SettingsSearchIndex {
         }
         rows(.features, ["自动更新依赖组件"])
         if settings.systemMonitorEnabled {
+            entry(.scheduledCleanup, "记录历史", anchor: .row("记录历史"),
+                  keywords: ["系统历史", "系统状态与清理", "查看历史记录", "导出", "清空", "按分钟记录 CPU、GPU、内存、硬盘、风扇与网络，可随时查看趋势并导出表格"])
             entry(.scheduledCleanup, "自动清理系统垃圾", anchor: .row("自动清理系统垃圾"),
                   keywords: ["系统状态与清理"] + VoiceRecordingCleanupPolicy.allCases.map(\.menuTitle))
             entry(.scheduledCleanup, "清理范围", anchor: .row("清理范围"),
@@ -205,7 +220,6 @@ enum SettingsSearchIndex {
                 "蓝牙音量颜色",
             ] + (settings.supportsHeadphoneConnectionAnimation
                 ? ["连接时短暂显示耳机图标", "优先显示网络错误", "耳机图标大小"] : []))
-            entry(.workflow, "记录历史", anchor: .row("记录历史"), keywords: ["按分钟记录 CPU、GPU、内存、硬盘、风扇与网络，可随时查看趋势并导出表格"])
         }
         if settings.lockScreenInfoEnabled {
             rows(.notifications, ["锁屏文字", "显示农历"])
@@ -248,27 +262,29 @@ enum SettingsSearchIndex {
         rows(.recording, RecordingShortcutAction.allCases.map(\.title))
         rows(.recording, ["恢复默认快捷键"])
 
-        rows(.ai, ["低额度提醒", "收起态额度样式", "AI 任务结果扫光"])
-        entry(.ai, "活动与用量监控", anchor: .group("活动与用量监控"))
-        if supportsPersistentAIAccountBalance {
-            entry(.ai, "常驻额度信息", anchor: .row("常驻额度信息"), keywords: ["其他位置常驻额度"])
+        if settings.aiProgressEnabled {
+            rows(.ai, ["低额度提醒", "收起态额度样式", "AI 任务结果扫光"])
+            entry(.ai, "活动与用量监控", anchor: .group("活动与用量监控"))
+            if supportsPersistentAIAccountBalance {
+                entry(.ai, "常驻额度信息", anchor: .row("常驻额度信息"), keywords: ["其他位置常驻额度"])
+            }
+            entry(.ai, "各供应商额度", anchor: .group("各供应商额度"),
+                  keywords: ["监控额度", "展示额度", "Qoder 监控地区"] + AIAccountBalanceQoderRegion.allCases.map(\.title)
+                      + AIProvider.allCases.map(AIAccountBalanceCatalog.providerName)
+                      + AIAccountBalanceAntigravityGroup.allCases.map(\.title) + AIAccountBalanceGeminiSource.allCases.map(\.title))
+            let websites = AIAccountBalanceWebsite.selected(for: availableProviders,
+                                                            qoderRegions: Set(AIAccountBalanceQoderRegion.allCases))
+            if !websites.isEmpty {
+                entry(.ai, "网站额度凭据", anchor: .group("网站额度凭据"),
+                      keywords: ["粘贴网站 Cookie", "从默认浏览器导入"] + websites.map(\.title))
+            }
+            entry(.ai, "用量历史", anchor: .group("用量历史"), keywords: ["AI 用量历史", "Token 消耗趋势", "每日模型用量", "查看历史记录", "导出", "清空"])
         }
-        entry(.ai, "各供应商额度", anchor: .group("各供应商额度"),
-              keywords: ["监控额度", "展示额度", "Qoder 监控地区"] + AIAccountBalanceQoderRegion.allCases.map(\.title)
-                  + AIProvider.allCases.map(AIAccountBalanceCatalog.providerName)
-                  + AIAccountBalanceAntigravityGroup.allCases.map(\.title) + AIAccountBalanceGeminiSource.allCases.map(\.title))
-        let websites = AIAccountBalanceWebsite.selected(for: availableProviders,
-                                                        qoderRegions: Set(AIAccountBalanceQoderRegion.allCases))
-        if !websites.isEmpty {
-            entry(.ai, "网站额度凭据", anchor: .group("网站额度凭据"),
-                  keywords: ["粘贴网站 Cookie", "从默认浏览器导入"] + websites.map(\.title))
-        }
-        entry(.ai, "用量历史", anchor: .group("用量历史"), keywords: ["AI 用量历史", "Token 消耗趋势", "每日模型用量", "查看历史记录", "导出", "清空"])
         entry(.ai, "CLI 与 Skills", anchor: .group("CLI 与 Skills"), keywords: ["自动更新 CLI", "下载命令", "更新命令"])
-        rows(.voice, ["录音模式", "使用模型", "格式化整理", "保留原始录音", "记录目录", "自定义热词"])
+        rows(.voice, ["识别语言", "录音模式", "使用模型", "格式化整理", "保留原始录音", "记录目录", "自定义热词"])
         entry(.voice, "快捷键", anchor: .row("快捷键"), keywords: ["输入监控"])
-        entry(.voice, "本地模型", anchor: .group("本地模型"), keywords: ["添加本地模型", "URL / IP:端口", "模型名"])
-        entry(.voice, "远端模型与凭据", anchor: .group("远端模型与凭据"), keywords: ["添加远端模型", "协议", "模型名"])
+        entry(.ai, "本地模型", anchor: .group("本地模型"), keywords: ["添加本地模型", "URL / IP:端口", "模型名"])
+        entry(.ai, "远端模型与凭据", anchor: .group("远端模型与凭据"), keywords: ["添加远端模型", "协议", "模型名"])
         for lexicon in VoiceLexicon.allCases {
             entry(.voice, lexicon.title, anchor: .row(lexicon.title), keywords: [lexicon.detail])
         }
@@ -306,6 +322,6 @@ enum SettingsSearchIndex {
         entry(.updates, "版本", anchor: .group("版本"), keywords: ["检查更新"])
         entry(.updates, "反馈问题", anchor: .row("settings-search-feedback"))
 
-        return items.filter { $0.section.isVisible(settings: settings) }
+        return items.filter { $0.section.isVisible(settings: settings, enabledPlugins: enabledPlugins) }
     }
 }

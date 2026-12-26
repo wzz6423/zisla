@@ -3,11 +3,6 @@ import ZislaCore
 import ZislaKit
 
 struct AIAgentModuleView: View {
-    private static let configurableRemoteProtocols: [AgentChannelProtocol] = [
-        .openAICompatible,
-        .anthropicMessages,
-    ]
-
     enum ConfigurationScope {
         case tools
         case localModels
@@ -17,6 +12,7 @@ struct AIAgentModuleView: View {
     @ObservedObject private var agent: AIAgentWorkspace
     private let configurationScope: ConfigurationScope
     private let localModelServerActions: LocalModelServerActionsState?
+    @State private var editingChannelID: UUID?
     @State private var pendingCLICommands: [AIAgentCLICommand] = []
     @State private var pendingCLIActionTitle = ""
     @State private var pendingCLIActionMessage = ""
@@ -52,6 +48,16 @@ struct AIAgentModuleView: View {
             } message: {
                 Text(pendingCLIActionMessage)
             }
+            .sheet(isPresented: Binding(
+                get: { editingChannelID != nil },
+                set: { if !$0 { editingChannelID = nil } }
+            )) {
+                if let channelID = editingChannelID {
+                    AIRemoteProviderEditorView(store: agent.store, channelID: channelID) {
+                        editingChannelID = nil
+                    }
+                }
+            }
     }
 
     @ViewBuilder
@@ -67,12 +73,13 @@ struct AIAgentModuleView: View {
     }
 
     private var channelContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(agent.store.state.channels) { channel in
+        let channels = agent.store.state.channels.filter { $0.officialCLI == nil }
+        return VStack(alignment: .leading, spacing: 8) {
+            ForEach(channels) { channel in
                 remoteModelRow(channel)
             }
             emptyModelRow(
-                title: agent.store.state.channels.isEmpty ? AppLocalization.text("尚未配置远端模型") : AppLocalization.text("添加远端模型"),
+                title: channels.isEmpty ? AppLocalization.text("尚未配置远端模型") : AppLocalization.text("添加远端模型"),
                 symbol: "cloud.slash",
                 help: AppLocalization.text("添加远端模型"),
                 action: addProvider
@@ -82,36 +89,44 @@ struct AIAgentModuleView: View {
     }
 
     private func remoteModelRow(_ channel: AgentChannel) -> some View {
-        HStack(spacing: 7) {
-            Picker(AppLocalization.text("协议"), selection: channelProtocolBinding(channel.id)) {
-                ForEach(Self.configurableRemoteProtocols, id: \.self) { proto in
-                    Text(proto == .openAICompatible ? "OpenAI" : "Anthropic").tag(proto)
+        let models = channel.effectiveModels
+        let maxWindow = models.compactMap {
+            channel.modelContextWindows[$0] ?? AIContextWindowEstimator.inferFromModelName($0)
+        }.max()
+        return HStack(spacing: 10) {
+            AgentChannelIconView(icon: channel.icon, size: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(verbatim: channel.name)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                    Text(AppLocalization.text(channel.protocolKind.displayName))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(Color.primary.opacity(0.06), in: Capsule())
+                    if let maxWindow {
+                        Text(verbatim: AIContextWindowEstimator.formatTokens(maxWindow))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.primary.opacity(0.06), in: Capsule())
+                    }
                 }
+                Text(verbatim: models.isEmpty ? (channel.endpointGroups.first?.baseURLs.first ?? "") : models.joined(separator: ", "))
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
-            .labelsHidden()
-            .settingsGlassMenuPicker()
-            .frame(width: 92)
-            .accessibilityLabel(AppLocalization.text("协议"))
-            TextField("URL", text: channelURLBinding(channel.id))
-                .textFieldStyle(SettingsGlassTextFieldStyle())
-                .font(.system(.body, design: .monospaced))
-                .frame(minWidth: 140)
-                .layoutPriority(1)
-            SecureField("Key", text: channelSecretBinding(channel.id))
-                .textFieldStyle(SettingsGlassTextFieldStyle())
-                .frame(width: 125)
-            TextField(AppLocalization.text("模型名"), text: channelModelBinding(channel.id))
-                .textFieldStyle(SettingsGlassTextFieldStyle())
-                .frame(width: 125)
-            Picker("Effort", selection: channelEffortBinding(channel.id)) {
-                ForEach(AgentModelEffort.allCases, id: \.self) { effort in
-                    Text(AppLocalization.text(effort.displayName)).tag(effort)
-                }
+            Spacer(minLength: 8)
+            Button(AppLocalization.text("编辑")) {
+                editingChannelID = channel.id
             }
-            .labelsHidden()
-            .settingsGlassMenuPicker()
-            .frame(width: 84)
-            .accessibilityLabel("Effort")
+            .buttonStyle(SettingsTintedButtonStyle())
+            .keepsIntrinsicWidth()
             Toggle("", isOn: channelEnabledBinding(channel.id))
                 .labelsHidden()
                 .toggleStyle(.switch)
@@ -127,35 +142,16 @@ struct AIAgentModuleView: View {
             .accessibilityLabel(AppLocalization.text("删除远端模型"))
             .help(AppLocalization.text("删除远端模型"))
         }
-        .padding(7)
+        .padding(8)
         .background(Color.primary.opacity(0.05))
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
     private func addProvider() {
-        _ = agent.store.createRemoteProvider(
+        let created = agent.store.createRemoteProvider(
             name: AppLocalization.text("远端模型 %ld", agent.store.state.channels.count + 1)
         )
-    }
-
-    private func primaryAccount(for channel: AgentChannel) -> AgentAccount? {
-        guard let accountID = channel.endpointGroups.first?.accountIDs.first else { return nil }
-        return agent.store.account(id: accountID)
-    }
-
-    private func attachAccount(_ accountID: UUID, to channelID: UUID) {
-        guard agent.store.account(id: accountID) != nil else { return }
-        updateChannel(channelID) { channel in
-            if channel.endpointGroups.isEmpty {
-                channel.endpointGroups.append(AgentEndpointGroup(
-                    name: AppLocalization.text("默认端点"),
-                    baseURLs: ["https://api.openai.com/v1"],
-                    accountIDs: [accountID]
-                ))
-            } else if !channel.endpointGroups[0].accountIDs.contains(accountID) {
-                channel.endpointGroups[0].accountIDs.insert(accountID, at: 0)
-            }
-        }
+        editingChannelID = created.id
     }
 
     private var localModelContent: some View {
@@ -564,12 +560,6 @@ struct AIAgentModuleView: View {
         return "'\(argument.replacingOccurrences(of: "'", with: "'\\\\''"))'"
     }
 
-    private func updateAccount(_ id: UUID, _ update: (inout AgentAccount) -> Void) {
-        guard var account = agent.store.account(id: id) else { return }
-        update(&account)
-        try? agent.store.upsertAccount(account)
-    }
-
     private func updateChannel(_ id: UUID, _ update: (inout AgentChannel) -> Void) {
         guard var channel = agent.store.channel(id: id) else { return }
         update(&channel)
@@ -589,71 +579,8 @@ struct AIAgentModuleView: View {
         ))
     }
 
-    private func channelModelBinding(_ id: UUID) -> Binding<String> {
-        Binding(get: { agent.store.channel(id: id)?.defaultModel ?? "" }, set: { value in updateChannel(id) { $0.defaultModel = value } })
-    }
-
-    private func channelProtocolBinding(_ id: UUID) -> Binding<AgentChannelProtocol> {
-        Binding(get: { agent.store.channel(id: id)?.protocolKind ?? .openAICompatible }, set: { value in updateChannel(id) { $0.protocolKind = value } })
-    }
-
-    private func channelEffortBinding(_ id: UUID) -> Binding<AgentModelEffort> {
-        Binding(get: { agent.store.channel(id: id)?.effort ?? .high }, set: { value in updateChannel(id) { $0.effort = value } })
-    }
-
     private func channelEnabledBinding(_ id: UUID) -> Binding<Bool> {
         Binding(get: { agent.store.channel(id: id)?.isEnabled ?? false }, set: { value in updateChannel(id) { $0.isEnabled = value } })
-    }
-
-    private func channelURLBinding(_ id: UUID) -> Binding<String> {
-        Binding(
-            get: { agent.store.channel(id: id)?.endpointGroups.first?.baseURLs.first ?? "" },
-            set: { value in
-                let baseURLs = AgentEndpointGroup.normalizedURLs([value])
-                updateChannel(id) { channel in
-                    if channel.endpointGroups.isEmpty {
-                        channel.endpointGroups.append(AgentEndpointGroup(
-                            name: AppLocalization.text("默认端点"),
-                            baseURLs: baseURLs,
-                            accountIDs: []
-                        ))
-                    } else {
-                        channel.endpointGroups[0].baseURLs = baseURLs
-                    }
-                }
-            }
-        )
-    }
-
-    private func channelSecretBinding(_ id: UUID) -> Binding<String> {
-        Binding(
-            get: {
-                guard let channel = agent.store.channel(id: id),
-                      let account = primaryAccount(for: channel) else { return "" }
-                return (try? agent.store.secret(for: account)) ?? ""
-            },
-            set: { value in
-                guard !value.isEmpty,
-                      let channel = agent.store.channel(id: id) else { return }
-                let account: AgentAccount
-                if let existing = primaryAccount(for: channel) {
-                    account = existing
-                } else {
-                    let created = AgentAccount(name: channel.name, provider: channel.name)
-                    do {
-                        try agent.store.upsertAccount(created)
-                    } catch {
-                        return
-                    }
-                    attachAccount(created.id, to: id)
-                    account = created
-                }
-                if account.credentialKind != .apiKey {
-                    updateAccount(account.id) { $0.credentialKind = .apiKey }
-                }
-                try? agent.store.replaceSecret(value, for: account.id)
-            }
-        )
     }
 
     private func skillEnabledBinding(_ path: String) -> Binding<Bool> {
@@ -742,7 +669,13 @@ private struct AILocalModelConfigurationRow: View {
                         // the remaining space with zero surrounding whitespace.
                         Picker(AppLocalization.text("选择已发现的模型"), selection: Binding(
                             get: { model.modelName },
-                            set: { value in update { $0.modelName = value } }
+                            set: { value in
+                                let context = discoveredModels.first { $0.name == value }?.contextWindow
+                                update {
+                                    $0.modelName = value
+                                    $0.contextWindow = context
+                                }
+                            }
                         )) {
                             Text(AppLocalization.text("尚未选择模型")).tag("")
                             if !model.modelName.isEmpty, !discoveredModels.contains(where: { $0.name == model.modelName }) {
@@ -768,6 +701,15 @@ private struct AILocalModelConfigurationRow: View {
                 }
                 .layoutPriority(hasDiscoveredModels ? 1 : 0)
                 .help(model.modelName)
+                if let window = model.contextWindow ?? AIContextWindowEstimator.inferFromModelName(model.modelName) {
+                    Text(verbatim: AIContextWindowEstimator.formatTokens(window))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.primary.opacity(0.06), in: Capsule())
+                        .keepsIntrinsicWidth()
+                }
                 Toggle(AppLocalization.text("思考"), isOn: Binding(
                     get: { model.thinkingEnabled },
                     set: { value in update { $0.thinkingEnabled = value } }
@@ -827,6 +769,13 @@ private struct AILocalModelConfigurationRow: View {
         .onChange(of: serverAction) { _, _ in syncServerAction() }
         .onChange(of: model.endpoint) { discoverModels(delay: .milliseconds(350)) }
         .onChange(of: model.isEnabled) { discoverModels() }
+        .onChange(of: discovery.catalog) { _, catalog in
+            guard let match = catalog?.models.first(where: { $0.name == model.modelName }),
+                  let window = match.contextWindow,
+                  window != model.contextWindow
+            else { return }
+            update { $0.contextWindow = window }
+        }
         .onDisappear {
             serverActions?.remove(modelID: model.id)
             discovery.cancel()

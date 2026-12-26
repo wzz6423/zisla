@@ -476,9 +476,11 @@ private struct TaskProgressRow: View {
                         .help(failureReason)
                     }
                     Spacer()
-                    Text(task.provider.rawValue.uppercased())
-                        .font(.islandMicro(weight: .bold, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                    if !BuiltInOfficialPlugin.ownsTask(task) {
+                        Text(task.provider.rawValue.uppercased())
+                            .font(.islandMicro(weight: .bold, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
                     if task.sessionURL != nil {
                         Image(systemName: "arrow.up.right.square")
                             .font(.system(size: 8, weight: .semibold))

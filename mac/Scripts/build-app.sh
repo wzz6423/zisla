@@ -202,6 +202,8 @@ ditto "$KEYBOARD_RESOURCE_BUNDLE" "$CONTENTS/Resources/zisla_KeyboardKit.bundle"
 ditto "$ZISLAKIT_RESOURCE_BUNDLE" "$CONTENTS/Resources/zisla_ZislaKit.bundle"
 install -m 0644 "$PORTRAIT_KERNEL_LIBRARIES[1]" "$CONTENTS/Resources/RecordingPortraitKernels.metallib"
 install -m 0644 "$ROOT/Resources/PluginDirectory.json" "$CONTENTS/Resources/PluginDirectory.json"
+install -m 0644 "$ROOT/Resources/cnvsrc2025.onnx" "$CONTENTS/Resources/cnvsrc2025.onnx"
+ditto "$ROOT/Resources/Orbit" "$CONTENTS/Resources/Orbit"
 if (( ${#BINARIES[@]} == 1 )); then
   install -m 0755 "$BINARIES[1]" "$CONTENTS/MacOS/zisla"
 else
@@ -270,6 +272,10 @@ fi
 
 if [[ -d "$ROOT/Vendor/MediaRemoteAdapter.framework" ]]; then
   ditto "$ROOT/Vendor/MediaRemoteAdapter.framework" "$CONTENTS/Frameworks/MediaRemoteAdapter.framework"
+fi
+
+if (( ${ARCHITECTURES[(I)arm64]} && ${SDK_VERSION%%.*} >= 27 )); then
+  /bin/zsh "$ROOT/Scripts/build-glider.sh" "$BUILD_SCRATCH_DIRECTORY/glider" "$CONTENTS"
 fi
 
 if [[ -d "$ROOT/Vendor/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" ]]; then

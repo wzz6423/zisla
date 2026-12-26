@@ -336,4 +336,88 @@ struct AIAgentModelsTests {
         #expect(!AgentCLIKind.relayCases.contains(glm))
         #expect(!AgentCLIKind.profileCases.contains(glm))
     }
+
+    @Test
+    func channelProtocolsSupportAllFourSelfImplementedTransports() {
+        #expect(AgentChannelProtocol.allCases == [
+            .openAICompatible,
+            .openAIResponses,
+            .anthropicMessages,
+            .geminiGenerateContent,
+        ])
+        #expect(AgentChannelProtocol.openAICompatible.displayName == "OpenAI 兼容")
+        #expect(AgentChannelProtocol.openAIResponses.displayName == "OpenAI Responses")
+        #expect(AgentChannelProtocol.anthropicMessages.displayName == "Anthropic 兼容")
+        #expect(AgentChannelProtocol.geminiGenerateContent.displayName == "Gemini 兼容")
+    }
+
+    @Test
+    func channelParsesDeduplicatesAndPreservesLegacyMultiModelMetadata() throws {
+        #expect(AgentChannel.parseModelList("gpt-5, claude-sonnet-5\n gpt-5 \r\n, ,gemini-2.5") == [
+            "gpt-5", "claude-sonnet-5", "gemini-2.5",
+        ])
+
+        let legacyJSON = #"{"id":"00000000-0000-0000-0000-000000000010","name":"Legacy","protocolKind":"openAIResponses","defaultModel":"gpt-5","endpointGroups":[],"isEnabled":true}"#
+        let legacy = try JSONDecoder().decode(AgentChannel.self, from: Data(legacyJSON.utf8))
+        #expect(legacy.protocolKind == .openAIResponses)
+        #expect(legacy.models.isEmpty)
+        #expect(legacy.effectiveModels == ["gpt-5"])
+        #expect(legacy.modelContextWindows.isEmpty)
+        #expect(legacy.icon == nil)
+
+        let channel = AgentChannel(
+            name: "Relay",
+            protocolKind: .openAIResponses,
+            models: ["model-a", "model-b", "model-a"],
+            modelContextWindows: ["model-a": 128_000, "invalid": 0],
+            icon: .symbol("network")
+        )
+        #expect(channel.defaultModel == "model-a")
+        #expect(channel.effectiveModels == ["model-a", "model-b"])
+        #expect(channel.modelContextWindows == ["model-a": 128_000])
+        let roundTrip = try JSONDecoder().decode(AgentChannel.self, from: JSONEncoder().encode(channel))
+        #expect(roundTrip == channel)
+    }
+
+    @Test
+    func modelReferenceAndIconValidateMetadataAndBounds() throws {
+        let id = UUID()
+        let ref = AIModelConfigurationReference.channel(id, modelName: "  gpt-5.5  ")
+        #expect(ref.modelName == "gpt-5.5")
+        let blank = AIModelConfigurationReference.channel(id, modelName: "   ")
+        #expect(blank.modelName == nil)
+        let legacyRefJSON = "{\"source\":\"channel\",\"id\":\"\(id.uuidString)\"}"
+        let decodedLegacy = try JSONDecoder().decode(AIModelConfigurationReference.self, from: Data(legacyRefJSON.utf8))
+        #expect(decodedLegacy.modelName == nil)
+
+        let validBytes = Data(repeating: 0xAB, count: 64)
+        let icon = try #require(AgentChannelIcon.validatedImage(validBytes))
+        #expect(icon.decodedImageData == validBytes)
+        #expect(AgentChannelIcon.validatedImage(Data()) == nil)
+        #expect(AgentChannelIcon.validatedImage(Data(repeating: 1, count: AgentChannelIcon.maximumImageBytes + 1)) == nil)
+    }
+
+    @Test
+    func permissionModesAndContextWindowEstimatorCoverTiersAndSuffixes() throws {
+        #expect(AgentPermissionMode.allCases == [.askEveryTime, .autoApprove, .fullAccess])
+        #expect(AgentPermissionMode.askEveryTime.displayName == "每次询问")
+        #expect(AgentPermissionMode.autoApprove.displayName == "自动审批")
+        #expect(AgentPermissionMode.fullAccess.displayName == "完整访问权限")
+        for mode in AgentPermissionMode.allCases {
+            #expect(try JSONDecoder().decode(AgentPermissionMode.self, from: JSONEncoder().encode(mode)) == mode)
+        }
+
+        #expect(AIContextWindowEstimator.inferFromModelName("qwen/qwen3.5-9b") == nil)
+        #expect(AIContextWindowEstimator.inferFromModelName("model-128k") == 131_072)
+        #expect(AIContextWindowEstimator.inferFromModelName("gemini-1m-pro") == 1_048_576)
+        #expect(AIContextWindowEstimator.inferFromModelName("tiny-0.5k") == nil)
+        #expect(AIContextWindowEstimator.presetLimits(maximum: 8_192) == [8_192])
+        #expect(AIContextWindowEstimator.presetLimits(maximum: 20_000) == [8_192, 16_384, 20_000])
+        #expect(AIContextWindowEstimator.formatTokens(8_192) == "8K")
+        #expect(AIContextWindowEstimator.formatTokens(1_048_576) == "1M")
+        #expect(AIContextWindowEstimator.estimateTokens(text: "") == 0)
+        #expect(AIContextWindowEstimator.estimateTokens(text: "", hasImage: true) == 1_024)
+        #expect(AIContextWindowEstimator.estimateTokens(text: "hello world") > 0)
+        #expect(AIContextWindowEstimator.estimateTokens(text: "你好世界") > 0)
+    }
 }

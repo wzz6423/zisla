@@ -40,11 +40,11 @@ struct FileShelfShakeView: View {
 
     private var standardTargets: some View {
         HStack(spacing: IslandModuleLayout.shelfColumnSpacing) {
-            dropCard(isTargeted: shareTargeted, tint: .cyan) {
+            dropCard(isTargeted: shareTargeted, tint: .zislaInfo) {
                 VStack(spacing: 6) {
                     Image(systemName: shareTargeted ? "square.and.arrow.up.fill" : "square.and.arrow.up")
                         .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(shareTargeted ? Color.cyan : .primary)
+                        .foregroundStyle(shareTargeted ? Color.zislaInfo : .primary)
                         .accessibilityHidden(true)
                     AppLocalizedText("共享")
                         .font(.system(size: 11, weight: .semibold))

@@ -4,33 +4,63 @@ import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
 
+struct PluginDirectoryFilterSelector: View {
+    @Binding var selection: PluginDirectoryFilter
+    @Environment(\.locale) private var locale
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.islandHaptic) private var haptic
+
+    var body: some View {
+        DraggableGlassSelector(
+            selection: $selection,
+            options: Array(PluginDirectoryFilter.allCases),
+            selectionID: "plugin-directory-filter-selection",
+            usesLiquidGlass: visualStyle == .transparent,
+            accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
+            onDragSelectionChange: { haptic(.alignment) }
+        ) { source, isActive in
+            HStack(spacing: 4) {
+                Image(systemName: source.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(AppLocalization.string(source.titleKey, locale: locale))
+                    .fitsSingleLine()
+            }
+            .font(.system(size: 11, weight: isActive ? .semibold : .medium))
+            .foregroundStyle(isActive ? Color.primary : Color.secondary)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 24)
+            .skeuomorphicHoverGroup()
+        }
+        .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
+    }
+}
+
 struct PluginSettingsView: View {
     @ObservedObject var library: PluginLibrary
+    @ObservedObject var glide: GlidePlugin
+    @ObservedObject var agentChat: AgentChatPlugin
+    @ObservedObject var orbit: AgentChatPlugin
+    @ObservedObject var lipReading: LipReadingPlugin
+    var filter: PluginDirectoryFilter = .all
+    @Binding var query: String
+    var onOpenSettings: (SettingsSection) -> Void = { _ in }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @State private var dropTargeted = false
     @State private var importing = false
     @State private var notice: Notice?
     @State private var catalog: PluginDirectoryCatalog?
-    @State private var query = ""
-    @State private var filter = PluginDirectoryFilter.all
+    @State private var showLumaShortcutPopover = false
 
     var body: some View {
         let results = PluginDirectoryResults(catalog: catalog, installed: library.installed,
+                                             builtInOfficial: BuiltInOfficialPlugin.all,
                                              filter: filter, query: query, locale: locale)
-        VStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 16) {
             TextField(AppLocalization.string("搜索名称、网址或 ID", locale: locale), text: $query)
-            Picker(AppLocalization.string("插件来源", locale: locale), selection: $filter) {
-                ForEach(PluginDirectoryFilter.allCases, id: \.self) { source in
-                    AppLocalizedText(source.titleKey).tag(source)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel(AppLocalization.string("插件来源", locale: locale))
 
             if filter != .thirdParty {
-                directorySection(title: "官方插件", entries: results.official, installed: [])
+                officialSection(entries: results.official, builtIns: results.builtInOfficial)
             }
             if filter != .official {
                 directorySection(title: "第三方插件", entries: results.thirdParty, installed: results.installed)
@@ -61,6 +91,96 @@ struct PluginSettingsView: View {
         } message: {
             Text(verbatim: notice?.message ?? "")
         }
+    }
+
+    private func officialSection(entries: [PluginDirectoryEntry], builtIns: [BuiltInOfficialPlugin]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            AppLocalizedText("官方插件")
+                .font(.system(size: 13, weight: .medium))
+            if builtIns.isEmpty && entries.isEmpty {
+                if !hasQuery { emptyState }
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(builtIns.enumerated()), id: \.element.id) { index, plugin in
+                        if index > 0 { Divider() }
+                        officialRow(plugin)
+                    }
+                    if !builtIns.isEmpty && !entries.isEmpty { Divider() }
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                        if index > 0 { Divider() }
+                        directoryRow(entry)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .background(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
+                            in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+    }
+
+    private func officialRow(_ plugin: BuiltInOfficialPlugin) -> some View {
+        let enabled = switch plugin.section {
+        case .glide: $glide.options.enabled
+        case .orbit: $orbit.options.enabled
+        case .lipReading: Binding(get: { lipReading.isEnabled }, set: { lipReading.isEnabled = $0 })
+        default: $agentChat.options.enabled
+        }
+        return HStack(spacing: 12) {
+            Image(systemName: plugin.symbol)
+                .font(.system(size: SettingsSection.badgeSymbolFontSize(for: plugin.symbol, base: 18, maxExtent: 22), weight: .medium))
+                .foregroundStyle(Color(nsColor: .systemBlue))
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 3) {
+                AppLocalizedText(plugin.titleKey)
+                    .font(.system(size: 13, weight: .medium))
+                AppLocalizedText(plugin.section == .glide ? "用语音或文字操作 Mac。任务期间，插件会将当前显示器画面和指令发送给所选模型，并控制鼠标和键盘。" : plugin.section.subtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            if plugin.section == .agentChat {
+                Button {
+                    showLumaShortcutPopover.toggle()
+                } label: {
+                    Image(systemName: "keyboard")
+                }
+                .buttonStyle(.borderless)
+                .help(AppLocalization.text("快捷键"))
+                .accessibilityLabel(AppLocalization.text("快捷键"))
+                .popover(isPresented: $showLumaShortcutPopover) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) {
+                            AppLocalizedText("新建对话")
+                                .font(.system(size: 12))
+                            Spacer(minLength: 8)
+                            HotkeyRecorder(hotkey: Binding(get: { agentChat.options.newChatHotkey }, set: { value in
+                                if let value { agentChat.options.newChatHotkey = value }
+                            }))
+                        }
+                        if let hotkeyIssue = agentChat.hotkeyIssue {
+                            Text(verbatim: hotkeyIssue)
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    .padding(14)
+                    .frame(width: 250)
+                }
+            }
+            if enabled.wrappedValue, plugin.section != .agentChat {
+                Button(AppLocalization.text("打开设置")) {
+                    onOpenSettings(plugin.section)
+                }
+            }
+            Toggle(AppLocalization.text("启用"), isOn: enabled)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .accessibilityLabel(AppLocalization.text(plugin.titleKey))
+        }
+        .padding(.vertical, 10)
+        .frame(minHeight: 56)
+        .settingsSearchAnchor(.row(AppLocalization.string(plugin.titleKey, locale: locale)))
     }
 
     private func directorySection(title: String, entries: [PluginDirectoryEntry],
