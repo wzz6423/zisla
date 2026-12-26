@@ -793,34 +793,84 @@ struct SystemMetricsHistoryExportTests {
         #expect(sheetParser.parse(), "xl/worksheets/sheet1.xml failed XML parsing: \(String(describing: sheetParser.parserError))")
     }
 
+    private struct DOSTimestamp: Equatable {
+        let year: Int
+        let month: Int
+        let day: Int
+        let hour: Int
+        let minute: Int
+        let second: Int
+
+        init(dosTime: UInt16, dosDate: UInt16) {
+            year = Int((dosDate >> 9) & 0x7F) + 1_980
+            month = Int((dosDate >> 5) & 0x0F)
+            day = Int(dosDate & 0x1F)
+            hour = Int((dosTime >> 11) & 0x1F)
+            minute = Int((dosTime >> 5) & 0x3F)
+            second = Int(dosTime & 0x1F) * 2
+        }
+
+        init(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int) {
+            self.year = year
+            self.month = month
+            self.day = day
+            self.hour = hour
+            self.minute = minute
+            self.second = second
+        }
+    }
+
     @Test
-    func workbookClampsZipDOSTimestampYearsToSupportedRange() throws {
-        let calendar = Calendar(identifier: .gregorian)
-        let utc = try #require(TimeZone(identifier: "UTC"))
-        let cases: [(year: Int, expectedDOSYear: Int)] = [
-            (1_970, 1_980),
-            (2_108, 2_107),
-            (2_250, 2_107),
+    func workbookClampsZipDOSTimestampsToValidRange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let saturatedMax = DOSTimestamp(year: 2_107, month: 12, day: 31, hour: 23, minute: 59, second: 58)
+        let cases: [(input: DOSTimestamp, expected: DOSTimestamp)] = [
+            (
+                DOSTimestamp(year: 1_970, month: 6, day: 15, hour: 12, minute: 34, second: 56),
+                DOSTimestamp(year: 1_980, month: 6, day: 15, hour: 12, minute: 34, second: 56)
+            ),
+            (
+                DOSTimestamp(year: 2_026, month: 9, day: 10, hour: 14, minute: 35, second: 42),
+                DOSTimestamp(year: 2_026, month: 9, day: 10, hour: 14, minute: 35, second: 42)
+            ),
+            (
+                DOSTimestamp(year: 2_108, month: 2, day: 29, hour: 12, minute: 34, second: 56),
+                saturatedMax
+            ),
+            (
+                DOSTimestamp(year: 2_108, month: 6, day: 15, hour: 12, minute: 34, second: 56),
+                saturatedMax
+            ),
+            (
+                DOSTimestamp(year: 2_250, month: 6, day: 15, hour: 12, minute: 34, second: 56),
+                saturatedMax
+            ),
         ]
 
         for testCase in cases {
+            let input = testCase.input
             let date = try #require(calendar.date(from: DateComponents(
                 calendar: calendar,
-                timeZone: utc,
-                year: testCase.year,
-                month: 6,
-                day: 15,
-                hour: 12
+                timeZone: calendar.timeZone,
+                year: input.year,
+                month: input.month,
+                day: input.day,
+                hour: input.hour,
+                minute: input.minute,
+                second: input.second
             )))
+            let expected = Array(repeating: testCase.expected, count: 6)
+
             let metricsWorkbook = SystemMetricsHistoryExport.workbookData(
                 records: [record(at: now.timeIntervalSince1970)],
                 timeZone: .gmt,
                 modificationDate: date
             )
             _ = try Self.extract(metricsWorkbook)
-            let metricsYears = try Self.zipHeaderYears(metricsWorkbook)
-            #expect(metricsYears.local == Array(repeating: testCase.expectedDOSYear, count: 6))
-            #expect(metricsYears.central == Array(repeating: testCase.expectedDOSYear, count: 6))
+            let metricsTimestamps = try Self.zipHeaderTimestamps(metricsWorkbook)
+            #expect(metricsTimestamps.local == expected)
+            #expect(metricsTimestamps.central == expected)
 
             let usageWorkbook = try AIUsageHistoryExport.workbookData(
                 history: .init(),
@@ -828,9 +878,9 @@ struct SystemMetricsHistoryExportTests {
                 modificationDate: date
             )
             _ = try Self.extract(usageWorkbook)
-            let usageYears = try Self.zipHeaderYears(usageWorkbook)
-            #expect(usageYears.local == Array(repeating: testCase.expectedDOSYear, count: 6))
-            #expect(usageYears.central == Array(repeating: testCase.expectedDOSYear, count: 6))
+            let usageTimestamps = try Self.zipHeaderTimestamps(usageWorkbook)
+            #expect(usageTimestamps.local == expected)
+            #expect(usageTimestamps.central == expected)
         }
     }
 
@@ -850,7 +900,7 @@ struct SystemMetricsHistoryExportTests {
         }
     }
 
-    private static func zipHeaderYears(_ archive: Data) throws -> (local: [Int], central: [Int]) {
+    private static func zipHeaderTimestamps(_ archive: Data) throws -> (local: [DOSTimestamp], central: [DOSTimestamp]) {
         let bytes = [UInt8](archive)
         func readUInt16(_ offset: Int) throws -> UInt16 {
             try #require(offset + 2 <= bytes.count, "ZIP archive truncated at offset \(offset)")
@@ -865,12 +915,13 @@ struct SystemMetricsHistoryExportTests {
         }
 
         var offset = 0
-        var localYears: [Int] = []
-        var centralYears: [Int] = []
+        var localTimestamps: [DOSTimestamp] = []
+        var centralTimestamps: [DOSTimestamp] = []
 
         while offset + 4 <= bytes.count, try readUInt32(offset) == 0x0403_4B50 {
+            let dosTime = try readUInt16(offset + 10)
             let dosDate = try readUInt16(offset + 12)
-            localYears.append(Int(dosDate >> 9) + 1_980)
+            localTimestamps.append(DOSTimestamp(dosTime: dosTime, dosDate: dosDate))
             let compressedSize = Int(try readUInt32(offset + 18))
             let nameLength = Int(try readUInt16(offset + 26))
             let extraLength = Int(try readUInt16(offset + 28))
@@ -878,8 +929,9 @@ struct SystemMetricsHistoryExportTests {
         }
 
         while offset + 4 <= bytes.count, try readUInt32(offset) == 0x0201_4B50 {
+            let dosTime = try readUInt16(offset + 12)
             let dosDate = try readUInt16(offset + 14)
-            centralYears.append(Int(dosDate >> 9) + 1_980)
+            centralTimestamps.append(DOSTimestamp(dosTime: dosTime, dosDate: dosDate))
             let nameLength = Int(try readUInt16(offset + 28))
             let extraLength = Int(try readUInt16(offset + 30))
             let commentLength = Int(try readUInt16(offset + 32))
@@ -887,7 +939,7 @@ struct SystemMetricsHistoryExportTests {
         }
 
         #expect(try readUInt32(offset) == 0x0605_4B50)
-        return (localYears, centralYears)
+        return (localTimestamps, centralTimestamps)
     }
 
     fileprivate static func extract(_ workbook: Data) throws -> [String: String] {
