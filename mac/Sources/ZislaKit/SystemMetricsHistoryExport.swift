@@ -253,11 +253,17 @@ public enum SystemMetricsHistoryExport {
     }
 
     private static func escape(_ text: String) -> String {
-        var escaped = text
-        escaped = escaped.replacingOccurrences(of: "&", with: "&amp;")
-        escaped = escaped.replacingOccurrences(of: "<", with: "&lt;")
-        escaped = escaped.replacingOccurrences(of: ">", with: "&gt;")
-        return escaped
+        let clean = String(text.unicodeScalars.filter { scalar in
+            scalar.value == 9 || scalar.value == 10 || scalar.value == 13
+                || (0x20...0xD7FF).contains(scalar.value)
+                || (0xE000...0xFFFD).contains(scalar.value)
+                || (0x10000...0x10FFFF).contains(scalar.value)
+        })
+        return clean
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
     }
 
     // MARK: Workbook parts
@@ -394,12 +400,14 @@ enum StoredZIPArchive {
             in: TimeZone.current,
             from: date
         )
-        let year = max(1980, parts.year ?? 1980)
-        let month = min(12, max(1, parts.month ?? 1))
-        let day = min(31, max(1, parts.day ?? 1))
-        let hour = min(23, max(0, parts.hour ?? 0))
-        let minute = min(59, max(0, parts.minute ?? 0))
-        let second = min(59, max(0, parts.second ?? 0))
+        // MS-DOS stores the year offset from 1980 in 7 bits (1980...2107); saturate dates past 2107 to avoid invalid calendar dates such as 2107-02-29.
+        let isAfterRange = (parts.year ?? 1980) > 2107
+        let year = min(2107, max(1980, parts.year ?? 1980))
+        let month = isAfterRange ? 12 : min(12, max(1, parts.month ?? 1))
+        let day = isAfterRange ? 31 : min(31, max(1, parts.day ?? 1))
+        let hour = isAfterRange ? 23 : min(23, max(0, parts.hour ?? 0))
+        let minute = isAfterRange ? 59 : min(59, max(0, parts.minute ?? 0))
+        let second = isAfterRange ? 58 : min(59, max(0, parts.second ?? 0))
         let dosDate = UInt16((year - 1980) << 9 | month << 5 | day)
         let dosTime = UInt16(hour << 11 | minute << 5 | second / 2)
         return (dosTime, dosDate)
