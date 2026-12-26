@@ -206,10 +206,11 @@ struct FirstLaunchOnboardingBackdropTests {
             time: 10.0,
             reduceMotion: false
         )
-        #expect(response.offsetX > 0)
-        #expect(response.bloomScale > 1.05)
-        #expect(response.glowIntensity > 0.4)
-        #expect(abs(response.rotation) > 0.05)
+        #expect(response.offsetX > 0 && response.offsetX <= 10)
+        #expect(abs(response.offsetY) <= 4)
+        #expect(response.bloomScale > 1.01 && response.bloomScale <= 1.06)
+        #expect(response.glowIntensity > 0.10 && response.glowIntensity <= 0.55)
+        #expect(abs(response.rotation) > 0.01 && abs(response.rotation) <= 0.09)
 
         let far = FirstLaunchOnboardingGardenInteraction.Snapshot(
             pointer: CGPoint(x: 0.9, y: 0.1),
@@ -252,7 +253,7 @@ struct FirstLaunchOnboardingBackdropTests {
             tip: tip,
             size: size,
             snapshot: waveSnapshot,
-            time: 10.36,
+            time: 10.49,
             reduceMotion: false
         )
         let decayedWave = FirstLaunchOnboardingGardenInteraction.flowerResponse(
@@ -260,12 +261,50 @@ struct FirstLaunchOnboardingBackdropTests {
             tip: tip,
             size: size,
             snapshot: waveSnapshot,
-            time: 12.0,
+            time: 11.2,
             reduceMotion: false
         )
         #expect(earlyWave.offsetX > 0)
         #expect(reboundWave.offsetX < 0, "Impulse wave must oscillate through a damped spring rebound")
         #expect(decayedWave == .zero)
+
+        let saturatedSnapshot = FirstLaunchOnboardingGardenInteraction.Snapshot(
+            pointer: CGPoint(x: 165.0 / 1200.0, y: 575.0 / 800.0),
+            velocity: CGVector(dx: 5.0, dy: -4.0),
+            impulses: (0..<FirstLaunchOnboardingGardenInteraction.maxImpulses).map { idx in
+                .init(
+                    point: CGPoint(x: 185.0 / 1200.0, y: 580.0 / 800.0),
+                    velocity: CGVector(dx: 6.0, dy: -4.0),
+                    timestamp: 10.0 - Double(idx) * 0.01
+                )
+            }
+        )
+        let saturated = FirstLaunchOnboardingGardenInteraction.flowerResponse(
+            anchor: anchor,
+            tip: tip,
+            size: size,
+            snapshot: saturatedSnapshot,
+            time: 10.02,
+            reduceMotion: false
+        )
+        #expect(abs(saturated.offsetX) <= 10)
+        #expect(abs(saturated.offsetY) <= 4)
+        #expect(abs(saturated.rotation) <= 0.09)
+        #expect(saturated.bloomScale <= 1.06)
+        #expect(saturated.glowIntensity <= 0.55)
+
+        let bladeSaturated = FirstLaunchOnboardingGardenInteraction.bladeResponse(
+            base: anchor,
+            tip: tip,
+            size: size,
+            snapshot: saturatedSnapshot,
+            time: 10.02,
+            reduceMotion: false
+        )
+        #expect(abs(bladeSaturated.offsetX) <= 11)
+        #expect(abs(bladeSaturated.offsetY) <= 3.5)
+        #expect(abs(bladeSaturated.rotation) <= 0.10)
+        #expect(bladeSaturated.glowIntensity <= 0.45)
     }
 
     @Test func brushedPetalsRequireSweepNearFlowersAndFadeOut() {
@@ -298,15 +337,15 @@ struct FirstLaunchOnboardingBackdropTests {
         )
         #expect(faded.isEmpty)
 
-        let slowSweep = FirstLaunchOnboardingGardenInteraction.Snapshot(
+        let gentleHover = FirstLaunchOnboardingGardenInteraction.Snapshot(
             pointer: near,
-            velocity: CGVector(dx: 0.04, dy: 0),
-            impulses: [.init(point: near, velocity: CGVector(dx: 0.04, dy: 0), timestamp: 10.0)]
+            velocity: CGVector(dx: 0.25, dy: 0),
+            impulses: [.init(point: near, velocity: CGVector(dx: 0.25, dy: 0), timestamp: 10.0)]
         )
         #expect(FirstLaunchOnboardingGardenInteraction.brushedPetals(
             flowers: FirstLaunchOnboardingAtmosphere.flowerSpecs,
             size: size,
-            snapshot: slowSweep,
+            snapshot: gentleHover,
             time: 10.25,
             reduceMotion: false
         ).isEmpty)
@@ -334,7 +373,7 @@ struct FirstLaunchOnboardingBackdropTests {
 
     @Test(arguments: [ColorScheme.light, .dark])
     func gardenCanvasVisiblyRespondsToHoverAndFreezesUnderReduceMotion(colorScheme: ColorScheme) throws {
-        let hoverPoint = CGPoint(x: 0.12, y: 0.78)
+        let hoverPoint = CGPoint(x: 0.11, y: 0.72)
         let hoverSnapshot = FirstLaunchOnboardingGardenInteraction.Snapshot(
             pointer: hoverPoint,
             velocity: CGVector(dx: 1.5, dy: -0.3),
