@@ -411,6 +411,7 @@ final class AppModel: ObservableObject {
             guard let self, let plugin else { return }
             plugin.newChat(model: plugin.defaultModel(in: self.aiAgent.store.state))
             self.selectModule(.agentChat)
+            self.islandExpansionRequested = true
         }
         plugin.onAutomation = { [weak self, weak plugin] automation, chat in
             guard let self, let plugin else { return }
@@ -426,7 +427,7 @@ final class AppModel: ObservableObject {
 
     private(set) lazy var orbit: AgentChatPlugin = {
         let plugin = AgentChatPlugin(
-            monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Orbit/sessions.json"), isOrbit: true
+            monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Orbit/bots.sqlite"), isOrbit: true
         )
         plugin.onRoutine = { [weak self, weak plugin] chat, input in
             guard let self, let plugin else { return }
@@ -449,7 +450,9 @@ final class AppModel: ObservableObject {
         return sections
     }
 
-    private(set) lazy var glide = GlidePlugin(store: aiAgent.store, language: languageStore, media: media, settingsStore: settingsStore)
+    private(set) lazy var glide = GlidePlugin(
+        store: aiAgent.store, language: languageStore, media: media, lipReading: lipReading, settingsStore: settingsStore
+    )
     private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
@@ -719,10 +722,7 @@ final class AppModel: ObservableObject {
         }
         clipboardAssistant.onTranslationFailure = { [weak self] in
             guard let self else { return }
-            self.notices.enqueue(IslandNotice(
-                title: AppLocalization.text("翻译失败，请重试或使用浏览器翻译"),
-                kind: .error, side: .right, style: .status, symbolName: "character.book.closed"
-            ))
+            self.transientMessage = AppLocalization.text("翻译失败，请重试或使用浏览器翻译")
         }
         browserDownloads.onCompletedTransfer = { [weak self] transfer in
             self?.presentCompletedTransfer(transfer)
@@ -1019,6 +1019,8 @@ final class AppModel: ObservableObject {
         Publishers.MergeMany(
             pomodoro.objectWillChange.eraseToAnyPublisher(),
             aiMonitor.$state.map { _ in () }.eraseToAnyPublisher(),
+            glide.$gemmaDownloadProgress.map { _ in () }.eraseToAnyPublisher(),
+            lipReading.$downloadStates.map { _ in () }.eraseToAnyPublisher(),
             scriptStatusMonitor.$cards.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
@@ -1050,7 +1052,13 @@ final class AppModel: ObservableObject {
         ).count
         let browserDownloadCount = settings.showsBrowserDownloadProgress
             ? browserDownloads.snapshots.count : 0
+        let modelDownloadCount = ModelDownload.active(
+            glider: glide.gemmaDownloadProgress,
+            lipSense: lipReading.downloadStates[.english]?.progress,
+            lipSenseMandarin: lipReading.downloadStates[.mandarin]?.progress
+        ).count
         return [pomodoro.phase != .idle, dashboardMediaItem != nil, hasActiveDownloads].filter { $0 }.count
+            + modelDownloadCount
             + aiCardCount + browserDownloadCount + notices.screenRecordingOperations.count
             + scriptStatusMonitor.cards.count
     }

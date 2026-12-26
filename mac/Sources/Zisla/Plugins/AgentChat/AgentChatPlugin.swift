@@ -44,7 +44,7 @@ final class AgentChatPlugin: ObservableObject {
     var onNewChatShortcut: (() -> Void)? {
         didSet { registerNewChatShortcut() }
     }
-    private struct Library: Codable, Sendable {
+    struct Library: Codable, Sendable {
         let selected: UUID
         let active: [AgentChatSession.Record]
         let archived: [AgentChatSession.Record]
@@ -80,6 +80,7 @@ final class AgentChatPlugin: ObservableObject {
     }
 
     private var storageURL: URL?
+    private let orbitDatabase: OrbitDatabase?
     private let writer = DispatchQueue(label: "dev.zisla.luma.storage", qos: .utility)
     private var pending: Task<Void, Never>?
     private var revision = 0
@@ -103,7 +104,7 @@ final class AgentChatPlugin: ObservableObject {
             if !options.enabled {
                 stopAll()
             } else {
-                if options.model != oldValue.model, selected.turns.isEmpty { selected.model = nil }
+                if !isOrbit, options.model != oldValue.model, selected.turns.isEmpty { selected.model = nil }
                 scheduleRoutine()
             }
             if options.enabled != oldValue.enabled || options.newChatHotkey != oldValue.newChatHotkey {
@@ -113,6 +114,7 @@ final class AgentChatPlugin: ObservableObject {
     }
 
     @Published private(set) var sessions: [AgentChatSession]
+    @Published private(set) var pendingBotID: UUID?
     @Published var selected: AgentChatSession {
         didSet { scheduleSave() }
     }
@@ -122,23 +124,44 @@ final class AgentChatPlugin: ObservableObject {
         self.defaults = defaults
         self.monitor = monitor
         self.storageURL = storageURL
+        orbitDatabase = isOrbit ? storageURL.map(OrbitDatabase.init(url:)) : nil
         options = defaults.data(forKey: isOrbit ? Self.orbitID : Self.id).flatMap { try? JSONDecoder().decode(Options.self, from: $0) } ?? Options()
         var saved: Library?
-        if let storageURL, FileManager.default.fileExists(atPath: storageURL.path) {
-            saved = try? JSONDecoder().decode(Library.self, from: Data(contentsOf: storageURL))
-            if saved == nil {
-                self.storageURL = nil
-                storageFailed = true
+        var loadFailed = false
+        do {
+            if let orbitDatabase {
+                saved = try orbitDatabase.load()
+            } else if let storageURL, FileManager.default.fileExists(atPath: storageURL.path) {
+                saved = try JSONDecoder().decode(Library.self, from: Data(contentsOf: storageURL))
             }
+        } catch {
+            self.storageURL = nil
+            loadFailed = true
+            storageFailed = true
         }
         var active = saved?.active.map(AgentChatSession.init(record:)) ?? []
-        if active.isEmpty { active.append(AgentChatSession()) }
+        if active.isEmpty {
+            if isOrbit {
+                if saved == nil, !loadFailed {
+                    active.append(Self.defaultOrbitBot())
+                }
+            } else {
+                active.append(AgentChatSession())
+            }
+        }
         sessions = active
-        selected = active.first { $0.id == saved?.selected } ?? active[0]
+        selected = active.first { $0.id == saved?.selected } ?? active.first ?? AgentChatSession()
         archived = saved?.archived.map(AgentChatSession.init(record:)) ?? []
         projects = saved?.projects ?? []
         automations = saved?.automations ?? []
         for chat in sessions + archived { observe(chat) }
+    }
+
+    private static func defaultOrbitBot() -> AgentChatSession {
+        let chat = AgentChatSession()
+        chat.name = IslandModuleOrder.orbit.title
+        chat.bot = OrbitBot()
+        return chat
     }
 
     private func observe(_ chat: AgentChatSession) {
@@ -156,8 +179,12 @@ final class AgentChatPlugin: ObservableObject {
         )
     }
 
-    nonisolated private static func save(_ library: Library, at url: URL) -> Bool {
+    nonisolated private static func save(_ library: Library, at url: URL, database: OrbitDatabase?) -> Bool {
         do {
+            if let database {
+                try database.save(library)
+                return true
+            }
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
             try JSONEncoder().encode(library).write(to: url, options: .atomic)
@@ -174,8 +201,8 @@ final class AgentChatPlugin: ObservableObject {
             do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
             guard let self else { return }
             let state = library
-            writer.async { [weak self] in
-                let ok = Self.save(state, at: storageURL)
+            writer.async { [weak self, orbitDatabase] in
+                let ok = Self.save(state, at: storageURL, database: orbitDatabase)
                 Task { @MainActor [weak self] in
                     guard let self, self.revision == revision else { return }
                     if self.storageFailed == ok { self.storageFailed = !ok }
@@ -190,7 +217,7 @@ final class AgentChatPlugin: ObservableObject {
         revision += 1
         pending?.cancel()
         let state = library
-        storageFailed = !writer.sync { Self.save(state, at: storageURL) }
+        storageFailed = !writer.sync { Self.save(state, at: storageURL, database: orbitDatabase) }
         if !storageFailed { pending = nil }
     }
 
@@ -233,11 +260,25 @@ final class AgentChatPlugin: ObservableObject {
     }
 
     func newChat(model: AgentChatModel?, project: URL? = nil) {
+        guard !isOrbit else { return }
         let chat = AgentChatSession(model: model)
         chat.project = project
         observe(chat)
         sessions.insert(chat, at: 0)
         selected = chat
+    }
+
+    func newBot(model: AgentChatModel?) {
+        guard isOrbit else { return }
+        let chat = AgentChatSession(model: model)
+        pendingBotID = chat.id
+        selected = chat
+    }
+
+    func cancelNewBot(_ chat: AgentChatSession) {
+        guard isOrbit, pendingBotID == chat.id else { return }
+        pendingBotID = nil
+        selected = sessions.first ?? AgentChatSession()
     }
 
     func selectSession(at index: Int) {
@@ -253,6 +294,7 @@ final class AgentChatPlugin: ObservableObject {
     }
 
     func fork(_ chat: AgentChatSession, through turnID: UUID, locale: Locale = AppLocalization.currentLanguage.locale) {
+        guard !isOrbit else { return }
         let copy = chat.forked(through: turnID, locale: locale)
         observe(copy)
         sessions.insert(copy, at: 0)
@@ -260,11 +302,12 @@ final class AgentChatPlugin: ObservableObject {
     }
 
     func rename(_ chat: AgentChatSession, to title: String) {
+        guard !isOrbit else { return }
         chat.name = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
     }
 
     func move(_ chat: AgentChatSession, to folder: URL?) {
-        guard folder?.isFileURL != false else { return }
+        guard !isOrbit, folder?.isFileURL != false else { return }
         let project = folder?.standardizedFileURL
         if let project, !projects.contains(project) { projects.append(project) }
         chat.project = project
@@ -301,10 +344,10 @@ final class AgentChatPlugin: ObservableObject {
     private func detach(_ chat: AgentChatSession) {
         chat.stop()
         sessions.removeAll { $0 === chat }
-        if sessions.isEmpty {
+        if sessions.isEmpty, !isOrbit {
             newChat(model: nil)
         } else if selected === chat {
-            selected = sessions[0]
+            selected = sessions.first ?? AgentChatSession()
         }
         scheduleSave()
         scheduleRoutine()
@@ -328,10 +371,14 @@ final class AgentChatPlugin: ObservableObject {
 
     func send(_ chat: AgentChatSession, using model: AppModel) {
         guard options.enabled, sessions.contains(where: { $0 === chat }) else { return }
-        let allowsMacControl = model.glide.options.enabled && model.glide.selected != nil
+        let route = AgentComputerUse.route(
+            isOrbit: isOrbit, model: chat.model, state: model.aiAgent.store.state,
+            gliderEnabled: model.glide.options.enabled, gliderConfigured: model.glide.selected != nil
+        )
         chat.send(
             locale: AppLocalization.currentLanguage.locale,
-            allowsMacControl: allowsMacControl,
+            allowsMacControl: route != nil,
+            usesBuiltInComputerUse: route?.isBuiltIn == true,
             complete: { option, instructions, messages, tools in
                 try await option.complete(
                     store: model.aiAgent.store,
@@ -347,15 +394,41 @@ final class AgentChatPlugin: ObservableObject {
                 return await model.quickNotes.create(markdown: text)
             },
             operateMac: { instruction, autoApprove in
-                await model.glide.runFromAssistant(instruction, autoApproveSteps: autoApprove)
+                switch route {
+                case .glider:
+                    return await model.glide.runFromAssistant(instruction, autoApproveSteps: autoApprove)
+                case .builtIn(let pinned):
+                    return await model.glide.runComputerUse(instruction, model: pinned, chat: chat, autoApproveSteps: autoApprove)
+                case nil:
+                    return (false, GlideError.unresolved.message)
+                }
             }
         )
     }
 
-    func configure(_ chat: AgentChatSession, name: String, bot: OrbitBot) {
-        rename(chat, to: name)
+    func hasBot(named name: String, excluding chat: AgentChatSession) -> Bool {
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (sessions + archived).contains { $0 !== chat && $0.name.caseInsensitiveCompare(title) == .orderedSame }
+    }
+
+    @discardableResult
+    func configure(_ chat: AgentChatSession, name: String, bot: OrbitBot) -> Bool {
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isOrbit, chat.run == nil, !title.isEmpty, title.count <= 100,
+              bot.instructions.utf8.count <= 65_536, (bot.memory?.utf8.count ?? 0) <= 65_536,
+              (bot.avatarData?.count ?? 0) <= 8 * 1024 * 1024,
+              !title.contains(where: \.isNewline), !hasBot(named: title, excluding: chat),
+              !archived.contains(where: { $0 === chat }) else { return false }
+        chat.name = title
         chat.bot = bot
+        if !sessions.contains(where: { $0 === chat }) {
+            observe(chat)
+            sessions.insert(chat, at: 0)
+            selected = chat
+        }
+        if pendingBotID == chat.id { pendingBotID = nil }
         scheduleRoutine()
+        return true
     }
 
     func recipient(for input: String) -> AgentChatSession? {
@@ -365,6 +438,7 @@ final class AgentChatPlugin: ObservableObject {
     }
 
     func upsertAutomation(_ automation: AgentChatAutomation, now: Date = Date()) {
+        guard !isOrbit else { return }
         var entry = AgentChatAutomation(
             id: automation.id,
             name: automation.name,

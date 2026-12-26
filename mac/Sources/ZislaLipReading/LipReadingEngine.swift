@@ -36,13 +36,19 @@ public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked
     private var handle: UnsafeMutableRawPointer?
     private let tokens: Tokens
 
-    public init(dylibURL: URL, modelURL: URL, tokensURL: URL, intraThreads: Int32 = 4) throws {
-        let data = try Data(contentsOf: tokensURL)
-        let list = try JSONDecoder().decode([String].self, from: data)
-        guard list.count == Self.expectedVocabularySize else {
-            throw LipReadingError.invalidVocabulary
+    public init(
+        dylibURL: URL, modelURL: URL, tokensURL: URL, language: LipReadingLanguage = .english, intraThreads: Int32 = 4
+    ) throws {
+        switch language {
+        case .english:
+            let list = try JSONDecoder().decode([String].self, from: Data(contentsOf: tokensURL))
+            guard list.count == Self.expectedVocabularySize else { throw LipReadingError.invalidVocabulary }
+            tokens = Tokens(list)
+        case .mandarin:
+            let units = try Tokens(contentsOf: tokensURL)
+            guard units.count == 4468, units.list.first == "<unk>" else { throw LipReadingError.invalidVocabulary }
+            tokens = Tokens(["<blank>"] + units.list + ["<eos>"])
         }
-        tokens = Tokens(list)
 
         var errorBuffer = [CChar](repeating: 0, count: 512)
         let loaded = dylibURL.path.withCString { dylibPath in
@@ -82,7 +88,7 @@ public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked
                         videoPointer.baseAddress,
                         Int64(frameCount),
                         idsPointer.baseAddress,
-                        Int64(Self.expectedVocabularySize),
+                        Int64(tokens.count),
                         &errorBuffer,
                         errorBuffer.count
                     )
@@ -280,11 +286,19 @@ public actor LipReadingModelLifecycle {
 }
 
 public enum LipReadingFusion {
-    /// Keeps the primary audio transcript unless lip reading contains at least two words
-    /// and uniquely matches an alternative audio candidate with strictly fewer word errors.
     public static func select(_ candidates: [String], visual: String) -> String {
         guard let primary = candidates.first else { return "" }
         guard candidates.count >= 2 else { return primary }
+        if visual.unicodeScalars.contains(where: { $0.properties.isIdeographic }) {
+            guard visual.unicodeScalars.filter({ $0.properties.isIdeographic }).count >= 2 else { return primary }
+            func normalized(_ text: String) -> String {
+                let simplified = text.applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? text
+                return simplified.filter { !$0.isPunctuation && !$0.isWhitespace }
+            }
+            let target = normalized(visual)
+            let matches = candidates.filter { normalized($0) == target }
+            return matches.count == 1 ? matches[0] : primary
+        }
         let visualWords = WordErrorRate.words(visual)
         guard visualWords.count >= 2 else { return primary }
 

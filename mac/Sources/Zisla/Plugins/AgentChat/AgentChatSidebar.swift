@@ -7,6 +7,7 @@ struct AgentChatSidebar: View {
     @ObservedObject var plugin: AgentChatPlugin
     let newChat: (URL?) -> Void
     let delete: (AgentChatSession) -> Void
+    @Binding var pendingDeletion: AgentChatSession?
     var onOpenAutomations: (() -> Void)? = nil
     @StateObject private var pulse = SettingsSidebarFocusPulse()
     @State private var collapsed: Set<URL> = []
@@ -32,13 +33,15 @@ struct AgentChatSidebar: View {
                         .help(AppLocalization.text("定时任务"))
                         .accessibilityLabel(AppLocalization.text("定时任务"))
                 }
-                Button { chooseFolder(for: nil) } label: { Image(systemName: "folder.badge.plus") }
-                    .buttonStyle(.plain)
-                    .help(AppLocalization.text("选择文件夹"))
-                    .accessibilityLabel(AppLocalization.text("选择文件夹"))
+                if !plugin.isOrbit {
+                    Button { chooseFolder(for: nil) } label: { Image(systemName: "folder.badge.plus") }
+                        .buttonStyle(.plain)
+                        .help(AppLocalization.text("选择文件夹"))
+                        .accessibilityLabel(AppLocalization.text("选择文件夹"))
+                }
                 MechanicalCircularActionButton(
                     flatSymbol: "plus", iconAnimation: .penOnPaper, accentColor: .accentColor,
-                    help: AppLocalization.text("新建对话"), action: { newChat(nil) }
+                    help: AppLocalization.text(plugin.isOrbit ? "新建 Bot" : "新建对话"), action: { newChat(nil) }
                 )
                 .keyboardShortcut("n")
             }
@@ -66,18 +69,22 @@ struct AgentChatSidebar: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    ForEach(plugin.projects, id: \.self) { project in
-                        folder(project)
-                        if !collapsed.contains(project) {
-                            ForEach(groups[project] ?? []) { row($0) }
+                    if plugin.isOrbit {
+                        ForEach(plugin.sessions) { row($0) }
+                    } else {
+                        ForEach(plugin.projects, id: \.self) { project in
+                            folder(project)
+                            if !collapsed.contains(project) {
+                                ForEach(groups[project] ?? []) { row($0) }
+                            }
                         }
+                        if !plugin.projects.isEmpty, groups[nil] != nil {
+                            AppLocalizedText("对话").font(.caption).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.leading, 10).padding(.top, 7)
+                        }
+                        ForEach(groups[nil] ?? []) { row($0) }
                     }
-                    if !plugin.projects.isEmpty, groups[nil] != nil {
-                        AppLocalizedText("对话").font(.caption).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.leading, 10).padding(.top, 7)
-                    }
-                    ForEach(groups[nil] ?? []) { row($0) }
                 }
                 .padding(.trailing, 6)
                 .background(SidebarDocumentWidth(scrollersHidden: raised) { pulse.observeScrollOffset($0) }
@@ -138,41 +145,55 @@ struct AgentChatSidebar: View {
         .frame(height: 25)
     }
 
-    private func row(_ chat: AgentChatSession) -> some View {
+    @ViewBuilder private func row(_ chat: AgentChatSession) -> some View {
         let selected = plugin.selected === chat
-        return Button {
-            pulse.select(reduceMotion: reduceMotion)
-            plugin.selected = chat
-        } label: {
-            AgentChatRow(
+        if pendingDeletion === chat {
+            AgentChatDeletionConfirmation(
                 chat: chat,
                 isOrbit: plugin.isOrbit,
-                hasAutomation: !plugin.isOrbit && plugin.automations.contains { $0.isEnabled && $0.sessionID == chat.id }
+                onDelete: {
+                    pendingDeletion = nil
+                    delete(chat)
+                },
+                onCancel: { pendingDeletion = nil }
             )
-            .padding(.horizontal, 9).padding(.vertical, 7)
-            .contentShape(Rectangle())
-        }
-        .id(chat.id)
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
-        .contextMenu {
-            Button(AppLocalization.text("重命名")) {
-                name = chat.title
-                renaming = chat
+        } else {
+            Button {
+                pulse.select(reduceMotion: reduceMotion)
+                plugin.selected = chat
+            } label: {
+                AgentChatRow(
+                    chat: chat,
+                    isOrbit: plugin.isOrbit,
+                    hasAutomation: !plugin.isOrbit && plugin.automations.contains { $0.isEnabled && $0.sessionID == chat.id }
+                )
+                .padding(.horizontal, 9).padding(.vertical, 7)
+                .contentShape(Rectangle())
             }
-            Menu(AppLocalization.text("移动到文件夹")) {
-                ForEach(plugin.projects, id: \.self) { folder in
-                    Button(folderTitle(folder)) { move(chat, to: folder) }
+            .id(chat.id)
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
+            .contextMenu {
+                if !plugin.isOrbit {
+                    Button(AppLocalization.text("重命名")) {
+                        name = chat.title
+                        renaming = chat
+                    }
+                    Menu(AppLocalization.text("移动到文件夹")) {
+                        ForEach(plugin.projects, id: \.self) { folder in
+                            Button(folderTitle(folder)) { move(chat, to: folder) }
+                        }
+                        Button(AppLocalization.text("选择文件夹")) { chooseFolder(for: chat) }
+                        if chat.project != nil {
+                            Button(AppLocalization.text("移出文件夹")) { plugin.move(chat, to: nil) }
+                        }
+                    }
                 }
-                Button(AppLocalization.text("选择文件夹")) { chooseFolder(for: chat) }
-                if chat.project != nil {
-                    Button(AppLocalization.text("移出文件夹")) { plugin.move(chat, to: nil) }
-                }
+                Button(AppLocalization.text("归档")) { plugin.archive(chat) }
+                Divider()
+                Button(AppLocalization.text("删除"), role: .destructive) { delete(chat) }
             }
-            Button(AppLocalization.text("归档")) { plugin.archive(chat) }
-            Divider()
-            Button(AppLocalization.text("删除"), role: .destructive) { delete(chat) }
         }
     }
 
@@ -205,27 +226,35 @@ struct ArchivedChats: View {
 
     var body: some View {
         ForEach(plugin.archived) { chat in
-            HStack(spacing: 12) {
-                if plugin.isOrbit { OrbitAvatar(kind: chat.bot?.avatar ?? .star, sleeping: true).frame(width: 26, height: 26) }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: chat.title).lineLimit(1)
-                    if let project = chat.project {
-                        Text(verbatim: project.path)
-                            .font(.caption).foregroundStyle(.secondary)
-                            .lineLimit(1).truncationMode(.middle)
+            if deleting === chat {
+                AgentChatDeletionConfirmation(
+                    chat: chat,
+                    isOrbit: plugin.isOrbit,
+                    onDelete: {
+                        deleting = nil
+                        plugin.remove(chat)
+                    },
+                    onCancel: { deleting = nil }
+                )
+            } else {
+                HStack(spacing: 12) {
+                    if plugin.isOrbit { OrbitAvatar(kind: chat.bot?.avatar ?? .star, data: chat.bot?.avatarData, sleeping: true).frame(width: 26, height: 26) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: chat.title).lineLimit(1)
+                        if let project = chat.project {
+                            Text(verbatim: project.path)
+                                .font(.caption).foregroundStyle(.secondary)
+                                .lineLimit(1).truncationMode(.middle)
+                        }
                     }
+                    Spacer()
+                    Button(AppLocalization.text("取消归档")) { plugin.unarchive(chat) }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                    Button(AppLocalization.text("删除")) { deleting = chat }
+                        .buttonStyle(SettingsTintedButtonStyle())
                 }
-                Spacer()
-                Button(AppLocalization.text("取消归档")) { plugin.unarchive(chat) }
-                Button(AppLocalization.text("删除"), role: .destructive) { deleting = chat }
+                .padding(.vertical, 8)
             }
-            .padding(.vertical, 8)
         }
-        .alert(AppLocalization.text("删除对话？"), isPresented: Binding(
-            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
-        ), presenting: deleting) { chat in
-            Button(AppLocalization.text("删除"), role: .destructive) { plugin.remove(chat) }
-            Button(AppLocalization.text("取消"), role: .cancel) {}
-        } message: { chat in Text(verbatim: chat.title) }
     }
 }

@@ -372,6 +372,23 @@ struct ClipboardTranslationPresentationTests {
     }
 
     @Test
+    func configuredTranslationFailureUsesAppNoticeAndDismissesTranslationPanel() async throws {
+        let controller = makeController()
+        var notificationCount = 0
+        controller.onTranslationFailure = { notificationCount += 1 }
+        controller.translate(
+            "source", targetLanguage: "zh-CN",
+            service: .init(providers: [{ _, _ in throw URLError(.notConnectedToInternet) }]),
+            copyResult: { _ in Issue.record("Failed translations must not be copied"); return false }
+        )
+        await controller.translationTask?.value
+
+        #expect(notificationCount == 1)
+        #expect(controller.presentation.detection == nil)
+        #expect(controller.presentation.translation == nil)
+    }
+
+    @Test
     func aTranslationEqualToTheLoadingLabelStillBecomesACopiedResult() async throws {
         let controller = makeController()
         defer { controller.dismiss(animated: false) }

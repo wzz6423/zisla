@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import ZislaCore
 @testable import ZislaKit
@@ -387,6 +389,157 @@ struct AgentChatPluginTests {
         #expect(fork.turns.count == 1)
         #expect(fork.turns[0].question == "第一问")
         #expect(fork.turns[0].answer == "第一答")
+    }
+
+    @Test
+    func selectedModelEnablesBuiltInComputerUseWhenGliderIsOff() {
+        let modelID = UUID()
+        let endpoint = AIEndpoint(name: "Local", baseURL: "http://127.0.0.1:11434/v1")
+        let configuration = AIAgentLocalModel(id: modelID, name: "Local", endpoint: endpoint, modelName: "vision-test")
+        let state = AIAgentState(localModels: [configuration])
+        let model = AgentChatModel(reference: .local(modelID), name: "vision-test", endpoint: endpoint.baseURL,
+                                   accountID: nil, protocolKind: .openAICompatible)
+        func route(orbit: Bool = true, enabled: Bool = false, configured: Bool = false,
+                   in current: AIAgentState) -> AgentComputerUse? {
+            AgentComputerUse.route(isOrbit: orbit, model: model, state: current,
+                                   gliderEnabled: enabled, gliderConfigured: configured)
+        }
+        #expect(route(in: state) == .builtIn(model))
+        #expect(route(orbit: false, in: state) == nil)
+        #expect(route(enabled: true, in: state) == nil)
+        #expect(route(enabled: true, configured: true, in: state) == .glider)
+        #expect(route(orbit: false, enabled: true, configured: true, in: state) == .glider)
+        let disabled = AIAgentLocalModel(id: modelID, name: "Off", endpoint: endpoint, modelName: "vision-test", isEnabled: false)
+        #expect(route(in: AIAgentState(localModels: [disabled])) == nil)
+        let moved = AIAgentLocalModel(id: modelID, name: "Other", endpoint: .init(name: "Other", baseURL: "https://other.invalid"),
+                                      modelName: "vision-test")
+        #expect(route(in: AIAgentState(localModels: [moved])) == nil)
+    }
+
+    @Test(arguments: ["allow", "deny", "changed", "stop", "secure", "full"])
+    func computerUseReviewsSensitiveStepsInTheOriginatingBot(decision: String) async throws {
+        let chat = AgentChatSession(model: Self.sampleModel)
+        chat.bot = OrbitBot()
+        chat.permissionMode = decision == "full" ? .fullAccess : .autoApprove
+        chat.draft = "Choose item"
+        var performed = 0
+        var identity = 1
+        var finished = false
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data([1]) }, plan: { messages in
+                #expect(messages.last?.jpeg == Data([1]))
+                return performed > 0 ? #"["done","Ready",false]"# : #"["press","Select item",true,1]"#
+            }, target: { _ in
+                GlideTarget(pid: 1, label: "Item", requiresReview: true, identity: CFHashCode(identity))
+            }, perform: { _ in performed += 1 }, finish: { finished = true }, sleep: { _ in })
+        }, highlight: { _ in })
+        defer { chat.stop(); session.stop() }
+        chat.send(locale: .current, allowsMacControl: true, usesBuiltInComputerUse: true, complete: { _, _, _, tools in
+            guard tools?.rounds.isEmpty == true else { return AIChatResponse(content: "Result") }
+            let call = try makeCall(id: "step", name: .operateMac, input: "Choose item")
+            return AIChatResponse(content: "", toolCalls: [call])
+        }, createNote: { _ in false }, operateMac: { input, auto in
+            await AgentComputerUse.run(input, in: session, reviewingIn: chat, autoApproveSteps: auto)
+        })
+        let running = try #require(chat.run)
+        #expect(chat.usesBuiltInComputerUse)
+        if decision != "full" {
+            for _ in 0..<200 where chat.proposedMacAction == nil && chat.run != nil {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            try #require(chat.proposedMacAction == "Select item")
+            #expect(performed == 0)
+            let busy = await AgentComputerUse.run("Other", in: session, reviewingIn: AgentChatSession(), autoApproveSteps: true)
+            #expect(!busy.succeeded)
+            switch decision {
+            case "stop": chat.stop()
+            case "secure": session.stopForSecureInput()
+            case "deny": chat.decideMacAction(allow: false)
+            case "changed":
+                // First drift triggers one re-observation; a second drift fails closed without performing the action.
+                identity += 1
+                chat.decideMacAction(allow: true)
+                for _ in 0..<200 where chat.proposedMacAction == nil && chat.run != nil {
+                    try await Task.sleep(for: .milliseconds(5))
+                }
+                try #require(chat.proposedMacAction == "Select item")
+                #expect(performed == 0)
+                identity += 1
+                chat.decideMacAction(allow: true)
+            default:
+                chat.decideMacAction(allow: true)
+            }
+        }
+        await running.value
+        let allowed = decision == "allow" || decision == "full"
+        #expect(performed == (allowed ? 1 : 0))
+        #expect(chat.proposedMacAction == nil && session.phase == .idle && finished)
+        if decision == "stop" {
+            #expect(chat.turns.isEmpty && chat.draft == "Choose item")
+        } else {
+            #expect(chat.turns.last?.results.first?.failed == !allowed)
+        }
+    }
+
+    @Test
+    func aModelCannotCallComputerUseWhenItWasNotOffered() async {
+        let chat = AgentChatSession(model: Self.sampleModel)
+        chat.permissionMode = .fullAccess
+        chat.draft = "hello"
+        chat.send(locale: .current, complete: { _, _, _, _ in
+            AIChatResponse(content: "", toolCalls: [try makeCall(id: "unexpected", name: .operateMac, input: "Open Finder")])
+        }, createNote: { _ in false }, operateMac: { _, _ in
+            Issue.record("Unexpected computer use")
+            return (false, "")
+        })
+        await chat.run?.value
+        #expect(chat.turns.last?.failure == .request)
+        #expect(chat.turns.last?.results.isEmpty == true)
+    }
+
+    @Test
+    func computerActionsRunAutomaticallyWhenAvailable() async throws {
+        let desktop = AgentChatSession(model: Self.sampleModel)
+        desktop.permissionMode = .fullAccess
+        desktop.draft = "Open Finder and select Downloads"
+        var computerActions = [String]()
+        desktop.send(
+            locale: AppLanguage.english.locale,
+            allowsMacControl: true,
+            complete: { _, instructions, _, tools in
+                #expect(instructions.contains("Use operate_mac automatically whenever completing"))
+                #expect(tools?.enabledNames.contains(.operateMac) == true)
+                guard tools?.rounds.isEmpty == true else { return AIChatResponse(content: "Downloads is selected") }
+                return AIChatResponse(content: "", toolCalls: [
+                    try makeCall(id: "computer-1", name: .operateMac, input: "Open Finder and select Downloads")
+                ])
+            },
+            createNote: { _ in false },
+            operateMac: { instruction, autoApproveSteps in
+                computerActions.append(instruction)
+                #expect(autoApproveSteps)
+                return (true, "Downloads is selected")
+            }
+        )
+        await desktop.run?.value
+        #expect(computerActions == ["Open Finder and select Downloads"])
+        #expect(desktop.turns.last?.answer == "Downloads is selected")
+        #expect(desktop.turns.last?.results.first?.name == .operateMac)
+
+        let unavailable = AgentChatSession(model: Self.sampleModel)
+        unavailable.draft = "Open Finder"
+        unavailable.send(
+            locale: AppLanguage.english.locale,
+            allowsMacControl: false,
+            complete: { _, instructions, _, tools in
+                #expect(!instructions.contains("Use operate_mac automatically whenever completing"))
+                #expect(tools?.enabledNames.contains(.operateMac) == false)
+                return AIChatResponse(content: "I cannot control the computer without Glider.")
+            },
+            createNote: { _ in false }
+        )
+        await unavailable.run?.value
+        #expect(unavailable.turns.last?.answer == "I cannot control the computer without Glider.")
     }
 
     @Test
@@ -865,12 +1018,254 @@ struct AgentChatPluginTests {
     func newChatShortcutDefaultsAndCustomizationRoundTrip() throws {
         var options = AgentChatPlugin.Options()
         #expect(options.newChatHotkey == AgentChatPlugin.Options.defaultNewChatHotkey)
-        #expect(options.newChatHotkey.keyCode == 20)
+        #expect(options.newChatHotkey == VoiceInputHotkeyPreset(
+            keyCode: 8, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "C"
+        ))
 
         let custom = VoiceInputHotkeyPreset(keyCode: 21, carbonModifiers: 0x0100 | 0x0200, keyDisplayName: "4")
         options.newChatHotkey = custom
         let restored = try JSONDecoder().decode(AgentChatPlugin.Options.self, from: JSONEncoder().encode(options))
         #expect(restored.newChatHotkey == custom)
+    }
+
+    @Test
+    func lumaSessionRowsShowTitlesFoldersAndRunningAnimationWithoutModelNames() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(
+            contentsOf: root.appendingPathComponent("Sources/Zisla/Plugins/AgentChat/AgentChatView.swift"),
+            encoding: .utf8
+        )
+        let start = try #require(source.range(of: "struct AgentChatRow: View"))
+        let end = try #require(source[start.upperBound...].range(of: "private struct AgentChatPendingAttachment"))
+        let row = String(source[start.lowerBound..<end.lowerBound])
+
+        #expect(row.contains("chat.title"))
+        #expect(row.contains(#"Image(systemName: "folder")"#))
+        #expect(row.contains("AgentChatRunningIndicator()"))
+        #expect(!row.contains("chat.model?.name"))
+        #expect(!row.contains(#"Image(systemName: "bubble.left")"#))
+    }
+
+    @Test(.serialized, arguments: [false, true], [AppLanguage.simplifiedChinese, .english, .arabic])
+    func chatComposerLayout(isOrbit: Bool, language: AppLanguage) async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let plugin = AgentChatPlugin(defaults: defaults, isOrbit: isOrbit)
+        plugin.options.enabled = true
+        let chat = plugin.selected
+        let store = AIAgentStore(
+            storageURL: FileManager.default.temporaryDirectory.appendingPathComponent(suite),
+            secretStore: MemorySecretStore(), persistenceDelay: 0, persistenceWriter: { _, _ in }
+        )
+        store.upsertLocalModel(AIAgentLocalModel(
+            id: UUID(), name: "Local", endpoint: AIEndpoint(name: "Local", baseURL: "http://127.0.0.1:11434/v1"),
+            modelName: "qwen/qwen3.5-9b-extended-model-name-with-a-long-suffix"
+        ))
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let locale = language.locale
+        let previousLanguage = UserDefaults.standard.string(forKey: AppLocalization.defaultsKey)
+        UserDefaults.standard.set(language.rawValue, forKey: AppLocalization.defaultsKey)
+        defer {
+            if let previousLanguage { UserDefaults.standard.set(previousLanguage, forKey: AppLocalization.defaultsKey) }
+            else { UserDefaults.standard.removeObject(forKey: AppLocalization.defaultsKey) }
+        }
+        let pane = AgentChatPane(plugin: plugin, chat: chat, store: store, submit: { session in
+            session.send(locale: locale, complete: { _, _, _, _ in
+                AIChatResponse(content: String(repeating: "Short line\n", count: 24))
+            }, createNote: { _ in false })
+        }, copyAnswer: { _ in }, selectModel: { _ in }, archive: {}, delete: {})
+        let bounds = NSRect(x: -10000, y: 0, width: 584, height: 396)
+        let host = NSHostingView(rootView: pane.environment(\.locale, locale)
+            .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+            .frame(width: bounds.width, height: bounds.height))
+        let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+
+        func layout(_ text: String) async {
+            chat.draft = text
+            await settle(host)
+        }
+        func frame(_ name: String, key: String = "accessibilityLabel") throws -> CGRect {
+            let item = try #require(elements(host).first { read($0, key) as? String == name }
+                as? any NSAccessibilityElementProtocol, "Missing control: \(name)")
+            return item.accessibilityFrame()
+        }
+        func field() throws -> CGRect {
+            try frame(NSAccessibility.Role.textField.rawValue, key: "accessibilityRole")
+        }
+        func helpFrame(_ value: String) throws -> CGRect {
+            let item = try #require(elements(host).first { read($0, "accessibilityHelp") as? String == value }
+                as? any NSAccessibilityElementProtocol, "Missing help control: \(value)")
+            return item.accessibilityFrame()
+        }
+        func input(in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.isEditable { return field }
+            return view.subviews.lazy.compactMap { input(in: $0) }.first
+        }
+
+        await layout("")
+        let send = try frame(AppLocalization.text("发送"))
+        let model = try #require(chat.model)
+        let menu = try helpFrame(model.title(locale: locale))
+        let empty = try field()
+        #expect(!elements(host).contains { read($0, "accessibilityLabel") as? String == AppLocalization.text("交给 Glider") })
+        #expect(!elements(host).contains { read($0, "accessibilityLabel") as? String == AppLocalization.string("帮我列一份周报准备清单", locale: locale) })
+        #expect(!elements(host).contains { read($0, "accessibilityLabel") as? String == AppLocalization.string("如何更改 Zisla 的界面语言？", locale: locale) })
+        if isOrbit {
+            #expect(chat.name == IslandModuleOrder.orbit.title)
+            #expect(!elements(host).contains { read($0, "accessibilityLabel") as? String == AppLocalization.string("选择助手", locale: locale) })
+        }
+        #expect((0...6).contains(menu.minY - window.frame.minY))
+        #expect(abs(empty.midY - send.midY) < 2)
+        #expect((0...16).contains(send.minY - menu.maxY))
+        #expect(menu.width > 60)
+        let mic = try frame(AppLocalization.text("语音输入"))
+        let composerControls = elements(host).compactMap { element -> CGRect? in
+            guard let role = read(element, "accessibilityRole") as? String,
+                  role == "AXButton" || role == "AXMenuButton" else { return nil }
+            let frame = (element as? any NSAccessibilityElementProtocol)?.accessibilityFrame() ?? .zero
+            return abs(frame.midY - send.midY) < 14 ? frame : nil
+        }
+        #expect(composerControls.contains { language.isRightToLeft ? $0.minX > send.maxX : $0.maxX < empty.minX })
+        #expect(abs(send.midX - mic.midX) < 36)
+        #expect(abs(mic.midY - send.midY) < 2)
+
+        await layout("One line")
+        #expect(try field().height == empty.height)
+        await layout(String(repeating: "自动换行", count: 16))
+        let wrapped = try field()
+        #expect(wrapped.height > empty.height)
+        await layout("1\n2\n3\n4\n5")
+        let five = try field()
+        #expect(abs(five.height - 5 * empty.height) <= 1)
+
+        let overflow = "1\n2\n3\n4\n5\n6\n7"
+        await layout(overflow)
+        let seven = try field()
+        #expect(abs(seven.height - five.height) <= 1 / window.backingScaleFactor)
+        let prompt = try #require(input(in: host))
+        try #require(window.makeFirstResponder(prompt))
+        let editor = try #require(prompt.currentEditor() as? NSTextView)
+        #expect(editor.string == overflow)
+        editor.scrollRangeToVisible(NSRange(location: 0, length: 1))
+        let first = editor.visibleRect.intersection(editor.bounds)
+        editor.scrollRangeToVisible(NSRange(location: overflow.utf16.count - 1, length: 1))
+        let last = editor.visibleRect.intersection(editor.bounds)
+        #expect(last.minY > first.minY && last.maxY == editor.bounds.maxY)
+        #expect(chat.draft == overflow)
+        editor.scrollRangeToVisible(NSRange(location: 0, length: 1))
+        #expect(editor.visibleRect.intersection(editor.bounds).minY == editor.bounds.minY)
+        #expect(chat.draft == overflow)
+        window.makeFirstResponder(nil)
+        await layout("")
+        #expect(try field() == empty)
+
+        await layout("Follow-up")
+        try pressButton(AppLocalization.text("发送"), in: host)
+        await chat.run?.value
+        #expect(chat.turns.map(\.question) == ["Follow-up"])
+        await layout(overflow)
+        let nextPrompt = try field()
+        let nextMenu = try helpFrame(model.title(locale: locale))
+        #expect(nextPrompt == seven)
+        #expect(nextMenu.minY == menu.minY)
+
+        chat.draft = "Keep my draft"
+        store.state = AIAgentState()
+        await settle(host)
+        #expect(!prompt.isEnabled)
+        #expect(chat.draft == "Keep my draft")
+        let chooser = try #require(elements(host).first { read($0, "accessibilityHelp") as? String == model.title(locale: locale) })
+        #expect(read(chooser, "isAccessibilityEnabled") as? Bool == false)
+    }
+
+    private func settle(_ host: NSView) async {
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+    }
+
+    private func read(_ object: NSObject, _ key: String) -> Any? {
+        object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) : nil
+    }
+
+    private func elements(_ root: NSObject) -> [NSObject] {
+        [root] + (read(root, "accessibilityChildren") as? [NSObject] ?? []).flatMap(elements)
+    }
+
+    private func buttons(_ title: String, in root: NSObject) -> [NSObject] {
+        elements(root).filter {
+            read($0, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue &&
+                read($0, "accessibilityLabel") as? String == title
+        }
+    }
+
+    private func pressButton(_ title: String, in host: NSView) throws {
+        let element = try #require(buttons(title, in: host).first)
+        let action = NSSelectorFromString("accessibilityPerformPress")
+        try #require(element.responds(to: action))
+        element.performSelector(onMainThread: action, with: nil, waitUntilDone: true)
+    }
+
+    @Test(arguments: [false, true])
+    func inlineDeletionConfirmationCanCancelAndDelete(archived: Bool) async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let plugin = AgentChatPlugin(defaults: defaults)
+        let target = plugin.selected
+        var retained: AgentChatSession?
+        if archived {
+            plugin.archive(target)
+            retained = plugin.selected
+        }
+
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let host = NSHostingView(rootView: VStack(spacing: 0) {
+            if archived {
+                ArchivedChats(plugin: plugin)
+            } else {
+                AgentChatDeletionFixtureView(target: target, remove: plugin.remove)
+            }
+        }.frame(width: 430, height: 240).background(.white))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 430, height: 240), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+
+        await settle(host)
+        let delete = AppLocalization.text("删除")
+        let trigger = archived ? delete : "Request deletion"
+        #expect(buttons(delete, in: host).count == (archived ? 1 : 0))
+        try pressButton(trigger, in: host)
+        await settle(host)
+        #expect(buttons(delete, in: host).count == 1)
+        #expect(buttons(AppLocalization.text("取消"), in: host).count == 1)
+        #expect(!elements(host).contains {
+            let role = read($0, "accessibilityRole") as? String
+            return role == "AXDialog" || role == "AXSheet"
+        })
+        #expect((archived ? plugin.archived : plugin.sessions).contains { $0 === target })
+        try pressButton(AppLocalization.text("取消"), in: host)
+        await settle(host)
+        #expect((archived ? plugin.archived : plugin.sessions).contains { $0 === target })
+        try pressButton(trigger, in: host)
+        await settle(host)
+        try pressButton(delete, in: host)
+        await settle(host)
+        #expect(!(archived ? plugin.archived : plugin.sessions).contains { $0 === target })
+        #expect(plugin.sessions.count == 1)
+        if let retained { #expect(plugin.sessions.contains { $0 === retained }) }
     }
 
     @Test
@@ -920,8 +1315,14 @@ struct AgentChatPluginTests {
         #expect(AppLocalization.string("智能体对话", locale: AppLanguage.english.locale) == "Agent Chat")
         #expect(AppLocalization.string("官方插件", locale: AppLanguage.english.locale) == "Official plugins")
         #expect(AppLocalization.string("正在处理", locale: AppLanguage.english.locale) == "Processing")
+        #expect(AppLocalization.string("长期记忆", locale: AppLanguage.english.locale) == "Long-term memory")
+        #expect(AppLocalization.string("新建 Bot", locale: AppLanguage.english.locale) == "New bot")
+        #expect(AppLocalization.string("选择头像图片", locale: AppLanguage.english.locale) == "Choose Avatar Image")
         #expect(AppLocalization.string("智能体对话", locale: AppLanguage.arabic.locale) == "دردشة الوكيل")
         #expect(AppLocalization.string("官方插件", locale: AppLanguage.arabic.locale) == "الإضافات الرسمية")
+        #expect(AppLocalization.string("长期记忆", locale: AppLanguage.arabic.locale) == "الذاكرة طويلة المدى")
+        #expect(AppLocalization.string("新建 Bot", locale: AppLanguage.arabic.locale) == "بوت جديد")
+        #expect(AppLocalization.string("选择头像图片", locale: AppLanguage.arabic.locale) == "اختيار صورة رمزية")
     }
 
     private func makeCall(id: String, name: AIChatTools.Name, input: String) throws -> AIChatTools.Call {
@@ -933,10 +1334,21 @@ struct AgentChatPluginTests {
         SettingsSection.agentChat.subtitle,
         SettingsSection.orbit.subtitle,
         "已归档的对话",
+        "已归档的 Bot",
         "对话和归档保存在本机。",
+        "Bot 和长期记忆保存在本机。",
+        "消息、记忆和工具结果会发送给所选模型。",
+        "新建 Bot",
+        "长期记忆",
+        "选择头像图片",
+        "图片无效",
+        "Bot 名称已存在",
+        "无法保存 Bot",
+        "无法加载助手预设",
+        "删除 Bot 及其历史和记忆？",
+        "允许 %@ 接收此 Bot 的历史消息和记忆？",
+        "允许当前模型查看目标窗口并操作电脑？",
         "官方插件",
-        "如何更改 Zisla 的界面语言？",
-        "帮我列一份周报准备清单",
         "本地 · %@",
         "远端 · %@",
         "请检查模型配置，或新建对话选择其他模型。",
@@ -997,6 +1409,35 @@ struct AgentChatPluginTests {
             .compactMap { Range($0.range, in: text).map { String(text[$0]) } }
             .sorted()
     }
+}
+
+private struct AgentChatDeletionFixtureView: View {
+    let target: AgentChatSession
+    let remove: (AgentChatSession) -> Void
+    @State private var pending: AgentChatSession?
+
+    var body: some View {
+        if pending === target {
+            AgentChatDeletionConfirmation(
+                chat: target,
+                onDelete: {
+                    pending = nil
+                    remove(target)
+                },
+                onCancel: { pending = nil }
+            )
+        } else {
+            Button("Request deletion") { pending = target }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+}
+
+@MainActor
+private func pressAccessibilityButton(_ element: NSObject) {
+    let action = NSSelectorFromString("accessibilityPerformPress")
+    guard element.responds(to: action) else { return }
+    element.performSelector(onMainThread: action, with: nil, waitUntilDone: true)
 }
 
 private final class MemorySecretStore: AIAgentSecretStoring, @unchecked Sendable {

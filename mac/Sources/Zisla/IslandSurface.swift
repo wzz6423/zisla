@@ -512,7 +512,8 @@ struct IslandSurface<Content: View>: View {
     /// surface and the compact recording surface alike.
     private var transparentLiquidGlassShell: some View {
         // Keep the original shell through the fold instead of mounting a second glass layer.
-        let shellCornerRadius = usesCompactGlassSurface
+        let isCompactGlass = effectiveCrownMode == .compact
+        let shellCornerRadius = isCompactGlass
             ? VoiceRecordingIslandGeometry.bottomCornerRadius
             : IslandSurfaceGeometry.expandedBottomCornerRadius
 
@@ -524,7 +525,7 @@ struct IslandSurface<Content: View>: View {
                 surfaceTone: surfaceTone
             )
 
-            if usesCompactGlassSurface {
+            if isCompactGlass {
                 // The recording surface uses only `.clear` with a tone-matched gradient overlay.
                 LinearGradient(
                     stops: Self.gradientStops(from: surfaceTone.compactLiquidGlassOverlayStops),

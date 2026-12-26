@@ -3,6 +3,21 @@ import Testing
 @testable import ZislaCore
 
 struct FeatureSettingsCompatibilityTests {
+    @Test func voiceRecognitionLanguageFollowsSystemUntilExplicitlySelected() throws {
+        let decoder = JSONDecoder()
+        for json in ["{}", #"{"voiceLipReadingEnabled":true}"#, #"{"voiceInputLanguage":"unknown"}"#] {
+            let settings = try decoder.decode(FeatureSettings.self, from: Data(json.utf8))
+            #expect(settings.voiceInputLanguage == nil)
+        }
+        for language in [AppLanguage.english, .simplifiedChinese, .traditionalChinese] {
+            var settings = FeatureSettings.default
+            settings.voiceInputLanguage = language
+            let restored = try decoder.decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
+            #expect(restored.voiceInputLanguage == language)
+            #expect(!restored.voiceLipReadingEnabled)
+        }
+    }
+
     @Test func shelfLANTransferDefaultsOnAndPreservesExplicitChoices() throws {
         #expect(FeatureSettings.default.shelfLANTransferEnabled)
         let decoder = JSONDecoder()

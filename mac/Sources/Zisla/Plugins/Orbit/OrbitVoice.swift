@@ -6,7 +6,7 @@ import ZislaKit
 @MainActor
 final class OrbitVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     enum Mode { case dictation, conversation, meeting }
-    let input = VoiceInputController(transcriptOnly: true)
+    let input: VoiceInputController
     private lazy var speaker: AVSpeechSynthesizer = {
         let synthesizer = AVSpeechSynthesizer()
         synthesizer.delegate = self
@@ -18,11 +18,21 @@ final class OrbitVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
     private var prefix = ""
     private var pendingID: UUID?
     private var speech: AVSpeechUtterance?
+    private weak var activeChat: AgentChatSession?
+    private(set) var isSubmittingVoice = false
+
+    init(lipReading: LipReadingPlugin? = nil) {
+        let controller = VoiceInputController(transcriptOnly: true)
+        controller.lipReading = lipReading
+        input = controller
+        super.init()
+    }
 
     func begin(_ mode: Mode, chat: AgentChatSession) {
         guard chat.run == nil else { return }
         if self.mode != nil || speaking { stop(); return }
         self.mode = mode
+        activeChat = chat
         prefix = chat.draft.isEmpty ? "" : chat.draft + "\n"
         if mode == .meeting {
             prefix += AppLocalization.text("请将以下会议转写整理为会议纪要、决定和待办事项。") + "\n"
@@ -37,11 +47,31 @@ final class OrbitVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
         settle?.cancel()
         settle = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(1350)) } catch { return }
-            guard let self, chat.canSend, chat.draft == prefix + text else { return }
-            input.cancel()
+            guard let self else { return }
+            _ = await self.input.stopAndWaitForFinalTranscript()
+            guard !self.input.transcript.isEmpty else { self.stop(); return }
+            chat.draft = self.prefix + self.input.transcript
+            guard chat.canSend else { self.stop(); return }
+            self.isSubmittingVoice = true
             submit()
-            if chat.run != nil { pendingID = chat.turns.last?.id } else { stop() }
+            self.isSubmittingVoice = false
+            if chat.run != nil { self.pendingID = chat.turns.last?.id } else { self.stop() }
         }
+    }
+
+    func finishInput() async {
+        guard mode != nil else {
+            if speaking { stop() }
+            return
+        }
+        settle?.cancel()
+        settle = nil
+        let chat = activeChat
+        _ = await input.stopAndWaitForFinalTranscript()
+        if let chat, !input.transcript.isEmpty { chat.draft = prefix + input.transcript }
+        mode = nil
+        prefix = ""
+        activeChat = nil
     }
 
     func finished(_ turn: AgentChatSession.Turn?) {
@@ -77,6 +107,8 @@ final class OrbitVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
         settle = nil
         pendingID = nil
         mode = nil
+        activeChat = nil
+        prefix = ""
         speech = nil
         if speaking { speaker.stopSpeaking(at: .immediate) }
         speaking = false

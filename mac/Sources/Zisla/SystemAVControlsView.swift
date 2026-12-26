@@ -555,7 +555,7 @@ struct SystemAVSettingsView: View {
         HStack(spacing: 10) {
             if !isNested, let symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: SettingsSection.badgeSymbolFontSize(for: symbol, base: 15, maxExtent: 24), weight: .medium))
                     .foregroundStyle(.white)
                     .skeuomorphicSymbolMotion(symbol)
                     .frame(width: 32, height: 32)

@@ -5,7 +5,6 @@ import ZislaKit
 struct AgentChatAutomationsView: View {
     @ObservedObject var plugin: AgentChatPlugin
     @ObservedObject var store: AIAgentStore
-    let model: AppModel
     let onSelectChat: ((AgentChatSession) -> Void)?
     let onBack: (() -> Void)?
 
@@ -14,6 +13,32 @@ struct AgentChatAutomationsView: View {
     @State private var editing: AgentChatAutomation?
 
     var body: some View {
+        Group {
+            if isCreating || editing != nil {
+                AgentChatAutomationEditor(
+                    automation: editing,
+                    models: AgentChatModel.available(in: store.state),
+                    locale: locale
+                ) { saved in
+                    plugin.upsertAutomation(saved)
+                    editing = nil
+                    isCreating = false
+                } onCancel: {
+                    editing = nil
+                    isCreating = false
+                }
+                .id(editing?.id)
+                .transition(.opacity.combined(with: .move(edge: .trailing)))
+            } else {
+                automationList
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.snappy(duration: 0.2), value: isCreating)
+        .animation(.snappy(duration: 0.2), value: editing?.id)
+    }
+
+    private var automationList: some View {
         VStack(alignment: .leading, spacing: 10) {
             if onBack != nil {
                 HStack(spacing: 8) {
@@ -21,7 +46,7 @@ struct AgentChatAutomationsView: View {
                         Button(action: onBack) {
                             Label(AppLocalization.text("返回"), systemImage: "chevron.backward")
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(SettingsTintedButtonStyle())
                     }
                     AppLocalizedText("定时任务")
                         .font(.system(size: 13, weight: .semibold))
@@ -73,30 +98,6 @@ struct AgentChatAutomationsView: View {
                 .thinScrollChrome(scrollerStyle: .overlay)
             }
         }
-        .sheet(isPresented: $isCreating) {
-            AgentChatAutomationEditorSheet(
-                automation: nil,
-                models: AgentChatModel.available(in: store.state),
-                locale: locale
-            ) { created in
-                plugin.upsertAutomation(created)
-                isCreating = false
-            } onCancel: {
-                isCreating = false
-            }
-        }
-        .sheet(item: $editing) { item in
-            AgentChatAutomationEditorSheet(
-                automation: item,
-                models: AgentChatModel.available(in: store.state),
-                locale: locale
-            ) { updated in
-                plugin.upsertAutomation(updated)
-                editing = nil
-            } onCancel: {
-                editing = nil
-            }
-        }
     }
 
     private func automationRow(_ automation: AgentChatAutomation) -> some View {
@@ -108,7 +109,7 @@ struct AgentChatAutomationsView: View {
                     set: { plugin.setAutomationEnabled(automation.id, enabled: $0) }
                 ))
                 .labelsHidden()
-                .toggleStyle(.switch)
+                .toggleStyle(GlassCheckboxStyle())
                 .accessibilityLabel(automation.name)
 
                 Text(verbatim: automation.name)
@@ -120,7 +121,7 @@ struct AgentChatAutomationsView: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Color.primary.opacity(0.06), in: Capsule())
+                    .background { ControlGlassBackground(isCapsule: true) }
 
                 Spacer(minLength: 4)
             }
@@ -149,35 +150,35 @@ struct AgentChatAutomationsView: View {
                         onSelectChat?(chat)
                     }
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(SettingsTintedButtonStyle())
                 .font(.caption)
                 if let onSelectChat, let linkedChat {
                     Button(AppLocalization.text("查看对话")) {
                         onSelectChat(linkedChat)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(SettingsTintedButtonStyle())
                     .font(.caption)
                 }
                 Button(AppLocalization.text("编辑")) {
                     editing = automation
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(SettingsTintedButtonStyle())
                 .font(.caption)
                 Button(role: .destructive) {
                     plugin.removeAutomation(id: automation.id)
                 } label: {
                     Image(systemName: "trash")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(SettingsTintedButtonStyle())
                 .accessibilityLabel(AppLocalization.text("删除"))
             }
         }
         .padding(10)
-        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+        .background { ControlGlassBackground(cornerRadius: 12) }
     }
 }
 
-private struct AgentChatAutomationEditorSheet: View {
+struct AgentChatAutomationEditor: View {
     private enum ScheduleKind: String, CaseIterable, Identifiable {
         case once, interval, daily, weekly
         var id: String { rawValue }
@@ -230,109 +231,155 @@ private struct AgentChatAutomationEditorSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Button(action: onCancel) {
+                    Image(systemName: "chevron.left")
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(SettingsTintedButtonStyle())
+                .accessibilityLabel(AppLocalization.text("返回"))
+
                 AppLocalizedText(existing == nil ? "新建定时任务" : "编辑定时任务")
                     .font(.system(size: 14, weight: .semibold))
                 Spacer()
-                Button(AppLocalization.text("取消"), action: onCancel)
-                Button(AppLocalization.text("保存")) {
+                Button {
                     onSave(buildAutomation())
+                } label: {
+                    Label(AppLocalization.text("保存"), systemImage: "checkmark")
                 }
-                .buttonStyle(SettingsTintedButtonStyle())
+                .buttonStyle(SettingsTintedButtonStyle(selected: canSave))
                 .disabled(!canSave)
             }
+            .controlSize(.small)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
 
-            VStack(alignment: .leading, spacing: 6) {
-                AppLocalizedText("名称").font(.caption).foregroundStyle(.secondary)
-                TextField(AppLocalization.text("例如 每日 AI 摘要"), text: $name)
-                    .textFieldStyle(SettingsGlassTextFieldStyle())
-            }
+            Hairline()
 
-            VStack(alignment: .leading, spacing: 6) {
-                AppLocalizedText("任务提示词").font(.caption).foregroundStyle(.secondary)
-                TextEditor(text: $prompt)
-                    .font(.system(size: 12))
-                    .frame(minHeight: 88)
-                    .padding(6)
-                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.12)))
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                AppLocalizedText("执行周期").font(.caption).foregroundStyle(.secondary)
-                Picker(AppLocalization.text("执行周期"), selection: $kind) {
-                    ForEach(ScheduleKind.allCases) { option in
-                        AppLocalizedText(option.labelKey).tag(option)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        AppLocalizedText("名称").font(.caption).foregroundStyle(.secondary)
+                        TextField(AppLocalization.text("例如 每日 AI 摘要"), text: $name)
+                            .textFieldStyle(SettingsGlassTextFieldStyle())
                     }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
 
-                switch kind {
-                case .once:
-                    DatePicker("", selection: $onceDate, in: Date()...)
-                        .labelsHidden()
-                case .interval:
-                    Stepper(value: $intervalMinutes, in: AgentChatAutomation.minIntervalMinutes...AgentChatAutomation.maxIntervalMinutes, step: 5) {
-                        Text(verbatim: AppLocalization.format("每 %ld 分钟", locale: locale, [intervalMinutes]))
+                    VStack(alignment: .leading, spacing: 6) {
+                        AppLocalizedText("任务提示词").font(.caption).foregroundStyle(.secondary)
+                        TextEditor(text: $prompt)
+                            .font(.system(size: 12))
+                            .scrollContentBackground(.hidden)
+                            .frame(minHeight: 88)
+                            .padding(9)
+                            .background { ControlGlassBackground(cornerRadius: 12) }
                     }
-                case .daily:
-                    DatePicker("", selection: $timeOfDay, displayedComponents: .hourAndMinute)
-                        .labelsHidden()
-                case .weekly:
-                    let symbols = Calendar.current.veryShortWeekdaySymbols
-                    HStack(spacing: 6) {
-                        ForEach(1...7, id: \.self) { day in
-                            let selected = weekdays.contains(day)
-                            Button {
-                                if selected, weekdays.count > 1 {
-                                    weekdays.remove(day)
-                                } else {
-                                    weekdays.insert(day)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        AppLocalizedText("执行周期").font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 6) {
+                            ForEach(ScheduleKind.allCases) { option in
+                                Button {
+                                    kind = option
+                                } label: {
+                                    AppLocalizedText(option.labelKey)
+                                        .frame(maxWidth: .infinity)
                                 }
-                            } label: {
-                                Text(verbatim: symbols[day - 1])
-                                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
-                                    .frame(width: 26, height: 24)
-                                    .background(selected ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+                                .buttonStyle(SettingsTintedButtonStyle(selected: kind == option))
+                                .accessibilityAddTraits(kind == option ? .isSelected : [])
                             }
-                            .buttonStyle(.plain)
                         }
-                        Spacer()
-                        DatePicker("", selection: $timeOfDay, displayedComponents: .hourAndMinute)
-                            .labelsHidden()
-                    }
-                }
-            }
 
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    AppLocalizedText("AI 模型").font(.caption).foregroundStyle(.secondary)
-                    Picker(AppLocalization.text("AI 模型"), selection: $selectedModel) {
-                        Text(AppLocalization.text("自动")).tag(Optional<AIModelConfigurationReference>.none)
-                        ForEach(models, id: \.reference) { option in
-                            Text(verbatim: option.title(locale: locale)).tag(Optional(option.reference))
+                        switch kind {
+                        case .once:
+                            glassDatePicker(selection: $onceDate, range: Date()...Date.distantFuture)
+                        case .interval:
+                            Stepper(
+                                value: $intervalMinutes,
+                                in: AgentChatAutomation.minIntervalMinutes...AgentChatAutomation.maxIntervalMinutes,
+                                step: 5
+                            ) {
+                                Text(verbatim: AppLocalization.format("每 %ld 分钟", locale: locale, [intervalMinutes]))
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background { ControlGlassBackground(isCapsule: true) }
+                        case .daily:
+                            glassDatePicker(selection: $timeOfDay, components: .hourAndMinute)
+                        case .weekly:
+                            let symbols = Calendar.current.veryShortWeekdaySymbols
+                            HStack(spacing: 5) {
+                                ForEach(1...7, id: \.self) { day in
+                                    let selected = weekdays.contains(day)
+                                    Button {
+                                        if selected, weekdays.count > 1 {
+                                            weekdays.remove(day)
+                                        } else {
+                                            weekdays.insert(day)
+                                        }
+                                    } label: {
+                                        Text(verbatim: symbols[day - 1])
+                                            .frame(width: 22, height: 22)
+                                    }
+                                    .buttonStyle(SettingsTintedButtonStyle(selected: selected))
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
+                                }
+                                Spacer(minLength: 4)
+                                glassDatePicker(selection: $timeOfDay, components: .hourAndMinute)
+                            }
                         }
                     }
-                    .labelsHidden()
-                    .settingsGlassMenuPicker()
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    AppLocalizedText("权限").font(.caption).foregroundStyle(.secondary)
-                    Picker(AppLocalization.text("权限"), selection: $permissionMode) {
-                        ForEach(AgentPermissionMode.allCases, id: \.self) { mode in
-                            AppLocalizedText(mode.displayName).tag(mode)
+
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            AppLocalizedText("AI 模型").font(.caption).foregroundStyle(.secondary)
+                            Picker(AppLocalization.text("AI 模型"), selection: $selectedModel) {
+                                Text(AppLocalization.text("自动")).tag(Optional<AIModelConfigurationReference>.none)
+                                ForEach(models, id: \.reference) { option in
+                                    Text(verbatim: option.title(locale: locale)).tag(Optional(option.reference))
+                                }
+                            }
+                            .labelsHidden()
+                            .settingsGlassMenuPicker()
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            AppLocalizedText("权限").font(.caption).foregroundStyle(.secondary)
+                            Picker(AppLocalization.text("权限"), selection: $permissionMode) {
+                                ForEach(AgentPermissionMode.allCases, id: \.self) { mode in
+                                    AppLocalizedText(mode.displayName).tag(mode)
+                                }
+                            }
+                            .labelsHidden()
+                            .settingsGlassMenuPicker()
                         }
                     }
-                    .labelsHidden()
-                    .settingsGlassMenuPicker()
                 }
+                .padding(12)
+            }
+            .thinScrollChrome(scrollerStyle: .overlay)
+        }
+        .frame(maxWidth: 620, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear(perform: load)
+    }
+
+    @ViewBuilder private func glassDatePicker(
+        selection: Binding<Date>,
+        range: ClosedRange<Date>? = nil,
+        components: DatePickerComponents = [.date, .hourAndMinute]
+    ) -> some View {
+        Group {
+            if let range {
+                DatePicker("", selection: selection, in: range, displayedComponents: components)
+            } else {
+                DatePicker("", selection: selection, displayedComponents: components)
             }
         }
-        .padding(18)
-        .frame(width: 500)
-        .onAppear(perform: load)
+        .labelsHidden()
+        .datePickerStyle(.compact)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background { ControlGlassBackground(isCapsule: true) }
     }
 
     private func load() {

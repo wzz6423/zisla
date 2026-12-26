@@ -51,6 +51,7 @@ struct GlideStep: Decodable, Equatable {
 
         var logName: String {
             switch self {
+            case .local(.launch): "launch"
             case .local(.favorite): "favorite"
             case .local(.pause): "pause"
             case .local(.minimize): "minimize"

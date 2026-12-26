@@ -10,8 +10,16 @@ struct GlideSettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.islandVisualStyle) private var visualStyle
     @Environment(\.islandHaptic) private var haptic
-    @State private var modelSource: AIModelConfigurationSource = .local
+    @State private var modelSource: AIModelConfigurationSource
     @State private var skillImportError: String?
+    private let showsGemmaDownload: Bool
+
+    init(plugin: GlidePlugin, store: AIAgentStore, showsGemmaDownload: Bool = GlideGemma.executable != nil) {
+        self.plugin = plugin
+        self.store = store
+        self.showsGemmaDownload = showsGemmaDownload
+        _modelSource = State(initialValue: plugin.options.model?.source ?? .local)
+    }
 
     private var availableChoices: [GlidePlugin.Choice] {
         GlidePlugin.Choice.available(in: store.state, source: modelSource)
@@ -35,8 +43,6 @@ struct GlideSettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             card {
                 VStack(alignment: .leading, spacing: 0) {
-                    recommendedModelRow
-                    Divider()
                     row("使用模型") {
                         DraggableGlassSelector(
                             selection: $modelSource,
@@ -67,6 +73,10 @@ struct GlideSettingsView: View {
                         }
                     }
                     Divider()
+                    if showsGemmaDownload {
+                        recommendedModelRow
+                        Divider()
+                    }
                     shortcutRow
                     Divider()
                     row("操作速度") {
@@ -117,52 +127,28 @@ struct GlideSettingsView: View {
         .settingsSearchAnchor(.row(GlidePlugin.name))
     }
 
-    @ViewBuilder
     private var recommendedModelRow: some View {
-        if modelSource == .local, GlideGemma.executable != nil {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: GlideGemma.name)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.85)
-                    Text(verbatim: GlideGemma.isInstalled
-                        ? AppLocalization.text("下载完成")
-                        : plugin.gemmaDownloadFailed ? AppLocalization.text("下载失败")
-                            : AppLocalization.text("推荐") + " · 3.19 GB")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                gemmaDownloadControl
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: GlideGemma.name)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .lineLimit(2)
+                Text(verbatim: GlideGemma.isInstalled
+                    ? AppLocalization.text("下载完成")
+                    : plugin.gemmaDownloadFailed ? AppLocalization.text("下载失败")
+                    : AppLocalization.text("推荐") + " · 3.19 GB")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-        }
-    }
-
-    @ViewBuilder
-    private var gemmaDownloadControl: some View {
-        if plugin.gemmaDownloadProgress != nil {
-            UpdateProgressCapsule(
-                title: AppLocalization.text("下载"), symbol: "arrow.down",
-                phase: .working(plugin.gemmaDownloadProgress.map { Double($0) / 100 }), compact: true,
-                cancel: plugin.cancelGemmaDownload
-            )
-            .fixedSize()
-        } else if GlideGemma.isInstalled {
-            UpdateProgressCapsule(
-                title: AppLocalization.text("下载完成"), symbol: "checkmark",
-                phase: .completed, compact: true
-            )
-            .fixedSize()
-        } else {
-            UpdateProgressCapsule(
-                title: AppLocalization.text("下载"), symbol: "arrow.down",
-                phase: .idle, compact: true, action: plugin.startGemmaDownload
+            Spacer(minLength: 8)
+            UpdateProgressCapsule.modelDownload(
+                progress: plugin.gemmaDownloadProgress, installed: GlideGemma.isInstalled,
+                start: { plugin.startGemmaDownload() }, cancel: plugin.cancelGemmaDownload
             )
             .fixedSize()
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
     var shortcutRow: some View {

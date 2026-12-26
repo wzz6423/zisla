@@ -108,7 +108,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .systemAV: "系统音视频设置"
         case .mail: "邮件"
         case .ai: "AI"
-        case .voice: "语音"
+        case .voice: "语音输入"
         case .pet: "宠物"
         case .download: "依赖组件"
         case .saveLocations: "保存位置"
@@ -161,6 +161,15 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .updates: "arrow.up.circle"
         case .recommendations: "sparkles"
         }
+    }
+
+    static func badgeSymbolFontSize(for symbol: String, base: CGFloat, maxExtent: CGFloat) -> CGFloat {
+        let configuration = NSImage.SymbolConfiguration(pointSize: base, weight: .medium)
+        guard let size = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(configuration)?.size else { return base }
+        let extent = max(size.width, size.height)
+        guard extent > maxExtent, extent > 0 else { return base }
+        return max(8, (base * maxExtent / extent).rounded(.down))
     }
 
     var iconColor: Color {
@@ -239,7 +248,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .systemAV: "调节系统音量和亮度，管理摄像头和麦克风提醒。"
         case .mail: "读取已配置的 Mail.app 账户并提醒新邮件"
         case .ai: "管理 AI CLI 与 Skills。"
-        case .voice: "配置语音输入、整理模型与本机记录。"
+        case .voice: "选择识别语言，配置快捷键、录音模式和本机记录。"
         case .pet: "设置灵动岛内部的宠物形象。"
         case .download: "管理下载与文档转换所需组件。"
         case .saveLocations: "分别设置各类内容的默认保存位置。"
@@ -456,7 +465,7 @@ struct SettingsSidebar: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: section.symbol)
-                    .font(.system(size: section == .keyboardSound ? 13 : 15, weight: .medium))
+                    .font(.system(size: SettingsSection.badgeSymbolFontSize(for: section.symbol, base: 15, maxExtent: 20), weight: .medium))
                     .foregroundStyle(.white)
                     .skeuomorphicSymbolMotion(section.symbol)
                     .frame(width: 24, height: 24)

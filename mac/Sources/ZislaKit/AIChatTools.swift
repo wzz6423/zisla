@@ -9,6 +9,7 @@ public struct AIChatTools: Sendable {
         case updateTasks = "update_tasks"
         case createNote = "create_note"
         case operateMac = "operate_mac"
+        case updateMemory = "update_memory"
 
         private var description: String {
             switch self {
@@ -16,7 +17,8 @@ public struct AIChatTools: Sendable {
             case .searchSettings: "Find Zisla settings by a short keyword in the interface language. Returns public labels only."
             case .updateTasks: "Replace this chat's task list with up to 12 lines starting with [ ] or [x]. Mark only finished work as done."
             case .createNote: "Propose one new Quick Note in Apple Notes for the user to approve. Input is the full note text, title first."
-            case .operateMac: "Operate macOS through Glider (launch apps, web search, media playback, click, type, and GUI steps). Input is a clear, concise instruction."
+            case .operateMac: "Use Computer Use to open apps, browse, play media, and control macOS. Input is a clear, concise instruction."
+            case .updateMemory: "Replace this bot's persistent long-term memory with concise facts and user preferences to keep across future turns."
             }
         }
 
@@ -58,6 +60,7 @@ public struct AIChatTools: Sendable {
             }
             switch tool {
             case .createNote: limit = 32_768
+            case .updateMemory: limit = 65_536
             case .updateTasks: limit = 4_096
             case .operateMac: limit = 2_048
             case .currentTime, .searchSettings: limit = 256
@@ -77,13 +80,21 @@ public struct AIChatTools: Sendable {
     public typealias Result = (call: Call, output: String)
     public var rounds: [[Result]] = []
     public var allowsMacControl: Bool
+    public var allowsMemory: Bool
 
-    public init(allowsMacControl: Bool = false) {
+    public init(allowsMacControl: Bool = false, allowsMemory: Bool = false) {
         self.allowsMacControl = allowsMacControl
+        self.allowsMemory = allowsMemory
     }
 
     var enabledNames: [Name] {
-        Name.allCases.filter { allowsMacControl || $0 != .operateMac }
+        Name.allCases.filter {
+            switch $0 {
+            case .operateMac: allowsMacControl
+            case .updateMemory: allowsMemory
+            default: true
+            }
+        }
     }
 
     func configure(_ body: inout [String: Any], protocolKind: AgentChannelProtocol) throws {

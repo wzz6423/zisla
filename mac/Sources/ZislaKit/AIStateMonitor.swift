@@ -81,6 +81,9 @@ public final class AIStateMonitor: ObservableObject {
     public static let defaultDetectorRefreshInterval: TimeInterval = 60
     public static let defaultUsageRefreshInterval: TimeInterval = 5 * 60
     private static let usageHistoryWeeks = 24
+    private static let modelDownloadTaskIDs: Set<String> = [
+        "dev.wzz.zisla.glider-model-download", "dev.wzz.zisla.lipsense-model-download",
+    ]
 
     @Published public private(set) var state: AIState = .empty
     public var inAppTasks: [String: AIProgressTask] = [:] {
@@ -1393,6 +1396,7 @@ public final class AIStateMonitor: ObservableObject {
             tasks.removeAll { inAppTasks[$0.id] != nil }
             tasks.append(contentsOf: inAppTasks.values.sorted { $0.id < $1.id })
         }
+        tasks.removeAll { $0.provider == .harness && Self.modelDownloadTaskIDs.contains($0.id) }
         return tasks
     }
 

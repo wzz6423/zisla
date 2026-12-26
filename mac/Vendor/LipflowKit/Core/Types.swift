@@ -86,6 +86,9 @@ public enum Gray {
     /// bit-exact with OpenCV 4.11: the Python app converts its BGR frames this way.
     @inline(__always)
     public static func fromBGR(b: UInt8, g: UInt8, r: UInt8) -> UInt8 {
-        UInt8((Int(b) * 3735 + Int(g) * 19235 + Int(r) * 9798 + (1 << 14)) >> 15)
+        let blue = Int(b) * 3735
+        let green = Int(g) * 19235
+        let red = Int(r) * 9798
+        return UInt8((blue + green + red + 16384) >> 15)
     }
 }

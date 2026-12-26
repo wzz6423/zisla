@@ -76,6 +76,7 @@ struct AgentChatActivity: View {
         case .updateTasks: AppLocalization.text("任务清单")
         case .createNote: AppLocalization.text("新建随记")
         case .operateMac: AppLocalization.text("操作电脑")
+        case .updateMemory: AppLocalization.text("长期记忆")
         }
     }
 

@@ -128,6 +128,7 @@ let package = Package(
                 "LipflowKit",
                 "CLipReadingORT",
             ],
+            resources: [.copy("../../Resources/cnvsrc2025.onnx")],
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("CoreMedia"),

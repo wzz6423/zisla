@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import ImageIO
+import SQLite3
 import Testing
 import UniformTypeIdentifiers
 import ZislaCore
@@ -186,7 +187,7 @@ struct OrbitTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let defaults = try #require(UserDefaults(suiteName: dir.lastPathComponent))
         defer { defaults.removePersistentDomain(forName: dir.lastPathComponent) }
-        let url = dir.appendingPathComponent("sessions.json")
+        let url = dir.appendingPathComponent("bots.sqlite")
         let orbit = AgentChatPlugin(defaults: defaults, storageURL: url, isOrbit: true)
         orbit.options.enabled = true
         let luma = AgentChatPlugin(defaults: defaults)
@@ -198,18 +199,21 @@ struct OrbitTests {
         let original = orbit.selected
         original.model = AgentChatModel(reference: .local(UUID()), name: "test", endpoint: "http://localhost",
                                         accountID: nil, protocolKind: .openAICompatible)
-        orbit.configure(original, name: "Scout", bot: OrbitBot(avatar: .star, instructions: "check sources"))
+        #expect(orbit.configure(original, name: "Scout", bot: OrbitBot(avatar: .star, instructions: "check sources", memory: "Use short replies")))
         orbit.newChat(model: original.model)
-        #expect(orbit.selected.bot == nil)
+        #expect(orbit.selected === original)
+        #expect(orbit.sessions.count == 1)
         #expect(orbit.recipient(for: "@Scout hello") === original)
         #expect(orbit.recipient(for: "@Scouttoo hello") == nil)
         orbit.flushPendingChanges()
         let restarted = AgentChatPlugin(defaults: defaults, storageURL: url, isOrbit: true)
         let restored = try #require(restarted.recipient(for: "@Scout hello"))
         #expect(restored.bot?.avatar == .star)
+        #expect(restored.bot?.memory == "Use short replies")
         restored.draft = "hello"
         restored.send(locale: .current, complete: { _, prompt, messages, tools in
             #expect(prompt.contains("check sources"))
+            #expect(prompt.contains("Long-term memory:\nUse short replies"))
             #expect(messages.last?.content == "hello" && tools != nil)
             return AIChatResponse(content: "hello back")
         }, createNote: { _ in false })
@@ -254,13 +258,13 @@ struct OrbitTests {
     }
 
     @Test
-    func foldersArchivePersistenceAndGliderHandoffWorkAcrossAllPermissionModes() async throws {
+    func botsIgnoreProjectFoldersAndRetainModelPermissionsAndToolHistory() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-full-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let storage = dir.appendingPathComponent("sessions.json")
+        let storage = dir.appendingPathComponent("bots.sqlite")
         let orbit = AgentChatPlugin(defaults: defaults, storageURL: storage, isOrbit: true)
         orbit.options.enabled = true
 
@@ -274,9 +278,10 @@ struct OrbitTests {
             protocolKind: .openAICompatible,
             contextWindow: 16_384
         )
-        orbit.configure(chat, name: "Pilot", bot: OrbitBot(avatar: .drop, instructions: "be concise"))
+        #expect(orbit.configure(chat, name: "Pilot", bot: OrbitBot(avatar: .drop, instructions: "be concise")))
         orbit.move(chat, to: folder)
-        #expect(orbit.projects == [folder.standardizedFileURL])
+        #expect(orbit.projects.isEmpty)
+        #expect(chat.project == nil)
         chat.effort = .medium
         chat.contextLimit = 8_192
         chat.permissionMode = .fullAccess
@@ -284,7 +289,9 @@ struct OrbitTests {
 
         let reloaded = AgentChatPlugin(defaults: defaults, storageURL: storage, isOrbit: true)
         let restored = try #require(reloaded.recipient(for: "@Pilot go"))
-        #expect(restored.project == folder.standardizedFileURL)
+        #expect(restored.project == nil)
+        let savedModel = try #require(chat.model)
+        #expect(restored.model?.matches(savedModel) == true)
         #expect(restored.effort == .medium)
         #expect(restored.contextLimit == 8_192)
         #expect(restored.permissionMode == .fullAccess)
@@ -315,6 +322,11 @@ struct OrbitTests {
         #expect(restored.turns.last?.answer == "Done")
         #expect(restored.turns.last?.results.first?.name == .operateMac)
 
+        reloaded.fork(restored, through: try #require(restored.turns.first?.id))
+        #expect(reloaded.sessions.count == 1 && reloaded.selected === restored)
+        reloaded.flushPendingChanges()
+        let saved = AgentChatPlugin(defaults: defaults, storageURL: storage, isOrbit: true)
+        #expect(saved.selected.turns.last?.results.first?.output == "Opened QQ Music")
         reloaded.removeProject(folder.standardizedFileURL)
         #expect(reloaded.projects.isEmpty && restored.project == nil)
         reloaded.archive(restored)
@@ -322,6 +334,277 @@ struct OrbitTests {
         reloaded.unarchive(restored)
         #expect(reloaded.archived.isEmpty && reloaded.selected === restored)
         reloaded.remove(restored)
-        #expect(reloaded.sessions.count == 1 && reloaded.selected !== restored)
+        #expect(reloaded.sessions.isEmpty && reloaded.selected !== restored)
+    }
+
+    @Test
+    func customAvatarAcceptsImagesAndAnimatedGIFsAndRejectsInvalidFiles() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-avatar-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        func makeImage(color: NSColor) throws -> CGImage {
+            let context = try #require(CGContext(
+                data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.setFillColor(color.cgColor)
+            context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+            return try #require(context.makeImage())
+        }
+
+        let pngOutput = NSMutableData()
+        let pngDest = try #require(CGImageDestinationCreateWithData(pngOutput, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(pngDest, try makeImage(color: .systemPink), nil)
+        #expect(CGImageDestinationFinalize(pngDest))
+        let pngFile = directory.appendingPathComponent("avatar.png")
+        try (pngOutput as Data).write(to: pngFile)
+        #expect(try OrbitBot.readAvatar(pngFile) == pngOutput as Data)
+
+        let gifOutput = NSMutableData()
+        let gifDest = try #require(CGImageDestinationCreateWithData(gifOutput, UTType.gif.identifier as CFString, 2, nil))
+        let frameProps = [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.1]] as CFDictionary
+        CGImageDestinationAddImage(gifDest, try makeImage(color: .systemBlue), frameProps)
+        CGImageDestinationAddImage(gifDest, try makeImage(color: .systemGreen), frameProps)
+        #expect(CGImageDestinationFinalize(gifDest))
+        let gifFile = directory.appendingPathComponent("avatar.gif")
+        try (gifOutput as Data).write(to: gifFile)
+        let loadedGIF = try OrbitBot.readAvatar(gifFile)
+        #expect(loadedGIF == gifOutput as Data)
+        let gifSource = try #require(CGImageSourceCreateWithData(loadedGIF as CFData, nil))
+        #expect(CGImageSourceGetCount(gifSource) == 2)
+
+        let invalid = directory.appendingPathComponent("invalid.png")
+        try Data([1, 2, 3]).write(to: invalid)
+        #expect(throws: OrbitPreset.Invalid.self) { try OrbitBot.readAvatar(invalid) }
+
+        let empty = directory.appendingPathComponent("empty.gif")
+        try Data().write(to: empty)
+        #expect(throws: OrbitPreset.Invalid.self) { try OrbitBot.readAvatar(empty) }
+
+        let link = directory.appendingPathComponent("link.png")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: pngFile)
+        #expect(throws: OrbitPreset.Invalid.self) { try OrbitBot.readAvatar(link) }
+    }
+
+    @Test
+    func orbitCreatesOnlySavedBotsAndRejectsDuplicateNamesAndPersistsAvatarAndMemory() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-bot-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let defaults = try #require(UserDefaults(suiteName: directory.lastPathComponent))
+        defer { defaults.removePersistentDomain(forName: directory.lastPathComponent) }
+        let dbURL = directory.appendingPathComponent("bots.sqlite")
+        let plugin = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        let defaultBot = plugin.selected
+        #expect(plugin.sessions.count == 1)
+        #expect(defaultBot.name == IslandModuleOrder.orbit.title)
+        #expect(defaultBot.bot == OrbitBot())
+
+        plugin.newBot(model: nil)
+        let draft = plugin.selected
+        #expect(plugin.pendingBotID == draft.id)
+        #expect(plugin.sessions.count == 1)
+        plugin.cancelNewBot(draft)
+        #expect(plugin.pendingBotID == nil && plugin.sessions.count == 1 && plugin.selected === defaultBot)
+
+        plugin.newBot(model: nil)
+        let nextDraft = plugin.selected
+        #expect(!plugin.configure(nextDraft, name: " ", bot: OrbitBot()))
+        #expect(!plugin.configure(nextDraft, name: "orbit", bot: OrbitBot()))
+        #expect(!plugin.configure(nextDraft, name: "Line1\nLine2", bot: OrbitBot()))
+        #expect(!plugin.configure(nextDraft, name: "Huge", bot: OrbitBot(memory: String(repeating: "a", count: 65_537))))
+
+        let avatarURL = directory.appendingPathComponent("avatar.gif")
+        let context = try #require(CGContext(
+            data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let image = try #require(context.makeImage())
+        let dest = try #require(CGImageDestinationCreateWithURL(avatarURL as CFURL, UTType.gif.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(dest, image, nil)
+        #expect(CGImageDestinationFinalize(dest))
+        let avatarData = try OrbitBot.readAvatar(avatarURL)
+
+        #expect(plugin.configure(nextDraft, name: "Nova", bot: OrbitBot(memory: "Remember this", avatarData: avatarData)))
+        #expect(plugin.pendingBotID == nil)
+        let duplicate = AgentChatSession()
+        #expect(!plugin.configure(duplicate, name: "nova", bot: OrbitBot()))
+        plugin.flushPendingChanges()
+
+        let reopened = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        #expect(reopened.sessions.count == 2)
+        #expect(reopened.selected.name == "Nova")
+        #expect(reopened.selected.bot?.memory == "Remember this")
+        #expect(reopened.selected.bot?.avatarData == avatarData)
+        #expect(reopened.sessions.contains { $0.name == IslandModuleOrder.orbit.title })
+    }
+
+    @Test
+    func orbitBotUpdatesPersistentMemoryViaToolWhileLumaRejectsMemoryTool() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-mem-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let defaults = try #require(UserDefaults(suiteName: dir.lastPathComponent))
+        defer { defaults.removePersistentDomain(forName: dir.lastPathComponent) }
+        let dbURL = dir.appendingPathComponent("bots.sqlite")
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        let model = AgentChatModel(reference: .local(UUID()), name: "local", endpoint: "http://127.0.0.1:11434/v1",
+                                   accountID: nil, protocolKind: .openAICompatible)
+        let botSession = orbit.selected
+        botSession.model = model
+        #expect(orbit.configure(botSession, name: "Buddy", bot: OrbitBot(instructions: "Be helpful")))
+
+        botSession.draft = "Remember that I prefer concise replies."
+        botSession.send(locale: AppLanguage.english.locale, complete: { _, _, _, tools in
+            #expect(tools?.allowsMemory == true)
+            #expect(tools?.enabledNames.contains(.updateMemory) == true)
+            if tools?.rounds.isEmpty == true {
+                let call = try AIChatTools.Call(id: "mem-1", name: AIChatTools.Name.updateMemory.rawValue,
+                                                arguments: ["input": "User prefers concise replies."])
+                return AIChatResponse(content: "", toolCalls: [call])
+            }
+            return AIChatResponse(content: "Noted.")
+        }, createNote: { _ in false })
+        await botSession.run?.value
+        #expect(botSession.bot?.memory == "User prefers concise replies.")
+        orbit.flushPendingChanges()
+
+        let reopened = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        #expect(reopened.selected.bot?.memory == "User prefers concise replies.")
+
+        // Luma sessions do not offer update_memory and reject unauthorized calls.
+        let luma = AgentChatSession(model: model)
+        luma.draft = "Hi"
+        luma.send(locale: AppLanguage.english.locale, complete: { _, _, _, tools in
+            #expect(tools?.allowsMemory == false)
+            #expect(tools?.enabledNames.contains(.updateMemory) == false)
+            let call = try AIChatTools.Call(id: "bad-mem", name: AIChatTools.Name.updateMemory.rawValue,
+                                            arguments: ["input": "injected"])
+            return AIChatResponse(content: "", toolCalls: [call])
+        }, createNote: { _ in false })
+        await luma.run?.value
+        #expect(luma.turns.last?.failure == .request)
+        #expect(luma.turns.last?.results.isEmpty == true)
+    }
+
+    @Test
+    func migratesLegacyOrbitOnceWithoutRewritingTheBackupOrMixingLumaProjects() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaults = try #require(UserDefaults(suiteName: root.lastPathComponent))
+        defer { defaults.removePersistentDomain(forName: root.lastPathComponent) }
+        let legacy = root.appendingPathComponent("sessions.json")
+        let database = root.appendingPathComponent("bots.sqlite")
+        let old = AgentChatPlugin(defaults: defaults, storageURL: legacy)
+        let model = AgentChatModel(reference: .local(UUID()), name: "local", endpoint: "http://localhost/v1",
+                                   accountID: nil, protocolKind: .openAICompatible)
+        let archived = old.selected
+        archived.name = "Scout"
+        archived.bot = OrbitBot(avatar: .clover, instructions: "Check sources",
+                                routine: .init(input: "weekly", next: Date(timeIntervalSince1970: 4500), daily: true))
+        old.move(archived, to: root)
+        archived.model = model
+        archived.draft = "First question"
+        archived.attachment = OrbitAttachment(name: "context.md", text: "Notes")
+        archived.send(locale: .current, complete: { _, _, _, _ in AIChatResponse(content: "First answer") },
+                      createNote: { _ in false })
+        await archived.run?.value
+        old.archive(archived)
+        let active = old.selected
+        active.name = "Writer"
+        active.draft = "My unsent draft"
+        active.steps = [.init(title: "Read", done: false)]
+        active.attachment = OrbitAttachment(name: "Image.jpg", jpeg: Data([1, 2, 3]))
+        old.flushPendingChanges()
+        let backup = try Data(contentsOf: legacy)
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: database, isOrbit: true)
+        #expect(!orbit.storageFailed)
+        #expect(orbit.selected.id == active.id)
+        #expect(orbit.selected.bot != nil)
+        #expect(orbit.selected.draft == active.draft)
+        #expect(orbit.selected.steps == active.steps)
+        #expect(orbit.selected.attachment?.jpeg == active.attachment?.jpeg)
+        #expect(orbit.projects.isEmpty)
+        let migrated = try #require(orbit.archived.first)
+        #expect(migrated.id == archived.id && migrated.project == nil)
+        #expect(migrated.turns.first?.answer == "First answer")
+        #expect(migrated.turns.first?.attachment?.text == "Notes")
+        #expect(migrated.bot == archived.bot)
+        #expect(migrated.model?.matches(model) == true)
+        #expect(try Data(contentsOf: database).prefix(16) == Data("SQLite format 3\0".utf8))
+        let attributes = try FileManager.default.attributesOfItem(atPath: database.path)
+        #expect(attributes[.posixPermissions] as? Int == 0o600)
+        orbit.remove(migrated)
+        orbit.remove(orbit.selected)
+        #expect(try Data(contentsOf: legacy) == backup)
+        let reopened = AgentChatPlugin(defaults: defaults, storageURL: database, isOrbit: true)
+        #expect(!reopened.storageFailed && reopened.sessions.isEmpty && reopened.archived.isEmpty)
+        let luma = AgentChatPlugin(defaults: defaults, storageURL: legacy)
+        #expect(luma.projects.map(\.path) == [root.standardizedFileURL.path])
+        #expect(luma.archived.first?.project?.path == root.standardizedFileURL.path)
+    }
+
+    @Test
+    func rejectsCorruptLegacyOrbitAndPreservesItForRecovery() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let legacy = root.appendingPathComponent("sessions.json")
+        let database = root.appendingPathComponent("bots.sqlite")
+        let bad = Data("{".utf8)
+        try bad.write(to: legacy)
+        let orbit = AgentChatPlugin(storageURL: database, isOrbit: true)
+        #expect(orbit.storageFailed)
+        orbit.configure(orbit.selected, name: "No overwrite", bot: OrbitBot())
+        orbit.flushPendingChanges()
+        #expect(try Data(contentsOf: legacy) == bad)
+        try FileManager.default.removeItem(at: legacy)
+        let recovered = AgentChatPlugin(storageURL: database, isOrbit: true)
+        #expect(!recovered.storageFailed && recovered.sessions.count == 1 && recovered.selected.name == IslandModuleOrder.orbit.title)
+    }
+
+    @Test
+    func orbitDatabaseRejectsSymbolicLinksWithoutChangingTheirTargets() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-link-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let target = directory.appendingPathComponent("target.sqlite")
+        let targetData = Data("preserve".utf8)
+        try targetData.write(to: target)
+        let link = directory.appendingPathComponent("bots.sqlite")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let plugin = AgentChatPlugin(defaults: defaults, storageURL: link, isOrbit: true)
+        #expect(plugin.storageFailed)
+        plugin.configure(plugin.selected, name: "Rejected", bot: OrbitBot())
+        plugin.flushPendingChanges()
+        #expect(try Data(contentsOf: target) == targetData)
+    }
+
+    @Test
+    func orbitDatabaseRejectsStaleWriterWithoutOverwritingNewerChanges() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-stale-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let defaults = try #require(UserDefaults(suiteName: directory.lastPathComponent))
+        defer { defaults.removePersistentDomain(forName: directory.lastPathComponent) }
+        let dbURL = directory.appendingPathComponent("bots.sqlite")
+
+        let writerA = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        #expect(writerA.configure(writerA.selected, name: "Alpha", bot: OrbitBot(memory: "v1")))
+        writerA.flushPendingChanges()
+
+        let writerB = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        #expect(writerA.configure(writerA.selected, name: "Alpha", bot: OrbitBot(memory: "v2")))
+        writerA.flushPendingChanges()
+        #expect(!writerA.storageFailed)
+
+        #expect(writerB.configure(writerB.selected, name: "Alpha", bot: OrbitBot(memory: "stale")))
+        writerB.flushPendingChanges()
+        #expect(writerB.storageFailed)
+
+        let verified = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        #expect(verified.selected.bot?.memory == "v2")
     }
 }

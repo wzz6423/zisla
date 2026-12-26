@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import Foundation
 import LipflowKit
 import Testing
@@ -23,49 +24,90 @@ struct LipReadingTests {
     }
 
     @Test
-    func captureRequiresEnabledEnglishNonTranscriptOnlyInstalledAndAuthorized() {
-        #expect(LipReadingPlugin.canCapture(
-            enabled: true,
-            languageCode: "en",
-            transcriptOnly: false,
-            isInstalled: true,
-            cameraStatus: .authorized
-        ))
-        #expect(!LipReadingPlugin.canCapture(
-            enabled: false,
-            languageCode: "en",
-            transcriptOnly: false,
-            isInstalled: true,
-            cameraStatus: .authorized
-        ))
-        #expect(!LipReadingPlugin.canCapture(
-            enabled: true,
-            languageCode: "zh",
-            transcriptOnly: false,
-            isInstalled: true,
-            cameraStatus: .authorized
-        ))
-        #expect(!LipReadingPlugin.canCapture(
-            enabled: true,
-            languageCode: "en",
-            transcriptOnly: true,
-            isInstalled: true,
-            cameraStatus: .authorized
-        ))
-        #expect(!LipReadingPlugin.canCapture(
-            enabled: true,
-            languageCode: "en",
-            transcriptOnly: false,
-            isInstalled: false,
-            cameraStatus: .authorized
-        ))
-        #expect(!LipReadingPlugin.canCapture(
-            enabled: true,
-            languageCode: "en",
-            transcriptOnly: false,
-            isInstalled: true,
-            cameraStatus: .denied
-        ))
+    func mandarinFusionMatchesOneCompleteCandidateAndPreservesItsWritingSystem() {
+        let candidates = ["開啟相片。", "開啟相機！"]
+        #expect(LipReadingFusion.select(candidates, visual: "开启相机") == "開啟相機！")
+        #expect(LipReadingFusion.select(candidates, visual: "开") == candidates[0])
+        #expect(LipReadingFusion.select(candidates, visual: "关闭相机") == candidates[0])
+        #expect(LipReadingFusion.select(candidates + ["开启相机"], visual: "开启相机") == candidates[0])
+        #expect(LipReadingFusion.select(["打开文档", "打开文档2"], visual: "打开文档") == "打开文档")
+        #expect(LipReadingFusion.select(["一", "二"], visual: "二") == "一")
+    }
+
+    @Test @MainActor
+    func captureRequiresTheSelectedModelAndCameraPermissionForEveryVoiceInput() async throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let store = FeatureSettingsStore(defaults: defaults)
+        let plugin = LipReadingPlugin(settingsStore: store, modelDirectory: root.appendingPathComponent("installed"))
+        defer {
+            plugin.shutdown()
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let english = try Self.modelFixture(in: root.appendingPathComponent("en"))
+        let mandarin = try Self.modelFixture(in: root.appendingPathComponent("zh"), language: .mandarin)
+        let en = Locale(identifier: "en-GB")
+        let zh = Locale(identifier: "zh-Hant-TW")
+        #expect(plugin.recognitionLocale == .autoupdatingCurrent)
+        plugin.isEnabled = true
+        #expect(plugin.downloadStates == [.english: .notInstalled, .mandarin: .notInstalled])
+        #expect(plugin.captureLanguage(for: en, cameraStatus: .authorized) == nil)
+        try await #require(plugin.startDownload(manifest: english)).value
+        #expect(plugin.captureLanguage(for: en, cameraStatus: .authorized) == .english)
+        #expect(plugin.captureLanguage(for: zh, cameraStatus: .authorized) == nil)
+        try await #require(plugin.startDownload(manifest: mandarin)).value
+        for identifier in ["zh", "zh-Hans", "zh-Hant-TW", "zh-CN", "cmn"] {
+            #expect(plugin.captureLanguage(for: Locale(identifier: identifier), cameraStatus: .authorized) == .mandarin)
+        }
+        for identifier in ["ja-JP", "yue-HK", "und", "enc", ""] {
+            #expect(plugin.captureLanguage(for: Locale(identifier: identifier), cameraStatus: .authorized) == nil)
+        }
+        for status in [AVAuthorizationStatus.denied, .notDetermined, .restricted] {
+            #expect(plugin.captureLanguage(for: en, cameraStatus: status) == nil)
+            #expect(plugin.captureLanguage(for: zh, cameraStatus: status) == nil)
+        }
+        store.settings.voiceInputEnabled = false
+        for (language, locale) in [(AppLanguage.simplifiedChinese, "zh-CN"), (.traditionalChinese, "zh-TW"), (.english, "en-US")] {
+            store.settings.voiceInputLanguage = language
+            #expect(plugin.recognitionLocale == Locale(identifier: locale))
+            #expect(plugin.captureLanguage(for: plugin.recognitionLocale, cameraStatus: .authorized) != nil)
+        }
+        plugin.deleteModel(.english)
+        #expect(plugin.captureLanguage(for: en, cameraStatus: .authorized) == nil)
+        #expect(plugin.captureLanguage(for: zh, cameraStatus: .authorized) == .mandarin)
+        plugin.isEnabled = false
+        #expect(plugin.captureLanguage(for: zh, cameraStatus: .authorized) == nil)
+    }
+
+    @Test @MainActor
+    func simultaneousModelDownloadsAllowIndependentCancellationDeletionAndRetry() async throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let plugin = LipReadingPlugin(settingsStore: FeatureSettingsStore(defaults: defaults), modelDirectory: root.appendingPathComponent("installed"))
+        defer {
+            plugin.shutdown()
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let english = try Self.modelFixture(in: root.appendingPathComponent("en"))
+        let mandarin = try Self.modelFixture(in: root.appendingPathComponent("zh"), language: .mandarin)
+        let first = try #require(plugin.startDownload(manifest: english))
+        let cancelled = try #require(plugin.startDownload(manifest: mandarin))
+        #expect(plugin.downloadStates == [.english: .downloading(0), .mandarin: .downloading(0)])
+        plugin.cancelDownload(.mandarin)
+        #expect(plugin.downloadStates == [.english: .downloading(0), .mandarin: .notInstalled])
+        let retry = try #require(plugin.startDownload(manifest: mandarin))
+        await cancelled.value
+        await first.value
+        await retry.value
+        #expect(plugin.downloadStates == [.english: .installed, .mandarin: .installed])
+        plugin.deleteModel(.mandarin)
+        #expect(plugin.downloadStates == [.english: .installed, .mandarin: .notInstalled])
+        #expect(LipReadingModelStore.installedFiles(in: plugin.modelDirectory, language: .mandarin) == nil)
+        #expect(LipReadingModelStore.installedFiles(in: plugin.modelDirectory) != nil)
     }
 
     @Test
@@ -145,20 +187,15 @@ struct LipReadingTests {
         #expect(tracker.unloads == 1)
     }
 
-    @Test
-    func modelStoreInstallsVerifiesChecksumsExtractsSingleMemberAndRejectsSymlinks() async throws {
+    private static func modelFixture(in root: URL, language: LipReadingLanguage = .english) throws -> LipReadingModelManifest {
         let fileManager = FileManager.default
-        let root = fileManager.temporaryDirectory.appendingPathComponent("zisla-lip-store-\(UUID().uuidString)")
         let sourceDir = root.appendingPathComponent("source", isDirectory: true)
         let archiveRoot = root.appendingPathComponent("archive-src", isDirectory: true)
-        let installDir = root.appendingPathComponent("install", isDirectory: true)
         try fileManager.createDirectory(at: sourceDir, withIntermediateDirectories: true)
         try fileManager.createDirectory(
             at: archiveRoot.appendingPathComponent("onnxruntime/lib", isDirectory: true),
             withIntermediateDirectories: true
         )
-        defer { try? fileManager.removeItem(at: root) }
-
         let modelSource = sourceDir.appendingPathComponent("lipread_ctc.int8.onnx")
         let tokensSource = sourceDir.appendingPathComponent("tokens.json")
         let dylibPayload = Data("fake-onnxruntime-binary".utf8)
@@ -180,7 +217,8 @@ struct LipReadingTests {
         let tokensHash = try LipReadingModelStore.sha256Hex(of: tokensSource)
         let archiveHash = try LipReadingModelStore.sha256Hex(of: archiveURL)
 
-        let validManifest = LipReadingModelManifest(
+        return LipReadingModelManifest(
+            language: language,
             modelURL: modelSource,
             modelSHA256: modelHash,
             tokensURL: tokensSource,
@@ -189,17 +227,30 @@ struct LipReadingTests {
             runtimeArchiveSHA256: archiveHash,
             runtimeArchiveMember: "onnxruntime/lib/libonnxruntime.1.23.2.dylib"
         )
+    }
+
+    @Test
+    func modelStoreInstallsVerifiesChecksumsExtractsSingleMemberAndRejectsSymlinks() async throws {
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory.appendingPathComponent("zisla-lip-store-\(UUID().uuidString)")
+        defer { try? fileManager.removeItem(at: root) }
+        let installDir = root.appendingPathComponent("install", isDirectory: true)
+        let validManifest = try Self.modelFixture(in: root)
+        let sourceDir = validManifest.modelURL.deletingLastPathComponent()
+        let modelSource = validManifest.modelURL
+        let tokensSource = validManifest.tokensURL
+        let dylibPayload = Data("fake-onnxruntime-binary".utf8)
 
         // Reject corrupted checksum without leaving installed files.
         let badManifest = LipReadingModelManifest(
             modelURL: modelSource,
             modelSHA256: String(repeating: "0", count: 64),
             tokensURL: tokensSource,
-            tokensSHA256: tokensHash,
+            tokensSHA256: validManifest.tokensSHA256,
             fallbackModelBaseURL: sourceDir,
-            runtimeArchiveURL: archiveURL,
-            runtimeArchiveSHA256: archiveHash,
-            runtimeArchiveMember: "onnxruntime/lib/libonnxruntime.1.23.2.dylib"
+            runtimeArchiveURL: validManifest.runtimeArchiveURL,
+            runtimeArchiveSHA256: validManifest.runtimeArchiveSHA256,
+            runtimeArchiveMember: validManifest.runtimeArchiveMember
         )
         await #expect(throws: LipReadingDownloadError.checksumMismatch(file: LipReadingModelManifest.modelFileName)) {
             _ = try await LipReadingModelStore.install(into: installDir, manifest: badManifest)
@@ -208,12 +259,12 @@ struct LipReadingTests {
 
         let failedMirror = LipReadingModelManifest(
             modelURL: tokensSource,
-            modelSHA256: modelHash,
+            modelSHA256: validManifest.modelSHA256,
             tokensURL: sourceDir.appendingPathComponent("missing.json"),
-            tokensSHA256: tokensHash,
+            tokensSHA256: validManifest.tokensSHA256,
             fallbackModelBaseURL: sourceDir,
-            runtimeArchiveURL: archiveURL,
-            runtimeArchiveSHA256: archiveHash,
+            runtimeArchiveURL: validManifest.runtimeArchiveURL,
+            runtimeArchiveSHA256: validManifest.runtimeArchiveSHA256,
             runtimeArchiveMember: validManifest.runtimeArchiveMember
         )
         let recovered = try await LipReadingModelStore.install(into: installDir, manifest: failedMirror)
@@ -358,6 +409,30 @@ struct LipReadingTests {
     }
 
     @Test
+    func cancellingAfterExtractionLeavesThePreviousInstallationUntouched() async throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("zisla-lip-staging-\(UUID())")
+        defer { try? manager.removeItem(at: root) }
+        let manifest = try Self.modelFixture(in: root)
+        let directory = root.appendingPathComponent("installed")
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        let names = [LipReadingModelManifest.tokensFileName, LipReadingModelManifest.modelFileName,
+                     LipReadingModelManifest.runtimeLibraryFileName]
+        for name in names { try Data(name.utf8).write(to: directory.appendingPathComponent(name)) }
+
+        let task = Task {
+            try await LipReadingModelStore.install(into: directory, manifest: manifest) { progress in
+                if progress == 0.99 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        await #expect(throws: CancellationError.self) { _ = try await task.value }
+        #expect(try manager.contentsOfDirectory(atPath: directory.path).sorted() == names.sorted())
+        for name in names {
+            #expect(try Data(contentsOf: directory.appendingPathComponent(name)) == Data(name.utf8))
+        }
+    }
+
+    @Test
     func cancelledInstallDoesNotRecreateTheModelDirectory() async {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-lip-cancel-\(UUID())")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -379,21 +454,67 @@ struct LipReadingTests {
             defaults.removePersistentDomain(forName: name)
             try? FileManager.default.removeItem(at: directory)
         }
-        let plugin = LipReadingPlugin(settingsStore: FeatureSettingsStore(defaults: defaults), modelDirectory: directory)
-        plugin.startDownload()
+        let monitor = AIStateMonitor(directoryURL: directory, activityDetectors: [])
+        let otherTasks = monitor.state.tasks
+        let manifest = try Self.modelFixture(in: directory.appendingPathComponent("sources"))
+        let plugin = LipReadingPlugin(
+            settingsStore: FeatureSettingsStore(defaults: defaults), modelDirectory: directory
+        )
+        plugin.startDownload(manifest: manifest)
         plugin.refreshState()
-        #expect(plugin.downloadState == .downloading(0))
-        plugin.cancelDownload()
-        #expect(plugin.downloadState == .notInstalled)
+        #expect(plugin.downloadStates[.english] == .downloading(0))
+        #expect(plugin.downloadStates[.english]?.progress == 0)
+        #expect(monitor.inAppTasks.isEmpty)
+        plugin.startDownload(manifest: manifest)
+        #expect(monitor.inAppTasks.isEmpty)
+        plugin.cancelDownload(.english)
+        #expect(plugin.downloadStates[.english] == .notInstalled)
+        #expect(monitor.state.tasks == otherTasks)
 
         for file in [LipReadingModelManifest.tokensFileName, LipReadingModelManifest.modelFileName,
                      LipReadingModelManifest.runtimeLibraryFileName] {
             try Data(file.utf8).write(to: directory.appendingPathComponent(file))
         }
-        plugin.startDownload()
-        #expect(plugin.downloadState == .downloading(0))
-        plugin.cancelDownload()
-        #expect(plugin.downloadState == .installed)
+        plugin.startDownload(manifest: manifest)
+        #expect(plugin.downloadStates[.english] == .downloading(0))
+        plugin.shutdown()
+        #expect(plugin.downloadStates[.english] == .installed)
+        #expect(monitor.state.tasks == otherTasks)
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func downloadFailureSurvivesRetryWithoutEnteringAIWorkTasks() async throws {
+        let name = "zisla-lip-retry-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let directory = root.appendingPathComponent("installed")
+        let manifest = try Self.modelFixture(in: root)
+        let monitor = AIStateMonitor(directoryURL: root, activityDetectors: [])
+        let plugin = LipReadingPlugin(
+            settingsStore: FeatureSettingsStore(defaults: defaults), modelDirectory: directory
+        )
+        defer { plugin.shutdown() }
+        let corrupt = LipReadingModelManifest(modelURL: manifest.modelURL, tokensURL: manifest.tokensURL)
+        try await #require(plugin.startDownload(manifest: corrupt)).value
+        let expected = LipReadingDownloadError.checksumMismatch(file: LipReadingModelManifest.tokensFileName)
+        plugin.refreshState()
+        #expect(plugin.downloadStates[.english] == .failed(expected.localizedDescription))
+        #expect(monitor.state.tasks.isEmpty)
+        #expect(LipReadingModelStore.installedFiles(in: directory) == nil)
+
+        plugin.startDownload(manifest: corrupt)
+        plugin.cancelDownload(.english)
+        try await #require(plugin.startDownload(manifest: manifest)).value
+        #expect(plugin.downloadStates[.english] == .installed)
+        #expect(LipReadingModelStore.installedFiles(in: directory) != nil)
+        #expect(monitor.state.tasks.isEmpty)
+        plugin.deleteModel(.english)
+        #expect(plugin.downloadStates[.english] == .notInstalled)
+        #expect(LipReadingModelStore.installedFiles(in: directory) == nil)
     }
 
     @Test
@@ -412,6 +533,52 @@ struct LipReadingTests {
         #expect(domestic.modelSHA256 == international.modelSHA256)
         #expect(domestic.tokensSHA256 == international.tokensSHA256)
         #expect(domestic.runtimeArchiveURL == international.runtimeArchiveURL)
+    }
+
+    @Test
+    func mandarinManifestUsesMatchedRegionalWeightsAndSeparateVocabulary() {
+        let domestic = LipReadingModelManifest.resolved(language: .mandarin, regionCode: "CN")
+        let other = LipReadingModelManifest.resolved(language: .mandarin, regionCode: "US")
+        #expect(domestic.language == .mandarin && other.language == .mandarin)
+        #expect(domestic.modelURL.host == "modelscope.cn")
+        #expect(other.modelURL.host == "huggingface.co")
+        #expect(domestic.modelURL.lastPathComponent == "model_avg_cncvs_2_3_cnvsrc.pth")
+        #expect(domestic.fallbackModelBaseURL?.appendingPathComponent(domestic.modelURL.lastPathComponent) == other.modelURL)
+        #expect(other.fallbackModelBaseURL?.appendingPathComponent(other.modelURL.lastPathComponent) == domestic.modelURL)
+        #expect(domestic.modelSHA256 == other.modelSHA256 && domestic.modelSHA256 != LipReadingModelManifest.modelSHA256)
+        #expect(domestic.tokensURL.lastPathComponent == "char_units.txt")
+        #expect(domestic.tokensSHA256 == other.tokensSHA256 && domestic.tokensSHA256 != LipReadingModelManifest.tokensSHA256)
+    }
+
+    @Test
+    func installingAndRemovingMandarinKeepsEnglishFilesAndRejectsLinkedWeights() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = root.appendingPathComponent("installed")
+        let english = try Self.modelFixture(in: root.appendingPathComponent("en"))
+        let mandarin = try Self.modelFixture(in: root.appendingPathComponent("zh"), language: .mandarin)
+        let first = try await LipReadingModelStore.install(into: directory, manifest: english)
+        #expect(LipReadingModelStore.installedFiles(in: directory, language: .mandarin) == nil)
+        let second = try await LipReadingModelStore.install(into: directory, manifest: mandarin)
+        #expect(second.modelURL.lastPathComponent == "cnvsrc2025.onnx")
+        #expect(second.tokensURL.lastPathComponent == "char_units.txt")
+        #expect(LipReadingModelStore.installedFiles(in: directory, language: .mandarin) == second)
+        let weights = second.directory.appendingPathComponent("model_avg_cncvs_2_3_cnvsrc.pth")
+        #expect(try Data(contentsOf: weights) == Data(contentsOf: mandarin.modelURL))
+        try FileManager.default.removeItem(at: weights)
+        try FileManager.default.createSymbolicLink(at: weights, withDestinationURL: first.modelURL)
+        #expect(LipReadingModelStore.installedFiles(in: directory, language: .mandarin) == nil)
+        try LipReadingModelStore.removeInstalledFiles(in: directory, language: .mandarin)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: second.directory.path).isEmpty)
+        #expect(LipReadingModelStore.installedFiles(in: directory) == first)
+        try FileManager.default.removeItem(at: second.directory)
+        try FileManager.default.createSymbolicLink(at: second.directory, withDestinationURL: first.directory)
+        try LipReadingModelStore.removeInstalledFiles(in: directory, language: .mandarin)
+        #expect(LipReadingModelStore.installedFiles(in: directory) == first)
+        await #expect(throws: (any Error).self) {
+            _ = try await LipReadingModelStore.install(into: directory, manifest: mandarin)
+        }
+        #expect(LipReadingModelStore.installedFiles(in: directory) == first)
     }
 
     @Test
@@ -441,55 +608,93 @@ struct LipReadingTests {
     @Test
     func pluginDirectoryAndSettingsSearchExposeLipReadingPlugin() {
         let english = Locale(identifier: "en")
-        let results = PluginDirectoryResults(
-            catalog: nil,
-            installed: [],
-            builtInOfficial: BuiltInOfficialPlugin.all,
-            filter: .official,
-            query: "plugin:\(LipReadingPlugin.id)",
-            locale: english
-        )
-        #expect(results.builtInOfficial.map(\.id) == [LipReadingPlugin.id])
+        for query in ["LipSense", "Lip Reading Enhancement", "Lip Reading", "plugin:\(LipReadingPlugin.id)"] {
+            let results = PluginDirectoryResults(
+                catalog: nil,
+                installed: [],
+                builtInOfficial: BuiltInOfficialPlugin.all,
+                filter: .official,
+                query: query,
+                locale: english
+            )
+            #expect(results.builtInOfficial.map(\.id) == [LipReadingPlugin.id])
 
-        let disabledSearch = SettingsSearchIndex.results(
-            for: "Lip Reading",
-            settings: .default,
-            locale: english,
-            enabledPlugins: []
-        )
-        #expect(disabledSearch.contains { $0.section == .plugins && $0.title == LipReadingPlugin.titleKey })
+            let disabledSearch = SettingsSearchIndex.results(
+                for: query, settings: .default, locale: english, displayCount: 1
+            )
+            #expect(disabledSearch.contains { $0.section == .plugins && $0.title == "LipSense" })
+        }
 
-        let enabledSearch = SettingsSearchIndex.results(
-            for: "Model Memory",
-            settings: .default,
-            locale: english,
-            enabledPlugins: [.lipReading]
+        let enabledItems = SettingsSearchIndex.items(settings: .default, displayCount: 1, enabledPlugins: [.lipReading])
+        #expect(Set(enabledItems.filter { $0.section == .lipReading }.map(\.title)) == [
+            "LipSense", "LipSense（英文）", "LipSense（中文）",
+        ])
+        #expect(enabledItems.contains { $0.section == .permissions && $0.title == OnboardingPermissionID.camera.titleKey })
+
+        let legacySearch = SettingsSearchIndex.results(
+            for: "唇读增强", settings: .default, locale: AppLanguage.simplifiedChinese.locale,
+            displayCount: 1, enabledPlugins: [.lipReading]
         )
-        #expect(enabledSearch.contains { $0.section == .lipReading && $0.title == "模型内存管理" })
+        #expect(legacySearch.contains { $0.section == .lipReading && $0.title == "LipSense" })
+    }
+
+    @Test
+    func voiceSettingsOwnTheCombinedRecognitionControlAndPluginPageHasNoSecondSwitch() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let settings = try String(contentsOf: root.appendingPathComponent("Sources/Zisla/SettingsView.swift"), encoding: .utf8)
+        let groupStart = try #require(settings.range(of: "private var voiceInputGroup: some View"))
+        let groupEnd = try #require(settings[groupStart.upperBound...].range(of: "private var petContent: some View"))
+        let group = String(settings[groupStart.lowerBound..<groupEnd.lowerBound])
+        #expect(group.contains("voiceInputHotkeyPreset"))
+        #expect(group.contains("voiceInputLanguage"))
+        #expect(group.contains("title: \"组合识别\""))
+        #expect(group.contains("lipReading.downloadStates"))
+        #expect(group.contains("AVCaptureDevice.authorizationStatus(for: .video) != .authorized"))
+        #expect(group.contains("selectSettingsSection(\n                                    .permissions"))
+
+        let pluginPage = try String(
+            contentsOf: root.appendingPathComponent("Sources/Zisla/Plugins/LipReading/LipReadingSettingsView.swift"),
+            encoding: .utf8
+        )
+        #expect(!pluginPage.contains("Toggle("))
+        #expect(pluginPage.contains("plugin.startDownload(language)"))
+        #expect(pluginPage.contains("plugin.deleteModel(language)"))
+        let pluginDirectory = try String(
+            contentsOf: root.appendingPathComponent("Sources/Zisla/PluginSettingsView.swift"),
+            encoding: .utf8
+        )
+        #expect(pluginDirectory.contains("case .lipReading: Binding(get: { lipReading.isEnabled }"))
+        #expect(pluginDirectory.contains(#"Toggle(AppLocalization.text("启用"), isOn: enabled)"#))
     }
 
     @Test(arguments: AppLanguage.allCases)
-    func lipReadingLocalizationCoversAllSeventeenLanguages(language: AppLanguage) throws {
+    func lipReadingAndCombinationSettingsAreLocalized(language: AppLanguage) throws {
         let keys = [
             "唇读增强",
-            "在英文语音输入中同步识别唇语，并结合声音候选提高准确度。",
-            "本地唇读模型",
             "用于英文唇语识别的 INT8 ONNX 模型与本地运行时，仅在本机运行。",
-            "下载中 %d%%",
+            "组合识别",
+            "识别语言",
+            "跟随系统",
+            "LipSense（英文）",
+            "LipSense（中文）",
+            "用于中文唇语识别的本地模型和运行时。模型约 1.1 GB，仅限非商业研究使用。",
+            "打开插件",
+            "管理模型",
+            "系统语音识别支持中文和英文。启用 LipSense、下载对应语言模型并授权摄像头后，LipSense 会辅助相同语言的灵动岛和插件语音输入。没有对应模型时，系统语音识别照常工作。",
+            "正在下载 %ld%%",
             "下载失败：%@",
-            "摄像头权限",
-            "仅在英文语音输入且本插件开启时采集画面，不保存或上传视频。",
-            "允许访问",
-            "模型内存管理",
-            "已加载 · 空闲 %d 秒后卸载",
-            "未加载 · 录音时自动加载",
-            "立即卸载",
-            "支持范围",
-            "仅支持英文语音输入；仅当唇语与另一条音频候选更一致时才修正结果。",
         ]
 
         let table = try Self.localizationTable(language: language)
         let english = try Self.localizationTable(language: .english)
+        #expect(table[LipReadingPlugin.titleKey] == "LipSense")
+        #expect(AppLocalization.string(LipReadingPlugin.titleKey, locale: language.locale) == "LipSense")
+        #expect(table[OnboardingPermissionID.camera.bodyKey]?.contains("LipSense") == true)
+        let usage = try Self.localizationTable(language: language, name: "InfoPlist")
+        #expect(usage["NSCameraUsageDescription"]?.contains("LipSense") == true)
         for key in keys {
             let translated = try #require(table[key], "\(language.rawValue) is missing \(key)")
             #expect(!translated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -500,6 +705,34 @@ struct LipReadingTests {
                 #expect(translated != english[key], "\(language.rawValue) copied English for \(key)")
             }
         }
+    }
+
+    @Test
+    func nativeMandarinInstallAndInferenceWhenFixtureEnvIsSet() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let path = environment["ZISLA_LIP_READING_TEST_ZH_ROOT"] else { return }
+        let source = URL(filePath: path, directoryHint: .isDirectory)
+        let manifest = LipReadingModelManifest.resolved(language: .mandarin)
+        let local = LipReadingModelManifest(
+            language: .mandarin,
+            modelURL: source.appendingPathComponent(manifest.modelURL.lastPathComponent),
+            modelSHA256: manifest.modelSHA256,
+            tokensURL: source.appendingPathComponent(manifest.tokensURL.lastPathComponent),
+            tokensSHA256: manifest.tokensSHA256,
+            runtimeArchiveURL: source.appendingPathComponent("runtime.tgz")
+        )
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = try await LipReadingModelStore.install(into: directory, manifest: local)
+        #expect(LipReadingModelStore.installedFiles(in: directory) == nil)
+        let session = try LipReadingONNXSession(
+            dylibURL: files.runtimeLibraryURL, modelURL: files.modelURL, tokensURL: files.tokensURL, language: .mandarin
+        )
+        defer { session.unload() }
+        let crops = try Data(contentsOf: source.appendingPathComponent("test.crops"))
+        let text = try session.recognize(crops: Array(crops))
+        #expect(text.unicodeScalars.contains { $0.properties.isIdeographic })
+        if let expected = environment["ZISLA_LIP_READING_TEST_ZH_EXPECTED"] { #expect(text == expected) }
     }
 
     @Test
@@ -522,13 +755,13 @@ struct LipReadingTests {
         #expect(!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
-    private static func localizationTable(language: AppLanguage) throws -> [String: String] {
+    private static func localizationTable(language: AppLanguage, name: String = "Localizable") throws -> [String: String] {
         let packageURL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         return try #require(NSDictionary(contentsOf: packageURL.appendingPathComponent(
-            "Resources/Localization/\(language.rawValue).lproj/Localizable.strings"
+            "Resources/Localization/\(language.rawValue).lproj/\(name).strings"
         )) as? [String: String])
     }
 

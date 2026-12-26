@@ -16,9 +16,14 @@ struct AgentChatView: View {
                 plugin: plugin,
                 newChat: { project in
                     showAutomations = false
-                    plugin.newChat(model: plugin.defaultModel(in: model.aiAgent.store.state), project: project)
+                    if plugin.isOrbit {
+                        plugin.newBot(model: plugin.defaultModel(in: model.aiAgent.store.state))
+                    } else {
+                        plugin.newChat(model: plugin.defaultModel(in: model.aiAgent.store.state), project: project)
+                    }
                 },
                 delete: { deleting = $0 },
+                pendingDeletion: $deleting,
                 onOpenAutomations: plugin.isOrbit ? nil : { showAutomations.toggle() }
             )
             Hairline()
@@ -26,7 +31,6 @@ struct AgentChatView: View {
                 AgentChatAutomationsView(
                     plugin: plugin,
                     store: model.aiAgent.store,
-                    model: model,
                     onSelectChat: { chat in
                         plugin.selected = chat
                         showAutomations = false
@@ -35,9 +39,17 @@ struct AgentChatView: View {
                 )
             } else {
                 ZStack {
-                    AgentChatPane(plugin: plugin, chat: plugin.selected, store: model.aiAgent.store, model: model,
-                                  selectModel: { plugin.newChat(model: $0, project: plugin.selected.project) },
-                                  archive: { plugin.archive(plugin.selected) }, delete: { deleting = plugin.selected })
+                    AgentChatPane(plugin: plugin, chat: plugin.selected, store: model.aiAgent.store,
+                                  submit: { plugin.send($0, using: model) }, copyAnswer: model.copyContextNoteText,
+                                  selectModel: {
+                                      if plugin.isOrbit {
+                                          plugin.selected.model = $0
+                                      } else {
+                                          plugin.newChat(model: $0, project: plugin.selected.project)
+                                      }
+                                  },
+                                  archive: { plugin.archive(plugin.selected) }, delete: { deleting = plugin.selected },
+                                  lipReading: model.lipReading)
                         .id(plugin.selected.id)
                         .transition(plugin.isOrbit ? .identity : .asymmetric(
                             insertion: .move(edge: .trailing).combined(with: .opacity),
@@ -50,11 +62,9 @@ struct AgentChatView: View {
                 sessionNavigationShortcuts
             }
         }
-        .alert(AppLocalization.text("删除对话？"), isPresented: Binding(
-            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
-        ), presenting: deleting) { chat in
-            Button(AppLocalization.text("删除"), role: .destructive) { plugin.remove(chat) }
-            Button(AppLocalization.text("取消"), role: .cancel) {}
+        .onChange(of: plugin.selected.id) {
+            showAutomations = false
+            deleting = nil
         }
     }
 
@@ -79,37 +89,88 @@ struct AgentChatView: View {
     }
 }
 
+struct AgentChatDeletionConfirmation: View {
+    let chat: AgentChatSession
+    var isOrbit: Bool = false
+    let onDelete: () -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "trash")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.red)
+            AppLocalizedText(isOrbit ? "删除 Bot 及其历史和记忆？" : "删除对话？")
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 2)
+            Button(action: onCancel) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(SettingsTintedButtonStyle())
+            .accessibilityLabel(AppLocalization.text("取消"))
+            Button(action: onDelete) {
+                Image(systemName: "trash.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.red)
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(SettingsTintedButtonStyle())
+            .accessibilityLabel(AppLocalization.text("删除"))
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, minHeight: 32)
+        .background { ControlGlassBackground(cornerRadius: 9, selected: true) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(chat.title)
+    }
+}
+
 struct AgentChatRow: View {
     @ObservedObject var chat: AgentChatSession
     let isOrbit: Bool
     var hasAutomation: Bool = false
 
     var body: some View {
-        HStack(spacing: 8) {
-            if chat.proposedNote != nil || chat.proposedMacAction != nil {
-                Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
-            } else if isOrbit {
-                OrbitAvatar(kind: chat.bot?.avatar ?? .star, working: chat.run != nil).frame(width: 26, height: 26)
-            } else if chat.run != nil {
-                ProgressView().controlSize(.small)
-            } else if hasAutomation {
-                Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondary)
-            } else {
-                Image(systemName: "bubble.left").foregroundStyle(.secondary)
+        HStack(spacing: 6) {
+            if isOrbit {
+                OrbitAvatar(kind: chat.bot?.avatar ?? .star, data: chat.bot?.avatarData, working: chat.run != nil)
+                    .frame(width: 20, height: 20)
+            } else if chat.project != nil {
+                Image(systemName: "folder")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(AppLocalization.text("项目"))
             }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: chat.title)
-                    .font(.system(size: 11, weight: .medium)).lineLimit(1)
-                HStack {
-                    Text(verbatim: chat.model?.name ?? AppLocalization.text("选择 AI 模型")).lineLimit(1)
-                    if !chat.steps.isEmpty {
-                        Text("\(chat.steps.filter(\.done).count)/\(chat.steps.count)").monospacedDigit()
-                    }
-                }
-                .font(.caption).foregroundStyle(.secondary)
-            }
+            Text(verbatim: chat.title.isEmpty ? AppLocalization.text("新建对话") : chat.title)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .foregroundStyle(chat.proposedNote != nil || chat.proposedMacAction != nil ? .orange : .primary)
             Spacer(minLength: 0)
+            if chat.run != nil {
+                AgentChatRunningIndicator()
+            }
         }
+    }
+}
+
+private struct AgentChatRunningIndicator: View {
+    @State private var isAnimating = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Circle()
+            .trim(from: 0.08, to: 0.82)
+            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+            .frame(width: 11, height: 11)
+            .rotationEffect(.degrees(isAnimating ? 360 : 0))
+            .animation(reduceMotion ? nil : .linear(duration: 0.9).repeatForever(autoreverses: false), value: isAnimating)
+            .onAppear { isAnimating = true }
+            .accessibilityLabel(AppLocalization.text("正在工作"))
     }
 }
 
@@ -123,11 +184,12 @@ private struct AgentChatPendingAttachment: Identifiable {
     let source: Source
 }
 
-private struct AgentChatPane: View {
+struct AgentChatPane: View {
     @ObservedObject var plugin: AgentChatPlugin
     @ObservedObject var chat: AgentChatSession
     @ObservedObject var store: AIAgentStore
-    let model: AppModel
+    let submit: (AgentChatSession) -> Void
+    let copyAnswer: (String) -> Void
     let selectModel: (AgentChatModel) -> Void
     let archive: () -> Void
     let delete: () -> Void
@@ -135,16 +197,42 @@ private struct AgentChatPane: View {
     @State private var showTasks = true
     @State private var editing = false
     @State private var issue: String?
+    @State private var pendingModelSwitch: AgentChatModel?
     @State private var pendingAttachment: AgentChatPendingAttachment?
-    @StateObject private var voice = OrbitVoice()
+    @StateObject private var voice: OrbitVoice
     @FocusState private var focused: Bool
 
+    init(
+        plugin: AgentChatPlugin,
+        chat: AgentChatSession,
+        store: AIAgentStore,
+        submit: @escaping (AgentChatSession) -> Void,
+        copyAnswer: @escaping (String) -> Void,
+        selectModel: @escaping (AgentChatModel) -> Void,
+        archive: @escaping () -> Void,
+        delete: @escaping () -> Void,
+        lipReading: LipReadingPlugin? = nil
+    ) {
+        _plugin = ObservedObject(wrappedValue: plugin)
+        _chat = ObservedObject(wrappedValue: chat)
+        _store = ObservedObject(wrappedValue: store)
+        self.submit = submit
+        self.copyAnswer = copyAnswer
+        self.selectModel = selectModel
+        self.archive = archive
+        self.delete = delete
+        _voice = StateObject(wrappedValue: OrbitVoice(lipReading: lipReading))
+    }
+
     private var models: [AgentChatModel] { AgentChatModel.available(in: store.state) }
+    private var hasSavedBot: Bool { !plugin.isOrbit || plugin.sessions.contains(where: { $0 === chat }) }
 
     var body: some View {
         VStack(spacing: 0) {
             if editing {
                 OrbitEditor(chat: chat, plugin: plugin) { editing = false }
+            } else if !hasSavedBot {
+                emptyOrbitWelcome
             } else {
                 header
                 Hairline()
@@ -172,14 +260,17 @@ private struct AgentChatPane: View {
                     }
                     .padding(.horizontal, 12)
                 }
-                if chat.turns.isEmpty || keepsComposerNearShortTranscript {
-                    Spacer(minLength: 0)
-                }
                 composer
             }
         }
+        .onAppear {
+            if plugin.pendingBotID == chat.id { editing = true }
+        }
+        .onChange(of: plugin.pendingBotID) { _, id in
+            if id == chat.id { editing = true }
+        }
         .onReceive(voice.input.$transcript.removeDuplicates()) { text in
-            voice.heard(text, chat: chat) { plugin.send(chat, using: model) }
+            voice.heard(text, chat: chat) { submit(chat) }
         }
         .onReceive(voice.input.$errorDescription.compactMap { $0 }) { error in
             issue = error
@@ -189,6 +280,17 @@ private struct AgentChatPane: View {
             if idle { voice.finished(chat.turns.last) }
         }
         .onDisappear { voice.stop() }
+        .alert(
+            pendingModelSwitch.map { AppLocalization.text("允许 %@ 接收此 Bot 的历史消息和记忆？", $0.title(locale: locale)) } ?? "",
+            isPresented: Binding(get: { pendingModelSwitch != nil }, set: { if !$0 { pendingModelSwitch = nil } }),
+            presenting: pendingModelSwitch
+        ) { option in
+            Button(AppLocalization.text("取消"), role: .cancel) {}
+            Button(AppLocalization.text("继续")) {
+                chat.model = option
+            }
+            .keyboardShortcut(.defaultAction)
+        }
         .task(id: pendingAttachment?.id) {
             guard let pendingAttachment else { return }
             do {
@@ -225,42 +327,36 @@ private struct AgentChatPane: View {
         }
     }
 
-    private func starter(_ key: String, symbol: String) -> some View {
-        let text = AppLocalization.string(key, locale: locale)
-        return Button {
-            chat.draft = text
-            focused = true
-        } label: {
-            Label(text, systemImage: symbol)
+    private var emptyOrbitWelcome: some View {
+        VStack(spacing: 14) {
+            OrbitAvatar(kind: .star).frame(width: 64, height: 64)
+            Button {
+                plugin.newBot(model: plugin.defaultModel(in: store.state))
+            } label: {
+                Label(AppLocalization.text("新建 Bot"), systemImage: "plus")
+            }
+            .buttonStyle(SettingsTintedButtonStyle())
+            if models.isEmpty {
+                AppLocalizedText("请先在「设置 → AI」中添加模型。")
+                    .foregroundStyle(.secondary)
+            }
         }
-        .buttonStyle(.bordered)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
     private var emptyState: some View {
         VStack(spacing: 14) {
             if plugin.isOrbit {
-                OrbitAvatar(kind: chat.bot?.avatar ?? .star).frame(width: 64, height: 64)
-                Button { editing = true } label: {
-                    Label(chat.name.isEmpty ? AppLocalization.text("选择助手") : chat.name, systemImage: "slider.horizontal.3")
-                }.buttonStyle(.borderless)
+                OrbitAvatar(kind: chat.bot?.avatar ?? .star, data: chat.bot?.avatarData).frame(width: 64, height: 64)
             } else {
                 Image(systemName: AgentChatPlugin.symbol).font(.system(size: 30)).foregroundStyle(Color.accentColor)
             }
             if models.isEmpty {
                 AppLocalizedText("请先在「设置 → AI」中添加模型。")
                     .foregroundStyle(.secondary)
-            } else {
-                starter("如何更改 Zisla 的界面语言？", symbol: "globe")
-                starter("帮我列一份周报准备清单", symbol: "checklist")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .top)
-        .padding(.top, 12)
-    }
-
-    private var keepsComposerNearShortTranscript: Bool {
-        chat.turns.count <= 1
-            && chat.turns.reduce(0) { $0 + $1.question.count + ($1.answer?.count ?? 0) } <= 600
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
     private func quoteSelection(_ text: String, action: AgentChatSession.QuoteAction) {
@@ -272,22 +368,6 @@ private struct AgentChatPane: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Menu {
-                ForEach(models, id: \.self) { option in
-                    Button {
-                        if chat.turns.isEmpty { chat.model = option }
-                        else if chat.model?.matches(option) != true { selectModel(option) }
-                    } label: {
-                        Label(option.title(locale: locale), systemImage: chat.model?.matches(option) == true ? "checkmark" : "cpu")
-                    }
-                }
-            } label: {
-                Text(verbatim: chat.model?.title(locale: locale) ?? AppLocalization.text("选择 AI 模型"))
-                    .lineLimit(1).truncationMode(.middle)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize(horizontal: false, vertical: true)
-            .disabled(chat.run != nil || models.isEmpty)
             Spacer(minLength: 4)
             if plugin.isOrbit {
                 Button {
@@ -296,19 +376,19 @@ private struct AgentChatPane: View {
                 } label: {
                     Label(AppLocalization.text("助手"), systemImage: chat.bot?.routine == nil ? "slider.horizontal.3" : "clock.badge")
                 }
-                .buttonStyle(.borderless).labelStyle(.iconOnly)
+                .buttonStyle(SettingsTintedButtonStyle()).labelStyle(.iconOnly)
                 .disabled(chat.run != nil)
                 .help(AppLocalization.text("助手指令"))
             }
             Button(action: archive) {
                 Label(AppLocalization.text("归档"), systemImage: "archivebox")
             }
-            .buttonStyle(.borderless).labelStyle(.iconOnly)
+            .buttonStyle(SettingsTintedButtonStyle()).labelStyle(.iconOnly)
             .help(AppLocalization.text("归档"))
             Button(role: .destructive, action: delete) {
                 Label(AppLocalization.text("删除"), systemImage: "trash")
             }
-            .buttonStyle(.borderless).labelStyle(.iconOnly)
+            .buttonStyle(SettingsTintedButtonStyle()).labelStyle(.iconOnly)
         }
         .padding(.horizontal, 12)
         .frame(height: 32)
@@ -355,7 +435,7 @@ private struct AgentChatPane: View {
                                     }
                                 }
                                 HStack {
-                                    Button { model.copyContextNoteText(answer) } label: {
+                                    Button { copyAnswer(answer) } label: {
                                         Label(AppLocalization.text("复制"), systemImage: "doc.on.doc")
                                     }
                                     if plugin.isOrbit {
@@ -379,7 +459,6 @@ private struct AgentChatPane: View {
             }
             .scrollIndicators(.visible)
             .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
-            .fixedSize(horizontal: false, vertical: keepsComposerNearShortTranscript)
             .onChange(of: chat.turns.last?.id, initial: true) { _, id in
                 if let id { proxy.scrollTo(id, anchor: .top) }
             }
@@ -388,7 +467,10 @@ private struct AgentChatPane: View {
 
     private func macActionApproval(_ instruction: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(AppLocalization.text("使用 Glider 操作电脑？"), systemImage: "cursorarrow.motionlines").font(.headline)
+            Label(
+                AppLocalization.text(chat.usesBuiltInComputerUse ? "允许当前模型查看目标窗口并操作电脑？" : "使用 Glider 操作电脑？"),
+                systemImage: "cursorarrow.motionlines"
+            ).font(.headline)
             ScrollView {
                 Text(verbatim: instruction).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
             }
@@ -445,15 +527,16 @@ private struct AgentChatPane: View {
                 AppLocalizedFormatText("提示词最多 %ld 个字符", CommandPaletteSession.maximumPromptLength)
                     .foregroundStyle(.secondary)
             }
-            HStack(alignment: .bottom, spacing: 10) {
-                if plugin.isOrbit { orbitActions }
+            HStack(spacing: 8) {
+                attachmentButton
+                    .disabled(chat.run != nil || pendingAttachment != nil || voice.mode != nil || voice.speaking)
                 TextField(AppLocalization.text("输入 AI 提示词"), text: $chat.draft, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...5)
-                    .frame(minHeight: 38)
                     .focused($focused)
                     .disabled(chat.run != nil || models.isEmpty || voice.mode != nil)
                     .onSubmit(send)
+                voiceButton
                 if chat.run != nil {
                     Button(action: chat.stop) {
                         Label(AppLocalization.text("停止生成"), systemImage: "stop.circle.fill")
@@ -469,8 +552,9 @@ private struct AgentChatPane: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .font(.body)
-            .padding(12)
-            .background(.primary.opacity(0.05), in: shape)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background { ControlGlassBackground(cornerRadius: 14) }
             .overlay(shape.strokeBorder(focused ? Color.accentColor : .secondary.opacity(0.25)))
             composerControls
         }
@@ -481,13 +565,41 @@ private struct AgentChatPane: View {
     private var composerControls: some View {
         let used = AIContextWindowEstimator.formatTokens(chat.estimatedContextTokens)
         let limit = AIContextWindowEstimator.formatTokens(chat.effectiveContextLimit)
+        let modelName = chat.model?.name ?? AppLocalization.text("选择 AI 模型")
+        let modelTitle = chat.model?.title(locale: locale) ?? modelName
         return HStack(spacing: 10) {
-            Button(action: pickFile) {
-                Label(AppLocalization.text("添加附件"), systemImage: "paperclip")
+            Menu {
+                ForEach(models, id: \.self) { option in
+                    Button {
+                        if plugin.isOrbit {
+                            guard chat.model?.matches(option) != true else { return }
+                            if chat.turns.isEmpty && (chat.bot?.memory?.isEmpty ?? true) {
+                                chat.model = option
+                            } else {
+                                pendingModelSwitch = option
+                            }
+                        } else if chat.turns.isEmpty {
+                            chat.model = option
+                        } else if chat.model?.matches(option) != true {
+                            selectModel(option)
+                        }
+                    } label: {
+                        Label(option.title(locale: locale), systemImage: chat.model?.matches(option) == true ? "checkmark" : "cpu")
+                    }
+                }
+            } label: {
+                Label {
+                    Text(verbatim: modelName).lineLimit(1).truncationMode(.middle)
+                } icon: {
+                    Image(systemName: "cpu")
+                }
             }
-            .buttonStyle(.borderless)
-            .help(AppLocalization.text("添加附件"))
-            .disabled(chat.run != nil || pendingAttachment != nil)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background { ControlGlassBackground(isCapsule: true) }
+            .accessibilityLabel(modelTitle)
+            .help(modelTitle)
+            .disabled(models.isEmpty)
 
             Menu {
                 Button {
@@ -514,9 +626,12 @@ private struct AgentChatPane: View {
                     }
                 }
             } label: {
-                Label(effortTitle, systemImage: chat.thinkingDisabled ? "bolt.slash" : "brain")
+                Label(effortTitle, systemImage: chat.thinkingDisabled ? "brain" : "brain.head.profile")
                     .lineLimit(1)
             }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background { ControlGlassBackground(isCapsule: true) }
             .help(AppLocalization.text("思考强度"))
 
             Menu {
@@ -537,10 +652,13 @@ private struct AgentChatPane: View {
                     }
                 }
             } label: {
-                Label("\(used)/\(limit)", systemImage: "rectangle.3.group")
+                Label("\(used)/\(limit)", systemImage: "square.3.layers.3d")
                     .monospacedDigit()
                     .lineLimit(1)
             }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background { ControlGlassBackground(isCapsule: true) }
             .help(AppLocalization.text("上下文窗口"))
 
             Menu {
@@ -555,16 +673,13 @@ private struct AgentChatPane: View {
                 Label(AppLocalization.text(chat.permissionMode.displayName), systemImage: permissionSymbol(chat.permissionMode))
                     .lineLimit(1)
             }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background { ControlGlassBackground(isCapsule: true) }
             .help(AppLocalization.text("权限"))
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 0)
 
-            Button(action: handOffToGlider) {
-                Label(AppLocalization.text("交给 Glider"), systemImage: "cursorarrow.motionlines")
-                    .lineLimit(1)
-            }
-            .buttonStyle(.borderless)
-            .disabled(chat.run != nil || chat.prompt.isEmpty || chat.attachment != nil || chat.prompt.count > 4000)
         }
         .menuStyle(.borderlessButton)
         .controlSize(.small)
@@ -589,25 +704,13 @@ private struct AgentChatPane: View {
         }
     }
 
-    private func handOffToGlider() {
-        if !model.glide.preview(chat.prompt) {
-            issue = AppLocalization.text("请先启用并配置 Glider，确保没有其他桌面任务。")
-        }
-    }
-
-    @ViewBuilder private var orbitActions: some View {
-        if voice.mode != nil || voice.speaking {
-            Button { voice.stop() } label: {
-                Label(AppLocalization.text("停止"), systemImage: "stop.circle.fill").foregroundStyle(.red)
-            }.keyboardShortcut("d")
-        } else {
+    @ViewBuilder private var attachmentButton: some View {
+        if plugin.isOrbit {
             Menu {
                 Button(AppLocalization.text("添加附件"), systemImage: "paperclip", action: pickFile)
                 Button(AppLocalization.text("语音对话"), systemImage: "waveform") { voice.begin(.conversation, chat: chat) }
                     .disabled(!chat.draft.isEmpty || chat.attachment != nil || chat.model == nil)
                 Button(AppLocalization.text("会议便签"), systemImage: "person.2") { voice.begin(.meeting, chat: chat) }
-                Button(AppLocalization.text("交给 Glider"), systemImage: "cursorarrow.motionlines", action: handOffToGlider)
-                    .disabled(chat.prompt.isEmpty || chat.attachment != nil || chat.prompt.count > 4000)
                 if plugin.sessions.count > 1 {
                     Divider()
                     ForEach(plugin.sessions.filter { $0 !== chat && !$0.name.isEmpty }) { other in
@@ -615,15 +718,44 @@ private struct AgentChatPane: View {
                     }
                 }
             } label: {
-                Image(systemName: "plus.circle").font(.system(size: 16))
+                Image(systemName: "plus").font(.system(size: 13, weight: .semibold))
+                    .frame(width: 28, height: 28)
+                    .accessibilityLabel(AppLocalization.text("更多操作"))
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .disabled(chat.run != nil || pendingAttachment != nil)
-            Button { voice.begin(.dictation, chat: chat) } label: {
-                Label(AppLocalization.text("语音输入"), systemImage: "mic")
+            .background { ControlGlassBackground(isCapsule: true) }
+        } else {
+            Button(action: pickFile) {
+                Image(systemName: "plus")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: 28, height: 28)
+            }
+            .help(AppLocalization.text("添加附件"))
+            .background { ControlGlassBackground(isCapsule: true) }
+        }
+    }
+
+    @ViewBuilder private var voiceButton: some View {
+        if voice.mode != nil || voice.speaking {
+            Button { Task { await voice.finishInput() } } label: {
+                Image(systemName: "stop.fill")
+                    .foregroundStyle(.red)
+                    .frame(width: 28, height: 28)
             }
             .keyboardShortcut("d")
+            .help(AppLocalization.text("停止"))
+            .background { ControlGlassBackground(isCapsule: true) }
+        } else {
+            Button { voice.begin(.dictation, chat: chat) } label: {
+                Image(systemName: "mic")
+                    .frame(width: 28, height: 28)
+            }
+            .keyboardShortcut("d")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(AppLocalization.text("语音输入"))
+            .help(AppLocalization.text("语音输入"))
             .disabled(chat.run != nil || pendingAttachment != nil)
+            .background { ControlGlassBackground(isCapsule: true) }
         }
     }
 
@@ -662,7 +794,14 @@ private struct AgentChatPane: View {
 
     private func send() {
         guard plugin.options.enabled, pendingAttachment == nil else { return }
-        voice.stop()
+        if voice.mode != nil && !voice.isSubmittingVoice {
+            Task {
+                await voice.finishInput()
+                send()
+            }
+            return
+        }
+        if !voice.isSubmittingVoice { voice.stop() }
         issue = nil
         if let target = plugin.recipient(for: chat.prompt), target !== chat {
             guard target.run == nil, target.draft.isEmpty, target.attachment == nil else {
@@ -677,7 +816,7 @@ private struct AgentChatPane: View {
             // A different model can have a different destination. Review the draft there first.
             if target.model != chat.model { return }
         }
-        plugin.send(plugin.selected, using: model)
+        submit(plugin.selected)
     }
 }
 

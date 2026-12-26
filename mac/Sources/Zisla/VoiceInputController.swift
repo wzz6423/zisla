@@ -57,6 +57,7 @@ final class VoiceInputController: ObservableObject {
     private var systemDictationSegments: [DictationTranscriptSegment] = []
     private var systemDictationSession: (any DictationSession)?
     private var lipReadingCapture: LipReadingCaptureSession?
+    private var lipReadingLanguage: LipReadingLanguage?
     private var lipReadingInferenceTask: Task<String, Never>?
     private var transcriptAlternatives: [String] = []
     private var waitingForLipReading = false
@@ -99,10 +100,13 @@ final class VoiceInputController: ObservableObject {
         stopAudioInput(for: recordingID)
     }
 
-    func stopAndWaitForFinalTranscript() async {
+    func stopAndWaitForFinalTranscript() async -> String {
         stop()
-        let finalization = finalizationTask
-        await finalization?.value
+        while let finalization = finalizationTask {
+            await finalization.value
+            if !isFinalizingTranscript { break }
+        }
+        return transcript
     }
 
     func cancel() {
@@ -248,16 +252,17 @@ final class VoiceInputController: ObservableObject {
     }
 
     private func startRecording(startID: UUID) {
+        let locale = lipReading?.recognitionLocale ?? .autoupdatingCurrent
         guard pendingStartID == startID else { return }
         if #available(macOS 26.0, *) {
-            startSystemDictationRecording(startID: startID)
+            startSystemDictationRecording(startID: startID, locale: locale)
         } else {
-            startLegacyRecording(startID: startID)
+            startLegacyRecording(startID: startID, locale: locale)
         }
     }
 
     @available(macOS 26.0, *)
-    private func startSystemDictationRecording(startID: UUID, formatRetryCount: Int = 0) {
+    private func startSystemDictationRecording(startID: UUID, locale: Locale, formatRetryCount: Int = 0) {
         let engine = AVAudioEngine()
         let input = engine.inputNode
         let preparedFormat = input.outputFormat(forBus: 0)
@@ -268,12 +273,13 @@ final class VoiceInputController: ObservableObject {
 
         let recordingID = UUID()
         let contextualStrings = self.contextualStrings
-        let useLipReading = lipReading?.canCapture(transcriptOnly: transcriptOnly) ?? false
+        let useLipReading = lipReading?.canCapture(locale: locale) ?? false
         Task { [weak self] in
             do {
                 let session = try await SystemDictationSession(
                     sourceFormat: preparedFormat,
                     contextualStrings: contextualStrings,
+                    locale: locale,
                     useAlternatives: useLipReading,
                     onResult: { [weak self] range, text, alternatives in
                         self?.receiveSystemDictationResult(
@@ -295,6 +301,7 @@ final class VoiceInputController: ObservableObject {
                 }
                 self.beginSystemDictationRecording(
                     startID: startID,
+                    locale: locale,
                     recordingID: recordingID,
                     engine: engine,
                     input: input,
@@ -304,7 +311,7 @@ final class VoiceInputController: ObservableObject {
                 )
             } catch {
                 guard let self, self.pendingStartID == startID else { return }
-                self.startLegacyRecording(startID: startID)
+                self.startLegacyRecording(startID: startID, locale: locale)
             }
         }
     }
@@ -312,6 +319,7 @@ final class VoiceInputController: ObservableObject {
     @available(macOS 26.0, *)
     private func beginSystemDictationRecording(
         startID: UUID,
+        locale: Locale,
         recordingID: UUID,
         engine: AVAudioEngine,
         input: AVAudioInputNode,
@@ -337,10 +345,11 @@ final class VoiceInputController: ObservableObject {
             if formatRetryCount < Self.maximumSystemDictationFormatRetries {
                 startSystemDictationRecording(
                     startID: startID,
+                    locale: locale,
                     formatRetryCount: formatRetryCount + 1
                 )
             } else {
-                startLegacyRecording(startID: startID)
+                startLegacyRecording(startID: startID, locale: locale)
             }
             return
         }
@@ -389,9 +398,9 @@ final class VoiceInputController: ObservableObject {
         }
     }
 
-    private func startLegacyRecording(startID: UUID) {
+    private func startLegacyRecording(startID: UUID, locale: Locale) {
         guard pendingStartID == startID else { return }
-        let recognizer = SFSpeechRecognizer(locale: Locale.autoupdatingCurrent)
+        let recognizer = SFSpeechRecognizer(locale: locale)
         guard recognizer?.isAvailable == true else {
             finishPendingStart(with: AppLocalization.text("当前语音识别不可用"))
             return
@@ -581,17 +590,14 @@ final class VoiceInputController: ObservableObject {
         guard self.recordingID == recordingID else { return }
         stopAudioCapture()
         isFinalizingTranscript = false
-        if transcriptOnly {
-            clearRecordingResources(deleteAudioFile: false)
-            return
-        }
         if useLipReading, !waitingForLipReading, lipReadingCapture != nil || lipReadingInferenceTask != nil {
             beginLipReadingInferenceIfCaptured()
             let candidates = audioTranscriptCandidates()
             if candidates.count >= 2, let inferenceTask = lipReadingInferenceTask {
                 waitingForLipReading = true
                 isFinalizingTranscript = true
-                Task { [weak self] in
+                finalizationTask?.cancel()
+                finalizationTask = Task { [weak self] in
                     let visual = await inferenceTask.value
                     guard let self, self.recordingID == recordingID else { return }
                     self.transcript = LipReadingFusion.select(candidates, visual: visual)
@@ -599,6 +605,10 @@ final class VoiceInputController: ObservableObject {
                 }
                 return
             }
+        }
+        if transcriptOnly {
+            clearRecordingResources(deleteAudioFile: false)
+            return
         }
         let completedTranscript = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         let createdAt = recordingStartedAt ?? Date()
@@ -635,6 +645,7 @@ final class VoiceInputController: ObservableObject {
         stopAudioCapture()
         lipReadingCapture?.cancel()
         lipReadingCapture = nil
+        lipReadingLanguage = nil
         lipReadingInferenceTask?.cancel()
         lipReadingInferenceTask = nil
         transcriptAlternatives = []
@@ -659,17 +670,19 @@ final class VoiceInputController: ObservableObject {
     }
 
     private func startLipReadingCaptureIfEligible() {
-        guard let lipReading, lipReading.canCapture(transcriptOnly: transcriptOnly) else { return }
+        guard let lipReading, lipReading.canCapture(locale: lipReading.recognitionLocale),
+              let language = LipReadingLanguage(locale: lipReading.recognitionLocale) else { return }
+        lipReadingLanguage = language
         let capture = LipReadingCaptureSession()
         lipReadingCapture = capture
         capture.start()
-        lipReading.warmUpModel()
+        lipReading.warmUpModel(language)
     }
 
     private func beginLipReadingInferenceIfCaptured() {
         guard lipReadingInferenceTask == nil, let capture = lipReadingCapture else { return }
         lipReadingCapture = nil
-        guard let lipReading else {
+        guard let lipReading, let language = lipReadingLanguage else {
             capture.cancel()
             return
         }
@@ -677,7 +690,7 @@ final class VoiceInputController: ObservableObject {
             guard let crops = await capture.stopAndExtractCrops(), !Task.isCancelled else {
                 return ""
             }
-            return await lipReading.recognize(crops: crops)
+            return await lipReading.recognize(crops: crops, language: language)
         }
     }
 
@@ -749,12 +762,13 @@ final class SystemDictationSession: DictationSession, @unchecked Sendable {
     init(
         sourceFormat: AVAudioFormat,
         contextualStrings: [String],
+        locale requestedLocale: Locale,
         useAlternatives: Bool = false,
         onResult: @escaping @MainActor @Sendable (CMTimeRange, String, [String]) -> Void,
         onError: @escaping @Sendable (Error) -> Void
     ) async throws {
         guard let locale = await DictationTranscriber.supportedLocale(
-            equivalentTo: Locale.autoupdatingCurrent
+            equivalentTo: requestedLocale
         ) else {
             throw SessionError.unsupportedLocale
         }

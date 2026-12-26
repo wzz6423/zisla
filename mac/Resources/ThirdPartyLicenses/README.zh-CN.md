@@ -6,7 +6,7 @@ Swift 推理、决策和模型下载源码。源码固定在 commit `0a81ba1096d
 并存放在 `mac/Vendor/GliderCore`。推理程序使用 Zisla 提供的窗口快照，并跳过上游个人语音词典。
 Copyright (c) 2026 Kamil Pyć。MIT 许可证见 `GliderCore-LICENSE.txt`。
 
-唇读增强插件引入了 [LipflowKit](https://github.com/amywork777/lipflow/tree/748ff059067b7f9c4bc3d851d09f4aabaa49d11b)
+LipSense 插件引入了 [LipflowKit](https://github.com/amywork777/lipflow/tree/748ff059067b7f9c4bc3d851d09f4aabaa49d11b)
 的裁剪 Swift 子集（位于 `mac/Vendor/LipflowKit`，MIT 许可证见 `LipflowKit-LICENSE.txt`），以及
 [ONNX Runtime 1.23.2](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2)
 的 C API 头文件（位于 `mac/Sources/CLipReadingORT`，MIT 许可证见 `ONNXRuntime-LICENSE.txt`）。
@@ -14,6 +14,8 @@ Copyright (c) 2026 Kamil Pyć。MIT 许可证见 `GliderCore-LICENSE.txt`。
 仅限非商业研究使用（见上游模型卡）。[魔搭](https://modelscope.cn/models/wzz6423/zisla-lip-reading/files)（`553c48d28dde5980c9dc16f18d8561296fded12c`）
 和 [Hugging Face](https://huggingface.co/wzz6423/zisla-lip-reading/tree/0b232a7d002c95214bd40d1b684176e6edb425da) 两个固定版本使用相同的 SHA-256 校验值。
 运行库来自 ONNX Runtime 官方发布页或对应的 GitHub 发布资源 API。
+可选的普通话唇读图 cnvsrc2025.onnx 由 mac/Scripts/generate-lipsense-graph.py 根据 CNVSRC 2025 VSR 基准模型生成。图文件不含模型权重。LipSense 会按需从 Hugging Face revision b16f238d0df860da7e3b9834f959780b1d388f44 或魔搭 revision 89d927c6453bde23e1ec5f56b90b05adbd95d2f2 下载权重。权重 SHA-256 为 577cd9558eea111683a406bc25d69c7161cdb79534c2273fc0d0f044c356231c。中文词表来自 commit e5c4454016ba4eef9e586e77dd58e8981bb5c3e1 的 CNVSRC 2025 VSR 源码。SHA-256 为 635e12ebb5f7dcd60637a4f3c329cd543f1e0e34aa4a6d62ba87185c3666aae0。
+上游 VSR 许可证把源码用途限制为非商业研究和基准比较。普通话模型也仅供非商业研究使用。Zisla 不包含或再分发模型权重。
 
 Google 的 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 和
 [LiteRT](https://github.com/google-ai-edge/LiteRT) Apple Core AI 调度库沿用该版本的 `config/runtime.lock`。

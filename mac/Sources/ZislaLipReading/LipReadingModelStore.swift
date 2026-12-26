@@ -1,6 +1,28 @@
 import CryptoKit
 import Foundation
 
+public enum LipReadingLanguage: String, CaseIterable, Sendable {
+    case english = "en"
+    case mandarin = "zh"
+
+    public init?(locale: Locale) {
+        guard let code = locale.language.languageCode?.identifier else { return nil }
+        self.init(rawValue: code)
+    }
+
+    fileprivate func directory(in root: URL) -> URL {
+        self == .english ? root : root.appendingPathComponent(rawValue, isDirectory: true)
+    }
+
+    fileprivate var weightsName: String {
+        self == .english ? LipReadingModelManifest.modelFileName : "model_avg_cncvs_2_3_cnvsrc.pth"
+    }
+
+    fileprivate var vocabularyName: String {
+        self == .english ? LipReadingModelManifest.tokensFileName : "char_units.txt"
+    }
+}
+
 public struct LipReadingModelManifest: Sendable, Equatable {
     public static let modelFileName = "lipread_ctc.int8.onnx"
     public static let tokensFileName = "tokens.json"
@@ -34,11 +56,21 @@ public struct LipReadingModelManifest: Sendable, Equatable {
             "onnxruntime-osx-x86_64-1.23.2/lib/libonnxruntime.1.23.2.dylib"
     #endif
 
+    public let language: LipReadingLanguage
     public let modelURL: URL
     public let modelSHA256: String
     public let tokensURL: URL
     public let tokensSHA256: String
     public let fallbackModelBaseURL: URL?
+    private static let mandarinVocabularyPath = "liu12366262626/CNVSRC2025/e5c4454016ba4eef9e586e77dd58e8981bb5c3e1/VSR/datamodule/char_units.txt"
+    fileprivate var fallbackVocabularyRequest: URLRequest? {
+        guard let fallbackModelBaseURL else { return nil }
+        if language == .mandarin {
+            let path = Self.mandarinVocabularyPath.replacingOccurrences(of: "CNVSRC2025/", with: "CNVSRC2025@")
+            return URLRequest(url: URL(string: "https://cdn.jsdelivr.net/gh/\(path)")!)
+        }
+        return URLRequest(url: fallbackModelBaseURL.appendingPathComponent(Self.tokensFileName))
+    }
     public let runtimeArchiveURL: URL
     public let runtimeArchiveSHA256: String
     public let runtimeArchiveMember: String
@@ -52,6 +84,7 @@ public struct LipReadingModelManifest: Sendable, Equatable {
     }
 
     public init(
+        language: LipReadingLanguage = .english,
         modelURL: URL,
         modelSHA256: String = LipReadingModelManifest.modelSHA256,
         tokensURL: URL,
@@ -61,6 +94,7 @@ public struct LipReadingModelManifest: Sendable, Equatable {
         runtimeArchiveSHA256: String = LipReadingModelManifest.defaultRuntimeArchiveSHA256,
         runtimeArchiveMember: String = LipReadingModelManifest.defaultRuntimeArchiveMember
     ) {
+        self.language = language
         self.modelURL = modelURL
         self.modelSHA256 = modelSHA256
         self.tokensURL = tokensURL
@@ -72,9 +106,23 @@ public struct LipReadingModelManifest: Sendable, Equatable {
     }
 
     public static func resolved(
+        language: LipReadingLanguage = .english,
         environment: [String: String] = ProcessInfo.processInfo.environment,
         regionCode: String? = Locale.current.region?.identifier
     ) -> Self {
+        let preferModelScope = regionCode == "CN"
+        if language == .mandarin {
+            let hf = URL(string: "https://huggingface.co/ReflectionL/CNVSRC2025Baseline/resolve/b16f238d0df860da7e3b9834f959780b1d388f44/")!
+            let ms = URL(string: "https://modelscope.cn/models/PaintedVeil/CNVSRC2025Baseline/resolve/89d927c6453bde23e1ec5f56b90b05adbd95d2f2/?view=false")!
+            return Self(
+                language: language,
+                modelURL: (preferModelScope ? ms : hf).appendingPathComponent(language.weightsName),
+                modelSHA256: "577cd9558eea111683a406bc25d69c7161cdb79534c2273fc0d0f044c356231c",
+                tokensURL: URL(string: "https://raw.githubusercontent.com/\(mandarinVocabularyPath)")!,
+                tokensSHA256: "635e12ebb5f7dcd60637a4f3c329cd543f1e0e34aa4a6d62ba87185c3666aae0",
+                fallbackModelBaseURL: preferModelScope ? hf : ms
+            )
+        }
         if let raw = environment["ZISLA_LIP_READING_MODEL_BASE_URL"],
            let candidate = URL(string: raw),
            candidate.scheme?.lowercased() == "https",
@@ -84,7 +132,6 @@ public struct LipReadingModelManifest: Sendable, Equatable {
                 tokensURL: candidate.appendingPathComponent(tokensFileName)
             )
         }
-        let preferModelScope = regionCode == "CN"
         let base = preferModelScope ? modelScopeBaseURL : defaultModelBaseURL
         return Self(
             modelURL: base.appendingPathComponent(modelFileName),
@@ -122,14 +169,20 @@ public struct LipReadingInstalledFiles: Equatable, Sendable {
 }
 
 public enum LipReadingModelStore {
-    public static func installedFiles(in directory: URL) -> LipReadingInstalledFiles? {
-        let modelURL = directory.appendingPathComponent(LipReadingModelManifest.modelFileName, isDirectory: false)
-        let tokensURL = directory.appendingPathComponent(LipReadingModelManifest.tokensFileName, isDirectory: false)
+    private static let mandarinGraph = "cnvsrc2025.onnx"
+
+    public static func installedFiles(in root: URL, language: LipReadingLanguage = .english) -> LipReadingInstalledFiles? {
+        let directory = language.directory(in: root)
+        guard isModelDirectory(directory) else { return nil }
+        let weightsURL = directory.appendingPathComponent(language.weightsName)
+        let modelURL = language == .mandarin ? directory.appendingPathComponent(mandarinGraph) : weightsURL
+        let tokensURL = directory.appendingPathComponent(language.vocabularyName, isDirectory: false)
         let runtimeLibraryURL = directory.appendingPathComponent(
             LipReadingModelManifest.runtimeLibraryFileName,
             isDirectory: false
         )
-        guard isRegularNonSymlinkFile(modelURL),
+        guard isRegularNonSymlinkFile(weightsURL),
+              language != .mandarin || isRegularNonSymlinkFile(modelURL),
               isRegularNonSymlinkFile(tokensURL),
               isRegularNonSymlinkFile(runtimeLibraryURL) else {
             return nil
@@ -142,13 +195,13 @@ public enum LipReadingModelStore {
         )
     }
 
-    public static func removeInstalledFiles(in directory: URL) throws {
+    public static func removeInstalledFiles(in root: URL, language: LipReadingLanguage = .english) throws {
+        let directory = language.directory(in: root)
+        guard isModelDirectory(directory) else { return }
         let fileManager = FileManager.default
-        for name in [
-            LipReadingModelManifest.modelFileName,
-            LipReadingModelManifest.tokensFileName,
-            LipReadingModelManifest.runtimeLibraryFileName,
-        ] {
+        var names = [language.weightsName, language.vocabularyName, LipReadingModelManifest.runtimeLibraryFileName]
+        if language == .mandarin { names.append(mandarinGraph) }
+        for name in names {
             let target = directory.appendingPathComponent(name, isDirectory: false)
             if fileManager.fileExists(atPath: target.path) {
                 try fileManager.removeItem(at: target)
@@ -169,20 +222,35 @@ public enum LipReadingModelStore {
     }
 
     public static func install(
-        into directory: URL,
+        into root: URL,
         manifest: LipReadingModelManifest = .resolved(),
         sessionConfiguration: URLSessionConfiguration = .ephemeral,
         onProgress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> LipReadingInstalledFiles {
         try Task.checkCancellation()
         let fileManager = FileManager.default
+        let language = manifest.language
+        let directory = language.directory(in: root)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        guard isModelDirectory(directory) else { throw CocoaError(.fileWriteNoPermission) }
         let stagingDirectory = directory.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
         defer { try? fileManager.removeItem(at: stagingDirectory) }
 
-        let tokensStage = stagingDirectory.appendingPathComponent(LipReadingModelManifest.tokensFileName)
-        let modelStage = stagingDirectory.appendingPathComponent(LipReadingModelManifest.modelFileName)
+        let tokensStage = stagingDirectory.appendingPathComponent(language.vocabularyName)
+        let modelStage = stagingDirectory.appendingPathComponent(language.weightsName)
+        let graphStage = stagingDirectory.appendingPathComponent(mandarinGraph)
+        if language == .mandarin {
+            #if SWIFT_PACKAGE && !SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE
+                let bundle = Bundle.module
+            #else
+                let bundle = Bundle.main
+            #endif
+            guard let graph = bundle.url(forResource: mandarinGraph, withExtension: nil) else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            try fileManager.copyItem(at: graph, to: graphStage)
+        }
         let runtimeArchiveStage = stagingDirectory.appendingPathComponent("onnxruntime.tgz")
         let runtimeLibraryStage = stagingDirectory.appendingPathComponent(
             LipReadingModelManifest.runtimeLibraryFileName
@@ -191,10 +259,10 @@ public enum LipReadingModelStore {
         onProgress(0)
         try await downloadAndVerify(
             from: manifest.tokensURL,
-            fallback: manifest.fallbackModelBaseURL.map { URLRequest(url: $0.appendingPathComponent(tokensStage.lastPathComponent)) },
+            fallback: manifest.fallbackVocabularyRequest,
             to: tokensStage,
             expectedSHA256: manifest.tokensSHA256,
-            fileLabel: LipReadingModelManifest.tokensFileName,
+            fileLabel: language.vocabularyName,
             sessionConfiguration: sessionConfiguration
         ) { fraction in
             onProgress(fraction * 0.02)
@@ -205,7 +273,7 @@ public enum LipReadingModelStore {
             fallback: manifest.fallbackModelBaseURL.map { URLRequest(url: $0.appendingPathComponent(modelStage.lastPathComponent)) },
             to: modelStage,
             expectedSHA256: manifest.modelSHA256,
-            fileLabel: LipReadingModelManifest.modelFileName,
+            fileLabel: language.weightsName,
             sessionConfiguration: sessionConfiguration
         ) { fraction in
             onProgress(0.02 + fraction * 0.86)
@@ -228,22 +296,31 @@ public enum LipReadingModelStore {
             fromArchive: runtimeArchiveStage,
             to: runtimeLibraryStage
         )
+        onProgress(0.99)
+        try Task.checkCancellation()
 
-        let finalModelURL = directory.appendingPathComponent(LipReadingModelManifest.modelFileName)
-        let finalTokensURL = directory.appendingPathComponent(LipReadingModelManifest.tokensFileName)
+        let finalModelURL = directory.appendingPathComponent(language.weightsName)
+        let finalTokensURL = directory.appendingPathComponent(language.vocabularyName)
+        let finalGraphURL = directory.appendingPathComponent(mandarinGraph)
         let finalRuntimeURL = directory.appendingPathComponent(LipReadingModelManifest.runtimeLibraryFileName)
 
         try replaceFile(at: finalTokensURL, with: tokensStage)
         try replaceFile(at: finalModelURL, with: modelStage)
+        if language == .mandarin { try replaceFile(at: finalGraphURL, with: graphStage) }
         try replaceFile(at: finalRuntimeURL, with: runtimeLibraryStage)
         onProgress(1)
 
         return LipReadingInstalledFiles(
             directory: directory,
-            modelURL: finalModelURL,
+            modelURL: language == .mandarin ? finalGraphURL : finalModelURL,
             tokensURL: finalTokensURL,
             runtimeLibraryURL: finalRuntimeURL
         )
+    }
+
+    private static func isModelDirectory(_ url: URL) -> Bool {
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        return values?.isDirectory == true && values?.isSymbolicLink != true
     }
 
     private static func isRegularNonSymlinkFile(_ url: URL) -> Bool {

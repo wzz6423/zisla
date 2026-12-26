@@ -1,6 +1,8 @@
 import AppKit
+import AVFoundation
 import ZislaCore
 import ZislaKit
+import ZislaLipReading
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -233,6 +235,7 @@ struct SettingsView: View {
                         } label: {
                             HStack(spacing: 10) {
                                 Image(systemName: result.section.symbol)
+                                    .font(.system(size: SettingsSection.badgeSymbolFontSize(for: result.section.symbol, base: 14, maxExtent: 20), weight: .medium))
                                     .foregroundStyle(result.section.iconColor)
                                     .frame(width: 24)
                                 VStack(alignment: .leading, spacing: 3) {
@@ -2186,13 +2189,20 @@ struct SettingsView: View {
         let models = AgentChatModel.available(in: model.aiAgent.store.state)
         return VStack(alignment: .leading, spacing: 20) {
             settingsGroup("官方插件") {
-                settingRow(symbol: agentChat.isOrbit ? IslandModule.orbit.symbol : AgentChatPlugin.symbol, title: agentChat.titleKey, detail: "对话和归档保存在本机。") {
+                settingRow(
+                    symbol: agentChat.isOrbit ? IslandModule.orbit.symbol : AgentChatPlugin.symbol,
+                    title: agentChat.titleKey,
+                    detail: agentChat.isOrbit ? "Bot 和长期记忆保存在本机。" : "对话和归档保存在本机。"
+                ) {
                     Toggle(AppLocalization.text("启用"), isOn: Binding(get: { agentChat.options.enabled }, set: { agentChat.options.enabled = $0 }))
                         .toggleStyle(.switch)
                         .labelsHidden()
                 }
                 Divider()
-                settingRow(title: "新建对话", detail: "对话和工具结果会发送给所选模型。") {
+                settingRow(
+                    title: agentChat.isOrbit ? "新建 Bot" : "新建对话",
+                    detail: agentChat.isOrbit ? "消息、记忆和工具结果会发送给所选模型。" : "对话和工具结果会发送给所选模型。"
+                ) {
                     if !models.isEmpty {
                         Picker(AppLocalization.text("选择 AI 模型"), selection: Binding(get: { agentChat.options.model }, set: { agentChat.options.model = $0 })) {
                             Text(AppLocalization.text("自动")).tag(Optional<AIModelConfigurationReference>.none)
@@ -2218,14 +2228,13 @@ struct SettingsView: View {
                     AgentChatAutomationsView(
                         plugin: agentChat,
                         store: model.aiAgent.store,
-                        model: model,
                         onSelectChat: nil,
                         onBack: nil
                     )
                 }
             }
             if !agentChat.archived.isEmpty {
-                settingsGroup("已归档的对话") {
+                settingsGroup(agentChat.isOrbit ? "已归档的 Bot" : "已归档的对话") {
                     ArchivedChats(plugin: agentChat)
                 }
             }
@@ -2664,6 +2673,28 @@ struct SettingsView: View {
             settingsGroup("语音输入") {
                 if model.settingsStore.settings.voiceInputEnabled {
                     settingRow(
+                        symbol: "character.bubble",
+                        title: "识别语言",
+                        detail: model.settingsStore.settings.voiceInputLanguage?.nativeDisplayName ?? "跟随系统"
+                    ) {
+                        Picker(
+                            "",
+                            selection: Binding(
+                                get: { model.settingsStore.settings.voiceInputLanguage },
+                                set: { model.settingsStore.settings.voiceInputLanguage = $0 }
+                            )
+                        ) {
+                            Text(AppLocalization.text("跟随系统")).tag(Optional<AppLanguage>.none)
+                            ForEach([AppLanguage.simplifiedChinese, .traditionalChinese, .english], id: \.self) { language in
+                                Text(language.nativeDisplayName).tag(Optional(language))
+                            }
+                        }
+                        .labelsHidden()
+                        .settingsGlassMenuPicker()
+                        .keepsIntrinsicWidth()
+                    }
+                    rowDivider
+                    settingRow(
                         symbol: "record.circle",
                         title: "录音模式",
                         detail: model.settingsStore.settings.voiceInputMode.detail
@@ -2719,6 +2750,41 @@ struct SettingsView: View {
                             .font(.system(size: 10))
                             .foregroundStyle(Color.zislaWarning)
                             .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                    }
+                    rowDivider
+                    settingRow(
+                        symbol: "waveform.badge.mic",
+                        title: "组合识别",
+                        detail: "系统语音识别支持中文和英文。启用 LipSense 后，已下载且语言匹配的模型会辅助所有灵动岛和插件语音输入。未下载模型时，系统语音识别照常工作。"
+                    ) {
+                        if !lipReading.isEnabled {
+                            Button(AppLocalization.text("打开插件")) {
+                                selectSettingsSection(.plugins, searchTarget: .row(LipReadingPlugin.titleKey))
+                            }
+                            .buttonStyle(SettingsTintedButtonStyle())
+                        } else if let language = LipReadingLanguage(locale: lipReading.recognitionLocale),
+                                  lipReading.downloadStates[language] != .installed {
+                            Button(AppLocalization.text("管理模型")) {
+                                selectSettingsSection(.lipReading)
+                            }
+                            .buttonStyle(SettingsTintedButtonStyle())
+                        } else if LipReadingLanguage(locale: lipReading.recognitionLocale) == nil {
+                            Button(AppLocalization.text("管理模型")) {
+                                selectSettingsSection(.lipReading)
+                            }
+                            .buttonStyle(SettingsTintedButtonStyle())
+                        } else if AVCaptureDevice.authorizationStatus(for: .video) != .authorized {
+                            Button(AppLocalization.text("摄像头权限")) {
+                                selectSettingsSection(
+                                    .permissions, searchTarget: .row(OnboardingPermissionID.camera.titleKey)
+                                )
+                            }
+                            .buttonStyle(SettingsTintedButtonStyle())
+                        } else {
+                            AppLocalizedText("已启用")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -5031,7 +5097,7 @@ struct SettingsView: View {
         HStack(spacing: 10) {
             if !isNested, let symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: SettingsSection.badgeSymbolFontSize(for: symbol, base: 15, maxExtent: 24), weight: .medium))
                     .foregroundStyle(.white)
                     .skeuomorphicSymbolMotion(symbol)
                     .frame(width: 32, height: 32)
@@ -5445,7 +5511,7 @@ private struct AISettingsDisclosureRow<Content: View>: View {
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: symbol)
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: SettingsSection.badgeSymbolFontSize(for: symbol, base: 15, maxExtent: 24), weight: .medium))
                         .foregroundStyle(.white)
                         .skeuomorphicSymbolMotion(symbol)
                         .frame(width: 32, height: 32)

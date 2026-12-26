@@ -1,7 +1,10 @@
+import AppKit
+import ImageIO
 import SwiftUI
 
 struct OrbitAvatar: View {
     let kind: OrbitBot.Avatar
+    var data: Data? = nil
     var working = false
     var sleeping = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,28 +25,42 @@ struct OrbitAvatar: View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height)
             ZStack {
-                Canvas { context, _ in
-                    context.scaleBy(x: side / 100, y: side / 100)
-                    let path = Self.outline(kind)
-                    context.fill(path, with: .color(tint))
-                    let shade = Gradient(colors: [.white.opacity(0.65), .clear, .black.opacity(0.38)])
-                    context.fill(path, with: .radialGradient(shade, center: CGPoint(x: 34, y: 24), startRadius: 0, endRadius: 71))
-                    context.stroke(path, with: .color(.white.opacity(0.23)), lineWidth: 1.8)
-                }
-                .frame(width: side, height: side)
-                HStack(spacing: side * 0.16) {
-                    ForEach(0..<2, id: \.self) { _ in
-                        Capsule().fill(.black.opacity(0.84))
-                            .frame(width: side * 0.092, height: side * (sleeping ? 0.032 : 0.159))
-                            .overlay(alignment: .topLeading) {
-                                if !sleeping {
-                                    Circle().fill(.white).frame(width: side * 0.035)
-                                        .offset(x: side * 0.015, y: side * 0.02)
-                                }
-                            }
+                if let data, let dimensions = Self.pixelSize(of: data) {
+                    let ratio = dimensions.width / dimensions.height
+                    let fillWidth = ratio >= 1 ? side * ratio : side
+                    let fillHeight = ratio >= 1 ? side : side / ratio
+                    Color.clear
+                        .frame(width: side, height: side)
+                        .overlay {
+                            OrbitAvatarImage(data: data, animates: !reduceMotion && !sleeping)
+                                .frame(width: fillWidth, height: fillHeight)
+                        }
+                        .clipShape(Circle())
+                        .opacity(sleeping ? 0.72 : 1)
+                } else {
+                    Canvas { context, _ in
+                        context.scaleBy(x: side / 100, y: side / 100)
+                        let path = Self.outline(kind)
+                        context.fill(path, with: .color(tint))
+                        let shade = Gradient(colors: [.white.opacity(0.65), .clear, .black.opacity(0.38)])
+                        context.fill(path, with: .radialGradient(shade, center: CGPoint(x: 34, y: 24), startRadius: 0, endRadius: 71))
+                        context.stroke(path, with: .color(.white.opacity(0.23)), lineWidth: 1.8)
                     }
+                    .frame(width: side, height: side)
+                    HStack(spacing: side * 0.16) {
+                        ForEach(0..<2, id: \.self) { _ in
+                            Capsule().fill(.black.opacity(0.84))
+                                .frame(width: side * 0.092, height: side * (sleeping ? 0.032 : 0.159))
+                                .overlay(alignment: .topLeading) {
+                                    if !sleeping {
+                                        Circle().fill(.white).frame(width: side * 0.035)
+                                            .offset(x: side * 0.015, y: side * 0.02)
+                                    }
+                                }
+                        }
+                    }
+                    .offset(x: hovering && !reduceMotion ? side * 0.05 : 0, y: side * (sleeping ? 0.1 : 0.042))
                 }
-                .offset(x: hovering && !reduceMotion ? side * 0.05 : 0, y: side * (sleeping ? 0.1 : 0.042))
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .phaseAnimator(working && !reduceMotion ? [false, true] : [false]) { content, raised in
@@ -53,6 +70,16 @@ struct OrbitAvatar: View {
             .animation(.easeOut(duration: 0.14), value: hovering)
         }
         .accessibilityHidden(true)
+    }
+
+    private static func pixelSize(of data: Data) -> CGSize? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetCount(source) > 0,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+              let height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
+              width > 0, height > 0 else { return nil }
+        return CGSize(width: width, height: height)
     }
 
     private static func outline(_ kind: OrbitBot.Avatar) -> Path {
@@ -83,5 +110,40 @@ struct OrbitAvatar: View {
         }
         path.closeSubpath()
         return path
+    }
+}
+
+private struct OrbitAvatarImage: NSViewRepresentable {
+    let data: Data
+    let animates: Bool
+
+    final class Coordinator {
+        var lastData: Data?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSImageView {
+        let view = NSImageView()
+        view.imageScaling = .scaleProportionallyUpOrDown
+        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        view.setContentHuggingPriority(.defaultLow, for: .vertical)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        view.animates = animates
+        context.coordinator.lastData = data
+        view.image = NSImage(data: data)
+        return view
+    }
+
+    func updateNSView(_ view: NSImageView, context: Context) {
+        // Avoid reassigning NSImage on unrelated SwiftUI updates so animated GIF playback does not restart.
+        if context.coordinator.lastData != data {
+            context.coordinator.lastData = data
+            view.image = NSImage(data: data)
+        }
+        if view.animates != animates {
+            view.animates = animates
+        }
     }
 }

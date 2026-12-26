@@ -129,13 +129,11 @@ final class GlidePlugin: ObservableObject {
     private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
     nonisolated static let id = "dev.wzz.zisla.desktop-assistant"
     nonisolated static let name = "Glider"
-    private static let gemmaDownloadTaskID = "dev.wzz.zisla.glider-model-download"
     let store: AIAgentStore
     private let language: AppLanguageStore
     private let media: NowPlayingService
     private let settingsStore: FeatureSettingsStore?
     private let defaults: UserDefaults
-    private weak var monitor: AIStateMonitor?
     private var gemmaDownloadTask: Task<Void, Never>?
 
     private let voiceHotkey = GlobalHotkeyManager()
@@ -153,6 +151,7 @@ final class GlidePlugin: ObservableObject {
     private var targetApplication: NSRunningApplication?
     private var targetWindow: GlideWindow?
     private var assistantRunToken: UUID?
+    private var computerUseModel: AgentChatModel?
     private var voiceConversation = GlideVoiceTurnState()
     private var locked = false
     private var utterance: Task<Void, Never>?
@@ -173,7 +172,7 @@ final class GlidePlugin: ObservableObject {
 
     lazy var session: GlideSession = GlideSession(
         runtime: { [weak self] in
-            guard let self, options.enabled, !locked, let display, let choice = selected,
+            guard let self, !locked, let display, let choice = executionChoice,
                   let application = targetApplication ?? Self.userFacingApplication(),
                   !application.isTerminated else { throw GlideError.changed }
             targetApplication = application
@@ -197,18 +196,20 @@ final class GlidePlugin: ObservableObject {
                 accessibility: accessibility,
                 choice: choice,
                 store: store,
-                skills: options.skills
+                skills: computerUseModel == nil ? options.skills : []
             )
         },
         launch: { [weak self] command in
-            guard let self, options.enabled, !locked else { throw CancellationError() }
+            guard let self, !locked, options.enabled || computerUseModel != nil else { throw CancellationError() }
+            try GlideInput.checkSecureInput()
             return try await command.perform(using: media) { application in
                 self.targetApplication = application
                 self.targetWindow = nil
             }
         },
         prepareLocal: { [weak self] actions in
-            guard let self, options.enabled, !locked else { throw CancellationError() }
+            guard let self, !locked, options.enabled || computerUseModel != nil else { throw CancellationError() }
+            try GlideInput.checkSecureInput()
             return try GlideLocalPlan.prepare(
                 actions,
                 media: media,
@@ -266,6 +267,7 @@ final class GlidePlugin: ObservableObject {
         store: AIAgentStore,
         language: AppLanguageStore,
         media: NowPlayingService,
+        lipReading: LipReadingPlugin? = nil,
         settingsStore: FeatureSettingsStore? = nil,
         defaults: UserDefaults = .standard
     ) {
@@ -274,6 +276,7 @@ final class GlidePlugin: ObservableObject {
         self.language = language
         self.settingsStore = settingsStore
         self.defaults = defaults
+        voice.lipReading = lipReading
         options = defaults.data(forKey: Self.id).flatMap { try? JSONDecoder().decode(GlideOptions.self, from: $0) } ?? GlideOptions()
     }
 
@@ -321,8 +324,13 @@ final class GlidePlugin: ObservableObject {
         return choices.first { $0.id.source == .channel && $0.id.id == model.id }
     }
 
+    private var executionChoice: Choice? {
+        guard let pinned = computerUseModel else { return options.enabled ? selected : nil }
+        guard !options.enabled, let model = AgentChatModel.available(in: store.state).first(where: pinned.matches) else { return nil }
+        return Choice.available(in: store.state).first { $0.id == model.reference }
+    }
+
     func start(monitor: AIStateMonitor) {
-        self.monitor = monitor
         session.speed = options.speed
         registerShortcut()
         store.$state.map { Choice.available(in: $0) }.removeDuplicates().sink { [weak self] choices in
@@ -352,7 +360,9 @@ final class GlidePlugin: ObservableObject {
             guard let self else { return }
             let previous = lastPhase
             lastPhase = phase
-            monitor.inAppTasks[Self.id] = Self.progressTask(for: phase, startedAt: monitor.inAppTasks[Self.id]?.startedAt)
+            monitor.inAppTasks[Self.id] = computerUseModel == nil
+                ? Self.progressTask(for: phase, startedAt: monitor.inAppTasks[Self.id]?.startedAt)
+                : nil
             if phase == .idle || phase == .paused { accessibility.clear() }
             if phase == .idle {
                 secureInputTask?.cancel()
@@ -362,9 +372,9 @@ final class GlidePlugin: ObservableObject {
                     targetWindow = nil
                 }
             }
-            if case .review = phase {
+            if case .review = phase, computerUseModel == nil {
                 reveal(autoListen: false)
-            } else if previous == .working, phase == .idle {
+            } else if previous == .working, phase == .idle, computerUseModel == nil {
                 completeVoiceTurn(hasMessage: !session.message.isEmpty)
             }
             if phase == .idle {
@@ -394,38 +404,30 @@ final class GlidePlugin: ObservableObject {
         )
     }
 
-    func startGemmaDownload() {
-        guard gemmaDownloadTask == nil, !GlideGemma.isInstalled else { return }
-        let startedAt = Date()
+    func startGemmaDownload(
+        installed: Bool = GlideGemma.isInstalled,
+        install: @escaping @MainActor (@MainActor @Sendable (Int) -> Void) async throws -> Void = GlideGemma.install
+    ) {
+        guard gemmaDownloadTask == nil, !installed else { return }
         gemmaDownloadFailed = false
-        updateGemmaDownloadProgress(0, startedAt: startedAt)
+        gemmaDownloadProgress = 0
         gemmaDownloadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                try await GlideGemma.install { [weak self] progress in
-                    self?.updateGemmaDownloadProgress(progress, startedAt: startedAt)
+                try Task.checkCancellation()
+                try await install { progress in
+                    if self.gemmaDownloadProgress != progress { self.gemmaDownloadProgress = progress }
                 }
             } catch {
                 if !Task.isCancelled { self.gemmaDownloadFailed = true }
             }
             self.gemmaDownloadTask = nil
             self.gemmaDownloadProgress = nil
-            self.monitor?.inAppTasks[Self.gemmaDownloadTaskID] = nil
         }
     }
 
     func cancelGemmaDownload() {
         gemmaDownloadTask?.cancel()
-    }
-
-    private func updateGemmaDownloadProgress(_ progress: Int, startedAt: Date) {
-        gemmaDownloadProgress = progress
-        let now = Date()
-        monitor?.inAppTasks[Self.gemmaDownloadTaskID] = AIProgressTask(
-            id: Self.gemmaDownloadTaskID, provider: .harness, title: Self.name,
-            detail: AppLocalization.text("正在下载 %ld%%", progress), progress: Double(progress) / 100,
-            status: .running, updatedAt: now, startedAt: startedAt
-        )
     }
 
     func shutdown() {
@@ -522,9 +524,38 @@ final class GlidePlugin: ObservableObject {
         reveal(mode: .composer, autoListen: false)
     }
 
+    func runComputerUse(
+        _ instruction: String,
+        model: AgentChatModel,
+        chat: AgentChatSession,
+        autoApproveSteps: Bool
+    ) async -> (succeeded: Bool, summary: String) {
+        guard !options.enabled, !locked, !isPicking, session.phase == .idle, assistantRunToken == nil,
+              computerUseModel == nil, !Task.isCancelled else { return (false, GlideError.unresolved.message) }
+        guard chat.bot != nil, chat.model == model,
+              AgentChatModel.available(in: store.state).contains(where: model.matches)
+        else { return (false, GlideError.model.message) }
+        guard !IsSecureEventInputEnabled() else { return (false, GlideError.secure.message) }
+        guard let app = Self.userFacingApplication(), let screen = WindowPlacement.screenUnderMouse(),
+              let id = ScreenshotCaptureService.displayID(for: screen) else { return (false, GlideError.changed.message) }
+        computerUseModel = model
+        targetApplication = app
+        targetWindow = nil
+        display = id
+        defer {
+            computerUseModel = nil
+            targetApplication = nil
+            targetWindow = nil
+            accessibility.clear()
+            releaseDisplay()
+        }
+        return await AgentComputerUse.run(instruction, in: session, reviewingIn: chat, autoApproveSteps: autoApproveSteps)
+    }
+
     func runFromAssistant(_ instruction: String, autoApproveSteps: Bool) async -> (succeeded: Bool, summary: String) {
         let trimmed = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, options.enabled, !locked, selected != nil, session.phase == .idle, !isPicking else {
+        guard !trimmed.isEmpty, options.enabled, !locked, selected != nil, session.phase == .idle, !isPicking,
+              computerUseModel == nil, assistantRunToken == nil, !Task.isCancelled else {
             return (false, AppLocalization.text("请先启用并配置 Glider，确保没有其他桌面任务。"))
         }
         if let window = selectedTarget?.targetWindow {

@@ -192,7 +192,11 @@ final class GlideSession: ObservableObject {
                 Self.logger.error("failed stage=\(self.stage, privacy: .public) reason=\(code, privacy: .public) duration=\(String(describing: start.duration(to: .now)), privacy: .public)")
                 highlight(nil)
                 if let action = localPlan?.pending.first {
-                    message = AppLocalization.text("操作失败：%@", action.title)
+                    if case .launch = action, let error = error as? GlideError {
+                        message = error.message
+                    } else {
+                        message = AppLocalization.text("操作失败：%@", action.title)
+                    }
                     localPlan = nil
                 } else if let error = error as? GlideError {
                     message = error.message
@@ -246,7 +250,10 @@ final class GlideSession: ObservableObject {
         message = ""
     }
 
+    private struct StaleTarget: Error {}
+
     private func execute(using runtime: GlideRuntime, waitForInitialChange: Bool) async throws {
+        var retryingTarget = false
         var waitForScreenChange = waitForInitialChange
         var lastWait: GlideObservation?
         var identicalWaits = 0
@@ -280,36 +287,36 @@ final class GlideSession: ObservableObject {
             stage = "plan"
             let count = messages.count
             Self.logger.notice("plan frameBytes=\(observation.jpeg.count) axBytes=\(observation.axContext.utf8.count) messages=\(count) capture=\(String(describing: start.duration(to: .now)), privacy: .public)")
-            if let planStream = runtime.planStream {
-                let outcome = try await executeStreamingTurn(messages: messages, planStream: planStream, using: runtime)
-                try Task.checkCancellation()
-                history.append(.init(role: .assistant, content: outcome.reply))
-                if outcome.ended {
-                    attempted.removeAll(keepingCapacity: true)
-                    return
+            let outcome: (reply: String, ended: Bool, waited: Bool)
+            do {
+                if let planStream = runtime.planStream {
+                    outcome = try await executeStreamingTurn(messages: messages, planStream: planStream, using: runtime)
+                } else {
+                    let reply = try await runtime.plan(messages)
+                    try Task.checkCancellation()
+                    let steps = try GlideStep.parseModelResponseBatch(reply)
+                    var ended = false
+                    for step in steps {
+                        ended = try await perform(step, using: runtime)
+                        if ended { break }
+                    }
+                    outcome = (reply, ended, steps.last?.action == .wait)
                 }
-                waitForScreenChange = outcome.waited
-                history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
-            } else {
-                let reply = try await runtime.plan(messages)
-                try Task.checkCancellation()
-                let steps = try GlideStep.parseModelResponseBatch(reply)
-                var ended = false
-                for step in steps {
-                    ended = try await perform(step, using: runtime)
-                    if ended { break }
-                }
-                try Task.checkCancellation()
-                history.append(.init(role: .assistant, content: reply))
-                if ended {
-                    attempted.removeAll(keepingCapacity: true)
-                    return
-                }
-                waitForScreenChange = steps.last?.action == .wait
-                history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
+                retryingTarget = false
+            } catch is StaleTarget {
+                guard !retryingTarget || !attempted.isEmpty else { throw GlideError.changed }
+                retryingTarget = true
+                let summary = attempted.isEmpty
+                    ? "The target changed before any input was sent. Recheck the current screen."
+                    : "Actions attempted before screen changed:\n" + attempted.joined(separator: "\n")
+                outcome = (summary, false, false)
             }
+            try Task.checkCancellation()
+            history.append(.init(role: .assistant, content: outcome.reply))
             attempted.removeAll(keepingCapacity: true)
-            lastWait = waitForScreenChange ? observation : nil
+            if outcome.ended { return }
+            history.append(.init(role: .user, content: "Check the new screen and continue the last request."))
+            lastWait = outcome.waited ? observation : nil
             waitForScreenChange = true
             highlight(nil)
             try await runtime.sleep(.milliseconds(40))
@@ -347,16 +354,7 @@ final class GlideSession: ObservableObject {
                 let step = try item.get()
                 executedCount += 1
                 waited = step.action == .wait
-                let ended: Bool
-                do {
-                    ended = try await perform(step, using: runtime)
-                } catch GlideError.changed where executedCount > 1 {
-                    // An earlier action in this batch changed the screen; re-observe before continuing.
-                    producer.cancel()
-                    let summary = attempted.isEmpty ? step.message : "Actions attempted before screen changed:\n" + attempted.joined(separator: "\n")
-                    return (summary, false, false)
-                }
-                if ended {
+                if try await perform(step, using: runtime) {
                     producer.cancel()
                     let reply = await producer.value
                     return (reply.isEmpty ? step.message : reply, true, false)
@@ -384,14 +382,18 @@ final class GlideSession: ObservableObject {
         case .wait:
             try await runtime.sleep(.milliseconds(350))
         default:
-            let target = try runtime.target(step.action)
-            if !autoApproveSteps, target.requiresReview || step.needsReview(target: target.label) {
-                try await confirm(step)
-            } else if speed.delay > .zero {
-                try await runtime.sleep(speed.delay)
+            do {
+                let target = try runtime.target(step.action)
+                if !autoApproveSteps, target.requiresReview || step.needsReview(target: target.label) {
+                    try await confirm(step)
+                } else if speed.delay > .zero {
+                    try await runtime.sleep(speed.delay)
+                }
+                try Task.checkCancellation()
+                guard try runtime.target(step.action) == target else { throw GlideError.changed }
+            } catch GlideError.changed {
+                throw StaleTarget()
             }
-            try Task.checkCancellation()
-            guard try runtime.target(step.action) == target else { throw GlideError.changed }
             attempted.append("\(step.action.logName): \(step.message)")
             try await runtime.perform(step.action)
             try Task.checkCancellation()

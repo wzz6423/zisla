@@ -3,7 +3,7 @@ import ImageIO
 import PDFKit
 import UniformTypeIdentifiers
 
-struct OrbitAttachment: Codable, Sendable {
+struct OrbitAttachment: Codable, Equatable, Sendable {
     let name: String
     var text: String?
     var jpeg: Data?

@@ -670,7 +670,7 @@ private struct AILocalModelConfigurationRow: View {
                         Picker(AppLocalization.text("选择已发现的模型"), selection: Binding(
                             get: { model.modelName },
                             set: { value in
-                                let context = models.first { $0.name == value }?.contextWindow
+                                let context = discoveredModels.first { $0.name == value }?.contextWindow
                                 update {
                                     $0.modelName = value
                                     $0.contextWindow = context

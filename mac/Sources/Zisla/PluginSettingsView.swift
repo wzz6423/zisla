@@ -127,7 +127,7 @@ struct PluginSettingsView: View {
         }
         return HStack(spacing: 12) {
             Image(systemName: plugin.symbol)
-                .font(.system(size: 18))
+                .font(.system(size: SettingsSection.badgeSymbolFontSize(for: plugin.symbol, base: 18, maxExtent: 22), weight: .medium))
                 .foregroundStyle(Color(nsColor: .systemBlue))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 3) {

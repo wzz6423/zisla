@@ -1,4 +1,6 @@
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
 
@@ -16,6 +18,25 @@ struct OrbitBot: Codable, Equatable, Sendable {
     var avatar = Avatar.star
     var instructions = ""
     var routine: Routine?
+    var memory: String?
+    var avatarData: Data?
+
+    static func readAvatar(_ url: URL) throws -> Data {
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentTypeKey])
+        guard values.isRegularFile == true, let size = values.fileSize, size > 0, size <= 8 * 1024 * 1024,
+              let type = values.contentType, type.conforms(to: .image) else {
+            throw OrbitPreset.Invalid.content
+        }
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              (1...8192).contains(width), (1...8192).contains(height), width * height <= 20_000_000 else {
+            throw OrbitPreset.Invalid.content
+        }
+        return data
+    }
 }
 
 struct OrbitPreset: Identifiable, Sendable {

@@ -1017,6 +1017,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var islandCollapsedOnTop: Bool
     public var voiceInputEnabled: Bool
     public var voiceInputMode: VoiceInputMode
+    public var voiceInputLanguage: AppLanguage?
     public var voiceInputHotkeyPreset: VoiceInputHotkeyPreset
     public var voiceRecordingRetentionEnabled: Bool
     public var voiceRecordingCleanupPolicy: VoiceRecordingCleanupPolicy
@@ -1028,7 +1029,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var voiceCustomHotwords: [String]
     /// Whether to format explicitly enumerated items into numbered lists during voice transcript cleanup.
     public var voiceStructuredFormattingEnabled: Bool
-    /// Whether the built-in lip-reading plugin assists English voice recognition during recording.
     public var voiceLipReadingEnabled: Bool
     /// Whether screenshot capture and its global hotkeys are enabled.
     public var screenshotEnabled: Bool
@@ -1204,6 +1204,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         islandCollapsedOnTop: Bool = true,
         voiceInputEnabled: Bool = true,
         voiceInputMode: VoiceInputMode = .toggle,
+        voiceInputLanguage: AppLanguage? = nil,
         voiceInputHotkeyPreset: VoiceInputHotkeyPreset = .optionSpace,
         voiceRecordingRetentionEnabled: Bool = true,
         voiceRecordingCleanupPolicy: VoiceRecordingCleanupPolicy = .never,
@@ -1394,6 +1395,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.islandCollapsedOnTop = islandCollapsedOnTop
         self.voiceInputEnabled = voiceInputEnabled
         self.voiceInputMode = voiceInputMode
+        self.voiceInputLanguage = voiceInputLanguage
         self.voiceInputHotkeyPreset = voiceInputHotkeyPreset
         self.voiceRecordingRetentionEnabled = voiceRecordingRetentionEnabled
         self.voiceRecordingCleanupPolicy = voiceRecordingCleanupPolicy
@@ -1604,6 +1606,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case islandCollapsedOnTop
         case voiceInputEnabled
         case voiceInputMode
+        case voiceInputLanguage
         case voiceInputHotkeyPreset
         case voiceRecordingRetentionEnabled
         case voiceRecordingCleanupPolicy
@@ -2077,6 +2080,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         ) ?? defaults.islandCollapsedOnTop
         voiceInputEnabled = try container.decodeIfPresent(Bool.self, forKey: .voiceInputEnabled) ?? defaults.voiceInputEnabled
         voiceInputMode = try container.decodeIfPresent(VoiceInputMode.self, forKey: .voiceInputMode) ?? defaults.voiceInputMode
+        voiceInputLanguage = try container.decodeIfPresent(String.self, forKey: .voiceInputLanguage).flatMap(AppLanguage.init(rawValue:))
         voiceInputHotkeyPreset = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .voiceInputHotkeyPreset) ?? defaults.voiceInputHotkeyPreset
         voiceRecordingRetentionEnabled = try container.decodeIfPresent(
             Bool.self,

@@ -101,7 +101,10 @@ enum SettingsSearchIndex {
                   keywords: ["官方插件", "plugin:\(plugin.id)"] + plugin.keywords)
         }
         if enabledPlugins.contains(.lipReading) {
-            rows(.lipReading, ["本地唇读模型", "摄像头权限", "模型内存管理", "支持范围"])
+            rows(.lipReading, ["LipSense（英文）", "LipSense（中文）"])
+        }
+        if settings.voiceInputEnabled {
+            rows(.voice, ["组合识别"])
         }
 
         rows(.features, [
@@ -278,7 +281,7 @@ enum SettingsSearchIndex {
             entry(.ai, "用量历史", anchor: .group("用量历史"), keywords: ["AI 用量历史", "Token 消耗趋势", "每日模型用量", "查看历史记录", "导出", "清空"])
         }
         entry(.ai, "CLI 与 Skills", anchor: .group("CLI 与 Skills"), keywords: ["自动更新 CLI", "下载命令", "更新命令"])
-        rows(.voice, ["录音模式", "使用模型", "格式化整理", "保留原始录音", "记录目录", "自定义热词"])
+        rows(.voice, ["识别语言", "录音模式", "使用模型", "格式化整理", "保留原始录音", "记录目录", "自定义热词"])
         entry(.voice, "快捷键", anchor: .row("快捷键"), keywords: ["输入监控"])
         entry(.ai, "本地模型", anchor: .group("本地模型"), keywords: ["添加本地模型", "URL / IP:端口", "模型名"])
         entry(.ai, "远端模型与凭据", anchor: .group("远端模型与凭据"), keywords: ["添加远端模型", "协议", "模型名"])

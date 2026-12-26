@@ -81,6 +81,37 @@ struct IslandDashboardAIWorkTests {
         #expect(multiple.progress == nil, "One task's percentage cannot represent several running tasks")
     }
 
+    @Test @MainActor
+    func concurrentModelDownloadsKeepSeparateProgressAndPluginIdentities() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-dashboard-download-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let monitor = AIStateMonitor(directoryURL: root, activityDetectors: [])
+        defer { monitor.stop() }
+        let glider = task("dev.wzz.zisla.glider-model-download", provider: .harness, title: "Glider", progress: 0.42)
+        let lipSense = task("dev.wzz.zisla.lipsense-model-download", provider: .harness, title: "LipSense", progress: 0.68)
+        let aiTask = task(GlidePlugin.id, provider: .harness, title: "Glider")
+        monitor.inAppTasks[glider.id] = glider
+        monitor.inAppTasks[lipSense.id] = lipSense
+        monitor.inAppTasks[aiTask.id] = aiTask
+        #expect(monitor.state.tasks == [aiTask])
+        let summary = try #require(DashboardAIWorkSummary.groups(from: monitor.state.tasks, enabled: true).first)
+        #expect(summary.title == "Glider" && summary.count == 1 && summary.progress == nil)
+        #expect(AIMascotIdentity(provider: .harness, taskID: glider.id) == .harness)
+        #expect(AIMascotIdentity(provider: .harness, taskID: aiTask.id) == .glide)
+        #expect([glider, lipSense].allSatisfy { !BuiltInOfficialPlugin.ownsTask($0) })
+        let both = ModelDownload.active(glider: 42, lipSense: 68)
+        #expect(both.map(\.id) == [GlidePlugin.id, LipReadingPlugin.id])
+        #expect(both.map(\.title) == ["Glider", "LipSense"])
+        #expect(both.map(\.progress) == [42, 68])
+        let three = ModelDownload.active(glider: 42, lipSense: 68, lipSenseMandarin: 12)
+        #expect(three.map(\.id) == [GlidePlugin.id, LipReadingPlugin.id, LipReadingPlugin.id + ".zh"])
+        #expect(three.map(\.progress) == [42, 68, 12])
+        #expect(ModelDownload.active(glider: 0, lipSense: nil).map(\.progress) == [0])
+        #expect(ModelDownload.active(glider: nil, lipSense: 68) == Array(both.suffix(1)))
+        #expect(ModelDownload.active(glider: nil, lipSense: nil).isEmpty)
+        #expect(!BuiltInOfficialPlugin.ownsTask(task("external", provider: .harness, title: "LipSense")))
+    }
+
     @Test
     func finishingTasksRestoresTheRemainingTitleAndThenRemovesTheCard() throws {
         var tasks = [task("first", provider: .gpt), task("second", provider: .gpt)]

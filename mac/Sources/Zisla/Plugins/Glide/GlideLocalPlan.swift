@@ -3,11 +3,15 @@ import ZislaCore
 import ZislaKit
 
 enum GlideLocalAction: Equatable {
+    case launch(GlideLaunchCommand)
     case favorite, pause, minimize
     case search(ClipboardAssistantSearchEngine, String)
 
     var title: String {
         switch self {
+        case .launch(.qqMusicFavorites), .launch(.qqMusicDaily):
+            "\(AppLocalization.text("播放")) · \(AppLocalization.text("QQ 音乐"))"
+        case .launch: AppLocalization.text("播放")
         case .favorite: AppLocalization.text("添加收藏")
         case .pause: AppLocalization.text("暂停")
         case .minimize: AppLocalization.text("最小化")
@@ -21,6 +25,16 @@ enum GlideLocalAction: Equatable {
         guard input.count <= 512, input.rangeOfCharacter(from: .controlCharacters) == nil else { return [] }
         var rest = input.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "。！!")))
         if let prefix = rest.prefixMatch(of: /^(?:请帮我|帮我|请)\s*/) { rest.removeFirst(prefix.0.count) }
+        let clauseBoundary = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "，,、；;"))
+        if let pair = rest.wholeMatch(of: /(.+)(?:然后|接着|之后)\s*(.+)/),
+           let search = parseSearch(String(pair.2), defaultEngine: defaultEngine),
+           let command = GlideLaunchCommand.parse(pair.1.trimmingCharacters(in: clauseBoundary)) {
+            switch command {
+            case .qqMusicFavorites, .qqMusicDaily, .favorites, .music(_, play: true):
+                return [.launch(command), search]
+            default: break
+            }
+        }
         var actions: [Self] = []
         while !rest.isEmpty {
             let action: Self
@@ -110,16 +124,21 @@ final class GlideLocalPlan {
 
     static func prepare(_ actions: [GlideLocalAction], media: NowPlayingService, customSearchURL: String = "") throws -> Perform {
         let player: NSRunningApplication?
-        if case .search = actions.first {
-            player = nil
-        } else {
+        switch actions.first {
+        case .favorite, .pause, .minimize:
             guard let current = media.currentMusicPlayer() else { throw GlideError.changed }
             player = current
+        default:
+            player = nil
         }
         let track = media.snapshot
         return { action in
             try Task.checkCancellation()
             try GlideInput.checkSecureInput()
+            if case .launch(let command) = action {
+                _ = try await command.perform(using: media)
+                return
+            }
             if case .search(let engine, let query) = action {
                 let candidate = engine.queryURL(for: query, customURL: customSearchURL)
                     ?? (engine == .custom ? ClipboardAssistantSearchEngine.regionalDefault().queryURL(for: query) : nil)
@@ -132,10 +151,10 @@ final class GlideLocalPlan {
             guard AccessibilityPermission.isTrusted else { throw GlideError.control }
             let succeeded: Bool
             switch action {
+            case .launch, .search: return
             case .favorite: succeeded = try await media.favoriteCurrentTrack(in: player, expected: track)
             case .pause: succeeded = try await media.pauseMusic(in: player)
             case .minimize: succeeded = await media.minimizeMusicPlayer(player)
-            case .search: return
             }
             guard succeeded else { throw GlideError.changed }
         }

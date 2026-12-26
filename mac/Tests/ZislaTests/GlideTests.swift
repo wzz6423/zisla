@@ -391,6 +391,133 @@ struct GlideSessionTests {
     }
 
     @Test
+    func compoundMusicPlaybackAndYuanbaoSearchUseLocalActions() async throws {
+        let request = "打开QQ音乐并播放我喜欢，然后打开元宝搜索搜索明天的天气"
+        let actions: [GlideLocalAction] = [.launch(.qqMusicFavorites), .search(.yuanbao, "明天的天气")]
+        #expect(GlideLocalAction.parse(request, defaultEngine: .google) == actions)
+        _ = try GlideLocalPlan.prepare(actions, media: NowPlayingService())
+        var performed: [GlideLocalAction] = []
+        let session = GlideSession(runtime: {
+            Issue.record("A local playback and search must not start a vision model")
+            throw GlideError.model
+        }, prepareLocal: { _ in { performed.append($0) } }, highlight: { _ in })
+        session.submit(request)
+        try await Self.waitUntil { if case .review = session.phase { true } else { session.phase == .idle } }
+        #expect(performed == [.launch(.qqMusicFavorites)])
+        #expect(session.message == actions[1].title)
+        session.resume()
+        await session.task?.value
+        #expect(performed == actions)
+        #expect(session.lastRunSucceeded)
+
+        performed.removeAll()
+        session.submit(request)
+        try await Self.waitUntil { if case .review = session.phase { true } else { session.phase == .idle } }
+        session.stop()
+        #expect(performed == [.launch(.qqMusicFavorites)])
+    }
+
+    @Test
+    func compoundPlaybackRejectsUnrelatedLaunchesAndKeepsSearchTerms() {
+        for separator in ["，然后", " 接着 ", "；之后", ", 然后", "然后"] {
+            let text = "请打开 QQ 音乐然后播放我喜欢" + separator + "打开元宝搜索搜索明天的天气。"
+            #expect(GlideLocalAction.parse(text) == [.launch(.qqMusicFavorites), .search(.yuanbao, "明天的天气")])
+        }
+        #expect(GlideLocalAction.parse("播放QQ音乐每日30首，然后打开网页搜索天气", defaultEngine: .bing)
+            == [.launch(.qqMusicDaily), .search(.bing, "天气")])
+        #expect(GlideLocalAction.parse("打开百度搜索搜索引擎") == [.search(.baidu, "搜索引擎")])
+        #expect(GlideLocalAction.parse("播放 Spotify 接着用谷歌搜索 Swift")
+            == [.launch(.music(.spotify, play: true)), .search(.google, "Swift")])
+        #expect(GlideLocalAction.parse("打开QQ音乐并播放我喜欢，然后打开元宝搜索明天的天气")
+            == [.launch(.qqMusicFavorites), .search(.yuanbao, "明天的天气")])
+        let prefix = "打开QQ音乐并播放我喜欢，然后"
+        for text in [
+            "打开终端，然后打开百度搜索天气", "打开QQ音乐，然后暂停播放", "打开网页搜索天气然后打开百度搜索新闻",
+            prefix, prefix + "打开元宝搜索", prefix + "打开元宝搜索天气然后删除文件", prefix + "打开元宝搜索\n天气",
+            prefix + "打开百度搜索" + String(repeating: "a", count: 201),
+        ] {
+            #expect(GlideLocalAction.parse(text).isEmpty, "\(text)")
+        }
+    }
+
+    @Test
+    func failedPlaybackDoesNotSendTheSearch() async {
+        var performed: [GlideLocalAction] = []
+        let session = GlideSession(runtime: { throw GlideError.model }, prepareLocal: { _ in
+            { performed.append($0); throw GlideError.playback }
+        }, highlight: { _ in })
+        session.submit("打开QQ音乐并播放我喜欢，然后打开元宝搜索搜索明天的天气", autoApproveSteps: true)
+        await session.task?.value
+        #expect(performed == [.launch(.qqMusicFavorites)])
+        #expect(!session.lastRunSucceeded)
+        #expect(session.message == GlideError.playback.message)
+    }
+
+    @Test(arguments: [false, true])
+    func targetDriftReobservesForBufferedAndStreamingResponses(streaming: Bool) async throws {
+        var captures = 0
+        var histories: [[AIOutboundMessage]] = []
+        var performed: [GlideStep.Action] = []
+        func reply(_ messages: [AIOutboundMessage]) -> String {
+            histories.append(messages)
+            return histories.count == 1
+                ? #"["press","Stale result",false,1]"# + "\n" + #"["press","Queued",false,2]"#
+                : #"["done","Weather is ready",false]"#
+        }
+        let session = GlideSession(runtime: {
+            var runtime = GlideRuntime(
+                capture: { captures += 1; return Data([UInt8(captures)]) },
+                plan: { reply($0) },
+                target: { action in
+                    if action == .press(1) { throw GlideError.changed }
+                    return Self.safeTarget
+                },
+                perform: { performed.append($0) }, finish: {}, sleep: { _ in }
+            )
+            if streaming {
+                runtime.planStream = { messages, onStep in
+                    let response = reply(messages)
+                    for step in try GlideStep.parseModelResponseBatch(response) { onStep(step) }
+                    return response
+                }
+            }
+            return runtime
+        }, highlight: { _ in })
+        session.submit("Search tomorrow's weather")
+        await session.task?.value
+        #expect(performed.isEmpty)
+        #expect(captures == 2 && histories.count == 2)
+        let retry = try #require(histories.last)
+        #expect(retry.compactMap(\.jpeg) == [Data([2])])
+        #expect(!retry.contains { $0.content.contains("Stale result") || $0.content.contains("Queued") })
+        #expect(session.message == "Weather is ready" && session.lastRunSucceeded)
+    }
+
+    @Test(arguments: [false, true])
+    func staleTargetsStopAfterOneRetryAndNeverReplayDispatchedInput(duringDispatch: Bool) async {
+        var captures = 0
+        var dispatches = 0
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { captures += 1; return Data([1]) },
+                plan: { _ in #"["press","Open",false,1]"# },
+                target: { _ in
+                    guard duringDispatch else { throw GlideError.changed }
+                    return Self.safeTarget
+                },
+                perform: { _ in dispatches += 1; throw GlideError.changed },
+                finish: {}, sleep: { _ in }
+            )
+        }, highlight: { _ in })
+        session.submit("Open the latest result")
+        await session.task?.value
+        #expect(captures == (duringDispatch ? 1 : 2))
+        #expect(dispatches == (duringDispatch ? 1 : 0))
+        #expect(session.message == GlideError.changed.message)
+        #expect(!session.lastRunSucceeded)
+    }
+
+    @Test
     func localSequenceRefusesAmbiguityAndStopsAfterFailure() async throws {
         #expect(GlideLocalAction.parse("把正在播放的歌曲加入我喜欢，暂停播放，最小化播放器") == [.favorite, .pause, .minimize])
         #expect(GlideLocalAction.parse("用必应搜索 Swift UI") == [.search(.bing, "Swift UI")])
@@ -1101,6 +1228,66 @@ struct GlideChoiceTests {
 }
 
 struct GlideInferenceLifecycleTests {
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func gemmaDownloadReportsDistinctProgressOutsideAIWorkAndSupportsRetry() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let monitor = AIStateMonitor(directoryURL: directory, activityDetectors: [])
+        let store = AIAgentStore(storageURL: directory.appendingPathComponent("ai.json"), secretStore: GlideEmptySecretStore())
+        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults)
+        defer {
+            plugin.shutdown()
+            monitor.stop()
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        plugin.start(monitor: monitor)
+        var updates: [Int?] = []
+        let observer = plugin.$gemmaDownloadProgress.sink { updates.append($0) }
+        defer { observer.cancel() }
+        func waitForCompletion() async {
+            for await _ in plugin.$gemmaDownloadProgress.first(where: { $0 == nil }).values { break }
+        }
+        plugin.startGemmaDownload(installed: true) { _ in Issue.record("Already installed") }
+        #expect(plugin.gemmaDownloadProgress == nil)
+        plugin.startGemmaDownload(installed: false) { progress in
+            progress(0)
+            progress(42)
+            progress(42)
+            #expect(monitor.inAppTasks.isEmpty)
+            #expect(ModelDownload.active(glider: plugin.gemmaDownloadProgress, lipSense: 68).map(\.progress) == [42, 68])
+            throw URLError(.timedOut)
+        }
+        plugin.startGemmaDownload(installed: false) { _ in Issue.record("Duplicate download") }
+        #expect(plugin.gemmaDownloadProgress == 0 && monitor.inAppTasks.isEmpty)
+        await waitForCompletion()
+        #expect(plugin.gemmaDownloadFailed && updates == [nil, 0, 42, nil])
+        plugin.startGemmaDownload(installed: false) { progress in progress(99) }
+        #expect(!plugin.gemmaDownloadFailed)
+        await waitForCompletion()
+        #expect(updates.suffix(3) == [0, 99, nil])
+        #expect(!plugin.gemmaDownloadFailed && monitor.state.tasks.isEmpty)
+
+        plugin.startGemmaDownload(installed: false) { _ in Issue.record("Cancelled before launch") }
+        plugin.cancelGemmaDownload()
+        await waitForCompletion()
+        #expect(!plugin.gemmaDownloadFailed && plugin.gemmaDownloadProgress == nil)
+
+        let gate = AsyncStream<Void>.makeStream()
+        plugin.startGemmaDownload(installed: false) { progress in
+            progress(38)
+            for await _ in gate.stream {}
+            try Task.checkCancellation()
+        }
+        for await _ in plugin.$gemmaDownloadProgress.first(where: { $0 == 38 }).values { break }
+        plugin.close()
+        #expect(plugin.gemmaDownloadProgress == 38)
+        plugin.shutdown()
+        await waitForCompletion()
+        #expect(!plugin.gemmaDownloadFailed && monitor.inAppTasks.isEmpty)
+    }
+
     @Test
     func unloadBackoffStartsAtThirtySecondsAndCapsAtFiveMinutes() {
         var backoff = GlideInferenceIdleBackoff()
@@ -1216,9 +1403,11 @@ struct GlideInteractionTests {
 
         let options = GlideOptions()
         #expect(options.hotkey == GlideOptions.defaultVoiceHotkey)
-        #expect(options.hotkey.keyCode == 18)
+        #expect(options.hotkey.keyCode == 0)
+        #expect(options.hotkey.keyDisplayName == "A")
         #expect(options.textHotkey == GlideOptions.defaultTextHotkey)
-        #expect(options.textHotkey.keyCode == 19)
+        #expect(options.textHotkey.keyCode == 11)
+        #expect(options.textHotkey.keyDisplayName == "B")
 
         let legacy = LegacyOptions(
             enabled: true,
@@ -1648,6 +1837,69 @@ struct GlideInteractionTests {
         let outside = try #require(rep.colorAt(x: 80, y: 80)?.usingColorSpace(.sRGB))
         #expect(inside.redComponent < 0.05 && inside.greenComponent < 0.05 && inside.blueComponent < 0.05)
         #expect(outside.redComponent > 0.95 && outside.greenComponent > 0.95 && outside.blueComponent > 0.95)
+    }
+
+    @Test(arguments: [false, true])
+    func gemmaSearchLeadsToGliderSettingsOrItsCatalogEntry(enabled: Bool) {
+        for query in ["Gemma", "Glider 下载"] {
+            let results = SettingsSearchIndex.results(
+                for: query, settings: .default, locale: AppLanguage.simplifiedChinese.locale,
+                displayCount: 1, enabledPlugins: enabled ? [.glide] : []
+            )
+            #expect(results.contains { $0.section == (enabled ? .glide : .plugins) && $0.anchor == .row(GlidePlugin.name) })
+        }
+    }
+
+    @Test(.serialized, arguments: [AIModelConfigurationSource.local, .channel]) @MainActor
+    func gemmaDownloadControlRemainsVisibleWhenLocalOrRemoteModelIsSelected(
+        source: AIModelConfigurationSource
+    ) async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let store = AIAgentStore(storageURL: directory.appendingPathComponent("models.json"))
+        let plugin = GlidePlugin(
+            store: store, language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults
+        )
+        if source == .channel { plugin.options.model = .channel(UUID(), modelName: "remote") }
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let root = GlideSettingsView(plugin: plugin, store: store, showsGemmaDownload: true)
+            .environment(\.locale, AppLanguage.simplifiedChinese.locale)
+            .environment(\.layoutDirection, LayoutDirection.leftToRight)
+            .frame(width: 658)
+        let host = NSHostingView(rootView: root)
+        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 658, height: 820),
+                            styleMask: .borderless, backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.contentView = nil; panel.close() }
+        for _ in 0..<4 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+        func labels(in object: NSObject) -> [String] {
+            var result: [String] = []
+            for key in ["accessibilityLabel", "accessibilityValue"]
+                where object.responds(to: NSSelectorFromString(key)) {
+                if let value = object.value(forKey: key) as? String { result.append(value) }
+            }
+            if object.responds(to: NSSelectorFromString("accessibilityChildren")) {
+                for child in object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [] {
+                    result.append(contentsOf: labels(in: child))
+                }
+            }
+            return result
+        }
+        let content = labels(in: host).joined(separator: "\n")
+        #expect(content.contains(GlideGemma.name))
+        #expect(content.contains(AppLocalization.text("下载")))
     }
 
     @Test @MainActor

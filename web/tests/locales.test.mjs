@@ -399,6 +399,25 @@ test('source coverage and advanced settings are authored across all 17 locales',
 });
 
 test('plugin guidance uses the standalone Plugins page and plugin label in all languages', () => {
+  const disabledComputerUse = {
+    'zh-Hans': '没有独立的 Computer Use 后端', 'zh-Hant': '沒有獨立的 Computer Use 後端',
+    en: 'no separate Computer Use backend', ja: '独立した Computer Use バックエンドはありません',
+    ko: '별도의 Computer Use 백엔드가 없습니다', fr: 'ne dispose pas d’un moteur Computer Use distinct',
+    de: 'kein separates Computer-Use-Backend', es: 'no tiene un backend independiente de Computer Use',
+    'pt-BR': 'não oferece um back-end independente de Computer Use', it: 'non dispone di un backend Computer Use separato',
+    nl: 'geen aparte Computer Use-backend', ru: 'нет отдельного движка Computer Use',
+    ar: 'لا يتوفر في هذا التطبيق محرك Computer Use منفصل', th: 'ไม่มีระบบ Computer Use แยกต่างหาก',
+    id: 'tidak menyediakan backend Computer Use terpisah', vi: 'không có bộ máy Computer Use riêng',
+    tr: 'ayrı bir Computer Use altyapısı yoktur',
+  };
+  const removedOrbitHandoffs = {
+    'zh-Hans': '交给 Glider', 'zh-Hant': '交給 Glider', en: 'previewed handoff to Glider',
+    ja: 'プレビュー引き継ぎ', ko: '미리보기 전달', fr: 'transfert avec aperçu',
+    de: 'Vorschau-Übergabe', es: 'envío con vista previa', 'pt-BR': 'envio com prévia ao Glider',
+    it: 'invio con anteprima', nl: 'voorbeeldoverdracht', ru: 'с предпросмотром в Glider',
+    ar: 'تمرير بمعاينة', th: 'ตัวอย่างก่อนส่ง', id: 'pengiriman berpratinjau ke Glider',
+    vi: 'chuyển xem trước sang Glider', tr: 'önizlemeli aktarım',
+  };
   for (const locale of siteLocales) {
     const table = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
     const description = authoredCatalogs.get(locale).extensions.features.localPlugins.description;
@@ -407,6 +426,8 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
     const readmes = [root + readme, root + 'mac/' + readme].map(path =>
       readFileSync(new URL('../../' + path, import.meta.url), 'utf8').split('\n'));
     const guides = readmes.map(lines => lines.find(line => line.includes('mac/Resources/PluginDirectory.json')));
+    const home = table.match(/^"首页" = "([^"]+)";/m)?.[1];
+    const settings = table.match(/^"设置" = "([^"]+)";/m)?.[1];
     const holdHint = table.match(/^"按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "([^"]+)";/m)?.[1];
     const agent = authoredCatalogs.get(locale).extensions.features.agentChat;
     const orbit = authoredCatalogs.get(locale).extensions.features.orbit;
@@ -443,6 +464,11 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
       assert.ok(tutorial.steps.some(step => step.includes(token)), `${locale} Orbit guide must document ${token}`);
     }
     const agentReadmeLines = readmes.map(lines => lines.find(line => line.includes('dev.zisla.agent-chat')) || '');
+    assert.ok([agent.description, ...agentReadmeLines].every(line => line.includes('⌃⇧C')),
+      locale + ' must document the default Luma new-chat shortcut');
+    const composer = tutorial.steps.find(step => step.includes('⌘D') && step.includes('+'));
+    assert.ok(composer && [agent.description, ...agentReadmeLines].every(line => line.includes(composer)),
+      locale + ' must keep Luma and Orbit input instructions in sync');
     for (const staleRelay of [
       'claude, codex, gemini, grok, opencode', 'official CLI', '官方账号登录', '官方帳號登入', '官方 CLI',
       'text-only', '纯文字', '純文字', 'テキスト専用', '텍스트 전용', 'texte seul', 'Nur Text', 'solo texto',
@@ -456,8 +482,13 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
       }
     }
     assert.ok(orbit && tutorial && orbit.title === tutorial.title, locale + ' must author the Orbit card and guide');
-    assert.ok(orbit.description.includes('Orbit/sessions.json') && tutorial.output.includes('Orbit/sessions.json'),
-      locale + ' must document Orbit/sessions.json');
+    const desktopActions = tutorial.steps.find(step => step.includes('operate_mac'));
+    assert.ok(desktopActions && !desktopActions.includes(disabledComputerUse[locale]) && desktopActions.includes('Computer Use'),
+      locale + ' must document built-in Computer Use fallback when Glider is off');
+    assert.ok(!orbit.description.includes(removedOrbitHandoffs[locale]),
+      locale + ' Orbit card must not offer manual Glider handoff');
+    assert.ok(orbit.description.includes('Orbit/bots.sqlite') && tutorial.output.includes('Orbit/bots.sqlite'),
+      locale + ' must document Orbit/bots.sqlite');
     assert.ok(tutorial.entry.includes(plugins) && tutorial.entry.includes(island), locale);
     for (const keyword of ['official.json', 'third-party.json', '.md', 'HTTPS', 'Glider']) {
       assert.ok(tutorial.steps.some(step => step.includes(keyword)), locale + ' Orbit guide must include ' + keyword);
@@ -473,13 +504,20 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
     }
     assert.ok(readmes[1].some(line => line.includes('Orbit/bots') && line.includes('third-party.json')),
       locale + ' must document the local preset directory');
-    const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glider')));
+    const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glider') && line.includes('每日30首')));
     assert.ok([description, ...glideGuides].every(text => text?.includes('每日30首')),
       `${locale} must identify the QQ Music playlist by its in-app name`);
     assert.ok([description, ...glideGuides].every(text => text.includes('百度') && !/\bGlide\b/.test(text)),
       locale + ' must use Glider and describe search confirmation');
-    assert.ok(holdHint && [description, ...glideGuides].every(text => text?.includes(holdHint)),
-      `${locale} Glider hold instructions must match the app`);
+    const downloadPath = locale === 'ar' ? settings + ' ← Glider' : settings + ' → Glider';
+    for (const guide of [description, ...glideGuides]) {
+      for (const token of [downloadPath, 'Gemma 4 E2B', 'macOS 27', home, '⌃⇧A', '⌃⇧B']) {
+        assert.ok(token && guide.includes(token), locale + ' missing Glider guidance for ' + token);
+      }
+      assert.ok(!guide.includes('L⌃') && !guide.includes('⌃Space') && !guide.includes(holdHint),
+        locale + ' must remove obsolete Glider shortcuts');
+    }
+    assert.ok(renderInMemory(locale).html.includes(escapedText(description)), locale + ' renders Glider downloads');
     const exitHint = table.match(/^"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "([^"]+)";/m)?.[1];
     assert.ok(exitHint && [exitHint, description, ...glideGuides].every(text => text?.includes('Esc') && text.includes('Glider')),
       `${locale} Glider must document Escape in settings, on the website and in both guides`);
@@ -488,7 +526,6 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
       assert.ok(label && [description, ...glideGuides].every(text => text.includes(label)),
         `${locale} Glider task location must match ${key}`);
     }
-    assert.ok(glideGuides[1].includes('L⌃') && !glideGuides[1].includes('⌃Space'));
     for (const key of ['插件']) {
       const label = table.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
       assert.ok(label && [description, ...guides].every(text => text?.includes(label)), `${locale}: plugin location uses ${key}`);
@@ -496,11 +533,100 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
   }
 });
 
-test('lip-reading mirror guidance is translated and matches both guides', () => {
+test('LipSense download progress, camera access and mirror guidance match both guides', () => {
+  const modelLanguageGuidance = {
+    "zh-Hans": "系统语音识别支持中文和英文；LipSense 提供英文和中文唇读模型。",
+    "zh-Hant": "系統語音辨識支援中文和英文；LipSense 提供英文和中文唇讀模型。",
+    "en": "System speech recognition supports Chinese and English. LipSense offers lip-reading models for both English and Mandarin.",
+    "ja": "システム音声認識は中国語と英語に対応し、LipSense は英語と中国語の読唇モデルを提供します。",
+    "ko": "시스템 음성 인식은 중국어와 영어를 지원하며 LipSense는 두 언어의 입술 읽기 모델을 제공합니다.",
+    "fr": "La reconnaissance vocale système gère le chinois et l’anglais. LipSense propose un modèle de lecture labiale pour chacune de ces langues.",
+    "de": "Die System-Spracherkennung unterstützt Chinesisch und Englisch. LipSense bietet Lippenlesemodelle für beide Sprachen an.",
+    "es": "El reconocimiento de voz del sistema admite chino e inglés. LipSense ofrece modelos de lectura labial para ambos idiomas.",
+    "pt-BR": "O reconhecimento de fala do sistema aceita chinês e inglês. O LipSense oferece modelos de leitura labial para os dois idiomas.",
+    "it": "Il riconoscimento vocale di sistema supporta cinese e inglese. LipSense offre modelli di lettura labiale per entrambe le lingue.",
+    "nl": "Systeemspraakherkenning ondersteunt Chinees en Engels. LipSense biedt modellen voor liplezen in beide talen.",
+    "ru": "Системное распознавание речи поддерживает китайский и английский. LipSense предлагает модели чтения по губам на обоих языках.",
+    "ar": "يدعم التعرف الصوتي في النظام الصينية والإنجليزية. يوفر LipSense نماذج لقراءة الشفاه باللغتين.",
+    "th": "ระบบรู้จำเสียงพูดรองรับภาษาจีนและอังกฤษ LipSense มีโมเดลอ่านปากสำหรับทั้งสองภาษา",
+    "id": "Pengenalan ucapan sistem mendukung bahasa Mandarin dan Inggris. LipSense menyediakan model pembaca bibir untuk kedua bahasa.",
+    "vi": "Nhận dạng giọng nói hệ thống hỗ trợ tiếng Trung và tiếng Anh. LipSense có mô hình đọc khẩu hình cho cả hai ngôn ngữ.",
+    "tr": "Sistem konuşma tanıma Çince ve İngilizceyi destekler. LipSense her iki dil için dudak okuma modeli sunar.",
+  };
+  const macLipSenseCapability = {
+    "zh-Hans": "支持英文和普通话唇读",
+    "zh-Hant": "提供英文和普通話唇讀模型，並在相符語音輸入時於本機執行 INT8 ONNX 推論；模型閒置時會自動卸載。",
+    "en": "separate local English and Mandarin lip-reading models with INT8 ONNX inference and automatic idle unload after 30 s up to 5 min",
+    "ja": "英語と中国語の読唇モデルを個別にダウンロードし、対応言語の音声入力でローカル INT8 ONNX 推論を行います。モデルはアイドル時に自動解放されます。",
+    "ko": "영어와 중국어 입술 읽기 모델을 각각 다운로드해 해당 언어의 음성 입력에서 로컬 INT8 ONNX 추론을 수행합니다. 모델은 유휴 시 자동으로 언로드됩니다.",
+    "fr": "des modèles locaux de lecture labiale en anglais et en mandarin, téléchargeables séparément. LipSense effectue l’inférence INT8 ONNX en local et décharge automatiquement le modèle inactif",
+    "de": "separate lokale Lippenlesemodelle für Englisch und Mandarin. LipSense führt die INT8-ONNX-Inferenz lokal aus und entlädt das inaktive Modell automatisch.",
+    "es": "modelos locales de lectura labial en inglés y mandarín que se descargan por separado. LipSense ejecuta la inferencia INT8 ONNX localmente y descarga automáticamente el modelo inactivo",
+    "pt-BR": "modelos locais de leitura labial em inglês e mandarim, baixados separadamente. O LipSense executa a inferência INT8 ONNX localmente e descarrega o modelo inativo",
+    "it": "modelli locali di lettura labiale in inglese e mandarino, scaricabili separatamente. LipSense esegue l’inferenza INT8 ONNX in locale e scarica automaticamente il modello inattivo",
+    "nl": "afzonderlijke lokale lipleesmodellen voor Engels en Mandarijn. LipSense voert de INT8 ONNX-inferentie lokaal uit en ontlaadt inactieve modellen automatisch",
+    "ru": "отдельная загрузка локальных моделей чтения по губам на английском и путунхуа. LipSense выполняет INT8 ONNX-инференс локально и автоматически выгружает неактивную модель",
+    "ar": "تنزيل نموذجي قراءة الشفاه المحليين بالإنجليزية والصينية على حدة، مع استدلال INT8 ONNX محلي وتفريغ النموذج غير النشط تلقائياً",
+    "th": "ดาวน์โหลดโมเดลอ่านปากภาษาอังกฤษและจีนกลางแยกกัน ใช้ INT8 ONNX ในเครื่องและปลดโมเดลที่ไม่ใช้งานออกโดยอัตโนมัติ",
+    "id": "model pembaca gerak bibir lokal untuk bahasa Inggris dan Mandarin yang diunduh terpisah. LipSense menjalankan inferensi INT8 ONNX secara lokal dan melepas model yang tidak aktif",
+    "vi": "các mô hình đọc khẩu hình cục bộ tiếng Anh và Quan thoại được tải riêng. LipSense suy luận INT8 ONNX trên máy và tự giải phóng mô hình khi không hoạt động",
+    "tr": "İngilizce ve Mandarin dudak okuma modellerini ayrı ayrı indirmeyi destekler. LipSense, INT8 ONNX çıkarımını yerel olarak yapar ve boşta kalan modeli otomatik olarak bellekten kaldırır",
+  };
+  const mandarinModelLicensing = {
+    "zh-Hans": "普通话模型约 1.1 GB，仅限非商业研究使用。",
+    "zh-Hant": "普通話模型約 1.1 GB，僅限非商業研究使用。",
+    "en": "The Mandarin model is about 1.1 GB and is licensed for non-commercial research only.",
+    "ja": "中国語モデルは約 1.1 GB で、非営利の研究目的に限り使用できます。",
+    "ko": "중국어 모델은 약 1.1GB이며 비상업적 연구 목적으로만 사용할 수 있습니다.",
+    "fr": "Le modèle chinois fait environ 1,1 Go et sa licence autorise uniquement la recherche non commerciale.",
+    "de": "Das chinesische Modell ist etwa 1,1 GB groß und ausschließlich für nichtkommerzielle Forschung lizenziert.",
+    "es": "El modelo chino ocupa unos 1,1 GB y solo se licencia para investigación no comercial.",
+    "pt-BR": "O modelo em chinês tem cerca de 1,1 GB e é licenciado apenas para pesquisa sem fins comerciais.",
+    "it": "Il modello cinese occupa circa 1,1 GB ed è concesso in licenza solo per la ricerca non commerciale.",
+    "nl": "Het Chinese model is ongeveer 1,1 GB groot en mag alleen voor niet-commercieel onderzoek worden gebruikt.",
+    "ru": "Китайская модель занимает около 1,1 ГБ и предназначена только для некоммерческих исследований.",
+    "ar": "حجم النموذج الصيني نحو 1.1 غيغابايت، ورخصته مخصصة للأبحاث غير التجارية فقط.",
+    "th": "โมเดลภาษาจีนมีขนาดประมาณ 1.1 GB และอนุญาตให้ใช้เพื่อการวิจัยที่ไม่ใช่เชิงพาณิชย์เท่านั้น",
+    "id": "Model bahasa Mandarin berukuran sekitar 1,1 GB dan hanya berlisensi untuk penelitian nonkomersial.",
+    "vi": "Mô hình tiếng Trung có dung lượng khoảng 1,1 GB và chỉ được cấp phép cho nghiên cứu phi thương mại.",
+    "tr": "Çince model yaklaşık 1,1 GB boyutundadır ve yalnızca ticari olmayan araştırmalar için lisanslanmıştır.",
+  };
+  const dynamicIslandVoiceIntegration = {
+    "zh-Hans": "LipSense 会辅助全局语音输入、Glider 和 Luma／Orbit 的语音识别。",
+    "zh-Hant": "LipSense 會輔助全域語音輸入、Glider 和 Luma／Orbit 的語音辨識。",
+    "en": "LipSense combines audio and lip reading in global voice input, Glider, and Luma / Orbit.",
+    "ja": "LipSense はグローバル音声入力、Glider、Luma／Orbit で音声と読唇を組み合わせて使います。",
+    "ko": "LipSense가 전역 음성 입력, Glider, Luma / Orbit에서 오디오와 입술 읽기를 결합합니다.",
+    "fr": "LipSense combine audio et lecture labiale dans la saisie vocale globale, Glider et Luma / Orbit.",
+    "de": "kombiniert LipSense Audio und Lippenlesen bei der globalen Spracheingabe, in Glider und in Luma / Orbit.",
+    "es": "LipSense combina audio y lectura labial en la entrada de voz global, Glider y Luma / Orbit.",
+    "pt-BR": "o LipSense combina áudio e leitura labial na entrada global de voz, no Glider e no Luma / Orbit.",
+    "it": "LipSense combina audio e lettura labiale nell’input vocale globale, in Glider e in Luma / Orbit.",
+    "nl": "combineert LipSense audio en liplezen in globale spraakinvoer, Glider en Luma / Orbit.",
+    "ru": "LipSense объединяет аудио и чтение по губам для глобального голосового ввода, Glider, Luma и Orbit.",
+    "ar": "يدمج LipSense الصوت وقراءة الشفاه في الإدخال الصوتي العام وGlider وLuma وOrbit.",
+    "th": "LipSense จะผสานเสียงกับการอ่านปากในการป้อนข้อมูลด้วยเสียงทั่วระบบ, Glider และ Luma / Orbit",
+    "id": "LipSense menggabungkan audio dan baca gerak bibir pada input suara global, Glider, dan Luma / Orbit.",
+    "vi": "LipSense kết hợp âm thanh và đọc khẩu hình trong nhập liệu bằng giọng nói toàn cục, Glider và Luma / Orbit.",
+    "tr": "LipSense, genel sesli girişte, Glider ve Luma / Orbit içinde sesi ve dudak okumayı birleştirir.",
+  };
   const notes = new Set();
   for (const locale of siteLocales) {
     const voice = authoredCatalogs.get(locale).extensions.features.voice.description;
+    const table = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const aiInfo = table.match(/^"AI 信息" = "([^"]+)";/m)?.[1];
+    const home = table.match(/^"首页" = "([^"]+)";/m)?.[1];
+    const settings = table.match(/^"设置" = "([^"]+)";/m)?.[1];
+    const permissions = table.match(/^"权限" = "([^"]+)";/m)?.[1];
+    const downloadPath = locale === 'ar' ? settings + ' ← LipSense' : settings + ' → LipSense';
+    assert.ok(voice.includes(downloadPath) && home && voice.includes(home) && aiInfo && !voice.includes(aiInfo),
+      locale + ' must locate LipSense downloads in settings and progress on the home page');
+    assert.ok(renderInMemory(locale).html.includes(escapedText(voice)), locale + ' renders LipSense downloads');
     assert.ok(voice.includes('dev.zisla.lip-reading'), locale);
+    assert.ok(voice.includes('LipSense'), locale);
+    assert.ok(voice.includes(modelLanguageGuidance[locale]), locale + ' must document both LipSense models');
+    assert.ok(voice.includes(mandarinModelLicensing[locale]), locale + ' must state the Mandarin model licence');
+    assert.ok(voice.includes(dynamicIslandVoiceIntegration[locale]), locale + ' must document every Dynamic Island voice path');
     assert.equal(voice, site.getSiteContent(locale).extensions.features.voice.description);
     const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
     const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
@@ -508,8 +634,22 @@ test('lip-reading mirror guidance is translated and matches both guides', () => 
       const markdown = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
       const line = markdown.split('\n').find(text => text.includes('ModelScope') && text.includes('Hugging Face'));
       assert.ok(line, `${path}: missing lip-reading mirrors`);
-      const note = line.replace(/ \|$/, '').slice(line.indexOf('ModelScope'));
-      assert.ok(voice.endsWith(note), `${path}: mirror priority must match the website`);
+      assert.ok(line.includes('LipSense'), path);
+      assert.ok(line.includes(mandarinModelLicensing[locale]), path + ': missing the Mandarin model licence');
+      assert.ok(line.includes(dynamicIslandVoiceIntegration[locale]), path + ': missing the Dynamic Island voice paths');
+      if (path.includes('mac/')) {
+        assert.ok(line.includes(macLipSenseCapability[locale]), path + ': missing local model details');
+        const pluginLine = markdown.split('\n').find(text =>
+          text.includes('dev.zisla.lip-reading') && text.includes('INT8'));
+        assert.ok(pluginLine && pluginLine.includes(macLipSenseCapability[locale]),
+          path + ': missing the local English and Mandarin models');
+        assert.ok(permissions && markdown.split('\n').some(text => text.includes(permissions) && text.includes('LipSense')),
+          path + ': the camera permission note must name LipSense');
+      }
+      const mirrorStart = line.indexOf('ModelScope');
+      const mirrorEnd = line.indexOf('Hugging Face', mirrorStart) + 'Hugging Face'.length;
+      const note = line.slice(mirrorStart, mirrorEnd);
+      assert.ok(note && voice.includes(note), `${path}: mirror priority must match the website`);
       notes.add(note);
     }
   }

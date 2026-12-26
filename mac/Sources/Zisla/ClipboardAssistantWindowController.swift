@@ -588,7 +588,13 @@ final class ClipboardAssistantController: ObservableObject {
                 translation = .failed
             }
             guard let self, self.presentationGeneration == generation else { return }
-            if case .failed = translation { self.onTranslationFailure?() }
+            if case .failed = translation {
+                if let onTranslationFailure = self.onTranslationFailure {
+                    onTranslationFailure()
+                    self.dismiss(animated: false)
+                    return
+                }
+            }
             guard isSourceCurrent() else {
                 self.dismiss(animated: false)
                 return

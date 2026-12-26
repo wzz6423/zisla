@@ -156,11 +156,15 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
     var titleKey: String { section.title }
     var symbol: String { section.symbol }
 
+    static func ownsTask(_ task: AIProgressTask) -> Bool {
+        all.contains { $0.id == task.id }
+    }
+
     static let all = [
-        Self(id: GlidePlugin.id, section: .glide, keywords: ["Glide", "Skydive"]),
+        Self(id: GlidePlugin.id, section: .glide, keywords: ["Glide", "Skydive", "Gemma", "下载"]),
         Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat", "智能体对话"]),
         Self(id: AgentChatPlugin.orbitID, section: .orbit, keywords: ["Grok Bot", "桌面助手"]),
-        Self(id: LipReadingPlugin.id, section: .lipReading, keywords: ["Lip Reading", "唇读", "语音识别", "ONNX"]),
+        Self(id: LipReadingPlugin.id, section: .lipReading, keywords: ["唇读增强", "Lip Reading Enhancement", "Lip Reading", "唇读", "语音识别", "ONNX"]),
     ]
 }
 

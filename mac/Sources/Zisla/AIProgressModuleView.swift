@@ -476,7 +476,7 @@ private struct TaskProgressRow: View {
                         .help(failureReason)
                     }
                     Spacer()
-                    if !BuiltInOfficialPlugin.all.contains(where: { $0.id == task.id }) {
+                    if !BuiltInOfficialPlugin.ownsTask(task) {
                         Text(task.provider.rawValue.uppercased())
                             .font(.islandMicro(weight: .bold, design: .monospaced))
                             .foregroundStyle(.secondary)

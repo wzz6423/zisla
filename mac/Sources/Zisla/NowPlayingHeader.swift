@@ -381,7 +381,7 @@ struct NowPlayingHeader: View {
                 Text(task.title)
                     .font(.system(size: 12, weight: .semibold))
                     .fitsSingleLine()
-                if !BuiltInOfficialPlugin.all.contains(where: { $0.id == task.id }) {
+                if !BuiltInOfficialPlugin.ownsTask(task) {
                     HStack(spacing: 5) {
                         Text("\(task.provider.rawValue.uppercased()) \(statusText(for: task.status))")
                             .font(.system(size: 9, weight: .medium))

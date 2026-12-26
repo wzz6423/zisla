@@ -609,6 +609,16 @@ struct SettingsSearchTests {
     }
 
     @Test
+    func combinedVoiceRecognitionSearchFollowsVoiceInputAvailability() {
+        let enabled = results("组合识别", settings: Self.enabledSettings)
+        #expect(enabled.contains { $0.section == .voice && $0.title == "组合识别" })
+
+        var disabled = Self.enabledSettings
+        disabled.voiceInputEnabled = false
+        #expect(!results("组合识别", settings: disabled).contains { $0.section == .voice })
+    }
+
+    @Test
     func fixedPillDimensionsAreNotSettingsSearchEntries() {
         var settings = Self.enabledSettings
         settings.islandLayoutStyle = .pill
@@ -626,8 +636,14 @@ struct SettingsSearchTests {
         let items = SettingsSearchIndex.items(settings: settings, displayCount: 2)
         #expect(Set(items.map(\.id)).count == items.count)
         #expect(Set(items.map(\.section)) == Set(SettingsSection.allCases.filter { $0.isVisible(settings: settings) }))
-        let withPlugins = SettingsSearchIndex.items(settings: settings, displayCount: 2, enabledPlugins: [.glide, .agentChat, .orbit])
-        #expect(Set(withPlugins.map(\.section)) == Set(SettingsSection.allCases))
+        let withPlugins = SettingsSearchIndex.items(
+            settings: settings, displayCount: 2,
+            enabledPlugins: [.glide, .agentChat, .orbit, .lipReading]
+        )
+        let visible = Set(SettingsSection.allCases.filter {
+            $0.isVisible(settings: settings, enabledPlugins: [.glide, .agentChat, .orbit, .lipReading])
+        })
+        #expect(Set(withPlugins.map(\.section)) == visible)
         #expect(items.allSatisfy { !$0.title.isEmpty })
         #expect(items.contains { $0.section == .features && $0.title == "宠物" && $0.anchor == .row("宠物") })
         #expect(items.contains { $0.section == .pet && $0.title == "当前宠物" && $0.anchor == .row("当前宠物") })

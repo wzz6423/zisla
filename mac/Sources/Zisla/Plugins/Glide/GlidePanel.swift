@@ -466,6 +466,7 @@ final class GlideMarker: NSPanel {
         case .scroll: "arrow.up.and.down"
         case .type, .fill, .key: "keyboard"
         case .wait: "hourglass"
+        case .local(.launch): "arrow.up.forward.app"
         case .local(.search): "magnifyingglass"
         case .local(.favorite), .local(.pause), .local(.minimize): "music.note"
         case .done: "checkmark"

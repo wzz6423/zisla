@@ -1,5 +1,4 @@
 @preconcurrency import AVFoundation
-import AppKit
 import Combine
 import Foundation
 import ZislaCore
@@ -9,29 +8,32 @@ import ZislaLipReading
 @MainActor
 final class LipReadingPlugin: ObservableObject {
     nonisolated static let id = "dev.zisla.lip-reading"
-    nonisolated static let titleKey = "唇读增强"
-    nonisolated static let subtitleKey = "在英文语音输入中同步识别唇语，并结合声音候选提高准确度。"
+    nonisolated static let titleKey = "LipSense"
+    nonisolated static let subtitleKey = "系统语音识别支持中文和英文。启用 LipSense、下载对应语言模型并授权摄像头后，LipSense 会辅助相同语言的灵动岛和插件语音输入。没有对应模型时，系统语音识别照常工作。"
     nonisolated static let symbol = "mouth"
 
     enum DownloadState: Equatable {
         case notInstalled
-        case downloading(Double)
+        case downloading(Int)
         case installed
         case failed(String)
+
+        var progress: Int? {
+            if case let .downloading(percent) = self { return percent }
+            return nil
+        }
     }
 
-    @Published private(set) var downloadState: DownloadState = .notInstalled
-    @Published private(set) var isModelLoaded = false
-    @Published private(set) var idleUnloadDelay: TimeInterval = LipReadingModelLifecycle.initialIdleUnloadDelay
-    @Published private(set) var cameraAuthorizationStatus: AVAuthorizationStatus =
-        AVCaptureDevice.authorizationStatus(for: .video)
+    @Published private(set) var downloadStates = Dictionary(
+        uniqueKeysWithValues: LipReadingLanguage.allCases.map { ($0, DownloadState.notInstalled) }
+    )
 
     let modelDirectory: URL
     private let settingsStore: FeatureSettingsStore
     private var proxyURL = ""
     private var proxyEnabled = false
-    private var download: (id: UUID, task: Task<Void, Never>)?
-    private var lifecycle: LipReadingModelLifecycle?
+    private var downloads: [LipReadingLanguage: (id: UUID, task: Task<Void, Never>)] = [:]
+    private var lifecycles: [LipReadingLanguage: LipReadingModelLifecycle] = [:]
     private var settingsCancellable: AnyCancellable?
 
     init(
@@ -41,17 +43,16 @@ final class LipReadingPlugin: ObservableObject {
         self.settingsStore = settingsStore
         self.modelDirectory = modelDirectory
         refreshState()
-
         settingsCancellable = settingsStore.$settings
             .map(\.voiceLipReadingEnabled)
             .removeDuplicates()
             .sink { [weak self] enabled in
                 guard let self else { return }
                 self.objectWillChange.send()
-                if !enabled {
-                    self.unloadModelImmediately()
-                } else {
+                if enabled {
                     self.refreshState()
+                } else {
+                    self.unloadModelImmediately()
                 }
             }
     }
@@ -65,8 +66,15 @@ final class LipReadingPlugin: ObservableObject {
 
     var isEnabled: Bool {
         get { settingsStore.settings.voiceLipReadingEnabled }
-        set {
-            settingsStore.settings.voiceLipReadingEnabled = newValue
+        set { settingsStore.settings.voiceLipReadingEnabled = newValue }
+    }
+
+    var recognitionLocale: Locale {
+        switch settingsStore.settings.voiceInputLanguage {
+        case .simplifiedChinese: Locale(identifier: "zh-CN")
+        case .traditionalChinese: Locale(identifier: "zh-TW")
+        case .english: Locale(identifier: "en-US")
+        default: .autoupdatingCurrent
         }
     }
 
@@ -75,159 +83,133 @@ final class LipReadingPlugin: ObservableObject {
         proxyEnabled = enabled
     }
 
-    func refreshState() {
-        cameraAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
-        guard download == nil else { return }
-        downloadState = LipReadingModelStore.installedFiles(in: modelDirectory) != nil ? .installed : .notInstalled
-    }
-
-    nonisolated static func canCapture(
-        enabled: Bool,
-        languageCode: String?,
-        transcriptOnly: Bool,
-        isInstalled: Bool,
-        cameraStatus: AVAuthorizationStatus
-    ) -> Bool {
-        enabled
-            && !transcriptOnly
-            && languageCode?.lowercased() == "en"
-            && isInstalled
-            && cameraStatus == .authorized
-    }
-
-    func canCapture(transcriptOnly: Bool, locale: Locale = .autoupdatingCurrent) -> Bool {
-        refreshState()
-        return Self.canCapture(
-            enabled: isEnabled,
-            languageCode: locale.language.languageCode?.identifier,
-            transcriptOnly: transcriptOnly,
-            isInstalled: downloadState == .installed,
-            cameraStatus: cameraAuthorizationStatus
-        )
-    }
-
-    func requestCameraAccess() {
-        Self.requestVideoAccess { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.refreshState()
-            }
+    func refreshState(_ language: LipReadingLanguage? = nil) {
+        for item in language.map({ [$0] }) ?? LipReadingLanguage.allCases {
+            guard downloads[item] == nil else { continue }
+            let installed = LipReadingModelStore.installedFiles(in: modelDirectory, language: item) != nil
+            if !installed, case .failed? = downloadStates[item] { continue }
+            downloadStates[item] = installed ? .installed : .notInstalled
         }
     }
 
-    func openCameraPrivacySettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") else {
-            return
+    func captureLanguage(for locale: Locale, cameraStatus: AVAuthorizationStatus) -> LipReadingLanguage? {
+        guard isEnabled, cameraStatus == .authorized,
+              let language = LipReadingLanguage(locale: locale),
+              downloadStates[language] == .installed,
+              LipReadingModelStore.installedFiles(in: modelDirectory, language: language) != nil else {
+            return nil
         }
-        NSWorkspace.shared.open(url)
+        return language
+    }
+
+    func canCapture(locale: Locale = .autoupdatingCurrent, transcriptOnly _: Bool = false) -> Bool {
+        refreshState(LipReadingLanguage(locale: locale))
+        return captureLanguage(for: locale, cameraStatus: AVCaptureDevice.authorizationStatus(for: .video)) != nil
     }
 
     func startDownload() {
-        guard download == nil else { return }
+        startDownload(.english)
+    }
+
+    @discardableResult
+    func startDownload(manifest: LipReadingModelManifest) -> Task<Void, Never>? {
+        guard downloads[manifest.language] == nil else { return nil }
+        let language = manifest.language
         let id = UUID()
-        downloadState = .downloading(0)
+        downloadStates[language] = .downloading(0)
         let directory = modelDirectory
         let configuration = NetworkProxy.sessionConfiguration(from: proxyURL, enabled: proxyEnabled)
-        let task = Task { [weak self] in
+        let downloadTask = Task { [weak self] in
             do {
                 _ = try await LipReadingModelStore.install(
                     into: directory,
+                    manifest: manifest,
                     sessionConfiguration: configuration
-                ) { [weak plugin = self] progress in
+                ) { [weak self] progress in
                     Task { @MainActor in
-                        guard let plugin, plugin.download?.id == id else { return }
-                        plugin.downloadState = .downloading(progress)
+                        guard let self, self.downloads[language]?.id == id else { return }
+                        let percent = Int((progress * 100).rounded())
+                        if self.downloadStates[language]?.progress != percent {
+                            self.downloadStates[language] = .downloading(percent)
+                        }
                     }
                 }
-                guard let self, self.download?.id == id else { return }
-                self.download = nil
-                self.downloadState = .installed
-                self.lifecycle = nil
+                guard let self, self.downloads[language]?.id == id else { return }
+                self.downloads[language] = nil
+                self.downloadStates[language] = .installed
+                self.lifecycles[language] = nil
             } catch {
-                guard let self, self.download?.id == id else { return }
-                self.download = nil
+                guard let self, self.downloads[language]?.id == id else { return }
+                self.downloads[language] = nil
                 if error is CancellationError || (error as? LipReadingDownloadError) == .cancelled {
-                    self.refreshState()
+                    self.refreshState(language)
                 } else {
-                    self.downloadState = .failed(error.localizedDescription)
+                    self.downloadStates[language] = .failed(error.localizedDescription)
                 }
             }
         }
-        download = (id, task)
+        downloads[language] = (id, downloadTask)
+        return downloadTask
     }
 
-    func cancelDownload() {
-        download?.task.cancel()
-        download = nil
-        refreshState()
+    @discardableResult
+    func startDownload(_ language: LipReadingLanguage) -> Task<Void, Never>? {
+        startDownload(manifest: .resolved(language: language))
     }
 
-    func deleteModel() {
-        cancelDownload()
-        unloadModelImmediately()
-        try? LipReadingModelStore.removeInstalledFiles(in: modelDirectory)
-        lifecycle = nil
-        refreshState()
+    func cancelDownload(_ language: LipReadingLanguage) {
+        downloads[language]?.task.cancel()
+        downloads[language] = nil
+        refreshState(language)
     }
 
-    func warmUpModel() {
-        guard let activeLifecycle = activeLifecycleIfInstalled() else { return }
-        Task {
-            try? await activeLifecycle.warmUp()
-        }
+    func deleteModel(_ language: LipReadingLanguage) {
+        cancelDownload(language)
+        unloadModelImmediately(language)
+        try? LipReadingModelStore.removeInstalledFiles(in: modelDirectory, language: language)
+        lifecycles[language] = nil
+        refreshState(language)
     }
 
-    func recognize(crops: [UInt8]) async -> String {
-        guard let activeLifecycle = activeLifecycleIfInstalled() else { return "" }
+    func warmUpModel(_ language: LipReadingLanguage) {
+        guard let activeLifecycle = activeLifecycleIfInstalled(language) else { return }
+        Task { try? await activeLifecycle.warmUp() }
+    }
+
+    func recognize(crops: [UInt8], language: LipReadingLanguage) async -> String {
+        guard isEnabled, let activeLifecycle = activeLifecycleIfInstalled(language) else { return "" }
         return (try? await activeLifecycle.recognize(crops: crops)) ?? ""
     }
 
+    func unloadModelImmediately(_ language: LipReadingLanguage) {
+        guard let activeLifecycle = lifecycles[language] else { return }
+        Task { await activeLifecycle.unloadNow() }
+    }
+
     func unloadModelImmediately() {
-        guard let activeLifecycle = lifecycle else {
-            isModelLoaded = false
-            idleUnloadDelay = LipReadingModelLifecycle.initialIdleUnloadDelay
-            return
-        }
-        Task {
-            await activeLifecycle.unloadNow()
-        }
+        for language in LipReadingLanguage.allCases { unloadModelImmediately(language) }
     }
 
     func shutdown() {
-        cancelDownload()
+        for language in LipReadingLanguage.allCases { cancelDownload(language) }
         unloadModelImmediately()
     }
 
-    private func activeLifecycleIfInstalled() -> LipReadingModelLifecycle? {
-        guard let files = LipReadingModelStore.installedFiles(in: modelDirectory) else {
-            lifecycle = nil
-            isModelLoaded = false
+    private func activeLifecycleIfInstalled(_ language: LipReadingLanguage) -> LipReadingModelLifecycle? {
+        guard let files = LipReadingModelStore.installedFiles(in: modelDirectory, language: language) else {
+            lifecycles[language] = nil
             return nil
         }
-        if let lifecycle {
-            return lifecycle
+        if let lifecycle = lifecycles[language] { return lifecycle }
+        let created = LipReadingModelLifecycle {
+            try LipReadingONNXSession(
+                dylibURL: files.runtimeLibraryURL,
+                modelURL: files.modelURL,
+                tokensURL: files.tokensURL,
+                language: language
+            )
         }
-        let created = LipReadingModelLifecycle(
-            onStateChange: { [weak self] loaded, delay in
-                Task { @MainActor [weak self] in
-                    self?.isModelLoaded = loaded
-                    self?.idleUnloadDelay = delay
-                }
-            },
-            sessionFactory: {
-                try LipReadingONNXSession(
-                    dylibURL: files.runtimeLibraryURL,
-                    modelURL: files.modelURL,
-                    tokensURL: files.tokensURL
-                )
-            }
-        )
-        lifecycle = created
+        lifecycles[language] = created
         return created
-    }
-
-    nonisolated private static func requestVideoAccess(
-        _ completion: @escaping @Sendable (Bool) -> Void
-    ) {
-        AVCaptureDevice.requestAccess(for: .video, completionHandler: completion)
     }
 }

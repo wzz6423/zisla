@@ -7,7 +7,7 @@ at commit 0a81ba1096de849c6325734f5a9dd451b71a54a7 under `mac/Vendor/GliderCore`
 The helper uses Zisla window snapshots and omits the upstream personal speech dictionary.
 Copyright (c) 2026 Kamil Pyć. See `GliderCore-LICENSE.txt` (MIT).
 
-Lip Reading Enhancement vendors a trimmed Swift subset of
+LipSense vendors a trimmed Swift subset of
 [LipflowKit](https://github.com/amywork777/lipflow/tree/748ff059067b7f9c4bc3d851d09f4aabaa49d11b)
 under `mac/Vendor/LipflowKit` (MIT, see `LipflowKit-LICENSE.txt`) and the C API
 headers from [ONNX Runtime 1.23.2](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2)
@@ -18,6 +18,9 @@ for non-commercial research only (see the upstream model card). Both pinned sour
 [ModelScope](https://modelscope.cn/models/wzz6423/zisla-lip-reading/files) (`553c48d28dde5980c9dc16f18d8561296fded12c`)
 and [Hugging Face](https://huggingface.co/wzz6423/zisla-lip-reading/tree/0b232a7d002c95214bd40d1b684176e6edb425da),
 use the same SHA-256 checks. The runtime comes from the official ONNX Runtime release or its GitHub asset API.
+The optional Mandarin model graph, cnvsrc2025.onnx, was generated from the CNVSRC 2025 VSR baseline using mac/Scripts/generate-lipsense-graph.py. The graph contains no model weights. LipSense downloads weights from Hugging Face revision b16f238d0df860da7e3b9834f959780b1d388f44 or ModelScope revision 89d927c6453bde23e1ec5f56b90b05adbd95d2f2. The weight SHA-256 is 577cd9558eea111683a406bc25d69c7161cdb79534c2273fc0d0f044c356231c. The Chinese vocabulary comes from the CNVSRC 2025 baseline at commit e5c4454016ba4eef9e586e77dd58e8981bb5c3e1 and uses SHA-256 635e12ebb5f7dcd60637a4f3c329cd543f1e0e34aa4a6d62ba87185c3666aae0.
+Sources: [Hugging Face](https://huggingface.co/ReflectionL/CNVSRC2025Baseline/tree/b16f238d0df860da7e3b9834f959780b1d388f44), [ModelScope](https://modelscope.cn/models/PaintedVeil/CNVSRC2025Baseline), [CNVSRC 2025 VSR baseline](https://github.com/liu12366262626/CNVSRC2025/tree/e5c4454016ba4eef9e586e77dd58e8981bb5c3e1/VSR).
+The upstream VSR license restricts the code to non-commercial research and benchmarking. The Mandarin model is for non-commercial research only. Zisla does not include or redistribute its weights.
 
 Google's [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and
 [LiteRT](https://github.com/google-ai-edge/LiteRT) Apple Core AI dispatch library
