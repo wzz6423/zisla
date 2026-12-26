@@ -20,7 +20,6 @@ enum SettingsWindowLayout {
     static let standardWidth: CGFloat = 960
     static let wideWidth: CGFloat = 1120
     static let height: CGFloat = 680
-    static let resizeDuration: TimeInterval = 0.28
 
     static func preferredContentWidth(for section: SettingsSection) -> CGFloat {
         preferredContentWidth(prefersWideLayout: section.prefersWideLayout)
@@ -57,13 +56,114 @@ enum SettingsWindowLayout {
     }
 }
 
+/// Near-critically damped spring driving display-synced Settings window width transitions so heavy
+/// SwiftUI page mounts cannot consume the initial frames of the resize animation.
+struct SettingsWindowFrameSpring {
+    static let response: Double = 0.34
+    static let dampingRatio: Double = 0.88
+    static let maxStepDuration: Double = 1.0 / 30.0
+    static let initialStepDuration: Double = 1.0 / 60.0
+
+    private(set) var currentWidth: CGFloat
+    private(set) var currentCenterX: CGFloat
+    private(set) var widthVelocity: CGFloat = 0
+    private(set) var centerVelocity: CGFloat = 0
+    private(set) var targetWidth: CGFloat
+    private(set) var targetCenterX: CGFloat
+
+    init(frame: CGRect, targetFrame: CGRect) {
+        currentWidth = frame.width
+        currentCenterX = frame.midX
+        targetWidth = targetFrame.width
+        targetCenterX = targetFrame.midX
+    }
+
+    mutating func retarget(to targetFrame: CGRect) {
+        targetWidth = targetFrame.width
+        targetCenterX = targetFrame.midX
+    }
+
+    @discardableResult
+    mutating func step(deltaTime rawDeltaTime: Double) -> Bool {
+        let dt = min(max(rawDeltaTime, 1.0 / 240.0), Self.maxStepDuration)
+        let omega = 2.0 * Double.pi / Self.response
+        let stiffness = omega * omega
+        let damping = 2.0 * Self.dampingRatio * omega
+        let subSteps = 4
+        let h = dt / Double(subSteps)
+
+        var wx = Double(currentWidth - targetWidth)
+        var wv = Double(widthVelocity)
+        var cx = Double(currentCenterX - targetCenterX)
+        var cv = Double(centerVelocity)
+
+        for _ in 0..<subSteps {
+            let wa = -stiffness * wx - damping * wv
+            wv += wa * h
+            wx += wv * h
+
+            let ca = -stiffness * cx - damping * cv
+            cv += ca * h
+            cx += cv * h
+        }
+
+        currentWidth = targetWidth + CGFloat(wx)
+        widthVelocity = CGFloat(wv)
+        currentCenterX = targetCenterX + CGFloat(cx)
+        centerVelocity = CGFloat(cv)
+
+        let settled = abs(wx) < 0.35 && abs(wv) < 3.0 && abs(cx) < 0.35 && abs(cv) < 3.0
+        if settled {
+            currentWidth = targetWidth
+            currentCenterX = targetCenterX
+            widthVelocity = 0
+            centerVelocity = 0
+        }
+        return settled
+    }
+
+    func interpolatedFrame(
+        originY: CGFloat,
+        height: CGFloat,
+        backingScale: CGFloat = 1
+    ) -> CGRect {
+        let scale = max(backingScale, 1)
+        let width = (currentWidth * scale).rounded() / scale
+        let originX = ((currentCenterX - width / 2) * scale).rounded() / scale
+        return CGRect(x: originX, y: originY, width: width, height: height)
+    }
+}
+
+@MainActor
+private final class SettingsWindowDisplayLinkProxy: NSObject {
+    weak var window: SettingsWindow?
+
+    init(window: SettingsWindow) {
+        self.window = window
+    }
+
+    @objc func step(_ link: CADisplayLink) {
+        guard let window else {
+            link.invalidate()
+            return
+        }
+        window.stepLayoutAnimation(timestamp: link.timestamp)
+    }
+}
+
 @MainActor
 final class SettingsWindow: NSWindow {
     private var layoutCancellable: AnyCancellable?
+    private var layoutDisplayLink: CADisplayLink?
+    private var layoutSpring: SettingsWindowFrameSpring?
+    private var layoutTargetFrame: CGRect?
+    private var lastDisplayLinkTimestamp: CFTimeInterval?
     private var targetLayoutWidth: CGFloat?
-    private var isAnimatingLayoutWidth = false
-    private var layoutAnimationToken: UInt64 = 0
     private(set) var lastLayoutTransitionAnimated = false
+
+    private var isAnimatingLayoutWidth: Bool {
+        layoutDisplayLink != nil
+    }
 
     func bindLayoutWidth(
         to input: SettingsInput,
@@ -88,6 +188,7 @@ final class SettingsWindow: NSWindow {
 
     func unbindLayoutWidth() {
         layoutCancellable = nil
+        stopLayoutAnimation()
     }
 
     func applyPreferredContentWidth(
@@ -117,8 +218,19 @@ final class SettingsWindow: NSWindow {
         }
 
         let visibleFrame = (screen ?? fallbackScreen)?.visibleFrame
+        let referenceFrame: CGRect
+        if let spring = layoutSpring {
+            referenceFrame = CGRect(
+                x: spring.currentCenterX - spring.currentWidth / 2,
+                y: frame.origin.y,
+                width: spring.currentWidth,
+                height: frame.height
+            )
+        } else {
+            referenceFrame = frame
+        }
         let nextFrame = SettingsWindowLayout.targetFrame(
-            from: frame,
+            from: referenceFrame,
             targetWidth: targetWidth,
             visibleFrame: visibleFrame
         )
@@ -129,26 +241,64 @@ final class SettingsWindow: NSWindow {
         lastLayoutTransitionAnimated = shouldAnimate
 
         if shouldAnimate {
-            layoutAnimationToken &+= 1
-            let token = layoutAnimationToken
-            isAnimatingLayoutWidth = true
-            NSAnimationContext.runAnimationGroup({ context in
-                context.duration = SettingsWindowLayout.resizeDuration
-                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
-                // Keep content views laying out flush to the window edge on every animation frame.
-                context.allowsImplicitAnimation = false
-                self.animator().setFrame(nextFrame, display: true)
-            }, completionHandler: { [weak self] in
-                Task { @MainActor [weak self] in
-                    guard let self, self.layoutAnimationToken == token else { return }
-                    self.isAnimatingLayoutWidth = false
-                }
-            })
+            layoutTargetFrame = nextFrame
+            if layoutSpring != nil {
+                layoutSpring?.retarget(to: nextFrame)
+            } else {
+                layoutSpring = SettingsWindowFrameSpring(frame: frame, targetFrame: nextFrame)
+                lastDisplayLinkTimestamp = nil
+                let proxy = SettingsWindowDisplayLinkProxy(window: self)
+                let link = displayLink(target: proxy, selector: #selector(SettingsWindowDisplayLinkProxy.step(_:)))
+                link.add(to: .main, forMode: .common)
+                layoutDisplayLink = link
+            }
         } else {
-            layoutAnimationToken &+= 1
-            isAnimatingLayoutWidth = false
+            stopLayoutAnimation()
             setFrame(nextFrame, display: true, animate: false)
         }
+    }
+
+    fileprivate func stepLayoutAnimation(timestamp: CFTimeInterval) {
+        guard var spring = layoutSpring, let targetFrame = layoutTargetFrame else {
+            stopLayoutAnimation()
+            return
+        }
+        let dt = lastDisplayLinkTimestamp.map { timestamp - $0 } ?? SettingsWindowFrameSpring.initialStepDuration
+        lastDisplayLinkTimestamp = timestamp
+
+        let settled = spring.step(deltaTime: dt)
+        layoutSpring = spring
+
+        let nextFrame: CGRect
+        if settled {
+            nextFrame = CGRect(
+                x: targetFrame.origin.x,
+                y: frame.origin.y,
+                width: targetFrame.width,
+                height: frame.height
+            )
+            stopLayoutAnimation()
+        } else {
+            nextFrame = spring.interpolatedFrame(
+                originY: frame.origin.y,
+                height: frame.height,
+                backingScale: backingScaleFactor
+            )
+        }
+        setFrame(nextFrame, display: true, animate: false)
+    }
+
+    private func stopLayoutAnimation() {
+        layoutDisplayLink?.invalidate()
+        layoutDisplayLink = nil
+        layoutSpring = nil
+        layoutTargetFrame = nil
+        lastDisplayLinkTimestamp = nil
+    }
+
+    override func close() {
+        stopLayoutAnimation()
+        super.close()
     }
 
     override func performClose(_ sender: Any?) {

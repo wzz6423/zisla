@@ -662,6 +662,56 @@ struct SettingsSplitViewTests {
     }
 
     @Test
+    func settingsWindowFrameSpringAnimatesSmoothlyResistsStallsAndReversesContinuously() {
+        let start = CGRect(x: 240, y: 120, width: SettingsWindowLayout.standardWidth, height: SettingsWindowLayout.height)
+        let target = CGRect(x: 160, y: 120, width: SettingsWindowLayout.wideWidth, height: SettingsWindowLayout.height)
+
+        // Stall resilience: even a 150ms main-thread hiccup must clamp dt and not jump straight to target.
+        var stalledSpring = SettingsWindowFrameSpring(frame: start, targetFrame: target)
+        let settledOnStall = stalledSpring.step(deltaTime: 0.15)
+        #expect(!settledOnStall)
+        #expect(stalledSpring.currentWidth > start.width + 5)
+        #expect(stalledSpring.currentWidth < start.width + 55,
+                "A heavy mount stall must not consume the resize animation in one frame")
+
+        // Smooth 60Hz glide from 960 -> 1120 converges symmetrically with minimal overshoot.
+        var spring = SettingsWindowFrameSpring(frame: start, targetFrame: target)
+        var steps = 0
+        var maxOvershoot: CGFloat = 0
+        var intermediateWidths: [CGFloat] = []
+        while steps < 120 {
+            steps += 1
+            let done = spring.step(deltaTime: 1.0 / 60.0)
+            let frame = spring.interpolatedFrame(originY: start.origin.y, height: start.height, backingScale: 2)
+            #expect(abs(frame.midX - start.midX) <= 0.5)
+            maxOvershoot = max(maxOvershoot, spring.currentWidth - target.width)
+            intermediateWidths.append(frame.width)
+            if done { break }
+        }
+        #expect(steps >= 12 && steps <= 40, "Resize should unfold over ~200-650ms at 60Hz, got \(steps) steps")
+        #expect(abs(spring.currentWidth - target.width) < 0.01)
+        #expect(maxOvershoot < 2.0)
+        #expect(Set(intermediateWidths).count >= 10)
+
+        // Mid-flight reversal preserves velocity and smoothly returns to 960.
+        var reversing = SettingsWindowFrameSpring(frame: start, targetFrame: target)
+        for _ in 0..<6 { _ = reversing.step(deltaTime: 1.0 / 60.0) }
+        let midFlightWidth = reversing.currentWidth
+        #expect(midFlightWidth > start.width + 30 && midFlightWidth < target.width - 30)
+        reversing.retarget(to: start)
+        let velocityAtReversal = reversing.widthVelocity
+        #expect(velocityAtReversal > 0, "Retargeting must preserve live spring momentum")
+        var reverseSteps = 0
+        while reverseSteps < 120 {
+            reverseSteps += 1
+            if reversing.step(deltaTime: 1.0 / 60.0) { break }
+        }
+        #expect(reverseSteps < 60)
+        #expect(abs(reversing.currentWidth - start.width) < 0.01)
+        #expect(abs(reversing.currentCenterX - start.midX) < 0.01)
+    }
+
+    @Test
     func settingsWindowWidthTransitionsKeepSidebarPinnedFlushWithZeroLeftGap() async throws {
         _ = NSApplication.shared
         let input = SettingsInput()
