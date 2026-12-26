@@ -60,16 +60,34 @@ enum WorkBuddyCredentialProtection {
     }
 
     static func derivedKey(home: URL, preferredProvider: AIProvider) -> Data? {
-        let now = Date()
-        let cached = cache.read(now: now)
+        derivedKey(
+            home: home,
+            preferredProvider: preferredProvider,
+            now: Date(),
+            cache: cache,
+            resolveExecutable: workBuddyExecutable,
+            runKeyPayload: runKeyPayloadProcess
+        )
+    }
+
+    static func derivedKey(
+        home: URL,
+        preferredProvider: AIProvider,
+        now: Date = Date(),
+        cache: KeyPayloadCache,
+        resolveExecutable: (URL, AIProvider) -> URL? = workBuddyExecutable,
+        runKeyPayload: (URL) -> String? = runKeyPayloadProcess
+    ) -> Data? {
+        let cacheKey = KeyPayloadCache.CacheKey(home: home, preferredProvider: preferredProvider)
+        let cached = cache.read(for: cacheKey, now: now)
         if cached.isCached { return cached.key }
-        guard let executable = workBuddyExecutable(home: home, preferredProvider: preferredProvider),
-              let payload = runKeyPayloadProcess(executable: executable),
+        guard let executable = resolveExecutable(home, preferredProvider),
+              let payload = runKeyPayload(executable),
               let key = derivedKey(from: payload) else {
-            cache.write(nil, at: now)
+            cache.write(nil, for: cacheKey, at: now)
             return nil
         }
-        cache.write(key, at: now)
+        cache.write(key, for: cacheKey, at: now)
         return key
     }
 
@@ -175,6 +193,50 @@ enum WorkBuddyCredentialProtection {
               derivedKey(from: payload) != nil else { return nil }
         return payload
     }
+
+    final class KeyPayloadCache: @unchecked Sendable {
+        struct CacheKey: Hashable, Sendable {
+            let homePath: String
+            let provider: AIProvider
+
+            init(home: URL, preferredProvider: AIProvider) {
+                homePath = home.standardizedFileURL.path
+                provider = preferredProvider
+            }
+        }
+
+        private struct Entry {
+            var key: Data?
+            var loadedAt: Date?
+            var unavailableUntil: Date?
+        }
+
+        private let lock = NSLock()
+        private var entries: [CacheKey: Entry] = [:]
+
+        func read(for cacheKey: CacheKey, now: Date) -> (isCached: Bool, key: Data?) {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let entry = entries[cacheKey] else { return (false, nil) }
+            if let loadedAt = entry.loadedAt, now.timeIntervalSince(loadedAt) < 3_600 {
+                return (true, entry.key)
+            }
+            if let unavailableUntil = entry.unavailableUntil, now < unavailableUntil {
+                return (true, nil)
+            }
+            return (false, nil)
+        }
+
+        func write(_ value: Data?, for cacheKey: CacheKey, at now: Date) {
+            lock.lock()
+            defer { lock.unlock() }
+            entries[cacheKey] = Entry(
+                key: value,
+                loadedAt: value == nil ? nil : now,
+                unavailableUntil: value == nil ? now.addingTimeInterval(60) : nil
+            )
+        }
+    }
 }
 
 private final class ProcessOutputCapture: @unchecked Sendable {
@@ -200,28 +262,5 @@ private final class ProcessOutputCapture: @unchecked Sendable {
             }
             lock.unlock()
         }
-    }
-}
-
-private final class KeyPayloadCache: @unchecked Sendable {
-    private let lock = NSLock()
-    private var key: Data?
-    private var loadedAt: Date?
-    private var unavailableUntil: Date?
-
-    func read(now: Date) -> (isCached: Bool, key: Data?) {
-        lock.lock()
-        defer { lock.unlock() }
-        if let loadedAt, now.timeIntervalSince(loadedAt) < 3_600 { return (true, key) }
-        if let unavailableUntil, now < unavailableUntil { return (true, nil) }
-        return (false, nil)
-    }
-
-    func write(_ value: Data?, at now: Date) {
-        lock.lock()
-        defer { lock.unlock() }
-        key = value
-        loadedAt = value == nil ? nil : now
-        unavailableUntil = value == nil ? now.addingTimeInterval(60) : nil
     }
 }
