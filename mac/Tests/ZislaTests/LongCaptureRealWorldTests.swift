@@ -1118,4 +1118,234 @@ struct LongCaptureRealWorldTests {
         #expect(report == "identical", "Retina sparse chat page differs: \(report)")
     }
 
+    // MARK: - Profile reuse & rasterization bounds
+
+    /// Tracks pixel bytes read by CoreGraphics during rasterization so tests can verify
+    /// profile reuse without introducing production hooks.
+    private final class CountingImageSource: @unchecked Sendable {
+        let pixels: [UInt8]
+        private let lock = NSLock()
+        private var readBytes = 0
+
+        init(pixels: [UInt8]) {
+            self.pixels = pixels
+        }
+
+        var totalBytesRead: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return readBytes
+        }
+
+        func copyBytes(at position: off_t, into buffer: UnsafeMutableRawPointer, count: Int) -> Int {
+            let offset = Int(position)
+            guard offset >= 0, offset < pixels.count, count > 0 else { return 0 }
+            let available = min(count, pixels.count - offset)
+            pixels.withUnsafeBytes { source in
+                guard let base = source.baseAddress else { return }
+                buffer.copyMemory(from: base.advanced(by: offset), byteCount: available)
+            }
+            lock.lock()
+            readBytes += available
+            lock.unlock()
+            return available
+        }
+    }
+
+    private func makeTrackedImage(from image: CGImage) throws -> (image: CGImage, source: CountingImageSource) {
+        let pixels = rgbaPixels(image)
+        let source = CountingImageSource(pixels: pixels)
+        var callbacks = CGDataProviderDirectCallbacks(
+            version: 0,
+            getBytePointer: nil,
+            releaseBytePointer: nil,
+            getBytesAtPosition: { info, buffer, position, count in
+                guard let info else { return 0 }
+                return Unmanaged<CountingImageSource>.fromOpaque(info)
+                    .takeUnretainedValue()
+                    .copyBytes(at: position, into: buffer, count: count)
+            },
+            releaseInfo: { info in
+                guard let info else { return }
+                Unmanaged<CountingImageSource>.fromOpaque(info).release()
+            }
+        )
+        let retained = Unmanaged.passRetained(source)
+        guard let provider = CGDataProvider(
+            directInfo: retained.toOpaque(),
+            size: off_t(pixels.count),
+            callbacks: &callbacks
+        ) else {
+            retained.release()
+            throw NSError(domain: "LongCaptureRealWorldTests", code: 1)
+        }
+        let tracked = try #require(CGImage(
+            width: image.width,
+            height: image.height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: image.width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+        return (tracked, source)
+    }
+
+    private func makePeriodicStripeImage(width: Int, height: Int, pitch: Int = 130, offsetY: Int = 0) -> CGImage? {
+        let bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 255, count: height * bytesPerRow)
+        for y in 0..<height {
+            let phase = (y + offsetY) % pitch
+            let value: UInt8 = if phase >= 18, phase < 36 {
+                30
+            } else if phase >= 54, phase < 68 {
+                95
+            } else if phase >= pitch - 8, phase < pitch - 4 {
+                190
+            } else {
+                255
+            }
+            guard value != 255 else { continue }
+            for x in 0..<width {
+                let index = y * bytesPerRow + x * 4
+                pixels[index] = value
+                pixels[index + 1] = value
+                pixels[index + 2] = value
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
+        return CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        )
+    }
+
+    @Test(arguments: ScreenshotLongCaptureDirection.allCases)
+    func realWorldRefinementReusesAxisProfilesAcrossCandidates(
+        direction: ScreenshotLongCaptureDirection
+    ) throws {
+        let frameWidth = 600
+        let frameHeight = 1_800
+        let scroll = 320
+        let page = try #require(makeListPageImage(width: frameWidth, height: 3_000, pitch: 130))
+        let firstCrop = try #require(frame(from: page, offset: 0, height: frameHeight))
+        let secondCrop = try #require(frame(from: page, offset: scroll, height: frameHeight))
+        let previousRaw = try direction == .horizontal ? transposed(firstCrop) : firstCrop
+        let nextRaw = try direction == .horizontal ? transposed(secondCrop) : secondCrop
+        let previous = try makeTrackedImage(from: previousRaw)
+        let next = try makeTrackedImage(from: nextRaw)
+
+        let match = try #require(ScreenshotLongCaptureMatcher.match(
+            previous: previous.image,
+            next: next.image,
+            direction: direction
+        ))
+
+        let expectedOverlap = frameHeight - scroll
+        #expect(match == ScreenshotLongCaptureMatch(
+            placement: .append,
+            overlapPixels: expectedOverlap,
+            overlapFraction: CGFloat(expectedOverlap) / CGFloat(frameHeight)
+        ))
+        let imageBytes = frameWidth * frameHeight * 4
+        #expect(
+            previous.source.totalBytesRead > imageBytes
+                && previous.source.totalBytesRead <= imageBytes * 2,
+            "previous read \(previous.source.totalBytesRead) bytes (expected (\(imageBytes), \(imageBytes * 2)])"
+        )
+        #expect(
+            next.source.totalBytesRead > imageBytes
+                && next.source.totalBytesRead <= imageBytes * 2,
+            "next read \(next.source.totalBytesRead) bytes (expected (\(imageBytes), \(imageBytes * 2)])"
+        )
+    }
+
+    @Test
+    func realWorldSmallFrameSkipsNativeAxisProfileExtraction() throws {
+        let frameWidth = 200
+        let frameHeight = 300
+        let scroll = 80
+        let page = try #require(makePageImage(width: frameWidth, height: 700))
+        let firstCrop = try #require(frame(from: page, offset: 0, height: frameHeight))
+        let secondCrop = try #require(frame(from: page, offset: scroll, height: frameHeight))
+        let previous = try makeTrackedImage(from: firstCrop)
+        let next = try makeTrackedImage(from: secondCrop)
+
+        let match = try #require(ScreenshotLongCaptureMatcher.match(
+            previous: previous.image,
+            next: next.image,
+            direction: .vertical
+        ))
+
+        let expectedOverlap = frameHeight - scroll
+        #expect(match == ScreenshotLongCaptureMatch(
+            placement: .append,
+            overlapPixels: expectedOverlap,
+            overlapFraction: CGFloat(expectedOverlap) / CGFloat(frameHeight)
+        ))
+        let imageBytes = frameWidth * frameHeight * 4
+        #expect(
+            previous.source.totalBytesRead > 0
+                && previous.source.totalBytesRead <= imageBytes,
+            "small previous read \(previous.source.totalBytesRead) bytes (budget <= \(imageBytes))"
+        )
+        #expect(
+            next.source.totalBytesRead > 0
+                && next.source.totalBytesRead <= imageBytes,
+            "small next read \(next.source.totalBytesRead) bytes (budget <= \(imageBytes))"
+        )
+    }
+
+    @Test
+    func realWorldProfileExtractionFailureDoesNotRetryAcrossCandidates() throws {
+        let frameHeight = 1_800
+        let previousWidth = 600
+        let nextWidth = 16
+        let previousRaw = try #require(makePeriodicStripeImage(
+            width: previousWidth,
+            height: frameHeight,
+            offsetY: 0
+        ))
+        let nextRaw = try #require(makePeriodicStripeImage(
+            width: nextWidth,
+            height: frameHeight,
+            offsetY: 260
+        ))
+        let previous = try makeTrackedImage(from: previousRaw)
+        let next = try makeTrackedImage(from: nextRaw)
+
+        let match = ScreenshotLongCaptureMatcher.match(
+            previous: previous.image,
+            next: next.image,
+            direction: .vertical
+        )
+
+        #expect(match == nil)
+        let previousImageBytes = previousWidth * frameHeight * 4
+        let nextImageBytes = nextWidth * frameHeight * 4
+        #expect(
+            previous.source.totalBytesRead > previousImageBytes
+                && previous.source.totalBytesRead <= previousImageBytes * 2,
+            "previous read \(previous.source.totalBytesRead) bytes (expected (\(previousImageBytes), \(previousImageBytes * 2)])"
+        )
+        #expect(
+            next.source.totalBytesRead > 0
+                && next.source.totalBytesRead <= nextImageBytes,
+            "narrow next read \(next.source.totalBytesRead) bytes (budget <= \(nextImageBytes))"
+        )
+    }
+
 }
