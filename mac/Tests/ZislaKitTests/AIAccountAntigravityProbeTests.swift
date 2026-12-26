@@ -258,6 +258,313 @@ struct AIAccountAntigravityProbeTests {
             try await extensionOnly.probe()
         }
     }
+
+    @Test func fallbackAgyFailurePreservesDesktopCredentialsExpired() async throws {
+        let psOut = "10 /Applications/Antigravity.app/Contents/Resources/bin/language_server --csrf_token primary-tok --app_data_dir antigravity"
+        for (exit, stdout, stderr) in [(Int32(1), "", "command failed"), (Int32(0), "{}", "")] {
+            let calls = LockedCalls()
+            let probe = AIAccountAntigravityProbe(
+                home: URL(fileURLWithPath: "/fixture"),
+                agyExecutable: URL(fileURLWithPath: "/fixture/agy"),
+                runCommand: { path, args, _ in
+                    calls.append(path)
+                    if path == "/bin/ps" { return (0, psOut, "") }
+                    if path == "/usr/sbin/lsof" {
+                        return (0, "ls 10 user 6u IPv4 0x0 0t0 TCP 127.0.0.1:5000 (LISTEN)\n", "")
+                    }
+                    #expect(path == "/fixture/agy" && args == ["usage", "--json"])
+                    return (exit, stdout, stderr)
+                },
+                readDesktopHubs: { _ in [:] },
+                rpcCall: { _, method, _, _ in
+                    if method == "RetrieveUserQuotaSummary" {
+                        return .init(statusCode: 401, body: Data("unauthorized".utf8))
+                    }
+                    return .init(statusCode: 500, body: Data("{}".utf8))
+                }
+            )
+            await #expect(throws: AIAccountBalanceError.credentialsExpired) {
+                try await probe.probe()
+            }
+            #expect(calls.values.contains("/fixture/agy"))
+        }
+    }
+
+    @Test func fallbackUnauthenticatedAgyPreservesDesktopHTTPStatusAndReturnsCLISnapshotOnSuccess() async throws {
+        let psOut = "10 /Applications/Antigravity.app/Contents/Resources/bin/language_server --csrf_token primary-tok --app_data_dir antigravity"
+        for statusCode in [500, 429] {
+            let probe = AIAccountAntigravityProbe(
+                home: URL(fileURLWithPath: "/fixture"),
+                agyExecutable: URL(fileURLWithPath: "/fixture/agy"),
+                runCommand: { path, args, _ in
+                    if path == "/bin/ps" { return (0, psOut, "") }
+                    if path == "/usr/sbin/lsof" {
+                        return (0, "ls 10 user 6u IPv4 0x0 0t0 TCP 127.0.0.1:5000 (LISTEN)\n", "")
+                    }
+                    #expect(path == "/fixture/agy" && args == ["usage", "--json"])
+                    return (1, "", "not logged in")
+                },
+                readDesktopHubs: { _ in [:] },
+                rpcCall: { _, method, _, _ in
+                    if method == "RetrieveUserQuotaSummary" {
+                        return .init(statusCode: statusCode, body: Data("{}".utf8))
+                    }
+                    return .init(statusCode: 500, body: Data("{}".utf8))
+                }
+            )
+            await #expect(throws: AIAccountBalanceError.httpStatus(statusCode)) {
+                try await probe.probe()
+            }
+        }
+
+        let validJSON = """
+        {"status":"SUCCESS","command":{"data":{"groups":[
+        {"name":"Gemini Models","buckets":[{"id":"gemini-5h","remaining_fraction":0.6}]}
+        ]}}}
+        """
+        let fallbackSuccess = AIAccountAntigravityProbe(
+            home: URL(fileURLWithPath: "/fixture"),
+            agyExecutable: URL(fileURLWithPath: "/fixture/agy"),
+            runCommand: { path, args, _ in
+                if path == "/bin/ps" { return (0, psOut, "") }
+                if path == "/usr/sbin/lsof" {
+                    return (0, "ls 10 user 6u IPv4 0x0 0t0 TCP 127.0.0.1:5000 (LISTEN)\n", "")
+                }
+                #expect(path == "/fixture/agy" && args == ["usage", "--json"])
+                return (0, validJSON, "")
+            },
+            readDesktopHubs: { _ in [:] },
+            rpcCall: { _, _, _, _ in .init(statusCode: 500, body: Data("{}".utf8)) }
+        )
+        let snapshot = try #require(try await fallbackSuccess.probe())
+        #expect(snapshot.sourceDetail == .cli)
+        #expect(snapshot.windows.map(\.remainingPercent) == [60])
+    }
+
+    @Test func fallbackAgyFailurePreservesTokenlessDesktopCredentialsUnavailable() async throws {
+        let psOut = "53602 /Applications/Antigravity.app/Contents/Resources/bin/language_server --app_data_dir antigravity"
+        for failureOutput in ["command failed", "not logged in"] {
+            let calls = LockedCalls()
+            let probe = AIAccountAntigravityProbe(
+                home: URL(fileURLWithPath: "/fixture"),
+                agyExecutable: URL(fileURLWithPath: "/fixture/agy"),
+                runCommand: { path, args, _ in
+                    calls.append(path)
+                    if path == "/bin/ps" { return (0, psOut, "") }
+                    #expect(path == "/fixture/agy" && args == ["usage", "--json"])
+                    return (1, "", failureOutput)
+                },
+                readDesktopHubs: { _ in [:] }
+            )
+            await #expect(throws: AIAccountBalanceError.credentialsUnavailable) {
+                try await probe.probe()
+            }
+            #expect(calls.values.contains("/fixture/agy"))
+        }
+
+        let validJSON = """
+        {"status":"SUCCESS","command":{"data":{"groups":[
+        {"name":"Gemini Models","buckets":[{"id":"gemini-5h","remaining_fraction":0.4}]}
+        ]}}}
+        """
+        let fallbackSuccess = AIAccountAntigravityProbe(
+            home: URL(fileURLWithPath: "/fixture"),
+            agyExecutable: URL(fileURLWithPath: "/fixture/agy"),
+            runCommand: { path, _, _ in
+                if path == "/bin/ps" { return (0, psOut, "") }
+                return (0, validJSON, "")
+            },
+            readDesktopHubs: { _ in [:] }
+        )
+        let snapshot = try #require(try await fallbackSuccess.probe())
+        #expect(snapshot.sourceDetail == .cli)
+        #expect(snapshot.windows.map(\.remainingPercent) == [40])
+    }
+
+    @Test func fallbackAgyCancellationPropagatesAfterDesktopFailure() async throws {
+        let tokenlessPS = "53602 /Applications/Antigravity.app/Contents/Resources/bin/language_server --app_data_dir antigravity"
+        let tokenlessProbe = AIAccountAntigravityProbe(
+            home: URL(fileURLWithPath: "/fixture"),
+            agyExecutable: URL(fileURLWithPath: "/fixture/agy"),
+            runCommand: { path, _, _ in
+                if path == "/bin/ps" { return (0, tokenlessPS, "") }
+                throw CancellationError()
+            },
+            readDesktopHubs: { _ in [:] }
+        )
+        await #expect(throws: CancellationError.self) {
+            try await tokenlessProbe.probe()
+        }
+
+        let rpcPS = "10 /Applications/Antigravity.app/Contents/Resources/bin/language_server --csrf_token primary-tok --app_data_dir antigravity"
+        let rpcProbe = AIAccountAntigravityProbe(
+            home: URL(fileURLWithPath: "/fixture"),
+            agyExecutable: URL(fileURLWithPath: "/fixture/agy"),
+            runCommand: { path, _, _ in
+                if path == "/bin/ps" { return (0, rpcPS, "") }
+                if path == "/usr/sbin/lsof" {
+                    return (0, "ls 10 user 6u IPv4 0x0 0t0 TCP 127.0.0.1:5000 (LISTEN)\n", "")
+                }
+                throw CancellationError()
+            },
+            readDesktopHubs: { _ in [:] },
+            rpcCall: { _, _, _, _ in .init(statusCode: 500, body: Data("{}".utf8)) }
+        )
+        await #expect(throws: CancellationError.self) {
+            try await rpcProbe.probe()
+        }
+    }
+
+    @Test func multiCandidateDesktopErrorPrefersSpecificFailureOverLaterNoQuota() async throws {
+        let psOut = [
+            "10 /Applications/Antigravity.app/Contents/Resources/bin/language_server --csrf_token primary-tok --app_data_dir antigravity",
+            "20 /Applications/Antigravity IDE.app/Contents/Resources/bin/language_server --csrf_token ide-tok --app_data_dir antigravity-ide",
+        ].joined(separator: "\n")
+
+        let rateLimited = AIAccountAntigravityProbe(
+            home: URL(fileURLWithPath: "/fixture"),
+            runCommand: { path, args, _ in
+                if path == "/bin/ps" { return (0, psOut, "") }
+                if path == "/usr/sbin/lsof", args.last == "10" {
+                    return (0, "ls 10 user 6u IPv4 0x0 0t0 TCP 127.0.0.1:5000 (LISTEN)\n", "")
+                }
+                return (0, "", "")
+            },
+            readDesktopHubs: { _ in [:] },
+            rpcCall: { _, method, _, _ in
+                if method == "RetrieveUserQuotaSummary" {
+                    return .init(statusCode: 429, body: Data("{}".utf8))
+                }
+                throw AIAccountBalanceError.noQuota
+            }
+        )
+        await #expect(throws: AIAccountBalanceError.httpStatus(429)) {
+            try await rateLimited.probe()
+        }
+
+        let invalidResponse = AIAccountAntigravityProbe(
+            home: URL(fileURLWithPath: "/fixture"),
+            runCommand: { path, args, _ in
+                if path == "/bin/ps" { return (0, psOut, "") }
+                if path == "/usr/sbin/lsof", args.last == "10" {
+                    return (0, "ls 10 user 6u IPv4 0x0 0t0 TCP 127.0.0.1:5000 (LISTEN)\n", "")
+                }
+                return (0, "", "")
+            },
+            readDesktopHubs: { _ in [:] },
+            rpcCall: { _, method, _, _ in
+                if method == "RetrieveUserQuotaSummary" {
+                    return .init(statusCode: 200, body: Data("{}".utf8))
+                }
+                throw AIAccountBalanceError.noQuota
+            }
+        )
+        await #expect(throws: AIAccountBalanceError.invalidResponse) {
+            try await invalidResponse.probe()
+        }
+    }
+
+    @Test func defaultRunCommandResolvesEnvShebangWrapperForAgy() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-ag-env-\(UUID())")
+        let customBin = root.appendingPathComponent("custom-bin", isDirectory: true)
+        let localBin = root.appendingPathComponent(".local/bin", isDirectory: true)
+        let scriptDir = root.appendingPathComponent("scripts", isDirectory: true)
+        try FileManager.default.createDirectory(at: customBin, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: localBin, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: scriptDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let customInterpreter = customBin.appendingPathComponent("zisla-env-interp")
+        try Data("""
+        #!/bin/sh
+        printf '%s\n' '{"status":"SUCCESS","command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-5h","remaining_fraction":0.75}]}]}}}'
+        """.utf8).write(to: customInterpreter)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: customInterpreter.path)
+
+        let agyCustom = scriptDir.appendingPathComponent("agy")
+        try Data("""
+        #!/usr/bin/env zisla-env-interp
+        # wrapper payload handled by zisla-env-interp
+        """.utf8).write(to: agyCustom)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: agyCustom.path)
+
+        let customDefaultProbe = AIAccountAntigravityProbe(
+            home: root,
+            environment: ["PATH": customBin.path],
+            agyExecutable: agyCustom
+        )
+        let customProbe = AIAccountAntigravityProbe(
+            home: root,
+            environment: ["PATH": customBin.path],
+            agyExecutable: agyCustom,
+            runCommand: { path, args, timeout in
+                if path == "/bin/ps" { return (0, "", "") }
+                return try await customDefaultProbe.runCommand(path, args, timeout)
+            }
+        )
+        let customSnapshot = try #require(try await customProbe.probe())
+        #expect(customSnapshot.sourceDetail == .cli)
+        #expect(customSnapshot.windows.map(\.remainingPercent) == [75])
+
+        // Also verify standard user bin directories (e.g. ~/.local/bin) work even with an empty caller environment.
+        let homeInterpreter = localBin.appendingPathComponent("zisla-home-interp")
+        try Data("""
+        #!/bin/sh
+        printf '%s\n' '{"status":"SUCCESS","command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-5h","remaining_fraction":0.35}]}]}}}'
+        """.utf8).write(to: homeInterpreter)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: homeInterpreter.path)
+
+        let agyHome = scriptDir.appendingPathComponent("agy-home")
+        try Data("""
+        #!/usr/bin/env zisla-home-interp
+        # wrapper payload handled by zisla-home-interp
+        """.utf8).write(to: agyHome)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: agyHome.path)
+
+        let homeDefaultProbe = AIAccountAntigravityProbe(home: root, environment: [:], agyExecutable: agyHome)
+        let homeProbe = AIAccountAntigravityProbe(
+            home: root,
+            environment: [:],
+            agyExecutable: agyHome,
+            runCommand: { path, args, timeout in
+                if path == "/bin/ps" { return (0, "", "") }
+                return try await homeDefaultProbe.runCommand(path, args, timeout)
+            }
+        )
+        let homeSnapshot = try #require(try await homeProbe.probe())
+        #expect(homeSnapshot.sourceDetail == .cli)
+        #expect(homeSnapshot.windows.map(\.remainingPercent) == [35])
+    }
+
+    @Test func commandEnvironmentLocksSystemToolsAndExpandsAgyPath() {
+        let home = URL(fileURLWithPath: "/tmp/zisla-home", isDirectory: true)
+        let customBin = "/tmp/zisla-custom-bin"
+        let agy = URL(fileURLWithPath: "/tmp/zisla-scripts/agy")
+        let probe = AIAccountAntigravityProbe(
+            home: home,
+            environment: [
+                "PATH": "\(customBin):/usr/bin:\(customBin)",
+                "HOME": "/should/be/overridden",
+                "CUSTOM_TOKEN": "keep-me",
+            ],
+            agyExecutable: agy
+        )
+
+        #expect(probe.commandEnvironment(for: "/bin/ps") == ["PATH": "/usr/sbin:/usr/bin:/bin"])
+        #expect(probe.commandEnvironment(for: "/usr/sbin/lsof") == ["PATH": "/usr/sbin:/usr/bin:/bin"])
+
+        let agyEnv = probe.commandEnvironment(for: agy.path)
+        #expect(agyEnv["HOME"] == home.path)
+        #expect(agyEnv["CUSTOM_TOKEN"] == "keep-me")
+        let pathEntries = (agyEnv["PATH"] ?? "").split(separator: ":").map(String.init)
+        #expect(pathEntries.contains(customBin))
+        #expect(pathEntries.contains(home.appendingPathComponent(".local/bin").path))
+        #expect(pathEntries.contains("/opt/homebrew/bin"))
+        #expect(pathEntries.contains("/usr/sbin"))
+        #expect(pathEntries.contains("/usr/bin"))
+        #expect(pathEntries.contains("/bin"))
+        #expect(pathEntries.count == Set(pathEntries).count)
+    }
 }
 
 private final class LockedCalls: @unchecked Sendable {

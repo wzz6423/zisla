@@ -62,7 +62,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                       }
                       return output.standardOutput
                   }, antigravityProbe: {
-                      try await AIAccountAntigravityProbe(home: home, agyExecutable: cli.executableURL(for: .agy)).probe()
+                      try await AIAccountAntigravityProbe(home: home, environment: environment, agyExecutable: cli.executableURL(for: .agy)).probe()
                   }, geminiAppCookie: {
                       try AIAccountBalanceCookieStore().cookie(for: .geminiApp)
                   }, debugBalances: {
