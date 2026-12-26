@@ -97,6 +97,91 @@ struct MediaProcessingAnimationTests {
         #expect(corner.redComponent > 0.98 && corner.greenComponent > 0.98 && corner.blueComponent > 0.98)
     }
 
+    @Test
+    func motionProgressClampsExplicitAndInvalidValuesAndFreezesUnderReduceMotion() {
+        #expect(MediaProcessingArtwork.motionProgress(phase: 0.2, explicitProgress: -0.5, reduceMotion: true) == 0.08)
+        #expect(MediaProcessingArtwork.motionProgress(phase: 0.2, explicitProgress: 0, reduceMotion: true) == 0.08)
+        #expect(MediaProcessingArtwork.motionProgress(phase: 0.2, explicitProgress: 1.5, reduceMotion: true) == 0.96)
+        #expect(MediaProcessingArtwork.motionProgress(phase: 0.2, explicitProgress: .nan, reduceMotion: true) == 0.08)
+        #expect(MediaProcessingArtwork.motionProgress(phase: 0.2, explicitProgress: .infinity, reduceMotion: true) == 0.08)
+        let low = MediaProcessingArtwork.motionProgress(phase: 0.25, explicitProgress: 0.15, reduceMotion: true)
+        let high = MediaProcessingArtwork.motionProgress(phase: 0.25, explicitProgress: 0.85, reduceMotion: true)
+        #expect(high > low)
+        #expect(MediaProcessingArtwork.motionProgress(phase: 0.1, explicitProgress: nil, reduceMotion: true) == 0.56)
+        #expect(MediaProcessingArtwork.motionProgress(phase: 0.9, explicitProgress: nil, reduceMotion: true) == 0.56)
+        #expect((0.08...0.96).contains(MediaProcessingArtwork.motionProgress(phase: -1, explicitProgress: nil, reduceMotion: false)))
+        #expect((0.08...0.96).contains(MediaProcessingArtwork.motionProgress(phase: .nan, explicitProgress: nil, reduceMotion: false)))
+        #expect(MediaProcessingArtwork.motionProgress(phase: 0.5, explicitProgress: nil, reduceMotion: false)
+            > MediaProcessingArtwork.motionProgress(phase: 0.1, explicitProgress: nil, reduceMotion: false))
+    }
+
+    @Test
+    func chipStackCompactsRemainingItemsWithOverflowCount() {
+        #expect(MediaProcessingArtwork.visibleChipCount(completed: 0, total: 10, itemCount: 10) == 3)
+        #expect(MediaProcessingArtwork.overflowChipCount(completed: 0, total: 10, itemCount: 10) == 7)
+        #expect(MediaProcessingArtwork.visibleChipCount(completed: 8, total: 10, itemCount: 10) == 2)
+        #expect(MediaProcessingArtwork.overflowChipCount(completed: 8, total: 10, itemCount: 10) == 0)
+        #expect(MediaProcessingArtwork.visibleChipCount(completed: 10, total: 10, itemCount: 10) == 1)
+        #expect(MediaProcessingArtwork.overflowChipCount(completed: 10, total: 10, itemCount: 10) == 0)
+        #expect(MediaProcessingArtwork.visibleChipCount(completed: 0, total: 0, itemCount: 5) == 3)
+        #expect(MediaProcessingArtwork.overflowChipCount(completed: 0, total: 0, itemCount: 5) == 2)
+        #expect(MediaProcessingArtwork.visibleChipCount(completed: 0, total: 0, itemCount: 0) == 1)
+        #expect(MediaProcessingArtwork.overflowChipCount(completed: 0, total: 0, itemCount: 0) == 0)
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func determinateProgressVisiblyAdvancesAcrossBothCompressAndSemanticOperations(colorScheme: ColorScheme) throws {
+        for activity in [MediaProcessingActivity.image(.compress), .pdf(.protect), .audio(.normalize)] {
+            let early = try progressPixels(activity: activity, completed: 1, total: 10, colorScheme: colorScheme)
+            let late = try progressPixels(activity: activity, completed: 9, total: 10, colorScheme: colorScheme)
+            #expect(maximumPixelDifference(early, late) > 8,
+                    "Determinate progress must visibly advance \(activity.id) artwork and native bar in \(colorScheme)")
+        }
+    }
+
+    @Test
+    func lightModeProgressBarUsesNativeLightChromeInsteadOfOpaqueBlackCapsule() throws {
+        let renderer = ImageRenderer(content: MediaProcessingProgressView(activity: .image(.compress), completed: 3, total: 10, itemCount: 10)
+            .frame(width: 360, height: 110)
+            .background(.white)
+            .environment(\.colorScheme, .light))
+        renderer.scale = 1
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        // Right-hand progress column should not contain an opaque near-black capsule fill block.
+        var darkPixels = 0
+        for y in 55..<105 {
+            for x in 155..<345 {
+                if let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                   c.redComponent < 0.22 && c.greenComponent < 0.22 && c.blueComponent < 0.22 {
+                    darkPixels += 1
+                }
+            }
+        }
+        #expect(darkPixels < 80, "Light-mode progress column must not render a heavy dark/black progress capsule")
+    }
+
+    @Test
+    func pdfToolsViewPlacesFooterDirectlyBelowConfigurationLikeImageAndAudioTools() throws {
+        let source = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/Zisla/PDFToolsModuleView.swift"), encoding: .utf8)
+        #expect(source.contains("configuration\n                footer"),
+                "PDFToolsModuleView must place footer directly below configuration without pinning it to the bottom via Spacer")
+    }
+
+    private func progressPixels(activity: MediaProcessingActivity, completed: Int, total: Int, colorScheme: ColorScheme) throws -> Data {
+        let bg: Color = colorScheme == .dark ? Color(white: 0.12) : .white
+        let renderer = ImageRenderer(content: MediaProcessingProgressView(activity: activity, completed: completed, total: total, itemCount: total)
+            .frame(width: 360, height: 110)
+            .background(bg)
+            .environment(\.colorScheme, colorScheme))
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        return try #require(image.dataProvider?.data) as Data
+    }
+
     @Test(arguments: AppLanguage.allCases)
     func operationAndStatusLabelsHaveAuthoredTranslations(language: AppLanguage) throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

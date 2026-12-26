@@ -342,8 +342,7 @@ struct FirstLaunchOnboardingView: View {
                     pageTransitionDirection = -1
                     session.back()
                 }
-                .buttonStyle(SettingsTintedButtonStyle())
-                .onboardingButtonFeedback()
+                .buttonStyle(OnboardingLiquidGlassButtonStyle(prominence: .secondary))
             }
             Button {
                 session.isMuted.toggle()
@@ -351,22 +350,19 @@ struct FirstLaunchOnboardingView: View {
                 Label(localized(session.isMuted ? "onboarding.unmute" : "onboarding.mute"),
                       systemImage: session.isMuted ? "speaker.slash" : "speaker.wave.2")
             }
-            .buttonStyle(SettingsTintedButtonStyle())
-            .onboardingButtonFeedback()
+            .buttonStyle(OnboardingLiquidGlassButtonStyle(prominence: .secondary))
             if session.page == .permissions {
                 Button(localized("onboarding.skip_permission")) {
                     pageTransitionDirection = 1
                     session.advance()
                 }
-                .buttonStyle(SettingsTintedButtonStyle())
-                .onboardingButtonFeedback()
+                .buttonStyle(OnboardingLiquidGlassButtonStyle(prominence: .secondary))
             } else if session.page == .introduction {
                 Button(localized("onboarding.skip_intro")) {
                     pageTransitionDirection = 1
                     session.skipIntroduction()
                 }
-                .buttonStyle(SettingsTintedButtonStyle())
-                .onboardingButtonFeedback()
+                .buttonStyle(OnboardingLiquidGlassButtonStyle(prominence: .secondary))
             }
         }
         .environment(\.layoutDirection, layoutDirection)
@@ -378,8 +374,7 @@ struct FirstLaunchOnboardingView: View {
             if session.page != .ready { pageTransitionDirection = 1 }
             session.advance(from: navigationID)
         }
-        .buttonStyle(.borderedProminent)
-        .onboardingButtonFeedback()
+        .buttonStyle(OnboardingLiquidGlassButtonStyle(prominence: .primary))
         .keyboardShortcut(.defaultAction)
         .environment(\.layoutDirection, layoutDirection)
     }
@@ -810,20 +805,117 @@ private extension View {
     func onboardingReveal(delay: Double) -> some View {
         modifier(FirstLaunchOnboardingReveal(delay: delay))
     }
+}
 
-    func onboardingButtonFeedback() -> some View {
-        modifier(FirstLaunchOnboardingButtonFeedback())
+/// Pure transparent Liquid Glass capsule button for the onboarding navigation bar (no opaque solid fill).
+struct OnboardingLiquidGlassButtonStyle: ButtonStyle {
+    enum Prominence: Equatable {
+        case secondary
+        case primary
+    }
+
+    var prominence: Prominence = .secondary
+
+    func makeBody(configuration: Configuration) -> some View {
+        OnboardingLiquidGlassButtonBody(
+            configuration: configuration,
+            prominence: prominence
+        )
     }
 }
 
-private struct FirstLaunchOnboardingButtonFeedback: ViewModifier {
+private struct OnboardingLiquidGlassButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    let prominence: OnboardingLiquidGlassButtonStyle.Prominence
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isHovering = false
 
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(reduceMotion || !isHovering ? 1 : 1.02)
+    var body: some View {
+        let dark = colorScheme == .dark
+        let pressed = configuration.isPressed
+        let activeScale: CGFloat = reduceMotion ? 1 : (pressed ? 0.965 : (isHovering ? 1.02 : 1))
+
+        configuration.label
+            .font(.system(size: 13, weight: prominence == .primary ? .semibold : .medium))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, prominence == .primary ? 18 : 14)
+            .frame(minHeight: 32)
+            .background { glassBackground(dark: dark, pressed: pressed) }
+            .contentShape(Capsule())
+            .scaleEffect(activeScale)
+            .opacity(isEnabled ? 1 : 0.45)
+            .animation(reduceMotion ? nil : (pressed ? ZislaMotion.press : ZislaMotion.hover), value: pressed)
             .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
             .onHover { isHovering = $0 }
+    }
+
+    @ViewBuilder
+    private func glassBackground(dark: Bool, pressed: Bool) -> some View {
+        let shape = Capsule()
+        let rimBoost = (prominence == .primary ? 0.14 : 0.0) + (isHovering ? 0.10 : 0.0) + (pressed ? 0.06 : 0.0)
+
+        ZStack {
+            if reduceTransparency {
+                shape.fill(Color(nsColor: .controlBackgroundColor))
+            } else if #available(macOS 26, *) {
+                // Pure clear Liquid Glass with zero opaque or tinted backdrop fill.
+                Color.clear.glassEffect(
+                    Glass.clear.interactive(!reduceMotion),
+                    in: shape
+                )
+            } else {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(dark ? 0.11 : 0.24), location: 0),
+                            .init(color: .white.opacity(0.02), location: 0.46),
+                            .init(color: .clear, location: 1),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            }
+
+            shape.strokeBorder(
+                LinearGradient(
+                    stops: [
+                        .init(
+                            color: Color.white.opacity(
+                                min(1, (dark ? 0.34 : 0.80) + rimBoost)
+                            ),
+                            location: 0
+                        ),
+                        .init(
+                            color: Color.white.opacity(
+                                min(1, (dark ? 0.10 : 0.26) + rimBoost * 0.4)
+                            ),
+                            location: 0.48
+                        ),
+                        .init(
+                            color: Color.white.opacity(
+                                min(1, (dark ? 0.20 : 0.50) + rimBoost * 0.6)
+                            ),
+                            location: 1
+                        ),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: prominence == .primary ? 1.05 : 0.85
+            )
+        }
+        .shadow(
+            color: Color.black.opacity(dark ? (isHovering ? 0.22 : 0.14) : (isHovering ? 0.09 : 0.05)),
+            radius: isHovering ? 10 : 6,
+            y: isHovering ? 4 : 2
+        )
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

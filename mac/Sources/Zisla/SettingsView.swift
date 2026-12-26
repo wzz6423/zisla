@@ -8,6 +8,7 @@ struct SettingsView: View {
     let model: AppModel
     private let petController: IslandPetController
     @ObservedObject private var settingsStore: FeatureSettingsStore
+    @ObservedObject private var languageStore: AppLanguageStore
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
     private let immediateCleanup: ImmediateCleanupController
@@ -44,8 +45,13 @@ struct SettingsView: View {
     @State private var petImportSource: PetImportSource?
     @State private var petPendingRemoval: PetLibrary.Entry?
     @State private var petRemovalError: String?
+    @State private var languageSwitchPresentation: LanguageSwitchPresentation?
+    @State private var languageLandmarkRotation = LanguageSwitchLandmarkRotation()
+    @State private var languageMorphIntensity: CGFloat = 0
+    @State private var languageSwitchTask: Task<Void, Never>?
     @StateObject private var aiUsageHistoryBox: SettingsAIUsageHistoryBox
     @StateObject private var aiUsageHistoryPresentation = SystemMetricsHistoryPanelPresentationState()
+    @StateObject private var localModelServerActions = LocalModelServerActionsState()
 
     private var aiUsageHistory: AIUsageHistoryController {
         aiUsageHistoryBox.controller
@@ -56,6 +62,7 @@ struct SettingsView: View {
         self.petController = petController
         _input = StateObject(wrappedValue: input)
         _settingsStore = ObservedObject(wrappedValue: model.settingsStore)
+        _languageStore = ObservedObject(wrappedValue: model.languageStore)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
@@ -79,10 +86,7 @@ struct SettingsView: View {
         }
         .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
         .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
-        .frame(
-            width: input.selection.prefersWideLayout ? 1120 : 960,
-            height: 680
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
         .background(AIUsageHistoryPanelPresenter(presentationState: aiUsageHistoryPresentation,
                                                  controller: aiUsageHistory, languageStore: model.languageStore))
@@ -110,6 +114,13 @@ struct SettingsView: View {
         }
         .onChange(of: settingsStore.settings) { _, _ in
             ensureSelectionIsVisible()
+        }
+        .onChange(of: languageStore.language) { _, newLanguage in
+            handleLanguageChange(to: newLanguage)
+        }
+        .onDisappear {
+            languageSwitchTask?.cancel()
+            languageSwitchTask = nil
         }
         .sheet(item: $petImportSource) { source in
             PetImportView(sourceURL: source.url) { entry in
@@ -246,6 +257,7 @@ struct SettingsView: View {
             .padding(.horizontal, 26)
             .padding(.vertical, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(LanguageSwitchTextMorph(intensity: reduceMotion ? 0 : languageMorphIntensity))
         }
         .buttonStyle(SettingsTintedButtonStyle())
         .textFieldStyle(SettingsGlassTextFieldStyle())
@@ -274,6 +286,49 @@ struct SettingsView: View {
     private func ensureSelectionIsVisible() {
         guard !input.selection.isVisible(settings: settingsStore.settings) else { return }
         selectSettingsSection(.features)
+    }
+
+    private func handleLanguageChange(to language: AppLanguage) {
+        languageSwitchTask?.cancel()
+        let variant = languageLandmarkRotation.nextVariant(
+            for: language,
+            from: LanguageSwitchLandmarkCatalog.variants(for: language)
+        )
+        let image = variant.flatMap { NSImage(contentsOf: $0.url) }
+        let nextPresentation = LanguageSwitchPresentation(
+            language: language,
+            startedAt: Date(),
+            artworkVariant: variant,
+            artworkImage: image
+        )
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.18) : .smooth(duration: 0.24)) {
+            languageSwitchPresentation = nextPresentation
+        }
+        if !reduceMotion {
+            withAnimation(.easeOut(duration: 0.14)) {
+                languageMorphIntensity = 1
+            }
+        }
+        let duration = reduceMotion
+            ? LanguageSwitchSceneryTimeline.reducedMotionDuration
+            : LanguageSwitchSceneryTimeline.totalDuration
+        languageSwitchTask = Task { @MainActor in
+            if !reduceMotion {
+                try? await Task.sleep(for: .milliseconds(130))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.24)) {
+                    languageMorphIntensity = 0
+                }
+            }
+            let remainingMs = max(0, Int((duration - (reduceMotion ? 0 : 0.13)) * 1000))
+            try? await Task.sleep(for: .milliseconds(remainingMs))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.28)) {
+                if languageSwitchPresentation?.id == nextPresentation.id {
+                    languageSwitchPresentation = nil
+                }
+            }
+        }
     }
 
     // Erase each page before WMO expands the combined SwiftUI type past the substitution limit.
@@ -2073,8 +2128,14 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             voiceInputGroup
 
-            settingsGroup("本地模型") {
-                AIAgentModuleView(model: model, configurationScope: .localModels)
+            settingsGroup("本地模型", headerAction: {
+                AILocalModelServerHeaderActions(state: localModelServerActions)
+            }) {
+                AIAgentModuleView(
+                    model: model,
+                    configurationScope: .localModels,
+                    localModelServerActions: localModelServerActions
+                )
             }
 
             settingsGroup("远端模型与凭据") {
@@ -3073,6 +3134,10 @@ struct SettingsView: View {
                     .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                 }
+            }
+            .background {
+                LanguageSwitchSceneryOverlay(presentation: languageSwitchPresentation)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
 
             settingsGroup("外观") {

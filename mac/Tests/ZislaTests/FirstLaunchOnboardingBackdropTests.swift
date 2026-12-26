@@ -159,4 +159,166 @@ struct FirstLaunchOnboardingBackdropTests {
         #expect(highContrast.botanicalOpacity < golden.botanicalOpacity)
         #expect(highContrast.skyOpacity > golden.skyOpacity)
     }
+
+    @Test func gardenPointerClampsIgnoresInvalidSamplesAndDecaysIdleVelocity() {
+        let pointer = FirstLaunchOnboardingGardenPointer()
+        pointer.record(normalizedPoint: CGPoint(x: .nan, y: 0.5), at: 10)
+        pointer.record(normalizedPoint: CGPoint(x: 0.5, y: .infinity), at: 10)
+        #expect(pointer.snapshot(at: 10) == .empty)
+
+        pointer.record(normalizedPoint: CGPoint(x: -0.5, y: 1.8), at: 10.0)
+        #expect(pointer.snapshot(at: 10.0).pointer == CGPoint(x: 0, y: 1))
+
+        for step in 1...10 {
+            let t = 10.0 + Double(step) * 0.02
+            pointer.record(normalizedPoint: CGPoint(x: Double(step) / 20.0, y: 0.72), at: t)
+        }
+        let active = pointer.snapshot(at: 10.2)
+        #expect(active.velocity.dx > 0)
+
+        let paused = pointer.snapshot(at: 10.5)
+        #expect(paused.velocity == .zero)
+
+        pointer.reset()
+        #expect(pointer.snapshot(at: 10.5) == .empty)
+    }
+
+    @Test func gardenSpringFieldBendsWithBrushDirectionNeverSnapsAtCenterAndRecovers() {
+        let size = CGSize(width: 1200, height: 800)
+        let targetIndex = 1 // Left hydrangea near (0.142, 0.69)
+        let spec = FirstLaunchOnboardingAtmosphere.flowerSpecs[targetIndex]
+        let centerX = spec.anchorX + spec.lean
+        let centerY = 1.0 - spec.stemHeight
+
+        var field = FirstLaunchOnboardingGardenInteraction.SpringField()
+        // Normal human trackpad sweep (~420 px/s) left-to-right directly across the flower's center.
+        for step in 0..<8 {
+            let x = centerX - 0.03 + Double(step) * 0.008
+            let snap = FirstLaunchOnboardingGardenInteraction.Snapshot(
+                pointer: CGPoint(x: x, y: centerY),
+                velocity: CGVector(dx: 0.35, dy: 0)
+            )
+            field.step(dt: 1.0 / 60.0, size: size, snapshot: snap, reduceMotion: false)
+        }
+
+        let duringSweep = field.flowerResponse(at: targetIndex)
+        #expect(duringSweep.offsetX > 4.0 && duringSweep.offsetX <= 22,
+                "Normal-speed left-to-right sweep must visibly bend the flower rightward without snapping backward")
+        #expect(abs(duringSweep.offsetY) <= 8)
+        #expect(duringSweep.rotation > 0.04 && duringSweep.rotation <= 0.22)
+
+        // Continue past center: must stay smoothly rightward rather than inverting abruptly.
+        for step in 0..<3 {
+            let x = centerX + 0.035 + Double(step) * 0.008
+            let snap = FirstLaunchOnboardingGardenInteraction.Snapshot(
+                pointer: CGPoint(x: x, y: centerY),
+                velocity: CGVector(dx: 0.35, dy: 0)
+            )
+            field.step(dt: 1.0 / 60.0, size: size, snapshot: snap, reduceMotion: false)
+        }
+        #expect(field.flowerResponse(at: targetIndex).offsetX > 0)
+
+        // Release pointer: spring must smoothly recover back to rest.
+        for _ in 0..<150 {
+            field.step(dt: 1.0 / 60.0, size: size, snapshot: .empty, reduceMotion: false)
+        }
+        #expect(abs(field.flowerResponse(at: targetIndex).offsetX) < 0.25)
+
+        // Extreme sweep stays smoothly bounded by softLimit for both flowers and blades.
+        let extreme = FirstLaunchOnboardingGardenInteraction.Snapshot(
+            pointer: CGPoint(x: centerX, y: 0.85),
+            velocity: CGVector(dx: 8.0, dy: -6.0)
+        )
+        for _ in 0..<25 {
+            field.step(dt: 1.0 / 60.0, size: size, snapshot: extreme, reduceMotion: false)
+        }
+        for idx in FirstLaunchOnboardingAtmosphere.flowerSpecs.indices {
+            let r = field.flowerResponse(at: idx)
+            #expect(abs(r.offsetX) <= 22 && abs(r.offsetY) <= 8 && abs(r.rotation) <= 0.22)
+        }
+        for idx in FirstLaunchOnboardingAtmosphere.foliageBlades.indices {
+            let r = field.bladeResponse(at: idx)
+            #expect(abs(r.offsetX) <= 24 && abs(r.offsetY) <= 6 && abs(r.rotation) <= 0.24)
+        }
+
+        // Reduce Motion resets all spring state immediately.
+        field.step(dt: 1.0 / 60.0, size: size, snapshot: extreme, reduceMotion: true)
+        #expect(field.flowerResponse(at: targetIndex) == .zero)
+    }
+
+    @Test func pointerObserverViewEnablesWindowMouseMovedAndStaysPassive() {
+        let pointer = FirstLaunchOnboardingGardenPointer()
+        let observer = FirstLaunchOnboardingPointerObserverView(pointer: pointer)
+        observer.frame = CGRect(x: 0, y: 0, width: 1200, height: 800)
+
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 1200, height: 800),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.acceptsMouseMovedEvents = false
+        window.contentView = observer
+        defer {
+            observer.stopMonitoring()
+            window.contentView = nil
+            window.close()
+        }
+
+        #expect(window.acceptsMouseMovedEvents,
+                "Onboarding pointer observer must enable mouseMoved delivery on borderless windows")
+        #expect(observer.isFlipped)
+        #expect(observer.hitTest(CGPoint(x: 150, y: 650)) == nil)
+        #expect(!observer.acceptsFirstResponder)
+        #expect(!observer.isAccessibilityElement())
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func gardenCanvasVisiblyRespondsToHoverAndFreezesUnderReduceMotion(colorScheme: ColorScheme) throws {
+        let hoverPoint = CGPoint(x: 0.11, y: 0.72)
+        let hoverSnapshot = FirstLaunchOnboardingGardenInteraction.Snapshot(
+            pointer: hoverPoint,
+            velocity: CGVector(dx: 1.6, dy: -0.2)
+        )
+
+        let resting = try canvasPixels(colorScheme: colorScheme, snapshot: .empty, reduceMotion: false)
+        let hovered = try canvasPixels(colorScheme: colorScheme, snapshot: hoverSnapshot, reduceMotion: false)
+        #expect(maximumPixelDifference(resting, hovered) > 8,
+                "Brushing over the garden must visibly bend flowers in \(colorScheme)")
+
+        let frozenResting = try canvasPixels(colorScheme: colorScheme, snapshot: .empty, reduceMotion: true)
+        let frozenHovered = try canvasPixels(colorScheme: colorScheme, snapshot: hoverSnapshot, reduceMotion: true)
+        #expect(maximumPixelDifference(frozenResting, frozenHovered) <= 1,
+                "Reduce Motion must freeze interactive garden feedback in \(colorScheme)")
+    }
+
+    private func canvasPixels(
+        colorScheme: ColorScheme,
+        snapshot: FirstLaunchOnboardingGardenInteraction.Snapshot,
+        reduceMotion: Bool
+    ) throws -> Data {
+        let bg: Color = colorScheme == .dark ? Color(white: 0.12) : .white
+        let renderer = ImageRenderer(
+            content: FirstLaunchOnboardingAtmosphereCanvas(
+                stageProgress: 0,
+                colorScheme: colorScheme,
+                reduceMotion: reduceMotion,
+                reduceTransparency: true,
+                increasedContrast: false,
+                staticSnapshot: snapshot,
+                staticTime: 10.0
+            )
+            .frame(width: 480, height: 320)
+            .background(bg)
+            .environment(\.colorScheme, colorScheme)
+        )
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        return try #require(image.dataProvider?.data) as Data
+    }
+
+    private func maximumPixelDifference(_ first: Data, _ second: Data) -> Int {
+        zip(first, second).map { abs(Int($0) - Int($1)) }.max() ?? 0
+    }
 }

@@ -197,7 +197,7 @@ struct UpdateHistorySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let featuredRelease {
-                UpdateHistoryRow(
+                UpdateFeaturedReleaseCard(
                     release: featuredRelease,
                     language: language,
                     isNew: store.availableVersion == featuredRelease.id,
@@ -208,7 +208,7 @@ struct UpdateHistorySection: View {
                     reduceMotion
                         ? .opacity
                         : .asymmetric(
-                            insertion: .scale(scale: 0.9, anchor: .top).combined(with: .opacity),
+                            insertion: .scale(scale: 0.94, anchor: .top).combined(with: .opacity),
                             removal: .opacity
                         )
                 )
@@ -272,6 +272,106 @@ struct UpdateHistorySection: View {
             .disabled(page >= pageCount - 1)
             Spacer()
         }
+    }
+}
+
+struct UpdateFeaturedReleaseCard: View {
+    let release: UpdateHistoryRelease
+    let language: AppLanguage
+    let isNew: Bool
+    let isInstalled: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var notes: [String] {
+        release.notes(for: language)
+    }
+
+    private var statusTitle: String {
+        AppLocalization.string(isNew ? "新" : "已安装", language: language)
+    }
+
+    private var bulletColor: Color {
+        isNew ? Color(red: 0.16, green: 0.64, blue: 0.48) : Color(red: 0.30, green: 0.56, blue: 0.46)
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            FullBleedBrushstrokeHeader(
+                theme: isNew ? .updateRelease : .updateInstalled,
+                title: "v\(release.id)",
+                hoverInteractive: true,
+                revealsOnAppear: isNew
+            )
+            .frame(height: 132)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("v\(release.id)"))
+            .accessibilityValue(Text(verbatim: statusTitle))
+
+            if !release.date.isEmpty {
+                Text(release.date)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 4)
+                    .settingsScrollTopRecede()
+            }
+
+            Group {
+                if notes.isEmpty {
+                    Link(destination: URL(string: "https://github.com/wzz6423/zisla/releases/tag/v\(release.id)")!) {
+                        AppLocalizedText("查看发布页面")
+                    }
+                    .font(.system(size: 10.5))
+                    .settingsScrollTopRecede()
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
+                            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                                Circle()
+                                    .fill(bulletColor.opacity(colorScheme == .dark ? 0.90 : 0.80))
+                                    .frame(width: 4, height: 4)
+                                Text(note)
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(.primary.opacity(0.90))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .settingsScrollTopRecede()
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 4)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(
+            Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.028),
+            in: shape
+        )
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: colorScheme == .dark
+                        ? [.white.opacity(0.18), .white.opacity(0.06)]
+                        : [.white.opacity(0.65), .black.opacity(0.08)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: 0.75
+            )
+        }
+        .shadow(
+            color: .black.opacity(colorScheme == .dark ? 0.22 : 0.06),
+            radius: 8,
+            y: 3
+        )
+        .animation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch, value: isNew)
     }
 }
 

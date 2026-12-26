@@ -16,15 +16,21 @@ struct AIAgentModuleView: View {
 
     @ObservedObject private var agent: AIAgentWorkspace
     private let configurationScope: ConfigurationScope
+    private let localModelServerActions: LocalModelServerActionsState?
     @State private var pendingCLICommands: [AIAgentCLICommand] = []
     @State private var pendingCLIActionTitle = ""
     @State private var pendingCLIActionMessage = ""
     @State private var pendingCLIKinds: [AgentCLIKind] = []
     @State private var showCLIConfirmation = false
 
-    init(model: AppModel, configurationScope: ConfigurationScope) {
+    init(
+        model: AppModel,
+        configurationScope: ConfigurationScope,
+        localModelServerActions: LocalModelServerActionsState? = nil
+    ) {
         _agent = ObservedObject(wrappedValue: model.aiAgent)
         self.configurationScope = configurationScope
+        self.localModelServerActions = localModelServerActions
     }
 
     var body: some View {
@@ -77,10 +83,6 @@ struct AIAgentModuleView: View {
 
     private func remoteModelRow(_ channel: AgentChannel) -> some View {
         HStack(spacing: 7) {
-            Toggle("", isOn: channelEnabledBinding(channel.id))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .accessibilityLabel(AppLocalization.text("启用远端模型"))
             Picker(AppLocalization.text("协议"), selection: channelProtocolBinding(channel.id)) {
                 ForEach(Self.configurableRemoteProtocols, id: \.self) { proto in
                     Text(proto == .openAICompatible ? "OpenAI" : "Anthropic").tag(proto)
@@ -110,6 +112,10 @@ struct AIAgentModuleView: View {
             .settingsGlassMenuPicker()
             .frame(width: 84)
             .accessibilityLabel("Effort")
+            Toggle("", isOn: channelEnabledBinding(channel.id))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .accessibilityLabel(AppLocalization.text("启用远端模型"))
             Button {
                 agent.store.removeChannel(id: channel.id)
             } label: {
@@ -155,7 +161,11 @@ struct AIAgentModuleView: View {
     private var localModelContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(agent.store.state.localModels) { localModel in
-                AILocalModelConfigurationRow(store: agent.store, model: localModel)
+                AILocalModelConfigurationRow(
+                    store: agent.store,
+                    model: localModel,
+                    serverActions: localModelServerActions
+                )
             }
             emptyModelRow(
                 title: agent.store.state.localModels.isEmpty ? AppLocalization.text("尚未配置本地模型") : AppLocalization.text("添加本地模型"),
@@ -662,17 +672,28 @@ struct AIAgentModuleView: View {
 private struct AILocalModelConfigurationRow: View {
     @ObservedObject var store: AIAgentStore
     let model: AIAgentLocalModel
+    let serverActions: LocalModelServerActionsState?
     @State private var apiKey = ""
     @State private var credentialError: String?
-    @StateObject private var discovery = LocalModelDiscoveryState()
+    @StateObject private var discovery: LocalModelDiscoveryState
+
+    init(
+        store: AIAgentStore,
+        model: AIAgentLocalModel,
+        serverActions: LocalModelServerActionsState? = nil,
+        discovery: @autoclosure @escaping () -> LocalModelDiscoveryState = LocalModelDiscoveryState()
+    ) {
+        self.store = store
+        self.model = model
+        self.serverActions = serverActions
+        _discovery = StateObject(wrappedValue: discovery())
+    }
 
     var body: some View {
+        let discoveredModels = discovery.catalog?.models ?? []
+        let hasDiscoveredModels = !discoveredModels.isEmpty
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 7) {
-                Toggle("", isOn: Binding(get: { model.isEnabled }, set: { value in update { $0.isEnabled = value } }))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .accessibilityLabel(AppLocalization.text("启用本地模型"))
                 Picker(AppLocalization.text("本地服务"), selection: Binding(
                     get: { model.endpoint.kind },
                     set: { kind in update { $0.selectEndpointKind(kind) } }
@@ -692,6 +713,7 @@ private struct AILocalModelConfigurationRow: View {
                 .textFieldStyle(SettingsGlassTextFieldStyle())
                 .font(.system(.body, design: .monospaced))
                 .frame(minWidth: 140, maxWidth: 180)
+                .layoutPriority(1)
                 .accessibilityLabel(AppLocalization.text("URL / IP:端口"))
                 SecureField(AppLocalization.text("API Key（可选）"), text: Binding(
                     get: { apiKey },
@@ -708,29 +730,31 @@ private struct AILocalModelConfigurationRow: View {
                     }
                 ))
                 .textFieldStyle(SettingsGlassTextFieldStyle())
-                .frame(width: 100)
+                .frame(minWidth: 100, maxWidth: .infinity)
                 .accessibilityLabel(AppLocalization.text("API Key（可选）"))
                 .help(AppLocalization.text("默认无需 API Key；仅在本地服务启用认证时填写。"))
                 HStack(spacing: 4) {
                     if discovery.isLoading {
                         ProgressView().controlSize(.mini)
                     }
-                    if let models = discovery.catalog?.models, !models.isEmpty {
+                    if hasDiscoveredModels {
+                        // Let the menu picker hug short model names so the API Key field stretches to fill
+                        // the remaining space with zero surrounding whitespace.
                         Picker(AppLocalization.text("选择已发现的模型"), selection: Binding(
                             get: { model.modelName },
                             set: { value in update { $0.modelName = value } }
                         )) {
                             Text(AppLocalization.text("尚未选择模型")).tag("")
-                            if !model.modelName.isEmpty, !models.contains(where: { $0.name == model.modelName }) {
+                            if !model.modelName.isEmpty, !discoveredModels.contains(where: { $0.name == model.modelName }) {
                                 Text(model.modelName).tag(model.modelName)
                             }
-                            ForEach(models) { discovered in
+                            ForEach(discoveredModels) { discovered in
                                 Text(discovered.name).tag(discovered.name)
                             }
                         }
                         .labelsHidden()
                         .settingsGlassMenuPicker()
-                        .frame(maxWidth: .infinity)
+                        .layoutPriority(1)
                         .accessibilityLabel(AppLocalization.text("选择已发现的模型"))
                     } else {
                         TextField(AppLocalization.text("模型名"), text: Binding(
@@ -738,10 +762,11 @@ private struct AILocalModelConfigurationRow: View {
                             set: { value in update { $0.modelName = value } }
                         ))
                         .textFieldStyle(SettingsGlassTextFieldStyle())
+                        .frame(minWidth: 160, maxWidth: .infinity)
                         .accessibilityLabel(AppLocalization.text("模型名"))
                     }
                 }
-                .frame(minWidth: 160, maxWidth: .infinity)
+                .layoutPriority(hasDiscoveredModels ? 1 : 0)
                 .help(model.modelName)
                 Toggle(AppLocalization.text("思考"), isOn: Binding(
                     get: { model.thinkingEnabled },
@@ -752,9 +777,14 @@ private struct AILocalModelConfigurationRow: View {
                 .font(.system(size: 10))
                 .keepsIntrinsicWidth()
                 .help(AppLocalization.text("默认关闭以加快语音整理。开启后允许模型思考，可能提高准确性，但会增加等待时间。"))
+                Toggle("", isOn: Binding(get: { model.isEnabled }, set: { value in update { $0.isEnabled = value } }))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .accessibilityLabel(AppLocalization.text("启用本地模型"))
                 Button {
                     do {
                         try store.removeLocalModel(id: model.id)
+                        serverActions?.remove(modelID: model.id)
                     } catch {
                         credentialError = AppLocalization.text("无法删除模型凭据")
                     }
@@ -774,13 +804,6 @@ private struct AILocalModelConfigurationRow: View {
                 Text(AppLocalization.text("LM Studio API 无法连接。请启动服务或检查地址和端口。"))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
-                if catalog.serverState == .stopped {
-                    Button(AppLocalization.text("启动 LM Studio 服务")) {
-                        discoverModels(action: .startServer)
-                    }
-                    .buttonStyle(SettingsTintedButtonStyle())
-                    .disabled(!model.isEnabled || discovery.isLoading || credentialError != nil)
-                }
             }
             if discovery.catalog?.models.isEmpty == true {
                 Text(AppLocalization.text("未发现模型，请先在本地服务中下载或加载模型。"))
@@ -800,9 +823,34 @@ private struct AILocalModelConfigurationRow: View {
                 credentialError = AppLocalization.text("无法读取模型凭据")
             }
         }
+        .onAppear { syncServerAction() }
+        .onChange(of: serverAction) { _, _ in syncServerAction() }
         .onChange(of: model.endpoint) { discoverModels(delay: .milliseconds(350)) }
         .onChange(of: model.isEnabled) { discoverModels() }
-        .onDisappear { discovery.cancel() }
+        .onDisappear {
+            serverActions?.remove(modelID: model.id)
+            discovery.cancel()
+        }
+    }
+
+    private var serverAction: LocalModelServerAction? {
+        guard let catalog = discovery.catalog, catalog.serverState == .stopped else { return nil }
+        return LocalModelServerAction(
+            modelID: model.id,
+            kind: .lmStudio,
+            isDisabled: !model.isEnabled || discovery.isLoading || credentialError != nil
+        )
+    }
+
+    private func syncServerAction() {
+        guard let serverActions else { return }
+        if let action = serverAction {
+            serverActions.update(for: model.id, action: action) {
+                discoverModels(action: .startServer)
+            }
+        } else {
+            serverActions.remove(modelID: model.id)
+        }
     }
 
     private func update(_ change: (inout AIAgentLocalModel) -> Void) {
@@ -812,12 +860,129 @@ private struct AILocalModelConfigurationRow: View {
     }
 
     private func discoverModels(action: LocalModelDiscoveryState.Action = .discover, delay: Duration = .zero) {
+        let current = store.localModel(id: model.id) ?? model
         discovery.refresh(
-            endpoint: model.endpoint,
+            endpoint: current.endpoint,
             apiKey: apiKey,
-            isEnabled: model.isEnabled && credentialError == nil,
+            isEnabled: current.isEnabled && credentialError == nil,
             action: action,
             delay: delay
+        )
+    }
+}
+
+enum LocalModelServerActionKind: Hashable {
+    case lmStudio
+}
+
+struct LocalModelServerAction: Identifiable, Equatable {
+    let modelID: UUID
+    let kind: LocalModelServerActionKind
+    let isDisabled: Bool
+
+    var id: LocalModelServerActionKind { kind }
+}
+
+/// Coordinates local-model service launch actions so start buttons render on the trailing edge of
+/// the "Local Models" section header instead of crowding individual configuration rows.
+@MainActor
+final class LocalModelServerActionsState: ObservableObject {
+    @Published private(set) var actions: [LocalModelServerAction] = []
+    private var entries: [UUID: (action: LocalModelServerAction, trigger: @MainActor () -> Void)] = [:]
+    private var order: [UUID] = []
+
+    func update(
+        for modelID: UUID,
+        action: LocalModelServerAction,
+        trigger: @escaping @MainActor () -> Void
+    ) {
+        let previous = entries[modelID]?.action
+        entries[modelID] = (action, trigger)
+        if !order.contains(modelID) {
+            order.append(modelID)
+        }
+        if previous != action {
+            actions = aggregatedActions()
+        }
+    }
+
+    func remove(modelID: UUID) {
+        guard entries.removeValue(forKey: modelID) != nil else { return }
+        order.removeAll { $0 == modelID }
+        actions = aggregatedActions()
+    }
+
+    func perform(for kind: LocalModelServerActionKind) {
+        let triggers = order.compactMap { id -> (@MainActor () -> Void)? in
+            guard let entry = entries[id],
+                  entry.action.kind == kind,
+                  !entry.action.isDisabled else { return nil }
+            return entry.trigger
+        }
+        for trigger in triggers {
+            trigger()
+        }
+    }
+
+    private func aggregatedActions() -> [LocalModelServerAction] {
+        var seen = Set<LocalModelServerActionKind>()
+        var result: [LocalModelServerAction] = []
+        for id in order {
+            guard let action = entries[id]?.action,
+                  seen.insert(action.kind).inserted else { continue }
+            let matching = order.compactMap { entries[$0]?.action }.filter { $0.kind == action.kind }
+            result.append(LocalModelServerAction(
+                modelID: action.modelID,
+                kind: action.kind,
+                isDisabled: matching.allSatisfy(\.isDisabled)
+            ))
+        }
+        return result
+    }
+}
+
+struct AILocalModelServerHeaderActions: View {
+    @ObservedObject var state: LocalModelServerActionsState
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let actions = state.actions
+        if !actions.isEmpty {
+            HStack(spacing: 8) {
+                ForEach(actions) { action in
+                    Button(buttonTitle(for: action.kind)) {
+                        state.perform(for: action.kind)
+                    }
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .keepsIntrinsicWidth()
+                    .disabled(action.isDisabled)
+                }
+            }
+        }
+    }
+
+    private func buttonTitle(for kind: LocalModelServerActionKind) -> String {
+        let _ = locale
+        switch kind {
+        case .lmStudio:
+            return AppLocalization.text("启动 LM Studio 服务")
+        }
+    }
+}
+
+extension AIAgentModuleView {
+    @MainActor
+    static func makeLocalModelRowForTesting(
+        store: AIAgentStore,
+        model: AIAgentLocalModel,
+        discovery: LocalModelDiscoveryState,
+        serverActions: LocalModelServerActionsState? = nil
+    ) -> some View {
+        AILocalModelConfigurationRow(
+            store: store,
+            model: model,
+            serverActions: serverActions,
+            discovery: discovery
         )
     }
 }

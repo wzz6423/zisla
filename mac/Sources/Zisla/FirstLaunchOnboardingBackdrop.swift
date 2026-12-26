@@ -61,14 +61,404 @@ final class FirstLaunchOnboardingBackdropView: NSView {
 
 struct FirstLaunchOnboardingStageBackground: View {
     let page: FirstLaunchOnboardingSession.Page
+    @State private var gardenPointer = FirstLaunchOnboardingGardenPointer()
 
     var body: some View {
         ZStack {
             FirstLaunchOnboardingBackdrop()
-            FirstLaunchOnboardingAtmosphereLayer(page: page)
+            FirstLaunchOnboardingAtmosphereLayer(page: page, pointer: gardenPointer)
+            FirstLaunchOnboardingPointerMonitor(pointer: gardenPointer)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+enum FirstLaunchOnboardingGardenInteraction {
+    struct Snapshot: Equatable, Sendable {
+        let pointer: CGPoint?
+        let velocity: CGVector
+
+        static let empty = Snapshot(pointer: nil, velocity: .zero)
+    }
+
+    struct PlantSpringState: Equatable, Sendable {
+        var offsetX: Double = 0
+        var offsetY: Double = 0
+        var vx: Double = 0
+        var vy: Double = 0
+
+        var isAtRest: Bool {
+            abs(offsetX) < 0.02 && abs(offsetY) < 0.02 && abs(vx) < 0.05 && abs(vy) < 0.05
+        }
+    }
+
+    struct PlantResponse: Equatable, Sendable {
+        let offsetX: Double
+        let offsetY: Double
+        let rotation: Double
+
+        static let zero = PlantResponse(offsetX: 0, offsetY: 0, rotation: 0)
+    }
+
+    struct SpringField: Equatable, Sendable {
+        var flowers: [PlantSpringState]
+        var blades: [PlantSpringState]
+
+        init(
+            flowerCount: Int = FirstLaunchOnboardingAtmosphere.flowerSpecs.count,
+            bladeCount: Int = FirstLaunchOnboardingAtmosphere.foliageBlades.count
+        ) {
+            flowers = Array(repeating: PlantSpringState(), count: flowerCount)
+            blades = Array(repeating: PlantSpringState(), count: bladeCount)
+        }
+
+        mutating func reset() {
+            for idx in flowers.indices { flowers[idx] = PlantSpringState() }
+            for idx in blades.indices { blades[idx] = PlantSpringState() }
+        }
+
+        mutating func step(
+            dt rawDT: TimeInterval,
+            size: CGSize,
+            snapshot: Snapshot,
+            reduceMotion: Bool
+        ) {
+            guard !reduceMotion, size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else {
+                reset()
+                return
+            }
+            let dt = min(max(rawDT.isFinite ? rawDT : 0, 0), 1.0 / 24.0)
+            guard dt > 0 else { return }
+
+            let pointerPx: CGPoint?
+            let velPx: CGVector
+            if let pointer = snapshot.pointer, pointer.x.isFinite, pointer.y.isFinite {
+                pointerPx = CGPoint(x: pointer.x * size.width, y: pointer.y * size.height)
+                velPx = CGVector(
+                    dx: clamp(snapshot.velocity.dx, min: -2.8, max: 2.8) * size.width,
+                    dy: clamp(snapshot.velocity.dy, min: -2.8, max: 2.8) * size.height
+                )
+            } else {
+                pointerPx = nil
+                velPx = .zero
+            }
+
+            let flowerRadius = clamp(min(size.width, size.height) * 0.16, min: 115, max: 175)
+            let flowerSpecs = FirstLaunchOnboardingAtmosphere.flowerSpecs
+            for idx in 0..<min(flowers.count, flowerSpecs.count) {
+                let spec = flowerSpecs[idx]
+                let baseX = size.width * spec.anchorX
+                let tipX = baseX + size.width * spec.lean + flowers[idx].offsetX
+                let tipY = size.height * (1.0 - spec.stemHeight) + flowers[idx].offsetY
+                let midX = (baseX + tipX) * 0.5
+                let midY = (size.height + tipY) * 0.5
+                let stiffness = 40.0 + (1.0 - spec.stemHeight) * 22.0
+                let damping = 2.0 * 0.44 * sqrt(stiffness)
+
+                var ax = -stiffness * flowers[idx].offsetX - damping * flowers[idx].vx
+                var ay = -stiffness * 1.35 * flowers[idx].offsetY - damping * 1.10 * flowers[idx].vy
+
+                if let p = pointerPx {
+                    let tipDist = hypot(tipX - p.x, tipY - p.y)
+                    let midDist = hypot(midX - p.x, midY - p.y)
+                    let dist = min(tipDist, midDist * 1.08)
+                    if dist < flowerRadius {
+                        let ratio = 1.0 - dist / flowerRadius
+                        let falloff = ratio * ratio
+                        // Brush-through viscous drag bends stems smoothly with the cursor sweep,
+                        // paired with a singularity-free parting target scaled to spring stiffness.
+                        let dxFromPointer = tipX - p.x
+                        let dyFromPointer = tipY - p.y
+                        let smoothPartX = dxFromPointer / hypot(dxFromPointer, 26.0)
+                        let smoothPartY = dyFromPointer / hypot(dyFromPointer, 26.0)
+                        ax += velPx.dx * 5.8 * falloff + stiffness * 20.0 * smoothPartX * falloff
+                        ay += velPx.dy * 2.2 * falloff + stiffness * 7.5 * smoothPartY * falloff
+                    }
+                }
+
+                flowers[idx].vx = clamp(flowers[idx].vx + ax * dt, min: -620, max: 620)
+                flowers[idx].vy = clamp(flowers[idx].vy + ay * dt, min: -240, max: 240)
+                flowers[idx].offsetX = clamp(flowers[idx].offsetX + flowers[idx].vx * dt, min: -38, max: 38)
+                flowers[idx].offsetY = clamp(flowers[idx].offsetY + flowers[idx].vy * dt, min: -14, max: 14)
+                if flowers[idx].isAtRest && pointerPx == nil {
+                    flowers[idx] = PlantSpringState()
+                }
+            }
+
+            let bladeRadius = clamp(min(size.width, size.height) * 0.14, min: 100, max: 150)
+            let bladeSpecs = FirstLaunchOnboardingAtmosphere.foliageBlades
+            for idx in 0..<min(blades.count, bladeSpecs.count) {
+                let spec = bladeSpecs[idx]
+                let baseX = size.width * spec.anchorX
+                let tipX = baseX + size.width * spec.lean + blades[idx].offsetX
+                let tipY = size.height * (1.0 - spec.height) + blades[idx].offsetY
+                let stiffness = 48.0 + (1.0 - spec.height) * 26.0
+                let damping = 2.0 * 0.46 * sqrt(stiffness)
+
+                var ax = -stiffness * blades[idx].offsetX - damping * blades[idx].vx
+                var ay = -stiffness * 1.45 * blades[idx].offsetY - damping * 1.15 * blades[idx].vy
+
+                if let p = pointerPx {
+                    let dist = hypot(tipX - p.x, tipY - p.y)
+                    if dist < bladeRadius {
+                        let ratio = 1.0 - dist / bladeRadius
+                        let falloff = ratio * ratio
+                        let dxFromPointer = tipX - p.x
+                        let smoothPartX = dxFromPointer / hypot(dxFromPointer, 22.0)
+                        ax += velPx.dx * 6.8 * falloff + stiffness * 22.0 * smoothPartX * falloff
+                        ay += abs(velPx.dx) * 0.45 * falloff + stiffness * 4.5 * falloff
+                    }
+                }
+
+                blades[idx].vx = clamp(blades[idx].vx + ax * dt, min: -680, max: 680)
+                blades[idx].vy = clamp(blades[idx].vy + ay * dt, min: -180, max: 180)
+                blades[idx].offsetX = clamp(blades[idx].offsetX + blades[idx].vx * dt, min: -42, max: 42)
+                blades[idx].offsetY = clamp(blades[idx].offsetY + blades[idx].vy * dt, min: -12, max: 12)
+                if blades[idx].isAtRest && pointerPx == nil {
+                    blades[idx] = PlantSpringState()
+                }
+            }
+        }
+
+        func flowerResponse(at index: Int) -> PlantResponse {
+            guard flowers.indices.contains(index) else { return .zero }
+            let state = flowers[index]
+            let ox = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetX, limit: 22)
+            let oy = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetY, limit: 8)
+            return PlantResponse(
+                offsetX: ox,
+                offsetY: oy,
+                rotation: FirstLaunchOnboardingGardenInteraction.softLimit(ox / 95.0, limit: 0.22)
+            )
+        }
+
+        func bladeResponse(at index: Int) -> PlantResponse {
+            guard blades.indices.contains(index) else { return .zero }
+            let state = blades[index]
+            let ox = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetX, limit: 24)
+            let oy = FirstLaunchOnboardingGardenInteraction.softLimit(state.offsetY, limit: 6)
+            return PlantResponse(
+                offsetX: ox,
+                offsetY: oy,
+                rotation: FirstLaunchOnboardingGardenInteraction.softLimit(ox / 92.0, limit: 0.24)
+            )
+        }
+    }
+
+    static func petalDriftOffset(
+        position: CGPoint,
+        size: CGSize,
+        snapshot: Snapshot,
+        time: TimeInterval,
+        reduceMotion: Bool
+    ) -> CGSize {
+        guard !reduceMotion, size.width > 0, size.height > 0,
+              let pointer = snapshot.pointer, pointer.x.isFinite, pointer.y.isFinite else {
+            return .zero
+        }
+        let radius = clamp(min(size.width, size.height) * 0.12, min: 90, max: 130)
+        let px = pointer.x * size.width
+        let py = pointer.y * size.height
+        let dx = position.x - px
+        let dy = position.y - py
+        let dist = hypot(dx, dy)
+        guard dist < radius, dist > 0.001 else { return .zero }
+        let ratio = 1 - dist / radius
+        let falloff = ratio * ratio
+        let vx = clamp(snapshot.velocity.dx, min: -2, max: 2)
+        let vy = clamp(snapshot.velocity.dy, min: -2, max: 2)
+        let swirlX = -dy / dist * 4
+        let swirlY = dx / dist * 4
+        return CGSize(
+            width: softLimit((dx / dist) * 8 * falloff + vx * 8 * falloff + swirlX * falloff * sin(time * 1.6), limit: 14),
+            height: softLimit((dy / dist) * 6 * falloff + vy * 6 * falloff + swirlY * falloff * cos(time * 1.6), limit: 10)
+        )
+    }
+
+    static func softLimit(_ value: Double, limit: Double) -> Double {
+        // Hyperbolic tangent keeps stacked forces smooth and bounded without abrupt clipping.
+        return limit * tanh(value / limit)
+    }
+
+    private static func clamp(_ value: Double, min lower: Double, max upper: Double) -> Double {
+        Swift.min(Swift.max(value, lower), upper)
+    }
+}
+
+@MainActor
+final class FirstLaunchOnboardingGardenPointer {
+    // Plain mutable state avoids triggering SwiftUI body invalidations on high-frequency pointer moves.
+    private var pointer: CGPoint?
+    private var velocity: CGVector = .zero
+    private var lastSampleTimestamp: TimeInterval?
+    private var lastStepTimestamp: TimeInterval?
+    private var springField = FirstLaunchOnboardingGardenInteraction.SpringField()
+
+    func record(normalizedPoint: CGPoint, at timestamp: TimeInterval) {
+        guard normalizedPoint.x.isFinite, normalizedPoint.y.isFinite, timestamp.isFinite else { return }
+        let clamped = CGPoint(
+            x: min(max(normalizedPoint.x, 0), 1),
+            y: min(max(normalizedPoint.y, 0), 1)
+        )
+        if let previous = pointer, let lastSampleTimestamp, timestamp > lastSampleTimestamp {
+            let dt = max(timestamp - lastSampleTimestamp, 1.0 / 240.0)
+            let rawVX = (clamped.x - previous.x) / dt
+            let rawVY = (clamped.y - previous.y) / dt
+            velocity = CGVector(
+                dx: velocity.dx * 0.42 + min(max(rawVX, -4.0), 4.0) * 0.58,
+                dy: velocity.dy * 0.42 + min(max(rawVY, -4.0), 4.0) * 0.58
+            )
+        } else {
+            velocity = .zero
+        }
+        pointer = clamped
+        lastSampleTimestamp = timestamp
+    }
+
+    func clear() {
+        pointer = nil
+        velocity = .zero
+        lastSampleTimestamp = nil
+    }
+
+    func reset() {
+        clear()
+        lastStepTimestamp = nil
+        springField.reset()
+    }
+
+    func snapshot(at timestamp: TimeInterval) -> FirstLaunchOnboardingGardenInteraction.Snapshot {
+        let activeVelocity: CGVector
+        if let lastSampleTimestamp, timestamp - lastSampleTimestamp > 0.12 {
+            activeVelocity = .zero
+        } else {
+            activeVelocity = velocity
+        }
+        return FirstLaunchOnboardingGardenInteraction.Snapshot(
+            pointer: pointer,
+            velocity: activeVelocity
+        )
+    }
+
+    func advanceField(
+        at timestamp: TimeInterval,
+        size: CGSize,
+        reduceMotion: Bool
+    ) -> (snapshot: FirstLaunchOnboardingGardenInteraction.Snapshot, field: FirstLaunchOnboardingGardenInteraction.SpringField) {
+        let snap = snapshot(at: timestamp)
+        let dt: TimeInterval
+        if let lastStepTimestamp {
+            dt = max(0, timestamp - lastStepTimestamp)
+        } else {
+            dt = 1.0 / 60.0
+        }
+        lastStepTimestamp = timestamp
+        springField.step(dt: dt, size: size, snapshot: snap, reduceMotion: reduceMotion)
+        return (snap, springField)
+    }
+}
+
+struct FirstLaunchOnboardingPointerMonitor: NSViewRepresentable {
+    let pointer: FirstLaunchOnboardingGardenPointer
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeNSView(context: Context) -> FirstLaunchOnboardingPointerObserverView {
+        let view = FirstLaunchOnboardingPointerObserverView(pointer: pointer)
+        view.setMonitoringEnabled(!reduceMotion)
+        return view
+    }
+
+    func updateNSView(_ nsView: FirstLaunchOnboardingPointerObserverView, context: Context) {
+        nsView.setMonitoringEnabled(!reduceMotion)
+    }
+
+    static func dismantleNSView(_ nsView: FirstLaunchOnboardingPointerObserverView, coordinator: ()) {
+        nsView.stopMonitoring()
+    }
+}
+
+final class FirstLaunchOnboardingPointerObserverView: NSView {
+    private let pointer: FirstLaunchOnboardingGardenPointer
+    private var monitoringEnabled = true
+    nonisolated(unsafe) private var monitor: Any?
+
+    init(pointer: FirstLaunchOnboardingGardenPointer) {
+        self.pointer = pointer
+        super.init(frame: .zero)
+        setAccessibilityElement(false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    deinit {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+        }
+    }
+
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { false }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil {
+            stopMonitoring()
+            pointer.clear()
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        refreshMonitoring()
+    }
+
+    func setMonitoringEnabled(_ enabled: Bool) {
+        monitoringEnabled = enabled
+        if !enabled {
+            pointer.reset()
+        }
+        refreshMonitoring()
+    }
+
+    func stopMonitoring() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+    }
+
+    private func refreshMonitoring() {
+        stopMonitoring()
+        guard monitoringEnabled, let window else { return }
+        // Borderless onboarding windows do not deliver mouseMoved events unless explicitly enabled.
+        window.acceptsMouseMovedEvents = true
+        // Passive local monitoring lets the garden react even over ScrollView, buttons, and links.
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .mouseExited]) { [weak self] event in
+            MainActor.assumeIsolated { self?.handle(event) }
+            return event
+        }
+    }
+
+    private func handle(_ event: NSEvent) {
+        guard monitoringEnabled, let window, event.window === window else { return }
+        guard event.type != .mouseExited else {
+            pointer.clear()
+            return
+        }
+        let local = convert(event.locationInWindow, from: nil)
+        guard bounds.width > 0, bounds.height > 0, bounds.contains(local) else {
+            pointer.clear()
+            return
+        }
+        pointer.record(
+            normalizedPoint: CGPoint(x: local.x / bounds.width, y: local.y / bounds.height),
+            at: Date.timeIntervalSinceReferenceDate
+        )
     }
 }
 
@@ -547,14 +937,16 @@ enum FirstLaunchOnboardingAtmosphere {
 
 struct FirstLaunchOnboardingAtmosphereLayer: View {
     let page: FirstLaunchOnboardingSession.Page
+    var pointer: FirstLaunchOnboardingGardenPointer? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var animatedStageProgress: Double
 
-    init(page: FirstLaunchOnboardingSession.Page) {
+    init(page: FirstLaunchOnboardingSession.Page, pointer: FirstLaunchOnboardingGardenPointer? = nil) {
         self.page = page
+        self.pointer = pointer
         _animatedStageProgress = State(initialValue: Double(FirstLaunchOnboardingAtmosphere.Stage(page: page).rawValue))
     }
 
@@ -565,7 +957,8 @@ struct FirstLaunchOnboardingAtmosphereLayer: View {
             colorScheme: colorScheme,
             reduceMotion: reduceMotion,
             reduceTransparency: reduceTransparency,
-            increasedContrast: contrast == .increased
+            increasedContrast: contrast == .increased,
+            pointer: pointer
         )
         .onChange(of: targetProgress) { _, next in
             if reduceMotion {
@@ -579,12 +972,238 @@ struct FirstLaunchOnboardingAtmosphereLayer: View {
     }
 }
 
-private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
+private enum FirstLaunchOnboardingBloomSpriteCache {
+    struct Key: Hashable {
+        let kind: FirstLaunchOnboardingAtmosphere.FlowerKind
+        let petalCount: Int
+        let usesSecondary: Bool
+        let paletteSignature: Int
+    }
+
+    @MainActor
+    private static var cache: [Key: CGImage] = [:]
+
+    @MainActor
+    static func sprite(
+        kind: FirstLaunchOnboardingAtmosphere.FlowerKind,
+        petalCount: Int,
+        usesSecondary: Bool,
+        palette: FirstLaunchOnboardingAtmosphere.Palette,
+        unitPetalPath: CGPath
+    ) -> CGImage? {
+        let sig = paletteSignature(palette)
+        let key = Key(kind: kind, petalCount: petalCount, usesSecondary: usesSecondary, paletteSignature: sig)
+        if let existing = cache[key] {
+            return existing
+        }
+        if cache.count >= 64 {
+            cache.removeAll(keepingCapacity: true)
+        }
+        guard let rendered = renderSprite(
+            kind: kind,
+            petalCount: petalCount,
+            usesSecondary: usesSecondary,
+            palette: palette,
+            unitPetalPath: unitPetalPath
+        ) else { return nil }
+        cache[key] = rendered
+        return rendered
+    }
+
+    private static func paletteSignature(_ p: FirstLaunchOnboardingAtmosphere.Palette) -> Int {
+        func q(_ c: FirstLaunchOnboardingAtmosphere.RGBColor) -> Int {
+            (Int((c.red * 31).rounded()) << 10) | (Int((c.green * 31).rounded()) << 5) | Int((c.blue * 31).rounded())
+        }
+        var hasher = Hasher()
+        hasher.combine(q(p.petalPrimary))
+        hasher.combine(q(p.petalSecondary))
+        hasher.combine(q(p.petalStroke))
+        hasher.combine(q(p.flowerCenter))
+        return hasher.finalize()
+    }
+
+    private static func cgColor(_ rgb: FirstLaunchOnboardingAtmosphere.RGBColor, alpha: Double) -> CGColor {
+        CGColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: alpha)
+    }
+
+    private static func renderSprite(
+        kind: FirstLaunchOnboardingAtmosphere.FlowerKind,
+        petalCount: Int,
+        usesSecondary: Bool,
+        palette: FirstLaunchOnboardingAtmosphere.Palette,
+        unitPetalPath: CGPath
+    ) -> CGImage? {
+        let px = 144
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: nil,
+            width: px,
+            height: px,
+            bitsPerComponent: 8,
+            bytesPerRow: px * 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+
+        // Flip to SwiftUI top-left coordinates centered at (px/2, px/2) with logical radius 52.
+        ctx.translateBy(x: Double(px) * 0.5, y: Double(px) * 0.5)
+        ctx.scaleBy(x: 1, y: -1)
+        let r = 50.0
+        let primary = usesSecondary ? palette.petalSecondary : palette.petalPrimary
+        let secondary = usesSecondary ? palette.petalPrimary : palette.petalSecondary
+
+        func drawPetal(angle: Double, length: Double, width: Double, fill: CGColor, stroke: CGColor, lineWidth: Double) {
+            ctx.saveGState()
+            ctx.rotate(by: angle)
+            ctx.scaleBy(x: width, y: length)
+            ctx.addPath(unitPetalPath)
+            ctx.setFillColor(fill)
+            ctx.fillPath()
+            ctx.restoreGState()
+
+            ctx.saveGState()
+            ctx.rotate(by: angle)
+            var t = CGAffineTransform(scaleX: width, y: length)
+            if let scaled = unitPetalPath.copy(using: &t) {
+                ctx.addPath(scaled)
+                ctx.setStrokeColor(stroke)
+                ctx.setLineWidth(lineWidth)
+                ctx.strokePath()
+            }
+            ctx.restoreGState()
+        }
+
+        switch kind {
+        case .cosmos:
+            let count = max(petalCount, 3)
+            let step = (Double.pi * 2) / Double(count)
+            for idx in 0..<count {
+                drawPetal(
+                    angle: Double(idx) * step,
+                    length: r,
+                    width: r * 0.58,
+                    fill: cgColor(primary, alpha: 0.94),
+                    stroke: cgColor(palette.petalStroke, alpha: 0.52),
+                    lineWidth: 1.4
+                )
+            }
+            for idx in 0..<count {
+                drawPetal(
+                    angle: (Double(idx) + 0.5) * step,
+                    length: r * 0.56,
+                    width: r * 0.52,
+                    fill: cgColor(primary, alpha: 0.86),
+                    stroke: cgColor(palette.petalStroke, alpha: 0.38),
+                    lineWidth: 1.1
+                )
+            }
+            let coreR = r * 0.24
+            ctx.setFillColor(cgColor(palette.flowerCenter, alpha: 0.95))
+            ctx.fillEllipse(in: CGRect(x: -coreR, y: -coreR, width: coreR * 2, height: coreR * 2))
+
+        case .hydrangea:
+            let outerRing = max(petalCount, 6)
+            let floretSize = r * 0.42
+            let ringRadius = r * 0.52
+            func drawFloret(cx: Double, cy: Double, size: Double, rot: Double, fill: FirstLaunchOnboardingAtmosphere.RGBColor, alpha: Double) {
+                ctx.saveGState()
+                ctx.translateBy(x: cx, y: cy)
+                for pIdx in 0..<4 {
+                    drawPetal(
+                        angle: rot + Double(pIdx) * (Double.pi / 2),
+                        length: size,
+                        width: size * 0.82,
+                        fill: cgColor(fill, alpha: alpha),
+                        stroke: cgColor(palette.petalStroke, alpha: alpha * 0.42),
+                        lineWidth: 1.0
+                    )
+                }
+                let dotR = size * 0.20
+                ctx.setFillColor(cgColor(palette.flowerCenter, alpha: alpha))
+                ctx.fillEllipse(in: CGRect(x: -dotR, y: -dotR, width: dotR * 2, height: dotR * 2))
+                ctx.restoreGState()
+            }
+            for idx in 0..<outerRing {
+                let angle = (Double(idx) / Double(outerRing)) * Double.pi * 2
+                drawFloret(
+                    cx: cos(angle) * ringRadius,
+                    cy: sin(angle) * ringRadius * 0.88,
+                    size: floretSize,
+                    rot: angle + 0.35,
+                    fill: idx.isMultiple(of: 2) ? primary : secondary,
+                    alpha: 0.90
+                )
+            }
+            let inner: [(Double, Double, Double)] = [(-0.20, -0.14, 0.2), (0.20, -0.10, 0.8), (0.0, 0.16, 1.3), (0.0, -0.02, 0.5)]
+            for (idx, item) in inner.enumerated() {
+                drawFloret(
+                    cx: item.0 * r,
+                    cy: item.1 * r,
+                    size: floretSize * 0.92,
+                    rot: item.2,
+                    fill: idx.isMultiple(of: 2) ? secondary : primary,
+                    alpha: 0.96
+                )
+            }
+
+        case .daisy:
+            let count = max(petalCount, 8)
+            let step = (Double.pi * 2) / Double(count)
+            for idx in 0..<count {
+                drawPetal(
+                    angle: Double(idx) * step,
+                    length: r,
+                    width: r * 0.28,
+                    fill: cgColor(primary, alpha: 0.94),
+                    stroke: cgColor(palette.petalStroke, alpha: 0.42),
+                    lineWidth: 1.1
+                )
+            }
+            let diskR = r * 0.30
+            ctx.setFillColor(cgColor(palette.flowerCenter, alpha: 0.95))
+            ctx.fillEllipse(in: CGRect(x: -diskR, y: -diskR, width: diskR * 2, height: diskR * 2))
+
+        case .tulip:
+            // Anchor tulip cup base near sprite center so rotation pivots from stem tip.
+            let cupH = r * 1.12
+            let cupW = r * 0.78
+            ctx.translateBy(x: 0, y: cupH * 0.42)
+            drawPetal(
+                angle: 0,
+                length: cupH,
+                width: cupW * 0.92,
+                fill: cgColor(primary, alpha: 0.95),
+                stroke: cgColor(palette.petalStroke, alpha: 0.45),
+                lineWidth: 1.2
+            )
+            for side: Double in [-1, 1] {
+                drawPetal(
+                    angle: side * 22.0 * .pi / 180.0,
+                    length: cupH * 0.92,
+                    width: cupW * 0.74,
+                    fill: cgColor(secondary, alpha: 0.92),
+                    stroke: cgColor(palette.petalStroke, alpha: 0.52),
+                    lineWidth: 1.2
+                )
+            }
+
+        case .bellflower:
+            return nil
+        }
+
+        return ctx.makeImage()
+    }
+}
+
+struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
     var stageProgress: Double
     let colorScheme: ColorScheme
     let reduceMotion: Bool
     let reduceTransparency: Bool
     let increasedContrast: Bool
+    var pointer: FirstLaunchOnboardingGardenPointer? = nil
+    var staticSnapshot: FirstLaunchOnboardingGardenInteraction.Snapshot? = nil
+    var staticTime: TimeInterval? = nil
 
     nonisolated var animatableData: Double {
         get { stageProgress }
@@ -609,20 +1228,46 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
             reduceTransparency: reduceTransparency,
             increasedContrast: increasedContrast
         )
-        if reduceMotion {
-            canvas(palette: palette, time: 0)
-        } else {
-            TimelineView(.animation(minimumInterval: 1 / 30)) { context in
-                canvas(palette: palette, time: context.date.timeIntervalSinceReferenceDate)
+        ZStack {
+            // Keep the full-screen atmospheric sky gradients in an independent cached GPU layer
+            // so pointer interaction only redraws the lightweight botanical foreground.
+            skyCanvas(palette: palette)
+                .drawingGroup(opaque: reduceTransparency)
+
+            if palette.botanicalOpacity > 0.01 {
+                if reduceMotion {
+                    gardenCanvas(
+                        palette: palette,
+                        time: 0,
+                        snapshot: .empty,
+                        staticField: FirstLaunchOnboardingGardenInteraction.SpringField()
+                    )
+                } else if let staticTime {
+                    gardenCanvas(
+                        palette: palette,
+                        time: staticTime,
+                        snapshot: staticSnapshot ?? .empty,
+                        staticField: nil
+                    )
+                } else {
+                    TimelineView(.animation(minimumInterval: 1 / 60)) { context in
+                        let now = context.date.timeIntervalSinceReferenceDate
+                        gardenCanvas(
+                            palette: palette,
+                            time: now,
+                            snapshot: staticSnapshot,
+                            staticField: nil
+                        )
+                    }
+                }
             }
         }
     }
 
-    private func canvas(palette: FirstLaunchOnboardingAtmosphere.Palette, time: TimeInterval) -> some View {
-        Canvas(opaque: reduceTransparency, colorMode: .linear, rendersAsynchronously: true) { context, size in
+    private func skyCanvas(palette: FirstLaunchOnboardingAtmosphere.Palette) -> some View {
+        Canvas(opaque: reduceTransparency) { context, size in
             guard size.width > 0, size.height > 0 else { return }
             let rect = CGRect(origin: .zero, size: size)
-            let phase = reduceMotion ? 0 : time * 0.22
 
             context.fill(
                 Path(rect),
@@ -639,27 +1284,9 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
 
             let minDim = min(size.width, size.height)
             let orbs: [(cx: Double, cy: Double, radius: Double, color: FirstLaunchOnboardingAtmosphere.RGBColor, weight: Double)] = [
-                (
-                    0.24 + sin(phase * 0.85) * 0.045,
-                    0.34 + cos(phase * 0.65) * 0.04,
-                    max(size.width * 0.44, minDim * 0.58),
-                    palette.primaryGlow,
-                    1.0
-                ),
-                (
-                    0.76 + cos(phase * 0.72 + 1.1) * 0.045,
-                    0.26 + sin(phase * 0.58 + 0.6) * 0.035,
-                    max(size.width * 0.40, minDim * 0.52),
-                    palette.secondaryGlow,
-                    0.85
-                ),
-                (
-                    0.52 + sin(phase * 0.52 + 2.3) * 0.05,
-                    0.74 + cos(phase * 0.60 + 1.8) * 0.03,
-                    max(size.width * 0.46, minDim * 0.54),
-                    palette.tertiaryGlow,
-                    0.72
-                ),
+                (0.24, 0.34, max(size.width * 0.44, minDim * 0.58), palette.primaryGlow, 1.0),
+                (0.76, 0.26, max(size.width * 0.40, minDim * 0.52), palette.secondaryGlow, 0.85),
+                (0.52, 0.74, max(size.width * 0.46, minDim * 0.54), palette.tertiaryGlow, 0.72),
             ]
 
             for orb in orbs {
@@ -690,8 +1317,7 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
                 let angle = Angle.degrees(palette.shaftAngleDegrees)
                 let diagonal = hypot(size.width, size.height)
                 for index in 0..<2 {
-                    let drift = sin(phase * (0.48 + Double(index) * 0.16) + Double(index) * 2.1) * size.width * 0.035
-                    let offsetX = (index == 0 ? -0.18 : 0.16) * size.width + drift
+                    let offsetX = (index == 0 ? -0.18 : 0.16) * size.width
                     let beamWidth = size.width * (index == 0 ? 0.24 : 0.16)
                     let beamAlpha = palette.shaftOpacity * (index == 0 ? 1.0 : 0.65)
                     var beamContext = context
@@ -720,9 +1346,8 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
 
             if palette.horizonOpacity > 0.005 {
                 for layerIndex in 0..<2 {
-                    let sway = sin(phase * (0.75 + Double(layerIndex) * 0.25) + Double(layerIndex) * 1.6) * size.width * 0.03
                     let center = CGPoint(
-                        x: size.width * (layerIndex == 0 ? 0.34 : 0.72) + sway,
+                        x: size.width * (layerIndex == 0 ? 0.34 : 0.72),
                         y: size.height * 1.06
                     )
                     let radius = max(size.width * 0.42, size.height * 0.30)
@@ -749,14 +1374,9 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
                 }
             }
 
-            if palette.botanicalOpacity > 0.01 {
-                drawBotanicalGarden(in: &context, size: size, palette: palette, time: reduceMotion ? 0 : time)
-            }
-
             if palette.starlightOpacity > 0.01 {
                 for star in Self.starSeeds {
-                    let pulse = reduceMotion ? 0.85 : (0.55 + 0.45 * sin(time * star.speed + star.phase))
-                    let alpha = palette.starlightOpacity * pulse
+                    let alpha = palette.starlightOpacity * 0.85
                     let point = CGPoint(x: size.width * star.x, y: size.height * star.y)
                     let glowRadius = star.radius * 4.5
                     let glowRect = CGRect(
@@ -782,28 +1402,75 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
         }
     }
 
+    private func gardenCanvas(
+        palette: FirstLaunchOnboardingAtmosphere.Palette,
+        time: TimeInterval,
+        snapshot explicitSnapshot: FirstLaunchOnboardingGardenInteraction.Snapshot?,
+        staticField: FirstLaunchOnboardingGardenInteraction.SpringField?
+    ) -> some View {
+        Canvas(opaque: false) { context, size in
+            guard size.width > 0, size.height > 0 else { return }
+
+            let activeSnapshot: FirstLaunchOnboardingGardenInteraction.Snapshot
+            let field: FirstLaunchOnboardingGardenInteraction.SpringField
+            if let staticField {
+                activeSnapshot = explicitSnapshot ?? .empty
+                field = staticField
+            } else if let explicitSnapshot {
+                activeSnapshot = explicitSnapshot
+                var simulated = FirstLaunchOnboardingGardenInteraction.SpringField()
+                if explicitSnapshot.pointer != nil && !reduceMotion {
+                    for _ in 0..<8 {
+                        simulated.step(dt: 1.0 / 60.0, size: size, snapshot: explicitSnapshot, reduceMotion: false)
+                    }
+                }
+                field = simulated
+            } else if let pointer {
+                let stepped = pointer.advanceField(at: time, size: size, reduceMotion: reduceMotion)
+                activeSnapshot = stepped.snapshot
+                field = stepped.field
+            } else {
+                activeSnapshot = .empty
+                field = FirstLaunchOnboardingGardenInteraction.SpringField()
+            }
+
+            drawBotanicalGarden(
+                in: &context,
+                size: size,
+                palette: palette,
+                time: reduceMotion ? 0 : time,
+                snapshot: reduceMotion ? .empty : activeSnapshot,
+                field: field
+            )
+        }
+    }
+
     private func drawBotanicalGarden(
         in context: inout GraphicsContext,
         size: CGSize,
         palette: FirstLaunchOnboardingAtmosphere.Palette,
-        time: TimeInterval
+        time: TimeInterval,
+        snapshot: FirstLaunchOnboardingGardenInteraction.Snapshot,
+        field: FirstLaunchOnboardingGardenInteraction.SpringField
     ) {
         let scale = min(max(min(size.width, size.height) / 900, 0.72), 1.35)
 
-        drawFoliageBed(in: &context, size: size, scale: scale, palette: palette, time: time)
+        drawFoliageBed(in: &context, size: size, scale: scale, palette: palette, time: time, field: field)
 
-        for spec in FirstLaunchOnboardingAtmosphere.flowerSpecs {
+        for (index, spec) in FirstLaunchOnboardingAtmosphere.flowerSpecs.enumerated() {
             let alpha = palette.botanicalOpacity * spec.depthOpacity
             let swayOffset = sin(time * spec.swaySpeed + spec.phase) * size.width * spec.swayAmplitude
             let base = CGPoint(x: size.width * spec.anchorX, y: size.height + 16)
-            let tip = CGPoint(
+            let restingTip = CGPoint(
                 x: base.x + size.width * spec.lean + swayOffset,
                 y: size.height * (1.0 - spec.stemHeight)
             )
+            let response = field.flowerResponse(at: index)
+            let tip = CGPoint(x: restingTip.x + response.offsetX, y: restingTip.y + response.offsetY)
             let archLift = spec.kind == .bellflower ? 0.64 : 0.48
             let curvePull: Double = spec.kind == .bellflower ? (spec.lean >= 0 ? -38 : 38) : (spec.lean >= 0 ? -16 : 16)
             let control = CGPoint(
-                x: (base.x + tip.x) * 0.5 + swayOffset * 0.35 + curvePull * scale,
+                x: (base.x + tip.x) * 0.5 + swayOffset * 0.35 + curvePull * scale + response.offsetX * 0.28,
                 y: base.y - (base.y - tip.y) * archLift
             )
 
@@ -812,14 +1479,7 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
             stem.addQuadCurve(to: tip, control: control)
             context.stroke(
                 stem,
-                with: .linearGradient(
-                    Gradient(colors: [
-                        palette.stemColor.color(opacity: alpha * 0.95),
-                        palette.leafHighlight.color(opacity: alpha * 0.85),
-                    ]),
-                    startPoint: base,
-                    endPoint: tip
-                ),
+                with: .color(palette.stemColor.color(opacity: alpha * 0.92)),
                 style: StrokeStyle(lineWidth: 2.4 * scale * (0.7 + spec.depthOpacity * 0.35), lineCap: .round)
             )
 
@@ -833,71 +1493,63 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
                 alpha: alpha
             )
 
-            let swayRotation = sin(time * spec.swaySpeed * 0.9 + spec.phase) * 0.08
-            switch spec.kind {
-            case .cosmos:
-                drawCosmosBloom(
-                    in: &context,
-                    center: tip,
-                    radius: spec.bloomRadius * scale,
-                    petalCount: spec.petalCount,
-                    rotation: spec.phase + swayRotation,
-                    usesSecondaryPetal: spec.usesSecondaryPetal,
-                    palette: palette,
-                    alpha: alpha
-                )
-            case .hydrangea:
-                drawHydrangeaCluster(
-                    in: &context,
-                    center: tip,
-                    radius: spec.bloomRadius * scale,
-                    floretCount: spec.petalCount,
-                    rotation: spec.phase + swayRotation * 0.6,
-                    usesSecondaryPetal: spec.usesSecondaryPetal,
-                    palette: palette,
-                    alpha: alpha
-                )
-            case .bellflower:
+            let bloomRadius = spec.bloomRadius * scale
+            let swayRotation = sin(time * spec.swaySpeed * 0.9 + spec.phase) * 0.08 + response.rotation
+            if spec.kind == .bellflower {
                 drawBellflowerSpray(
                     in: &context,
                     base: base,
                     control: control,
                     tip: tip,
-                    bellSize: spec.bloomRadius * scale,
+                    bellSize: bloomRadius,
                     leaningRight: spec.lean >= 0,
                     swayRotation: swayRotation,
                     usesSecondaryPetal: spec.usesSecondaryPetal,
                     palette: palette,
                     alpha: alpha
                 )
-            case .daisy:
-                drawDaisyBloom(
-                    in: &context,
-                    center: tip,
-                    radius: spec.bloomRadius * scale,
-                    petalCount: spec.petalCount,
-                    rotation: spec.phase + swayRotation,
-                    usesSecondaryPetal: spec.usesSecondaryPetal,
-                    palette: palette,
-                    alpha: alpha
+            } else if let sprite = FirstLaunchOnboardingBloomSpriteCache.sprite(
+                kind: spec.kind,
+                petalCount: spec.petalCount,
+                usesSecondary: spec.usesSecondaryPetal,
+                palette: palette,
+                unitPetalPath: Self.unitPetalPath.cgPath
+            ) {
+                let drawRadius = bloomRadius * (72.0 / 50.0)
+                let rotation: Double = switch spec.kind {
+                case .hydrangea: spec.phase + swayRotation * 0.6
+                case .tulip: (spec.lean * 2.4) + swayRotation
+                default: spec.phase + swayRotation
+                }
+                var bloomContext = context
+                bloomContext.opacity = alpha
+                bloomContext.translateBy(x: tip.x, y: tip.y)
+                bloomContext.rotate(by: .radians(rotation))
+                let target = CGRect(
+                    x: -drawRadius,
+                    y: spec.kind == .tulip ? -drawRadius * 1.32 : -drawRadius,
+                    width: drawRadius * 2,
+                    height: drawRadius * 2
                 )
-            case .tulip:
-                drawTulipBloom(
-                    in: &context,
-                    center: tip,
-                    radius: spec.bloomRadius * scale,
-                    tilt: (spec.lean * 2.4) + swayRotation,
-                    usesSecondaryPetal: spec.usesSecondaryPetal,
-                    palette: palette,
-                    alpha: alpha
-                )
+                bloomContext.draw(Image(decorative: sprite, scale: 2), in: target)
             }
         }
 
         for petal in FirstLaunchOnboardingAtmosphere.driftingPetals {
-            let px = size.width * (petal.baseX + sin(time * petal.speed + petal.phase) * petal.driftRadiusX)
-            let py = size.height * (petal.baseY + cos(time * petal.speed * 0.82 + petal.phase) * petal.driftRadiusY)
-            let angle = petal.phase + sin(time * petal.speed * 1.1 + petal.phase) * 0.45
+            let basePosition = CGPoint(
+                x: size.width * (petal.baseX + sin(time * petal.speed + petal.phase) * petal.driftRadiusX),
+                y: size.height * (petal.baseY + cos(time * petal.speed * 0.82 + petal.phase) * petal.driftRadiusY)
+            )
+            let drift = FirstLaunchOnboardingGardenInteraction.petalDriftOffset(
+                position: basePosition,
+                size: size,
+                snapshot: snapshot,
+                time: time,
+                reduceMotion: reduceMotion
+            )
+            let px = basePosition.x + drift.width
+            let py = basePosition.y + drift.height
+            let angle = petal.phase + sin(time * petal.speed * 1.1 + petal.phase) * 0.45 + drift.width * 0.025
             let petalLen = petal.length * scale
             let petalColor = petal.usesSecondaryColor ? palette.petalSecondary : palette.petalPrimary
             let alpha = palette.botanicalOpacity * 0.78
@@ -906,22 +1558,7 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
             petalContext.translateBy(x: px, y: py)
             petalContext.rotate(by: .radians(angle))
             let path = petalPath(length: petalLen, width: petalLen * 0.56)
-            petalContext.fill(
-                path,
-                with: .linearGradient(
-                    Gradient(colors: [
-                        petalColor.color(opacity: alpha),
-                        petalColor.color(opacity: alpha * 0.65),
-                    ]),
-                    startPoint: CGPoint(x: 0, y: 0),
-                    endPoint: CGPoint(x: 0, y: -petalLen)
-                )
-            )
-            petalContext.stroke(
-                path,
-                with: .color(palette.petalStroke.color(opacity: alpha * 0.45)),
-                lineWidth: 0.75
-            )
+            petalContext.fill(path, with: .color(petalColor.color(opacity: alpha * 0.88)))
         }
     }
 
@@ -930,40 +1567,34 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
         size: CGSize,
         scale: Double,
         palette: FirstLaunchOnboardingAtmosphere.Palette,
-        time: TimeInterval
+        time: TimeInterval,
+        field: FirstLaunchOnboardingGardenInteraction.SpringField
     ) {
-        for blade in FirstLaunchOnboardingAtmosphere.foliageBlades {
+        for (index, blade) in FirstLaunchOnboardingAtmosphere.foliageBlades.enumerated() {
             let alpha = palette.botanicalOpacity * blade.depthOpacity * 0.85
             let sway = sin(time * blade.swaySpeed + blade.phase) * size.width * blade.swayAmplitude
             let base = CGPoint(x: size.width * blade.anchorX, y: size.height + 14)
-            let tip = CGPoint(
+            let restingTip = CGPoint(
                 x: base.x + size.width * blade.lean + sway,
                 y: size.height * (1.0 - blade.height)
             )
+            let response = field.bladeResponse(at: index)
+            let tip = CGPoint(x: restingTip.x + response.offsetX, y: restingTip.y + response.offsetY)
             let midY = base.y - (base.y - tip.y) * 0.52
             let halfW = blade.width * scale * 0.5
             var path = Path()
             path.move(to: CGPoint(x: base.x - halfW, y: base.y))
             path.addQuadCurve(
                 to: tip,
-                control: CGPoint(x: (base.x + tip.x) * 0.5 - halfW * 1.15, y: midY)
+                control: CGPoint(x: (base.x + tip.x) * 0.5 - halfW * 1.15 + response.offsetX * 0.28, y: midY)
             )
             path.addQuadCurve(
                 to: CGPoint(x: base.x + halfW, y: base.y),
-                control: CGPoint(x: (base.x + tip.x) * 0.5 + halfW * 0.85, y: midY)
+                control: CGPoint(x: (base.x + tip.x) * 0.5 + halfW * 0.85 + response.offsetX * 0.28, y: midY)
             )
             path.closeSubpath()
-            context.fill(
-                path,
-                with: .linearGradient(
-                    Gradient(colors: [
-                        palette.stemColor.color(opacity: alpha),
-                        palette.leafHighlight.color(opacity: alpha * 0.82),
-                    ]),
-                    startPoint: base,
-                    endPoint: tip
-                )
-            )
+            let fill = index.isMultiple(of: 2) ? palette.stemColor : palette.leafHighlight
+            context.fill(path, with: .color(fill.color(opacity: alpha * 0.88)))
         }
     }
 
@@ -990,193 +1621,8 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
             leafContext.translateBy(x: origin.x, y: origin.y)
             leafContext.rotate(by: .degrees(leaf.side * 46))
             let path = leafPath(length: leaf.length, width: leaf.length * 0.38)
-            leafContext.fill(
-                path,
-                with: .linearGradient(
-                    Gradient(colors: [
-                        palette.stemColor.color(opacity: alpha * 0.88),
-                        palette.leafHighlight.color(opacity: alpha * 0.78),
-                    ]),
-                    startPoint: .zero,
-                    endPoint: CGPoint(x: 0, y: -leaf.length)
-                )
-            )
-            leafContext.stroke(
-                path,
-                with: .color(palette.leafHighlight.color(opacity: alpha * 0.55)),
-                lineWidth: 0.8
-            )
+            leafContext.fill(path, with: .color(palette.leafHighlight.color(opacity: alpha * 0.80)))
         }
-    }
-
-    private func drawCosmosBloom(
-        in context: inout GraphicsContext,
-        center: CGPoint,
-        radius: Double,
-        petalCount: Int,
-        rotation: Double,
-        usesSecondaryPetal: Bool,
-        palette: FirstLaunchOnboardingAtmosphere.Palette,
-        alpha: Double
-    ) {
-        let outerBase = usesSecondaryPetal ? palette.petalSecondary : palette.petalPrimary
-        let outerTip = usesSecondaryPetal ? palette.petalPrimary : palette.petalSecondary
-        let step = (Double.pi * 2) / Double(max(petalCount, 3))
-
-        // Crisp outer petals
-        for index in 0..<petalCount {
-            let angle = rotation + Double(index) * step
-            var petalContext = context
-            petalContext.translateBy(x: center.x, y: center.y)
-            petalContext.rotate(by: .radians(angle))
-            let path = petalPath(length: radius, width: radius * 0.58)
-            petalContext.fill(
-                path,
-                with: .linearGradient(
-                    Gradient(colors: [
-                        outerTip.color(opacity: alpha * 0.92),
-                        outerBase.color(opacity: alpha * 0.96),
-                    ]),
-                    startPoint: CGPoint(x: 0, y: -radius * 0.12),
-                    endPoint: CGPoint(x: 0, y: -radius)
-                )
-            )
-            petalContext.stroke(
-                path,
-                with: .color(palette.petalStroke.color(opacity: alpha * 0.52)),
-                lineWidth: 0.85
-            )
-        }
-
-        // Offset inner petals for crisp botanical layering
-        let innerRadius = radius * 0.56
-        for index in 0..<petalCount {
-            let angle = rotation + (Double(index) + 0.5) * step
-            var petalContext = context
-            petalContext.translateBy(x: center.x, y: center.y)
-            petalContext.rotate(by: .radians(angle))
-            let path = petalPath(length: innerRadius, width: innerRadius * 0.52)
-            petalContext.fill(
-                path,
-                with: .color(outerBase.color(opacity: alpha * 0.86))
-            )
-            petalContext.stroke(
-                path,
-                with: .color(palette.petalStroke.color(opacity: alpha * 0.38)),
-                lineWidth: 0.65
-            )
-        }
-
-        // Crisp center disk and stamens
-        let coreRadius = radius * 0.24
-        let coreRect = CGRect(
-            x: center.x - coreRadius,
-            y: center.y - coreRadius,
-            width: coreRadius * 2,
-            height: coreRadius * 2
-        )
-        context.fill(
-            Path(ellipseIn: coreRect),
-            with: .radialGradient(
-                Gradient(colors: [
-                    palette.flowerCenter.color(opacity: alpha),
-                    palette.flowerCenter.color(opacity: alpha * 0.72),
-                ]),
-                center: center,
-                startRadius: 0,
-                endRadius: coreRadius
-            )
-        )
-        context.stroke(
-            Path(ellipseIn: coreRect),
-            with: .color(palette.petalStroke.color(opacity: alpha * 0.45)),
-            lineWidth: 0.7
-        )
-    }
-
-    private func drawHydrangeaCluster(
-        in context: inout GraphicsContext,
-        center: CGPoint,
-        radius: Double,
-        floretCount: Int,
-        rotation: Double,
-        usesSecondaryPetal: Bool,
-        palette: FirstLaunchOnboardingAtmosphere.Palette,
-        alpha: Double
-    ) {
-        let outerRing = max(floretCount, 6)
-        let floretSize = radius * 0.42
-        let ringRadius = radius * 0.52
-        let primary = usesSecondaryPetal ? palette.petalSecondary : palette.petalPrimary
-        let secondary = usesSecondaryPetal ? palette.petalPrimary : palette.petalSecondary
-
-        for index in 0..<outerRing {
-            let angle = rotation + (Double(index) / Double(outerRing)) * Double.pi * 2
-            let offset = CGPoint(
-                x: center.x + cos(angle) * ringRadius,
-                y: center.y + sin(angle) * ringRadius * 0.88
-            )
-            drawHydrangeaFloret(
-                in: &context,
-                center: offset,
-                radius: floretSize,
-                rotation: angle + 0.35,
-                fill: index.isMultiple(of: 2) ? primary : secondary,
-                palette: palette,
-                alpha: alpha * 0.90
-            )
-        }
-
-        let innerOffsets: [(dx: Double, dy: Double, angle: Double)] = [
-            (-0.20, -0.14, 0.2),
-            (0.20, -0.10, 0.8),
-            (0.0, 0.16, 1.3),
-            (0.0, -0.02, 0.5),
-        ]
-        for (idx, item) in innerOffsets.enumerated() {
-            let point = CGPoint(x: center.x + item.dx * radius, y: center.y + item.dy * radius)
-            drawHydrangeaFloret(
-                in: &context,
-                center: point,
-                radius: floretSize * 0.92,
-                rotation: rotation + item.angle,
-                fill: idx.isMultiple(of: 2) ? secondary : primary,
-                palette: palette,
-                alpha: alpha * 0.96
-            )
-        }
-    }
-
-    private func drawHydrangeaFloret(
-        in context: inout GraphicsContext,
-        center: CGPoint,
-        radius: Double,
-        rotation: Double,
-        fill: FirstLaunchOnboardingAtmosphere.RGBColor,
-        palette: FirstLaunchOnboardingAtmosphere.Palette,
-        alpha: Double
-    ) {
-        for petalIndex in 0..<4 {
-            let angle = rotation + Double(petalIndex) * (Double.pi / 2)
-            var floretContext = context
-            floretContext.translateBy(x: center.x, y: center.y)
-            floretContext.rotate(by: .radians(angle))
-            let path = petalPath(length: radius, width: radius * 0.82)
-            floretContext.fill(path, with: .color(fill.color(opacity: alpha)))
-            floretContext.stroke(
-                path,
-                with: .color(palette.petalStroke.color(opacity: alpha * 0.42)),
-                lineWidth: 0.65
-            )
-        }
-        let dotRadius = radius * 0.20
-        let dotRect = CGRect(
-            x: center.x - dotRadius,
-            y: center.y - dotRadius,
-            width: dotRadius * 2,
-            height: dotRadius * 2
-        )
-        context.fill(Path(ellipseIn: dotRect), with: .color(palette.flowerCenter.color(opacity: alpha)))
     }
 
     private func drawBellflowerSpray(
@@ -1198,7 +1644,6 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
             (1.00, 0.62),
         ]
         let primary = usesSecondaryPetal ? palette.petalSecondary : palette.petalPrimary
-        let secondary = usesSecondaryPetal ? palette.petalPrimary : palette.petalSecondary
         let hangTilt = (leaningRight ? 0.22 : -0.22) + swayRotation * 1.3
 
         for (idx, stop) in stops.enumerated() {
@@ -1228,17 +1673,7 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
             bellContext.translateBy(x: pedicelEnd.x, y: pedicelEnd.y)
             bellContext.rotate(by: .radians(hangTilt + Double(idx) * 0.04))
             let bell = bellPath(length: size, width: size * 0.86)
-            bellContext.fill(
-                bell,
-                with: .linearGradient(
-                    Gradient(colors: [
-                        secondary.color(opacity: alpha * 0.95),
-                        primary.color(opacity: alpha * 0.92),
-                    ]),
-                    startPoint: .zero,
-                    endPoint: CGPoint(x: 0, y: size)
-                )
-            )
+            bellContext.fill(bell, with: .color(primary.color(opacity: alpha * 0.94)))
             bellContext.stroke(
                 bell,
                 with: .color(palette.petalStroke.color(opacity: alpha * 0.50)),
@@ -1249,180 +1684,72 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
         }
     }
 
-    private func drawDaisyBloom(
-        in context: inout GraphicsContext,
-        center: CGPoint,
-        radius: Double,
-        petalCount: Int,
-        rotation: Double,
-        usesSecondaryPetal: Bool,
-        palette: FirstLaunchOnboardingAtmosphere.Palette,
-        alpha: Double
-    ) {
-        let count = max(petalCount, 8)
-        let step = (Double.pi * 2) / Double(count)
-        let petalColor = usesSecondaryPetal ? palette.petalSecondary : palette.petalPrimary
-
-        for index in 0..<count {
-            let angle = rotation + Double(index) * step
-            var petalContext = context
-            petalContext.translateBy(x: center.x, y: center.y)
-            petalContext.rotate(by: .radians(angle))
-            let path = petalPath(length: radius, width: radius * 0.28)
-            petalContext.fill(
-                path,
-                with: .linearGradient(
-                    Gradient(colors: [
-                        petalColor.color(opacity: alpha * 0.95),
-                        palette.petalPrimary.color(opacity: alpha * 0.92),
-                    ]),
-                    startPoint: .zero,
-                    endPoint: CGPoint(x: 0, y: -radius)
-                )
-            )
-            petalContext.stroke(
-                path,
-                with: .color(palette.petalStroke.color(opacity: alpha * 0.42)),
-                lineWidth: 0.65
-            )
-        }
-
-        let diskRadius = radius * 0.30
-        let diskRect = CGRect(
-            x: center.x - diskRadius,
-            y: center.y - diskRadius,
-            width: diskRadius * 2,
-            height: diskRadius * 2
-        )
-        context.fill(
-            Path(ellipseIn: diskRect),
-            with: .radialGradient(
-                Gradient(colors: [
-                    palette.flowerCenter.color(opacity: alpha),
-                    palette.flowerCenter.color(opacity: alpha * 0.78),
-                ]),
-                center: center,
-                startRadius: 0,
-                endRadius: diskRadius
-            )
-        )
-    }
-
-    private func drawTulipBloom(
-        in context: inout GraphicsContext,
-        center: CGPoint,
-        radius: Double,
-        tilt: Double,
-        usesSecondaryPetal: Bool,
-        palette: FirstLaunchOnboardingAtmosphere.Palette,
-        alpha: Double
-    ) {
-        let primary = usesSecondaryPetal ? palette.petalSecondary : palette.petalPrimary
-        let secondary = usesSecondaryPetal ? palette.petalPrimary : palette.petalSecondary
-        let cupHeight = radius * 1.28
-        let cupWidth = radius * 0.86
-
-        var tulipContext = context
-        tulipContext.translateBy(x: center.x, y: center.y)
-        tulipContext.rotate(by: .radians(tilt))
-
-        // Center upright petal
-        let centerPetal = petalPath(length: cupHeight, width: cupWidth * 0.92)
-        tulipContext.fill(
-            centerPetal,
-            with: .linearGradient(
-                Gradient(colors: [
-                    secondary.color(opacity: alpha * 0.92),
-                    primary.color(opacity: alpha * 0.96),
-                ]),
-                startPoint: .zero,
-                endPoint: CGPoint(x: 0, y: -cupHeight)
-            )
-        )
-        tulipContext.stroke(
-            centerPetal,
-            with: .color(palette.petalStroke.color(opacity: alpha * 0.45)),
-            lineWidth: 0.75
-        )
-
-        // Left and right cupped petals
-        for side: Double in [-1, 1] {
-            var sideContext = tulipContext
-            sideContext.rotate(by: .degrees(side * 22))
-            let sidePetal = petalPath(length: cupHeight * 0.92, width: cupWidth * 0.74)
-            sideContext.fill(
-                sidePetal,
-                with: .linearGradient(
-                    Gradient(colors: [
-                        primary.color(opacity: alpha * 0.96),
-                        secondary.color(opacity: alpha * 0.88),
-                    ]),
-                    startPoint: .zero,
-                    endPoint: CGPoint(x: 0, y: -cupHeight * 0.92)
-                )
-            )
-            sideContext.stroke(
-                sidePetal,
-                with: .color(palette.petalStroke.color(opacity: alpha * 0.52)),
-                lineWidth: 0.8
-            )
-        }
-    }
-
-    private func bellPath(length: Double, width: Double) -> Path {
+    private static let unitBellPath: Path = {
         var path = Path()
         path.move(to: .zero)
         path.addCurve(
-            to: CGPoint(x: -width * 0.56, y: length * 0.90),
-            control1: CGPoint(x: -width * 0.46, y: length * 0.14),
-            control2: CGPoint(x: -width * 0.42, y: length * 0.68)
+            to: CGPoint(x: -0.56, y: 0.90),
+            control1: CGPoint(x: -0.46, y: 0.14),
+            control2: CGPoint(x: -0.42, y: 0.68)
         )
         path.addQuadCurve(
-            to: CGPoint(x: 0, y: length),
-            control: CGPoint(x: -width * 0.24, y: length * 0.82)
+            to: CGPoint(x: 0, y: 1),
+            control: CGPoint(x: -0.24, y: 0.82)
         )
         path.addQuadCurve(
-            to: CGPoint(x: width * 0.56, y: length * 0.90),
-            control: CGPoint(x: width * 0.24, y: length * 0.82)
+            to: CGPoint(x: 0.56, y: 0.90),
+            control: CGPoint(x: 0.24, y: 0.82)
         )
         path.addCurve(
             to: .zero,
-            control1: CGPoint(x: width * 0.42, y: length * 0.68),
-            control2: CGPoint(x: width * 0.46, y: length * 0.14)
+            control1: CGPoint(x: 0.42, y: 0.68),
+            control2: CGPoint(x: 0.46, y: 0.14)
         )
         path.closeSubpath()
         return path
+    }()
+
+    private static let unitPetalPath: Path = {
+        var path = Path()
+        path.move(to: .zero)
+        path.addCurve(
+            to: CGPoint(x: 0, y: -1),
+            control1: CGPoint(x: -0.72, y: -0.30),
+            control2: CGPoint(x: -0.52, y: -0.94)
+        )
+        path.addCurve(
+            to: .zero,
+            control1: CGPoint(x: 0.52, y: -0.94),
+            control2: CGPoint(x: 0.72, y: -0.30)
+        )
+        path.closeSubpath()
+        return path
+    }()
+
+    private static let unitLeafPath: Path = {
+        var path = Path()
+        path.move(to: .zero)
+        path.addQuadCurve(
+            to: CGPoint(x: 0, y: -1),
+            control: CGPoint(x: -1, y: -0.46)
+        )
+        path.addQuadCurve(
+            to: .zero,
+            control: CGPoint(x: 1, y: -0.46)
+        )
+        path.closeSubpath()
+        return path
+    }()
+
+    private func bellPath(length: Double, width: Double) -> Path {
+        Self.unitBellPath.applying(CGAffineTransform(scaleX: width, y: length))
     }
 
     private func petalPath(length: Double, width: Double) -> Path {
-        var path = Path()
-        path.move(to: .zero)
-        path.addCurve(
-            to: CGPoint(x: 0, y: -length),
-            control1: CGPoint(x: -width * 0.72, y: -length * 0.30),
-            control2: CGPoint(x: -width * 0.52, y: -length * 0.94)
-        )
-        path.addCurve(
-            to: .zero,
-            control1: CGPoint(x: width * 0.52, y: -length * 0.94),
-            control2: CGPoint(x: width * 0.72, y: -length * 0.30)
-        )
-        path.closeSubpath()
-        return path
+        Self.unitPetalPath.applying(CGAffineTransform(scaleX: width, y: length))
     }
 
     private func leafPath(length: Double, width: Double) -> Path {
-        var path = Path()
-        path.move(to: .zero)
-        path.addQuadCurve(
-            to: CGPoint(x: 0, y: -length),
-            control: CGPoint(x: -width, y: -length * 0.46)
-        )
-        path.addQuadCurve(
-            to: .zero,
-            control: CGPoint(x: width, y: -length * 0.46)
-        )
-        path.closeSubpath()
-        return path
+        Self.unitLeafPath.applying(CGAffineTransform(scaleX: width, y: length))
     }
 }
