@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import SwiftUI
 import Testing
 import ZislaCore
@@ -220,6 +221,421 @@ struct TeleprompterViewTests {
         )
     }
 
+    @Test
+    func droppedPlainTextFilesReadContentsInsteadOfPaths() throws {
+        let directory = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let txtURL = directory.appendingPathComponent("script.txt")
+        try Data("  Opening line\nSecond line  ".utf8).write(to: txtURL)
+
+        let mdURL = directory.appendingPathComponent("notes.md")
+        try Data("# Heading\nBody".utf8).write(to: mdURL)
+
+        let srtURL = directory.appendingPathComponent("captions.srt")
+        try Data("1\n00:00:01,000 --> 00:00:02,000\nSubtitle line".utf8).write(to: srtURL)
+
+        let vttURL = directory.appendingPathComponent("captions.vtt")
+        try Data("WEBVTT\n\nCue line".utf8).write(to: vttURL)
+
+        let lrcURL = directory.appendingPathComponent("lyrics.lrc")
+        try Data("[00:01.00]Lyric line".utf8).write(to: lrcURL)
+
+        let utf8BOMURL = directory.appendingPathComponent("utf8-bom.txt")
+        try (Data([0xEF, 0xBB, 0xBF]) + Data("UTF-8 BOM text".utf8)).write(to: utf8BOMURL)
+
+        let utf16LEURL = directory.appendingPathComponent("utf16-le.txt")
+        let utf16LEPayload = try #require("UTF-16 LE text".data(using: .utf16LittleEndian))
+        try (Data([0xFF, 0xFE]) + utf16LEPayload).write(to: utf16LEURL)
+
+        let utf16BEURL = directory.appendingPathComponent("utf16-be.txt")
+        let utf16BEPayload = try #require("UTF-16 BE text".data(using: .utf16BigEndian))
+        try (Data([0xFE, 0xFF]) + utf16BEPayload).write(to: utf16BEURL)
+
+        let symlinkURL = directory.appendingPathComponent("alias.txt")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: txtURL)
+
+        let extensionlessTextURL = directory.appendingPathComponent("untitled-script")
+        try Data("Extensionless HFS text".utf8).write(to: extensionlessTextURL)
+        try FileManager.default.setAttributes(
+            [.hfsTypeCode: OSType(0x5445_5854)],
+            ofItemAtPath: extensionlessTextURL.path
+        )
+
+        let linkURL = try #require(URL(string: "https://example.invalid/script"))
+
+        #expect(TeleprompterView.text(from: [.file(txtURL)]) == "Opening line\nSecond line")
+        #expect(TeleprompterView.text(from: [.file(mdURL)]) == "# Heading\nBody")
+        #expect(TeleprompterView.text(from: [.file(srtURL)]) == "1\n00:00:01,000 --> 00:00:02,000\nSubtitle line")
+        #expect(TeleprompterView.text(from: [.file(vttURL)]) == "WEBVTT\n\nCue line")
+        #expect(TeleprompterView.text(from: [.file(lrcURL)]) == "[00:01.00]Lyric line")
+        let utf8BOMText = TeleprompterView.text(from: [.file(utf8BOMURL)])
+        let utf16LEText = TeleprompterView.text(from: [.file(utf16LEURL)])
+        let utf16BEText = TeleprompterView.text(from: [.file(utf16BEURL)])
+        #expect(utf8BOMText == "UTF-8 BOM text" && !utf8BOMText.unicodeScalars.contains("\u{FEFF}"))
+        #expect(utf16LEText == "UTF-16 LE text" && !utf16LEText.unicodeScalars.contains("\u{FEFF}"))
+        #expect(utf16BEText == "UTF-16 BE text" && !utf16BEText.unicodeScalars.contains("\u{FEFF}"))
+        #expect(TeleprompterView.text(from: [.file(symlinkURL)]) == "Opening line\nSecond line")
+        #expect(TeleprompterView.text(from: [.file(extensionlessTextURL)]) == "Extensionless HFS text")
+        #expect(
+            TeleprompterView.text(from: [.text("  Intro  "), .link(linkURL), .file(mdURL)])
+                == "Intro\n\nhttps://example.invalid/script\n\n# Heading\nBody"
+        )
+    }
+
+    @Test
+    func droppedImagesAndImageFilesAreIgnoredWhileMixedDropsKeepText() throws {
+        let directory = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let txtURL = directory.appendingPathComponent("script.txt")
+        try Data("Spoken script".utf8).write(to: txtURL)
+
+        let pngURL = directory.appendingPathComponent("photo.png")
+        try Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]).write(to: pngURL)
+
+        let textInsidePngURL = directory.appendingPathComponent("labeled.png")
+        try Data("Plain text disguised as png".utf8).write(to: textInsidePngURL)
+
+        let rawImage = Data([0x89, 0x50, 0x4E, 0x47])
+        #expect(TeleprompterView.text(from: [.image(rawImage)]) == "")
+        #expect(TeleprompterView.text(from: [.file(pngURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(textInsidePngURL)]) == "")
+        #expect(
+            TeleprompterView.text(from: [.file(txtURL), .file(pngURL), .image(rawImage)])
+                == "Spoken script"
+        )
+    }
+
+    @Test
+    func droppedUnsafeAndNonTextFilesAreRejectedSafely() throws {
+        let directory = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let pdfURL = directory.appendingPathComponent("slides.pdf")
+        try Data("%PDF-1.7\nReadable text".utf8).write(to: pdfURL)
+
+        let htmlURL = directory.appendingPathComponent("page.html")
+        try Data("<p>Markup</p>".utf8).write(to: htmlURL)
+
+        let rtfURL = directory.appendingPathComponent("notes.rtf")
+        try Data("{\\rtf1 Hello}".utf8).write(to: rtfURL)
+
+        let zipURL = directory.appendingPathComponent("archive.zip")
+        try Data("PK\u{03}\u{04}text".utf8).write(to: zipURL)
+
+        let binaryTxtURL = directory.appendingPathComponent("binary.txt")
+        try (Data("hello".utf8) + Data([0x00]) + Data("world".utf8)).write(to: binaryTxtURL)
+
+        let utf16NulURL = directory.appendingPathComponent("utf16-nul.txt")
+        try Data([0xFF, 0xFE, 0x41, 0x00, 0x00, 0x00, 0x42, 0x00]).write(to: utf16NulURL)
+
+        let invalidUTF8URL = directory.appendingPathComponent("invalid.txt")
+        try Data([0xC3, 0x28, 0x80, 0xFF]).write(to: invalidUTF8URL)
+
+        let emptyURL = directory.appendingPathComponent("empty.txt")
+        try Data().write(to: emptyURL)
+
+        let whitespaceURL = directory.appendingPathComponent("whitespace.txt")
+        try (Data([0xEF, 0xBB, 0xBF]) + Data(" \n\t ".utf8)).write(to: whitespaceURL)
+
+        let limitBytes = 512 * 1_024
+        let exactLimitURL = directory.appendingPathComponent("exact-limit.txt")
+        let exactLimitContent = String(repeating: "a", count: limitBytes)
+        try Data(exactLimitContent.utf8).write(to: exactLimitURL)
+
+        let oversizedURL = directory.appendingPathComponent("oversized.txt")
+        try Data(repeating: UInt8(ascii: "a"), count: limitBytes + 1).write(to: oversizedURL)
+
+        let folderURL = directory.appendingPathComponent("folder.txt")
+        try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+
+        let idleFIFOURL = directory.appendingPathComponent("idle-pipe.txt")
+        #expect(Darwin.mkfifo(idleFIFOURL.path, 0o600) == 0)
+
+        let populatedFIFOURL = directory.appendingPathComponent("populated-pipe.txt")
+        #expect(Darwin.mkfifo(populatedFIFOURL.path, 0o600) == 0)
+        let fifoDescriptor = Darwin.open(populatedFIFOURL.path, O_RDWR | O_NONBLOCK)
+        try #require(fifoDescriptor >= 0)
+        defer { Darwin.close(fifoDescriptor) }
+        let fifoPayload = Array("fifo text".utf8)
+        #expect(Darwin.write(fifoDescriptor, fifoPayload, fifoPayload.count) == fifoPayload.count)
+
+        let validTxtURL = directory.appendingPathComponent("valid.txt")
+        try Data("Local secret".utf8).write(to: validTxtURL)
+        let nonFileURLWithLocalPath = try #require(URL(string: "https://example.invalid\(validTxtURL.path)"))
+
+        #expect(TeleprompterView.text(from: [.file(pdfURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(htmlURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(rtfURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(zipURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(binaryTxtURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(utf16NulURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(invalidUTF8URL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(emptyURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(whitespaceURL)]) == "")
+        let exactLimitResult = TeleprompterView.text(from: [.file(exactLimitURL)])
+        #expect(exactLimitResult.utf8.count == limitBytes && exactLimitResult == exactLimitContent)
+        #expect(TeleprompterView.text(from: [.file(oversizedURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(folderURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(idleFIFOURL)]) == "")
+        #expect(TeleprompterView.text(from: [.file(populatedFIFOURL)]) == "")
+        var remainingFIFOBytes = [UInt8](repeating: 0, count: fifoPayload.count)
+        let remainingFIFOCount = Darwin.read(fifoDescriptor, &remainingFIFOBytes, remainingFIFOBytes.count)
+        #expect(
+            remainingFIFOCount == fifoPayload.count && remainingFIFOBytes == fifoPayload,
+            "Rejecting a FIFO must happen via fstat before reading or draining its bytes"
+        )
+        #expect(TeleprompterView.text(from: [.file(nonFileURLWithLocalPath)]) == "")
+    }
+
+    @Test
+    func applyingDropPreservesExistingScriptForIgnoredItemsAndLoadsPlainTextFiles() throws {
+        let directory = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let txtURL = directory.appendingPathComponent("script.txt")
+        try Data("Dropped script content".utf8).write(to: txtURL)
+
+        let pngURL = directory.appendingPathComponent("image.png")
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: pngURL)
+
+        var script = "Existing script"
+        var isAutoScrolling = true
+
+        TeleprompterView.applyDroppedItems(
+            [.image(Data([0x89, 0x50]))],
+            script: &script,
+            isAutoScrolling: &isAutoScrolling
+        )
+        #expect(script == "Existing script")
+        #expect(isAutoScrolling)
+
+        TeleprompterView.applyDroppedItems(
+            [.file(pngURL)],
+            script: &script,
+            isAutoScrolling: &isAutoScrolling
+        )
+        #expect(script == "Existing script")
+        #expect(isAutoScrolling)
+
+        TeleprompterView.applyDroppedItems(
+            [.file(txtURL)],
+            script: &script,
+            isAutoScrolling: &isAutoScrolling
+        )
+        #expect(script == "Dropped script content")
+        #expect(!isAutoScrolling)
+    }
+
+    @Test
+    func scrollCoordinatorUpdateNeverMutatesAutoScrollBindingSynchronously() async throws {
+        let scrollView = TeleprompterScrollContainer()
+        scrollView.frame = NSRect(x: 0, y: 0, width: 320, height: 120)
+
+        var autoScrolling = false
+        var autoScrollingWrites = 0
+        let autoScrollingBinding = Binding(
+            get: { autoScrolling },
+            set: {
+                autoScrollingWrites += 1
+                autoScrolling = $0
+            }
+        )
+
+        let coordinator = TeleprompterScrollView.Coordinator(
+            script: .constant(""),
+            isAutoScrolling: autoScrollingBinding
+        )
+        defer { coordinator.stop() }
+
+        let firstScript = (1...60).map { "First script line \($0)" }.joined(separator: "\n")
+        let secondScript = (1...60).map { "Second script line \($0)" }.joined(separator: "\n")
+        let resetID = UUID()
+
+        coordinator.update(
+            scrollView: scrollView,
+            script: .constant(firstScript),
+            isAutoScrolling: autoScrollingBinding,
+            speed: 120,
+            style: .init(),
+            resetID: resetID
+        )
+        scrollView.layoutSubtreeIfNeeded()
+        #expect(autoScrollingWrites == 0, "Initial update must not mutate SwiftUI state synchronously")
+        #expect(scrollView.contentView.bounds.origin.y == 0)
+
+        autoScrolling = true
+        coordinator.update(
+            scrollView: scrollView,
+            script: .constant(firstScript),
+            isAutoScrolling: autoScrollingBinding,
+            speed: 120,
+            style: .init(),
+            resetID: resetID
+        )
+        for _ in 0..<30 where scrollView.contentView.bounds.origin.y == 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let offsetAfterStart = scrollView.contentView.bounds.origin.y
+        #expect(offsetAfterStart > 0, "Auto-scroll timer must advance scroll offset when active")
+        #expect(autoScrollingWrites == 0)
+
+        let updatedStyle = TeleprompterTextStyle(fontSize: 28, lineSpacing: 8, centered: true)
+        coordinator.update(
+            scrollView: scrollView,
+            script: .constant(firstScript),
+            isAutoScrolling: autoScrollingBinding,
+            speed: 120,
+            style: updatedStyle,
+            resetID: resetID
+        )
+        #expect(scrollView.contentView.bounds.origin.y >= offsetAfterStart, "Style-only update must not rewind")
+        for _ in 0..<30 where scrollView.contentView.bounds.origin.y <= offsetAfterStart {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(scrollView.contentView.bounds.origin.y > offsetAfterStart, "Style-only update must keep auto-scrolling")
+        #expect(autoScrollingWrites == 0)
+
+        // Simulate SwiftUI updating the representable with a new script before .onChange resets isAutoScrolling.
+        coordinator.update(
+            scrollView: scrollView,
+            script: .constant(secondScript),
+            isAutoScrolling: autoScrollingBinding,
+            speed: 120,
+            style: updatedStyle,
+            resetID: resetID
+        )
+        #expect(autoScrollingWrites == 0, "Script update must not mutate SwiftUI state synchronously")
+        #expect(scrollView.contentView.bounds.origin.y == 0, "Script update must rewind to top")
+
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(scrollView.contentView.bounds.origin.y == 0, "Script update must stop timer without restarting it")
+        #expect(autoScrollingWrites == 0)
+    }
+
+    @Test
+    func externalScriptUpdateAndPasteDisableAutoScrollingInHostedView() async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        let suite = "dev.wzz.zisla.test.prompter.autoscroll.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = "screenRecording.teleprompterScript"
+        defaults.set("", forKey: key)
+
+        let pasteboard = NSPasteboard(name: .init("dev.wzz.zisla.test.prompter.paste.\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+
+        let model = ScreenRecordingStudioModel()
+        defer { model.shutdown() }
+        let header = ScreenRecordingTeleprompterHeader(model: model, windowID: 17)
+
+        let size = NSSize(width: 480, height: 360)
+        let host = NSHostingView(
+            rootView: TeleprompterView(recordingHeader: header, pasteboard: pasteboard, onClose: {})
+                .defaultAppStorage(defaults)
+                .frame(width: size.width, height: size.height)
+        )
+        let window = NSWindow(
+            contentRect: CGRect(origin: CGPoint(x: -100_000, y: -100_000), size: size),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+
+        let settingsHelp = AppLocalization.text("设置")
+        let startHelp = AppLocalization.text("开始自动滚动")
+        let pauseHelp = AppLocalization.text("暂停自动滚动")
+        let pasteHelp = AppLocalization.text("从剪贴板粘贴")
+
+        // Keep controls visible in the accessibility tree once script becomes non-empty.
+        let settingsButton = try await waitForButton(withHelp: settingsHelp, in: host, step: "initial settings")
+        pressAccessibilityButton(settingsButton)
+
+        let initialScript = (1...40).map { "Line \($0)" }.joined(separator: "\n")
+        defaults.set(initialScript, forKey: key)
+
+        let playButton = try await waitForButton(withHelp: startHelp, in: host, enabled: true, step: "initial play")
+        pressAccessibilityButton(playButton)
+        _ = try await waitForButton(withHelp: pauseHelp, in: host, step: "started scrolling")
+
+        let externalScript = (1...40).map { "External line \($0)" }.joined(separator: "\n")
+        defaults.set(externalScript, forKey: key)
+        let stoppedButton = try await waitForButton(withHelp: startHelp, in: host, enabled: true, step: "after external script update")
+
+        pressAccessibilityButton(stoppedButton)
+        _ = try await waitForButton(withHelp: pauseHelp, in: host, step: "restarted scrolling")
+        // Confirm auto-scrolling stays active on a scrollable script rather than stopping at EOF.
+        try await Task.sleep(for: .milliseconds(60))
+        _ = try await waitForButton(withHelp: pauseHelp, in: host, step: "still scrolling before paste")
+
+        pasteboard.clearContents()
+        pasteboard.setString(externalScript, forType: .string)
+        let pasteButton = try await waitForButton(withHelp: pasteHelp, in: host, step: "paste button")
+        pressAccessibilityButton(pasteButton)
+        _ = try await waitForButton(withHelp: startHelp, in: host, enabled: true, step: "after pasting same script")
+    }
+
+    private func pressAccessibilityButton(_ button: NSObject) {
+        button.performSelector(
+            onMainThread: NSSelectorFromString("accessibilityPerformPress"),
+            with: nil,
+            waitUntilDone: true
+        )
+    }
+
+    private func makeTemporaryDirectory() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-teleprompter-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func waitForButton(
+        withHelp help: String,
+        in host: NSView,
+        enabled: Bool? = nil,
+        step: String
+    ) async throws -> NSObject {
+        for _ in 0..<60 {
+            host.layoutSubtreeIfNeeded()
+            if let button = findAccessibilityObject(withHelp: help, in: host, enabled: enabled) {
+                return button
+            }
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        throw TestError.accessibilityButtonNotFound(step: step, help: help)
+    }
+
+    private func findAccessibilityObject(
+        withHelp help: String,
+        in object: NSObject,
+        enabled: Bool? = nil
+    ) -> NSObject? {
+        if object.responds(to: NSSelectorFromString("accessibilityHelp")),
+           object.value(forKey: "accessibilityHelp") as? String == help {
+            if let enabled {
+                let isEnabled = (object.value(forKey: "accessibilityEnabled") as? NSNumber)?.boolValue ?? false
+                if isEnabled == enabled {
+                    return object
+                }
+            } else {
+                return object
+            }
+        }
+        guard object.responds(to: NSSelectorFromString("accessibilityChildren")) else { return nil }
+        return (object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [])
+            .lazy.compactMap { findAccessibilityObject(withHelp: help, in: $0, enabled: enabled) }.first
+    }
+
     private func waitForTextView(in view: NSView) async throws -> NSTextView {
         for _ in 0..<100 {
             view.layoutSubtreeIfNeeded()
@@ -246,4 +662,5 @@ struct TeleprompterViewTests {
 
 private enum TestError: Error {
     case textViewNotCreated
+    case accessibilityButtonNotFound(step: String, help: String)
 }
