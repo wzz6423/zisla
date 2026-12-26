@@ -58,6 +58,7 @@ struct AIAccountAntigravityProbe: Sendable {
     private static let maximumCommandOutputBytes = 512 * 1_024
 
     let home: URL
+    let environment: [String: String]
     let agyExecutable: URL?
     var runCommand: @Sendable (String, [String], TimeInterval) async throws -> (status: Int32, stdout: String, stderr: String)
     var readDesktopHubs: @Sendable (URL) -> [Int: DesktopHubDescriptor]
@@ -66,6 +67,7 @@ struct AIAccountAntigravityProbe: Sendable {
 
     init(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
         agyExecutable: URL? = nil,
         runCommand: (@Sendable (String, [String], TimeInterval) async throws -> (status: Int32, stdout: String, stderr: String))? = nil,
         readDesktopHubs: (@Sendable (URL) -> [Int: DesktopHubDescriptor])? = nil,
@@ -75,9 +77,17 @@ struct AIAccountAntigravityProbe: Sendable {
         }
     ) {
         self.home = home
+        self.environment = environment
         self.agyExecutable = agyExecutable
         let commandRunner = runCommand ?? { path, arguments, timeout in
-            try await Self.defaultRunCommand(path, arguments, timeout, home: home)
+            try await Self.defaultRunCommand(
+                path,
+                arguments,
+                timeout,
+                home: home,
+                environment: environment,
+                agyExecutable: agyExecutable
+            )
         }
         self.runCommand = commandRunner
         self.readDesktopHubs = readDesktopHubs ?? { Self.defaultReadDesktopHubs(home: $0) }
@@ -114,7 +124,14 @@ struct AIAccountAntigravityProbe: Sendable {
         do {
             processes = try Self.parseProcessList(ps.stdout, desktopHubs: desktopHubs)
         } catch AIAccountBalanceError.credentialsUnavailable where agyExecutable != nil {
-            return try await queryAgyUsage()
+            do {
+                if let cli = try await queryAgyUsage() { return cli }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                throw AIAccountBalanceError.credentialsUnavailable
+            }
+            throw AIAccountBalanceError.credentialsUnavailable
         }
         if processes.isEmpty { return try await queryAgyUsage() }
 
@@ -140,6 +157,7 @@ struct AIAccountAntigravityProbe: Sendable {
                             continue
                         }
                         let identity = await fetchIdentity(candidate)
+                        try Task.checkCancellation()
                         let email = identity?.email
                         return AIAccountAntigravitySnapshot(
                             windows: windows,
@@ -161,7 +179,16 @@ struct AIAccountAntigravityProbe: Sendable {
                 }
             }
         }
-        if let cli = try await queryAgyUsage() { return cli }
+        do {
+            if let cli = try await queryAgyUsage() { return cli }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            if case AIAccountBalanceError.noQuota = lastError {
+                throw error
+            }
+            throw lastError
+        }
         throw lastError
     }
 
@@ -275,6 +302,7 @@ struct AIAccountAntigravityProbe: Sendable {
 
     private static func preferError(_ previous: Error, _ next: Error) -> Error {
         if case AIAccountBalanceError.credentialsExpired = previous { return previous }
+        if case AIAccountBalanceError.noQuota = next { return previous }
         return next
     }
 
@@ -516,11 +544,54 @@ struct AIAccountAntigravityProbe: Sendable {
 
     // MARK: - Verified Loopback Transport
 
-    private static func defaultRunCommand(_ path: String, _ arguments: [String], _ timeout: TimeInterval, home: URL) async throws -> (status: Int32, stdout: String, stderr: String) {
+    func commandEnvironment(for path: String) -> [String: String] {
+        Self.commandEnvironment(
+            for: path,
+            agyExecutable: agyExecutable,
+            home: home,
+            environment: environment
+        )
+    }
+
+    static func commandEnvironment(
+        for path: String,
+        agyExecutable: URL?,
+        home: URL,
+        environment: [String: String]
+    ) -> [String: String] {
+        guard let agyPath = agyExecutable?.path, path == agyPath,
+              path != "/bin/ps", path != "/usr/sbin/lsof" else {
+            return ["PATH": "/usr/sbin:/usr/bin:/bin"]
+        }
+        let directories = AIAgentCLIService.executableSearchDirectories(
+            environment: environment,
+            homeDirectory: home
+        ).map(\.path)
+        let existing = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
+        var seen = Set<String>()
+        let expandedPath = (directories + existing + ["/usr/sbin", "/usr/bin", "/bin"])
+            .filter { seen.insert($0).inserted }
+            .joined(separator: ":")
+        return ["HOME": home.path, "PATH": expandedPath]
+    }
+
+    static func defaultRunCommand(
+        _ path: String,
+        _ arguments: [String],
+        _ timeout: TimeInterval,
+        home: URL,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        agyExecutable: URL? = nil
+    ) async throws -> (status: Int32, stdout: String, stderr: String) {
         let output = try await AIAgentProcessRunner.run(
             executableURL: URL(fileURLWithPath: path),
             arguments: arguments,
-            environment: ["PATH": "/usr/sbin:/usr/bin:/bin", "HOME": home.path],
+            environment: commandEnvironment(
+                for: path,
+                agyExecutable: agyExecutable,
+                home: home,
+                environment: environment
+            ),
             workingDirectoryURL: FileManager.default.temporaryDirectory,
             timeout: timeout,
             maximumOutputBytes: maximumCommandOutputBytes,
