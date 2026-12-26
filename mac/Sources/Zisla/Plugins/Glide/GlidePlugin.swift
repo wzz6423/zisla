@@ -791,10 +791,10 @@ final class GlidePlugin: ObservableObject {
             voiceConversation.beginFinalizing()
             utterance = Task { [weak self] in
                 guard let self else { return }
-                await voice.stopAndWaitForFinalTranscript()
+                let rawTranscript = await voice.stopAndWaitForFinalTranscript()
                 guard !Task.isCancelled else { return }
                 voiceConversation.finishFinalizing()
-                let transcript = voice.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                let transcript = rawTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
                 listening = false
                 utterance = nil
                 if !transcript.isEmpty { draft = transcript }
@@ -842,10 +842,10 @@ final class GlidePlugin: ObservableObject {
             let final = await GlideVoiceTurnState.settleAndFinalize(partial: trimmed) { [weak self] in
                 guard let self, listening else { return "" }
                 voiceConversation.beginFinalizing()
-                await voice.stopAndWaitForFinalTranscript()
+                let transcript = await voice.stopAndWaitForFinalTranscript()
                 guard !Task.isCancelled else { return "" }
                 voiceConversation.finishFinalizing()
-                return voice.transcript
+                return transcript
             }
             guard let self, let final, listening else { return }
             draft = final

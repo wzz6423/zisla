@@ -846,7 +846,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 hostingView.rootView = persistentPetRootView(layout)
             }
         )
-        coordinator.onVisibilityChanged = { [weak self] visible in
+        coordinator.onVisibilityChanged = { [weak self, weak coordinator] visible in
             let wasVisible = model.isIslandVisible
             if visible && !wasVisible {
                 self?.contextNoteController?.prepareShelfCapture(at: NSEvent.mouseLocation)
@@ -857,7 +857,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self?.islandClipboardHandoffTask = nil
                 self?.persistentPetRecycleTask?.cancel()
                 self?.persistentPetRecycleTask = nil
-                coordinator.setPersistentContentVisible(model.settingsStore.settings.petEnabled)
+                coordinator?.setPersistentContentVisible(model.settingsStore.settings.petEnabled)
                 model.islandDidReexpand()
                 self?.noticePresenter?.setExpandedIslandDisplayID(model.islandScreenLayout?.displayID)
             } else if wasVisible {
@@ -865,7 +865,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 if model.settingsStore.settings.petEnabled,
                    model.settingsStore.settings.islandLayoutStyle == .notch,
                    !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                    coordinator.setPersistentContentVisible(false)
+                    coordinator?.setPersistentContentVisible(false)
                     self?.persistentPetRecycleTask?.cancel()
                     self?.persistentPetRecycleTask = Task { @MainActor [weak self, weak coordinator] in
                         try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
