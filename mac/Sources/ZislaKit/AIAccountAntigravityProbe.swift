@@ -157,6 +157,7 @@ struct AIAccountAntigravityProbe: Sendable {
                             continue
                         }
                         let identity = await fetchIdentity(candidate)
+                        try Task.checkCancellation()
                         let email = identity?.email
                         return AIAccountAntigravitySnapshot(
                             windows: windows,
@@ -183,6 +184,9 @@ struct AIAccountAntigravityProbe: Sendable {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
+            if case AIAccountBalanceError.noQuota = lastError {
+                throw error
+            }
             throw lastError
         }
         throw lastError
@@ -559,18 +563,16 @@ struct AIAccountAntigravityProbe: Sendable {
               path != "/bin/ps", path != "/usr/sbin/lsof" else {
             return ["PATH": "/usr/sbin:/usr/bin:/bin"]
         }
-        var resolved = environment
-        resolved["HOME"] = home.path
         let directories = AIAgentCLIService.executableSearchDirectories(
             environment: environment,
             homeDirectory: home
         ).map(\.path)
         let existing = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
         var seen = Set<String>()
-        resolved["PATH"] = (directories + existing + ["/usr/sbin", "/usr/bin", "/bin"])
+        let expandedPath = (directories + existing + ["/usr/sbin", "/usr/bin", "/bin"])
             .filter { seen.insert($0).inserted }
             .joined(separator: ":")
-        return resolved
+        return ["HOME": home.path, "PATH": expandedPath]
     }
 
     static func defaultRunCommand(

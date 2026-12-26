@@ -536,6 +536,73 @@ struct AIAccountAntigravityProbeTests {
         #expect(homeSnapshot.windows.map(\.remainingPercent) == [35])
     }
 
+    @Test func fallbackAgyErrorSurfacesWhenNoSpecificLocalRPCErrorOccurred() async throws {
+        let psOut = "9002 /fixture/agy language-server --stdio"
+        for (exit, stdout, stderr, expected) in [
+            (Int32(1), "", "not logged in", AIAccountBalanceError.credentialsExpired),
+            (Int32(0), "{}", "", AIAccountBalanceError.invalidResponse),
+        ] {
+            let calls = LockedCalls()
+            let probe = AIAccountAntigravityProbe(
+                home: URL(fileURLWithPath: "/fixture"),
+                agyExecutable: URL(fileURLWithPath: "/fixture/agy"),
+                runCommand: { path, args, _ in
+                    calls.append(path)
+                    if path == "/bin/ps" { return (0, psOut, "") }
+                    if path == "/usr/sbin/lsof" { return (1, "", "") }
+                    #expect(path == "/fixture/agy" && args == ["usage", "--json"])
+                    return (exit, stdout, stderr)
+                },
+                readDesktopHubs: { _ in [:] }
+            )
+            await #expect(throws: expected) {
+                try await probe.probe()
+            }
+            #expect(calls.values.contains("/fixture/agy"))
+        }
+    }
+
+    @Test func cancellationDuringFetchIdentityThrowsCancellationError() async throws {
+        let psOut = "10 /Applications/Antigravity.app/Contents/Resources/bin/language_server --csrf_token primary-tok --app_data_dir antigravity"
+        let (enteredIdentity, enteredIdentityContinuation) = AsyncStream<Void>.makeStream()
+        let probe = AIAccountAntigravityProbe(
+            home: URL(fileURLWithPath: "/fixture"),
+            runCommand: { path, _, _ in
+                if path == "/bin/ps" { return (0, psOut, "") }
+                if path == "/usr/sbin/lsof" {
+                    return (0, "ls 10 user 6u IPv4 0x0 0t0 TCP 127.0.0.1:5000 (LISTEN)\n", "")
+                }
+                return (1, "", "")
+            },
+            readDesktopHubs: { _ in [:] },
+            rpcCall: { _, method, _, _ in
+                if method == "RetrieveUserQuotaSummary" {
+                    return .init(
+                        statusCode: 200,
+                        body: Data(#"{"groups":[{"displayName":"Gemini Models","buckets":[{"window":"5h","remainingFraction":0.8}]}]}"#.utf8)
+                    )
+                }
+                if method == "GetUserStatus" {
+                    enteredIdentityContinuation.yield()
+                    enteredIdentityContinuation.finish()
+                    try await Task.sleep(nanoseconds: 10_000_000_000)
+                }
+                return .init(statusCode: 200, body: Data("{}".utf8))
+            }
+        )
+
+        let task = Task {
+            defer { enteredIdentityContinuation.finish() }
+            return try await probe.probe()
+        }
+        var iterator = enteredIdentity.makeAsyncIterator()
+        #expect(await iterator.next() != nil)
+        task.cancel()
+        await #expect(throws: CancellationError.self) {
+            _ = try await task.value
+        }
+    }
+
     @Test func commandEnvironmentLocksSystemToolsAndExpandsAgyPath() {
         let home = URL(fileURLWithPath: "/tmp/zisla-home", isDirectory: true)
         let customBin = "/tmp/zisla-custom-bin"
@@ -545,7 +612,8 @@ struct AIAccountAntigravityProbeTests {
             environment: [
                 "PATH": "\(customBin):/usr/bin:\(customBin)",
                 "HOME": "/should/be/overridden",
-                "CUSTOM_TOKEN": "keep-me",
+                "OPENAI_API_KEY": "secret",
+                "COPILOT_GITHUB_TOKEN": "secret",
             ],
             agyExecutable: agy
         )
@@ -554,8 +622,10 @@ struct AIAccountAntigravityProbeTests {
         #expect(probe.commandEnvironment(for: "/usr/sbin/lsof") == ["PATH": "/usr/sbin:/usr/bin:/bin"])
 
         let agyEnv = probe.commandEnvironment(for: agy.path)
+        #expect(Set(agyEnv.keys) == ["HOME", "PATH"])
         #expect(agyEnv["HOME"] == home.path)
-        #expect(agyEnv["CUSTOM_TOKEN"] == "keep-me")
+        #expect(agyEnv["OPENAI_API_KEY"] == nil)
+        #expect(agyEnv["COPILOT_GITHUB_TOKEN"] == nil)
         let pathEntries = (agyEnv["PATH"] ?? "").split(separator: ":").map(String.init)
         #expect(pathEntries.contains(customBin))
         #expect(pathEntries.contains(home.appendingPathComponent(".local/bin").path))
