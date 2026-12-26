@@ -1,5 +1,7 @@
 import AppKit
+import Darwin
 import SwiftUI
+import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
 
@@ -22,8 +24,15 @@ struct TeleprompterView: View {
     @State private var isDropTargeted = false
     @State private var scrollResetID = UUID()
 
-    init(recordingHeader: ScreenRecordingTeleprompterHeader? = nil, onClose: @escaping () -> Void) {
+    private let pasteboard: NSPasteboard
+
+    init(
+        recordingHeader: ScreenRecordingTeleprompterHeader? = nil,
+        pasteboard: NSPasteboard = .general,
+        onClose: @escaping () -> Void
+    ) {
         self.recordingHeader = recordingHeader
+        self.pasteboard = pasteboard
         self.onClose = onClose
         let scope = recordingHeader == nil ? "toolbox" : "screenRecording"
         _script = AppStorage(wrappedValue: "", "\(scope).teleprompterScript")
@@ -72,13 +81,13 @@ struct TeleprompterView: View {
         }
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
+        .onChange(of: script) { _, _ in
+            isAutoScrolling = false
+        }
         .onDrop(
             of: TransferDropDelegate.supportedTypes,
             delegate: TransferDropDelegate(isTargeted: $isDropTargeted) { items in
-                let droppedText = Self.text(from: items)
-                guard !droppedText.isEmpty else { return }
-                isAutoScrolling = false
-                script = droppedText
+                Self.applyDroppedItems(items, script: &script, isAutoScrolling: &isAutoScrolling)
             }
         )
         .overlay {
@@ -91,17 +100,88 @@ struct TeleprompterView: View {
         }
     }
 
-    private static func text(from items: [TransferDropItem]) -> String {
-        items.map {
-            switch $0 {
+    static let maximumDroppedFileBytes = 512 * 1_024
+    private static let plainTextExtensions: Set<String> = ["srt", "vtt", "lrc"]
+
+    static func applyDroppedItems(
+        _ items: [TransferDropItem],
+        script: inout String,
+        isAutoScrolling: inout Bool
+    ) {
+        let droppedText = text(from: items)
+        guard !droppedText.isEmpty else { return }
+        isAutoScrolling = false
+        script = droppedText
+    }
+
+    static func text(from items: [TransferDropItem]) -> String {
+        items.compactMap { item -> String? in
+            let raw: String? = switch item {
             case .text(let value): value
             case .link(let url): url.absoluteString
-            case .file(let url): url.path
-            case .image: "剪贴板图片"
+            case .file(let url): plainText(fromFileAt: url)
+            case .image: nil
             }
+            guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !trimmed.isEmpty
+            else {
+                return nil
+            }
+            return trimmed
         }
         .joined(separator: "\n\n")
-        .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func isPlainTextFile(_ url: URL) -> Bool {
+        let fileExtension = url.pathExtension.lowercased()
+        if plainTextExtensions.contains(fileExtension) {
+            return true
+        }
+        if UTType(filenameExtension: fileExtension)?.conforms(to: .plainText) == true {
+            return true
+        }
+        return (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType)?.conforms(to: .plainText) == true
+    }
+
+    private static func plainText(fromFileAt url: URL) -> String? {
+        guard url.isFileURL, isPlainTextFile(url) else { return nil }
+        let descriptor = Darwin.open(url.path, O_RDONLY | O_NONBLOCK)
+        guard descriptor >= 0 else { return nil }
+        defer { Darwin.close(descriptor) }
+
+        var info = stat()
+        guard Darwin.fstat(descriptor, &info) == 0,
+              (info.st_mode & S_IFMT) == S_IFREG
+        else {
+            return nil
+        }
+
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 16_384)
+        while data.count <= maximumDroppedFileBytes {
+            let bytesToRead = min(buffer.count, maximumDroppedFileBytes + 1 - data.count)
+            let count = Darwin.read(descriptor, &buffer, bytesToRead)
+            if count == 0 {
+                break
+            }
+            guard count > 0 else { return nil }
+            data.append(buffer, count: count)
+        }
+        guard data.count <= maximumDroppedFileBytes else { return nil }
+        return decodePlainText(data)
+    }
+
+    private static func decodePlainText(_ data: Data) -> String? {
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) {
+            guard let text = String(data: data, encoding: .utf16),
+                  !text.unicodeScalars.contains("\0")
+            else {
+                return nil
+            }
+            return text
+        }
+        guard !data.contains(0) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 
     private var controls: some View {
@@ -208,7 +288,8 @@ struct TeleprompterView: View {
     }
 
     private func pasteFromClipboard() {
-        guard let pastedText = NSPasteboard.general.string(forType: .string) else { return }
+        guard let pastedText = pasteboard.string(forType: .string) else { return }
+        isAutoScrolling = false
         script = pastedText
     }
 }
@@ -220,7 +301,7 @@ struct TeleprompterTextStyle: Equatable {
 }
 
 @MainActor
-private struct TeleprompterScrollView: NSViewRepresentable {
+struct TeleprompterScrollView: NSViewRepresentable {
     @Binding var script: String
     @Binding var isAutoScrolling: Bool
     let speed: Double
@@ -280,16 +361,19 @@ private struct TeleprompterScrollView: NSViewRepresentable {
             self.script = script
             self.isAutoScrolling = isAutoScrolling
             scrollSpeed = CGFloat(speed)
-            if scrollView.setScript(script.wrappedValue, style: style) {
-                isAutoScrolling.wrappedValue = false
+            let scriptChanged = scrollView.setScript(script.wrappedValue, style: style)
+            if scriptChanged {
                 scrollView.scrollToTop()
+                stop()
             }
 
             if self.resetID != resetID {
                 self.resetID = resetID
                 scrollView.scrollToTop()
             }
-            syncTimer()
+            if !scriptChanged {
+                syncTimer()
+            }
         }
 
         func stop() {
