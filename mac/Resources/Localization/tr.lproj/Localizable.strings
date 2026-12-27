@@ -2767,7 +2767,7 @@
 "搜索设置" = "Ayarlarda ara";
 "搜索结果" = "Arama sonuçları";
 "未找到设置项" = "Ayar bulunamadı";
-"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Kapak kapalıyken de ekranı açık tutar. Yönetici onayı gerekir. Bu özellik açıkken zisla’dan çıkarsanız sistem uykusu devre dışı kalır. Normal uykuya dönmek için zisla’yı yeniden açıp özelliği önce açın, sonra kapatın.";
+"包括合盖时保持亮屏。需要管理员授权。开启后退出 zisla 仍保持生效，重开 zisla 后直接关闭即可恢复正常休眠。" = "Kapak kapalıyken de ekranı açık tutar. Yönetici onayı gerekir. Bu ayar zisla’dan çıktıktan sonra da etkin kalır; normal uykuya dönmek için zisla’yı yeniden açıp özelliği doğrudan kapatın.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "Kapak kapalıyken ekran açık tutulamadı. Yönetici onayını kontrol edip tekrar deneyin.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "Uyku ayarı geri yüklenemedi. Ekranı açık tutma özelliğini tekrar kapatmayı deneyin.";
 
@@ -4216,7 +4216,6 @@
 "自定义指令" = "Özel talimatlar";
 "按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Glider paneli odaktayken sesli girişi açıp kapatmak için ⌘D tuşuna basın. Glider’ı kapatıp görevi durdurmak için Esc tuşuna bir kez basın.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Çalma başlamadı. Oynatıcıda bir şarkı seçip yeniden deneyin.";
-"未能确认 QQ 音乐正在播放「每日30首」。" = "QQ Music’te “每日30首” listesinin çaldığı doğrulanamadı.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Konuşmak için kısayolu 1 saniye, yazmak veya konuşmak için 2 saniye basılı tutun.";
 "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。" = "Mac’inizi ses veya metinle kontrol edin. Glider bir görev sırasında seçilen modele yalnızca hedef uygulama penceresinin görüntüsünü ve talimatlarınızı gönderir. Sistem işaretçisini hareket ettirmeden veya odağı değiştirmeden bu uygulamaya giriş gönderir. Hedef pencere doğrulanamazsa görev durur.";
 "请选择支持图片输入的 AI 模型。" = "Görsel girişini destekleyen bir yapay zekâ modeli seçin.";
@@ -4371,3 +4370,38 @@
 "允许 %@ 接收此 Bot 的历史消息和记忆？" = "Bu botun geçmişi ve belleği %@ modeline gönderilsin mi?";
 "允许当前模型查看目标窗口并操作电脑？" = "Geçerli model hedef pencereyi görüp Mac’i denetleyebilsin mi?";
 "选择头像图片" = "Avatar görseli seç";
+
+"归档对话？" = "Sohbet arşivlensin mi?";
+"新建分组" = "Yeni grup";
+"新建分组…" = "Yeni grup…";
+"重命名分组" = "Grubu yeniden adlandır";
+"删除分组" = "Grubu sil";
+"删除分组？" = "Grup silinsin mi?";
+"分组“%@”中的 Bot 会移回未分组，不会被删除。" = "“%@” içindeki botlar Grupsuz bölümüne taşınır ve silinmez.";
+"移动到分组" = "Gruba taşı";
+"移出分组" = "Gruptan çıkar";
+"所属分组" = "Grup";
+"分组名称" = "Grup adı";
+"未分组" = "Grupsuz";
+"音频与唇读" = "Ses + dudak okuma";
+"仅语音" = "Yalnızca ses";
+"仅唇读" = "Yalnızca dudak okuma";
+"默认识别方式" = "Varsayılan tanıma modu";
+"主快捷键默认使用的识别方式" = "Ana kısayolun kullandığı tanıma modu";
+"组合识别快捷键" = "Birleşik tanıma kısayolu";
+"按下后同时使用语音与唇读识别" = "Mikrofon sesi ile dudak okumayı birlikte kullanır";
+"单独语音快捷键" = "Yalnızca ses kısayolu";
+"按下后仅使用麦克风语音识别" = "Yalnızca mikrofon ses tanımayı kullanır";
+"单独唇读快捷键" = "Yalnızca dudak okuma kısayolu";
+"按下后仅使用摄像头唇读识别，无需麦克风" = "Mikrofon olmadan yalnızca kamera ile dudak okuma kullanır";
+"请先在「设置 → 插件」中启用 LipSense" = "Önce Ayarlar → Eklentiler içinden LipSense’i etkinleştirin";
+"请先在「设置 → 语音输入」中下载当前语言模型" = "Önce Ayarlar → Sesli Giriş içinden geçerli dil modelini indirin";
+"未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。" = "Kamera izni gerekli. Sistem Ayarları > Gizlilik ve Güvenlik > Kamera bölümünden zisla’ya izin verin.";
+"正在唇读识别" = "Dudak okuma etkin";
+"正在准备唇读识别" = "Dudak okuma hazırlanıyor";
+"正在唇读识别…" = "Dudak okunuyor…";
+"已启用" = "Etkin";
+"置顶" = "Üste sabitle";
+"分组名称已存在" = "Bu ada sahip bir grup zaten var";
+"更新模型" = "Modeli Güncelle";
+"更新失败" = "Güncelleme başarısız";

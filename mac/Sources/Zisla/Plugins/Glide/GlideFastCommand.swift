@@ -1,59 +1,62 @@
 import CoreGraphics
 import Foundation
 
-/// Offline ~1ms deterministic router for unambiguous, non-destructive commands.
-/// Skips screen encoding and LLM inference completely for instant response and zero GPU/CPU overhead.
-enum GlideFastCommand {
-    struct Match: Equatable, Sendable {
-        let action: GlideStep.Action
-        let message: String
+/// Only a direct user instruction may authorize repeated input. Model replies keep their step limit.
+final class GlideClickPlan {
+    let label: String
+    let point: CGPoint?
+    var remaining: Int?
+    var target: GlideTarget?
+
+    init?(_ instruction: String, selection: GlideSelection? = nil) {
+        let text = instruction.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "。.!！")))
+        guard text.count <= 160, text.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        let raw: Substring
+        if let match = text.wholeMatch(of: /(?:请帮我|帮我|请)?\s*(连点|(?:连续|持续|一直|重复|反复)?(?:点击|点按|点))\s*(.*?)(?:\s*([0-9零一二两三四五六七八九十百千万]+)\s*[次下])?/) {
+            guard match.3 != nil || !["点击", "点按", "点"].contains(match.1) else { return nil }
+            raw = match.2
+            if let count = match.3, count.contains(/[0-9]/) {
+                remaining = Int(count) ?? 0
+            } else if let count = match.3 {
+                let formatter = NumberFormatter()
+                formatter.locale = Locale(identifier: "zh_Hans")
+                formatter.numberStyle = .spellOut
+                remaining = formatter.number(from: String(count))?.intValue ?? 0
+            }
+        } else if let match = text.wholeMatch(of: /(?i:click)\s+(.*?)\s+([0-9]+)\s+(?i:times)/) {
+            raw = match.1
+            remaining = Int(match.2) ?? 0
+        } else if let match = text.wholeMatch(of: /(?i:keep clicking|repeatedly click)\s+(.+)/) {
+            raw = match.1
+        } else { return nil }
+
+        var name = raw.trimmingCharacters(in: .whitespaces)
+        guard !name.contains(/然后|接着|并且|再点|[，,；;]|(?i:\s+then\s+|\s+and\s+)/) else { return nil }
+        if name.wholeMatch(of: /「.+」|“.+”|".+"/) != nil {
+            name = String(name.dropFirst().dropLast())
+        }
+        if ["", "这里", "此处", "这个", "这个按钮", "选中目标", "here", "this"].contains(name.lowercased()) {
+            name = ""
+        }
+        if let selection {
+            point = name.isEmpty || name == selection.label ? selection.clickPoint : nil
+            label = point == nil ? "" : selection.chipTitle
+        } else {
+            point = nil
+            label = name
+        }
     }
+}
 
-    /// Returns a direct local action only for short, single-intent, non-destructive instructions.
-    /// Compound instructions (containing conjunctions or multiple clauses) always fall through to the planner.
-    static func match(_ instruction: String, hasSelectedTarget: Bool = false) -> Match? {
-        guard !hasSelectedTarget else { return nil }
-        let trimmed = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= 32 else { return nil }
-        let normalized = trimmed
-            .lowercased()
-            .trimmingCharacters(in: CharacterSet(charactersIn: "。.!！?？,，、"))
-        guard !normalized.isEmpty else { return nil }
+enum GlideFastCommand {
+    enum Control { case stop, pause, resume }
 
-        // Never intercept multi-step or compound commands.
-        let compoundMarkers = ["然后", "并且", "再去", "再点", "再输", "之后", "接着", "并", " and ", " then ", ",", "，", ";", "；"]
-        if compoundMarkers.contains(where: { normalized.contains($0) }) { return nil }
-
-        let center = CGPoint(x: 500, y: 500)
-        switch normalized {
-        case "往下滚", "向下滚", "向下滚动", "往下滚动", "往下滑", "向下滑", "下翻", "往下翻", "向下翻页",
-             "scroll down", "page down":
-            return Match(action: .scroll(center, -7), message: trimmed)
-        case "往上滚", "向上滚", "向上滚动", "往上滚动", "往上滑", "向上滑", "上翻", "往上翻", "向上翻页",
-             "scroll up", "page up":
-            return Match(action: .scroll(center, 7), message: trimmed)
-        case "新建标签", "新建标签页", "开个新标签", "new tab", "open new tab":
-            return Match(action: .key(.newTab), message: trimmed)
-        case "查找", "页内查找", "页面查找", "find", "find on page":
-            return Match(action: .key(.find), message: trimmed)
-        case "地址栏", "聚焦地址栏", "选中地址栏", "address bar", "focus address bar":
-            return Match(action: .key(.address), message: trimmed)
-        case "撤销", "撤回", "undo":
-            return Match(action: .key(.undo), message: trimmed)
-        case "全选", "select all":
-            return Match(action: .key(.selectAll), message: trimmed)
-        case "上一项", "左移", "left", "arrow left":
-            return Match(action: .key(.left), message: trimmed)
-        case "下一项", "右移", "right", "arrow right":
-            return Match(action: .key(.right), message: trimmed)
-        case "上移", "up", "arrow up":
-            return Match(action: .key(.up), message: trimmed)
-        case "下移", "down", "arrow down":
-            return Match(action: .key(.down), message: trimmed)
-        case "tab", "下一个焦点", "切换焦点":
-            return Match(action: .key(.tab), message: trimmed)
-        default:
-            return nil
+    static func control(_ instruction: String) -> Control? {
+        switch instruction.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "。.!！"))) {
+        case "停", "停止", "停下", "停下来", "停止点击", "停止连点", "别点了", "取消", "stop", "stop clicking", "cancel": .stop
+        case "暂停", "暂停点击", "暂停连点", "pause": .pause
+        case "继续", "继续点击", "继续连点", "继续点", "resume", "continue": .resume
+        default: nil
         }
     }
 }

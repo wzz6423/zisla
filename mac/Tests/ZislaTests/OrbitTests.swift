@@ -219,12 +219,16 @@ struct OrbitTests {
         }, createNote: { _ in false })
         await restored.run?.value
         #expect(restored.turns.last?.answer == "hello back")
+        // Orbit has no archive; archive/unarchive are no-ops and bots stay active until deleted.
         restarted.archive(restored)
+        #expect(restarted.archived.isEmpty)
+        #expect(restarted.recipient(for: "@Scout hello") === restored)
+        restarted.remove(restored)
         #expect(restarted.recipient(for: "@Scout hello") == nil)
     }
 
     @Test
-    func scheduledWorkSkipsBusyArchivedAndDisabledAssistantsAndNeverBursts() throws {
+    func scheduledWorkSkipsBusyAndDisabledAssistantsAndNeverBursts() throws {
         let id = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: id))
         defer { defaults.removePersistentDomain(forName: id) }
@@ -248,9 +252,7 @@ struct OrbitTests {
         #expect(sent == ["summary"])
         #expect(try #require(chat.bot?.routine?.next) > later)
         orbit.archive(chat)
-        orbit.runDue(at: later.addingTimeInterval(2 * 86400))
-        #expect(sent.count == 1)
-        orbit.unarchive(chat)
+        #expect(orbit.archived.isEmpty && orbit.sessions.contains { $0 === chat })
         orbit.configure(chat, name: "Writer", bot: OrbitBot(routine: .init(input: "once", next: now, daily: false)))
         orbit.runDue(at: later)
         #expect(sent == ["summary", "once"] && chat.bot?.routine == nil)
@@ -330,7 +332,7 @@ struct OrbitTests {
         reloaded.removeProject(folder.standardizedFileURL)
         #expect(reloaded.projects.isEmpty && restored.project == nil)
         reloaded.archive(restored)
-        #expect(reloaded.archived.count == 1)
+        #expect(reloaded.archived.isEmpty && reloaded.sessions.contains { $0 === restored })
         reloaded.unarchive(restored)
         #expect(reloaded.archived.isEmpty && reloaded.selected === restored)
         reloaded.remove(restored)
@@ -525,16 +527,10 @@ struct OrbitTests {
         #expect(orbit.selected.steps == active.steps)
         #expect(orbit.selected.attachment?.jpeg == active.attachment?.jpeg)
         #expect(orbit.projects.isEmpty)
-        let migrated = try #require(orbit.archived.first)
-        #expect(migrated.id == archived.id && migrated.project == nil)
-        #expect(migrated.turns.first?.answer == "First answer")
-        #expect(migrated.turns.first?.attachment?.text == "Notes")
-        #expect(migrated.bot == archived.bot)
-        #expect(migrated.model?.matches(model) == true)
+        #expect(orbit.archived.isEmpty)
         #expect(try Data(contentsOf: database).prefix(16) == Data("SQLite format 3\0".utf8))
         let attributes = try FileManager.default.attributesOfItem(atPath: database.path)
         #expect(attributes[.posixPermissions] as? Int == 0o600)
-        orbit.remove(migrated)
         orbit.remove(orbit.selected)
         #expect(try Data(contentsOf: legacy) == backup)
         let reopened = AgentChatPlugin(defaults: defaults, storageURL: database, isOrbit: true)
@@ -542,6 +538,94 @@ struct OrbitTests {
         let luma = AgentChatPlugin(defaults: defaults, storageURL: legacy)
         #expect(luma.projects.map(\.path) == [root.standardizedFileURL.path])
         #expect(luma.archived.first?.project?.path == root.standardizedFileURL.path)
+    }
+
+    @Test
+    func orbitGroupsSupportCRUDPersistenceAndV1MigrationWithoutDedicatedSettingsPage() throws {
+        #expect(!SettingsSection.orbit.isVisible(settings: .default, enabledPlugins: [.orbit]))
+        let searchHits = SettingsSearchIndex.results(
+            for: "Orbit", settings: .default, locale: AppLanguage.english.locale, displayCount: 1, enabledPlugins: [.orbit]
+        )
+        #expect(searchHits.contains { $0.section == .plugins && $0.title == IslandModuleOrder.orbit.title })
+        #expect(!searchHits.contains { $0.section == .orbit })
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let pluginSettingsSource = try String(
+            contentsOf: packageRoot.appendingPathComponent("Sources/Zisla/PluginSettingsView.swift"), encoding: .utf8
+        )
+        #expect(pluginSettingsSource.contains("plugin.section == .glide"))
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-groups-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let v1Database = directory.appendingPathComponent("v1.sqlite")
+        let botID = UUID()
+        var handle: OpaquePointer?
+        #expect(sqlite3_open(v1Database.path, &handle) == SQLITE_OK)
+        let v1SQL = """
+        CREATE TABLE state (id INTEGER PRIMARY KEY CHECK(id=1), selected TEXT NOT NULL, revision TEXT NOT NULL);
+        CREATE TABLE bots (
+            id TEXT PRIMARY KEY, position INTEGER NOT NULL, archived INTEGER NOT NULL, name TEXT NOT NULL,
+            avatar TEXT NOT NULL, instructions TEXT NOT NULL, memory TEXT, routine BLOB, model BLOB,
+            draft TEXT NOT NULL, attachment BLOB, steps BLOB, effort TEXT, thinking_disabled INTEGER NOT NULL,
+            context_limit INTEGER, permission TEXT NOT NULL
+        );
+        CREATE TABLE avatars (bot TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE, image BLOB NOT NULL);
+        CREATE TABLE turns (
+            bot TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, position INTEGER NOT NULL, id TEXT NOT NULL,
+            question TEXT NOT NULL, answer TEXT, attachment BLOB, started REAL NOT NULL, finished REAL,
+            results BLOB, failure TEXT, PRIMARY KEY(bot, position)
+        );
+        INSERT INTO state (id, selected, revision) VALUES (1, '\(botID.uuidString)', 'rev-1');
+        INSERT INTO bots (id, position, archived, name, avatar, instructions, memory, draft, thinking_disabled, permission)
+        VALUES ('\(botID.uuidString)', 0, 0, 'LegacyBot', 'star', 'help', 'remember', '', 0, 'askEveryTime');
+        PRAGMA user_version=1;
+        """
+        #expect(sqlite3_exec(handle, v1SQL, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(handle)
+
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: v1Database, isOrbit: true)
+        #expect(!orbit.storageFailed)
+        #expect(orbit.botGroups.isEmpty)
+        let legacyBot = try #require(orbit.sessions.first)
+        #expect(legacyBot.name == "LegacyBot" && legacyBot.bot?.group == nil)
+
+        #expect(orbit.createGroup("   ") == nil)
+        #expect(orbit.createGroup("Line1\nLine2") == nil)
+        #expect(orbit.createGroup(String(repeating: "a", count: 61)) == nil)
+        #expect(orbit.createGroup("Work") == "Work")
+        #expect(orbit.createGroup("work") == nil)
+        #expect(orbit.createGroup("Personal") == "Personal")
+        #expect(!orbit.renameGroup("Work", to: "personal"))
+        orbit.moveBot(legacyBot, toGroup: "work")
+        #expect(legacyBot.bot?.group == "Work")
+        #expect(orbit.botGroups == ["Work", "Personal"])
+
+        orbit.newBot(model: nil, group: "Personal")
+        let draft = orbit.selected
+        #expect(draft.bot?.group == "Personal")
+        #expect(orbit.configure(draft, name: "Planner", bot: draft.bot ?? OrbitBot(group: "Personal")))
+        #expect(orbit.renameGroup("Personal", to: "Life"))
+        #expect(draft.bot?.group == "Life")
+        #expect(orbit.botGroups == ["Work", "Life"])
+        orbit.flushPendingChanges()
+
+        let reloaded = AgentChatPlugin(defaults: defaults, storageURL: v1Database, isOrbit: true)
+        #expect(!reloaded.storageFailed)
+        #expect(reloaded.botGroups == ["Work", "Life"])
+        #expect(reloaded.sessions.first { $0.name == "LegacyBot" }?.bot?.group == "Work")
+        #expect(reloaded.sessions.first { $0.name == "Planner" }?.bot?.group == "Life")
+
+        reloaded.removeGroup("Life")
+        #expect(reloaded.botGroups == ["Work"])
+        #expect(reloaded.sessions.first { $0.name == "Planner" }?.bot?.group == nil)
+        #expect(reloaded.sessions.contains { $0.name == "Planner" })
     }
 
     @Test
@@ -606,5 +690,154 @@ struct OrbitTests {
 
         let verified = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
         #expect(verified.selected.bot?.memory == "v2")
+    }
+
+    @Test
+    func orbitPinnedBotPersistsSwitchesPromotesOnDeleteAndMigratesV1AndV2() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-pin-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let v2Database = directory.appendingPathComponent("v2.sqlite")
+        let firstID = UUID()
+        let secondID = UUID()
+        var handle: OpaquePointer?
+        #expect(sqlite3_open(v2Database.path, &handle) == SQLITE_OK)
+        let v2SQL = """
+        CREATE TABLE state (id INTEGER PRIMARY KEY CHECK(id=1), selected TEXT NOT NULL, revision TEXT NOT NULL);
+        CREATE TABLE bots (
+            id TEXT PRIMARY KEY, position INTEGER NOT NULL, archived INTEGER NOT NULL, name TEXT NOT NULL,
+            avatar TEXT NOT NULL, instructions TEXT NOT NULL, memory TEXT, routine BLOB, model BLOB,
+            draft TEXT NOT NULL, attachment BLOB, steps BLOB, effort TEXT, thinking_disabled INTEGER NOT NULL,
+            context_limit INTEGER, permission TEXT NOT NULL, group_name TEXT
+        );
+        CREATE TABLE groups (name TEXT PRIMARY KEY, position INTEGER NOT NULL);
+        CREATE TABLE avatars (bot TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE, image BLOB NOT NULL);
+        CREATE TABLE turns (
+            bot TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, position INTEGER NOT NULL, id TEXT NOT NULL,
+            question TEXT NOT NULL, answer TEXT, attachment BLOB, started REAL NOT NULL, finished REAL,
+            results BLOB, failure TEXT, PRIMARY KEY(bot, position)
+        );
+        INSERT INTO state (id, selected, revision) VALUES (1, '\(firstID.uuidString)', 'rev-2');
+        INSERT INTO groups (name, position) VALUES ('Tools', 0);
+        INSERT INTO bots (id, position, archived, name, avatar, instructions, draft, thinking_disabled, permission, group_name)
+        VALUES ('\(firstID.uuidString)', 0, 0, 'Alpha', 'star', 'First line\nSecond line', '', 0, 'askEveryTime', 'Tools');
+        INSERT INTO bots (id, position, archived, name, avatar, instructions, draft, thinking_disabled, permission, group_name)
+        VALUES ('\(secondID.uuidString)', 1, 0, 'Beta', 'clover', 'Second bot', '', 0, 'askEveryTime', NULL);
+        PRAGMA user_version=2;
+        """
+        #expect(sqlite3_exec(handle, v2SQL, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(handle)
+
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: v2Database, isOrbit: true)
+        #expect(!orbit.storageFailed)
+        #expect(orbit.pinnedBotID == firstID)
+        #expect(orbit.pinnedBot?.name == "Alpha")
+        #expect(orbit.sessions.first?.orbitSidebarPreview == "First line")
+
+        let second = try #require(orbit.sessions.first { $0.id == secondID })
+        orbit.pinBot(second)
+        #expect(orbit.pinnedBotID == secondID)
+        orbit.flushPendingChanges()
+
+        let reloadedPinned = AgentChatPlugin(defaults: defaults, storageURL: v2Database, isOrbit: true)
+        #expect(reloadedPinned.pinnedBotID == secondID)
+
+        reloadedPinned.unpinBot()
+        #expect(reloadedPinned.pinnedBot == nil)
+        reloadedPinned.flushPendingChanges()
+
+        let reloadedUnpinned = AgentChatPlugin(defaults: defaults, storageURL: v2Database, isOrbit: true)
+        #expect(reloadedUnpinned.pinnedBotID == nil && reloadedUnpinned.pinnedBot == nil)
+
+        let alpha = try #require(reloadedUnpinned.sessions.first { $0.id == firstID })
+        let beta = try #require(reloadedUnpinned.sessions.first { $0.id == secondID })
+        reloadedUnpinned.pinBot(beta)
+        reloadedUnpinned.remove(beta)
+        #expect(reloadedUnpinned.pinnedBotID == alpha.id)
+    }
+
+    @Test
+    func orbitDeduplicatesLoadedNamesAndRejectsDuplicateNamesOnCreate() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-names-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let database = directory.appendingPathComponent("dupes.sqlite")
+        let id1 = UUID()
+        let id2 = UUID()
+        let id3 = UUID()
+        var handle: OpaquePointer?
+        #expect(sqlite3_open(database.path, &handle) == SQLITE_OK)
+        let sql = """
+        CREATE TABLE state (id INTEGER PRIMARY KEY CHECK(id=1), selected TEXT NOT NULL, revision TEXT NOT NULL, pinned_bot TEXT);
+        CREATE TABLE bots (
+            id TEXT PRIMARY KEY, position INTEGER NOT NULL, archived INTEGER NOT NULL, name TEXT NOT NULL,
+            avatar TEXT NOT NULL, instructions TEXT NOT NULL, memory TEXT, routine BLOB, model BLOB,
+            draft TEXT NOT NULL, attachment BLOB, steps BLOB, effort TEXT, thinking_disabled INTEGER NOT NULL,
+            context_limit INTEGER, permission TEXT NOT NULL, group_name TEXT
+        );
+        CREATE TABLE groups (name TEXT PRIMARY KEY, position INTEGER NOT NULL);
+        CREATE TABLE avatars (bot TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE, image BLOB NOT NULL);
+        CREATE TABLE turns (
+            bot TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, position INTEGER NOT NULL, id TEXT NOT NULL,
+            question TEXT NOT NULL, answer TEXT, attachment BLOB, started REAL NOT NULL, finished REAL,
+            results BLOB, failure TEXT, PRIMARY KEY(bot, position)
+        );
+        INSERT INTO state (id, selected, revision, pinned_bot) VALUES (1, '\(id1.uuidString)', 'rev-3', NULL);
+        INSERT INTO bots (id, position, archived, name, avatar, instructions, draft, thinking_disabled, permission)
+        VALUES ('\(id1.uuidString)', 0, 0, 'Orbit', 'star', '', '', 0, 'askEveryTime');
+        INSERT INTO bots (id, position, archived, name, avatar, instructions, draft, thinking_disabled, permission)
+        VALUES ('\(id2.uuidString)', 1, 0, 'orbit', 'clover', '', '', 0, 'askEveryTime');
+        INSERT INTO bots (id, position, archived, name, avatar, instructions, draft, thinking_disabled, permission)
+        VALUES ('\(id3.uuidString)', 2, 0, '   ', 'cloud', '', '', 0, 'askEveryTime');
+        PRAGMA user_version=3;
+        """
+        #expect(sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(handle)
+
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: database, isOrbit: true)
+        #expect(orbit.sessions.map(\.name) == ["Orbit", "orbit 2", "Orbit 3"])
+        #expect(orbit.pinnedBotID == id1)
+
+        orbit.newBot(model: nil)
+        let draft = orbit.selected
+        #expect(draft.name.isEmpty)
+        #expect(!orbit.configure(draft, name: "orbit", bot: OrbitBot()))
+        #expect(!orbit.configure(draft, name: "   ", bot: OrbitBot()))
+        #expect(orbit.configure(draft, name: "Researcher", bot: OrbitBot()))
+        #expect(orbit.pendingBotID == nil)
+
+        // Switching away clears any abandoned pending bot draft.
+        orbit.newBot(model: nil)
+        #expect(orbit.pendingBotID != nil)
+        orbit.selectSession(at: 0)
+        #expect(orbit.pendingBotID == nil)
+
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let editor = try String(
+            contentsOf: packageRoot.appendingPathComponent("Sources/Zisla/Plugins/Orbit/OrbitEditor.swift"), encoding: .utf8
+        )
+        #expect(editor.contains("hasDuplicateName"))
+        #expect(editor.contains("Bot 名称已存在"))
+
+        for language in AppLanguage.allCases {
+            for key in ["置顶", "取消置顶", "分组名称已存在"] {
+                let translated = AppLocalization.string(key, locale: language.locale)
+                #expect(!translated.isEmpty)
+                if language != .simplifiedChinese {
+                    #expect(translated != key, "\(language.rawValue) did not translate \(key)")
+                }
+            }
+        }
     }
 }

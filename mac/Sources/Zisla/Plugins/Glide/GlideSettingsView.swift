@@ -133,19 +133,27 @@ struct GlideSettingsView: View {
                 Text(verbatim: GlideGemma.name)
                     .font(.system(size: 12.5, weight: .medium))
                     .lineLimit(2)
-                Text(verbatim: GlideGemma.isInstalled
-                    ? AppLocalization.text("下载完成")
+                Text(verbatim: plugin.gemmaUpdateFailed ? AppLocalization.text("更新失败")
+                    : GlideGemma.isInstalled ? AppLocalization.text("下载完成")
                     : plugin.gemmaDownloadFailed ? AppLocalization.text("下载失败")
                     : AppLocalization.text("推荐") + " · 3.19 GB")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(plugin.gemmaUpdateFailed ? Color.red : Color.secondary)
             }
             Spacer(minLength: 8)
-            UpdateProgressCapsule.modelDownload(
-                progress: plugin.gemmaDownloadProgress, installed: GlideGemma.isInstalled,
-                start: { plugin.startGemmaDownload() }, cancel: plugin.cancelGemmaDownload
-            )
-            .fixedSize()
+            HStack(spacing: 8) {
+                UpdateProgressCapsule.modelDownload(
+                    progress: plugin.gemmaDownloadProgress, installed: GlideGemma.isInstalled,
+                    start: { plugin.startGemmaDownload() }, cancel: plugin.cancelGemmaDownload
+                )
+                .fixedSize()
+                if GlideGemma.isInstalled && plugin.gemmaDownloadProgress == nil {
+                    Button(AppLocalization.text("更新模型")) {
+                        plugin.startGemmaUpdate()
+                    }
+                    .fixedSize()
+                }
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

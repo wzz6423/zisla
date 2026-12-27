@@ -1,38 +1,160 @@
+import CoreGraphics
+import CryptoKit
 import Foundation
+import ImageIO
+import os.lock
+import Vision
 import GliderCore
 import GliderOnboarding
 
 @main
 struct GliderInference {
     private enum Failure: Error { case unavailable, unsupported }
+    private static let minimumUpdatedBytes: Int64 = 1_048_576
+    private static let decompositionCache = OSAllocatedUnfairLock<
+        (modelID: ObjectIdentifier, task: String, steps: [GlideInferenceRequest.DecomposedStep])?
+    >(initialState: nil)
 
     private static func write(_ line: String) {
         FileHandle.standardOutput.write(Data((line + "\n").utf8))
     }
 
+    private static func proxySession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        guard ProcessInfo.processInfo.environment["GLIDER_PROXY_ENABLED"] == "1",
+              let value = ProcessInfo.processInfo.environment["GLIDER_PROXY_URL"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let url = URL(string: value), let host = url.host,
+              let scheme = url.scheme?.lowercased(), ["http", "https", "socks5", "socks5h"].contains(scheme) else {
+            return URLSession(configuration: configuration)
+        }
+        let port = url.port ?? ((scheme == "socks5" || scheme == "socks5h") ? 1080 : (scheme == "https" ? 443 : 80))
+        if scheme == "socks5" || scheme == "socks5h" {
+            configuration.connectionProxyDictionary = [
+                kCFNetworkProxiesSOCKSEnable as String: true,
+                kCFNetworkProxiesSOCKSProxy as String: host,
+                kCFNetworkProxiesSOCKSPort as String: port,
+            ]
+        } else {
+            configuration.connectionProxyDictionary = [
+                kCFNetworkProxiesHTTPEnable as String: true,
+                kCFNetworkProxiesHTTPProxy as String: host,
+                kCFNetworkProxiesHTTPPort as String: port,
+                kCFNetworkProxiesHTTPSEnable as String: true,
+                kCFNetworkProxiesHTTPSProxy as String: host,
+                kCFNetworkProxiesHTTPSPort as String: port,
+            ]
+        }
+        return URLSession(configuration: configuration)
+    }
+
+    private static func downloadUpdatedModel(into root: URL, urls: [String]) async throws {
+        let fileManager = FileManager.default
+        try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        let stagingDir = root.deletingLastPathComponent().appendingPathComponent("staging", isDirectory: true)
+        try fileManager.createDirectory(at: stagingDir, withIntermediateDirectories: true)
+        let staged = stagingDir.appendingPathComponent("\(GlideGemma.filename).update.\(UUID().uuidString)")
+        let destination = root.appendingPathComponent(GlideGemma.filename)
+        let receiptFile = GlideGemma.receiptURL(in: root)
+        defer { try? fileManager.removeItem(at: staged) }
+
+        let session = proxySession()
+        defer { session.invalidateAndCancel() }
+        var lastError: Error = Failure.unavailable
+        for rawURL in urls {
+            guard let url = URL(string: rawURL) else { continue }
+            var request = URLRequest(url: url)
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            do {
+                let (bytes, response) = try await session.bytes(for: request)
+                guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                    throw Failure.unavailable
+                }
+                try? fileManager.removeItem(at: staged)
+                fileManager.createFile(atPath: staged.path, contents: nil)
+                let handle = try FileHandle(forWritingTo: staged)
+                defer { try? handle.close() }
+                let expectedLength = http.expectedContentLength > 0 ? http.expectedContentLength : GlideGemma.bytes
+                var received: Int64 = 0
+                var lastPercent = -1
+                var hasher = SHA256()
+                var buffer = Data()
+                buffer.reserveCapacity(1 << 20)
+                for try await byte in bytes {
+                    try Task.checkCancellation()
+                    buffer.append(byte)
+                    if buffer.count >= (1 << 18) {
+                        hasher.update(data: buffer)
+                        try handle.write(contentsOf: buffer)
+                        received += Int64(buffer.count)
+                        buffer.removeAll(keepingCapacity: true)
+                        let percent = min(99, Int(received * 100 / max(expectedLength, 1)))
+                        if percent != lastPercent {
+                            lastPercent = percent
+                            write(String(percent))
+                        }
+                    }
+                }
+                if !buffer.isEmpty {
+                    hasher.update(data: buffer)
+                    try handle.write(contentsOf: buffer)
+                    received += Int64(buffer.count)
+                }
+                try handle.synchronize()
+                if http.expectedContentLength > 0, received != http.expectedContentLength {
+                    throw Failure.unavailable
+                }
+                guard received >= minimumUpdatedBytes else { throw Failure.unavailable }
+                let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+                let receipt = GlideGemma.Receipt(bytes: received, sha256: digest)
+                let receiptData = try JSONEncoder().encode(receipt)
+                if fileManager.fileExists(atPath: destination.path) {
+                    _ = try fileManager.replaceItemAt(destination, withItemAt: staged)
+                } else {
+                    try fileManager.moveItem(at: staged, to: destination)
+                }
+                try receiptData.write(to: receiptFile, options: .atomic)
+                write("100")
+                return
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                try? fileManager.removeItem(at: staged)
+                lastError = error
+            }
+        }
+        throw lastError
+    }
+
     static func main() async {
         do {
             let arguments = CommandLine.arguments
-            guard arguments.count == 3, ["install", "serve"].contains(arguments[1]) else { throw Failure.unavailable }
+            guard arguments.count == 3, ["install", "update", "serve"].contains(arguments[1]) else { throw Failure.unavailable }
             let root = URL(fileURLWithPath: arguments[2], isDirectory: true)
+            let expected = GlideGemma.expectedArtifact(in: root)
             let artifact = ModelArtifact(
                 id: GlideGemma.filename, group: "model", name: GlideGemma.name, dest: GlideGemma.filename,
-                url: GlideGemma.downloadURLs[0], sha256: GlideGemma.sha256, bytes: GlideGemma.bytes,
+                url: GlideGemma.downloadURLs[0], sha256: expected.sha256, bytes: expected.bytes,
                 license: "Apache-2.0", licenseURL: "https://www.apache.org/licenses/LICENSE-2.0", gated: false
             )
             let manager = DownloadManager()
             let staged = manager.stagedURL(for: artifact, modelsRoot: root)
             let file = manager.installedURL(artifact, modelsRoot: root)
-            for url in [root, staged.deletingLastPathComponent(), staged, file] {
+            let receiptFile = GlideGemma.receiptURL(in: root)
+            for url in [root, staged.deletingLastPathComponent(), staged, file, receiptFile] {
                 guard (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) == nil else {
                     throw Failure.unavailable
                 }
             }
-            let installed = manager.isPresent(artifact, modelsRoot: root) && manager.isInstalled(artifact, modelsRoot: root)
+            if arguments[1] == "update" {
+                try await downloadUpdatedModel(into: root, urls: GlideGemma.downloadURLs)
+                return
+            }
+            let installed = GlideGemma.isInstalled(in: root) && DownloadManager.sha256OfFile(file) == expected.sha256
             if arguments[1] == "install" {
                 if !installed {
                     manager.onProgress = { progress in
-                        write(String(min(99, progress.received * 100 / GlideGemma.bytes)))
+                        write(String(min(99, progress.received * 100 / max(expected.bytes, 1))))
                     }
                     for (index, url) in GlideGemma.downloadURLs.enumerated() {
                         var source = artifact
@@ -73,7 +195,7 @@ struct GliderInference {
         }
     }
 
-    private static func next(
+    static func next(
         _ request: GlideInferenceRequest, model: any Model, file: URL, library: URL, frameworks: URL
     ) throws -> GlideInferenceReply {
         let elements = request.elements.map {
@@ -81,44 +203,386 @@ struct GliderInference {
                     width: 0, height: 0, enabled: true)
         }
         let action: PlannedAction
+        var directElementID: Int?
+        var directVisionPoint: (x: Int, y: Int)?
         var vision: VisionInfo?
         var review = false
         var complete = false
-        if request.done.isEmpty {
-            let candidates = screenCandidates(elements, task: request.task)
-            var args = ActArgs(
-                task: request.task, treeFile: nil, image: request.image, threshold: 0.9, noVision: false,
-                shortlist: nil, model: file, litertLib: library, dispatchDir: frameworks
+        var replacingQuery: String?
+        var customHistory: String?
+        guard let plan = request.plan else { throw Failure.unsupported }
+        let remainingClicks = plan.remainingClicks(after: request.done)
+        let requestedClick = remainingClicks?.first
+
+        func isAcceptable(_ candidate: PlannedAction) -> Bool {
+            switch candidate {
+            case .click(let element, let x, let y):
+                if GlideInferenceRequest.isUnaskedUndoControl(
+                    label: element.label, role: element.role, task: request.task
+                ) {
+                    return false
+                }
+                if GlideInferenceRequest.isWindowCloseControl(
+                    role: element.role, label: element.label, x: Int(x), y: Int(y), task: request.task
+                ) {
+                    return false
+                }
+                return "click \(element.label)" != request.done.last
+            case .answer:
+                return !GlideInferenceRequest.isPrematureCompletion(task: request.task, done: request.done)
+            case .type, .press, .scroll, .clickPoint, .point:
+                return true
+            case .ask, .decline, .open, .openURL, .drag, .highlight:
+                return false
+            }
+        }
+
+        func decomposeSteps(for task: String) throws -> [GlideInferenceRequest.DecomposedStep] {
+            let modelID = ObjectIdentifier(model as AnyObject)
+            if let cached = decompositionCache.withLock({ $0 }),
+               cached.modelID == modelID, cached.task == task {
+                return cached.steps
+            }
+            let raw = try model.generate(GlideInferenceRequest.decomposePrompt(task: task), maxTokens: 32)
+            let steps = GlideInferenceRequest.parseDecomposedSteps(raw, task: task)
+            decompositionCache.withLock { $0 = (modelID, task, steps) }
+            return steps
+        }
+
+        func clickableCandidates(query: String, excludeSearchButtons: Bool) -> [GlideInferenceRequest.Element] {
+            GlideInferenceRequest.shortlistedCandidates(
+                task: request.task,
+                query: query,
+                done: request.done,
+                elements: request.elements,
+                excludeTextFields: true,
+                excludeSearchButtons: excludeSearchButtons,
+                limit: maxModelIds
             )
-            args.overflow = candidates.overflow
-            var active: (any Model)? = model
-            var timings = Timings()
-            let decision = try cascadeDecide(
-                args, elements: candidates.top, frontApp: FrontAppInfo(name: request.app, bundleId: request.bundleID),
-                model: &active, timings: &timings, totalStarted: .now()
+        }
+
+        func element(from selected: GlideInferenceRequest.Element) throws -> Element {
+            let matches = request.elements.filter { $0.id == selected.id }
+            guard matches.count == 1 else { throw Failure.unsupported }
+            return Element(
+                id: String(selected.id), role: selected.role, label: selected.label,
+                x: Double(selected.x), y: Double(selected.y), width: 0, height: 0, enabled: true
             )
-            guard let first = decision.actions.first else { throw Failure.unsupported }
-            action = first
-            vision = decision.vision
-            review = decision.needsConfirmation
-            complete = !decision.continues && !decision.isFirstPart && decision.actions.count == 1
-                && leadingPart(request.task) == nil
+        }
+
+        var cachedVisualRegions: [GlideInferenceRequest.TextRegion]?
+        func visualRegions() -> [GlideInferenceRequest.TextRegion] {
+            if let cachedVisualRegions { return cachedVisualRegions }
+            let regions = Self.recognizeVisualText(in: request.image)
+            cachedVisualRegions = regions
+            return regions
+        }
+
+        func emitVisualClick(x: Int, y: Int, label: String) -> (action: PlannedAction, directID: Int?) {
+            let clampedX = min(999, max(0, x))
+            let clampedY = min(999, max(0, y))
+            directVisionPoint = (clampedX, clampedY)
+            return (.clickPoint(x: Double(clampedX), y: Double(clampedY), target: label), nil)
+        }
+
+        func visualGroundPoint(target: String, allowTrafficLightZone: Bool = true) -> (x: Int, y: Int)? {
+            guard !GlideInferenceRequest.isUnaskedUndoControl(
+                label: target, role: "AXButton", task: request.task
+            ),
+                  let point = try? model.ground(image: request.image, target: target),
+                  (0...1000).contains(point.x), (0...1000).contains(point.y) else {
+                return nil
+            }
+            let x = min(999, Int(point.x))
+            let y = min(999, Int(point.y))
+            guard !GlideInferenceRequest.isWindowCloseControl(
+                role: "AXButton", label: target, x: x, y: y, task: request.task
+            ) else { return nil }
+            if !allowTrafficLightZone && x <= 60 && y <= 45 { return nil }
+            return (x, y)
+        }
+
+        func recoverNavigation(clickable: [GlideInferenceRequest.Element]) -> (action: PlannedAction, directID: Int?, history: String)? {
+            guard GlideInferenceRequest.navigationRecoveryCount(in: request.done) < 3 else {
+                if clickable.count >= 8, !request.done.contains("scroll down") {
+                    return (.scroll(direction: .down, amount: 4, at: nil), nil, "scroll down")
+                }
+                return nil
+            }
+            if let navAX = request.elements.first(where: { elem in
+                GlideInferenceRequest.isNavigationRecoveryControl(role: elem.role, label: elem.label)
+                    && !GlideInferenceRequest.isWindowCloseControl(
+                        role: elem.role, label: elem.label, x: elem.x, y: elem.y, task: request.task
+                    )
+                    && !request.done.contains("nav: click \(elem.label)")
+                    && !request.done.contains("click \(elem.label)")
+            }), let chosen = try? element(from: navAX) {
+                return (.click(element: chosen, x: chosen.x, y: chosen.y), navAX.id, "nav: click \(navAX.label)")
+            }
+            if let navOCR = visualRegions().first(where: { region in
+                GlideInferenceRequest.isNavigationRecoveryControl(role: "AXButton", label: region.text)
+                    && !GlideInferenceRequest.isWindowCloseControl(
+                        role: "AXButton", label: region.text, x: region.x, y: region.y, task: request.task
+                    )
+                    && !request.done.contains("nav: click \(region.text)")
+                    && !request.done.contains("click \(region.text)")
+            }) {
+                let emitted = emitVisualClick(x: navOCR.x, y: navOCR.y, label: navOCR.text)
+                return (emitted.action, emitted.directID, "nav: click \(navOCR.text)")
+            }
+            if !request.done.contains("press Escape") {
+                let escape = KeyCombo(modifiers: [], key: "escape")
+                return (.press(escape), nil, "press Escape")
+            }
+            if (request.done.contains("press Escape") || request.screenUnchanged == true),
+               !request.done.contains("nav: vision-back") {
+                for probe in ["two inward arrows icon at bottom left", "back arrow icon"] {
+                    if let point = visualGroundPoint(target: probe, allowTrafficLightZone: false) {
+                        let emitted = emitVisualClick(x: point.x, y: point.y, label: probe)
+                        return (emitted.action, emitted.directID, "nav: vision-back")
+                    }
+                }
+            }
+            if clickable.count >= 8, !request.done.contains("scroll down") {
+                return (.scroll(direction: .down, amount: 4, at: nil), nil, "scroll down")
+            }
+            return nil
+        }
+
+        func searchEntry(for queryToType: String) -> (action: PlannedAction, directID: Int?)? {
+            let fields = elements.filter {
+                searchFieldTarget([$0]) != nil
+                    || GlideInferenceRequest.isSearchField(role: $0.role, label: $0.label)
+            }
+            if let field = fields.first {
+                return (.type(text: queryToType, into: field), Int(field.id))
+            }
+            if replacingQuery != nil || request.done.last.map(GlideInferenceRequest.isSearchTriggerClick) == true {
+                return (.type(text: queryToType, into: nil), nil)
+            }
+            let buttons = elements.filter {
+                GlideInferenceRequest.isSearchButton(role: $0.role, label: $0.label)
+                    && !request.done.contains("click \($0.label)")
+            }
+            if let button = buttons.first {
+                return (.click(element: button, x: button.x, y: button.y), Int(button.id))
+            }
+            if let hit = GlideInferenceRequest.bestVisualTextMatch(
+                for: "搜索", mode: .searchTrigger, done: request.done, task: request.task, in: visualRegions()
+            ) {
+                return emitVisualClick(x: hit.x, y: hit.y, label: hit.text)
+            }
+            if !request.done.contains("click search bar"),
+               let point = visualGroundPoint(target: "search bar") {
+                return emitVisualClick(x: point.x, y: point.y, label: "search bar")
+            }
+            return nil
+        }
+
+        func resolveClick(
+            target: String,
+            mode: GlideInferenceRequest.VisualMatchMode,
+            threshold: Double,
+            isSectionNavigation: Bool = false
+        ) throws -> (action: PlannedAction, directID: Int?) {
+            let clickable = clickableCandidates(
+                query: target,
+                excludeSearchButtons: !GlideInferenceRequest.isSearchButton(role: "AXButton", label: target)
+            )
+            if !clickable.isEmpty,
+               let pick = try? model.decide(
+                   clickable.map { ModelElement(role: $0.role, label: $0.label) },
+                   task: "click \(target)",
+                   shortlist: nil
+               ),
+               let idx = pick.index, idx < clickable.count, pick.p >= threshold {
+                let candidate = clickable[idx]
+                let isWeakSubLabel = isSectionNavigation
+                    && candidate.label.count < target.count
+                    && !candidate.label.localizedCaseInsensitiveContains(target)
+                if !isWeakSubLabel {
+                    let chosen = try element(from: candidate)
+                    return (.click(element: chosen, x: chosen.x, y: chosen.y), candidate.id)
+                }
+            }
+            // Tier 2: Video-frame OCR matching when AX misses or omits custom controls.
+            if let hit = GlideInferenceRequest.bestVisualTextMatch(
+                for: target, mode: mode, done: request.done, task: request.task, in: visualRegions()
+            ) {
+                return emitVisualClick(x: hit.x, y: hit.y, label: hit.text)
+            }
+            // Tier 3: Multimodal vision grounding on the raw frame (for icon-only buttons).
+            if let point = visualGroundPoint(target: target) {
+                return emitVisualClick(x: point.x, y: point.y, label: target)
+            }
+            if let recovery = recoverNavigation(clickable: clickable) {
+                customHistory = recovery.history
+                return (recovery.action, recovery.directID)
+            }
+            throw Failure.unsupported
+        }
+
+        func executeDecomposed(
+            _ steps: [GlideInferenceRequest.DecomposedStep]
+        ) throws -> (action: PlannedAction, directID: Int?) {
+            let completed = GlideInferenceRequest.completedStepCount(in: request.done)
+            guard completed < steps.count else {
+                return (.answer(text: request.task), nil)
+            }
+            switch steps[completed] {
+            case .key(let combo):
+                guard let keyCombo = agentKeys(combo) else { throw Failure.unsupported }
+                return (.press(keyCombo), nil)
+            case .click(let target):
+                return try resolveClick(
+                    target: target,
+                    mode: .click,
+                    threshold: 0.45,
+                    isSectionNavigation: steps.count >= 2 && completed == 0
+                )
+            case .find(let name):
+                let shortened = GlideInferenceRequest.shortenedSearchQuery(from: name)
+                let hasTypedPrimary = request.done.contains("type \"\(name)\"")
+                let hasTypedShortened = shortened.map { request.done.contains("type \"\($0)\"") } ?? false
+                let activeQuery = hasTypedShortened ? (shortened ?? name) : name
+                let clickable = clickableCandidates(query: activeQuery, excludeSearchButtons: true)
+                func isResult(_ label: String, x: Int, y: Int) -> Bool {
+                    guard !request.isSearchInput(x: x, y: y) else { return false }
+                    // A partial name on the initial page is not evidence that a search has taken place.
+                    return hasTypedPrimary || label.localizedCaseInsensitiveContains(name)
+                }
+                let results = clickable.filter { isResult($0.label, x: $0.x, y: $0.y) }
+                let ranked = GlideInferenceRequest.bestRankedFindMatch(query: activeQuery, in: results)
+                // Prefer a full visible name to a partial AX label. Never match the search value itself.
+                if ranked?.label.caseInsensitiveCompare(activeQuery) != .orderedSame,
+                   let hit = GlideInferenceRequest.bestVisualTextMatch(
+                       for: activeQuery, mode: .find, done: request.done, task: request.task,
+                       in: visualRegions().filter { isResult($0.text, x: $0.x, y: $0.y) }
+                   ), GlideInferenceRequest.findMatchScore(label: hit.text, query: activeQuery)
+                       > GlideInferenceRequest.findMatchScore(label: ranked?.label ?? "", query: activeQuery) {
+                    return emitVisualClick(x: hit.x, y: hit.y, label: hit.text)
+                }
+                if let ranked {
+                    let chosen = try element(from: ranked)
+                    return (.click(element: chosen, x: chosen.x, y: chosen.y), ranked.id)
+                }
+                let queryToType: String?
+                if !hasTypedPrimary {
+                    queryToType = name
+                } else if let shortened, !hasTypedShortened {
+                    queryToType = shortened
+                } else {
+                    queryToType = nil
+                }
+                if let queryToType {
+                    if hasTypedPrimary {
+                        guard request.done.last == "type \"\(name)\"" else { throw Failure.unsupported }
+                        replacingQuery = name
+                    }
+                    if let entry = searchEntry(for: queryToType) { return entry }
+                }
+                if let recovery = recoverNavigation(clickable: clickable) {
+                    customHistory = recovery.history
+                    return (recovery.action, recovery.directID)
+                }
+                throw Failure.unsupported
+            }
+        }
+
+        func fallbackSingleClick(_ steps: [GlideInferenceRequest.DecomposedStep]) throws -> (action: PlannedAction, directID: Int?) {
+            guard steps.count == 1, case .click(let target) = steps[0] else {
+                throw Failure.unsupported
+            }
+            if GlideInferenceRequest.completedStepCount(in: request.done) >= 1 {
+                return (.answer(text: request.task), nil)
+            }
+            return try resolveClick(target: target, mode: .click, threshold: 0.65)
+        }
+
+        if remainingClicks != nil {
+            if let requestedClick {
+                let name = String(requestedClick.dropFirst("click ".count))
+                if let index = GlideInferenceRequest.Element.uniqueClickIndex(named: name, in: request.elements) {
+                    let target = elements[index]
+                    guard !request.isSearchInput(x: request.elements[index].x, y: request.elements[index].y)
+                    else { throw Failure.unsupported }
+                    action = .click(element: target, x: target.x, y: target.y)
+                } else {
+                    let matches = visualRegions().filter {
+                        $0.text == name && !request.isSearchInput(x: $0.x, y: $0.y)
+                    }
+                    guard matches.count == 1, let hit = matches.first else { throw Failure.unsupported }
+                    action = emitVisualClick(x: hit.x, y: hit.y, label: name).action
+                }
+            } else {
+                action = .answer(text: request.task)
+            }
+        } else if let query = plan.query, !request.done.contains("type \"\(query)\"") {
+            guard let entry = searchEntry(for: query) else { throw Failure.unsupported }
+            action = entry.action
+            directElementID = entry.directID
         } else {
-            let planned = try planNextStep(
-                goal: request.task, done: request.done, elements: elements, appName: request.app, model: model
-            )
-            switch planned.step {
-            case .click(let element): action = .click(element: element, x: element.x, y: element.y)
-            case .type(let text, let field): action = .type(text: text, into: field)
-            case .press(let combo): action = .press(combo)
-            case .scroll(let direction, let at): action = .scroll(direction: direction, amount: 4, at: at)
-            case .complete: action = .answer(text: request.task)
-            case .stuck, .ask, .open: throw Failure.unsupported
+            let firstPart = leadingPart(plan.goal)
+            let decomposed = firstPart == nil ? try decomposeSteps(for: request.task) : []
+            let usesDecomposed = decomposed.count >= 2
+                || decomposed.contains { if case .click = $0 { false } else { true } }
+            if usesDecomposed {
+                let resolved = try executeDecomposed(decomposed)
+                action = resolved.action
+                directElementID = resolved.directID
+            } else if request.done.isEmpty {
+                let task = firstPart ?? plan.goal
+                let candidates = screenCandidates(elements, task: task)
+                var args = ActArgs(
+                    task: task, treeFile: nil, image: request.image, threshold: 0.9, noVision: false,
+                    shortlist: nil, model: file, litertLib: library, dispatchDir: frameworks
+                )
+                args.overflow = candidates.overflow
+                var active: (any Model)? = model
+                var timings = Timings()
+                let decision = try cascadeDecide(
+                    args, elements: candidates.top, frontApp: FrontAppInfo(name: request.app, bundleId: request.bundleID),
+                    model: &active, timings: &timings, totalStarted: .now()
+                )
+                if let first = decision.actions.first, isAcceptable(first) {
+                    action = first
+                    vision = decision.vision
+                    review = decision.needsConfirmation
+                    complete = !decision.continues && !decision.isFirstPart && decision.actions.count == 1
+                        && firstPart == nil
+                } else {
+                    let fallback = try fallbackSingleClick(decomposed)
+                    action = fallback.action
+                    directElementID = fallback.directID
+                }
+            } else {
+                let planned = try planNextStep(
+                    goal: plan.goal, done: request.done, elements: elements, appName: request.app, model: model
+                )
+                let candidate: PlannedAction? = switch planned.step {
+                case .click(let element): .click(element: element, x: element.x, y: element.y)
+                case .type(let text, let field): .type(text: text, into: field)
+                case .press(let combo): .press(combo)
+                case .scroll(let direction, let at): .scroll(direction: direction, amount: 4, at: at)
+                case .complete: .answer(text: request.task)
+                case .stuck, .ask, .open: nil
+                }
+                if let candidate, isAcceptable(candidate) {
+                    action = candidate
+                } else {
+                    let fallback = try fallbackSingleClick(decomposed)
+                    action = fallback.action
+                    directElementID = fallback.directID
+                }
             }
         }
         review = review || agentStepNeedsConfirmation(action, frontAppName: request.app, focused: nil)
         // The planner reranks controls and assigns new IDs. Only a unique match can recover Zisla's AX handle.
         func identifier(_ element: Element) throws -> Int {
+            if let directElementID, String(directElementID) == element.id,
+               request.elements.filter({ $0.id == directElementID }).count == 1 {
+                return directElementID
+            }
             let matches = elements.filter {
                 $0.role == element.role && $0.label == element.label && $0.x == element.x && $0.y == element.y
             }
@@ -126,17 +590,22 @@ struct GliderInference {
             return id
         }
         func reply(_ kind: String, _ message: String, _ history: String, _ args: Any...) throws -> GlideInferenceReply {
-            guard history.isEmpty || history != request.done.last else { throw Failure.unsupported }
+            let finalHistory = customHistory ?? history
+            guard finalHistory.isEmpty || finalHistory != request.done.last || finalHistory == requestedClick else {
+                throw Failure.unsupported
+            }
             let values: [Any] = [kind, String(message.prefix(300)), review] + args
             let data = try JSONSerialization.data(withJSONObject: values)
-            return GlideInferenceReply(step: String(decoding: data, as: UTF8.self), history: history, complete: complete)
+            return GlideInferenceReply(step: String(decoding: data, as: UTF8.self), history: finalHistory,
+                                       complete: complete, replacingQuery: replacingQuery)
         }
         switch action {
         case .click(let element, _, _):
             return try reply("press", element.label, "click \(element.label)", identifier(element))
         case .clickPoint(_, _, let target):
-            guard let vision, (0...1000).contains(vision.x), (0...1000).contains(vision.y) else { throw Failure.unsupported }
-            return try reply("click", target, "click \(target)", min(999, vision.x), min(999, vision.y))
+            let point = directVisionPoint ?? vision.map { (x: Int($0.x), y: Int($0.y)) }
+            guard let point, (0...1000).contains(point.x), (0...1000).contains(point.y) else { throw Failure.unsupported }
+            return try reply("click", target, "click \(target)", min(999, point.x), min(999, point.y))
         case .press(let combo):
             guard agentKeyRefusal(combo) == nil else { throw Failure.unsupported }
             return try reply("key", combo.display, "press \(combo.display)", combo.keys)
@@ -154,6 +623,31 @@ struct GliderInference {
             return try reply("done", text, "")
         case .ask, .decline, .open, .openURL, .drag, .highlight:
             throw Failure.unsupported
+        }
+    }
+
+    static func recognizeVisualText(in imageURL: URL) -> [GlideInferenceRequest.TextRegion] {
+        guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            return []
+        }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        let supported = (try? request.supportedRecognitionLanguages()) ?? []
+        let preferred = ["zh-Hans", "zh-Hant", "en-US"].filter { supported.contains($0) }
+        if !preferred.isEmpty { request.recognitionLanguages = preferred }
+        guard (try? VNImageRequestHandler(cgImage: image).perform([request])) != nil else {
+            return []
+        }
+        return (request.results ?? []).compactMap { observation in
+            guard let text = observation.topCandidates(1).first?.string
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty else { return nil }
+            let box = observation.boundingBox
+            let x = min(999, max(0, Int((box.midX * 1000).rounded())))
+            let y = min(999, max(0, Int(((1 - box.midY) * 1000).rounded())))
+            return .init(text: text, x: x, y: y)
         }
     }
 }

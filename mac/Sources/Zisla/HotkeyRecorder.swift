@@ -23,21 +23,24 @@ extension VoiceInputHotkeyPreset {
         if isModifierOnly, let modifier = modifierSides?.first {
             return modifier.settingsDisplayName
         }
+        if voiceOptionKeys != nil { return "R⌥ + \(keyDisplayName)" }
         return displayName
     }
 }
 
 struct HotkeyRecorder: View {
     @Binding var hotkey: VoiceInputHotkeyPreset?
+    var allowsVoiceChord = false
 
     var body: some View {
-        HotkeyRecorderRepresentable(hotkey: $hotkey)
+        HotkeyRecorderRepresentable(hotkey: $hotkey, allowsVoiceChord: allowsVoiceChord)
             .background { ControlGlassBackground(isCapsule: true) }
     }
 }
 
 private struct HotkeyRecorderRepresentable: NSViewRepresentable {
     @Binding var hotkey: VoiceInputHotkeyPreset?
+    let allowsVoiceChord: Bool
     @Environment(\.locale) private var locale
 
     func makeCoordinator() -> Coordinator {
@@ -46,6 +49,7 @@ private struct HotkeyRecorderRepresentable: NSViewRepresentable {
 
     func makeNSView(context: Context) -> HotkeyRecorderButton {
         let button = HotkeyRecorderButton(hotkey: hotkey, locale: locale)
+        button.allowsVoiceChord = allowsVoiceChord
         let coordinator = context.coordinator
         button.onRecord = { [weak button] recorded in
             coordinator.record(recorded)
@@ -57,6 +61,7 @@ private struct HotkeyRecorderRepresentable: NSViewRepresentable {
     func updateNSView(_ nsView: HotkeyRecorderButton, context: Context) {
         context.coordinator.update(self)
         nsView.hotkey = hotkey
+        nsView.allowsVoiceChord = allowsVoiceChord
         nsView.locale = locale
     }
 
@@ -112,10 +117,13 @@ final class HotkeyRecorderButton: NSButton {
         }
     }
     var onRecord: ((VoiceInputHotkeyPreset) -> Void)?
+    var allowsVoiceChord = false
+    private var pendingVoiceKey: VoiceInputHotkeyPreset?
 
     private(set) var isRecording = false {
         didSet {
             if !isRecording {
+                pendingVoiceKey = nil
                 recordingModifierSides.removeAll()
                 sawMultipleModifiers = false
             }
@@ -209,6 +217,7 @@ final class HotkeyRecorderButton: NSButton {
         if previousModifierSides == [modifier],
            recordingModifierSides.isEmpty,
            !sawMultipleModifiers {
+            if let pendingVoiceKey { record(pendingVoiceKey); return }
             record(
                 VoiceInputHotkeyPreset(
                     keyCode: modifier.keyCode,
@@ -233,12 +242,32 @@ final class HotkeyRecorderButton: NSButton {
             stopRecording()
             return
         }
+        if allowsVoiceChord, recordingModifierSides == [.rightOption] {
+            let code = UInt32(event.keyCode)
+            if code == VoiceInputHotkeyPreset.rightOptionL.keyCode || code == VoiceInputHotkeyPreset.rightOptionM.keyCode {
+                if let pendingVoiceKey {
+                    if code != pendingVoiceKey.keyCode { record(.rightOptionLM) }
+                } else {
+                    pendingVoiceKey = code == VoiceInputHotkeyPreset.rightOptionL.keyCode ? .rightOptionL : .rightOptionM
+                    title = (pendingVoiceKey?.settingsDisplayName ?? "") + " + ..."
+                }
+                return
+            }
+        }
         record(VoiceInputHotkeyPreset(
             keyCode: UInt32(event.keyCode),
             carbonModifiers: modifiers,
             keyDisplayName: keyDisplayName(for: event),
             modifierSides: recordingModifierSides.isEmpty ? nil : recordingModifierSides
         ))
+    }
+
+    override func keyUp(with event: NSEvent) {
+        guard isRecording, let pendingVoiceKey, pendingVoiceKey.keyCode == UInt32(event.keyCode) else {
+            super.keyUp(with: event)
+            return
+        }
+        record(pendingVoiceKey)
     }
 
     private func record(_ recordedHotkey: VoiceInputHotkeyPreset) {

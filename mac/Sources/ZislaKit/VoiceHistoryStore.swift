@@ -4,14 +4,14 @@ import ZislaCore
 
 public struct VoiceRecordingResult: Equatable, Sendable {
     public var id: UUID
-    public var audioFileURL: URL
+    public var audioFileURL: URL?
     public var transcript: String
     public var duration: TimeInterval
     public var createdAt: Date
 
     public init(
         id: UUID,
-        audioFileURL: URL,
+        audioFileURL: URL?,
         transcript: String,
         duration: TimeInterval,
         createdAt: Date = Date()
@@ -152,13 +152,15 @@ public final class VoiceHistoryStore: ObservableObject {
     public func record(_ result: VoiceRecordingResult, retainAudio: Bool = true) -> Bool {
         guard beginAccess() else { return false }
         defer { finishAccess() }
-        guard isSafeRecordingURL(result.audioFileURL, id: result.id) else {
-            errorDescription = AppLocalization.text("录音文件不在语音记录目录中")
-            return false
-        }
-        guard isRegularFile(at: result.audioFileURL) else {
-            errorDescription = AppLocalization.text("录音文件不存在或不可读取")
-            return false
+        if let audioFileURL = result.audioFileURL {
+            guard isSafeRecordingURL(audioFileURL, id: result.id) else {
+                errorDescription = AppLocalization.text("录音文件不在语音记录目录中")
+                return false
+            }
+            guard isRegularFile(at: audioFileURL) else {
+                errorDescription = AppLocalization.text("录音文件不存在或不可读取")
+                return false
+            }
         }
         let transcript = result.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         let wordCount = VoiceTranscriptMetrics.wordCount(in: transcript)
@@ -171,7 +173,7 @@ public final class VoiceHistoryStore: ObservableObject {
             rawTranscript: transcript,
             processedTranscript: nil,
             wordCount: wordCount,
-            audioFileName: retainAudio ? recordingURL(for: result.id).lastPathComponent : nil
+            audioFileName: result.audioFileURL != nil && retainAudio ? recordingURL(for: result.id).lastPathComponent : nil
         )
         var candidate = entries
         let isReplacement = candidate.contains { $0.id == result.id }
@@ -194,15 +196,15 @@ public final class VoiceHistoryStore: ObservableObject {
         }
 
         let stagedAudioFiles: [StagedAudioFile]
-        if retainAudio {
-            stagedAudioFiles = []
-        } else {
+        if !retainAudio, let audioFileURL = result.audioFileURL {
             do {
-                stagedAudioFiles = try stageAudioFiles([result.audioFileURL])
+                stagedAudioFiles = try stageAudioFiles([audioFileURL])
             } catch {
                 errorDescription = error.localizedDescription
                 return false
             }
+        } else {
+            stagedAudioFiles = []
         }
         guard persistCandidate(candidate, cumulativeWordCount: newCumulativeWordCount, cumulativeDuration: newCumulativeDuration) else {
             let persistenceError = errorDescription

@@ -32,6 +32,10 @@ struct LipReadingSettingsView: View {
                     Text(AppLocalization.format("下载失败：%@", locale: locale, [message]))
                         .font(.system(size: 11)).foregroundStyle(.red)
                         .fixedSize(horizontal: false, vertical: true)
+                } else if let message = plugin.updateErrors[language] {
+                    Text(AppLocalization.format("更新失败：%@", locale: locale, [message]))
+                        .font(.system(size: 11)).foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 12)
@@ -44,9 +48,14 @@ struct LipReadingSettingsView: View {
             )
             .fixedSize()
             if state == .installed {
+                Button(AppLocalization.string("更新模型", locale: locale)) {
+                    plugin.startUpdate(language)
+                }
+                .fixedSize()
                 Button(AppLocalization.string("删除", locale: locale), role: .destructive) {
                     plugin.deleteModel(language)
                 }
+                .fixedSize()
             }
         }
         .padding(.horizontal, 16)

@@ -2763,7 +2763,7 @@
 "搜索设置" = "Rechercher dans les réglages";
 "搜索结果" = "Résultats de recherche";
 "未找到设置项" = "Aucun réglage trouvé";
-"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Garde l’écran allumé, même avec le couvercle fermé. Nécessite l’accord d’un administrateur. Si vous quittez zisla alors que cette fonction est active, la mise en veille du système reste désactivée. Pour la rétablir, rouvrez zisla, puis activez et désactivez la fonction.";
+"包括合盖时保持亮屏。需要管理员授权。开启后退出 zisla 仍保持生效，重开 zisla 后直接关闭即可恢复正常休眠。" = "Garde l’écran allumé, même avec le couvercle fermé. Nécessite l’accord d’un administrateur. Ce réglage reste actif après la fermeture de zisla ; rouvrez zisla et désactivez directement la fonction pour rétablir la veille normale.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "Impossible de garder l’écran allumé lorsque le capot est fermé. Vérifiez l’autorisation de l’administrateur et réessayez.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "Impossible de rétablir le réglage de veille. Essayez à nouveau de désactiver le maintien de l’écran allumé.";
 
@@ -4212,7 +4212,6 @@
 "自定义指令" = "Instructions personnalisées";
 "按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Appuyez sur ⌘D lorsque le panneau Glider a le focus pour basculer la saisie vocale. Appuyez une fois sur Esc pour fermer Glider et arrêter la tâche.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "La lecture n’a pas démarré. Choisissez un morceau dans le lecteur et réessayez.";
-"未能确认 QQ 音乐正在播放「每日30首」。" = "Impossible de confirmer la lecture de « 每日30首 » dans QQ Music.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Maintenez le raccourci enfoncé 1 seconde pour parler ou 2 secondes pour écrire ou parler.";
 "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。" = "Contrôlez votre Mac par la voix ou par texte. Pendant une tâche, Glider envoie uniquement au modèle choisi l’image de la fenêtre de l’app cible et vos instructions. Il transmet les actions à cette app sans déplacer le pointeur système ni changer le focus. La tâche s’arrête s’il ne peut pas vérifier la fenêtre cible.";
 "请选择支持图片输入的 AI 模型。" = "Sélectionnez un modèle d’IA prenant en charge l’entrée d’images.";
@@ -4367,3 +4366,38 @@
 "允许 %@ 接收此 Bot 的历史消息和记忆？" = "Autoriser l’envoi de l’historique et de la mémoire de ce bot à %@ ?";
 "允许当前模型查看目标窗口并操作电脑？" = "Autoriser le modèle actuel à voir la fenêtre cible et à contrôler votre Mac ?";
 "选择头像图片" = "Choisir une image d’avatar";
+
+"归档对话？" = "Archiver la conversation ?";
+"新建分组" = "Nouveau groupe";
+"新建分组…" = "Nouveau groupe…";
+"重命名分组" = "Renommer le groupe";
+"删除分组" = "Supprimer le groupe";
+"删除分组？" = "Supprimer le groupe ?";
+"分组“%@”中的 Bot 会移回未分组，不会被删除。" = "Les bots de « %@ » seront replacés dans Sans groupe et ne seront pas supprimés.";
+"移动到分组" = "Déplacer vers le groupe";
+"移出分组" = "Retirer du groupe";
+"所属分组" = "Groupe";
+"分组名称" = "Nom du groupe";
+"未分组" = "Sans groupe";
+"音频与唇读" = "Audio + lecture labiale";
+"仅语音" = "Voix uniquement";
+"仅唇读" = "Lecture labiale uniquement";
+"默认识别方式" = "Mode de reconnaissance par défaut";
+"主快捷键默认使用的识别方式" = "Mode de reconnaissance utilisé par le raccourci principal";
+"组合识别快捷键" = "Raccourci de reconnaissance combinée";
+"按下后同时使用语音与唇读识别" = "Utilise la voix du micro et la lecture labiale ensemble";
+"单独语音快捷键" = "Raccourci voix uniquement";
+"按下后仅使用麦克风语音识别" = "Utilise uniquement la reconnaissance vocale du micro";
+"单独唇读快捷键" = "Raccourci lecture labiale uniquement";
+"按下后仅使用摄像头唇读识别，无需麦克风" = "Utilise uniquement la lecture labiale par caméra sans micro";
+"请先在「设置 → 插件」中启用 LipSense" = "Activez d’abord LipSense dans Réglages → Extensions";
+"请先在「设置 → 语音输入」中下载当前语言模型" = "Téléchargez d’abord le modèle de langue dans Réglages → Entrée vocale";
+"未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。" = "L’accès à la caméra est requis. Autorisez zisla dans Réglages Système > Confidentialité et sécurité > Caméra.";
+"正在唇读识别" = "Lecture labiale active";
+"正在准备唇读识别" = "Préparation de la lecture labiale";
+"正在唇读识别…" = "Lecture des lèvres…";
+"已启用" = "Activé";
+"置顶" = "Épingler en haut";
+"分组名称已存在" = "Un groupe portant ce nom existe déjà";
+"更新模型" = "Mettre à jour le modèle";
+"更新失败" = "Échec de la mise à jour";

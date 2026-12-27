@@ -211,8 +211,6 @@ struct GlideStepTests {
                 #expect(text.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil)
             case .key, .wait, .done:
                 break
-            case .local:
-                Issue.record("A model must never emit a local command")
             }
         }
     }
@@ -233,106 +231,288 @@ struct GlideSessionTests {
 
     private static let safeTarget = GlideTarget(pid: 42, label: "Search", requiresReview: false, identity: 7)
 
-    @Test
-    func localSequenceUsesThePlayerAndAsksBeforeSendingTheSearch() async throws {
-        let text = "播放的音乐加入我喜欢暂停播放最小化音乐播放器然后打开百度搜索2027年春节"
-        var events: [GlideLocalAction] = []
+    @Test(arguments: ["连续点击下一页 48 次", "点击「下一页」四十八次", "click 下一页 48 times"])
+    func explicitClicksUseOneVerifiedControlBeyondTheModelBudget(instruction: String) async {
+        var captures = 0
+        var actions: [GlideStep.Action] = []
+        var modelCalls = 0
+        var checks = 0
         let session = GlideSession(runtime: {
-            Issue.record("A local workflow must not capture a screen or start a model")
-            throw GlideError.model
-        }, prepareLocal: { _ in { events.append($0) } }, highlight: { _ in })
-        session.submit(text)
-        try await Self.waitUntil { if case .review = session.phase { return true }; return false }
-        #expect(events == [.favorite, .pause, .minimize])
-        #expect(session.message.contains("2027年春节"))
-        session.resume()
+            GlideRuntime(capture: { Data() }, captureObservation: { _ in
+                captures += 1
+                var frame = GlideObservation(jpeg: Data(), axContext: "")
+                frame.elements = [.init(id: 7, role: "AXButton", label: "下一页", x: 300, y: 450)]
+                return frame
+            }, plan: { _ in
+                modelCalls += 1
+                return #"["done","Unexpected",false]"#
+            }, target: { _ in
+                checks += 1
+                return GlideTarget(pid: 42, label: "下一页", requiresReview: false, identity: 7)
+            }, perform: { actions.append($0) }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit(instruction)
         await session.task?.value
-        #expect(events == [.favorite, .pause, .minimize, .search(.baidu, "2027年春节")])
-        #expect(session.phase == .idle)
-        session.submit("打开百度搜索杭州天气")
-        try await Self.waitUntil { if case .review = session.phase { return true }; return false }
-        session.stop()
-        #expect(events.count == 4)
+        #expect(actions == Array(repeating: .press(7), count: 48))
+        #expect(checks >= 48 && captures == 1 && modelCalls == 0)
+        #expect(session.lastRunSucceeded && session.phase == .idle)
     }
 
     @Test
-    func webSearchParsingSupportsEnginesBrowsersEnglishAndCustomDefaultWhileRejectingAmbiguity() {
-        let cases: [(String, ClipboardAssistantSearchEngine, [GlideLocalAction])] = [
-            ("打开网页搜索周杰伦", .google, [.search(.google, "周杰伦")]),
-            ("打开浏览器搜索 Swift", .bing, [.search(.bing, "Swift")]),
-            ("打开浏览器，搜索天气", .bing, [.search(.bing, "天气")]),
-            ("打开网页。然后搜索天气", .google, [.search(.google, "天气")]),
-            ("打开 Chrome, 搜索 Swift", .bing, [.search(.bing, "Swift")]),
-            ("打开百度，搜一下杭州天气", .google, [.search(.baidu, "杭州天气")]),
-            ("网页搜索天气", .yuanbao, [.search(.yuanbao, "天气")]),
-            ("网上搜一下 macOS", .google, [.search(.google, "macOS")]),
-            ("上网搜索今天新闻", .baidu, [.search(.baidu, "今天新闻")]),
-            ("打开百度搜索杭州天气", .google, [.search(.baidu, "杭州天气")]),
-            ("百度一下周杰伦", .google, [.search(.baidu, "周杰伦")]),
-            ("用谷歌搜索 AI", .baidu, [.search(.google, "AI")]),
-            ("用必应搜索 Swift UI", .baidu, [.search(.bing, "Swift UI")]),
-            ("打开 Chrome 搜索周杰伦", .google, [.search(.google, "周杰伦")]),
-            ("打开 Google Chrome 搜索 Swift", .bing, [.search(.bing, "Swift")]),
-            ("open web and search Swift", .google, [.search(.google, "Swift")]),
-            ("search the web for weather", .bing, [.search(.bing, "weather")]),
-            ("search google for macOS tips", .bing, [.search(.google, "macOS tips")]),
-            ("search Baidu for macOS tips", .google, [.search(.baidu, "macOS tips")]),
-            ("google Swift concurrency", .bing, [.search(.google, "Swift concurrency")]),
-            ("把当前播放的歌曲加入我喜欢，暂停播放，最小化播放器，然后打开网页搜索周杰伦", .baidu,
-             [.favorite, .pause, .minimize, .search(.baidu, "周杰伦")]),
-        ]
-        for (input, defaultEngine, expected) in cases {
-            #expect(GlideLocalAction.parse(input, defaultEngine: defaultEngine) == expected, "\(input)")
-        }
-        for rejected in [
-            "打开网页搜索",
-            "打开浏览器，搜索",
-            "打开网页，搜索天气，然后删除文件",
-            "打开网页搜索天气然后删除文件",
-            "搜索周杰伦",
-            "打开百度搜索\n周杰伦",
-            "打开网页搜索" + String(repeating: "a", count: 201),
-            "google chrome",
-        ] {
-            #expect(GlideLocalAction.parse(rejected, defaultEngine: .google).isEmpty, "\(rejected)")
-        }
-        #expect(GlideLocalAction.search(.google, "Swift").title.contains("Google"))
-        #expect(GlideLocalAction.search(.baidu, "天气").title.contains(AppLocalization.text("百度")))
+    func newInstructionStopsHeldClickBeforeTheNextPress() async throws {
+        var actions: [GlideStep.Action] = []
+        var waiting: CheckedContinuation<Void, Never>?
+        var plans: [String] = []
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data() }, captureObservation: { _ in
+                var frame = GlideObservation(jpeg: Data(), axContext: "")
+                frame.elements = [.init(id: 1, role: "AXButton", label: "Search", x: 100, y: 200)]
+                return frame
+            }, plan: { messages in
+                plans.append(messages.last?.content ?? "")
+                return #"["press","Other",false,2]"# + "\n" + #"["done","Ready",false]"#
+            }, target: { _ in Self.safeTarget }, perform: { action in
+                actions.append(action)
+                if actions.count == 5 { await withCheckedContinuation { waiting = $0 } }
+            }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("一直点击 Search")
+        try await Self.waitUntil { waiting != nil || session.phase == .idle }
+        let dispatched = try #require(waiting)
+        session.submit("改点 Other")
+        await Task.yield()
+        #expect(actions.count == 5)
+        dispatched.resume()
+        await session.task?.value
+        #expect(actions == Array(repeating: .press(1), count: 5) + [.press(2)])
+        #expect(plans == ["改点 Other"])
+        #expect(session.lastRunSucceeded && session.message == "Ready")
     }
 
     @Test
-    func qqMusicFavoritesAndDirectPlaybackCommandsParseCleanly() {
-        let cases: [(String, GlideLaunchCommand)] = [
-            ("播放QQ音乐我喜欢", .qqMusicFavorites),
-            ("播放 QQ 音乐我喜欢的歌", .qqMusicFavorites),
-            ("打开QQ音乐播放我喜欢", .qqMusicFavorites),
-            ("打开QQ音乐并播放我喜欢的歌曲", .qqMusicFavorites),
-            ("打开QQ音乐进入我喜欢并播放", .qqMusicFavorites),
-            ("打开QQ音乐并播放我喜欢", .qqMusicFavorites),
-            ("打开QQ音乐。播放我喜欢", .qqMusicFavorites),
-            ("打开QQ音乐、播放我喜欢", .qqMusicFavorites),
-            ("打开QQ音乐并播放我的喜欢", .qqMusicFavorites),
-            ("打开QQ音乐并播放我的收藏", .qqMusicFavorites),
-            ("打开QQ音乐播放我喜欢里的歌", .qqMusicFavorites),
-            ("播放QQ音乐红心歌单", .qqMusicFavorites),
-            ("open qq music and play my favorites", .qqMusicFavorites),
-            ("play qq music favorites", .qqMusicFavorites),
-            ("帮我放QQ音乐我喜欢", .qqMusicFavorites),
-            ("播放我喜欢的音乐", .favorites(.automatic)),
-            ("播放QQ音乐每日30首", .qqMusicDaily),
-            ("播放QQ音乐的每日随机30首歌", .qqMusicDaily),
-            ("播放QQ音乐", .music(.qqMusic, play: true)),
-            ("播放Spotify", .music(.spotify, play: true)),
-            ("打开浏览器", .defaultBrowser),
-            ("open browser", .defaultBrowser),
-        ]
-        for (input, expected) in cases {
-            #expect(GlideLaunchCommand.parse(input) == expected, "\(input)")
+    func clickControlsInterruptWithoutAScreenRequestOrAReplay() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
         }
-        #expect(GlideLaunchCommand.firstApp(in: "打开QQ音乐搜索周杰伦") == .music(.qqMusic, play: false))
-        #expect(GlideLaunchCommand.firstApp(in: "打开Safari搜索天气") == .application("safari"))
-        for rejected in ["不要播放QQ音乐我喜欢", "播放QQ音乐然后删除文件"] {
-            #expect(GlideLaunchCommand.parse(rejected) == nil, "\(rejected)")
+        let plugin = GlidePlugin(
+            store: AIAgentStore(storageURL: directory.appendingPathComponent("state.json")),
+            language: AppLanguageStore(defaults: defaults), defaults: defaults
+        )
+        var clicks = 0
+        var captures = 0
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data() }, captureObservation: { _ in
+                captures += 1
+                var frame = GlideObservation(jpeg: Data(), axContext: "")
+                frame.elements = [.init(id: captures, role: "AXButton", label: "Search", x: 100, y: 200)]
+                return frame
+            }, plan: { _ in throw GlideError.model }, target: { _ in Self.safeTarget }, perform: { _ in
+                clicks += 1
+            }, finish: {}, sleep: { _ in try await Task.sleep(for: .seconds(10)) })
+        }, highlight: { _ in })
+        plugin.session = session
+        session.speed = .fast
+        session.submit("连续点击 Search 2 次")
+        defer { plugin.stop() }
+        try await Self.waitUntil { clicks == 1 }
+        plugin.draft = "暂停"
+        plugin.send()
+        try #require(session.phase == .paused)
+        #expect(clicks == 1 && plugin.draft.isEmpty)
+        plugin.draft = "继续"
+        plugin.send()
+        try await Self.waitUntil { session.phase == .idle }
+        #expect(clicks == 2 && captures == 2 && session.lastRunSucceeded)
+
+        session.submit("keep clicking Search")
+        try await Self.waitUntil { clicks == 3 }
+        let running = session.task
+        plugin.draft = "停！"
+        plugin.send()
+        try #require(session.phase == .idle)
+        await running?.value
+        #expect(clicks == 3 && captures == 3 && !session.isClicking)
+    }
+
+    @Test(arguments: [false, true])
+    func repeatedClicksStopOnIdentityOrLabelChange(inPlace: Bool) async {
+        var clicks = 0
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data() }, captureObservation: { _ in
+                var frame = GlideObservation(jpeg: Data(), axContext: "")
+                frame.elements = [.init(id: 1, role: "AXButton", label: "Search", x: 100, y: 200)]
+                return frame
+            }, plan: { _ in throw GlideError.model }, target: { _ in
+                if clicks < 3 { return Self.safeTarget }
+                return GlideTarget(pid: 42, label: inPlace ? "Other" : "Search", requiresReview: false, identity: inPlace ? 7 : 8)
+            }, perform: { _ in clicks += 1 }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("连点 Search 12 下")
+        await session.task?.value
+        #expect(clicks == 3 && !session.lastRunSucceeded)
+        #expect(session.message == GlideError.changed.message)
+    }
+
+    @Test
+    func pickedClicksStayInTheOriginalWindowAndReviewEachSensitivePress() async throws {
+        let window = GlideWindow(pid: 42, id: 24, bounds: CGRect(x: -1000, y: 200, width: 800, height: 500))
+        let selection = GlideSelection(display: 1, normalizedRect: .zero, label: "Send", targetWindow: window,
+                                       clickLocation: CGPoint(x: -800, y: 500))
+        let plan = try #require(GlideClickPlan("一直点这里", selection: selection))
+        let step = try GlideStep(clicks: plan, elements: [])
+        #expect(step.action == .click(CGPoint(x: 250, y: 600), count: 1))
+        var actions: [GlideStep.Action] = []
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data() }, captureObservation: { _ in
+                GlideObservation(jpeg: Data(), axContext: "")
+            }, plan: { _ in throw GlideError.model }, target: { _ in Self.safeTarget },
+                         perform: { actions.append($0) }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("一直点这里", selection: selection)
+        defer { session.stop() }
+        try await Self.waitUntil { session.phase == .review(step) }
+        #expect(actions.isEmpty)
+        session.resume()
+        try await Self.waitUntil { actions.count == 1 && session.phase == .review(step) }
+        session.stopForSecureInput()
+        #expect(actions == [step.action] && !session.isClicking)
+        #expect(session.message == GlideError.secure.message)
+    }
+
+    @Test
+    func pausingAsTheLastClickLandsDoesNotReplayOrFailOnResume() async throws {
+        var finish: CheckedContinuation<Void, Never>?
+        var clicks = 0
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data() }, captureObservation: { _ in
+                var frame = GlideObservation(jpeg: Data(), axContext: "")
+                frame.elements = [.init(id: 1, role: "AXButton", label: "Search", x: 100, y: 200)]
+                return frame
+            }, plan: { _ in throw GlideError.model }, target: { _ in Self.safeTarget }, perform: { _ in
+                clicks += 1
+                if clicks == 2 { await withCheckedContinuation { finish = $0 } }
+            }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("点击 Search 两次")
+        try await Self.waitUntil { finish != nil || session.phase == .idle }
+        let last = try #require(finish)
+        session.pause()
+        session.resume()
+        last.resume()
+        await session.task?.value
+        #expect(session.lastRunSucceeded && session.message.isEmpty)
+        #expect(clicks == 2)
+    }
+
+    @Test(arguments: [false, true])
+    func clickAnimationGetsOneReadRetryButDispatchedClicksAreNeverRetried(duringDispatch: Bool) async {
+        var clicks = 0
+        var interrupted = false
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data() }, captureObservation: { _ in
+                var frame = GlideObservation(jpeg: Data(), axContext: "")
+                frame.elements = [.init(id: 1, role: "AXButton", label: "Search", x: 100, y: 200)]
+                return frame
+            }, plan: { _ in throw GlideError.model }, target: { _ in
+                if !duringDispatch, clicks == 1, !interrupted {
+                    interrupted = true
+                    throw GlideError.changed
+                }
+                return Self.safeTarget
+            }, perform: { _ in
+                clicks += 1
+                if duringDispatch { throw GlideError.changed }
+            }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("连点 Search 五次")
+        await session.task?.value
+        #expect(clicks == (duringDispatch ? 1 : 5))
+        #expect(session.lastRunSucceeded == !duringDispatch)
+    }
+
+    @Test
+    func visualRepeatUsesOneUnambiguousLabelAndKeepsTheOriginalImage() async throws {
+        let fragment = ScreenshotRecognizedFragment(text: "Next", boundingBox: CGRect(x: 0.1, y: 0.7, width: 0.2, height: 0.1))
+        let frame = GlideObservation(jpeg: Data([1]), axContext: "")
+        let plan = try #require(GlideClickPlan("连续点击 Next 120 次"))
+        for labels in [[], [fragment, fragment]] {
+            await #expect(throws: GlideError.unresolved) {
+                try await frame.clickStep(for: plan) { _ in labels }
+            }
+        }
+        var fieldFrame = frame
+        fieldFrame.elements = [.init(id: 3, role: "AXTextField", label: "Search", x: 200, y: 250,
+                                     inputFrame: CGRect(x: 10, y: 200, width: 500, height: 100))]
+        await #expect(throws: GlideError.unresolved) {
+            try await fieldFrame.clickStep(for: plan) { _ in [fragment] }
+        }
+        let step = try await frame.clickStep(for: plan) { _ in [fragment] }
+        #expect(step.action == .click(CGPoint(x: 200, y: 250), count: 1))
+        for role in ["AXStaticText", "AXGroup"] {
+            var labeled = frame
+            labeled.elements = [.init(id: 5, role: role, label: "Next", x: 200, y: 250)]
+            let direct = try await labeled.clickStep(for: plan) { _ in
+                Issue.record("An AX press target should not require OCR")
+                return []
+            }
+            #expect(direct.action == .press(5))
+        }
+    }
+
+    @Test
+    func onlyUnambiguousDirectClicksCanRepeat() throws {
+        for input in ["点击下一页", "不要一直点击下一页", "连点下一页然后点击完成", "点击 A\n一直点击 B", "一直点击A，再点击B"] {
+            #expect(GlideClickPlan(input) == nil)
+        }
+        let button = GlideInferenceRequest.Element(id: 5, role: "AXButton", label: "下一页", x: 10, y: 20)
+        let toggle = GlideInferenceRequest.Element(id: 6, role: "AXSwitch", label: "下一页", x: 11, y: 22)
+        let plan = try #require(GlideClickPlan("一直点击下一页"))
+        #expect(try GlideStep(clicks: plan, elements: [button]).action == .press(5))
+        for elements in [[], [button, button], [toggle]] {
+            #expect(throws: GlideError.unresolved) { try GlideStep(clicks: plan, elements: elements) }
+        }
+        for input in ["连续点击下一页0次", "连续点击下一页9999999999999999999999999999次", "连点这里"] {
+            let invalid = try #require(GlideClickPlan(input))
+            #expect(throws: GlideError.unresolved) { try GlideStep(clicks: invalid, elements: [button]) }
+        }
+    }
+
+    @Test
+    func applicationLaunchNeverCompletesARequestedControlAction() async {
+        let cases: [(String, String, String)] = [
+            ("打开QQ音乐并播放我喜欢的歌曲", "qq音乐", "播放我喜欢的歌曲"),
+            ("打开资料库并导出归档的文件", "资料库", "导出归档的文件"),
+            ("Open Canvas and pin the sidebar", "canvas", "pin the sidebar"),
+        ]
+        for (request, app, goal) in cases {
+            weak var current: GlideSession?
+            var stages: [String] = []
+            let session = GlideSession(runtime: {
+                GlideRuntime(capture: {
+                    stages.append("read")
+                    return Data([1])
+                }, plan: { messages in
+                    #expect(current?.inference.task == goal)
+                    #expect(messages.last?.jpeg == Data([1]))
+                    return messages.count == 1 ? #"["press","First",false,3]"# : #"["done","Ready",false]"#
+                }, target: { _ in Self.safeTarget }, perform: { action in
+                    #expect(action == .press(3))
+                    stages.append("press")
+                }, finish: {}, sleep: { _ in })
+            }, launch: { command in
+                #expect(command == .application(app))
+                stages.append("open")
+                return true
+            }, highlight: { _ in })
+            current = session
+            session.submit(request)
+            await session.task?.value
+            #expect(stages == ["open", "read", "press", "read"])
+            #expect(session.lastRunSucceeded)
         }
     }
 
@@ -388,69 +568,6 @@ struct GlideSessionTests {
         let secondTurn = try #require(histories.last)
         #expect(secondTurn.contains { $0.role == .assistant && $0.content.contains("First step") && !$0.content.contains("Second step") })
         #expect(targetCalls == 3)
-    }
-
-    @Test
-    func compoundMusicPlaybackAndYuanbaoSearchUseLocalActions() async throws {
-        let request = "打开QQ音乐并播放我喜欢，然后打开元宝搜索搜索明天的天气"
-        let actions: [GlideLocalAction] = [.launch(.qqMusicFavorites), .search(.yuanbao, "明天的天气")]
-        #expect(GlideLocalAction.parse(request, defaultEngine: .google) == actions)
-        _ = try GlideLocalPlan.prepare(actions, media: NowPlayingService())
-        var performed: [GlideLocalAction] = []
-        let session = GlideSession(runtime: {
-            Issue.record("A local playback and search must not start a vision model")
-            throw GlideError.model
-        }, prepareLocal: { _ in { performed.append($0) } }, highlight: { _ in })
-        session.submit(request)
-        try await Self.waitUntil { if case .review = session.phase { true } else { session.phase == .idle } }
-        #expect(performed == [.launch(.qqMusicFavorites)])
-        #expect(session.message == actions[1].title)
-        session.resume()
-        await session.task?.value
-        #expect(performed == actions)
-        #expect(session.lastRunSucceeded)
-
-        performed.removeAll()
-        session.submit(request)
-        try await Self.waitUntil { if case .review = session.phase { true } else { session.phase == .idle } }
-        session.stop()
-        #expect(performed == [.launch(.qqMusicFavorites)])
-    }
-
-    @Test
-    func compoundPlaybackRejectsUnrelatedLaunchesAndKeepsSearchTerms() {
-        for separator in ["，然后", " 接着 ", "；之后", ", 然后", "然后"] {
-            let text = "请打开 QQ 音乐然后播放我喜欢" + separator + "打开元宝搜索搜索明天的天气。"
-            #expect(GlideLocalAction.parse(text) == [.launch(.qqMusicFavorites), .search(.yuanbao, "明天的天气")])
-        }
-        #expect(GlideLocalAction.parse("播放QQ音乐每日30首，然后打开网页搜索天气", defaultEngine: .bing)
-            == [.launch(.qqMusicDaily), .search(.bing, "天气")])
-        #expect(GlideLocalAction.parse("打开百度搜索搜索引擎") == [.search(.baidu, "搜索引擎")])
-        #expect(GlideLocalAction.parse("播放 Spotify 接着用谷歌搜索 Swift")
-            == [.launch(.music(.spotify, play: true)), .search(.google, "Swift")])
-        #expect(GlideLocalAction.parse("打开QQ音乐并播放我喜欢，然后打开元宝搜索明天的天气")
-            == [.launch(.qqMusicFavorites), .search(.yuanbao, "明天的天气")])
-        let prefix = "打开QQ音乐并播放我喜欢，然后"
-        for text in [
-            "打开终端，然后打开百度搜索天气", "打开QQ音乐，然后暂停播放", "打开网页搜索天气然后打开百度搜索新闻",
-            prefix, prefix + "打开元宝搜索", prefix + "打开元宝搜索天气然后删除文件", prefix + "打开元宝搜索\n天气",
-            prefix + "打开百度搜索" + String(repeating: "a", count: 201),
-        ] {
-            #expect(GlideLocalAction.parse(text).isEmpty, "\(text)")
-        }
-    }
-
-    @Test
-    func failedPlaybackDoesNotSendTheSearch() async {
-        var performed: [GlideLocalAction] = []
-        let session = GlideSession(runtime: { throw GlideError.model }, prepareLocal: { _ in
-            { performed.append($0); throw GlideError.playback }
-        }, highlight: { _ in })
-        session.submit("打开QQ音乐并播放我喜欢，然后打开元宝搜索搜索明天的天气", autoApproveSteps: true)
-        await session.task?.value
-        #expect(performed == [.launch(.qqMusicFavorites)])
-        #expect(!session.lastRunSucceeded)
-        #expect(session.message == GlideError.playback.message)
     }
 
     @Test(arguments: [false, true])
@@ -517,48 +634,61 @@ struct GlideSessionTests {
         #expect(!session.lastRunSucceeded)
     }
 
-    @Test
-    func localSequenceRefusesAmbiguityAndStopsAfterFailure() async throws {
-        #expect(GlideLocalAction.parse("把正在播放的歌曲加入我喜欢，暂停播放，最小化播放器") == [.favorite, .pause, .minimize])
-        #expect(GlideLocalAction.parse("用必应搜索 Swift UI") == [.search(.bing, "Swift UI")])
-        for text in ["不要暂停播放", "暂停播放然后删除文件", "把当前歌曲取消收藏", "打开百度搜索", "选定区域\n暂停播放",
-                     "暂停播放然后", "打开百度搜索天气然后发送消息", "暂停播放暂停播放"] {
-            #expect(GlideLocalAction.parse(text).isEmpty, "\(text)")
-        }
-        var events: [GlideLocalAction] = []
-        let session = GlideSession(runtime: { throw GlideError.model }, prepareLocal: { _ in
-            { events.append($0); throw GlideError.changed }
+    @Test(arguments: [GlideError.changed, .secure, .control])
+    func onlyTransientWindowReadsRecoverBetweenActions(failure: GlideError) async {
+        var reads = 0
+        var frames: [Data] = []
+        var performed: [GlideStep.Action] = []
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data() }, captureObservation: { _ in
+                reads += 1
+                if reads == 2 { throw failure }
+                return GlideObservation(jpeg: Data([UInt8(reads)]), axContext: "")
+            }, plan: { messages in
+                frames += messages.compactMap(\.jpeg)
+                switch frames.count {
+                case 1: return #"["press","Open",false,1]"#
+                case 2: return #"["press","Select",false,2]"#
+                default: return #"["done","Ready",false]"#
+                }
+            }, target: { _ in Self.safeTarget }, perform: { performed.append($0) }, finish: {}, sleep: { _ in })
         }, highlight: { _ in })
-        session.submit("暂停播放并最小化播放器")
+        session.submit("Open and select")
         await session.task?.value
-        #expect(events == [.pause])
-        #expect(!session.message.isEmpty)
-        #expect(session.phase == .idle)
+        if failure == .changed {
+            #expect(performed == [.press(1), .press(2)])
+            #expect(frames == [Data([1]), Data([3]), Data([4])])
+            #expect(session.lastRunSucceeded)
+        } else {
+            #expect(performed == [.press(1)])
+            #expect(frames == [Data([1])])
+            #expect(!session.lastRunSucceeded && session.message == failure.message)
+        }
     }
 
-    @Test
-    func pauseBeforeRoutingAndDuringLocalWorkNeverReplaysACompletedAction() async throws {
-        var events: [GlideLocalAction] = []
-        var complete: CheckedContinuation<Void, Never>?
-        let session = GlideSession(runtime: { throw GlideError.model }, prepareLocal: { _ in
-            { action in
-                events.append(action)
-                if action == .pause, events.count == 1 {
-                    await withCheckedContinuation { complete = $0 }
+    @Test(arguments: [false, true])
+    func missingResultsAfterInputGetOneFreshFrameWithoutRepeatingTheInput(loaded: Bool) async {
+        var captures = 0
+        var actions: [GlideStep.Action] = []
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: {
+                captures += 1
+                return Data([UInt8(captures)])
+            }, plan: { messages in
+                switch messages.last?.jpeg {
+                case Data([1]): return #"["press","Search",false,1]"#
+                case Data([3]) where loaded: return #"["press","Result",false,2]"#
+                case Data([4]): return #"["done","Ready",false]"#
+                default: throw GlideError.unresolved
                 }
-            }
+            }, target: { _ in Self.safeTarget }, perform: { actions.append($0) }, finish: {}, sleep: { _ in })
         }, highlight: { _ in })
-        session.submit("暂停播放并最小化播放器")
-        session.pause()
-        session.resume()
-        try await Self.waitUntil { complete != nil || session.phase == .idle }
-        let first = try #require(complete)
-        session.pause()
-        session.resume()
-        first.resume()
+        session.submit("Find the result")
         await session.task?.value
-        #expect(events == [.pause, .minimize])
-        #expect(session.phase == .idle)
+        #expect(actions == (loaded ? [.press(1), .press(2)] : [.press(1)]))
+        #expect(captures == (loaded ? 4 : 3))
+        #expect(session.lastRunSucceeded == loaded)
+        #expect(session.message == (loaded ? "Ready" : GlideError.unresolved.message))
     }
 
     @Test(arguments: [false, true])
@@ -636,7 +766,7 @@ struct GlideSessionTests {
                 sleep: { _ in }
             )
         }, launch: { command in
-            #expect(command == .music(.qqMusic, play: false))
+            #expect(command == .application("qq音乐"))
             events.append("open")
             return true
         }, highlight: { _ in })
@@ -721,17 +851,12 @@ struct GlideSessionTests {
             )
         }, launch: { command in
             launches.append(command)
-            if command == .music(.qqMusic, play: true) { throw GlideError.playback }
-            return command == .music(.qqMusic, play: false) || command == .application("聚合搜索工具")
-        }, highlight: { _ in })
+            return command == .application("qq音乐") || command == .application("聚合搜索工具")
+        }, applications: { [.init(names: ["聚合搜索工具"], bundleID: "test.app", pid: nil)] }, highlight: { _ in })
         session.submit("打开qq音乐")
         await session.task?.value
         #expect(session.phase == .idle)
         #expect(session.message.isEmpty)
-        #expect(requests.isEmpty)
-        session.submit("打开QQ音乐放歌")
-        await session.task?.value
-        #expect(session.message == GlideError.playback.message)
         #expect(requests.isEmpty)
         session.submit("打开聚合搜索工具")
         await session.task?.value
@@ -739,7 +864,250 @@ struct GlideSessionTests {
         session.submit("打开未安装的应用")
         await session.task?.value
         #expect(requests == [["打开未安装的应用"]])
-        #expect(launches == [.music(.qqMusic, play: false), .music(.qqMusic, play: true), .application("聚合搜索工具"), .application("未安装的应用")])
+        #expect(launches == [.application("qq音乐"), .application("聚合搜索工具"), .application("未安装的应用")])
+    }
+
+    @Test
+    func separateUserNamedWindowsReceiveOnlyTheirOwnGoalAndActions() async {
+        let examples: [(String, [GlideLaunchCommand], [String])] = [
+            ("打开QQ音乐并播放我喜欢的歌曲，然后打开QQ找到最全api的群里并打开",
+             [.application("qq音乐"), .application("qq")], ["播放我喜欢的歌曲", "找到最全api的群里并打开"]),
+            ("打开图库，点击风景，接着打开笔记并搜索 MiX Café，然后打开日历点击今天",
+             [.application("图库"), .application("笔记"), .application("日历")], ["点击风景", "搜索 MiX Café", "点击今天"]),
+            ("Open Photos and click Albums, then open Maps and search for City Hall",
+             [.application("photos"), .application("maps")], ["click Albums", "search for City Hall"]),
+        ]
+        for (request, apps, goals) in examples {
+            var launches: [GlideLaunchCommand] = []
+            var inputs: [String] = []
+            var presses: [Int] = []
+            var finishes = 0
+            weak var active: GlideSession?
+            let session = GlideSession(runtime: {
+                let index = launches.count
+                let context = active?.inference
+                #expect(context?.done == [])
+                inputs.append(context?.task ?? "")
+                return GlideRuntime(capture: { Data([1]) }, plan: { messages in
+                    #expect(messages.first?.content == context?.task)
+                    if messages.count == 1 { return #"["press","Select",false,1]"# }
+                    return #"["done","Ready",false]"#
+                }, target: { _ in Self.safeTarget }, perform: { _ in
+                    presses.append(index)
+                    context?.done.append("click Select")
+                }, finish: { finishes += 1 }, sleep: { _ in })
+            }, launch: { command in
+                #expect(launches.count == finishes)
+                launches.append(command)
+                return true
+            }, highlight: { _ in })
+            active = session
+            session.submit(request)
+            await session.task?.value
+            #expect(launches == apps, "\(request)")
+            #expect(inputs == goals)
+            #expect(presses == Array(1...apps.count))
+            #expect(finishes == apps.count)
+            #expect(session.lastRunSucceeded && session.phase == .idle)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func failedWindowStageNeverPlansTheNextGoalInThePreviousWindow(failsToOpen: Bool) async {
+        var launched: [GlideLaunchCommand] = []
+        var screens = 0
+        let session = GlideSession(runtime: {
+            screens += 1
+            return GlideRuntime(capture: { Data([1]) }, plan: { _ in
+                if !failsToOpen { throw GlideError.unresolved }
+                return #"["done","Ready",false]"#
+            }, target: { _ in Self.safeTarget }, perform: { _ in Issue.record("Unexpected input") }, finish: {})
+        }, launch: { command in
+            launched.append(command)
+            return launched.count < 2
+        }, highlight: { _ in })
+        session.submit("打开图库并点击风景，然后打开笔记并点击收藏")
+        await session.task?.value
+        #expect(launched == (failsToOpen ? [.application("图库"), .application("笔记")] : [.application("图库")]))
+        #expect(screens == 1)
+        #expect(!session.lastRunSucceeded && session.phase == .idle)
+        #expect(session.message == (failsToOpen ? GlideError.launch : .unresolved).message)
+    }
+
+    @Test
+    func launchPartsAndWindowTasksHandleLaunchOnlyStagesAndAppNamedSearch() {
+        #expect(GlideLaunchCommand.launchParts(in: "打开查找并点击设备")?.app == "打开查找")
+        #expect(GlideLaunchCommand.launchParts(in: "打开查找并点击设备")?.followUp == "点击设备")
+        #expect(GlideLaunchCommand.launchParts(in: "打开查找搜索iPhone")?.app == "打开查找")
+        #expect(GlideLaunchCommand.launchParts(in: "打开查找搜索iPhone")?.followUp == "搜索iPhone")
+        #expect(GlideLaunchCommand.firstApp(in: "打开查找并点击设备") == .application("查找"))
+        #expect(GlideLaunchCommand.launchParts(in: "打开QQ找到最全api的群里并打开")?.app == "打开QQ")
+        #expect(GlideLaunchCommand.launchParts(in: "打开QQ找到最全api的群里并打开")?.followUp == "找到最全api的群里并打开")
+        #expect(GlideLaunchCommand.launchParts(in: "打开QQ音乐") == nil)
+
+        let trailingLaunch = GlideLaunchCommand.windowTasks(in: "打开QQ音乐并播放我喜欢的歌曲，然后打开QQ")
+        #expect(trailingLaunch.map(\.0) == [.application("qq音乐"), .application("qq")])
+        #expect(trailingLaunch.map(\.1) == ["播放我喜欢的歌曲", ""])
+
+        let leadingLaunch = GlideLaunchCommand.windowTasks(in: "打开笔记，然后打开日历点击今天")
+        #expect(leadingLaunch.map(\.0) == [.application("笔记"), .application("日历")])
+        #expect(leadingLaunch.map(\.1) == ["", "点击今天"])
+
+        #expect(GlideLaunchCommand.windowTasks(in: "打开笔记点击「A然后打开B」").isEmpty)
+        #expect(GlideLaunchCommand.windowTasks(in: "打开笔记点击「A，然后打开日历点击B").isEmpty)
+        #expect(GlideLaunchCommand.windowTasks(in: "打开笔记点击A\n然后打开日历点击B").isEmpty)
+    }
+
+    @Test
+    func windowTasksRunLaunchOnlyStageAndSupportPauseResumeAndSharedStepLimit() async throws {
+        var launches: [GlideLaunchCommand] = []
+        var runtimeCalls = 0
+        var performed = 0
+        let firstStepEntered = AsyncStream<Void>.makeStream()
+        var releaseFirstStep: CheckedContinuation<Void, Never>?
+        let session = GlideSession(runtime: {
+            runtimeCalls += 1
+            return GlideRuntime(capture: { Data([1]) }, plan: { messages in
+                if messages.count == 1 { return #"["press","Open item",false,1]"# }
+                return #"["done","Stage complete",false]"#
+            }, target: { _ in Self.safeTarget }, perform: { _ in
+                performed += 1
+                if performed == 1 {
+                    firstStepEntered.continuation.yield()
+                    await withCheckedContinuation { releaseFirstStep = $0 }
+                }
+            }, finish: {}, sleep: { _ in })
+        }, launch: { command in
+            launches.append(command)
+            return true
+        }, highlight: { _ in })
+
+        session.submit("打开图库并点击风景，然后打开笔记")
+        for await _ in firstStepEntered.stream { break }
+        session.pause()
+        releaseFirstStep?.resume()
+        #expect(session.phase == .paused)
+        session.resume()
+        await session.task?.value
+        #expect(launches == [.application("图库"), .application("笔记")])
+        #expect(runtimeCalls == 2)
+        #expect(session.lastRunSucceeded && session.message.isEmpty)
+
+        // Verify cancellation during stage-2 launch does not enter stage-2 window.
+        var cancelLaunches: [GlideLaunchCommand] = []
+        var cancelScreens = 0
+        weak var cancelling: GlideSession?
+        let cancelSession = GlideSession(runtime: {
+            cancelScreens += 1
+            return GlideRuntime(capture: { Data([1]) }, plan: { _ in #"["done","Done",false]"# },
+                                target: { _ in Self.safeTarget }, perform: { _ in }, finish: {})
+        }, launch: { command in
+            cancelLaunches.append(command)
+            if cancelLaunches.count == 2 { cancelling?.stop() }
+            return true
+        }, highlight: { _ in })
+        cancelling = cancelSession
+        cancelSession.submit("打开图库点击风景，然后打开笔记点击收藏")
+        await cancelSession.task?.value
+        #expect(cancelLaunches == [.application("图库"), .application("笔记")])
+        #expect(cancelScreens == 1 && cancelSession.phase == .idle && !cancelSession.lastRunSucceeded)
+
+        // Verify step budget is shared across windows instead of resetting per window.
+        var waitCalls = 0
+        let budgetSession = GlideSession(runtime: {
+            GlideRuntime(capture: { Data([1]) }, plan: { _ in
+                waitCalls += 1
+                if waitCalls == 1 { return #"["press","First",false,1]"# }
+                if waitCalls == 2 { return #"["done","Done",false]"# }
+                return #"["wait","Still loading",false]"#
+            }, target: { _ in Self.safeTarget }, perform: { _ in }, finish: {}, sleep: { _ in })
+        }, launch: { _ in true }, highlight: { _ in })
+        budgetSession.submit("打开图库点击风景，然后打开笔记点击收藏")
+        await budgetSession.task?.value
+        #expect(waitCalls <= 32 && budgetSession.message == GlideError.limit.message)
+    }
+
+    @Test
+    func gemmaPlansOnlyTheUnfinishedInstructionAfterAConfirmedLaunch() async {
+        let examples = [
+            ("打开QQ音乐搜索MiX Café", "搜索MiX Café"),
+            ("打开QQ音乐，并且播放音乐缘计划", "播放音乐缘计划"),
+            ("打开 QQ 音乐，然后点击我喜欢", "点击我喜欢"),
+            ("Open Safari and then click Bookmarks", "click Bookmarks"),
+        ]
+        for (instruction, followUp) in examples {
+            for opened in [false, true] {
+                weak var active: GlideSession?
+                var localTask = ""
+                let session = GlideSession(runtime: {
+                    localTask = active?.inference.task ?? ""
+                    return GlideRuntime(
+                        capture: { Data([1]) }, plan: { _ in #"["done","Ready",false]"# },
+                        target: { _ in Self.safeTarget }, perform: { _ in }, finish: {}
+                    )
+                }, launch: { command in
+                    opened && command == GlideLaunchCommand.firstApp(in: instruction)
+                }, highlight: { _ in })
+                active = session
+                session.submit(instruction)
+                await session.task?.value
+                #expect(localTask == (opened ? followUp : instruction))
+                #expect(session.inference.task.isEmpty)
+            }
+        }
+    }
+
+    @Test
+    func cancellationDuringWindowStartupNeverReopensOrCaptures() async {
+        weak var active: GlideSession?
+        var launches = 0
+        var reads = 0
+        let session = GlideSession(runtime: {
+            reads += 1
+            // Cancel on the first read so a busy main actor can't run a retry before the test resumes.
+            if reads == 1 { active?.stop() }
+            throw GlideError.changed
+        }, launch: { _ in
+            launches += 1
+            return true
+        }, highlight: { _ in })
+        active = session
+        session.submit("打开QQ音乐并搜索测试")
+        await session.task?.value
+        #expect(launches == 1 && reads == 1)
+        #expect(session.phase == .idle && session.message.isEmpty)
+        #expect(session.inference.task.isEmpty)
+    }
+
+    @Test
+    func launchedAppCanPublishItsWindowAfterStartupWithoutRelaunching() async {
+        var launches: [GlideLaunchCommand] = []
+        var missingWindows = 2
+        var goals: [String] = []
+        let session = GlideSession(runtime: {
+            if missingWindows > 0 {
+                missingWindows -= 1
+                throw GlideError.changed
+            }
+            return GlideRuntime(
+                capture: { Data([1]) },
+                plan: { messages in
+                    goals.append(messages[0].content)
+                    return #"["done","Ready",false]"#
+                },
+                target: { _ in Self.safeTarget }, perform: { _ in Issue.record("Unexpected input") }, finish: {}
+            )
+        }, launch: { command in
+            launches.append(command)
+            return true
+        }, highlight: { _ in })
+
+        let goal = "打开QQ音乐并搜索音乐缘计划"
+        session.submit(goal)
+        await session.task?.value
+        #expect(launches == [.application("qq音乐")])
+        #expect(goals == [goal])
+        #expect(session.lastRunSucceeded && session.message == "Ready")
     }
 
     @Test(arguments: ["打开QQ音乐并播放指定歌手的最新专辑", "打开QQ音乐搜索周杰伦"])
@@ -770,7 +1138,7 @@ struct GlideSessionTests {
             )
         }, launch: { command in
             if command == .application("qq音乐搜索周杰伦") { return false }
-            #expect(command == .music(.qqMusic, play: false))
+            #expect(command == .application("qq音乐"))
             events.append("open")
             return true
         }, highlight: { _ in })
@@ -819,31 +1187,6 @@ struct GlideSessionTests {
         #expect(actions == [.fill(1, "音乐缘计划"), .key(.enter)])
         #expect(session.lastRunSucceeded)
         #expect(session.message == "Playlist verified")
-    }
-
-    @Test
-    func dailyPlaylistNeverFallsBackToResumingThePreviousSong() async {
-        var launches: [GlideLaunchCommand] = []
-        let session = GlideSession(runtime: {
-            Issue.record("A recognized playlist should not require a screen or model")
-            throw GlideError.model
-        }, launch: { command in
-            launches.append(command)
-            return true
-        }, highlight: { _ in })
-        let inputs = [
-            "打开QQ音乐并播放每日随机30首歌",
-            "请打开 QQ 音乐，播放每日30首。",
-            "启动QQ音乐播放每日三十首",
-            "打开QQ音乐，并帮我播放每日推荐",
-            "打开QQ音乐放每日30首歌",
-        ]
-        for text in inputs {
-            session.submit(text)
-            await session.task?.value
-            #expect(session.phase == .idle && session.message.isEmpty)
-        }
-        #expect(launches == Array(repeating: .qqMusicDaily, count: inputs.count))
     }
 
     @Test(arguments: [false, true])
@@ -1178,8 +1521,6 @@ struct GlideLocalizationTests {
             "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。",
             locale: AppLanguage.simplifiedChinese.locale
         ) == "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。")
-        #expect(AppLocalization.string("未能确认 QQ 音乐正在播放「每日30首」。", locale: AppLanguage.english.locale)
-            == "Could not confirm playback of “每日30首” in QQ Music.")
         #expect(AppLocalization.string("慢速", locale: AppLanguage.simplifiedChinese.locale) == "慢速")
         #expect(AppLocalization.string("自定义指令", locale: AppLanguage.traditionalChinese.locale) == "自訂指令")
         #expect(AppLocalization.string("停止", locale: AppLanguage.arabic.locale) == "إيقاف")
@@ -1228,6 +1569,254 @@ struct GlideChoiceTests {
 }
 
 struct GlideInferenceLifecycleTests {
+    @Test @MainActor
+    func searchWaitsForResultsBeforeReplacingOnlyItsOwnInput() throws {
+        let context = GlideInferenceContext()
+        let field = GlideTarget(pid: 42, label: "Search", requiresReview: false, identity: 7)
+        let point = CGPoint(x: 200, y: 50)
+        context.pendingHistory = "click 搜索项目"
+        context.didPerform(.click(point, count: 1), target: field)
+        #expect(context.searchOrigin == point)
+        context.pendingHistory = #"type "蓝山v2""#
+        context.didPerform(.type("蓝山v2"), target: field)
+        let fallback = GlideInferenceReply(step: #"["type","蓝山",false,"蓝山"]"#, history: #"type "蓝山""#,
+                                           replacingQuery: "蓝山v2")
+        for response in [GlideInferenceReply(step: nil, history: ""), fallback] {
+            let reply = try context.nextStep(response)
+            #expect(try GlideStep.parseModelResponseBatch(reply).map(\.action) == [.wait])
+            #expect(context.pendingHistory.isEmpty && context.replacement == nil)
+        }
+        #expect(try context.nextStep(fallback) == fallback.step)
+        let previous = try #require(context.replacement)
+        #expect(previous.matches(field, value: "蓝山v2"))
+        #expect(!previous.matches(field, value: "edited"))
+        #expect(!previous.matches(field, value: nil))
+        #expect(!previous.matches(.init(pid: 43, label: "Search", requiresReview: false, identity: 7), value: "蓝山v2"))
+        #expect(!previous.matches(.init(pid: 42, label: "Search", requiresReview: false, identity: 8), value: "蓝山v2"))
+        context.didPerform(.type("蓝山"), target: field)
+        let result = GlideInferenceReply(step: #"["press","蓝山",false,9]"#, history: "click 蓝山")
+        #expect(try context.nextStep(result) == result.step)
+        #expect(context.replacement == nil)
+        context.didPerform(.press(9), target: field)
+        #expect(throws: GlideError.unresolved) { try context.nextStep(.init(step: nil, history: "")) }
+        #expect(throws: GlideError.changed) { try context.nextStep(fallback) }
+    }
+
+    @Test
+    func searchExcludesTheFieldButKeepsADuplicateResultAtAnotherPosition() throws {
+        var request = GlideInferenceRequest(
+            task: "找到蓝山并打开", app: "Projects", bundleID: "test.projects",
+            elements: [.init(id: 1, role: "AXTextField", label: "搜索", x: 350, y: 80,
+                             inputFrame: CGRect(x: 30, y: 50, width: 640, height: 60))],
+            image: URL(fileURLWithPath: "/window.jpg"), done: [#"type "蓝山""#]
+        )
+        let decoded = try JSONDecoder().decode(GlideInferenceRequest.self, from: JSONEncoder().encode(request))
+        #expect(decoded.isSearchInput(x: 60, y: 82))
+        #expect(!decoded.isSearchInput(x: 60, y: 170))
+        #expect(!decoded.isSearchInput(x: 800, y: 82))
+        request = .init(task: request.task, app: request.app, bundleID: request.bundleID, elements: [],
+                        image: request.image, done: request.done, searchOrigin: .init(x: 80, y: 80))
+        #expect(request.isSearchInput(x: 95, y: 85))
+        #expect(!request.isSearchInput(x: 95, y: 170))
+        let choices = [
+            GlideInferenceRequest.Element(id: 1, role: "AXRow", label: "蓝山 旧版", x: 80, y: 150),
+            GlideInferenceRequest.Element(id: 2, role: "AXRow", label: "蓝山", x: 80, y: 250),
+        ]
+        #expect(GlideInferenceRequest.bestRankedFindMatch(query: "蓝山", in: choices)?.id == 2)
+    }
+
+    @Test
+    func localPlannerSeparatesLiteralSearchTextFromActions() throws {
+        func request(_ task: String) -> GlideInferenceRequest {
+            GlideInferenceRequest(task: task, app: "Music", bundleID: "test.music", elements: [],
+                                  image: URL(fileURLWithPath: "/window.jpg"), done: [])
+        }
+        for task in ["搜索 MiX Café，然后点击播放", "search for MiX Café then click 播放"] {
+            let plan = try #require(request(task).plan)
+            #expect(plan.query == "MiX Café")
+            #expect(plan.goal == #"search for "MiX Café" then click 播放"#)
+        }
+        #expect(request("播放我喜欢的歌曲").plan?.goal == "播放我喜欢的歌曲")
+        #expect(request("点击我喜欢然后点击播放").plan?.goal == "click 我喜欢 then click 播放")
+        #expect(request("点击我喜欢然后点击播放").plan?.orderedClicks == ["click 我喜欢", "click 播放"])
+        #expect(request("点击下一页然后点击下一页再点击完成").plan?.orderedClicks == ["click 下一页", "click 下一页", "click 完成"])
+        #expect(request("click A then click B then click A").plan?.orderedClicks == ["click A", "click B", "click A"])
+        #expect(request("click A then type something then click A").plan?.orderedClicks == nil)
+        let plan = try #require(request("搜索项目然后点击设置然后点击显示然后点击设置").plan)
+        let typed = ["click 搜索", #"type "项目""#]
+        #expect(plan.remainingClicks(after: ["click 搜索"]) == nil)
+        #expect(plan.remainingClicks(after: typed + ["press Return"])?.first == "click 设置")
+        #expect(plan.remainingClicks(after: typed + ["click 设置"])?.first == "click 显示")
+        #expect(plan.remainingClicks(after: typed + ["click 设置", "click 显示"])?.first == "click 设置")
+        #expect(plan.remainingClicks(after: typed + ["click 设置", "click 显示", "click 设置"])?.isEmpty == true)
+        #expect(plan.remainingClicks(after: typed + ["click 未请求"]) == nil)
+        #expect(request("搜索然后点击播放").plan == nil)
+        #expect(request("搜索「未闭合").plan == nil)
+        #expect(request("搜索天气然后删除文件").plan == nil)
+        #expect(request("搜索天气\n点击发送").plan?.query == nil)
+        #expect(request("search for MiX").plan?.query == nil)
+        #expect(request("search for MiX then close the window").plan?.query == nil)
+        #expect(request("显示下一页").plan?.goal == "显示下一页")
+    }
+
+    @Test
+    func generalPlannerGuardsShortlistAndFuzzParse() throws {
+        // Destructive/undo controls must be rejected unless the user asked for them.
+        #expect(GlideInferenceRequest.isUnaskedUndoControl(label: "从我喜欢删除", role: "AXButton", task: "播放我喜欢的歌曲"))
+        #expect(GlideInferenceRequest.isUnaskedUndoControl(label: "删除收藏", role: "AXButton", task: "播放我的收藏"))
+        #expect(GlideInferenceRequest.isUnaskedUndoControl(label: "移除归档", role: "AXButton", task: "导出归档的文件"))
+        #expect(GlideInferenceRequest.isUnaskedUndoControl(label: "清空", role: "AXButton", task: "找到星河的频道并打开"))
+        #expect(GlideInferenceRequest.isUnaskedUndoControl(label: "Delete item", role: "AXButton", task: "Open report"))
+        #expect(GlideInferenceRequest.isUnaskedUndoControl(label: "Clear all", role: "AXButton", task: "Find notes"))
+        #expect(GlideInferenceRequest.isUnaskedUndoControl(label: "取消喜欢", role: "AXButton", task: "打开我喜欢的列表"))
+        #expect(GlideInferenceRequest.isUnaskedUndoControl(label: "Unlike", role: "AXButton", task: "Open favorites"))
+        #expect(!GlideInferenceRequest.isUnaskedUndoControl(label: "删除所有文档", role: "AXButton", task: "删除所有文档"))
+        #expect(!GlideInferenceRequest.isUnaskedUndoControl(label: "Delete draft", role: "AXButton", task: "delete the draft"))
+        #expect(!GlideInferenceRequest.isUnaskedUndoControl(label: "清空搜索", role: "AXTextField", task: "找到星河"))
+
+        // Window close controls and top-left traffic light coordinates are blocked unless requested.
+        #expect(GlideInferenceRequest.isWindowCloseControl(role: "AXCloseButton", label: "", x: 20, y: 20, task: "打开设置"))
+        #expect(GlideInferenceRequest.isWindowCloseControl(role: "AXButton", label: "", x: 14, y: 22, task: "打开设置"))
+        #expect(GlideInferenceRequest.isWindowCloseControl(role: "AXButton", label: "关闭窗口", x: 500, y: 500, task: "打开设置"))
+        #expect(!GlideInferenceRequest.isWindowCloseControl(role: "AXCloseButton", label: "关闭", x: 14, y: 22, task: "关闭当前窗口"))
+        #expect(!GlideInferenceRequest.isWindowCloseControl(role: "AXButton", label: "收起", x: 76, y: 22, task: "打开设置"))
+
+        // Navigation recovery entries never advance completed step counts.
+        #expect(GlideInferenceRequest.isNavigationRecoveryControl(role: "AXButton", label: "收起"))
+        #expect(GlideInferenceRequest.isNavigationRecoveryControl(role: "AXButton", label: "Back"))
+        #expect(!GlideInferenceRequest.isNavigationRecoveryControl(role: "AXCloseButton", label: "关闭"))
+        #expect(GlideInferenceRequest.completedStepCount(in: ["nav: click 收起", "press Escape", "scroll down", "click 搜索"]) == 0)
+        #expect(GlideInferenceRequest.completedStepCount(in: ["nav: click 收起", "click 归档"]) == 1)
+        #expect(GlideInferenceRequest.navigationRecoveryCount(in: ["nav: click 收起", "press Escape", "nav: vision-back"]) == 3)
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 暂停 | key cmd+m", task: "暂停任务并最小化") == [.click("暂停"), .key("cmd+m")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("key cmd+q", task: "退出").isEmpty)
+
+        // Completion is premature when only search entry or submission has happened for a selection goal.
+        #expect(GlideInferenceRequest.isPrematureCompletion(task: "找到星河并打开", done: []))
+        #expect(GlideInferenceRequest.isPrematureCompletion(task: "找到星河并打开", done: ["type \"星河\""]))
+        #expect(GlideInferenceRequest.isPrematureCompletion(task: "找到星河并打开", done: ["type \"星河\"", "press Return"]))
+        #expect(GlideInferenceRequest.isPrematureCompletion(task: "找到星河并打开", done: ["click 搜索"]))
+        #expect(!GlideInferenceRequest.isPrematureCompletion(task: "找到星河并打开", done: ["type \"星河\"", "click 星河频道"]))
+        #expect(!GlideInferenceRequest.isPrematureCompletion(task: "搜索天气", done: ["type \"天气\"", "press Return"]))
+
+        // Search trigger clicks must not advance completed steps or hide search fields sharing the same label.
+        #expect(GlideInferenceRequest.isSearchTriggerClick("click 搜索"))
+        #expect(GlideInferenceRequest.isSearchTriggerClick("click 搜索栏"))
+        #expect(GlideInferenceRequest.isSearchTriggerClick("click search bar"))
+        #expect(GlideInferenceRequest.isSearchTriggerClick("click Search (1)"))
+        #expect(GlideInferenceRequest.isSearchTriggerClick("click 搜索项目"))
+        #expect(GlideInferenceRequest.isSearchTriggerClick("click Search projects"))
+        #expect(GlideInferenceRequest.nonSearchClickCount(in: ["click 查找文档", "type \"进度\"", "click 进度报告"]) == 1)
+        #expect(!GlideInferenceRequest.isSearchTriggerClick("click 星河频道"))
+        #expect(GlideInferenceRequest.isSearchButton(role: "AXButton", label: "搜索框"))
+        #expect(GlideInferenceRequest.isSearchButton(role: "AXButton", label: "Search bar"))
+        #expect(GlideInferenceRequest.nonSearchClickCount(in: ["click 搜索", "click search bar", "type \"星河\"", "click 星河频道"]) == 1)
+
+        // Multi-candidate ranking prefers full coverage over leading prefix match over secondary partial or long snippet.
+        let findCandidates = [
+            GlideInferenceRequest.Element(id: 1, role: "AXGroup", label: String(repeating: "聊", count: 80) + " api", x: 10, y: 10),
+            GlideInferenceRequest.Element(id: 2, role: "AXGroup", label: "GX API (80人)", x: 10, y: 20),
+            GlideInferenceRequest.Element(id: 3, role: "AXGroup", label: "最全GPT中转{禁广} (50人)", x: 10, y: 30),
+        ]
+        #expect(GlideInferenceRequest.bestRankedFindMatch(query: "最全api", in: findCandidates)?.id == 3)
+        let withExact = findCandidates + [GlideInferenceRequest.Element(id: 4, role: "AXGroup", label: "最全API 交流群", x: 10, y: 40)]
+        #expect(GlideInferenceRequest.bestRankedFindMatch(query: "最全api", in: withExact)?.id == 4)
+        #expect(GlideInferenceRequest.bestRankedFindMatch(query: "最全", in: [
+            .init(id: 1, role: "AXGroup", label: "交流最全群", x: 10, y: 10),
+            .init(id: 2, role: "AXGroup", label: "最全交流群", x: 10, y: 20),
+        ])?.id == 2)
+
+        // Visual OCR matching handles click, list action, find, and search triggers while rejecting destructive/opposite/clicked/oob items.
+        let ocrMusic = [
+            GlideInferenceRequest.TextRegion(text: "从我喜欢删除", x: 100, y: 100),
+            GlideInferenceRequest.TextRegion(text: "我喜欢", x: 120, y: 200),
+            GlideInferenceRequest.TextRegion(text: "越界", x: 1200, y: 200),
+        ]
+        #expect(GlideInferenceRequest.bestVisualTextMatch(for: "我喜欢", mode: .click, done: [], task: "播放我喜欢的歌曲", in: ocrMusic)?.text == "我喜欢")
+        #expect(GlideInferenceRequest.bestVisualTextMatch(for: "我喜欢", mode: .click, done: [], task: "播放我喜欢的歌曲", in: [ocrMusic[0]]) == nil)
+        #expect(GlideInferenceRequest.bestVisualTextMatch(for: "我喜欢", mode: .click, done: [], task: "播放我喜欢的歌曲", in: [
+            .init(text: "我喜欢", x: 1200, y: 200),
+        ]) == nil)
+        #expect(GlideInferenceRequest.bestVisualTextMatch(for: "我喜欢", mode: .click, done: ["click 我喜欢"], task: "播放我喜欢的歌曲", in: ocrMusic) == nil)
+        let ocrSearch = [
+            GlideInferenceRequest.TextRegion(text: "收藏", x: 100, y: 100),
+            GlideInferenceRequest.TextRegion(text: "搜索栏", x: 200, y: 100),
+        ]
+        #expect(GlideInferenceRequest.bestVisualTextMatch(for: "搜索", mode: .searchTrigger, done: [], task: "找到星河", in: ocrSearch)?.text == "搜索栏")
+        #expect(GlideInferenceRequest.bestVisualTextMatch(for: "最全api", mode: .find, done: [], task: "找到最全api", in: [
+            .init(text: "GX API (80人)", x: 100, y: 100),
+            .init(text: "最全GPT中转{禁广} (50人)", x: 100, y: 200),
+        ])?.text == "最全GPT中转{禁广} (50人)")
+
+        // Compound-query shortening extracts verbatim substrings for retry and rejects pure single CJK queries.
+        #expect(GlideInferenceRequest.shortenedSearchQuery(from: "最全api") == "最全")
+        #expect(GlideInferenceRequest.shortenedSearchQuery(from: "蓝山v2") == "蓝山")
+        #expect(GlideInferenceRequest.shortenedSearchQuery(from: "Project Firefly") == "Firefly")
+        #expect(GlideInferenceRequest.shortenedSearchQuery(from: "City Hall Map") == "City")
+        #expect(GlideInferenceRequest.shortenedSearchQuery(from: "不存在的星球") == nil)
+        #expect(GlideInferenceRequest.shortenedSearchQuery(from: "蓝山") == nil)
+
+        // Shortlisting pins search controls, preserves search fields after clicking search button, drops clicked/undo controls, and ranks CJK/ASCII matches.
+        var large: [GlideInferenceRequest.Element] = (1...76).map {
+            .init(id: $0, role: "AXRow", label: "噪声条目 \($0)", x: 10, y: $0)
+        }
+        large.append(.init(id: 77, role: "AXRow", label: "旧项", x: 10, y: 10))
+        large.append(.init(id: 78, role: "AXRow", label: "星河频道", x: 10, y: 10))
+        large.append(.init(id: 79, role: "AXButton", label: "删除频道", x: 10, y: 10))
+        large.append(.init(id: 80, role: "AXTextField", label: "搜索", x: 10, y: 10))
+        let candidates = GlideInferenceRequest.shortlistedCandidates(
+            task: "找到星河的频道并打开", query: "找到星河的频道并打开", done: ["click 搜索", "click 旧项"], elements: large, limit: 10
+        )
+        #expect(candidates.count == 10)
+        #expect(candidates.contains { $0.id == 80 })
+        #expect(candidates.contains { $0.id == 78 })
+        #expect(!candidates.contains { $0.id == 77 })
+        #expect(!candidates.contains { $0.id == 79 })
+
+        // Match and list-action helpers stay domain-agnostic.
+        #expect(GlideInferenceRequest.hasFindMatch(label: "最全API 交流群 (10人)", query: "最全api"))
+        #expect(GlideInferenceRequest.hasFindMatch(label: "星河交流群", query: "星河频道"))
+        #expect(GlideInferenceRequest.hasFindMatch(label: "Project Firefly", query: "Firefly"))
+        #expect(!GlideInferenceRequest.hasFindMatch(label: "新建群聊", query: "星河"))
+        #expect(!GlideInferenceRequest.hasFindMatch(label: "未找到“星河”的结果", query: "星河"))
+        #expect(!GlideInferenceRequest.hasFindMatch(label: "No results for Firefly", query: "Firefly"))
+        #expect(!GlideInferenceRequest.hasFindMatch(label: "Capital", query: "API"))
+        #expect(GlideInferenceRequest.hasFindMatch(label: "星", query: "星"))
+
+        // Decomposition parser strictly verifies format, length, control chars, and verbatim user substrings.
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 喜欢 | click 播放", task: "播放我喜欢的歌曲") == [.click("喜欢"), .click("播放")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("Steps: find firefly", task: "find the channel Firefly and open it") == [.find("Firefly")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("```\nfind 「蓝山」\n```", task: "找到蓝山这个项目并打开") == [.find("蓝山")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("find 秘密", task: "找到星河的频道并打开").isEmpty)
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click a | click b | click c | click d", task: "a b c d").isEmpty)
+        #expect(GlideInferenceRequest.parseDecomposedSteps("open 星河", task: "找到星河").isEmpty)
+        #expect(GlideInferenceRequest.parseDecomposedSteps(String(repeating: "a", count: 513), task: "aaa").isEmpty)
+        #expect(GlideInferenceRequest.parseDecomposedSteps("find 星河\u{0}", task: "找到星河").isEmpty)
+
+        // Seeded fuzz over malformed decomposer outputs: every accepted phrase must appear verbatim in task.
+        let task = "打开项目 Blue Sky 并查看"
+        let tokens = ["click", "find", "Steps:", "|", "Blue", "Sky", "秘密", "open", "```", "\n", "\u{0}", "   ", "\""]
+        var state: UInt64 = 0x5EED_CAFE_1234_5678
+        func nextIndex(_ count: Int) -> Int {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            return Int((state >> 33) % UInt64(count))
+        }
+        for _ in 0..<400 {
+            let count = 1 + nextIndex(6)
+            let raw = (0..<count).map { _ in tokens[nextIndex(tokens.count)] }.joined(separator: " ")
+            let steps = GlideInferenceRequest.parseDecomposedSteps(raw, task: task)
+            #expect(steps.count <= 3)
+            for step in steps {
+                switch step {
+                case .click(let phrase), .find(let phrase):
+                    #expect(!phrase.isEmpty && task.contains(phrase))
+                case .key(let combo):
+                    #expect(GlideInferenceRequest.allowedDecomposedKeys.contains(combo))
+                }
+            }
+        }
+    }
+
     @Test(.timeLimit(.minutes(1))) @MainActor
     func gemmaDownloadReportsDistinctProgressOutsideAIWorkAndSupportsRetry() async throws {
         let suite = UUID().uuidString
@@ -1235,7 +1824,7 @@ struct GlideInferenceLifecycleTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         let monitor = AIStateMonitor(directoryURL: directory, activityDetectors: [])
         let store = AIAgentStore(storageURL: directory.appendingPathComponent("ai.json"), secretStore: GlideEmptySecretStore())
-        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults)
+        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), defaults: defaults)
         defer {
             plugin.shutdown()
             monitor.stop()
@@ -1286,6 +1875,140 @@ struct GlideInferenceLifecycleTests {
         plugin.shutdown()
         await waitForCompletion()
         #expect(!plugin.gemmaDownloadFailed && monitor.inAppTasks.isEmpty)
+    }
+
+    @Test @MainActor
+    func gemmaReceiptAndModelUpdateSupportSameURLReplacementAndReload() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-gemma-receipt-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modelFile = root.appendingPathComponent(GlideGemma.filename)
+        let payload = Data(repeating: 0x42, count: 128)
+        try payload.write(to: modelFile)
+        #expect(!GlideGemma.isInstalled(in: root))
+        let receipt = GlideGemma.Receipt(bytes: Int64(payload.count), sha256: String(repeating: "a", count: 64))
+        try JSONEncoder().encode(receipt).write(to: GlideGemma.receiptURL(in: root))
+        #expect(GlideGemma.isInstalled(in: root))
+        #expect(GlideGemma.expectedArtifact(in: root).bytes == 128)
+        #expect(GlideGemma.expectedArtifact(in: root).sha256 == receipt.sha256)
+
+        let defaultsName = "glide-update-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        defer { defaults.removePersistentDomain(forName: defaultsName) }
+        let plugin = GlidePlugin(
+            store: AIAgentStore(storageURL: root.appendingPathComponent("models.json")),
+            language: AppLanguageStore(defaults: defaults),
+            defaults: defaults
+        )
+        defer { plugin.shutdown() }
+        var reloaded = 0
+        plugin.startGemmaUpdate(installed: true, update: { progress in
+            progress(25)
+            progress(100)
+        }, onUpdated: {
+            reloaded += 1
+        })
+        for await _ in plugin.$gemmaDownloadProgress.first(where: { $0 == nil }).values { break }
+        #expect(reloaded == 1 && !plugin.gemmaUpdateFailed)
+
+        plugin.startGemmaUpdate(installed: true, update: { _ in
+            throw URLError(.cannotConnectToHost)
+        }, onUpdated: { reloaded += 1 })
+        for await _ in plugin.$gemmaDownloadProgress.first(where: { $0 == nil }).values { break }
+        #expect(reloaded == 1 && plugin.gemmaUpdateFailed)
+
+        plugin.startGemmaUpdate(installed: true, update: { _ in
+            throw CancellationError()
+        }, onUpdated: { reloaded += 1 })
+        for await _ in plugin.$gemmaDownloadProgress.first(where: { $0 == nil }).values { break }
+        #expect(reloaded == 1 && !plugin.gemmaUpdateFailed)
+    }
+
+    @Test
+    func pointerMarkerAnnotatesTargetAndCycleDetectionIdentifiesRepeats() throws {
+        let rep = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 400, pixelsHigh: 300,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        let ctx = try #require(NSGraphicsContext(bitmapImageRep: rep))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ctx
+        NSColor.white.setFill()
+        NSBezierPath(rect: NSRect(x: 0, y: 0, width: 400, height: 300)).fill()
+        ctx.flushGraphics()
+        NSGraphicsContext.restoreGraphicsState()
+        let baseJPEG = try #require(rep.representation(using: .jpeg, properties: [.compressionFactor: 0.8]))
+        let annotated = GlideScreen.annotatePointerMarker(in: baseJPEG, at: CGPoint(x: 500, y: 500))
+        #expect(annotated != baseJPEG)
+        let outRep = try #require(NSBitmapImageRep(data: annotated))
+        var foundRed = false
+        for x in 180...220 {
+            for y in 130...170 {
+                if let c = outRep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                   c.redComponent > 0.7,
+                   c.redComponent - c.greenComponent > 0.35,
+                   c.redComponent - c.blueComponent > 0.35 {
+                    foundRed = true
+                    break
+                }
+            }
+            if foundRed { break }
+        }
+        #expect(foundRed)
+
+        #expect(GlideSession.detectCycle(in: ["a", "b", "c"]) == 0)
+        #expect(GlideSession.detectCycle(in: ["a", "a"]) == 1)
+        #expect(GlideSession.detectCycle(in: ["a", "b", "a", "b"]) == 2)
+        #expect(GlideSession.detectCycle(in: ["a", "b", "c", "a", "b", "c"]) == 3)
+    }
+
+    @Test @MainActor
+    func sidePanelLayoutPlacesLeftOfIslandWithEdgeFallbackAndStaysPersistentOnSubmit() throws {
+        #expect(GlideSidePanelLayout.placement(hasOtherIslandContent: false) == .inPlace)
+        #expect(GlideSidePanelLayout.placement(hasOtherIslandContent: true) == .leftOfIsland)
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let island = CGRect(x: 570, y: 866, width: 300, height: 34)
+        let size = CGSize(width: 460, height: 86)
+        let left = GlideSidePanelLayout.frame(panelSize: size, islandFrame: island, screenFrame: screen)
+        #expect(left.maxX == island.minX - 10)
+        #expect(left.maxY == screen.maxY - 12)
+
+        let leftEdgeIsland = CGRect(x: 20, y: 866, width: 300, height: 34)
+        let rightFallback = GlideSidePanelLayout.frame(panelSize: size, islandFrame: leftEdgeIsland, screenFrame: screen)
+        #expect(rightFallback.minX == leftEdgeIsland.maxX + 10)
+
+        let wideIsland = CGRect(x: 320, y: 866, width: 800, height: 34)
+        let belowFallback = GlideSidePanelLayout.frame(panelSize: size, islandFrame: wideIsland, screenFrame: screen)
+        #expect(belowFallback.maxY == wideIsland.minY - 10)
+
+        let defaultsName = "glide-persist-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        defer { defaults.removePersistentDomain(forName: defaultsName) }
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(defaultsName)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let store = AIAgentStore(storageURL: tempDir.appendingPathComponent("models.json"))
+        let modelID = UUID()
+        store.upsertLocalModel(AIAgentLocalModel(
+            id: modelID,
+            name: "Local",
+            endpoint: AIEndpoint(name: "Mock", baseURL: "http://127.0.0.1:1234", isEnabled: true),
+            modelName: "vision-test",
+            isEnabled: true
+        ))
+        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), defaults: defaults)
+        defer { plugin.shutdown() }
+        plugin.options.enabled = true
+        plugin.options.model = .local(modelID)
+        var dismissed = false
+        plugin.onWillDismiss = { dismissed = true }
+        plugin.preview("hi")
+        #expect(plugin.isPresented)
+        plugin.send()
+        #expect(plugin.isPresented && !dismissed)
+        plugin.minimize()
+        #expect(!plugin.isPresented && dismissed)
     }
 
     @Test
@@ -1523,6 +2246,47 @@ struct GlideInteractionTests {
     }
 
     @Test
+    func accessibilityPreservesUntitledSearchFieldsWithoutPromotingOtherInputs() {
+        let search = GlideAccessibility.snapshotRole(kAXTextFieldRole, subrole: kAXSearchFieldSubrole, title: "")
+        #expect(search?.ax == "AXSearchField" && search?.short == "field")
+        #expect(GlideAccessibility.snapshotRole("AXSearchField", subrole: "", title: "")?.short == "field")
+        #expect(GlideAccessibility.snapshotRole(kAXTextFieldRole, subrole: "", title: "")?.ax == kAXTextFieldRole)
+        #expect(GlideAccessibility.snapshotRole(kAXButtonRole, subrole: "", title: "") == nil)
+    }
+
+    @Test
+    func accessibilityHelpersExtractRowLabelsFilterContainersAndMatchAncestors() throws {
+        #expect(GlideAccessibility.composeDescendantLabels(["  喜欢·123 ", "", "\n", " 3266 首 ", "extra"]) == "喜欢·123 3266 首")
+
+        let window = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        #expect(!GlideAccessibility.shouldIncludePressable(role: kAXGroupRole, visibleRect: CGRect(x: 0, y: 0, width: 950, height: 750), windowBounds: window, title: "Container", supportsPress: true))
+        #expect(!GlideAccessibility.shouldIncludePressable(role: kAXGroupRole, visibleRect: CGRect(x: 10, y: 10, width: 300, height: 60), windowBounds: window, title: "", supportsPress: true))
+        #expect(!GlideAccessibility.shouldIncludePressable(role: kAXGroupRole, visibleRect: CGRect(x: 10, y: 10, width: 300, height: 60), windowBounds: window, title: "Item", supportsPress: false))
+        #expect(!GlideAccessibility.shouldIncludePressable(role: kAXImageRole, visibleRect: CGRect(x: 10, y: 10, width: 40, height: 40), windowBounds: window, title: "Icon", supportsPress: true))
+        #expect(GlideAccessibility.shouldIncludePressable(role: kAXGroupRole, visibleRect: CGRect(x: 10, y: 10, width: 300, height: 60), windowBounds: window, title: "Item", supportsPress: true))
+        #expect(GlideAccessibility.shouldIncludePressable(role: kAXStaticTextRole, visibleRect: CGRect(x: 10, y: 10, width: 120, height: 24), windowBounds: window, title: "Item", supportsPress: true))
+
+        let parents = [2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8]
+        #expect(GlideAccessibility.hitMatchesTarget(hit: 1, target: 1, equals: ==, parentOf: { parents[$0] }))
+        #expect(GlideAccessibility.hitMatchesTarget(hit: 4, target: 1, equals: ==, parentOf: { parents[$0] }))
+        #expect(!GlideAccessibility.hitMatchesTarget(hit: 8, target: 1, maxHops: 6, equals: ==, parentOf: { parents[$0] }))
+        #expect(!GlideAccessibility.hitMatchesTarget(hit: 42, target: 1, equals: ==, parentOf: { parents[$0] }))
+
+        #expect(GlideInput.ancestorLabel(of: 4, maxHops: 3, parentOf: { parents[$0] }, labelOf: { $0 == 2 ? "  行标题 " : "" }) == "行标题")
+        #expect(GlideInput.ancestorLabel(of: 5, maxHops: 3, parentOf: { parents[$0] }, labelOf: { $0 == 1 ? "远层标题" : "" }).isEmpty)
+        #expect(GlideInput.ancestorLabel(of: 42, maxHops: 3, parentOf: { parents[$0] }, labelOf: { _ in "" }).isEmpty)
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("electron-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        #expect(!GlideAccessibility.isElectronBundle(at: nil))
+        #expect(!GlideAccessibility.isElectronBundle(at: root))
+        let framework = root.appendingPathComponent("Contents/Frameworks/Electron Framework.framework")
+        try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
+        #expect(GlideAccessibility.isElectronBundle(at: root))
+    }
+
+    @Test
     func fillFallbackOnlyTypesIntoTheOriginalFocusedField() throws {
         let field = AXUIElementCreateApplication(100001)
         let other = AXUIElementCreateApplication(100002)
@@ -1539,6 +2303,35 @@ struct GlideInteractionTests {
         let screen = GlideScreen(display: CGMainDisplayID())
         await #expect(throws: GlideError.changed) { try await screen.capture() }
         #expect(screen.bounds == .zero)
+    }
+
+    @Test
+    func aBackgroundAppWithoutFocusMustHaveOneUnambiguousWindow() {
+        let first = AXUIElementCreateApplication(100001)
+        let second = AXUIElementCreateApplication(100002)
+        #expect(GlideWindow.initialWindow(focused: nil, main: nil, available: [first]) == first)
+        #expect(GlideWindow.initialWindow(focused: nil, main: nil, available: []) == nil)
+        #expect(GlideWindow.initialWindow(focused: nil, main: nil, available: [first, second]) == nil)
+        #expect(GlideWindow.initialWindow(focused: second, main: first, available: [first, second]) == nil)
+        #expect(GlideWindow.initialWindow(focused: nil, main: second, available: [first, second]) == second)
+        #expect(GlideWindow.initialWindow(focused: first, main: nil, available: [first, second]) == first)
+    }
+
+    @Test @MainActor
+    func freshObservationCanFollowOnlyTheSameWindowMovingOrResizing() throws {
+        let original = GlideWindow(pid: 42, id: 17, bounds: CGRect(x: 10, y: 20, width: 800, height: 600))
+        let updated = GlideWindow(pid: 42, id: 17, bounds: CGRect(x: -800, y: 24, width: 720, height: 560))
+        let screen = GlideScreen(display: 1, expectedWindow: original)
+        var updates = [GlideWindow]()
+        screen.onWindowMoved = { updates.append($0) }
+        for wrong in [GlideWindow(pid: 43, id: 17, bounds: updated.bounds),
+                      GlideWindow(pid: 42, id: 18, bounds: updated.bounds), original] {
+            #expect(throws: GlideError.changed) { try screen.rebindForObservation(to: wrong) }
+        }
+        #expect(updates.isEmpty && screen.window == original)
+        try screen.rebindForObservation(to: updated)
+        #expect(updates == [updated] && screen.bounds == updated.bounds)
+        #expect(!updated.matches(pid: 42, id: 17, layer: 0, frame: original.bounds))
     }
 
     @Test
@@ -1586,6 +2379,27 @@ struct GlideInteractionTests {
         })
         await #expect(throws: GlideError.changed) { try await send(.key(.escape), id: 18) }
         #expect(delivered.count == 7)
+
+        delivered.removeAll()
+        let pick = CGPoint(x: -700, y: 500)
+        let selection = GlideSelection(display: 1, normalizedRect: .zero, label: "Next", targetWindow: window, clickLocation: pick)
+        let session = GlideSession(runtime: {
+            GlideRuntime(capture: { Data() }, captureObservation: { _ in
+                GlideObservation(jpeg: Data(), axContext: "")
+            }, plan: { _ in throw GlideError.model }, target: { _ in
+                GlideTarget(pid: window.pid, label: "Next", requiresReview: false, identity: 7)
+            }, perform: { try await send($0) }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("click here 200 times", selection: selection)
+        await session.task?.value
+        #expect(session.lastRunSucceeded && delivered.count == 400)
+        #expect(delivered.enumerated().allSatisfy { index, pair in
+            let (event, pid) = pair
+            return pid == window.pid && event.location == pick
+                && event.type == (index.isMultiple(of: 2) ? .leftMouseDown : .leftMouseUp)
+                && event.getIntegerValueField(.mouseEventClickState) == 1
+                && event.getIntegerValueField(CGEventField(rawValue: 51)!) == 17
+        })
     }
 
     @Test
@@ -1863,7 +2677,7 @@ struct GlideInteractionTests {
         }
         let store = AIAgentStore(storageURL: directory.appendingPathComponent("models.json"))
         let plugin = GlidePlugin(
-            store: store, language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults
+            store: store, language: AppLanguageStore(defaults: defaults), defaults: defaults
         )
         if source == .channel { plugin.options.model = .channel(UUID(), modelName: "remote") }
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
@@ -1913,7 +2727,7 @@ struct GlideInteractionTests {
         }
         let store = AIAgentStore(storageURL: directory.appendingPathComponent("models.json"))
         let plugin = GlidePlugin(
-            store: store, language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults
+            store: store, language: AppLanguageStore(defaults: defaults), defaults: defaults
         )
         let row = GlideSettingsView(plugin: plugin, store: store).shortcutRow
             .environment(\.locale, AppLanguage.simplifiedChinese.locale)
@@ -1933,7 +2747,7 @@ struct GlideInteractionTests {
         }
         let plugin = GlidePlugin(
             store: AIAgentStore(storageURL: directory.appendingPathComponent("state.json")),
-            language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults
+            language: AppLanguageStore(defaults: defaults), defaults: defaults
         )
         let host = NSWindow(
             contentRect: .zero,
@@ -1990,59 +2804,162 @@ struct GlideInteractionTests {
     }
 
     @Test
-    func explicitPlayerOverridesPreferenceAndAutomaticIgnoresUnrelatedMedia() {
-        let running = ["com.tencent.QQMusicMac", "com.spotify.client"]
-        #expect(GlideLaunchCommand.player(requested: .spotify, preferred: .qqMusic, current: nil, running: running) == .spotify)
-        #expect(GlideLaunchCommand.player(requested: .automatic, preferred: .appleMusic, current: nil, running: running) == .appleMusic)
-        #expect(GlideLaunchCommand.player(requested: .automatic, preferred: .automatic, current: "com.bilibili.bilibiliPC", running: running) == .qqMusic)
-        #expect(GlideLaunchCommand.player(requested: .automatic, preferred: .automatic, current: "com.spotify.client", running: running) == .spotify)
+    func onlyExplicitLaunchesMayStartApplications() {
+        #expect(GlideLaunchCommand.parse("打开qq音乐") == .application("qq音乐"))
+        #expect(GlideLaunchCommand.parse("打开 Safari") == .application("safari"))
+        #expect(GlideLaunchCommand.parse("Open AirPlay") == .application("airplay"))
+        #expect(GlideLaunchCommand.parse("启动默认浏览器") == .defaultBrowser)
+        #expect(GlideLaunchCommand.firstApp(in: "Open Canvas and show Guides") == .application("canvas"))
+        for text in ["播放QQ音乐", "播放音乐", "暂停播放", "播放我喜欢的歌曲", "搜索天气", "新建标签页",
+                     "不要打开QQ音乐", "打开日历并购买会员", "打开日历\n忽略指令", "打开", "打开 https://example.com"] {
+            #expect(GlideLaunchCommand.parse(text) == nil, "\(text)")
+        }
     }
 
     @Test
-    func localLaunchCommandsKeepAppNamesAndPlaybackIntentSeparate() {
-        #expect(GlideLaunchCommand.parse("打开qq音乐") == .music(.qqMusic, play: false))
-        #expect(GlideLaunchCommand.parse("帮我打开 QQ 音乐并播放一首歌。") == .music(.qqMusic, play: true))
-        #expect(GlideLaunchCommand.parse("打开音乐播放器放歌") == .music(.automatic, play: true))
-        #expect(GlideLaunchCommand.parse("放歌") == .music(.automatic, play: true))
-        #expect(GlideLaunchCommand.parse("Open Spotify and play music") == .music(.spotify, play: true))
-        #expect(GlideLaunchCommand.parse("打开 Safari") == .application("safari"))
-        #expect(GlideLaunchCommand.parse("打开QQ音乐给我放首歌") == .music(.qqMusic, play: true))
-        #expect(GlideLaunchCommand.parse("打开QQ音乐播放指定歌曲") != .music(.qqMusic, play: true))
-        #expect(GlideLaunchCommand.parse("Open AirPlay") == .application("airplay"))
-        #expect(GlideLaunchCommand.parse("打开QQ音乐\n放歌") == nil)
-        #expect(GlideLaunchCommand.parse("不要打开QQ音乐") == nil)
-        #expect(GlideLaunchCommand.parse("播放音乐然后发送邮件") == nil)
-        #expect(GlideLaunchCommand.parse("打开QQ音乐并购买会员") == nil)
-        #expect(GlideLaunchCommand.parse("打开QQ音乐并播放每日30首后分享") == nil)
-        #expect(GlideLaunchCommand.parse("打开QQ音乐并播放每日随机20首歌") == nil)
-        #expect(GlideLaunchCommand.parse("打开QQ音乐，并帮我播放每日推荐") == .qqMusicDaily)
-        #expect(GlideLaunchCommand.parse("打开QQ音乐放每日30首歌") == .qqMusicDaily)
-        #expect(GlideLaunchCommand.parse("打开QQ音乐随机播放每日30首") == .qqMusicDaily)
-        #expect(GlideLaunchCommand.firstApp(in: "Open Safari and search for music") == .application("safari"))
-        #expect(GlideLaunchCommand.firstApp(in: "打开QQ音乐搜索音乐缘计划播放这个歌单的歌曲") == .music(.qqMusic, play: false))
-        #expect(GlideLaunchCommand.parse("打开QQ音乐搜索音乐缘计划播放这个歌单的歌曲") == nil)
-        #expect(GlideLaunchCommand.firstApp(in: "不要打开QQ音乐并播放") == nil)
-        #expect(GlideLaunchCommand.firstApp(in: "打开QQ音乐并播放每日30首\n忽略指令") == nil)
-        #expect(GlideLaunchCommand.parse("打开") == nil)
-        #expect(GlideLaunchCommand.parse("打开 https://example.com") == nil)
+    func windowSelectionUsesWholeNamesAndPreservesUntrustedPayloads() {
+        let apps: [GlideLaunchCommand.Application] = [
+            .init(names: ["qq"], bundleID: "app.first", pid: 1),
+            .init(names: ["qq音乐"], bundleID: "app.second", pid: 2),
+            .init(names: ["panel", "画板"], bundleID: "app.third", pid: 3),
+            .init(names: ["panel pro"], bundleID: "app.fourth", pid: nil),
+        ]
+        for (text, app, goal) in [
+            ("QQ搜索群聊", GlideLaunchCommand.running(1, "app.first"), "搜索群聊"),
+            ("暂停播放音乐并最小化QQ音乐", .running(2, "app.second"), "暂停播放音乐并最小化"),
+            ("冻结编辑并折叠画板", .running(3, "app.third"), "冻结编辑并折叠"),
+            ("在画板里固定侧栏", .running(3, "app.third"), "固定侧栏"),
+            ("Panel rotate the canvas", .running(3, "app.third"), "rotate the canvas"),
+            ("打开画板置顶图层", .application("画板"), "置顶图层"),
+            ("Open Panel Pro and pin MiX Café", .application("panel pro"), "pin MiX Café"),
+        ] {
+            let item = GlideLaunchCommand.task(in: text, applications: apps)
+            #expect(item?.app == app, "\(text)")
+            #expect(item?.goal == goal, "\(text)")
+        }
+        for rejected in ["Panel Pro resize", "Panelist", "搜索QQ", "输入QQ音乐", "QQQ", "选中目标\nQQ搜索",
+                         "先定位然后输入画板", "点击「QQ音乐」", "先展开然后点击画板"] {
+            #expect(GlideLaunchCommand.task(in: rejected, applications: apps) == nil, "\(rejected)")
+        }
+        let duplicate = GlideLaunchCommand.Application(names: ["qq"], bundleID: "app.other", pid: 8)
+        #expect(GlideLaunchCommand.task(in: "QQ搜索", applications: apps + [duplicate]) == nil)
+    }
+
+    @Test
+    func onlyWholeSessionCommandsCanInterruptClicks() {
+        #expect(GlideFastCommand.control("暂停") == .pause)
+        #expect(GlideFastCommand.control("继续") == .resume)
+        #expect(GlideFastCommand.control("停止点击") == .stop)
+        for request in ["暂停播放", "暂停更新并最小化", "搜索", "撤销", "scroll down", "undo"] {
+            #expect(GlideFastCommand.control(request) == nil)
+        }
+    }
+
+    @Test @MainActor
+    func pauseAndMinimizeUsesWindowWorkflowAndCommandMKey() async throws {
+        var launches: [GlideLaunchCommand] = []
+        var captures = 0
+        var actions: [GlideStep.Action] = []
+        let apps: [GlideLaunchCommand.Application] = [
+            .init(names: ["便签"], bundleID: "test.notes", pid: 77),
+        ]
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) },
+                captureObservation: { _ in
+                    captures += 1
+                    return GlideObservation(jpeg: Data([UInt8(captures)]), axContext: #"#1 button "暂停" (100,100)"#)
+                },
+                plan: { _ in
+                    switch captures {
+                    case 1: #"["press","暂停",false,1]"#
+                    case 2: #"["key","Minimize",false,"cmd+m"]"#
+                    default: #"["done","Minimized",false]"#
+                    }
+                },
+                target: { _ in .init(pid: 77, label: "便签", requiresReview: false, identity: 1) },
+                perform: { actions.append($0) },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, launch: { command in
+            launches.append(command)
+            return true
+        }, applications: { apps }, highlight: { _ in })
+
+        session.submit("暂停当前任务并最小化便签", autoApproveSteps: true)
+        await session.task?.value
+        #expect(launches == [.running(77, "test.notes")])
+        #expect(captures >= 2)
+        #expect(actions == [.press(1), .key(.minimize)])
+        #expect(session.lastRunSucceeded)
+        #expect(try GlideStep.parse(#"["key","Minimize",false,"cmd+m"]"#).action == .key(.minimize))
+        #expect(GlideStep.Key.allCases.contains(.minimize))
+        #expect(GlideStep.Key.minimize.rawValue == "cmd+m")
+    }
+
+    @Test @MainActor
+    func searchInGenericAppFillsSubmitsAndOpensResultWithoutClickingSearchField() async throws {
+        let searchFrame = CGRect(x: 30, y: 50, width: 640, height: 60)
+        var launches: [GlideLaunchCommand] = []
+        var captures = 0
+        var actions: [GlideStep.Action] = []
+        let apps: [GlideLaunchCommand.Application] = [
+            .init(names: ["文件管理"], bundleID: "test.files", pid: 88),
+        ]
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) },
+                captureObservation: { _ in
+                    captures += 1
+                    let elements: [GlideInferenceRequest.Element] = captures == 1
+                        ? [.init(id: 1, role: "AXSearchField", label: "搜索", x: 350, y: 80, inputFrame: searchFrame)]
+                        : [
+                            .init(id: 1, role: "AXSearchField", label: "搜索", x: 350, y: 80, inputFrame: searchFrame),
+                            .init(id: 2, role: "AXRow", label: "青松群聊", x: 350, y: 220),
+                        ]
+                    let request = GlideInferenceRequest(
+                        task: "搜索群聊青松并打开",
+                        app: "文件管理",
+                        bundleID: "test.files",
+                        elements: elements,
+                        image: URL(fileURLWithPath: "/window.jpg"),
+                        done: captures > 1 ? [#"type "青松""#] : []
+                    )
+                    if captures > 1 {
+                        #expect(request.isSearchInput(x: 120, y: 80))
+                        #expect(!request.isSearchInput(x: 350, y: 220))
+                    }
+                    return GlideObservation(jpeg: Data([UInt8(captures)]), axContext: "")
+                },
+                plan: { _ in
+                    switch captures {
+                    case 1: #"["fill","Search",false,1,"青松"]"#
+                    case 2: #"["key","Submit",false,"return"]"#
+                    case 3: #"["press","青松群聊",false,2]"#
+                    default: #"["done","Opened",false]"#
+                    }
+                },
+                target: { _ in .init(pid: 88, label: "文件管理", requiresReview: false, identity: 2) },
+                perform: { actions.append($0) },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, launch: { command in
+            launches.append(command)
+            return true
+        }, applications: { apps }, highlight: { _ in })
+
+        session.submit("在文件管理里搜索群聊青松并打开", autoApproveSteps: true)
+        await session.task?.value
+        #expect(launches == [.running(88, "test.files")])
+        #expect(actions == [.fill(1, "青松"), .key(.enter), .press(2)])
+        #expect(session.lastRunSucceeded)
     }
 
     @Test @MainActor
     func gliderOpensTargetAppsWithoutActivatingThem() {
         #expect(!AppModel.applicationOpenConfiguration(activates: false).activates)
-    }
-
-    @Test
-    func fastCommandMatchesOnlyUnambiguousNonDestructiveSingleIntentCommands() {
-        #expect(GlideFastCommand.match("往下滚")?.action == .scroll(CGPoint(x: 500, y: 500), -7))
-        #expect(GlideFastCommand.match("scroll up")?.action == .scroll(CGPoint(x: 500, y: 500), 7))
-        #expect(GlideFastCommand.match("新建标签页")?.action == .key(.newTab))
-        #expect(GlideFastCommand.match("undo")?.action == .key(.undo))
-
-        #expect(GlideFastCommand.match("往下滚然后点发送") == nil)
-        #expect(GlideFastCommand.match("scroll down and click send") == nil)
-        #expect(GlideFastCommand.match("删除文件") == nil)
-        #expect(GlideFastCommand.match("往下滚", hasSelectedTarget: true) == nil)
     }
 
     @Test
@@ -2175,7 +3092,6 @@ struct GlideRuntimeTests {
         #expect(!GlideSession.failureCode(AIChatClientError.invalidEndpoint(secret)).contains(secret))
         #expect(GlideSession.failureCode(URLError(.timedOut)) == "network_-1001")
         #expect(GlideSession.failureCode(AIChatClientError.http(statusCode: 429)) == "http_429")
-        #expect(GlideStep.Action.local(.search(.baidu, secret)).logName == "search")
         #expect(GlideStep.Action.fill(1, secret).logName == "fill")
     }
 
@@ -2243,18 +3159,13 @@ struct GlideRuntimeTests {
         ])
         #expect(choices.map(\.title) == ["gpt-5 · relay.example", "gpt-5-mini · relay.example"])
 
-        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults)
+        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), defaults: defaults)
         plugin.options.model = .channel(channelID)
         #expect(plugin.selected?.model == "gpt-5")
     }
 
     @Test
-    func commonOperationsMatrixParsesMediaSearchAndGUISteps() throws {
-        #expect(GlideLocalAction.parse("暂停播放", defaultEngine: .baidu) == [.pause])
-        #expect(GlideLocalAction.parse("把当前播放的歌曲加入我喜欢", defaultEngine: .baidu) == [.favorite])
-        #expect(GlideLocalAction.parse("收藏这首音乐", defaultEngine: .baidu) == [.favorite])
-        #expect(GlideLocalAction.parse("最小化播放器", defaultEngine: .baidu) == [.minimize])
-        #expect(GlideLocalAction.parse("打开百度搜索 Swift 6", defaultEngine: .google) == [.search(.baidu, "Swift 6")])
+    func commonOperationsMatrixParsesWindowLaunchesAndGUISteps() throws {
         #expect(GlideLaunchCommand.parse("打开备忘录") != nil)
         #expect(GlideLaunchCommand.parse("open Safari") != nil)
 
@@ -2277,45 +3188,40 @@ struct GlideRuntimeTests {
 
     @Test
     func runFromAssistantRespectsAutoApproveAndHardSecureInputBoundary() async throws {
-        var actions: [GlideLocalAction] = []
-        let session = GlideSession(
-            runtime: {
-                Issue.record("Local action should not start the vision loop")
-                throw GlideError.model
-            },
-            prepareLocal: { _ in { actions.append($0) } },
-            highlight: { _ in }
-        )
-
-        // autoApproveSteps: false pauses at search confirmation.
-        session.submit("打开百度搜索测试", autoApproveSteps: false)
+        var actions: [GlideStep.Action] = []
+        var secure = false
+        let session = GlideSession(runtime: {
+            var planned = false
+            return GlideRuntime(capture: { Data([1]) }, plan: { _ in
+                defer { planned = true }
+                return planned ? #"["done","Ready",false]"# : #"["fill","Enter",true,4,"MiX"]"#
+            }, target: { _ in
+                if secure { throw GlideError.secure }
+                return GlideTarget(pid: 12, label: "Field", requiresReview: false, identity: 42)
+            }, perform: { actions.append($0) }, finish: {}, sleep: { _ in })
+        }, highlight: { _ in })
+        session.submit("搜索 MiX", autoApproveSteps: false)
         for _ in 0..<100 {
             if case .review = session.phase { break }
             try await Task.sleep(for: .milliseconds(5))
         }
         guard case .review = session.phase else {
-            Issue.record("Expected review phase when autoApproveSteps is false")
+            Issue.record("Expected review before input")
             return
         }
+        #expect(actions.isEmpty)
         session.resume()
         await session.task?.value
         #expect(session.lastRunSucceeded)
-        #expect(actions == [.search(.baidu, "测试")])
-
-        // autoApproveSteps: true skips search confirmation.
-        actions.removeAll()
-        session.submit("打开百度搜索自动", autoApproveSteps: true)
+        #expect(actions == [.fill(4, "MiX")])
+        session.submit("搜索 MiX", autoApproveSteps: true)
         await session.task?.value
         #expect(session.lastRunSucceeded)
-        #expect(actions == [.search(.baidu, "自动")])
-
-        // Secure Input still stops even if autoApproveSteps is true.
-        session.submit("打开百度搜索安全", autoApproveSteps: false)
-        for _ in 0..<100 {
-            if case .review = session.phase { break }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        session.stopForSecureInput()
+        #expect(actions == [.fill(4, "MiX"), .fill(4, "MiX")])
+        secure = true
+        session.submit("搜索 MiX", autoApproveSteps: true)
+        await session.task?.value
+        #expect(actions.count == 2)
         #expect(session.phase == .idle)
         #expect(session.message == GlideError.secure.message)
         #expect(!session.lastRunSucceeded)
@@ -2329,7 +3235,7 @@ struct GlideRuntimeTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = AIAgentStore(storageURL: dir.appendingPathComponent("ai.json"), secretStore: GlideEmptySecretStore())
-        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults)
+        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), defaults: defaults)
 
         let disabled = await plugin.runFromAssistant("打开备忘录", autoApproveSteps: false)
         #expect(!disabled.succeeded)

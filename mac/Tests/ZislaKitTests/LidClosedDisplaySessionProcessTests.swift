@@ -134,6 +134,26 @@ struct LidClosedDisplaySessionProcessTests {
         try session.stop()
     }
 
+    @Test
+    func applyManualRunsOneShotAndReleasesTheLockImmediately() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let log = fixture.directory.appendingPathComponent("calls")
+        let manual = """
+        printf '%s\\n' "$1" >> '\(log.path)'
+        """
+        let launcher = LidClosedDisplaySessionProcess(
+            script: Self.script, manualScript: manual, lockPath: fixture.lockPath
+        )
+
+        try launcher.applyManual(disabled: true)
+        try launcher.applyManual(disabled: false)
+        let session = try launcher.start()
+        try session.stop()
+
+        #expect(try String(contentsOf: log, encoding: .utf8) == "1\n0\n")
+    }
+
     private struct Fixture {
         let directory: URL
         let lockPath: String

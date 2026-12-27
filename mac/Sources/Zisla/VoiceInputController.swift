@@ -17,6 +17,7 @@ final class VoiceInputController: ObservableObject {
     @Published private(set) var isPreparing = false
     @Published private(set) var transcript = ""
     @Published private(set) var errorDescription: String?
+    @Published private(set) var activeRecognitionMode: VoiceInputRecognitionMode = .voiceOnly
     /// Whether the recognition service is still processing a final result after recording has stopped.
     private var isFinalizingTranscript = false
 
@@ -63,6 +64,7 @@ final class VoiceInputController: ObservableObject {
     private var waitingForLipReading = false
 
     weak var lipReading: LipReadingPlugin?
+    var cameraAuthorizationStatus: () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .video) }
     var onRecordingWillStart: (() -> Void)?
     var onTranscriptCompleted: ((VoiceRecordingResult) -> Void)?
 
@@ -71,25 +73,31 @@ final class VoiceInputController: ObservableObject {
         contextualStrings = strings.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
-    func toggle() {
+    func toggle(mode: VoiceInputRecognitionMode? = nil) {
         if isRecording || isPreparing || isFinalizingTranscript {
             stop()
         } else {
-            start()
+            start(mode: mode)
         }
     }
 
     /// Push-to-talk mode: recording starts when the shortcut key is pressed.
-    func start() {
+    func start(mode: VoiceInputRecognitionMode? = nil) {
         guard !isRecording, !isPreparing else { return }
         // The previous take may still be waiting for its final result; deliver it now instead of
         // swallowing this keypress for the whole finalization window.
         if let recordingID { finishRecording(recordingID: recordingID) }
+        let mode = mode ?? lipReading?.defaultRecognitionMode ?? .voiceOnly
+        activeRecognitionMode = mode
         let startID = UUID()
         pendingStartID = startID
         isPreparing = true
         onRecordingWillStart?()
-        requestPermissionsAndStart(startID: startID)
+        if mode == .lipOnly {
+            requestCameraAndStartLipOnly(startID: startID)
+        } else {
+            requestPermissionsAndStart(startID: startID)
+        }
     }
 
     func stop() {
@@ -169,6 +177,70 @@ final class VoiceInputController: ObservableObject {
                 self.startRecording(startID: startID)
             }
         }
+    }
+
+    private func requestCameraAndStartLipOnly(startID: UUID) {
+        guard pendingStartID == startID else { return }
+        errorDescription = nil
+        transcript = ""
+        guard let lipReading, lipReading.isEnabled else {
+            finishPendingStart(with: AppLocalization.text("请先在「设置 → 插件」中启用 LipSense"))
+            return
+        }
+        let locale = lipReading.recognitionLocale
+        lipReading.refreshState(LipReadingLanguage(locale: locale))
+        guard let language = LipReadingLanguage(locale: locale),
+              lipReading.downloadStates[language] == .installed,
+              LipReadingModelStore.installedFiles(in: lipReading.modelDirectory, language: language) != nil else {
+            finishPendingStart(with: AppLocalization.text("请先在「设置 → 语音输入」中下载当前语言模型"))
+            return
+        }
+        switch cameraAuthorizationStatus() {
+        case .authorized:
+            beginLipOnlyCapture(startID: startID, language: language)
+        case .notDetermined:
+            presentAuthorizationPromptHost()
+            Self.requestVideoAccess { [weak self] granted in
+                Task { @MainActor [weak self] in
+                    guard let self, self.pendingStartID == startID else { return }
+                    self.dismissAuthorizationPromptHost()
+                    guard granted else {
+                        self.finishPendingStart(
+                            with: AppLocalization.text("未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。")
+                        )
+                        return
+                    }
+                    self.beginLipOnlyCapture(startID: startID, language: language)
+                }
+            }
+        case .denied, .restricted:
+            finishPendingStart(
+                with: AppLocalization.text("未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。")
+            )
+        @unknown default:
+            finishPendingStart(
+                with: AppLocalization.text("未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。")
+            )
+        }
+    }
+
+    private func beginLipOnlyCapture(startID: UUID, language: LipReadingLanguage) {
+        guard pendingStartID == startID, let lipReading else { return }
+        transcript = ""
+        recordingID = UUID()
+        recordingStartedAt = Date()
+        lipReadingLanguage = language
+        let capture = LipReadingCaptureSession()
+        lipReadingCapture = capture
+        capture.start()
+        lipReading.warmUpModel(language)
+        finishPreparingIntoRecording()
+    }
+
+    nonisolated private static func requestVideoAccess(
+        _ completion: @escaping @Sendable (Bool) -> Void
+    ) {
+        AVCaptureDevice.requestAccess(for: .video, completionHandler: completion)
     }
 
     private func finishPendingStart(with errorDescription: String) {
@@ -273,7 +345,7 @@ final class VoiceInputController: ObservableObject {
 
         let recordingID = UUID()
         let contextualStrings = self.contextualStrings
-        let useLipReading = lipReading?.canCapture(locale: locale) ?? false
+        let useLipReading = activeRecognitionMode == .audioAndLip && (lipReading?.canCapture(locale: locale) ?? false)
         Task { [weak self] in
             do {
                 let session = try await SystemDictationSession(
@@ -540,6 +612,23 @@ final class VoiceInputController: ObservableObject {
 
     private func stopAudioInput(for recordingID: UUID) {
         guard self.recordingID == recordingID else { return }
+        if activeRecognitionMode == .lipOnly {
+            isRecording = false
+            isFinalizingTranscript = true
+            beginLipReadingInferenceIfCaptured()
+            finalizationTask?.cancel()
+            guard let inferenceTask = lipReadingInferenceTask else {
+                finishRecording(recordingID: recordingID, useLipReading: false)
+                return
+            }
+            finalizationTask = Task { [weak self] in
+                let visual = await inferenceTask.value
+                guard let self, self.recordingID == recordingID else { return }
+                self.transcript = visual
+                self.finishRecording(recordingID: recordingID, useLipReading: false)
+            }
+            return
+        }
         stopAudioCapture()
         beginLipReadingInferenceIfCaptured()
         isFinalizingTranscript = true
@@ -593,14 +682,19 @@ final class VoiceInputController: ObservableObject {
         if useLipReading, !waitingForLipReading, lipReadingCapture != nil || lipReadingInferenceTask != nil {
             beginLipReadingInferenceIfCaptured()
             let candidates = audioTranscriptCandidates()
-            if candidates.count >= 2, let inferenceTask = lipReadingInferenceTask {
+            if let inferenceTask = lipReadingInferenceTask,
+               candidates.count >= 2 || candidates.isEmpty {
                 waitingForLipReading = true
                 isFinalizingTranscript = true
                 finalizationTask?.cancel()
                 finalizationTask = Task { [weak self] in
                     let visual = await inferenceTask.value
                     guard let self, self.recordingID == recordingID else { return }
-                    self.transcript = LipReadingFusion.select(candidates, visual: visual)
+                    if candidates.isEmpty {
+                        self.transcript = visual
+                    } else {
+                        self.transcript = LipReadingFusion.select(candidates, visual: visual)
+                    }
                     self.finishRecording(recordingID: recordingID, useLipReading: false)
                 }
                 return
@@ -613,6 +707,17 @@ final class VoiceInputController: ObservableObject {
         let completedTranscript = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         let createdAt = recordingStartedAt ?? Date()
         let fallbackDuration = max(0, Date().timeIntervalSince(createdAt))
+        if activeRecognitionMode == .lipOnly {
+            clearRecordingResources(deleteAudioFile: false)
+            onTranscriptCompleted?(VoiceRecordingResult(
+                id: recordingID,
+                audioFileURL: nil,
+                transcript: completedTranscript,
+                duration: fallbackDuration,
+                createdAt: createdAt
+            ))
+            return
+        }
         let recordedDuration = recordingFile.map {
             guard $0.fileFormat.sampleRate > 0 else { return fallbackDuration }
             return Double($0.length) / $0.fileFormat.sampleRate
@@ -670,7 +775,8 @@ final class VoiceInputController: ObservableObject {
     }
 
     private func startLipReadingCaptureIfEligible() {
-        guard let lipReading, lipReading.canCapture(locale: lipReading.recognitionLocale),
+        guard activeRecognitionMode == .audioAndLip,
+              let lipReading, lipReading.canCapture(locale: lipReading.recognitionLocale),
               let language = LipReadingLanguage(locale: lipReading.recognitionLocale) else { return }
         lipReadingLanguage = language
         let capture = LipReadingCaptureSession()

@@ -2767,7 +2767,7 @@
 "搜索设置" = "Instellingen zoeken";
 "搜索结果" = "Zoekresultaten";
 "未找到设置项" = "Geen instellingen gevonden";
-"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Houdt het scherm aan, ook met het deksel dicht. Vereist toestemming van een beheerder. Sluit je zisla af terwijl de functie aanstaat, dan blijft de sluimerstand van het systeem uitgeschakeld. Open zisla opnieuw en schakel de functie eerst in en dan uit om sluimeren weer toe te staan.";
+"包括合盖时保持亮屏。需要管理员授权。开启后退出 zisla 仍保持生效，重开 zisla 后直接关闭即可恢复正常休眠。" = "Houdt het scherm aan, ook met het deksel dicht. Vereist toestemming van een beheerder. De instelling blijft actief na het afsluiten van zisla; open zisla opnieuw en schakel de functie direct uit om de normale sluimerstand te herstellen.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "Het scherm kon niet aan blijven met het deksel dicht. Controleer de beheerderstoestemming en probeer het opnieuw.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "De sluimerinstelling kon niet worden hersteld. Probeer Scherm aanhouden opnieuw uit te schakelen.";
 
@@ -4216,7 +4216,6 @@
 "自定义指令" = "Aangepaste instructies";
 "按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Druk op ⌘D wanneer het Glider-paneel de focus heeft om spraakinvoer te wisselen. Druk één keer op Esc om Glider te sluiten en de taak te stoppen.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Het afspelen is niet gestart. Kies een nummer in de speler en probeer het opnieuw.";
-"未能确认 QQ 音乐正在播放「每日30首」。" = "Het afspelen van ‘每日30首’ in QQ Music kon niet worden bevestigd.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Houd de sneltoets 1 seconde ingedrukt om te spreken of 2 seconden om te typen of te spreken.";
 "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。" = "Bedien je Mac met spraak of tekst. Tijdens een taak stuurt Glider alleen een afbeelding van het doelvenster en je instructies naar het gekozen model. Het stuurt invoer naar die app zonder de systeemaanwijzer te verplaatsen of de focus te wijzigen. De taak stopt als het doelvenster niet kan worden gecontroleerd.";
 "请选择支持图片输入的 AI 模型。" = "Selecteer een AI-model dat afbeeldingsinvoer ondersteunt.";
@@ -4371,3 +4370,38 @@
 "允许 %@ 接收此 Bot 的历史消息和记忆？" = "Mag %@ de chatgeschiedenis en het geheugen van deze bot ontvangen?";
 "允许当前模型查看目标窗口并操作电脑？" = "Mag het huidige model het doelvenster bekijken en je Mac bedienen?";
 "选择头像图片" = "Avatarafbeelding kiezen";
+
+"归档对话？" = "Gesprek archiveren?";
+"新建分组" = "Nieuwe groep";
+"新建分组…" = "Nieuwe groep…";
+"重命名分组" = "Groep hernoemen";
+"删除分组" = "Groep verwijderen";
+"删除分组？" = "Groep verwijderen?";
+"分组“%@”中的 Bot 会移回未分组，不会被删除。" = "Bots in ‘%@’ worden teruggezet naar Niet gegroepeerd en niet verwijderd.";
+"移动到分组" = "Verplaats naar groep";
+"移出分组" = "Uit groep verwijderen";
+"所属分组" = "Groep";
+"分组名称" = "Groepsnaam";
+"未分组" = "Niet gegroepeerd";
+"音频与唇读" = "Audio + liplezen";
+"仅语音" = "Alleen spraak";
+"仅唇读" = "Alleen liplezen";
+"默认识别方式" = "Standaard herkenningsmodus";
+"主快捷键默认使用的识别方式" = "Herkenningsmodus voor de hoofdsneltoets";
+"组合识别快捷键" = "Sneltoets voor gecombineerde herkenning";
+"按下后同时使用语音与唇读识别" = "Gebruikt microfoonspraak en liplezen samen";
+"单独语音快捷键" = "Sneltoets voor alleen spraak";
+"按下后仅使用麦克风语音识别" = "Gebruikt alleen spraakherkenning via microfoon";
+"单独唇读快捷键" = "Sneltoets voor alleen liplezen";
+"按下后仅使用摄像头唇读识别，无需麦克风" = "Gebruikt alleen liplezen via camera zonder microfoon";
+"请先在「设置 → 插件」中启用 LipSense" = "Schakel LipSense eerst in via Instellingen → Plug-ins";
+"请先在「设置 → 语音输入」中下载当前语言模型" = "Download eerst het huidige taalmodel via Instellingen → Spraakinvoer";
+"未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。" = "Cameratoegang is vereist. Sta zisla toe in Systeeminstellingen > Privacy en beveiliging > Camera.";
+"正在唇读识别" = "Liplezen actief";
+"正在准备唇读识别" = "Liplezen voorbereiden";
+"正在唇读识别…" = "Bezig met liplezen…";
+"已启用" = "Ingeschakeld";
+"置顶" = "Bovenaan vastzetten";
+"分组名称已存在" = "Er bestaat al een groep met deze naam";
+"更新模型" = "Model bijwerken";
+"更新失败" = "Bijwerken mislukt";

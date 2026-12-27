@@ -8,6 +8,90 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct GlobalHotkeyManagerTests {
+    @Test(arguments: VoiceInputRecognitionMode.allCases)
+    func rightOptionChoosesOneModePerGesture(primary: VoiceInputRecognitionMode) {
+        var settings = FeatureSettings.default
+        settings.voiceLipReadingEnabled = true
+        settings.voiceLipReadingDefaultMode = primary
+        var starts: [VoiceInputRecognitionMode] = []
+        let keys = VoiceOptionHotkeys(bindings: settings.activeVoiceInputBindings, inputMode: .toggle,
+                                      onPress: { starts.append($0) }, onRelease: { Issue.record("Toggle released a hold") })
+        let cases: [([UInt32], VoiceInputRecognitionMode?)] = [
+            ([], primary), ([37], primary == .lipOnly ? nil : .lipOnly),
+            ([46], primary == .voiceOnly ? nil : .voiceOnly),
+            ([37, 46], primary == .audioAndLip ? nil : .audioAndLip),
+            ([46, 37], primary == .audioAndLip ? nil : .audioAndLip),
+        ]
+        for (letters, expected) in cases {
+            for optionFirst in [true, false] {
+                starts.removeAll()
+                #expect(!keys.handle(.flagsChanged, keyCode: 61, modifiers: [.rightOption]))
+                for code in letters {
+                    _ = keys.handle(.keyDown, keyCode: code, modifiers: [.rightOption])
+                    _ = keys.handle(.keyDown, keyCode: code, modifiers: [.rightOption])
+                }
+                #expect(starts.isEmpty)
+                if optionFirst { _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: []) }
+                for code in letters.reversed() {
+                    _ = keys.handle(.keyUp, keyCode: code, modifiers: optionFirst ? [] : [.rightOption])
+                }
+                if !optionFirst { _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: []) }
+                #expect(starts == [expected].compactMap { $0 })
+            }
+        }
+    }
+
+    @Test
+    func voiceOptionsIgnoreOtherChordsAndCancelCleanly() {
+        var settings = FeatureSettings.default
+        settings.voiceLipReadingEnabled = true
+        var starts: [VoiceInputRecognitionMode] = []
+        let keys = VoiceOptionHotkeys(bindings: settings.activeVoiceInputBindings, inputMode: .toggle,
+                                      onPress: { starts.append($0) }, onRelease: {})
+        #expect(!keys.handle(.flagsChanged, keyCode: 58, modifiers: [.leftOption]))
+        #expect(!keys.handle(.keyDown, keyCode: 37, modifiers: [.leftOption]))
+        #expect(!keys.handle(.flagsChanged, keyCode: 58, modifiers: []))
+        #expect(!keys.handle(.flagsChanged, keyCode: 61, modifiers: [.rightOption]))
+        #expect(!keys.handle(.keyDown, keyCode: 31, modifiers: [.rightOption]))
+        #expect(!keys.handle(.flagsChanged, keyCode: 61, modifiers: []))
+        _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: [.rightOption])
+        #expect(keys.handle(.keyDown, keyCode: 37, modifiers: [.rightOption]))
+        _ = keys.handle(.flagsChanged, keyCode: 56, modifiers: [.rightOption, .leftShift])
+        #expect(keys.handle(.keyUp, keyCode: 37, modifiers: [.rightOption]))
+        _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: [])
+        _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: [.rightOption])
+        keys.cancel()
+        _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: [])
+        #expect(starts.isEmpty)
+    }
+
+    @Test
+    func pushToTalkStartsAndStopsOnlyTheResolvedChord() async throws {
+        var settings = FeatureSettings.default
+        settings.voiceLipReadingEnabled = true
+        var starts: [VoiceInputRecognitionMode] = []
+        var stops = 0
+        let keys = VoiceOptionHotkeys(bindings: settings.activeVoiceInputBindings, inputMode: .pushToTalk,
+                                      onPress: { starts.append($0) }, onRelease: { stops += 1 })
+        _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: [.rightOption])
+        #expect(keys.handle(.keyDown, keyCode: 37, modifiers: [.rightOption]))
+        #expect(starts.isEmpty)
+        #expect(keys.handle(.keyDown, keyCode: 46, modifiers: [.rightOption]))
+        #expect(starts == [.audioAndLip])
+        #expect(keys.handle(.keyUp, keyCode: 37, modifiers: [.rightOption]))
+        #expect(keys.handle(.keyUp, keyCode: 46, modifiers: [.rightOption]))
+        _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: [])
+        #expect(stops == 1)
+        _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: [.rightOption])
+        keys.cancel()
+        _ = keys.handle(.flagsChanged, keyCode: 61, modifiers: [.rightOption])
+        try await Task.sleep(for: .milliseconds(260))
+        #expect(starts == [.audioAndLip, .voiceOnly])
+        keys.cancel()
+        keys.cancel()
+        #expect(stops == 2)
+    }
+
     @Test
     func detectsOnlyEnabledMatchingSystemShortcuts() {
         let hotkey = ClipboardPasteQueueShortcut.defaultHotkey

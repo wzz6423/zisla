@@ -2,7 +2,7 @@ import Foundation
 import ZislaCore
 
 enum GlideError: String, Error, Equatable {
-    case invalidStep, model, inference, unresolved, screen, control, changed, limit, secure, launch, playback, dailyMix
+    case invalidStep, model, inference, unresolved, screen, control, changed, limit, secure, launch
 
     var message: String {
         switch self {
@@ -16,8 +16,6 @@ enum GlideError: String, Error, Equatable {
         case .limit: AppLocalization.text("已达到操作步数上限。")
         case .secure: AppLocalization.text("安全输入期间已停止操作。")
         case .launch: AppLocalization.text("无法打开应用")
-        case .playback: AppLocalization.text("未能开始播放。请在播放器中选择一首歌后重试。")
-        case .dailyMix: AppLocalization.text("未能确认 QQ 音乐正在播放「每日30首」。")
         }
     }
 }
@@ -26,11 +24,10 @@ struct GlideStep: Decodable, Equatable {
     enum Key: String, CaseIterable {
         case tab, left, right, up, down, enter = "return", delete, escape
         case find = "cmd+f", address = "cmd+l", newTab = "cmd+t", selectAll = "cmd+a"
-        case undo = "cmd+z", save = "cmd+s", close = "cmd+w"
+        case undo = "cmd+z", save = "cmd+s", minimize = "cmd+m", close = "cmd+w"
     }
 
     enum Action: Equatable {
-        case local(GlideLocalAction)
         case click(CGPoint, count: Int)
         case press(Int)
         case fill(Int, String)
@@ -45,17 +42,12 @@ struct GlideStep: Decodable, Equatable {
         var start: CGPoint? {
             switch self {
             case .click(let p, _), .scroll(let p, _), .drag(let p, _), .point(let p), .draw(let p, _): p
-            case .local, .press, .fill, .type, .key, .wait, .done: nil
+            case .press, .fill, .type, .key, .wait, .done: nil
             }
         }
 
         var logName: String {
             switch self {
-            case .local(.launch): "launch"
-            case .local(.favorite): "favorite"
-            case .local(.pause): "pause"
-            case .local(.minimize): "minimize"
-            case .local(.search): "search"
             case .click: "click"
             case .press: "press"
             case .fill: "fill"
@@ -75,14 +67,21 @@ struct GlideStep: Decodable, Equatable {
     let message: String
     private let review: Bool
 
-    init(local: GlideLocalAction) {
-        action = .local(local)
-        message = local.title
-        if case .search = local { review = true } else { review = false }
+    init(clicks: GlideClickPlan, elements: [GlideInferenceRequest.Element], visualPoint: CGPoint? = nil) throws {
+        guard !clicks.label.isEmpty, (clicks.remaining ?? 1) > 0 else { throw GlideError.unresolved }
+        message = clicks.label
+        review = false
+        if let point = clicks.point ?? visualPoint {
+            action = .click(point, count: 1)
+        } else {
+            guard let index = GlideInferenceRequest.Element.uniqueClickIndex(named: clicks.label, in: elements)
+            else { throw GlideError.unresolved }
+            action = .press(elements[index].id)
+        }
     }
 
     static let prompt = """
-    You operate a Mac. Look at the target window and its AX list. The target app is already open. Follow the user's latest instruction step by step. For a search, fill the search field with the user's query first. Submit it, then select the requested result, not a recommendation. Choose the NEXT action only. Prefer fill for a listed text field, press for a listed button, row or link. Use the integer after # as id. If no matching AX element is listed, use a click at the actual visible position.
+    You operate a Mac. Look at the target window and its AX list. The target app is already open. Follow the user's latest instruction in a one-action-per-step loop: inspect the latest screen and choose ONE next action only. For a search, fill the search field with the user's query first, submit it, then select the requested result, not a recommendation. If the target section, list, or search field is hidden because this is a detail, overlay, modal, or subpage view, first exit or collapse it (click a back/collapse/sidebar control or press escape). If a red crosshair appears in the screenshot, it marks where the previous pointer action landed—adjust coordinates if it missed. Never click the top-left red window close button unless the user explicitly asked to close the window. Prefer fill for a listed text field, press for a listed button, row or link. Use the integer after # as id. If no matching AX element is listed, use a click at the actual visible position.
     Return ONE JSON object only. Required keys: "action" (string), "message" (short explanation in user's language), "review" (boolean). Add the fields for the chosen action:
     fill: id, text. press: id. click or doubleClick: x, y. type: text. key: key. scroll: x, y, lines. drag: x, y, toX, toY. wait or done: no extra fields. Guidance only: point (x,y) or draw (x,y,toX,toY).
     Examples:

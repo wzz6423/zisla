@@ -272,11 +272,16 @@ final class AppModel: ObservableObject {
     @Published private(set) var isMirrorPresented = false
     @Published private(set) var isTeleprompterPresented = false
     private(set) var teleprompterPresentationPoint: CGPoint?
+    private var expansionRefreshTask: Task<Void, Never>?
     @Published var isIslandVisible = false {
         didSet {
             guard oldValue != isIslandVisible else { return }
             if isIslandVisible { dailyBriefing.recordExpansion() }
-            if !isIslandVisible { contextNoteEditor.hide() }
+            if !isIslandVisible {
+                expansionRefreshTask?.cancel()
+                expansionRefreshTask = nil
+                contextNoteEditor.hide()
+            }
             updateSpectrumMonitoring()
             applicationOpenRepairPresenter.flush()
         }
@@ -451,7 +456,7 @@ final class AppModel: ObservableObject {
     }
 
     private(set) lazy var glide = GlidePlugin(
-        store: aiAgent.store, language: languageStore, media: media, lipReading: lipReading, settingsStore: settingsStore
+        store: aiAgent.store, language: languageStore, lipReading: lipReading
     )
     private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
@@ -532,7 +537,7 @@ final class AppModel: ObservableObject {
         return controller
     }()
     private let downloadService = DownloadService()
-    private let hotkeyManager = GlobalHotkeyManager()
+    private let voiceHotkeyManagers = VoiceInputRecognitionMode.allCases.map { _ in GlobalHotkeyManager() }
     private let clipboardPasteQueueHotkeyManagers: [ClipboardPasteQueueShortcutAction: GlobalHotkeyManager] =
         Dictionary(uniqueKeysWithValues: ClipboardPasteQueueShortcutAction.allCases.map { ($0, GlobalHotkeyManager()) })
     private var registeredClipboardPasteQueueHotkeys: [ClipboardPasteQueueShortcutAction: VoiceInputHotkeyPreset] = [:]
@@ -1181,37 +1186,9 @@ final class AppModel: ObservableObject {
             applyAssistantMouseGesture()
         }
 
-        // Re-register the hotkey when permission changes from denied to granted.
+        // Re-register the hotkeys when permission changes from denied to granted.
         if granted, !wasGranted, settingsStore.settings.voiceInputEnabled {
-            let preset = settingsStore.settings.voiceInputHotkeyPreset
-            let mode = settingsStore.settings.voiceInputMode
-            let registration = hotkeyManager.register(
-                hotkey: preset,
-                onKeyDown: { [weak self] in
-                    guard let self else { return }
-                    switch mode {
-                    case .toggle:
-                        self.voiceInput.toggle()
-                    case .pushToTalk:
-                        self.voiceInput.start()
-                    }
-                },
-                onKeyUp: { [weak self] in
-                    guard let self else { return }
-                    if mode == .pushToTalk {
-                        self.voiceInput.stop()
-                    }
-                }
-            )
-
-            switch registration {
-            case .registered:
-                transientMessage = AppLocalization.text("语音输入快捷键已启用")
-            case .inputMonitoringPermissionRequired:
-                transientMessage = AppLocalization.text("快捷键需要输入监控权限，请在系统设置中授权后重启 App")
-            case .registrationFailed:
-                transientMessage = AppLocalization.text("无法注册语音输入快捷键")
-            }
+            registerVoiceInputHotkeys(settings: settingsStore.settings, reportEnabledMessage: true)
         }
     }
 
@@ -1269,7 +1246,7 @@ final class AppModel: ObservableObject {
         backgroundSounds.cancelAllDownloads()
         backgroundSounds.stopLifecycleMonitoring()
         backgroundSounds.stop()
-        hotkeyManager.unregister()
+        unregisterAllVoiceInputHotkeys()
         clipboardPasteQueue.stop()
         unregisterAllClipboardPasteQueueHotkeys()
         clipboardMonitor.setEnabled(false)
@@ -1369,6 +1346,11 @@ final class AppModel: ObservableObject {
             .removeDuplicates()
             .sink { [weak powerAssertions] enabled in
                 powerAssertions?.setTimedIdleSleepPreventionEnabled(enabled)
+                if enabled {
+                    Task { @MainActor [weak powerAssertions] in
+                        await powerAssertions?.refreshManualKeepDisplayAwakeState()
+                    }
+                }
             }
     }
 
@@ -1433,27 +1415,39 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func refreshForExpansion() {
-        let settings = settingsStore.settings
-        let module = selectedModule
-        let weatherStale = isWeatherStale
-        let calendarStale = calendar.isDataStale
+    static func scheduleExpansionRefresh(
+        replacing previous: Task<Void, Never>?,
+        refresh: @escaping @MainActor () async -> Void
+    ) -> Task<Void, Never> {
+        previous?.cancel()
+        return Task {
+            // Reveal and recycle run on the same clock. A shortcut can also fire the visibility callback.
+            do { try await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay) } catch { return }
+            await refresh()
+        }
+    }
 
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(250))
+    func refreshForExpansion() {
+        expansionRefreshTask = Self.scheduleExpansionRefresh(replacing: expansionRefreshTask) { [weak self] in
             guard let self, self.isIslandVisible else { return }
+            let settings = self.settingsStore.settings
+            let module = self.selectedModule
             if settings.mediaEnabled { self.media.refresh() }
             if settings.aiProgressEnabled, module != .aiMonitor { self.aiMonitor.refresh() }
-            if settings.weatherEnabled, weatherStale { self.refreshWeather() }
+            if settings.weatherEnabled, self.isWeatherStale { self.refreshWeather() }
             if settings.systemMonitorEnabled { await self.systemMonitor.sampleOnce() }
+            guard !Task.isCancelled else { return }
             if settings.lockScreenInfoEnabled || settings.systemMonitorEnabled {
                 self.battery.refresh()
             }
             if settings.quickNotesEnabled, module == .quickNotes {
                 await self.quickNotes.refresh()
             }
-            if settings.calendarEnabled, module == .agenda, calendarStale {
+            if settings.calendarEnabled, module == .agenda, self.calendar.isDataStale {
                 await self.calendar.refresh()
+            }
+            if !Task.isCancelled, settings.toolboxEnabled {
+                await self.powerAssertions.refreshManualKeepDisplayAwakeState()
             }
         }
     }
@@ -4047,32 +4041,10 @@ final class AppModel: ObservableObject {
         }
         voiceInputInputMonitoringAccessGranted = GlobalHotkeyManager.hasInputMonitoringAccess
         if settings.voiceInputEnabled {
-            let preset = settings.voiceInputHotkeyPreset
-            let mode = settings.voiceInputMode
-            let registration = hotkeyManager.register(
-                hotkey: preset,
-                onKeyDown: { [weak self] in
-                    guard let self else { return }
-                    switch mode {
-                    case .toggle:
-                        self.voiceInput.toggle()
-                    case .pushToTalk:
-                        self.voiceInput.start()
-                    }
-                },
-                onKeyUp: { [weak self] in
-                    guard let self else { return }
-                    if mode == .pushToTalk {
-                        self.voiceInput.stop()
-                    }
-                }
-            )
-            if registration == .registrationFailed {
-                transientMessage = AppLocalization.text("无法注册语音输入快捷键")
-            }
+            registerVoiceInputHotkeys(settings: settings)
         } else {
             voiceInput.cancel()
-            hotkeyManager.unregister()
+            unregisterAllVoiceInputHotkeys()
         }
         systemAVControls.configure(from: settings)
         updateClipboardPasteQueueShortcuts(settings: settings)
@@ -4180,6 +4152,42 @@ final class AppModel: ObservableObject {
 
     // MARK: - Voice model discovery
 
+    private func registerVoiceInputHotkeys(settings: FeatureSettings, reportEnabledMessage: Bool = false) {
+        unregisterAllVoiceInputHotkeys()
+        let bindings = settings.activeVoiceInputBindings
+        let inputMode = settings.voiceInputMode
+        let press: (VoiceInputRecognitionMode) -> Void = { [weak self] mode in
+            switch inputMode {
+            case .toggle: self?.voiceInput.toggle(mode: mode)
+            case .pushToTalk: self?.voiceInput.start(mode: mode)
+            }
+        }
+        let release: () -> Void = { [weak self] in
+            if inputMode == .pushToTalk { self?.voiceInput.stop() }
+        }
+        var managers = voiceHotkeyManagers.makeIterator()
+        var results: [GlobalHotkeyRegistrationResult] = []
+        let options = bindings.filter { $0.hotkey.voiceOptionKeys != nil }
+        if !options.isEmpty, let manager = managers.next() {
+            results.append(manager.registerVoiceOptions(options, inputMode: inputMode, onPress: press, onRelease: release))
+        }
+        for binding in bindings where binding.hotkey.voiceOptionKeys == nil {
+            guard let manager = managers.next() else { break }
+            results.append(manager.register(hotkey: binding.hotkey, onKeyDown: { press(binding.mode) }, onKeyUp: release))
+        }
+        if results.contains(.registrationFailed) {
+            transientMessage = AppLocalization.text("无法注册语音输入快捷键")
+        } else if reportEnabledMessage {
+            transientMessage = results.contains(.inputMonitoringPermissionRequired)
+                ? AppLocalization.text("快捷键需要输入监控权限，请在系统设置中授权后重启 App")
+                : AppLocalization.text("语音输入快捷键已启用")
+        }
+    }
+
+    private func unregisterAllVoiceInputHotkeys() {
+        for manager in voiceHotkeyManagers { manager.unregister() }
+    }
+
     private func deliverVoiceRecording(_ recording: VoiceRecordingResult) {
         let inputTarget = voiceInputTarget
         let targetProcessIdentifier = voiceInputTargetProcessIdentifier
@@ -4188,7 +4196,7 @@ final class AppModel: ObservableObject {
         voiceInputTargetProcessIdentifier = nil
         voiceInputTargetMouseLocation = nil
         let rawTranscript = recording.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        let retainsAudio = settingsStore.settings.voiceRecordingRetentionEnabled
+        let retainsAudio = recording.audioFileURL != nil && settingsStore.settings.voiceRecordingRetentionEnabled
         let enabledVoiceLexicons = settingsStore.settings.voiceEnabledLexicons
         let customVoiceHotwords = settingsStore.settings.voiceCustomHotwords
         let structuredFormattingEnabled = settingsStore.settings.voiceStructuredFormattingEnabled

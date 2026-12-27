@@ -2233,8 +2233,8 @@ struct SettingsView: View {
                     )
                 }
             }
-            if !agentChat.archived.isEmpty {
-                settingsGroup(agentChat.isOrbit ? "已归档的 Bot" : "已归档的对话") {
+            if !agentChat.isOrbit && !agentChat.archived.isEmpty {
+                settingsGroup("已归档的对话") {
                     ArchivedChats(plugin: agentChat)
                 }
             }
@@ -2714,43 +2714,7 @@ struct SettingsView: View {
                         .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
                     }
-                    rowDivider
-                    settingRow(
-                        symbol: "keyboard",
-                        title: "快捷键",
-                        detail: model.settingsStore.settings.voiceInputMode == .pushToTalk
-                            ? "按住说话、松开结束"
-                            : "按一下开始、再按一下结束"
-                    ) {
-                        HotkeyRecorder(
-                            hotkey: Binding(
-                                get: { model.settingsStore.settings.voiceInputHotkeyPreset },
-                                set: { newValue in
-                                    guard let newValue else { return }
-                                    if let message = recordingConflictMessage(for: newValue, actionName: "语音输入") {
-                                        voiceHotkeyValidationMessage = message
-                                        return
-                                    }
-                                    if let conflict = Self.conflictingScreenshotAction(
-                                        forGlobalHotkey: newValue, in: model.settingsStore.settings
-                                    ) {
-                                        voiceHotkeyValidationMessage = screenshotConflictMessage(
-                                            actionName: "语音输入", conflict: conflict
-                                        )
-                                        return
-                                    }
-                                    voiceHotkeyValidationMessage = nil
-                                    model.settingsStore.settings.voiceInputHotkeyPreset = newValue
-                                }
-                            )
-                        )
-                    }
-                    if let message = voiceHotkeyValidationMessage {
-                        Label(message, systemImage: "exclamationmark.triangle.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(Color.zislaWarning)
-                            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
-                    }
+                    if !lipReading.isEnabled { primaryVoiceHotkeyRow }
                     rowDivider
                     settingRow(
                         symbol: "waveform.badge.mic",
@@ -2762,33 +2726,241 @@ struct SettingsView: View {
                                 selectSettingsSection(.plugins, searchTarget: .row(LipReadingPlugin.titleKey))
                             }
                             .buttonStyle(SettingsTintedButtonStyle())
+                            .fixedSize()
                         } else if let language = LipReadingLanguage(locale: lipReading.recognitionLocale),
-                                  lipReading.downloadStates[language] != .installed {
-                            Button(AppLocalization.text("管理模型")) {
-                                selectSettingsSection(.lipReading)
+                                  lipReading.downloadStates[language] == .installed {
+                            if AVCaptureDevice.authorizationStatus(for: .video) != .authorized {
+                                Button(AppLocalization.text("摄像头权限")) {
+                                    selectSettingsSection(
+                                        .permissions, searchTarget: .row(OnboardingPermissionID.camera.titleKey)
+                                    )
+                                }
+                                .buttonStyle(SettingsTintedButtonStyle())
+                                .fixedSize()
+                            } else {
+                                AppLocalizedText("已启用")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize()
                             }
-                            .buttonStyle(SettingsTintedButtonStyle())
-                        } else if LipReadingLanguage(locale: lipReading.recognitionLocale) == nil {
-                            Button(AppLocalization.text("管理模型")) {
-                                selectSettingsSection(.lipReading)
-                            }
-                            .buttonStyle(SettingsTintedButtonStyle())
-                        } else if AVCaptureDevice.authorizationStatus(for: .video) != .authorized {
-                            Button(AppLocalization.text("摄像头权限")) {
-                                selectSettingsSection(
-                                    .permissions, searchTarget: .row(OnboardingPermissionID.camera.titleKey)
-                                )
-                            }
-                            .buttonStyle(SettingsTintedButtonStyle())
                         } else {
-                            AppLocalizedText("已启用")
+                            AppLocalizedText("未安装")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(.secondary)
+                                .fixedSize()
+                        }
+                    }
+                    if lipReading.isEnabled {
+                        ForEach(LipReadingLanguage.allCases, id: \.self) { language in
+                            rowDivider
+                            lipReadingModelRow(language)
+                        }
+                        rowDivider
+                        settingRow(
+                            title: "默认识别方式",
+                            detail: "主快捷键默认使用的识别方式",
+                            isNested: true
+                        ) {
+                            Picker(
+                                "",
+                                selection: Binding(
+                                    get: { model.settingsStore.settings.voiceLipReadingDefaultMode },
+                                    set: { model.settingsStore.settings.voiceLipReadingDefaultMode = $0 }
+                                )
+                            ) {
+                                ForEach(VoiceInputRecognitionMode.allCases, id: \.self) { mode in
+                                    AppLocalizedText(mode.displayName).tag(mode)
+                                }
+                            }
+                            .labelsHidden()
+                            .settingsGlassMenuPicker()
+                            .keepsIntrinsicWidth()
+                        }
+                        primaryVoiceHotkeyRow
+                        ForEach(VoiceInputRecognitionMode.allCases, id: \.self) { mode in
+                            if mode != model.settingsStore.settings.voiceLipReadingDefaultMode {
+                                rowDivider
+                                optionalVoiceHotkeyRow(mode)
+                            }
                         }
                     }
                 }
             }
         }
+        .onAppear { lipReading.refreshState() }
+    }
+
+    private func lipReadingModelRow(_ language: LipReadingLanguage) -> some View {
+        let state = lipReading.downloadStates[language] ?? .notInstalled
+        let title = language == .mandarin ? "LipSense（中文）" : "LipSense（英文）"
+        let detail = language == .mandarin
+            ? "用于中文唇语识别的本地模型和运行时。模型约 1.1 GB，仅限非商业研究使用。"
+            : "用于英文唇语识别的 INT8 ONNX 模型与本地运行时，仅在本机运行。"
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                AppLocalizedText(title).font(.system(size: 13, weight: .medium))
+                AppLocalizedText(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if case let .failed(message) = state {
+                    Text(AppLocalization.format("下载失败：%@", locale: locale, [message]))
+                        .font(.system(size: 11)).foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if let message = lipReading.updateErrors[language] {
+                    Text(AppLocalization.format("更新失败：%@", locale: locale, [message]))
+                        .font(.system(size: 11)).foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .layoutPriority(1)
+            Spacer(minLength: 12)
+            HStack(spacing: 8) {
+                UpdateProgressCapsule.modelDownload(
+                    progress: state.progress,
+                    installed: state == .installed,
+                    failed: { if case .failed = state { true } else { false } }(),
+                    start: { lipReading.startDownload(language) },
+                    cancel: { lipReading.cancelDownload(language) }
+                )
+                .fixedSize()
+                if state == .installed {
+                    Button(AppLocalization.string("更新模型", locale: locale)) {
+                        lipReading.startUpdate(language)
+                    }
+                    .fixedSize()
+                    Button(AppLocalization.string("删除", locale: locale), role: .destructive) {
+                        lipReading.deleteModel(language)
+                    }
+                    .fixedSize()
+                }
+            }
+        }
+        .padding(.leading, 46)
+        .padding(.trailing, 4)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .skeuomorphicHoverGroup()
+        .settingsScrollTopRecede()
+        .settingsSearchAnchor(.row(AppLocalization.string(title, locale: locale)))
+    }
+
+    @ViewBuilder
+    private var primaryVoiceHotkeyRow: some View {
+        rowDivider
+        settingRow(
+            symbol: "keyboard",
+            title: "快捷键",
+            detail: model.settingsStore.settings.voiceInputMode == .pushToTalk
+                ? "按住说话、松开结束"
+                : "按一下开始、再按一下结束",
+            isNested: lipReading.isEnabled
+        ) {
+            HotkeyRecorder(
+                hotkey: Binding(
+                    get: { model.settingsStore.settings.voiceInputHotkeyPreset },
+                    set: { newValue in
+                        guard let newValue else { return }
+                        updateVoiceHotkey(newValue, keyPath: \.voiceInputHotkeyPreset, actionName: "语音输入")
+                    }
+                ),
+                allowsVoiceChord: true
+            )
+        }
+        if let message = voiceHotkeyValidationMessage {
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 10))
+                .foregroundStyle(Color.zislaWarning)
+                .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+        }
+    }
+
+    private func optionalVoiceHotkeyRow(_ mode: VoiceInputRecognitionMode) -> some View {
+        let title = mode.shortcutTitle
+        let detail: String
+        let keyPath: WritableKeyPath<FeatureSettings, VoiceInputHotkeyPreset?>
+        switch mode {
+        case .audioAndLip:
+            detail = "按下后同时使用语音与唇读识别"
+            keyPath = \.voiceCombinedHotkey
+        case .voiceOnly:
+            detail = "按下后仅使用麦克风语音识别"
+            keyPath = \.voiceAudioOnlyHotkey
+        case .lipOnly:
+            detail = "按下后仅使用摄像头唇读识别，无需麦克风"
+            keyPath = \.voiceLipOnlyHotkey
+        }
+        return settingRow(title: title, detail: detail, isNested: true) {
+            HStack(spacing: 4) {
+                HotkeyRecorder(
+                    hotkey: Binding(
+                        get: { model.settingsStore.settings[keyPath: keyPath] },
+                        set: { newValue in
+                            guard let newValue else {
+                                voiceHotkeyValidationMessage = nil
+                                model.settingsStore.settings[keyPath: keyPath] = nil
+                                return
+                            }
+                            if let message = voiceHotkeyConflictMessage(for: newValue, excluding: title, actionName: title) {
+                                voiceHotkeyValidationMessage = message
+                                return
+                            }
+                            voiceHotkeyValidationMessage = nil
+                            model.settingsStore.settings[keyPath: keyPath] = newValue
+                        }
+                    ),
+                    allowsVoiceChord: true
+                )
+                if model.settingsStore.settings[keyPath: keyPath] != nil {
+                    Button {
+                        voiceHotkeyValidationMessage = nil
+                        model.settingsStore.settings[keyPath: keyPath] = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(loc("清除快捷键"))
+                }
+            }
+        }
+    }
+
+    private func updateVoiceHotkey(
+        _ newValue: VoiceInputHotkeyPreset,
+        keyPath: WritableKeyPath<FeatureSettings, VoiceInputHotkeyPreset>,
+        actionName: String
+    ) {
+        if let message = voiceHotkeyConflictMessage(for: newValue, excluding: actionName, actionName: actionName) {
+            voiceHotkeyValidationMessage = message
+            return
+        }
+        voiceHotkeyValidationMessage = nil
+        model.settingsStore.settings[keyPath: keyPath] = newValue
+    }
+
+    private func voiceHotkeyConflictMessage(
+        for newValue: VoiceInputHotkeyPreset,
+        excluding currentLabel: String,
+        actionName: String
+    ) -> String? {
+        if let message = recordingConflictMessage(for: newValue, actionName: actionName) {
+            return message
+        }
+        if let conflict = Self.conflictingScreenshotAction(
+            forGlobalHotkey: newValue, in: model.settingsStore.settings
+        ) {
+            return screenshotConflictMessage(actionName: actionName, conflict: conflict)
+        }
+        if let other = model.settingsStore.settings.activeVoiceInputHotkeys.first(where: {
+            $0.label != currentLabel && newValue.conflicts(with: $0.hotkey)
+        }) {
+            return AppLocalization.text(
+                "%@快捷键与%@冲突，未保存",
+                AppLocalization.text(actionName),
+                AppLocalization.text(other.label)
+            )
+        }
+        return nil
     }
 
     private var petContent: some View {
@@ -3169,12 +3341,11 @@ struct SettingsView: View {
                     AppLocalization.text(other.0.name)
                 )
             }
-            if settings.voiceInputEnabled,
-               entry.1.conflicts(with: settings.voiceInputHotkeyPreset) {
+            if let voiceConflict = settings.activeVoiceInputHotkeys.first(where: { entry.1.conflicts(with: $0.hotkey) }) {
                 return AppLocalization.text(
                     "%@快捷键与%@冲突，请修改其中一个",
                     AppLocalization.text(entry.0.name),
-                    AppLocalization.text("语音输入")
+                    AppLocalization.text(voiceConflict.label)
                 )
             }
             if settings.clipboardAssistantEnabled,
@@ -3258,10 +3429,10 @@ struct SettingsView: View {
             )
             return
         }
-        guard !settings.voiceInputEnabled
-            || !hotkey.conflicts(with: settings.voiceInputHotkeyPreset)
-        else {
-            screenshotHotkeyValidationMessage = AppLocalization.text("%@快捷键与语音输入冲突，未保存", actionName)
+        if let voiceConflict = settings.activeVoiceInputHotkeys.first(where: { hotkey.conflicts(with: $0.hotkey) }) {
+            screenshotHotkeyValidationMessage = AppLocalization.text(
+                "%@快捷键与%@冲突，未保存", actionName, AppLocalization.text(voiceConflict.label)
+            )
             return
         }
         switch action {
@@ -4725,9 +4896,9 @@ struct SettingsView: View {
             return nil
         }
         let settings = model.settingsStore.settings
-        let conflicts: [String] = [
-            settings.voiceInputEnabled && hotkey.conflicts(with: settings.voiceInputHotkeyPreset) ? loc("语音输入") : nil,
-        ].compactMap { $0 } + (settings.screenshotEnabled
+        let conflicts: [String] = settings.activeVoiceInputHotkeys.compactMap { label, voiceHotkey in
+            hotkey.conflicts(with: voiceHotkey) ? loc(label) : nil
+        } + (settings.screenshotEnabled
             ? Self.screenshotHotkeys(in: settings).compactMap { action, screenshotHotkey in
                 guard hotkey.conflicts(with: screenshotHotkey) else { return nil }
                 return loc(action.name)

@@ -120,8 +120,8 @@ public final class OverlayCoordinator: NSObject {
         isOnboardingActive || collapsedOnTop ? IslandPanel.onTopLevel : IslandPanel.onBottomLevel
     }
     private var isPersistentContentVisible = true
-    internal var applicationActivationHandler: () -> Void = {
-        NSApp.activate(ignoringOtherApps: true)
+    internal var panelKeyFocusHandler: (IslandPanel) -> Void = { panel in
+        panel.makeKeyAndOrderFront(nil)
     }
     internal var screenSnapshotProvider: @MainActor () -> [ScreenSnapshot] = {
         NSScreen.screens.compactMap(ScreenSnapshot.init(screen:))
@@ -1243,7 +1243,7 @@ public final class OverlayCoordinator: NSObject {
             panel.isDynamicIsland = true
             self.panel = panel
         }
-        panel.applicationActivationHandler = applicationActivationHandler
+        panel.panelKeyFocusHandler = panelKeyFocusHandler
         applyPanelFocusPolicy()
         applyPanelInteractionPolicy()
         applyPanelLevel()
@@ -1312,7 +1312,7 @@ public final class OverlayCoordinator: NSObject {
             }
             panel.allowsKeyWindow = false
             panel.ignoresMouseEvents = true
-            panel.applicationActivationHandler = applicationActivationHandler
+            panel.panelKeyFocusHandler = panelKeyFocusHandler
             panel.level = isScreenshotActive
                 ? IslandPanel.onBottomLevel
                 : IslandPanel.onTopLevel

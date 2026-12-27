@@ -13,6 +13,7 @@ final class OrbitDatabase: @unchecked Sendable {
     private let url: URL
     private var revision: String?
     private var previous: Index = [:]
+    private var previousGroups: [String]?
 
     init(url: URL) {
         self.url = url
@@ -41,26 +42,53 @@ final class OrbitDatabase: @unchecked Sendable {
                     ? JSONDecoder().decode(Library.self, from: Data(contentsOf: legacy))
                     : Library(selected: UUID(), active: [], archived: [], projects: []))
                 try createSchema(in: db)
-                try write(try indexed(old), selected: old.selected, to: db)
-            } else if version != 1 {
+                try write(try indexed(old), botGroups: old.botGroups, selected: old.selected,
+                          pinnedBotID: old.pinnedBotID, hasExplicitPinnedBot: old.hasExplicitPinnedBot, to: db)
+            } else if version == 1 {
+                try db.exec("""
+                ALTER TABLE bots ADD COLUMN group_name TEXT;
+                CREATE TABLE IF NOT EXISTS groups (name TEXT PRIMARY KEY, position INTEGER NOT NULL);
+                ALTER TABLE state ADD COLUMN pinned_bot TEXT;
+                PRAGMA user_version=3;
+                """)
+            } else if version == 2 {
+                try db.exec("""
+                ALTER TABLE state ADD COLUMN pinned_bot TEXT;
+                PRAGMA user_version=3;
+                """)
+            } else if version != 3 {
                 throw Failure.invalidData
             }
-            guard let state = try db.rows("SELECT selected, revision FROM state WHERE id=1", map: {
-                (try $0.uuid(0), $0.string(1))
+            guard let state = try db.rows("SELECT selected, revision, pinned_bot FROM state WHERE id=1", map: {
+                (try $0.uuid(0), $0.string(1), $0.optionalString(2))
             }).first else { throw Failure.invalidData }
             revision = state.1
+            let pinnedBotID: UUID?
+            let hasExplicitPinnedBot: Bool
+            if let rawPinned = state.2 {
+                hasExplicitPinnedBot = true
+                if rawPinned.isEmpty {
+                    pinnedBotID = nil
+                } else {
+                    guard let parsed = UUID(uuidString: rawPinned) else { throw Failure.invalidData }
+                    pinnedBotID = parsed
+                }
+            } else {
+                hasExplicitPinnedBot = false
+                pinnedBotID = nil
+            }
+            let botGroups = try db.rows("SELECT name FROM groups ORDER BY position") { $0.string(0) }
             var active: [Record] = []
-            var archived: [Record] = []
             let records = try db.rows("""
             SELECT b.id, b.archived, b.name, b.avatar, b.instructions, b.memory, b.routine, a.image,
-                   b.model, b.draft, b.attachment, b.steps, b.effort, b.thinking_disabled, b.context_limit, b.permission
+                   b.model, b.draft, b.attachment, b.steps, b.effort, b.thinking_disabled, b.context_limit, b.permission, b.group_name
             FROM bots b LEFT JOIN avatars a ON a.bot=b.id ORDER BY b.position
             """) { row in
                 let id = try row.uuid(0)
                 guard let avatar = OrbitBot.Avatar(rawValue: row.string(3)),
                       let permission = AgentPermissionMode(rawValue: row.string(15)) else { throw Failure.invalidData }
                 let bot = OrbitBot(avatar: avatar, instructions: row.string(4), routine: try row.decode(6),
-                                   memory: row.optionalString(5), avatarData: row.data(7))
+                                   memory: row.optionalString(5), avatarData: row.data(7), group: row.optionalString(16))
                 let turns = try db.rows("""
                 SELECT id, question, answer, attachment, started, finished, results, failure
                 FROM turns WHERE bot=? ORDER BY position
@@ -82,11 +110,20 @@ final class OrbitDatabase: @unchecked Sendable {
                 )
                 return (record, row.int(1) != 0)
             }
-            for (record, isArchived) in records {
-                if isArchived { archived.append(record) } else { active.append(record) }
+            for (record, isArchived) in records where !isArchived {
+                active.append(record)
             }
-            let result = Library(selected: state.0, active: active, archived: archived, projects: [])
+            let result = Library(
+                selected: state.0,
+                active: active,
+                archived: [],
+                projects: [],
+                botGroups: botGroups,
+                pinnedBotID: pinnedBotID,
+                hasExplicitPinnedBot: hasExplicitPinnedBot
+            )
             previous = try indexed(result)
+            previousGroups = botGroups
             return result
         }
     }
@@ -102,10 +139,12 @@ final class OrbitDatabase: @unchecked Sendable {
             } else {
                 try createSchema(in: db)
             }
-            return try write(index, selected: library.selected, to: db)
+            return try write(index, botGroups: library.botGroups, selected: library.selected,
+                             pinnedBotID: library.pinnedBotID, hasExplicitPinnedBot: library.hasExplicitPinnedBot, to: db)
         }
         revision = next
         previous = index
+        previousGroups = library.botGroups
     }
 
     private func indexed(_ library: Library) throws -> Index {
@@ -121,25 +160,39 @@ final class OrbitDatabase: @unchecked Sendable {
 
     private func createSchema(in db: Connection) throws {
         try db.exec("""
-        CREATE TABLE state (id INTEGER PRIMARY KEY CHECK(id=1), selected TEXT NOT NULL, revision TEXT NOT NULL);
+        CREATE TABLE state (id INTEGER PRIMARY KEY CHECK(id=1), selected TEXT NOT NULL, revision TEXT NOT NULL, pinned_bot TEXT);
         CREATE TABLE bots (
             id TEXT PRIMARY KEY, position INTEGER NOT NULL, archived INTEGER NOT NULL, name TEXT NOT NULL,
             avatar TEXT NOT NULL, instructions TEXT NOT NULL, memory TEXT, routine BLOB, model BLOB,
             draft TEXT NOT NULL, attachment BLOB, steps BLOB, effort TEXT, thinking_disabled INTEGER NOT NULL,
-            context_limit INTEGER, permission TEXT NOT NULL
+            context_limit INTEGER, permission TEXT NOT NULL, group_name TEXT
         );
+        CREATE TABLE groups (name TEXT PRIMARY KEY, position INTEGER NOT NULL);
         CREATE TABLE avatars (bot TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE, image BLOB NOT NULL);
         CREATE TABLE turns (
             bot TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, position INTEGER NOT NULL, id TEXT NOT NULL,
             question TEXT NOT NULL, answer TEXT, attachment BLOB, started REAL NOT NULL, finished REAL,
             results BLOB, failure TEXT, PRIMARY KEY(bot, position)
         );
-        PRAGMA user_version=1;
+        PRAGMA user_version=3;
         """)
     }
 
     @discardableResult
-    private func write(_ records: Index, selected: UUID, to db: Connection) throws -> String {
+    private func write(
+        _ records: Index,
+        botGroups: [String],
+        selected: UUID,
+        pinnedBotID: UUID?,
+        hasExplicitPinnedBot: Bool,
+        to db: Connection
+    ) throws -> String {
+        if previousGroups != botGroups {
+            try db.exec("DELETE FROM groups")
+            for (position, name) in botGroups.enumerated() {
+                try db.run("INSERT INTO groups (name, position) VALUES (?, ?)", [.text(name), .number(position)])
+            }
+        }
         for id in previous.keys where records[id] == nil {
             try db.run("DELETE FROM bots WHERE id=?", [.text(id.uuidString)])
         }
@@ -152,18 +205,20 @@ final class OrbitDatabase: @unchecked Sendable {
             let name = record.name.isEmpty ? String(record.turns.first?.question.prefix(100) ?? "Orbit") : record.name
             try db.run("""
             INSERT INTO bots (id,position,archived,name,avatar,instructions,memory,routine,model,draft,attachment,
-                              steps,effort,thinking_disabled,context_limit,permission)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                              steps,effort,thinking_disabled,context_limit,permission,group_name)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET
                 position=excluded.position, archived=excluded.archived, name=excluded.name, avatar=excluded.avatar,
                 instructions=excluded.instructions, memory=excluded.memory, routine=excluded.routine, model=excluded.model,
                 draft=excluded.draft, attachment=excluded.attachment, steps=excluded.steps, effort=excluded.effort,
-                thinking_disabled=excluded.thinking_disabled, context_limit=excluded.context_limit, permission=excluded.permission
+                thinking_disabled=excluded.thinking_disabled, context_limit=excluded.context_limit, permission=excluded.permission,
+                group_name=excluded.group_name
             """, [
                 id, .number(entry.index), .number(entry.archived ? 1 : 0), .text(name), .text(bot.avatar.rawValue),
                 .text(bot.instructions), .text(bot.memory), try .encoded(bot.routine), try .encoded(record.model),
                 .text(record.draft), try .encoded(record.attachment), try .encoded(record.steps), .text(record.effort?.rawValue),
-                .number(record.thinkingDisabled ? 1 : 0), .number(record.contextLimit), .text(record.permissionMode.rawValue)
+                .number(record.thinkingDisabled ? 1 : 0), .number(record.contextLimit), .text(record.permissionMode.rawValue),
+                .text(bot.group),
             ])
             if old?.record.bot?.avatarData != bot.avatarData {
                 if let image = bot.avatarData {
@@ -190,7 +245,9 @@ final class OrbitDatabase: @unchecked Sendable {
             }
         }
         let next = UUID().uuidString
-        try db.run("INSERT OR REPLACE INTO state(id,selected,revision) VALUES (1,?,?)", [.text(selected.uuidString), .text(next)])
+        let pinnedBotValue: String? = hasExplicitPinnedBot ? (pinnedBotID?.uuidString ?? "") : pinnedBotID?.uuidString
+        try db.run("INSERT OR REPLACE INTO state(id,selected,revision,pinned_bot) VALUES (1,?,?,?)",
+                   [.text(selected.uuidString), .text(next), .text(pinnedBotValue)])
         return next
     }
 }

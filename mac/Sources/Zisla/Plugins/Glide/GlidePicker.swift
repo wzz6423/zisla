@@ -7,17 +7,28 @@ struct GlideSelection: Equatable, Sendable {
     let normalizedRect: CGRect
     let label: String
     let targetWindow: GlideWindow?
+    let clickPoint: CGPoint?
 
     init(
         display: CGDirectDisplayID,
         normalizedRect: CGRect,
         label: String,
-        targetWindow: GlideWindow? = nil
+        targetWindow: GlideWindow? = nil,
+        clickLocation: CGPoint? = nil
     ) {
         self.display = display
         self.normalizedRect = normalizedRect
         self.label = label
         self.targetWindow = targetWindow
+        // AX can report the entire window for a canvas. Keep the actual pick, not the center of that window.
+        if let bounds = targetWindow?.bounds, let clickLocation, bounds.contains(clickLocation) {
+            clickPoint = CGPoint(
+                x: min(999, (clickLocation.x - bounds.minX) / bounds.width * 1000),
+                y: min(999, (clickLocation.y - bounds.minY) / bounds.height * 1000)
+            )
+        } else {
+            clickPoint = nil
+        }
     }
 
     var chipTitle: String {
@@ -344,7 +355,7 @@ private final class GlidePickerView: NSView {
             guard !normalized.isEmpty else { onCancel(); return }
             let center = CGPoint(x: quartzRect.midX, y: quartzRect.midY)
             let targetWindow = GlidePicker.hitTarget(at: center, display: display)?.targetWindow
-            onPick(GlideSelection(display: display, normalizedRect: normalized, label: "", targetWindow: targetWindow))
+            onPick(GlideSelection(display: display, normalizedRect: normalized, label: "", targetWindow: targetWindow, clickLocation: center))
             return
         }
         let screenPoint = CGPoint(x: screenFrame.minX + end.x, y: screenFrame.minY + end.y)
@@ -353,7 +364,8 @@ private final class GlidePickerView: NSView {
         let normalized = GlideSelection.normalizedRect(from: target.rect, in: displayBounds)
         guard !normalized.isEmpty else { onCancel(); return }
         onPick(GlideSelection(
-            display: display, normalizedRect: normalized, label: target.label, targetWindow: target.targetWindow
+            display: display, normalizedRect: normalized, label: target.label, targetWindow: target.targetWindow,
+            clickLocation: GlidePicker.quartzPoint(from: screenPoint)
         ))
     }
 

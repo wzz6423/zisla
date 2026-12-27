@@ -225,6 +225,7 @@ public enum LipReadingModelStore {
         into root: URL,
         manifest: LipReadingModelManifest = .resolved(),
         sessionConfiguration: URLSessionConfiguration = .ephemeral,
+        allowUpdatedModelChecksum: Bool = false,
         onProgress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> LipReadingInstalledFiles {
         try Task.checkCancellation()
@@ -261,8 +262,12 @@ public enum LipReadingModelStore {
             from: manifest.tokensURL,
             fallback: manifest.fallbackVocabularyRequest,
             to: tokensStage,
-            expectedSHA256: manifest.tokensSHA256,
+            expectedSHA256: allowUpdatedModelChecksum ? nil : manifest.tokensSHA256,
             fileLabel: language.vocabularyName,
+            ignoreCache: allowUpdatedModelChecksum,
+            validator: allowUpdatedModelChecksum ? { url in
+                try validateVocabularyFile(url, language: language)
+            } : nil,
             sessionConfiguration: sessionConfiguration
         ) { fraction in
             onProgress(fraction * 0.02)
@@ -272,8 +277,12 @@ public enum LipReadingModelStore {
             from: manifest.modelURL,
             fallback: manifest.fallbackModelBaseURL.map { URLRequest(url: $0.appendingPathComponent(modelStage.lastPathComponent)) },
             to: modelStage,
-            expectedSHA256: manifest.modelSHA256,
+            expectedSHA256: allowUpdatedModelChecksum ? nil : manifest.modelSHA256,
             fileLabel: language.weightsName,
+            ignoreCache: allowUpdatedModelChecksum,
+            validator: allowUpdatedModelChecksum ? { url in
+                try validateNonEmptyFile(url, fileLabel: language.weightsName)
+            } : nil,
             sessionConfiguration: sessionConfiguration
         ) { fraction in
             onProgress(0.02 + fraction * 0.86)
@@ -285,6 +294,8 @@ public enum LipReadingModelStore {
             to: runtimeArchiveStage,
             expectedSHA256: manifest.runtimeArchiveSHA256,
             fileLabel: "onnxruntime.tgz",
+            ignoreCache: allowUpdatedModelChecksum,
+            validator: nil,
             sessionConfiguration: sessionConfiguration
         ) { fraction in
             onProgress(0.88 + fraction * 0.10)
@@ -372,16 +383,44 @@ public enum LipReadingModelStore {
         }
     }
 
+    private static func validateNonEmptyFile(_ url: URL, fileLabel: String) throws {
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size > 0 else {
+            throw LipReadingDownloadError.checksumMismatch(file: fileLabel)
+        }
+    }
+
+    private static func validateVocabularyFile(_ url: URL, language: LipReadingLanguage) throws {
+        try validateNonEmptyFile(url, fileLabel: language.vocabularyName)
+        let data = try Data(contentsOf: url)
+        if language == .english {
+            guard (try? JSONSerialization.jsonObject(with: data)) != nil else {
+                throw LipReadingDownloadError.checksumMismatch(file: language.vocabularyName)
+            }
+        } else {
+            guard let text = String(data: data, encoding: .utf8),
+                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw LipReadingDownloadError.checksumMismatch(file: language.vocabularyName)
+            }
+        }
+    }
+
     private static func downloadAndVerify(
         from sourceURL: URL,
         fallback: URLRequest?,
         to destinationURL: URL,
-        expectedSHA256: String,
+        expectedSHA256: String?,
         fileLabel: String,
+        ignoreCache: Bool,
+        validator: ((URL) throws -> Void)?,
         sessionConfiguration: URLSessionConfiguration,
         onProgress: @escaping @Sendable (Double) -> Void
     ) async throws {
-        func attempt(_ request: URLRequest) async throws {
+        func attempt(_ rawRequest: URLRequest) async throws {
+            var request = rawRequest
+            if ignoreCache {
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+            }
             try Task.checkCancellation()
             try await downloadFile(
                 from: request,
@@ -390,10 +429,19 @@ public enum LipReadingModelStore {
                 onProgress: onProgress
             )
             try Task.checkCancellation()
-            let actual = try sha256Hex(of: destinationURL)
-            guard actual.caseInsensitiveCompare(expectedSHA256) == .orderedSame else {
-                try? FileManager.default.removeItem(at: destinationURL)
-                throw LipReadingDownloadError.checksumMismatch(file: fileLabel)
+            if let expectedSHA256 {
+                let actual = try sha256Hex(of: destinationURL)
+                guard actual.caseInsensitiveCompare(expectedSHA256) == .orderedSame else {
+                    try? FileManager.default.removeItem(at: destinationURL)
+                    throw LipReadingDownloadError.checksumMismatch(file: fileLabel)
+                }
+            } else if let validator {
+                do {
+                    try validator(destinationURL)
+                } catch {
+                    try? FileManager.default.removeItem(at: destinationURL)
+                    throw error
+                }
             }
         }
 
@@ -474,6 +522,12 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         }
         do {
             let fileManager = FileManager.default
+            let writtenSize = (try? location.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            let expectedLength = downloadTask.response?.expectedContentLength ?? -1
+            guard writtenSize > 0, expectedLength <= 0 || Int64(writtenSize) == expectedLength else {
+                finish(with: .failure(LipReadingDownloadError.checksumMismatch(file: destinationURL.lastPathComponent)))
+                return
+            }
             if fileManager.fileExists(atPath: destinationURL.path) {
                 try fileManager.removeItem(at: destinationURL)
             }

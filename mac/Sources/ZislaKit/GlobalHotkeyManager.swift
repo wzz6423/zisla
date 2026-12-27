@@ -10,6 +10,105 @@ public enum GlobalHotkeyRegistrationResult: Equatable, Sendable {
     case registrationFailed
 }
 
+/// Resolve overlapping shortcuts in one event tap. A shorter chord cannot fire while the
+/// user is still pressing the keys of a longer one.
+final class VoiceOptionHotkeys: @unchecked Sendable {
+    private let bindings: [(keys: Set<UInt32>, mode: VoiceInputRecognitionMode)]
+    private let inputMode: VoiceInputMode
+    private let onPress: (VoiceInputRecognitionMode) -> Void
+    private let onRelease: () -> Void
+    private var pending: Task<Void, Never>?
+    private var pressed = false
+    private var capturing = false
+    private var consumed: Set<UInt32> = []
+
+    init(
+        bindings: [VoiceInputBinding], inputMode: VoiceInputMode,
+        onPress: @escaping (VoiceInputRecognitionMode) -> Void, onRelease: @escaping () -> Void
+    ) {
+        self.bindings = bindings.compactMap { binding in
+            binding.hotkey.voiceOptionKeys.map { ($0, binding.mode) }
+        }
+        self.inputMode = inputMode
+        self.onPress = onPress
+        self.onRelease = onRelease
+    }
+
+    func handle(_ type: CGEventType, keyCode: UInt32, modifiers: Set<VoiceInputModifier>) -> Bool {
+        switch type {
+        case .flagsChanged:
+            if keyCode == VoiceInputModifier.rightOption.keyCode, modifiers == [.rightOption] {
+                guard !capturing, consumed.isEmpty else { return false }
+                capturing = true
+                scheduleHold()
+            } else if capturing {
+                finish(commit: keyCode == VoiceInputModifier.rightOption.keyCode && modifiers.isEmpty)
+            }
+        case .keyDown:
+            if consumed.contains(keyCode) { return true }
+            guard capturing else { return false }
+            let keys = consumed.union([keyCode])
+            guard modifiers == [.rightOption], !pressed, bindings.contains(where: { keys.isSubset(of: $0.keys) }) else {
+                finish(commit: false)
+                return false
+            }
+            consumed = keys
+            scheduleHold()
+            return true
+        case .keyUp:
+            guard consumed.contains(keyCode) else { return false }
+            finish(commit: true)
+            consumed.remove(keyCode)
+            return true
+        default:
+            break
+        }
+        return false
+    }
+
+    private var selection: VoiceInputRecognitionMode? {
+        bindings.first(where: { $0.keys == consumed })?.mode
+    }
+
+    private func scheduleHold() {
+        guard inputMode == .pushToTalk else { return }
+        pending?.cancel()
+        guard selection != nil else { return }
+        if !consumed.isEmpty, !bindings.contains(where: { consumed.isStrictSubset(of: $0.keys) }) {
+            beginHold()
+            return
+        }
+        pending = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+            self?.beginHold()
+        }
+    }
+
+    private func beginHold() {
+        guard capturing, !pressed, let selection else { return }
+        pressed = true
+        onPress(selection)
+    }
+
+    private func finish(commit: Bool) {
+        guard capturing else { return }
+        capturing = false
+        pending?.cancel()
+        pending = nil
+        if pressed {
+            pressed = false
+            onRelease()
+        } else if commit, inputMode == .toggle, let selection {
+            onPress(selection)
+        }
+    }
+
+    func cancel() {
+        finish(commit: false)
+        consumed.removeAll()
+    }
+}
+
 /// Global hotkey wrapper: generic combinations use Carbon; combinations requiring left/right side
 /// modifiers prefer a filtering event tap and fall back to a read-only tap.
 /// The event tap is added to the main RunLoop, so its callbacks and register/unregister calls
@@ -75,6 +174,7 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
     fileprivate var canSuppressSideSpecificEvents = false
     fileprivate var sideSpecificHotkey: VoiceInputHotkeyPreset?
     private var sideSpecificHotkeyIsPressed = false
+    private var voiceOptions: VoiceOptionHotkeys?
     private var pressedModifierSides: Set<VoiceInputModifier> = []
     var onKeyDown: (() -> Void)?
     var onKeyUp: (() -> Void)?
@@ -125,11 +225,28 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
         onKeyDown: @escaping () -> Void,
         onKeyUp: @escaping () -> Void
     ) -> GlobalHotkeyRegistrationResult {
+        guard hotkey.additionalKeyCode == nil else { return .registrationFailed }
+        return register(hotkey: hotkey, voiceOptions: nil, onKeyDown: onKeyDown, onKeyUp: onKeyUp)
+    }
+
+    public func registerVoiceOptions(
+        _ bindings: [VoiceInputBinding], inputMode: VoiceInputMode,
+        onPress: @escaping (VoiceInputRecognitionMode) -> Void, onRelease: @escaping () -> Void
+    ) -> GlobalHotkeyRegistrationResult {
+        let options = VoiceOptionHotkeys(bindings: bindings, inputMode: inputMode, onPress: onPress, onRelease: onRelease)
+        return register(hotkey: .rightOption, voiceOptions: options, onKeyDown: {}, onKeyUp: {})
+    }
+
+    private func register(
+        hotkey: VoiceInputHotkeyPreset, voiceOptions: VoiceOptionHotkeys?,
+        onKeyDown: @escaping () -> Void, onKeyUp: @escaping () -> Void
+    ) -> GlobalHotkeyRegistrationResult {
         unregister()
         let registration: () -> GlobalHotkeyRegistrationResult = { [weak self] in
             guard let self else { return .registrationFailed }
             if hotkey.requiresInputMonitoring {
                 guard Self.hasInputMonitoringAccess else { return .inputMonitoringPermissionRequired }
+                self.voiceOptions = voiceOptions
                 return self.registerSideSpecific(hotkey: hotkey, onKeyDown: onKeyDown, onKeyUp: onKeyUp)
             }
             return self.registerCarbon(keyCode: hotkey.keyCode, modifiers: hotkey.carbonModifiers,
@@ -159,6 +276,8 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
     }
 
     private func unregisterActiveRegistration() {
+        voiceOptions?.cancel()
+        voiceOptions = nil
         releaseSideSpecificHotkey()
         stopObservingMenuTracking()
         carbonHotkey = nil
@@ -380,11 +499,19 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
         flags: CGEventFlags
     ) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            voiceOptions?.cancel()
             releaseSideSpecificHotkey(resamplingModifierSides: true)
             if let eventTap {
                 CGEvent.tapEnable(tap: eventTap, enable: true)
             }
             return false
+        }
+
+        if let voiceOptions, let keyCode {
+            if type == .flagsChanged {
+                pressedModifierSides = Self.modifierSides(afterFlagsChangedFor: keyCode, flags: flags, from: pressedModifierSides)
+            }
+            return voiceOptions.handle(type, keyCode: keyCode, modifiers: pressedModifierSides)
         }
 
         // A hold shares its modifier with ordinary shortcuts. Cancel on the first chord event

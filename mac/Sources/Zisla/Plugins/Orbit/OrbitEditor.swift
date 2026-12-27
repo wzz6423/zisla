@@ -7,6 +7,7 @@ import ZislaKit
 struct OrbitEditor: View {
     let chat: AgentChatSession
     let plugin: AgentChatPlugin
+    var presentDialog: ((AgentChatDialogRequest) -> Void)? = nil
     let dismiss: () -> Void
     @State private var presets: [OrbitPreset] = []
     @State private var selection: OrbitPreset?
@@ -19,6 +20,11 @@ struct OrbitEditor: View {
     @State private var loading = false
     @State private var errorKey: String?
     @State private var source: String?
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var hasDuplicateName: Bool {
+        !trimmedName.isEmpty && plugin.hasBot(named: trimmedName, excluding: chat)
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -38,7 +44,7 @@ struct OrbitEditor: View {
                 .accessibilityLabel(AppLocalization.text("刷新"))
                 Button(AppLocalization.text("保存"), action: save)
                     .buttonStyle(SettingsTintedButtonStyle())
-                    .disabled(loading || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                    .disabled(loading || trimmedName.isEmpty || hasDuplicateName ||
                         input.count > CommandPaletteSession.maximumPromptLength ||
                         bot.instructions.utf8.count > 65536 || (bot.memory?.utf8.count ?? 0) > 65536)
             }
@@ -104,6 +110,54 @@ struct OrbitEditor: View {
                             }
                             .buttonStyle(.plain).accessibilityLabel(kind.rawValue)
                         }
+                    }
+                    if hasDuplicateName {
+                        AppLocalizedText("Bot 名称已存在")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    HStack(spacing: 8) {
+                        AppLocalizedText("所属分组").font(.caption).foregroundStyle(.secondary)
+                        Menu {
+                            Button {
+                                bot.group = nil
+                            } label: {
+                                Label(AppLocalization.text("未分组"), systemImage: bot.group == nil ? "checkmark" : "circle")
+                            }
+                            if !plugin.botGroups.isEmpty { Divider() }
+                            ForEach(plugin.botGroups, id: \.self) { group in
+                                Button {
+                                    bot.group = group
+                                } label: {
+                                    Label(group, systemImage: bot.group == group ? "checkmark" : "folder")
+                                }
+                            }
+                            Divider()
+                            Button(AppLocalization.text("新建分组…")) {
+                                presentDialog?(AgentChatDialogRequest(kind: .groupName(
+                                    titleKey: "新建分组",
+                                    initial: "",
+                                    existingGroups: plugin.botGroups,
+                                    excluding: nil
+                                ) { created in
+                                    bot.group = created
+                                }))
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(verbatim: bot.group ?? AppLocalization.text("未分组"))
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background { ControlGlassBackground(cornerRadius: 8) }
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
                     }
                     AppLocalizedText("助手指令").font(.caption).foregroundStyle(.secondary)
                     TextEditor(text: $bot.instructions).scrollContentBackground(.hidden)

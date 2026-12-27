@@ -168,7 +168,7 @@ struct PluginSettingsView: View {
                     .frame(width: 250)
                 }
             }
-            if enabled.wrappedValue, plugin.section != .agentChat {
+            if enabled.wrappedValue, plugin.section == .glide {
                 Button(AppLocalization.text("打开设置")) {
                     onOpenSettings(plugin.section)
                 }

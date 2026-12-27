@@ -72,7 +72,7 @@ struct ClipboardTranslationPresentationTests {
         )
         defer { panel.close() }
         var activationRequests = 0
-        panel.applicationActivationHandler = { activationRequests += 1 }
+        panel.panelKeyFocusHandler = { _ in activationRequests += 1 }
         let click = try #require(NSEvent.mouseEvent(
             with: .leftMouseDown, location: CGPoint(x: 10, y: 10), modifierFlags: [],
             timestamp: 0, windowNumber: panel.windowNumber, context: nil,

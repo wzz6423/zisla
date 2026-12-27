@@ -2767,7 +2767,7 @@
 "搜索设置" = "Cerca nelle impostazioni";
 "搜索结果" = "Risultati di ricerca";
 "未找到设置项" = "Nessuna impostazione trovata";
-"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Mantiene lo schermo acceso anche con il coperchio chiuso. Richiede l’autorizzazione dell’amministratore. Se esci da zisla con la funzione attiva, lo stop del sistema resta disabilitato. Per ripristinarlo, riapri zisla, attiva la funzione e poi disattivala.";
+"包括合盖时保持亮屏。需要管理员授权。开启后退出 zisla 仍保持生效，重开 zisla 后直接关闭即可恢复正常休眠。" = "Mantiene lo schermo acceso anche con il coperchio chiuso. Richiede l’autorizzazione dell’amministratore. L’impostazione resta attiva anche chiudendo zisla; riapri zisla e disattiva direttamente la funzione per ripristinare lo stop normale.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "Impossibile mantenere lo schermo acceso con il coperchio chiuso. Verifica l’autorizzazione dell’amministratore e riprova.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "Impossibile ripristinare l’impostazione di stop. Prova di nuovo a disattivare il mantenimento dello schermo acceso.";
 
@@ -4216,7 +4216,6 @@
 "自定义指令" = "Istruzioni personalizzate";
 "按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Premi ⌘D mentre il pannello di Glider ha il focus per attivare o disattivare la voce. Premi Esc una volta per chiudere Glider e interrompere l’attività.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "La riproduzione non è iniziata. Scegli un brano nel lettore e riprova.";
-"未能确认 QQ 音乐正在播放「每日30首」。" = "Impossibile confermare la riproduzione di «每日30首» in QQ Music.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Tieni premuta la scorciatoia per 1 secondo per parlare o per 2 secondi per scrivere o parlare.";
 "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。" = "Controlla il Mac con la voce o con il testo. Durante un’attività, Glider invia al modello selezionato solo l’immagine della finestra dell’app di destinazione e le tue istruzioni. Invia i comandi a quell’app senza spostare il puntatore di sistema né cambiare il focus. L’attività si interrompe se non può verificare la finestra di destinazione.";
 "请选择支持图片输入的 AI 模型。" = "Seleziona un modello IA che supporti l’input di immagini.";
@@ -4371,3 +4370,38 @@
 "允许 %@ 接收此 Bot 的历史消息和记忆？" = "Consentire a %@ di ricevere la cronologia e la memoria di questo bot?";
 "允许当前模型查看目标窗口并操作电脑？" = "Consentire al modello attuale di vedere la finestra di destinazione e controllare il Mac?";
 "选择头像图片" = "Scegli immagine avatar";
+
+"归档对话？" = "Archiviare la conversazione?";
+"新建分组" = "Nuovo gruppo";
+"新建分组…" = "Nuovo gruppo…";
+"重命名分组" = "Rinomina gruppo";
+"删除分组" = "Elimina gruppo";
+"删除分组？" = "Eliminare il gruppo?";
+"分组“%@”中的 Bot 会移回未分组，不会被删除。" = "I bot in “%@” torneranno in Senza gruppo e non verranno eliminati.";
+"移动到分组" = "Sposta nel gruppo";
+"移出分组" = "Rimuovi dal gruppo";
+"所属分组" = "Gruppo";
+"分组名称" = "Nome del gruppo";
+"未分组" = "Senza gruppo";
+"音频与唇读" = "Audio + lettura labiale";
+"仅语音" = "Solo voce";
+"仅唇读" = "Solo lettura labiale";
+"默认识别方式" = "Modalità di riconoscimento predefinita";
+"主快捷键默认使用的识别方式" = "Modalità usata dalla scorciatoia principale";
+"组合识别快捷键" = "Scorciatoia riconoscimento combinato";
+"按下后同时使用语音与唇读识别" = "Usa insieme voce dal microfono e lettura labiale";
+"单独语音快捷键" = "Scorciatoia solo voce";
+"按下后仅使用麦克风语音识别" = "Usa solo il riconoscimento vocale del microfono";
+"单独唇读快捷键" = "Scorciatoia solo lettura labiale";
+"按下后仅使用摄像头唇读识别，无需麦克风" = "Usa solo la lettura labiale via fotocamera senza microfono";
+"请先在「设置 → 插件」中启用 LipSense" = "Attiva prima LipSense in Impostazioni → Plugin";
+"请先在「设置 → 语音输入」中下载当前语言模型" = "Scarica prima il modello della lingua attuale in Impostazioni → Input Vocale";
+"未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。" = "È necessario l’accesso alla fotocamera. Consenti zisla in Impostazioni di Sistema > Privacy e sicurezza > Fotocamera.";
+"正在唇读识别" = "Lettura labiale attiva";
+"正在准备唇读识别" = "Preparazione lettura labiale";
+"正在唇读识别…" = "Lettura delle labbra…";
+"已启用" = "Attivo";
+"置顶" = "Fissa in alto";
+"分组名称已存在" = "Esiste già un gruppo con questo nome";
+"更新模型" = "Aggiorna modello";
+"更新失败" = "Aggiornamento non riuscito";

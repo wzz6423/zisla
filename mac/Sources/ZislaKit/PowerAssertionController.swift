@@ -80,8 +80,11 @@ public final class PowerAssertionController: ObservableObject {
 
     private let manager: any PowerAssertionManaging
     private let startLidClosedSession: @Sendable (LidClosedDisplaySessionMode) async throws -> any LidClosedDisplaySession
+    private let applyManualLidSleep: @Sendable (Bool) async throws -> Void
+    private let readSystemSleepDisabled: @Sendable () async throws -> Bool
     private let scheduleTimedIdleSleepExpiry: TimedIdleSleepExpiryScheduler
     private var lidClosedSession: (session: any LidClosedDisplaySession, mode: LidClosedDisplaySessionMode)?
+    private var hasManualLidSleepOverride = false
     private var timedCancellationPending = false
     private var displayRequestRevision = 0
     private var displayAssertionID: IOPMAssertionID = 0
@@ -97,16 +100,31 @@ public final class PowerAssertionController: ObservableObject {
     }
 
     public convenience init(manager: any PowerAssertionManaging) {
-        self.init(manager: manager, startLidClosedSession: { mode in
-            try await Task.detached(priority: .userInitiated) {
-                try PMSetLidClosedDisplaySession.start(mode: mode)
-            }.value
-        })
+        self.init(
+            manager: manager,
+            startLidClosedSession: { mode in
+                try await Task.detached(priority: .userInitiated) {
+                    try PMSetLidClosedDisplaySession.start(mode: mode)
+                }.value
+            },
+            applyManualLidSleep: { disabled in
+                try await Task.detached(priority: .userInitiated) {
+                    try PMSetLidClosedDisplaySession.applyManual(disabled: disabled)
+                }.value
+            },
+            readSystemSleepDisabled: {
+                try await Task.detached(priority: .utility) {
+                    try PMSetLidClosedDisplaySession.readSleepDisabled()
+                }.value
+            }
+        )
     }
 
     init(
         manager: any PowerAssertionManaging,
         startLidClosedSession: @escaping @Sendable (LidClosedDisplaySessionMode) async throws -> any LidClosedDisplaySession,
+        applyManualLidSleep: @escaping @Sendable (Bool) async throws -> Void = { _ in },
+        readSystemSleepDisabled: @escaping @Sendable () async throws -> Bool = { false },
         scheduleTimedIdleSleepExpiry: @escaping TimedIdleSleepExpiryScheduler = { deadline, expire in
             Task {
                 try? await Task.sleep(until: deadline, clock: .continuous)
@@ -116,6 +134,8 @@ public final class PowerAssertionController: ObservableObject {
     ) {
         self.manager = manager
         self.startLidClosedSession = startLidClosedSession
+        self.applyManualLidSleep = applyManualLidSleep
+        self.readSystemSleepDisabled = readSystemSleepDisabled
         self.scheduleTimedIdleSleepExpiry = scheduleTimedIdleSleepExpiry
     }
 
@@ -141,6 +161,7 @@ public final class PowerAssertionController: ObservableObject {
         if enabled {
             acquireDisplay()
         } else {
+            hasManualLidSleepOverride = false
             if timedIdleSleepRequest == nil {
                 lidClosedSession?.session.cancel()
                 lidClosedSession = nil
@@ -175,14 +196,10 @@ public final class PowerAssertionController: ObservableObject {
                         try setLidClosedSessionMode(.manual, for: override.session)
                     }
                 } else {
-                    // Keep a pending authorization reversible until its owner is still current.
-                    let session = try await startLidClosedSession(.timed)
-                    defer { if lidClosedSession == nil { session.cancel() } }
-                    guard revision == displayRequestRevision else { return }
-                    try session.setMode(.manual)
-                    lidClosedSession = (session, .manual)
+                    try await applyManualLidSleep(true)
                 }
                 guard revision == displayRequestRevision else { return }
+                hasManualLidSleepOverride = true
                 keepDisplayAwake = true
             } catch {
                 guard revision == displayRequestRevision else { return }
@@ -194,18 +211,38 @@ public final class PowerAssertionController: ObservableObject {
                 if let override = lidClosedSession {
                     if timedIdleSleepRequest == nil {
                         try await restoreLidSleep(override.session)
+                        guard revision == displayRequestRevision else { return }
+                        lidClosedSession = nil
                     } else if override.mode == .manual {
                         try setLidClosedSessionMode(.timed, for: override.session)
                     }
+                } else if timedIdleSleepRequest == nil && hasManualLidSleepOverride {
+                    try await applyManualLidSleep(false)
                 }
                 guard revision == displayRequestRevision else { return }
-                if timedIdleSleepRequest == nil { lidClosedSession = nil }
+                hasManualLidSleepOverride = false
                 releaseDisplay()
                 keepDisplayAwake = false
             } catch {
                 guard revision == displayRequestRevision else { return }
                 displayAwakeError = "无法恢复休眠设置，请重试关闭保持亮屏。"
             }
+        }
+    }
+
+    public func refreshManualKeepDisplayAwakeState() async {
+        guard !isChangingDisplayAwake, timedIdleSleepRequest == nil else { return }
+        let revision = displayRequestRevision
+        guard let sleepDisabled = try? await readSystemSleepDisabled() else { return }
+        guard revision == displayRequestRevision, !isChangingDisplayAwake, timedIdleSleepRequest == nil else { return }
+        if sleepDisabled {
+            hasManualLidSleepOverride = true
+            acquireDisplay()
+            keepDisplayAwake = true
+        } else if hasManualLidSleepOverride {
+            hasManualLidSleepOverride = false
+            releaseDisplay()
+            keepDisplayAwake = false
         }
     }
 
@@ -233,10 +270,11 @@ public final class PowerAssertionController: ObservableObject {
         isChangingDisplayAwake = true
         defer { finishDisplayAwakeChange() }
 
+        let sessionMode: LidClosedDisplaySessionMode = hasManualLidSleepOverride ? .manual : .timed
         let newSession: (any LidClosedDisplaySession)?
         if lidClosedSession == nil {
             do {
-                newSession = try await startLidClosedSession(.timed)
+                newSession = try await startLidClosedSession(sessionMode)
             } catch {
                 return false
             }
@@ -274,7 +312,7 @@ public final class PowerAssertionController: ObservableObject {
             guard !Task.isCancelled, let self, timedIdleSleepRequest?.id == id else { return }
             await cancelTimedIdleSleepPrevention()
         }
-        if let newSession { lidClosedSession = (newSession, .timed) }
+        if let newSession { lidClosedSession = (newSession, sessionMode) }
         timedIdleSleepRequest = TimedIdleSleepRequest(
             id: id, assertionIDs: [displayID, systemID], deadline: deadline, expiryTask: expiryTask
         )
@@ -305,6 +343,10 @@ public final class PowerAssertionController: ObservableObject {
                 return
             }
             guard timedIdleSleepRequest?.id == request.id else { return }
+            lidClosedSession = nil
+        } else if let override = lidClosedSession, override.mode == .manual {
+            // Preserve the manual sleep override; closing the helper frees its lock for future one-shot disables.
+            override.session.cancel()
             lidClosedSession = nil
         } else if !hasDisplayAssertion {
             lidClosedSession?.session.cancel()
@@ -396,6 +438,7 @@ public final class PowerAssertionController: ObservableObject {
             timedIdleSleepRequest = nil
         }
         aiActivityActive = false
+        hasManualLidSleepOverride = false
         keepDisplayAwake = false
         preventIdleSystemSleep = false
     }

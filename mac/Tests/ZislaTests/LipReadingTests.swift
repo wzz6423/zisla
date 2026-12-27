@@ -1,7 +1,9 @@
+import AppKit
 import AVFoundation
 import Combine
 import Foundation
 import LipflowKit
+import SwiftUI
 import Testing
 import ZislaCore
 import ZislaKit
@@ -292,6 +294,69 @@ struct LipReadingTests {
     }
 
     @Test
+    func modelStoreUpdatesSameURLAtomicallyWhileStillVerifyingRuntimeChecksum() async throws {
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory.appendingPathComponent("zisla-lip-update-\(UUID().uuidString)")
+        defer { try? fileManager.removeItem(at: root) }
+        let installDir = root.appendingPathComponent("install", isDirectory: true)
+        let manifest = try Self.modelFixture(in: root)
+        let original = try await LipReadingModelStore.install(into: installDir, manifest: manifest)
+        let oldModelBytes = try Data(contentsOf: original.modelURL)
+        let oldTokensBytes = try Data(contentsOf: original.tokensURL)
+
+        // Same URLs now serve updated model & vocabulary bytes with different checksums.
+        let newModelBytes = Data("updated-model-weights-v2-longer".utf8)
+        let newTokensBytes = Data(#"{"tokens":["a","b","c"]}"#.utf8)
+        try newModelBytes.write(to: manifest.modelURL)
+        try newTokensBytes.write(to: manifest.tokensURL)
+
+        // Normal install rejects new checksum; update mode accepts valid updated files atomically.
+        await #expect(throws: LipReadingDownloadError.self) {
+            _ = try await LipReadingModelStore.install(into: installDir, manifest: manifest)
+        }
+        #expect(try Data(contentsOf: original.modelURL) == oldModelBytes)
+
+        let updated = try await LipReadingModelStore.install(
+            into: installDir,
+            manifest: manifest,
+            allowUpdatedModelChecksum: true
+        )
+        #expect(try Data(contentsOf: updated.modelURL) == newModelBytes)
+        #expect(try Data(contentsOf: updated.tokensURL) == newTokensBytes)
+
+        // Invalid tokens JSON or bad runtime archive checksum keeps existing installed files intact.
+        try Data("not-json".utf8).write(to: manifest.tokensURL)
+        await #expect(throws: LipReadingDownloadError.checksumMismatch(file: LipReadingModelManifest.tokensFileName)) {
+            _ = try await LipReadingModelStore.install(
+                into: installDir,
+                manifest: manifest,
+                allowUpdatedModelChecksum: true
+            )
+        }
+        #expect(try Data(contentsOf: updated.tokensURL) == newTokensBytes)
+
+        try newTokensBytes.write(to: manifest.tokensURL)
+        let badRuntime = LipReadingModelManifest(
+            modelURL: manifest.modelURL,
+            modelSHA256: manifest.modelSHA256,
+            tokensURL: manifest.tokensURL,
+            tokensSHA256: manifest.tokensSHA256,
+            runtimeArchiveURL: manifest.runtimeArchiveURL,
+            runtimeArchiveSHA256: String(repeating: "f", count: 64),
+            runtimeArchiveMember: manifest.runtimeArchiveMember
+        )
+        await #expect(throws: LipReadingDownloadError.checksumMismatch(file: "onnxruntime.tgz")) {
+            _ = try await LipReadingModelStore.install(
+                into: installDir,
+                manifest: badRuntime,
+                allowUpdatedModelChecksum: true
+            )
+        }
+        #expect(try Data(contentsOf: updated.modelURL) == newModelBytes)
+        #expect(oldTokensBytes != newTokensBytes)
+    }
+
+    @Test
     func mirrorFailuresRetryOnlyRemoteErrorsAndPreserveInstalledFiles() async throws {
         final class MirrorProtocol: URLProtocol, @unchecked Sendable {
             override class func canInit(with request: URLRequest) -> Bool { true }
@@ -517,6 +582,59 @@ struct LipReadingTests {
         #expect(LipReadingModelStore.installedFiles(in: directory) == nil)
     }
 
+    @Test @MainActor
+    func pluginUpdatePreservesInstalledStateOnFailureAndCoversLocalizationKeys() async throws {
+        let name = "zisla-lip-update-plugin-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let directory = root.appendingPathComponent("installed")
+        let manifest = try Self.modelFixture(in: root)
+        let plugin = LipReadingPlugin(
+            settingsStore: FeatureSettingsStore(defaults: defaults),
+            modelDirectory: directory
+        )
+        defer { plugin.shutdown() }
+        try await #require(plugin.startDownload(manifest: manifest)).value
+        #expect(plugin.downloadStates[.english] == .installed)
+
+        let updatedBytes = Data("updated-plugin-weights-v2".utf8)
+        try updatedBytes.write(to: manifest.modelURL)
+        try await #require(plugin.startUpdate(manifest: manifest)).value
+        #expect(plugin.downloadStates[.english] == .installed)
+        #expect(plugin.updateErrors[.english] == nil)
+        let installed = try #require(LipReadingModelStore.installedFiles(in: directory))
+        #expect(try Data(contentsOf: installed.modelURL) == updatedBytes)
+
+        let badTokens = manifest.tokensURL
+        try Data("bad".utf8).write(to: badTokens)
+        try await #require(plugin.startUpdate(manifest: manifest)).value
+        #expect(plugin.downloadStates[.english] == .installed)
+        #expect(plugin.updateErrors[.english] != nil)
+        #expect(try Data(contentsOf: installed.modelURL) == updatedBytes)
+
+        // Verify all 17 locales contain the new update keys with matching placeholders.
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let localizationRoot = packageRoot.appendingPathComponent("Resources/Localization", isDirectory: true)
+        for language in AppLanguage.allCases {
+            let url = localizationRoot.appendingPathComponent("\(language.rawValue).lproj/Localizable.strings")
+            let table = try #require(NSDictionary(contentsOf: url) as? [String: String])
+            for key in ["更新模型", "更新失败", "更新失败：%@"] {
+                let value = try #require(table[key], "Missing '\(key)' in \(language.rawValue)")
+                #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if key.contains("%@") {
+                    #expect(value.contains("%@"), "Missing %@ in '\(key)' for \(language.rawValue)")
+                }
+            }
+        }
+    }
+
     @Test
     func mirrorsUseLowercaseRepositoryNameAndRegionalPriority() {
         let domestic = LipReadingModelManifest.resolved(environment: [:], regionCode: "CN")
@@ -625,17 +743,20 @@ struct LipReadingTests {
             #expect(disabledSearch.contains { $0.section == .plugins && $0.title == "LipSense" })
         }
 
+        #expect(!SettingsSection.lipReading.isVisible(settings: .default, enabledPlugins: [.lipReading]))
         let enabledItems = SettingsSearchIndex.items(settings: .default, displayCount: 1, enabledPlugins: [.lipReading])
-        #expect(Set(enabledItems.filter { $0.section == .lipReading }.map(\.title)) == [
-            "LipSense", "LipSense（英文）", "LipSense（中文）",
-        ])
+        #expect(enabledItems.filter { $0.section == .lipReading }.isEmpty)
+        #expect(enabledItems.contains { $0.section == .plugins && $0.title == "LipSense" })
+        #expect(Set(enabledItems.filter { $0.section == .voice }.map(\.title)).isSuperset(of: [
+            "LipSense（英文）", "LipSense（中文）",
+        ]))
         #expect(enabledItems.contains { $0.section == .permissions && $0.title == OnboardingPermissionID.camera.titleKey })
 
         let legacySearch = SettingsSearchIndex.results(
             for: "唇读增强", settings: .default, locale: AppLanguage.simplifiedChinese.locale,
             displayCount: 1, enabledPlugins: [.lipReading]
         )
-        #expect(legacySearch.contains { $0.section == .lipReading && $0.title == "LipSense" })
+        #expect(legacySearch.contains { $0.section == .plugins && $0.title == "LipSense" })
     }
 
     @Test
@@ -652,21 +773,29 @@ struct LipReadingTests {
         #expect(group.contains("voiceInputLanguage"))
         #expect(group.contains("title: \"组合识别\""))
         #expect(group.contains("lipReading.downloadStates"))
+        #expect(group.contains("LipReadingLanguage.allCases"))
+        #expect(group.contains("lipReading.startDownload(language)"))
+        #expect(group.contains("lipReading.deleteModel(language)"))
         #expect(group.contains("AVCaptureDevice.authorizationStatus(for: .video) != .authorized"))
-        #expect(group.contains("selectSettingsSection(\n                                    .permissions"))
+        #expect(group.contains(".permissions, searchTarget: .row(OnboardingPermissionID.camera.titleKey)"))
+        #expect(group.contains("voiceLipReadingDefaultMode"))
+        #expect(group.contains("if !lipReading.isEnabled { primaryVoiceHotkeyRow }"))
+        let picker = try #require(group.range(of: "title: \"默认识别方式\""))
+        let primary = try #require(group[picker.upperBound...].range(of: "primaryVoiceHotkeyRow"))
+        #expect(group[primary.upperBound...].contains("mode != model.settingsStore.settings.voiceLipReadingDefaultMode"))
+        #expect(group[primary.upperBound...].contains("optionalVoiceHotkeyRow(mode)"))
+        #expect(group.contains("voiceCombinedHotkey"))
+        #expect(group.contains("voiceAudioOnlyHotkey"))
+        #expect(group.contains("voiceLipOnlyHotkey"))
+        #expect(group.contains(".fixedSize()"))
+        #expect(group.components(separatedBy: ".fixedSize()").count - 1 >= 5)
 
-        let pluginPage = try String(
-            contentsOf: root.appendingPathComponent("Sources/Zisla/Plugins/LipReading/LipReadingSettingsView.swift"),
-            encoding: .utf8
-        )
-        #expect(!pluginPage.contains("Toggle("))
-        #expect(pluginPage.contains("plugin.startDownload(language)"))
-        #expect(pluginPage.contains("plugin.deleteModel(language)"))
         let pluginDirectory = try String(
             contentsOf: root.appendingPathComponent("Sources/Zisla/PluginSettingsView.swift"),
             encoding: .utf8
         )
         #expect(pluginDirectory.contains("case .lipReading: Binding(get: { lipReading.isEnabled }"))
+        #expect(pluginDirectory.contains("if enabled.wrappedValue, plugin.section == .glide"))
         #expect(pluginDirectory.contains(#"Toggle(AppLocalization.text("启用"), isOn: enabled)"#))
     }
 
@@ -686,6 +815,24 @@ struct LipReadingTests {
             "系统语音识别支持中文和英文。启用 LipSense、下载对应语言模型并授权摄像头后，LipSense 会辅助相同语言的灵动岛和插件语音输入。没有对应模型时，系统语音识别照常工作。",
             "正在下载 %ld%%",
             "下载失败：%@",
+            "音频与唇读",
+            "仅语音",
+            "仅唇读",
+            "默认识别方式",
+            "主快捷键默认使用的识别方式",
+            "组合识别快捷键",
+            "按下后同时使用语音与唇读识别",
+            "单独语音快捷键",
+            "按下后仅使用麦克风语音识别",
+            "单独唇读快捷键",
+            "按下后仅使用摄像头唇读识别，无需麦克风",
+            "请先在「设置 → 插件」中启用 LipSense",
+            "请先在「设置 → 语音输入」中下载当前语言模型",
+            "未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。",
+            "正在唇读识别",
+            "正在准备唇读识别",
+            "正在唇读识别…",
+            "已启用",
         ]
 
         let table = try Self.localizationTable(language: language)
@@ -704,6 +851,129 @@ struct LipReadingTests {
             if language != .english && language != .simplifiedChinese {
                 #expect(translated != english[key], "\(language.rawValue) copied English for \(key)")
             }
+        }
+    }
+
+    @Test
+    func lipReadingModeAndDedicatedHotkeysPersistAndCheckConflicts() throws {
+        var settings = FeatureSettings.default
+        settings.voiceInputEnabled = true
+        settings.voiceLipReadingEnabled = false
+        let combined = VoiceInputHotkeyPreset(keyCode: 18, carbonModifiers: 0x1000 | 0x0800, keyDisplayName: "1")
+        let audioOnly = VoiceInputHotkeyPreset(keyCode: 19, carbonModifiers: 0x1000 | 0x0800, keyDisplayName: "2")
+        let lipOnly = VoiceInputHotkeyPreset(keyCode: 20, carbonModifiers: 0x1000 | 0x0800, keyDisplayName: "3")
+        settings.voiceLipReadingDefaultMode = .lipOnly
+        settings.voiceCombinedHotkey = combined
+        settings.voiceAudioOnlyHotkey = audioOnly
+        settings.voiceLipOnlyHotkey = lipOnly
+        #expect(settings.activeVoiceInputHotkeys.count == 1)
+
+        settings.voiceLipReadingEnabled = true
+        #expect(settings.activeVoiceInputBindings.map(\.mode) == [.lipOnly, .audioAndLip, .voiceOnly])
+        #expect(settings.recordingShortcutConflict(for: lipOnly) == nil)
+        settings.voiceLipReadingDefaultMode = .voiceOnly
+        #expect(settings.recordingShortcutConflict(for: lipOnly) == "单独唇读快捷键")
+        settings.voiceLipReadingDefaultMode = .lipOnly
+        let decoded = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded.voiceLipReadingDefaultMode == .lipOnly)
+        #expect(decoded.voiceCombinedHotkey == combined)
+        #expect(decoded.voiceAudioOnlyHotkey == audioOnly)
+        #expect(decoded.voiceLipOnlyHotkey == lipOnly)
+    }
+
+    @Test @MainActor
+    func lipOnlyStartValidatesPluginModelAndCameraPermission() async throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.voiceInputLanguage = .english
+        let plugin = LipReadingPlugin(settingsStore: store, modelDirectory: root.appendingPathComponent("models"))
+        defer {
+            plugin.shutdown()
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let controller = VoiceInputController(transcriptOnly: true)
+        controller.lipReading = plugin
+        controller.cameraAuthorizationStatus = { .denied }
+
+        controller.start(mode: .lipOnly)
+        #expect(controller.activeRecognitionMode == .lipOnly)
+        #expect(controller.errorDescription == AppLocalization.text("请先在「设置 → 插件」中启用 LipSense"))
+        #expect(!controller.isRecording && !controller.isPreparing)
+
+        plugin.isEnabled = true
+        controller.start(mode: .lipOnly)
+        #expect(controller.errorDescription == AppLocalization.text("请先在「设置 → 语音输入」中下载当前语言模型"))
+
+        let english = try Self.modelFixture(in: root.appendingPathComponent("en"))
+        try await #require(plugin.startDownload(manifest: english)).value
+        controller.start(mode: .lipOnly)
+        #expect(controller.errorDescription == AppLocalization.text("未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。"))
+    }
+
+    @Test @MainActor
+    func combinedRecognitionTrailingButtonKeepsReadableWidthAcrossLocales() async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        for language in [AppLanguage.simplifiedChinese, .english, .arabic] {
+            let title = AppLocalization.string("打开插件", locale: language.locale)
+            let row = HStack(spacing: 10) {
+                Image(systemName: "waveform.badge.mic")
+                    .frame(width: 32, height: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AppLocalization.string("组合识别", locale: language.locale))
+                        .font(.system(size: 13, weight: .medium))
+                    Text(AppLocalization.string(
+                        "系统语音识别支持中文和英文。启用 LipSense 后，已下载且语言匹配的模型会辅助所有灵动岛和插件语音输入。未下载模型时，系统语音识别照常工作。",
+                        locale: language.locale
+                    ))
+                    .font(.system(size: 11))
+                }
+                .layoutPriority(1)
+                Spacer(minLength: 8)
+                Button(title) {}
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .fixedSize()
+            }
+            .padding(.horizontal, 16)
+            .frame(width: 560, height: 88)
+            .environment(\.locale, language.locale)
+            .environment(\.layoutDirection, language == .arabic ? .rightToLeft : .leftToRight)
+
+            let host = NSHostingView(rootView: row)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 88),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.contentView = nil; window.close() }
+            host.layoutSubtreeIfNeeded()
+            for _ in 0..<3 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+            var foundWidth: CGFloat?
+            var stack: [NSObject] = [host]
+            while let current = stack.popLast() {
+                let role = current.responds(to: NSSelectorFromString("accessibilityRole"))
+                    ? current.value(forKey: "accessibilityRole") as? String : nil
+                let label = (current.responds(to: NSSelectorFromString("accessibilityLabel"))
+                    ? current.value(forKey: "accessibilityLabel") as? String : nil)
+                    ?? (current.responds(to: NSSelectorFromString("accessibilityTitle"))
+                        ? current.value(forKey: "accessibilityTitle") as? String : nil)
+                    ?? ""
+                if role == NSAccessibility.Role.button.rawValue, label == title,
+                   let frame = current.value(forKey: "accessibilityFrame") as? NSRect {
+                    foundWidth = frame.width
+                    break
+                }
+                if let children = current.value(forKey: "accessibilityChildren") as? [NSObject] {
+                    stack.append(contentsOf: children)
+                }
+            }
+            let width = try #require(foundWidth, "Could not locate trailing button for \(language.rawValue)")
+            #expect(width >= 60, "\(language.rawValue) button crushed to \(width)pt")
         }
     }
 

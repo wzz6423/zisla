@@ -29,6 +29,11 @@ struct GlideWindow: Equatable, Sendable {
         subrole == kAXStandardWindowSubrole && !modal && !hasSheet
     }
 
+    static func initialWindow(focused: AXUIElement?, main: AXUIElement?, available: [AXUIElement]) -> AXUIElement? {
+        if let focused, let main, !CFEqual(focused, main) { return nil }
+        return focused ?? main ?? (available.count == 1 ? available.first : nil)
+    }
+
     static func resolve(pid: pid_t, windowID: CGWindowID? = nil) throws -> (window: Self, element: AXUIElement) {
         guard pid > 0, pid != getpid() else { throw GlideError.changed }
         let app = AXUIElementCreateApplication(pid)
@@ -46,10 +51,9 @@ struct GlideWindow: Equatable, Sendable {
                 WindowPreviewAccessibleWindow(element: $0, frame: nil).id == windowID
             }
         } else {
-            element = focused ?? main
+            element = initialWindow(focused: focused, main: main, available: available)
         }
         guard let element,
-              windowID != nil || (main.map { CFEqual($0, element) } ?? true),
               GlideInput.attribute(kAXRoleAttribute, of: element) as? String == kAXWindowRole,
               GlideInput.attribute(kAXMinimizedAttribute, of: element) as? Bool != true,
               let children = GlideInput.attribute(kAXChildrenAttribute, of: element) as? [AXUIElement],
@@ -118,6 +122,22 @@ enum GlideInput {
          "com.apple.ScriptEditor2", "com.apple.Passwords"].contains(bundleIdentifier ?? "")
     }
 
+    nonisolated static func ancestorLabel<Node>(
+        of element: Node,
+        maxHops: Int = 3,
+        parentOf: (Node) -> Node?,
+        labelOf: (Node) -> String
+    ) -> String {
+        var current = parentOf(element)
+        for _ in 0..<maxHops {
+            guard let node = current else { break }
+            let text = labelOf(node).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty { return text }
+            current = parentOf(node)
+        }
+        return ""
+    }
+
     static func intersectsDisplay(origin: CGPoint, size: CGSize?, bounds: CGRect) -> Bool {
         guard let size, size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else {
             return bounds.contains(origin)
@@ -175,15 +195,22 @@ enum GlideInput {
                 .filter { !$0.isEmpty }
                 .joined(separator: " ")
         }
-        if label.isEmpty,
-           let parentRef = attribute(kAXParentAttribute, of: element),
-           CFGetTypeID(parentRef) == AXUIElementGetTypeID() {
-            let parent = unsafeDowncast(parentRef, to: AXUIElement.self)
-            label = [kAXTitleAttribute, kAXDescriptionAttribute]
-                .compactMap { attribute($0, of: parent) as? String }
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-                .joined(separator: " ")
+        if label.isEmpty, !inputRoles.contains(role) {
+            label = GlideAccessibility.descendantText(of: element)
+        }
+        if label.isEmpty {
+            label = Self.ancestorLabel(
+                of: element,
+                maxHops: 3,
+                parentOf: { GlideAccessibility.elementAttribute(kAXParentAttribute, of: $0) },
+                labelOf: { node in
+                    [kAXTitleAttribute, kAXDescriptionAttribute]
+                        .compactMap { attribute($0, of: node) as? String }
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                        .joined(separator: " ")
+                }
+            )
         }
         let sensitiveApp = requiresReview(bundleIdentifier: app.bundleIdentifier)
         let review: Bool
@@ -195,6 +222,27 @@ enum GlideInput {
         default: review = false
         }
         return GlideTarget(pid: window.pid, label: label, requiresReview: sensitiveApp || review, identity: CFHash(element))
+    }
+
+    static func replaceSearch(_ previous: GlideSearchEntry, with text: String, target: GlideTarget,
+                              in window: GlideWindow) async throws {
+        guard let field = window.focusedElement, window.contains(field), CFHash(field) == target.identity,
+              let role = attribute(kAXRoleAttribute, of: field) as? String,
+              [kAXTextFieldRole, kAXComboBoxRole, "AXSearchField"].contains(role),
+              previous.matches(target, value: attribute(kAXValueAttribute, of: field) as? String)
+        else { throw GlideError.changed }
+        // Select only our own query in this field. A global select-all could affect another document.
+        var range = CFRange(location: 0, length: previous.text.utf16.count)
+        if let selection = AXValueCreate(.cfRange, &range),
+           AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, selection) == .success {
+            try checkSecureInput(in: window)
+            guard let focused = window.focusedElement, CFEqual(field, focused),
+                  previous.matches(target, value: attribute(kAXValueAttribute, of: field) as? String)
+            else { throw GlideError.changed }
+            try await post(.type(text), in: window)
+        } else if AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, text as CFTypeRef) != .success {
+            throw GlideError.changed
+        }
     }
 
     static func events(for action: GlideStep.Action, in bounds: CGRect) throws -> [CGEvent] {
@@ -338,6 +386,7 @@ private extension GlideStep.Key {
         case .selectAll: 0
         case .undo: 6
         case .save: 1
+        case .minimize: 46
         case .close: 13
         }
     }

@@ -2767,7 +2767,7 @@
 "搜索设置" = "Tìm kiếm cài đặt";
 "搜索结果" = "Kết quả tìm kiếm";
 "未找到设置项" = "Không tìm thấy cài đặt";
-"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Giữ màn hình sáng ngay cả khi gập máy. Cần quyền quản trị viên. Nếu thoát zisla khi tính năng này đang bật, hệ thống vẫn không chuyển sang chế độ ngủ. Để khôi phục chế độ ngủ bình thường, hãy mở lại zisla, bật rồi tắt tính năng này.";
+"包括合盖时保持亮屏。需要管理员授权。开启后退出 zisla 仍保持生效，重开 zisla 后直接关闭即可恢复正常休眠。" = "Giữ màn hình sáng ngay cả khi gập máy. Cần quyền quản trị viên. Thiết lập này vẫn giữ nguyên sau khi thoát zisla; hãy mở lại zisla rồi tắt trực tiếp tính năng này để khôi phục chế độ ngủ bình thường.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "Không thể giữ màn hình sáng khi gập máy. Hãy kiểm tra quyền quản trị viên rồi thử lại.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "Không thể khôi phục cài đặt ngủ. Hãy thử tắt lại tính năng giữ màn hình sáng.";
 
@@ -4216,7 +4216,6 @@
 "自定义指令" = "Hướng dẫn tùy chỉnh";
 "按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Nhấn ⌘D khi bảng Glider đang được chọn để bật tắt giọng nói. Nhấn Esc một lần để đóng Glider và dừng tác vụ.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Không thể bắt đầu phát. Hãy chọn một bài hát trong trình phát rồi thử lại.";
-"未能确认 QQ 音乐正在播放「每日30首」。" = "Không thể xác nhận QQ Music đang phát “每日30首”.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Giữ phím tắt 1 giây để nói hoặc 2 giây để nhập văn bản hay nói.";
 "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。" = "Điều khiển Mac bằng giọng nói hoặc văn bản. Trong khi thực hiện tác vụ, Glider chỉ gửi hình ảnh cửa sổ ứng dụng đích và hướng dẫn của bạn tới mô hình đã chọn. Glider gửi thao tác đến ứng dụng đó mà không di chuyển con trỏ hệ thống hoặc đổi tiêu điểm. Tác vụ dừng nếu không thể xác minh cửa sổ đích.";
 "请选择支持图片输入的 AI 模型。" = "Chọn mô hình AI hỗ trợ đầu vào hình ảnh.";
@@ -4371,3 +4370,38 @@
 "允许 %@ 接收此 Bot 的历史消息和记忆？" = "Cho phép %@ nhận lịch sử trò chuyện và bộ nhớ của bot này?";
 "允许当前模型查看目标窗口并操作电脑？" = "Cho phép mô hình hiện tại xem cửa sổ đích và điều khiển máy Mac?";
 "选择头像图片" = "Chọn ảnh đại diện";
+
+"归档对话？" = "Lưu trữ cuộc trò chuyện?";
+"新建分组" = "Nhóm mới";
+"新建分组…" = "Nhóm mới…";
+"重命名分组" = "Đổi tên nhóm";
+"删除分组" = "Xóa nhóm";
+"删除分组？" = "Xóa nhóm?";
+"分组“%@”中的 Bot 会移回未分组，不会被删除。" = "Các bot trong “%@” sẽ chuyển về Chưa phân nhóm và không bị xóa.";
+"移动到分组" = "Chuyển vào nhóm";
+"移出分组" = "Bỏ khỏi nhóm";
+"所属分组" = "Nhóm";
+"分组名称" = "Tên nhóm";
+"未分组" = "Chưa phân nhóm";
+"音频与唇读" = "Âm thanh + đọc khẩu hình";
+"仅语音" = "Chỉ giọng nói";
+"仅唇读" = "Chỉ đọc khẩu hình";
+"默认识别方式" = "Chế độ nhận dạng mặc định";
+"主快捷键默认使用的识别方式" = "Chế độ nhận dạng dùng bởi phím tắt chính";
+"组合识别快捷键" = "Phím tắt nhận dạng kết hợp";
+"按下后同时使用语音与唇读识别" = "Kết hợp giọng nói từ micro và đọc khẩu hình";
+"单独语音快捷键" = "Phím tắt chỉ giọng nói";
+"按下后仅使用麦克风语音识别" = "Chỉ dùng nhận dạng giọng nói qua micro";
+"单独唇读快捷键" = "Phím tắt chỉ đọc khẩu hình";
+"按下后仅使用摄像头唇读识别，无需麦克风" = "Chỉ dùng đọc khẩu hình qua camera, không cần micro";
+"请先在「设置 → 插件」中启用 LipSense" = "Hãy bật LipSense trước trong Cài đặt → Tiện ích";
+"请先在「设置 → 语音输入」中下载当前语言模型" = "Hãy tải mô hình ngôn ngữ hiện tại trước trong Cài đặt → Nhập Giọng nói";
+"未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。" = "Cần quyền camera. Hãy cho phép zisla trong Cài đặt Hệ thống > Quyền riêng tư & Bảo mật > Camera.";
+"正在唇读识别" = "Đang đọc khẩu hình";
+"正在准备唇读识别" = "Đang chuẩn bị đọc khẩu hình";
+"正在唇读识别…" = "Đang đọc khẩu hình…";
+"已启用" = "Đã bật";
+"置顶" = "Ghim lên đầu";
+"分组名称已存在" = "Đã có nhóm mang tên này";
+"更新模型" = "Cập nhật mô hình";
+"更新失败" = "Cập nhật thất bại";

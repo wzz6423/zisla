@@ -205,13 +205,13 @@ struct ToolboxModuleView: View {
                     await model.powerAssertions.setKeepDisplayAwakeIncludingLidClose(target)
                     return model.powerAssertions.keepDisplayAwake == target
                 }
-                .help(AppLocalization.text("包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。"))
+                .help(AppLocalization.text("包括合盖时保持亮屏。需要管理员授权。开启后退出 zisla 仍保持生效，重开 zisla 后直接关闭即可恢复正常休眠。"))
             } else {
                 ToolToggleButton(
                     title: AppLocalization.text(model.powerAssertions.isChangingDisplayAwake ? "正在处理…" : "保持亮屏"),
                     symbol: ToolboxReminder.displayAwakeSymbol,
                     isOn: model.powerAssertions.keepDisplayAwake,
-                    help: AppLocalization.text("包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。"),
+                    help: AppLocalization.text("包括合盖时保持亮屏。需要管理员授权。开启后退出 zisla 仍保持生效，重开 zisla 后直接关闭即可恢复正常休眠。"),
                     isDisabled: model.powerAssertions.isChangingDisplayAwake
                 ) {
                     Task {

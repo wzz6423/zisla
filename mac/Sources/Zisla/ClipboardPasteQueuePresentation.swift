@@ -58,7 +58,9 @@ enum ClipboardPasteQueuePresentation {
         }) {
             return other.title
         }
-        if settings.voiceInputEnabled, hotkey.conflicts(with: settings.voiceInputHotkeyPreset) { return "语音输入" }
+        if let voice = settings.activeVoiceInputBindings.first(where: { hotkey.conflicts(with: $0.hotkey) }) {
+            return voice.label
+        }
         if settings.clipboardAssistantEnabled {
             if let trigger = settings.clipboardAssistantTriggerConfiguration.hotkey, hotkey.conflicts(with: trigger) {
                 return "快速触发快捷键"

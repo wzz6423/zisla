@@ -6,6 +6,7 @@ import ZislaCore
 @testable import ZislaKit
 @testable import Zisla
 
+@Suite(.serialized)
 @MainActor
 struct AgentChatPluginTests {
     @Test
@@ -1215,57 +1216,171 @@ struct AgentChatPluginTests {
         element.performSelector(onMainThread: action, with: nil, waitUntilDone: true)
     }
 
-    @Test(arguments: [false, true])
-    func inlineDeletionConfirmationCanCancelAndDelete(archived: Bool) async throws {
+    @Test
+    func inIslandGlassDialogOverlayAndArchivedChatsAvoidNSAlert() async throws {
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let fileManager = FileManager.default
+        for subdir in ["Sources/Zisla/Plugins/AgentChat", "Sources/Zisla/Plugins/Orbit"] {
+            let dir = packageRoot.appendingPathComponent(subdir)
+            let files = try fileManager.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+                .filter { $0.pathExtension == "swift" }
+            for file in files {
+                let source = try String(contentsOf: file, encoding: .utf8)
+                #expect(!source.contains("NSAlert"), "\(file.lastPathComponent) must not use system NSAlert")
+            }
+        }
+
+        let locale = AppLanguage.simplifiedChinese.locale
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        func hostDialog(_ request: AgentChatDialogRequest, dismiss: @escaping () -> Void) -> (NSWindow, NSHostingView<AnyView>) {
+            let host = NSHostingView(rootView: AnyView(
+                AgentChatDialogOverlay(request: request, dismiss: dismiss)
+                    .environment(\.locale, locale)
+                    .frame(width: 600, height: 320)
+            ))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 320), styleMask: .borderless,
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            return (window, host)
+        }
+
+        // Delete Orbit Bot dialog: cancel does not confirm; confirm fires once and dismisses.
+        var confirmed = 0
+        var dismissed = 0
+        let deleteTuple = hostDialog(
+            AgentChatDialogRequest(kind: .deleteChat(title: "Release review", isOrbit: true) { confirmed += 1 }),
+            dismiss: { dismissed += 1 }
+        )
+        defer { deleteTuple.0.contentView = nil; deleteTuple.0.close() }
+        for _ in 0..<8 {
+            deleteTuple.1.layoutSubtreeIfNeeded()
+            deleteTuple.1.displayIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            if buttons(AppLocalization.string("删除", locale: locale), in: deleteTuple.1).count == 1 { break }
+        }
+        #expect(elements(deleteTuple.1).contains {
+            read($0, "accessibilityValue") as? String == AppLocalization.string("删除 Bot 及其历史和记忆？", locale: locale)
+                || read($0, "accessibilityLabel") as? String == AppLocalization.string("删除 Bot 及其历史和记忆？", locale: locale)
+        })
+        try pressButton(AppLocalization.string("取消", locale: locale), in: deleteTuple.1)
+        #expect(confirmed == 0 && dismissed == 1)
+        try pressButton(AppLocalization.string("删除", locale: locale), in: deleteTuple.1)
+        #expect(confirmed == 1 && dismissed == 2)
+
+        // Archive dialog: confirm fires.
+        var archived = 0
+        let archiveTuple = hostDialog(
+            AgentChatDialogRequest(kind: .archiveChat(title: "Draft") { archived += 1 }),
+            dismiss: {}
+        )
+        defer { archiveTuple.0.contentView = nil; archiveTuple.0.close() }
+        for _ in 0..<8 {
+            archiveTuple.1.layoutSubtreeIfNeeded()
+            archiveTuple.1.displayIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            if buttons(AppLocalization.string("归档", locale: locale), in: archiveTuple.1).count == 1 { break }
+        }
+        try pressButton(AppLocalization.string("归档", locale: locale), in: archiveTuple.1)
+        #expect(archived == 1)
+
+        // Group name dialog: duplicate name disables Save and shows duplicate warning.
+        var savedGroup: String?
+        let groupTuple = hostDialog(
+            AgentChatDialogRequest(kind: .groupName(
+                titleKey: "新建分组",
+                initial: "work",
+                existingGroups: ["Work"],
+                excluding: nil
+            ) { savedGroup = $0 }),
+            dismiss: {}
+        )
+        defer { groupTuple.0.contentView = nil; groupTuple.0.close() }
+        for _ in 0..<8 {
+            groupTuple.1.layoutSubtreeIfNeeded()
+            groupTuple.1.displayIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            if buttons(AppLocalization.string("保存", locale: locale), in: groupTuple.1).count == 1 { break }
+        }
+        let saveButton = try #require(buttons(AppLocalization.string("保存", locale: locale), in: groupTuple.1).first)
+        #expect(read(saveButton, "isAccessibilityEnabled") as? Bool == false)
+        #expect(savedGroup == nil)
+        #expect(elements(groupTuple.1).contains {
+            read($0, "accessibilityValue") as? String == AppLocalization.string("分组名称已存在", locale: locale)
+                || read($0, "accessibilityLabel") as? String == AppLocalization.string("分组名称已存在", locale: locale)
+        })
+
+        // Valid group name trims whitespace and saves.
+        let validGroupTuple = hostDialog(
+            AgentChatDialogRequest(kind: .groupName(
+                titleKey: "新建分组",
+                initial: "  Research  ",
+                existingGroups: ["Work"],
+                excluding: nil
+            ) { savedGroup = $0 }),
+            dismiss: {}
+        )
+        defer { validGroupTuple.0.contentView = nil; validGroupTuple.0.close() }
+        for _ in 0..<8 {
+            validGroupTuple.1.layoutSubtreeIfNeeded()
+            validGroupTuple.1.displayIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            if buttons(AppLocalization.string("保存", locale: locale), in: validGroupTuple.1).count == 1 { break }
+        }
+        try pressButton(AppLocalization.string("保存", locale: locale), in: validGroupTuple.1)
+        #expect(savedGroup == "Research")
+
+        // Delete group dialog confirms.
+        var deletedGroup = false
+        let deleteGroupTuple = hostDialog(
+            AgentChatDialogRequest(kind: .deleteGroup(name: "Work") { deletedGroup = true }),
+            dismiss: {}
+        )
+        defer { deleteGroupTuple.0.contentView = nil; deleteGroupTuple.0.close() }
+        for _ in 0..<8 {
+            deleteGroupTuple.1.layoutSubtreeIfNeeded()
+            deleteGroupTuple.1.displayIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            if buttons(AppLocalization.string("删除", locale: locale), in: deleteGroupTuple.1).count == 1 { break }
+        }
+        try pressButton(AppLocalization.string("删除", locale: locale), in: deleteGroupTuple.1)
+        #expect(deletedGroup)
+
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let plugin = AgentChatPlugin(defaults: defaults)
         let target = plugin.selected
-        var retained: AgentChatSession?
-        if archived {
-            plugin.archive(target)
-            retained = plugin.selected
-        }
+        target.name = "Release review"
+        plugin.archive(target)
+        let retained = plugin.selected
 
-        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
-        defer { releaseAccessibility() }
-        let host = NSHostingView(rootView: VStack(spacing: 0) {
-            if archived {
-                ArchivedChats(plugin: plugin)
-            } else {
-                AgentChatDeletionFixtureView(target: target, remove: plugin.remove)
-            }
-        }.frame(width: 430, height: 240).background(.white))
+        let host = NSHostingView(rootView: ArchivedChats(plugin: plugin)
+            .frame(width: 430, height: 240)
+            .background(.white))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 430, height: 240), styleMask: .borderless,
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.contentView = nil; window.close() }
 
-        await settle(host)
-        let delete = AppLocalization.text("删除")
-        let trigger = archived ? delete : "Request deletion"
-        #expect(buttons(delete, in: host).count == (archived ? 1 : 0))
-        try pressButton(trigger, in: host)
-        await settle(host)
-        #expect(buttons(delete, in: host).count == 1)
-        #expect(buttons(AppLocalization.text("取消"), in: host).count == 1)
-        #expect(!elements(host).contains {
-            let role = read($0, "accessibilityRole") as? String
-            return role == "AXDialog" || role == "AXSheet"
-        })
-        #expect((archived ? plugin.archived : plugin.sessions).contains { $0 === target })
-        try pressButton(AppLocalization.text("取消"), in: host)
-        await settle(host)
-        #expect((archived ? plugin.archived : plugin.sessions).contains { $0 === target })
-        try pressButton(trigger, in: host)
-        await settle(host)
-        try pressButton(delete, in: host)
-        await settle(host)
-        #expect(!(archived ? plugin.archived : plugin.sessions).contains { $0 === target })
-        #expect(plugin.sessions.count == 1)
-        if let retained { #expect(plugin.sessions.contains { $0 === retained }) }
+        for _ in 0..<12 {
+            host.layoutSubtreeIfNeeded()
+            host.displayIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            if buttons(AppLocalization.text("删除"), in: host).count == 1
+                && buttons(AppLocalization.text("取消归档"), in: host).count == 1 {
+                break
+            }
+        }
+        #expect(buttons(AppLocalization.text("删除"), in: host).count == 1)
+        #expect(buttons(AppLocalization.text("取消归档"), in: host).count == 1)
+        #expect(plugin.sessions.contains { $0 === retained })
     }
 
     @Test
@@ -1334,7 +1449,18 @@ struct AgentChatPluginTests {
         SettingsSection.agentChat.subtitle,
         SettingsSection.orbit.subtitle,
         "已归档的对话",
-        "已归档的 Bot",
+        "归档对话？",
+        "新建分组",
+        "新建分组…",
+        "重命名分组",
+        "删除分组",
+        "删除分组？",
+        "分组“%@”中的 Bot 会移回未分组，不会被删除。",
+        "移动到分组",
+        "移出分组",
+        "所属分组",
+        "分组名称",
+        "未分组",
         "对话和归档保存在本机。",
         "Bot 和长期记忆保存在本机。",
         "消息、记忆和工具结果会发送给所选模型。",
@@ -1408,28 +1534,6 @@ struct AgentChatPluginTests {
             .matches(in: text, range: NSRange(text.startIndex..., in: text))
             .compactMap { Range($0.range, in: text).map { String(text[$0]) } }
             .sorted()
-    }
-}
-
-private struct AgentChatDeletionFixtureView: View {
-    let target: AgentChatSession
-    let remove: (AgentChatSession) -> Void
-    @State private var pending: AgentChatSession?
-
-    var body: some View {
-        if pending === target {
-            AgentChatDeletionConfirmation(
-                chat: target,
-                onDelete: {
-                    pending = nil
-                    remove(target)
-                },
-                onCancel: { pending = nil }
-            )
-        } else {
-            Button("Request deletion") { pending = target }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
     }
 }
 

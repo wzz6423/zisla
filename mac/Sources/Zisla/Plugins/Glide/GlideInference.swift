@@ -18,13 +18,12 @@ extension GlideGemma {
     }
 
     static var isInstalled: Bool {
-        let attributes = try? FileManager.default.attributesOfItem(atPath: root.appendingPathComponent(filename).path)
-        return attributes?[.type] as? FileAttributeType == .typeRegular && attributes?[.size] as? Int64 == bytes
+        isInstalled(in: root)
     }
 
-    static func install(progress: @MainActor @Sendable (Int) -> Void) async throws {
+    static func install(updating: Bool = false, progress: @MainActor @Sendable (Int) -> Void) async throws {
         guard let executable else { throw GlideError.model }
-        let worker = try GlideInferenceWorker(executable: executable, root: root, command: "install")
+        let worker = try GlideInferenceWorker(executable: executable, root: root, command: updating ? "update" : "install")
         defer { worker.stop() }
         try await withTaskCancellationHandler {
             for try await line in worker.output.bytes.lines {
@@ -48,46 +47,90 @@ struct GlideInferenceIdleBackoff: Equatable, Sendable {
     }
 }
 
+struct GlideSearchEntry {
+    let target: GlideTarget
+    let text: String
+
+    func matches(_ current: GlideTarget, value: String?) -> Bool {
+        current.pid == target.pid && current.identity == target.identity && value == text
+    }
+}
+
 @MainActor
-private final class GlideInferenceContext {
+final class GlideInferenceContext {
+    var task = ""
     var observation: GlideObservation?
     var pendingHistory = ""
     var done: [String] = []
+    var searchOrigin: CGPoint?
+    var screenUnchanged = false
+    private var lastEntry: GlideSearchEntry?
+    private var resultWaits = 0
+    private(set) var replacement: GlideSearchEntry?
+
+    func nextStep(_ reply: GlideInferenceReply) throws -> String {
+        replacement = nil
+        pendingHistory = ""
+        // A live search can repaint the input well before its first result arrives.
+        if lastEntry != nil, resultWaits < 2,
+           reply.step == nil || reply.replacingQuery != nil || reply.history.hasPrefix("scroll ") {
+            resultWaits += 1
+            return #"["wait","…",false]"#
+        }
+        guard let step = reply.step else { throw GlideError.unresolved }
+        if let query = reply.replacingQuery {
+            guard let lastEntry, lastEntry.text == query else { throw GlideError.changed }
+            replacement = lastEntry
+        }
+        pendingHistory = reply.history
+        return step
+    }
+
+    func didPerform(_ action: GlideStep.Action, target: GlideTarget) {
+        guard !pendingHistory.isEmpty else { return }
+        if GlideInferenceRequest.isSearchTriggerClick(pendingHistory) {
+            searchOrigin = action.start
+        }
+        switch action {
+        case .fill(_, let text), .type(let text):
+            lastEntry = GlideSearchEntry(target: target, text: text)
+        default:
+            lastEntry = nil
+        }
+        resultWaits = 0
+        replacement = nil
+        done.append(pendingHistory)
+        pendingHistory = ""
+    }
 }
 
 @MainActor
 extension GlideRuntime {
-    static func gemma(screen: GlideScreen, accessibility: GlideAccessibility) -> Self {
-        let context = GlideInferenceContext()
-        return Self(
+    static func gemma(screen: GlideScreen, accessibility: GlideAccessibility, context: GlideInferenceContext) -> Self {
+        Self(
             capture: { try await screen.capture(waitForChange: false) },
             captureObservation: { waitForChange in
                 let observation = try await screen.captureObservation(waitForChange: waitForChange, accessibility: accessibility)
                 context.observation = observation
                 return observation
             },
-            plan: { messages in
-                guard let observation = context.observation,
-                      let task = messages.last(where: {
-                          $0.role == .user && !$0.content.hasPrefix("Check the new screen")
-                      })?.content.components(separatedBy: "\n\n<AX snapshot>").first else {
-                    throw GlideError.unresolved
-                }
-                let response = try await GlideInference.shared.plan(task: task, done: context.done, observation: observation)
-                context.pendingHistory = response.history
-                guard let step = response.step else { throw GlideError.unresolved }
-                return step
+            plan: { _ in
+                guard let observation = context.observation else { throw GlideError.unresolved }
+                let response = try await GlideInference.shared.plan(task: context.task, done: context.done, observation: observation,
+                                                                    searchOrigin: context.searchOrigin,
+                                                                    screenUnchanged: context.screenUnchanged)
+                return try context.nextStep(response)
             },
             target: { action in try screen.target(for: action, accessibility: accessibility) },
             perform: { action in
-                try await screen.perform(action, accessibility: accessibility)
-                if !context.pendingHistory.isEmpty {
-                    context.done.append(context.pendingHistory)
-                    context.pendingHistory = ""
-                }
+                let target = try await screen.perform(action, accessibility: accessibility, replacing: context.replacement)
+                context.didPerform(action, target: target)
             },
             refreshObservation: { screen.refreshObservation() },
-            finish: { screen.stop() }
+            finish: {
+                context.observation = nil
+                screen.stop()
+            }
         )
     }
 }
@@ -172,7 +215,8 @@ actor GlideInference {
         unloaded = true
     }
 
-    func plan(task: String, done: [String], observation: GlideObservation) async throws -> GlideInferenceReply {
+    func plan(task: String, done: [String], observation: GlideObservation,
+              searchOrigin: CGPoint? = nil, screenUnchanged: Bool = false) async throws -> GlideInferenceReply {
         guard let executable = GlideGemma.executable else { throw GlideError.model }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -181,7 +225,8 @@ actor GlideInference {
         try observation.jpeg.write(to: image)
         let request = GlideInferenceRequest(
             task: task, app: observation.appName, bundleID: observation.bundleID,
-            elements: observation.elements, image: image, done: done
+            elements: observation.elements, image: image, done: done, searchOrigin: searchOrigin,
+            screenUnchanged: screenUnchanged ? true : nil
         )
         return try await exchange(request, executable: executable, root: GlideGemma.root)
     }

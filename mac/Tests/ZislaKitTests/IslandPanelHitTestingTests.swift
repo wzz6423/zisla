@@ -244,7 +244,7 @@ struct IslandPanelHitTestingTests {
             frame: CGRect(x: 0, y: 0, width: 240, height: 34)
         )
         var activationCount = 0
-        panel.applicationActivationHandler = { activationCount += 1 }
+        panel.panelKeyFocusHandler = { _ in activationCount += 1 }
         panel.keepsNativeGlassActive = true
         panel.isPinned = true
         panel.present(at: panel.frame, animated: false)

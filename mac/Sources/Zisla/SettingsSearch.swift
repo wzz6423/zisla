@@ -96,15 +96,20 @@ enum SettingsSearchIndex {
         entry(.plugins, "添加插件", anchor: .row("添加插件"),
               keywords: ["插件", "将插件文件夹或 ZIP 拖到此处"])
         for plugin in BuiltInOfficialPlugin.all {
-            entry(enabledPlugins.contains(plugin.section) ? plugin.section : .plugins, plugin.titleKey,
+            let section: SettingsSection = enabledPlugins.contains(plugin.section)
+                && plugin.section.isVisible(settings: settings, enabledPlugins: enabledPlugins)
+                ? plugin.section
+                : .plugins
+            entry(section, plugin.titleKey,
                   anchor: .row(plugin.titleKey),
                   keywords: ["官方插件", "plugin:\(plugin.id)"] + plugin.keywords)
         }
-        if enabledPlugins.contains(.lipReading) {
-            rows(.lipReading, ["LipSense（英文）", "LipSense（中文）"])
-        }
         if settings.voiceInputEnabled {
             rows(.voice, ["组合识别"])
+            if enabledPlugins.contains(.lipReading) {
+                let alternatives = VoiceInputRecognitionMode.allCases.filter { $0 != settings.voiceLipReadingDefaultMode }
+                rows(.voice, ["LipSense（英文）", "LipSense（中文）", "默认识别方式"] + alternatives.map(\.shortcutTitle))
+            }
         }
 
         rows(.features, [

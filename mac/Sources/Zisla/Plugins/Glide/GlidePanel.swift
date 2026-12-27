@@ -27,7 +27,10 @@ struct GlideIslandView: View {
                 }
                 Spacer(minLength: 12)
                 HStack(spacing: 4) {
-                    if !voiceOnly {
+                    if voiceOnly {
+                        icon("keyboard", "文字", action: plugin.switchToComposer)
+                            .foregroundStyle(Color.secondary)
+                    } else {
                         icon("scope", "选择目标", action: plugin.startPicking)
                             .foregroundStyle(plugin.selectedTarget == nil ? Color.secondary : Color.white)
                     }
@@ -168,7 +171,7 @@ struct GlideIslandView: View {
     @ViewBuilder
     private var statusGlyph: some View {
         switch session.phase {
-        case .working:
+        case .working where !voiceOnly || !plugin.listening:
             ThinkingOrbView(state: .working, size: 16, theme: .dark)
         case .paused:
             Image(systemName: "pause.circle.fill")
@@ -180,7 +183,7 @@ struct GlideIslandView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.orange)
                 .accessibilityLabel(AppLocalization.text("请确认下一步操作"))
-        case .idle:
+        case .idle, .working:
             if plugin.listening {
                 Image(systemName: "waveform")
                     .font(.system(size: 13, weight: .semibold))
@@ -212,9 +215,7 @@ struct GlideIslandView: View {
                 Image(systemName: "hand.raised.fill")
                     .font(.system(size: 11))
                     .foregroundStyle(.orange)
-                if case .local = step.action {
-                    Text(verbatim: step.message).lineLimit(1).truncationMode(.middle).help(step.message)
-                } else if case .type(let text) = step.action {
+                if case .type(let text) = step.action {
                     Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled).help(text)
                 } else if case .fill(_, let text) = step.action {
                     Text(verbatim: text).lineLimit(1).truncationMode(.tail).textSelection(.enabled).help(text)
@@ -395,7 +396,7 @@ final class GlideMarker: NSPanel {
         case .press, .fill:
             showsRing = true
             tip = lastDisplayID == displayID ? (lastPoint ?? fallbackPoint(on: screen)) : fallbackPoint(on: screen)
-        case .type, .key, .wait, .local, .done:
+        case .type, .key, .wait, .done:
             showsRing = false
             tip = lastDisplayID == displayID ? (lastPoint ?? fallbackPoint(on: screen)) : fallbackPoint(on: screen)
         }
@@ -466,9 +467,6 @@ final class GlideMarker: NSPanel {
         case .scroll: "arrow.up.and.down"
         case .type, .fill, .key: "keyboard"
         case .wait: "hourglass"
-        case .local(.launch): "arrow.up.forward.app"
-        case .local(.search): "magnifyingglass"
-        case .local(.favorite), .local(.pause), .local(.minimize): "music.note"
         case .done: "checkmark"
         }
     }
@@ -585,5 +583,116 @@ struct IslandSendButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(AppLocalization.text("发送"))
         .help(AppLocalization.text("发送"))
+    }
+}
+
+enum GlideSidePanelLayout {
+    static func placement(hasOtherIslandContent: Bool) -> GlideIslandPlacement {
+        hasOtherIslandContent ? .leftOfIsland : .inPlace
+    }
+
+    static func frame(
+        panelSize: CGSize,
+        islandFrame: CGRect,
+        screenFrame: CGRect,
+        gap: CGFloat = 10,
+        margin: CGFloat = 12
+    ) -> CGRect {
+        let width = min(panelSize.width, max(120, screenFrame.width - margin * 2))
+        let height = min(panelSize.height, max(56, screenFrame.height - margin * 2))
+        let leftX = islandFrame.minX - gap - width
+        let rightX = islandFrame.maxX + gap
+        let x: CGFloat
+        let y: CGFloat
+        if leftX >= screenFrame.minX + margin {
+            x = leftX
+            y = islandFrame.maxY - height
+        } else if rightX + width <= screenFrame.maxX - margin {
+            x = rightX
+            y = islandFrame.maxY - height
+        } else {
+            x = islandFrame.midX - width / 2
+            y = islandFrame.minY - gap - height
+        }
+        let clampedX = min(max(x, screenFrame.minX + margin), max(screenFrame.minX + margin, screenFrame.maxX - margin - width))
+        let clampedY = min(max(y, screenFrame.minY + margin), max(screenFrame.minY + margin, screenFrame.maxY - margin - height))
+        return CGRect(x: clampedX, y: clampedY, width: width, height: height).integral
+    }
+}
+
+@MainActor
+final class GlideSidePanelController {
+    private(set) var panel: IslandPanel?
+
+    func show(
+        plugin: GlidePlugin,
+        languageStore: AppLanguageStore,
+        frame: CGRect,
+        allowsKeyWindow: Bool,
+        focusInput: Bool
+    ) {
+        let hostPanel: IslandPanel
+        let created: Bool
+        if let existing = panel {
+            hostPanel = existing
+            created = false
+        } else {
+            let rootView = AppLanguageEnvironment(
+                languageStore: languageStore,
+                content: GlideSideIslandContainer(plugin: plugin)
+            )
+            let hostingView = NSHostingView(rootView: rootView)
+            hostingView.sizingOptions = []
+            hostPanel = IslandPanel(contentView: hostingView, frame: frame)
+            hostPanel.isDynamicIsland = true
+            hostPanel.isPinned = true
+            hostPanel.avoidsAppActivation = false
+            hostPanel.keepsNativeGlassActive = true
+            panel = hostPanel
+            created = true
+        }
+        hostPanel.allowsKeyWindow = allowsKeyWindow
+        hostPanel.level = IslandPanel.onTopLevel
+        if hostPanel.frame != frame {
+            hostPanel.setFrame(frame, display: true)
+        }
+        if created || !hostPanel.isVisible {
+            hostPanel.orderFrontRegardless()
+        }
+        if focusInput && allowsKeyWindow {
+            hostPanel.takeKeyboardFocus()
+        }
+    }
+
+    func hide() {
+        guard let panel else { return }
+        if panel.isKeyWindow {
+            panel.resignKey()
+        }
+        panel.orderOut(nil)
+    }
+}
+
+private struct GlideSideIslandContainer: View {
+    @ObservedObject var plugin: GlidePlugin
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        GlideIslandView(plugin: plugin, session: plugin.session, voice: plugin.voice, topBarHeight: 34)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Color.black.opacity(0.92), in: shape)
+            .overlay {
+                LiquidMetalPerimeterGlow(
+                    shape: shape,
+                    preset: .silver,
+                    lineWidth: 1.4,
+                    glowWidth: 2.6,
+                    glowRadius: 2.0,
+                    glowOpacity: 0.42,
+                    innerHighlight: true
+                )
+            }
+            .clipShape(shape)
+            .environment(\.colorScheme, .dark)
     }
 }

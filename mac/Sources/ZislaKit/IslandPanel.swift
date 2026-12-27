@@ -19,8 +19,8 @@ private final class ClickBlockingContentView: NSView {
 public final class IslandPanel: NSPanel {
     public static let didOrderFrontNotification = Notification.Name("ZislaIslandPanelDidOrderFront")
 
-    internal var applicationActivationHandler: () -> Void = {
-        NSApp.activate(ignoringOtherApps: true)
+    internal var panelKeyFocusHandler: (IslandPanel) -> Void = { panel in
+        panel.makeKeyAndOrderFront(nil)
     }
     internal var panelOrderOutHandler: (IslandPanel) -> Void = { panel in
         panel.orderOut(nil)
@@ -92,19 +92,17 @@ public final class IslandPanel: NSPanel {
     }
 
     private func handleContentViewClick() {
-        // A deliberate click may take focus — but not while recording, when the caret belongs to the
-        // app being dictated into.
-        guard !avoidsAppActivation else { return }
-        applicationActivationHandler()
-        makeKeyAndOrderFront(nil)
+        // Claim key status for the non-activating panel without activating the app,
+        // so background windows such as Settings remain behind other apps.
+        guard !avoidsAppActivation, canBecomeKey else { return }
+        panelKeyFocusHandler(self)
     }
 
     /// The other deliberate path to the caret: the user opened a text surface inside the island
     /// (quick notes, mail, teleprompter) on purpose. Never called for automatic content refreshes.
     public func takeKeyboardFocus() {
         guard !avoidsAppActivation, canBecomeKey else { return }
-        applicationActivationHandler()
-        makeKeyAndOrderFront(nil)
+        panelKeyFocusHandler(self)
     }
 
     public override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {

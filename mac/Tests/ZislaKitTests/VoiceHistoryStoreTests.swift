@@ -84,6 +84,29 @@ struct VoiceHistoryStoreTests {
     }
 
     @Test
+    func recordsLipOnlyTranscriptWithoutAudioFile() throws {
+        let fixture = try makeFixture()
+        defer { fixture.cleanup() }
+        let store = fixture.makeStore()
+        let id = UUID()
+
+        let recorded = store.record(VoiceRecordingResult(
+            id: id,
+            audioFileURL: nil,
+            transcript: "Lip only text",
+            duration: 3.2
+        ), retainAudio: true)
+
+        #expect(recorded)
+        let entry = try #require(store.entries.first)
+        #expect(entry.id == id)
+        #expect(entry.rawTranscript == "Lip only text")
+        #expect(entry.audioFileName == nil)
+        #expect(store.audioURL(for: entry) == nil)
+        #expect(fixture.makeStore().entries == [entry])
+    }
+
+    @Test
     func shortDurationsKeepDisplayedSpeedWithinIntegerRange() throws {
         let fixture = try makeFixture()
         defer { fixture.cleanup() }

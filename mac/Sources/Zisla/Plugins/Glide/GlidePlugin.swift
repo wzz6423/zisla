@@ -69,6 +69,11 @@ enum GlidePresentationMode: Equatable {
     case voiceOnly, composer
 }
 
+enum GlideIslandPlacement: Equatable {
+    case inPlace
+    case leftOfIsland
+}
+
 struct GlideVoiceTurnState {
     static let settleDelay = Duration.milliseconds(2_500)
 
@@ -131,8 +136,6 @@ final class GlidePlugin: ObservableObject {
     nonisolated static let name = "Glider"
     let store: AIAgentStore
     private let language: AppLanguageStore
-    private let media: NowPlayingService
-    private let settingsStore: FeatureSettingsStore?
     private let defaults: UserDefaults
     private var gemmaDownloadTask: Task<Void, Never>?
 
@@ -160,6 +163,7 @@ final class GlidePlugin: ObservableObject {
     var hostWindow: () -> NSWindow? = { nil }
     var onWillDismiss: () -> Void = {}
     @Published private(set) var presentationMode = GlidePresentationMode.composer
+    @Published private(set) var islandPlacement = GlideIslandPlacement.inPlace
     @Published private(set) var isPresented = false
     @Published private(set) var isPicking = false
     @Published private(set) var selectedTarget: GlideSelection?
@@ -169,6 +173,7 @@ final class GlidePlugin: ObservableObject {
     @Published var draft = ""
     @Published private(set) var gemmaDownloadProgress: Int?
     @Published private(set) var gemmaDownloadFailed = false
+    @Published private(set) var gemmaUpdateFailed = false
 
     lazy var session: GlideSession = GlideSession(
         runtime: { [weak self] in
@@ -186,10 +191,11 @@ final class GlidePlugin: ObservableObject {
             targetWindow = window
             self.display = targetDisplay
             let screen = GlideScreen(display: targetDisplay, application: application, expectedWindow: window)
+            screen.onWindowMoved = { [weak self] updated in self?.targetWindow = updated }
             if choice.isGemma {
                 guard GlideGemma.isInstalled else { throw GlideError.model }
-                GlideInference.warmUp()
-                return GlideRuntime.gemma(screen: screen, accessibility: accessibility)
+                if !session.isClicking { GlideInference.warmUp() }
+                return GlideRuntime.gemma(screen: screen, accessibility: accessibility, context: session.inference)
             }
             return try GlideRuntime.live(
                 screen: screen,
@@ -202,26 +208,13 @@ final class GlidePlugin: ObservableObject {
         launch: { [weak self] command in
             guard let self, !locked, options.enabled || computerUseModel != nil else { throw CancellationError() }
             try GlideInput.checkSecureInput()
-            return try await command.perform(using: media) { application in
+            return try await command.perform { application in
                 self.targetApplication = application
                 self.targetWindow = nil
+                self.accessibility.clear()
             }
         },
-        prepareLocal: { [weak self] actions in
-            guard let self, !locked, options.enabled || computerUseModel != nil else { throw CancellationError() }
-            try GlideInput.checkSecureInput()
-            return try GlideLocalPlan.prepare(
-                actions,
-                media: media,
-                customSearchURL: settingsStore?.settings.clipboardAssistantCustomSearchURL ?? ""
-            )
-        },
-        parseLocal: { [weak self] input in
-            GlideLocalAction.parse(
-                input,
-                defaultEngine: self?.settingsStore?.settings.clipboardAssistantSearchEngine ?? .regionalDefault()
-            )
-        },
+        applications: GlideLaunchCommand.applications,
         highlight: { [weak self] action in
             guard let self else { return }
             guard let action, action != .done else { marker?.orderOut(nil); return }
@@ -266,15 +259,11 @@ final class GlidePlugin: ObservableObject {
     init(
         store: AIAgentStore,
         language: AppLanguageStore,
-        media: NowPlayingService,
         lipReading: LipReadingPlugin? = nil,
-        settingsStore: FeatureSettingsStore? = nil,
         defaults: UserDefaults = .standard
     ) {
-        self.media = media
         self.store = store
         self.language = language
-        self.settingsStore = settingsStore
         self.defaults = defaults
         voice.lipReading = lipReading
         options = defaults.data(forKey: Self.id).flatMap { try? JSONDecoder().decode(GlideOptions.self, from: $0) } ?? GlideOptions()
@@ -406,10 +395,11 @@ final class GlidePlugin: ObservableObject {
 
     func startGemmaDownload(
         installed: Bool = GlideGemma.isInstalled,
-        install: @escaping @MainActor (@MainActor @Sendable (Int) -> Void) async throws -> Void = GlideGemma.install
+        install: @escaping @MainActor (@MainActor @Sendable (Int) -> Void) async throws -> Void = { try await GlideGemma.install(updating: false, progress: $0) }
     ) {
         guard gemmaDownloadTask == nil, !installed else { return }
         gemmaDownloadFailed = false
+        gemmaUpdateFailed = false
         gemmaDownloadProgress = 0
         gemmaDownloadTask = Task { [weak self] in
             guard let self else { return }
@@ -419,7 +409,33 @@ final class GlidePlugin: ObservableObject {
                     if self.gemmaDownloadProgress != progress { self.gemmaDownloadProgress = progress }
                 }
             } catch {
-                if !Task.isCancelled { self.gemmaDownloadFailed = true }
+                if !Task.isCancelled && !(error is CancellationError) { self.gemmaDownloadFailed = true }
+            }
+            self.gemmaDownloadTask = nil
+            self.gemmaDownloadProgress = nil
+        }
+    }
+
+    func startGemmaUpdate(
+        installed: Bool = GlideGemma.isInstalled,
+        update: @escaping @MainActor (@MainActor @Sendable (Int) -> Void) async throws -> Void = { try await GlideGemma.install(updating: true, progress: $0) },
+        onUpdated: @escaping @MainActor () async -> Void = { GlideInference.shutDown(resetBackoff: true) }
+    ) {
+        guard gemmaDownloadTask == nil, installed else { return }
+        gemmaDownloadFailed = false
+        gemmaUpdateFailed = false
+        gemmaDownloadProgress = 0
+        gemmaDownloadTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                try Task.checkCancellation()
+                try await update { progress in
+                    if self.gemmaDownloadProgress != progress { self.gemmaDownloadProgress = progress }
+                }
+                try Task.checkCancellation()
+                await onUpdated()
+            } catch {
+                if !Task.isCancelled && !(error is CancellationError) { self.gemmaUpdateFailed = true }
             }
             self.gemmaDownloadTask = nil
             self.gemmaDownloadProgress = nil
@@ -634,16 +650,32 @@ final class GlidePlugin: ObservableObject {
         }
         presentationMode = mode
         if !wasPresented { isPresented = true }
-        if autoListen, !listening, session.phase == .idle {
+        if autoListen, !listening {
             startListening()
         }
         Self.logger.info("reveal voice=\(autoListen, privacy: .public) duration=\(String(describing: start.duration(to: .now)), privacy: .public)")
     }
 
+    func updateIslandPlacement(_ placement: GlideIslandPlacement) {
+        guard islandPlacement != placement else { return }
+        islandPlacement = placement
+    }
+
+    func switchToComposer() {
+        presentationMode = .composer
+        if !isPresented {
+            reveal(mode: .composer, autoListen: false)
+        }
+    }
+
     private func completeVoiceTurn(hasMessage: Bool) {
         let next = voiceConversation.completeTurn(hasMessage: hasMessage, mode: presentationMode)
         if next.reveal {
-            reveal(mode: next.mode, autoListen: next.autoListen)
+            if !isPresented, !isPicking {
+                reveal(mode: next.mode, autoListen: next.autoListen)
+            } else if isPresented, next.autoListen, !listening {
+                startListening()
+            }
         }
     }
 
@@ -655,6 +687,7 @@ final class GlidePlugin: ObservableObject {
 
     func startPicking() {
         guard options.enabled, !locked, selected != nil else { return }
+        let wasListening = voiceConversation.shouldHandleTranscript(listening: listening)
         dismiss()
         mute()
         isPicking = true
@@ -669,7 +702,7 @@ final class GlidePlugin: ObservableObject {
                     targetApplication = NSRunningApplication(processIdentifier: window.pid)
                     display = window.displayID ?? display
                 }
-                reveal(autoListen: true)
+                reveal(autoListen: wasListening)
             } else {
                 reveal(autoListen: false)
             }
@@ -734,8 +767,20 @@ final class GlidePlugin: ObservableObject {
 
     func send() {
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let wasListening = voiceConversation.shouldHandleTranscript(listening: listening)
+        if session.phase != .idle, let control = GlideFastCommand.control(trimmed) {
+            draft = ""
+            if control == .stop { close(); return }
+            // A spoken "continue" must never approve a pending sensitive step.
+            if control == .resume, session.phase == .paused { resumeSession(); return }
+            if control == .pause { session.pause() }
+            if listening {
+                mute()
+                if wasListening { startListening() }
+            }
+            return
+        }
         guard selected != nil, !trimmed.isEmpty else { return }
-        let wasListening = listening
         voiceConversation.submittedWhileListening(wasListening)
         let hasTarget = selectedTarget != nil
         if let window = selectedTarget?.targetWindow {
@@ -746,40 +791,28 @@ final class GlidePlugin: ObservableObject {
         if targetApplication == nil {
             targetApplication = Self.userFacingApplication()
         }
-        dismiss()
         mute()
         draft = ""
-        if let fast = GlideFastCommand.match(trimmed, hasSelectedTarget: hasTarget),
-           let application = targetApplication,
-           let window = targetWindow ?? (try? GlideWindow.resolve(pid: application.processIdentifier).window),
-           AccessibilityPermission.isTrusted,
-           CGPreflightPostEventAccess(),
-           !IsSecureEventInputEnabled() {
-            Self.logger.info("fastCommand len=\(trimmed.count, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
-            session.stop()
-            releaseDisplay()
-            Task { @MainActor [weak self] in
-                do { try await GlideInput.post(fast.action, in: window) }
-                catch {
-                    Self.logger.error("fastCommand failed reason=\(GlideSession.failureCode(error), privacy: .public)")
-                }
-                guard let self, session.phase == .idle else { return }
-                completeVoiceTurn(hasMessage: false)
-            }
-            return
-        }
-        let instruction = [selectedTarget?.promptContext, trimmed].compactMap { $0 }.joined(separator: "\n")
+        let selection = selectedTarget
         selectedTarget = nil
         Self.logger.info("submit len=\(trimmed.count, privacy: .public) hasTarget=\(hasTarget, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
-        session.submit(instruction)
+        session.submit(trimmed, selection: selection)
+        updateInputAfterSubmission(wasListening: wasListening)
     }
 
     func resumeSession() {
-        let wasListening = listening
-        dismiss()
+        let wasListening = voiceConversation.shouldHandleTranscript(listening: listening)
         mute()
         Self.logger.info("resume mutedVoice=\(wasListening, privacy: .public)")
         session.resume()
+        updateInputAfterSubmission(wasListening: wasListening)
+    }
+
+    private func updateInputAfterSubmission(wasListening: Bool) {
+        // Keep the Glider input island docked so the user can keep chatting, typing, or interrupting.
+        if wasListening, !listening {
+            startListening()
+        }
     }
 
     func toggleVoice() {
@@ -789,6 +822,7 @@ final class GlidePlugin: ObservableObject {
             voiceConversation.cancel()
             utterance?.cancel()
             voiceConversation.beginFinalizing()
+            let draftAtStop = draft
             utterance = Task { [weak self] in
                 guard let self else { return }
                 let rawTranscript = await voice.stopAndWaitForFinalTranscript()
@@ -797,7 +831,7 @@ final class GlidePlugin: ObservableObject {
                 let transcript = rawTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
                 listening = false
                 utterance = nil
-                if !transcript.isEmpty { draft = transcript }
+                if !transcript.isEmpty, draft == draftAtStop { draft = transcript }
             }
         } else if selected != nil {
             startListening()
@@ -833,7 +867,7 @@ final class GlidePlugin: ObservableObject {
     private func heard(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard voiceConversation.shouldHandleTranscript(listening: listening), !trimmed.isEmpty else { return }
-        if session.phase == .working, trimmed.count >= 2 {
+        if session.phase == .working, trimmed.count >= 2 || GlideFastCommand.control(trimmed) == .stop {
             Self.logger.info("pause reason=voice chars=\(trimmed.count, privacy: .public)")
             session.pause()
         }
@@ -1034,6 +1068,14 @@ extension GlideRuntime {
             },
             perform: { action in
                 try await screen.perform(action, accessibility: accessibility)
+            },
+            pointerLocation: { action in
+                switch action {
+                case .press(let id), .fill(let id, _):
+                    accessibility.latest?.element(id: id)?.info.center
+                default:
+                    action.start
+                }
             },
             refreshObservation: {
                 screen.refreshObservation()

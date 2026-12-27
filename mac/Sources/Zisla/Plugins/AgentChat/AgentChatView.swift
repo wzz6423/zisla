@@ -7,64 +7,98 @@ import ZislaKit
 struct AgentChatView: View {
     @ObservedObject var plugin: AgentChatPlugin
     let model: AppModel
-    @State private var deleting: AgentChatSession?
     @State private var showAutomations = false
+    @State private var activeDialog: AgentChatDialogRequest?
 
     var body: some View {
-        HStack(spacing: 0) {
-            AgentChatSidebar(
-                plugin: plugin,
-                newChat: { project in
-                    showAutomations = false
-                    if plugin.isOrbit {
-                        plugin.newBot(model: plugin.defaultModel(in: model.aiAgent.store.state))
-                    } else {
-                        plugin.newChat(model: plugin.defaultModel(in: model.aiAgent.store.state), project: project)
-                    }
-                },
-                delete: { deleting = $0 },
-                pendingDeletion: $deleting,
-                onOpenAutomations: plugin.isOrbit ? nil : { showAutomations.toggle() }
-            )
-            Hairline()
-            if showAutomations && !plugin.isOrbit {
-                AgentChatAutomationsView(
+        ZStack {
+            HStack(spacing: 0) {
+                AgentChatSidebar(
                     plugin: plugin,
-                    store: model.aiAgent.store,
-                    onSelectChat: { chat in
-                        plugin.selected = chat
+                    newChat: { project in
                         showAutomations = false
+                        if plugin.isOrbit {
+                            plugin.newBot(model: plugin.defaultModel(in: model.aiAgent.store.state))
+                        } else {
+                            plugin.newChat(model: plugin.defaultModel(in: model.aiAgent.store.state), project: project)
+                        }
                     },
-                    onBack: { showAutomations = false }
+                    newBotInGroup: { group in
+                        showAutomations = false
+                        plugin.newBot(model: plugin.defaultModel(in: model.aiAgent.store.state), group: group)
+                    },
+                    archive: { chat in
+                        activeDialog = AgentChatDialogRequest(kind: .archiveChat(title: chat.title) {
+                            plugin.archive(chat)
+                        })
+                    },
+                    delete: { chat in
+                        activeDialog = AgentChatDialogRequest(kind: .deleteChat(title: chat.title, isOrbit: plugin.isOrbit) {
+                            plugin.remove(chat)
+                        })
+                    },
+                    presentDialog: { activeDialog = $0 },
+                    onOpenAutomations: plugin.isOrbit ? nil : { showAutomations.toggle() }
                 )
-            } else {
-                ZStack {
-                    AgentChatPane(plugin: plugin, chat: plugin.selected, store: model.aiAgent.store,
-                                  submit: { plugin.send($0, using: model) }, copyAnswer: model.copyContextNoteText,
-                                  selectModel: {
-                                      if plugin.isOrbit {
-                                          plugin.selected.model = $0
-                                      } else {
-                                          plugin.newChat(model: $0, project: plugin.selected.project)
-                                      }
-                                  },
-                                  archive: { plugin.archive(plugin.selected) }, delete: { deleting = plugin.selected },
-                                  lipReading: model.lipReading)
-                        .id(plugin.selected.id)
-                        .transition(plugin.isOrbit ? .identity : .asymmetric(
-                            insertion: .move(edge: .trailing).combined(with: .opacity),
-                            removal: .move(edge: .leading).combined(with: .opacity)
-                        ))
+                Hairline()
+                if showAutomations && !plugin.isOrbit {
+                    AgentChatAutomationsView(
+                        plugin: plugin,
+                        store: model.aiAgent.store,
+                        onSelectChat: { chat in
+                            plugin.selected = chat
+                            showAutomations = false
+                        },
+                        onBack: { showAutomations = false }
+                    )
+                } else {
+                    ZStack {
+                        AgentChatPane(plugin: plugin, chat: plugin.selected, store: model.aiAgent.store,
+                                      submit: { plugin.send($0, using: model) }, copyAnswer: model.copyContextNoteText,
+                                      selectModel: {
+                                          if plugin.isOrbit {
+                                              plugin.selected.model = $0
+                                          } else {
+                                              plugin.newChat(model: $0, project: plugin.selected.project)
+                                          }
+                                      },
+                                      archive: {
+                                          let target = plugin.selected
+                                          activeDialog = AgentChatDialogRequest(kind: .archiveChat(title: target.title) {
+                                              plugin.archive(target)
+                                          })
+                                      },
+                                      delete: {
+                                          let target = plugin.selected
+                                          activeDialog = AgentChatDialogRequest(kind: .deleteChat(title: target.title, isOrbit: plugin.isOrbit) {
+                                              plugin.remove(target)
+                                          })
+                                      },
+                                      presentDialog: { activeDialog = $0 },
+                                      lipReading: model.lipReading)
+                            .id(plugin.selected.id)
+                            .transition(plugin.isOrbit ? .identity : .asymmetric(
+                                insertion: .move(edge: .trailing).combined(with: .opacity),
+                                removal: .move(edge: .leading).combined(with: .opacity)
+                            ))
+                    }
+                    .animation(plugin.isOrbit ? nil : .snappy(duration: 0.24), value: plugin.selected.id)
                 }
-                .animation(plugin.isOrbit ? nil : .snappy(duration: 0.24), value: plugin.selected.id)
+                if !plugin.isOrbit, !showAutomations {
+                    sessionNavigationShortcuts
+                }
             }
-            if !plugin.isOrbit, !showAutomations {
-                sessionNavigationShortcuts
+            .allowsHitTesting(activeDialog == nil)
+
+            if let dialog = activeDialog {
+                AgentChatDialogOverlay(request: dialog, dismiss: { activeDialog = nil })
+                    .id(dialog.id)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
+        .animation(.snappy(duration: 0.18), value: activeDialog?.id)
         .onChange(of: plugin.selected.id) {
             showAutomations = false
-            deleting = nil
         }
     }
 
@@ -89,44 +123,204 @@ struct AgentChatView: View {
     }
 }
 
-struct AgentChatDeletionConfirmation: View {
-    let chat: AgentChatSession
-    var isOrbit: Bool = false
-    let onDelete: () -> Void
-    let onCancel: () -> Void
+struct AgentChatDialogRequest: Identifiable {
+    enum Kind {
+        case deleteChat(title: String, isOrbit: Bool, onConfirm: () -> Void)
+        case archiveChat(title: String, onConfirm: () -> Void)
+        case deleteGroup(name: String, onConfirm: () -> Void)
+        case groupName(
+            titleKey: String,
+            initial: String,
+            existingGroups: [String],
+            excluding: String?,
+            onConfirm: (String) -> Void
+        )
+    }
+
+    let id = UUID()
+    let kind: Kind
+}
+
+struct AgentChatDialogOverlay: View {
+    let request: AgentChatDialogRequest
+    let dismiss: () -> Void
+    @Environment(\.locale) private var locale
+    @State private var text: String
+    @FocusState private var isInputFocused: Bool
+
+    init(request: AgentChatDialogRequest, dismiss: @escaping () -> Void) {
+        self.request = request
+        self.dismiss = dismiss
+        if case let .groupName(_, initial, _, _, _) = request.kind {
+            _text = State(initialValue: initial)
+        } else {
+            _text = State(initialValue: "")
+        }
+    }
+
+    private var iconSymbol: String {
+        switch request.kind {
+        case .deleteChat, .deleteGroup: "trash"
+        case .archiveChat: "archivebox"
+        case .groupName: "folder.badge.plus"
+        }
+    }
+
+    private var isDestructive: Bool {
+        switch request.kind {
+        case .deleteChat, .deleteGroup: true
+        case .archiveChat, .groupName: false
+        }
+    }
+
+    private var titleText: String {
+        switch request.kind {
+        case let .deleteChat(_, isOrbit, _):
+            AppLocalization.string(isOrbit ? "删除 Bot 及其历史和记忆？" : "删除对话？", locale: locale)
+        case .archiveChat:
+            AppLocalization.string("归档对话？", locale: locale)
+        case .deleteGroup:
+            AppLocalization.string("删除分组？", locale: locale)
+        case let .groupName(titleKey, _, _, _, _):
+            AppLocalization.string(titleKey, locale: locale)
+        }
+    }
+
+    private var detailText: String? {
+        switch request.kind {
+        case let .deleteChat(title, _, _), let .archiveChat(title, _):
+            title
+        case let .deleteGroup(name, _):
+            AppLocalization.format("分组“%@”中的 Bot 会移回未分组，不会被删除。", locale: locale, [name])
+        case .groupName:
+            nil
+        }
+    }
+
+    private var normalizedGroupName: String? {
+        AgentChatPlugin.normalizedGroupName(text)
+    }
+
+    private var isDuplicateGroup: Bool {
+        guard case let .groupName(_, _, existingGroups, excluding, _) = request.kind,
+              let normalized = normalizedGroupName else { return false }
+        return existingGroups.contains { group in
+            group != excluding && group.caseInsensitiveCompare(normalized) == .orderedSame
+        }
+    }
+
+    private var canSaveGroup: Bool {
+        normalizedGroupName != nil && !isDuplicateGroup
+    }
 
     var body: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "trash")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.red)
-            AppLocalizedText(isOrbit ? "删除 Bot 及其历史和记忆？" : "删除对话？")
-                .font(.system(size: 11, weight: .medium))
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 2)
-            Button(action: onCancel) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .semibold))
-                    .frame(width: 24, height: 24)
+        ZStack {
+            Color.black.opacity(0.42)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: dismiss)
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    Image(systemName: iconSymbol)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(isDestructive ? Color.red : Color.accentColor)
+                        .frame(width: 28, height: 28)
+                        .background(
+                            (isDestructive ? Color.red : Color.accentColor).opacity(0.18),
+                            in: Circle()
+                        )
+                    Text(verbatim: titleText)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+
+                if let detailText {
+                    Text(verbatim: detailText)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if case .groupName = request.kind {
+                    VStack(alignment: .leading, spacing: 6) {
+                        TextField(AppLocalization.string("分组名称", locale: locale), text: $text)
+                            .textFieldStyle(SettingsGlassTextFieldStyle())
+                            .focused($isInputFocused)
+                            .onSubmit(submitGroup)
+                            .accessibilityLabel(AppLocalization.string("分组名称", locale: locale))
+                        if isDuplicateGroup {
+                            Text(verbatim: AppLocalization.string("分组名称已存在", locale: locale))
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    .onAppear { isInputFocused = true }
+                }
+
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    Button(role: .cancel, action: dismiss) {
+                        Text(AppLocalization.string("取消", locale: locale))
+                    }
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+
+                    switch request.kind {
+                    case let .deleteChat(_, _, onConfirm), let .deleteGroup(_, onConfirm):
+                        Button(role: .destructive) {
+                            dismiss()
+                            onConfirm()
+                        } label: {
+                            Text(AppLocalization.string("删除", locale: locale))
+                                .foregroundStyle(.red)
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                    case let .archiveChat(_, onConfirm):
+                        Button {
+                            dismiss()
+                            onConfirm()
+                        } label: {
+                            Text(AppLocalization.string("归档", locale: locale))
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle(selected: true))
+                        .keyboardShortcut(.defaultAction)
+                    case .groupName:
+                        Button(action: submitGroup) {
+                            Text(AppLocalization.string("保存", locale: locale))
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle(selected: canSaveGroup))
+                        .disabled(!canSaveGroup)
+                        .keyboardShortcut(.defaultAction)
+                    }
+                }
             }
-            .buttonStyle(SettingsTintedButtonStyle())
-            .accessibilityLabel(AppLocalization.text("取消"))
-            Button(action: onDelete) {
-                Image(systemName: "trash.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.red)
-                    .frame(width: 24, height: 24)
+            .padding(16)
+            .frame(width: 296)
+            .background {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color.black.opacity(0.28))
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+                    }
+                    .shadow(color: .black.opacity(0.35), radius: 22, y: 10)
             }
-            .buttonStyle(SettingsTintedButtonStyle())
-            .accessibilityLabel(AppLocalization.text("删除"))
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .frame(maxWidth: .infinity, minHeight: 32)
-        .background { ControlGlassBackground(cornerRadius: 9, selected: true) }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(chat.title)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func submitGroup() {
+        guard case let .groupName(_, _, _, _, onConfirm) = request.kind,
+              canSaveGroup,
+              let normalized = normalizedGroupName else { return }
+        dismiss()
+        onConfirm(normalized)
     }
 }
 
@@ -136,20 +330,35 @@ struct AgentChatRow: View {
     var hasAutomation: Bool = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: isOrbit ? 8 : 6) {
             if isOrbit {
                 OrbitAvatar(kind: chat.bot?.avatar ?? .star, data: chat.bot?.avatarData, working: chat.run != nil)
-                    .frame(width: 20, height: 20)
-            } else if chat.project != nil {
-                Image(systemName: "folder")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(AppLocalization.text("项目"))
+                    .frame(width: 26, height: 26)
+                VStack(alignment: .leading, spacing: 1.5) {
+                    Text(verbatim: chat.title.isEmpty ? AppLocalization.text("新建对话") : chat.title)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .lineLimit(1)
+                        .foregroundStyle(chat.proposedNote != nil || chat.proposedMacAction != nil ? .orange : .primary)
+                    let preview = chat.orbitSidebarPreview
+                    if !preview.isEmpty {
+                        Text(verbatim: preview)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            } else {
+                if chat.project != nil {
+                    Image(systemName: "folder")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(AppLocalization.text("项目"))
+                }
+                Text(verbatim: chat.title.isEmpty ? AppLocalization.text("新建对话") : chat.title)
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+                    .foregroundStyle(chat.proposedNote != nil || chat.proposedMacAction != nil ? .orange : .primary)
             }
-            Text(verbatim: chat.title.isEmpty ? AppLocalization.text("新建对话") : chat.title)
-                .font(.system(size: 11, weight: .medium))
-                .lineLimit(1)
-                .foregroundStyle(chat.proposedNote != nil || chat.proposedMacAction != nil ? .orange : .primary)
             Spacer(minLength: 0)
             if chat.run != nil {
                 AgentChatRunningIndicator()
@@ -158,7 +367,7 @@ struct AgentChatRow: View {
     }
 }
 
-private struct AgentChatRunningIndicator: View {
+struct AgentChatRunningIndicator: View {
     @State private var isAnimating = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -193,6 +402,7 @@ struct AgentChatPane: View {
     let selectModel: (AgentChatModel) -> Void
     let archive: () -> Void
     let delete: () -> Void
+    let presentDialog: (AgentChatDialogRequest) -> Void
     @Environment(\.locale) private var locale
     @State private var showTasks = true
     @State private var editing = false
@@ -211,6 +421,7 @@ struct AgentChatPane: View {
         selectModel: @escaping (AgentChatModel) -> Void,
         archive: @escaping () -> Void,
         delete: @escaping () -> Void,
+        presentDialog: @escaping (AgentChatDialogRequest) -> Void = { _ in },
         lipReading: LipReadingPlugin? = nil
     ) {
         _plugin = ObservedObject(wrappedValue: plugin)
@@ -221,6 +432,7 @@ struct AgentChatPane: View {
         self.selectModel = selectModel
         self.archive = archive
         self.delete = delete
+        self.presentDialog = presentDialog
         _voice = StateObject(wrappedValue: OrbitVoice(lipReading: lipReading))
     }
 
@@ -230,7 +442,7 @@ struct AgentChatPane: View {
     var body: some View {
         VStack(spacing: 0) {
             if editing {
-                OrbitEditor(chat: chat, plugin: plugin) { editing = false }
+                OrbitEditor(chat: chat, plugin: plugin, presentDialog: presentDialog) { editing = false }
             } else if !hasSavedBot {
                 emptyOrbitWelcome
             } else {
@@ -380,11 +592,13 @@ struct AgentChatPane: View {
                 .disabled(chat.run != nil)
                 .help(AppLocalization.text("助手指令"))
             }
-            Button(action: archive) {
-                Label(AppLocalization.text("归档"), systemImage: "archivebox")
+            if !plugin.isOrbit {
+                Button(action: archive) {
+                    Label(AppLocalization.text("归档"), systemImage: "archivebox")
+                }
+                .buttonStyle(SettingsTintedButtonStyle()).labelStyle(.iconOnly)
+                .help(AppLocalization.text("归档"))
             }
-            .buttonStyle(SettingsTintedButtonStyle()).labelStyle(.iconOnly)
-            .help(AppLocalization.text("归档"))
             Button(role: .destructive, action: delete) {
                 Label(AppLocalization.text("删除"), systemImage: "trash")
             }

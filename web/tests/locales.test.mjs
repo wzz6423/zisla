@@ -617,10 +617,11 @@ test('LipSense download progress, camera access and mirror guidance match both g
     const aiInfo = table.match(/^"AI 信息" = "([^"]+)";/m)?.[1];
     const home = table.match(/^"首页" = "([^"]+)";/m)?.[1];
     const settings = table.match(/^"设置" = "([^"]+)";/m)?.[1];
+    const voiceInput = table.match(/^"语音输入" = "([^"]+)";/m)?.[1];
     const permissions = table.match(/^"权限" = "([^"]+)";/m)?.[1];
-    const downloadPath = locale === 'ar' ? settings + ' ← LipSense' : settings + ' → LipSense';
-    assert.ok(voice.includes(downloadPath) && home && voice.includes(home) && aiInfo && !voice.includes(aiInfo),
-      locale + ' must locate LipSense downloads in settings and progress on the home page');
+    const downloadPath = locale === 'ar' ? settings + ' ← ' + voiceInput : settings + ' → ' + voiceInput;
+    assert.ok(voiceInput && voice.includes(downloadPath) && home && voice.includes(home) && aiInfo && !voice.includes(aiInfo),
+      locale + ' must locate LipSense downloads in voice input settings and progress on the home page');
     assert.ok(renderInMemory(locale).html.includes(escapedText(voice)), locale + ' renders LipSense downloads');
     assert.ok(voice.includes('dev.zisla.lip-reading'), locale);
     assert.ok(voice.includes('LipSense'), locale);
@@ -1439,7 +1440,7 @@ test('keep-awake recovery instructions are authored and rendered in every locale
   }
   assert.match(english.showcase.modules.toolbox.caption, /disables the system sleep setting when turned on and re-enables it when turned off and no Timed Keep Awake session is active/);
   assert.match(english.showcase.modules.toolbox.caption, /When you quit zisla with this feature on, system sleep remains disabled/);
-  assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
+  assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature off directly/);
 });
 
 test('skeuomorphic toolbox icons stay pure white at rest in every locale', () => {

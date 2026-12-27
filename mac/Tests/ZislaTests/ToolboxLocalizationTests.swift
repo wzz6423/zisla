@@ -56,6 +56,33 @@ struct ToolboxLocalizationTests {
         }
     }
 
+    @Test(arguments: AppLanguage.allCases)
+    func keepDisplayAwakeHelpCoversEveryLanguage(language: AppLanguage) throws {
+        let key = "包括合盖时保持亮屏。需要管理员授权。开启后退出 zisla 仍保持生效，重开 zisla 后直接关闭即可恢复正常休眠。"
+        let source = try Self.toolboxSource()
+        #expect(source.contains(#"AppLocalization.text("\#(key)")"#))
+
+        let tableURL = Self.packageURL.appendingPathComponent(
+            "Resources/Localization/\(language.rawValue).lproj/Localizable.strings"
+        )
+        let table = try #require(NSDictionary(contentsOf: tableURL) as? [String: String])
+        let translation = try #require(table[key], "Missing keepDisplayAwake help in \(language.rawValue)")
+        #expect(!translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        #expect(AppLocalization.string(key, locale: language.locale) == translation)
+
+        let englishURL = Self.packageURL.appendingPathComponent(
+            "Resources/Localization/en.lproj/Localizable.strings"
+        )
+        let englishTable = try #require(NSDictionary(contentsOf: englishURL) as? [String: String])
+        let englishTranslation = try #require(englishTable[key])
+        if language != .simplifiedChinese {
+            #expect(translation != key, "\(language.rawValue) must not copy Simplified Chinese")
+        }
+        if language != .english {
+            #expect(translation != englishTranslation, "\(language.rawValue) must not copy English")
+        }
+    }
+
     private static func toolboxSource() throws -> String {
         try String(
             contentsOf: packageURL.appendingPathComponent("Sources/Zisla/ToolboxModuleView.swift"),

@@ -572,7 +572,9 @@ extension FeatureSettings {
             if hotkey.conflicts(with: screenshotHotkey) { return "截图" }
             if hotkey.conflicts(with: screenshotLongHotkey) { return "长截图" }
         }
-        if voiceInputEnabled && hotkey.conflicts(with: voiceInputHotkeyPreset) { return "语音输入" }
+        if let voiceConflict = activeVoiceInputHotkeys.first(where: { hotkey.conflicts(with: $0.hotkey) }) {
+            return voiceConflict.label
+        }
         if clipboardAssistantEnabled {
             if let trigger = clipboardAssistantTriggerConfiguration.hotkey, hotkey.conflicts(with: trigger) {
                 return "快速触发快捷键"

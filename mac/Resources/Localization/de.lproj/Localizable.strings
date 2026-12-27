@@ -2768,7 +2768,7 @@
 "搜索设置" = "Einstellungen suchen";
 "搜索结果" = "Suchergebnisse";
 "未找到设置项" = "Keine Einstellungen gefunden";
-"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Hält das Display auch bei geschlossenem Deckel eingeschaltet. Erfordert eine Administratorfreigabe. Wenn Sie zisla bei eingeschalteter Funktion beenden, bleibt der Systemruhezustand deaktiviert. Um ihn wieder zuzulassen, öffnen Sie zisla erneut und schalten Sie die Funktion erst ein und dann aus.";
+"包括合盖时保持亮屏。需要管理员授权。开启后退出 zisla 仍保持生效，重开 zisla 后直接关闭即可恢复正常休眠。" = "Hält das Display auch bei geschlossenem Deckel eingeschaltet. Erfordert eine Administratorfreigabe. Die Einstellung bleibt auch nach dem Beenden von zisla aktiv; öffnen Sie zisla erneut und schalten Sie die Funktion direkt aus, um den normalen Ruhezustand wiederherzustellen.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "Das Display konnte bei geschlossenem Deckel nicht eingeschaltet bleiben. Prüfe die Administratorfreigabe und versuche es erneut.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "Die Ruhezustandseinstellung konnte nicht wiederhergestellt werden. Versuche erneut, das Wachhalten des Displays auszuschalten.";
 
@@ -4217,7 +4217,6 @@
 "自定义指令" = "Eigene Anweisungen";
 "按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Mit ⌘D wechseln Sie die Spracheingabe, wenn das Glider-Panel den Fokus hat. Drücken Sie einmal Esc, um Glider zu schließen und die Aufgabe zu stoppen.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "Die Wiedergabe konnte nicht gestartet werden. Wählen Sie einen Titel im Player und versuchen Sie es erneut.";
-"未能确认 QQ 音乐正在播放「每日30首」。" = "Die Wiedergabe von „每日30首“ in QQ Music konnte nicht bestätigt werden.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Halten Sie das Tastenkürzel 1 Sekunde lang gedrückt, um zu sprechen, oder 2 Sekunden, um zu tippen oder zu sprechen.";
 "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。" = "Steuere deinen Mac per Sprache oder Text. Während einer Aufgabe sendet das Plug-in nur das Bild des Zielfensters und deine Anweisungen an das gewählte Modell. Eingaben sendet es an diese App, ohne den Systemzeiger zu bewegen oder den Fokus zu ändern. Kann es das Zielfenster nicht prüfen, stoppt die Aufgabe.";
 "请选择支持图片输入的 AI 模型。" = "Wählen Sie ein KI-Modell mit Bildunterstützung aus.";
@@ -4372,3 +4371,38 @@
 "允许 %@ 接收此 Bot 的历史消息和记忆？" = "Verlauf und Gedächtnisinhalte dieses Bots an %@ senden?";
 "允许当前模型查看目标窗口并操作电脑？" = "Darf das aktuelle Modell das Zielfenster sehen und deinen Mac steuern?";
 "选择头像图片" = "Avatar-Bild wählen";
+
+"归档对话？" = "Unterhaltung archivieren?";
+"新建分组" = "Neue Gruppe";
+"新建分组…" = "Neue Gruppe…";
+"重命名分组" = "Gruppe umbenennen";
+"删除分组" = "Gruppe löschen";
+"删除分组？" = "Gruppe löschen?";
+"分组“%@”中的 Bot 会移回未分组，不会被删除。" = "Bots in „%@“ werden nach „Ohne Gruppe“ verschoben und nicht gelöscht.";
+"移动到分组" = "In Gruppe verschieben";
+"移出分组" = "Aus Gruppe entfernen";
+"所属分组" = "Gruppe";
+"分组名称" = "Gruppenname";
+"未分组" = "Ohne Gruppe";
+"音频与唇读" = "Audio + Lippenlesen";
+"仅语音" = "Nur Sprache";
+"仅唇读" = "Nur Lippenlesen";
+"默认识别方式" = "Standard-Erkennungsmodus";
+"主快捷键默认使用的识别方式" = "Erkennungsmodus für den primären Kurzbefehl";
+"组合识别快捷键" = "Kurzbefehl für kombinierte Erkennung";
+"按下后同时使用语音与唇读识别" = "Verwendet Mikrofonsprache und Lippenlesen gemeinsam";
+"单独语音快捷键" = "Kurzbefehl nur für Sprache";
+"按下后仅使用麦克风语音识别" = "Verwendet nur die Spracherkennung über das Mikrofon";
+"单独唇读快捷键" = "Kurzbefehl nur für Lippenlesen";
+"按下后仅使用摄像头唇读识别，无需麦克风" = "Verwendet nur Lippenlesen per Kamera ohne Mikrofon";
+"请先在「设置 → 插件」中启用 LipSense" = "Aktiviere LipSense zuerst unter Einstellungen → Plugins";
+"请先在「设置 → 语音输入」中下载当前语言模型" = "Lade zuerst das aktuelle Sprachmodell unter Einstellungen → Spracheingabe herunter";
+"未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。" = "Kamerazugriff erforderlich. Erlaube zisla unter Systemeinstellungen > Datenschutz & Sicherheit > Kamera.";
+"正在唇读识别" = "Lippenlesen aktiv";
+"正在准备唇读识别" = "Lippenlesen wird vorbereitet";
+"正在唇读识别…" = "Lippen werden gelesen…";
+"已启用" = "Aktiviert";
+"置顶" = "Oben anheften";
+"分组名称已存在" = "Eine Gruppe mit diesem Namen existiert bereits";
+"更新模型" = "Modell aktualisieren";
+"更新失败" = "Aktualisierung fehlgeschlagen";

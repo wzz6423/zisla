@@ -242,6 +242,39 @@ final class SideNoticePresenter {
         panelsByDisplayID[displayID]?.occupiedFrame
     }
 
+    func hasOtherCompactContent(on displayID: CGDirectDisplayID, excludingNoticeIDs: Set<String>) -> Bool {
+        let snapshots = screenSnapshotProvider()
+        guard let snapshot = snapshots.first(where: { $0.displayID == displayID }),
+              let resolved = settingsStore.settings.islandSettings(for: snapshot, displayCount: snapshots.count) else {
+            return false
+        }
+        let settings = CollapsedIslandBubbleDebug.settings(resolved)
+        let onNoticeDisplay = resolvedDisplayIDs(from: Set(snapshots.map(\.displayID))).contains(displayID)
+            || configuredDisplayIDs.isEmpty
+        let noticesEnabled = settings.sideNoticesEnabled && onNoticeDisplay
+        let allNotices = noticesEnabled
+            ? CollapsedIslandBubbleDebug.notices(
+                resultSweep.presentationNotices(from: queue.left + queue.right),
+                settings: settings,
+                showBubbles: debugBubblesVisible
+            )
+            : []
+        let otherNotices = allNotices.filter { !excludingNoticeIDs.contains($0.id) }
+        if !otherNotices.isEmpty { return true }
+        if noticesEnabled && resultSweep.current != nil { return true }
+        if settings.showsBrowserDownloadProgress && !browserDownloads.snapshots.isEmpty { return true }
+        if let displayState = panelsByDisplayID[displayID]?.displayState {
+            if !displayState.isIdleNotch { return true }
+            if displayState.bubbles.contains(where: { bubble in
+                bubble.presentation.dismissalIDs.isEmpty
+                    || !bubble.presentation.dismissalIDs.allSatisfy(excludingNoticeIDs.contains)
+            }) {
+                return true
+            }
+        }
+        return false
+    }
+
     /// The clipboard assistant takes over the notch row, so notices give way while it is up.
     func setClipboardAssistantVisible(_ visible: Bool, on displayID: UInt32? = nil) {
         updateSuppression {

@@ -50,23 +50,32 @@ final class AgentChatPlugin: ObservableObject {
         let archived: [AgentChatSession.Record]
         let projects: [URL]
         let automations: [AgentChatAutomation]
+        let botGroups: [String]
+        let pinnedBotID: UUID?
+        let hasExplicitPinnedBot: Bool
 
         init(
             selected: UUID,
             active: [AgentChatSession.Record],
             archived: [AgentChatSession.Record],
             projects: [URL],
-            automations: [AgentChatAutomation] = []
+            automations: [AgentChatAutomation] = [],
+            botGroups: [String] = [],
+            pinnedBotID: UUID? = nil,
+            hasExplicitPinnedBot: Bool = false
         ) {
             self.selected = selected
             self.active = active
             self.archived = archived
             self.projects = projects
             self.automations = automations
+            self.botGroups = botGroups
+            self.pinnedBotID = pinnedBotID
+            self.hasExplicitPinnedBot = hasExplicitPinnedBot
         }
 
         private enum CodingKeys: String, CodingKey {
-            case selected, active, archived, projects, automations
+            case selected, active, archived, projects, automations, botGroups, pinnedBotID, hasExplicitPinnedBot
         }
 
         init(from decoder: Decoder) throws {
@@ -76,6 +85,9 @@ final class AgentChatPlugin: ObservableObject {
             archived = try container.decode([AgentChatSession.Record].self, forKey: .archived)
             projects = try container.decode([URL].self, forKey: .projects)
             automations = try container.decodeIfPresent([AgentChatAutomation].self, forKey: .automations) ?? []
+            botGroups = try container.decodeIfPresent([String].self, forKey: .botGroups) ?? []
+            pinnedBotID = try container.decodeIfPresent(UUID.self, forKey: .pinnedBotID)
+            hasExplicitPinnedBot = try container.decodeIfPresent(Bool.self, forKey: .hasExplicitPinnedBot) ?? false
         }
     }
 
@@ -97,6 +109,7 @@ final class AgentChatPlugin: ObservableObject {
     @Published private(set) var archived: [AgentChatSession] = []
     @Published private(set) var projects: [URL] = []
     @Published private(set) var automations: [AgentChatAutomation] = []
+    @Published private(set) var botGroups: [String] = []
 
     @Published var options: Options {
         didSet {
@@ -115,8 +128,20 @@ final class AgentChatPlugin: ObservableObject {
 
     @Published private(set) var sessions: [AgentChatSession]
     @Published private(set) var pendingBotID: UUID?
+    @Published private(set) var pinnedBotID: UUID?
+    private var hasExplicitPinnedBot = false
     @Published var selected: AgentChatSession {
-        didSet { scheduleSave() }
+        didSet {
+            if isOrbit, let pending = pendingBotID, selected.id != pending {
+                pendingBotID = nil
+            }
+            scheduleSave()
+        }
+    }
+
+    var pinnedBot: AgentChatSession? {
+        guard isOrbit, let pinnedBotID else { return nil }
+        return sessions.first { $0.id == pinnedBotID }
     }
 
     init(defaults: UserDefaults = .standard, monitor: AIStateMonitor? = nil, storageURL: URL? = nil, isOrbit: Bool = false) {
@@ -151,10 +176,71 @@ final class AgentChatPlugin: ObservableObject {
         }
         sessions = active
         selected = active.first { $0.id == saved?.selected } ?? active.first ?? AgentChatSession()
-        archived = saved?.archived.map(AgentChatSession.init(record:)) ?? []
+        archived = isOrbit ? [] : (saved?.archived.map(AgentChatSession.init(record:)) ?? [])
         projects = saved?.projects ?? []
         automations = saved?.automations ?? []
+        if isOrbit {
+            var seenNames: [String] = []
+            for chat in active {
+                let unique = Self.uniqueBotName(from: chat.name, existing: seenNames)
+                if chat.name != unique { chat.name = unique }
+                seenNames.append(unique)
+            }
+            var groups: [String] = []
+            func appendGroup(_ raw: String?) {
+                guard let raw, let normalized = Self.normalizedGroupName(raw),
+                      !groups.contains(where: { $0.caseInsensitiveCompare(normalized) == .orderedSame }) else { return }
+                groups.append(normalized)
+            }
+            for name in saved?.botGroups ?? [] { appendGroup(name) }
+            for chat in active {
+                if let raw = chat.bot?.group {
+                    appendGroup(raw)
+                    if let normalized = Self.normalizedGroupName(raw),
+                       let canonical = groups.first(where: { $0.caseInsensitiveCompare(normalized) == .orderedSame }) {
+                        chat.bot?.group = canonical
+                    } else {
+                        chat.bot?.group = nil
+                    }
+                }
+            }
+            botGroups = groups
+            if let saved {
+                hasExplicitPinnedBot = saved.hasExplicitPinnedBot
+                if saved.hasExplicitPinnedBot {
+                    if let id = saved.pinnedBotID {
+                        pinnedBotID = active.contains(where: { $0.id == id }) ? id : active.first?.id
+                    } else {
+                        pinnedBotID = nil
+                    }
+                } else {
+                    pinnedBotID = active.first?.id
+                }
+            } else {
+                pinnedBotID = active.first?.id
+            }
+        }
         for chat in sessions + archived { observe(chat) }
+    }
+
+    private static func uniqueBotName(from raw: String, existing: [String]) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+        let base = trimmed.isEmpty ? IslandModuleOrder.orbit.title : String(trimmed.prefix(100))
+        if !existing.contains(where: { $0.caseInsensitiveCompare(base) == .orderedSame }) {
+            return base
+        }
+        var suffix = 2
+        while true {
+            let tail = " \(suffix)"
+            let prefix = String(base.prefix(max(0, 100 - tail.count)))
+            let candidate = prefix + tail
+            if !existing.contains(where: { $0.caseInsensitiveCompare(candidate) == .orderedSame }) {
+                return candidate
+            }
+            suffix += 1
+        }
     }
 
     private static func defaultOrbitBot() -> AgentChatSession {
@@ -175,7 +261,10 @@ final class AgentChatPlugin: ObservableObject {
             active: sessions.map(\.record),
             archived: archived.map(\.record),
             projects: projects,
-            automations: automations
+            automations: automations,
+            botGroups: botGroups,
+            pinnedBotID: pinnedBotID,
+            hasExplicitPinnedBot: hasExplicitPinnedBot
         )
     }
 
@@ -268,9 +357,12 @@ final class AgentChatPlugin: ObservableObject {
         selected = chat
     }
 
-    func newBot(model: AgentChatModel?) {
+    func newBot(model: AgentChatModel?, group: String? = nil) {
         guard isOrbit else { return }
         let chat = AgentChatSession(model: model)
+        if let group, let canonical = canonicalGroupName(for: group) {
+            chat.bot = OrbitBot(group: canonical)
+        }
         pendingBotID = chat.id
         selected = chat
     }
@@ -321,17 +413,89 @@ final class AgentChatPlugin: ObservableObject {
     }
 
     func archive(_ chat: AgentChatSession) {
-        guard sessions.contains(where: { $0 === chat }) else { return }
+        guard !isOrbit, sessions.contains(where: { $0 === chat }) else { return }
         archived.insert(chat, at: 0)
         detach(chat)
     }
 
     func unarchive(_ chat: AgentChatSession) {
-        guard archived.contains(where: { $0 === chat }) else { return }
+        guard !isOrbit, archived.contains(where: { $0 === chat }) else { return }
         archived.removeAll { $0 === chat }
         sessions.insert(chat, at: 0)
         selected = chat
         scheduleRoutine()
+    }
+
+    static func normalizedGroupName(_ name: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 60, !trimmed.contains(where: \.isNewline) else { return nil }
+        return trimmed
+    }
+
+    func hasGroup(named name: String, excluding current: String? = nil) -> Bool {
+        guard let normalized = Self.normalizedGroupName(name) else { return false }
+        return botGroups.contains { group in
+            group != current && group.caseInsensitiveCompare(normalized) == .orderedSame
+        }
+    }
+
+    private func canonicalGroupName(for name: String) -> String? {
+        guard let normalized = Self.normalizedGroupName(name) else { return nil }
+        return botGroups.first { $0.caseInsensitiveCompare(normalized) == .orderedSame }
+    }
+
+    @discardableResult
+    func createGroup(_ name: String) -> String? {
+        guard isOrbit, let normalized = Self.normalizedGroupName(name), !hasGroup(named: normalized) else { return nil }
+        botGroups.append(normalized)
+        objectWillChange.send()
+        scheduleSave()
+        return normalized
+    }
+
+    @discardableResult
+    func renameGroup(_ oldName: String, to newName: String) -> Bool {
+        guard isOrbit, let index = botGroups.firstIndex(of: oldName),
+              let normalized = Self.normalizedGroupName(newName),
+              !hasGroup(named: normalized, excluding: oldName) else { return false }
+        botGroups[index] = normalized
+        for chat in sessions where chat.bot?.group == oldName {
+            chat.bot?.group = normalized
+        }
+        objectWillChange.send()
+        scheduleSave()
+        return true
+    }
+
+    func removeGroup(_ name: String) {
+        guard isOrbit, botGroups.contains(name) else { return }
+        botGroups.removeAll { $0 == name }
+        for chat in sessions where chat.bot?.group == name {
+            chat.bot?.group = nil
+        }
+        objectWillChange.send()
+        scheduleSave()
+    }
+
+    func moveBot(_ chat: AgentChatSession, toGroup name: String?) {
+        guard isOrbit, sessions.contains(where: { $0 === chat }) else { return }
+        if let name {
+            guard let normalized = Self.normalizedGroupName(name) else { return }
+            let canonical: String
+            if let existing = botGroups.first(where: { $0.caseInsensitiveCompare(normalized) == .orderedSame }) {
+                canonical = existing
+            } else {
+                botGroups.append(normalized)
+                canonical = normalized
+            }
+            var updatedBot = chat.bot ?? OrbitBot()
+            updatedBot.group = canonical
+            chat.bot = updatedBot
+        } else {
+            chat.bot?.group = nil
+        }
+        objectWillChange.send()
+        scheduleSave()
     }
 
     func remove(_ chat: AgentChatSession) {
@@ -341,9 +505,26 @@ final class AgentChatPlugin: ObservableObject {
         flushPendingChanges()
     }
 
+    func pinBot(_ chat: AgentChatSession) {
+        guard isOrbit, sessions.contains(where: { $0 === chat }) else { return }
+        pinnedBotID = chat.id
+        hasExplicitPinnedBot = true
+        scheduleSave()
+    }
+
+    func unpinBot() {
+        guard isOrbit else { return }
+        pinnedBotID = nil
+        hasExplicitPinnedBot = true
+        scheduleSave()
+    }
+
     private func detach(_ chat: AgentChatSession) {
         chat.stop()
         sessions.removeAll { $0 === chat }
+        if isOrbit && pinnedBotID == chat.id {
+            pinnedBotID = sessions.first?.id
+        }
         if sessions.isEmpty, !isOrbit {
             newChat(model: nil)
         } else if selected === chat {
@@ -419,14 +600,28 @@ final class AgentChatPlugin: ObservableObject {
               (bot.avatarData?.count ?? 0) <= 8 * 1024 * 1024,
               !title.contains(where: \.isNewline), !hasBot(named: title, excluding: chat),
               !archived.contains(where: { $0 === chat }) else { return false }
+        var updatedBot = bot
+        if let rawGroup = bot.group {
+            guard let normalized = Self.normalizedGroupName(rawGroup) else { return false }
+            if let existing = botGroups.first(where: { $0.caseInsensitiveCompare(normalized) == .orderedSame }) {
+                updatedBot.group = existing
+            } else {
+                botGroups.append(normalized)
+                updatedBot.group = normalized
+            }
+        }
         chat.name = title
-        chat.bot = bot
+        chat.bot = updatedBot
         if !sessions.contains(where: { $0 === chat }) {
             observe(chat)
             sessions.insert(chat, at: 0)
+            if !hasExplicitPinnedBot && pinnedBotID == nil {
+                pinnedBotID = chat.id
+            }
             selected = chat
         }
         if pendingBotID == chat.id { pendingBotID = nil }
+        scheduleSave()
         scheduleRoutine()
         return true
     }

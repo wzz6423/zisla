@@ -21,7 +21,7 @@ struct AIProgressTaskListRegressionTests {
         }
         let plugin = GlidePlugin(
             store: AIAgentStore(storageURL: fixture.directory.appendingPathComponent("models.json")),
-            language: AppLanguageStore(defaults: defaults), media: NowPlayingService(), defaults: defaults
+            language: AppLanguageStore(defaults: defaults), defaults: defaults
         )
         let target = GlideTarget(pid: 42, label: "Input", requiresReview: true, identity: 1)
         plugin.session = GlideSession(runtime: {
@@ -30,7 +30,7 @@ struct AIProgressTaskListRegressionTests {
                 target: { _ in target }, perform: { _ in }, finish: {}
             )
         }, launch: { command in
-            if command == .music(.automatic, play: true) { throw GlideError.playback }
+            if command == .application("qq音乐") { throw GlideError.launch }
             return true
         }, highlight: { _ in })
         plugin.start(monitor: fixture.monitor)

@@ -73,7 +73,8 @@ struct IslandRootView: View {
                 contentSize: layout.panelSize,
                 availableSize: proxy.size
             )
-            let usesCompactGlide = glide.isPresented
+            let showsGlideInMainIsland = glide.isPresented && glide.islandPlacement == .inPlace
+            let usesCompactGlide = showsGlideInMainIsland
                 && !model.isMirrorPresented && !model.isTeleprompterPresented
             let usesCompactSurface = usesCompactGlide
                 || voiceInput.isCapturingInput
@@ -246,7 +247,8 @@ struct IslandRootView: View {
                                             errorDescription: voiceInput.errorDescription,
                                             geometry: voiceRecordingGeometry,
                                             keepsIconsAdjacent: islandLayoutStyle == .pill
-                                                && islandPlacementMode == .custom
+                                                && islandPlacementMode == .custom,
+                                            isLipOnly: voiceInput.activeRecognitionMode == .lipOnly
                                         )
                                         .frame(height: layout.islandSize.height, alignment: .top)
                                     } else if showsCompactTransientNotice, let notice = model.transientMessage {
@@ -581,8 +583,12 @@ struct IslandRootView: View {
         return CGSize(width: destination.x - start.x, height: destination.y - start.y)
     }
 
+    private var showsGlideInMainIsland: Bool {
+        glide.isPresented && glide.islandPlacement == .inPlace
+    }
+
     private var isIslandToolPresented: Bool {
-        model.isMirrorPresented || model.isTeleprompterPresented || glide.isPresented
+        model.isMirrorPresented || model.isTeleprompterPresented || showsGlideInMainIsland
     }
 
     nonisolated static func showsNavMonitorStrip(systemMonitorEnabled: Bool, activeModule: IslandModule?) -> Bool {
@@ -639,7 +645,7 @@ struct IslandRootView: View {
             showsTransientNotice: showsTransientNotice,
             isMirrorPresented: model.isMirrorPresented,
             isTeleprompterPresented: model.isTeleprompterPresented,
-            isGlidePresented: glide.isPresented
+            isGlidePresented: showsGlideInMainIsland
         )
     }
 
@@ -843,7 +849,7 @@ struct IslandRootView: View {
         if model.isTeleprompterPresented {
             return .teleprompter
         }
-        if glide.isPresented {
+        if showsGlideInMainIsland {
             return IslandModuleLayout.glide(
                 collapsedSize: model.collapsedIslandSize,
                 mode: glide.presentationMode,
@@ -1038,6 +1044,7 @@ struct VoiceTranscriptionView: View {
     let errorDescription: String?
     let geometry: VoiceRecordingIslandGeometry
     let keepsIconsAdjacent: Bool
+    var isLipOnly: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
@@ -1048,10 +1055,14 @@ struct VoiceTranscriptionView: View {
             : AnyLayout(HStackLayout(spacing: keepsIconsAdjacent ? 8 : 0))
         ZStack {
             iconLayout {
-                Image(systemName: "mic.fill")
+                Image(systemName: isLipOnly ? "mouth.fill" : "mic.fill")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(isRecording ? Color.zislaError : .white.opacity(0.45))
-                    .accessibilityLabel(isRecording ? AppLocalization.text("正在录音") : AppLocalization.text("正在准备录音"))
+                    .accessibilityLabel(
+                        isLipOnly
+                            ? (isRecording ? AppLocalization.text("正在唇读识别") : AppLocalization.text("正在准备唇读识别"))
+                            : (isRecording ? AppLocalization.text("正在录音") : AppLocalization.text("正在准备录音"))
+                    )
 
                 if !keepsIconsAdjacent { Spacer(minLength: 12) }
 
@@ -1108,7 +1119,9 @@ struct VoiceTranscriptionView: View {
         // spins up the row stays a bare ellipsis rather than claiming to listen.
         guard isRecording else { return "…" }
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? AppLocalization.string("正在聆听…", locale: locale) : text
+        return text.isEmpty
+            ? AppLocalization.string(isLipOnly ? "正在唇读识别…" : "正在聆听…", locale: locale)
+            : text
     }
 }
 

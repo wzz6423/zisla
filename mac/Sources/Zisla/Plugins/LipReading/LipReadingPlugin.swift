@@ -27,6 +27,7 @@ final class LipReadingPlugin: ObservableObject {
     @Published private(set) var downloadStates = Dictionary(
         uniqueKeysWithValues: LipReadingLanguage.allCases.map { ($0, DownloadState.notInstalled) }
     )
+    @Published private(set) var updateErrors: [LipReadingLanguage: String] = [:]
 
     let modelDirectory: URL
     private let settingsStore: FeatureSettingsStore
@@ -67,6 +68,10 @@ final class LipReadingPlugin: ObservableObject {
     var isEnabled: Bool {
         get { settingsStore.settings.voiceLipReadingEnabled }
         set { settingsStore.settings.voiceLipReadingEnabled = newValue }
+    }
+
+    var defaultRecognitionMode: VoiceInputRecognitionMode {
+        isEnabled ? settingsStore.settings.voiceLipReadingDefaultMode : .voiceOnly
     }
 
     var recognitionLocale: Locale {
@@ -113,9 +118,24 @@ final class LipReadingPlugin: ObservableObject {
 
     @discardableResult
     func startDownload(manifest: LipReadingModelManifest) -> Task<Void, Never>? {
+        startInstall(manifest: manifest, isUpdate: false)
+    }
+
+    @discardableResult
+    func startUpdate(_ language: LipReadingLanguage) -> Task<Void, Never>? {
+        startUpdate(manifest: .resolved(language: language))
+    }
+
+    @discardableResult
+    func startUpdate(manifest: LipReadingModelManifest) -> Task<Void, Never>? {
+        startInstall(manifest: manifest, isUpdate: true)
+    }
+
+    private func startInstall(manifest: LipReadingModelManifest, isUpdate: Bool) -> Task<Void, Never>? {
         guard downloads[manifest.language] == nil else { return nil }
         let language = manifest.language
         let id = UUID()
+        updateErrors[language] = nil
         downloadStates[language] = .downloading(0)
         let directory = modelDirectory
         let configuration = NetworkProxy.sessionConfiguration(from: proxyURL, enabled: proxyEnabled)
@@ -124,7 +144,8 @@ final class LipReadingPlugin: ObservableObject {
                 _ = try await LipReadingModelStore.install(
                     into: directory,
                     manifest: manifest,
-                    sessionConfiguration: configuration
+                    sessionConfiguration: configuration,
+                    allowUpdatedModelChecksum: isUpdate
                 ) { [weak self] progress in
                     Task { @MainActor in
                         guard let self, self.downloads[language]?.id == id else { return }
@@ -135,14 +156,22 @@ final class LipReadingPlugin: ObservableObject {
                     }
                 }
                 guard let self, self.downloads[language]?.id == id else { return }
+                let oldLifecycle = self.lifecycles[language]
+                self.lifecycles[language] = nil
+                if let oldLifecycle {
+                    await oldLifecycle.unloadNow()
+                }
                 self.downloads[language] = nil
                 self.downloadStates[language] = .installed
-                self.lifecycles[language] = nil
+                self.updateErrors[language] = nil
             } catch {
                 guard let self, self.downloads[language]?.id == id else { return }
                 self.downloads[language] = nil
                 if error is CancellationError || (error as? LipReadingDownloadError) == .cancelled {
                     self.refreshState(language)
+                } else if isUpdate, LipReadingModelStore.installedFiles(in: directory, language: language) != nil {
+                    self.downloadStates[language] = .installed
+                    self.updateErrors[language] = error.localizedDescription
                 } else {
                     self.downloadStates[language] = .failed(error.localizedDescription)
                 }
@@ -166,6 +195,7 @@ final class LipReadingPlugin: ObservableObject {
     func deleteModel(_ language: LipReadingLanguage) {
         cancelDownload(language)
         unloadModelImmediately(language)
+        updateErrors[language] = nil
         try? LipReadingModelStore.removeInstalledFiles(in: modelDirectory, language: language)
         lifecycles[language] = nil
         refreshState(language)

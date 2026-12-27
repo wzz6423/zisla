@@ -257,6 +257,16 @@ final class AgentChatSession: ObservableObject, Identifiable {
         if !name.isEmpty { return name }
         return turns.first.map { String($0.question.prefix(100)) } ?? AppLocalization.text("新建对话")
     }
+    var orbitSidebarPreview: String {
+        if let last = turns.last {
+            let candidate = (last.answer ?? last.question).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !candidate.isEmpty {
+                return candidate.replacingOccurrences(of: "\n", with: " ")
+            }
+        }
+        let instructions = (bot?.instructions ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return instructions.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+    }
     @Published var model: AgentChatModel?
     @Published var effort: AgentModelEffort?
     @Published var thinkingDisabled = false

@@ -20,6 +20,37 @@ struct OrbitBot: Codable, Equatable, Sendable {
     var routine: Routine?
     var memory: String?
     var avatarData: Data?
+    var group: String?
+
+    init(
+        avatar: Avatar = .star,
+        instructions: String = "",
+        routine: Routine? = nil,
+        memory: String? = nil,
+        avatarData: Data? = nil,
+        group: String? = nil
+    ) {
+        self.avatar = avatar
+        self.instructions = instructions
+        self.routine = routine
+        self.memory = memory
+        self.avatarData = avatarData
+        self.group = group
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case avatar, instructions, routine, memory, avatarData, group
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        avatar = try container.decode(Avatar.self, forKey: .avatar)
+        instructions = try container.decode(String.self, forKey: .instructions)
+        routine = try container.decodeIfPresent(Routine.self, forKey: .routine)
+        memory = try container.decodeIfPresent(String.self, forKey: .memory)
+        avatarData = try container.decodeIfPresent(Data.self, forKey: .avatarData)
+        group = try container.decodeIfPresent(String.self, forKey: .group)
+    }
 
     static func readAvatar(_ url: URL) throws -> Data {
         let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentTypeKey])

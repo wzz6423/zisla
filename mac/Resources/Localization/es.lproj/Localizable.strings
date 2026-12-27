@@ -2767,7 +2767,7 @@
 "搜索设置" = "Buscar ajustes";
 "搜索结果" = "Resultados de búsqueda";
 "未找到设置项" = "No se encontraron ajustes";
-"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Mantiene la pantalla encendida incluso con la tapa cerrada. Requiere autorización del administrador. Si sales de zisla con la función activada, el reposo del sistema sigue desactivado. Para restablecerlo, vuelve a abrir zisla, activa la función y desactívala.";
+"包括合盖时保持亮屏。需要管理员授权。开启后退出 zisla 仍保持生效，重开 zisla 后直接关闭即可恢复正常休眠。" = "Mantiene la pantalla encendida incluso con la tapa cerrada. Requiere autorización del administrador. El ajuste sigue activo al salir de zisla; vuelve a abrir zisla y desactiva la función directamente para restablecer el reposo normal.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "No se pudo mantener la pantalla encendida con la tapa cerrada. Comprueba la autorización del administrador e inténtalo de nuevo.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "No se pudo restaurar el ajuste de reposo. Intenta desactivar de nuevo Mantener la pantalla encendida.";
 
@@ -4216,7 +4216,6 @@
 "自定义指令" = "Instrucciones personalizadas";
 "按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "Pulsa ⌘D cuando el panel de Glider tenga el foco para alternar la voz. Pulsa Esc una vez para cerrar Glider y detener la tarea.";
 "未能开始播放。请在播放器中选择一首歌后重试。" = "No se inició la reproducción. Selecciona una canción en el reproductor e inténtalo de nuevo.";
-"未能确认 QQ 音乐正在播放「每日30首」。" = "No se pudo confirmar la reproducción de «每日30首» en QQ Music.";
 "按住快捷键 1 秒可使用语音，按住 2 秒可打字或使用语音。" = "Mantén pulsado el atajo 1 segundo para hablar o 2 segundos para escribir o hablar.";
 "用语音或文字操作 Mac。任务期间，只向所选模型发送目标应用窗口画面和指令。Glider 仅向该应用发送输入，不移动系统指针或切换焦点。无法确认目标窗口时，任务会停止。" = "Controla tu Mac con voz o texto. Durante una tarea, Glider solo envía al modelo elegido la imagen de la ventana de la app de destino y tus instrucciones. Envía las acciones a esa app sin mover el puntero del sistema ni cambiar el foco. La tarea se detiene si no puede verificar la ventana de destino.";
 "请选择支持图片输入的 AI 模型。" = "Selecciona un modelo de IA que admita entrada de imágenes.";
@@ -4371,3 +4370,38 @@
 "允许 %@ 接收此 Bot 的历史消息和记忆？" = "¿Permitir que %@ reciba el historial y la memoria de este bot?";
 "允许当前模型查看目标窗口并操作电脑？" = "¿Permitir que el modelo actual vea la ventana de destino y controle tu Mac?";
 "选择头像图片" = "Elegir imagen de avatar";
+
+"归档对话？" = "¿Archivar conversación?";
+"新建分组" = "Nuevo grupo";
+"新建分组…" = "Nuevo grupo…";
+"重命名分组" = "Renombrar grupo";
+"删除分组" = "Eliminar grupo";
+"删除分组？" = "¿Eliminar grupo?";
+"分组“%@”中的 Bot 会移回未分组，不会被删除。" = "Los bots de «%@» volverán a Sin grupo y no se eliminarán.";
+"移动到分组" = "Mover al grupo";
+"移出分组" = "Quitar del grupo";
+"所属分组" = "Grupo";
+"分组名称" = "Nombre del grupo";
+"未分组" = "Sin grupo";
+"音频与唇读" = "Audio + lectura labial";
+"仅语音" = "Solo voz";
+"仅唇读" = "Solo lectura labial";
+"默认识别方式" = "Modo de reconocimiento predeterminado";
+"主快捷键默认使用的识别方式" = "Modo de reconocimiento usado por el atajo principal";
+"组合识别快捷键" = "Atajo de reconocimiento combinado";
+"按下后同时使用语音与唇读识别" = "Usa voz por micrófono y lectura labial a la vez";
+"单独语音快捷键" = "Atajo solo de voz";
+"按下后仅使用麦克风语音识别" = "Usa únicamente el reconocimiento de voz del micrófono";
+"单独唇读快捷键" = "Atajo solo de lectura labial";
+"按下后仅使用摄像头唇读识别，无需麦克风" = "Usa únicamente lectura labial por cámara sin micrófono";
+"请先在「设置 → 插件」中启用 LipSense" = "Activa LipSense primero en Ajustes → Complementos";
+"请先在「设置 → 语音输入」中下载当前语言模型" = "Descarga primero el modelo del idioma actual en Ajustes → Entrada de Voz";
+"未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。" = "Se requiere acceso a la cámara. Permite zisla en Ajustes del Sistema > Privacidad y seguridad > Cámara.";
+"正在唇读识别" = "Lectura labial activa";
+"正在准备唇读识别" = "Preparando lectura labial";
+"正在唇读识别…" = "Leyendo labios…";
+"已启用" = "Activado";
+"置顶" = "Fijar arriba";
+"分组名称已存在" = "Ya existe un grupo con este nombre";
+"更新模型" = "Actualizar modelo";
+"更新失败" = "Error al actualizar";

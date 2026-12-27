@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 
 enum LidClosedDisplaySessionMode: String, Sendable {
     case manual
@@ -108,6 +109,123 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
         throw CocoaError(.fileReadCorruptFile)
     }
 
+    static func applyManual(disabled: Bool) throws {
+        try LidClosedDisplayAuthorization.shared.authorize()
+        try LidClosedDisplaySessionProcess.shared.applyManual(disabled: disabled)
+    }
+
+    static func parseSleepDisabled(from output: String) throws -> Bool {
+        var inHeader = false
+        var seen = false
+        var value = false
+        for rawLine in output.split(whereSeparator: \.isNewline) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line == "System-wide power settings:" {
+                inHeader = true
+                continue
+            }
+            if line == "Currently in use:" {
+                break
+            }
+            guard inHeader else { continue }
+            let fields = line.split(whereSeparator: \.isWhitespace)
+            guard fields.first == "SleepDisabled" else { continue }
+            guard !seen, fields.count == 2, fields[1] == "0" || fields[1] == "1" else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            seen = true
+            value = fields[1] == "1"
+        }
+        guard inHeader else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return value
+    }
+
+    static func readSleepDisabled(pmsetPath: String = "/usr/bin/pmset") throws -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: pmsetPath)
+        process.arguments = ["-g"]
+        process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL": "C"]
+        let outputPipe = Pipe()
+        process.standardOutput = outputPipe
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        let completed = DispatchGroup()
+        completed.enter()
+        process.terminationHandler = { _ in completed.leave() }
+        try process.run()
+
+        let limit = 65_536
+        let readerDone = DispatchGroup()
+        let collected = OSAllocatedUnfairLock(initialState: Data())
+        readerDone.enter()
+        DispatchQueue.global(qos: .utility).async {
+            defer { readerDone.leave() }
+            let handle = outputPipe.fileHandleForReading
+            var buffer = Data()
+            while buffer.count <= limit {
+                guard let chunk = try? handle.read(upToCount: min(8_192, limit + 1 - buffer.count)),
+                      !chunk.isEmpty else { break }
+                buffer.append(chunk)
+            }
+            let snapshot = buffer
+            collected.withLock { $0 = snapshot }
+        }
+
+        if completed.wait(timeout: .now() + 5) == .timedOut {
+            process.terminate()
+            _ = completed.wait(timeout: .now() + 1)
+            try? outputPipe.fileHandleForReading.close()
+            _ = readerDone.wait(timeout: .now() + 1)
+            throw CocoaError(.executableRuntimeMismatch)
+        }
+        _ = readerDone.wait(timeout: .now() + 1)
+        try? outputPipe.fileHandleForReading.close()
+        let data = collected.withLock { $0 }
+        guard process.terminationReason == .exit, process.terminationStatus == 0,
+              data.count <= limit,
+              let output = String(data: data, encoding: .utf8) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return try parseSleepDisabled(from: output)
+    }
+
+    static let manualScript = #"""
+    export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
+    read_state() {
+        settings=$(/usr/bin/pmset -g) || return 1
+        printf '%s\n' "$settings" | /usr/bin/awk '
+            /^System-wide power settings:$/ { header = 1; next }
+            /^Currently in use:$/ { exit }
+            header && $1 == "SleepDisabled" {
+                if (seen++ || NF != 2 || $2 !~ /^[01]$/) { invalid = 1; exit }
+                value = $2
+            }
+            END { if (!header || invalid) exit 1; print seen ? value : 0 }
+        '
+    }
+    case "$1" in
+        0|1) target=$1 ;;
+        *) exit 1 ;;
+    esac
+    initial=$(read_state) || exit 1
+    if [ "$target" = 1 ]; then
+        rollback_enable() {
+            [ "$initial" = 1 ] || /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 0 >/dev/null
+        }
+        trap 'rollback_enable' EXIT
+        /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 1 >/dev/null || exit 1
+        current=$(read_state) || exit 1
+        [ "$current" = 1 ] || exit 1
+        trap - EXIT
+    else
+        /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 0 >/dev/null || exit 1
+        current=$(read_state) || exit 1
+        [ "$current" = 0 ] || exit 1
+    fi
+    """#
+
     static let script = #"""
     export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
     read_state() {
@@ -177,12 +295,49 @@ final class LidClosedDisplaySessionProcess: @unchecked Sendable {
 
     private let lock = NSLock()
     private let script: String
+    private let manualScript: String
     private let lockPath: String
     private var completed: DispatchGroup?
 
-    init(script: String = PMSetLidClosedDisplaySession.script, lockPath: String = "/usr/bin/pmset") {
+    init(
+        script: String = PMSetLidClosedDisplaySession.script,
+        manualScript: String = PMSetLidClosedDisplaySession.manualScript,
+        lockPath: String = "/usr/bin/pmset"
+    ) {
         self.script = script
+        self.manualScript = manualScript
         self.lockPath = lockPath
+    }
+
+    func applyManual(disabled: Bool) throws {
+        try lock.withLock {
+            guard completed?.wait(timeout: .now() + 1) != .timedOut else { throw CocoaError(.fileLocking) }
+            let descriptor = open(lockPath, O_RDONLY | O_CLOEXEC)
+            guard descriptor >= 0 else { throw CocoaError(.fileLocking) }
+            let leaseLock = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+            guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else { throw CocoaError(.fileLocking) }
+            defer { flock(leaseLock.fileDescriptor, LOCK_UN) }
+
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-p", "-c", "exec 2>/dev/null\n" + manualScript, "zisla-keep-awake-manual", disabled ? "1" : "0"]
+            process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL": "C"]
+            process.standardInput = FileHandle.nullDevice
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            let done = DispatchGroup()
+            done.enter()
+            process.terminationHandler = { _ in done.leave() }
+            try process.run()
+            if done.wait(timeout: .now() + 5) == .timedOut {
+                process.terminate()
+                _ = done.wait(timeout: .now() + 1)
+                throw CocoaError(.executableRuntimeMismatch)
+            }
+            guard process.terminationReason == .exit, process.terminationStatus == 0 else {
+                throw CocoaError(.fileWriteNoPermission)
+            }
+        }
     }
 
     func start(mode: LidClosedDisplaySessionMode = .manual) throws -> PMSetLidClosedDisplaySession {
