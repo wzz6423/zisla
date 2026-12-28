@@ -102,8 +102,7 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
                 try data.write(to: url)
             }
             return FileShelfItem(id: UUID(), url: url, addedAt: Date(),
-                                 bookmarkData: try url.bookmarkData(options: .withSecurityScope,
-                                                                    includingResourceValuesForKeys: nil, relativeTo: nil))
+                                 bookmarkData: try ShelfDropPreset.Destination.makeBookmark(for: url))
         }
         guard !items.isEmpty else { throw ShelfContextActionError.unsupportedSelection }
         present(items, language: language)

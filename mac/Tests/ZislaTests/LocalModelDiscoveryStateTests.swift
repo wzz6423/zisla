@@ -137,8 +137,7 @@ struct LocalModelDiscoveryStateTests {
             let discovery = LocalModelDiscoveryState { _, _, _ in catalog }
             let host = NSHostingView(rootView:
                 AIAgentModuleView.makeLocalModelRowForTesting(store: store, model: model, discovery: discovery)
-                    .frame(width: 780)
-            )
+                    .frame(width: 780))
             let window = NSWindow(
                 contentRect: CGRect(x: 20_000, y: 200, width: 780, height: 120),
                 styleMask: .borderless,
@@ -243,12 +242,10 @@ struct LocalModelDiscoveryStateTests {
                 discovery: discovery,
                 serverActions: serverActions
             )
-            .frame(width: 780)
-        )
+            .frame(width: 780))
         let headerHost = NSHostingView(rootView:
             AILocalModelServerHeaderActions(state: serverActions)
-                .frame(width: 300, height: 32)
-        )
+                .frame(width: 300, height: 32))
         let window = NSWindow(
             contentRect: CGRect(x: 20_000, y: 200, width: 780, height: 180),
             styleMask: .borderless,
