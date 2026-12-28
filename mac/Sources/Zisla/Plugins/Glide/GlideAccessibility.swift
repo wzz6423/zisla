@@ -161,7 +161,7 @@ final class GlideAccessibility {
         return FileManager.default.fileExists(atPath: framework.path)
     }
 
-    nonisolated private static func wakeElectronIfNeeded(pid: pid_t) {
+    nonisolated static func wakeElectronIfNeeded(pid: pid_t) {
         guard let app = NSRunningApplication(processIdentifier: pid),
               isElectronBundle(at: app.bundleURL) else { return }
         let launch = ElectronLaunch(pid: pid, launchDate: app.launchDate)
@@ -306,7 +306,23 @@ final class GlideAccessibility {
         return CGRect(origin: origin, size: size)
     }
 
-    nonisolated private static func scan(window: GlideWindow, name: String) async throws -> Snapshot {
+    nonisolated static func findMinimizeControl(
+        in window: GlideWindow,
+        appName: String
+    ) async throws -> (ref: AXUIElement, center: CGPoint, role: String)? {
+        let snapshot = try await scan(window: window, name: appName)
+        let match = snapshot.elements.first { elem in
+            elem.axRole == GlideWindowButton.minimize.rawValue
+        } ?? snapshot.elements.first { elem in
+            let label = elem.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return ["最小化", "minimize"].contains(label)
+                && ["AXButton", "AXUnknown"].contains(elem.axRole)
+        }
+        guard let match, let ref = snapshot.refs[match.index] else { return nil }
+        return (ref, match.center, match.axRole)
+    }
+
+    nonisolated static func scan(window: GlideWindow, name: String) async throws -> Snapshot {
         let displayBounds = window.bounds
         let pid = window.pid
         wakeElectronIfNeeded(pid: pid)

@@ -21,9 +21,9 @@ glider_llama_engine * glider_llama_create(
 
 void glider_llama_free(glider_llama_engine * engine);
 
-// Evaluates prompt (reusing the longest matching KV prefix) and writes the raw logit
-// for each single-token candidate into out_scores.
-// Returns 0 on success, -2 if any candidate spans more than one token, -1 on error.
+// Evaluates prompt (reusing the longest matching KV prefix) and writes the sequence
+// log-probability (via log-softmax) for each candidate (single- or multi-token) into out_scores.
+// Returns 0 on success, -1 on error.
 int32_t glider_llama_score(
     glider_llama_engine * engine,
     const char * prompt,

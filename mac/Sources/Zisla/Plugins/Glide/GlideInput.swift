@@ -35,17 +35,33 @@ struct GlideWindow: Equatable, Sendable {
         focused ?? main ?? available.first
     }
 
+    static func queryWindowsWakingIfEmpty<T>(query: () -> [T], wake: () -> Void) -> [T] {
+        let initial = query()
+        if !initial.isEmpty { return initial }
+        wake()
+        return query()
+    }
+
     static func resolve(pid: pid_t, windowID: CGWindowID? = nil) throws -> (window: Self, element: AXUIElement) {
         guard pid > 0, pid != getpid() else { throw GlideError.changed }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.25)
-        let focused = GlideAccessibility.elementAttribute(kAXFocusedWindowAttribute, of: app)
-        let main = GlideAccessibility.elementAttribute(kAXMainWindowAttribute, of: app)
-        let available = ([focused, main].compactMap { $0 }
-            + (GlideInput.attribute(kAXWindowsAttribute, of: app) as? [AXUIElement] ?? []))
-            .reduce(into: [AXUIElement]()) { result, candidate in
-                if !result.contains(where: { CFEqual($0, candidate) }) { result.append(candidate) }
-            }
+        var focused: AXUIElement?
+        var main: AXUIElement?
+        let available = queryWindowsWakingIfEmpty(
+            query: {
+                let f = GlideAccessibility.elementAttribute(kAXFocusedWindowAttribute, of: app)
+                let m = GlideAccessibility.elementAttribute(kAXMainWindowAttribute, of: app)
+                focused = f
+                main = m
+                return ([f, m].compactMap { $0 }
+                    + (GlideInput.attribute(kAXWindowsAttribute, of: app) as? [AXUIElement] ?? []))
+                    .reduce(into: [AXUIElement]()) { result, candidate in
+                        if !result.contains(where: { CFEqual($0, candidate) }) { result.append(candidate) }
+                    }
+            },
+            wake: { GlideAccessibility.wakeElectronIfNeeded(pid: pid) }
+        )
         let candidates: [AXUIElement]
         if let windowID {
             candidates = available.filter {
@@ -81,18 +97,43 @@ struct GlideWindow: Equatable, Sendable {
         return current.element
     }
 
+    static func containsWindowNode<Node>(
+        _ element: Node,
+        maxParentHops: Int = 8,
+        directRoots: (Node) -> [Node],
+        parentOf: (Node) -> Node?,
+        matchesWindow: (Node) -> Bool
+    ) -> Bool {
+        if directRoots(element).contains(where: matchesWindow) {
+            return true
+        }
+        var current = parentOf(element)
+        for _ in 0..<maxParentHops {
+            guard let node = current else { break }
+            if matchesWindow(node) { return true }
+            current = parentOf(node)
+        }
+        return false
+    }
+
     func contains(_ element: AXUIElement) -> Bool {
         var owner: pid_t = 0
         guard AXUIElementGetPid(element, &owner) == .success, owner == pid else { return false }
-        let roots = [
-            GlideAccessibility.elementAttribute(kAXTopLevelUIElementAttribute, of: element),
-            GlideAccessibility.elementAttribute(kAXWindowAttribute, of: element),
+        return Self.containsWindowNode(
             element,
-        ].compactMap { $0 }
-        return roots.contains {
-            GlideInput.attribute(kAXRoleAttribute, of: $0) as? String == kAXWindowRole
-                && WindowPreviewAccessibleWindow(element: $0, frame: nil).id == id
-        }
+            directRoots: { node in
+                [
+                    GlideAccessibility.elementAttribute(kAXTopLevelUIElementAttribute, of: node),
+                    GlideAccessibility.elementAttribute(kAXWindowAttribute, of: node),
+                    node,
+                ].compactMap { $0 }
+            },
+            parentOf: { GlideAccessibility.elementAttribute(kAXParentAttribute, of: $0) },
+            matchesWindow: { node in
+                GlideInput.attribute(kAXRoleAttribute, of: node) as? String == kAXWindowRole
+                    && WindowPreviewAccessibleWindow(element: node, frame: nil).id == id
+            }
+        )
     }
 
     var focusedElement: AXUIElement? {
@@ -123,13 +164,22 @@ enum GlideInput {
         return value
     }
 
+    nonisolated static func focusedElementSecurityError(role: String?, subrole: String?) -> GlideError? {
+        if role == "AXSecureTextField" || subrole == kAXSecureTextFieldSubrole {
+            return .secure
+        }
+        return nil
+    }
+
     static func checkSecureInput(in window: GlideWindow? = nil) throws {
         guard !IsSecureEventInputEnabled() else { throw GlideError.secure }
         let root = window.map { AXUIElementCreateApplication($0.pid) } ?? AXUIElementCreateSystemWide()
-        if let focus = GlideAccessibility.elementAttribute(kAXFocusedUIElementAttribute, of: root) {
-            guard attribute(kAXSubroleAttribute, of: focus) as? String != kAXSecureTextFieldSubrole,
-                  attribute(kAXRoleAttribute, of: focus) as? String != "AXSecureTextField" else { throw GlideError.secure }
-            if let window, !window.contains(focus) { throw GlideError.changed }
+        if let focus = GlideAccessibility.elementAttribute(kAXFocusedUIElementAttribute, of: root),
+           let error = focusedElementSecurityError(
+               role: attribute(kAXRoleAttribute, of: focus) as? String,
+               subrole: attribute(kAXSubroleAttribute, of: focus) as? String
+           ) {
+            throw error
         }
     }
 
@@ -162,15 +212,26 @@ enum GlideInput {
         return CGRect(origin: origin, size: size).intersects(bounds)
     }
 
+    nonisolated static func pointHitElement<Node>(
+        succeeded: Bool,
+        hit: Node?,
+        validate: () throws -> Node
+    ) rethrows -> Node {
+        if succeeded, let hit {
+            return hit
+        }
+        // Electron and canvas surfaces can fail AX hit-testing even while the bound window remains valid.
+        return try validate()
+    }
+
     static func target(_ action: GlideStep.Action, in window: GlideWindow) throws -> GlideTarget {
         let bounds = window.bounds
         let element: AXUIElement
         if let point = action.start {
             let location = GlideStep.location(point, in: bounds)
             var hit: AXUIElement?
-            guard AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(window.pid), Float(location.x), Float(location.y), &hit) == .success,
-                  let hit else { throw GlideError.changed }
-            element = hit
+            let rc = AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(window.pid), Float(location.x), Float(location.y), &hit)
+            element = try pointHitElement(succeeded: rc == .success, hit: hit, validate: { try window.validate() })
         } else if let focus = window.focusedElement {
             element = focus
         } else if case .key = action {

@@ -490,6 +490,9 @@ struct GliderInference {
                 let chosen = try element(from: direct)
                 return (.click(element: chosen, x: chosen.x, y: chosen.y), direct.id)
             }
+            if GlideInferenceRequest.isPureMinimizeRequest(target) {
+                throw Failure.unsupported
+            }
             if !clickable.isEmpty,
                let pick = try? model.decide(
                    clickable.map { ModelElement(role: $0.role, label: $0.label) },
@@ -511,6 +514,12 @@ struct GliderInference {
                 for: target, mode: mode, done: request.done, task: request.task, in: visualRegions()
             ) {
                 return emitVisualClick(x: hit.x, y: hit.y, label: hit.text)
+            }
+            // Named sections are rendered as text when navigation is visible, whereas vision grounding
+            // always emits coordinates even on overlay or detail views that need navigation recovery first.
+            if isSectionNavigation, allowRecovery, let recovery = recoverNavigation(clickable: clickable) {
+                customHistory = recovery.history
+                return (recovery.action, recovery.directID)
             }
             // Tier 3: Multimodal vision grounding on the raw frame (for icon-only buttons).
             if allowVisionGround, let point = visualGroundPoint(target: target) {
@@ -542,6 +551,9 @@ struct GliderInference {
         ) throws -> (action: PlannedAction, directID: Int?) {
             let completed = GlideInferenceRequest.completedStepCount(in: request.done)
             guard completed < steps.count else {
+                if steps.count == 1, let residual = resolveResidualAction() {
+                    return residual
+                }
                 return (.answer(text: request.task), nil)
             }
             switch steps[completed] {
@@ -645,6 +657,18 @@ struct GliderInference {
                 guard let entry = searchEntry(for: query) else { throw Failure.unsupported }
                 action = entry.action
                 directElementID = entry.directID
+            }
+        } else if GlideInferenceRequest.isPureMinimizeRequest(request.task) {
+            let clickable = clickableCandidates(query: request.task, excludeSearchButtons: true)
+            if let direct = GlideInferenceRequest.uniqueDirectElement(for: "最小化", in: clickable)
+                ?? GlideInferenceRequest.uniqueDirectElement(for: "minimize", in: clickable)
+                ?? clickable.first(where: { $0.role == GlideWindowButton.minimize.rawValue }) {
+                let chosen = try element(from: direct)
+                action = .click(element: chosen, x: chosen.x, y: chosen.y)
+                directElementID = direct.id
+                complete = true
+            } else {
+                throw Failure.unsupported
             }
         } else if GlideInferenceRequest.isPlaySelectedRequest(request.task) {
             let mediaState = GlideMediaPlaybackState.detect(in: request.elements)
@@ -834,6 +858,10 @@ struct GliderInference {
         task: String,
         frontAppName: String
     ) -> Bool {
+        if case .click(let element, _, _) = action,
+           element.role == GlideWindowButton.close.rawValue {
+            return true
+        }
         let normalizedAction: PlannedAction = switch action {
         case .click(let element, _, _):
             .click(

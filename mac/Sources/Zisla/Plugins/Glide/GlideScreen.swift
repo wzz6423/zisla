@@ -307,10 +307,19 @@ final class GlideScreen {
             guard let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, window.id) else { return false }
             return CFArrayGetCount(windows) == 0
         case .minimize:
-            guard !application.isTerminated, let windowElement, window.contains(windowElement) else { return false }
-            var value: CFTypeRef?
-            return AXUIElementCopyAttributeValue(windowElement, kAXMinimizedAttribute as CFString, &value) == .success
-                && value as? Bool == true
+            guard !application.isTerminated else { return false }
+            var axMinimized: Bool?
+            if let windowElement {
+                var value: CFTypeRef?
+                if AXUIElementCopyAttributeValue(windowElement, kAXMinimizedAttribute as CFString, &value) == .success {
+                    axMinimized = value as? Bool
+                }
+            }
+            return GlideLaunchCommand.isMinimizedOutcome(
+                axMinimized: axMinimized,
+                windowID: window.id,
+                onScreenWindowIDs: GlideLaunchCommand.onScreenWindowIDs()
+            )
         }
     }
 

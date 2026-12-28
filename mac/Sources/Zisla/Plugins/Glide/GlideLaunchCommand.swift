@@ -5,7 +5,19 @@ import ZislaKit
 enum GlideLaunchCommand: Equatable {
     case application(String)
     case defaultBrowser
+    case webURL(URL)
     case running(pid_t, String)
+
+    struct MinimizeTarget: Equatable, Sendable {
+        let pid: pid_t
+        let bundleID: String
+    }
+
+    enum MinimizePlan: Equatable, Sendable {
+        case frontmostWindow
+        case runningApps([MinimizeTarget])
+        case unresolvedTarget
+    }
 
     typealias WindowTask = (app: Self, goal: String)
 
@@ -88,7 +100,7 @@ enum GlideLaunchCommand: Equatable {
     }
 
     private static func namedApp(
-        in text: String, applications: [Application], atEnd: Bool = false
+        in text: String, applications: [Application], atEnd: Bool = false, allowsTypo: Bool = false
     ) -> (app: Application, range: Range<String.Index>)? {
         var best: (Application, Range<String.Index>)?
         var length = 0
@@ -109,7 +121,379 @@ enum GlideLaunchCommand: Equatable {
                 }
             }
         }
+        if best == nil, !ambiguous, allowsTypo {
+            let tokenRange: Range<String.Index>?
+            if !atEnd {
+                var idx = text.startIndex
+                while idx < text.endIndex, isASCIIAlphaNumeric(text[idx]) {
+                    idx = text.index(after: idx)
+                }
+                tokenRange = idx > text.startIndex ? text.startIndex..<idx : nil
+            } else {
+                var idx = text.endIndex
+                while idx > text.startIndex {
+                    let before = text.index(before: idx)
+                    guard isASCIIAlphaNumeric(text[before]) else { break }
+                    idx = before
+                }
+                tokenRange = idx < text.endIndex ? idx..<text.endIndex : nil
+            }
+            if let tokenRange {
+                let tokenChars = Array(text[tokenRange]).map { fold($0).lowercased() }
+                if tokenChars.count >= 5, let firstToken = tokenChars.first {
+                    for app in applications {
+                        for name in app.names where name.allSatisfy(\.isASCII) && name.count >= 6 {
+                            let nameChars = Array(name).map { fold($0).lowercased() }
+                            guard abs(tokenChars.count - nameChars.count) <= 1,
+                                  nameChars.first == firstToken,
+                                  editDistance(tokenChars, nameChars) == 1 else { continue }
+                            if let previous = best?.0 {
+                                if previous.bundleID != app.bundleID || previous.pid != app.pid {
+                                    ambiguous = true
+                                }
+                            } else {
+                                best = (app, tokenRange)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         return ambiguous ? nil : best
+    }
+
+    private static func editDistance(_ a: [String], _ b: [String]) -> Int {
+        var prev = Array(0...b.count)
+        for i in 1...a.count {
+            var curr = Array(repeating: 0, count: b.count + 1)
+            curr[0] = i
+            for j in 1...b.count {
+                let cost = a[i - 1] == b[j - 1] ? 0 : 1
+                curr[j] = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+            }
+            prev = curr
+        }
+        return prev[b.count]
+    }
+
+    private struct WebSiteEntry {
+        let keys: [String]
+        let home: String
+        let searchTemplate: String?
+        let isTranslation: Bool
+    }
+
+    private static let webSites: [WebSiteEntry] = [
+        .init(keys: ["百度翻译", "baidu translate"], home: "https://fanyi.baidu.com/",
+              searchTemplate: "https://fanyi.baidu.com/#auto/zh/%@", isTranslation: true),
+        .init(keys: ["有道翻译", "youdao translate"], home: "https://fanyi.youdao.com/",
+              searchTemplate: nil, isTranslation: true),
+        .init(keys: ["谷歌翻译", "google translate"], home: "https://translate.google.com/",
+              searchTemplate: "https://translate.google.com/?sl=auto&tl=zh-CN&text=%@", isTranslation: true),
+        .init(keys: ["deepl"], home: "https://www.deepl.com/translator",
+              searchTemplate: "https://www.deepl.com/translator#en/zh/%@", isTranslation: true),
+        .init(keys: ["百度", "baidu"], home: "https://www.baidu.com/",
+              searchTemplate: "https://www.baidu.com/s?wd=%@", isTranslation: false),
+        .init(keys: ["必应", "bing"], home: "https://www.bing.com/",
+              searchTemplate: "https://www.bing.com/search?q=%@", isTranslation: false),
+        .init(keys: ["谷歌", "google"], home: "https://www.google.com/",
+              searchTemplate: "https://www.google.com/search?q=%@", isTranslation: false),
+        .init(keys: ["知乎", "zhihu"], home: "https://www.zhihu.com/",
+              searchTemplate: "https://www.zhihu.com/search?type=content&q=%@", isTranslation: false),
+        .init(keys: ["b站", "bilibili", "哔哩哔哩"], home: "https://www.bilibili.com/",
+              searchTemplate: "https://search.bilibili.com/all?keyword=%@", isTranslation: false),
+        .init(keys: ["github"], home: "https://github.com/",
+              searchTemplate: "https://github.com/search?q=%@", isTranslation: false),
+        .init(keys: ["youtube"], home: "https://www.youtube.com/",
+              searchTemplate: "https://www.youtube.com/results?search_query=%@", isTranslation: false),
+        .init(keys: ["小红书"], home: "https://www.xiaohongshu.com/",
+              searchTemplate: "https://www.xiaohongshu.com/search_result?keyword=%@", isTranslation: false),
+        .init(keys: ["豆瓣"], home: "https://www.douban.com/",
+              searchTemplate: "https://www.douban.com/search?q=%@", isTranslation: false),
+        .init(keys: ["维基百科"], home: "https://zh.wikipedia.org/",
+              searchTemplate: "https://zh.wikipedia.org/w/index.php?search=%@", isTranslation: false),
+        .init(keys: ["wikipedia"], home: "https://en.wikipedia.org/",
+              searchTemplate: "https://en.wikipedia.org/w/index.php?search=%@", isTranslation: false),
+    ]
+
+    private static let strictQueryValueAllowed: CharacterSet = {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        return allowed
+    }()
+
+    private static func findWebSite(key rawSite: String) -> WebSiteEntry? {
+        let normalized = InstalledApplicationCatalog.matchKey(for: rawSite)
+        return webSites.first { $0.keys.contains(normalized) }
+    }
+
+    private static func matchWebSitePrefix(in body: String) -> (entry: WebSiteEntry, range: Range<String.Index>)? {
+        var best: (WebSiteEntry, Range<String.Index>, Int)?
+        for entry in webSites {
+            for key in entry.keys where key.count >= (best?.2 ?? 0) {
+                guard let range = matchRange(of: key, in: body, atEnd: false) else { continue }
+                let before = key.last
+                let after = body[range.upperBound...].first
+                if let before, let after, isASCIIAlphaNumeric(before), isASCIIAlphaNumeric(after) { continue }
+                best = (entry, range, key.count)
+            }
+        }
+        return best.map { ($0.0, $0.1) }
+    }
+
+    private static func hasLocalApplication(named rawName: String, in applications: [Application]) -> Bool {
+        let normalized = InstalledApplicationCatalog.matchKey(for: rawName)
+        return applications.contains { $0.names.contains(normalized) }
+    }
+
+    static func webTask(forSite site: String, goal: String) -> WindowTask? {
+        guard let entry = findWebSite(key: site),
+              let homeURL = URL(string: entry.home),
+              homeURL.scheme?.lowercased() == "https",
+              homeURL.host != nil else { return nil }
+        let trimmedGoal = goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedGoal.isEmpty else { return (.webURL(homeURL), "") }
+        let hasSecondaryAction = trimmedGoal.contains(/然后|接着|并且|并|点击|播放|(?i:\s+(?:and|then)\s+)/)
+        if let template = entry.searchTemplate,
+           !hasSecondaryAction,
+           let match = trimmedGoal.wholeMatch(
+               of: /^(?:请帮我|帮我|请)?(?:搜索|搜一下|查一下|查|查找|翻译|(?i:search\s+for|search|look\s+up|translate))\s*(.+)$/
+           ) {
+            var query = String(match.1).trimmingCharacters(in: .whitespacesAndNewlines)
+            if query.wholeMatch(of: /「.+」|“.+”|".+"/) != nil {
+                query = String(query.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            if entry.isTranslation {
+                query = query.replacing(
+                    /(?:的意思|是什么意思|怎么翻译|怎么读|的中文|的英文|(?i:\s+meaning|\s+in\s+(?:chinese|english)))[？?。.!！]*$/,
+                    with: ""
+                ).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard !query.isEmpty,
+                  let encoded = query.addingPercentEncoding(withAllowedCharacters: strictQueryValueAllowed),
+                  let url = URL(string: String(format: template, encoded)),
+                  url.scheme?.lowercased() == "https",
+                  url.host != nil else {
+                return (.webURL(homeURL), trimmedGoal)
+            }
+            return (.webURL(url), "")
+        }
+        return (.webURL(homeURL), trimmedGoal)
+    }
+
+    private static func resolveRunningMinimizeTarget(
+        _ rawSegment: String,
+        applications: [Application]
+    ) -> MinimizeTarget? {
+        let segment = rawSegment
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacing(/(?:的)?窗口$|(?i:\s+window)$/, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !segment.isEmpty else { return nil }
+        let running = applications.filter { $0.pid != nil }
+        if let match = namedApp(in: segment, applications: running, atEnd: false, allowsTypo: false),
+           match.range == segment.startIndex..<segment.endIndex,
+           let pid = match.app.pid {
+            return MinimizeTarget(pid: pid, bundleID: match.app.bundleID)
+        }
+        if let match = namedApp(in: segment, applications: running, atEnd: false, allowsTypo: true),
+           match.range == segment.startIndex..<segment.endIndex,
+           let pid = match.app.pid {
+            return MinimizeTarget(pid: pid, bundleID: match.app.bundleID)
+        }
+        if segment.count >= 4, segment.allSatisfy(isASCIIAlphaNumeric) {
+            let prefix = segment.lowercased()
+            var matched: MinimizeTarget?
+            var ambiguous = false
+            for app in running {
+                guard let pid = app.pid else { continue }
+                let hasPrefix = app.names.contains { name in
+                    name.allSatisfy(\.isASCII) && name.lowercased().hasPrefix(prefix)
+                }
+                guard hasPrefix else { continue }
+                let target = MinimizeTarget(pid: pid, bundleID: app.bundleID)
+                if let existing = matched {
+                    if existing != target { ambiguous = true }
+                } else {
+                    matched = target
+                }
+            }
+            if !ambiguous, let matched { return matched }
+        }
+        return nil
+    }
+
+    static func minimizePlan(in input: String, applications: [Application]) -> MinimizePlan? {
+        guard input.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        let body: String
+        if let disposal = input.wholeMatch(of: /^\s*(?:请帮我|帮我|请)?(?:把|将)\s*(.+?)\s*(?:的?窗口)?\s*最小化[。.!！?？\s]*$/) {
+            body = String(disposal.1)
+        } else if let lead = input.prefixMatch(of: /^\s*(?:请帮我|帮我|请|(?i:please\s+))?(?:最小化|(?i:minimize)(?:\s+|$))/) {
+            body = String(input[lead.range.upperBound...])
+        } else {
+            return nil
+        }
+        if body.contains(/打开|启动|关闭|播放|暂停|停止|搜索|查找|找到|点击|输入|切换|(?i:\b(?:open|launch|close|play|pause|stop|search|find|click|type|switch)\b)/) {
+            return nil
+        }
+        let trailingTrim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "。.!！?？"))
+        let remainder = body.trimmingCharacters(in: trailingTrim)
+        if remainder.isEmpty
+            || remainder.wholeMatch(of: /^(?:当前|这个|此)(?:的?窗口)?$|^窗口$|^(?i:(?:the\s+|this\s+|current\s+)?window)$/) != nil {
+            return .frontmostWindow
+        }
+        if let single = resolveRunningMinimizeTarget(remainder, applications: applications) {
+            return .runningApps([single])
+        }
+        let separator = /\s*(?:[，,、；;]\s*(?:然后|接着|再)?\s*(?:最小化|(?i:minimize\s+))?|(?:和|与|以及|跟|及|并|并且|然后|接着|再)\s*(?:最小化|(?i:minimize\s+))?|\s+(?i:(?:and\s+then|and|then)|&)\s+(?:(?i:minimize\s+))?)\s*/
+        let parts = remainder.split(separator: separator, omittingEmptySubsequences: true).map(String.init)
+        guard !parts.isEmpty else { return .unresolvedTarget }
+        var targets: [MinimizeTarget] = []
+        for part in parts {
+            guard let target = resolveRunningMinimizeTarget(part, applications: applications) else {
+                return .unresolvedTarget
+            }
+            if !targets.contains(target) {
+                targets.append(target)
+            }
+        }
+        return targets.isEmpty ? .unresolvedTarget : .runningApps(targets)
+    }
+
+    static func isMinimizedOutcome(
+        axMinimized: Bool?,
+        windowID: CGWindowID,
+        onScreenWindowIDs: Set<CGWindowID>?
+    ) -> Bool {
+        if axMinimized == true { return true }
+        if let onScreenWindowIDs, !onScreenWindowIDs.contains(windowID) { return true }
+        return false
+    }
+
+    static func onScreenWindowIDs() -> Set<CGWindowID>? {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return nil
+        }
+        var ids = Set<CGWindowID>()
+        ids.reserveCapacity(list.count)
+        for entry in list {
+            if let num = entry[kCGWindowNumber as String] as? NSNumber {
+                ids.insert(CGWindowID(num.uint32Value))
+            }
+        }
+        return ids
+    }
+
+    @MainActor
+    static func performMinimize(_ plan: MinimizePlan, fallbackPID: () -> pid_t?) async throws {
+        try Task.checkCancellation()
+        try GlideInput.checkSecureInput()
+        switch plan {
+        case .unresolvedTarget:
+            throw GlideError.unresolved
+        case .frontmostWindow:
+            guard let pid = fallbackPID() else { throw GlideError.unresolved }
+            try await minimizeApplication(pid: pid, expectedBundleID: nil)
+        case .runningApps(let targets):
+            for target in targets {
+                try Task.checkCancellation()
+                try await minimizeApplication(pid: target.pid, expectedBundleID: target.bundleID)
+            }
+        }
+    }
+
+    @MainActor
+    private static func confirmMinimized(
+        element: AXUIElement,
+        windowID: CGWindowID,
+        polls: Int,
+        delayMs: Int
+    ) async -> Bool {
+        for _ in 0..<polls {
+            var value: CFTypeRef?
+            let axMinimized: Bool? = AXUIElementCopyAttributeValue(
+                element, kAXMinimizedAttribute as CFString, &value
+            ) == .success ? (value as? Bool) : nil
+            if isMinimizedOutcome(
+                axMinimized: axMinimized,
+                windowID: windowID,
+                onScreenWindowIDs: onScreenWindowIDs()
+            ) {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(delayMs))
+        }
+        return false
+    }
+
+    @MainActor
+    private static func minimizeApplication(pid: pid_t, expectedBundleID: String?) async throws {
+        guard let app = NSRunningApplication(processIdentifier: pid),
+              !app.isTerminated,
+              expectedBundleID == nil || app.bundleIdentifier == expectedBundleID else {
+            throw GlideError.changed
+        }
+        let resolved: (window: GlideWindow, element: AXUIElement)
+        do {
+            resolved = try GlideWindow.resolve(pid: pid)
+        } catch GlideError.changed {
+            let appElement = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(appElement, 0.25)
+            let windows: [AXUIElement] = GlideWindow.queryWindowsWakingIfEmpty(
+                query: {
+                    var raw: CFTypeRef?
+                    guard AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &raw) == .success,
+                          let list = raw as? [AXUIElement] else { return [] }
+                    return list
+                },
+                wake: { GlideAccessibility.wakeElectronIfNeeded(pid: pid) }
+            )
+            var roles: [String?] = []
+            var minimizedFlags: [Bool?] = []
+            for window in windows {
+                var role: CFTypeRef?
+                var minAttr: CFTypeRef?
+                let roleOK = AXUIElementCopyAttributeValue(window, kAXRoleAttribute as CFString, &role) == .success
+                let minOK = AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &minAttr) == .success
+                roles.append(roleOK ? role as? String : nil)
+                minimizedFlags.append(minOK ? minAttr as? Bool : nil)
+            }
+            if firstMinimizedWindowIndex(roles: roles, minimized: minimizedFlags) != nil {
+                return
+            }
+            throw GlideError.unresolved
+        }
+        let window = resolved.window
+        let element = resolved.element
+        if AXUIElementSetAttributeValue(element, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success,
+           await confirmMinimized(element: element, windowID: window.id, polls: 12, delayMs: 50) {
+            return
+        }
+        var minButtonRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, kAXMinimizeButtonAttribute as CFString, &minButtonRef) == .success,
+           let minButtonRef, CFGetTypeID(minButtonRef) == AXUIElementGetTypeID() {
+            let minButton = unsafeDowncast(minButtonRef, to: AXUIElement.self)
+            if AXUIElementPerformAction(minButton, kAXPressAction as CFString) == .success,
+               await confirmMinimized(element: element, windowID: window.id, polls: 6, delayMs: 40) {
+                return
+            }
+        }
+        if let control = try? await GlideAccessibility.findMinimizeControl(in: window, appName: app.localizedName ?? "") {
+            if AXUIElementPerformAction(control.ref, kAXPressAction as CFString) == .success,
+               await confirmMinimized(element: element, windowID: window.id, polls: 4, delayMs: 40) {
+                return
+            }
+            let click = GlideStep.Action.click(control.center, count: 1)
+            try? await GlideInput.post(click, in: window)
+            if await confirmMinimized(element: element, windowID: window.id, polls: 4, delayMs: 40) {
+                return
+            }
+            try? await GlideInput.postForegroundFallback(click, in: window, windowElement: element)
+            if await confirmMinimized(element: element, windowID: window.id, polls: 6, delayMs: 50) {
+                return
+            }
+        }
+        throw GlideError.unresolved
     }
 
     // Keep the remainder verbatim, including case, spaces and punctuation in text to enter.
@@ -126,8 +510,17 @@ enum GlideLaunchCommand: Equatable {
             guard !goal.isEmpty else { return nil }
             return (String(lead.0) + body[match.range], goal)
         }
+        // Match known web sites before keyword splitting so site names containing "翻译" stay intact.
+        if let webMatch = matchWebSitePrefix(in: body) {
+            let tail = body[webMatch.range.upperBound...]
+            let start = tail.prefixMatch(of: connector)?.range.upperBound ?? tail.startIndex
+            let goal = tail[start...].trimmingCharacters(in: .whitespaces)
+            if !goal.isEmpty {
+                return (String(lead.0) + body[webMatch.range], goal)
+            }
+        }
         // The application catalog may still be warming up. Split only on explicit UI instructions.
-        let boundary = body.dropFirst().firstMatch(of: /(?=(?:搜索|搜一下|输入|点击|找到|查找)\s*\S)/)?.range
+        let boundary = body.dropFirst().firstMatch(of: /(?=(?:搜索|搜一下|查一下|翻译|输入|点击|找到|查找)\s*\S)/)?.range
         let join = body.firstMatch(of: connector)?.range
         guard let split = [join, boundary].compactMap({ $0 }).min(by: { $0.lowerBound < $1.lowerBound }) else { return nil }
         let app = String(lead.0) + body[..<split.lowerBound]
@@ -143,9 +536,21 @@ enum GlideLaunchCommand: Equatable {
     static func task(in input: String, applications: [Application]) -> WindowTask? {
         guard input.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
         if let parts = launchParts(in: input, applications: applications), let app = parse(parts.app) {
+            if case .application(let name) = app,
+               !hasLocalApplication(named: name, in: applications),
+               let web = webTask(forSite: name, goal: parts.followUp) {
+                return web
+            }
             return (app, parts.followUp)
         }
-        if let app = parse(input) { return (app, "") }
+        if let app = parse(input) {
+            if case .application(let name) = app,
+               !hasLocalApplication(named: name, in: applications),
+               let web = webTask(forSite: name, goal: "") {
+                return web
+            }
+            return (app, "")
+        }
 
         // An implicit reference can only bind an already running process, never start one.
         let body = input.replacing(/^((?:请帮我|帮我|请)?(?:在|用)|(?i:in\s+))\s*/, with: "")
@@ -154,11 +559,23 @@ enum GlideLaunchCommand: Equatable {
             guard !goal.isEmpty else { return nil }
             return (.running(pid, match.app.bundleID), goal)
         }
+        if body != input, let webMatch = matchWebSitePrefix(in: body) {
+            let siteName = String(body[webMatch.range])
+            let goal = String(body[webMatch.range.upperBound...]).replacing(/^\s*(?:里|中|上)?[，,：:]?\s*/, with: "")
+            if !hasLocalApplication(named: siteName, in: applications),
+               goal.contains(/^(?:请帮我|帮我|请)?(?:搜索|搜一下|查一下|查|查找|翻译|(?i:search\s+for|search|look\s+up|translate))/),
+               let web = webTask(forSite: siteName, goal: goal) {
+                return web
+            }
+        }
         let trailingTrim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "。.!！?？"))
         let cleaned = input.trimmingCharacters(in: trailingTrim)
-        guard cleaned.contains(/然后|并|接着|(?i:\s+(?:then|and)\s+)/),
+        let allowsTrailingApp = cleaned.contains(/然后|并|接着|(?i:\s+(?:then|and)\s+)/)
+            || cleaned.contains(/^(?:请帮我|帮我|请|(?i:please\s+))?(?:最小化|(?i:minimize\s+))/)
+        let allowsTypo = cleaned.contains(/(?:最小化|(?i:minimize))\s*[A-Za-z0-9]+$/)
+        guard allowsTrailingApp,
               !cleaned.contains(/搜索|输入|查找|找到|点击|(?i:\b(?:search|type|find|click)\b)/),
-              let match = namedApp(in: cleaned, applications: applications, atEnd: true), let pid = match.app.pid
+              let match = namedApp(in: cleaned, applications: applications, atEnd: true, allowsTypo: allowsTypo), let pid = match.app.pid
         else { return nil }
         return (.running(pid, match.app.bundleID), cleaned[..<match.range.lowerBound].trimmingCharacters(in: .whitespaces))
     }
@@ -205,6 +622,17 @@ enum GlideLaunchCommand: Equatable {
                   let appURL = NSWorkspace.shared.urlForApplication(toOpen: probe),
                   let bundle = Bundle(url: appURL)?.bundleIdentifier else { throw GlideError.launch }
             id = bundle
+        case .webURL(let url):
+            guard url.scheme?.lowercased() == "https", url.host != nil,
+                  let browserURL = NSWorkspace.shared.urlForApplication(toOpen: url) else { throw GlideError.launch }
+            try Task.checkCancellation()
+            try GlideInput.checkSecureInput()
+            let config = NSWorkspace.OpenConfiguration()
+            let app = try await NSWorkspace.shared.open([url], withApplicationAt: browserURL, configuration: config)
+            try Task.checkCancellation()
+            Self.unminimizeIfNeeded(pid: app.processIdentifier)
+            try onLaunched(app)
+            return true
         case .running(let pid, let bundle):
             guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
                   app.bundleIdentifier == bundle else { throw GlideError.changed }
@@ -220,9 +648,44 @@ enum GlideLaunchCommand: Equatable {
         for _ in 0..<30 {
             try Task.checkCancellation()
             if app.isTerminated { break }
-            if app.isFinishedLaunching { return true }
+            if app.isFinishedLaunching {
+                Self.unminimizeIfNeeded(pid: app.processIdentifier)
+                return true
+            }
             try await Task.sleep(for: .milliseconds(50))
         }
         throw GlideError.launch
+    }
+
+    static func firstMinimizedWindowIndex(roles: [String?], minimized: [Bool?]) -> Int? {
+        for index in 0..<min(roles.count, minimized.count) {
+            if roles[index] == kAXWindowRole, minimized[index] == true {
+                return index
+            }
+        }
+        return nil
+    }
+
+    private static func unminimizeIfNeeded(pid: pid_t) {
+        if (try? GlideWindow.resolve(pid: pid)) != nil { return }
+        let appElement = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(appElement, 0.35)
+        var rawWindows: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &rawWindows) == .success,
+              let windows = rawWindows as? [AXUIElement] else { return }
+        var roles: [String?] = []
+        var minimizedFlags: [Bool?] = []
+        roles.reserveCapacity(windows.count)
+        minimizedFlags.reserveCapacity(windows.count)
+        for window in windows {
+            var role: CFTypeRef?
+            var minimized: CFTypeRef?
+            let roleOK = AXUIElementCopyAttributeValue(window, kAXRoleAttribute as CFString, &role) == .success
+            let minOK = AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &minimized) == .success
+            roles.append(roleOK ? role as? String : nil)
+            minimizedFlags.append(minOK ? minimized as? Bool : nil)
+        }
+        guard let index = firstMinimizedWindowIndex(roles: roles, minimized: minimizedFlags) else { return }
+        _ = AXUIElementSetAttributeValue(windows[index], kAXMinimizedAttribute as CFString, kCFBooleanFalse)
     }
 }

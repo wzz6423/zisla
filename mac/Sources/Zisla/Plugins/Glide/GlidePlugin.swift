@@ -268,6 +268,12 @@ final class GlidePlugin: ObservableObject {
                 self.accessibility.clear()
             }
         },
+        minimize: { [weak self] plan in
+            guard let self, !locked, options.enabled || computerUseModel != nil else { throw CancellationError() }
+            try await GlideLaunchCommand.performMinimize(plan) {
+                self.targetApplication?.processIdentifier ?? Self.userFacingApplication()?.processIdentifier
+            }
+        },
         applications: GlideLaunchCommand.applications,
         highlight: { [weak self] action in
             guard let self else { return }
@@ -1230,22 +1236,58 @@ final class GlidePlugin: ObservableObject {
         return false
     }
 
-    private static func userFacingApplication() -> NSRunningApplication? {
-        let ownPID = getpid()
-        if let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != ownPID, !app.isTerminated {
-            return app
+    static func selectUserFacingPID(
+        frontmostPID: pid_t?,
+        frontmostIsRegularAndAlive: Bool,
+        ownPID: pid_t,
+        onScreenWindows: [[String: Any]]?,
+        isRegularAlive: (pid_t) -> Bool
+    ) -> pid_t? {
+        var visiblePIDs: [pid_t] = []
+        if let onScreenWindows {
+            for window in onScreenWindows {
+                guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, pid != ownPID,
+                      (window[kCGWindowLayer as String] as? Int) == 0,
+                      (window[kCGWindowAlpha as String] as? Double ?? 0) > 0.01 else { continue }
+                if let boundsDict = window[kCGWindowBounds as String] as? NSDictionary,
+                   let bounds = CGRect(dictionaryRepresentation: boundsDict),
+                   bounds.width < 40 || bounds.height < 40 {
+                    continue
+                }
+                guard isRegularAlive(pid) else { continue }
+                visiblePIDs.append(pid)
+            }
         }
-        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-        guard let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else { return nil }
-        for window in windows {
-            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, pid != ownPID,
-                  (window[kCGWindowLayer as String] as? Int) == 0,
-                  (window[kCGWindowAlpha as String] as? Double ?? 0) > 0.01,
-                  let app = NSRunningApplication(processIdentifier: pid),
-                  !app.isTerminated, app.activationPolicy == .regular else { continue }
-            return app
+        if let frontmostPID, frontmostPID != ownPID, frontmostIsRegularAndAlive {
+            if onScreenWindows == nil || visiblePIDs.contains(frontmostPID) {
+                return frontmostPID
+            }
+        }
+        if let firstVisible = visiblePIDs.first {
+            return firstVisible
+        }
+        if let frontmostPID, frontmostPID != ownPID, frontmostIsRegularAndAlive {
+            return frontmostPID
         }
         return nil
+    }
+
+    private static func userFacingApplication() -> NSRunningApplication? {
+        let ownPID = getpid()
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]]
+        let pid = selectUserFacingPID(
+            frontmostPID: frontmost?.processIdentifier,
+            frontmostIsRegularAndAlive: frontmost.map { !$0.isTerminated && $0.activationPolicy == .regular } ?? false,
+            ownPID: ownPID,
+            onScreenWindows: windows,
+            isRegularAlive: { candidatePID in
+                guard let app = NSRunningApplication(processIdentifier: candidatePID) else { return false }
+                return !app.isTerminated && app.activationPolicy == .regular
+            }
+        )
+        return pid.flatMap { NSRunningApplication(processIdentifier: $0) }
     }
 }
 

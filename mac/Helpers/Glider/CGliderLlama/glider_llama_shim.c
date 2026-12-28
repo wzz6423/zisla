@@ -339,6 +339,30 @@ void glider_llama_free(glider_llama_engine * engine) {
     free(engine);
 }
 
+static double log_sum_exp(const float * logits, int32_t n_vocab) {
+    if (logits == NULL || n_vocab <= 0) {
+        return -INFINITY;
+    }
+    float peak = logits[0];
+    for (int32_t v = 1; v < n_vocab; v++) {
+        if (logits[v] > peak) {
+            peak = logits[v];
+        }
+    }
+    double sum = 0.0;
+    for (int32_t v = 0; v < n_vocab; v++) {
+        sum += exp((double)(logits[v] - peak));
+    }
+    return (double)peak + log(sum);
+}
+
+static double log_softmax_at(const float * logits, int32_t n_vocab, llama_token id, double lse) {
+    if (logits == NULL || id < 0 || id >= n_vocab || !isfinite(lse)) {
+        return -INFINITY;
+    }
+    return (double)logits[id] - lse;
+}
+
 int32_t glider_llama_score(
     glider_llama_engine * engine,
     const char * prompt,
@@ -349,47 +373,123 @@ int32_t glider_llama_score(
     if (engine == NULL || prompt == NULL || candidates == NULL || out_scores == NULL || n_candidates <= 0) {
         return -1;
     }
-    llama_token * cand_tokens = (llama_token *)malloc((size_t)n_candidates * sizeof(llama_token));
-    if (cand_tokens == NULL) {
-        return -1;
-    }
-    for (int32_t i = 0; i < n_candidates; i++) {
-        llama_token * toks = NULL;
-        int32_t n_tok = tokenize_utf8(engine->vocab, candidates[i], false, &toks);
-        if (n_tok != 1 || toks == NULL) {
-            free(toks);
-            free(cand_tokens);
-            return n_tok > 1 ? -2 : -1;
-        }
-        cand_tokens[i] = toks[0];
-        free(toks);
+    int32_t result = -1;
+    llama_token ** cand_toks = (llama_token **)calloc((size_t)n_candidates, sizeof(llama_token *));
+    int32_t * cand_lens = (int32_t *)calloc((size_t)n_candidates, sizeof(int32_t));
+    double * first_logp = (double *)malloc((size_t)n_candidates * sizeof(double));
+    llama_token * prompt_tokens = NULL;
+    struct llama_batch_ext * batch = NULL;
+    if (cand_toks == NULL || cand_lens == NULL || first_logp == NULL) {
+        goto cleanup;
     }
 
-    llama_token * prompt_tokens = NULL;
-    int32_t n_prompt = tokenize_utf8(engine->vocab, prompt, true, &prompt_tokens);
-    if (n_prompt <= 0 || prompt_tokens == NULL || n_prompt >= (int32_t)llama_n_ctx(engine->ctx)) {
-        free(prompt_tokens);
-        free(cand_tokens);
-        return -1;
-    }
-    int32_t last_idx = -1;
-    int32_t rc = eval_tokens_for_logits(engine, prompt_tokens, n_prompt, &last_idx);
-    free(prompt_tokens);
-    if (rc != 0) {
-        free(cand_tokens);
-        return -1;
-    }
-    float * logits = llama_get_logits_ith(engine->ctx, last_idx);
-    if (logits == NULL) {
-        free(cand_tokens);
-        return -1;
-    }
+    int32_t max_cand_len = 0;
+    bool has_multi_token = false;
     for (int32_t i = 0; i < n_candidates; i++) {
-        llama_token tid = cand_tokens[i];
-        out_scores[i] = (tid >= 0 && tid < engine->n_vocab) ? logits[tid] : -INFINITY;
+        if (candidates[i] == NULL) {
+            goto cleanup;
+        }
+        int32_t n_tok = tokenize_utf8(engine->vocab, candidates[i], false, &cand_toks[i]);
+        if (n_tok <= 0 || n_tok > 16 || cand_toks[i] == NULL) {
+            goto cleanup;
+        }
+        cand_lens[i] = n_tok;
+        if (n_tok > max_cand_len) {
+            max_cand_len = n_tok;
+        }
+        if (n_tok > 1) {
+            has_multi_token = true;
+        }
     }
-    free(cand_tokens);
-    return 0;
+
+    int32_t n_prompt = tokenize_utf8(engine->vocab, prompt, true, &prompt_tokens);
+    if (n_prompt <= 0 || prompt_tokens == NULL
+        || (int64_t)n_prompt + (int64_t)max_cand_len >= (int64_t)llama_n_ctx(engine->ctx)) {
+        goto cleanup;
+    }
+
+    int32_t last_idx = -1;
+    if (eval_tokens_for_logits(engine, prompt_tokens, n_prompt, &last_idx) != 0) {
+        goto cleanup;
+    }
+    const float * logits0 = llama_get_logits_ith(engine->ctx, last_idx);
+    if (logits0 == NULL) {
+        goto cleanup;
+    }
+    const double lse0 = log_sum_exp(logits0, engine->n_vocab);
+    for (int32_t i = 0; i < n_candidates; i++) {
+        first_logp[i] = log_softmax_at(logits0, engine->n_vocab, cand_toks[i][0], lse0);
+        if (cand_lens[i] == 1) {
+            out_scores[i] = (float)first_logp[i];
+        }
+    }
+
+    if (has_multi_token) {
+        batch = llama_batch_ext_init(engine->ctx);
+        if (batch == NULL) {
+            goto cleanup;
+        }
+        llama_memory_t mem = llama_get_memory(engine->ctx);
+        for (int32_t i = 0; i < n_candidates; i++) {
+            if (cand_lens[i] <= 1) {
+                continue;
+            }
+            double total_logp = first_logp[i];
+            for (int32_t k = 1; k < cand_lens[i]; k++) {
+                llama_batch_ext_clear(batch);
+                int32_t idx = llama_batch_ext_add_token(batch, 0, cand_toks[i][k - 1]);
+                if (idx < 0) {
+                    reset_kv_cache(engine);
+                    goto cleanup;
+                }
+                llama_pos pos = (llama_pos)(n_prompt + k - 1);
+                if (!llama_batch_ext_set_pos(batch, idx, &pos)) {
+                    reset_kv_cache(engine);
+                    goto cleanup;
+                }
+                llama_batch_ext_set_output_logits(batch, idx, true);
+                if (llama_process(engine->ctx, LLAMA_PROCESS_TYPE_DECODE, batch) != 0) {
+                    reset_kv_cache(engine);
+                    goto cleanup;
+                }
+                const float * lk = llama_get_logits_ith(engine->ctx, idx);
+                if (lk == NULL) {
+                    reset_kv_cache(engine);
+                    goto cleanup;
+                }
+                const double lk_lse = log_sum_exp(lk, engine->n_vocab);
+                total_logp += log_softmax_at(lk, engine->n_vocab, cand_toks[i][k], lk_lse);
+            }
+            if (mem == NULL || !llama_memory_seq_rm(mem, 0, (llama_pos)n_prompt, -1)) {
+                reset_kv_cache(engine);
+                if (i + 1 < n_candidates) {
+                    int32_t retry_idx = -1;
+                    if (eval_tokens_for_logits(engine, prompt_tokens, n_prompt, &retry_idx) != 0) {
+                        goto cleanup;
+                    }
+                    mem = llama_get_memory(engine->ctx);
+                }
+            }
+            out_scores[i] = (float)total_logp;
+        }
+    }
+
+    result = 0;
+
+cleanup:
+    if (batch != NULL) {
+        llama_batch_ext_free(batch);
+    }
+    free(prompt_tokens);
+    free(first_logp);
+    if (cand_toks != NULL) {
+        for (int32_t i = 0; i < n_candidates; i++) {
+            free(cand_toks[i]);
+        }
+        free(cand_toks);
+    }
+    free(cand_lens);
+    return result;
 }
 
 int32_t glider_llama_generate(

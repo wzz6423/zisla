@@ -1064,7 +1064,14 @@ struct GlideSessionTests {
                 active = session
                 session.submit(instruction)
                 await session.task?.value
-                #expect(localTask == (opened ? followUp : instruction))
+                if opened {
+                    #expect(localTask == followUp)
+                    #expect(session.lastRunSucceeded)
+                } else {
+                    #expect(localTask.isEmpty)
+                    #expect(!session.lastRunSucceeded)
+                    #expect(session.message == GlideError.launch.message)
+                }
                 #expect(session.inference.task.isEmpty)
             }
         }
@@ -1825,6 +1832,14 @@ struct GlideInferenceLifecycleTests {
 
         // Decomposition parser strictly verifies format, length, control chars, and verbatim user substrings.
         #expect(GlideInferenceRequest.parseDecomposedSteps("click 喜欢 | click 播放", task: "播放我喜欢的歌曲") == [.click("喜欢"), .click("播放")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 我喜欢的 | click 播放", task: "播放我喜欢的歌曲") == [.click("我喜欢"), .click("播放")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("find 我喜欢的", task: "播放我喜欢的音乐") == [.find("我喜欢")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 我喜欢的", task: "打开我喜欢的") == [.click("我喜欢的")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 好的", task: "点击好的按钮") == [.click("好的")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 打开", task: "打开设置") == [.click("设置")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click open", task: "open settings") == [.click("settings")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 打开", task: "打开设置然后点击隐私").isEmpty)
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 打开", task: "打开") == [.click("打开")])
         #expect(GlideInferenceRequest.parseDecomposedSteps("Steps: find firefly", task: "find the channel Firefly and open it") == [.find("Firefly")])
         #expect(GlideInferenceRequest.parseDecomposedSteps("```\nfind 「蓝山」\n```", task: "找到蓝山这个项目并打开") == [.find("蓝山")])
         #expect(GlideInferenceRequest.parseDecomposedSteps("find 秘密", task: "找到星河的频道并打开").isEmpty)
@@ -2064,6 +2079,145 @@ struct GlideInferenceLifecycleTests {
         #expect(GlideChatPrompt.normalizeToChatML(normalized) == normalized)
         #expect(GlideChatPrompt.normalizeToChatML("<|turn>system\nRoute prompt\n<turn|>\n") == "<|im_start|>user\nRoute prompt\n<|im_end|>\n<|im_start|>assistant\n")
         #expect(GlideChatPrompt.normalizeToChatML("plain") == "<|im_start|>user\nplain<|im_end|>\n<|im_start|>assistant\n")
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func stepExchangeReusesWarmWorkerInsteadOfKillingInFlightPrediction() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-glide-worker-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let stubURL = dir.appendingPathComponent("stub.sh")
+        let script = #"""
+        #!/bin/sh
+        while IFS= read -r line; do
+          case "$line" in
+            *'"mode":"predict"'*)
+              sleep 0.15
+              printf '{"step":null,"history":"","complete":false,"prediction":"pid=%s"}\n' "$$"
+              ;;
+            *'delay-step'*)
+              sleep 0.15
+              printf '%s\n' "{\"step\":\"[\\\"done\\\",\\\"pid=$$\\\",false]\",\"history\":\"\",\"complete\":false}"
+              ;;
+            *)
+              printf '%s\n' "{\"step\":\"[\\\"done\\\",\\\"pid=$$\\\",false]\",\"history\":\"\",\"complete\":false}"
+              ;;
+          esac
+        done
+        """#
+        try Data(script.utf8).write(to: stubURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stubURL.path)
+
+        let inference = GlideInference()
+        defer {
+            Task { await inference.stop() }
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let predictRequest = GlideInferenceRequest(
+            task: "",
+            app: "Music",
+            bundleID: "test.music",
+            elements: [],
+            image: nil,
+            done: [],
+            mode: .predict
+        )
+        let stepRequest = GlideInferenceRequest(
+            task: "play",
+            app: "Music",
+            bundleID: "test.music",
+            elements: [],
+            image: URL(fileURLWithPath: "/window.jpg"),
+            done: [],
+            mode: .step
+        )
+        let slowStepRequest = GlideInferenceRequest(
+            task: "delay-step",
+            app: "Music",
+            bundleID: "test.music",
+            elements: [],
+            image: URL(fileURLWithPath: "/window.jpg"),
+            done: [],
+            mode: .step
+        )
+
+        let predictTask = Task {
+            try await inference.exchange(predictRequest, executable: stubURL, root: dir, timeout: .seconds(5))
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        let stepReply = try await inference.exchange(stepRequest, executable: stubURL, root: dir, timeout: .seconds(5))
+        let predictReply = try await predictTask.value
+        let predictPID = try #require(predictReply.prediction)
+        #expect(predictPID.hasPrefix("pid="))
+        #expect(stepReply.step?.contains(predictPID) == true)
+
+        let slowStepTask = Task {
+            try await inference.exchange(slowStepRequest, executable: stubURL, root: dir, timeout: .seconds(5))
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        await #expect(throws: GlideError.inference) {
+            _ = try await inference.exchange(predictRequest, executable: stubURL, root: dir, timeout: .seconds(5))
+        }
+        let slowStepReply = try await slowStepTask.value
+        #expect(slowStepReply.step?.contains(predictPID) == true)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func cancellingWaitingStepPreservesInFlightPredictionWorker() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-glide-cancel-wait-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let stubURL = dir.appendingPathComponent("stub.sh")
+        let script = #"""
+        #!/bin/sh
+        while IFS= read -r line; do
+          case "$line" in
+            *'"mode":"predict"'*)
+              sleep 0.2
+              printf '{"step":null,"history":"","complete":false,"prediction":"pid=%s"}\n' "$$"
+              ;;
+            *)
+              printf '%s\n' "{\"step\":\"[\\\"done\\\",\\\"pid=$$\\\",false]\",\"history\":\"\",\"complete\":false}"
+              ;;
+          esac
+        done
+        """#
+        try Data(script.utf8).write(to: stubURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stubURL.path)
+
+        let inference = GlideInference()
+        defer {
+            Task { await inference.stop() }
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let predictRequest = GlideInferenceRequest(
+            task: "", app: "Music", bundleID: "test.music", elements: [], image: nil, done: [], mode: .predict
+        )
+        let stepRequest = GlideInferenceRequest(
+            task: "play", app: "Music", bundleID: "test.music", elements: [],
+            image: URL(fileURLWithPath: "/window.jpg"), done: [], mode: .step
+        )
+
+        let predictTask = Task {
+            try await inference.exchange(predictRequest, executable: stubURL, root: dir, timeout: .seconds(5))
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        let waitingStepTask = Task {
+            try await inference.exchange(stepRequest, executable: stubURL, root: dir, timeout: .seconds(5))
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        let cancelStart = ContinuousClock.now
+        waitingStepTask.cancel()
+        await #expect(throws: CancellationError.self) {
+            _ = try await waitingStepTask.value
+        }
+        #expect(ContinuousClock.now - cancelStart < .seconds(1))
+
+        let predictReply = try await predictTask.value
+        let predictPID = try #require(predictReply.prediction)
+        #expect(predictPID.hasPrefix("pid="))
+        let followUpReply = try await inference.exchange(stepRequest, executable: stubURL, root: dir, timeout: .seconds(5))
+        #expect(followUpReply.step?.contains(predictPID) == true)
     }
 
     @Test
@@ -4003,6 +4157,104 @@ struct GlideInteractionTests {
         #expect(GlideLaunchCommand.task(in: "QQ搜索", applications: apps + [duplicate]) == nil)
     }
 
+    @Test @MainActor
+    func directMinimizeSupportsTypoToleranceAndWindowlessFrontmostSelection() {
+        let apps: [GlideLaunchCommand.Application] = [
+            .init(names: ["antigravity"], bundleID: "com.google.antigravity", pid: 101),
+            .init(names: ["qq音乐"], bundleID: "com.tencent.QQMusicMac", pid: 102),
+            .init(names: ["panel"], bundleID: "app.panel", pid: 103),
+        ]
+        #expect(GlideLaunchCommand.task(in: "最小化Antigravity", applications: apps)?.app == .running(101, "com.google.antigravity"))
+        #expect(GlideLaunchCommand.task(in: "最小化Antigravity", applications: apps)?.goal == "最小化")
+        #expect(GlideLaunchCommand.task(in: "最小化antigravity", applications: apps)?.app == .running(101, "com.google.antigravity"))
+        #expect(GlideLaunchCommand.task(in: "最小化antigrvity", applications: apps)?.app == .running(101, "com.google.antigravity"))
+        #expect(GlideLaunchCommand.task(in: "minimize Antigravity", applications: apps)?.goal == "minimize")
+        #expect(GlideLaunchCommand.task(in: "最小化 QQ 音乐", applications: apps)?.app == .running(102, "com.tencent.QQMusicMac"))
+
+        // Ambiguous 1-edit-distance app names must fail closed.
+        let ambiguousApps: [GlideLaunchCommand.Application] = [
+            .init(names: ["browserx"], bundleID: "app.bx", pid: 201),
+            .init(names: ["browsery"], bundleID: "app.by", pid: 202),
+        ]
+        #expect(GlideLaunchCommand.task(in: "最小化browserz", applications: ambiguousApps) == nil)
+        #expect(GlideLaunchCommand.task(in: "最小化panex", applications: apps) == nil)
+
+        // Windowless/minimized frontmost apps must defer to the frontmost visible regular window.
+        let ownPID: pid_t = 999
+        let minimizedPID: pid_t = 102
+        let visiblePID: pid_t = 101
+        func entry(pid: pid_t, width: CGFloat = 800, height: CGFloat = 600, alpha: Double = 1, layer: Int = 0) -> [String: Any] {
+            [
+                kCGWindowOwnerPID as String: pid,
+                kCGWindowLayer as String: layer,
+                kCGWindowAlpha as String: alpha,
+                kCGWindowBounds as String: CGRect(x: 0, y: 0, width: width, height: height).dictionaryRepresentation,
+            ]
+        }
+        let aliveSet: Set<pid_t> = [minimizedPID, visiblePID]
+        let chosen = GlidePlugin.selectUserFacingPID(
+            frontmostPID: minimizedPID,
+            frontmostIsRegularAndAlive: true,
+            ownPID: ownPID,
+            onScreenWindows: [
+                entry(pid: ownPID),
+                entry(pid: visiblePID, width: 20, height: 20),
+                entry(pid: visiblePID, width: 1200, height: 800),
+            ],
+            isRegularAlive: { aliveSet.contains($0) }
+        )
+        #expect(chosen == visiblePID)
+
+        let keptFront = GlidePlugin.selectUserFacingPID(
+            frontmostPID: visiblePID,
+            frontmostIsRegularAndAlive: true,
+            ownPID: ownPID,
+            onScreenWindows: [entry(pid: minimizedPID), entry(pid: visiblePID)],
+            isRegularAlive: { aliveSet.contains($0) }
+        )
+        #expect(keptFront == visiblePID)
+
+        let tinyOnly = GlidePlugin.selectUserFacingPID(
+            frontmostPID: minimizedPID,
+            frontmostIsRegularAndAlive: true,
+            ownPID: ownPID,
+            onScreenWindows: [entry(pid: visiblePID, width: 20, height: 20)],
+            isRegularAlive: { aliveSet.contains($0) }
+        )
+        #expect(tinyOnly == minimizedPID)
+
+        // Parent traversal binds Electron/Qt descendants lacking AXWindow/AXTopLevelUIElement.
+        let parents = [3: 2, 2: 1, 1: 0]
+        #expect(GlideWindow.containsWindowNode(
+            3,
+            maxParentHops: 8,
+            directRoots: { _ in [] },
+            parentOf: { parents[$0] },
+            matchesWindow: { $0 == 0 }
+        ))
+        #expect(!GlideWindow.containsWindowNode(
+            3,
+            maxParentHops: 2,
+            directRoots: { _ in [] },
+            parentOf: { parents[$0] },
+            matchesWindow: { $0 == 0 }
+        ))
+        #expect(!GlideWindow.containsWindowNode(
+            3,
+            maxParentHops: 8,
+            directRoots: { _ in [] },
+            parentOf: { parents[$0] },
+            matchesWindow: { $0 == 99 }
+        ))
+
+        // Hard secure-field checks remain enforced while non-secure focus never triggers drift.
+        #expect(GlideInput.focusedElementSecurityError(role: "AXSecureTextField", subrole: nil) == .secure)
+        #expect(GlideInput.focusedElementSecurityError(role: "AXTextField", subrole: kAXSecureTextFieldSubrole) == .secure)
+        #expect(GlideInput.focusedElementSecurityError(role: "AXApplication", subrole: nil) == nil)
+        #expect(GlideInput.focusedElementSecurityError(role: "AXWebArea", subrole: nil) == nil)
+        #expect(GlideInput.focusedElementSecurityError(role: "AXButton", subrole: nil) == nil)
+    }
+
     @Test
     func onlyWholeSessionCommandsCanInterruptClicks() {
         #expect(GlideFastCommand.control("暂停") == .pause)
@@ -4789,11 +5041,38 @@ struct GlideRuntimeTests {
         typealias Request = GlideInferenceRequest
         #expect(Request.collectionVerb(in: "全部导出") == "导出")
         #expect(Request.collectionVerb(in: "导出全部") == "导出")
+        #expect(Request.collectionVerb(in: "▶ 播放全部 128") == "播放")
+        #expect(Request.collectionVerb(in: "播放全部(128)") == "播放")
+        #expect(Request.collectionVerb(in: "▶ Play All (42)") == "play")
+        #expect(Request.collectionVerb(in: "全部") == nil)
+        #expect(Request.collectionVerb(in: "最近播放") == nil)
         #expect(Request.collectionVerb(in: "Copy All") == "copy")
         #expect(Request.collectionVerb(in: "Copy") == nil)
         #expect(Request.targetsCollection(action: "导出", task: "导出归档的文件", done: ["click 归档·36"]))
         #expect(Request.targetsCollection(action: "打印", task: "请打印我收藏的表格", done: ["press Escape", "click 收藏·12"]))
         #expect(Request.targetsCollection(action: "copy", task: "copy my saved notes", done: ["click Saved"]))
+        #expect(Request.targetsCollection(action: "播放", task: "播放我喜欢的歌曲", done: ["click 我喜欢的"]))
+        #expect(Request.remainingActionTarget(task: "找到星河的频道并打开", done: ["click 星河"]) == nil)
+        #expect(Request.remainingActionTarget(task: "播放我喜欢的音乐", done: ["click 我喜欢"]) == "播放")
+        #expect(Request.remainingActionTarget(task: "播放最近播放的歌曲", done: ["click 最近播放"]) == "播放")
+        #expect(Request.targetsCollection(action: "播放", task: "播放最近播放的歌曲", done: ["click 最近播放"]))
+        #expect(Request.bestVisualTextMatch(
+            for: "播放",
+            mode: .click,
+            done: ["click 我喜欢"],
+            task: "播放我喜欢的歌曲",
+            in: [
+                .init(text: "最近播放", x: 50, y: 200),
+                .init(text: "播放列表", x: 50, y: 240),
+            ]
+        ) == nil)
+        #expect(Request.bestVisualTextMatch(
+            for: "最近播放",
+            mode: .click,
+            done: [],
+            task: "播放最近播放的歌曲",
+            in: [.init(text: "最近播放", x: 50, y: 200)]
+        )?.text == "最近播放")
         #expect(!Request.targetsCollection(action: "导出", task: "导出归档的第一个文件", done: ["click 归档"]))
         #expect(!Request.targetsCollection(action: "导出", task: "导出归档的文件", done: ["click 草稿"]))
         #expect(!Request.targetsCollection(action: "删除", task: "删除归档的文件", done: ["click 归档"]))
@@ -5070,6 +5349,205 @@ struct GlideRuntimeTests {
                 let value = plist[key]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 #expect(!value.isEmpty, "Missing key '\(key)' in \(language.rawValue)")
             }
+        }
+    }
+
+    @Test @MainActor
+    func launchMinimizeAndHelperMatrixFailsClosedOnFalseTypos() throws {
+        let apps: [GlideLaunchCommand.Application] = [
+            .init(names: ["antigravity"], bundleID: "com.google.antigravity", pid: 101),
+            .init(names: ["discord"], bundleID: "com.hnc.Discord", pid: 102),
+            .init(names: ["photos"], bundleID: "com.apple.Photos", pid: 103),
+            .init(names: ["qq音乐"], bundleID: "com.tencent.QQMusicMac", pid: 104),
+            .init(names: ["safari"], bundleID: "com.apple.Safari", pid: nil),
+            .init(names: ["panel"], bundleID: "app.panel", pid: 105),
+        ]
+
+        let directTypo = GlideLaunchCommand.task(in: "最小化antigrvity", applications: apps)
+        #expect(directTypo?.app == .running(101, "com.google.antigravity"))
+        #expect(directTypo?.goal == "最小化")
+        #expect(GlideLaunchCommand.task(in: "最小化 Antigravity", applications: apps)?.app == .running(101, "com.google.antigravity"))
+        #expect(GlideLaunchCommand.task(in: "minimize antigravity", applications: apps)?.app == .running(101, "com.google.antigravity"))
+        let chained = GlideLaunchCommand.task(in: "暂停播放并最小化antigrvity", applications: apps)
+        #expect(chained?.app == .running(101, "com.google.antigravity"))
+        #expect(chained?.goal == "暂停播放并最小化")
+        let qq = GlideLaunchCommand.task(in: "最小化QQ音乐", applications: apps)
+        #expect(qq?.app == .running(104, "com.tencent.QQMusicMac"))
+        #expect(qq?.goal == "最小化")
+
+        for falsePositive in ["discard the draft", "photo of the day", "save the file and discard", "最小化safar", "Panelist"] {
+            #expect(GlideLaunchCommand.task(in: falsePositive, applications: apps) == nil, "Unexpected bind for \(falsePositive)")
+        }
+
+        // Cross-window successful hits must remain intact so downstream window.contains rejects them.
+        #expect(GlideInput.pointHitElement(succeeded: true, hit: 5, validate: { 9 }) == 5)
+        #expect(GlideInput.pointHitElement(succeeded: false, hit: 5, validate: { 9 }) == 9)
+        #expect(GlideInput.pointHitElement(succeeded: true, hit: nil as Int?, validate: { 9 }) == 9)
+        #expect(throws: GlideError.changed) {
+            _ = try GlideInput.pointHitElement(succeeded: false, hit: nil as Int?, validate: { throw GlideError.changed })
+        }
+
+        var nonEmptyQueries = 0
+        var nonEmptyWakes = 0
+        #expect(GlideWindow.queryWindowsWakingIfEmpty(
+            query: { nonEmptyQueries += 1; return [42] },
+            wake: { nonEmptyWakes += 1 }
+        ) == [42])
+        #expect(nonEmptyQueries == 1)
+        #expect(nonEmptyWakes == 0)
+
+        var emptyQueries = 0
+        var emptyWakes = 0
+        #expect(GlideWindow.queryWindowsWakingIfEmpty(
+            query: { emptyQueries += 1; return emptyQueries == 1 ? [] : [7] },
+            wake: { emptyWakes += 1 }
+        ) == [7])
+        #expect(emptyQueries == 2)
+        #expect(emptyWakes == 1)
+
+        #expect(GlideLaunchCommand.firstMinimizedWindowIndex(roles: [kAXWindowRole, kAXWindowRole], minimized: [false, true]) == 1)
+        #expect(GlideLaunchCommand.firstMinimizedWindowIndex(roles: ["AXGroup", kAXWindowRole], minimized: [true, false]) == nil)
+        #expect(GlideLaunchCommand.firstMinimizedWindowIndex(roles: [kAXWindowRole], minimized: [false]) == nil)
+
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 打开", task: "打开这个").isEmpty)
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click open", task: "open it").isEmpty)
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 打开", task: "打开那个窗口").isEmpty)
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 打开", task: "打开设置") == [.click("设置")])
+        #expect(GlideInferenceRequest.targetsCollection(action: "播放", task: "播放我收藏的歌曲", done: ["click 我的收藏"]))
+        #expect(!GlideInferenceRequest.targetsCollection(action: "播放", task: "播放我收藏的歌曲", done: ["click 我的下载"]))
+    }
+
+    @Test @MainActor
+    func minimizePlanAndSessionExecuteLocallyAndFailClosedOnUnknownTargets() async {
+        let qq = GlideLaunchCommand.Application(names: ["qq音乐"], bundleID: "com.tencent.QQMusicMac", pid: 104)
+        let anti = GlideLaunchCommand.Application(names: ["antigravity"], bundleID: "com.google.antigravity", pid: 101)
+        let safari = GlideLaunchCommand.Application(names: ["safari"], bundleID: "com.apple.Safari", pid: nil)
+        let codeX = GlideLaunchCommand.Application(names: ["codex"], bundleID: "com.example.codex", pid: 106)
+        let codeRunner = GlideLaunchCommand.Application(names: ["coderunner"], bundleID: "com.example.coderunner", pid: 107)
+        let apps = [anti, qq, safari, codeX, codeRunner]
+
+        let qqTarget = GlideLaunchCommand.MinimizeTarget(pid: 104, bundleID: "com.tencent.QQMusicMac")
+        let antiTarget = GlideLaunchCommand.MinimizeTarget(pid: 101, bundleID: "com.google.antigravity")
+
+        for frontmost in ["最小化", "最小化窗口", "minimize window", "把当前窗口最小化"] {
+            #expect(GlideLaunchCommand.minimizePlan(in: frontmost, applications: apps) == .frontmostWindow, "\(frontmost)")
+        }
+        #expect(GlideLaunchCommand.minimizePlan(in: "最小化QQ音乐", applications: apps) == .runningApps([qqTarget]))
+        for singleAnti in ["最小化anti", "最小化antigrvity", "minimize anti", "把antigravity最小化"] {
+            #expect(GlideLaunchCommand.minimizePlan(in: singleAnti, applications: apps) == .runningApps([antiTarget]), "\(singleAnti)")
+        }
+        for multi in ["最小化QQ音乐和anti", "最小化QQ音乐，然后最小化antigravity", "minimize QQ音乐 and anti", "帮我把QQ音乐和antigravity最小化"] {
+            #expect(GlideLaunchCommand.minimizePlan(in: multi, applications: apps) == .runningApps([qqTarget, antiTarget]), "\(multi)")
+        }
+        for unresolved in ["最小化safar", "最小化不存在的应用", "最小化QQ音乐和不存在", "最小化cod", "最小化code", "最小化browserz"] {
+            #expect(GlideLaunchCommand.minimizePlan(in: unresolved, applications: apps) == .unresolvedTarget, "\(unresolved)")
+        }
+        for compound in ["暂停播放并最小化QQ音乐", "最小化QQ音乐然后打开日历", "打开设置"] {
+            #expect(GlideLaunchCommand.minimizePlan(in: compound, applications: apps) == nil, "\(compound)")
+        }
+
+        #expect(GlideLaunchCommand.isMinimizedOutcome(axMinimized: true, windowID: 10, onScreenWindowIDs: [10]))
+        #expect(!GlideLaunchCommand.isMinimizedOutcome(axMinimized: false, windowID: 10, onScreenWindowIDs: [10]))
+        #expect(GlideLaunchCommand.isMinimizedOutcome(axMinimized: false, windowID: 10, onScreenWindowIDs: [20]))
+        #expect(GlideLaunchCommand.isMinimizedOutcome(axMinimized: nil, windowID: 10, onScreenWindowIDs: [20]))
+        #expect(!GlideLaunchCommand.isMinimizedOutcome(axMinimized: nil, windowID: 10, onScreenWindowIDs: nil))
+
+        var recordedPlans: [GlideLaunchCommand.MinimizePlan] = []
+        var runtimeCalled = false
+        let session = GlideSession(
+            runtime: {
+                runtimeCalled = true
+                throw GlideError.unresolved
+            },
+            launch: { _ in true },
+            minimize: { plan in
+                recordedPlans.append(plan)
+                if plan == .unresolvedTarget { throw GlideError.unresolved }
+            },
+            applications: { apps },
+            highlight: { _ in }
+        )
+
+        session.submit("最小化QQ音乐和anti")
+        await session.task?.value
+        #expect(recordedPlans == [.runningApps([qqTarget, antiTarget])])
+        #expect(session.lastRunSucceeded)
+        #expect(!runtimeCalled)
+
+        session.submit("最小化不存在的应用")
+        await session.task?.value
+        #expect(recordedPlans == [.runningApps([qqTarget, antiTarget]), .unresolvedTarget])
+        #expect(!session.lastRunSucceeded)
+        #expect(session.message == GlideError.unresolved.message)
+        #expect(!runtimeCalled)
+    }
+
+    @Test @MainActor
+    func webLaunchResolvesBaiduTranslateAndFailsClosedOnUninstalledFollowUp() async throws {
+        let translateService = try #require(URL(string: "https://fanyi.baidu.com/#auto/zh/service"))
+        let translateHome = try #require(URL(string: "https://fanyi.baidu.com/"))
+
+        let task1 = GlideLaunchCommand.task(in: "打开百度翻译搜索service的意思", applications: [])
+        #expect(task1?.app == .webURL(translateService))
+        #expect(task1?.goal == "")
+
+        let task2 = GlideLaunchCommand.task(in: "打开百度翻译", applications: [])
+        #expect(task2?.app == .webURL(translateHome))
+        #expect(task2?.goal == "")
+
+        let task3 = GlideLaunchCommand.task(in: "用百度翻译查service是什么意思", applications: [])
+        #expect(task3?.app == .webURL(translateService))
+        #expect(task3?.goal == "")
+
+        let encoded = GlideLaunchCommand.task(in: "打开百度搜索a&b=c#d", applications: [])
+        if case .webURL(let url) = encoded?.app {
+            #expect(url.absoluteString == "https://www.baidu.com/s?wd=a%26b%3Dc%23d")
+        } else {
+            Issue.record("Expected webURL for Baidu search, got \(String(describing: encoded?.app))")
+        }
+
+        let localFanyi = GlideLaunchCommand.Application(names: ["百度翻译"], bundleID: "com.local.fanyi", pid: nil)
+        let localTask = GlideLaunchCommand.task(in: "打开百度翻译搜索service的意思", applications: [localFanyi])
+        #expect(localTask?.app == .application("百度翻译"))
+
+        var runtimeCalls = 0
+        var launches: [GlideLaunchCommand] = []
+        let session = GlideSession(
+            runtime: {
+                runtimeCalls += 1
+                return GlideRuntime(
+                    capture: { Data([1]) },
+                    plan: { _ in #"["done","Fallback",false]"# },
+                    target: { _ in .init(pid: 1, label: "", requiresReview: false, identity: 1) },
+                    perform: { _ in },
+                    finish: {}
+                )
+            },
+            launch: { command in
+                launches.append(command)
+                return false
+            },
+            applications: { [] },
+            highlight: { _ in }
+        )
+
+        session.submit("打开未知站点搜索service")
+        await session.task?.value
+        #expect(launches == [.application("未知站点")])
+        #expect(runtimeCalls == 0)
+        #expect(!session.lastRunSucceeded)
+        #expect(session.message == GlideError.launch.message)
+
+        session.submit("打开未安装的应用")
+        await session.task?.value
+        #expect(launches == [.application("未知站点"), .application("未安装的应用")])
+        #expect(runtimeCalls == 1)
+
+        for pure in ["最小化", "最小化窗口", "minimize window", "最小化anti"] {
+            #expect(GlideInferenceRequest.isPureMinimizeRequest(pure), "\(pure)")
+        }
+        for mixed in ["暂停播放并最小化", "最小化然后打开设置", "打开设置"] {
+            #expect(!GlideInferenceRequest.isPureMinimizeRequest(mixed), "\(mixed)")
         }
     }
 }

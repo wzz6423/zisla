@@ -145,7 +145,6 @@ final class LlamaModel: Model, @unchecked Sendable {
     private let lock = NSRecursiveLock()
     private var engine: OpaquePointer?
     private var loadMsValue: Double = 0
-    private var routerUseLetters: Bool
     private var lastDecidePrefix: String = ""
     private var routerAppName: String?
     private var routerSummaryText: String = ""
@@ -156,7 +155,6 @@ final class LlamaModel: Model, @unchecked Sendable {
     init(pack: GliderModelPack.PreparedPack, frameworksDir: URL) {
         self.pack = pack
         self.frameworksDir = frameworksDir
-        self.routerUseLetters = !routeTargetsValid(routerTargets(useLetters: false))
     }
 
     deinit {
@@ -245,24 +243,14 @@ final class LlamaModel: Model, @unchecked Sendable {
         _ = try ensureReady()
         guard let engine else { throw GliderError("engine not initialized") }
         let started = DispatchTime.now()
-        while true {
-            let prefix = routerPrefixText(appName: routerAppName, summary: routerSummaryText, useLetters: routerUseLetters)
-            let prompt = GlideChatPrompt.normalizeToChatML(prefix + "<|turn>user\n" + suffixText(task))
-            let targets = routerTargets(useLetters: routerUseLetters)
-            do {
-                let scores = try scoreCandidates(engine: engine, prompt: prompt, targets: targets)
-                let (best, p) = softmaxBest(scores)
-                let route = routeFromTarget(targets[best], useLetters: routerUseLetters)
-                let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds) / 1_000_000
-                return RouteDecision(route: route, p: p, prefillMs: 0, routeMs: elapsed)
-            } catch ScoreError.multiToken {
-                if !routerUseLetters {
-                    routerUseLetters = true
-                    continue
-                }
-                throw GliderError("router letter targets failed single-token scoring")
-            }
-        }
+        let prefix = routerPrefixText(appName: routerAppName, summary: routerSummaryText, useLetters: false)
+        let prompt = GlideChatPrompt.normalizeToChatML(prefix + "<|turn>user\n" + suffixText(task))
+        let targets = routerTargets(useLetters: false)
+        let scores = try scoreCandidates(engine: engine, prompt: prompt, targets: targets)
+        let (best, p) = softmaxBest(scores)
+        let route = routeFromTarget(targets[best], useLetters: false)
+        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds) / 1_000_000
+        return RouteDecision(route: route, p: p, prefillMs: 0, routeMs: elapsed)
     }
 
     func verify(label: String, role: String, task: String) throws -> VerifyResult {
@@ -378,8 +366,6 @@ final class LlamaModel: Model, @unchecked Sendable {
         return AnswerResult(text: raw, firstTokenMs: elapsed, totalMs: elapsed)
     }
 
-    private enum ScoreError: Error { case multiToken }
-
     private func scoreCandidates(engine: OpaquePointer, prompt: String, targets: [String]) throws -> [Double] {
         let cStrings: [UnsafeMutablePointer<CChar>?] = targets.map { strdup($0) }
         defer {
@@ -391,7 +377,6 @@ final class LlamaModel: Model, @unchecked Sendable {
                 glider_llama_score(engine, prompt, ptr, Int32(targets.count), &scores)
             }
         }
-        if rc == -2 { throw ScoreError.multiToken }
         guard rc == 0 else { throw GliderError("llama scoring failed") }
         return scores.map(Double.init)
     }

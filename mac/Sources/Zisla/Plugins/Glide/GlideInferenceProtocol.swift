@@ -398,6 +398,16 @@ extension GlideInferenceRequest {
         done.count { $0.hasPrefix("nav: ") || $0 == "press Escape" }
     }
 
+    static func isPureMinimizeRequest(_ task: String) -> Bool {
+        let trailing = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "。.!！?？"))
+        let cleaned = task.trimmingCharacters(in: trailing)
+        guard !cleaned.isEmpty,
+              cleaned.prefixMatch(of: /^(?:请帮我|帮我|请|(?i:please\s+))?(?:最小化|(?i:minimize)(?:\s+|$))/) != nil else {
+            return false
+        }
+        return !cleaned.contains(/打开|启动|关闭|播放|暂停|停止|搜索|查找|找到|点击|输入|切换|然后|并|接着|(?i:\b(?:open|launch|close|play|pause|stop|search|find|click|type|switch|and|then)\b)/)
+    }
+
     static func isWindowCloseControl(role: String, label: String, x: Int, y: Int, task: String) -> Bool {
         if role == GlideWindowButton.close.rawValue { return !GlideWindowButton.requestsClose(task) }
         if role == GlideWindowButton.minimize.rawValue { return false }
@@ -523,6 +533,24 @@ extension GlideInferenceRequest {
         return best?.element
     }
 
+    private static func isNavigationSectionMismatch(label: String, target: String) -> Bool {
+        let normalizedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedTarget = target.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard normalizedLabel != normalizedTarget else { return false }
+        let cjkPrefixes = ["最近", "本地", "历史"]
+        if cjkPrefixes.contains(where: { normalizedLabel.hasPrefix($0) && !normalizedTarget.contains($0) }) {
+            return true
+        }
+        let cjkSuffixes = ["列表", "记录", "历史", "管理"]
+        if cjkSuffixes.contains(where: { normalizedLabel.hasSuffix($0) && !normalizedTarget.contains($0) }) {
+            return true
+        }
+        let labelWords = Set(asciiWords(normalizedLabel))
+        let targetWords = Set(asciiWords(normalizedTarget))
+        let englishMarkers: Set<String> = ["recent", "recently", "history", "playlist", "list"]
+        return englishMarkers.contains { labelWords.contains($0) && !targetWords.contains($0) }
+    }
+
     static func uniqueDirectElement(
         for target: String,
         in candidates: [Element],
@@ -619,33 +647,67 @@ extension GlideInferenceRequest {
         }
         guard prefix.count >= 2, prefix.count <= 16 else { return nil }
         let loweredPrefix = prefix.lowercased()
-        if clicked.lowercased().contains(loweredPrefix) || loweredPrefix.hasPrefix(clicked.lowercased()) {
+        if clicked.lowercased() == loweredPrefix || loweredPrefix.hasPrefix(clicked.lowercased()) {
             return nil
         }
 
         let pureNavigationVerbs: Set<String> = [
             "点击", "点", "点开", "按", "按下", "选择", "打开", "进入", "切换", "切换到", "前往", "去", "到",
+            "找到", "查找", "搜索",
             "click", "tap", "press", "select", "open", "enter", "go", "go to", "switch", "switch to",
+            "find", "search",
         ]
         return pureNavigationVerbs.contains(loweredPrefix) ? nil : prefix
     }
 
     static func collectionVerb(in label: String) -> String? {
-        let name = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if name.hasPrefix("全部") { return String(name.dropFirst(2)) }
-        if name.hasSuffix("全部") { return String(name.dropLast(2)) }
-        if name.hasSuffix(" all") { return String(name.dropLast(4)) }
-        return nil
+        var name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Strip leading OCR icon glyphs (e.g. play triangles or bullets) before matching collection verbs.
+        while let first = name.first, !first.isLetter && !first.isNumber {
+            name.removeFirst()
+        }
+        name = name
+            .replacing(/\s*(?:[·•]\s*\d+|[(（]\d+[)）]|\d+)$/, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        let verb: String?
+        if name.hasPrefix("全部") {
+            verb = String(name.dropFirst(2))
+        } else if name.hasSuffix("全部") {
+            verb = String(name.dropLast(2))
+        } else if name.hasSuffix(" all") {
+            verb = String(name.dropLast(4))
+        } else {
+            verb = nil
+        }
+        let cleaned = verb?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned?.isEmpty == false ? cleaned : nil
     }
 
     static func targetsCollection(action: String, task: String, done: [String]) -> Bool {
         guard completedStepCount(in: done) == 1,
               let click = done.last(where: { $0.hasPrefix("click ") && !isSearchTriggerClick($0) }),
               !isUnaskedUndoControl(label: action, role: "AXButton", task: "") else { return false }
-        let section = String(click.dropFirst("click ".count)).replacing(/\s*(?:[·•]\s*\d+|[(（]\d+[)）])$/, with: "")
+        var section = String(click.dropFirst("click ".count)).replacing(/\s*(?:[·•]\s*\d+|[(（]\d+[)）])$/, with: "")
+        if section.count >= 3, section.hasSuffix("的") {
+            section = String(section.dropLast())
+        }
         let goal = task.lowercased()
-        guard section.count >= 2, let range = goal.range(of: section.lowercased()),
-              let verb = remainingActionTarget(task: goal, done: ["click \(section)"]),
+        let sectionLower = section.lowercased()
+        let strippedSection = sectionLower.replacingOccurrences(of: "的", with: "")
+        let matchKey: String
+        let range: Range<String.Index>
+        if let direct = goal.range(of: sectionLower) {
+            matchKey = section
+            range = direct
+        } else if strippedSection != sectionLower, strippedSection.count >= 2, let relaxed = goal.range(of: strippedSection) {
+            matchKey = strippedSection
+            range = relaxed
+        } else {
+            return false
+        }
+        guard section.count >= 2,
+              let verb = remainingActionTarget(task: goal, done: ["click \(matchKey)"]),
               verb == action.lowercased() || verb == action.lowercased() + "我" else { return false }
         let items = goal[range.upperBound...]
         if items.hasPrefix("的") {
@@ -690,6 +752,7 @@ extension GlideInferenceRequest {
                 }
                 guard score > 0 else { continue }
             case .click:
+                guard !isNavigationSectionMismatch(label: text, target: trimmedTarget) else { continue }
                 var candidate = 0
                 if lowered == loweredTarget {
                     candidate = 40
@@ -937,8 +1000,35 @@ extension GlideInferenceRequest {
                 return []
             }
             // Keep the user's exact slice so model output cannot inject altered targets or search terms.
-            let verbatim = String(task[range])
+            var verbatim = String(task[range])
+            // Drop trailing Chinese possessive particle merged by BPE tokenization when more text follows.
+            if verbatim.count >= 3, verbatim.hasSuffix("的"), range.upperBound < task.endIndex {
+                verbatim = String(verbatim.dropLast())
+            }
             steps.append(isClick ? .click(verbatim) : .find(verbatim))
+        }
+        let bareGenericVerbs: Set<String> = [
+            "打开", "点击", "点", "点开", "进入", "切换",
+            "open", "click", "tap", "press",
+        ]
+        if steps.count == 1, case .click(let label) = steps[0],
+           bareGenericVerbs.contains(label.lowercased()) {
+            let trimmedTask = task.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmedTask.count > label.count {
+                if let prefixRange = trimmedTask.range(
+                    of: label, options: [.anchored, .caseInsensitive, .diacriticInsensitive]
+                ) {
+                    let remainder = String(trimmedTask[prefixRange.upperBound...])
+                        .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+                    let demonstrativePrefix = /^(?:这个|那个|这里|那里|它|此|(?i:this|that|it|here|there)(?![a-z0-9]))/
+                    if (2...24).contains(remainder.count),
+                       !remainder.contains(/然后|接着|并且|并|(?i:\s+(?:and|then)\s+)/),
+                       remainder.prefixMatch(of: demonstrativePrefix) == nil {
+                        return [.click(remainder)]
+                    }
+                }
+                return []
+            }
         }
         // The model sometimes returns only the collection and omits the verb that precedes it.
         if steps.count == 1, case .click(let label) = steps[0],

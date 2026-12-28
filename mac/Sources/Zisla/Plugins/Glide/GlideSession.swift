@@ -55,17 +55,20 @@ final class GlideSession: ObservableObject {
     private let runtime: () throws -> GlideRuntime
     private let highlight: (GlideStep.Action?) -> Void
     private let launch: (@MainActor (GlideLaunchCommand) async throws -> Bool)?
+    private let minimize: (@MainActor (GlideLaunchCommand.MinimizePlan) async throws -> Void)?
     var speed = GlideOptions.Speed.balanced
     var approvalMode = GlideOptions.ApprovalMode.smart
 
     init(
         runtime: @escaping () throws -> GlideRuntime,
         launch: (@MainActor (GlideLaunchCommand) async throws -> Bool)? = nil,
+        minimize: (@MainActor (GlideLaunchCommand.MinimizePlan) async throws -> Void)? = nil,
         applications: @escaping @MainActor () -> [GlideLaunchCommand.Application] = { [] },
         highlight: @escaping (GlideStep.Action?) -> Void
     ) {
         self.runtime = runtime
         self.launch = launch
+        self.minimize = minimize
         self.applications = applications
         self.highlight = highlight
     }
@@ -179,17 +182,28 @@ final class GlideSession: ObservableObject {
                 try Task.checkCancellation()
                 stage = "route"
                 var single: GlideLaunchCommand.WindowTask?
-                if pendingPrefixLaunch, clickPlan == nil, windowTasks.isEmpty, launch != nil {
+                var minimizePlan: GlideLaunchCommand.MinimizePlan?
+                if pendingPrefixLaunch, clickPlan == nil, windowTasks.isEmpty {
                     let apps = applications()
-                    windowTasks = GlideLaunchCommand.windowTasks(in: inference.task, applications: apps)[...]
-                    if windowTasks.isEmpty {
-                        single = GlideLaunchCommand.task(in: inference.task, applications: apps)
+                    if minimize != nil, let plan = GlideLaunchCommand.minimizePlan(in: inference.task, applications: apps) {
+                        minimizePlan = plan
+                    } else if launch != nil {
+                        windowTasks = GlideLaunchCommand.windowTasks(in: inference.task, applications: apps)[...]
+                        if windowTasks.isEmpty {
+                            single = GlideLaunchCommand.task(in: inference.task, applications: apps)
+                        }
                     }
                 }
                 if let clickPlan {
                     let runtime = try runtime()
                     defer { runtime.finish() }
                     try await executeClicks(clickPlan, using: runtime)
+                    history.removeLast()
+                } else if let minimizePlan, let minimize {
+                    stage = "minimize"
+                    try await minimize(minimizePlan)
+                    try Task.checkCancellation()
+                    pendingPrefixLaunch = false
                     history.removeLast()
                 } else if !windowTasks.isEmpty, let launch {
                     while let part = windowTasks.first {
@@ -219,7 +233,11 @@ final class GlideSession: ObservableObject {
                         stage = "launch"
                         launched = try await launch(single.app)
                         try Task.checkCancellation()
-                        if launched { inference.task = single.goal }
+                        if launched {
+                            inference.task = single.goal
+                        } else if !single.goal.isEmpty {
+                            throw GlideError.launch
+                        }
                     }
                     pendingPrefixLaunch = false
                     if launched && inference.task.isEmpty {
