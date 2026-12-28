@@ -408,24 +408,569 @@ struct AgentChatPluginTests {
     }
 
     @Test
-    func forkedConversationKeepsHistoryThroughTheSelectedTurn() async {
+    func forkedConversationKeepsHistoryThroughTheSelectedTurn() async throws {
+        let locale = AppLanguage.simplifiedChinese.locale
         let session = AgentChatSession(model: Self.sampleModel)
         session.draft = "第一问"
-        session.send(locale: AppLanguage.simplifiedChinese.locale, complete: { _, _, _, _ in
+        session.send(locale: locale, complete: { _, _, _, _ in
             AIChatResponse(content: "第一答")
         }, createNote: { _ in false })
         await session.run?.value
         session.draft = "第二问"
-        session.send(locale: AppLanguage.simplifiedChinese.locale, complete: { _, _, _, _ in
+        session.send(locale: locale, complete: { _, _, _, _ in
             AIChatResponse(content: "第二答")
         }, createNote: { _ in false })
         await session.run?.value
 
-        let fork = session.forked(through: session.turns[0].id, locale: AppLanguage.simplifiedChinese.locale)
-        #expect(fork.name == "分叉对话")
-        #expect(fork.turns.count == 1)
-        #expect(fork.turns[0].question == "第一问")
-        #expect(fork.turns[0].answer == "第一答")
+        let directFork = session.forked(through: session.turns[0].id, locale: locale)
+        #expect(directFork.name == "第一问(1)")
+        #expect(directFork.turns.count == 1)
+        #expect(directFork.turns[0].question == "第一问")
+        #expect(directFork.turns[0].answer == "第一答")
+
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let plugin = AgentChatPlugin(defaults: defaults, isOrbit: false)
+        plugin.options.enabled = true
+        let original = plugin.selected
+        original.model = Self.sampleModel
+        original.draft = "第一问"
+        original.send(locale: locale, complete: { _, _, _, _ in
+            AIChatResponse(content: "第一答")
+        }, createNote: { _ in false })
+        await original.run?.value
+
+        plugin.fork(original, through: original.turns[0].id, locale: locale)
+        let firstFork = plugin.selected
+        #expect(firstFork.name == "第一问(1)")
+
+        plugin.fork(original, through: original.turns[0].id, locale: locale)
+        #expect(plugin.selected.name == "第一问(2)")
+
+        // Forking an already forked session strips its trailing counter instead of nesting `(1)(1)`.
+        plugin.fork(firstFork, through: firstFork.turns[0].id, locale: locale)
+        let thirdFork = plugin.selected
+        #expect(thirdFork.name == "第一问(3)")
+
+        // Archived titles continue reserving their counter slot.
+        plugin.archive(thirdFork)
+        plugin.fork(original, through: original.turns[0].id, locale: locale)
+        #expect(plugin.selected.name == "第一问(4)")
+
+        original.name = "项目讨论"
+        plugin.fork(original, through: original.turns[0].id, locale: locale)
+        #expect(plugin.selected.name == "项目讨论(1)")
+
+        original.name = "API (v2)"
+        plugin.fork(original, through: original.turns[0].id, locale: locale)
+        #expect(plugin.selected.name == "API (v2)(1)")
+
+        original.name = "(1)"
+        plugin.fork(original, through: original.turns[0].id, locale: locale)
+        #expect(plugin.selected.name == "(1)(1)")
+
+        let emptySession = AgentChatSession(model: Self.sampleModel)
+        #expect(emptySession.forked(through: UUID(), locale: locale).name == "新建对话(1)")
+
+        let longTitle = String(repeating: "a", count: 100)
+        let longForkName = AgentChatSession.nextForkName(from: longTitle, existingTitles: [])
+        #expect(longForkName.hasSuffix("(1)"))
+        #expect(longForkName.count <= 100)
+        #expect(AgentChatSession.nextForkName(from: "hello(0)", existingTitles: []) == "hello(0)(1)")
+        #expect(AgentChatSession.nextForkName(from: "hello(01)", existingTitles: []) == "hello(01)(1)")
+    }
+
+    @Test
+    func orbitRemovesReadAloudAndLumaShowsInlineForkButtonPreservingProject() async throws {
+        let projectURL = URL(fileURLWithPath: "/tmp/zisla-fork-project")
+        for isOrbit in [true, false] {
+            let suite = UUID().uuidString
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let plugin = AgentChatPlugin(defaults: defaults, isOrbit: isOrbit)
+            plugin.options.enabled = true
+            let chat = plugin.selected
+            chat.model = Self.sampleModel
+            chat.project = isOrbit ? nil : projectURL
+            chat.draft = "hi"
+            chat.send(locale: AppLanguage.simplifiedChinese.locale, complete: { _, _, _, _ in
+                AIChatResponse(content: "Hello from assistant")
+            }, createNote: { _ in false })
+            await chat.run?.value
+            chat.draft = "second"
+            chat.send(locale: AppLanguage.simplifiedChinese.locale, complete: { _, _, _, _ in
+                AIChatResponse(content: "Second reply")
+            }, createNote: { _ in false })
+            await chat.run?.value
+            let store = AIAgentStore(
+                storageURL: FileManager.default.temporaryDirectory.appendingPathComponent(suite),
+                secretStore: MemorySecretStore(), persistenceDelay: 0, persistenceWriter: { _, _ in }
+            )
+            let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+            defer { releaseAccessibility() }
+            let locale = AppLocalization.currentLanguage.locale
+            let pane = AgentChatPane(
+                plugin: plugin, chat: chat, store: store,
+                submit: { _ in }, copyAnswer: { _ in }, selectModel: { _ in }, archive: {}, delete: {}
+            )
+            let host = NSHostingView(
+                rootView: pane.environment(\.locale, locale).frame(width: 584, height: 420)
+            )
+            let window = NSWindow(
+                contentRect: CGRect(x: -10000, y: 0, width: 584, height: 420),
+                styleMask: .borderless, backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.contentView = nil; window.close() }
+            await settle(host)
+
+            let copyButtons = buttons(AppLocalization.text("复制"), in: host)
+            let readAloudButtons = buttons(AppLocalization.text("朗读"), in: host)
+            let forkButtons = buttons(AppLocalization.text("分叉"), in: host)
+            #expect(copyButtons.count == 2)
+            #expect(readAloudButtons.isEmpty)
+            if isOrbit {
+                #expect(forkButtons.isEmpty)
+            } else {
+                #expect(forkButtons.count == 2)
+                pressAccessibilityButton(forkButtons[0])
+                #expect(plugin.sessions.count == 2)
+                #expect(plugin.selected !== chat)
+                #expect(plugin.selected.name == "hi(1)")
+                #expect(plugin.selected.turns.count == 1)
+                #expect(plugin.selected.project == projectURL)
+                let forked = plugin.selected
+                plugin.fork(forked, through: forked.turns[0].id, locale: locale)
+                #expect(plugin.selected.name == "hi(2)")
+            }
+        }
+    }
+
+    @Test
+    func dialogOverlayUsesLiquidGlassAndAdaptsCardAndButtonsToDayAndNight() async throws {
+        let locale = AppLanguage.simplifiedChinese.locale
+        let size = CGSize(width: 320, height: 180)
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        func descendants(of view: NSView) -> [NSView] {
+            view.subviews.flatMap { [$0] + descendants(of: $0) }
+        }
+
+        func drain(_ host: NSView) async {
+            for _ in 0..<6 {
+                host.layoutSubtreeIfNeeded()
+                await Task.yield()
+            }
+            host.layoutSubtreeIfNeeded()
+            host.displayIfNeeded()
+        }
+
+        func makeHost(
+            request: AgentChatDialogRequest,
+            tone: IslandSurfaceTone,
+            reduceTransparency: Bool
+        ) -> (NSWindow, NSHostingView<AnyView>) {
+            let root = AnyView(
+                AgentChatDialogOverlay(request: request, dismiss: {})
+                    .environment(\.locale, locale)
+                    .environment(\.colorScheme, .dark)
+                    .environment(\.islandSurfaceTone, tone)
+                    .environment(\._accessibilityReduceTransparency, reduceTransparency)
+                    .frame(width: size.width, height: size.height)
+            )
+            let window = NSWindow(
+                contentRect: CGRect(origin: CGPoint(x: -100_000, y: -100_000), size: size),
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .darkAqua)
+            let host = NSHostingView(rootView: root)
+            host.sizingOptions = []
+            host.frame = CGRect(origin: .zero, size: size)
+            window.contentView = host
+            return (window, host)
+        }
+
+        func render(
+            tone: IslandSurfaceTone
+        ) async throws -> (NSBitmapImageRep, CGRect, CGRect, Bool) {
+            let request = AgentChatDialogRequest(kind: .deleteChat(title: "hello(1)", isOrbit: false, onConfirm: {}))
+            let (window, host) = makeHost(request: request, tone: tone, reduceTransparency: true)
+            defer { window.contentView = nil; window.close() }
+            await drain(host)
+            let cancelElement = try #require(buttons(AppLocalization.string("取消", locale: locale), in: host).first)
+            let deleteElement = try #require(buttons(AppLocalization.string("删除", locale: locale), in: host).first)
+            let cancelScreen = try #require((read(cancelElement, "accessibilityFrame") as? NSValue)?.rectValue)
+            let deleteScreen = try #require((read(deleteElement, "accessibilityFrame") as? NSValue)?.rectValue)
+            func localRect(_ screenRect: CGRect) -> CGRect {
+                let winRect = window.convertFromScreen(screenRect)
+                return host.convert(winRect, from: nil)
+            }
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            #expect(!window.isVisible)
+            return (bitmap, localRect(cancelScreen), localRect(deleteScreen), host.isFlipped)
+        }
+
+        func sampleColor(_ bitmap: NSBitmapImageRep, hostPoint: CGPoint, flipped: Bool) throws -> NSColor {
+            let scaleX = CGFloat(bitmap.pixelsWide) / size.width
+            let scaleY = CGFloat(bitmap.pixelsHigh) / size.height
+            let pyHost = flipped ? hostPoint.y : (size.height - hostPoint.y)
+            let px = min(bitmap.pixelsWide - 1, max(0, Int(hostPoint.x * scaleX)))
+            let py = min(bitmap.pixelsHigh - 1, max(0, Int(pyHost * scaleY)))
+            return try #require(bitmap.colorAt(x: px, y: py)?.usingColorSpace(.sRGB))
+        }
+
+        if #available(macOS 26.0, *) {
+            let deleteRequest = AgentChatDialogRequest(kind: .deleteChat(title: "hello(1)", isOrbit: false, onConfirm: {}))
+            let (glassWindow, glassHost) = makeHost(request: deleteRequest, tone: .day, reduceTransparency: false)
+            defer { glassWindow.contentView = nil; glassWindow.close() }
+            await drain(glassHost)
+            let dayGlass = try #require(descendants(of: glassHost)
+                .compactMap { $0 as? NSGlassEffectView }.first { $0.style == .regular })
+            #expect(dayGlass.appearance?.name == .darkAqua)
+            #expect(abs(try #require(dayGlass.tintColor).alphaComponent - 0.23) < 0.02)
+
+            glassHost.rootView = AnyView(
+                AgentChatDialogOverlay(request: deleteRequest, dismiss: {})
+                    .environment(\.locale, locale)
+                    .environment(\.colorScheme, .dark)
+                    .environment(\.islandSurfaceTone, .night)
+                    .environment(\._accessibilityReduceTransparency, false)
+                    .frame(width: size.width, height: size.height)
+            )
+            await drain(glassHost)
+            let nightGlass = try #require(descendants(of: glassHost)
+                .compactMap { $0 as? NSGlassEffectView }.first { $0.style == .regular })
+            #expect(nightGlass.appearance?.name == .darkAqua)
+            #expect(abs(try #require(nightGlass.tintColor).alphaComponent - 0.38) < 0.02)
+
+            let groupRequest = AgentChatDialogRequest(kind: .groupName(
+                titleKey: "新建分组",
+                initial: "Work",
+                existingGroups: [],
+                excluding: nil,
+                onConfirm: { _ in }
+            ))
+            let (groupWindow, groupHost) = makeHost(request: groupRequest, tone: .day, reduceTransparency: false)
+            defer { groupWindow.contentView = nil; groupWindow.close() }
+            await drain(groupHost)
+            let groupGlass = try #require(descendants(of: groupHost)
+                .compactMap { $0 as? NSGlassEffectView }.first { $0.style == .regular })
+            #expect(abs(try #require(groupGlass.tintColor).alphaComponent - 0.23) < 0.02)
+        }
+
+        let (dayBitmap, dayCancelRect, dayDeleteRect, dayFlipped) = try await render(tone: .day)
+        let (nightBitmap, nightCancelRect, nightDeleteRect, nightFlipped) = try await render(tone: .night)
+
+        let cardPoint = CGPoint(x: 270, y: dayFlipped ? (size.height / 2 - 40) : (size.height / 2 + 40))
+        let dayCard = try sampleColor(dayBitmap, hostPoint: cardPoint, flipped: dayFlipped)
+        let nightCard = try sampleColor(nightBitmap, hostPoint: cardPoint, flipped: nightFlipped)
+        #expect(dayCard.redComponent - nightCard.redComponent > 0.08, "Dialog card must render brighter in day tone")
+
+        let dayCancelPoint = CGPoint(x: dayCancelRect.minX + 6, y: dayCancelRect.midY)
+        let nightCancelPoint = CGPoint(x: nightCancelRect.minX + 6, y: nightCancelRect.midY)
+        let dayCancel = try sampleColor(dayBitmap, hostPoint: dayCancelPoint, flipped: dayFlipped)
+        let nightCancel = try sampleColor(nightBitmap, hostPoint: nightCancelPoint, flipped: nightFlipped)
+        #expect(abs(dayCancel.redComponent - dayCancel.blueComponent) < 0.05)
+        #expect(dayCancel.redComponent - nightCancel.redComponent > 0.08, "Cancel glass button must adapt to day/night")
+
+        let dayDeletePoint = CGPoint(x: dayDeleteRect.minX + 6, y: dayDeleteRect.midY)
+        let nightDeletePoint = CGPoint(x: nightDeleteRect.minX + 6, y: nightDeleteRect.midY)
+        let dayDelete = try sampleColor(dayBitmap, hostPoint: dayDeletePoint, flipped: dayFlipped)
+        let nightDelete = try sampleColor(nightBitmap, hostPoint: nightDeletePoint, flipped: nightFlipped)
+        #expect(dayDelete.redComponent > dayDelete.greenComponent + 0.25)
+        #expect(dayDelete.redComponent - nightDelete.redComponent > 0.08, "Delete glass button must adapt to day/night")
+    }
+
+    @Test
+    func orbitVoiceConversationStopsOrRestartsWithoutReadAloud() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let voice = OrbitVoice()
+        #expect(voice.mode == nil)
+        voice.finished(AgentChatSession.Turn(question: "q", answer: "a"))
+        #expect(voice.mode == nil)
+        voice.stop()
+        #expect(voice.mode == nil)
+    }
+
+    @Test
+    func agentChatMarkdownRendersBlocksInlineStylesAndBlocksUnsafeLinks() throws {
+        let source = """
+        # Title H1
+        ## Title H2
+        ### Title H3
+        #### Title H4
+
+        Intro **bold** *italic* ***both*** ~~strike~~ `inline` [ok](https://example.com) [mail](mailto:a@b.com) [js](javascript:alert(1)) [file](file:///etc/passwd) [data](data:text/html,hi)
+        Soft second line
+
+        - Checking the current time
+          - Nested item
+        - [ ] Todo
+        - [x] Done
+
+        1. First
+        2. Second
+
+        > Quote **text**
+
+        ```swift
+        let raw = "**not bold**"
+        ```
+
+        | Col A | Col B |
+        | --- | --- |
+        | `v1` | **v2** |
+
+        ---
+        ```unclosed
+        streamed line
+        """
+
+        let blocks = AgentChatMarkdown.parse(source)
+        #expect(blocks.contains(.heading(level: 1, text: "Title H1")))
+        #expect(blocks.contains(.heading(level: 2, text: "Title H2")))
+        #expect(blocks.contains(.heading(level: 3, text: "Title H3")))
+        #expect(blocks.contains(.heading(level: 4, text: "Title H4")))
+        #expect(blocks.contains { block in
+            if case let .paragraph(text) = block { return text.contains("Soft second line") && text.contains("\n") }
+            return false
+        })
+        #expect(blocks.contains(.bulletList(items: [
+            .init(depth: 0, number: nil, text: "Checking the current time"),
+            .init(depth: 1, number: nil, text: "Nested item"),
+            .init(depth: 0, number: nil, text: "☐ Todo"),
+            .init(depth: 0, number: nil, text: "☑ Done"),
+        ])))
+        #expect(blocks.contains(.orderedList(items: [
+            .init(depth: 0, number: 1, text: "First"),
+            .init(depth: 0, number: 2, text: "Second"),
+        ])))
+        #expect(blocks.contains(.blockquote(lines: ["Quote **text**"])))
+        #expect(blocks.contains(.codeBlock(language: "swift", content: #"let raw = "**not bold**""#)))
+        #expect(blocks.contains(.table(header: ["Col A", "Col B"], rows: [["`v1`", "**v2**"]])))
+        #expect(blocks.contains(.horizontalRule))
+        #expect(blocks.contains(.codeBlock(language: "unclosed", content: "streamed line")))
+
+        #expect(AgentChatMarkdown.isSafeLink(try #require(URL(string: "https://example.com"))))
+        #expect(AgentChatMarkdown.isSafeLink(try #require(URL(string: "http://example.com"))))
+        #expect(AgentChatMarkdown.isSafeLink(try #require(URL(string: "mailto:a@b.com"))))
+        #expect(!AgentChatMarkdown.isSafeLink(try #require(URL(string: "javascript:alert(1)"))))
+        #expect(!AgentChatMarkdown.isSafeLink(try #require(URL(string: "file:///etc/passwd"))))
+        #expect(!AgentChatMarkdown.isSafeLink(try #require(URL(string: "data:text/html,hi"))))
+
+        let renderedDark = AgentChatMarkdown.attributedString(from: source, colorScheme: .dark)
+        let plain = renderedDark.string as NSString
+        func attribute(_ key: NSAttributedString.Key, for token: String) -> Any? {
+            let range = plain.range(of: token)
+            return range.location == NSNotFound ? nil : renderedDark.attribute(key, at: range.location, effectiveRange: nil)
+        }
+
+        let boldFont = try #require(attribute(.font, for: "bold") as? NSFont)
+        #expect(NSFontManager.shared.traits(of: boldFont).contains(.boldFontMask))
+        let italicFont = try #require(attribute(.font, for: "italic") as? NSFont)
+        #expect(NSFontManager.shared.traits(of: italicFont).contains(.italicFontMask))
+        let strike = try #require(attribute(.strikethroughStyle, for: "strike") as? Int)
+        #expect(strike != 0)
+        #expect(attribute(.backgroundColor, for: "inline") is NSColor)
+        let codeFont = try #require(attribute(.font, for: "inline") as? NSFont)
+        #expect(codeFont.fontDescriptor.symbolicTraits.contains(.monoSpace))
+        #expect(plain.contains(#"let raw = "**not bold**""#))
+        #expect(!plain.contains("**bold**"))
+        #expect((attribute(.link, for: "ok") as? URL)?.absoluteString == "https://example.com")
+        #expect((attribute(.link, for: "mail") as? URL)?.scheme == "mailto")
+        #expect(attribute(.link, for: "js") == nil)
+        #expect(attribute(.link, for: "file") == nil)
+        #expect(attribute(.link, for: "data") == nil)
+        #expect(plain.contains("Checking the current time"))
+        #expect(plain.contains("•\tChecking"))
+        let h1Font = try #require(attribute(.font, for: "Title H1") as? NSFont)
+        #expect(h1Font.pointSize > NSFont.systemFontSize)
+    }
+
+    @Test
+    func agentChatNewLocalizationKeysCoverAll17Locales() throws {
+        let keys = [
+            "分叉", "从此处分叉", "发送到 Luma", "发送到 Orbit",
+            "打开 Orbit", "创建 Bot", "管理 Bot", "协作 Bot",
+            "技能库", "复制 Bot", "从侧栏隐藏", "取消隐藏",
+            "已隐藏的 Bot", "快速切换 Bot", "搜索 Bot 或技能", "共享技能",
+            "管理记忆", "自动记忆", "共享记忆", "隐私模式",
+            "隐私模式已开启，本次对话不会写入记忆", "Bot 记忆", "每日日志", "搜索记忆",
+            "添加一条记忆", "忘记", "清空记忆", "核心备注",
+            "引用了 %ld 条记忆", "暂无记忆",
+        ]
+        for language in AppLanguage.allCases {
+            let table = try #require(Self.stringsTable(for: language), "Missing table for \(language.rawValue)")
+            for key in keys {
+                let value = try #require(table[key], "Missing '\(key)' in \(language.rawValue)")
+                #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                #expect(Self.placeholders(in: value) == Self.placeholders(in: key),
+                        "Placeholder mismatch for '\(key)' in \(language.rawValue): \(value)")
+            }
+        }
+    }
+
+    @Test(arguments: [AppLanguage.simplifiedChinese, .arabic])
+    func lumaSidebarOrdersTopButtonsCorrectly(language: AppLanguage) async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let plugin = AgentChatPlugin(defaults: defaults, isOrbit: false)
+        plugin.options.enabled = true
+        plugin.selected.name = "Sample"
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        let view = AgentChatSidebar(
+            plugin: plugin,
+            newChat: { _ in },
+            delete: { _ in },
+            onOpenAutomations: {},
+            onOpenArchived: {}
+        )
+        .environment(\.locale, language.locale)
+        .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+        .frame(width: 166, height: 220)
+
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(
+            contentRect: CGRect(x: -100_000, y: -100_000, width: 166, height: 220),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        await settle(host)
+
+        func xPos(_ key: String) throws -> CGFloat {
+            let label = AppLocalization.string(key, locale: language.locale)
+            let matches = buttons(label, in: host).compactMap { element -> (NSObject, CGRect)? in
+                guard let frame = (read(element, "accessibilityFrame") as? NSValue)?.rectValue else { return nil }
+                return (element, frame)
+            }
+            // Prefer the topmost match in Cocoa screen coordinates to avoid matching the empty session row title.
+            let headerMatch = try #require(matches.max { $0.1.midY < $1.1.midY }, "Missing button \(label)")
+            return headerMatch.1.midX
+        }
+        let historyX = try xPos("已归档的对话")
+        let automationsX = try xPos("定时任务")
+        let projectX = try xPos("选择文件夹")
+        let newChatX = try xPos("新建对话")
+        let summary = "history=\(historyX) auto=\(automationsX) project=\(projectX) new=\(newChatX)"
+        if language.isRightToLeft {
+            #expect(historyX > automationsX && automationsX > projectX && projectX > newChatX, "\(summary)")
+        } else {
+            #expect(historyX < automationsX && automationsX < projectX && projectX < newChatX, "\(summary)")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func transcriptUsesLegacyThinScrollerAndAttachmentButtonMatchesVoiceCircle(isOrbit: Bool) async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let plugin = AgentChatPlugin(defaults: defaults, isOrbit: isOrbit)
+        plugin.options.enabled = true
+        let chat = plugin.selected
+        chat.model = Self.sampleModel
+        for idx in 0..<6 {
+            chat.draft = "Question \(idx)"
+            chat.send(locale: AppLanguage.simplifiedChinese.locale, complete: { _, _, _, _ in
+                AIChatResponse(content: String(repeating: "Line \(idx) answer content.\n", count: 8))
+            }, createNote: { _ in false })
+            await chat.run?.value
+        }
+        let store = AIAgentStore(
+            storageURL: FileManager.default.temporaryDirectory.appendingPathComponent(suite),
+            secretStore: MemorySecretStore(), persistenceDelay: 0, persistenceWriter: { _, _ in }
+        )
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        let locale = AppLanguage.simplifiedChinese.locale
+        let pane = AgentChatPane(
+            plugin: plugin, chat: chat, store: store,
+            submit: { _ in }, copyAnswer: { _ in }, selectModel: { _ in }, archive: {}, delete: {}
+        )
+        .environment(\.locale, locale)
+        .frame(width: 584, height: 320)
+
+        let host = NSHostingView(rootView: pane)
+        let window = NSWindow(
+            contentRect: CGRect(x: -100_000, y: -100_000, width: 584, height: 320),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        for _ in 0..<10 {
+            await settle(host)
+        }
+
+        func descendants(_ view: NSView) -> [NSView] {
+            view.subviews.flatMap { [$0] + descendants($0) }
+        }
+        let scroll = try #require(descendants(host).compactMap { $0 as? NSScrollView }.first)
+        scroll.tile()
+        #expect(scroll.scrollerStyle == .legacy)
+        let scroller = try #require(scroll.verticalScroller as? ThinScroller)
+        #expect(scroller.thinKnobRect.width == 3)
+
+        let addLabel = AppLocalization.string("更多操作", locale: locale)
+        let addElement = try #require(elements(host).first {
+            if read($0, "accessibilityIdentifier") as? String == "agentChat.attachmentMenu" {
+                return true
+            }
+            let role = read($0, "accessibilityRole") as? String
+            return (role == NSAccessibility.Role.button.rawValue
+                || role == NSAccessibility.Role.menuButton.rawValue
+                || role == NSAccessibility.Role.popUpButton.rawValue)
+                && read($0, "accessibilityLabel") as? String == addLabel
+        }, "Missing attachment menu control")
+        #expect(read(addElement, "accessibilityLabel") as? String == addLabel)
+        let voiceElement = try #require(buttons(AppLocalization.string("语音输入", locale: locale), in: host).first)
+        let addFrame = try #require((read(addElement, "accessibilityFrame") as? NSValue)?.rectValue)
+        let voiceFrame = try #require((read(voiceElement, "accessibilityFrame") as? NSValue)?.rectValue)
+        #expect(abs(addFrame.width - 28) <= 1.5 && abs(addFrame.height - 28) <= 1.5,
+                "Attachment button must remain a 28x28 circle, got \(addFrame.size)")
+        #expect(abs(addFrame.width - voiceFrame.width) <= 1.5)
+    }
+
+    @Test
+    func markdownCacheReusesRenderedTextAndSessionCachesHistoryTokens() async {
+        AgentChatMarkdown.clearRenderCache()
+        let sample = "# Heading\n\nSome **bold** text."
+        let firstDark = AgentChatMarkdown.attributedString(from: sample, colorScheme: .dark)
+        let secondDark = AgentChatMarkdown.attributedString(from: sample, colorScheme: .dark)
+        let firstLight = AgentChatMarkdown.attributedString(from: sample, colorScheme: .light)
+        #expect(firstDark === secondDark)
+        #expect(firstDark !== firstLight)
+        #expect(AgentChatMarkdown.cacheHits == 1)
+
+        let session = AgentChatSession(model: Self.sampleModel)
+        session.draft = "Hello world"
+        session.send(locale: AppLanguage.english.locale, complete: { _, _, _, _ in
+            AIChatResponse(content: "Reply text here")
+        }, createNote: { _ in false })
+        await session.run?.value
+        let baseline = session.estimatedContextTokens
+        let expectedHistory = AIContextWindowEstimator.estimateTokens(text: "Hello world")
+            + AIContextWindowEstimator.estimateTokens(text: "Reply text here")
+        #expect(baseline >= expectedHistory)
+        session.draft = "12345678"
+        let withDraft = session.estimatedContextTokens
+        #expect(withDraft == baseline + AIContextWindowEstimator.estimateTokens(text: "12345678"))
+        session.draft = ""
+        #expect(session.estimatedContextTokens == baseline)
     }
 
     @Test
@@ -832,6 +1377,70 @@ struct AgentChatPluginTests {
     }
 
     @Test
+    func lumaPersistsChatsArchivesFoldersAutomationsAndLegacyMigrationInSQLite() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("luma-sqlite-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        // First verify one-time migration from legacy sessions.json into sessions.sqlite without altering the backup.
+        let legacyURL = dir.appendingPathComponent("sessions.json")
+        let sqliteURL = dir.appendingPathComponent("sessions.sqlite")
+        let legacyPlugin = AgentChatPlugin(defaults: defaults, storageURL: legacyURL)
+        legacyPlugin.selected.model = Self.sampleModel
+        legacyPlugin.rename(legacyPlugin.selected, to: "Legacy Chat")
+        legacyPlugin.move(legacyPlugin.selected, to: dir.appendingPathComponent("Folder"))
+        legacyPlugin.flushPendingChanges()
+        let backupBytes = try Data(contentsOf: legacyURL)
+
+        let plugin = AgentChatPlugin(defaults: defaults, storageURL: sqliteURL)
+        #expect(!plugin.storageFailed)
+        #expect(plugin.selected.title == "Legacy Chat")
+        #expect(plugin.projects.count == 1)
+        #expect(try Data(contentsOf: sqliteURL).prefix(16) == Data("SQLite format 3\0".utf8))
+        let attrs = try FileManager.default.attributesOfItem(atPath: sqliteURL.path)
+        #expect(attrs[.posixPermissions] as? Int == 0o600)
+        #expect(try Data(contentsOf: legacyURL) == backupBytes)
+
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        plugin.upsertAutomation(.init(name: "Once", prompt: "P1", schedule: .once(now.addingTimeInterval(600))), now: now)
+        plugin.upsertAutomation(.init(name: "Interval", prompt: "P2", schedule: .intervalMinutes(30)), now: now)
+        plugin.upsertAutomation(.init(name: "Daily", prompt: "P3", schedule: .daily(hour: 9, minute: 15)), now: now)
+        plugin.upsertAutomation(.init(name: "Weekly", prompt: "P4", schedule: .weekly(weekdays: [2, 6], hour: 18, minute: 0)), now: now)
+
+        let secretChat = plugin.selected
+        secretChat.draft = "sensitive-luma-secret"
+        plugin.archive(secretChat)
+        plugin.flushPendingChanges()
+
+        let reloaded = AgentChatPlugin(defaults: defaults, storageURL: sqliteURL)
+        #expect(!reloaded.storageFailed)
+        #expect(reloaded.archived.first?.title == "Legacy Chat")
+        #expect(reloaded.archived.first?.draft == "sensitive-luma-secret")
+        #expect(reloaded.projects.count == 1)
+        #expect(reloaded.automations.count == 4)
+        #expect(reloaded.automations.map(\.name) == ["Once", "Interval", "Daily", "Weekly"])
+
+        // Deleting erases content from the SQLite file immediately under secure_delete=ON.
+        let archived = try #require(reloaded.archived.first)
+        reloaded.remove(archived)
+        reloaded.flushPendingChanges()
+        let dbBytes = try Data(contentsOf: sqliteURL)
+        #expect(dbBytes.range(of: Data("sensitive-luma-secret".utf8)) == nil)
+
+        // Corrupt SQLite files are never overwritten.
+        let corruptURL = dir.appendingPathComponent("corrupt.sqlite")
+        try Data("not-sqlite".utf8).write(to: corruptURL)
+        let corrupt = AgentChatPlugin(defaults: defaults, storageURL: corruptURL)
+        corrupt.newChat(model: nil)
+        corrupt.flushPendingChanges()
+        #expect(corrupt.storageFailed)
+        #expect(try Data(contentsOf: corruptURL) == Data("not-sqlite".utf8))
+    }
+
+    @Test
     func corruptedConversationDataIsNotOverwritten() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -1075,7 +1684,7 @@ struct AgentChatPluginTests {
             .environment(\.locale, AppLanguage.simplifiedChinese.locale)
             .frame(width: 658)
         let height = NSHostingView(rootView: card).fittingSize.height
-        #expect((44...84).contains(height))
+        #expect((88...132).contains(height))
     }
 
     @Test(arguments: [AppLanguage.simplifiedChinese, .arabic]) @MainActor
@@ -1682,7 +2291,8 @@ struct AgentChatPluginTests {
         #expect(sidebarSource.contains(#"Image(systemName: "clock.arrow.circlepath")"#))
         #expect(!dialogSource.contains(".archiveChat("))
         #expect(dialogSource.contains(".accessibilityAddTraits(.isButton)"))
-        #expect(dialogSource.contains("Color(white: 0.13)"))
+        #expect(dialogSource.contains("AgentChatDialogGlassSurface"))
+        #expect(dialogSource.contains("AgentChatDialogGlassButtonBackground"))
         #expect(dialogSource.contains("isBlockedByDialog: activeDialog != nil"))
         #expect(dialogSource.contains("(focused && !isBlockedByDialog)"))
 

@@ -4419,3 +4419,43 @@
 "暂无已归档的对话" = "Keine archivierten Chats";
 "归档的对话会显示在这里，可随时恢复或批量删除。" = "Archivierte Chats erscheinen hier und können jederzeit wiederhergestellt oder gesammelt gelöscht werden.";
 "删除后无法恢复。" = "Dies kann nicht rückgängig gemacht werden.";
+"分叉" = "Verzweigen";
+"发送到 Luma" = "An Luma senden";
+"发送到 Orbit" = "An Orbit senden";
+
+"应用快照" = "App-Schnappschuss";
+"拾取快照" = "Schnappschuss auswählen";
+"应用快照快捷键" = "Kurzbefehl für App-Schnappschuss";
+"连按 %@ 截取最前方应用窗口的截图和文字" = "%@ zweimal drücken, um Bild und Text des vordersten Fensters zu erfassen";
+"按下 %@ 截取最前方应用窗口的截图和文字" = "%@ drücken, um Bild und Text des vordersten Fensters zu erfassen";
+"没有可截取的应用窗口" = "Kein App-Fenster zum Erfassen verfügbar";
+"无法截取应用快照" = "App-Schnappschuss konnte nicht erstellt werden";
+"连按三下 %@ 截取最前方应用窗口的截图和文字" = "%@ dreimal drücken, um Bild und Text des vordersten Fensters zu erfassen";
+
+"打开 Orbit" = "Orbit öffnen";
+"创建 Bot" = "Bot erstellen";
+"管理 Bot" = "Bots verwalten";
+"协作 Bot" = "An Bot delegieren";
+"技能库" = "Skill-Bibliothek";
+"复制 Bot" = "Bot duplizieren";
+"从侧栏隐藏" = "In Seitenleiste ausblenden";
+"取消隐藏" = "Einblenden";
+"已隐藏的 Bot" = "Ausgeblendete Bots";
+"快速切换 Bot" = "Schnellwechsel Bot";
+"搜索 Bot 或技能" = "Bots oder Skills suchen";
+"共享技能" = "Geteilte Skills";
+
+"管理记忆" = "Erinnerungen verwalten";
+"自动记忆" = "Auto-Erinnerung";
+"共享记忆" = "Geteilter Speicher";
+"隐私模式" = "Privatmodus";
+"隐私模式已开启，本次对话不会写入记忆" = "Privatmodus aktiv – dieser Chat speichert keine Erinnerungen";
+"Bot 记忆" = "Bot-Speicher";
+"每日日志" = "Tagesprotokoll";
+"搜索记忆" = "Erinnerungen durchsuchen";
+"添加一条记忆" = "Erinnerung hinzufügen";
+"忘记" = "Vergessen";
+"清空记忆" = "Erinnerungen löschen";
+"核心备注" = "Kernnotizen";
+"引用了 %ld 条记忆" = "%ld Erinnerungen verwendet";
+"暂无记忆" = "Noch keine Erinnerungen";

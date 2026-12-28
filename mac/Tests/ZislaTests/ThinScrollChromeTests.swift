@@ -781,6 +781,239 @@ struct ThinScrollChromeTests {
         #expect(try await webView.evaluateJavaScript("window.scrollY") as? Double == (source.count > 100 ? 150 : 0))
     }
 
+    @Test @MainActor
+    func thinScrollChromeDoesNotLockOntoUnrelatedSiblingScrollViewInSplitLayout() throws {
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+        let sidebar = NSScrollView(frame: NSRect(x: 0, y: 0, width: 150, height: 200))
+        sidebar.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 150, height: 600))
+        sidebar.verticalScroller = NSScroller()
+        root.addSubview(sidebar)
+
+        let rightPane = NSView(frame: NSRect(x: 150, y: 0, width: 250, height: 200))
+        let host = ThinScrollChromeHost(visibleWhenScrollable: true, scrollerStyle: .legacy, softensEdges: true)
+        host.frame = NSRect(x: 0, y: 0, width: 250, height: 200)
+        rightPane.addSubview(host)
+        root.addSubview(rightPane)
+
+        // Before the right pane mounts its own NSScrollView, the host must not bind to the sidebar sibling.
+        host.applyIfNeeded()
+        #expect(!(sidebar.verticalScroller is ThinScroller))
+
+        let transcript = NSScrollView(frame: NSRect(x: 0, y: 0, width: 250, height: 200))
+        transcript.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 250, height: 600))
+        transcript.verticalScroller = NSScroller()
+        rightPane.addSubview(transcript)
+
+        host.applyIfNeeded()
+        #expect(transcript.verticalScroller is ThinScroller)
+        #expect(!(sidebar.verticalScroller is ThinScroller))
+    }
+
+    @Test @MainActor
+    func thinScrollChromeAppliesSynchronouslyOnMountWithoutWaitingForAsyncTurn() throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -10_000, y: -10_000, width: 200, height: 120),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.contentView = nil; window.close() }
+
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 200, height: 120))
+        scroll.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 500))
+        scroll.scrollerStyle = .overlay
+        scroll.verticalScroller = NSScroller()
+        window.contentView = scroll
+
+        let host = ThinScrollChromeHost(visibleWhenScrollable: true, scrollerStyle: .legacy)
+        scroll.documentView?.addSubview(host)
+
+        // Must already be installed synchronously without draining DispatchQueue.main.async.
+        #expect(scroll.verticalScroller is ThinScroller)
+        #expect(scroll.scrollerStyle == .legacy)
+    }
+
+    @Test @MainActor
+    func thinScrollChromeRestoresThinScrollerWhenPreferredStyleNotificationFires() async throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -10_000, y: -10_000, width: 200, height: 120),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.contentView = nil; window.close() }
+
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 200, height: 120))
+        scroll.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 500))
+        scroll.scrollerStyle = .legacy
+        window.contentView = scroll
+
+        let host = ThinScrollChromeHost(visibleWhenScrollable: true, scrollerStyle: .legacy)
+        scroll.documentView?.addSubview(host)
+        try #require(scroll.verticalScroller is ThinScroller)
+
+        scroll.verticalScroller = NSScroller()
+        NotificationCenter.default.post(name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !(scroll.verticalScroller is ThinScroller), ContinuousClock.now < deadline {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+        #expect(scroll.verticalScroller is ThinScroller)
+        #expect(scroll.scrollerStyle == .legacy)
+    }
+
+    @Test @MainActor
+    func thinScrollChromeInstallsOnBothScrollViewsInsideFlattenedHostingSplitView() async throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -100_000, y: -100_000, width: 580, height: 220),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.contentView = nil; window.close() }
+
+        let splitView = HStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 6) {
+                    ForEach(0..<30, id: \.self) { index in
+                        Text("Sidebar \(index)").frame(maxWidth: .infinity, alignment: .leading).frame(height: 24)
+                    }
+                }
+            }
+            .scrollIndicators(.visible)
+            .thinScrollChrome(softensEdges: true)
+            .frame(width: 160)
+
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(0..<30, id: \.self) { index in
+                            Text("Message \(index) content").frame(maxWidth: .infinity, alignment: .leading).frame(height: 28).id(index)
+                        }
+                    }
+                }
+                .scrollIndicators(.visible)
+                .thinScrollChrome(softensEdges: true)
+                .onChange(of: 29, initial: true) { _, id in
+                    proxy.scrollTo(id, anchor: .top)
+                }
+            }
+            .frame(width: 420)
+        }
+        .frame(width: 580, height: 220)
+
+        let host = NSHostingView(rootView: splitView)
+        window.contentView = host
+        for _ in 0..<10 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+
+        let scrollViews = descendants(in: host).compactMap { $0 as? NSScrollView }
+        try #require(scrollViews.count == 2)
+        for scroll in scrollViews {
+            scroll.tile()
+            #expect(scroll.scrollerStyle == .legacy)
+            let scroller = try #require(scroll.verticalScroller as? ThinScroller)
+            #expect(scroller.thinKnobRect.width == 3)
+        }
+    }
+
+    @Test @MainActor
+    func thinScrollChromeRebindsWhenHostResizesViaSetFrameSize() throws {
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+        let sidebar = NSScrollView(frame: NSRect(x: 0, y: 0, width: 150, height: 200))
+        sidebar.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 150, height: 600))
+        sidebar.verticalScroller = NSScroller()
+        root.addSubview(sidebar)
+
+        let rightPane = NSView(frame: NSRect(x: 150, y: 0, width: 250, height: 200))
+        let host = ThinScrollChromeHost(visibleWhenScrollable: true, scrollerStyle: .legacy, softensEdges: true)
+        host.frame = .zero
+        rightPane.addSubview(host)
+        root.addSubview(rightPane)
+
+        let lateWrapper = NSView(frame: NSRect(x: 0, y: 0, width: 250, height: 200))
+        let transcript = NSScrollView(frame: NSRect(x: 0, y: 0, width: 250, height: 200))
+        transcript.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 250, height: 600))
+        transcript.verticalScroller = NSScroller()
+        lateWrapper.addSubview(transcript)
+        rightPane.addSubview(lateWrapper)
+        #expect(!(transcript.verticalScroller is ThinScroller))
+
+        // Resizing the hidden leaf view via setFrameSize must trigger discovery without an explicit applyIfNeeded call.
+        host.setFrameSize(NSSize(width: 250, height: 200))
+        #expect(transcript.verticalScroller is ThinScroller)
+        #expect(!(sidebar.verticalScroller is ThinScroller))
+    }
+
+    @Test(arguments: [NSScroller.Style.legacy, .overlay]) @MainActor
+    func layerBackedThinScrollerClipsNativeKnobSublayerToThreePointsAcrossStyles(style: NSScroller.Style) throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -10_000, y: -10_000, width: 200, height: 120),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        defer { window.contentView = nil; window.close() }
+
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 200, height: 120))
+        scroll.wantsLayer = true
+        scroll.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 600))
+        ThinScrollChrome.apply(to: scroll, scrollerStyle: style)
+        let scroller = try #require(scroll.verticalScroller as? ThinScroller)
+        scroller.wantsLayer = true
+        window.contentView = scroll
+        scroll.tile()
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 120))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        scroll.layoutSubtreeIfNeeded()
+        scroll.displayIfNeeded()
+
+        let layer = try #require(scroller.layer)
+        let subs = try #require(layer.sublayers)
+        try #require(subs.count >= 2)
+        let trackMask = try #require(subs[0].mask as? CAShapeLayer)
+        #expect(trackMask.path?.boundingBox.isEmpty == true)
+        let knobMask = try #require(subs[1].mask as? CAShapeLayer)
+        #expect(knobMask.path?.boundingBox.width == 3)
+
+        // Overlay knobs start faded out until scrolled; force opacity so layer rendering verifies the clipped width.
+        subs[1].opacity = 1
+        let bitmap = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: Int(scroller.bounds.width),
+            pixelsHigh: Int(scroller.bounds.height),
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ))
+        let context = try #require(NSGraphicsContext(bitmapImageRep: bitmap))
+        layer.render(in: context.cgContext)
+
+        var visibleColumns = Set<Int>()
+        var visibleRows = Set<Int>()
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                if let color = bitmap.colorAt(x: x, y: y), color.alphaComponent > 0.05 {
+                    visibleColumns.insert(x)
+                    visibleRows.insert(y)
+                }
+            }
+        }
+        #expect(visibleColumns.count == 3, "Expected 3pt rendered knob for style \(style.rawValue), got \(visibleColumns.sorted())")
+        #expect(visibleRows.count >= 10)
+    }
+
     @MainActor
     private func descendants(in view: NSView) -> [NSView] {
         view.subviews.flatMap { [$0] + descendants(in: $0) }

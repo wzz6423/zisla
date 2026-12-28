@@ -18,11 +18,11 @@ struct AgentChatSidebar: View {
     @StateObject private var pulse = SettingsSidebarFocusPulse()
     @State private var collapsed: Set<URL> = []
     @State private var collapsedGroups: Set<String> = []
+    @State private var showHiddenBots = false
     @State private var renaming: AgentChatSession?
     @State private var name = ""
     @State private var isSelecting = false
     @State private var selectedIDs: Set<UUID> = []
-    @State private var hoveredID: UUID?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -54,23 +54,23 @@ struct AgentChatSidebar: View {
             HStack(spacing: 6) {
                 AppLocalizedText(plugin.titleKey).font(.system(size: 12, weight: .semibold))
                 Spacer()
-                if !plugin.isOrbit, let onOpenAutomations {
-                    Button(action: onOpenAutomations) {
-                        Image(systemName: "clock")
-                            .foregroundStyle(isAutomationsOpen ? Color.accentColor : Color.primary)
-                    }
-                    .buttonStyle(.plain)
-                    .help(AppLocalization.text("定时任务"))
-                    .accessibilityLabel(AppLocalization.text("定时任务"))
-                }
                 if !plugin.isOrbit, let onOpenArchived {
                     Button(action: onOpenArchived) {
                         Image(systemName: "clock.arrow.circlepath")
                             .foregroundStyle(isArchivedOpen ? Color.accentColor : Color.primary)
                     }
                     .buttonStyle(.plain)
-                    .help(AppLocalization.text("已归档的对话"))
-                    .accessibilityLabel(AppLocalization.text("已归档的对话"))
+                    .help(AppLocalization.string("已归档的对话", locale: locale))
+                    .accessibilityLabel(AppLocalization.string("已归档的对话", locale: locale))
+                }
+                if !plugin.isOrbit, let onOpenAutomations {
+                    Button(action: onOpenAutomations) {
+                        Image(systemName: "clock")
+                            .foregroundStyle(isAutomationsOpen ? Color.accentColor : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(AppLocalization.string("定时任务", locale: locale))
+                    .accessibilityLabel(AppLocalization.string("定时任务", locale: locale))
                 }
                 if plugin.isOrbit {
                     Button {
@@ -86,17 +86,18 @@ struct AgentChatSidebar: View {
                         }))
                     } label: { Image(systemName: "folder.badge.plus") }
                         .buttonStyle(.plain)
-                        .help(AppLocalization.text("新建分组"))
-                        .accessibilityLabel(AppLocalization.text("新建分组"))
+                        .help(AppLocalization.string("新建分组", locale: locale))
+                        .accessibilityLabel(AppLocalization.string("新建分组", locale: locale))
                 } else {
                     Button { chooseFolder(for: nil) } label: { Image(systemName: "folder.badge.plus") }
                         .buttonStyle(.plain)
-                        .help(AppLocalization.text("选择文件夹"))
-                        .accessibilityLabel(AppLocalization.text("选择文件夹"))
+                        .help(AppLocalization.string("选择文件夹", locale: locale))
+                        .accessibilityLabel(AppLocalization.string("选择文件夹", locale: locale))
                 }
                 MechanicalCircularActionButton(
                     flatSymbol: "plus", iconAnimation: .penOnPaper, accentColor: .accentColor,
-                    help: AppLocalization.text(plugin.isOrbit ? "新建 Bot" : "新建对话"), action: { newChat(nil) }
+                    help: AppLocalization.string(plugin.isOrbit ? "新建 Bot" : "新建对话", locale: locale),
+                    action: { newChat(nil) }
                 )
                 .keyboardShortcut("n")
             }
@@ -129,8 +130,9 @@ struct AgentChatSidebar: View {
     private var list: some View {
         let raised = pulse.isRaised && !reduceMotion
         let groups = Dictionary(grouping: plugin.sessions, by: \.project)
-        let pinned = plugin.pinnedBot
-        let remainingBots = plugin.isOrbit ? plugin.sessions.filter { $0.id != pinned?.id } : []
+        let pinned = plugin.pinnedBot.flatMap { $0.bot?.isHidden == true ? nil : $0 }
+        let remainingBots = plugin.isOrbit ? plugin.sessions.filter { $0.id != pinned?.id && $0.bot?.isHidden != true } : []
+        let hiddenBots = plugin.isOrbit ? plugin.sessions.filter { $0.bot?.isHidden == true } : []
         let botSections = Dictionary(grouping: remainingBots, by: { $0.bot?.group })
         let visibleIDs: [UUID] = {
             var ids: [UUID] = []
@@ -140,6 +142,9 @@ struct AgentChatSidebar: View {
                     ids.append(contentsOf: (botSections[group] ?? []).map(\.id))
                 }
                 ids.append(contentsOf: (botSections[nil] ?? []).map(\.id))
+                if showHiddenBots {
+                    ids.append(contentsOf: hiddenBots.map(\.id))
+                }
             } else {
                 for project in plugin.projects where !collapsed.contains(project) {
                     ids.append(contentsOf: (groups[project] ?? []).map(\.id))
@@ -184,6 +189,32 @@ struct AgentChatSidebar: View {
                         ForEach(botSections[nil] ?? []) { chat in
                             row(chat, depth: Self.focusDepth(rowIndex: rowIndices[chat.id] ?? 0, focusedIndex: focusedIndex))
                         }
+                        if !hiddenBots.isEmpty {
+                            Button {
+                                showHiddenBots.toggle()
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: showHiddenBots ? "chevron.down" : "chevron.right")
+                                        .font(.system(size: 9, weight: .semibold))
+                                    AppLocalizedText("已隐藏的 Bot")
+                                    Spacer(minLength: 0)
+                                    Text(verbatim: "\(hiddenBots.count)")
+                                        .monospacedDigit()
+                                }
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 9)
+                                .padding(.top, 8)
+                                .frame(height: 24)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if showHiddenBots {
+                                ForEach(hiddenBots) { chat in
+                                    row(chat, depth: Self.focusDepth(rowIndex: rowIndices[chat.id] ?? 0, focusedIndex: focusedIndex))
+                                }
+                            }
+                        }
                     } else {
                         ForEach(plugin.projects, id: \.self) { project in
                             folder(project)
@@ -209,7 +240,8 @@ struct AgentChatSidebar: View {
                 .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.18 : 0.36), value: raised)
             }
             .scrollIndicators(.visible)
-            .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
+            .thinScrollChrome(softensEdges: true)
+            .background(ToolOperationFocusDismissMonitor(isActive: raised) { pulse.dismiss() })
             .backgroundPreferenceValue(SelectionBounds.self) { anchor in
                 if let anchor, !isSelecting {
                     GeometryReader { geometry in
@@ -302,9 +334,6 @@ struct AgentChatSidebar: View {
                         .font(.system(size: 11.5, weight: .semibold))
                         .lineLimit(1)
                         .foregroundStyle(chat.proposedNote != nil || chat.proposedMacAction != nil ? .orange : .primary)
-                    if chat.run != nil {
-                        AgentChatRunningIndicator()
-                    }
                 }
             }
             .frame(maxWidth: .infinity)
@@ -314,13 +343,15 @@ struct AgentChatSidebar: View {
         }
         .id(chat.id)
         .buttonStyle(.plain)
-        .blur(radius: depth * 2.9)
+        .blur(radius: depth > 0 ? depth * 2.9 : 0)
         .opacity(1 - depth * 0.46)
         .animation(selected || reduceMotion ? nil : ZislaMotion.selection, value: selected)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
         .contextMenu {
             Button(AppLocalization.text("取消置顶")) { plugin.unpinBot() }
+            Button(AppLocalization.text("复制 Bot")) { _ = plugin.duplicateBot(chat) }
+            Button(AppLocalization.text("从侧栏隐藏")) { plugin.setBotHidden(chat, hidden: true) }
             botMoveToGroupMenu(for: chat)
             Divider()
             Button(AppLocalization.text("删除"), role: .destructive) { delete(chat) }
@@ -431,19 +462,13 @@ struct AgentChatSidebar: View {
             }
             .padding(.horizontal, 9).padding(.vertical, 7)
             .background {
-                if !selected && hoveredID == chat.id {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.fillControl)
-                }
+                AgentChatSidebarRowHoverSurface(isSelected: selected)
             }
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .id(chat.id)
         .buttonStyle(.plain)
-        .onHover { hovering in
-            if hovering { hoveredID = chat.id }
-            else if hoveredID == chat.id { hoveredID = nil }
-        }
-        .blur(radius: depth * 2.9)
+        .blur(radius: depth > 0 ? depth * 2.9 : 0)
         .opacity(1 - depth * 0.46)
         .animation(selected || reduceMotion ? nil : ZislaMotion.selection, value: selected)
         .accessibilityAddTraits((!plugin.isOrbit && isSelecting ? isChecked : selected) ? .isSelected : [])
@@ -451,6 +476,12 @@ struct AgentChatSidebar: View {
         .contextMenu {
             if plugin.isOrbit {
                 Button(AppLocalization.text("置顶")) { plugin.pinBot(chat) }
+                Button(AppLocalization.text("复制 Bot")) { _ = plugin.duplicateBot(chat) }
+                if chat.bot?.isHidden == true {
+                    Button(AppLocalization.text("取消隐藏")) { plugin.setBotHidden(chat, hidden: false) }
+                } else {
+                    Button(AppLocalization.text("从侧栏隐藏")) { plugin.setBotHidden(chat, hidden: true) }
+                }
                 botMoveToGroupMenu(for: chat)
             } else {
                 Button(AppLocalization.text("重命名")) {
@@ -555,6 +586,17 @@ struct AgentChatSidebar: View {
             }
             move(plugin.selected, to: folder)
         }
+    }
+}
+
+private struct AgentChatSidebarRowHoverSurface: View {
+    let isSelected: Bool
+    @State private var isHovered = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 7, style: .continuous)
+            .fill(!isSelected && isHovered ? Color.fillControl : Color.clear)
+            .onHover { isHovered = $0 }
     }
 }
 

@@ -454,6 +454,43 @@ struct AIChatClientTests {
         #expect(json["temperature"] as? Double == 0)
     }
 
+    @Test(arguments: [AgentChannelProtocol.openAICompatible, .openAIResponses, .anthropicMessages, .geminiGenerateContent])
+    func botManagementToolsAreIncludedOnlyWhenEnabled(protocolKind: AgentChannelProtocol) throws {
+        let baseBody: () -> [String: Any] = {
+            switch protocolKind {
+            case .geminiGenerateContent: ["contents": [["role": "user", "parts": [["text": "hi"]]]]]
+            case .openAIResponses: ["input": [["role": "user", "content": "hi"]]]
+            case .openAICompatible, .anthropicMessages: ["messages": [["role": "user", "content": "hi"]]]
+            }
+        }
+        func toolNames(in body: [String: Any]) -> Set<String> {
+            switch protocolKind {
+            case .geminiGenerateContent:
+                let decls = (body["tools"] as? [[String: Any]])?.first?["functionDeclarations"] as? [[String: Any]] ?? []
+                return Set(decls.compactMap { $0["name"] as? String })
+            case .openAICompatible:
+                let defs = body["tools"] as? [[String: Any]] ?? []
+                return Set(defs.compactMap { ($0["function"] as? [String: Any])?["name"] as? String })
+            case .openAIResponses, .anthropicMessages:
+                let defs = body["tools"] as? [[String: Any]] ?? []
+                return Set(defs.compactMap { $0["name"] as? String })
+            }
+        }
+
+        var disabledBody = baseBody()
+        try AIChatTools().configure(&disabledBody, protocolKind: protocolKind)
+        let disabledNames = toolNames(in: disabledBody)
+        let expected: Set<String> = ["create_bot", "list_bots", "update_bot", "message_bot", "manage_skills"]
+        #expect(disabledNames.isDisjoint(with: expected))
+        #expect(!disabledNames.contains("manage_memory"))
+
+        var enabledBody = baseBody()
+        try AIChatTools(allowsMemory: true, allowsBotManagement: true).configure(&enabledBody, protocolKind: protocolKind)
+        let enabledNames = toolNames(in: enabledBody)
+        #expect(expected.isSubset(of: enabledNames))
+        #expect(enabledNames.contains("manage_memory"))
+    }
+
     @Test(arguments: ["", " \n", "gpt-oss:20b", "qwen3:8b", "qwen/qwen3.5-9b", "QWEN/QWEN3.5-9B", "custom-model", "qwen3.5-custom:4b", "gemma3:4b", "gemma4-custom:4b", "google/gemma-3-4b"], AIEndpointKind.allCases)
     func localThinkingPreferenceAppliesWithoutModelNameFiltering(model: String, kind: AIEndpointKind) async throws {
         let endpoint = AIEndpoint(name: kind.defaultEndpointName, baseURL: kind.defaultBaseURL, kind: kind)

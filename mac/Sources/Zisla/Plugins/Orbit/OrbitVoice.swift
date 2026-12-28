@@ -1,23 +1,15 @@
-import AVFoundation
 import SwiftUI
 import ZislaCore
 import ZislaKit
 
 @MainActor
-final class OrbitVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+final class OrbitVoice: ObservableObject {
     enum Mode { case dictation, conversation, meeting }
     let input: VoiceInputController
-    private lazy var speaker: AVSpeechSynthesizer = {
-        let synthesizer = AVSpeechSynthesizer()
-        synthesizer.delegate = self
-        return synthesizer
-    }()
     @Published private(set) var mode: Mode?
-    @Published private(set) var speaking = false
     private var settle: Task<Void, Never>?
     private var prefix = ""
     private var pendingID: UUID?
-    private var speech: AVSpeechUtterance?
     private weak var activeChat: AgentChatSession?
     private(set) var isSubmittingVoice = false
 
@@ -25,12 +17,11 @@ final class OrbitVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
         let controller = VoiceInputController(transcriptOnly: true)
         controller.lipReading = lipReading
         input = controller
-        super.init()
     }
 
     func begin(_ mode: Mode, chat: AgentChatSession) {
         guard chat.run == nil else { return }
-        if self.mode != nil || speaking { stop(); return }
+        if self.mode != nil { stop(); return }
         self.mode = mode
         activeChat = chat
         prefix = chat.draft.isEmpty ? "" : chat.draft + "\n"
@@ -41,7 +32,7 @@ final class OrbitVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
     }
 
     func heard(_ text: String, chat: AgentChatSession, submit: @escaping () -> Void) {
-        guard let mode, !speaking, !text.isEmpty, chat.run == nil else { return }
+        guard let mode, !text.isEmpty, chat.run == nil else { return }
         chat.draft = prefix + text
         guard mode == .conversation else { return }
         settle?.cancel()
@@ -60,10 +51,7 @@ final class OrbitVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
     }
 
     func finishInput() async {
-        guard mode != nil else {
-            if speaking { stop() }
-            return
-        }
+        guard mode != nil else { return }
         settle?.cancel()
         settle = nil
         let chat = activeChat
@@ -78,28 +66,8 @@ final class OrbitVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
         guard mode == .conversation, let pendingID else { return }
         self.pendingID = nil
         guard turn?.id == pendingID, let answer = turn?.answer, !answer.isEmpty else { stop(); return }
-        speak(answer)
-    }
-
-    func speak(_ text: String) {
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: AppLocalization.currentLanguage.locale.identifier)
-        speaking = true
-        speech = utterance
-        speaker.speak(utterance)
-    }
-
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        let id = ObjectIdentifier(utterance)
-        Task { @MainActor [weak self] in
-            guard let self, let speech, ObjectIdentifier(speech) == id else { return }
-            self.speech = nil
-            speaking = false
-            if mode == .conversation {
-                prefix = ""
-                input.start()
-            }
-        }
+        prefix = ""
+        input.start()
     }
 
     func stop() {
@@ -109,9 +77,6 @@ final class OrbitVoice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
         mode = nil
         activeChat = nil
         prefix = ""
-        speech = nil
-        if speaking { speaker.stopSpeaking(at: .immediate) }
-        speaking = false
         input.cancel()
     }
 }

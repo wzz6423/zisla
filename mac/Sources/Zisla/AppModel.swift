@@ -446,7 +446,7 @@ final class AppModel: ObservableObject {
     let aiAgent = AIAgentWorkspace()
     private(set) lazy var agentChat: AgentChatPlugin = {
         let plugin = AgentChatPlugin(
-            monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Luma/sessions.json")
+            monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Luma/sessions.sqlite")
         )
         plugin.onNewChatShortcut = { [weak self, weak plugin] in
             guard let self, let plugin else { return }
@@ -470,6 +470,17 @@ final class AppModel: ObservableObject {
         let plugin = AgentChatPlugin(
             monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Orbit/bots.sqlite"), isOrbit: true
         )
+        plugin.onOpenOrbitShortcut = { [weak self] in
+            guard let self else { return }
+            self.selectModule(.orbit)
+            self.islandExpansionRequested = true
+        }
+        plugin.onNewBotShortcut = { [weak self, weak plugin] in
+            guard let self, let plugin else { return }
+            plugin.newBot(model: plugin.defaultModel(in: self.aiAgent.store.state))
+            self.selectModule(.orbit)
+            self.islandExpansionRequested = true
+        }
         plugin.onRoutine = { [weak self, weak plugin] chat, input in
             guard let self, let plugin else { return }
             if chat.model == nil {
@@ -581,6 +592,12 @@ final class AppModel: ObservableObject {
         Dictionary(uniqueKeysWithValues: ClipboardPasteQueueShortcutAction.allCases.map { ($0, GlobalHotkeyManager()) })
     private var registeredClipboardPasteQueueHotkeys: [ClipboardPasteQueueShortcutAction: VoiceInputHotkeyPreset] = [:]
     private let windowPreview = WindowPreviewController()
+    let lumaAppshotTrigger = AgentChatAppshotTriggerMonitor()
+    let orbitAppshotTrigger = AgentChatAppshotTriggerMonitor()
+    let appshotPicker = GlidePicker()
+    private var appshotProcessTracker = ScreenshotSnapTargetProcessTracker()
+    private var didObserveInitialAppshotHotkeys = false
+    private var appshotTask: Task<Void, Never>?
     private let voicePostProcessingQueue = VoicePostProcessingQueue()
     /// Serial voice-processing runs share one pair of wing notices; removed when the last run finishes.
     private var voiceProcessingOperationCount = 0
@@ -963,6 +980,42 @@ final class AppModel: ObservableObject {
         .throttle(for: .seconds(30), scheduler: RunLoop.main, latest: true)
         .sink { [weak self] _ in
             Task { @MainActor [weak self] in self?.dailyBriefing.recordObservation() }
+        }
+        .store(in: &cancellables)
+
+        _ = appshotProcessTracker.target(
+            frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+            currentProcess: getpid()
+        )
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .sink { [weak self] notification in
+                guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else {
+                    return
+                }
+                Task { @MainActor [weak self] in
+                    _ = self?.appshotProcessTracker.target(
+                        frontmost: app.processIdentifier,
+                        currentProcess: getpid()
+                    )
+                }
+            }
+            .store(in: &cancellables)
+
+        Publishers.CombineLatest(
+            agentChat.$options.map { $0.enabled ? $0.appshotHotkey(isOrbit: false) : nil }.removeDuplicates(),
+            orbit.$options.map { $0.enabled ? $0.appshotHotkey(isOrbit: true) : nil }.removeDuplicates()
+        )
+        .sink { [weak self] lumaHotkey, orbitHotkey in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let userInitiated = self.didObserveInitialAppshotHotkeys
+                self.didObserveInitialAppshotHotkeys = true
+                self.refreshAppshotTriggers(
+                    lumaHotkey: lumaHotkey,
+                    orbitHotkey: orbitHotkey,
+                    userInitiated: userInitiated
+                )
+            }
         }
         .store(in: &cancellables)
 
@@ -3301,6 +3354,241 @@ final class AppModel: ObservableObject {
         UserDefaults.standard.set(content, forKey: "toolbox.teleprompterScript")
         transientMessage = AppLocalization.text("已发送到提词器")
         presentTeleprompter()
+    }
+
+    enum AgentChatTransferTarget {
+        case luma
+        case orbit
+    }
+
+    static func appshotHotkeys(
+        luma: VoiceInputHotkeyPreset?,
+        orbit: VoiceInputHotkeyPreset?
+    ) -> (luma: VoiceInputHotkeyPreset?, orbit: VoiceInputHotkeyPreset?, orbitConflicts: Bool) {
+        if let luma, let orbit, orbit.conflicts(with: luma) {
+            return (luma, nil, true)
+        }
+        return (luma, orbit, false)
+    }
+
+    @discardableResult
+    static func deliverAppshot(
+        _ attachment: OrbitAttachment,
+        to plugin: AgentChatPlugin,
+        defaultModel: AgentChatModel?
+    ) -> Bool {
+        var chat = plugin.selected
+        if chat.run != nil {
+            guard !plugin.isOrbit else { return false }
+            plugin.newChat(model: defaultModel)
+            chat = plugin.selected
+        }
+        chat.attachment = attachment
+        return true
+    }
+
+    private func refreshAppshotTriggers(
+        lumaHotkey: VoiceInputHotkeyPreset?,
+        orbitHotkey: VoiceInputHotkeyPreset?,
+        userInitiated: Bool
+    ) {
+        let resolved = Self.appshotHotkeys(luma: lumaHotkey, orbit: orbitHotkey)
+        var requestedPermission = false
+        func apply(
+            _ hotkey: VoiceInputHotkeyPreset?,
+            conflict: Bool,
+            monitor: AgentChatAppshotTriggerMonitor,
+            plugin: AgentChatPlugin
+        ) {
+            if conflict {
+                monitor.stop()
+                plugin.appshotHotkeyIssue = AppLocalization.text(
+                    "%@快捷键与系统或其他应用冲突，未能启用",
+                    AppLocalization.text("应用快照")
+                )
+                return
+            }
+            guard let hotkey else {
+                monitor.stop()
+                plugin.appshotHotkeyIssue = nil
+                return
+            }
+            let result = monitor.start(hotkey: hotkey) { [weak self, weak plugin] in
+                guard let self, let plugin else { return }
+                self.captureAppshot(into: plugin, picking: false)
+            }
+            switch result {
+            case .registered:
+                plugin.appshotHotkeyIssue = nil
+            case .inputMonitoringPermissionRequired:
+                plugin.appshotHotkeyIssue = AppLocalization.text(
+                    "%@快捷键需要输入监控权限",
+                    AppLocalization.text("应用快照")
+                )
+                if userInitiated && !requestedPermission {
+                    requestedPermission = true
+                    _ = GlobalHotkeyManager.requestInputMonitoringAccess()
+                }
+            case .registrationFailed:
+                plugin.appshotHotkeyIssue = AppLocalization.text(
+                    "%@快捷键与系统或其他应用冲突，未能启用",
+                    AppLocalization.text("应用快照")
+                )
+            }
+        }
+        apply(resolved.luma, conflict: false, monitor: lumaAppshotTrigger, plugin: agentChat)
+        apply(resolved.orbit, conflict: resolved.orbitConflicts, monitor: orbitAppshotTrigger, plugin: orbit)
+    }
+
+    func captureAppshot(into plugin: AgentChatPlugin, picking: Bool) {
+        guard plugin.options.enabled else { return }
+        let module: IslandModule = plugin.isOrbit ? .orbit : .agentChat
+        if picking {
+            islandCollapseRequested = true
+            let visualStyle = settingsStore.settings.islandVisualStyle
+            let surfaceTone = SystemAppearanceObserver.shared.surfaceTone(for: settingsStore.settings.appearanceMode)
+            appshotTask?.cancel()
+            appshotTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(300))
+                guard let self, !Task.isCancelled else { return }
+                self.appshotPicker.begin(visualStyle: visualStyle, surfaceTone: surfaceTone) { [weak self] selection in
+                    guard let self else { return }
+                    guard let selection else {
+                        self.selectModule(module)
+                        self.islandExpansionRequested = true
+                        return
+                    }
+                    let target = AgentChatAppshot.target(for: selection)
+                    self.runAppshotCapture(target, into: plugin, module: module)
+                }
+            }
+            return
+        }
+        let pid = appshotProcessTracker.target(
+            frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+            currentProcess: getpid()
+        )
+        guard let pid, let target = AgentChatAppshot.frontmostTarget(pid: pid) else {
+            transientMessage = AppLocalization.text("没有可截取的应用窗口")
+            return
+        }
+        runAppshotCapture(target, into: plugin, module: module)
+    }
+
+    private func runAppshotCapture(
+        _ target: AgentChatAppshotTarget,
+        into plugin: AgentChatPlugin,
+        module: IslandModule
+    ) {
+        appshotTask?.cancel()
+        appshotTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let attachment = try await AgentChatAppshot.capture(target)
+                guard !Task.isCancelled else { return }
+                let delivered = Self.deliverAppshot(
+                    attachment,
+                    to: plugin,
+                    defaultModel: plugin.defaultModel(in: self.aiAgent.store.state)
+                )
+                if delivered {
+                    self.selectModule(module)
+                    self.islandExpansionRequested = true
+                } else {
+                    self.transientMessage = AppLocalization.text("助手正在工作或已有草稿")
+                }
+            } catch let error as ScreenshotCaptureError {
+                guard !Task.isCancelled else { return }
+                self.transientMessage = AppLocalization.text(error.errorDescription ?? "无法截取应用快照")
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.transientMessage = AppLocalization.text("无法截取应用快照")
+            }
+        }
+    }
+
+    @discardableResult
+    func sendShelfItemsToAgentChat(
+        _ items: [FileShelfItem],
+        target: AgentChatTransferTarget
+    ) -> Task<Void, Never>? {
+        Self.transferShelfItems(
+            items,
+            shelf: shelf,
+            plugin: target == .luma ? agentChat : orbit,
+            module: target == .luma ? .agentChat : .orbit,
+            selectModule: { [weak self] in self?.selectModule($0) },
+            reportMessage: { [weak self] in self?.transientMessage = $0 }
+        )
+    }
+
+    @discardableResult
+    static func transferShelfItems(
+        _ items: [FileShelfItem],
+        shelf shelfStore: FileShelfStore,
+        plugin: AgentChatPlugin,
+        module: IslandModule,
+        selectModule: @escaping @MainActor (IslandModule) -> Void,
+        reportMessage: @escaping @MainActor (String) -> Void
+    ) -> Task<Void, Never>? {
+        guard plugin.options.enabled, !items.isEmpty else { return nil }
+        let chat = plugin.selected
+        guard chat.run == nil else {
+            reportMessage(AppLocalization.text("助手正在工作或已有草稿"))
+            return nil
+        }
+        let texts = items.compactMap { item -> String? in
+            guard let text = item.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+                return nil
+            }
+            return text
+        }
+        let fileItem = items.first { $0.text == nil }
+
+        func appendTexts(_ values: [String]) {
+            guard !values.isEmpty else { return }
+            let joined = values.joined(separator: "\n\n")
+            chat.draft = chat.draft.isEmpty ? joined : chat.draft + "\n\n" + joined
+        }
+
+        guard let fileItem else {
+            guard !texts.isEmpty else {
+                reportMessage(AppLocalization.text("无法读取附件"))
+                return nil
+            }
+            appendTexts(texts)
+            selectModule(module)
+            return nil
+        }
+
+        return Task {
+            do {
+                let attachment: OrbitAttachment
+                if fileItem.screenshotMetadata != nil {
+                    let data = try shelfStore.screenshotData(id: fileItem.id)
+                    attachment = try OrbitAttachment.readImage(
+                        data,
+                        name: "\(fileItem.displayName).png",
+                        contentTypeIdentifier: UTType.png.identifier
+                    )
+                } else {
+                    let url = shelfStore.beginAccessing(fileItem)
+                    defer { shelfStore.endAccessing(url) }
+                    attachment = try await OrbitAttachment.read(url)
+                }
+                chat.attachment = attachment
+                appendTexts(texts)
+                selectModule(module)
+            } catch {
+                if texts.isEmpty {
+                    reportMessage(AppLocalization.text("无法读取附件"))
+                } else {
+                    appendTexts(texts)
+                    reportMessage(AppLocalization.text("无法读取附件"))
+                    selectModule(module)
+                }
+            }
+        }
     }
 
     func receiveQuickNoteTransferItems(_ items: [TransferDropItem]) {

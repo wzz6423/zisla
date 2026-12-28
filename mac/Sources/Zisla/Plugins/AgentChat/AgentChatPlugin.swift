@@ -15,16 +15,56 @@ final class AgentChatPlugin: ObservableObject {
     var titleKey: String { isOrbit ? IslandModuleOrder.orbit.title : Self.titleKey }
 
     struct Options: Codable, Equatable {
+        enum AppshotHotkeySetting: Codable, Equatable {
+            case automatic
+            case custom(VoiceInputHotkeyPreset)
+            case disabled
+        }
+
         static let defaultNewChatHotkey = VoiceInputHotkeyPreset(
             keyCode: 45, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "N"
+        )
+        static let defaultOrbitOpenHotkey = VoiceInputHotkeyPreset(
+            keyCode: 31, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "O"
+        )
+        static let lumaDefaultAppshotHotkey = VoiceInputHotkeyPreset(
+            keyCode: 32, carbonModifiers: 0, keyDisplayName: "U"
+        )
+        static let orbitDefaultAppshotHotkey = VoiceInputHotkeyPreset(
+            keyCode: 15, carbonModifiers: 0, keyDisplayName: "R"
         )
 
         var enabled = false
         var model: AIModelConfigurationReference?
         var newChatHotkey = Self.defaultNewChatHotkey
+        var orbitOpenHotkeySetting: AppshotHotkeySetting = .automatic
+        var orbitNewBotHotkey: VoiceInputHotkeyPreset?
+        var appshotHotkeySetting: AppshotHotkeySetting = .automatic
+
+        var orbitOpenHotkey: VoiceInputHotkeyPreset? {
+            switch orbitOpenHotkeySetting {
+            case .automatic:
+                Self.defaultOrbitOpenHotkey
+            case let .custom(preset):
+                preset
+            case .disabled:
+                nil
+            }
+        }
+
+        func appshotHotkey(isOrbit: Bool) -> VoiceInputHotkeyPreset? {
+            switch appshotHotkeySetting {
+            case .automatic:
+                isOrbit ? Self.orbitDefaultAppshotHotkey : Self.lumaDefaultAppshotHotkey
+            case let .custom(preset):
+                preset
+            case .disabled:
+                nil
+            }
+        }
 
         private enum CodingKeys: String, CodingKey {
-            case enabled, model, newChatHotkey
+            case enabled, model, newChatHotkey, orbitOpenHotkeySetting, orbitNewBotHotkey, appshotHotkeySetting
         }
 
         init() {}
@@ -35,13 +75,25 @@ final class AgentChatPlugin: ObservableObject {
             model = try container.decodeIfPresent(AIModelConfigurationReference.self, forKey: .model)
             newChatHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .newChatHotkey)
                 ?? Self.defaultNewChatHotkey
+            orbitOpenHotkeySetting = try container.decodeIfPresent(AppshotHotkeySetting.self, forKey: .orbitOpenHotkeySetting)
+                ?? .automatic
+            orbitNewBotHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .orbitNewBotHotkey)
+            appshotHotkeySetting = try container.decodeIfPresent(AppshotHotkeySetting.self, forKey: .appshotHotkeySetting)
+                ?? .automatic
         }
     }
 
     private let defaults: UserDefaults
     private weak var monitor: AIStateMonitor?
     private let newChatHotkey = GlobalHotkeyManager()
+    private let orbitNewBotHotkeyManager = GlobalHotkeyManager()
     var onNewChatShortcut: (() -> Void)? {
+        didSet { registerNewChatShortcut() }
+    }
+    var onOpenOrbitShortcut: (() -> Void)? {
+        didSet { registerNewChatShortcut() }
+    }
+    var onNewBotShortcut: (() -> Void)? {
         didSet { registerNewChatShortcut() }
     }
     struct Library: Codable, Sendable {
@@ -51,6 +103,8 @@ final class AgentChatPlugin: ObservableObject {
         let projects: [URL]
         let automations: [AgentChatAutomation]
         let botGroups: [String]
+        let botSkills: [OrbitSkill]
+        let sharedMemories: [OrbitMemoryEntry]
         let pinnedBotID: UUID?
         let hasExplicitPinnedBot: Bool
 
@@ -61,6 +115,8 @@ final class AgentChatPlugin: ObservableObject {
             projects: [URL],
             automations: [AgentChatAutomation] = [],
             botGroups: [String] = [],
+            botSkills: [OrbitSkill] = [],
+            sharedMemories: [OrbitMemoryEntry] = [],
             pinnedBotID: UUID? = nil,
             hasExplicitPinnedBot: Bool = false
         ) {
@@ -70,12 +126,14 @@ final class AgentChatPlugin: ObservableObject {
             self.projects = projects
             self.automations = automations
             self.botGroups = botGroups
+            self.botSkills = botSkills
+            self.sharedMemories = sharedMemories
             self.pinnedBotID = pinnedBotID
             self.hasExplicitPinnedBot = hasExplicitPinnedBot
         }
 
         private enum CodingKeys: String, CodingKey {
-            case selected, active, archived, projects, automations, botGroups, pinnedBotID, hasExplicitPinnedBot
+            case selected, active, archived, projects, automations, botGroups, botSkills, sharedMemories, pinnedBotID, hasExplicitPinnedBot
         }
 
         init(from decoder: Decoder) throws {
@@ -86,6 +144,8 @@ final class AgentChatPlugin: ObservableObject {
             projects = try container.decode([URL].self, forKey: .projects)
             automations = try container.decodeIfPresent([AgentChatAutomation].self, forKey: .automations) ?? []
             botGroups = try container.decodeIfPresent([String].self, forKey: .botGroups) ?? []
+            botSkills = try container.decodeIfPresent([OrbitSkill].self, forKey: .botSkills) ?? []
+            sharedMemories = try container.decodeIfPresent([OrbitMemoryEntry].self, forKey: .sharedMemories) ?? []
             pinnedBotID = try container.decodeIfPresent(UUID.self, forKey: .pinnedBotID)
             hasExplicitPinnedBot = try container.decodeIfPresent(Bool.self, forKey: .hasExplicitPinnedBot) ?? false
         }
@@ -106,10 +166,24 @@ final class AgentChatPlugin: ObservableObject {
     private var observations: [UUID: AnyCancellable] = [:]
     @Published private(set) var storageFailed = false
     @Published private(set) var hotkeyIssue: String?
+    @Published private(set) var newBotHotkeyIssue: String?
+    @Published var appshotHotkeyIssue: String?
+
+    var orbitOpenHotkey: VoiceInputHotkeyPreset? {
+        get { options.orbitOpenHotkey }
+        set { options.orbitOpenHotkeySetting = newValue.map { .custom($0) } ?? .disabled }
+    }
+
+    var appshotHotkey: VoiceInputHotkeyPreset? {
+        get { options.appshotHotkey(isOrbit: isOrbit) }
+        set { options.appshotHotkeySetting = newValue.map { .custom($0) } ?? .disabled }
+    }
     @Published private(set) var archived: [AgentChatSession] = []
     @Published private(set) var projects: [URL] = []
     @Published private(set) var automations: [AgentChatAutomation] = []
     @Published private(set) var botGroups: [String] = []
+    @Published private(set) var botSkills: [OrbitSkill] = []
+    @Published private(set) var sharedMemories: [OrbitMemoryEntry] = []
 
     @Published var options: Options {
         didSet {
@@ -120,7 +194,10 @@ final class AgentChatPlugin: ObservableObject {
                 if !isOrbit, options.model != oldValue.model, selected.turns.isEmpty { selected.model = nil }
                 scheduleRoutine()
             }
-            if options.enabled != oldValue.enabled || options.newChatHotkey != oldValue.newChatHotkey {
+            if options.enabled != oldValue.enabled
+                || options.newChatHotkey != oldValue.newChatHotkey
+                || options.orbitOpenHotkeySetting != oldValue.orbitOpenHotkeySetting
+                || options.orbitNewBotHotkey != oldValue.orbitNewBotHotkey {
                 registerNewChatShortcut()
             }
         }
@@ -149,7 +226,9 @@ final class AgentChatPlugin: ObservableObject {
         self.defaults = defaults
         self.monitor = monitor
         self.storageURL = storageURL
-        orbitDatabase = isOrbit ? storageURL.map(OrbitDatabase.init(url:)) : nil
+        orbitDatabase = storageURL.flatMap {
+            (isOrbit || $0.pathExtension.lowercased() == "sqlite") ? OrbitDatabase(url: $0, isOrbit: isOrbit) : nil
+        }
         options = defaults.data(forKey: isOrbit ? Self.orbitID : Self.id).flatMap { try? JSONDecoder().decode(Options.self, from: $0) } ?? Options()
         var saved: Library?
         var loadFailed = false
@@ -205,6 +284,8 @@ final class AgentChatPlugin: ObservableObject {
                 }
             }
             botGroups = groups
+            botSkills = saved?.botSkills ?? []
+            sharedMemories = saved?.sharedMemories ?? []
             if let saved {
                 hasExplicitPinnedBot = saved.hasExplicitPinnedBot
                 if saved.hasExplicitPinnedBot {
@@ -252,7 +333,30 @@ final class AgentChatPlugin: ObservableObject {
 
     private func observe(_ chat: AgentChatSession) {
         chat.progressChanged = { [weak self] in self?.updateProgress() }
-        observations[chat.id] = chat.objectWillChange.sink { [weak self] in self?.scheduleSave() }
+        var cancellables = Set<AnyCancellable>()
+        let structural = Publishers.MergeMany([
+            chat.$name.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            chat.$bot.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            chat.$project.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            chat.$model.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            chat.$effort.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            chat.$thinkingDisabled.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            chat.$contextLimit.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            chat.$permissionMode.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            chat.$attachment.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            chat.$steps.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            chat.$turns.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+        ])
+        structural.sink { [weak self] in
+            self?.scheduleSave(delay: .milliseconds(350))
+        }.store(in: &cancellables)
+        // Debounce draft typing longer than structural edits to avoid encoding the whole library on every keystroke pause.
+        chat.$draft.dropFirst().sink { [weak self] _ in
+            self?.scheduleSave(delay: .milliseconds(1500))
+        }.store(in: &cancellables)
+        observations[chat.id] = AnyCancellable {
+            cancellables.removeAll()
+        }
     }
 
     private var library: Library {
@@ -263,6 +367,8 @@ final class AgentChatPlugin: ObservableObject {
             projects: projects,
             automations: automations,
             botGroups: botGroups,
+            botSkills: botSkills,
+            sharedMemories: sharedMemories,
             pinnedBotID: pinnedBotID,
             hasExplicitPinnedBot: hasExplicitPinnedBot
         )
@@ -282,12 +388,12 @@ final class AgentChatPlugin: ObservableObject {
         } catch { return false }
     }
 
-    private func scheduleSave() {
+    private func scheduleSave(delay: Duration = .milliseconds(350)) {
         guard let storageURL else { return }
         revision += 1
         pending?.cancel()
         pending = Task { [weak self, revision] in
-            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            do { try await Task.sleep(for: delay) } catch { return }
             guard let self else { return }
             let state = library
             writer.async { [weak self, orbitDatabase] in
@@ -329,22 +435,62 @@ final class AgentChatPlugin: ObservableObject {
 
     private func registerNewChatShortcut() {
         newChatHotkey.unregister()
+        orbitNewBotHotkeyManager.unregister()
         hotkeyIssue = nil
-        guard !isOrbit, options.enabled, onNewChatShortcut != nil else { return }
-        let preset = options.newChatHotkey
-        guard !GlobalHotkeyManager.isSystemShortcut(preset) else {
-            hotkeyIssue = AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", AppLocalization.text(titleKey))
+        newBotHotkeyIssue = nil
+        guard options.enabled else { return }
+        if isOrbit {
+            let openPreset = options.orbitOpenHotkey
+            if let openPreset, onOpenOrbitShortcut != nil {
+                hotkeyIssue = registerShortcut(
+                    openPreset,
+                    on: newChatHotkey,
+                    labelKey: "打开 Orbit",
+                    action: { [weak self] in self?.onOpenOrbitShortcut?() }
+                )
+            }
+            if let newBotPreset = options.orbitNewBotHotkey, onNewBotShortcut != nil {
+                if let openPreset, newBotPreset.conflicts(with: openPreset) {
+                    newBotHotkeyIssue = AppLocalization.text(
+                        "%@快捷键与系统或其他应用冲突，未能启用",
+                        AppLocalization.text("新建 Bot")
+                    )
+                } else {
+                    newBotHotkeyIssue = registerShortcut(
+                        newBotPreset,
+                        on: orbitNewBotHotkeyManager,
+                        labelKey: "新建 Bot",
+                        action: { [weak self] in self?.onNewBotShortcut?() }
+                    )
+                }
+            }
             return
         }
-        switch newChatHotkey.register(hotkey: preset, onKeyDown: { [weak self] in
-            self?.onNewChatShortcut?()
-        }, onKeyUp: {}) {
+        guard onNewChatShortcut != nil else { return }
+        hotkeyIssue = registerShortcut(
+            options.newChatHotkey,
+            on: newChatHotkey,
+            labelKey: titleKey,
+            action: { [weak self] in self?.onNewChatShortcut?() }
+        )
+    }
+
+    private func registerShortcut(
+        _ preset: VoiceInputHotkeyPreset,
+        on manager: GlobalHotkeyManager,
+        labelKey: String,
+        action: @escaping () -> Void
+    ) -> String? {
+        guard !GlobalHotkeyManager.isSystemShortcut(preset) else {
+            return AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", AppLocalization.text(labelKey))
+        }
+        switch manager.register(hotkey: preset, onKeyDown: action, onKeyUp: {}) {
         case .registered:
-            break
+            return nil
         case .inputMonitoringPermissionRequired:
-            hotkeyIssue = AppLocalization.text("%@快捷键需要输入监控权限", AppLocalization.text(titleKey))
+            return AppLocalization.text("%@快捷键需要输入监控权限", AppLocalization.text(labelKey))
         case .registrationFailed:
-            hotkeyIssue = AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", AppLocalization.text(titleKey))
+            return AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", AppLocalization.text(labelKey))
         }
     }
 
@@ -387,7 +533,8 @@ final class AgentChatPlugin: ObservableObject {
 
     func fork(_ chat: AgentChatSession, through turnID: UUID, locale: Locale = AppLocalization.currentLanguage.locale) {
         guard !isOrbit else { return }
-        let copy = chat.forked(through: turnID, locale: locale)
+        let existingTitles = Set((sessions + archived).map(\.title))
+        let copy = chat.forked(through: turnID, existingTitles: existingTitles, locale: locale)
         observe(copy)
         sessions.insert(copy, at: 0)
         selected = copy
@@ -573,16 +720,20 @@ final class AgentChatPlugin: ObservableObject {
         }
     }
 
-    func send(_ chat: AgentChatSession, using model: AppModel) {
+    func send(_ chat: AgentChatSession, using model: AppModel, delegationDepth: Int = 0) {
         guard options.enabled, sessions.contains(where: { $0 === chat }) else { return }
         let route = AgentComputerUse.route(
             isOrbit: isOrbit, model: chat.model, state: model.aiAgent.store.state,
             gliderEnabled: model.glide.options.enabled, gliderConfigured: model.glide.selected != nil
         )
+        let activeSkills: [OrbitSkill] = isOrbit ? skills(for: chat) : []
         chat.send(
             locale: AppLocalization.currentLanguage.locale,
             allowsMacControl: route != nil,
             usesBuiltInComputerUse: route?.isBuiltIn == true,
+            allowsBotManagement: isOrbit,
+            activeSkills: activeSkills,
+            sharedMemories: isOrbit ? sharedMemories : [],
             complete: { option, instructions, messages, tools in
                 try await option.complete(
                     store: model.aiAgent.store,
@@ -606,8 +757,553 @@ final class AgentChatPlugin: ObservableObject {
                 case nil:
                     return (false, GlideError.unresolved.message)
                 }
+            },
+            botToolHandler: { [weak self, weak chat] tool, input in
+                guard let self, let chat, self.isOrbit else {
+                    return (AppLocalization.string("工具执行失败", locale: AppLocalization.currentLanguage.locale), true)
+                }
+                return await self.executeBotTool(
+                    tool,
+                    input: input,
+                    caller: chat,
+                    using: model,
+                    delegationDepth: delegationDepth
+                )
             }
         )
+    }
+
+    func skills(for chat: AgentChatSession) -> [OrbitSkill] {
+        guard isOrbit, let names = chat.bot?.skillNames, !names.isEmpty else { return [] }
+        let wanted = Set(names.map { $0.lowercased() })
+        return botSkills.filter { wanted.contains($0.name.lowercased()) }
+    }
+
+    @discardableResult
+    func duplicateBot(_ chat: AgentChatSession) -> AgentChatSession? {
+        guard isOrbit, sessions.contains(where: { $0 === chat }), let originalBot = chat.bot else { return nil }
+        let existingNames = sessions.map(\.name)
+        let copyName = Self.uniqueBotName(from: chat.name, existing: existingNames)
+        let copy = AgentChatSession(model: chat.model)
+        copy.name = copyName
+        copy.bot = OrbitBot(
+            avatar: originalBot.avatar,
+            instructions: originalBot.instructions,
+            routine: originalBot.routine,
+            memory: originalBot.memory,
+            avatarData: originalBot.avatarData,
+            group: originalBot.group,
+            isHidden: false,
+            skillNames: originalBot.skillNames,
+            memoryEntries: originalBot.memoryEntries,
+            autoMemoryEnabled: originalBot.autoMemoryEnabled,
+            usesSharedMemory: originalBot.usesSharedMemory,
+            isPrivateMode: false
+        )
+        copy.effort = chat.effort
+        copy.thinkingDisabled = chat.thinkingDisabled
+        copy.contextLimit = chat.contextLimit
+        copy.permissionMode = chat.permissionMode
+        observe(copy)
+        sessions.insert(copy, at: 0)
+        selected = copy
+        scheduleSave()
+        scheduleRoutine()
+        return copy
+    }
+
+    func setBotHidden(_ chat: AgentChatSession, hidden: Bool) {
+        guard isOrbit, sessions.contains(where: { $0 === chat }), var bot = chat.bot else { return }
+        guard bot.isHidden != hidden else { return }
+        bot.isHidden = hidden
+        chat.bot = bot
+        if hidden && pinnedBotID == chat.id {
+            pinnedBotID = sessions.first(where: { $0.bot?.isHidden != true })?.id
+        }
+        objectWillChange.send()
+        scheduleSave()
+    }
+
+    @discardableResult
+    func upsertSkill(name: String, instructions: String) -> OrbitSkill? {
+        guard isOrbit else { return nil }
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedBody = instructions.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty, trimmedName.count <= 80,
+              !trimmedName.contains(where: \.isNewline),
+              !trimmedBody.isEmpty, trimmedBody.utf8.count <= 32_768 else { return nil }
+        let skill = OrbitSkill(name: trimmedName, instructions: trimmedBody, updatedAt: Date())
+        if let index = botSkills.firstIndex(where: { $0.name.caseInsensitiveCompare(trimmedName) == .orderedSame }) {
+            let previousName = botSkills[index].name
+            botSkills[index] = OrbitSkill(name: previousName, instructions: trimmedBody, updatedAt: skill.updatedAt)
+            objectWillChange.send()
+            scheduleSave()
+            return botSkills[index]
+        }
+        botSkills.append(skill)
+        botSkills.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        objectWillChange.send()
+        scheduleSave()
+        return skill
+    }
+
+    @discardableResult
+    func removeSkill(named name: String) -> Bool {
+        guard isOrbit else { return false }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let index = botSkills.firstIndex(where: { $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }) else {
+            return false
+        }
+        let removed = botSkills.remove(at: index)
+        for chat in sessions where chat.bot?.skillNames.contains(where: { $0.caseInsensitiveCompare(removed.name) == .orderedSame }) == true {
+            chat.bot?.skillNames.removeAll { $0.caseInsensitiveCompare(removed.name) == .orderedSame }
+        }
+        objectWillChange.send()
+        scheduleSave()
+        return true
+    }
+
+    func executeBotTool(
+        _ tool: AIChatTools.Name,
+        input: String,
+        caller: AgentChatSession,
+        using model: AppModel? = nil,
+        defaultModelFallback: AgentChatModel? = nil,
+        delegationDepth: Int = 0
+    ) async -> (output: String, failed: Bool) {
+        guard isOrbit else { return ("Orbit only", true) }
+        switch tool {
+        case .createBot:
+            let fallback = defaultModelFallback ?? model.flatMap { defaultModel(in: $0.aiAgent.store.state) } ?? caller.model
+            return createBotFromTool(input: input, fallbackModel: fallback)
+        case .listBots:
+            return (listBotsSummary(groupFilter: input), false)
+        case .updateBot:
+            return updateBotFromTool(input: input)
+        case .manageSkills:
+            return manageSkillsFromTool(input: input)
+        case .manageMemory:
+            return manageMemoryFromTool(input: input, caller: caller)
+        case .messageBot:
+            return await messageBotFromTool(
+                input: input,
+                caller: caller,
+                using: model,
+                delegationDepth: delegationDepth
+            )
+        default:
+            return ("Unsupported tool", true)
+        }
+    }
+
+    private func parseJSONObject(_ input: String) -> [String: Any]? {
+        guard let data = input.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return nil
+        }
+        return object
+    }
+
+    func createBotFromTool(input: String, fallbackModel: AgentChatModel?) -> (output: String, failed: Bool) {
+        guard isOrbit else { return ("Orbit only", true) }
+        let json = parseJSONObject(input)
+        let rawName = (json?["name"] as? String) ?? (json == nil ? input : "")
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 100, !name.contains(where: \.isNewline) else {
+            return ("Invalid bot name", true)
+        }
+        guard !sessions.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+            return ("Bot named '\(name)' already exists", true)
+        }
+        let avatarRaw = (json?["avatar"] as? String)?.lowercased()
+        let avatar = avatarRaw.flatMap(OrbitBot.Avatar.init(rawValue:)) ?? .star
+        let instructions = (json?["instructions"] as? String) ?? ""
+        let memory = (json?["memory"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let group = (json?["group"] as? String).flatMap(Self.normalizedGroupName)
+        let skillNames = (json?["skills"] as? [String])?.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? []
+        var routine: OrbitBot.Routine?
+        if let routineSpec = json?["routine"] as? [String: Any],
+           let prompt = (routineSpec["input"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !prompt.isEmpty {
+            let daily = (routineSpec["daily"] as? Bool) ?? false
+            let next: Date
+            if let iso = routineSpec["next"] as? String,
+               let parsed = ISO8601DateFormatter().date(from: iso) {
+                next = parsed
+            } else {
+                next = Date().addingTimeInterval(3_600)
+            }
+            routine = .init(input: prompt, next: next, daily: daily)
+        }
+        let bot = OrbitBot(
+            avatar: avatar,
+            instructions: instructions,
+            routine: routine,
+            memory: memory,
+            group: group,
+            isHidden: false,
+            skillNames: skillNames
+        )
+        let created = AgentChatSession(model: fallbackModel)
+        guard configure(created, name: name, bot: bot) else {
+            return ("Failed to create bot '\(name)'", true)
+        }
+        return ("Created bot '\(created.name)' (avatar: \(bot.avatar.rawValue)\(group.map { ", group: \($0)" } ?? "")).", false)
+    }
+
+    func listBotsSummary(groupFilter: String) -> String {
+        let filter = groupFilter.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matchesAll = filter.isEmpty || filter.caseInsensitiveCompare("all") == .orderedSame || filter == "*"
+        let list = sessions.filter { chat in
+            if matchesAll { return true }
+            return chat.bot?.group?.caseInsensitiveCompare(filter) == .orderedSame
+        }
+        guard !list.isEmpty else { return "No matching bots." }
+        return list.map { chat in
+            let group = chat.bot?.group ?? "Ungrouped"
+            let hidden = chat.bot?.isHidden == true ? ", hidden" : ""
+            let skills = (chat.bot?.skillNames ?? []).isEmpty ? "" : ", skills: \((chat.bot?.skillNames ?? []).joined(separator: ", "))"
+            let routine = chat.bot?.routine != nil ? ", routine: active" : ""
+            return "- \(chat.name) (group: \(group)\(hidden)\(skills)\(routine))"
+        }.joined(separator: "\n")
+    }
+
+    func updateBotFromTool(input: String) -> (output: String, failed: Bool) {
+        guard isOrbit, let json = parseJSONObject(input),
+              let rawTarget = json["name"] as? String else {
+            return ("Expected JSON with name", true)
+        }
+        let targetName = rawTarget.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let target = sessions.first(where: { $0.name.caseInsensitiveCompare(targetName) == .orderedSame }),
+              var bot = target.bot else {
+            return ("Bot '\(targetName)' not found", true)
+        }
+        var updatedName = target.name
+        if let newName = (json["newName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !newName.isEmpty {
+            guard !hasBot(named: newName, excluding: target) else {
+                return ("Bot named '\(newName)' already exists", true)
+            }
+            updatedName = String(newName.prefix(100))
+        }
+        if let instructions = json["instructions"] as? String {
+            guard instructions.utf8.count <= 65_536 else { return ("Instructions too long", true) }
+            bot.instructions = instructions
+        }
+        if let avatarRaw = (json["avatar"] as? String)?.lowercased(),
+           let avatar = OrbitBot.Avatar(rawValue: avatarRaw) {
+            bot.avatar = avatar
+        }
+        if json.keys.contains("memory") {
+            let mem = (json["memory"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard (mem?.utf8.count ?? 0) <= 65_536 else { return ("Memory too long", true) }
+            bot.memory = (mem?.isEmpty == true) ? nil : mem
+        }
+        if json.keys.contains("group") {
+            if let rawGroup = json["group"] as? String, !rawGroup.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                guard let normalized = Self.normalizedGroupName(rawGroup) else { return ("Invalid group name", true) }
+                if let existing = botGroups.first(where: { $0.caseInsensitiveCompare(normalized) == .orderedSame }) {
+                    bot.group = existing
+                } else {
+                    botGroups.append(normalized)
+                    bot.group = normalized
+                }
+            } else {
+                bot.group = nil
+            }
+        }
+        if let hidden = json["hidden"] as? Bool {
+            bot.isHidden = hidden
+            if hidden && pinnedBotID == target.id {
+                pinnedBotID = sessions.first(where: { $0.id != target.id && $0.bot?.isHidden != true })?.id
+            }
+        }
+        if let skills = json["skills"] as? [String] {
+            bot.skillNames = skills.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        }
+        if json.keys.contains("routine") {
+            if let routineSpec = json["routine"] as? [String: Any],
+               let prompt = (routineSpec["input"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !prompt.isEmpty {
+                let daily = (routineSpec["daily"] as? Bool) ?? false
+                let next = (routineSpec["next"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
+                    ?? Date().addingTimeInterval(3_600)
+                bot.routine = .init(input: prompt, next: next, daily: daily)
+            } else {
+                bot.routine = nil
+            }
+        }
+        target.name = updatedName
+        target.bot = bot
+        objectWillChange.send()
+        scheduleSave()
+        scheduleRoutine()
+        return ("Updated bot '\(target.name)'.", false)
+    }
+
+    func manageSkillsFromTool(input: String) -> (output: String, failed: Bool) {
+        guard isOrbit else { return ("Orbit only", true) }
+        let json = parseJSONObject(input)
+        let action = ((json?["action"] as? String) ?? input).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch action {
+        case "list":
+            guard !botSkills.isEmpty else { return ("No saved skills.", false) }
+            return (botSkills.map { "- \($0.name): \($0.instructions)" }.joined(separator: "\n"), false)
+        case "save", "upsert", "create", "update":
+            guard let name = json?["name"] as? String,
+                  let instructions = json?["instructions"] as? String,
+                  let saved = upsertSkill(name: name, instructions: instructions) else {
+                return ("Expected JSON with action, name, and instructions", true)
+            }
+            return ("Saved skill '\(saved.name)'.", false)
+        case "delete", "remove":
+            guard let name = json?["name"] as? String, removeSkill(named: name) else {
+                return ("Skill not found", true)
+            }
+            return ("Deleted skill '\(name)'.", false)
+        default:
+            return ("Unknown skill action '\(action)'", true)
+        }
+    }
+
+    @discardableResult
+    func rememberMemory(
+        _ content: String,
+        scope: OrbitMemoryEntry.Scope,
+        category: OrbitMemoryEntry.Category = .fact,
+        tags: [String] = [],
+        source: OrbitMemoryEntry.Source = .user,
+        for chat: AgentChatSession,
+        now: Date = Date()
+    ) -> OrbitMemoryEntry? {
+        guard isOrbit, var bot = chat.bot, !bot.isPrivateMode else { return nil }
+        let saved: OrbitMemoryEntry?
+        if scope == .shared {
+            var copy = sharedMemories
+            saved = OrbitMemory.upsert(content, scope: .shared, category: category, tags: tags, source: source, into: &copy, now: now)
+            if saved != nil { sharedMemories = copy }
+        } else {
+            var copy = bot.memoryEntries
+            saved = OrbitMemory.upsert(content, scope: scope, category: category, tags: tags, source: source, into: &copy, now: now)
+            if saved != nil {
+                bot.memoryEntries = copy
+                chat.bot = bot
+            }
+        }
+        if saved != nil {
+            objectWillChange.send()
+            scheduleSave()
+        }
+        return saved
+    }
+
+    @discardableResult
+    func forgetMemory(id: UUID, scope: OrbitMemoryEntry.Scope, for chat: AgentChatSession) -> Bool {
+        guard isOrbit else { return false }
+        let removed: Bool
+        if scope == .shared {
+            let count = sharedMemories.count
+            sharedMemories.removeAll { $0.id == id }
+            removed = sharedMemories.count < count
+        } else if var bot = chat.bot {
+            let count = bot.memoryEntries.count
+            bot.memoryEntries.removeAll { $0.id == id }
+            removed = bot.memoryEntries.count < count
+            if removed { chat.bot = bot }
+        } else {
+            removed = false
+        }
+        if removed {
+            objectWillChange.send()
+            scheduleSave()
+        }
+        return removed
+    }
+
+    func clearMemories(scope: OrbitMemoryEntry.Scope, for chat: AgentChatSession) {
+        guard isOrbit else { return }
+        var changed = false
+        if scope == .shared {
+            if !sharedMemories.isEmpty {
+                sharedMemories = []
+                changed = true
+            }
+        } else if var bot = chat.bot {
+            let count = bot.memoryEntries.count
+            bot.memoryEntries.removeAll { $0.scope == scope }
+            if bot.memoryEntries.count < count {
+                chat.bot = bot
+                changed = true
+            }
+        }
+        if changed {
+            objectWillChange.send()
+            scheduleSave()
+        }
+    }
+
+    func setPrivateMode(_ enabled: Bool, for chat: AgentChatSession) {
+        guard isOrbit, var bot = chat.bot, bot.isPrivateMode != enabled else { return }
+        bot.isPrivateMode = enabled
+        chat.bot = bot
+        objectWillChange.send()
+        scheduleSave()
+    }
+
+    func manageMemoryFromTool(
+        input: String,
+        caller: AgentChatSession,
+        now: Date = Date()
+    ) -> (output: String, failed: Bool) {
+        guard isOrbit, var bot = caller.bot else { return ("Orbit only", true) }
+        let json = parseJSONObject(input)
+        let action = ((json?["action"] as? String) ?? (json == nil ? "remember" : "list"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        let scopeRaw = (json?["scope"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let requestedScope = scopeRaw.flatMap(OrbitMemoryEntry.Scope.init(rawValue:))
+        let categoryRaw = (json?["category"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let category = categoryRaw.flatMap { raw -> OrbitMemoryEntry.Category? in
+            if raw == "tasklog" || raw == "task_log" || raw == "task" || raw == "log" { return .taskLog }
+            return OrbitMemoryEntry.Category(rawValue: raw)
+        } ?? .fact
+        let tags = (json?["tags"] as? [String]) ?? []
+
+        switch action {
+        case "list":
+            let pool: [OrbitMemoryEntry]
+            switch requestedScope {
+            case .shared: pool = sharedMemories
+            case .bot: pool = bot.memoryEntries.filter { $0.scope == .bot }
+            case .daily: pool = bot.memoryEntries.filter { $0.scope == .daily }
+            case nil: pool = bot.memoryEntries + (bot.usesSharedMemory ? sharedMemories : [])
+            }
+            guard !pool.isEmpty else { return ("No saved memories.", false) }
+            return (pool.sorted { $0.updatedAt > $1.updatedAt }.map {
+                "- [\($0.shortID)] (\($0.scope.rawValue)/\($0.category.rawValue)) \($0.content)"
+            }.joined(separator: "\n"), false)
+
+        case "search", "recall":
+            let query = (json?["query"] as? String) ?? (json?["content"] as? String) ?? ""
+            let hits = OrbitMemory.search(
+                query: query,
+                botEntries: bot.memoryEntries,
+                sharedEntries: bot.usesSharedMemory && !bot.isPrivateMode ? sharedMemories : [],
+                legacyNote: bot.memory,
+                limit: 10,
+                now: now
+            )
+            guard !hits.isEmpty else { return ("No matching memories.", false) }
+            return (hits.map {
+                "- [\($0.shortID)] (\($0.scope.rawValue)/\($0.category.rawValue)) \($0.content)"
+            }.joined(separator: "\n"), false)
+
+        case "remember", "add", "save":
+            guard !bot.isPrivateMode else { return ("Private mode is active", true) }
+            let rawContent = (json?["content"] as? String) ?? (json?["text"] as? String) ?? (json == nil ? input : "")
+            let scope = requestedScope ?? .bot
+            guard let saved = rememberMemory(
+                rawContent,
+                scope: scope,
+                category: category,
+                tags: tags,
+                source: .auto,
+                for: caller,
+                now: now
+            ) else {
+                return ("Invalid memory content", true)
+            }
+            return ("Saved memory [\(saved.shortID)] (\(saved.scope.rawValue)/\(saved.category.rawValue)): \(saved.content)", false)
+
+        case "update", "edit":
+            guard !bot.isPrivateMode else { return ("Private mode is active", true) }
+            let key = (json?["id"] as? String) ?? (json?["query"] as? String) ?? ""
+            guard let newContent = (json?["content"] as? String) ?? (json?["text"] as? String) else {
+                return ("Expected content to update memory", true)
+            }
+            let updatedCategory = categoryRaw != nil ? category : nil
+            if requestedScope != .shared,
+               let updated = OrbitMemory.update(identifierOrQuery: key, newContent: newContent, category: updatedCategory, in: &bot.memoryEntries, now: now) {
+                caller.bot = bot
+                objectWillChange.send()
+                scheduleSave()
+                return ("Updated memory [\(updated.shortID)]: \(updated.content)", false)
+            }
+            if requestedScope != .bot && requestedScope != .daily {
+                var sharedCopy = sharedMemories
+                if let updated = OrbitMemory.update(identifierOrQuery: key, newContent: newContent, category: updatedCategory, in: &sharedCopy, now: now) {
+                    sharedMemories = sharedCopy
+                    objectWillChange.send()
+                    scheduleSave()
+                    return ("Updated shared memory [\(updated.shortID)]: \(updated.content)", false)
+                }
+            }
+            return ("Memory not found", true)
+
+        case "forget", "delete", "remove":
+            guard !bot.isPrivateMode else { return ("Private mode is active", true) }
+            let key = (json?["id"] as? String) ?? (json?["query"] as? String) ?? (json?["content"] as? String) ?? ""
+            var removed: [OrbitMemoryEntry] = []
+            if requestedScope != .shared {
+                removed.append(contentsOf: OrbitMemory.forget(identifierOrQuery: key, from: &bot.memoryEntries))
+                if !removed.isEmpty { caller.bot = bot }
+            }
+            if requestedScope != .bot && requestedScope != .daily {
+                var sharedCopy = sharedMemories
+                let sharedRemoved = OrbitMemory.forget(identifierOrQuery: key, from: &sharedCopy)
+                if !sharedRemoved.isEmpty {
+                    sharedMemories = sharedCopy
+                    removed.append(contentsOf: sharedRemoved)
+                }
+            }
+            guard !removed.isEmpty else { return ("Memory not found", true) }
+            objectWillChange.send()
+            scheduleSave()
+            return ("Forgot \(removed.count) memor\(removed.count == 1 ? "y" : "ies").", false)
+
+        default:
+            return ("Unknown memory action '\(action)'", true)
+        }
+    }
+
+    func messageBotFromTool(
+        input: String,
+        caller: AgentChatSession,
+        using model: AppModel?,
+        delegationDepth: Int
+    ) async -> (output: String, failed: Bool) {
+        guard delegationDepth < 2 else {
+            return ("Delegation depth limit reached", true)
+        }
+        guard let json = parseJSONObject(input),
+              let rawBot = json["bot"] as? String,
+              let message = (json["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !message.isEmpty else {
+            return ("Expected JSON with bot and message", true)
+        }
+        let targetName = rawBot.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let target = sessions.first(where: { $0.name.caseInsensitiveCompare(targetName) == .orderedSame }) else {
+            return ("Bot '\(targetName)' not found", true)
+        }
+        guard target !== caller else {
+            return ("Cannot delegate a message to the same bot", true)
+        }
+        guard let model else {
+            return ("Bot delegation requires app runtime", true)
+        }
+        if target.model == nil {
+            target.model = defaultModel(in: model.aiAgent.store.state) ?? caller.model
+        }
+        guard target.run == nil else {
+            return ("Bot '\(target.name)' is currently busy", true)
+        }
+        target.draft = message
+        send(target, using: model, delegationDepth: delegationDepth + 1)
+        await target.run?.value
+        if let answer = target.turns.last?.answer, !answer.isEmpty {
+            return ("[\(target.name)]: \(answer)", false)
+        }
+        return ("Bot '\(target.name)' failed to respond", true)
     }
 
     func hasBot(named name: String, excluding chat: AgentChatSession) -> Bool {

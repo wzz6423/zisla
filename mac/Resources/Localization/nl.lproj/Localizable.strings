@@ -4418,3 +4418,43 @@
 "暂无已归档的对话" = "Geen gearchiveerde chats";
 "归档的对话会显示在这里，可随时恢复或批量删除。" = "Gearchiveerde chats verschijnen hier om te herstellen of in bulk te verwijderen.";
 "删除后无法恢复。" = "Dit kan niet ongedaan worden gemaakt.";
+"分叉" = "Vertakken";
+"发送到 Luma" = "Verstuur naar Luma";
+"发送到 Orbit" = "Verstuur naar Orbit";
+
+"应用快照" = "App-momentopname";
+"拾取快照" = "Momentopname kiezen";
+"应用快照快捷键" = "Sneltoets voor app-momentopname";
+"连按 %@ 截取最前方应用窗口的截图和文字" = "Druk tweemaal op %@ om beeld en tekst van het voorste venster vast te leggen";
+"按下 %@ 截取最前方应用窗口的截图和文字" = "Druk op %@ om beeld en tekst van het voorste venster vast te leggen";
+"没有可截取的应用窗口" = "Geen app-venster beschikbaar om vast te leggen";
+"无法截取应用快照" = "Kan geen app-momentopname vastleggen";
+"连按三下 %@ 截取最前方应用窗口的截图和文字" = "Druk driemaal op %@ om beeld en tekst van het voorste venster vast te leggen";
+
+"打开 Orbit" = "Orbit openen";
+"创建 Bot" = "Bot aanmaken";
+"管理 Bot" = "Bots beheren";
+"协作 Bot" = "Delegeren aan bot";
+"技能库" = "Vaardighedenbibliotheek";
+"复制 Bot" = "Bot dupliceren";
+"从侧栏隐藏" = "Verbergen uit zijbalk";
+"取消隐藏" = "Weergeven";
+"已隐藏的 Bot" = "Verborgen bots";
+"快速切换 Bot" = "Snel wisselen van bot";
+"搜索 Bot 或技能" = "Zoek bots of vaardigheden";
+"共享技能" = "Gedeelde vaardigheden";
+
+"管理记忆" = "Geheugen beheren";
+"自动记忆" = "Autogeheugen";
+"共享记忆" = "Gedeeld geheugen";
+"隐私模式" = "Privémodus";
+"隐私模式已开启，本次对话不会写入记忆" = "Privémodus is aan — deze chat slaat geen herinneringen op";
+"Bot 记忆" = "Bot-geheugen";
+"每日日志" = "Daglogboek";
+"搜索记忆" = "Herinneringen zoeken";
+"添加一条记忆" = "Herinnering toevoegen";
+"忘记" = "Vergeten";
+"清空记忆" = "Geheugen wissen";
+"核心备注" = "Kernnotities";
+"引用了 %ld 条记忆" = "%ld herinneringen gebruikt";
+"暂无记忆" = "Nog geen herinneringen";

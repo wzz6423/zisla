@@ -272,9 +272,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general, .features, .plugins, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
-        case .glide, .agentChat:
+        case .glide, .agentChat, .orbit:
             return enabledPlugins.contains(self)
-        case .orbit, .lipReading:
+        case .lipReading:
             return false
         case .recommendations:
             return settings.recommendedToolsEnabled

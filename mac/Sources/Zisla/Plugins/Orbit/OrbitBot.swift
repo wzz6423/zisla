@@ -4,6 +4,19 @@ import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
 
+struct OrbitSkill: Identifiable, Codable, Equatable, Sendable {
+    var id: String { name }
+    var name: String
+    var instructions: String
+    var updatedAt: Date
+
+    init(name: String, instructions: String, updatedAt: Date = Date()) {
+        self.name = name
+        self.instructions = instructions
+        self.updatedAt = updatedAt
+    }
+}
+
 struct OrbitBot: Codable, Equatable, Sendable {
     enum Avatar: String, Codable, CaseIterable, Sendable {
         case star, clover, cloud, cat, flower, drop
@@ -21,6 +34,12 @@ struct OrbitBot: Codable, Equatable, Sendable {
     var memory: String?
     var avatarData: Data?
     var group: String?
+    var isHidden = false
+    var skillNames: [String] = []
+    var memoryEntries: [OrbitMemoryEntry] = []
+    var autoMemoryEnabled = true
+    var usesSharedMemory = true
+    var isPrivateMode = false
 
     init(
         avatar: Avatar = .star,
@@ -28,7 +47,13 @@ struct OrbitBot: Codable, Equatable, Sendable {
         routine: Routine? = nil,
         memory: String? = nil,
         avatarData: Data? = nil,
-        group: String? = nil
+        group: String? = nil,
+        isHidden: Bool = false,
+        skillNames: [String] = [],
+        memoryEntries: [OrbitMemoryEntry] = [],
+        autoMemoryEnabled: Bool = true,
+        usesSharedMemory: Bool = true,
+        isPrivateMode: Bool = false
     ) {
         self.avatar = avatar
         self.instructions = instructions
@@ -36,10 +61,17 @@ struct OrbitBot: Codable, Equatable, Sendable {
         self.memory = memory
         self.avatarData = avatarData
         self.group = group
+        self.isHidden = isHidden
+        self.skillNames = skillNames
+        self.memoryEntries = memoryEntries
+        self.autoMemoryEnabled = autoMemoryEnabled
+        self.usesSharedMemory = usesSharedMemory
+        self.isPrivateMode = isPrivateMode
     }
 
     private enum CodingKeys: String, CodingKey {
-        case avatar, instructions, routine, memory, avatarData, group
+        case avatar, instructions, routine, memory, avatarData, group, isHidden, skillNames
+        case memoryEntries, autoMemoryEnabled, usesSharedMemory, isPrivateMode
     }
 
     init(from decoder: Decoder) throws {
@@ -50,6 +82,12 @@ struct OrbitBot: Codable, Equatable, Sendable {
         memory = try container.decodeIfPresent(String.self, forKey: .memory)
         avatarData = try container.decodeIfPresent(Data.self, forKey: .avatarData)
         group = try container.decodeIfPresent(String.self, forKey: .group)
+        isHidden = try container.decodeIfPresent(Bool.self, forKey: .isHidden) ?? false
+        skillNames = try container.decodeIfPresent([String].self, forKey: .skillNames) ?? []
+        memoryEntries = try container.decodeIfPresent([OrbitMemoryEntry].self, forKey: .memoryEntries) ?? []
+        autoMemoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .autoMemoryEnabled) ?? true
+        usesSharedMemory = try container.decodeIfPresent(Bool.self, forKey: .usesSharedMemory) ?? true
+        isPrivateMode = try container.decodeIfPresent(Bool.self, forKey: .isPrivateMode) ?? false
     }
 
     static func readAvatar(_ url: URL) throws -> Data {

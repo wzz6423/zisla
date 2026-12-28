@@ -423,9 +423,7 @@ struct SettingsView: View {
         case .agentChat:
             AnyView(LumaSettingsView(plugin: agentChat))
         case .orbit:
-            AnyView(LiveObservedSection(model.aiAgent.store) {
-                agentChatContent(orbit)
-            })
+            AnyView(OrbitSettingsView(plugin: orbit))
         case .glide:
             AnyView(GlideSettingsView(plugin: glide, store: model.aiAgent.store))
         case .lipReading:
@@ -2223,6 +2221,36 @@ struct SettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                }
+                Divider()
+                settingRow(
+                    symbol: "macwindow",
+                    title: "应用快照快捷键",
+                    detail: LumaSettingsView.appshotHotkeyDetail(for: agentChat.appshotHotkey)
+                ) {
+                    HStack(spacing: 4) {
+                        HotkeyRecorder(hotkey: Binding(
+                            get: { agentChat.appshotHotkey },
+                            set: { agentChat.appshotHotkey = $0 }
+                        ))
+                        if agentChat.appshotHotkey != nil {
+                            Button {
+                                agentChat.appshotHotkey = nil
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help(loc("清除快捷键"))
+                        }
+                    }
+                }
+                if let issue = agentChat.appshotHotkeyIssue {
+                    Text(verbatim: issue)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .padding(.leading, 46)
+                        .padding(.bottom, 8)
                 }
             }
             if !agentChat.isOrbit {

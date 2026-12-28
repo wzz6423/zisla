@@ -35,6 +35,35 @@ struct LumaSettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.orange)
                     }
+                    HStack(spacing: 10) {
+                        AppLocalizedText("应用快照")
+                            .font(.caption)
+                            .frame(width: 84, alignment: .leading)
+                        HStack(spacing: 4) {
+                            HotkeyRecorder(hotkey: Binding(
+                                get: { plugin.appshotHotkey },
+                                set: { plugin.appshotHotkey = $0 }
+                            ))
+                            if plugin.appshotHotkey != nil {
+                                Button {
+                                    plugin.appshotHotkey = nil
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .help(AppLocalization.text("清除快捷键"))
+                            }
+                        }
+                    }
+                    Text(verbatim: Self.appshotHotkeyDetail(for: plugin.appshotHotkey))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let issue = plugin.appshotHotkeyIssue {
+                        Text(verbatim: issue)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -45,5 +74,18 @@ struct LumaSettingsView: View {
             Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
             in: RoundedRectangle(cornerRadius: 14)
         )
+    }
+
+    static func appshotHotkeyDetail(for hotkey: VoiceInputHotkeyPreset?) -> String {
+        guard let hotkey else {
+            return AppLocalization.text("未配置；点击右侧录制")
+        }
+        if hotkey.isModifierOnly {
+            return AppLocalization.text("连按 %@ 截取最前方应用窗口的截图和文字", hotkey.settingsDisplayName)
+        }
+        if AgentChatAppshot.isTripleTapHotkey(hotkey) {
+            return AppLocalization.text("连按三下 %@ 截取最前方应用窗口的截图和文字", hotkey.settingsDisplayName)
+        }
+        return AppLocalization.text("按下 %@ 截取最前方应用窗口的截图和文字", hotkey.settingsDisplayName)
     }
 }

@@ -20,6 +20,10 @@ struct OrbitEditor: View {
     @State private var loading = false
     @State private var errorKey: String?
     @State private var source: String?
+    @State private var memoryScope: OrbitMemoryEntry.Scope = .bot
+    @State private var memorySearch = ""
+    @State private var newMemoryDraft = ""
+    @Environment(\.locale) private var locale
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var hasDuplicateName: Bool {
@@ -164,13 +168,147 @@ struct OrbitEditor: View {
                         .frame(minHeight: 88).padding(8)
                         .background { ControlGlassBackground(cornerRadius: 8) }
                     AppLocalizedText("长期记忆").font(.caption).foregroundStyle(.secondary)
-                    TextEditor(text: Binding(
-                        get: { bot.memory ?? "" },
-                        set: { bot.memory = $0.isEmpty ? nil : $0 }
-                    ))
-                    .scrollContentBackground(.hidden)
-                    .frame(minHeight: 72).padding(8)
-                    .background { ControlGlassBackground(cornerRadius: 8) }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 12) {
+                            Toggle(AppLocalization.string("自动记忆", locale: locale), isOn: $bot.autoMemoryEnabled)
+                            Toggle(AppLocalization.string("共享记忆", locale: locale), isOn: $bot.usesSharedMemory)
+                            Toggle(AppLocalization.string("隐私模式", locale: locale), isOn: $bot.isPrivateMode)
+                        }
+                        .toggleStyle(.checkbox)
+                        .font(.caption)
+                        HStack(spacing: 6) {
+                            ForEach(OrbitMemoryEntry.Scope.allCases, id: \.self) { scope in
+                                let active = memoryScope == scope
+                                Button {
+                                    memoryScope = scope
+                                } label: {
+                                    Text(verbatim: memoryScopeLabel(scope))
+                                        .font(.caption)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .foregroundStyle(active ? Color.accentColor : Color.secondary)
+                                        .background { ControlGlassBackground(isCapsule: true, selected: active) }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            Spacer(minLength: 4)
+                            if !filteredMemories.isEmpty {
+                                Button(AppLocalization.string("清空记忆", locale: locale), role: .destructive) {
+                                    clearCurrentScopeMemories()
+                                }
+                                .buttonStyle(.borderless)
+                                .font(.caption)
+                            }
+                        }
+                        TextField(AppLocalization.string("搜索记忆", locale: locale), text: $memorySearch)
+                            .textFieldStyle(.plain)
+                            .font(.caption)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background { ControlGlassBackground(cornerRadius: 8) }
+                        if !bot.isPrivateMode {
+                            HStack(spacing: 6) {
+                                TextField(AppLocalization.string("添加一条记忆", locale: locale), text: $newMemoryDraft)
+                                    .textFieldStyle(.plain)
+                                    .font(.caption)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 5)
+                                    .background { ControlGlassBackground(cornerRadius: 8) }
+                                    .onSubmit(addMemoryEntry)
+                                Button(action: addMemoryEntry) {
+                                    Image(systemName: "plus")
+                                        .frame(width: 24, height: 24)
+                                        .background { ControlGlassBackground(isCapsule: true) }
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(newMemoryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                .accessibilityLabel(AppLocalization.string("添加一条记忆", locale: locale))
+                            }
+                        }
+                        if filteredMemories.isEmpty {
+                            Text(verbatim: AppLocalization.string("暂无记忆", locale: locale))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.vertical, 4)
+                        } else {
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(filteredMemories) { entry in
+                                    HStack(spacing: 6) {
+                                        Text(verbatim: entry.dayKey ?? entry.category.rawValue)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 1)
+                                            .background(Color.primary.opacity(0.08), in: Capsule())
+                                        Text(verbatim: entry.content)
+                                            .font(.caption)
+                                            .lineLimit(2)
+                                        Spacer(minLength: 4)
+                                        Button {
+                                            forgetMemoryEntry(entry)
+                                        } label: {
+                                            Text(verbatim: AppLocalization.string("忘记", locale: locale))
+                                                .font(.caption2)
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .foregroundStyle(.secondary)
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 5)
+                                    .background { ControlGlassBackground(cornerRadius: 8, interactive: false) }
+                                }
+                            }
+                        }
+                        AppLocalizedText("核心备注").font(.caption2).foregroundStyle(.secondary)
+                        TextEditor(text: Binding(
+                            get: { bot.memory ?? "" },
+                            set: { bot.memory = $0.isEmpty ? nil : $0 }
+                        ))
+                        .scrollContentBackground(.hidden)
+                        .frame(minHeight: 60).padding(8)
+                        .background { ControlGlassBackground(cornerRadius: 8) }
+                    }
+                    if !plugin.botSkills.isEmpty {
+                        AppLocalizedText("共享技能").font(.caption).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(plugin.botSkills) { skill in
+                                let attached = bot.skillNames.contains {
+                                    $0.caseInsensitiveCompare(skill.name) == .orderedSame
+                                }
+                                HStack(spacing: 8) {
+                                    Button {
+                                        if attached {
+                                            bot.skillNames.removeAll { $0.caseInsensitiveCompare(skill.name) == .orderedSame }
+                                        } else {
+                                            bot.skillNames.append(skill.name)
+                                        }
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: attached ? "checkmark.circle.fill" : "circle")
+                                                .foregroundStyle(attached ? Color.accentColor : Color.secondary)
+                                            Text(verbatim: skill.name)
+                                                .font(.caption)
+                                            Spacer(minLength: 0)
+                                        }
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    Button(role: .destructive) {
+                                        _ = plugin.removeSkill(named: skill.name)
+                                        bot.skillNames.removeAll { $0.caseInsensitiveCompare(skill.name) == .orderedSame }
+                                    } label: {
+                                        Image(systemName: "trash").font(.caption)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityLabel(AppLocalization.text("删除"))
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 6)
+                                .background { ControlGlassBackground(cornerRadius: 8) }
+                            }
+                        }
+                    }
                     TextField(AppLocalization.text("定时任务"), text: $input, axis: .vertical)
                         .textFieldStyle(.plain)
                         .lineLimit(1...3)
@@ -189,7 +327,7 @@ struct OrbitEditor: View {
                 }
                 .padding(.trailing, 7)
             }
-            .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
+            .thinScrollChrome(softensEdges: true)
         }
         .padding(12)
         .onAppear {
@@ -219,6 +357,66 @@ struct OrbitEditor: View {
             }
             loading = false
             selection = nil
+        }
+    }
+
+    private var filteredMemories: [OrbitMemoryEntry] {
+        let pool: [OrbitMemoryEntry]
+        switch memoryScope {
+        case .shared:
+            pool = plugin.sharedMemories
+        case .bot:
+            pool = bot.memoryEntries.filter { $0.scope == .bot }
+        case .daily:
+            pool = bot.memoryEntries.filter { $0.scope == .daily }
+        }
+        let query = memorySearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sorted = pool.sorted { $0.updatedAt > $1.updatedAt }
+        guard !query.isEmpty else { return sorted }
+        return sorted.filter {
+            $0.content.localizedCaseInsensitiveContains(query)
+                || $0.tags.contains { $0.localizedCaseInsensitiveContains(query) }
+        }
+    }
+
+    private func memoryScopeLabel(_ scope: OrbitMemoryEntry.Scope) -> String {
+        switch scope {
+        case .bot: AppLocalization.string("Bot 记忆", locale: locale)
+        case .shared: AppLocalization.string("共享记忆", locale: locale)
+        case .daily: AppLocalization.string("每日日志", locale: locale)
+        }
+    }
+
+    private func addMemoryEntry() {
+        guard !bot.isPrivateMode else { return }
+        let draft = newMemoryDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !draft.isEmpty else { return }
+        if memoryScope == .shared {
+            if plugin.rememberMemory(draft, scope: .shared, category: .fact, source: .user, for: chat) != nil {
+                newMemoryDraft = ""
+            }
+        } else {
+            var copy = bot.memoryEntries
+            if OrbitMemory.upsert(draft, scope: memoryScope, category: .fact, source: .user, into: &copy) != nil {
+                bot.memoryEntries = copy
+                newMemoryDraft = ""
+            }
+        }
+    }
+
+    private func forgetMemoryEntry(_ entry: OrbitMemoryEntry) {
+        if entry.scope == .shared {
+            _ = plugin.forgetMemory(id: entry.id, scope: .shared, for: chat)
+        } else {
+            bot.memoryEntries.removeAll { $0.id == entry.id }
+        }
+    }
+
+    private func clearCurrentScopeMemories() {
+        if memoryScope == .shared {
+            plugin.clearMemories(scope: .shared, for: chat)
+        } else {
+            bot.memoryEntries.removeAll { $0.scope == memoryScope }
         }
     }
 

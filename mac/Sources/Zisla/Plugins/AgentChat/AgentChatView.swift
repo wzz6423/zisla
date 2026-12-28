@@ -16,6 +16,7 @@ struct AgentChatView: View {
     let model: AppModel
     @State private var subpage: AgentChatSubpage = .chat
     @State private var activeDialog: AgentChatDialogRequest?
+    @State private var showQuickJump = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let usesHorizontalSlideTransition = false
@@ -95,7 +96,7 @@ struct AgentChatView: View {
                                       },
                                       presentDialog: { activeDialog = $0 },
                                       lipReading: model.lipReading,
-                                      isBlockedByDialog: activeDialog != nil)
+                                      isBlockedByDialog: activeDialog != nil || showQuickJump)
                             .id(plugin.selected.id)
                             .transition((plugin.isOrbit || reduceMotion) ? .identity : .opacity)
                     }
@@ -103,17 +104,30 @@ struct AgentChatView: View {
                 }
                 if !plugin.isOrbit, subpage == .chat {
                     sessionNavigationShortcuts
+                } else if plugin.isOrbit {
+                    Button("") { showQuickJump.toggle() }
+                        .keyboardShortcut("k", modifiers: .command)
+                        .frame(width: 0, height: 0)
+                        .opacity(0)
+                        .accessibilityHidden(true)
                 }
             }
-            .allowsHitTesting(activeDialog == nil)
+            .allowsHitTesting(activeDialog == nil && !showQuickJump)
 
             if let dialog = activeDialog {
                 AgentChatDialogOverlay(request: dialog, dismiss: { activeDialog = nil })
                     .id(dialog.id)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            } else if showQuickJump && plugin.isOrbit {
+                AgentChatQuickJumpOverlay(
+                    plugin: plugin,
+                    dismiss: { showQuickJump = false }
+                )
+                .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
         .animation(.snappy(duration: 0.18), value: activeDialog?.id)
+        .animation(.snappy(duration: 0.18), value: showQuickJump)
         .onChange(of: plugin.selected.id) {
             subpage = .chat
         }
@@ -168,11 +182,147 @@ struct AgentChatDialogRequest: Identifiable {
     }
 }
 
+enum AgentChatDialogButtonTone: Equatable {
+    case neutral
+    case destructive
+    case accent(enabled: Bool)
+}
+
+struct AgentChatDialogGlassSurface: View {
+    let cornerRadius: CGFloat
+    let surfaceTone: IslandSurfaceTone
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let isDay = surfaceTone == .day
+        ZStack {
+            if reduceTransparency {
+                shape.fill(Color(white: surfaceTone.compactSideOpaqueWhite))
+            } else if #available(macOS 26.0, *) {
+                // Drive the optical shell from `islandSurfaceTone` because the island pins colorScheme to `.dark`.
+                NativeLiquidGlassShell(
+                    isCollapsed: false,
+                    material: .regular,
+                    cornerRadius: cornerRadius,
+                    surfaceTone: surfaceTone
+                )
+                if surfaceTone.glassCardNightScrimOpacity > 0 {
+                    shape.fill(Color(white: 0.12).opacity(surfaceTone.glassCardNightScrimOpacity))
+                }
+                shape.fill(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(isDay ? 0.16 : 0.05),
+                            Color.white.opacity(isDay ? 0.05 : 0),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+            } else {
+                VisualEffectBackground(
+                    alphaValue: isDay ? 0.56 : 0.72,
+                    material: .hudWindow,
+                    blendingMode: .withinWindow
+                )
+                shape.fill(isDay ? Color.white.opacity(0.14) : Color(white: 0.08).opacity(0.42))
+            }
+        }
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(Color.white.opacity(isDay ? 0.34 : 0.16), lineWidth: 0.75)
+        }
+        .shadow(color: .black.opacity(isDay ? 0.20 : 0.38), radius: 18, y: 6)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+struct AgentChatDialogGlassButtonBackground: View {
+    let tone: AgentChatDialogButtonTone
+    let surfaceTone: IslandSurfaceTone
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let shape = Capsule()
+        let isDay = surfaceTone == .day
+        ZStack {
+            if reduceTransparency {
+                shape.fill(opaqueFill(isDay: isDay))
+            } else if #available(macOS 26.0, *) {
+                Color.clear.glassEffect(liquidGlass(isDay: isDay), in: shape)
+            } else {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(fallbackTint(isDay: isDay))
+            }
+        }
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(borderColor(isDay: isDay), lineWidth: 0.75)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func opaqueFill(isDay: Bool) -> Color {
+        switch tone {
+        case .neutral: Color(white: isDay ? 0.34 : 0.18)
+        case .destructive: Color.red.opacity(isDay ? 0.88 : 0.64)
+        case let .accent(enabled):
+            enabled ? Color.accentColor.opacity(isDay ? 0.88 : 0.64) : Color(white: isDay ? 0.28 : 0.15)
+        }
+    }
+
+    private func fallbackTint(isDay: Bool) -> Color {
+        switch tone {
+        case .neutral: isDay ? Color.white.opacity(0.16) : Color(white: 0.12).opacity(0.34)
+        case .destructive: Color.red.opacity(isDay ? 0.62 : 0.42)
+        case let .accent(enabled):
+            enabled ? Color.accentColor.opacity(isDay ? 0.62 : 0.42) : Color.primary.opacity(0.10)
+        }
+    }
+
+    @available(macOS 26.0, *)
+    private func liquidGlass(isDay: Bool) -> Glass {
+        switch tone {
+        case .neutral:
+            Glass.regular
+                .tint(isDay ? Color.white.opacity(0.16) : Color(white: 0.12).opacity(0.36))
+                .interactive(!reduceMotion)
+        case .destructive:
+            Glass.regular
+                .tint(Color.red.opacity(isDay ? 0.60 : 0.40))
+                .interactive(!reduceMotion)
+        case let .accent(enabled):
+            if enabled {
+                Glass.regular
+                    .tint(Color.accentColor.opacity(isDay ? 0.60 : 0.40))
+                    .interactive(!reduceMotion)
+            } else {
+                Glass.regular
+                    .tint(isDay ? Color.white.opacity(0.08) : Color(white: 0.12).opacity(0.22))
+                    .interactive(false)
+            }
+        }
+    }
+
+    private func borderColor(isDay: Bool) -> Color {
+        switch tone {
+        case .neutral: Color.white.opacity(isDay ? 0.32 : 0.16)
+        case .destructive: Color.white.opacity(isDay ? 0.32 : 0.18)
+        case let .accent(enabled):
+            Color.white.opacity(enabled ? (isDay ? 0.32 : 0.18) : (isDay ? 0.18 : 0.10))
+        }
+    }
+}
+
 struct AgentChatDialogOverlay: View {
     let request: AgentChatDialogRequest
     let dismiss: () -> Void
     @Environment(\.locale) private var locale
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.islandSurfaceTone) private var surfaceTone
     @State private var text: String
     @FocusState private var isInputFocused: Bool
 
@@ -260,7 +410,7 @@ struct AgentChatDialogOverlay: View {
                         .foregroundStyle(isDestructive ? Color.red : Color.accentColor)
                         .frame(width: 26, height: 26)
                         .background(
-                            (isDestructive ? Color.red : Color.accentColor).opacity(0.16),
+                            (isDestructive ? Color.red : Color.accentColor).opacity(surfaceTone == .day ? 0.22 : 0.16),
                             in: Circle()
                         )
                     Text(verbatim: titleText)
@@ -303,10 +453,7 @@ struct AgentChatDialogOverlay: View {
                             .padding(.horizontal, 14)
                             .padding(.vertical, 6)
                             .background {
-                                ControlGlassBackground(isCapsule: true)
-                                    .overlay {
-                                        Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-                                    }
+                                AgentChatDialogGlassButtonBackground(tone: .neutral, surfaceTone: surfaceTone)
                             }
                             .contentShape(Capsule())
                     }
@@ -326,7 +473,9 @@ struct AgentChatDialogOverlay: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 6)
-                                .background(Color.red.opacity(0.88), in: Capsule())
+                                .background {
+                                    AgentChatDialogGlassButtonBackground(tone: .destructive, surfaceTone: surfaceTone)
+                                }
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -337,10 +486,12 @@ struct AgentChatDialogOverlay: View {
                                 .foregroundStyle(canSaveGroup ? Color.white : Color.secondary)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 6)
-                                .background(
-                                    canSaveGroup ? Color.accentColor : Color.primary.opacity(0.12),
-                                    in: Capsule()
-                                )
+                                .background {
+                                    AgentChatDialogGlassButtonBackground(
+                                        tone: .accent(enabled: canSaveGroup),
+                                        surfaceTone: surfaceTone
+                                    )
+                                }
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -352,25 +503,7 @@ struct AgentChatDialogOverlay: View {
             .padding(16)
             .frame(width: 280)
             .background {
-                let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-                // Use an opaque tinted card surface so vibrant avatars behind the dialog never bleed through.
-                shape.fill(colorScheme == .dark ? Color(white: 0.13) : Color(white: 0.96))
-                    .overlay {
-                        shape.fill(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.08 : 0.35),
-                                    Color.clear,
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                    }
-                    .overlay {
-                        shape.strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.55), lineWidth: 0.75)
-                    }
-                    .shadow(color: .black.opacity(0.28), radius: 16, y: 6)
+                AgentChatDialogGlassSurface(cornerRadius: 20, surfaceTone: surfaceTone)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -382,6 +515,142 @@ struct AgentChatDialogOverlay: View {
               let normalized = normalizedGroupName else { return }
         dismiss()
         onConfirm(normalized)
+    }
+}
+
+struct AgentChatQuickJumpOverlay: View {
+    @ObservedObject var plugin: AgentChatPlugin
+    let dismiss: () -> Void
+    @Environment(\.locale) private var locale
+    @Environment(\.islandSurfaceTone) private var surfaceTone
+    @State private var query = ""
+    @FocusState private var isSearchFocused: Bool
+
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var matchingBots: [AgentChatSession] {
+        guard !trimmedQuery.isEmpty else { return plugin.sessions }
+        return plugin.sessions.filter { chat in
+            chat.title.localizedCaseInsensitiveContains(trimmedQuery)
+                || (chat.bot?.group?.localizedCaseInsensitiveContains(trimmedQuery) == true)
+                || (chat.bot?.skillNames.contains(where: { $0.localizedCaseInsensitiveContains(trimmedQuery) }) == true)
+        }
+    }
+
+    private var matchingSkills: [OrbitSkill] {
+        guard !trimmedQuery.isEmpty else { return plugin.botSkills }
+        return plugin.botSkills.filter {
+            $0.name.localizedCaseInsensitiveContains(trimmedQuery)
+                || $0.instructions.localizedCaseInsensitiveContains(trimmedQuery)
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(perform: dismiss)
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    TextField(AppLocalization.string("搜索 Bot 或技能", locale: locale), text: $query)
+                        .textFieldStyle(.plain)
+                        .focused($isSearchFocused)
+                        .onSubmit {
+                            if let first = matchingBots.first {
+                                plugin.selected = first
+                                dismiss()
+                            }
+                        }
+                    Button(action: dismiss) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityLabel(AppLocalization.string("取消", locale: locale))
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background { ControlGlassBackground(cornerRadius: 10, interactive: false) }
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(matchingBots) { chat in
+                            Button {
+                                plugin.selected = chat
+                                dismiss()
+                            } label: {
+                                HStack(spacing: 8) {
+                                    OrbitAvatar(kind: chat.bot?.avatar ?? .star, data: chat.bot?.avatarData)
+                                        .frame(width: 20, height: 20)
+                                    Text(verbatim: chat.title)
+                                        .font(.system(size: 12, weight: .medium))
+                                        .lineLimit(1)
+                                    if let group = chat.bot?.group {
+                                        Text(verbatim: group)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    if chat.bot?.isHidden == true {
+                                        Image(systemName: "eye.slash")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if !matchingSkills.isEmpty {
+                            Divider().padding(.vertical, 2)
+                            AppLocalizedText("共享技能")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 8)
+                            ForEach(matchingSkills) { skill in
+                                Button {
+                                    let existing = plugin.selected.draft
+                                    plugin.selected.draft = existing.isEmpty ? skill.instructions : existing + "\n" + skill.instructions
+                                    dismiss()
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "sparkles")
+                                            .font(.caption)
+                                            .foregroundStyle(Color.accentColor)
+                                        Text(verbatim: skill.name)
+                                            .font(.system(size: 11.5, weight: .medium))
+                                            .lineLimit(1)
+                                        Spacer(minLength: 0)
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                .thinScrollChrome()
+                .frame(maxHeight: 200)
+            }
+            .padding(14)
+            .frame(width: 320)
+            .background {
+                AgentChatDialogGlassSurface(cornerRadius: 20, surfaceTone: surfaceTone)
+            }
+            .onAppear { isSearchFocused = true }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -485,7 +754,7 @@ struct AgentChatArchivedView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                 }
-                .thinScrollChrome(scrollerStyle: .overlay)
+                .thinScrollChrome()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -593,7 +862,7 @@ struct AgentChatRow: View {
                     .foregroundStyle(titleColor)
             }
             Spacer(minLength: 0)
-            if chat.run != nil {
+            if !isOrbit && chat.run != nil {
                 AgentChatRunningIndicator()
             }
         }
@@ -617,13 +886,8 @@ struct AgentChatRunningIndicator: View {
 }
 
 private struct AgentChatPendingAttachment: Identifiable {
-    enum Source {
-        case file(URL)
-        case image(Data, name: String, contentTypeIdentifier: String)
-    }
-
     let id = UUID()
-    let source: Source
+    let source: OrbitAttachment.PasteSource
 }
 
 struct AgentChatPane: View {
@@ -643,8 +907,9 @@ struct AgentChatPane: View {
     @State private var issue: String?
     @State private var pendingModelSwitch: AgentChatModel?
     @State private var pendingAttachment: AgentChatPendingAttachment?
+    @State private var availableModels: [AgentChatModel] = []
+    @State private var focusTrigger = 0
     @StateObject private var voice: OrbitVoice
-    @FocusState private var focused: Bool
 
     init(
         plugin: AgentChatPlugin,
@@ -669,10 +934,11 @@ struct AgentChatPane: View {
         self.delete = delete
         self.presentDialog = presentDialog
         self.isBlockedByDialog = isBlockedByDialog
+        _availableModels = State(initialValue: AgentChatModel.available(in: store.state))
         _voice = StateObject(wrappedValue: OrbitVoice(lipReading: lipReading))
     }
 
-    private var models: [AgentChatModel] { AgentChatModel.available(in: store.state) }
+    private var models: [AgentChatModel] { availableModels }
     private var hasSavedBot: Bool { !plugin.isOrbit || plugin.sessions.contains(where: { $0 === chat }) }
 
     var body: some View {
@@ -684,7 +950,23 @@ struct AgentChatPane: View {
             } else {
                 header
                 Hairline()
-                if chat.turns.isEmpty { emptyState } else { transcript }
+                if chat.turns.isEmpty {
+                    emptyState
+                } else {
+                    AgentChatTranscriptView(
+                        turns: chat.turns,
+                        currentCall: chat.currentCall,
+                        isOrbit: plugin.isOrbit,
+                        locale: locale,
+                        onQuote: quoteSelection,
+                        onCopy: copyAnswer,
+                        onFork: { turnID in plugin.fork(chat, through: turnID, locale: locale) },
+                        onForgetMemory: plugin.isOrbit ? { item in
+                            plugin.forgetMemory(id: item.id, scope: item.scope, for: chat)
+                        } : nil
+                    )
+                    .equatable()
+                }
                 if let note = chat.proposedNote {
                     noteApproval(note)
                 } else if let action = chat.proposedMacAction {
@@ -700,7 +982,7 @@ struct AgentChatPane: View {
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .thinScrollChrome(scrollerStyle: .overlay)
+                        .thinScrollChrome()
                         .frame(maxHeight: 86)
                         .disabled(chat.run != nil)
                     } label: {
@@ -708,17 +990,40 @@ struct AgentChatPane: View {
                     }
                     .padding(.horizontal, 12)
                 }
-                composer
+                if plugin.isOrbit && chat.bot?.isPrivateMode == true {
+                    HStack(spacing: 6) {
+                        Image(systemName: "eye.slash")
+                            .font(.caption)
+                        AppLocalizedText("隐私模式已开启，本次对话不会写入记忆")
+                            .font(.caption)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                }
+                AgentChatComposerView(
+                    plugin: plugin,
+                    chat: chat,
+                    voice: voice,
+                    models: models,
+                    issue: $issue,
+                    pendingAttachment: $pendingAttachment,
+                    pendingModelSwitch: $pendingModelSwitch,
+                    isBlockedByDialog: isBlockedByDialog,
+                    focusTrigger: focusTrigger,
+                    pickFile: pickFile,
+                    send: send,
+                    selectModel: selectModel
+                )
             }
         }
         .onAppear {
+            availableModels = AgentChatModel.available(in: store.state)
             if plugin.pendingBotID == chat.id { editing = true }
         }
         .onChange(of: plugin.pendingBotID) { _, id in
             if id == chat.id { editing = true }
-        }
-        .onChange(of: isBlockedByDialog, initial: true) { _, blocked in
-            if blocked { focused = false }
         }
         .onReceive(voice.input.$transcript.removeDuplicates()) { text in
             voice.heard(text, chat: chat) { submit(chat) }
@@ -763,12 +1068,20 @@ struct AgentChatPane: View {
             }
             self.pendingAttachment = nil
         }
-        .onPasteCommand(of: [.fileURL, .png, .tiff, .jpeg]) { _ in
-            pasteAttachment()
+        .onPasteCommand(of: [.fileURL, .image, .png, .tiff, .jpeg, .heic, .gif, .webP]) { _ in
+            _ = pasteAttachment()
+        }
+        .background {
+            AgentChatPasteKeyMonitor(
+                isEnabled: !isBlockedByDialog && !editing && chat.run == nil && pendingAttachment == nil && voice.mode == nil,
+                onPaste: { pasteAttachment() }
+            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onChange(of: models, initial: true) { _, updated in
-            plugin.selectDefaultModelIfNeeded(in: store.state)
+        .onChange(of: store.state, initial: true) { _, state in
+            let updated = AgentChatModel.available(in: state)
+            availableModels = updated
+            plugin.selectDefaultModelIfNeeded(in: state)
             if let current = chat.model, let refreshed = updated.first(where: { current.matches($0) }), refreshed != current {
                 chat.model = refreshed
             }
@@ -814,13 +1127,26 @@ struct AgentChatPane: View {
         chat.draft = AgentChatSession.quotedSelection(
             text, action: action, actionLabel: AppLocalization.text(action == .comment ? "评论" : "回复")
         )
-        focused = true
+        focusTrigger &+= 1
     }
 
     private var header: some View {
         HStack(spacing: 12) {
             Spacer(minLength: 4)
             if plugin.isOrbit {
+                let isPrivate = chat.bot?.isPrivateMode == true
+                Button {
+                    plugin.setPrivateMode(!isPrivate, for: chat)
+                } label: {
+                    Label(
+                        AppLocalization.string("隐私模式", locale: locale),
+                        systemImage: isPrivate ? "eye.slash.fill" : "eye.slash"
+                    )
+                    .foregroundStyle(isPrivate ? Color.accentColor : Color.primary)
+                }
+                .buttonStyle(SettingsTintedButtonStyle()).labelStyle(.iconOnly)
+                .help(AppLocalization.string("隐私模式", locale: locale))
+                .accessibilityLabel(AppLocalization.string("隐私模式", locale: locale))
                 Button {
                     voice.stop()
                     editing = true
@@ -847,77 +1173,6 @@ struct AgentChatPane: View {
         .frame(height: 32)
     }
 
-    private var transcript: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(chat.turns) { turn in
-                        if let file = turn.attachment {
-                            Label(file.name, systemImage: "paperclip").font(.caption).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
-                        }
-                        Group {
-                            if plugin.isOrbit {
-                                Text(verbatim: turn.question).textSelection(.enabled)
-                            } else {
-                                AgentChatSelectableMessage(
-                                    text: AttributedString(turn.question),
-                                    onComment: { quoteSelection($0, action: .comment) },
-                                    onReply: { quoteSelection($0, action: .reply) },
-                                    onFork: { plugin.fork(chat, through: turn.id) }
-                                )
-                            }
-                        }
-                        .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                        .padding(.leading, 40)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        VStack(alignment: .leading, spacing: 8) {
-                            AgentChatActivity(turn: turn, running: turn.id == chat.turns.last?.id ? chat.currentCall : nil)
-                            if let answer = turn.answer {
-                                Group {
-                                    if plugin.isOrbit {
-                                        AgentChatAnswer(answer: answer)
-                                    } else {
-                                        AgentChatSelectableAnswer(
-                                            answer: answer,
-                                            onComment: { quoteSelection($0, action: .comment) },
-                                            onReply: { quoteSelection($0, action: .reply) },
-                                            onFork: { plugin.fork(chat, through: turn.id) }
-                                        )
-                                    }
-                                }
-                                HStack {
-                                    Button { copyAnswer(answer) } label: {
-                                        Label(AppLocalization.text("复制"), systemImage: "doc.on.doc")
-                                    }
-                                    if plugin.isOrbit {
-                                        Button {
-                                            if voice.speaking { voice.stop() } else { voice.speak(answer) }
-                                        } label: {
-                                            Label(AppLocalization.text("朗读"), systemImage: "speaker.wave.2")
-                                        }.disabled(voice.mode != nil)
-                                    }
-                                }.buttonStyle(.borderless).font(.caption)
-                            } else if let failure = turn.failure {
-                                AppLocalizedText(failure.key).foregroundStyle(.secondary)
-
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .id(turn.id)
-                    }
-                }
-                .padding(12)
-            }
-            .scrollIndicators(.visible)
-            .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
-            .onChange(of: chat.turns.last?.id, initial: true) { _, id in
-                if let id { proxy.scrollTo(id, anchor: .top) }
-            }
-        }
-    }
-
     private func macActionApproval(_ instruction: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(
@@ -927,7 +1182,7 @@ struct AgentChatPane: View {
             ScrollView {
                 Text(verbatim: instruction).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
             }
-            .thinScrollChrome(scrollerStyle: .overlay)
+            .thinScrollChrome()
             .frame(maxHeight: 100)
             HStack {
                 Spacer()
@@ -947,7 +1202,7 @@ struct AgentChatPane: View {
             ScrollView {
                 Text(verbatim: text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
             }
-            .thinScrollChrome(scrollerStyle: .overlay)
+            .thinScrollChrome()
             .frame(maxHeight: 100)
             HStack {
                 Spacer()
@@ -961,7 +1216,263 @@ struct AgentChatPane: View {
         .padding(.horizontal, 16)
     }
 
-    private var composer: some View {
+    static func effortSymbol(thinkingDisabled: Bool) -> String {
+        AgentChatComposerView.effortSymbol(thinkingDisabled: thinkingDisabled)
+    }
+
+    static func trailingMentionQuery(in draft: String) -> String? {
+        guard let atIndex = draft.lastIndex(of: "@") else { return nil }
+        if atIndex > draft.startIndex {
+            let prev = draft[draft.index(before: atIndex)]
+            if !prev.isWhitespace && !prev.isNewline { return nil }
+        }
+        let token = String(draft[draft.index(after: atIndex)...])
+        guard !token.contains(where: { $0.isWhitespace || $0.isNewline }) else { return nil }
+        return token
+    }
+
+    private func pickFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = []
+        panel.allowsMultipleSelection = false
+        WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
+        if panel.runModal() == .OK, let url = panel.url {
+            pendingAttachment = AgentChatPendingAttachment(source: .file(url))
+        }
+    }
+
+    @discardableResult
+    private func pasteAttachment(from pasteboard: NSPasteboard = .general) -> Bool {
+        guard let source = OrbitAttachment.pasteSource(from: pasteboard) else { return false }
+        pendingAttachment = AgentChatPendingAttachment(source: source)
+        return true
+    }
+
+    private func send() {
+        guard plugin.options.enabled, pendingAttachment == nil else { return }
+        if voice.mode != nil && !voice.isSubmittingVoice {
+            Task {
+                await voice.finishInput()
+                send()
+            }
+            return
+        }
+        if !voice.isSubmittingVoice { voice.stop() }
+        issue = nil
+        if let target = plugin.recipient(for: chat.prompt), target !== chat {
+            guard target.run == nil, target.draft.isEmpty, target.attachment == nil else {
+                issue = AppLocalization.text("助手正在工作或已有草稿")
+                return
+            }
+            target.draft = String(chat.prompt.dropFirst(target.name.count + 2))
+            target.attachment = chat.attachment
+            chat.draft = ""
+            chat.attachment = nil
+            plugin.selected = target
+            // A different model can have a different destination. Review the draft there first.
+            if target.model != chat.model { return }
+        }
+        submit(plugin.selected)
+    }
+}
+
+private struct AgentChatTranscriptView: View, Equatable {
+    let turns: [AgentChatSession.Turn]
+    let currentCall: AIChatTools.Call?
+    let isOrbit: Bool
+    let locale: Locale
+    let onQuote: (String, AgentChatSession.QuoteAction) -> Void
+    let onCopy: (String) -> Void
+    let onFork: (UUID) -> Void
+    var onForgetMemory: ((OrbitRecalledMemory) -> Void)? = nil
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.turns == rhs.turns
+            && lhs.currentCall == rhs.currentCall
+            && lhs.isOrbit == rhs.isOrbit
+            && lhs.locale == rhs.locale
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(turns) { turn in
+                        if let file = turn.attachment {
+                            Label(file.name, systemImage: "paperclip").font(.caption).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                        Group {
+                            if isOrbit {
+                                Text(verbatim: turn.question).textSelection(.enabled)
+                            } else {
+                                AgentChatSelectableMessage(
+                                    text: AttributedString(turn.question),
+                                    onComment: { onQuote($0, .comment) },
+                                    onReply: { onQuote($0, .reply) },
+                                    onFork: { onFork(turn.id) }
+                                )
+                            }
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                        .padding(.leading, 40)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        VStack(alignment: .leading, spacing: 8) {
+                            AgentChatActivity(turn: turn, running: turn.id == turns.last?.id ? currentCall : nil)
+                            if let answer = turn.answer {
+                                Group {
+                                    if isOrbit {
+                                        AgentChatAnswer(answer: answer)
+                                    } else {
+                                        AgentChatSelectableAnswer(
+                                            answer: answer,
+                                            onComment: { onQuote($0, .comment) },
+                                            onReply: { onQuote($0, .reply) },
+                                            onFork: { onFork(turn.id) }
+                                        )
+                                    }
+                                }
+                                HStack(spacing: 12) {
+                                    Button { onCopy(answer) } label: {
+                                        Label(AppLocalization.text("复制"), systemImage: "doc.on.doc")
+                                    }
+                                    if !isOrbit {
+                                        Button {
+                                            onFork(turn.id)
+                                        } label: {
+                                            Label(AppLocalization.text("分叉"), systemImage: "arrow.triangle.branch")
+                                        }
+                                        .help(AppLocalization.text("从此处分叉"))
+                                    }
+                                }.buttonStyle(.borderless).font(.caption)
+                                if isOrbit && !turn.recalledMemories.isEmpty, let onForgetMemory {
+                                    OrbitRecalledMemoriesView(
+                                        memories: turn.recalledMemories,
+                                        locale: locale,
+                                        onForget: onForgetMemory
+                                    )
+                                }
+                            } else if let failure = turn.failure {
+                                AppLocalizedText(failure.key).foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .id(turn.id)
+                    }
+                }
+                .padding(12)
+            }
+            .scrollIndicators(.visible)
+            .thinScrollChrome(softensEdges: true)
+            .onChange(of: turns.last?.id, initial: true) { _, id in
+                if let id { proxy.scrollTo(id, anchor: .top) }
+            }
+        }
+    }
+}
+
+private struct OrbitRecalledMemoriesView: View {
+    let memories: [OrbitRecalledMemory]
+    let locale: Locale
+    let onForget: (OrbitRecalledMemory) -> Void
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                expanded.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "book.closed")
+                    Text(verbatim: AppLocalization.format("引用了 %ld 条记忆", locale: locale, [memories.count]))
+                    Image(systemName: expanded ? "chevron.down" : "chevron.forward")
+                        .font(.system(size: 8, weight: .semibold))
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            if expanded {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(memories) { item in
+                        HStack(spacing: 6) {
+                            Text(verbatim: scopeLabel(item.scope))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Color.primary.opacity(0.08), in: Capsule())
+                            Text(verbatim: item.content)
+                                .font(.caption)
+                                .lineLimit(2)
+                            Spacer(minLength: 4)
+                            Button {
+                                onForget(item)
+                            } label: {
+                                Text(verbatim: AppLocalization.string("忘记", locale: locale))
+                                    .font(.caption2)
+                            }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(8)
+                .background { ControlGlassBackground(cornerRadius: 8, interactive: false) }
+            }
+        }
+    }
+
+    private func scopeLabel(_ scope: OrbitMemoryEntry.Scope) -> String {
+        switch scope {
+        case .bot: AppLocalization.string("Bot 记忆", locale: locale)
+        case .shared: AppLocalization.string("共享记忆", locale: locale)
+        case .daily: AppLocalization.string("每日日志", locale: locale)
+        }
+    }
+}
+
+private struct AgentChatComposerView: View {
+    @ObservedObject var plugin: AgentChatPlugin
+    @ObservedObject var chat: AgentChatSession
+    @ObservedObject var voice: OrbitVoice
+    let models: [AgentChatModel]
+    @Binding var issue: String?
+    @Binding var pendingAttachment: AgentChatPendingAttachment?
+    @Binding var pendingModelSwitch: AgentChatModel?
+    let isBlockedByDialog: Bool
+    let focusTrigger: Int
+    let pickFile: () -> Void
+    let send: () -> Void
+    let selectModel: (AgentChatModel) -> Void
+    @Environment(\.locale) private var locale
+    @FocusState private var focused: Bool
+
+    private var canFocusInput: Bool {
+        !isBlockedByDialog && chat.run == nil && !models.isEmpty && voice.mode == nil
+    }
+
+    private var mentionQuery: String? {
+        guard plugin.isOrbit else { return nil }
+        return AgentChatPane.trailingMentionQuery(in: chat.draft)
+    }
+
+    private var matchingMentionBots: [AgentChatSession] {
+        guard let query = mentionQuery else { return [] }
+        return plugin.sessions.filter {
+            $0 !== chat && !$0.name.isEmpty && (query.isEmpty || $0.name.localizedCaseInsensitiveContains(query))
+        }
+    }
+
+    private var matchingMentionSkills: [OrbitSkill] {
+        guard let query = mentionQuery else { return [] }
+        return plugin.botSkills.filter {
+            query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return VStack(alignment: .leading, spacing: 6) {
             if let issue {
@@ -980,12 +1491,54 @@ struct AgentChatPane: View {
                 AppLocalizedFormatText("提示词最多 %ld 个字符", CommandPaletteSession.maximumPromptLength)
                     .foregroundStyle(.secondary)
             }
+            if plugin.isOrbit, mentionQuery != nil, !matchingMentionBots.isEmpty || !matchingMentionSkills.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(matchingMentionBots.prefix(8)) { other in
+                            Button {
+                                insertMention("@\(other.name) ")
+                            } label: {
+                                HStack(spacing: 4) {
+                                    OrbitAvatar(kind: other.bot?.avatar ?? .star, data: other.bot?.avatarData)
+                                        .frame(width: 14, height: 14)
+                                    Text(verbatim: "@\(other.name)")
+                                        .font(.caption)
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background { ControlGlassBackground(isCapsule: true, interactive: false) }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        ForEach(matchingMentionSkills.prefix(6)) { skill in
+                            Button {
+                                insertMention(skill.instructions + " ")
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "sparkles")
+                                        .font(.caption2)
+                                        .foregroundStyle(Color.accentColor)
+                                    Text(verbatim: skill.name)
+                                        .font(.caption)
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background { ControlGlassBackground(isCapsule: true, interactive: false) }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
             HStack(spacing: 8) {
                 attachmentButton
-                    .disabled(chat.run != nil || pendingAttachment != nil || voice.mode != nil || voice.speaking)
+                    .disabled(chat.run != nil || pendingAttachment != nil || voice.mode != nil)
                 TextField(AppLocalization.text("输入 AI 提示词"), text: $chat.draft, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...5)
+                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
                     .focused($focused)
                     .disabled(chat.run != nil || models.isEmpty || voice.mode != nil)
                     .onSubmit(send)
@@ -1007,13 +1560,32 @@ struct AgentChatPane: View {
             .font(.body)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background { ControlGlassBackground(cornerRadius: 14) }
+            .contentShape(shape)
+            .onTapGesture {
+                if canFocusInput { focused = true }
+            }
+            .background { ControlGlassBackground(cornerRadius: 14, interactive: false) }
             .overlay(shape.strokeBorder((focused && !isBlockedByDialog) ? Color.accentColor : .secondary.opacity(0.25)))
             .disabled(isBlockedByDialog)
             composerControls
         }
         .padding(.top, 8)
         .padding(.leading, 10)
+        .onChange(of: isBlockedByDialog, initial: true) { _, blocked in
+            if blocked { focused = false }
+        }
+        .onChange(of: focusTrigger) { _, _ in
+            if canFocusInput { focused = true }
+        }
+    }
+
+    private func insertMention(_ replacement: String) {
+        if let atIndex = chat.draft.lastIndex(of: "@") {
+            chat.draft = String(chat.draft[..<atIndex]) + replacement
+        } else {
+            chat.draft += replacement
+        }
+        focused = true
     }
 
     private var composerControls: some View {
@@ -1139,7 +1711,6 @@ struct AgentChatPane: View {
             }
 
             Spacer(minLength: 0)
-
         }
         .controlSize(.small)
         .font(.system(size: 11))
@@ -1167,133 +1738,91 @@ struct AgentChatPane: View {
         }
     }
 
-    @ViewBuilder private var attachmentButton: some View {
+    private var attachmentButton: some View {
+        var items: [AgentAttachmentMenuItem] = [
+            .item(title: AppLocalization.string("添加附件", locale: locale), symbol: "paperclip", isEnabled: true, action: pickFile),
+            .item(title: AppLocalization.string("应用快照", locale: locale), symbol: "macwindow", isEnabled: true) {
+                AppModel.shared.captureAppshot(into: plugin, picking: false)
+            },
+            .item(title: AppLocalization.string("拾取快照", locale: locale), symbol: "viewfinder", isEnabled: true) {
+                AppModel.shared.captureAppshot(into: plugin, picking: true)
+            },
+        ]
         if plugin.isOrbit {
-            Menu {
-                Button(AppLocalization.text("添加附件"), systemImage: "paperclip", action: pickFile)
-                Button(AppLocalization.text("语音对话"), systemImage: "waveform") { voice.begin(.conversation, chat: chat) }
-                    .disabled(!chat.draft.isEmpty || chat.attachment != nil || chat.model == nil)
-                Button(AppLocalization.text("会议便签"), systemImage: "person.2") { voice.begin(.meeting, chat: chat) }
-                if plugin.sessions.count > 1 {
-                    Divider()
-                    ForEach(plugin.sessions.filter { $0 !== chat && !$0.name.isEmpty }) { other in
-                        Button("@" + other.name) { chat.draft = "@" + other.name + " " + chat.draft; focused = true }
-                    }
+            items.append(.item(
+                title: AppLocalization.string("语音对话", locale: locale),
+                symbol: "waveform",
+                isEnabled: chat.draft.isEmpty && chat.attachment == nil && chat.model != nil
+            ) {
+                voice.begin(.conversation, chat: chat)
+            })
+            items.append(.item(
+                title: AppLocalization.string("会议便签", locale: locale),
+                symbol: "person.2",
+                isEnabled: true
+            ) {
+                voice.begin(.meeting, chat: chat)
+            })
+            let others = plugin.sessions.filter { $0 !== chat && !$0.name.isEmpty }
+            if plugin.sessions.count > 1, !others.isEmpty {
+                items.append(.divider)
+                for other in others {
+                    items.append(.item(title: "@" + other.name, symbol: nil, isEnabled: true) {
+                        chat.draft = "@" + other.name + " " + chat.draft
+                        focused = true
+                    })
                 }
-            } label: {
-                Image(systemName: "plus").font(.system(size: 13, weight: .semibold))
-                    .frame(width: 28, height: 28)
-                    .accessibilityLabel(AppLocalization.text("更多操作"))
             }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .background { ControlGlassBackground(isCapsule: true) }
-        } else {
-            Button(action: pickFile) {
-                Image(systemName: "plus")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 28, height: 28)
-            }
-            .help(AppLocalization.text("添加附件"))
-            .background { ControlGlassBackground(isCapsule: true) }
         }
+        return AgentAttachmentMenu(
+            items: items,
+            helpText: AppLocalization.string("更多操作", locale: locale)
+        )
     }
 
     @ViewBuilder private var voiceButton: some View {
-        if voice.mode != nil || voice.speaking {
+        if voice.mode != nil {
             Button { Task { await voice.finishInput() } } label: {
                 Image(systemName: "stop.fill")
                     .foregroundStyle(.red)
                     .frame(width: 28, height: 28)
             }
+            .buttonStyle(.plain)
             .keyboardShortcut("d")
-            .help(AppLocalization.text("停止"))
+            .help(AppLocalization.string("停止", locale: locale))
             .background { ControlGlassBackground(isCapsule: true) }
+            .frame(width: 28, height: 28)
+            .clipShape(Circle())
+            .contentShape(Circle())
         } else {
             Button { voice.begin(.dictation, chat: chat) } label: {
                 Image(systemName: "mic")
                     .frame(width: 28, height: 28)
             }
+            .buttonStyle(.plain)
             .keyboardShortcut("d")
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(AppLocalization.text("语音输入"))
-            .help(AppLocalization.text("语音输入"))
+            .accessibilityLabel(AppLocalization.string("语音输入", locale: locale))
+            .help(AppLocalization.string("语音输入", locale: locale))
             .disabled(chat.run != nil || pendingAttachment != nil)
             .background { ControlGlassBackground(isCapsule: true) }
+            .frame(width: 28, height: 28)
+            .clipShape(Circle())
+            .contentShape(Circle())
         }
-    }
-
-    private func pickFile() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [
-            .plainText, .sourceCode, .pdf, .image, .jpeg, .png, .tiff, .heic, .json,
-            UTType(filenameExtension: "md") ?? .text,
-        ]
-        panel.allowsMultipleSelection = false
-        WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
-        if panel.runModal() == .OK, let url = panel.url {
-            pendingAttachment = AgentChatPendingAttachment(source: .file(url))
-        }
-    }
-
-    private func pasteAttachment() {
-        let pasteboard = NSPasteboard.general
-        if let url = pasteboard.readObjects(
-            forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]
-        )?.compactMap({ $0 as? URL }).first {
-            pendingAttachment = AgentChatPendingAttachment(source: .file(url))
-            return
-        }
-        for type in [NSPasteboard.PasteboardType.png, .tiff, NSPasteboard.PasteboardType("public.jpeg")] {
-            if let data = pasteboard.data(forType: type) {
-                let identifier = type.rawValue
-                let ext = UTType(identifier)?.preferredFilenameExtension ?? "img"
-                pendingAttachment = AgentChatPendingAttachment(
-                    source: .image(data, name: "Pasted Image.\(ext)", contentTypeIdentifier: identifier)
-                )
-                return
-            }
-        }
-    }
-
-    private func send() {
-        guard plugin.options.enabled, pendingAttachment == nil else { return }
-        if voice.mode != nil && !voice.isSubmittingVoice {
-            Task {
-                await voice.finishInput()
-                send()
-            }
-            return
-        }
-        if !voice.isSubmittingVoice { voice.stop() }
-        issue = nil
-        if let target = plugin.recipient(for: chat.prompt), target !== chat {
-            guard target.run == nil, target.draft.isEmpty, target.attachment == nil else {
-                issue = AppLocalization.text("助手正在工作或已有草稿")
-                return
-            }
-            target.draft = String(chat.prompt.dropFirst(target.name.count + 2))
-            target.attachment = chat.attachment
-            chat.draft = ""
-            chat.attachment = nil
-            plugin.selected = target
-            // A different model can have a different destination. Review the draft there first.
-            if target.model != chat.model { return }
-        }
-        submit(plugin.selected)
     }
 }
 
 private struct AgentChatAnswer: View {
     let answer: String
-    @State private var rendered: AttributedString?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Text(rendered ?? AttributedString(answer))
-            .lineSpacing(4).textSelection(.enabled)
-            .task(id: answer) {
-                rendered = try? AttributedString(markdown: answer, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
-            }
+        AgentChatSelectableText(
+            richText: AgentChatMarkdown.attributedString(from: answer, colorScheme: colorScheme),
+            selectedText: .constant("")
+        )
     }
 }
 
@@ -1302,16 +1831,20 @@ private struct AgentChatSelectableAnswer: View {
     let onComment: (String) -> Void
     let onReply: (String) -> Void
     let onFork: () -> Void
-    @State private var rendered: AttributedString?
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var selectedText = ""
 
     var body: some View {
-        AgentChatSelectableMessage(
-            text: rendered ?? AttributedString(answer), onComment: onComment, onReply: onReply, onFork: onFork
+        AgentChatSelectableText(
+            richText: AgentChatMarkdown.attributedString(from: answer, colorScheme: colorScheme),
+            selectedText: $selectedText
         )
-        .task(id: answer) {
-            rendered = try? AttributedString(
-                markdown: answer, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-            )
+        .contextMenu {
+            if !selectedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button(AppLocalization.text("评论")) { onComment(selectedText) }
+                Button(AppLocalization.text("回复")) { onReply(selectedText) }
+            }
+            Button(AppLocalization.text("从此处分叉"), action: onFork)
         }
     }
 }
@@ -1335,6 +1868,68 @@ private struct AgentChatSelectableMessage: View {
     }
 }
 
+private struct AgentChatPasteKeyMonitor: NSViewRepresentable {
+    let isEnabled: Bool
+    let onPaste: () -> Bool
+
+    func makeNSView(context: Context) -> MonitorView {
+        MonitorView(frame: .zero)
+    }
+
+    func updateNSView(_ view: MonitorView, context: Context) {
+        view.isEnabled = isEnabled
+        view.onPaste = onPaste
+        view.installMonitorIfNeeded()
+    }
+
+    static func dismantleNSView(_ view: MonitorView, coordinator: ()) {
+        view.removeMonitor()
+    }
+
+    @MainActor
+    final class MonitorView: NSView {
+        var isEnabled = false
+        var onPaste: () -> Bool = { false }
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil {
+                installMonitorIfNeeded()
+            } else {
+                removeMonitor()
+            }
+        }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if newWindow == nil { removeMonitor() }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        func installMonitorIfNeeded() {
+            guard monitor == nil, window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self,
+                      self.isEnabled,
+                      let window = self.window,
+                      event.window === window,
+                      !event.isARepeat,
+                      event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+                      event.charactersIgnoringModifiers?.lowercased() == "v" else {
+                    return event
+                }
+                return self.onPaste() ? nil : event
+            }
+        }
+
+        func removeMonitor() {
+            guard let monitor else { return }
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+    }
+}
+
 enum AgentChatTextSelection {
     static func text(in source: String, range: NSRange) -> String {
         let value = source as NSString
@@ -1344,8 +1939,24 @@ enum AgentChatTextSelection {
 }
 
 struct AgentChatSelectableText: NSViewRepresentable {
-    let text: AttributedString
+    private let plainText: AttributedString?
+    private let richText: NSAttributedString?
+    private let expandsToProposedWidth: Bool
     @Binding var selectedText: String
+
+    init(text: AttributedString, selectedText: Binding<String>) {
+        plainText = text
+        richText = nil
+        expandsToProposedWidth = false
+        _selectedText = selectedText
+    }
+
+    init(richText: NSAttributedString, selectedText: Binding<String>, expandsToProposedWidth: Bool = true) {
+        plainText = nil
+        self.richText = richText
+        self.expandsToProposedWidth = expandsToProposedWidth
+        _selectedText = selectedText
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator { selectedText = $0 }
@@ -1356,6 +1967,7 @@ struct AgentChatSelectableText: NSViewRepresentable {
         view.isEditable = false
         view.isSelectable = true
         view.isRichText = true
+        view.isAutomaticLinkDetectionEnabled = false
         view.drawsBackground = false
         view.textContainerInset = .zero
         view.textContainer?.lineFragmentPadding = 0
@@ -1366,18 +1978,36 @@ struct AgentChatSelectableText: NSViewRepresentable {
         view.minSize = .zero
         view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         view.delegate = context.coordinator
-        update(view, colorScheme: context.environment.colorScheme)
+        update(view, colorScheme: context.environment.colorScheme, coordinator: context.coordinator)
         return view
     }
 
     func updateNSView(_ view: NSTextView, context: Context) {
         context.coordinator.onSelectionChange = { selectedText = $0 }
-        update(view, colorScheme: context.environment.colorScheme)
+        update(view, colorScheme: context.environment.colorScheme, coordinator: context.coordinator)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
-        let attributed = Self.styledAttributedString(from: text, colorScheme: context.environment.colorScheme)
-        return Self.measuredSize(for: attributed, proposedWidth: proposal.width ?? 400)
+        let proposedWidth = proposal.width ?? 400
+        let quantizedWidth = proposedWidth.isFinite ? (proposedWidth * 2).rounded() / 2 : 400
+        let attributed = resolvedAttributedString(colorScheme: context.environment.colorScheme)
+        if let richText,
+           context.coordinator.lastAttributed === richText,
+           context.coordinator.cachedMeasuredWidth == quantizedWidth,
+           let cached = context.coordinator.cachedMeasuredSize {
+            return expandsToProposedWidth && proposedWidth.isFinite
+                ? CGSize(width: max(1, proposedWidth), height: cached.height)
+                : cached
+        }
+        let measured = Self.measuredSize(for: attributed, proposedWidth: proposedWidth)
+        if richText != nil {
+            context.coordinator.cachedMeasuredWidth = quantizedWidth
+            context.coordinator.cachedMeasuredSize = measured
+        }
+        if expandsToProposedWidth, proposedWidth.isFinite {
+            return CGSize(width: max(1, proposedWidth), height: measured.height)
+        }
+        return measured
     }
 
     static func styledAttributedString(
@@ -1418,17 +2048,46 @@ struct AgentChatSelectableText: NSViewRepresentable {
         return CGSize(width: width, height: height)
     }
 
-    private func update(_ view: NSTextView, colorScheme: ColorScheme) {
-        // Match the Dynamic Island's explicit color scheme instead of the host window's system appearance.
-        view.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        let value = Self.styledAttributedString(from: text, colorScheme: colorScheme)
-        guard view.textStorage?.isEqual(to: value) != true else { return }
-        view.textStorage?.setAttributedString(value)
+    private func resolvedAttributedString(colorScheme: ColorScheme) -> NSAttributedString {
+        if let richText { return richText }
+        return Self.styledAttributedString(from: plainText ?? AttributedString(), colorScheme: colorScheme)
+    }
+
+    private func update(_ view: NSTextView, colorScheme: ColorScheme, coordinator: Coordinator) {
+        let value = resolvedAttributedString(colorScheme: colorScheme)
+        if let richText,
+           coordinator.lastAttributed === richText,
+           coordinator.lastColorScheme == colorScheme {
+            return
+        }
+        if coordinator.lastColorScheme != colorScheme {
+            // Match the Dynamic Island's explicit color scheme instead of the host window's system appearance.
+            view.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+            let linkColor: NSColor = colorScheme == .dark
+                ? NSColor(calibratedRed: 0.45, green: 0.72, blue: 1.0, alpha: 1)
+                : .linkColor
+            view.linkTextAttributes = [
+                .foregroundColor: linkColor,
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+                .cursor: NSCursor.pointingHand,
+            ]
+            coordinator.lastColorScheme = colorScheme
+        }
+        if coordinator.lastAttributed !== value && view.textStorage?.isEqual(to: value) != true {
+            view.textStorage?.setAttributedString(value)
+            coordinator.cachedMeasuredWidth = nil
+            coordinator.cachedMeasuredSize = nil
+        }
+        coordinator.lastAttributed = richText ?? value
     }
 
     @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         var onSelectionChange: (String) -> Void
+        var lastAttributed: NSAttributedString?
+        var lastColorScheme: ColorScheme?
+        var cachedMeasuredWidth: CGFloat?
+        var cachedMeasuredSize: CGSize?
 
         init(onSelectionChange: @escaping (String) -> Void) {
             self.onSelectionChange = onSelectionChange
@@ -1437,6 +2096,20 @@ struct AgentChatSelectableText: NSViewRepresentable {
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let view = notification.object as? NSTextView else { return }
             onSelectionChange(AgentChatTextSelection.text(in: view.string, range: view.selectedRange()))
+        }
+
+        func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+            let url: URL? = if let direct = link as? URL {
+                direct
+            } else if let raw = link as? String {
+                URL(string: raw)
+            } else {
+                nil
+            }
+            if let url, AgentChatMarkdown.isSafeLink(url) {
+                NSWorkspace.shared.open(url)
+            }
+            return true
         }
     }
 }
@@ -1870,5 +2543,122 @@ final class AgentComposerMenuButton: NSButton {
         onTransientWindowChanged(transientWindowID, nil, nil)
         panel.orderOut(nil)
         panel.close()
+    }
+}
+
+private enum AgentAttachmentMenuItem {
+    case item(title: String, symbol: String?, isEnabled: Bool, action: () -> Void)
+    case divider
+}
+
+private struct AgentAttachmentMenu: View {
+    let items: [AgentAttachmentMenuItem]
+    let helpText: String
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.system(size: 13, weight: .semibold))
+            .frame(width: 28, height: 28)
+            .background { ControlGlassBackground(isCapsule: true) }
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+            .opacity(isEnabled ? 1 : 0.45)
+            .overlay {
+                AgentAttachmentMenuTrigger(
+                    items: items,
+                    isEnabled: isEnabled,
+                    helpText: helpText
+                )
+            }
+            .frame(width: 28, height: 28)
+            .contentShape(Circle())
+    }
+}
+
+private struct AgentAttachmentMenuTrigger: NSViewRepresentable {
+    let items: [AgentAttachmentMenuItem]
+    let isEnabled: Bool
+    let helpText: String
+
+    func makeNSView(context: Context) -> AgentAttachmentMenuButton {
+        AgentAttachmentMenuButton(frame: .zero)
+    }
+
+    func updateNSView(_ button: AgentAttachmentMenuButton, context: Context) {
+        button.items = items
+        button.isEnabled = isEnabled
+        button.toolTip = helpText
+        button.customAccessibilityLabel = helpText
+        button.customAccessibilityIdentifier = "agentChat.attachmentMenu"
+        button.cell?.setAccessibilityLabel(helpText)
+        button.setAccessibilityHelp(helpText)
+        button.setAccessibilityLabel(helpText)
+        button.setAccessibilityIdentifier("agentChat.attachmentMenu")
+        button.setAccessibilityEnabled(isEnabled)
+    }
+
+    static func dismantleNSView(_ button: AgentAttachmentMenuButton, coordinator: ()) {
+        button.clearPresentedItems()
+    }
+}
+
+@MainActor
+private final class AgentAttachmentMenuButton: NSButton {
+    var items: [AgentAttachmentMenuItem] = []
+    var customAccessibilityLabel = ""
+    var customAccessibilityIdentifier = "agentChat.attachmentMenu"
+    private var presentedItems: [AgentAttachmentMenuItem] = []
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        isBordered = false
+        title = ""
+        image = nil
+        setAccessibilityRole(.menuButton)
+        target = self
+        action = #selector(openMenu)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .menuButton }
+    override func accessibilityLabel() -> String? { customAccessibilityLabel }
+    override func accessibilityIdentifier() -> String { customAccessibilityIdentifier }
+
+    func clearPresentedItems() {
+        presentedItems = []
+    }
+
+    @objc private func openMenu() {
+        guard isEnabled, !items.isEmpty else { return }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        presentedItems = items
+        for (index, entry) in items.enumerated() {
+            switch entry {
+            case .divider:
+                menu.addItem(.separator())
+            case .item(let title, let symbol, let enabled, _):
+                let menuItem = NSMenuItem(title: title, action: #selector(invokeMenuItem(_:)), keyEquivalent: "")
+                menuItem.target = self
+                menuItem.tag = index
+                menuItem.isEnabled = enabled
+                if let symbol {
+                    menuItem.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+                }
+                menu.addItem(menuItem)
+            }
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.height + 4), in: self)
+    }
+
+    @objc private func invokeMenuItem(_ sender: NSMenuItem) {
+        guard presentedItems.indices.contains(sender.tag),
+              case .item(_, _, let enabled, let action) = presentedItems[sender.tag],
+              enabled else { return }
+        action()
     }
 }

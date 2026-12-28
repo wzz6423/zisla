@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import ImageIO
 import SQLite3
+import SwiftUI
 import Testing
 import UniformTypeIdentifiers
 import ZislaCore
@@ -178,6 +179,76 @@ struct OrbitTests {
         }
         #expect(throws: OrbitPreset.Invalid.self) {
             try OrbitAttachment.readImage(Data([1]), name: "note.txt", contentTypeIdentifier: UTType.plainText.identifier)
+        }
+    }
+
+    @Test
+    func attachmentsReadAnyPathIncludingSymlinksAndExtensionlessFiles() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-unrestricted-\(UUID().uuidString)")
+        let nested = dir.appendingPathComponent(".hidden/sub")
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let extensionlessText = nested.appendingPathComponent("README")
+        try Data("Hello from hidden path".utf8).write(to: extensionlessText)
+        let readText = try await OrbitAttachment.read(extensionlessText)
+        #expect(readText.name == "README" && readText.text == "Hello from hidden path")
+
+        let symlinkText = dir.appendingPathComponent("linked-note")
+        try FileManager.default.createSymbolicLink(at: symlinkText, withDestinationURL: extensionlessText)
+        let readSymlink = try await OrbitAttachment.read(symlinkText)
+        #expect(readSymlink.name == "linked-note" && readSymlink.text == "Hello from hidden path")
+
+        let context = try #require(CGContext(
+            data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(NSColor.systemGreen.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        let image = try #require(context.makeImage())
+        let pngData = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(pngData, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        #expect(CGImageDestinationFinalize(destination))
+        let extensionlessImage = nested.appendingPathComponent("rawimage")
+        try (pngData as Data).write(to: extensionlessImage)
+        let readImage = try await OrbitAttachment.read(extensionlessImage)
+        #expect(readImage.name == "rawimage" && readImage.jpeg != nil && readImage.text == nil)
+    }
+
+    @Test
+    func pasteboardExtractionHandlesFilesImagesAndPassesPlainTextThrough() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-paste-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let file = dir.appendingPathComponent("sample.txt")
+        try Data("hello".utf8).write(to: file)
+        let symlink = dir.appendingPathComponent("link.txt")
+        try FileManager.default.createSymbolicLink(at: symlink, withDestinationURL: file)
+
+        let pasteboard = NSPasteboard(name: .init("zisla-orbit-paste-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+
+        pasteboard.clearContents()
+        pasteboard.setString("just plain text", forType: .string)
+        #expect(OrbitAttachment.pasteSource(from: pasteboard) == nil)
+
+        pasteboard.clearContents()
+        pasteboard.writeObjects([symlink as NSURL])
+        if case let .file(url) = OrbitAttachment.pasteSource(from: pasteboard) {
+            #expect(url.standardizedFileURL.path == symlink.standardizedFileURL.path)
+        } else {
+            Issue.record("Expected .file paste source for symlinked file URL")
+        }
+
+        let pngBytes = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        pasteboard.clearContents()
+        pasteboard.setData(pngBytes, forType: .png)
+        if case let .image(data, name, id) = OrbitAttachment.pasteSource(from: pasteboard) {
+            #expect(data == pngBytes && name == "Pasted Image.png" && id == NSPasteboard.PasteboardType.png.rawValue)
+        } else {
+            Issue.record("Expected .image paste source for PNG data")
         }
     }
 
@@ -541,13 +612,13 @@ struct OrbitTests {
     }
 
     @Test
-    func orbitGroupsSupportCRUDPersistenceAndV1MigrationWithoutDedicatedSettingsPage() throws {
-        #expect(!SettingsSection.orbit.isVisible(settings: .default, enabledPlugins: [.orbit]))
+    func orbitGroupsSupportCRUDPersistenceAndV1MigrationWithDedicatedSettingsPage() throws {
+        #expect(SettingsSection.orbit.isVisible(settings: .default, enabledPlugins: [.orbit]))
+        #expect(!SettingsSection.orbit.isVisible(settings: .default, enabledPlugins: []))
         let searchHits = SettingsSearchIndex.results(
             for: "Orbit", settings: .default, locale: AppLanguage.english.locale, displayCount: 1, enabledPlugins: [.orbit]
         )
-        #expect(searchHits.contains { $0.section == .plugins && $0.title == IslandModuleOrder.orbit.title })
-        #expect(!searchHits.contains { $0.section == .orbit })
+        #expect(searchHits.contains { $0.section == .orbit && $0.title == IslandModuleOrder.orbit.title })
         let packageRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -555,7 +626,7 @@ struct OrbitTests {
         let pluginSettingsSource = try String(
             contentsOf: packageRoot.appendingPathComponent("Sources/Zisla/PluginSettingsView.swift"), encoding: .utf8
         )
-        #expect(pluginSettingsSource.contains("plugin.section == .glide"))
+        #expect(pluginSettingsSource.contains("plugin.section == .orbit"))
 
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-groups-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -979,5 +1050,395 @@ struct OrbitTests {
         #expect(reloadedCoach.turns[0].answer == "Got it")
         let reloadedChef = try #require(reloaded.sessions.first { $0.id == botB.id })
         #expect(reloadedChef.bot?.group == "Life")
+    }
+
+    @Test
+    func orbitSettingsShortcutsDefaultPersistAndClearCleanly() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let orbit = AgentChatPlugin(defaults: defaults, isOrbit: true)
+        #expect(orbit.orbitOpenHotkey == AgentChatPlugin.Options.defaultOrbitOpenHotkey)
+        #expect(orbit.options.orbitNewBotHotkey == nil)
+
+        let customNew = VoiceInputHotkeyPreset(keyCode: 11, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "B")
+        orbit.orbitOpenHotkey = nil
+        orbit.options.orbitNewBotHotkey = customNew
+        let decoded = try JSONDecoder().decode(
+            AgentChatPlugin.Options.self,
+            from: JSONEncoder().encode(orbit.options)
+        )
+        #expect(decoded.orbitOpenHotkey == nil)
+        #expect(decoded.orbitNewBotHotkey == customNew)
+
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let host = NSHostingView(
+            rootView: OrbitSettingsView(plugin: orbit).shortcutCard
+                .environment(\.locale, AppLanguage.simplifiedChinese.locale)
+                .frame(width: 658)
+        )
+        let panel = NSPanel(
+            contentRect: CGRect(x: -100_000, y: 0, width: 658, height: 220),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.contentView = nil; panel.close() }
+        for _ in 0..<4 {
+            host.layoutSubtreeIfNeeded()
+            await Task.yield()
+        }
+        #expect(host.fittingSize.height > 60)
+    }
+
+    @Test
+    func orbitWorkingStateAnimatesAvatarOnlyWithoutSpinnerRing() throws {
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let sidebar = try String(
+            contentsOf: packageRoot.appendingPathComponent("Sources/Zisla/Plugins/AgentChat/AgentChatSidebar.swift"),
+            encoding: .utf8
+        )
+        let pinnedStart = try #require(sidebar.range(of: "private func pinnedBotCard"))
+        let pinnedEnd = try #require(sidebar[pinnedStart.upperBound...].range(of: "private func botMoveToGroupMenu"))
+        let pinnedBody = String(sidebar[pinnedStart.lowerBound..<pinnedEnd.lowerBound])
+        #expect(pinnedBody.contains("OrbitAvatar(kind: chat.bot?.avatar ?? .star, data: chat.bot?.avatarData, working: chat.run != nil)"))
+        #expect(!pinnedBody.contains("AgentChatRunningIndicator()"))
+
+        let view = try String(
+            contentsOf: packageRoot.appendingPathComponent("Sources/Zisla/Plugins/AgentChat/AgentChatView.swift"),
+            encoding: .utf8
+        )
+        let rowStart = try #require(view.range(of: "struct AgentChatRow: View"))
+        let rowEnd = try #require(view[rowStart.upperBound...].range(of: "struct AgentChatRunningIndicator"))
+        let rowBody = String(view[rowStart.lowerBound..<rowEnd.lowerBound])
+        #expect(rowBody.contains("if !isOrbit && chat.run != nil"))
+        #expect(rowBody.contains("AgentChatRunningIndicator()"))
+    }
+
+    @Test
+    func orbitBotsSupportCreateUpdateSkillsDuplicateHideAndRejectInLuma() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-grok-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let defaults = try #require(UserDefaults(suiteName: dir.lastPathComponent))
+        defer { defaults.removePersistentDomain(forName: dir.lastPathComponent) }
+        let dbURL = dir.appendingPathComponent("bots.sqlite")
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        let model = AgentChatModel(
+            reference: .local(UUID()), name: "local", endpoint: "http://127.0.0.1:11434/v1",
+            accountID: nil, protocolKind: .openAICompatible
+        )
+        let main = orbit.selected
+        main.model = model
+
+        // Plain-text create_bot works for small local models.
+        let plainCreate = await orbit.executeBotTool(
+            .createBot, input: "test", caller: main, defaultModelFallback: model
+        )
+        #expect(!plainCreate.failed)
+        let createdPlain = try #require(orbit.sessions.first { $0.name == "test" })
+        #expect(createdPlain.model == model)
+
+        // Duplicate name is rejected.
+        let dupCreate = await orbit.executeBotTool(
+            .createBot, input: #"{"name":"TEST"}"#, caller: main, defaultModelFallback: model
+        )
+        #expect(dupCreate.failed)
+
+        // JSON create_bot sets avatar, group, instructions, memory, and skills.
+        let savedSkill = await orbit.executeBotTool(
+            .manageSkills,
+            input: #"{"action":"save","name":"triage","instructions":"Sort issues by severity."}"#,
+            caller: main
+        )
+        #expect(!savedSkill.failed)
+        let jsonCreate = await orbit.executeBotTool(
+            .createBot,
+            input: #"{"name":"Scout","avatar":"cat","group":"Ops","instructions":"Monitor logs","skills":["triage"]}"#,
+            caller: main,
+            defaultModelFallback: model
+        )
+        #expect(!jsonCreate.failed)
+        let scout = try #require(orbit.sessions.first { $0.name == "Scout" })
+        #expect(scout.bot?.avatar == .cat && scout.bot?.group == "Ops" && scout.bot?.skillNames == ["triage"])
+
+        // list_bots & update_bot.
+        let listed = await orbit.executeBotTool(.listBots, input: "Ops", caller: main)
+        #expect(listed.output.contains("Scout") && !listed.output.contains("test"))
+        let updated = await orbit.executeBotTool(
+            .updateBot, input: #"{"name":"Scout","memory":"Prefer UTC","hidden":true}"#, caller: main
+        )
+        #expect(!updated.failed)
+        #expect(scout.bot?.memory == "Prefer UTC" && scout.bot?.isHidden == true)
+
+        // Self-delegation and recursion limit are guarded.
+        let selfMsg = await orbit.executeBotTool(
+            .messageBot, input: #"{"bot":"Scout","message":"loop"}"#, caller: scout
+        )
+        #expect(selfMsg.failed)
+        let deepMsg = await orbit.executeBotTool(
+            .messageBot, input: #"{"bot":"test","message":"hi"}"#, caller: scout, delegationDepth: 2
+        )
+        #expect(deepMsg.failed && deepMsg.output == "Delegation depth limit reached")
+
+        // Duplicate copies configuration without conversation history; hide adjusts pinned fallback.
+        let cloned = try #require(orbit.duplicateBot(scout))
+        #expect(cloned.name != scout.name && cloned.bot?.instructions == "Monitor logs" && cloned.turns.isEmpty)
+        orbit.pinBot(main)
+        orbit.setBotHidden(main, hidden: true)
+        #expect(main.bot?.isHidden == true && orbit.pinnedBotID != main.id)
+        orbit.setBotHidden(main, hidden: false)
+        #expect(main.bot?.isHidden == false)
+
+        // Persistence round-trip through SQLite v4.
+        orbit.flushPendingChanges()
+        let reloaded = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        #expect(!reloaded.storageFailed)
+        #expect(reloaded.botSkills.map(\.name) == ["triage"])
+        let reloadedScout = try #require(reloaded.sessions.first { $0.name == "Scout" })
+        #expect(reloadedScout.bot?.isHidden == true && reloadedScout.bot?.skillNames == ["triage"])
+
+        // Attached skill text is injected into prompt instructions.
+        var capturedPrompt = ""
+        reloadedScout.model = model
+        reloadedScout.draft = "Check"
+        reloadedScout.send(
+            locale: AppLanguage.english.locale,
+            allowsBotManagement: true,
+            activeSkills: reloaded.skills(for: reloadedScout),
+            complete: { _, instructions, _, tools in
+                capturedPrompt = instructions
+                #expect(tools?.allowsBotManagement == true)
+                return AIChatResponse(content: "ok")
+            },
+            createNote: { _ in false }
+        )
+        await reloadedScout.run?.value
+        #expect(capturedPrompt.contains("Sort issues by severity."))
+
+        // Luma strictly rejects bot management tools.
+        let luma = AgentChatSession(model: model)
+        luma.draft = "Hi"
+        luma.send(locale: AppLanguage.english.locale, complete: { _, _, _, tools in
+            #expect(tools?.allowsBotManagement == false)
+            let call = try AIChatTools.Call(id: "bad-bot", name: AIChatTools.Name.createBot.rawValue,
+                                            arguments: ["input": "rogue"])
+            return AIChatResponse(content: "", toolCalls: [call])
+        }, createNote: { _ in false })
+        await luma.run?.value
+        #expect(luma.turns.last?.failure == .request)
+
+        #expect(AgentChatPane.trailingMentionQuery(in: "ask @Sc") == "Sc")
+        #expect(AgentChatPane.trailingMentionQuery(in: "@") == "")
+        #expect(AgentChatPane.trailingMentionQuery(in: "email@example.com") == nil)
+        #expect(AgentChatPane.trailingMentionQuery(in: "@Scout done") == nil)
+    }
+
+    @Test
+    func orbitMemorySystemSupportsLayeredScopesSearchDedupForgetPrivateModeAndV4Migration() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-memory-v4-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let dbURL = dir.appendingPathComponent("bots.sqlite")
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        // Seed a SQLite v4 database to verify migration to v5 preserves existing bots.
+        var rawDB: OpaquePointer?
+        try #require(sqlite3_open(dbURL.path, &rawDB) == SQLITE_OK)
+        defer { sqlite3_close(rawDB) }
+        let botID = UUID()
+        let v4SQL = """
+        CREATE TABLE state (id INTEGER PRIMARY KEY CHECK(id=1), selected TEXT NOT NULL, revision TEXT NOT NULL, pinned_bot TEXT);
+        CREATE TABLE bots (
+            id TEXT PRIMARY KEY, position INTEGER NOT NULL, archived INTEGER NOT NULL, name TEXT NOT NULL,
+            avatar TEXT NOT NULL, instructions TEXT NOT NULL, memory TEXT, routine BLOB, model BLOB,
+            draft TEXT NOT NULL, attachment BLOB, steps BLOB, effort TEXT, thinking_disabled INTEGER NOT NULL,
+            context_limit INTEGER, permission TEXT NOT NULL, group_name TEXT, hidden INTEGER NOT NULL DEFAULT 0,
+            skills BLOB
+        );
+        CREATE TABLE groups (name TEXT PRIMARY KEY, position INTEGER NOT NULL);
+        CREATE TABLE skills (name TEXT PRIMARY KEY, instructions TEXT NOT NULL, updated REAL NOT NULL);
+        CREATE TABLE avatars (bot TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE, image BLOB NOT NULL);
+        CREATE TABLE turns (
+            bot TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, position INTEGER NOT NULL, id TEXT NOT NULL,
+            question TEXT NOT NULL, answer TEXT, attachment BLOB, started REAL NOT NULL, finished REAL,
+            results BLOB, failure TEXT, PRIMARY KEY(bot, position)
+        );
+        INSERT INTO state VALUES (1, '\(botID.uuidString)', 'rev-v4', '\(botID.uuidString)');
+        INSERT INTO bots VALUES ('\(botID.uuidString)', 0, 0, 'Atlas', 'star', 'Be helpful', 'Core v4 note', NULL, NULL, '', NULL, NULL, NULL, 0, NULL, 'askEveryTime', NULL, 0, NULL);
+        PRAGMA user_version=4;
+        """
+        try #require(sqlite3_exec(rawDB, v4SQL, nil, nil, nil) == SQLITE_OK)
+
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        #expect(!orbit.storageFailed)
+        let atlas = try #require(orbit.sessions.first { $0.name == "Atlas" })
+        #expect(atlas.bot?.memory == "Core v4 note")
+        #expect(atlas.bot?.autoMemoryEnabled == true && atlas.bot?.usesSharedMemory == true && atlas.bot?.isPrivateMode == false)
+
+        // Daily retention pruning drops entries older than 30 days.
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var dailyPool: [OrbitMemoryEntry] = []
+        _ = OrbitMemory.upsert("Old daily log item", scope: .daily, category: .taskLog, into: &dailyPool,
+                               now: now.addingTimeInterval(-31 * 86_400))
+        _ = OrbitMemory.upsert("Fresh daily log item", scope: .daily, category: .taskLog, into: &dailyPool, now: now)
+        #expect(dailyPool.count == 1 && dailyPool[0].content == "Fresh daily log item")
+
+        // Layered memory CRUD + deduplication via manage_memory tool.
+        let savedBot = await orbit.executeBotTool(
+            .manageMemory,
+            input: #"{"action":"remember","scope":"bot","category":"preference","content":"始终使用简洁中文回答用户问题","tags":["style"]}"#,
+            caller: atlas
+        )
+        #expect(!savedBot.failed)
+        let savedShared = await orbit.executeBotTool(
+            .manageMemory,
+            input: #"{"action":"remember","scope":"shared","category":"fact","content":"User timezone is Asia/Shanghai","tags":["tz"]}"#,
+            caller: atlas
+        )
+        #expect(!savedShared.failed)
+        let savedDaily = await orbit.executeBotTool(
+            .manageMemory,
+            input: #"{"action":"remember","scope":"daily","category":"taskLog","content":"Completed release checklist review"}"#,
+            caller: atlas
+        )
+        #expect(!savedDaily.failed)
+        #expect(orbit.sharedMemories.count == 1)
+        #expect(atlas.bot?.memoryEntries.count == 2)
+
+        // Near-duplicate entry updates in place instead of creating a duplicate.
+        let beforeCount = atlas.bot?.memoryEntries.count ?? 0
+        _ = orbit.rememberMemory("始终使用简洁中文回答用户问题", scope: .bot, category: .preference, for: atlas)
+        #expect(atlas.bot?.memoryEntries.count == beforeCount)
+
+        // CJK + English recall ranking populates prompt context and turn citations.
+        let searchHits = await orbit.executeBotTool(
+            .manageMemory,
+            input: #"{"action":"search","query":"简洁中文 timezone"}"#,
+            caller: atlas
+        )
+        #expect(searchHits.output.contains("简洁中文") && searchHits.output.contains("Asia/Shanghai"))
+
+        let model = AgentChatModel(
+            reference: .channel(UUID(), modelName: "test-model"),
+            name: "test-model", endpoint: "https://example.test", accountID: UUID(), protocolKind: .openAICompatible
+        )
+        var capturedPrompt = ""
+        atlas.model = model
+        atlas.draft = "检查一下我的 timezone 和简洁中文风格"
+        atlas.send(
+            locale: AppLanguage.simplifiedChinese.locale,
+            allowsBotManagement: true,
+            sharedMemories: orbit.sharedMemories,
+            complete: { _, instructions, _, tools in
+                capturedPrompt = instructions
+                #expect(tools?.enabledNames.contains(.manageMemory) == true)
+                return AIChatResponse(content: "已收到")
+            },
+            createNote: { _ in false }
+        )
+        await atlas.run?.value
+        #expect(capturedPrompt.contains("Core v4 note"))
+        #expect(capturedPrompt.contains("始终使用简洁中文回答用户问题"))
+        #expect(capturedPrompt.contains("User timezone is Asia/Shanghai"))
+        #expect(capturedPrompt.contains("Completed release checklist review"))
+        #expect(atlas.turns.last?.recalledMemories.count == 3)
+
+        // Update + forget round-trip.
+        let botEntry = try #require(atlas.bot?.memoryEntries.first { $0.scope == .bot })
+        let updated = await orbit.executeBotTool(
+            .manageMemory,
+            input: #"{"action":"update","id":"\#(botEntry.shortID)","content":"Prefer concise Chinese bullet points"}"#,
+            caller: atlas
+        )
+        #expect(!updated.failed)
+        #expect(atlas.bot?.memoryEntries.first { $0.id == botEntry.id }?.content == "Prefer concise Chinese bullet points")
+
+        // Persistence round-trip through normalized relational SQLite v5.
+        orbit.flushPendingChanges()
+        var verifyDB: OpaquePointer?
+        try #require(sqlite3_open_v2(dbURL.path, &verifyDB, SQLITE_OPEN_READONLY, nil) == SQLITE_OK)
+        defer { sqlite3_close(verifyDB) }
+        func scalarInt(_ sql: String) throws -> Int {
+            var stmt: OpaquePointer?
+            try #require(sqlite3_prepare_v2(verifyDB, sql, -1, &stmt, nil) == SQLITE_OK)
+            defer { sqlite3_finalize(stmt) }
+            try #require(sqlite3_step(stmt) == SQLITE_ROW)
+            return Int(sqlite3_column_int64(stmt, 0))
+        }
+        #expect(try scalarInt("PRAGMA user_version") == 5)
+        #expect(try scalarInt("SELECT COUNT(*) FROM memories WHERE bot IS NOT NULL") == 2)
+        #expect(try scalarInt("SELECT COUNT(*) FROM memories WHERE bot IS NULL AND scope='shared'") == 1)
+        #expect(try scalarInt("SELECT COUNT(*) FROM turn_recalled_memories") == 3)
+        #expect(try scalarInt("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='bot_skills'") == 1)
+        #expect(try scalarInt("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='skills'") == 1)
+
+        let reloaded = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        #expect(!reloaded.storageFailed)
+        #expect(reloaded.sharedMemories.count == 1)
+        let reloadedAtlas = try #require(reloaded.sessions.first { $0.name == "Atlas" })
+        #expect(reloadedAtlas.bot?.memoryEntries.count == 2)
+        #expect(reloadedAtlas.turns.last?.recalledMemories.count == 3)
+
+        // Private Mode blocks writes, hides shared/daily memories, and rejects unauthorized memory tool calls.
+        reloaded.setPrivateMode(true, for: reloadedAtlas)
+        #expect(reloaded.rememberMemory("secret", scope: .bot, for: reloadedAtlas) == nil)
+        let blockedWrite = await reloaded.executeBotTool(
+            .manageMemory,
+            input: #"{"action":"remember","scope":"shared","content":"leak"}"#,
+            caller: reloadedAtlas
+        )
+        #expect(blockedWrite.failed)
+        #expect(reloaded.sharedMemories.count == 1)
+
+        var privatePrompt = ""
+        reloadedAtlas.model = model
+        reloadedAtlas.draft = "private question"
+        reloadedAtlas.send(
+            locale: AppLanguage.english.locale,
+            allowsBotManagement: true,
+            sharedMemories: reloaded.sharedMemories,
+            complete: { _, instructions, _, tools in
+                privatePrompt = instructions
+                #expect(tools?.allowsMemory == false)
+                let bad = try AIChatTools.Call(
+                    id: "priv-mem",
+                    name: AIChatTools.Name.manageMemory.rawValue,
+                    arguments: ["input": #"{"action":"remember","content":"leak"}"#]
+                )
+                return AIChatResponse(content: "", toolCalls: [bad])
+            },
+            createNote: { _ in false }
+        )
+        await reloadedAtlas.run?.value
+        #expect(!privatePrompt.contains("Asia/Shanghai"))
+        #expect(!privatePrompt.contains("Completed release checklist review"))
+        #expect(reloadedAtlas.turns.last?.recalledMemories.isEmpty == true)
+        #expect(reloadedAtlas.turns.last?.failure == .request)
+
+        // One-click forget removes the targeted shared memory entry.
+        let sharedID = try #require(reloaded.sharedMemories.first?.id)
+        #expect(reloaded.forgetMemory(id: sharedID, scope: .shared, for: reloadedAtlas))
+        #expect(reloaded.sharedMemories.isEmpty)
+
+        // Luma strictly rejects manage_memory.
+        let luma = AgentChatSession(model: model)
+        luma.draft = "Hi"
+        luma.send(locale: AppLanguage.english.locale, complete: { _, _, _, tools in
+            #expect(tools?.allowsMemory == false)
+            let call = try AIChatTools.Call(
+                id: "luma-mem",
+                name: AIChatTools.Name.manageMemory.rawValue,
+                arguments: ["input": #"{"action":"remember","content":"no"}"#]
+            )
+            return AIChatResponse(content: "", toolCalls: [call])
+        }, createNote: { _ in false })
+        await luma.run?.value
+        #expect(luma.turns.last?.failure == .request)
     }
 }

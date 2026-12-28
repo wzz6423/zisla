@@ -4418,3 +4418,43 @@
 "暂无已归档的对话" = "Nenhuma conversa arquivada";
 "归档的对话会显示在这里，可随时恢复或批量删除。" = "As conversas arquivadas aparecerão aqui para serem restauradas ou excluídas em lote.";
 "删除后无法恢复。" = "Esta ação não pode ser desfeita.";
+"分叉" = "Ramificar";
+"发送到 Luma" = "Enviar para Luma";
+"发送到 Orbit" = "Enviar para Orbit";
+
+"应用快照" = "Captura de app";
+"拾取快照" = "Selecionar captura";
+"应用快照快捷键" = "Atalho de captura de app";
+"连按 %@ 截取最前方应用窗口的截图和文字" = "Pressione %@ duas vezes para capturar a imagem e o texto da janela frontal";
+"按下 %@ 截取最前方应用窗口的截图和文字" = "Pressione %@ para capturar a imagem e o texto da janela frontal";
+"没有可截取的应用窗口" = "Nenhuma janela de app disponível para capturar";
+"无法截取应用快照" = "Não foi possível capturar o app";
+"连按三下 %@ 截取最前方应用窗口的截图和文字" = "Pressione %@ três vezes para capturar a imagem e o texto da janela frontal";
+
+"打开 Orbit" = "Abrir Orbit";
+"创建 Bot" = "Criar bot";
+"管理 Bot" = "Gerenciar bots";
+"协作 Bot" = "Delegar para bot";
+"技能库" = "Biblioteca de habilidades";
+"复制 Bot" = "Duplicar bot";
+"从侧栏隐藏" = "Ocultar da barra lateral";
+"取消隐藏" = "Reexibir";
+"已隐藏的 Bot" = "Bots ocultos";
+"快速切换 Bot" = "Troca rápida de bot";
+"搜索 Bot 或技能" = "Buscar bots ou habilidades";
+"共享技能" = "Habilidades compartilhadas";
+
+"管理记忆" = "Gerenciar memória";
+"自动记忆" = "Memória automática";
+"共享记忆" = "Memória compartilhada";
+"隐私模式" = "Modo privado";
+"隐私模式已开启，本次对话不会写入记忆" = "Modo privado ativado — esta conversa não salvará memórias";
+"Bot 记忆" = "Memória do Bot";
+"每日日志" = "Registro diário";
+"搜索记忆" = "Pesquisar memórias";
+"添加一条记忆" = "Adicionar uma memória";
+"忘记" = "Esquecer";
+"清空记忆" = "Limpar memórias";
+"核心备注" = "Notas principais";
+"引用了 %ld 条记忆" = "%ld memórias usadas";
+"暂无记忆" = "Nenhuma memória ainda";

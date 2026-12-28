@@ -5,6 +5,7 @@ struct ControlGlassBackground: View {
     var cornerRadius: CGFloat = 6
     var isCapsule = false
     var selected = false
+    var interactive = true
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.islandVisualStyle) private var visualStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -28,7 +29,10 @@ struct ControlGlassBackground: View {
             if reduceTransparency {
                 shape.fill(Color(nsColor: .controlBackgroundColor))
             } else if visualStyle == .transparent, #available(macOS 26, *) {
-                Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: shape)
+                Color.clear.glassEffect(
+                    interactive ? .regular.interactive(!reduceMotion) : .regular,
+                    in: shape
+                )
             } else {
                 shape.fill(Color.fillControl)
             }

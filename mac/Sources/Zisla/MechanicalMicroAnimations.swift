@@ -1081,6 +1081,7 @@ struct MechanicalCircularActionButton: View {
         } else {
             IconButton(symbol: flatSymbol, help: help, size: .compact, action: action)
                 .disabled(isDisabled)
+                .accessibilityLabel(help)
         }
     }
 }

@@ -10,6 +10,12 @@ public struct AIChatTools: Sendable {
         case createNote = "create_note"
         case operateMac = "operate_mac"
         case updateMemory = "update_memory"
+        case manageMemory = "manage_memory"
+        case createBot = "create_bot"
+        case listBots = "list_bots"
+        case updateBot = "update_bot"
+        case messageBot = "message_bot"
+        case manageSkills = "manage_skills"
 
         private var description: String {
             switch self {
@@ -19,6 +25,12 @@ public struct AIChatTools: Sendable {
             case .createNote: "Propose one new Quick Note in Apple Notes for the user to approve. Input is the full note text, title first."
             case .operateMac: "Use Computer Use to open apps, browse, play media, and control macOS. Input is a clear, concise instruction."
             case .updateMemory: "Replace this bot's persistent long-term memory with concise facts and user preferences to keep across future turns."
+            case .manageMemory: "Manage structured Orbit memories (bot long-term memory, shared workspace memory, and daily logs). Input is JSON with action (remember/search/update/forget/list), optional scope (bot/shared/daily), category (preference/fact/decision/taskLog), content, query, id, tags."
+            case .createBot: "Create a new Orbit bot. Input is a bot name or JSON with name, optional avatar (star/clover/cloud/cat/flower/drop), instructions, group, memory, skills, routine."
+            case .listBots: "List Orbit bots with their name, group, hidden state, attached skills, and routine status. Input can be all or a group name."
+            case .updateBot: "Update an Orbit bot's settings. Input is JSON with name (target) and optional instructions, avatar, group, memory, hidden, skills, newName, routine."
+            case .messageBot: "Delegate a request to another Orbit bot by name and return its reply. Input is JSON with bot and message."
+            case .manageSkills: "Manage shared reusable Orbit skills. Input is JSON with action (save/list/delete), optional name, instructions."
             }
         }
 
@@ -61,9 +73,12 @@ public struct AIChatTools: Sendable {
             switch tool {
             case .createNote: limit = 32_768
             case .updateMemory: limit = 65_536
+            case .manageMemory: limit = 32_768
+            case .createBot, .updateBot, .manageSkills: limit = 32_768
+            case .messageBot: limit = 16_384
             case .updateTasks: limit = 4_096
             case .operateMac: limit = 2_048
-            case .currentTime, .searchSettings: limit = 256
+            case .currentTime, .searchSettings, .listBots: limit = 256
             }
             guard arguments.count == 1,
                   let input = arguments["input"]?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -81,17 +96,20 @@ public struct AIChatTools: Sendable {
     public var rounds: [[Result]] = []
     public var allowsMacControl: Bool
     public var allowsMemory: Bool
+    public var allowsBotManagement: Bool
 
-    public init(allowsMacControl: Bool = false, allowsMemory: Bool = false) {
+    public init(allowsMacControl: Bool = false, allowsMemory: Bool = false, allowsBotManagement: Bool = false) {
         self.allowsMacControl = allowsMacControl
         self.allowsMemory = allowsMemory
+        self.allowsBotManagement = allowsBotManagement
     }
 
     var enabledNames: [Name] {
         Name.allCases.filter {
             switch $0 {
             case .operateMac: allowsMacControl
-            case .updateMemory: allowsMemory
+            case .updateMemory, .manageMemory: allowsMemory
+            case .createBot, .listBots, .updateBot, .messageBot, .manageSkills: allowsBotManagement
             default: true
             }
         }

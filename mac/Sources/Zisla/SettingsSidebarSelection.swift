@@ -321,7 +321,7 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
     }
 }
 
-private struct ToolOperationFocusDismissMonitor: NSViewRepresentable {
+struct ToolOperationFocusDismissMonitor: NSViewRepresentable {
     let isActive: Bool
     let onDismiss: () -> Void
 

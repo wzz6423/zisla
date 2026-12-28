@@ -4418,3 +4418,43 @@
 "暂无已归档的对话" = "No archived chats";
 "归档的对话会显示在这里，可随时恢复或批量删除。" = "Archived chats appear here, ready to restore or delete in bulk.";
 "删除后无法恢复。" = "This cannot be undone.";
+"分叉" = "Fork";
+"发送到 Luma" = "Send to Luma";
+"发送到 Orbit" = "Send to Orbit";
+
+"应用快照" = "App Snapshot";
+"拾取快照" = "Pick Snapshot";
+"应用快照快捷键" = "App Snapshot Shortcut";
+"连按 %@ 截取最前方应用窗口的截图和文字" = "Double-press %@ to capture the front window's image and text";
+"按下 %@ 截取最前方应用窗口的截图和文字" = "Press %@ to capture the front window's image and text";
+"没有可截取的应用窗口" = "No app window available to capture";
+"无法截取应用快照" = "Couldn't capture app snapshot";
+"连按三下 %@ 截取最前方应用窗口的截图和文字" = "Triple-press %@ to capture the front window's image and text";
+
+"打开 Orbit" = "Open Orbit";
+"创建 Bot" = "Create Bot";
+"管理 Bot" = "Manage Bots";
+"协作 Bot" = "Delegate to Bot";
+"技能库" = "Skills Library";
+"复制 Bot" = "Duplicate Bot";
+"从侧栏隐藏" = "Hide from Sidebar";
+"取消隐藏" = "Unhide";
+"已隐藏的 Bot" = "Hidden Bots";
+"快速切换 Bot" = "Quick Switch Bot";
+"搜索 Bot 或技能" = "Search bots or skills";
+"共享技能" = "Shared Skills";
+
+"管理记忆" = "Manage Memories";
+"自动记忆" = "Auto-Memory";
+"共享记忆" = "Shared Memory";
+"隐私模式" = "Private Mode";
+"隐私模式已开启，本次对话不会写入记忆" = "Private Mode is on — this chat won't save memories";
+"Bot 记忆" = "Bot Memory";
+"每日日志" = "Daily Log";
+"搜索记忆" = "Search memories";
+"添加一条记忆" = "Add a memory";
+"忘记" = "Forget";
+"清空记忆" = "Clear Memories";
+"核心备注" = "Core Notes";
+"引用了 %ld 条记忆" = "Used %ld memories";
+"暂无记忆" = "No memories yet";

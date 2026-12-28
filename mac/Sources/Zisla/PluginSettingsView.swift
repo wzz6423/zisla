@@ -138,7 +138,7 @@ struct PluginSettingsView: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            if enabled.wrappedValue, plugin.section == .glide || plugin.section == .agentChat {
+            if enabled.wrappedValue, plugin.section == .glide || plugin.section == .agentChat || plugin.section == .orbit {
                 Button(AppLocalization.text("打开设置")) {
                     onOpenSettings(plugin.section)
                 }

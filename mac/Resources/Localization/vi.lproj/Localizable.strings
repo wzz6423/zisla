@@ -4418,3 +4418,43 @@
 "暂无已归档的对话" = "Chưa có cuộc trò chuyện nào được lưu trữ";
 "归档的对话会显示在这里，可随时恢复或批量删除。" = "Các cuộc trò chuyện đã lưu trữ sẽ hiển thị tại đây để khôi phục hoặc xóa hàng loạt bất cứ lúc nào.";
 "删除后无法恢复。" = "Không thể hoàn tác thao tác này.";
+"分叉" = "Tạo nhánh";
+"发送到 Luma" = "Gửi đến Luma";
+"发送到 Orbit" = "Gửi đến Orbit";
+
+"应用快照" = "Ảnh chụp ứng dụng";
+"拾取快照" = "Chọn ảnh chụp";
+"应用快照快捷键" = "Phím tắt ảnh chụp ứng dụng";
+"连按 %@ 截取最前方应用窗口的截图和文字" = "Nhấn đúp %@ để chụp hình ảnh và văn bản của cửa sổ phía trước";
+"按下 %@ 截取最前方应用窗口的截图和文字" = "Nhấn %@ để chụp hình ảnh và văn bản của cửa sổ phía trước";
+"没有可截取的应用窗口" = "Không có cửa sổ ứng dụng nào để chụp";
+"无法截取应用快照" = "Không thể chụp ảnh ứng dụng";
+"连按三下 %@ 截取最前方应用窗口的截图和文字" = "Nhấn ba lần %@ để chụp hình ảnh và văn bản của cửa sổ phía trước";
+
+"打开 Orbit" = "Mở Orbit";
+"创建 Bot" = "Tạo bot";
+"管理 Bot" = "Quản lý bot";
+"协作 Bot" = "Giao cho bot";
+"技能库" = "Thư viện kỹ năng";
+"复制 Bot" = "Nhân bản bot";
+"从侧栏隐藏" = "Ẩn khỏi thanh bên";
+"取消隐藏" = "Hiện lại";
+"已隐藏的 Bot" = "Bot đã ẩn";
+"快速切换 Bot" = "Chuyển nhanh bot";
+"搜索 Bot 或技能" = "Tìm bot hoặc kỹ năng";
+"共享技能" = "Kỹ năng dùng chung";
+
+"管理记忆" = "Quản lý bộ nhớ";
+"自动记忆" = "Tự động ghi nhớ";
+"共享记忆" = "Bộ nhớ chung";
+"隐私模式" = "Chế độ riêng tư";
+"隐私模式已开启，本次对话不会写入记忆" = "Chế độ riêng tư đang bật — cuộc trò chuyện này sẽ không lưu bộ nhớ";
+"Bot 记忆" = "Bộ nhớ Bot";
+"每日日志" = "Nhật ký hàng ngày";
+"搜索记忆" = "Tìm kiếm bộ nhớ";
+"添加一条记忆" = "Thêm mục nhớ";
+"忘记" = "Quên";
+"清空记忆" = "Xóa bộ nhớ";
+"核心备注" = "Ghi chú cốt lõi";
+"引用了 %ld 条记忆" = "Đã dùng %ld mục nhớ";
+"暂无记忆" = "Chưa có bộ nhớ nào";

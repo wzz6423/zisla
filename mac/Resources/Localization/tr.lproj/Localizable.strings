@@ -4418,3 +4418,43 @@
 "暂无已归档的对话" = "Arşivlenmiş sohbet yok";
 "归档的对话会显示在这里，可随时恢复或批量删除。" = "Arşivlenen sohbetler burada görünür; istediğiniz zaman geri yükleyebilir veya toplu olarak silebilirsiniz.";
 "删除后无法恢复。" = "Bu işlem geri alınamaz.";
+"分叉" = "Dallan";
+"发送到 Luma" = "Luma'a Gönder";
+"发送到 Orbit" = "Orbit'e Gönder";
+
+"应用快照" = "Uygulama Anlık Görüntüsü";
+"拾取快照" = "Anlık Görüntü Seç";
+"应用快照快捷键" = "Uygulama Anlık Görüntüsü Kısayolu";
+"连按 %@ 截取最前方应用窗口的截图和文字" = "Öndeki pencerenin görüntüsünü ve metnini yakalamak için %@ tuşuna iki kez basın";
+"按下 %@ 截取最前方应用窗口的截图和文字" = "Öndeki pencerenin görüntüsünü ve metnini yakalamak için %@ tuşuna basın";
+"没有可截取的应用窗口" = "Yakalanabilecek uygulama penceresi yok";
+"无法截取应用快照" = "Uygulama anlık görüntüsü yakalanamadı";
+"连按三下 %@ 截取最前方应用窗口的截图和文字" = "Öndeki pencerenin görüntüsünü ve metnini yakalamak için %@ tuşuna üç kez basın";
+
+"打开 Orbit" = "Orbit’i Aç";
+"创建 Bot" = "Bot Oluştur";
+"管理 Bot" = "Botları Yönet";
+"协作 Bot" = "Bota Devret";
+"技能库" = "Yetenek Kitaplığı";
+"复制 Bot" = "Botu Çoğalt";
+"从侧栏隐藏" = "Kenar Çubuğundan Gizle";
+"取消隐藏" = "Göster";
+"已隐藏的 Bot" = "Gizli Botlar";
+"快速切换 Bot" = "Hızlı Bot Değiştir";
+"搜索 Bot 或技能" = "Bot veya yetenek ara";
+"共享技能" = "Paylaşılan Yetenekler";
+
+"管理记忆" = "Belleği Yönet";
+"自动记忆" = "Otomatik Bellek";
+"共享记忆" = "Paylaşılan Bellek";
+"隐私模式" = "Gizli Mod";
+"隐私模式已开启，本次对话不会写入记忆" = "Gizli Mod açık — bu sohbet bellek kaydetmez";
+"Bot 记忆" = "Bot Belleği";
+"每日日志" = "Günlük Kayıt";
+"搜索记忆" = "Bellekte ara";
+"添加一条记忆" = "Bellek ekle";
+"忘记" = "Unut";
+"清空记忆" = "Belleği Temizle";
+"核心备注" = "Temel Notlar";
+"引用了 %ld 条记忆" = "%ld bellek kullanıldı";
+"暂无记忆" = "Henüz bellek yok";

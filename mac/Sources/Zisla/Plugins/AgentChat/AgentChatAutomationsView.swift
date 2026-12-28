@@ -95,7 +95,7 @@ struct AgentChatAutomationsView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                 }
-                .thinScrollChrome(scrollerStyle: .overlay)
+                .thinScrollChrome()
             }
         }
     }
@@ -356,7 +356,7 @@ struct AgentChatAutomationEditor: View {
                 }
                 .padding(12)
             }
-            .thinScrollChrome(scrollerStyle: .overlay)
+            .thinScrollChrome()
         }
         .frame(maxWidth: 620, maxHeight: .infinity)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

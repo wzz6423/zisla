@@ -4418,3 +4418,43 @@
 "暂无已归档的对话" = "Belum ada percakapan terarsip";
 "归档的对话会显示在这里，可随时恢复或批量删除。" = "Percakapan yang diarsipkan akan muncul di sini untuk dipulihkan atau dihapus sekaligus.";
 "删除后无法恢复。" = "Tindakan ini tidak dapat dibatalkan.";
+"分叉" = "Cabangkan";
+"发送到 Luma" = "Kirim ke Luma";
+"发送到 Orbit" = "Kirim ke Orbit";
+
+"应用快照" = "Cuplikan Aplikasi";
+"拾取快照" = "Pilih Cuplikan";
+"应用快照快捷键" = "Pintasan Cuplikan Aplikasi";
+"连按 %@ 截取最前方应用窗口的截图和文字" = "Tekan dua kali %@ untuk menangkap gambar dan teks jendela terdepan";
+"按下 %@ 截取最前方应用窗口的截图和文字" = "Tekan %@ untuk menangkap gambar dan teks jendela terdepan";
+"没有可截取的应用窗口" = "Tidak ada jendela aplikasi yang tersedia untuk ditangkap";
+"无法截取应用快照" = "Gagal menangkap cuplikan aplikasi";
+"连按三下 %@ 截取最前方应用窗口的截图和文字" = "Tekan tiga kali %@ untuk menangkap gambar dan teks jendela terdepan";
+
+"打开 Orbit" = "Buka Orbit";
+"创建 Bot" = "Buat Bot";
+"管理 Bot" = "Kelola Bot";
+"协作 Bot" = "Delegasikan ke Bot";
+"技能库" = "Pustaka Keahlian";
+"复制 Bot" = "Duplikasi Bot";
+"从侧栏隐藏" = "Sembunyikan dari Bilah Samping";
+"取消隐藏" = "Tampilkan";
+"已隐藏的 Bot" = "Bot Tersembunyi";
+"快速切换 Bot" = "Beralih Cepat Bot";
+"搜索 Bot 或技能" = "Cari bot atau keahlian";
+"共享技能" = "Keahlian Bersama";
+
+"管理记忆" = "Kelola Memori";
+"自动记忆" = "Memori Otomatis";
+"共享记忆" = "Memori Bersama";
+"隐私模式" = "Mode Privat";
+"隐私模式已开启，本次对话不会写入记忆" = "Mode Privat aktif — obrolan ini tidak akan menyimpan memori";
+"Bot 记忆" = "Memori Bot";
+"每日日志" = "Log Harian";
+"搜索记忆" = "Cari memori";
+"添加一条记忆" = "Tambah memori";
+"忘记" = "Lupakan";
+"清空记忆" = "Hapus Memori";
+"核心备注" = "Catatan Inti";
+"引用了 %ld 条记忆" = "Menggunakan %ld memori";
+"暂无记忆" = "Belum ada memori";

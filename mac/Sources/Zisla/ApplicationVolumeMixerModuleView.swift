@@ -10,60 +10,68 @@ struct ApplicationVolumeMixerModuleView: View {
     @Environment(\.islandControlStyle) private var controlStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                SystemAVControlsView(service: controls, settings: settingsStore.settings.systemAVControls)
-                if settingsStore.settings.applicationVolumeMixingEnabled {
-                    AppLocalizedText("应用音量")
-                        .font(.system(size: 12, weight: .semibold))
-                    applicationControls
-                        .animation(reduceMotion ? nil : ZislaMotion.selection, value: service.applications.map(\.id))
-                }
-            }
-            .padding(12)
-        }
-        .thinScrollChrome(softensEdges: true)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    private var showsEmptyApplicationState: Bool {
+        settingsStore.settings.applicationVolumeMixingEnabled && (!service.isSupported || service.applications.isEmpty)
     }
 
-    @ViewBuilder
-    private var applicationControls: some View {
-        if !service.isSupported {
-            EmptyState(
-                symbol: "speaker.slash",
-                title: AppLocalization.text("应用音量混音器"),
-                detail: AppLocalization.text("应用音量需要 macOS 14.4 或更高版本")
-            )
-        } else {
-            if let errorMessage = service.errorMessage {
-                HStack(spacing: 12) {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.zislaWarning)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                ApplicationVolumeContentLayout(
+                    minHeight: max(0, proxy.size.height - 24),
+                    spacing: 12,
+                    fillsLastSubview: showsEmptyApplicationState
+                ) {
+                    SystemAVControlsView(service: controls, settings: settingsStore.settings.systemAVControls)
+                    if settingsStore.settings.applicationVolumeMixingEnabled {
+                        AppLocalizedText("应用音量")
+                            .font(.system(size: 12, weight: .semibold))
+                        if service.isSupported, let errorMessage = service.errorMessage {
+                            errorBanner(errorMessage)
+                        }
+                        if !service.isSupported {
+                            EmptyState(
+                                symbol: "speaker.slash",
+                                title: AppLocalization.text("应用音量混音器"),
+                                detail: AppLocalization.text("应用音量需要 macOS 14.4 或更高版本")
+                            )
+                        } else if service.applications.isEmpty {
+                            EmptyState(
+                                symbol: "speaker.wave.2",
+                                title: AppLocalization.text("暂无正在播放声音的应用"),
+                                detail: AppLocalization.text("播放音乐或视频后，应用会显示在这里。")
+                            )
+                        } else {
+                            LazyVStack(alignment: .leading, spacing: 12) {
+                                ForEach(service.applications) { application in
+                                    applicationRow(application)
+                                        .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -4)))
+                                }
+                            }
+                            .animation(reduceMotion ? nil : ZislaMotion.selection, value: service.applications.map(\.id))
+                        }
+                    }
                 }
-                .padding(10)
-                .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.strokeCard, lineWidth: 1)
-                }
+                .padding(12)
             }
+            .thinScrollChrome(softensEdges: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
 
-            if service.applications.isEmpty {
-                EmptyState(
-                    symbol: "speaker.wave.2",
-                    title: AppLocalization.text("暂无正在播放声音的应用"),
-                    detail: AppLocalization.text("播放音乐或视频后，应用会显示在这里。")
-                )
-            } else {
-                ForEach(service.applications) { application in
-                    applicationRow(application)
-                        .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -4)))
-                }
-            }
+    private func errorBanner(_ errorMessage: String) -> some View {
+        HStack(spacing: 12) {
+            Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(Color.zislaWarning)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(10)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
         }
     }
 
@@ -171,6 +179,40 @@ struct ApplicationVolumeMixerModuleView: View {
         guard errorMessage != nil, !application.isControlled,
               application.isMuted || application.volume != 1 else { return nil }
         return "音量调整未生效"
+    }
+}
+
+struct ApplicationVolumeContentLayout: Layout {
+    let minHeight: CGFloat
+    var spacing: CGFloat = 12
+    let fillsLastSubview: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        guard !subviews.isEmpty else { return CGSize(width: width, height: max(0, minHeight)) }
+        let naturalHeight = subviews.reduce(CGFloat.zero) { total, subview in
+            total + subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        } + CGFloat(max(0, subviews.count - 1)) * spacing
+        return CGSize(width: width, height: max(naturalHeight, minHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        var y = bounds.minY
+        let lastIndex = subviews.count - 1
+        for index in 0..<subviews.count {
+            let subview = subviews[index]
+            let naturalHeight = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+            let height = index == lastIndex && fillsLastSubview
+                ? max(naturalHeight, bounds.maxY - y)
+                : naturalHeight
+            subview.place(
+                at: CGPoint(x: bounds.minX, y: y),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: bounds.width, height: height)
+            )
+            y += height + spacing
+        }
     }
 }
 
