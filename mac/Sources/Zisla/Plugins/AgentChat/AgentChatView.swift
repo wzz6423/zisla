@@ -1,14 +1,24 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
 
+private enum AgentChatSubpage {
+    case chat
+    case automations
+    case archived
+}
+
 struct AgentChatView: View {
     @ObservedObject var plugin: AgentChatPlugin
     let model: AppModel
-    @State private var showAutomations = false
+    @State private var subpage: AgentChatSubpage = .chat
     @State private var activeDialog: AgentChatDialogRequest?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let usesHorizontalSlideTransition = false
 
     var body: some View {
         ZStack {
@@ -16,7 +26,7 @@ struct AgentChatView: View {
                 AgentChatSidebar(
                     plugin: plugin,
                     newChat: { project in
-                        showAutomations = false
+                        subpage = .chat
                         if plugin.isOrbit {
                             plugin.newBot(model: plugin.defaultModel(in: model.aiAgent.store.state))
                         } else {
@@ -24,13 +34,11 @@ struct AgentChatView: View {
                         }
                     },
                     newBotInGroup: { group in
-                        showAutomations = false
+                        subpage = .chat
                         plugin.newBot(model: plugin.defaultModel(in: model.aiAgent.store.state), group: group)
                     },
                     archive: { chat in
-                        activeDialog = AgentChatDialogRequest(kind: .archiveChat(title: chat.title) {
-                            plugin.archive(chat)
-                        })
+                        plugin.archive(chat)
                     },
                     delete: { chat in
                         activeDialog = AgentChatDialogRequest(kind: .deleteChat(title: chat.title, isOrbit: plugin.isOrbit) {
@@ -38,18 +46,32 @@ struct AgentChatView: View {
                         })
                     },
                     presentDialog: { activeDialog = $0 },
-                    onOpenAutomations: plugin.isOrbit ? nil : { showAutomations.toggle() }
+                    onOpenAutomations: plugin.isOrbit ? nil : {
+                        subpage = subpage == .automations ? .chat : .automations
+                    },
+                    isAutomationsOpen: subpage == .automations,
+                    onOpenArchived: plugin.isOrbit ? nil : {
+                        subpage = subpage == .archived ? .chat : .archived
+                    },
+                    isArchivedOpen: subpage == .archived,
+                    onSelectChat: { subpage = .chat }
                 )
                 Hairline()
-                if showAutomations && !plugin.isOrbit {
+                if subpage == .automations && !plugin.isOrbit {
                     AgentChatAutomationsView(
                         plugin: plugin,
                         store: model.aiAgent.store,
                         onSelectChat: { chat in
                             plugin.selected = chat
-                            showAutomations = false
+                            subpage = .chat
                         },
-                        onBack: { showAutomations = false }
+                        onBack: { subpage = .chat }
+                    )
+                } else if subpage == .archived && !plugin.isOrbit {
+                    AgentChatArchivedView(
+                        plugin: plugin,
+                        presentDialog: { activeDialog = $0 },
+                        onBack: { subpage = .chat }
                     )
                 } else {
                     ZStack {
@@ -63,10 +85,7 @@ struct AgentChatView: View {
                                           }
                                       },
                                       archive: {
-                                          let target = plugin.selected
-                                          activeDialog = AgentChatDialogRequest(kind: .archiveChat(title: target.title) {
-                                              plugin.archive(target)
-                                          })
+                                          plugin.archive(plugin.selected)
                                       },
                                       delete: {
                                           let target = plugin.selected
@@ -75,16 +94,14 @@ struct AgentChatView: View {
                                           })
                                       },
                                       presentDialog: { activeDialog = $0 },
-                                      lipReading: model.lipReading)
+                                      lipReading: model.lipReading,
+                                      isBlockedByDialog: activeDialog != nil)
                             .id(plugin.selected.id)
-                            .transition(plugin.isOrbit ? .identity : .asymmetric(
-                                insertion: .move(edge: .trailing).combined(with: .opacity),
-                                removal: .move(edge: .leading).combined(with: .opacity)
-                            ))
+                            .transition((plugin.isOrbit || reduceMotion) ? .identity : .opacity)
                     }
-                    .animation(plugin.isOrbit ? nil : .snappy(duration: 0.24), value: plugin.selected.id)
+                    .animation((plugin.isOrbit || reduceMotion) ? nil : .easeInOut(duration: 0.18), value: plugin.selected.id)
                 }
-                if !plugin.isOrbit, !showAutomations {
+                if !plugin.isOrbit, subpage == .chat {
                     sessionNavigationShortcuts
                 }
             }
@@ -98,7 +115,7 @@ struct AgentChatView: View {
         }
         .animation(.snappy(duration: 0.18), value: activeDialog?.id)
         .onChange(of: plugin.selected.id) {
-            showAutomations = false
+            subpage = .chat
         }
     }
 
@@ -126,7 +143,7 @@ struct AgentChatView: View {
 struct AgentChatDialogRequest: Identifiable {
     enum Kind {
         case deleteChat(title: String, isOrbit: Bool, onConfirm: () -> Void)
-        case archiveChat(title: String, onConfirm: () -> Void)
+        case batchDeleteChats(count: Int, preview: String?, onConfirm: () -> Void)
         case deleteGroup(name: String, onConfirm: () -> Void)
         case groupName(
             titleKey: String,
@@ -139,12 +156,23 @@ struct AgentChatDialogRequest: Identifiable {
 
     let id = UUID()
     let kind: Kind
+
+    @MainActor
+    static func batchDeletePreview(for targets: [AgentChatSession]) -> String? {
+        let names = targets.prefix(3).map {
+            $0.title.isEmpty ? AppLocalization.text("新建对话") : $0.title
+        }
+        guard !names.isEmpty else { return nil }
+        let joined = names.joined(separator: ", ")
+        return targets.count > 3 ? "\(joined)…" : joined
+    }
 }
 
 struct AgentChatDialogOverlay: View {
     let request: AgentChatDialogRequest
     let dismiss: () -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
     @State private var text: String
     @FocusState private var isInputFocused: Bool
 
@@ -160,16 +188,15 @@ struct AgentChatDialogOverlay: View {
 
     private var iconSymbol: String {
         switch request.kind {
-        case .deleteChat, .deleteGroup: "trash"
-        case .archiveChat: "archivebox"
+        case .deleteChat, .batchDeleteChats, .deleteGroup: "trash"
         case .groupName: "folder.badge.plus"
         }
     }
 
     private var isDestructive: Bool {
         switch request.kind {
-        case .deleteChat, .deleteGroup: true
-        case .archiveChat, .groupName: false
+        case .deleteChat, .batchDeleteChats, .deleteGroup: true
+        case .groupName: false
         }
     }
 
@@ -177,8 +204,8 @@ struct AgentChatDialogOverlay: View {
         switch request.kind {
         case let .deleteChat(_, isOrbit, _):
             AppLocalization.string(isOrbit ? "删除 Bot 及其历史和记忆？" : "删除对话？", locale: locale)
-        case .archiveChat:
-            AppLocalization.string("归档对话？", locale: locale)
+        case let .batchDeleteChats(count, _, _):
+            AppLocalization.format("删除 %ld 个对话？", locale: locale, [count])
         case .deleteGroup:
             AppLocalization.string("删除分组？", locale: locale)
         case let .groupName(titleKey, _, _, _, _):
@@ -188,8 +215,14 @@ struct AgentChatDialogOverlay: View {
 
     private var detailText: String? {
         switch request.kind {
-        case let .deleteChat(title, _, _), let .archiveChat(title, _):
+        case let .deleteChat(title, _, _):
             title
+        case let .batchDeleteChats(_, preview, _):
+            if let preview, !preview.isEmpty {
+                "\(preview)\n\(AppLocalization.string("删除后无法恢复。", locale: locale))"
+            } else {
+                AppLocalization.string("删除后无法恢复。", locale: locale)
+            }
         case let .deleteGroup(name, _):
             AppLocalization.format("分组“%@”中的 Bot 会移回未分组，不会被删除。", locale: locale, [name])
         case .groupName:
@@ -215,18 +248,19 @@ struct AgentChatDialogOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.42)
+            // Keep the dismiss hit target fully transparent so no rectangular shadow crosses the island corners.
+            Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture(perform: dismiss)
 
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Image(systemName: iconSymbol)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(isDestructive ? Color.red : Color.accentColor)
-                        .frame(width: 28, height: 28)
+                        .frame(width: 26, height: 26)
                         .background(
-                            (isDestructive ? Color.red : Color.accentColor).opacity(0.18),
+                            (isDestructive ? Color.red : Color.accentColor).opacity(0.16),
                             in: Circle()
                         )
                     Text(verbatim: titleText)
@@ -238,8 +272,9 @@ struct AgentChatDialogOverlay: View {
 
                 if let detailText {
                     Text(verbatim: detailText)
-                        .font(.system(size: 12))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
+                        .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -263,53 +298,79 @@ struct AgentChatDialogOverlay: View {
                     Spacer(minLength: 0)
                     Button(role: .cancel, action: dismiss) {
                         Text(AppLocalization.string("取消", locale: locale))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background {
+                                ControlGlassBackground(isCapsule: true)
+                                    .overlay {
+                                        Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+                                    }
+                            }
+                            .contentShape(Capsule())
                     }
-                    .buttonStyle(SettingsTintedButtonStyle())
+                    .buttonStyle(.plain)
                     .keyboardShortcut(.cancelAction)
 
                     switch request.kind {
-                    case let .deleteChat(_, _, onConfirm), let .deleteGroup(_, onConfirm):
+                    case let .deleteChat(_, _, onConfirm),
+                         let .batchDeleteChats(_, _, onConfirm),
+                         let .deleteGroup(_, onConfirm):
                         Button(role: .destructive) {
                             dismiss()
                             onConfirm()
                         } label: {
                             Text(AppLocalization.string("删除", locale: locale))
-                                .foregroundStyle(.red)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 6)
+                                .background(Color.red.opacity(0.88), in: Capsule())
+                                .contentShape(Capsule())
                         }
-                        .buttonStyle(SettingsTintedButtonStyle())
-                    case let .archiveChat(_, onConfirm):
-                        Button {
-                            dismiss()
-                            onConfirm()
-                        } label: {
-                            Text(AppLocalization.string("归档", locale: locale))
-                        }
-                        .buttonStyle(SettingsTintedButtonStyle(selected: true))
-                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.plain)
                     case .groupName:
                         Button(action: submitGroup) {
                             Text(AppLocalization.string("保存", locale: locale))
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(canSaveGroup ? Color.white : Color.secondary)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 6)
+                                .background(
+                                    canSaveGroup ? Color.accentColor : Color.primary.opacity(0.12),
+                                    in: Capsule()
+                                )
+                                .contentShape(Capsule())
                         }
-                        .buttonStyle(SettingsTintedButtonStyle(selected: canSaveGroup))
+                        .buttonStyle(.plain)
                         .disabled(!canSaveGroup)
                         .keyboardShortcut(.defaultAction)
                     }
                 }
             }
             .padding(16)
-            .frame(width: 296)
+            .frame(width: 280)
             .background {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+                // Use an opaque tinted card surface so vibrant avatars behind the dialog never bleed through.
+                shape.fill(colorScheme == .dark ? Color(white: 0.13) : Color(white: 0.96))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color.black.opacity(0.28))
+                        shape.fill(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(colorScheme == .dark ? 0.08 : 0.35),
+                                    Color.clear,
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
                     }
                     .overlay {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+                        shape.strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.55), lineWidth: 0.75)
                     }
-                    .shadow(color: .black.opacity(0.35), radius: 22, y: 10)
+                    .shadow(color: .black.opacity(0.28), radius: 16, y: 6)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -324,10 +385,182 @@ struct AgentChatDialogOverlay: View {
     }
 }
 
+struct AgentChatArchivedView: View {
+    @ObservedObject var plugin: AgentChatPlugin
+    let presentDialog: (AgentChatDialogRequest) -> Void
+    let onBack: () -> Void
+    @Environment(\.locale) private var locale
+    @State private var isSelecting = false
+    @State private var selectedIDs: Set<UUID> = []
+
+    private var selectedTargets: [AgentChatSession] {
+        plugin.archived.filter { selectedIDs.contains($0.id) }
+    }
+
+    private var allSelected: Bool {
+        !plugin.archived.isEmpty && selectedIDs.count == plugin.archived.count
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Button(action: onBack) {
+                    Label(AppLocalization.text("返回"), systemImage: "chevron.backward")
+                }
+                .buttonStyle(SettingsTintedButtonStyle())
+                AppLocalizedText("已归档的对话")
+                    .font(.system(size: 13, weight: .semibold))
+                if !plugin.archived.isEmpty {
+                    Text(verbatim: "\(plugin.archived.count)")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                Spacer(minLength: 4)
+                if !plugin.archived.isEmpty {
+                    if isSelecting {
+                        Button(AppLocalization.string(allSelected ? "取消全选" : "全选", locale: locale)) {
+                            if allSelected {
+                                selectedIDs.removeAll()
+                            } else {
+                                selectedIDs = Set(plugin.archived.map(\.id))
+                            }
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        Button(AppLocalization.string("取消", locale: locale)) {
+                            isSelecting = false
+                            selectedIDs.removeAll()
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        Button(role: .destructive) {
+                            let targets = selectedTargets
+                            presentDialog(AgentChatDialogRequest(kind: .batchDeleteChats(
+                                count: targets.count,
+                                preview: AgentChatDialogRequest.batchDeletePreview(for: targets)
+                            ) {
+                                plugin.removeMany(targets)
+                                selectedIDs.removeAll()
+                                isSelecting = false
+                            }))
+                        } label: {
+                            Text(verbatim: AppLocalization.format("删除所选 (%ld)", locale: locale, [selectedTargets.count]))
+                                .foregroundStyle(selectedTargets.isEmpty ? Color.secondary : Color.red)
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        .disabled(selectedTargets.isEmpty)
+                    } else {
+                        Button(AppLocalization.string("批量删除", locale: locale)) {
+                            isSelecting = true
+                            selectedIDs.removeAll()
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            Hairline()
+
+            if plugin.archived.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 24))
+                        .foregroundStyle(.secondary)
+                    AppLocalizedText("暂无已归档的对话")
+                        .font(.system(size: 13, weight: .medium))
+                    AppLocalizedText("归档的对话会显示在这里，可随时恢复或批量删除。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(20)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(plugin.archived) { chat in
+                            archivedRow(chat)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                }
+                .thinScrollChrome(scrollerStyle: .overlay)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: plugin.archived.map(\.id)) { _, ids in
+            let valid = Set(ids)
+            selectedIDs.formIntersection(valid)
+            if valid.isEmpty { isSelecting = false }
+        }
+    }
+
+    @ViewBuilder
+    private func archivedRow(_ chat: AgentChatSession) -> some View {
+        let isSelected = selectedIDs.contains(chat.id)
+        let title = chat.title.isEmpty ? AppLocalization.string("新建对话", locale: locale) : chat.title
+        HStack(spacing: 10) {
+            if isSelecting {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 14))
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .lineLimit(1)
+                if let project = chat.project {
+                    Text(verbatim: project.path)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            Spacer(minLength: 4)
+            if !isSelecting {
+                Button(AppLocalization.string("取消归档", locale: locale)) {
+                    plugin.unarchive(chat)
+                }
+                .buttonStyle(SettingsTintedButtonStyle())
+                .font(.caption)
+                Button(role: .destructive) {
+                    presentDialog(AgentChatDialogRequest(kind: .deleteChat(title: chat.title, isOrbit: false) {
+                        plugin.remove(chat)
+                    }))
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(SettingsTintedButtonStyle())
+                .accessibilityLabel(AppLocalization.string("删除", locale: locale))
+                .help(AppLocalization.string("删除", locale: locale))
+            }
+        }
+        .padding(10)
+        .background { ControlGlassBackground(cornerRadius: 12, selected: isSelecting && isSelected) }
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onTapGesture {
+            guard isSelecting else { return }
+            if !selectedIDs.insert(chat.id).inserted {
+                selectedIDs.remove(chat.id)
+            }
+        }
+    }
+}
+
 struct AgentChatRow: View {
     @ObservedObject var chat: AgentChatSession
     let isOrbit: Bool
     var hasAutomation: Bool = false
+    var isSelected: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var titleColor: Color {
+        if chat.proposedNote != nil || chat.proposedMacAction != nil { return .orange }
+        if isSelected { return colorScheme == .dark ? .white : .primary }
+        return Color.primary.opacity(0.86)
+    }
 
     var body: some View {
         HStack(spacing: isOrbit ? 8 : 6) {
@@ -336,9 +569,9 @@ struct AgentChatRow: View {
                     .frame(width: 26, height: 26)
                 VStack(alignment: .leading, spacing: 1.5) {
                     Text(verbatim: chat.title.isEmpty ? AppLocalization.text("新建对话") : chat.title)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                         .lineLimit(1)
-                        .foregroundStyle(chat.proposedNote != nil || chat.proposedMacAction != nil ? .orange : .primary)
+                        .foregroundStyle(titleColor)
                     let preview = chat.orbitSidebarPreview
                     if !preview.isEmpty {
                         Text(verbatim: preview)
@@ -355,9 +588,9 @@ struct AgentChatRow: View {
                         .accessibilityLabel(AppLocalization.text("项目"))
                 }
                 Text(verbatim: chat.title.isEmpty ? AppLocalization.text("新建对话") : chat.title)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                     .lineLimit(1)
-                    .foregroundStyle(chat.proposedNote != nil || chat.proposedMacAction != nil ? .orange : .primary)
+                    .foregroundStyle(titleColor)
             }
             Spacer(minLength: 0)
             if chat.run != nil {
@@ -403,6 +636,7 @@ struct AgentChatPane: View {
     let archive: () -> Void
     let delete: () -> Void
     let presentDialog: (AgentChatDialogRequest) -> Void
+    var isBlockedByDialog: Bool = false
     @Environment(\.locale) private var locale
     @State private var showTasks = true
     @State private var editing = false
@@ -422,7 +656,8 @@ struct AgentChatPane: View {
         archive: @escaping () -> Void,
         delete: @escaping () -> Void,
         presentDialog: @escaping (AgentChatDialogRequest) -> Void = { _ in },
-        lipReading: LipReadingPlugin? = nil
+        lipReading: LipReadingPlugin? = nil,
+        isBlockedByDialog: Bool = false
     ) {
         _plugin = ObservedObject(wrappedValue: plugin)
         _chat = ObservedObject(wrappedValue: chat)
@@ -433,6 +668,7 @@ struct AgentChatPane: View {
         self.archive = archive
         self.delete = delete
         self.presentDialog = presentDialog
+        self.isBlockedByDialog = isBlockedByDialog
         _voice = StateObject(wrappedValue: OrbitVoice(lipReading: lipReading))
     }
 
@@ -480,6 +716,9 @@ struct AgentChatPane: View {
         }
         .onChange(of: plugin.pendingBotID) { _, id in
             if id == chat.id { editing = true }
+        }
+        .onChange(of: isBlockedByDialog, initial: true) { _, blocked in
+            if blocked { focused = false }
         }
         .onReceive(voice.input.$transcript.removeDuplicates()) { text in
             voice.heard(text, chat: chat) { submit(chat) }
@@ -769,7 +1008,8 @@ struct AgentChatPane: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background { ControlGlassBackground(cornerRadius: 14) }
-            .overlay(shape.strokeBorder(focused ? Color.accentColor : .secondary.opacity(0.25)))
+            .overlay(shape.strokeBorder((focused && !isBlockedByDialog) ? Color.accentColor : .secondary.opacity(0.25)))
+            .disabled(isBlockedByDialog)
             composerControls
         }
         .padding(.top, 8)
@@ -781,127 +1021,136 @@ struct AgentChatPane: View {
         let limit = AIContextWindowEstimator.formatTokens(chat.effectiveContextLimit)
         let modelName = chat.model?.name ?? AppLocalization.text("选择 AI 模型")
         let modelTitle = chat.model?.title(locale: locale) ?? modelName
-        return HStack(spacing: 10) {
-            Menu {
-                ForEach(models, id: \.self) { option in
-                    Button {
-                        if plugin.isOrbit {
-                            guard chat.model?.matches(option) != true else { return }
-                            if chat.turns.isEmpty && (chat.bot?.memory?.isEmpty ?? true) {
-                                chat.model = option
-                            } else {
-                                pendingModelSwitch = option
-                            }
-                        } else if chat.turns.isEmpty {
-                            chat.model = option
-                        } else if chat.model?.matches(option) != true {
-                            selectModel(option)
-                        }
-                    } label: {
-                        Label(option.title(locale: locale), systemImage: chat.model?.matches(option) == true ? "checkmark" : "cpu")
+        let modelItems: [AgentComposerMenuItem] = models.map { option in
+            .item(
+                title: option.title(locale: locale),
+                symbol: "cpu",
+                isSelected: chat.model?.matches(option) == true
+            ) {
+                if plugin.isOrbit {
+                    guard chat.model?.matches(option) != true else { return }
+                    if chat.turns.isEmpty && (chat.bot?.memory?.isEmpty ?? true) {
+                        chat.model = option
+                    } else {
+                        pendingModelSwitch = option
                     }
+                } else if chat.turns.isEmpty {
+                    chat.model = option
+                } else if chat.model?.matches(option) != true {
+                    selectModel(option)
                 }
-            } label: {
+            }
+        }
+        var effortItems: [AgentComposerMenuItem] = [
+            .item(
+                title: AppLocalization.text("开启"),
+                symbol: "circle",
+                isSelected: !chat.thinkingDisabled && chat.effort == nil
+            ) {
+                chat.thinkingDisabled = false
+                chat.effort = nil
+            },
+            .item(
+                title: AppLocalization.text("关闭"),
+                symbol: "circle",
+                isSelected: chat.thinkingDisabled
+            ) {
+                chat.thinkingDisabled = true
+                chat.effort = nil
+            },
+        ]
+        if chat.model?.reference.source != .local {
+            effortItems.append(.divider)
+            for level in AgentModelEffort.allCases {
+                effortItems.append(.item(
+                    title: level.displayName,
+                    symbol: "circle",
+                    isSelected: !chat.thinkingDisabled && chat.effort == level
+                ) {
+                    chat.thinkingDisabled = false
+                    chat.effort = level
+                })
+            }
+        }
+        let defaultContextLabel = chat.model?.contextWindow.map {
+            "\(AppLocalization.text("默认")) (\(AIContextWindowEstimator.formatTokens($0)))"
+        } ?? AppLocalization.text("默认")
+        var contextItems: [AgentComposerMenuItem] = [
+            .item(title: defaultContextLabel, symbol: "circle", isSelected: chat.contextLimit == nil) {
+                chat.contextLimit = nil
+            },
+            .divider,
+        ]
+        for size in AIContextWindowEstimator.presetLimits(maximum: chat.model?.contextWindow) {
+            contextItems.append(.item(
+                title: AIContextWindowEstimator.formatTokens(size),
+                symbol: "circle",
+                isSelected: chat.contextLimit == size
+            ) {
+                chat.contextLimit = size
+            })
+        }
+        let permissionItems: [AgentComposerMenuItem] = AgentPermissionMode.allCases.map { mode in
+            .item(
+                title: AppLocalization.text(mode.displayName),
+                symbol: permissionSymbol(mode),
+                isSelected: chat.permissionMode == mode
+            ) {
+                chat.permissionMode = mode
+            }
+        }
+        return HStack(spacing: 10) {
+            AgentComposerMenu(
+                items: modelItems,
+                accessibilityLabelText: modelTitle,
+                helpText: modelTitle
+            ) {
                 Label {
                     Text(verbatim: modelName).lineLimit(1).truncationMode(.middle)
                 } icon: {
                     Image(systemName: "cpu")
                 }
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background { ControlGlassBackground(isCapsule: true) }
-            .accessibilityLabel(modelTitle)
-            .help(modelTitle)
             .disabled(models.isEmpty)
 
-            Menu {
-                Button {
-                    chat.thinkingDisabled = false
-                    chat.effort = nil
-                } label: {
-                    Label(AppLocalization.text("开启"), systemImage: !chat.thinkingDisabled && chat.effort == nil ? "checkmark" : "circle")
-                }
-                Button {
-                    chat.thinkingDisabled = true
-                    chat.effort = nil
-                } label: {
-                    Label(AppLocalization.text("关闭"), systemImage: chat.thinkingDisabled ? "checkmark" : "circle")
-                }
-                if chat.model?.reference.source != .local {
-                    Divider()
-                    ForEach(AgentModelEffort.allCases, id: \.self) { level in
-                        Button {
-                            chat.thinkingDisabled = false
-                            chat.effort = level
-                        } label: {
-                            Label(level.displayName, systemImage: !chat.thinkingDisabled && chat.effort == level ? "checkmark" : "circle")
-                        }
-                    }
-                }
-            } label: {
-                Label(effortTitle, systemImage: chat.thinkingDisabled ? "brain" : "brain.head.profile")
+            AgentComposerMenu(
+                items: effortItems,
+                helpText: AppLocalization.text("思考强度")
+            ) {
+                Label(effortTitle, systemImage: Self.effortSymbol(thinkingDisabled: chat.thinkingDisabled))
                     .lineLimit(1)
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background { ControlGlassBackground(isCapsule: true) }
-            .help(AppLocalization.text("思考强度"))
 
-            Menu {
-                Button {
-                    chat.contextLimit = nil
-                } label: {
-                    let defaultLabel = chat.model?.contextWindow.map {
-                        "\(AppLocalization.text("默认")) (\(AIContextWindowEstimator.formatTokens($0)))"
-                    } ?? AppLocalization.text("默认")
-                    Label(defaultLabel, systemImage: chat.contextLimit == nil ? "checkmark" : "circle")
-                }
-                Divider()
-                ForEach(AIContextWindowEstimator.presetLimits(maximum: chat.model?.contextWindow), id: \.self) { size in
-                    Button {
-                        chat.contextLimit = size
-                    } label: {
-                        Label(AIContextWindowEstimator.formatTokens(size), systemImage: chat.contextLimit == size ? "checkmark" : "circle")
-                    }
-                }
-            } label: {
+            AgentComposerMenu(
+                items: contextItems,
+                helpText: AppLocalization.text("上下文窗口")
+            ) {
                 Label("\(used)/\(limit)", systemImage: "square.3.layers.3d")
                     .monospacedDigit()
                     .lineLimit(1)
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background { ControlGlassBackground(isCapsule: true) }
-            .help(AppLocalization.text("上下文窗口"))
 
-            Menu {
-                ForEach(AgentPermissionMode.allCases, id: \.self) { mode in
-                    Button {
-                        chat.permissionMode = mode
-                    } label: {
-                        Label(AppLocalization.text(mode.displayName), systemImage: chat.permissionMode == mode ? "checkmark" : permissionSymbol(mode))
-                    }
-                }
-            } label: {
+            AgentComposerMenu(
+                items: permissionItems,
+                helpText: AppLocalization.text("权限")
+            ) {
                 Label(AppLocalization.text(chat.permissionMode.displayName), systemImage: permissionSymbol(chat.permissionMode))
                     .lineLimit(1)
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background { ControlGlassBackground(isCapsule: true) }
-            .help(AppLocalization.text("权限"))
 
             Spacer(minLength: 0)
 
         }
-        .menuStyle(.borderlessButton)
         .controlSize(.small)
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 4)
         .padding(.bottom, 2)
         .disabled(chat.run != nil)
+    }
+
+    static func effortSymbol(thinkingDisabled: Bool) -> String {
+        thinkingDisabled ? "lightbulb.slash" : "lightbulb"
     }
 
     private var effortTitle: String {
@@ -966,6 +1215,7 @@ struct AgentChatPane: View {
             }
             .keyboardShortcut("d")
             .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
             .accessibilityLabel(AppLocalization.text("语音输入"))
             .help(AppLocalization.text("语音输入"))
             .disabled(chat.run != nil || pendingAttachment != nil)
@@ -1116,30 +1366,62 @@ struct AgentChatSelectableText: NSViewRepresentable {
         view.minSize = .zero
         view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         view.delegate = context.coordinator
-        update(view)
+        update(view, colorScheme: context.environment.colorScheme)
         return view
     }
 
     func updateNSView(_ view: NSTextView, context: Context) {
         context.coordinator.onSelectionChange = { selectedText = $0 }
-        update(view)
+        update(view, colorScheme: context.environment.colorScheme)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
-        let proposedWidth = proposal.width ?? 400
-        let width = proposedWidth.isFinite ? max(1, proposedWidth) : 400
-        let storage = NSTextStorage(attributedString: NSAttributedString(text))
+        let attributed = Self.styledAttributedString(from: text, colorScheme: context.environment.colorScheme)
+        return Self.measuredSize(for: attributed, proposedWidth: proposal.width ?? 400)
+    }
+
+    static func styledAttributedString(
+        from text: AttributedString,
+        colorScheme: ColorScheme,
+        font: NSFont = .systemFont(ofSize: NSFont.systemFontSize)
+    ) -> NSAttributedString {
+        let styled = NSMutableAttributedString(attributedString: NSAttributedString(text))
+        let fullRange = NSRange(location: 0, length: styled.length)
+        guard fullRange.length > 0 else { return styled }
+        let defaultColor: NSColor = colorScheme == .dark ? .white.withAlphaComponent(0.92) : .labelColor
+        styled.enumerateAttribute(.font, in: fullRange) { value, range, _ in
+            if value == nil {
+                styled.addAttribute(.font, value: font, range: range)
+            }
+        }
+        styled.enumerateAttribute(.foregroundColor, in: fullRange) { value, range, _ in
+            if value == nil {
+                styled.addAttribute(.foregroundColor, value: defaultColor, range: range)
+            }
+        }
+        return styled
+    }
+
+    static func measuredSize(for attributed: NSAttributedString, proposedWidth: CGFloat) -> CGSize {
+        let maxWidth = proposedWidth.isFinite ? max(1, proposedWidth) : 400
+        let storage = NSTextStorage(attributedString: attributed)
         let layout = NSLayoutManager()
-        let container = NSTextContainer(size: NSSize(width: width, height: .greatestFiniteMagnitude))
+        let container = NSTextContainer(size: NSSize(width: maxWidth, height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         layout.addTextContainer(container)
         storage.addLayoutManager(layout)
         layout.ensureLayout(for: container)
-        return CGSize(width: width, height: max(18, ceil(layout.usedRect(for: container).height) + 2))
+        let used = layout.usedRect(for: container)
+        // Hug short text horizontally so user message bubbles do not stretch across the pane.
+        let width = min(maxWidth, max(1, ceil(used.width) + 2))
+        let height = max(18, ceil(used.height) + 2)
+        return CGSize(width: width, height: height)
     }
 
-    private func update(_ view: NSTextView) {
-        let value = NSAttributedString(text)
+    private func update(_ view: NSTextView, colorScheme: ColorScheme) {
+        // Match the Dynamic Island's explicit color scheme instead of the host window's system appearance.
+        view.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        let value = Self.styledAttributedString(from: text, colorScheme: colorScheme)
         guard view.textStorage?.isEqual(to: value) != true else { return }
         view.textStorage?.setAttributedString(value)
     }
@@ -1156,5 +1438,437 @@ struct AgentChatSelectableText: NSViewRepresentable {
             guard let view = notification.object as? NSTextView else { return }
             onSelectionChange(AgentChatTextSelection.text(in: view.string, range: view.selectedRange()))
         }
+    }
+}
+
+enum AgentComposerMenuLayout {
+    static let pillHeight: CGFloat = 24
+    static let cornerRadius: CGFloat = pillHeight / 2
+    static let popupGap: CGFloat = 8
+    static let dividerHeight: CGFloat = 9
+    static let minimumPopupWidth: CGFloat = 60
+    static let maximumPopupWidth: CGFloat = 360
+    static let screenMargin: CGFloat = 4
+
+    static func contentHeight(for items: [AgentComposerMenuItem]) -> CGFloat {
+        items.reduce(0) { total, item in
+            switch item {
+            case .item: total + pillHeight
+            case .divider: total + dividerHeight
+            }
+        }
+    }
+
+    static func popupFrame(
+        anchorScreenFrame: CGRect,
+        contentSize: CGSize,
+        visibleScreenFrame: CGRect,
+        isRightToLeft: Bool,
+        gap: CGFloat = popupGap
+    ) -> CGRect {
+        let width = min(
+            maximumPopupWidth,
+            max(max(minimumPopupWidth, anchorScreenFrame.width), ceil(contentSize.width))
+        )
+        let height = max(pillHeight, ceil(contentSize.height))
+        let minX = visibleScreenFrame.minX + screenMargin
+        let maxX = max(minX, visibleScreenFrame.maxX - screenMargin - width)
+        let rawX = isRightToLeft ? anchorScreenFrame.maxX - width : anchorScreenFrame.minX
+        let x = min(max(rawX, minX), maxX)
+
+        let minY = visibleScreenFrame.minY + screenMargin
+        let maxY = max(minY, visibleScreenFrame.maxY - screenMargin - height)
+        let yBelow = anchorScreenFrame.minY - gap - height
+        let y: CGFloat
+        if yBelow >= minY {
+            y = min(yBelow, maxY)
+        } else {
+            let yAbove = anchorScreenFrame.maxY + gap
+            y = min(max(yAbove, minY), maxY)
+        }
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+}
+
+enum AgentComposerMenuItem {
+    case item(title: String, symbol: String, isSelected: Bool, action: @MainActor () -> Void)
+    case divider
+
+    var isInteractive: Bool {
+        if case .item = self { return true }
+        return false
+    }
+}
+
+@MainActor
+private final class AgentComposerMenuState: ObservableObject {
+    @Published var highlightedIndex: Int?
+}
+
+private struct AgentComposerMenuListView: View {
+    let items: [AgentComposerMenuItem]
+    @ObservedObject var state: AgentComposerMenuState
+    let onSelect: @MainActor (Int) -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: AgentComposerMenuLayout.cornerRadius, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, entry in
+                switch entry {
+                case .divider:
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.12))
+                        .frame(height: 1)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                case .item(let title, let symbol, let isSelected, _):
+                    Button {
+                        onSelect(index)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: isSelected ? "checkmark" : symbol)
+                                .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
+                                .frame(width: 12)
+                            Text(verbatim: title)
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                        .padding(.horizontal, 9)
+                        .frame(
+                            maxWidth: .infinity,
+                            minHeight: AgentComposerMenuLayout.pillHeight,
+                            maxHeight: AgentComposerMenuLayout.pillHeight,
+                            alignment: .leading
+                        )
+                        .background(
+                            state.highlightedIndex == index
+                                ? Color.primary.opacity(0.10)
+                                : Color.clear
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { hovering in
+                        if hovering {
+                            state.highlightedIndex = index
+                        } else if state.highlightedIndex == index {
+                            state.highlightedIndex = nil
+                        }
+                    }
+                }
+            }
+        }
+        .background {
+            ControlGlassBackground(
+                cornerRadius: AgentComposerMenuLayout.cornerRadius,
+                isCapsule: items.count == 1
+            )
+        }
+        .clipShape(shape)
+        .overlay(
+            shape.strokeBorder(
+                Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.10),
+                lineWidth: 0.5
+            )
+        )
+    }
+}
+
+private struct AgentComposerMenu<LabelContent: View>: View {
+    let items: [AgentComposerMenuItem]
+    var accessibilityLabelText: String? = nil
+    let helpText: String
+    @ViewBuilder let label: () -> LabelContent
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.islandTransientWindowChanged) private var onTransientWindowChanged
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        HStack(spacing: 4) {
+            label()
+            Image(systemName: "chevron.down")
+                .font(.system(size: 8.5, weight: .semibold))
+                .opacity(0.72)
+        }
+        .padding(.horizontal, 9)
+        .frame(height: AgentComposerMenuLayout.pillHeight)
+        .background { ControlGlassBackground(isCapsule: true) }
+        .accessibilityHidden(true)
+        .opacity(isEnabled ? 1 : 0.45)
+        .overlay {
+            AgentComposerMenuTrigger(
+                items: items,
+                isEnabled: isEnabled,
+                isRightToLeft: layoutDirection == .rightToLeft,
+                visualStyle: visualStyle,
+                colorScheme: colorScheme,
+                reduceMotion: reduceMotion,
+                reduceTransparency: reduceTransparency,
+                accessibilityLabelText: accessibilityLabelText,
+                helpText: helpText,
+                onTransientWindowChanged: onTransientWindowChanged
+            )
+        }
+    }
+}
+
+private struct AgentComposerMenuTrigger: NSViewRepresentable {
+    let items: [AgentComposerMenuItem]
+    let isEnabled: Bool
+    let isRightToLeft: Bool
+    let visualStyle: IslandVisualStyle
+    let colorScheme: ColorScheme
+    let reduceMotion: Bool
+    let reduceTransparency: Bool
+    let accessibilityLabelText: String?
+    let helpText: String
+    let onTransientWindowChanged: IslandTransientWindowHandler
+
+    func makeNSView(context: Context) -> AgentComposerMenuButton {
+        AgentComposerMenuButton(frame: .zero)
+    }
+
+    func updateNSView(_ button: AgentComposerMenuButton, context: Context) {
+        button.items = items
+        button.isEnabled = isEnabled
+        button.visualStyle = visualStyle
+        button.colorScheme = colorScheme
+        button.reduceMotion = reduceMotion
+        button.reduceTransparency = reduceTransparency
+        button.toolTip = helpText
+        button.setAccessibilityHelp(helpText)
+        button.setAccessibilityLabel(accessibilityLabelText ?? helpText)
+        button.setAccessibilityEnabled(isEnabled)
+        button.userInterfaceLayoutDirection = isRightToLeft ? .rightToLeft : .leftToRight
+        button.onTransientWindowChanged = onTransientWindowChanged
+    }
+
+    static func dismantleNSView(_ button: AgentComposerMenuButton, coordinator: ()) {
+        button.closeMenu()
+    }
+}
+
+private final class AgentComposerMenuHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+@MainActor
+final class AgentComposerMenuButton: NSButton {
+    var items: [AgentComposerMenuItem] = []
+    var visualStyle: IslandVisualStyle = .transparent
+    var colorScheme: ColorScheme = .dark
+    var reduceMotion = false
+    var reduceTransparency = false
+    var onTransientWindowChanged: IslandTransientWindowHandler = { _, _, _ in }
+
+    private let transientWindowID = UUID()
+    private(set) var popupPanel: NSPanel?
+    private var popupState: AgentComposerMenuState?
+    private var presentedItems: [AgentComposerMenuItem] = []
+    private var localMouseMonitor: Any?
+    private var globalMouseMonitor: Any?
+    private var localKeyMonitor: Any?
+    private var hostObservers: [NSObjectProtocol] = []
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        isBordered = false
+        title = ""
+        image = nil
+        setAccessibilityRole(.popUpButton)
+        target = self
+        action = #selector(toggleMenu)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow !== window { closeMenu() }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    @objc private func toggleMenu() {
+        if popupPanel != nil {
+            closeMenu()
+            return
+        }
+        openMenu()
+    }
+
+    private func openMenu() {
+        guard isEnabled, let hostWindow = window, !items.isEmpty else { return }
+        let isRTL = userInterfaceLayoutDirection == .rightToLeft
+        let state = AgentComposerMenuState()
+        let currentItems = items
+
+        let listView = AgentComposerMenuListView(
+            items: currentItems,
+            state: state,
+            onSelect: { [weak self] index in
+                self?.invokeItem(at: index, in: currentItems)
+            }
+        )
+        .environment(\.islandVisualStyle, visualStyle)
+        .environment(\.colorScheme, colorScheme)
+        .environment(\.layoutDirection, isRTL ? .rightToLeft : .leftToRight)
+        .environment(\._accessibilityReduceMotion, reduceMotion)
+        .environment(\._accessibilityReduceTransparency, reduceTransparency)
+
+        let measureHost = NSHostingView(rootView: listView.fixedSize(horizontal: true, vertical: false))
+        measureHost.layoutSubtreeIfNeeded()
+        let measuredWidth = measureHost.fittingSize.width
+        let contentHeight = AgentComposerMenuLayout.contentHeight(for: currentItems)
+        let anchorScreenFrame = hostWindow.convertToScreen(convert(bounds, to: nil))
+        let visibleFrame = hostWindow.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? anchorScreenFrame
+        let frame = AgentComposerMenuLayout.popupFrame(
+            anchorScreenFrame: anchorScreenFrame,
+            contentSize: CGSize(width: measuredWidth, height: contentHeight),
+            visibleScreenFrame: visibleFrame,
+            isRightToLeft: isRTL
+        )
+
+        let panel = NSPanel(
+            contentRect: frame,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.isReleasedWhenClosed = false
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
+        panel.level = NSWindow.Level(rawValue: max(hostWindow.level.rawValue + 1, NSWindow.Level.popUpMenu.rawValue))
+
+        let hostingView = AgentComposerMenuHostingView(rootView: listView.frame(width: frame.width, height: frame.height))
+        panel.contentView = hostingView
+        panel.setFrame(frame, display: true)
+        hostingView.layoutSubtreeIfNeeded()
+        panel.invalidateShadow()
+        panel.orderFront(nil)
+
+        popupPanel = panel
+        popupState = state
+        presentedItems = currentItems
+        onTransientWindowChanged(transientWindowID, panel, self)
+        installMonitors(hostWindow: hostWindow, panel: panel)
+    }
+
+    private func invokeItem(at index: Int, in snapshot: [AgentComposerMenuItem]) {
+        guard snapshot.indices.contains(index),
+              case .item(_, _, _, let action) = snapshot[index] else { return }
+        closeMenu()
+        action()
+    }
+
+    private func moveHighlight(step: Int) {
+        guard let state = popupState else { return }
+        let interactive = presentedItems.indices.filter { presentedItems[$0].isInteractive }
+        guard !interactive.isEmpty else { return }
+        if let current = state.highlightedIndex, let pos = interactive.firstIndex(of: current) {
+            let nextPos = (pos + step + interactive.count) % interactive.count
+            state.highlightedIndex = interactive[nextPos]
+        } else {
+            state.highlightedIndex = step >= 0 ? interactive.first : interactive.last
+        }
+    }
+
+    @discardableResult
+    func handleKeyCode(_ keyCode: Int) -> Bool {
+        guard popupPanel != nil else { return false }
+        switch keyCode {
+        case kVK_Escape:
+            closeMenu()
+            return true
+        case kVK_DownArrow:
+            moveHighlight(step: 1)
+            return true
+        case kVK_UpArrow:
+            moveHighlight(step: -1)
+            return true
+        case kVK_Return, kVK_ANSI_KeypadEnter:
+            if let index = popupState?.highlightedIndex {
+                invokeItem(at: index, in: presentedItems)
+            } else {
+                closeMenu()
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func installMonitors(hostWindow: NSWindow, panel: NSPanel) {
+        let center = NotificationCenter.default
+        let closeNames: [Notification.Name] = [
+            NSWindow.willCloseNotification,
+            NSWindow.didMoveNotification,
+            NSWindow.didResizeNotification,
+            NSWindow.didResignKeyNotification,
+        ]
+        hostObservers = closeNames.map { name in
+            center.addObserver(forName: name, object: hostWindow, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.closeMenu()
+                }
+            }
+        }
+        let mouseMask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: mouseMask) { [weak self, weak panel] event in
+            guard let self, let panel else { return event }
+            if event.window === panel { return event }
+            if event.window === self.window {
+                let point = self.convert(event.locationInWindow, from: nil)
+                if self.bounds.contains(point) { return event }
+            }
+            self.closeMenu()
+            return event
+        }
+        globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseMask) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.closeMenu()
+            }
+        }
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return self.handleKeyCode(Int(event.keyCode)) ? nil : event
+        }
+    }
+
+    func closeMenu() {
+        if let localMouseMonitor {
+            NSEvent.removeMonitor(localMouseMonitor)
+            self.localMouseMonitor = nil
+        }
+        if let globalMouseMonitor {
+            NSEvent.removeMonitor(globalMouseMonitor)
+            self.globalMouseMonitor = nil
+        }
+        if let localKeyMonitor {
+            NSEvent.removeMonitor(localKeyMonitor)
+            self.localKeyMonitor = nil
+        }
+        if !hostObservers.isEmpty {
+            let center = NotificationCenter.default
+            for observer in hostObservers { center.removeObserver(observer) }
+            hostObservers.removeAll()
+        }
+        presentedItems = []
+        guard let panel = popupPanel else { return }
+        popupPanel = nil
+        popupState = nil
+        onTransientWindowChanged(transientWindowID, nil, nil)
+        panel.orderOut(nil)
+        panel.close()
     }
 }

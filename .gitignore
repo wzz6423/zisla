@@ -1,6 +1,10 @@
 # Shared workspace files
 .DS_Store
 
+# Python bytecode caches
+**/__pycache__/
+*.py[cod]
+
 # web test artifacts
 /web/.playwright/
 /web/screenshots/

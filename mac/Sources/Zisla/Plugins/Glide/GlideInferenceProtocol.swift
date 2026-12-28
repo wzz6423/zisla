@@ -19,42 +19,160 @@ enum GlideGemma {
         let sha256: String
     }
 
-    static let name = "Zisla Glider · Gemma 4 E2B · Apple Neural Engine"
-    static let filename = "zisla-glider-gemma-4-E2B_coreai_4k.litertlm"
-    private static let upstreamFilename = "gemma-4-E2B-skyfall_coreai_4k.litertlm"
-    static let bytes: Int64 = 3_193_123_456
-    static let sha256 = "205e18aeb786ebbc435af080a42545948f90e974969baae90482993c3fc57278"
-    static let downloadURLs: [String] = {
+    static let name = "Zisla Glider · Qwen3-VL 2B · Metal"
+    static let filename = "zisla-glider-qwen3vl-2b-v35_q4km.zip"
+    static let displaySize = "1.93 GB"
+    static let bytes: Int64 = 1_926_811_176
+    static let sha256 = "db71ae270d678425d8d74fd87920823b30fdc91168f4b0ca492a4ba98487aad6"
+    static let legacyFilename = "zisla-glider-gemma-4-E2B_coreai_4k.litertlm"
+    static let legacyBytes: Int64 = 3_193_123_456
+    static let legacySHA256 = "205e18aeb786ebbc435af080a42545948f90e974969baae90482993c3fc57278"
+    static let downloadURLs: [String] = downloadURLs(isMainlandChina: Locale.current.region?.identifier == "CN")
+
+    static func downloadURLs(isMainlandChina: Bool) -> [String] {
         let modelscope = "https://modelscope.cn/models/wzz6423/zisla-glider/resolve/master/" + filename + "?view=false"
-        let huggingFace = "https://huggingface.co/wzz6423/zisla-glider/resolve/8852a832151a7ce362f47158166c4313e94f5d89/" + upstreamFilename
-        return Locale.current.region?.identifier == "CN" ? [modelscope, huggingFace] : [huggingFace, modelscope]
-    }()
+        let huggingFace = "https://huggingface.co/wzz6423/zisla-glider/resolve/main/" + filename
+        return isMainlandChina ? [modelscope, huggingFace] : [huggingFace, modelscope]
+    }
 
     static func receiptURL(in root: URL) -> URL {
-        root.appendingPathComponent(filename + ".receipt.json")
+        receiptURL(in: root, for: filename)
     }
 
-    static func expectedArtifact(in root: URL) -> (bytes: Int64, sha256: String) {
-        let url = receiptURL(in: root)
-        if let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
-           values.isRegularFile == true, values.isSymbolicLink != true,
-           let data = try? Data(contentsOf: url),
-           let receipt = try? JSONDecoder().decode(Receipt.self, from: data),
-           receipt.bytes > 0,
-           receipt.sha256.count == 64 {
-            return (receipt.bytes, receipt.sha256.lowercased())
+    static func receiptURL(in root: URL, for targetFilename: String) -> URL {
+        root.appendingPathComponent(targetFilename + ".receipt.json")
+    }
+
+    private static func readReceipt(in root: URL, for targetFilename: String) -> (bytes: Int64, sha256: String)? {
+        let url = receiptURL(in: root, for: targetFilename)
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true,
+              let data = try? Data(contentsOf: url),
+              let receipt = try? JSONDecoder().decode(Receipt.self, from: data),
+              receipt.bytes > 0,
+              receipt.sha256.count == 64 else {
+            return nil
         }
-        return (bytes, sha256)
+        return (receipt.bytes, receipt.sha256.lowercased())
     }
 
-    static func isInstalled(in root: URL) -> Bool {
-        let file = root.appendingPathComponent(filename)
-        guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+    private static func isRegularFile(at url: URL, expectedBytes: Int64) -> Bool {
+        guard expectedBytes > 0,
+              let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
               values.isRegularFile == true, values.isSymbolicLink != true else {
             return false
         }
-        let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
-        return attributes?[.size] as? Int64 == expectedArtifact(in: root).bytes
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return attributes?[.size] as? Int64 == expectedBytes
+    }
+
+    static func expectedArtifact(in root: URL) -> (bytes: Int64, sha256: String) {
+        readReceipt(in: root, for: filename) ?? (bytes, sha256)
+    }
+
+    static func installedArtifact(in root: URL) -> (url: URL, filename: String, bytes: Int64, sha256: String, isLegacy: Bool)? {
+        let currentExpected = expectedArtifact(in: root)
+        let currentFile = root.appendingPathComponent(filename)
+        if isRegularFile(at: currentFile, expectedBytes: currentExpected.bytes) {
+            return (currentFile, filename, currentExpected.bytes, currentExpected.sha256, false)
+        }
+        let legacyExpected = readReceipt(in: root, for: legacyFilename) ?? (legacyBytes, legacySHA256)
+        let legacyFile = root.appendingPathComponent(legacyFilename)
+        if isRegularFile(at: legacyFile, expectedBytes: legacyExpected.bytes) {
+            return (legacyFile, legacyFilename, legacyExpected.bytes, legacyExpected.sha256, true)
+        }
+        return nil
+    }
+
+    static func isInstalled(in root: URL) -> Bool {
+        installedArtifact(in: root) != nil
+    }
+}
+
+enum GlideModelPackValidation {
+    struct Manifest: Codable, Equatable, Sendable {
+        let format: String
+        let model: String
+        let mmproj: String
+    }
+
+    static let expectedFormat = "glider-llama-gguf-v1"
+    static let zipMagic: [UInt8] = [0x50, 0x4B, 0x03, 0x04]
+    static let ggufMagic: [UInt8] = [0x47, 0x47, 0x55, 0x46]
+
+    static func hasZipMagic(_ data: Data) -> Bool {
+        data.count >= 4 && Array(data.prefix(4)) == zipMagic
+    }
+
+    static func hasZipMagic(at url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let head = try? handle.read(upToCount: 4) else { return false }
+        return hasZipMagic(head)
+    }
+
+    /// Accepts only flat, safe filenames so archive extraction cannot escape the destination directory.
+    static func validateFlatEntryName(_ raw: String) -> String? {
+        guard !raw.isEmpty, raw.count <= 128,
+              raw != ".", raw != "..",
+              !raw.contains("/"), !raw.contains("\\"), !raw.contains(".."), !raw.contains(":"),
+              raw.rangeOfCharacter(from: .controlCharacters) == nil else {
+            return nil
+        }
+        return raw
+    }
+
+    static func validateManifest(_ data: Data, fileSizes: [String: Int64]) -> Manifest? {
+        guard let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
+              manifest.format == expectedFormat,
+              let model = validateFlatEntryName(manifest.model),
+              let mmproj = validateFlatEntryName(manifest.mmproj),
+              model != mmproj,
+              model.hasSuffix(".gguf"),
+              mmproj.hasSuffix(".gguf"),
+              let modelSize = fileSizes[model], modelSize >= 1024,
+              let mmprojSize = fileSizes[mmproj], mmprojSize >= 1024 else {
+            return nil
+        }
+        return Manifest(format: manifest.format, model: model, mmproj: mmproj)
+    }
+}
+
+enum GlideChatPrompt {
+    /// Converts legacy Gemma `<|turn>...<turn|>` prompts emitted by GliderCore into Qwen3-VL ChatML turns.
+    static func normalizeToChatML(_ prompt: String) -> String {
+        if prompt.contains("<|im_start|>") {
+            return prompt
+        }
+        guard prompt.contains("<|turn>") else {
+            return "<|im_start|>user\n\(prompt)<|im_end|>\n<|im_start|>assistant\n"
+        }
+        if prompt.hasPrefix("<|turn>system\n"), !prompt.contains("<|turn>user\n") {
+            let body = prompt
+                .replacingOccurrences(of: "<|turn>system\n", with: "")
+                .replacingOccurrences(of: "<turn|>\n", with: "")
+                .replacingOccurrences(of: "<turn|>", with: "")
+            return "<|im_start|>user\n\(body)<|im_end|>\n<|im_start|>assistant\n"
+        }
+        var output = prompt
+            .replacingOccurrences(of: "<|turn>system\n", with: "<|im_start|>system\n")
+            .replacingOccurrences(of: "<|turn>user\n", with: "<|im_start|>user\n")
+            .replacingOccurrences(of: "<|turn>model\n", with: "<|im_start|>assistant\n")
+            .replacingOccurrences(of: "<turn|>\n", with: "<|im_end|>\n")
+            .replacingOccurrences(of: "<turn|>", with: "<|im_end|>")
+        if !output.hasSuffix("<|im_start|>assistant\n") {
+            output += "<|im_start|>assistant\n"
+        }
+        return output
+    }
+}
+
+enum GlideWindowButton: String, Sendable {
+    case close = "AXCloseButton"
+    case minimize = "AXMinimizeButton"
+
+    static func requestsClose(_ task: String) -> Bool {
+        task.contains(/关闭(?:当前|这个)?窗口|(?i:\bclose\s+(?:(?:the|this)\s+)?(?:current\s+)?window\b)/)
     }
 }
 
@@ -66,25 +184,39 @@ struct GlideInferenceRequest: Codable, Sendable {
         let x: Int
         let y: Int
         var inputFrame: CGRect?
+        var isSelected: Bool? = nil
+        var isFocused: Bool? = nil
+        var frame: CGRect? = nil
 
         static func uniqueClickIndex(named name: String, in elements: [Self]) -> Int? {
             let matches = elements.indices.filter { index in
                 let element = elements[index]
                 return element.label == name && ["AXButton", "AXLink", "AXTab", "AXRow", "AXCell", "AXOutlineRow",
-                                                  "AXIncrementor", "AXGroup", "AXStaticText"].contains(element.role)
+                                                  "AXIncrementor", "AXGroup", "AXStaticText", "AXMinimizeButton",
+                                                  "AXUnknown"].contains(element.role)
             }
             return matches.count == 1 ? matches[0] : nil
         }
+    }
+
+    enum Mode: String, Codable, Sendable {
+        case step
+        case predict
     }
 
     let task: String
     let app: String
     let bundleID: String
     let elements: [Element]
-    let image: URL
+    let image: URL?
     let done: [String]
     var searchOrigin: CGPoint?
     var screenUnchanged: Bool? = nil
+    var mode: Mode? = nil
+    var languageCode: String? = nil
+    var recentCommands: [String]? = nil
+    var selectedRect: CGRect? = nil
+    var selectedLabel: String? = nil
 
     struct Plan {
         let goal: String
@@ -129,10 +261,16 @@ struct GlideInferenceRequest: Codable, Sendable {
         var query: String?
         if let search = parts.first?.wholeMatch(of: /(?:搜索|搜一下|(?i:search for)\s+)\s*(.*)/) {
             var text = String(search.1).trimmingCharacters(in: .whitespaces)
-            if text.wholeMatch(of: /「.+」|“.+”|".+"/) != nil {
+            let quoted = text.wholeMatch(of: /「.+」|“.+”|".+"/) != nil
+            if quoted {
                 text = String(text.dropFirst().dropLast())
             }
-            guard !text.isEmpty, !text.contains(/["“”「」]|然后|接着|并且|[，；;]/) else { return nil }
+            guard !text.isEmpty, !text.contains(/["“”「」]/) else { return nil }
+            // A verb inside the query is literal unless a separate action follows it.
+            if parts.count == 1, !quoted,
+               let next = text.firstMatch(of: /.+?(?:然后|接着|并且|并|再|之后|[，,]|(?=.{1,4}(?:这个|这些|该)))\s*(.+)$/),
+               Self.asksForSelection(String(next.1)) { return Plan(goal: task) }
+            guard quoted || !text.contains(/然后|接着|并且|[，；;]/) else { return nil }
             query = text
             parts[0] = "search for \"\(text)\""
         }
@@ -149,6 +287,7 @@ struct GlideInferenceReply: Codable, Sendable {
     let history: String
     var complete = false
     var replacingQuery: String?
+    var prediction: String? = nil
 }
 
 extension GlideInferenceRequest {
@@ -161,6 +300,13 @@ extension GlideInferenceRequest {
     static let allowedDecomposedKeys: Set<String> = [
         "cmd+m", "cmd+w", "cmd+s", "cmd+z", "cmd+f", "cmd+a", "escape",
     ]
+
+    static func allowsShortcut(_ key: String, in task: String) -> Bool {
+        guard key.hasPrefix("cmd+") else { return true }
+        return task.lowercased().matches(of: /(?:^|[^a-z0-9+])(?:cmd\+|command\+|⌘)([a-z])(?![a-z0-9+])/).contains {
+            key == "cmd+" + $0.1
+        }
+    }
 
     private static let textInputRoles: Set<String> = [
         "AXTextField", "AXTextArea", "AXSearchField", "AXComboBox",
@@ -253,10 +399,12 @@ extension GlideInferenceRequest {
     }
 
     static func isWindowCloseControl(role: String, label: String, x: Int, y: Int, task: String) -> Bool {
+        if role == GlideWindowButton.close.rawValue { return !GlideWindowButton.requestsClose(task) }
+        if role == GlideWindowButton.minimize.rawValue { return false }
+        let normalized = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if ["最小化", "minimize", "最小化窗口", "minimize window"].contains(normalized) { return false }
         let loweredTask = task.lowercased()
         guard !loweredTask.contains("关闭"), !loweredTask.contains("close") else { return false }
-        if role == "AXCloseButton" { return true }
-        let normalized = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if ["关闭", "关闭窗口", "close", "close window"].contains(normalized) { return true }
         guard !textInputRoles.contains(role),
               !["AXRow", "AXCell", "AXOutlineRow", "AXLink", "AXTab"].contains(role) else { return false }
@@ -290,14 +438,17 @@ extension GlideInferenceRequest {
         }
     }
 
-    static func isPrematureCompletion(task: String, done: [String]) -> Bool {
-        guard let last = done.last(where: { !$0.isEmpty }) else { return true }
+    private static func asksForSelection(_ task: String) -> Bool {
         let loweredTask = task.lowercased()
         let taskWords = Set(asciiWords(task))
-        let asksForSelection = ["打开", "进入", "播放", "点击", "点开", "选择", "查看", "找到", "查找"]
+        return ["打开", "进入", "播放", "点击", "点开", "选择", "查看", "找到", "查找"]
             .contains { loweredTask.contains($0) }
             || !taskWords.isDisjoint(with: ["open", "click", "select", "play", "view", "enter", "find"])
-        guard asksForSelection else { return false }
+    }
+
+    static func isPrematureCompletion(task: String, done: [String]) -> Bool {
+        guard let last = done.last(where: { !$0.isEmpty }) else { return true }
+        guard asksForSelection(task) else { return false }
         if last.hasPrefix("type ") { return true }
         if last.lowercased() == "press return" { return true }
         return isSearchTriggerClick(last)
@@ -372,6 +523,137 @@ extension GlideInferenceRequest {
         return best?.element
     }
 
+    static func uniqueDirectElement(
+        for target: String,
+        in candidates: [Element],
+        isSectionNavigation: Bool = false
+    ) -> Element? {
+        let normalized = target.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard normalized.count >= 2 else { return nil }
+
+        let targetHasAction = ["播放", "play", "暂停", "pause", "删除", "delete", "下载", "download"]
+            .contains { normalized.contains($0) }
+        let eligible = (isSectionNavigation && !targetHasAction)
+            ? candidates.filter { candidate in
+                let label = candidate.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                return !label.contains("播放") && !label.contains("play")
+            }
+            : candidates
+
+        let exact = eligible.filter {
+            $0.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalized
+        }
+        if exact.count == 1 { return exact[0] }
+
+        // Window controls often expose only the verb, without the object in the user's instruction.
+        if let intent = normalized.wholeMatch(of: /(.+?)(?:(?:当前|这个)?窗口|\s+(?:(?:the|this)\s+)?(?:current\s+)?window)/) {
+            let buttons = eligible.filter {
+                GlideWindowButton(rawValue: $0.role) != nil && $0.label.lowercased() == intent.1
+            }
+            if buttons.count == 1 { return buttons[0] }
+        }
+        if normalized == "最小化" || normalized.hasPrefix("最小化")
+            || normalized == "minimize" || normalized.hasPrefix("minimize ") {
+            let minimizeRoles: Set<String> = ["AXMinimizeButton", "AXButton", "AXUnknown"]
+            let buttons = eligible.filter { candidate in
+                let label = candidate.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                return minimizeRoles.contains(candidate.role) && (label == "最小化" || label == "minimize")
+            }
+            if buttons.count == 1 { return buttons[0] }
+        }
+
+        let isPureASCII = normalized.allSatisfy(\.isASCII)
+        let prefixed = eligible.filter { candidate in
+            let label = candidate.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if isPureASCII {
+                return label == normalized || label.hasPrefix(normalized + " ")
+            }
+            return label.hasPrefix(normalized)
+        }
+        if prefixed.count == 1 { return prefixed[0] }
+
+        if isSectionNavigation || normalized.contains("的") {
+            let contained = eligible.filter { candidate in
+                let label = candidate.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                return label.count >= 2 && normalized.contains(label)
+            }
+            if contained.count == 1 { return contained[0] }
+        }
+        return nil
+    }
+
+    static func remainingActionTarget(task: String, done: [String]) -> String? {
+        let clickedLabels = done.compactMap { entry -> String? in
+            guard entry.hasPrefix("click "), !isSearchTriggerClick(entry) else { return nil }
+            let raw = String(entry.dropFirst("click ".count))
+            let base = raw.range(of: " (").map { String(raw[..<$0.lowerBound]) } ?? raw
+            let trimmed = base.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        guard clickedLabels.count == 1, let clicked = clickedLabels.first else { return nil }
+
+        let trimmedTask = task.trimmingCharacters(in: .whitespacesAndNewlines)
+        var anchorRange = trimmedTask.range(of: clicked, options: [.caseInsensitive, .diacriticInsensitive])
+        if anchorRange == nil, let separator = clicked.range(of: "的") {
+            let section = String(clicked[..<separator.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if section.count >= 2 {
+                anchorRange = trimmedTask.range(of: section, options: [.caseInsensitive, .diacriticInsensitive])
+            }
+        }
+        guard let anchorRange else { return nil }
+
+        var prefix = String(trimmedTask[..<anchorRange.lowerBound])
+            .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+
+        for filler in ["帮我", "请", "麻烦", "please ", "help me "] {
+            if prefix.lowercased().hasPrefix(filler) {
+                prefix = String(prefix.dropFirst(filler.count))
+                    .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+            }
+        }
+        for trailing in [" my", " the", " a", " an"] {
+            if prefix.lowercased().hasSuffix(trailing) {
+                prefix = String(prefix.dropLast(trailing.count))
+                    .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+            }
+        }
+        guard prefix.count >= 2, prefix.count <= 16 else { return nil }
+        let loweredPrefix = prefix.lowercased()
+        if clicked.lowercased().contains(loweredPrefix) || loweredPrefix.hasPrefix(clicked.lowercased()) {
+            return nil
+        }
+
+        let pureNavigationVerbs: Set<String> = [
+            "点击", "点", "点开", "按", "按下", "选择", "打开", "进入", "切换", "切换到", "前往", "去", "到",
+            "click", "tap", "press", "select", "open", "enter", "go", "go to", "switch", "switch to",
+        ]
+        return pureNavigationVerbs.contains(loweredPrefix) ? nil : prefix
+    }
+
+    static func collectionVerb(in label: String) -> String? {
+        let name = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if name.hasPrefix("全部") { return String(name.dropFirst(2)) }
+        if name.hasSuffix("全部") { return String(name.dropLast(2)) }
+        if name.hasSuffix(" all") { return String(name.dropLast(4)) }
+        return nil
+    }
+
+    static func targetsCollection(action: String, task: String, done: [String]) -> Bool {
+        guard completedStepCount(in: done) == 1,
+              let click = done.last(where: { $0.hasPrefix("click ") && !isSearchTriggerClick($0) }),
+              !isUnaskedUndoControl(label: action, role: "AXButton", task: "") else { return false }
+        let section = String(click.dropFirst("click ".count)).replacing(/\s*(?:[·•]\s*\d+|[(（]\d+[)）])$/, with: "")
+        let goal = task.lowercased()
+        guard section.count >= 2, let range = goal.range(of: section.lowercased()),
+              let verb = remainingActionTarget(task: goal, done: ["click \(section)"]),
+              verb == action.lowercased() || verb == action.lowercased() + "我" else { return false }
+        let items = goal[range.upperBound...]
+        if items.hasPrefix("的") {
+            return items.count > 1 && !items.contains(/第|这|那|当前|选中|首|末|最后|[一二三四五六七八九十\d]/)
+        }
+        return goal[..<range.lowerBound].hasSuffix(" my ") && items.wholeMatch(of: /\s+[a-z]+s/) != nil
+    }
+
     static func bestVisualTextMatch(
         for target: String,
         mode: VisualMatchMode,
@@ -411,6 +693,8 @@ extension GlideInferenceRequest {
                 var candidate = 0
                 if lowered == loweredTarget {
                     candidate = 40
+                } else if lowered.hasPrefix(loweredTarget) {
+                    candidate = 30
                 } else if lowered.contains(loweredTarget)
                             || (text.count >= 2 && loweredTarget.contains(lowered)) {
                     candidate = 24
@@ -551,15 +835,20 @@ extension GlideInferenceRequest {
         Syntax:
         - click <short button/tab label copied verbatim from Input>
         - find <core target name copied verbatim from Input, without verbs or generic category words>
-        - key <cmd+m|cmd+w|cmd+s|cmd+z|cmd+f|cmd+a|escape>
         Rules:
         1. Never put a full sentence after click.
         2. For "<verb><tab/list>的<items>" or "<verb> my <tab/list> <items>", ALWAYS split into: click <tab/list> | click <verb>.
-        3. For "<action1>并<action2>" or "<action1> and <action2>", split into 2 steps (use key cmd+m for minimize/最小化, key cmd+w for close/关闭, key cmd+s for save/保存).
+        3. For "<action1>并<action2>" or "<action1> and <action2>", split into 2 steps using visible controls, never shortcuts.
         4. Never translate words between Chinese and English. Output ONLY the steps line.
 
         Input: 导出归档的文件
         Output: click 归档 | click 导出
+
+        Input: 导出我归档的文件
+        Output: click 我归档 | click 导出
+
+        Input: 分享我置顶的笔记
+        Output: click 我置顶 | click 分享
 
         Input: 打印我收藏的表格
         Output: click 我收藏 | click 打印
@@ -567,14 +856,20 @@ extension GlideInferenceRequest {
         Input: 查看最近下载的文档
         Output: click 最近下载 | click 查看
 
+        Input: print my starred notes
+        Output: click starred | click print
+
         Input: export my starred files
         Output: click starred | click export
 
-        Input: 暂停下载任务并最小化
-        Output: click 暂停 | key cmd+m
+        Input: 冻结编辑并折叠
+        Output: click 冻结 | click 折叠
 
-        Input: pause download and minimize
-        Output: click pause | key cmd+m
+        Input: expand the panel and pin it
+        Output: click expand | click pin
+
+        Input: 找到竹林QA的目录里并打开
+        Output: find 竹林QA
 
         Input: 找到星河的频道并打开
         Output: find 星河
@@ -616,7 +911,7 @@ extension GlideInferenceRequest {
         for part in parts {
             if let match = part.wholeMatch(of: /(?i:key)\s+([a-z0-9+]+)/) {
                 let combo = String(match.1).lowercased()
-                guard allowedDecomposedKeys.contains(combo) else { return [] }
+                guard allowedDecomposedKeys.contains(combo), allowsShortcut(combo, in: task) else { return [] }
                 steps.append(.key(combo))
                 continue
             }
@@ -644,6 +939,12 @@ extension GlideInferenceRequest {
             // Keep the user's exact slice so model output cannot inject altered targets or search terms.
             let verbatim = String(task[range])
             steps.append(isClick ? .click(verbatim) : .find(verbatim))
+        }
+        // The model sometimes returns only the collection and omits the verb that precedes it.
+        if steps.count == 1, case .click(let label) = steps[0],
+           label.contains("的") || label.lowercased().hasPrefix("my "),
+           let action = remainingActionTarget(task: task, done: ["click \(label)"]) {
+            steps.append(.click(action))
         }
         return steps
     }
@@ -698,5 +999,189 @@ extension GlideInferenceRequest {
             }
         }
         return score
+    }
+
+    private static let blockedPredictionTerms: [String] = [
+        "password", "passcode", "secret", "token", "api key", "credit card",
+        "密码", "口令", "验证码", "支付", "付款", "转账", "银行卡",
+        "send", "pay", "buy", "发送", "购买", "删除", "清空",
+    ]
+
+    static func predictionPrompt(
+        app: String,
+        elements: [Element],
+        recentCommands: [String],
+        languageCode: String
+    ) -> String {
+        var seen = Set<String>()
+        var labels: [String] = []
+        for element in elements {
+            let clean = element.label
+                .components(separatedBy: .controlCharacters)
+                .joined()
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !clean.isEmpty,
+                  !isUnaskedUndoControl(label: clean, role: element.role, task: ""),
+                  seen.insert(clean.lowercased()).inserted else { continue }
+            labels.append(clean)
+            if labels.count >= 24 { break }
+        }
+        let historyText = recentCommands.prefix(3)
+            .map {
+                $0.components(separatedBy: .controlCharacters)
+                    .joined()
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            .filter { !$0.isEmpty }
+            .joined(separator: " | ")
+        let controlsText = labels.joined(separator: ", ")
+        return """
+        Predict ONE short next desktop command the user is most likely to ask for in the current app.
+        Language: \(languageCode)
+        App: \(app)
+        Recent commands: \(historyText.isEmpty ? "none" : historyText)
+        Visible controls: \(controlsText.isEmpty ? "none" : controlsText)
+        Rules:
+        1. Output ONLY ONE short command phrase (2-24 characters), single line, no quotes, numbering, or explanation.
+        2. Prefer actions matching the visible controls or continuing the recent commands.
+        3. Never suggest deleting, sending, paying, buying, quitting, or entering passwords/secrets.
+        Next command:
+        """
+    }
+
+    static func isPlaybackRequest(_ task: String) -> Bool {
+        let lowered = task.lowercased()
+        let blocked = ["暂停", "停止", "静音", "歌词", "pause", "stop", "mute", "lyrics"]
+        if blocked.contains(where: { lowered.contains($0) }) { return false }
+        if ["播放", "播一下", "放一下", "继续播放", "放这首"].contains(where: { lowered.contains($0) }) {
+            return true
+        }
+        let words = Set(asciiWords(task))
+        return !words.isDisjoint(with: ["play", "resume"])
+    }
+
+    static func isPlaySelectedRequest(_ task: String) -> Bool {
+        guard isPlaybackRequest(task) else { return false }
+        let lowered = task.lowercased()
+        return ["我选择", "我选中", "选中的", "选择的", "这首", "这曲", "当前歌曲",
+                "selected", "this song", "this track", "chosen"]
+            .contains { lowered.contains($0) }
+    }
+
+    static func selectedRowDoubleClickPoint(
+        selectedRect: CGRect?,
+        elements: [Element]
+    ) -> (point: CGPoint, label: String)? {
+        if let rect = selectedRect, rect.width > 0, rect.height > 0,
+           rect.minX.isFinite, rect.minY.isFinite, rect.width.isFinite, rect.height.isFinite,
+           CGRect(x: 0, y: 0, width: 999, height: 999).intersects(rect) {
+            let clipped = rect.intersection(CGRect(x: 0, y: 0, width: 999, height: 999))
+            // Target 55% horizontally to stay clear of left-side album thumbnails that open lyrics views.
+            let x = min(999, max(0, clipped.minX + clipped.width * 0.55))
+            let y = min(999, max(0, clipped.midY))
+            return (CGPoint(x: x, y: y), "selected song")
+        }
+        let rowRoles: Set<String> = ["AXRow", "AXOutlineRow", "AXCell", "AXGroup"]
+        let selectedRows = elements.filter { $0.isSelected == true && rowRoles.contains($0.role) }
+        guard selectedRows.count == 1, let row = selectedRows.first else { return nil }
+        if let rect = row.frame, rect.width > 0, rect.height > 0,
+           rect.minX.isFinite, rect.minY.isFinite, rect.width.isFinite, rect.height.isFinite {
+            let x = min(999, max(0, rect.minX + rect.width * 0.55))
+            let y = min(999, max(0, rect.midY))
+            return (CGPoint(x: x, y: y), row.label.isEmpty ? "selected song" : row.label)
+        }
+        return (CGPoint(x: row.x, y: row.y), row.label.isEmpty ? "selected song" : row.label)
+    }
+
+    static func parsePrediction(_ raw: String, lastCompletedCommand: String? = nil) -> String? {
+        guard raw.utf8.count <= 256 else { return nil }
+        var lines = raw
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        while let first = lines.first?.lowercased(), first.hasPrefix("```") {
+            lines.removeFirst()
+            if lines.last == "```" { lines.removeLast() }
+        }
+        guard var cleaned = lines.first,
+              !cleaned.isEmpty,
+              cleaned.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        if let bullet = cleaned.prefixMatch(of: /^(?:[-*•]\s+|\d+[.)]\s+)/) {
+            cleaned.removeFirst(bullet.0.count)
+        }
+        if let prefix = cleaned.prefixMatch(of: /^(?i:next command\s*:|prediction\s*:|output\s*:|预测\s*[：:]|建议\s*[：:])\s*/) {
+            cleaned.removeFirst(prefix.0.count)
+        }
+        cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+        if cleaned.wholeMatch(of: /"[^"]+"|“[^”]+”|「[^」]+」|'[^']+'/) != nil {
+            cleaned = String(cleaned.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard cleaned.count >= 2,
+              cleaned.count <= 48,
+              cleaned.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil else { return nil }
+        if let last = lastCompletedCommand?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !last.isEmpty,
+           cleaned.caseInsensitiveCompare(last) == .orderedSame {
+            return nil
+        }
+        guard !isUnaskedUndoControl(label: cleaned, role: "AXButton", task: "") else { return nil }
+        let lowered = cleaned.lowercased()
+        let words = Set(asciiWords(cleaned))
+        if blockedPredictionTerms.contains(where: { term in
+            if term.allSatisfy(\.isASCII) && !term.contains(" ") {
+                return words.contains(term)
+            }
+            return lowered.contains(term)
+        }) {
+            return nil
+        }
+        return cleaned
+    }
+}
+
+enum GlideMediaPlaybackState: Equatable, Sendable {
+    case playing(controlID: Int, label: String)
+    case paused(controlID: Int, label: String)
+    case unknown
+
+    private static let candidateRoles: Set<String> = [
+        "AXButton", "AXCheckBox", "AXSwitch", "AXRadioButton", "AXGroup", "AXMenuButton", "AXUnknown",
+    ]
+
+    private static let pauseLabels: Set<String> = [
+        "暂停", "暂停播放", "pause", "pause playback", "pause song", "pause track",
+    ]
+
+    private static let playLabels: Set<String> = [
+        "播放", "继续播放", "开始播放", "play", "resume", "play song", "play track",
+    ]
+
+    static func isPlayLabel(_ label: String) -> Bool {
+        let normalized = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return !normalized.isEmpty && playLabels.contains(normalized)
+    }
+
+    static func detect(in elements: [GlideInferenceRequest.Element]) -> Self {
+        var pausedCandidates: [(element: GlideInferenceRequest.Element, isTransportBar: Bool)] = []
+        var playCandidates: [(element: GlideInferenceRequest.Element, isTransportBar: Bool)] = []
+
+        for element in elements where candidateRoles.contains(element.role) {
+            let normalized = element.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !normalized.isEmpty else { continue }
+            let isTransportBar = element.y >= 700 || element.y <= 140
+            if pauseLabels.contains(normalized) {
+                pausedCandidates.append((element, isTransportBar))
+            } else if playLabels.contains(normalized) {
+                playCandidates.append((element, isTransportBar))
+            }
+        }
+
+        if let pause = pausedCandidates.first(where: \.isTransportBar) ?? pausedCandidates.first {
+            return .playing(controlID: pause.element.id, label: pause.element.label)
+        }
+        if let play = playCandidates.first(where: \.isTransportBar) ?? playCandidates.first {
+            return .paused(controlID: play.element.id, label: play.element.label)
+        }
+        return .unknown
     }
 }

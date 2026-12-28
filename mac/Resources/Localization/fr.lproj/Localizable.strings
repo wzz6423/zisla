@@ -4401,3 +4401,16 @@
 "分组名称已存在" = "Un groupe portant ce nom existe déjà";
 "更新模型" = "Mettre à jour le modèle";
 "更新失败" = "Échec de la mise à jour";
+"操作审批" = "Approbation des actions";
+"询问" = "Demander";
+"智能审批" = "Approbation intelligente";
+"直接操作" = "Agir directement";
+"操作时在屏幕上显示光标" = "Afficher le curseur à l’écran pendant les actions";
+"按 Tab 使用预测" = "Appuyez sur Tab pour utiliser la prédiction";
+"批量删除" = "Supprimer plusieurs";
+"删除 %ld 个对话？" = "Supprimer %ld discussions ?";
+"删除所选 (%ld)" = "Supprimer la sélection (%ld)";
+"已选择 %ld 项" = "%ld sélectionné(s)";
+"暂无已归档的对话" = "Aucune discussion archivée";
+"归档的对话会显示在这里，可随时恢复或批量删除。" = "Les discussions archivées s’affichent ici pour être restaurées ou supprimées en lot.";
+"删除后无法恢复。" = "Cette action est irréversible.";

@@ -75,7 +75,7 @@ struct AgentChatAutomationsView: View {
 
             if plugin.automations.isEmpty {
                 VStack(spacing: 8) {
-                    Image(systemName: "clock.arrow.circlepath")
+                    Image(systemName: "clock")
                         .font(.system(size: 24))
                         .foregroundStyle(.secondary)
                     AppLocalizedText("创建定时任务后，Luma 会在设定时间自动运行并将结果保存在独立对话中。")

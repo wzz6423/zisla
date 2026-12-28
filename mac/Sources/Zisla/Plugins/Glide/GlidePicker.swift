@@ -1,6 +1,38 @@
 import AppKit
 import SwiftUI
 import ZislaCore
+import ZislaKit
+
+enum GlidePickerOverlayLayout {
+    static let showsTargetBadge = false
+    static let usesFlowingHighlight = true
+    static let usesActiveGlassPanel = true
+    static let usesClearLiquidGlassHint = true
+    static let highlightPreset: LiquidMetalRimPreset = .emerald
+    static let highlightFillOpacity: Double = 0.08
+    static let highlightLineWidth: CGFloat = 1.4
+
+    static func hintUsesDarkText(
+        for visualStyle: IslandVisualStyle = .transparent,
+        surfaceTone: IslandSurfaceTone
+    ) -> Bool {
+        visualStyle == .transparent && surfaceTone == .day
+    }
+
+    static func clampedHintOrigin(
+        cursorTopLeft: CGPoint,
+        pillSize: CGSize,
+        viewportSize: CGSize,
+        inset: CGFloat = 12,
+        verticalOffset: CGFloat = 24
+    ) -> CGPoint {
+        let maxX = max(inset, viewportSize.width - pillSize.width - inset)
+        let maxY = max(inset, viewportSize.height - pillSize.height - inset)
+        let x = min(max(cursorTopLeft.x - pillSize.width / 2, inset), maxX)
+        let y = min(max(cursorTopLeft.y + verticalOffset, inset), maxY)
+        return CGPoint(x: x, y: y)
+    }
+}
 
 struct GlideSelection: Equatable, Sendable {
     let display: CGDirectDisplayID
@@ -34,6 +66,10 @@ struct GlideSelection: Equatable, Sendable {
     var chipTitle: String {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? AppLocalization.text("屏幕区域") : trimmed
+    }
+
+    var targetRect: CGRect {
+        promptRect
     }
 
     var promptContext: String {
@@ -91,38 +127,34 @@ private extension CGFloat {
 
 @MainActor
 final class GlidePicker {
-    private var panels: [NSPanel] = []
+    private var panels: [IslandPanel] = []
     private var keyMonitor: Any?
+    private var globalKeyMonitor: Any?
     private var onComplete: ((GlideSelection?) -> Void)?
+
+    nonisolated static func isCancelKeyCode(_ keyCode: UInt16) -> Bool {
+        keyCode == 53
+    }
 
     var isActive: Bool { !panels.isEmpty }
 
-    func begin(onComplete: @escaping (GlideSelection?) -> Void) {
+    func begin(
+        visualStyle: IslandVisualStyle = .frosted,
+        surfaceTone: IslandSurfaceTone = .night,
+        onComplete: @escaping (GlideSelection?) -> Void
+    ) {
         cancel(notify: false)
         self.onComplete = onComplete
         let hint = AppLocalization.text("悬停在任意内容上，点击即可选择")
         for screen in NSScreen.screens {
             guard let display = ScreenshotCaptureService.displayID(for: screen) else { continue }
-            let panel = NSPanel(
-                contentRect: screen.frame,
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            panel.isReleasedWhenClosed = false
-            panel.backgroundColor = .clear
-            panel.isOpaque = false
-            panel.hasShadow = false
-            panel.level = .screenSaver
-            panel.ignoresMouseEvents = false
-            panel.acceptsMouseMovedEvents = true
-            panel.hidesOnDeactivate = false
-            panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
             let view = GlidePickerView(
                 frame: CGRect(origin: .zero, size: screen.frame.size),
                 screenFrame: screen.frame,
                 display: display,
                 hint: hint,
+                visualStyle: visualStyle,
+                surfaceTone: surfaceTone,
                 onPick: { [weak self] selection in
                     self?.finish(selection)
                 },
@@ -130,17 +162,34 @@ final class GlidePicker {
                     self?.cancel(notify: true)
                 }
             )
-            panel.contentView = view
+            let panel = IslandPanel(contentView: view, frame: screen.frame)
+            panel.allowsKeyWindow = false
+            panel.isDynamicIsland = false
+            panel.appearance = NSAppearance(named: (visualStyle == .transparent && surfaceTone == .day) ? .aqua : .darkAqua)
+            panel.keepsNativeGlassActive = (visualStyle == .transparent)
+            panel.level = .screenSaver
+            panel.ignoresMouseEvents = false
+            panel.acceptsMouseMovedEvents = true
+            panel.hidesOnDeactivate = false
+            panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
             panel.setFrame(screen.frame, display: true)
             panel.orderFrontRegardless()
             panels.append(panel)
         }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            if event.keyCode == 53 {
+            if Self.isCancelKeyCode(event.keyCode) {
                 self?.cancel(notify: true)
                 return nil
             }
             return event
+        }
+        // The picker overlay is non-activating, so Escape can arrive while another app remains active.
+        globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if Self.isCancelKeyCode(event.keyCode) {
+                Task { @MainActor [weak self] in
+                    self?.cancel(notify: true)
+                }
+            }
         }
         NSCursor.crosshair.push()
     }
@@ -162,6 +211,10 @@ final class GlidePicker {
         if let keyMonitor {
             NSEvent.removeMonitor(keyMonitor)
             self.keyMonitor = nil
+        }
+        if let globalKeyMonitor {
+            NSEvent.removeMonitor(globalKeyMonitor)
+            self.globalKeyMonitor = nil
         }
         if !panels.isEmpty {
             NSCursor.pop()
@@ -230,11 +283,33 @@ final class GlidePicker {
            let element = hit,
            let rect = elementRect(element),
            rect.width >= 6, rect.height >= 6 {
-            let label = [kAXTitleAttribute, kAXDescriptionAttribute]
+            let directLabel = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute]
                 .compactMap { stringAttribute($0, of: element) }
                 .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                ?? ownerName
-            return (rect, label, targetWindow)
+            let resolvedLabel: String
+            if let directLabel {
+                resolvedLabel = directLabel
+            } else {
+                let descendant = GlideAccessibility.descendantText(of: element)
+                if !descendant.isEmpty {
+                    resolvedLabel = descendant
+                } else {
+                    let ancestor = GlideInput.ancestorLabel(
+                        of: element,
+                        maxHops: 3,
+                        parentOf: { GlideAccessibility.elementAttribute(kAXParentAttribute, of: $0) },
+                        labelOf: { node in
+                            let own = [kAXTitleAttribute, kAXDescriptionAttribute]
+                                .compactMap { stringAttribute($0, of: node) }
+                                .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                            if let own { return own }
+                            return GlideAccessibility.descendantText(of: node)
+                        }
+                    )
+                    resolvedLabel = ancestor.isEmpty ? ownerName : ancestor
+                }
+            }
+            return (rect, resolvedLabel, targetWindow)
         }
         return (windowBounds, ownerName, targetWindow)
     }
@@ -262,12 +337,104 @@ final class GlidePicker {
     }
 }
 
+@MainActor
+private final class GlidePickerOverlayState: ObservableObject {
+    @Published var highlightRect: CGRect?
+    @Published var cursorTopLeft: CGPoint?
+    @Published var visualStyle: IslandVisualStyle
+    @Published var surfaceTone: IslandSurfaceTone
+
+    init(visualStyle: IslandVisualStyle, surfaceTone: IslandSurfaceTone) {
+        self.visualStyle = visualStyle
+        self.surfaceTone = surfaceTone
+    }
+}
+
+private final class GlidePickerPassThroughHostingView<Content: View>: NSHostingView<Content> {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
+}
+
+private struct GlidePickerOverlayView: View {
+    @ObservedObject var state: GlidePickerOverlayState
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    let hint: String
+    let hintSize: CGSize
+
+    var body: some View {
+        let darkText = !reduceTransparency && GlidePickerOverlayLayout.hintUsesDarkText(
+            for: state.visualStyle,
+            surfaceTone: state.surfaceTone
+        )
+        let highlightShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                Color.black.opacity(0.005)
+
+                if let rect = state.highlightRect, !rect.isNull, !rect.isEmpty {
+                    highlightShape
+                        .fill(Color(red: 0.32, green: 0.90, blue: 0.72).opacity(GlidePickerOverlayLayout.highlightFillOpacity))
+                        .overlay {
+                            LiquidMetalPerimeterGlow(
+                                shape: highlightShape,
+                                preset: GlidePickerOverlayLayout.highlightPreset,
+                                lineWidth: GlidePickerOverlayLayout.highlightLineWidth,
+                                glowWidth: 2.6,
+                                glowRadius: 1.8,
+                                glowOpacity: 0.30,
+                                ringOpacity: 0.84,
+                                innerHighlight: false,
+                                isAnimated: true
+                            )
+                        }
+                        .frame(width: rect.width, height: rect.height)
+                        .position(x: rect.midX, y: rect.midY)
+                }
+
+                if let cursor = state.cursorTopLeft {
+                    let origin = GlidePickerOverlayLayout.clampedHintOrigin(
+                        cursorTopLeft: cursor,
+                        pillSize: hintSize,
+                        viewportSize: proxy.size
+                    )
+                    Text(verbatim: hint)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(darkText ? Color.black.opacity(0.86) : Color.white.opacity(0.94))
+                        .frame(width: hintSize.width, height: hintSize.height)
+                        .background {
+                            if !reduceTransparency, state.visualStyle == .transparent, #available(macOS 26.0, *) {
+                                LiquidGlassPaneBackground(
+                                    cornerRadius: hintSize.height / 2,
+                                    appearance: state.surfaceTone == .day ? .aqua : .darkAqua
+                                )
+                            } else {
+                                StandaloneExpandedIslandBackground(
+                                    visualStyle: state.visualStyle,
+                                    surfaceTone: state.surfaceTone,
+                                    cornerRadius: hintSize.height / 2
+                                )
+                            }
+                        }
+                        .position(x: origin.x + hintSize.width / 2, y: origin.y + hintSize.height / 2)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .environment(\.colorScheme, state.surfaceTone == .day && state.visualStyle == .transparent ? .light : .dark)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private final class GlidePickerView: NSView {
     private let screenFrame: CGRect
     private let display: CGDirectDisplayID
     private let hint: String
     private let onPick: (GlideSelection) -> Void
     private let onCancel: () -> Void
+    private let overlayState: GlidePickerOverlayState
+    private let overlayHost: GlidePickerPassThroughHostingView<GlidePickerOverlayView>
 
     private var hovered: (rect: CGRect, label: String, targetWindow: GlideWindow)?
     private var cursorLocation: CGPoint?
@@ -280,6 +447,8 @@ private final class GlidePickerView: NSView {
         screenFrame: CGRect,
         display: CGDirectDisplayID,
         hint: String,
+        visualStyle: IslandVisualStyle,
+        surfaceTone: IslandSurfaceTone,
         onPick: @escaping (GlideSelection) -> Void,
         onCancel: @escaping () -> Void
     ) {
@@ -288,8 +457,20 @@ private final class GlidePickerView: NSView {
         self.hint = hint
         self.onPick = onPick
         self.onCancel = onCancel
+        let state = GlidePickerOverlayState(visualStyle: visualStyle, surfaceTone: surfaceTone)
+        self.overlayState = state
+        let textSize = (hint as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold)])
+        let pillSize = CGSize(width: ceil(textSize.width) + 22, height: ceil(textSize.height) + 10)
+        let host = GlidePickerPassThroughHostingView(
+            rootView: GlidePickerOverlayView(state: state, hint: hint, hintSize: pillSize)
+        )
+        host.sizingOptions = []
+        host.frame = CGRect(origin: .zero, size: frame.size)
+        host.autoresizingMask = [.width, .height]
+        self.overlayHost = host
         super.init(frame: frame)
         wantsLayer = true
+        addSubview(host)
     }
 
     @available(*, unavailable)
@@ -310,19 +491,40 @@ private final class GlidePickerView: NSView {
         tracking = area
     }
 
+    private func syncOverlay() {
+        var highlightRect: CGRect?
+        if let start = dragOrigin, let current = dragCurrent, hypot(current.x - start.x, current.y - start.y) >= 8 {
+            highlightRect = CGRect(x: start.x, y: start.y, width: current.x - start.x, height: current.y - start.y).standardized
+        } else if let hovered {
+            let appKit = GlidePicker.appKitRect(from: hovered.rect)
+            highlightRect = appKit.offsetBy(dx: -screenFrame.minX, dy: -screenFrame.minY).intersection(bounds)
+        }
+        if let rect = highlightRect, !rect.isNull, !rect.isEmpty {
+            overlayState.highlightRect = CGRect(
+                x: rect.minX,
+                y: bounds.height - rect.maxY,
+                width: rect.width,
+                height: rect.height
+            )
+        } else {
+            overlayState.highlightRect = nil
+        }
+        overlayState.cursorTopLeft = cursorLocation.map { CGPoint(x: $0.x, y: bounds.height - $0.y) }
+    }
+
     override func mouseMoved(with event: NSEvent) {
         let local = convert(event.locationInWindow, from: nil)
         cursorLocation = local
         let screenPoint = CGPoint(x: screenFrame.minX + local.x, y: screenFrame.minY + local.y)
         let quartz = GlidePicker.quartzPoint(from: screenPoint)
         hovered = GlidePicker.hitTarget(at: quartz, display: display)
-        needsDisplay = true
+        syncOverlay()
     }
 
     override func mouseExited(with event: NSEvent) {
         cursorLocation = nil
         if dragOrigin == nil { hovered = nil }
-        needsDisplay = true
+        syncOverlay()
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -330,14 +532,14 @@ private final class GlidePickerView: NSView {
         dragOrigin = local
         dragCurrent = local
         cursorLocation = local
-        needsDisplay = true
+        syncOverlay()
     }
 
     override func mouseDragged(with event: NSEvent) {
         let local = convert(event.locationInWindow, from: nil)
         dragCurrent = local
         cursorLocation = local
-        needsDisplay = true
+        syncOverlay()
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -355,7 +557,16 @@ private final class GlidePickerView: NSView {
             guard !normalized.isEmpty else { onCancel(); return }
             let center = CGPoint(x: quartzRect.midX, y: quartzRect.midY)
             let targetWindow = GlidePicker.hitTarget(at: center, display: display)?.targetWindow
-            onPick(GlideSelection(display: display, normalizedRect: normalized, label: "", targetWindow: targetWindow, clickLocation: center))
+            let label: String
+            if let window = targetWindow,
+               let appName = NSRunningApplication(processIdentifier: window.pid)?.localizedName?
+                   .trimmingCharacters(in: .whitespacesAndNewlines),
+               !appName.isEmpty {
+                label = "\(appName) · \(AppLocalization.text("屏幕区域"))"
+            } else {
+                label = ""
+            }
+            onPick(GlideSelection(display: display, normalizedRect: normalized, label: label, targetWindow: targetWindow, clickLocation: center))
             return
         }
         let screenPoint = CGPoint(x: screenFrame.minX + end.x, y: screenFrame.minY + end.y)
@@ -371,59 +582,5 @@ private final class GlidePickerView: NSView {
 
     override func rightMouseDown(with event: NSEvent) {
         onCancel()
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.black.withAlphaComponent(0.06).setFill()
-        bounds.fill()
-
-        var highlightRect: CGRect?
-        var badgeText: String?
-        if let start = dragOrigin, let current = dragCurrent, hypot(current.x - start.x, current.y - start.y) >= 8 {
-            highlightRect = CGRect(x: start.x, y: start.y, width: current.x - start.x, height: current.y - start.y).standardized
-        } else if let hovered {
-            let appKit = GlidePicker.appKitRect(from: hovered.rect)
-            highlightRect = appKit.offsetBy(dx: -screenFrame.minX, dy: -screenFrame.minY).intersection(bounds)
-            let trimmed = hovered.label.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty { badgeText = String(trimmed.prefix(40)) }
-        }
-
-        if let rect = highlightRect, !rect.isNull, !rect.isEmpty {
-            let path = NSBezierPath(roundedRect: rect, xRadius: 8, yRadius: 8)
-            NSColor.white.withAlphaComponent(0.10).setFill()
-            path.fill()
-            NSColor.black.withAlphaComponent(0.55).setStroke()
-            path.lineWidth = 4
-            path.stroke()
-            NSColor.white.withAlphaComponent(0.95).setStroke()
-            path.lineWidth = 2
-            path.stroke()
-            if let badgeText {
-                drawPill(badgeText, centeredAt: CGPoint(x: rect.midX, y: rect.maxY + 18))
-            }
-        }
-
-        if let cursor = cursorLocation {
-            drawPill(hint, centeredAt: CGPoint(x: cursor.x, y: cursor.y - 28))
-        }
-    }
-
-    private func drawPill(_ text: String, centeredAt point: CGPoint) {
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-            .foregroundColor: NSColor.white,
-        ]
-        let size = (text as NSString).size(withAttributes: attributes)
-        let pillSize = CGSize(width: size.width + 20, height: size.height + 10)
-        let x = min(max(point.x - pillSize.width / 2, 12), bounds.width - pillSize.width - 12)
-        let y = min(max(point.y - pillSize.height / 2, 12), bounds.height - pillSize.height - 12)
-        let rect = CGRect(origin: CGPoint(x: x, y: y), size: pillSize)
-        let path = NSBezierPath(roundedRect: rect, xRadius: pillSize.height / 2, yRadius: pillSize.height / 2)
-        NSColor.black.withAlphaComponent(0.88).setFill()
-        path.fill()
-        (text as NSString).draw(
-            at: CGPoint(x: rect.minX + 10, y: rect.minY + 5),
-            withAttributes: attributes
-        )
     }
 }

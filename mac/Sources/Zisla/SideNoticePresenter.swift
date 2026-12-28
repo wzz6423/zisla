@@ -242,6 +242,10 @@ final class SideNoticePresenter {
         panelsByDisplayID[displayID]?.occupiedFrame
     }
 
+    func compactBarFrame(on displayID: CGDirectDisplayID) -> CGRect? {
+        panelsByDisplayID[displayID]?.displayState.compactLayout?.frame
+    }
+
     func hasOtherCompactContent(on displayID: CGDirectDisplayID, excludingNoticeIDs: Set<String>) -> Bool {
         let snapshots = screenSnapshotProvider()
         guard let snapshot = snapshots.first(where: { $0.displayID == displayID }),

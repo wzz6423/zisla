@@ -26,6 +26,15 @@ Google 的 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 和
 启用 Zisla 代理设置时，模型下载会复用该代理。
 这些组件采用 Apache License 2.0，许可证全文见 `MacTools-LICENSE.txt`。
 
+Qwen3-VL 2B Metal 推理还链接了固定版本的
+[llama.cpp b13743](https://github.com/ggml-org/llama.cpp/releases/tag/b13743)
+预编译动态库（`llama-b13743-bin-macos-arm64.tar.gz`，SHA-256
+`fb427cec41ab9f33b0be11c321cf532b4e469b486a2db37fcaff3ae5c09f313d`），校验值固定在
+`mac/Vendor/GliderCore/config/runtime.lock`，C API 头文件位于
+`mac/Helpers/Glider/CGliderLlama/include/`。采用 MIT 许可证，详见本目录的
+`LlamaCpp-LICENSE.txt`。可选模型包从[魔搭](https://modelscope.cn/models/wzz6423/zisla-glider)
+或 [Hugging Face](https://huggingface.co/wzz6423/zisla-glider)（`resolve/main`）按需下载。
+
 Zed token 用量解码使用 zstd.swift v1.0.2 和 Zstandard：
 
 https://github.com/awxkee/zstd.swift

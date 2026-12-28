@@ -106,14 +106,27 @@ struct GliderInference {
                 }
                 guard received >= minimumUpdatedBytes else { throw Failure.unavailable }
                 let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+                let unpackedTarget = root
+                    .appendingPathComponent("unpacked", isDirectory: true)
+                    .appendingPathComponent(String(digest.prefix(16)), isDirectory: true)
+                let hadUnpacked = fileManager.fileExists(atPath: unpackedTarget.path)
+                let pack = try GliderModelPack.validateArchive(at: staged, sha256: digest, into: root)
                 let receipt = GlideGemma.Receipt(bytes: received, sha256: digest)
                 let receiptData = try JSONEncoder().encode(receipt)
-                if fileManager.fileExists(atPath: destination.path) {
-                    _ = try fileManager.replaceItemAt(destination, withItemAt: staged)
-                } else {
-                    try fileManager.moveItem(at: staged, to: destination)
+                do {
+                    if fileManager.fileExists(atPath: destination.path) {
+                        _ = try fileManager.replaceItemAt(destination, withItemAt: staged)
+                    } else {
+                        try fileManager.moveItem(at: staged, to: destination)
+                    }
+                    try receiptData.write(to: receiptFile, options: .atomic)
+                } catch {
+                    if !hadUnpacked {
+                        try? fileManager.removeItem(at: pack.directory)
+                    }
+                    throw error
                 }
-                try receiptData.write(to: receiptFile, options: .atomic)
+                cleanupLegacyArtifacts(in: root, keepingDigest: digest)
                 write("100")
                 return
             } catch is CancellationError {
@@ -124,6 +137,25 @@ struct GliderInference {
             }
         }
         throw lastError
+    }
+
+    private static func cleanupLegacyArtifacts(in root: URL, keepingDigest digest: String) {
+        let fileManager = FileManager.default
+        let legacyItems = [
+            root.appendingPathComponent(GlideGemma.legacyFilename),
+            GlideGemma.receiptURL(in: root, for: GlideGemma.legacyFilename),
+            root.appendingPathComponent("litert-cache", isDirectory: true),
+        ]
+        for item in legacyItems where fileManager.fileExists(atPath: item.path) {
+            try? fileManager.removeItem(at: item)
+        }
+        let unpacked = root.appendingPathComponent("unpacked", isDirectory: true)
+        let keepName = String(digest.prefix(16))
+        if let children = try? fileManager.contentsOfDirectory(atPath: unpacked.path) {
+            for child in children where child != keepName {
+                try? fileManager.removeItem(at: unpacked.appendingPathComponent(child))
+            }
+        }
     }
 
     static func main() async {
@@ -150,9 +182,11 @@ struct GliderInference {
                 try await downloadUpdatedModel(into: root, urls: GlideGemma.downloadURLs)
                 return
             }
-            let installed = GlideGemma.isInstalled(in: root) && DownloadManager.sha256OfFile(file) == expected.sha256
             if arguments[1] == "install" {
-                if !installed {
+                let installedCurrent = FileManager.default.fileExists(atPath: file.path)
+                    && (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) == expected.bytes
+                    && DownloadManager.sha256OfFile(file) == expected.sha256
+                if !installedCurrent {
                     manager.onProgress = { progress in
                         write(String(min(99, progress.received * 100 / max(expected.bytes, 1))))
                     }
@@ -161,7 +195,14 @@ struct GliderInference {
                         source.url = url
                         do {
                             try await manager.fetch(source, modelsRoot: root)
-                            try manager.install(source, modelsRoot: root)
+                            let pack = try GliderModelPack.validateArchive(at: staged, sha256: expected.sha256, into: root)
+                            do {
+                                try manager.install(source, modelsRoot: root)
+                            } catch {
+                                try? FileManager.default.removeItem(at: pack.directory)
+                                throw error
+                            }
+                            cleanupLegacyArtifacts(in: root, keepingDigest: expected.sha256)
                             break
                         } catch is CancellationError {
                             throw CancellationError()
@@ -174,17 +215,31 @@ struct GliderInference {
                 write("100")
                 return
             }
-            guard installed else { throw Failure.unavailable }
+            guard let installedArtifact = GlideGemma.installedArtifact(in: root),
+                  DownloadManager.sha256OfFile(installedArtifact.url) == installedArtifact.sha256 else {
+                throw Failure.unavailable
+            }
             let frameworks = URL(fileURLWithPath: arguments[0]).deletingLastPathComponent()
                 .deletingLastPathComponent().appendingPathComponent("Frameworks")
             let library = frameworks.appendingPathComponent("liblitert-lm.dylib")
-            let model = try spawnModel(model: file, litertLib: library, dispatchDir: frameworks)
+            let activeFile = installedArtifact.url
+            let model: any Model
+            if GlideModelPackValidation.hasZipMagic(at: activeFile) {
+                let pack = try GliderModelPack.prepare(
+                    archiveURL: activeFile,
+                    sha256: installedArtifact.sha256,
+                    in: root
+                )
+                model = LlamaModel(pack: pack, frameworksDir: frameworks)
+            } else {
+                model = try spawnModel(model: activeFile, litertLib: library, dispatchDir: frameworks)
+            }
             _ = try model.ensureReady()
             while let line = readLine() {
                 let request = try JSONDecoder().decode(GlideInferenceRequest.self, from: Data(line.utf8))
                 let reply: GlideInferenceReply
                 do {
-                    reply = try next(request, model: model, file: file, library: library, frameworks: frameworks)
+                    reply = try next(request, model: model, file: activeFile, library: library, frameworks: frameworks)
                 } catch Failure.unsupported {
                     reply = .init(step: nil, history: "")
                 }
@@ -198,6 +253,21 @@ struct GliderInference {
     static func next(
         _ request: GlideInferenceRequest, model: any Model, file: URL, library: URL, frameworks: URL
     ) throws -> GlideInferenceReply {
+        if request.mode == .predict {
+            let prompt = GlideInferenceRequest.predictionPrompt(
+                app: request.app,
+                elements: request.elements,
+                recentCommands: request.recentCommands ?? [],
+                languageCode: request.languageCode ?? "zh-Hans"
+            )
+            let raw = try model.generate(prompt, maxTokens: 24)
+            let prediction = GlideInferenceRequest.parsePrediction(
+                raw,
+                lastCompletedCommand: request.recentCommands?.first
+            )
+            return GlideInferenceReply(step: nil, history: "", prediction: prediction)
+        }
+        guard let image = request.image else { throw Failure.unsupported }
         let elements = request.elements.map {
             Element(id: String($0.id), role: $0.role, label: $0.label, x: Double($0.x), y: Double($0.y),
                     width: 0, height: 0, enabled: true)
@@ -205,6 +275,7 @@ struct GliderInference {
         let action: PlannedAction
         var directElementID: Int?
         var directVisionPoint: (x: Int, y: Int)?
+        var clickCount = 1
         var vision: VisionInfo?
         var review = false
         var complete = false
@@ -230,7 +301,9 @@ struct GliderInference {
                 return "click \(element.label)" != request.done.last
             case .answer:
                 return !GlideInferenceRequest.isPrematureCompletion(task: request.task, done: request.done)
-            case .type, .press, .scroll, .clickPoint, .point:
+            case .press(let combo):
+                return GlideInferenceRequest.allowsShortcut(combo.keys, in: request.task)
+            case .type, .scroll, .clickPoint, .point:
                 return true
             case .ask, .decline, .open, .openURL, .drag, .highlight:
                 return false
@@ -273,15 +346,16 @@ struct GliderInference {
         var cachedVisualRegions: [GlideInferenceRequest.TextRegion]?
         func visualRegions() -> [GlideInferenceRequest.TextRegion] {
             if let cachedVisualRegions { return cachedVisualRegions }
-            let regions = Self.recognizeVisualText(in: request.image)
+            let regions = Self.recognizeVisualText(in: image)
             cachedVisualRegions = regions
             return regions
         }
 
-        func emitVisualClick(x: Int, y: Int, label: String) -> (action: PlannedAction, directID: Int?) {
+        func emitVisualClick(x: Int, y: Int, label: String, count: Int = 1) -> (action: PlannedAction, directID: Int?) {
             let clampedX = min(999, max(0, x))
             let clampedY = min(999, max(0, y))
             directVisionPoint = (clampedX, clampedY)
+            clickCount = count
             return (.clickPoint(x: Double(clampedX), y: Double(clampedY), target: label), nil)
         }
 
@@ -289,7 +363,7 @@ struct GliderInference {
             guard !GlideInferenceRequest.isUnaskedUndoControl(
                 label: target, role: "AXButton", task: request.task
             ),
-                  let point = try? model.ground(image: request.image, target: target),
+                  let point = try? model.ground(image: image, target: target),
                   (0...1000).contains(point.x), (0...1000).contains(point.y) else {
                 return nil
             }
@@ -383,12 +457,39 @@ struct GliderInference {
             target: String,
             mode: GlideInferenceRequest.VisualMatchMode,
             threshold: Double,
-            isSectionNavigation: Bool = false
+            isSectionNavigation: Bool = false,
+            allowVisionGround: Bool = true,
+            allowRecovery: Bool = true
         ) throws -> (action: PlannedAction, directID: Int?) {
             let clickable = clickableCandidates(
                 query: target,
                 excludeSearchButtons: !GlideInferenceRequest.isSearchButton(role: "AXButton", label: target)
             )
+            // A row button may have the exact verb while the collection button exists only in the image.
+            if GlideInferenceRequest.targetsCollection(action: target, task: request.task, done: request.done),
+               !needsConfirmation(task: request.task, label: target) {
+                let buttons = clickable.filter { GlideInferenceRequest.collectionVerb(in: $0.label) == target.lowercased() }
+                if let button = buttons.first {
+                    let chosen = try element(from: button)
+                    return (.click(element: chosen, x: chosen.x, y: chosen.y), button.id)
+                }
+                let matches = visualRegions().filter {
+                    GlideInferenceRequest.collectionVerb(in: $0.text) == target.lowercased()
+                        && !request.isSearchInput(x: $0.x, y: $0.y)
+                }
+                if let hit = GlideInferenceRequest.bestVisualTextMatch(
+                    for: target, mode: mode, done: request.done, task: request.task, in: matches
+                ) {
+                    return emitVisualClick(x: hit.x, y: hit.y, label: hit.text)
+                }
+            }
+            // Tier 0: Exact/unique lexical AX match avoids model decide, OCR, and grounding latency.
+            if let direct = GlideInferenceRequest.uniqueDirectElement(
+                for: target, in: clickable, isSectionNavigation: isSectionNavigation
+            ) {
+                let chosen = try element(from: direct)
+                return (.click(element: chosen, x: chosen.x, y: chosen.y), direct.id)
+            }
             if !clickable.isEmpty,
                let pick = try? model.decide(
                    clickable.map { ModelElement(role: $0.role, label: $0.label) },
@@ -412,14 +513,28 @@ struct GliderInference {
                 return emitVisualClick(x: hit.x, y: hit.y, label: hit.text)
             }
             // Tier 3: Multimodal vision grounding on the raw frame (for icon-only buttons).
-            if let point = visualGroundPoint(target: target) {
+            if allowVisionGround, let point = visualGroundPoint(target: target) {
                 return emitVisualClick(x: point.x, y: point.y, label: target)
             }
-            if let recovery = recoverNavigation(clickable: clickable) {
+            if allowRecovery, let recovery = recoverNavigation(clickable: clickable) {
                 customHistory = recovery.history
                 return (recovery.action, recovery.directID)
             }
             throw Failure.unsupported
+        }
+
+        func resolveResidualAction() -> (action: PlannedAction, directID: Int?)? {
+            guard let residual = GlideInferenceRequest.remainingActionTarget(
+                task: request.task, done: request.done
+            ) else { return nil }
+            return try? resolveClick(
+                target: residual,
+                mode: .click,
+                threshold: 0.45,
+                isSectionNavigation: false,
+                allowVisionGround: false,
+                allowRecovery: false
+            )
         }
 
         func executeDecomposed(
@@ -468,6 +583,7 @@ struct GliderInference {
                 }
                 let queryToType: String?
                 if !hasTypedPrimary {
+                    guard request.done.last?.hasPrefix("type ") != true else { throw Failure.unsupported }
                     queryToType = name
                 } else if let shortened, !hasTypedShortened {
                     queryToType = shortened
@@ -481,6 +597,7 @@ struct GliderInference {
                     }
                     if let entry = searchEntry(for: queryToType) { return entry }
                 }
+                guard !hasTypedPrimary else { throw Failure.unsupported }
                 if let recovery = recoverNavigation(clickable: clickable) {
                     customHistory = recovery.history
                     return (recovery.action, recovery.directID)
@@ -494,6 +611,9 @@ struct GliderInference {
                 throw Failure.unsupported
             }
             if GlideInferenceRequest.completedStepCount(in: request.done) >= 1 {
+                if let residual = resolveResidualAction() {
+                    return residual
+                }
                 return (.answer(text: request.task), nil)
             }
             return try resolveClick(target: target, mode: .click, threshold: 0.65)
@@ -517,10 +637,64 @@ struct GliderInference {
             } else {
                 action = .answer(text: request.task)
             }
-        } else if let query = plan.query, !request.done.contains("type \"\(query)\"") {
-            guard let entry = searchEntry(for: query) else { throw Failure.unsupported }
-            action = entry.action
-            directElementID = entry.directID
+        } else if let query = plan.query {
+            if request.done.contains("type \"\(query)\"") {
+                guard plan.orderedClicks == nil else { throw Failure.unsupported }
+                action = .answer(text: request.task)
+            } else {
+                guard let entry = searchEntry(for: query) else { throw Failure.unsupported }
+                action = entry.action
+                directElementID = entry.directID
+            }
+        } else if GlideInferenceRequest.isPlaySelectedRequest(request.task) {
+            let mediaState = GlideMediaPlaybackState.detect(in: request.elements)
+            if !request.done.isEmpty {
+                switch mediaState {
+                case .playing, .unknown:
+                    action = .answer(text: request.task)
+                case .paused(let playID, let label):
+                    if !request.done.contains("click \(label)"),
+                       let rawPlay = request.elements.first(where: { $0.id == playID }),
+                       let playElement = try? element(from: rawPlay) {
+                        action = .click(element: playElement, x: playElement.x, y: playElement.y)
+                        directElementID = playID
+                    } else {
+                        action = .answer(text: request.task)
+                    }
+                }
+            } else {
+                let insideSelection: GlideInferenceRequest.Element? = request.selectedRect.flatMap { rect in
+                    let matches = request.elements.filter { elem in
+                        let point = CGPoint(x: elem.x, y: elem.y)
+                        return rect.contains(point) && GlideMediaPlaybackState.isPlayLabel(elem.label)
+                    }
+                    return matches.count == 1 ? matches[0] : nil
+                }
+                if let playInside = insideSelection, let chosen = try? element(from: playInside) {
+                    action = .click(element: chosen, x: chosen.x, y: chosen.y)
+                    directElementID = playInside.id
+                } else if let target = GlideInferenceRequest.selectedRowDoubleClickPoint(
+                    selectedRect: request.selectedRect,
+                    elements: request.elements
+                ) {
+                    let label = (request.selectedLabel?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap {
+                        $0.isEmpty ? nil : $0
+                    } ?? target.label
+                    action = emitVisualClick(
+                        x: Int(target.point.x.rounded()),
+                        y: Int(target.point.y.rounded()),
+                        label: label,
+                        count: 2
+                    ).action
+                } else if case .paused(let playID, _) = mediaState,
+                          let rawPlay = request.elements.first(where: { $0.id == playID }),
+                          let playElement = try? element(from: rawPlay) {
+                    action = .click(element: playElement, x: playElement.x, y: playElement.y)
+                    directElementID = playID
+                } else {
+                    throw Failure.unsupported
+                }
+            }
         } else {
             let firstPart = leadingPart(plan.goal)
             let decomposed = firstPart == nil ? try decomposeSteps(for: request.task) : []
@@ -531,29 +705,35 @@ struct GliderInference {
                 action = resolved.action
                 directElementID = resolved.directID
             } else if request.done.isEmpty {
-                let task = firstPart ?? plan.goal
-                let candidates = screenCandidates(elements, task: task)
-                var args = ActArgs(
-                    task: task, treeFile: nil, image: request.image, threshold: 0.9, noVision: false,
-                    shortlist: nil, model: file, litertLib: library, dispatchDir: frameworks
-                )
-                args.overflow = candidates.overflow
-                var active: (any Model)? = model
-                var timings = Timings()
-                let decision = try cascadeDecide(
-                    args, elements: candidates.top, frontApp: FrontAppInfo(name: request.app, bundleId: request.bundleID),
-                    model: &active, timings: &timings, totalStarted: .now()
-                )
-                if let first = decision.actions.first, isAcceptable(first) {
-                    action = first
-                    vision = decision.vision
-                    review = decision.needsConfirmation
-                    complete = !decision.continues && !decision.isFirstPart && decision.actions.count == 1
-                        && firstPart == nil
-                } else {
+                // Skip router/grounding cascade on empty AX trees when decomposition already yielded a target.
+                if elements.isEmpty, decomposed.count == 1 {
                     let fallback = try fallbackSingleClick(decomposed)
                     action = fallback.action
                     directElementID = fallback.directID
+                } else {
+                    let task = firstPart ?? plan.goal
+                    let candidates = screenCandidates(elements, task: task)
+                    var args = ActArgs(
+                        task: task, treeFile: nil, image: image, threshold: 0.9, noVision: false,
+                        shortlist: nil, model: file, litertLib: library, dispatchDir: frameworks
+                    )
+                    args.overflow = candidates.overflow
+                    var active: (any Model)? = model
+                    var timings = Timings()
+                    let decision = try cascadeDecide(
+                        args, elements: candidates.top, frontApp: FrontAppInfo(name: request.app, bundleId: request.bundleID),
+                        model: &active, timings: &timings, totalStarted: .now()
+                    )
+                    if let first = decision.actions.first, isAcceptable(first) {
+                        action = first
+                        vision = decision.vision
+                        complete = !decision.continues && !decision.isFirstPart && decision.actions.count == 1
+                            && firstPart == nil
+                    } else {
+                        let fallback = try fallbackSingleClick(decomposed)
+                        action = fallback.action
+                        directElementID = fallback.directID
+                    }
                 }
             } else {
                 let planned = try planNextStep(
@@ -568,15 +748,29 @@ struct GliderInference {
                 case .stuck, .ask, .open: nil
                 }
                 if let candidate, isAcceptable(candidate) {
-                    action = candidate
-                } else {
+                    if case .answer = candidate, let residual = resolveResidualAction() {
+                        action = residual.action
+                        directElementID = residual.directID
+                    } else {
+                        action = candidate
+                    }
+                } else if decomposed.count == 1 {
                     let fallback = try fallbackSingleClick(decomposed)
                     action = fallback.action
                     directElementID = fallback.directID
+                } else if GlideInferenceRequest.completedStepCount(in: request.done) >= 1 {
+                    if let residual = resolveResidualAction() {
+                        action = residual.action
+                        directElementID = residual.directID
+                    } else {
+                        action = .answer(text: request.task)
+                    }
+                } else {
+                    throw Failure.unsupported
                 }
             }
         }
-        review = review || agentStepNeedsConfirmation(action, frontAppName: request.app, focused: nil)
+        review = Self.windowActionNeedsConfirmation(action, task: request.task, frontAppName: request.app)
         // The planner reranks controls and assigns new IDs. Only a unique match can recover Zisla's AX handle.
         func identifier(_ element: Element) throws -> Int {
             if let directElementID, String(directElementID) == element.id,
@@ -590,6 +784,12 @@ struct GliderInference {
             return id
         }
         func reply(_ kind: String, _ message: String, _ history: String, _ args: Any...) throws -> GlideInferenceReply {
+            if kind == "press" || kind == "click", let verb = GlideInferenceRequest.collectionVerb(in: message),
+               !request.task.contains(/全部|所有|(?i:\ball\b)/) {
+                guard !needsConfirmation(task: request.task, label: verb),
+                      GlideInferenceRequest.targetsCollection(action: verb, task: request.task, done: request.done)
+                else { throw Failure.unsupported }
+            }
             let finalHistory = customHistory ?? history
             guard finalHistory.isEmpty || finalHistory != request.done.last || finalHistory == requestedClick else {
                 throw Failure.unsupported
@@ -605,7 +805,8 @@ struct GliderInference {
         case .clickPoint(_, _, let target):
             let point = directVisionPoint ?? vision.map { (x: Int($0.x), y: Int($0.y)) }
             guard let point, (0...1000).contains(point.x), (0...1000).contains(point.y) else { throw Failure.unsupported }
-            return try reply("click", target, "click \(target)", min(999, point.x), min(999, point.y))
+            let actionName = clickCount == 2 ? "doubleClick" : "click"
+            return try reply(actionName, target, "click \(target)", min(999, point.x), min(999, point.y))
         case .press(let combo):
             guard agentKeyRefusal(combo) == nil else { throw Failure.unsupported }
             return try reply("key", combo.display, "press \(combo.display)", combo.keys)
@@ -626,6 +827,44 @@ struct GliderInference {
         }
     }
 
+    /// Evaluates confirmation using interior display coordinates because window-normalized
+    /// 0...1000 positions otherwise trip GliderCore's Dock/menu-extra edge heuristics.
+    static func windowActionNeedsConfirmation(
+        _ action: PlannedAction,
+        task: String,
+        frontAppName: String
+    ) -> Bool {
+        let normalizedAction: PlannedAction = switch action {
+        case .click(let element, _, _):
+            .click(
+                element: Element(
+                    id: element.id,
+                    role: element.role,
+                    label: element.label,
+                    x: 400,
+                    y: 400,
+                    width: element.width,
+                    height: element.height,
+                    enabled: element.enabled
+                ),
+                x: 400,
+                y: 400
+            )
+        case .clickPoint(_, _, let target):
+            .clickPoint(x: 400, y: 400, target: target)
+        default:
+            action
+        }
+        let reference = [DisplayGeometry(id: 0, x: 0, y: 0, width: 1440, height: 900, captureIndex: 1)]
+        return needsConfirmationAction(
+            task: task,
+            action: normalizedAction,
+            frontAppName: frontAppName,
+            focused: nil,
+            displays: reference
+        ) || agentStepNeedsConfirmation(normalizedAction, frontAppName: frontAppName, focused: nil)
+    }
+
     static func recognizeVisualText(in imageURL: URL) -> [GlideInferenceRequest.TextRegion] {
         guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
@@ -634,6 +873,7 @@ struct GliderInference {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
+        request.minimumTextHeight = 0.012
         let supported = (try? request.supportedRecognitionLanguages()) ?? []
         let preferred = ["zh-Hans", "zh-Hant", "en-US"].filter { supported.contains($0) }
         if !preferred.isEmpty { request.recognitionLanguages = preferred }

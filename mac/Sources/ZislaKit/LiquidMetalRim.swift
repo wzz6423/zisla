@@ -5,6 +5,9 @@ public enum LiquidMetalRimPreset: Equatable, Sendable {
     case chromatic
     case amber
     case silver
+    case cyan
+    case crimson
+    case emerald
 
     struct Parameters: Equatable, Sendable {
         let tint: SIMD4<Float>
@@ -36,29 +39,68 @@ public enum LiquidMetalRimPreset: Equatable, Sendable {
             )
         case .amber:
             Parameters(
-                tint: SIMD4(1.0, 0.74, 0.24, 0.82),
-                speed: 0.95,
-                repetition: 2.0,
-                softness: 0.08,
-                shiftRed: 0.65,
-                shiftBlue: 0.28,
-                distortion: 0.12,
-                contour: 0.42,
+                tint: SIMD4(1.0, 0.78, 0.36, 0.56),
+                speed: 0.85,
+                repetition: 1.3,
+                softness: 0.22,
+                shiftRed: 0,
+                shiftBlue: 0,
+                distortion: 0.08,
+                contour: 0.36,
                 angle: 90,
-                opacity: 1.0
+                opacity: 0.82
             )
         case .silver:
             Parameters(
-                tint: SIMD4(1.0, 1.0, 1.0, 0.40),
-                speed: 0.90,
-                repetition: 1.5,
-                softness: 0.06,
-                shiftRed: 0.30,
-                shiftBlue: 0.30,
-                distortion: 0.10,
-                contour: 0.40,
+                tint: SIMD4(1.0, 1.0, 1.0, 0.36),
+                speed: 0.85,
+                repetition: 1.2,
+                softness: 0.22,
+                shiftRed: 0,
+                shiftBlue: 0,
+                distortion: 0.08,
+                contour: 0.36,
                 angle: 90,
-                opacity: 0.88
+                opacity: 0.80
+            )
+        case .cyan:
+            Parameters(
+                tint: SIMD4(0.64, 0.86, 1.0, 0.44),
+                speed: 0.85,
+                repetition: 1.2,
+                softness: 0.22,
+                shiftRed: 0,
+                shiftBlue: 0,
+                distortion: 0.08,
+                contour: 0.36,
+                angle: 90,
+                opacity: 0.76
+            )
+        case .crimson:
+            Parameters(
+                tint: SIMD4(1.0, 0.44, 0.48, 0.56),
+                speed: 0.90,
+                repetition: 1.3,
+                softness: 0.22,
+                shiftRed: 0,
+                shiftBlue: 0,
+                distortion: 0.08,
+                contour: 0.36,
+                angle: 90,
+                opacity: 0.82
+            )
+        case .emerald:
+            Parameters(
+                tint: SIMD4(0.32, 0.90, 0.72, 0.50),
+                speed: 0.85,
+                repetition: 1.3,
+                softness: 0.22,
+                shiftRed: 0,
+                shiftBlue: 0,
+                distortion: 0.08,
+                contour: 0.36,
+                angle: 90,
+                opacity: 0.82
             )
         }
     }
@@ -154,9 +196,14 @@ public struct LiquidMetalPerimeterGlow<S: InsettableShape>: View {
                     strength: 1.0
                 ) {
                     let sweepAngle = Angle.degrees((time.truncatingRemainder(dividingBy: 4.2) / 4.2) * 360)
-                    let hotspotTint: Color = preset == .amber
-                        ? Color(red: 1.0, green: 0.82, blue: 0.42)
-                        : Color(red: 0.72, green: 0.88, blue: 1.0)
+                    let hotspotTint: Color = switch preset {
+                    case .amber: Color(red: 1.0, green: 0.82, blue: 0.42)
+                    case .cyan: Color(red: 0.56, green: 0.90, blue: 1.0)
+                    case .crimson: Color(red: 1.0, green: 0.54, blue: 0.58)
+                    case .emerald: Color(red: 0.42, green: 0.95, blue: 0.78)
+                    case .chromatic: Color(red: 0.72, green: 0.88, blue: 1.0)
+                    case .silver: Color.white.opacity(0.92)
+                    }
                     let hotspot = AngularGradient(
                         stops: [
                             .init(color: .clear, location: 0.00),
@@ -222,6 +269,15 @@ public struct LiquidMetalPerimeterGlow<S: InsettableShape>: View {
             [.white.opacity(0.92), Color.orange.opacity(0.85), Color.yellow.opacity(0.6), .orange.opacity(0.45), .white.opacity(0.92)]
         case .silver:
             [.white.opacity(0.9), .white.opacity(0.25), .white.opacity(0.75), .white.opacity(0.2), .white.opacity(0.9)]
+        case .cyan:
+            [.white.opacity(0.92), Color(red: 0.56, green: 0.86, blue: 1.0).opacity(0.75),
+             Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.45), Color(red: 0.48, green: 0.78, blue: 0.96).opacity(0.38), .white.opacity(0.92)]
+        case .crimson:
+            [.white.opacity(0.92), Color(red: 1.0, green: 0.36, blue: 0.40).opacity(0.75),
+             Color(red: 1.0, green: 0.58, blue: 0.52).opacity(0.45), Color(red: 0.92, green: 0.28, blue: 0.36).opacity(0.38), .white.opacity(0.92)]
+        case .emerald:
+            [.white.opacity(0.92), Color(red: 0.32, green: 0.90, blue: 0.72).opacity(0.80),
+             Color(red: 0.58, green: 0.96, blue: 0.84).opacity(0.48), Color(red: 0.24, green: 0.78, blue: 0.64).opacity(0.40), .white.opacity(0.92)]
         }
         let gradient = AngularGradient(colors: colors, center: .center, angle: angle)
         return ZStack {

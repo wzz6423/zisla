@@ -34,4 +34,7 @@ format:
 clean: stop
 	@rm -rf outputs .impeccable .playwright-cli \
 		mac/dist mac/.build mac/.swiftpm mac/DerivedData mac/.release-* \
-		web/dist web/.playwright web/screenshots
+		web/dist web/.playwright web/screenshots \
+		training/__pycache__
+	@find training -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true
+	@find training -type f -name '*.py[cod]' -delete 2>/dev/null || true

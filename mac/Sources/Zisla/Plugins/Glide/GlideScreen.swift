@@ -1,33 +1,109 @@
 import AppKit
 import Carbon.HIToolbox
+import ImageIO
 import ScreenCaptureKit
+import UniformTypeIdentifiers
 import VideoToolbox
 import ZislaKit
 
-// Keep only the newest complete frame while a model request is in flight.
+// Keep only the newest complete frame lazily so background capture stays cheap during inference.
 private final class GlideFrames: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private let lock = NSLock()
-    private var image: CGImage?
+    private var pendingBuffer: CVPixelBuffer?
+    private var cachedImage: CGImage?
+    private var generation: UInt64 = 0
+    private var waiters: [UUID: CheckedContinuation<UInt64, Never>] = [:]
     private var stopped = false
 
-    func latest() throws -> CGImage? {
-        try lock.withLock {
+    func latestSnapshot() throws -> (image: CGImage, generation: UInt64)? {
+        let taken: (image: CGImage?, buffer: CVPixelBuffer?, generation: UInt64) = try lock.withLock {
             guard !stopped else { throw GlideError.changed }
-            return image
+            if let cachedImage {
+                return (cachedImage, nil, generation)
+            }
+            guard let buffer = pendingBuffer else { return (nil, nil, generation) }
+            // Release the CVPixelBuffer before VT conversion so SCStream can recycle its IOSurface immediately.
+            pendingBuffer = nil
+            return (nil, buffer, generation)
+        }
+        if let image = taken.image {
+            return (image, taken.generation)
+        }
+        guard let buffer = taken.buffer else { return nil }
+        var next: CGImage?
+        VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &next)
+        guard let image = next else { return nil }
+        lock.withLock {
+            if generation == taken.generation {
+                cachedImage = image
+            }
+        }
+        return (image, taken.generation)
+    }
+
+    func latest() throws -> CGImage? {
+        try latestSnapshot()?.image
+    }
+
+    func waitForNextFrame(after seenGeneration: UInt64, timeout: Duration) async throws -> UInt64 {
+        let id = UUID()
+        let timeoutTask = Task { [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled else { return }
+            self?.resumeWaiter(id: id)
+        }
+        defer { timeoutTask.cancel() }
+        return try await withTaskCancellationHandler {
+            let current = await withCheckedContinuation { (continuation: CheckedContinuation<UInt64, Never>) in
+                let immediate: UInt64? = lock.withLock {
+                    if stopped || generation != seenGeneration {
+                        return generation
+                    }
+                    waiters[id] = continuation
+                    return nil
+                }
+                if let immediate {
+                    continuation.resume(returning: immediate)
+                }
+            }
+            try Task.checkCancellation()
+            return current
+        } onCancel: { [weak self] in
+            self?.resumeWaiter(id: id)
         }
     }
 
+    private func resumeWaiter(id: UUID) {
+        let (continuation, current): (CheckedContinuation<UInt64, Never>?, UInt64) = lock.withLock {
+            (waiters.removeValue(forKey: id), generation)
+        }
+        continuation?.resume(returning: current)
+    }
+
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        lock.withLock { stopped = true }
+        let (pending, current): ([CheckedContinuation<UInt64, Never>], UInt64) = lock.withLock {
+            stopped = true
+            pendingBuffer = nil
+            let list = Array(waiters.values)
+            waiters.removeAll()
+            return (list, generation)
+        }
+        for waiter in pending { waiter.resume(returning: current) }
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard let info = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
               info.first?[.status] as? Int == SCFrameStatus.complete.rawValue,
               let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        var next: CGImage?
-        VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &next)
-        lock.withLock { image = next }
+        let (pending, current): ([CheckedContinuation<UInt64, Never>], UInt64) = lock.withLock {
+            pendingBuffer = buffer
+            cachedImage = nil
+            generation &+= 1
+            let list = Array(waiters.values)
+            waiters.removeAll()
+            return (list, generation)
+        }
+        for waiter in pending { waiter.resume(returning: current) }
     }
 }
 
@@ -73,11 +149,11 @@ struct GlideObservation: Sendable {
     }
 }
 
-/// Dense 256x160 luma change gate informed by Freefall (MIT, walidboulanouar/freefall).
-/// Detects even small text or label updates on a 1280px frame without polling CPU between turns.
+/// Dense 128x80 luma change gate informed by Freefall (MIT, walidboulanouar/freefall).
+/// Detects small text or label updates on a 1280px frame with 4x fewer pixels than 256x160.
 struct GlideFrameGate: Sendable {
-    static let cols = 256
-    static let rows = 160
+    static let cols = 128
+    static let rows = 80
     var threshold: Int
     private(set) var last: [UInt8]?
 
@@ -85,7 +161,7 @@ struct GlideFrameGate: Sendable {
         self.threshold = threshold
     }
 
-    static func grid(of image: CGImage) -> [UInt8]? {
+    nonisolated static func grid(of image: CGImage) -> [UInt8]? {
         guard let context = CGContext(
             data: nil,
             width: cols,
@@ -100,15 +176,16 @@ struct GlideFrameGate: Sendable {
         return Array(UnsafeBufferPointer(start: bytes.assumingMemoryBound(to: UInt8.self), count: cols * rows))
     }
 
-    mutating func hasChanged(_ grid: [UInt8]) -> Bool {
+    mutating func hasChanged(_ grid: [UInt8], minChangedCells: Int = 4) -> Bool {
         guard let previous = last, previous.count == grid.count else {
             last = grid
             return true
         }
+        let targetCount = max(1, minChangedCells)
         var changedCount = 0
         for i in 0..<grid.count where abs(Int(grid[i]) - Int(previous[i])) > threshold {
             changedCount += 1
-            if changedCount >= 4 {
+            if changedCount >= targetCount {
                 last = grid
                 return true
             }
@@ -121,11 +198,22 @@ struct GlideFrameGate: Sendable {
     }
 }
 
+struct GlideFrameChangeWait: Sendable {
+    private var lastChange: ContinuousClock.Instant?
+
+    mutating func observe(change: Bool, at now: ContinuousClock.Instant = .now) -> Bool {
+        if change { lastChange = now }
+        guard let lastChange else { return false }
+        return now - lastChange >= .milliseconds(60)
+    }
+}
+
 @MainActor
 final class GlideScreen {
     private(set) var display: CGDirectDisplayID
     private let application: NSRunningApplication?
     private(set) var window: GlideWindow?
+    private var windowElement: AXUIElement?
     var bounds: CGRect { window?.bounds ?? .zero }
     private var frames = GlideFrames()
     var onWindowMoved: ((GlideWindow) -> Void)?
@@ -133,6 +221,7 @@ final class GlideScreen {
     private var observation: CGImage?
     private var gate = GlideFrameGate()
     private var focusedIdentity: CFHashCode?
+    private var requiresForegroundDelivery = false
     private(set) var frontAppName = ""
     private(set) var frontBundleID = ""
 
@@ -148,8 +237,9 @@ final class GlideScreen {
             width: max(1, Int((bounds.width * ratio).rounded())),
             height: max(1, Int((bounds.height * ratio).rounded())), includeHDR: false
         )
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 8)
-        config.queueDepth = 2
+        config.captureResolution = .nominal
+        config.minimumFrameInterval = CMTime(value: 1, timescale: 12)
+        config.queueDepth = 3
         config.ignoreShadowsSingleWindow = true
         if #available(macOS 14.2, *) { config.includeChildWindows = false }
         config.pixelFormat = kCVPixelFormatType_32BGRA
@@ -160,33 +250,42 @@ final class GlideScreen {
         guard let application, !application.isTerminated else { throw GlideError.changed }
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else { throw GlideError.screen }
         guard AccessibilityPermission.isTrusted || AccessibilityPermission.promptIfNeeded() else { throw GlideError.control }
-        let target = try GlideWindow.resolve(pid: application.processIdentifier, windowID: window?.id).window
-        if let window, window != target { throw GlideError.changed }
+        let (target, element) = try GlideWindow.resolve(pid: application.processIdentifier, windowID: window?.id)
+        if let window, (window.pid != target.pid || window.id != target.id) { throw GlideError.changed }
         try GlideInput.checkSecureInput(in: target)
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        let onScreen = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         try Task.checkCancellation()
-        guard !application.isTerminated, let captured = content.windows.first(where: {
+        var match = onScreen.windows.first {
             target.matches(pid: $0.owningApplication?.processID, id: $0.windowID, layer: $0.windowLayer, frame: $0.frame)
-        }) else { throw GlideError.changed }
+        }
+        if match == nil {
+            let allWindows = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+            try Task.checkCancellation()
+            match = allWindows.windows.first {
+                target.matches(pid: $0.owningApplication?.processID, id: $0.windowID, layer: $0.windowLayer, frame: $0.frame)
+            }
+        }
+        guard !application.isTerminated, let captured = match else { throw GlideError.changed }
         window = target
+        windowElement = element
         display = target.displayID ?? display
         let filter = SCContentFilter(desktopIndependentWindow: captured)
         let stream = SCStream(filter: filter, configuration: Self.configuration(for: bounds), delegate: frames)
         try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: GlidePlugin.id))
         self.stream = stream
         try await stream.startCapture()
-        for _ in 0..<150 {
-            if try frames.latest() != nil { return }
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        _ = try await frames.waitForNextFrame(after: 0, timeout: .seconds(3))
+        if try frames.latestSnapshot() != nil { return }
         throw GlideError.changed
     }
 
     func stop() {
         stream?.stopCapture(completionHandler: nil)
         stream = nil
+        windowElement = nil
         observation = nil
         focusedIdentity = nil
+        requiresForegroundDelivery = false
         frontAppName = ""
         frontBundleID = ""
         gate.reset()
@@ -199,34 +298,72 @@ final class GlideScreen {
         }
     }
 
-    private func current(checkSecureInput: Bool) throws -> CGImage {
+    func windowActionConfirmed(_ button: GlideWindowButton) -> Bool {
+        guard let window, let application else { return false }
+        switch button {
+        case .close:
+            if application.isTerminated { return true }
+            // A failed window query is not evidence of a close.
+            guard let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, window.id) else { return false }
+            return CFArrayGetCount(windows) == 0
+        case .minimize:
+            guard !application.isTerminated, let windowElement, window.contains(windowElement) else { return false }
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(windowElement, kAXMinimizedAttribute as CFString, &value) == .success
+                && value as? Bool == true
+        }
+    }
+
+    private func currentSnapshot(checkSecureInput: Bool) throws -> (image: CGImage, generation: UInt64) {
         guard CGPreflightScreenCaptureAccess() else { throw GlideError.screen }
         guard AccessibilityPermission.isTrusted, CGPreflightPostEventAccess() else { throw GlideError.control }
         guard let window, application?.isTerminated == false, CGDisplayIsActive(display) != 0,
-              let frame = try frames.latest() else { throw GlideError.changed }
+              let snapshot = try frames.latestSnapshot() else { throw GlideError.changed }
         if checkSecureInput {
             _ = try window.validate()
             try GlideInput.checkSecureInput(in: window)
         } else if IsSecureEventInputEnabled() {
             throw GlideError.secure
         }
-        return frame
+        return snapshot
+    }
+
+    private func current(checkSecureInput: Bool) throws -> CGImage {
+        try currentSnapshot(checkSecureInput: checkSecureInput).image
     }
 
     func capture(waitForChange: Bool = false) async throws -> Data {
         try await captureObservation(waitForChange: waitForChange, accessibility: GlideAccessibility()).jpeg
     }
 
-    func captureObservation(waitForChange: Bool = false, accessibility: GlideAccessibility) async throws -> GlideObservation {
+    func captureObservation(
+        waitForChange: Bool = false,
+        accessibility: GlideAccessibility,
+        selectionRect: CGRect? = nil,
+        pointerMarker: CGPoint? = nil,
+        maxLongEdge: CGFloat? = nil
+    ) async throws -> GlideObservation {
         do {
-            return try await readObservation(waitForChange: waitForChange, accessibility: accessibility)
+            return try await readObservation(
+                waitForChange: waitForChange,
+                accessibility: accessibility,
+                selectionRect: selectionRect,
+                pointerMarker: pointerMarker,
+                maxLongEdge: maxLongEdge
+            )
         } catch GlideError.changed {
             try Task.checkCancellation()
             guard waitForChange, let window, application?.isTerminated == false else { throw GlideError.changed }
             let current = try GlideWindow.resolve(pid: window.pid, windowID: window.id).window
             try rebindForObservation(to: current)
             accessibility.clear()
-            return try await readObservation(waitForChange: false, accessibility: accessibility)
+            return try await readObservation(
+                waitForChange: false,
+                accessibility: accessibility,
+                selectionRect: selectionRect,
+                pointerMarker: pointerMarker,
+                maxLongEdge: maxLongEdge
+            )
         }
     }
 
@@ -241,21 +378,47 @@ final class GlideScreen {
         onWindowMoved?(current)
     }
 
-    private func readObservation(waitForChange: Bool, accessibility: GlideAccessibility) async throws -> GlideObservation {
+    private func readObservation(
+        waitForChange: Bool,
+        accessibility: GlideAccessibility,
+        selectionRect: CGRect?,
+        pointerMarker: CGPoint?,
+        maxLongEdge: CGFloat?
+    ) async throws -> GlideObservation {
         if stream == nil { try await start() }
         try Task.checkCancellation()
-        var frame = try current(checkSecureInput: false)
+        var currentSnap = try currentSnapshot(checkSecureInput: false)
+        var frame = currentSnap.image
         if waitForChange {
-            for _ in 0..<12 {
-                if frame !== observation, let grid = GlideFrameGate.grid(of: frame), gate.hasChanged(grid) {
-                    break
+            var changeWait = GlideFrameChangeWait()
+            let deadline = ContinuousClock.now + .milliseconds(240)
+            var lastSampledGeneration: UInt64?
+            while true {
+                let changed: Bool
+                if lastSampledGeneration != currentSnap.generation {
+                    lastSampledGeneration = currentSnap.generation
+                    let sampledFrame = frame
+                    let grid = await Task.detached(priority: .userInitiated) {
+                        GlideFrameGate.grid(of: sampledFrame)
+                    }.value
+                    changed = grid.map { gate.hasChanged($0) } == true
+                } else {
+                    changed = false
                 }
-                try await Task.sleep(for: .milliseconds(60))
+                if changeWait.observe(change: changed) || ContinuousClock.now >= deadline { break }
+                let remaining = max(.milliseconds(10), min(.milliseconds(60), deadline - ContinuousClock.now))
+                _ = try await frames.waitForNextFrame(after: currentSnap.generation, timeout: remaining)
                 try Task.checkCancellation()
-                frame = try current(checkSecureInput: false)
+                currentSnap = try currentSnapshot(checkSecureInput: false)
+                frame = currentSnap.image
             }
-        } else if let grid = GlideFrameGate.grid(of: frame) {
-            _ = gate.hasChanged(grid)
+        } else {
+            let capturedFrame = frame
+            if let grid = await Task.detached(priority: .userInitiated, operation: {
+                GlideFrameGate.grid(of: capturedFrame)
+            }).value {
+                _ = gate.hasChanged(grid)
+            }
         }
         guard let window, let application else { throw GlideError.changed }
         let appName = application.localizedName ?? ""
@@ -267,102 +430,210 @@ final class GlideScreen {
         frontBundleID = bundleID
         focusedIdentity = window.focusedElement.map { CFHash($0) }
         observation = frame
-        let data = try await Self.encode(frame, secureRects: snapshot.secureRects, bounds: bounds)
+        let data = try await Self.encode(
+            frame,
+            secureRects: snapshot.secureRects,
+            bounds: bounds,
+            selectionRect: selectionRect,
+            pointerMarker: pointerMarker,
+            maxLongEdge: maxLongEdge
+        )
         var result = GlideObservation(jpeg: data, axContext: snapshot.promptSummary, appName: appName, bundleID: bundleID)
         result.elements = snapshot.elements.compactMap { item in
             guard !item.isSecure else { return nil }
-            return .init(id: item.index, role: item.axRole, label: item.title, x: Int(item.center.x), y: Int(item.center.y),
-                         inputFrame: item.inputFrame)
+            return .init(
+                id: item.index,
+                role: item.axRole,
+                label: item.title,
+                x: Int(item.center.x),
+                y: Int(item.center.y),
+                inputFrame: item.inputFrame,
+                isSelected: item.isSelected ? true : nil,
+                isFocused: item.isFocused ? true : nil,
+                frame: item.frame
+            )
         }
         return result
     }
 
-    nonisolated static func encode(_ frame: CGImage, secureRects: [CGRect], bounds: CGRect) async throws -> Data {
+    nonisolated static func encodeJPEG(_ image: CGImage, quality: CGFloat) throws -> Data {
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            output,
+            UTType.jpeg.identifier as CFString,
+            1,
+            nil
+        ) else {
+            throw GlideError.changed
+        }
+        CGImageDestinationAddImage(
+            destination,
+            image,
+            [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
+        )
+        guard CGImageDestinationFinalize(destination) else {
+            throw GlideError.changed
+        }
+        return output as Data
+    }
+
+    nonisolated static func encode(
+        _ frame: CGImage,
+        secureRects: [CGRect],
+        bounds: CGRect,
+        selectionRect: CGRect? = nil,
+        pointerMarker: CGPoint? = nil,
+        maxLongEdge: CGFloat? = nil,
+        quality: CGFloat = 0.66
+    ) async throws -> Data {
         try Task.checkCancellation()
-        let masked = maskSecureFields(in: frame, secureRects: secureRects, displayBounds: bounds)
-        guard let data = NSBitmapImageRep(cgImage: masked).representation(using: .jpeg, properties: [.compressionFactor: 0.66])
-        else { throw GlideError.changed }
-        return data
+        let rendered = renderObservationImage(
+            frame,
+            secureRects: secureRects,
+            bounds: bounds,
+            selectionRect: selectionRect,
+            pointerMarker: pointerMarker,
+            maxLongEdge: maxLongEdge
+        )
+        return try encodeJPEG(rendered, quality: quality)
+    }
+
+    /// Renders optional downscaling, password redaction, selection box, and crosshair marker in one CGContext pass.
+    nonisolated static func renderObservationImage(
+        _ frame: CGImage,
+        secureRects: [CGRect],
+        bounds: CGRect,
+        selectionRect: CGRect? = nil,
+        pointerMarker: CGPoint? = nil,
+        maxLongEdge: CGFloat? = nil
+    ) -> CGImage {
+        let srcWidth = CGFloat(frame.width)
+        let srcHeight = CGFloat(frame.height)
+        guard srcWidth > 0, srcHeight > 0 else { return frame }
+
+        let targetSize: CGSize
+        if let maxLongEdge, maxLongEdge > 0, max(srcWidth, srcHeight) > maxLongEdge {
+            let ratio = maxLongEdge / max(srcWidth, srcHeight)
+            targetSize = CGSize(
+                width: max(1, (srcWidth * ratio).rounded()),
+                height: max(1, (srcHeight * ratio).rounded())
+            )
+        } else {
+            targetSize = CGSize(width: srcWidth, height: srcHeight)
+        }
+        let needsScale = targetSize.width != srcWidth || targetSize.height != srcHeight
+
+        let mappedSecure: [CGRect] = (bounds.width > 0 && bounds.height > 0) ? secureRects.compactMap { rect in
+            let clipped = rect.intersection(bounds)
+            guard !clipped.isNull, !clipped.isEmpty else { return nil }
+            let sx = targetSize.width / bounds.width
+            let sy = targetSize.height / bounds.height
+            let x = (clipped.minX - bounds.minX) * sx
+            // CoreGraphics origin is bottom-left while Quartz display coordinates are top-left.
+            let y = targetSize.height - (clipped.maxY - bounds.minY) * sy
+            return CGRect(x: x, y: y, width: clipped.width * sx, height: clipped.height * sy).insetBy(dx: -2, dy: -2)
+        } : []
+
+        let validSelection: CGRect? = selectionRect.flatMap { rect in
+            guard rect.width > 0, rect.height > 0,
+                  rect.minX.isFinite, rect.minY.isFinite, rect.width.isFinite, rect.height.isFinite else { return nil }
+            let clipped = rect.intersection(CGRect(x: 0, y: 0, width: 999, height: 999))
+            return clipped.isNull || clipped.isEmpty ? nil : clipped
+        }
+
+        let validPointer: CGPoint? = pointerMarker.flatMap { point in
+            guard point.x.isFinite, point.y.isFinite,
+                  (0...999).contains(point.x), (0...999).contains(point.y) else { return nil }
+            return point
+        }
+
+        guard needsScale || !mappedSecure.isEmpty || validSelection != nil || validPointer != nil,
+              let colorSpace = frame.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil,
+                  width: Int(targetSize.width),
+                  height: Int(targetSize.height),
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: colorSpace,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+              ) else {
+            return frame
+        }
+
+        context.interpolationQuality = needsScale ? .medium : .default
+        context.draw(frame, in: CGRect(origin: .zero, size: targetSize))
+
+        if !mappedSecure.isEmpty {
+            context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+            for rect in mappedSecure { context.fill(rect) }
+        }
+
+        if let sel = validSelection {
+            let x = sel.minX / 1000 * targetSize.width
+            let w = max(6, sel.width / 1000 * targetSize.width)
+            let h = max(6, sel.height / 1000 * targetSize.height)
+            let y = targetSize.height - (sel.minY / 1000 * targetSize.height) - h
+            let box = CGRect(x: x, y: y, width: w, height: h)
+            let radius = min(6, min(w, h) * 0.18)
+            let path = CGPath(roundedRect: box, cornerWidth: radius, cornerHeight: radius, transform: nil)
+            context.saveGState()
+            context.setFillColor(CGColor(red: 0.12, green: 0.56, blue: 1.0, alpha: 0.10))
+            context.addPath(path)
+            context.fillPath()
+            context.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.9))
+            context.setLineWidth(4.0)
+            context.addPath(path)
+            context.strokePath()
+            context.setStrokeColor(CGColor(red: 0.10, green: 0.54, blue: 1.0, alpha: 0.95))
+            context.setLineWidth(2.0)
+            context.addPath(path)
+            context.strokePath()
+            context.restoreGState()
+        }
+
+        if let point = validPointer {
+            let cx = point.x / 1000 * targetSize.width
+            let cy = targetSize.height - point.y / 1000 * targetSize.height
+            let arm = max(12, min(28, min(targetSize.width, targetSize.height) * 0.025))
+            let radius = max(6, arm * 0.45)
+
+            context.setLineCap(.round)
+            context.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.9))
+            context.setLineWidth(4.5)
+            context.addEllipse(in: CGRect(x: cx - radius, y: cy - radius, width: radius * 2, height: radius * 2))
+            context.move(to: CGPoint(x: cx - arm, y: cy))
+            context.addLine(to: CGPoint(x: cx + arm, y: cy))
+            context.move(to: CGPoint(x: cx, y: cy - arm))
+            context.addLine(to: CGPoint(x: cx, y: cy + arm))
+            context.strokePath()
+
+            context.setStrokeColor(CGColor(red: 0.95, green: 0.18, blue: 0.18, alpha: 0.95))
+            context.setLineWidth(2.2)
+            context.addEllipse(in: CGRect(x: cx - radius, y: cy - radius, width: radius * 2, height: radius * 2))
+            context.move(to: CGPoint(x: cx - arm, y: cy))
+            context.addLine(to: CGPoint(x: cx + arm, y: cy))
+            context.move(to: CGPoint(x: cx, y: cy - arm))
+            context.addLine(to: CGPoint(x: cx, y: cy + arm))
+            context.strokePath()
+        }
+
+        return context.makeImage() ?? frame
     }
 
     /// Draws a red crosshair on a copy of the frame sent to vision models so misses can self-calibrate next turn.
     nonisolated static func annotatePointerMarker(in jpeg: Data, at point: CGPoint) -> Data {
         guard point.x.isFinite, point.y.isFinite,
               (0...999).contains(point.x), (0...999).contains(point.y),
-              let rep = NSBitmapImageRep(data: jpeg), let image = rep.cgImage,
-              let colorSpace = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(
-                  data: nil,
-                  width: image.width,
-                  height: image.height,
-                  bitsPerComponent: 8,
-                  bytesPerRow: 0,
-                  space: colorSpace,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-              ) else { return jpeg }
-        let width = CGFloat(image.width)
-        let height = CGFloat(image.height)
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        let cx = point.x / 1000 * width
-        let cy = height - point.y / 1000 * height
-        let arm = max(12, min(28, min(width, height) * 0.025))
-        let radius = max(6, arm * 0.45)
-
-        context.setLineCap(.round)
-        context.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.9))
-        context.setLineWidth(4.5)
-        context.addEllipse(in: CGRect(x: cx - radius, y: cy - radius, width: radius * 2, height: radius * 2))
-        context.move(to: CGPoint(x: cx - arm, y: cy))
-        context.addLine(to: CGPoint(x: cx + arm, y: cy))
-        context.move(to: CGPoint(x: cx, y: cy - arm))
-        context.addLine(to: CGPoint(x: cx, y: cy + arm))
-        context.strokePath()
-
-        context.setStrokeColor(CGColor(red: 0.95, green: 0.18, blue: 0.18, alpha: 0.95))
-        context.setLineWidth(2.2)
-        context.addEllipse(in: CGRect(x: cx - radius, y: cy - radius, width: radius * 2, height: radius * 2))
-        context.move(to: CGPoint(x: cx - arm, y: cy))
-        context.addLine(to: CGPoint(x: cx + arm, y: cy))
-        context.move(to: CGPoint(x: cx, y: cy - arm))
-        context.addLine(to: CGPoint(x: cx, y: cy + arm))
-        context.strokePath()
-
-        guard let annotated = context.makeImage(),
-              let data = NSBitmapImageRep(cgImage: annotated).representation(using: .jpeg, properties: [.compressionFactor: 0.72])
-        else { return jpeg }
-        return data
+              let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return jpeg }
+        let rendered = renderObservationImage(image, secureRects: [], bounds: .zero, pointerMarker: point)
+        return (try? encodeJPEG(rendered, quality: 0.72)) ?? jpeg
     }
 
     /// Blacks out password field bounds locally before JPEG encoding (informed by Freefall SecureFieldMask).
     nonisolated static func maskSecureFields(in image: CGImage, secureRects: [CGRect], displayBounds: CGRect) -> CGImage {
-        guard !secureRects.isEmpty, displayBounds.width > 0, displayBounds.height > 0 else { return image }
-        let pixelWidth = CGFloat(image.width)
-        let pixelHeight = CGFloat(image.height)
-        let mapped: [CGRect] = secureRects.compactMap { rect in
-            let clipped = rect.intersection(displayBounds)
-            guard !clipped.isNull, !clipped.isEmpty else { return nil }
-            let sx = pixelWidth / displayBounds.width
-            let sy = pixelHeight / displayBounds.height
-            let x = (clipped.minX - displayBounds.minX) * sx
-            // CoreGraphics origin is bottom-left while Quartz display coordinates are top-left.
-            let y = pixelHeight - (clipped.maxY - displayBounds.minY) * sy
-            return CGRect(x: x, y: y, width: clipped.width * sx, height: clipped.height * sy).insetBy(dx: -2, dy: -2)
-        }
-        guard !mapped.isEmpty,
-              let colorSpace = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(
-                  data: nil,
-                  width: image.width,
-                  height: image.height,
-                  bitsPerComponent: 8,
-                  bytesPerRow: 0,
-                  space: colorSpace,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-              ) else { return image }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
-        context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
-        for rect in mapped { context.fill(rect) }
-        return context.makeImage() ?? image
+        renderObservationImage(image, secureRects: secureRects, bounds: displayBounds)
     }
 
     func target(for action: GlideStep.Action, accessibility: GlideAccessibility) throws -> GlideTarget {
@@ -372,13 +643,52 @@ final class GlideScreen {
         case .press(let id), .fill(let id, _):
             return try accessibility.target(for: id, in: window)
         default:
-            if let point = action.start, !Self.matches(observation, latest, at: point) { throw GlideError.changed }
             let resolved = try GlideInput.target(action, in: window)
+            if resolved.requiresReview, let point = action.start, !Self.matches(observation, latest, at: point) {
+                throw GlideError.changed
+            }
             guard Self.matchesCapturedFocus(action: action, captured: focusedIdentity, current: resolved.identity) else {
                 throw GlideError.changed
             }
             return resolved
         }
+    }
+
+    nonisolated static func hasVisibleFrameChange(before: CGImage?, after: CGImage?, minChangedCells: Int = 4) -> Bool {
+        guard let before, let after,
+              var beforeGrid = GlideFrameGate.grid(of: before),
+              let afterGrid = GlideFrameGate.grid(of: after) else { return true }
+        var gate = GlideFrameGate()
+        _ = gate.hasChanged(beforeGrid)
+        beforeGrid.removeAll(keepingCapacity: false)
+        return gate.hasChanged(afterGrid, minChangedCells: minChangedCells)
+    }
+
+    nonisolated static func didBackgroundClickTakeEffect(
+        observation: CGImage?,
+        before: CGImage?,
+        after: CGImage?,
+        at point: CGPoint?,
+        stateChanged: Bool,
+        windowButton: GlideWindowButton?,
+        windowActionConfirmed: Bool
+    ) -> Bool {
+        if windowButton != nil {
+            return windowActionConfirmed
+        }
+        if stateChanged {
+            return true
+        }
+        guard let before, let after else { return true }
+        if let point, !Self.matches(before, after, at: point) {
+            return true
+        }
+        // If the window already had ambient motion before clicking (video, timer, spinner, live log),
+        // whole-frame pixel diffs cannot distinguish our click from ongoing animation.
+        if let observation, Self.hasVisibleFrameChange(before: observation, after: before, minChangedCells: 4) {
+            return false
+        }
+        return Self.hasVisibleFrameChange(before: before, after: after, minChangedCells: 24)
     }
 
     @discardableResult
@@ -397,9 +707,131 @@ final class GlideScreen {
         }
         switch action {
         case .press(let id):
-            try await accessibility.press(id: id, in: window)
+            let beforeFrame = try? frames.latest()
+            let beforeState = accessibility.controlState(for: id)
+            let fallbackPoint = accessibility.latest?.element(id: id)?.info.center
+            let fallbackAction = fallbackPoint.map { GlideStep.Action.click($0, count: 1) }
+            if requiresForegroundDelivery {
+                let didAXPress = try await accessibility.press(id: id, in: window, allowBackgroundClickFallback: false)
+                if !didAXPress, let fallbackAction {
+                    try await GlideInput.postForegroundFallback(fallbackAction, in: window, windowElement: windowElement)
+                }
+            } else {
+                let didAXPress = try await accessibility.press(id: id, in: window, allowBackgroundClickFallback: true)
+                let needsVerification = !didAXPress || resolved.windowButton != nil
+                if let fallbackAction, needsVerification {
+                    try await Task.sleep(for: .milliseconds(120))
+                    let confirmedBefore = resolved.windowButton.map { windowActionConfirmed($0) } ?? false
+                    if resolved.windowButton != nil && confirmedBefore {
+                        return resolved
+                    }
+                    let afterFrame = try? frames.latest()
+                    let afterState = accessibility.controlState(for: id)
+                    let stateChanged = beforeState != nil && afterState != nil && afterState != beforeState
+                    if !Self.didBackgroundClickTakeEffect(
+                        observation: observation,
+                        before: beforeFrame,
+                        after: afterFrame,
+                        at: fallbackPoint,
+                        stateChanged: stateChanged,
+                        windowButton: resolved.windowButton,
+                        windowActionConfirmed: confirmedBefore
+                    ) {
+                        try await GlideInput.postForegroundFallback(fallbackAction, in: window, windowElement: windowElement)
+                        try await Task.sleep(for: .milliseconds(120))
+                        let confirmedAfter = resolved.windowButton.map { windowActionConfirmed($0) } ?? false
+                        let postFrame = try? frames.latest()
+                        let postState = accessibility.controlState(for: id)
+                        let postStateChanged = beforeState != nil && postState != nil && postState != beforeState
+                        if Self.didBackgroundClickTakeEffect(
+                            observation: observation,
+                            before: beforeFrame,
+                            after: postFrame,
+                            at: fallbackPoint,
+                            stateChanged: postStateChanged,
+                            windowButton: resolved.windowButton,
+                            windowActionConfirmed: confirmedAfter
+                        ) {
+                            requiresForegroundDelivery = true
+                        }
+                    }
+                }
+            }
         case .fill(let id, let text):
             try await accessibility.fill(id: id, text: text, in: window)
+        case .click(let point, let count):
+            if requiresForegroundDelivery {
+                try await GlideInput.postForegroundFallback(action, in: window, windowElement: windowElement)
+            } else {
+                let beforeFrame = try? frames.latest()
+                let beforeLabel = resolved.label
+                if count == 1, GlideInput.tryAccessibilityPress(at: point, in: window) {
+                    // Handled directly through AX press.
+                } else {
+                    try await GlideInput.post(action, in: window)
+                }
+                if beforeFrame != nil || resolved.windowButton != nil {
+                    try await Task.sleep(for: .milliseconds(120))
+                    let confirmedBefore = resolved.windowButton.map { windowActionConfirmed($0) } ?? false
+                    if resolved.windowButton != nil && confirmedBefore {
+                        return resolved
+                    }
+                    let afterFrame = try? frames.latest()
+                    let afterLabel = (try? GlideInput.target(action, in: window))?.label
+                    let stateChanged = !beforeLabel.isEmpty
+                        && afterLabel != nil
+                        && !afterLabel!.isEmpty
+                        && afterLabel != beforeLabel
+                    if !Self.didBackgroundClickTakeEffect(
+                        observation: observation,
+                        before: beforeFrame,
+                        after: afterFrame,
+                        at: point,
+                        stateChanged: stateChanged,
+                        windowButton: resolved.windowButton,
+                        windowActionConfirmed: confirmedBefore
+                    ) {
+                        try await GlideInput.postForegroundFallback(action, in: window, windowElement: windowElement)
+                        try await Task.sleep(for: .milliseconds(120))
+                        let confirmedAfter = resolved.windowButton.map { windowActionConfirmed($0) } ?? false
+                        let postFrame = try? frames.latest()
+                        let postLabel = (try? GlideInput.target(action, in: window))?.label
+                        let postStateChanged = !beforeLabel.isEmpty
+                            && postLabel != nil
+                            && !postLabel!.isEmpty
+                            && postLabel != beforeLabel
+                        if Self.didBackgroundClickTakeEffect(
+                            observation: observation,
+                            before: beforeFrame,
+                            after: postFrame,
+                            at: point,
+                            stateChanged: postStateChanged,
+                            windowButton: resolved.windowButton,
+                            windowActionConfirmed: confirmedAfter
+                        ) {
+                            requiresForegroundDelivery = true
+                        }
+                    }
+                }
+            }
+        case .key:
+            if requiresForegroundDelivery {
+                try await GlideInput.postForegroundFallback(action, in: window, windowElement: windowElement)
+            } else {
+                let beforeFrame = try? frames.latest()
+                try await GlideInput.post(action, in: window)
+                if beforeFrame != nil {
+                    try await Task.sleep(for: .milliseconds(120))
+                    let afterFrame = try? frames.latest()
+                    if !Self.hasVisibleFrameChange(before: beforeFrame, after: afterFrame) {
+                        try await GlideInput.postForegroundFallback(action, in: window, windowElement: windowElement)
+                        try await Task.sleep(for: .milliseconds(120))
+                        if Self.hasVisibleFrameChange(before: beforeFrame, after: try? frames.latest()) {
+                            requiresForegroundDelivery = true
+                        }
+                    }
+                }
+            }
         default:
             try await GlideInput.post(action, in: window)
         }
@@ -420,7 +852,7 @@ final class GlideScreen {
     }
 
     // A dialog or a page transition can replace a target while the model is responding.
-    static func matches(_ previous: CGImage, _ current: CGImage, at point: CGPoint) -> Bool {
+    nonisolated static func matches(_ previous: CGImage, _ current: CGImage, at point: CGPoint) -> Bool {
         guard previous !== current else { return true }
         func patch(_ image: CGImage) -> [UInt8]? {
             let size = CGSize(width: image.width, height: image.height)

@@ -162,9 +162,22 @@ struct GlideStepTests {
     func requiresReviewEvenWhenModelMissesSensitiveActions() throws {
         let click = try GlideStep.parse(#"["click","Open",false,30,75]"#)
         #expect(!click.needsReview(target: "Search"))
+        #expect(!click.needsReview(target: "播放"))
+        #expect(!click.needsReview(target: "下一首"))
+        #expect(!click.needsReview(target: "切换到我喜欢的音乐"))
+        #expect(!click.needsReview(target: "打开歌单"))
+        #expect(!click.needsReview(target: "Settings"))
         #expect(click.needsReview(target: "Send message"))
         #expect(click.needsReview(target: "永久删除"))
-        #expect(try GlideStep.parse(#"["key","OK",false,"return"]"#).needsReview(target: ""))
+        #expect(click.needsReview(target: "支付"))
+        #expect(click.needsReview(target: "Purchase"))
+        #expect(click.needsReview(target: "更改设置"))
+        #expect(click.needsReview(target: "Modify settings"))
+        #expect(try !GlideStep.parse(#"["key","Submit search",false,"return"]"#).needsReview(target: "search"))
+        #expect(try !GlideStep.parse(#"["drag","Adjust volume",false,10,10,80,10]"#).needsReview(target: "volume"))
+        #expect(try GlideStep.parse(#"["key","Delete item",false,"delete"]"#).needsReview(target: ""))
+        #expect(try GlideStep.parse(#"["key","Save file",false,"cmd+s"]"#).needsReview(target: ""))
+        #expect(try GlideStep.parse(#"["key","Close window",false,"cmd+w"]"#).needsReview(target: ""))
         #expect(try GlideStep.parse(#"["click","Buy",true,1,2]"#).needsReview(target: ""))
         #expect(try GlideStep.parse(#"["type","Input",true,"hello"]"#).needsReview(target: ""))
     }
@@ -1363,7 +1376,7 @@ struct GlideSessionTests {
                     plan: { _ in #"["click","Open",false,10,10]"# },
                     target: { _ in
                         check += 1
-                        return GlideTarget(pid: 1, label: "Open", requiresReview: false, identity: CFHashCode(check))
+                        return GlideTarget(pid: 1, label: check == 1 ? "Open" : "Delete", requiresReview: false, identity: CFHashCode(check))
                     },
                     perform: { _ in performed += 1 },
                     finish: {},
@@ -1651,12 +1664,36 @@ struct GlideInferenceLifecycleTests {
         #expect(plan.remainingClicks(after: typed + ["click 设置", "click 显示", "click 设置"])?.isEmpty == true)
         #expect(plan.remainingClicks(after: typed + ["click 未请求"]) == nil)
         #expect(request("搜索然后点击播放").plan == nil)
+        #expect(request("搜索青松").plan?.query == "青松")
+        #expect(request("搜索「打开的门」").plan?.query == "打开的门")
+        #expect(request("搜索播放列表").plan?.query == "播放列表")
+        #expect(request("搜索「然后，接着」").plan?.query == "然后，接着")
+        #expect(request("搜索青松，接着打开").plan?.goal == "搜索青松，接着打开")
+        #expect(request("搜索蓝山然后打开").plan?.goal == "搜索蓝山然后打开")
+        #expect(request("搜索项目青松并打开").plan?.query == nil)
         #expect(request("搜索「未闭合").plan == nil)
         #expect(request("搜索天气然后删除文件").plan == nil)
         #expect(request("搜索天气\n点击发送").plan?.query == nil)
         #expect(request("search for MiX").plan?.query == nil)
         #expect(request("search for MiX then close the window").plan?.query == nil)
         #expect(request("显示下一页").plan?.goal == "显示下一页")
+    }
+
+    @Test
+    func windowControlMatchingUsesTheVisibleButtonAndRejectsAmbiguity() {
+        typealias Request = GlideInferenceRequest
+        let minimize = Request.Element(id: 1, role: "AXMinimizeButton", label: "最小化", x: 22, y: 18)
+        let close = Request.Element(id: 2, role: "AXCloseButton", label: "Close", x: 12, y: 18)
+        let other = Request.Element(id: 3, role: "AXButton", label: "Close", x: 180, y: 220)
+        let elements = [minimize, close, other]
+        #expect(Request.uniqueDirectElement(for: "最小化当前窗口", in: elements)?.id == 1)
+        #expect(Request.uniqueDirectElement(for: "Close window", in: elements)?.id == 2)
+        #expect(Request.uniqueDirectElement(for: "Close the sidebar", in: elements) == nil)
+        #expect(Request.uniqueDirectElement(for: "Close window", in: [other]) == nil)
+        #expect(Request.uniqueDirectElement(for: "Close window", in: [close, close]) == nil)
+        #expect(Request.Element.uniqueClickIndex(named: "最小化", in: elements) == 0)
+        #expect(Request.isWindowCloseControl(role: close.role, label: close.label, x: close.x, y: close.y, task: "close the sidebar"))
+        #expect(!Request.isWindowCloseControl(role: close.role, label: close.label, x: close.x, y: close.y, task: "Close window"))
     }
 
     @Test
@@ -1676,6 +1713,7 @@ struct GlideInferenceLifecycleTests {
 
         // Window close controls and top-left traffic light coordinates are blocked unless requested.
         #expect(GlideInferenceRequest.isWindowCloseControl(role: "AXCloseButton", label: "", x: 20, y: 20, task: "打开设置"))
+        #expect(!GlideInferenceRequest.isWindowCloseControl(role: "AXMinimizeButton", label: "最小化", x: 22, y: 25, task: "最小化窗口"))
         #expect(GlideInferenceRequest.isWindowCloseControl(role: "AXButton", label: "", x: 14, y: 22, task: "打开设置"))
         #expect(GlideInferenceRequest.isWindowCloseControl(role: "AXButton", label: "关闭窗口", x: 500, y: 500, task: "打开设置"))
         #expect(!GlideInferenceRequest.isWindowCloseControl(role: "AXCloseButton", label: "关闭", x: 14, y: 22, task: "关闭当前窗口"))
@@ -1688,7 +1726,9 @@ struct GlideInferenceLifecycleTests {
         #expect(GlideInferenceRequest.completedStepCount(in: ["nav: click 收起", "press Escape", "scroll down", "click 搜索"]) == 0)
         #expect(GlideInferenceRequest.completedStepCount(in: ["nav: click 收起", "click 归档"]) == 1)
         #expect(GlideInferenceRequest.navigationRecoveryCount(in: ["nav: click 收起", "press Escape", "nav: vision-back"]) == 3)
-        #expect(GlideInferenceRequest.parseDecomposedSteps("click 暂停 | key cmd+m", task: "暂停任务并最小化") == [.click("暂停"), .key("cmd+m")])
+        #expect(GlideInferenceRequest.parseDecomposedSteps("click 暂停 | key cmd+m", task: "暂停任务并最小化").isEmpty)
+        #expect(GlideInferenceRequest.parseDecomposedSteps("key cmd+w", task: "close the sidebar").isEmpty)
+        #expect(GlideInferenceRequest.parseDecomposedSteps("key cmd+s", task: "press Cmd+S") == [.key("cmd+s")])
         #expect(GlideInferenceRequest.parseDecomposedSteps("key cmd+q", task: "退出").isEmpty)
 
         // Completion is premature when only search entry or submission has happened for a selection goal.
@@ -1925,6 +1965,58 @@ struct GlideInferenceLifecycleTests {
     }
 
     @Test
+    func gemmaDownloadURLsUseMainBranchAndSupportLegacyMigrationAndPackValidation() throws {
+        let cnURLs = GlideGemma.downloadURLs(isMainlandChina: true)
+        let globalURLs = GlideGemma.downloadURLs(isMainlandChina: false)
+        #expect(cnURLs.count == 2 && globalURLs.count == 2)
+        #expect(cnURLs[0] == "https://modelscope.cn/models/wzz6423/zisla-glider/resolve/master/\(GlideGemma.filename)?view=false")
+        #expect(cnURLs[1] == "https://huggingface.co/wzz6423/zisla-glider/resolve/main/\(GlideGemma.filename)")
+        #expect(globalURLs[0] == cnURLs[1] && globalURLs[1] == cnURLs[0])
+        #expect(!cnURLs[1].contains("8852a832151a7ce362f47158166c4313e94f5d89"))
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-gemma-legacy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(GlideGemma.installedArtifact(in: root) == nil)
+        let legacyFile = root.appendingPathComponent(GlideGemma.legacyFilename)
+        try Data(repeating: 0x11, count: 64).write(to: legacyFile)
+        let legacyReceipt = GlideGemma.Receipt(bytes: 64, sha256: String(repeating: "b", count: 64))
+        try JSONEncoder().encode(legacyReceipt).write(to: GlideGemma.receiptURL(in: root, for: GlideGemma.legacyFilename))
+        let legacyArtifact = try #require(GlideGemma.installedArtifact(in: root))
+        #expect(legacyArtifact.isLegacy && legacyArtifact.filename == GlideGemma.legacyFilename && GlideGemma.isInstalled(in: root))
+
+        let currentFile = root.appendingPathComponent(GlideGemma.filename)
+        try Data(repeating: 0x22, count: 96).write(to: currentFile)
+        let currentReceipt = GlideGemma.Receipt(bytes: 96, sha256: String(repeating: "c", count: 64))
+        try JSONEncoder().encode(currentReceipt).write(to: GlideGemma.receiptURL(in: root))
+        let currentArtifact = try #require(GlideGemma.installedArtifact(in: root))
+        #expect(!currentArtifact.isLegacy && currentArtifact.filename == GlideGemma.filename)
+
+        #expect(GlideModelPackValidation.hasZipMagic(Data([0x50, 0x4B, 0x03, 0x04, 0x00])))
+        #expect(!GlideModelPackValidation.hasZipMagic(Data("<html>".utf8)))
+        #expect(GlideModelPackValidation.validateFlatEntryName("model.gguf") == "model.gguf")
+        for unsafe in ["", ".", "..", "../model.gguf", "/etc/passwd", "sub/model.gguf", "a\\b.gguf", "C:model.gguf", "bad\nname.gguf"] {
+            #expect(GlideModelPackValidation.validateFlatEntryName(unsafe) == nil)
+        }
+        let validManifest = Data(#"{"format":"glider-llama-gguf-v1","model":"model.gguf","mmproj":"mmproj.gguf"}"#.utf8)
+        let sizes: [String: Int64] = ["manifest.json": 70, "model.gguf": 4096, "mmproj.gguf": 2048]
+        #expect(GlideModelPackValidation.validateManifest(validManifest, fileSizes: sizes)?.model == "model.gguf")
+        #expect(GlideModelPackValidation.validateManifest(Data(#"{"format":"other","model":"model.gguf","mmproj":"mmproj.gguf"}"#.utf8), fileSizes: sizes) == nil)
+        #expect(GlideModelPackValidation.validateManifest(Data(#"{"format":"glider-llama-gguf-v1","model":"../model.gguf","mmproj":"mmproj.gguf"}"#.utf8), fileSizes: sizes) == nil)
+        #expect(GlideModelPackValidation.validateManifest(validManifest, fileSizes: ["model.gguf": 16, "mmproj.gguf": 2048]) == nil)
+        #expect(GlideModelPackValidation.validateManifest(Data(#"{"format":"glider-llama-gguf-v1","model":"model.gguf","mmproj":"model.gguf"}"#.utf8), fileSizes: sizes) == nil)
+        #expect(GlideModelPackValidation.validateManifest(Data(#"{"format":"glider-llama-gguf-v1","model":"model.bin","mmproj":"mmproj.gguf"}"#.utf8), fileSizes: ["model.bin": 4096, "mmproj.gguf": 2048]) == nil)
+
+        let gemmaPrompt = "<|turn>system\nSys<turn|>\n<|turn>user\nHello<turn|>\n<|turn>model\n"
+        let normalized = GlideChatPrompt.normalizeToChatML(gemmaPrompt)
+        #expect(normalized == "<|im_start|>system\nSys<|im_end|>\n<|im_start|>user\nHello<|im_end|>\n<|im_start|>assistant\n")
+        #expect(!normalized.contains("<|turn>") && !normalized.contains("<turn|>"))
+        #expect(GlideChatPrompt.normalizeToChatML(normalized) == normalized)
+        #expect(GlideChatPrompt.normalizeToChatML("<|turn>system\nRoute prompt\n<turn|>\n") == "<|im_start|>user\nRoute prompt\n<|im_end|>\n<|im_start|>assistant\n")
+        #expect(GlideChatPrompt.normalizeToChatML("plain") == "<|im_start|>user\nplain<|im_end|>\n<|im_start|>assistant\n")
+    }
+
+    @Test
     func pointerMarkerAnnotatesTargetAndCycleDetectionIdentifiesRepeats() throws {
         let rep = try #require(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: 400, pixelsHigh: 300,
@@ -1963,32 +2055,556 @@ struct GlideInferenceLifecycleTests {
         #expect(GlideSession.detectCycle(in: ["a", "b", "c", "a", "b", "c"]) == 3)
     }
 
-    @Test @MainActor
-    func sidePanelLayoutPlacesLeftOfIslandWithEdgeFallbackAndStaysPersistentOnSubmit() throws {
-        #expect(GlideSidePanelLayout.placement(hasOtherIslandContent: false) == .inPlace)
-        #expect(GlideSidePanelLayout.placement(hasOtherIslandContent: true) == .leftOfIsland)
+    @Test
+    func gliderCentersBelowCompactAndExpandedIsland() {
+        #expect(GlideSidePanelLayout.placement(hasOtherIslandContent: false) == .belowIsland)
+        #expect(GlideSidePanelLayout.placement(hasOtherIslandContent: true) == .belowIsland)
+        #expect(GlideSidePanelLayout.placesSelectedTargetBelowInput)
+        #expect(GlideSidePanelLayout.usesClearLiquidGlassSurface)
+        #expect(GlideSidePanelLayout.glassMaterial == .regular)
+        #expect(GlideSidePanelLayout.inkTransitionDuration > 0 && GlideSidePanelLayout.inkTransitionDuration <= 0.35)
+        #expect(GlideSidePanelLayout.legibilityHaloColor(usesDarkForeground: true) != GlideSidePanelLayout.legibilityHaloColor(usesDarkForeground: false))
+        #expect(GlideSidePanelLayout.usesDarkForeground(visualStyle: .transparent, surfaceTone: .day))
+        #expect(!GlideSidePanelLayout.usesDarkForeground(visualStyle: .transparent, surfaceTone: .night))
+        #expect(!GlideSidePanelLayout.usesDarkForeground(visualStyle: .frosted, surfaceTone: .day))
+        #expect(!GlideSidePanelLayout.usesDarkForeground(visualStyle: .transparent, surfaceTone: .day, reduceTransparency: true))
+        #expect(GlideSidePanelLayout.usesDarkForeground(visualStyle: .transparent, surfaceTone: .night, backdropIsLight: true))
+        #expect(!GlideSidePanelLayout.usesDarkForeground(visualStyle: .transparent, surfaceTone: .day, backdropIsLight: false))
+        #expect(!GlideSidePanelLayout.usesDarkForeground(visualStyle: .frosted, surfaceTone: .day, backdropIsLight: true))
+        #expect(!GlideSidePanelLayout.usesDarkForeground(visualStyle: .transparent, surfaceTone: .day, reduceTransparency: true, backdropIsLight: true))
+        #expect(GlideSidePanelLayout.usesDarkForeground(visualStyle: .transparent, surfaceTone: .day, backdropIsLight: nil))
+        #expect(!GlideSidePanelLayout.usesDarkForeground(visualStyle: .transparent, surfaceTone: .night, backdropIsLight: nil))
+        let panelURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/Zisla/Plugins/Glide/GlidePanel.swift")
+        if let source = try? String(contentsOf: panelURL, encoding: .utf8),
+           let bodyStart = source.range(of: "struct GlideIslandView: View"),
+           let fieldRange = source.range(of: "GlideScrollableTextField(", range: bodyStart.upperBound..<source.endIndex),
+           let targetRange = source.range(of: "if let target = plugin.selectedTarget", range: bodyStart.upperBound..<source.endIndex),
+           let nextVarRange = source.range(of: "private var primaryActionButton", range: targetRange.upperBound..<source.endIndex) {
+            #expect(fieldRange.lowerBound < targetRange.lowerBound)
+            let targetBlock = String(source[targetRange.lowerBound..<nextVarRange.lowerBound])
+            #expect(!targetBlock.contains(".ultraThinMaterial"))
+            #expect(!targetBlock.contains("Color.white.opacity(0.55)"))
+            #expect(!targetBlock.contains(".background("))
+            #expect(!targetBlock.contains("Capsule()"))
+            #expect(source.contains(".animation(reduceMotion ? nil : GlideSidePanelLayout.inkTransition, value: usesDarkForeground)"))
+            #expect(source.contains("layer.add(transition, forKey: \"glideInkTransition\")"))
+        } else {
+            Issue.record("Failed to verify GlideIslandView row order")
+        }
+        #expect(GlideSidePanelLayout.minimumPanelWidth == 240)
+        #expect(GlideSidePanelLayout.maximumPanelWidth == 360)
+        #expect(GlideSidePanelLayout.singleRowSize == CGSize(width: 240, height: 42))
+        #expect(GlideSidePanelLayout.actionGroupSpacing >= 6)
+        #expect(GlideSidePanelLayout.circularActionSpacing > GlideSidePanelLayout.actionGroupSpacing)
+        let rightActionsWidth = GlideSidePanelLayout.iconButtonWidth * 2
+            + GlideSidePanelLayout.circularButtonWidth * 2
+            + GlideSidePanelLayout.actionGroupSpacing * 2
+            + GlideSidePanelLayout.circularActionSpacing
+        let worstCaseRowWidth = GlideSidePanelLayout.compactLeadingPadding
+            + 14
+            + GlideSidePanelLayout.rowSpacing
+            + GlideSidePanelLayout.targetChipMaxWidth
+            + GlideSidePanelLayout.rowSpacing
+            + GlideSidePanelLayout.textFieldMinWidth
+            + GlideSidePanelLayout.rowSpacing
+            + rightActionsWidth
+            + GlideSidePanelLayout.trailingPadding
+        #expect(worstCaseRowWidth <= GlideSidePanelLayout.minimumPanelWidth)
+
         let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let simulatedLayout = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: screen,
+            topBarHeight: 34,
+            topology: .simulated(frame: CGRect(x: 600, y: 866, width: 240, height: 34)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: CGRect(x: 332, y: 556, width: 776, height: 344)
+        )
+        #expect(GlideSidePanelLayout.panelSize(for: simulatedLayout, compactBarFrame: nil) == CGSize(width: 240, height: 42))
+
+        let notchLayout = ScreenOverlayLayout(
+            displayID: 2,
+            screenFrame: screen,
+            topBarHeight: 38,
+            topology: .physicalNotch(frame: CGRect(x: 620, y: 862, width: 200, height: 38)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: CGRect(x: 332, y: 556, width: 776, height: 344)
+        )
+        #expect(GlideSidePanelLayout.panelSize(for: notchLayout, compactBarFrame: CGRect(x: 620, y: 862, width: 200, height: 38)) == CGSize(width: 240, height: 42))
+        #expect(GlideSidePanelLayout.panelSize(for: notchLayout, compactBarFrame: CGRect(x: 620, y: 862, width: 200, height: 38), hasSelectedTarget: true) == CGSize(width: 240, height: 70))
+        #expect(GlideSidePanelLayout.cornerRadius(for: CGSize(width: 240, height: 70)) == 21)
+        #expect(GlideSidePanelLayout.cornerRadius(for: CGSize(width: 240, height: 42)) == 21)
+        #expect(GlideSidePanelLayout.panelSize(for: notchLayout, compactBarFrame: CGRect(x: 578, y: 862, width: 284, height: 38)) == CGSize(width: 284, height: 42))
+        #expect(GlideSidePanelLayout.panelSize(for: notchLayout, compactBarFrame: CGRect(x: 510, y: 862, width: 420, height: 38)) == CGSize(width: 360, height: 42))
+        #expect(GlideSidePanelLayout.panelSize(for: notchLayout, compactBarFrame: nil) == CGSize(width: 240, height: 42))
+
+        let leftEdgeLayout = ScreenOverlayLayout(
+            displayID: 4,
+            screenFrame: screen,
+            topBarHeight: 34,
+            topology: .simulated(frame: CGRect(x: 0, y: 300, width: 34, height: 200)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: .zero,
+            style: .pill,
+            edge: .left,
+            physicalOcclusionFrame: nil,
+            placementMode: .custom
+        )
+        #expect(GlideSidePanelLayout.panelSize(for: leftEdgeLayout, compactBarFrame: CGRect(x: 0, y: 300, width: 320, height: 38)) == CGSize(width: 240, height: 42))
+
+        let bottomPill = ScreenOverlayLayout(
+            displayID: 3,
+            screenFrame: screen,
+            topBarHeight: 25,
+            topology: .simulated(frame: CGRect(x: 680, y: 8, width: 80, height: 24)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: .zero,
+            style: .pill,
+            edge: .bottom,
+            physicalOcclusionFrame: nil,
+            placementMode: .custom
+        )
+        #expect(GlideSidePanelLayout.panelSize(for: bottomPill, compactBarFrame: CGRect(x: 680, y: 8, width: 80, height: 24)) == CGSize(width: 240, height: 42))
+
+        let leftPill = ScreenOverlayLayout(
+            displayID: 4,
+            screenFrame: screen,
+            topBarHeight: 25,
+            topology: .simulated(frame: CGRect(x: 8, y: 400, width: 24, height: 120)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: .zero,
+            style: .pill,
+            edge: .left,
+            physicalOcclusionFrame: CGRect(x: 620, y: 862, width: 200, height: 38),
+            placementMode: .custom
+        )
+        #expect(GlideSidePanelLayout.panelSize(for: leftPill, compactBarFrame: CGRect(x: 8, y: 400, width: 24, height: 300)) == CGSize(width: 240, height: 42))
+
         let island = CGRect(x: 570, y: 866, width: 300, height: 34)
-        let size = CGSize(width: 460, height: 86)
-        let left = GlideSidePanelLayout.frame(panelSize: size, islandFrame: island, screenFrame: screen)
-        #expect(left.maxX == island.minX - 10)
-        #expect(left.maxY == screen.maxY - 12)
+        let size = GlideSidePanelLayout.singleRowSize
+        let compact = GlideSidePanelLayout.frame(panelSize: size, islandFrame: island, screenFrame: screen)
+        #expect(compact == CGRect(x: 600, y: 814, width: 240, height: 42))
 
-        let leftEdgeIsland = CGRect(x: 20, y: 866, width: 300, height: 34)
-        let rightFallback = GlideSidePanelLayout.frame(panelSize: size, islandFrame: leftEdgeIsland, screenFrame: screen)
-        #expect(rightFallback.minX == leftEdgeIsland.maxX + 10)
+        let expandedIsland = CGRect(x: 332, y: 556, width: 776, height: 344)
+        let expanded = GlideSidePanelLayout.frame(panelSize: size, islandFrame: expandedIsland, screenFrame: screen)
+        #expect(expanded == CGRect(x: 600, y: 504, width: 240, height: 42))
 
-        let wideIsland = CGRect(x: 320, y: 866, width: 800, height: 34)
-        let belowFallback = GlideSidePanelLayout.frame(panelSize: size, islandFrame: wideIsland, screenFrame: screen)
-        #expect(belowFallback.maxY == wideIsland.minY - 10)
+        let withNotice = CGRect(x: 570, y: 858, width: 604, height: 42)
+        let panel = GlideSidePanelLayout.frame(panelSize: size, islandFrame: withNotice, screenFrame: screen)
+        #expect(panel.midX == screen.midX)
+        #expect(panel.maxY == withNotice.minY - 10)
 
+        let externalScreen = CGRect(x: -1920, y: 200, width: 1920, height: 1080)
+        let externalIsland = CGRect(x: -1080, y: 1255, width: 240, height: 25)
+        let externalPanel = GlideSidePanelLayout.frame(panelSize: size, islandFrame: externalIsland, screenFrame: externalScreen)
+        #expect(externalPanel == CGRect(x: -1080, y: 1203, width: 240, height: 42))
+
+        let narrowScreen = CGRect(x: 0, y: 0, width: 220, height: 900)
+        let narrowPanel = GlideSidePanelLayout.frame(panelSize: size, islandFrame: CGRect(x: 10, y: 866, width: 200, height: 34), screenFrame: narrowScreen)
+        #expect(narrowPanel.width == 196)
+        #expect(narrowPanel.minX == 12)
+
+        let shortScreen = CGRect(x: 0, y: 0, width: 1440, height: 400)
+        let tallIsland = CGRect(x: 332, y: 30, width: 776, height: 370)
+        let clampedBottom = GlideSidePanelLayout.frame(panelSize: size, islandFrame: tallIsland, screenFrame: shortScreen)
+        #expect(clampedBottom.minY == 12)
+    }
+
+    @Test @MainActor
+    func gliderCompactViewFitsInsideSingleRowPanel() throws {
+        let defaultsName = "glide-row-fit-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        defer { defaults.removePersistentDomain(forName: defaultsName) }
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(defaultsName)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let store = AIAgentStore(
+            storageURL: tempDir.appendingPathComponent("models.json"),
+            secretStore: GlideEmptySecretStore()
+        )
+        let plugin = GlidePlugin(store: store, language: AppLanguageStore(defaults: defaults), defaults: defaults)
+        defer { plugin.shutdown() }
+        let hostingView = NSHostingView(
+            rootView: GlideIslandView(plugin: plugin, session: plugin.session, voice: plugin.voice)
+                .frame(
+                    width: GlideSidePanelLayout.singleRowSize.width,
+                    height: GlideSidePanelLayout.singleRowSize.height
+                )
+        )
+        hostingView.layoutSubtreeIfNeeded()
+        #expect(hostingView.fittingSize == GlideSidePanelLayout.singleRowSize)
+    }
+
+    @Test
+    func gliderButtonGlowStylesStayDistinctFromSendAndGateAnimation() {
+        let targetIdle = GlideButtonGlowStyle.target(active: false)
+        let targetActive = GlideButtonGlowStyle.target(active: true)
+        let voiceIdle = GlideButtonGlowStyle.voice(listening: false)
+        let voiceActive = GlideButtonGlowStyle.voice(listening: true)
+        let dismiss = GlideButtonGlowStyle.dismiss
+        let prediction = GlideButtonGlowStyle.prediction
+
+        for aux in [targetIdle, voiceIdle, dismiss, prediction] {
+            #expect(!aux.usesLiquidMetalRim && aux.rimPreset == nil)
+        }
+        #expect(!targetIdle.isAnimated && targetActive.isAnimated)
+        #expect(targetActive.usesLiquidMetalRim && targetActive.rimPreset == .emerald)
+        #expect(targetActive.rimPreset?.parameters.shiftRed == 0 && targetActive.rimPreset?.parameters.shiftBlue == 0)
+        #expect(!voiceIdle.isAnimated && voiceActive.isAnimated)
+        #expect(voiceActive.usesLiquidMetalRim && voiceActive.rimPreset == .cyan)
+        #expect(voiceActive.rimPreset?.parameters.shiftRed == 0 && voiceActive.rimPreset?.parameters.shiftBlue == 0)
+        #expect(!dismiss.isAnimated && !prediction.isAnimated)
+
+        let sendEnabled = GlideButtonGlowStyle.send(enabled: true)
+        let sendDisabled = GlideButtonGlowStyle.send(enabled: false)
+        let resume = GlideButtonGlowStyle.resume
+        let stop = GlideButtonGlowStyle.stop
+        let clear = GlideButtonGlowStyle.clear
+
+        let primaries = [sendEnabled, resume, stop, clear, targetActive]
+        #expect(primaries.allSatisfy { $0.usesLiquidMetalRim })
+        let presets = primaries.compactMap(\.rimPreset)
+        #expect(presets == [.silver, .amber, .crimson, .cyan, .emerald])
+        #expect(Set(presets).count == primaries.count)
+        for preset in presets {
+            let p = preset.parameters
+            #expect(p.shiftRed == 0 && p.shiftBlue == 0)
+        }
+        #expect(sendEnabled.isAnimated && !sendDisabled.isAnimated)
+        #expect(resume.isAnimated && stop.isAnimated && clear.isAnimated)
+        #expect(GlidePicker.isCancelKeyCode(53))
+        #expect(!GlidePicker.isCancelKeyCode(36))
+    }
+
+    @Test @MainActor
+    func foregroundFallbackWarpsClicksDwellsBeforeRestoringCursor() async throws {
+        let bounds = CGRect(x: 100, y: 200, width: 800, height: 600)
+        let window = GlideWindow(pid: 100001, id: 17, bounds: bounds)
+        let saved = CGPoint(x: 20, y: 30)
+        let targetPoint = CGPoint(x: 500, y: 500)
+        let expectedQuartz = GlideStep.location(targetPoint, in: bounds)
+        var trace: [String] = []
+        var sleepDurations: [Duration] = []
+        var lastEventIndex = -1
+        var deliveredCount = 0
+
+        try await GlideInput.postForegroundFallback(
+            .click(targetPoint, count: 1),
+            in: window,
+            windowElement: AXUIElementCreateApplication(window.pid),
+            hasAccess: { true },
+            validateWindow: { _ in AXUIElementCreateApplication(window.pid) },
+            currentCursor: { saved },
+            warpCursor: { point in
+                trace.append("warp:\(Int(point.x.rounded())),\(Int(point.y.rounded()))")
+            },
+            activate: { pid, _ in
+                trace.append("activate:\(pid)")
+                return true
+            },
+            isAppActive: { _ in true },
+            windowInfo: { _ in
+                [[kCGWindowOwnerPID as String: NSNumber(value: window.pid), kCGWindowLayer as String: 0,
+                  kCGWindowNumber as String: NSNumber(value: window.id), kCGWindowAlpha as String: 1,
+                  kCGWindowBounds as String: [
+                      "X": bounds.minX, "Y": bounds.minY, "Width": bounds.width, "Height": bounds.height,
+                  ]]]
+            },
+            deliver: { event in
+                deliveredCount += 1
+                lastEventIndex = trace.count
+                trace.append("event:\(event.type.rawValue)")
+            },
+            sleep: { duration in
+                sleepDurations.append(duration)
+                trace.append("sleep")
+            }
+        )
+
+        #expect(deliveredCount == 3)
+        let activateIdx = try #require(trace.firstIndex(of: "activate:\(window.pid)"))
+        let warpTargetIdx = try #require(trace.firstIndex(of: "warp:\(Int(expectedQuartz.x.rounded())),\(Int(expectedQuartz.y.rounded()))"))
+        let firstEventIdx = try #require(trace.firstIndex(where: { $0.hasPrefix("event:") }))
+        let restoreIdx = try #require(trace.lastIndex(of: "warp:\(Int(saved.x.rounded())),\(Int(saved.y.rounded()))"))
+        #expect(activateIdx < warpTargetIdx)
+        #expect(warpTargetIdx < firstEventIdx)
+        #expect(trace[warpTargetIdx + 1] == "sleep")
+        #expect(lastEventIndex < restoreIdx)
+        #expect(trace.contains("event:\(CGEventType.mouseMoved.rawValue)"))
+        #expect(trace.contains("event:\(CGEventType.leftMouseDown.rawValue)"))
+        #expect(trace.contains("event:\(CGEventType.leftMouseUp.rawValue)"))
+        #expect(trace[restoreIdx - 1] == "sleep")
+        let postUpSleep = try #require(sleepDurations.last)
+        #expect(postUpSleep >= .milliseconds(50))
+    }
+
+    @Test
+    func glideMorphTransitionInterpolatesSmoothlyOpensAndReverses() {
+        let settledOpen = GlideMorphTransition.settled(1)
+        let settledClosed = GlideMorphTransition.settled(0)
+        #expect(!settledOpen.isActive(at: 10) && settledOpen.progress(at: 10) == 1)
+        #expect(!settledClosed.isActive(at: 10) && settledClosed.progress(at: 10) == 0)
+
+        let open = GlideMorphTransition(from: 0, to: 1, startedAt: 10, duration: 0.28)
+        #expect(open.isActive(at: 10.0) && open.progress(at: 10.0) == 0)
+        let q1 = open.progress(at: 10.07)
+        let mid = open.progress(at: 10.14)
+        let q3 = open.progress(at: 10.21)
+        #expect(q1 > 0 && q1 < 0.25)
+        #expect(abs(mid - 0.5) < 0.0001)
+        #expect(q3 > 0.75 && q3 < 1)
+        #expect(!open.isActive(at: 10.28) && open.progress(at: 10.28) == 1)
+
+        let close = GlideMorphTransition(from: 1, to: 0, startedAt: 20, duration: 0.28)
+        #expect(close.isActive(at: 20.14) && abs(close.progress(at: 20.14) - 0.5) < 0.0001)
+        #expect(!close.isActive(at: 20.28) && close.progress(at: 20.28) == 0)
+
+        let reverse = GlideMorphTransition(from: 0.5, to: 1, startedAt: 30, duration: 0.14)
+        #expect(abs(reverse.progress(at: 30) - 0.5) < 0.0001)
+        #expect(reverse.progress(at: 30.14) == 1)
+    }
+
+    @Test
+    func glideIslandMorphStartsHiddenTapersMonotonicallyAndRestsAtGap() {
+        let target = GlideSidePanelLayout.singleRowSize
+        let anchor = CGSize(width: 240, height: 32)
+        let gap: CGFloat = 10
+        let centerX = target.width / 2
+
+        let start = GlideIslandMorph(targetSize: target, anchorSize: anchor, gap: gap, progress: 0)
+        #expect(start.capsule.maxY <= 0.001)
+        #expect(start.bridge.isEmpty)
+        #expect(start.contentOpacity == 0)
+
+        for phase in [CGFloat(0.6), 0.72, 0.84] {
+            let morph = GlideIslandMorph(targetSize: target, anchorSize: anchor, gap: gap, progress: phase)
+            #expect(!morph.bridge.isEmpty)
+            let bounds = morph.bridge.boundingRect
+            #expect(bounds.minY < 0, "Root must overlap main island bottom edge at phase \(phase)")
+            let rootY = bounds.minY + 0.25
+            let tipY = bounds.maxY - 0.25
+            let samples = (0...8).map { step -> CGFloat in
+                let y = rootY + (tipY - rootY) * (CGFloat(step) / 8)
+                return verticalBridgeHalfWidth(of: morph.bridge, atY: y, centerX: centerX)
+            }
+            #expect(samples[0] > samples[8] * 2.5, "Main-side root must be broader than capsule tip")
+            #expect(samples[8] > 0.3, "Tip must stay non-degenerate before separation")
+            for idx in 0..<(samples.count - 1) {
+                #expect(samples[idx] >= samples[idx + 1] - 0.05, "Bridge must taper monotonically: \(samples)")
+            }
+            let linearMid = (samples[0] + samples[8]) / 2
+            #expect(samples[4] < linearMid - 0.15, "Bridge profile must curve inward")
+
+            let overlap = CGPoint(x: centerX - morph.surfaceBounds.minX, y: tipY - morph.surfaceBounds.minY)
+            let gapPoint = CGPoint(x: centerX - morph.surfaceBounds.minX, y: max(0, morph.capsule.minY / 2) - morph.surfaceBounds.minY)
+            let capCenter = CGPoint(x: morph.capsule.midX - morph.surfaceBounds.minX, y: morph.capsule.midY - morph.surfaceBounds.minY)
+            #expect(morph.surfaceShape.contains(overlap))
+            #expect(morph.surfaceShape.contains(gapPoint))
+            #expect(morph.surfaceShape.contains(capCenter))
+        }
+
+        let separated = GlideIslandMorph(targetSize: target, anchorSize: anchor, gap: gap, progress: 0.9)
+        #expect(separated.bridge.isEmpty)
+
+        let rest = GlideIslandMorph(targetSize: target, anchorSize: anchor, gap: gap, progress: 1)
+        #expect(rest.bridge.isEmpty)
+        #expect(rest.contentOpacity == 1)
+        #expect(abs(rest.capsule.minY - gap) < 0.001)
+        #expect(rest.capsule.size == target)
+        #expect(rest.surfaceBounds == rest.capsule)
+    }
+
+    @Test
+    func glideSidePanelMorphCanvasExtendsToIslandBottomAndClamps() {
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let island = CGRect(x: 600, y: 868, width: 240, height: 32)
+        let target = CGRect(x: 600, y: 816, width: 240, height: 42)
+        let normal = GlideSidePanelLayout.morphCanvasFrame(targetFrame: target, islandFrame: island, screenFrame: screen)
+        #expect(normal.gap == 10)
+        #expect(normal.frame == CGRect(x: 600, y: 816, width: 240, height: 52))
+
+        let flush = GlideSidePanelLayout.morphCanvasFrame(
+            targetFrame: CGRect(x: 600, y: 826, width: 240, height: 42),
+            islandFrame: island,
+            screenFrame: screen
+        )
+        #expect(flush.gap == 0)
+        #expect(flush.frame == CGRect(x: 600, y: 826, width: 240, height: 42))
+    }
+
+    private func verticalBridgeHalfWidth(of path: Path, atY y: CGFloat, centerX: CGFloat) -> CGFloat {
+        let step: CGFloat = 0.25
+        var maxOffset: CGFloat = 0
+        var offset: CGFloat = 0
+        while offset <= 200 {
+            if path.contains(CGPoint(x: centerX + offset, y: y)) {
+                maxOffset = offset
+            }
+            offset += step
+        }
+        return maxOffset
+    }
+
+    @Test
+    func gliderAnchorRespectsCameraDisplayAndCustomPlacement() {
+        let size = GlideSidePanelLayout.singleRowSize
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let notch = CGRect(x: 620, y: 862, width: 200, height: 38)
+        let expanded = CGRect(x: 332, y: 556, width: 776, height: 344)
+        let mainLayout = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: screen,
+            topBarHeight: 38,
+            topology: .physicalNotch(frame: notch),
+            triggerFrame: notch,
+            transferDragTriggerFrame: notch,
+            expandedFrame: expanded
+        )
+
+        let expandedAnchor = GlideSidePanelLayout.anchorFrame(
+            for: mainLayout,
+            isIslandExpanded: true,
+            activeLayout: mainLayout,
+            occupiedCompactFrame: nil
+        )
+        #expect(expandedAnchor == expanded)
+        #expect(GlideSidePanelLayout.frame(panelSize: size, islandFrame: expandedAnchor, screenFrame: screen).maxY == expanded.minY - 10)
+
+        let otherLayout = ScreenOverlayLayout(
+            displayID: 2,
+            screenFrame: CGRect(x: 1440, y: 0, width: 1920, height: 1080),
+            topBarHeight: 25,
+            topology: .simulated(frame: CGRect(x: 2280, y: 1055, width: 240, height: 25)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: CGRect(x: 2012, y: 556, width: 776, height: 344)
+        )
+        let compactOnMain = CGRect(x: 570, y: 858, width: 300, height: 42)
+        let otherDisplayAnchor = GlideSidePanelLayout.anchorFrame(
+            for: mainLayout,
+            isIslandExpanded: true,
+            activeLayout: otherLayout,
+            occupiedCompactFrame: compactOnMain
+        )
+        #expect(otherDisplayAnchor == compactOnMain)
+
+        let bottomPill = CGRect(x: 680, y: 8, width: 80, height: 24)
+        let bottomPillLayout = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: screen,
+            topBarHeight: 38,
+            topology: .simulated(frame: bottomPill),
+            triggerFrame: bottomPill,
+            transferDragTriggerFrame: bottomPill,
+            expandedFrame: bottomPill,
+            style: .pill,
+            edge: .bottom,
+            physicalOcclusionFrame: notch,
+            placementMode: .custom
+        )
+        let bottomAnchor = GlideSidePanelLayout.anchorFrame(
+            for: bottomPillLayout,
+            isIslandExpanded: false,
+            activeLayout: nil,
+            occupiedCompactFrame: bottomPill
+        )
+        #expect(bottomAnchor == notch)
+        #expect(GlideSidePanelLayout.frame(panelSize: size, islandFrame: bottomAnchor, screenFrame: screen).maxY == 852)
+
+        let externalScreen = CGRect(x: -1920, y: 200, width: 1920, height: 1080)
+        let leftPill = CGRect(x: -1912, y: 700, width: 24, height: 80)
+        let leftPillLayout = ScreenOverlayLayout(
+            displayID: 3,
+            screenFrame: externalScreen,
+            topBarHeight: 25,
+            topology: .simulated(frame: leftPill),
+            triggerFrame: leftPill,
+            transferDragTriggerFrame: leftPill,
+            expandedFrame: leftPill,
+            style: .pill,
+            edge: .left,
+            physicalOcclusionFrame: nil,
+            placementMode: .custom
+        )
+        let leftAnchor = GlideSidePanelLayout.anchorFrame(
+            for: leftPillLayout,
+            isIslandExpanded: false,
+            activeLayout: nil,
+            occupiedCompactFrame: leftPill
+        )
+        #expect(leftAnchor == CGRect(x: -960, y: 1255, width: 0, height: 25))
+        let leftPanel = GlideSidePanelLayout.frame(panelSize: size, islandFrame: leftAnchor, screenFrame: externalScreen)
+        #expect(leftPanel.maxY == 1245)
+        #expect(leftPanel.midX == -960)
+
+        let cornerPill = CGRect(x: 12, y: 800, width: 80, height: 24)
+        let cornerPillLayout = ScreenOverlayLayout(
+            displayID: 4,
+            screenFrame: screen,
+            topBarHeight: 25,
+            topology: .simulated(frame: cornerPill),
+            triggerFrame: cornerPill,
+            transferDragTriggerFrame: cornerPill,
+            expandedFrame: cornerPill,
+            style: .pill,
+            edge: .top,
+            physicalOcclusionFrame: nil,
+            placementMode: .custom
+        )
+        let cornerAnchor = GlideSidePanelLayout.anchorFrame(
+            for: cornerPillLayout,
+            isIslandExpanded: false,
+            activeLayout: nil,
+            occupiedCompactFrame: cornerPill
+        )
+        #expect(cornerAnchor == CGRect(x: 720, y: 875, width: 0, height: 25))
+        #expect(GlideSidePanelLayout.frame(panelSize: size, islandFrame: cornerAnchor, screenFrame: screen).maxY == 865)
+
+        let shortCameraPill = CGRect(x: 620, y: 866, width: 200, height: 32)
+        let shortCameraLayout = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: screen,
+            topBarHeight: 38,
+            topology: .simulated(frame: shortCameraPill),
+            triggerFrame: shortCameraPill,
+            transferDragTriggerFrame: shortCameraPill,
+            expandedFrame: shortCameraPill,
+            style: .pill,
+            edge: .top,
+            physicalOcclusionFrame: notch,
+            placementMode: .camera
+        )
+        let shortCameraAnchor = GlideSidePanelLayout.anchorFrame(
+            for: shortCameraLayout,
+            isIslandExpanded: false,
+            activeLayout: nil,
+            occupiedCompactFrame: shortCameraPill
+        )
+        #expect(shortCameraAnchor == notch)
+        #expect(GlideSidePanelLayout.frame(panelSize: size, islandFrame: shortCameraAnchor, screenFrame: screen).maxY == 852)
+    }
+
+    @Test @MainActor
+    func gliderStaysPresentedOnSubmitUntilMinimized() throws {
         let defaultsName = "glide-persist-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: defaultsName))
         defer { defaults.removePersistentDomain(forName: defaultsName) }
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(defaultsName)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
-        let store = AIAgentStore(storageURL: tempDir.appendingPathComponent("models.json"))
+        let store = AIAgentStore(
+            storageURL: tempDir.appendingPathComponent("models.json"),
+            secretStore: GlideEmptySecretStore()
+        )
         let modelID = UUID()
         store.upsertLocalModel(AIAgentLocalModel(
             id: modelID,
@@ -2003,7 +2619,7 @@ struct GlideInferenceLifecycleTests {
         plugin.options.model = .local(modelID)
         var dismissed = false
         plugin.onWillDismiss = { dismissed = true }
-        plugin.preview("hi")
+        try #require(plugin.preview("hi"))
         #expect(plugin.isPresented)
         plugin.send()
         #expect(plugin.isPresented && !dismissed)
@@ -2012,12 +2628,8 @@ struct GlideInferenceLifecycleTests {
     }
 
     @Test
-    func unloadBackoffStartsAtThirtySecondsAndCapsAtFiveMinutes() {
+    func unloadBackoffStartsAtTwoMinutesAndCapsAtFiveMinutes() {
         var backoff = GlideInferenceIdleBackoff()
-        #expect(backoff.seconds == 30)
-        backoff.didReuseAfterUnload()
-        #expect(backoff.seconds == 60)
-        backoff.didReuseAfterUnload()
         #expect(backoff.seconds == 120)
         backoff.didReuseAfterUnload()
         #expect(backoff.seconds == 240)
@@ -2083,7 +2695,7 @@ struct GlideInteractionTests {
             requiresReview: false
         )
         let navigate = try GlideStep.parse(#"["key","Open the test page",false,"return"]"#)
-        #expect(navigate.needsReview(target: "address bar"))
+        #expect(!navigate.needsReview(target: "address bar"))
     }
 
     @Test @MainActor
@@ -2094,7 +2706,7 @@ struct GlideInteractionTests {
             requiresReview: false
         )
         let navigate = try GlideStep.parse(#"["key","Open the test page",false,"return"]"#)
-        #expect(navigate.needsReview(target: "address bar"))
+        #expect(!navigate.needsReview(target: "address bar"))
     }
 
     @Test @MainActor
@@ -2117,6 +2729,275 @@ struct GlideInteractionTests {
         )
     }
 
+    @Test @MainActor
+    func clickEventsPrependHoverAssignMatchingEventNumbersAndWindowFields() async throws {
+        let bounds = CGRect(x: 100, y: 100, width: 800, height: 600)
+        let events = try GlideInput.events(for: .click(CGPoint(x: 200, y: 300), count: 1), in: bounds)
+        #expect(events.map(\.type) == [.mouseMoved, .leftMouseDown, .leftMouseUp])
+        let downNumber = events[1].getIntegerValueField(.mouseEventNumber)
+        let upNumber = events[2].getIntegerValueField(.mouseEventNumber)
+        #expect(downNumber > 0)
+        #expect(downNumber == upNumber)
+
+        let window = GlideWindow(pid: 100_022, id: 77, bounds: bounds)
+        var delivered: [CGEvent] = []
+        try await GlideInput.post(
+            .click(CGPoint(x: 200, y: 300), count: 1),
+            in: window,
+            hasAccess: { true },
+            windowInfo: { windowID in
+                [[
+                    kCGWindowOwnerPID as String: NSNumber(value: window.pid),
+                    kCGWindowLayer as String: 0,
+                    kCGWindowNumber as String: NSNumber(value: windowID),
+                    kCGWindowAlpha as String: 1,
+                    kCGWindowBounds as String: bounds.dictionaryRepresentation,
+                ]]
+            },
+            deliver: { event, _ in delivered.append(event) },
+            sleep: { _ in }
+        )
+        #expect(delivered.count == 3)
+        for event in delivered {
+            #expect(event.getIntegerValueField(CGEventField(rawValue: 51)!) == 77)
+            #expect(event.getIntegerValueField(.mouseEventWindowUnderMousePointer) == 77)
+            #expect(event.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent) == 77)
+        }
+    }
+
+    @Test
+    func unknownMediaControlsAreIncludedAndDetectedInPlaybackState() {
+        let windowBounds = CGRect(x: 0, y: 0, width: 1180, height: 722)
+        #expect(GlideAccessibility.shouldIncludeUnknownControl(
+            role: "AXUnknown", visibleRect: CGRect(x: 842, y: 766, width: 40, height: 30), windowBounds: windowBounds, title: "播放"
+        ))
+        #expect(GlideAccessibility.shouldIncludeUnknownControl(
+            role: "AXUnknown", visibleRect: CGRect(x: 223, y: 445, width: 124, height: 20), windowBounds: windowBounds, title: "喜欢·3266"
+        ))
+        #expect(GlideAccessibility.shouldIncludeUnknownControl(
+            role: "AXUnknown", visibleRect: CGRect(x: 29, y: 18, width: 14, height: 14), windowBounds: windowBounds, title: "最小化"
+        ))
+        #expect(GlideAccessibility.inferredWindowButton(role: "AXUnknown", title: "最小化") == .minimize)
+        #expect(GlideAccessibility.inferredWindowButton(role: "AXUnknown", title: "关闭") == nil)
+        #expect(!GlideInferenceRequest.isWindowCloseControl(
+            role: "AXUnknown", label: "最小化", x: 29, y: 18, task: "暂停并最小化"
+        ))
+        let minimizeElement = GlideInferenceRequest.Element(id: 9, role: "AXUnknown", label: "最小化", x: 29, y: 18)
+        #expect(GlideInferenceRequest.uniqueDirectElement(for: "最小化 QQ 音乐", in: [minimizeElement]) == minimizeElement)
+        #expect(!GlideAccessibility.shouldIncludeUnknownControl(
+            role: "AXUnknown", visibleRect: CGRect(x: 0, y: 0, width: 120, height: 28), windowBounds: windowBounds, title: "标题栏"
+        ))
+        #expect(!GlideAccessibility.shouldIncludeUnknownControl(
+            role: "AXUnknown", visibleRect: CGRect(x: 10, y: 10, width: 16, height: 16), windowBounds: windowBounds, title: "关闭"
+        ))
+        #expect(!GlideAccessibility.shouldIncludeUnknownControl(
+            role: "AXUnknown", visibleRect: CGRect(x: 0, y: 0, width: 800, height: 200), windowBounds: windowBounds, title: "播放"
+        ))
+        let mapped = GlideAccessibility.snapshotRole("AXUnknown", subrole: "", title: "播放")
+        #expect(mapped?.short == "button" && mapped?.ax == "AXUnknown" && mapped?.title == "播放")
+
+        let paused = GlideMediaPlaybackState.detect(in: [
+            GlideInferenceRequest.Element(id: 5, role: "AXUnknown", label: "播放", x: 500, y: 920),
+        ])
+        #expect(paused == .paused(controlID: 5, label: "播放"))
+        let playing = GlideMediaPlaybackState.detect(in: [
+            GlideInferenceRequest.Element(id: 6, role: "AXUnknown", label: "暂停", x: 500, y: 920),
+        ])
+        #expect(playing == .playing(controlID: 6, label: "暂停"))
+    }
+
+    @Test @MainActor
+    func glideMotionTokenAndSidePanelFocusAndCollapseLifecycle() throws {
+        #expect(ZislaMotion.glideBubbleSettleDelay < ZislaMotion.islandBubbleSettleDelay)
+
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 200, height: 40))
+        let scroll = NSScrollView(frame: container.bounds)
+        let tv = NSTextView(frame: scroll.bounds)
+        tv.isEditable = true
+        scroll.documentView = tv
+        container.addSubview(scroll)
+        #expect(GlideSidePanelController.firstEditableTextView(in: container) === tv)
+
+        let suite = "glide-panel-lifecycle-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let store = AIAgentStore(
+            storageURL: tempDir.appendingPathComponent("models.json"),
+            secretStore: GlideEmptySecretStore()
+        )
+        let language = AppLanguageStore(defaults: defaults)
+        let settings = FeatureSettingsStore(defaults: defaults)
+        let plugin = GlidePlugin(store: store, language: language, defaults: defaults)
+        defer { plugin.shutdown() }
+
+        let target = CGRect(x: -100_000, y: -100_000, width: 240, height: 42)
+        let anchor = CGRect(x: -100_000, y: -99_948, width: 240, height: 32)
+        let screen = CGRect(x: -100_400, y: -100_400, width: 1000, height: 1000)
+
+        let reduced = GlideSidePanelController(reduceMotion: { true })
+        defer { reduced.hideImmediately() }
+        reduced.show(plugin: plugin, settingsStore: settings, languageStore: language,
+                     frame: target, anchorFrame: anchor, screenFrame: screen,
+                     allowsKeyWindow: false, focusInput: false)
+        #expect(reduced.panel?.isVisible == true)
+        reduced.hide()
+        #expect(reduced.panel?.isVisible == false && !reduced.isCollapsing)
+        reduced.hide()
+        #expect(reduced.panel?.isVisible == false)
+
+        let animated = GlideSidePanelController(reduceMotion: { false })
+        defer { animated.hideImmediately() }
+        animated.show(plugin: plugin, settingsStore: settings, languageStore: language,
+                      frame: target, anchorFrame: anchor, screenFrame: screen,
+                      allowsKeyWindow: false, focusInput: false)
+        #expect(animated.panel?.isVisible == true)
+        #expect(animated.panel?.frame == CGRect(x: -100_000, y: -100_000, width: 240, height: 52))
+        animated.hide()
+        #expect(animated.isCollapsing && animated.panel?.isVisible == true)
+        animated.hide()
+        #expect(animated.isCollapsing)
+    }
+
+    @Test @MainActor
+    func gliderBackdropLuminanceAdaptsInkPolarityAndCancelsOnHide() async throws {
+        let primaryScreen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        #expect(
+            GlideBackdropLuminance.displayLocalSourceRect(
+                panelFrame: CGRect(x: 623, y: 870, width: 266, height: 70),
+                screenFrame: primaryScreen
+            ) == CGRect(x: 623, y: 42, width: 266, height: 70)
+        )
+        let secondaryScreen = CGRect(x: -1920, y: 200, width: 1920, height: 1080)
+        #expect(
+            GlideBackdropLuminance.displayLocalSourceRect(
+                panelFrame: CGRect(x: -1080, y: 1203, width: 240, height: 42),
+                screenFrame: secondaryScreen
+            ) == CGRect(x: 840, y: 35, width: 240, height: 42)
+        )
+        #expect(
+            GlideBackdropLuminance.displayLocalSourceRect(
+                panelFrame: CGRect(x: 5000, y: 5000, width: 240, height: 42),
+                screenFrame: primaryScreen
+            ) == nil
+        )
+
+        func makeTestImage(background: UInt8, stripe: UInt8, stripeRows: Int) throws -> CGImage {
+            let width = 40
+            let height = 20
+            var pixels = [UInt8](repeating: 255, count: width * height * 4)
+            for y in 0..<height {
+                let value = y < stripeRows ? stripe : background
+                for x in 0..<width {
+                    let offset = (y * width + x) * 4
+                    pixels[offset] = value
+                    pixels[offset + 1] = value
+                    pixels[offset + 2] = value
+                    pixels[offset + 3] = 255
+                }
+            }
+            let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+            let ctx = try #require(CGContext(
+                data: &pixels,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            return try #require(ctx.makeImage())
+        }
+
+        let whiteLuma = try #require(GlideBackdropLuminance.medianLuminance(of: makeTestImage(background: 255, stripe: 255, stripeRows: 0)))
+        let blackLuma = try #require(GlideBackdropLuminance.medianLuminance(of: makeTestImage(background: 0, stripe: 0, stripeRows: 0)))
+        let whiteTextLuma = try #require(GlideBackdropLuminance.medianLuminance(of: makeTestImage(background: 255, stripe: 0, stripeRows: 4)))
+        let blackTextLuma = try #require(GlideBackdropLuminance.medianLuminance(of: makeTestImage(background: 0, stripe: 255, stripeRows: 4)))
+        #expect(whiteLuma >= 0.98)
+        #expect(blackLuma <= 0.02)
+        #expect(whiteTextLuma >= 0.90)
+        #expect(blackTextLuma <= 0.10)
+
+        #expect(GlideBackdropLuminance.resolveIsLight(luminance: 0.50, previous: nil))
+        #expect(!GlideBackdropLuminance.resolveIsLight(luminance: 0.49, previous: nil))
+        #expect(GlideBackdropLuminance.resolveIsLight(luminance: 0.46, previous: true))
+        #expect(!GlideBackdropLuminance.resolveIsLight(luminance: 0.44, previous: true))
+        #expect(!GlideBackdropLuminance.resolveIsLight(luminance: 0.54, previous: false))
+        #expect(GlideBackdropLuminance.resolveIsLight(luminance: 0.56, previous: false))
+
+        let suite = "glide-backdrop-luminance-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let store = AIAgentStore(
+            storageURL: tempDir.appendingPathComponent("models.json"),
+            secretStore: GlideEmptySecretStore()
+        )
+        let language = AppLanguageStore(defaults: defaults)
+        let settings = FeatureSettingsStore(defaults: defaults)
+        settings.settings.islandVisualStyle = .transparent
+        settings.settings.appearanceMode = .light
+        let plugin = GlidePlugin(store: store, language: language, defaults: defaults)
+        defer { plugin.shutdown() }
+
+        let target = CGRect(x: -100_000, y: -100_000, width: 240, height: 42)
+        let anchor = CGRect(x: -100_000, y: -99_948, width: 240, height: 32)
+        let screen = CGRect(x: -100_400, y: -100_400, width: 1000, height: 1000)
+
+        let darkController = GlideSidePanelController(
+            reduceMotion: { true },
+            sampleBackdropLuminance: { _, _ in 0.08 }
+        )
+        defer { darkController.hideImmediately() }
+        darkController.show(
+            plugin: plugin,
+            settingsStore: settings,
+            languageStore: language,
+            frame: target,
+            anchorFrame: anchor,
+            screenFrame: screen,
+            displayID: 1,
+            allowsKeyWindow: false,
+            focusInput: false
+        )
+        for _ in 0..<50 where darkController.currentBackdropIsLight == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(darkController.currentBackdropIsLight == false)
+        #expect(darkController.panel?.appearance?.name == .darkAqua)
+        darkController.hideImmediately()
+        #expect(darkController.currentBackdropIsLight == nil)
+
+        settings.settings.appearanceMode = .dark
+        let lightController = GlideSidePanelController(
+            reduceMotion: { true },
+            sampleBackdropLuminance: { _, _ in 0.95 }
+        )
+        defer { lightController.hideImmediately() }
+        lightController.show(
+            plugin: plugin,
+            settingsStore: settings,
+            languageStore: language,
+            frame: target,
+            anchorFrame: anchor,
+            screenFrame: screen,
+            displayID: 1,
+            allowsKeyWindow: false,
+            focusInput: false
+        )
+        for _ in 0..<50 where lightController.currentBackdropIsLight == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(lightController.currentBackdropIsLight == true)
+        #expect(lightController.panel?.appearance?.name == .aqua)
+        lightController.hideImmediately()
+        #expect(lightController.currentBackdropIsLight == nil)
+    }
+
     @Test
     func shortcutDefaultsAndLegacyMigrationUseSeparateVoiceAndTextKeys() throws {
         struct LegacyOptions: Encodable {
@@ -2131,6 +3012,9 @@ struct GlideInteractionTests {
         #expect(options.textHotkey == GlideOptions.defaultTextHotkey)
         #expect(options.textHotkey.keyCode == 11)
         #expect(options.textHotkey.keyDisplayName == "B")
+        #expect(options.pickHotkey == GlideOptions.defaultPickHotkey)
+        #expect(options.pickHotkey.keyCode == 8)
+        #expect(options.pickHotkey.keyDisplayName == "C")
 
         let legacy = LegacyOptions(
             enabled: true,
@@ -2144,11 +3028,14 @@ struct GlideInteractionTests {
         let migrated = try JSONDecoder().decode(GlideOptions.self, from: JSONEncoder().encode(legacy))
         #expect(migrated.hotkey == GlideOptions.defaultVoiceHotkey)
         #expect(migrated.textHotkey == GlideOptions.defaultTextHotkey)
+        #expect(migrated.pickHotkey == GlideOptions.defaultPickHotkey)
 
         var customized = options
         customized.hotkey = VoiceInputHotkeyPreset(keyCode: 20, carbonModifiers: 0x0100, keyDisplayName: "3")
+        customized.pickHotkey = VoiceInputHotkeyPreset(keyCode: 23, carbonModifiers: 0x0100, keyDisplayName: "5")
         let restored = try JSONDecoder().decode(GlideOptions.self, from: JSONEncoder().encode(customized))
         #expect(restored.hotkey == customized.hotkey)
+        #expect(restored.pickHotkey == customized.pickHotkey)
     }
 
     @Test @MainActor
@@ -2255,8 +3142,29 @@ struct GlideInteractionTests {
     }
 
     @Test
+    func accessibilityRechecksWindowButtonsWithTheSameRoleAndTitleAsCapture() throws {
+        for (subrole, rawTitle, label) in [
+            ("AXMinimizeButton", "", "最小化"),
+            ("AXCloseButton", "", "关闭"),
+            ("AXMinimizeButton", "Minimize", "Minimize"),
+            ("", "Pin", "Pin"),
+        ] {
+            let roles = try #require(GlideAccessibility.snapshotRole(kAXButtonRole, subrole: subrole, title: rawTitle))
+            let entry = GlideAccessibility.ElementInfo(
+                index: 1, role: roles.short, title: label, center: .zero, isSecure: false, pid: 71, axRole: roles.ax
+            )
+            #expect(entry.matches(role: kAXButtonRole, subrole: subrole, title: rawTitle))
+            #expect(!entry.matches(role: kAXButtonRole, subrole: subrole, title: "Delete"))
+            #expect(!entry.matches(role: "AXRow", subrole: "", title: label))
+            if subrole == "AXMinimizeButton" {
+                #expect(!entry.matches(role: kAXButtonRole, subrole: "AXCloseButton", title: label))
+            }
+        }
+    }
+
+    @Test
     func accessibilityHelpersExtractRowLabelsFilterContainersAndMatchAncestors() throws {
-        #expect(GlideAccessibility.composeDescendantLabels(["  喜欢·123 ", "", "\n", " 3266 首 ", "extra"]) == "喜欢·123 3266 首")
+        #expect(GlideAccessibility.composeDescendantLabels(["  喜欢·123 ", "", "\n", "喜欢·123", " 3266 首 ", " 04:29 ", "extra"]) == "喜欢·123 3266 首 04:29")
 
         let window = CGRect(x: 0, y: 0, width: 1000, height: 800)
         #expect(!GlideAccessibility.shouldIncludePressable(role: kAXGroupRole, visibleRect: CGRect(x: 0, y: 0, width: 950, height: 750), windowBounds: window, title: "Container", supportsPress: true))
@@ -2306,13 +3214,13 @@ struct GlideInteractionTests {
     }
 
     @Test
-    func aBackgroundAppWithoutFocusMustHaveOneUnambiguousWindow() {
+    func initialWindowPrefersFocusedThenMainThenFirstAvailable() {
         let first = AXUIElementCreateApplication(100001)
         let second = AXUIElementCreateApplication(100002)
         #expect(GlideWindow.initialWindow(focused: nil, main: nil, available: [first]) == first)
         #expect(GlideWindow.initialWindow(focused: nil, main: nil, available: []) == nil)
-        #expect(GlideWindow.initialWindow(focused: nil, main: nil, available: [first, second]) == nil)
-        #expect(GlideWindow.initialWindow(focused: second, main: first, available: [first, second]) == nil)
+        #expect(GlideWindow.initialWindow(focused: nil, main: nil, available: [first, second]) == first)
+        #expect(GlideWindow.initialWindow(focused: second, main: first, available: [first, second]) == second)
         #expect(GlideWindow.initialWindow(focused: nil, main: second, available: [first, second]) == second)
         #expect(GlideWindow.initialWindow(focused: first, main: nil, available: [first, second]) == first)
     }
@@ -2344,7 +3252,10 @@ struct GlideInteractionTests {
         #expect(!window.matches(pid: 100001, id: 17, layer: 1, frame: bounds))
         #expect(!window.matches(pid: 100001, id: 17, layer: 0, frame: bounds.offsetBy(dx: 30, dy: 0)))
         #expect(GlideWindow.accepts(subrole: kAXStandardWindowSubrole, modal: false, hasSheet: false))
+        #expect(GlideWindow.accepts(subrole: nil, modal: false, hasSheet: false))
+        #expect(GlideWindow.accepts(subrole: "", modal: false, hasSheet: false))
         #expect(!GlideWindow.accepts(subrole: kAXDialogSubrole, modal: false, hasSheet: false))
+        #expect(!GlideWindow.accepts(subrole: kAXFloatingWindowSubrole, modal: false, hasSheet: false))
         #expect(!GlideWindow.accepts(subrole: kAXStandardWindowSubrole, modal: true, hasSheet: false))
         #expect(!GlideWindow.accepts(subrole: kAXStandardWindowSubrole, modal: false, hasSheet: true))
     }
@@ -2367,18 +3278,18 @@ struct GlideInteractionTests {
         try await send(.type("中文"))
         try await send(.key(.address))
         await #expect(throws: GlideError.changed) { try await send(.click(center, count: 1), id: 18) }
-        #expect(delivered.map { $0.0.type } == [.leftMouseDown, .leftMouseUp, .scrollWheel, .keyDown, .keyUp, .keyDown, .keyUp])
+        #expect(delivered.map { $0.0.type } == [.mouseMoved, .leftMouseDown, .leftMouseUp, .scrollWheel, .keyDown, .keyUp, .keyDown, .keyUp])
         #expect(delivered.allSatisfy { $0.1 == window.pid && $0.0.getIntegerValueField(.eventSourceUserData) == GlideInput.tag })
-        for (event, _) in delivered.prefix(3) {
+        for (event, _) in delivered.prefix(4) {
             #expect(event.location == CGPoint(x: -500, y: 350))
             #expect(event.getIntegerValueField(CGEventField(rawValue: 51)!) == 17)
         }
-        #expect(delivered.dropFirst(3).allSatisfy {
+        #expect(delivered.dropFirst(4).allSatisfy {
             $0.0.location == CGPoint(x: -500, y: 350)
                 && $0.0.getIntegerValueField(CGEventField(rawValue: 51)!) == 17
         })
         await #expect(throws: GlideError.changed) { try await send(.key(.escape), id: 18) }
-        #expect(delivered.count == 7)
+        #expect(delivered.count == 8)
 
         delivered.removeAll()
         let pick = CGPoint(x: -700, y: 500)
@@ -2608,14 +3519,22 @@ struct GlideInteractionTests {
 
     @MainActor
     @Test
-    func screenConfigurationCapsLongEdgeAt1280AndGatesFrameChangesAndMasksPasswords() throws {
+    func screenConfigurationCapsLongEdgeAt1280AndGatesFrameChangesAndMasksPasswords() async throws {
         let config = GlideScreen.configuration(for: CGRect(x: 0, y: 0, width: 2560, height: 1600))
         #expect(config.width == 1280)
         #expect(config.height == 800)
-        #expect(config.queueDepth == 2)
-        #expect(config.minimumFrameInterval.seconds == 0.125)
+        #expect(config.queueDepth == 3)
+        #expect(config.captureResolution == .nominal)
+        #expect(abs(config.minimumFrameInterval.seconds - 1.0 / 12.0) < 0.0001)
         #expect(config.ignoreShadowsSingleWindow && !config.showsCursor)
         if #available(macOS 14.2, *) { #expect(!config.includeChildWindows) }
+
+        let start = ContinuousClock.now
+        var changeWait = GlideFrameChangeWait()
+        let ready = stride(from: 0, through: 300, by: 20).filter { time in
+            changeWait.observe(change: [20, 60, 100, 120].contains(time), at: start + .milliseconds(time))
+        }
+        #expect(ready == [180, 200, 220, 240, 260, 280, 300])
 
         var gate = GlideFrameGate()
         let baseline = [UInt8](repeating: 100, count: GlideFrameGate.cols * GlideFrameGate.rows)
@@ -2651,6 +3570,49 @@ struct GlideInteractionTests {
         let outside = try #require(rep.colorAt(x: 80, y: 80)?.usingColorSpace(.sRGB))
         #expect(inside.redComponent < 0.05 && inside.greenComponent < 0.05 && inside.blueComponent < 0.05)
         #expect(outside.redComponent > 0.95 && outside.greenComponent > 0.95 && outside.blueComponent > 0.95)
+
+        // Verify single-pass encode downscales to maxLongEdge, masks passwords, and draws blue selection + red crosshair.
+        let wideCtx = try #require(CGContext(data: nil, width: 1280, height: 800, bitsPerComponent: 8, bytesPerRow: 1280 * 4, space: colorSpace, bitmapInfo: bitmapInfo))
+        wideCtx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        wideCtx.fill(CGRect(x: 0, y: 0, width: 1280, height: 800))
+        let wideImage = try #require(wideCtx.makeImage())
+        let jpeg = try await GlideScreen.encode(
+            wideImage,
+            secureRects: [CGRect(x: 100, y: 100, width: 200, height: 80)],
+            bounds: CGRect(x: 0, y: 0, width: 1280, height: 800),
+            selectionRect: CGRect(x: 500, y: 200, width: 200, height: 100),
+            pointerMarker: CGPoint(x: 250, y: 750),
+            maxLongEdge: 960
+        )
+        let encodedRep = try #require(NSBitmapImageRep(data: jpeg))
+        #expect(encodedRep.pixelsWide == 960)
+        #expect(encodedRep.pixelsHigh == 600)
+        let maskedPixel = try #require(encodedRep.colorAt(x: 150, y: 105)?.usingColorSpace(.sRGB))
+        #expect(maskedPixel.redComponent < 0.05 && maskedPixel.greenComponent < 0.05 && maskedPixel.blueComponent < 0.05)
+        var sawBlue = false
+        for x in 470...500 {
+            for y in 115...135 {
+                if let c = encodedRep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                   c.blueComponent > 0.7, c.blueComponent - c.redComponent > 0.3 {
+                    sawBlue = true
+                    break
+                }
+            }
+            if sawBlue { break }
+        }
+        #expect(sawBlue)
+        var sawRed = false
+        for x in 225...255 {
+            for y in 435...465 {
+                if let c = encodedRep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                   c.redComponent > 0.7, c.redComponent - c.greenComponent > 0.35 {
+                    sawRed = true
+                    break
+                }
+            }
+            if sawRed { break }
+        }
+        #expect(sawRed)
     }
 
     @Test(arguments: [false, true])
@@ -2733,7 +3695,7 @@ struct GlideInteractionTests {
             .environment(\.locale, AppLanguage.simplifiedChinese.locale)
             .frame(width: 658)
         let height = NSHostingView(rootView: row).fittingSize.height
-        #expect((72...96).contains(height))
+        #expect((104...132).contains(height))
     }
 
     @Test @MainActor
@@ -2827,6 +3789,8 @@ struct GlideInteractionTests {
         for (text, app, goal) in [
             ("QQ搜索群聊", GlideLaunchCommand.running(1, "app.first"), "搜索群聊"),
             ("暂停播放音乐并最小化QQ音乐", .running(2, "app.second"), "暂停播放音乐并最小化"),
+            ("暂停 QQ 音乐的播放，并最小化 QQ 音乐", .running(2, "app.second"), "暂停 QQ 音乐的播放，并最小化"),
+            ("暂停 QQ 音乐的播放，并最小化 QQ 音乐。", .running(2, "app.second"), "暂停 QQ 音乐的播放，并最小化"),
             ("冻结编辑并折叠画板", .running(3, "app.third"), "冻结编辑并折叠"),
             ("在画板里固定侧栏", .running(3, "app.third"), "固定侧栏"),
             ("Panel rotate the canvas", .running(3, "app.third"), "rotate the canvas"),
@@ -2855,11 +3819,12 @@ struct GlideInteractionTests {
         }
     }
 
-    @Test @MainActor
-    func pauseAndMinimizeUsesWindowWorkflowAndCommandMKey() async throws {
+    @Test(arguments: [true, false], ["最小化", "关闭"]) @MainActor
+    func windowActionFinishesOnlyAfterTheBoundWindowConfirmsIt(confirmed: Bool, button: String) async throws {
         var launches: [GlideLaunchCommand] = []
         var captures = 0
         var actions: [GlideStep.Action] = []
+        var checks = 0
         let apps: [GlideLaunchCommand.Application] = [
             .init(names: ["便签"], bundleID: "test.notes", pid: 77),
         ]
@@ -2868,17 +3833,28 @@ struct GlideInteractionTests {
                 capture: { Data([1]) },
                 captureObservation: { _ in
                     captures += 1
-                    return GlideObservation(jpeg: Data([UInt8(captures)]), axContext: #"#1 button "暂停" (100,100)"#)
+                    guard captures <= 2 else { throw GlideError.changed }
+                    return GlideObservation(jpeg: Data([UInt8(captures)]), axContext: captures == 1
+                        ? #"#1 btn "暂停" (100,100)"# : #"#2 btn "\#(button)" (22,25)"#)
                 },
                 plan: { _ in
                     switch captures {
                     case 1: #"["press","暂停",false,1]"#
-                    case 2: #"["key","Minimize",false,"cmd+m"]"#
-                    default: #"["done","Minimized",false]"#
+                    case 2: #"["press","\#(button)",false,2]"#
+                    default: #"["done","Done",false]"#
                     }
                 },
-                target: { _ in .init(pid: 77, label: "便签", requiresReview: false, identity: 1) },
+                target: { action in
+                    .init(pid: 77, label: action == .press(2) ? button : "暂停", requiresReview: false,
+                          identity: 1, windowButton: action == .press(2) ? (button == "最小化" ? .minimize : .close) : nil)
+                },
                 perform: { actions.append($0) },
+                windowActionConfirmed: { observed in
+                    #expect(observed == (button == "最小化" ? .minimize : .close))
+                    #expect(actions == [.press(1), .press(2)])
+                    checks += 1
+                    return confirmed && checks >= 2
+                },
                 finish: {},
                 sleep: { _ in }
             )
@@ -2887,15 +3863,65 @@ struct GlideInteractionTests {
             return true
         }, applications: { apps }, highlight: { _ in })
 
-        session.submit("暂停当前任务并最小化便签", autoApproveSteps: true)
+        let task = button == "最小化" ? "暂停当前任务并最小化便签" : "在便签里暂停当前任务并关闭窗口"
+        session.submit(task + "，然后打开日历", autoApproveSteps: true)
         await session.task?.value
-        #expect(launches == [.running(77, "test.notes")])
-        #expect(captures >= 2)
-        #expect(actions == [.press(1), .key(.minimize)])
-        #expect(session.lastRunSucceeded)
+        var expected: [GlideLaunchCommand] = [.running(77, "test.notes")]
+        if confirmed { expected.append(.application("日历")) }
+        #expect(launches == expected)
+        #expect(captures == 2)
+        #expect(actions == [.press(1), .press(2)])
+        #expect(session.lastRunSucceeded == confirmed)
+        #expect(checks >= 2 && checks <= 12)
+        if !confirmed { #expect(session.message == GlideError.unresolved.message) }
+    }
+
+    @Test
+    @MainActor func closingASidebarCannotPressTheWindowCloseButton() async {
+        var dispatched = false
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) },
+                plan: { _ in #"["click","Close",false,14,20]"# },
+                target: { _ in .init(pid: 77, label: "Close", requiresReview: true, identity: 1, windowButton: .close) },
+                perform: { _ in dispatched = true },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, highlight: { _ in })
+        session.submit("Close the sidebar", autoApproveSteps: true)
+        await session.task?.value
+        #expect(!dispatched)
+        #expect(session.message == GlideError.unresolved.message)
+    }
+
+    @Test
+    func explicitMinimizeKeyRemainsAvailable() throws {
         #expect(try GlideStep.parse(#"["key","Minimize",false,"cmd+m"]"#).action == .key(.minimize))
         #expect(GlideStep.Key.allCases.contains(.minimize))
         #expect(GlideStep.Key.minimize.rawValue == "cmd+m")
+        #expect(GlideInferenceRequest.allowsShortcut("cmd+m", in: "Press Command+M"))
+        for task in ["cmd+meta", "othercmd+m", "cmd+m+a"] {
+            #expect(!GlideInferenceRequest.allowsShortcut("cmd+m", in: task))
+        }
+    }
+
+    @Test(arguments: ["折叠面板", "按下 ⌘M"]) @MainActor
+    func sessionAllowsOnlyRequestedCommandShortcuts(task: String) async {
+        var actions: [GlideStep.Action] = []
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) },
+                plan: { _ in actions.isEmpty ? #"["key","Minimize",false,"cmd+m"]"# : #"["done","Done",false]"# },
+                target: { _ in .init(pid: 77, label: "Panel", requiresReview: false, identity: 1) },
+                perform: { actions.append($0) },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, highlight: { _ in })
+        session.submit(task)
+        await session.task?.value
+        #expect(actions == (task.contains("⌘") ? [.key(.minimize)] : []))
     }
 
     @Test @MainActor
@@ -2972,7 +3998,7 @@ struct GlideInteractionTests {
         #expect(GlideOptions.Speed.fast.delay == .zero)
         #expect(GlideOptions.Speed.balanced.delay == .milliseconds(50))
         #expect(LiquidMetalRimShader.isAvailable)
-        for preset in [LiquidMetalRimPreset.chromatic, .amber, .silver] {
+        for preset in [LiquidMetalRimPreset.chromatic, .amber, .silver, .cyan, .crimson] {
             #expect(LiquidMetalRimShader.shader(size: CGSize(width: 24, height: 24), time: 1.5, preset: preset) != nil)
         }
     }
@@ -3265,12 +4291,11 @@ struct GlideRuntimeTests {
     }
 
     @Test
-    func cursorLayoutAlignsTipExactlyAndFlipsBadgesAtAllCornersAndNegativeDisplay() {
+    func cursorLayoutAlignsTipExactlyAcrossPrimaryAndNegativeDisplays() {
         let displays = [
             CGRect(x: 0, y: 0, width: 1440, height: 900),
             CGRect(x: -1920, y: -200, width: 1920, height: 1080),
         ]
-        let badge = CGSize(width: 140, height: 26)
         for screen in displays {
             let corners = [
                 CGPoint(x: screen.midX, y: screen.midY),
@@ -3280,20 +4305,16 @@ struct GlideRuntimeTests {
                 CGPoint(x: screen.maxX - 4, y: screen.minY + 4),
             ]
             for tip in corners {
-                let layout = GlideMarker.cursorLayout(tip: tip, screenFrame: screen, badgeSize: badge)
+                let layout = GlideMarker.cursorLayout(tip: tip, screenFrame: screen)
                 #expect(abs((layout.frame.minX + layout.tipInView.x) - tip.x) < 0.001)
                 #expect(abs((layout.frame.minY + layout.tipInView.y) - tip.y) < 0.001)
                 #expect(layout.frame.minX >= screen.minX - 0.001)
                 #expect(layout.frame.maxX <= screen.maxX + 0.001)
                 #expect(layout.frame.minY >= screen.minY - 0.001)
                 #expect(layout.frame.maxY <= screen.maxY + 0.001)
+                #expect(layout.frame.width == 34)
+                #expect(layout.frame.height == 36)
             }
-            let topRight = GlideMarker.cursorLayout(tip: CGPoint(x: screen.maxX - 10, y: screen.maxY - 10), screenFrame: screen, badgeSize: badge)
-            #expect(topRight.badgeOnLeft)
-            #expect(!topRight.badgeAbove)
-            let bottomLeft = GlideMarker.cursorLayout(tip: CGPoint(x: screen.minX + 10, y: screen.minY + 10), screenFrame: screen, badgeSize: badge)
-            #expect(!bottomLeft.badgeOnLeft)
-            #expect(bottomLeft.badgeAbove)
         }
     }
 
@@ -3523,6 +4544,938 @@ struct GlideRuntimeTests {
         #expect(PromptCaptureStub.capturedSystemPrompt.contains("Safari Tips"))
         #expect(PromptCaptureStub.capturedSystemPrompt.contains("Press Cmd+L to focus URL bar."))
     }
+    @Test
+    func remainingActionTargetAndDirectElementMatchGenericallyAcrossChineseAndEnglish() {
+        typealias Request = GlideInferenceRequest
+        #expect(Request.parseDecomposedSteps("click 已保存的文件", task: "打印已保存的文件") == [.click("已保存的文件"), .click("打印")])
+        #expect(Request.parseDecomposedSteps("click my saved charts", task: "copy my saved charts") == [.click("my saved charts"), .click("copy")])
+        #expect(Request.parseDecomposedSteps("click 已保存的文件", task: "打开已保存的文件") == [.click("已保存的文件")])
+        #expect(Request.remainingActionTarget(task: "打开星河的频道", done: ["click 星河"]) == nil)
+        #expect(GlideInferenceRequest.remainingActionTarget(task: "播放我喜欢的歌曲", done: ["press Escape", "click 我喜欢"]) == "播放")
+        #expect(GlideInferenceRequest.remainingActionTarget(task: "播放我喜欢的歌曲", done: ["click 我喜欢", "click 播放全部"]) == nil)
+        #expect(GlideInferenceRequest.remainingActionTarget(task: "播放我喜欢的歌曲", done: ["click 我喜欢的歌曲"]) == "播放")
+        #expect(GlideInferenceRequest.remainingActionTarget(task: "导出归档的文件", done: ["click 归档"]) == "导出")
+        #expect(GlideInferenceRequest.remainingActionTarget(task: "打印我收藏的表格", done: ["click 我收藏"]) == "打印")
+        #expect(GlideInferenceRequest.remainingActionTarget(task: "点击设置", done: ["click 设置"]) == nil)
+        #expect(GlideInferenceRequest.remainingActionTarget(task: "打开我喜欢", done: ["click 我喜欢"]) == nil)
+        #expect(GlideInferenceRequest.remainingActionTarget(task: "export my starred files", done: ["click Starred"]) == "export")
+
+        let elements = [
+            GlideInferenceRequest.Element(id: 1, role: "AXButton", label: "最近播放", x: 50, y: 200),
+            GlideInferenceRequest.Element(id: 2, role: "AXButton", label: "播放全部", x: 350, y: 200),
+            GlideInferenceRequest.Element(id: 3, role: "AXButton", label: "Export All", x: 420, y: 200),
+            GlideInferenceRequest.Element(id: 4, role: "AXButton", label: "Exporting", x: 520, y: 200),
+            GlideInferenceRequest.Element(id: 5, role: "AXButton", label: "我喜欢", x: 50, y: 250),
+        ]
+        #expect(GlideInferenceRequest.uniqueDirectElement(for: "播放", in: elements)?.id == 2)
+        #expect(GlideInferenceRequest.uniqueDirectElement(for: "export", in: elements)?.id == 3)
+        #expect(GlideInferenceRequest.uniqueDirectElement(for: "我喜欢的歌曲", in: elements, isSectionNavigation: true)?.id == 5)
+        #expect(GlideInferenceRequest.uniqueDirectElement(for: "导出", in: elements) == nil)
+        let ambiguous = [
+            GlideInferenceRequest.Element(id: 10, role: "AXButton", label: "播放全部", x: 100, y: 100),
+            GlideInferenceRequest.Element(id: 11, role: "AXButton", label: "播放列表", x: 200, y: 100),
+        ]
+        #expect(GlideInferenceRequest.uniqueDirectElement(for: "播放", in: ambiguous) == nil)
+
+        let ocrHit = GlideInferenceRequest.bestVisualTextMatch(
+            for: "播放",
+            mode: .click,
+            done: ["click 我喜欢"],
+            task: "播放我喜欢的歌曲",
+            in: [
+                .init(text: "最近播放", x: 50, y: 200),
+                .init(text: "播放全部", x: 350, y: 200),
+            ]
+        )
+        #expect(ocrHit?.text == "播放全部")
+    }
+
+    @Test
+    func collectionActionsRequireTheMatchingSectionAndScope() {
+        typealias Request = GlideInferenceRequest
+        #expect(Request.collectionVerb(in: "全部导出") == "导出")
+        #expect(Request.collectionVerb(in: "导出全部") == "导出")
+        #expect(Request.collectionVerb(in: "Copy All") == "copy")
+        #expect(Request.collectionVerb(in: "Copy") == nil)
+        #expect(Request.targetsCollection(action: "导出", task: "导出归档的文件", done: ["click 归档·36"]))
+        #expect(Request.targetsCollection(action: "打印", task: "请打印我收藏的表格", done: ["press Escape", "click 收藏·12"]))
+        #expect(Request.targetsCollection(action: "copy", task: "copy my saved notes", done: ["click Saved"]))
+        #expect(!Request.targetsCollection(action: "导出", task: "导出归档的第一个文件", done: ["click 归档"]))
+        #expect(!Request.targetsCollection(action: "导出", task: "导出归档的文件", done: ["click 草稿"]))
+        #expect(!Request.targetsCollection(action: "删除", task: "删除归档的文件", done: ["click 归档"]))
+        #expect(!Request.targetsCollection(action: "copy", task: "copy my saved note", done: ["click Saved"]))
+        #expect(!Request.targetsCollection(action: "打印", task: "打印我收藏的表格", done: ["click 收藏", "click 打印"]))
+    }
+
+    @Test
+    func approvalRequiresTheSameIdentifiableControl() {
+        let tap = GlideStep.Action.click(.zero, count: 1)
+        let initial = GlideTarget(pid: 5, label: "", requiresReview: true, identity: 1)
+        let replaced = GlideTarget(pid: 5, label: "", requiresReview: true, identity: 2)
+        #expect(GlideSession.targetMatchesAfterCheck(previous: initial, current: initial, action: tap, didConfirm: true))
+        #expect(!GlideSession.targetMatchesAfterCheck(previous: initial, current: replaced, action: tap, didConfirm: true))
+        let button = GlideTarget(pid: 5, label: "Panel", requiresReview: false, identity: 1)
+        let changed = GlideTarget(pid: 5, label: "Panel", requiresReview: true, identity: 2)
+        #expect(!GlideSession.targetMatchesAfterCheck(previous: button, current: changed, action: tap, didConfirm: true))
+        let play = GlideTarget(pid: 5, label: "Play", requiresReview: false, identity: 1)
+        let playChurn = GlideTarget(pid: 5, label: "Play", requiresReview: false, identity: 2)
+        #expect(GlideSession.targetMatchesAfterCheck(previous: play, current: playChurn, action: tap, didConfirm: false))
+        let unlabeled = GlideTarget(pid: 5, label: "", requiresReview: false, identity: 1)
+        let unlabeledChurn = GlideTarget(pid: 5, label: "", requiresReview: false, identity: 2)
+        #expect(GlideSession.targetMatchesAfterCheck(previous: unlabeled, current: unlabeledChurn, action: tap, didConfirm: false))
+        let renamed = GlideTarget(pid: 5, label: "Delete", requiresReview: false, identity: 2)
+        #expect(!GlideSession.targetMatchesAfterCheck(previous: play, current: renamed, action: tap, didConfirm: false))
+        #expect(!GlideSession.targetMatchesAfterCheck(previous: play, current: playChurn, action: .type("x"), didConfirm: false))
+    }
+
+    @Test
+    func approvalModesControlConfirmationAndPreserveHardSecureBoundary() async throws {
+        #expect(GlideOptions.ApprovalMode.allCases == [.smart, .direct])
+        let legacy = try JSONDecoder().decode(GlideOptions.self, from: Data(#"{"enabled":true}"#.utf8))
+        #expect(legacy.approvalMode == .smart)
+        let migrated = try JSONDecoder().decode(GlideOptions.self, from: Data(#"{"enabled":true,"approvalMode":"ask"}"#.utf8))
+        #expect(migrated.enabled && migrated.approvalMode == .smart)
+        #expect(throws: DecodingError.self) {
+            _ = try JSONDecoder().decode(GlideOptions.self, from: Data(#"{"enabled":true,"approvalMode":"bogus"}"#.utf8))
+        }
+        for mode in GlideOptions.ApprovalMode.allCases {
+            var options = GlideOptions()
+            options.approvalMode = mode
+            let decoded = try JSONDecoder().decode(GlideOptions.self, from: JSONEncoder().encode(options))
+            #expect(decoded.approvalMode == mode)
+        }
+
+        let safeStep = try GlideStep.parse(#"["click","Open",false,20,20]"#)
+        let playStep = try GlideStep.parse(#"["click","点击播放",false,20,20]"#)
+        let switchStep = try GlideStep.parse(#"["click","切换到我喜欢的音乐",false,20,20]"#)
+        let enterStep = try GlideStep.parse(#"["key","Submit search",false,"return"]"#)
+        let dragStep = try GlideStep.parse(#"["drag","Adjust volume",false,10,10,80,10]"#)
+        let riskyStep = try GlideStep.parse(#"["click","Delete item",true,20,20]"#)
+        let payStep = try GlideStep.parse(#"["click","支付",false,20,20]"#)
+        let settingsStep = try GlideStep.parse(#"["click","更改设置",false,20,20]"#)
+        let safeTarget = GlideTarget(pid: 7, label: "Open", requiresReview: false, identity: 1)
+        let playTarget = GlideTarget(pid: 7, label: "播放", requiresReview: false, identity: 3)
+        let pageTarget = GlideTarget(pid: 7, label: "下一页", requiresReview: false, identity: 4)
+        let riskyTarget = GlideTarget(pid: 7, label: "Delete", requiresReview: true, identity: 2)
+
+        #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: safeStep))
+        #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: playTarget, step: playStep))
+        #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: pageTarget, step: switchStep))
+        #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: enterStep))
+        #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: dragStep))
+        #expect(GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: riskyTarget, step: safeStep))
+        #expect(GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: riskyStep))
+        #expect(GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: payStep))
+        #expect(GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: settingsStep))
+        #expect(!GlideSession.requiresConfirmation(mode: .direct, autoApproveSteps: false, target: riskyTarget, step: riskyStep))
+        #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: true, target: riskyTarget, step: riskyStep))
+
+        var smartActions: [GlideStep.Action] = []
+        let smartSession = GlideSession(runtime: {
+            var stepIndex = 0
+            return GlideRuntime(
+                capture: { Data([1]) },
+                plan: { _ in
+                    defer { stepIndex += 1 }
+                    switch stepIndex {
+                    case 0: return #"["click","点击播放",false,20,20]"#
+                    case 1: return #"["click","删除曲目",false,20,20]"#
+                    default: return #"["done","Done",false]"#
+                    }
+                },
+                target: { _ in playTarget },
+                perform: { smartActions.append($0) },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, highlight: { _ in })
+        smartSession.approvalMode = .smart
+        smartSession.submit("Play and delete")
+        for _ in 0..<100 {
+            if case .review = smartSession.phase { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        guard case .review = smartSession.phase else {
+            Issue.record("Expected review before delete action in smart mode")
+            return
+        }
+        #expect(smartActions == [.click(CGPoint(x: 20, y: 20), count: 1)])
+        smartSession.resume()
+        await smartSession.task?.value
+        #expect(smartSession.lastRunSucceeded && smartActions.count == 2)
+
+        var secure = false
+        var directActions: [GlideStep.Action] = []
+        let directSession = GlideSession(runtime: {
+            var sent = false
+            return GlideRuntime(
+                capture: { Data([1]) },
+                plan: { _ in
+                    defer { sent = true }
+                    return sent ? #"["done","Done",false]"# : #"["click","Delete item",true,20,20]"#
+                },
+                target: { _ in
+                    if secure { throw GlideError.secure }
+                    return riskyTarget
+                },
+                perform: { directActions.append($0) },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, highlight: { _ in })
+        directSession.approvalMode = .direct
+        directSession.submit("Delete item")
+        await directSession.task?.value
+        #expect(directSession.lastRunSucceeded && directActions.count == 1)
+        secure = true
+        directSession.submit("Delete item")
+        await directSession.task?.value
+        #expect(!directSession.lastRunSucceeded && directSession.message == GlideError.secure.message)
+        #expect(directActions.count == 1)
+    }
+
+    @Test
+    func postApprovalRefreshesObservationAndToleratesPointerIdentityChurnWhileRejectingLabelChange() async throws {
+        var events: [String] = []
+        var checks = 0
+        var performed = 0
+        let churningPointer = GlideSession(runtime: {
+            var sent = false
+            return GlideRuntime(
+                capture: { Data([1]) },
+                plan: { _ in
+                    defer { sent = true }
+                    return sent ? #"["done","Done",false]"# : #"["click","Search",true,40,40]"#
+                },
+                target: { _ in
+                    checks += 1
+                    events.append("target:\(checks)")
+                    return GlideTarget(pid: 99, label: "Search", requiresReview: true, identity: CFHashCode(checks))
+                },
+                perform: { _ in
+                    performed += 1
+                    events.append("perform")
+                },
+                refreshObservation: { events.append("refresh") },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, highlight: { _ in })
+        churningPointer.submit("Search")
+        for _ in 0..<100 {
+            if case .review = churningPointer.phase { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        guard case .review = churningPointer.phase else {
+            Issue.record("Expected review before churning pointer action")
+            return
+        }
+        churningPointer.resume()
+        await churningPointer.task?.value
+        #expect(churningPointer.lastRunSucceeded)
+        #expect(performed == 1)
+        #expect(events == ["target:1", "refresh", "target:2", "perform", "refresh"])
+
+        var labelChecks = 0
+        var labelPerformed = 0
+        let changedLabel = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) },
+                plan: { _ in #"["click","Search",true,40,40]"# },
+                target: { _ in
+                    labelChecks += 1
+                    return GlideTarget(pid: 99, label: labelChecks.isMultiple(of: 2) ? "Delete" : "Search", requiresReview: true, identity: 1)
+                },
+                perform: { _ in labelPerformed += 1 },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, highlight: { _ in })
+        changedLabel.submit("Search")
+        for _ in 0..<100 {
+            if case .review = changedLabel.phase { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        guard case .review = changedLabel.phase else {
+            Issue.record("Expected review before changed label action")
+            return
+        }
+        changedLabel.resume()
+        for _ in 0..<100 {
+            if case .review = changedLabel.phase {
+                changedLabel.resume()
+            } else if changedLabel.phase == .idle {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        await changedLabel.task?.value
+        #expect(!changedLabel.lastRunSucceeded)
+        #expect(labelPerformed == 0)
+        #expect(changedLabel.message == GlideError.changed.message)
+    }
+
+    @Test
+    func primaryActionButtonSwitchesBetweenSendResumeStopAndClear() throws {
+        let step = try GlideStep.parse(#"["click","Open",true,10,10]"#)
+        #expect(GlidePrimaryAction.resolve(hasDraft: true, phase: .idle, hasMessage: false) == .send)
+        #expect(GlidePrimaryAction.resolve(hasDraft: true, phase: .working, hasMessage: true) == .send)
+        #expect(GlidePrimaryAction.resolve(hasDraft: true, phase: .review(step), hasMessage: true) == .send)
+        #expect(GlidePrimaryAction.resolve(hasDraft: false, phase: .paused, hasMessage: false) == .resume)
+        #expect(GlidePrimaryAction.resolve(hasDraft: false, phase: .review(step), hasMessage: false) == .resume)
+        #expect(GlidePrimaryAction.resolve(hasDraft: false, phase: .working, hasMessage: false) == .stop)
+        #expect(GlidePrimaryAction.resolve(hasDraft: false, phase: .idle, hasMessage: true) == .clear)
+        #expect(GlidePrimaryAction.resolve(hasDraft: false, phase: .idle, hasMessage: false) == .sendDisabled)
+        #expect(GlidePrimaryAction.resolve(hasDraft: false, phase: .idle, hasMessage: true, isListening: true) == .hidden)
+        #expect(GlidePrimaryAction.resolve(hasDraft: false, phase: .idle, hasMessage: false, isListening: true) == .hidden)
+    }
+
+    @Test
+    func glidePickerOverlayHidesTargetBadgeUsesFlowingHighlightAndClampsHint() {
+        #expect(!GlidePickerOverlayLayout.showsTargetBadge)
+        #expect(GlidePickerOverlayLayout.usesFlowingHighlight)
+        #expect(GlidePickerOverlayLayout.usesActiveGlassPanel)
+        #expect(GlidePickerOverlayLayout.usesClearLiquidGlassHint)
+        #expect(GlidePickerOverlayLayout.highlightPreset == .emerald)
+        #expect(GlidePickerOverlayLayout.highlightFillOpacity == 0.08)
+        #expect(GlidePickerOverlayLayout.highlightLineWidth < 2.0)
+        #expect(GlidePickerOverlayLayout.hintUsesDarkText(for: .transparent, surfaceTone: .day))
+        #expect(!GlidePickerOverlayLayout.hintUsesDarkText(for: .transparent, surfaceTone: .night))
+        #expect(!GlidePickerOverlayLayout.hintUsesDarkText(for: .frosted, surfaceTone: .day))
+
+        let pill = CGSize(width: 180, height: 30)
+        let viewport = CGSize(width: 1000, height: 600)
+        let clampedLow = GlidePickerOverlayLayout.clampedHintOrigin(
+            cursorTopLeft: CGPoint(x: 5, y: 10), pillSize: pill, viewportSize: viewport
+        )
+        #expect(clampedLow.x == 12 && clampedLow.y == 34)
+        let clampedHigh = GlidePickerOverlayLayout.clampedHintOrigin(
+            cursorTopLeft: CGPoint(x: 995, y: 590), pillSize: pill, viewportSize: viewport
+        )
+        #expect(clampedHigh.x == 808 && clampedHigh.y == 558)
+    }
+
+    @Test
+    func gliderNewLocalizationKeysExistAcrossAllSeventeenLanguages() throws {
+        let requiredKeys = ["操作审批", "智能审批", "直接操作", "操作时在屏幕上显示光标", "关闭"]
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let localizationRoot = repoRoot.appendingPathComponent("Resources/Localization")
+        for language in AppLanguage.allCases {
+            let fileURL = localizationRoot
+                .appendingPathComponent("\(language.rawValue).lproj")
+                .appendingPathComponent("Localizable.strings")
+            let data = try Data(contentsOf: fileURL)
+            let plist = try #require(
+                PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String],
+                "Invalid strings plist for \(language.rawValue)"
+            )
+            for key in requiredKeys {
+                let value = plist[key]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                #expect(!value.isEmpty, "Missing key '\(key)' in \(language.rawValue)")
+            }
+        }
+    }
+}
+
+struct GlidePredictionTests {
+    @Test
+    func historyDeduplicatesPrunesAndRecoversFromCorruptDefaults() throws {
+        let suite = "glide-prediction-history-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = "history"
+
+        defaults.set(Data("{broken".utf8), forKey: key)
+        var history = GlidePredictionHistory.load(from: defaults, key: key)
+        #expect(history.records.isEmpty)
+
+        history.record(command: "打开设置", bundleID: "com.example.App", previousCommand: nil, now: 10)
+        history.record(command: "打开设置", bundleID: "com.example.app", previousCommand: nil, now: 20)
+        #expect(history.records.count == 1)
+        #expect(history.records[0].count == 2)
+        #expect(history.records[0].lastUsedAt == 20)
+
+        for index in 0..<50 {
+            history.record(command: "操作 \(index)", bundleID: "com.example.app", previousCommand: nil, now: Double(100 + index))
+        }
+        #expect(history.records.count == GlidePredictionHistory.maxRecords)
+        #expect(history.recentCommands(for: "com.example.app").first == "操作 49")
+
+        history.save(to: defaults, key: key)
+        let reloaded = GlidePredictionHistory.load(from: defaults, key: key)
+        #expect(reloaded == history)
+    }
+
+    @Test
+    func historyRejectsSensitiveAppsCredentialsAndFastControls() {
+        var history = GlidePredictionHistory()
+        history.record(command: "ls -la", bundleID: "com.apple.Terminal", previousCommand: nil, now: 1)
+        history.record(command: "查看密码", bundleID: "com.apple.keychainaccess", previousCommand: nil, now: 2)
+        history.record(command: "输入 password", bundleID: "com.example.app", previousCommand: nil, now: 3)
+        history.record(command: "复制验证码", bundleID: "com.example.app", previousCommand: nil, now: 4)
+        history.record(command: "暂停", bundleID: "com.example.app", previousCommand: nil, now: 5)
+        history.record(command: "stop", bundleID: "com.example.app", previousCommand: nil, now: 6)
+        history.record(command: "a", bundleID: "com.example.app", previousCommand: nil, now: 7)
+        history.record(command: "line1\nline2", bundleID: "com.example.app", previousCommand: nil, now: 8)
+        #expect(history.records.isEmpty)
+    }
+
+    @Test
+    func instantPredictorPrefersMarkovTransitionsSameAppAndPrefixMatches() {
+        var history = GlidePredictionHistory()
+        history.record(command: "打开播放列表", bundleID: "com.example.music", previousCommand: nil, now: 1)
+        history.record(command: "打开播放列表", bundleID: "com.example.music", previousCommand: nil, now: 2)
+        history.record(command: "打开播放列表", bundleID: "com.example.music", previousCommand: nil, now: 3)
+        history.record(command: "播放我喜欢", bundleID: "com.example.music", previousCommand: "打开播放列表", now: 4)
+        history.record(command: "打开其他窗口", bundleID: "com.example.other", previousCommand: nil, now: 5)
+        history.record(command: "打开其他窗口", bundleID: "com.example.other", previousCommand: nil, now: 6)
+
+        // Exact same-app transition beats higher generic frequency and model suggestion.
+        let followUp = GlideActionPredictor.predict(
+            draft: "",
+            bundleID: "com.example.music",
+            lastCompletedCommand: "打开播放列表",
+            history: history,
+            modelPrediction: "切换歌词"
+        )
+        #expect(followUp == "播放我喜欢")
+
+        // When no transition exists, validated local model output precedes generic history.
+        let modelFallback = GlideActionPredictor.predict(
+            draft: "",
+            bundleID: "com.example.music",
+            lastCompletedCommand: nil,
+            history: history,
+            modelPrediction: "切换歌词"
+        )
+        #expect(modelFallback == "切换歌词")
+
+        // Generic same-app frequency beats other apps when no model prediction is available.
+        let sameApp = GlideActionPredictor.predict(
+            draft: "",
+            bundleID: "com.example.music",
+            lastCompletedCommand: nil,
+            history: history,
+            modelPrediction: nil
+        )
+        #expect(sameApp == "打开播放列表")
+
+        // Prefix completion prefers same-app history and never returns an identical draft.
+        let prefix = GlideActionPredictor.predict(
+            draft: "打开",
+            bundleID: "com.example.music",
+            lastCompletedCommand: nil,
+            history: history,
+            modelPrediction: "打开歌词"
+        )
+        #expect(prefix == "打开播放列表")
+
+        let exact = GlideActionPredictor.predict(
+            draft: "打开播放列表",
+            bundleID: "com.example.music",
+            lastCompletedCommand: nil,
+            history: history,
+            modelPrediction: nil
+        )
+        #expect(exact == nil)
+    }
+
+    @Test
+    func parsePredictionSanitizesBlocksUnsafeAndHandlesSeededFuzz() {
+        #expect(GlideInferenceRequest.parsePrediction(#"```text\nNext command: "Play playlist"\n```"#) == nil)
+        #expect(GlideInferenceRequest.parsePrediction("```\nNext command: \"Play playlist\"\n```") == "Play playlist")
+        #expect(GlideInferenceRequest.parsePrediction("1. 建议：「查看详情」") == "查看详情")
+        #expect(GlideInferenceRequest.parsePrediction("- 播放音乐", lastCompletedCommand: "播放音乐") == nil)
+        #expect(GlideInferenceRequest.parsePrediction("删除全部") == nil)
+        #expect(GlideInferenceRequest.parsePrediction("delete account") == nil)
+        #expect(GlideInferenceRequest.parsePrediction("清空废纸篓") == nil)
+        #expect(GlideInferenceRequest.parsePrediction("输入密码") == nil)
+        #expect(GlideInferenceRequest.parsePrediction("send email") == nil)
+        #expect(GlideInferenceRequest.parsePrediction("a") == nil)
+        #expect(GlideInferenceRequest.parsePrediction(String(repeating: "x", count: 49)) == nil)
+        #expect(GlideInferenceRequest.parsePrediction(String(repeating: "y", count: 300)) == nil)
+
+        var seed: UInt64 = 0x51A7_2026_C0DE
+        let alphabet = Array("abcXYZ0123456789 \n\r\t\"'“”「」-*:;删除播放打开password")
+        for _ in 0..<250 {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            let length = Int(seed % 80)
+            var raw = ""
+            for _ in 0..<length {
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                raw.append(alphabet[Int(seed % UInt64(alphabet.count))])
+            }
+            if let parsed = GlideInferenceRequest.parsePrediction(raw) {
+                #expect((2...48).contains(parsed.count))
+                #expect(parsed.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil)
+                #expect(!parsed.lowercased().contains("password"))
+                #expect(!parsed.contains("删除"))
+            }
+        }
+    }
+
+    @Test @MainActor
+    func tabAcceptGateAndPluginRefinementRespectSafetyAndStaleGuards() async throws {
+        #expect(GlidePlugin.shouldAcceptPredictionOnTab(isGliderFocused: true, isPresented: true, phase: .idle, hasPrediction: true, hasModifiers: false, repeating: false))
+        #expect(!GlidePlugin.shouldAcceptPredictionOnTab(isGliderFocused: true, isPresented: true, phase: .idle, hasPrediction: true, hasModifiers: true, repeating: false))
+        #expect(!GlidePlugin.shouldAcceptPredictionOnTab(isGliderFocused: true, isPresented: true, phase: .idle, hasPrediction: true, hasModifiers: false, repeating: true))
+        #expect(!GlidePlugin.shouldAcceptPredictionOnTab(isGliderFocused: false, isPresented: true, phase: .idle, hasPrediction: true, hasModifiers: false, repeating: false))
+        #expect(!GlidePlugin.shouldAcceptPredictionOnTab(isGliderFocused: true, isPresented: true, phase: .working, hasPrediction: true, hasModifiers: false, repeating: false))
+        #expect(!GlidePlugin.shouldAcceptPredictionOnTab(isGliderFocused: true, isPresented: true, phase: .idle, hasPrediction: false, hasModifiers: false, repeating: false))
+
+        let suite = "glide-prediction-plugin-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let store = AIAgentStore(
+            storageURL: tempDir.appendingPathComponent("models.json"),
+            secretStore: GlideEmptySecretStore()
+        )
+        let gemmaUUID = try #require(UUID(uuidString: "9CF581B1-E5D2-45EC-90B2-278C95D36D8B"))
+        store.upsertLocalModel(AIAgentLocalModel(
+            id: gemmaUUID,
+            name: GlideGemma.name,
+            endpoint: AIEndpoint(name: "Mock", baseURL: "http://127.0.0.1:1234", isEnabled: true),
+            modelName: GlideGemma.name,
+            isEnabled: true
+        ))
+        let account = AgentAccount(name: "Key", provider: "openai", credentialKind: .apiKey)
+        try store.upsertAccount(account, secret: "sk-test")
+        let channelID = UUID()
+        store.upsertChannel(AgentChannel(
+            id: channelID,
+            name: "Remote",
+            protocolKind: .openAICompatible,
+            defaultModel: "vision-remote",
+            endpointGroups: [
+                AgentEndpointGroup(
+                    name: "Primary",
+                    baseURLs: ["https://api.example.com"],
+                    accountIDs: [account.id],
+                    isEnabled: true
+                ),
+            ],
+            isEnabled: true
+        ))
+
+        actor Counter {
+            var count = 0
+            func bump() { count += 1 }
+            func value() -> Int { count }
+        }
+        let calls = Counter()
+        let plugin = GlidePlugin(
+            store: store,
+            language: AppLanguageStore(defaults: defaults),
+            defaults: defaults,
+            isGemmaInstalled: { true },
+            secureInputEnabled: { false },
+            predictionTarget: { ("Music", "com.example.music") },
+            localModelPredictor: { _, _, _, _ in
+                await calls.bump()
+                return "打开歌词"
+            }
+        )
+        defer { plugin.shutdown() }
+        plugin.options.enabled = true
+        plugin.options.model = GlideGemma.reference
+        try #require(plugin.preview(""))
+        try await Task.sleep(for: .milliseconds(25))
+        #expect(await calls.value() == 0)
+        #expect(plugin.predictedAction.isEmpty)
+
+        // Predictions activate only after at least one command completes in the current session.
+        plugin.lastCompletedCommand = "打开播放列表"
+        plugin.refreshPrediction(allowLocalModel: true)
+        for _ in 0..<200 where (await calls.value()) == 0 || plugin.predictedAction.isEmpty {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await calls.value() == 1)
+        #expect(plugin.predictedAction == "打开歌词")
+        #expect(plugin.acceptPrediction())
+        #expect(plugin.draft == "打开歌词")
+        #expect(plugin.predictedAction.isEmpty)
+        #expect(plugin.session.phase == .idle)
+
+        plugin.close()
+        plugin.draft = ""
+        try #require(plugin.preview(""))
+        try await Task.sleep(for: .milliseconds(25))
+        #expect(await calls.value() == 1)
+        #expect(plugin.predictedAction.isEmpty)
+
+        // Stale async response must be discarded after the user starts typing.
+        actor PredictionGate {
+            private var continuation: CheckedContinuation<String?, Never>?
+            func wait() async -> String? {
+                await withCheckedContinuation { continuation = $0 }
+            }
+            func isWaiting() -> Bool { continuation != nil }
+            func release(_ value: String?) {
+                continuation?.resume(returning: value)
+                continuation = nil
+            }
+        }
+        let gate = PredictionGate()
+        let stalePlugin = GlidePlugin(
+            store: store,
+            language: AppLanguageStore(defaults: defaults),
+            defaults: defaults,
+            isGemmaInstalled: { true },
+            secureInputEnabled: { false },
+            predictionTarget: { ("Music", "com.example.music") },
+            localModelPredictor: { _, _, _, _ in
+                await gate.wait()
+            }
+        )
+        defer { stalePlugin.shutdown() }
+        stalePlugin.options.enabled = true
+        stalePlugin.options.model = GlideGemma.reference
+        stalePlugin.lastCompletedCommand = "打开播放列表"
+        try #require(stalePlugin.preview(""))
+        for _ in 0..<200 where !(await gate.isWaiting()) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await gate.isWaiting())
+        stalePlugin.draft = "暂停"
+        await gate.release("打开歌词")
+        for _ in 0..<10 { await Task.yield() }
+        try await Task.sleep(for: .milliseconds(25))
+        #expect(stalePlugin.predictedAction.isEmpty)
+        stalePlugin.draft = ""
+        #expect(stalePlugin.predictedAction.isEmpty)
+
+        // Remote model, secure input, and sensitive apps must never invoke local prediction.
+        let blockedCalls = Counter()
+        let remotePlugin = GlidePlugin(
+            store: store,
+            language: AppLanguageStore(defaults: defaults),
+            defaults: defaults,
+            isGemmaInstalled: { true },
+            secureInputEnabled: { false },
+            predictionTarget: { ("Music", "com.example.music") },
+            localModelPredictor: { _, _, _, _ in await blockedCalls.bump(); return "打开歌词" }
+        )
+        defer { remotePlugin.shutdown() }
+        remotePlugin.options.enabled = true
+        remotePlugin.options.model = .channel(channelID, modelName: "vision-remote")
+        remotePlugin.lastCompletedCommand = "打开播放列表"
+        try #require(remotePlugin.preview(""))
+        try await Task.sleep(for: .milliseconds(25))
+        #expect(await blockedCalls.value() == 0)
+
+        let securePlugin = GlidePlugin(
+            store: store,
+            language: AppLanguageStore(defaults: defaults),
+            defaults: defaults,
+            isGemmaInstalled: { true },
+            secureInputEnabled: { true },
+            predictionTarget: { ("Music", "com.example.music") },
+            localModelPredictor: { _, _, _, _ in await blockedCalls.bump(); return "打开歌词" }
+        )
+        defer { securePlugin.shutdown() }
+        securePlugin.options.enabled = true
+        securePlugin.options.model = GlideGemma.reference
+        securePlugin.lastCompletedCommand = "打开播放列表"
+        try #require(securePlugin.preview(""))
+        try await Task.sleep(for: .milliseconds(25))
+        #expect(await blockedCalls.value() == 0)
+
+        let sensitivePlugin = GlidePlugin(
+            store: store,
+            language: AppLanguageStore(defaults: defaults),
+            defaults: defaults,
+            isGemmaInstalled: { true },
+            secureInputEnabled: { false },
+            predictionTarget: { ("Terminal", "com.apple.Terminal") },
+            localModelPredictor: { _, _, _, _ in await blockedCalls.bump(); return "ls" }
+        )
+        defer { sensitivePlugin.shutdown() }
+        sensitivePlugin.options.enabled = true
+        sensitivePlugin.options.model = GlideGemma.reference
+        sensitivePlugin.lastCompletedCommand = "ls"
+        try #require(sensitivePlugin.preview(""))
+        try await Task.sleep(for: .milliseconds(25))
+        #expect(await blockedCalls.value() == 0)
+    }
+
+    @Test
+    func everyLanguageTranslatesPredictionAccessibilityLabel() throws {
+        let key = "按 Tab 使用预测"
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let localizationRoot = repoRoot.appendingPathComponent("Resources/Localization")
+        var seen = Set<String>()
+        for language in AppLanguage.allCases {
+            let url = localizationRoot
+                .appendingPathComponent("\(language.rawValue).lproj")
+                .appendingPathComponent("Localizable.strings")
+            let data = try Data(contentsOf: url)
+            let table = try #require(
+                PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String],
+                "Invalid strings plist for \(language.rawValue)"
+            )
+            let value = try #require(table[key]?.trimmingCharacters(in: .whitespacesAndNewlines), "Missing '\(key)' in \(language.rawValue)")
+            #expect(!value.isEmpty)
+            #expect(seen.insert(value).inserted, "Duplicate translation '\(value)' in \(language.rawValue)")
+        }
+    }
+
+    @Test
+    func mediaPlaybackStateIgnoresCollectionButtonsAndPrioritizesPause() {
+        let ignoredOnly: [GlideInferenceRequest.Element] = [
+            .init(id: 1, role: "AXButton", label: "播放全部", x: 200, y: 200),
+            .init(id: 2, role: "AXButton", label: "下一首", x: 520, y: 900),
+            .init(id: 3, role: "AXButton", label: "播放/暂停", x: 480, y: 900),
+            .init(id: 4, role: "AXButton", label: "随机播放", x: 400, y: 900),
+        ]
+        #expect(GlideMediaPlaybackState.detect(in: ignoredOnly) == .unknown)
+
+        let pausedState: [GlideInferenceRequest.Element] = ignoredOnly + [
+            .init(id: 5, role: "AXButton", label: "播放", x: 480, y: 900),
+        ]
+        #expect(GlideMediaPlaybackState.detect(in: pausedState) == .paused(controlID: 5, label: "播放"))
+
+        let playingOverridesInlinePlay: [GlideInferenceRequest.Element] = [
+            .init(id: 10, role: "AXButton", label: "Play", x: 200, y: 360),
+            .init(id: 11, role: "AXButton", label: "暂停", x: 480, y: 900),
+        ]
+        #expect(GlideMediaPlaybackState.detect(in: playingOverridesInlinePlay) == .playing(controlID: 11, label: "暂停"))
+    }
+
+    @Test
+    func accessibilityPromptSummaryPreservesPlainFormatAndPrioritizesSelectedAndMediaControls() {
+        let plain = GlideAccessibility.promptSummary(appName: "QQ音乐", elements: [
+            .init(index: 1, role: "field", title: "Search", center: CGPoint(x: 420, y: 60), isSecure: false, pid: 10, axRole: "AXSearchField"),
+        ])
+        #expect(plain == "Target app: QQ音乐. Interactive elements (use press #id or fill #id \"text\"):\n#1 field \"Search\" (420,60)")
+
+        var crowded: [GlideAccessibility.ElementInfo] = (1...75).map { idx in
+            GlideAccessibility.ElementInfo(
+                index: idx, role: "row", title: "Track \(idx)", center: CGPoint(x: 300, y: 100 + idx),
+                isSecure: false, pid: 10, axRole: "AXRow"
+            )
+        }
+        crowded.append(GlideAccessibility.ElementInfo(
+            index: 76, role: "row", title: "晴天 周杰伦", center: CGPoint(x: 420, y: 380),
+            isSecure: false, pid: 10, axRole: "AXRow", isSelected: true
+        ))
+        crowded.append(GlideAccessibility.ElementInfo(
+            index: 77, role: "btn", title: "播放", center: CGPoint(x: 500, y: 920),
+            isSecure: false, pid: 10, axRole: "AXButton"
+        ))
+
+        let summary = GlideAccessibility.promptSummary(appName: "QQ音乐", elements: crowded)
+        #expect(summary.contains("Selected: #76 row \"晴天 周杰伦\" [selected] (420,380)"))
+        #expect(summary.contains("Media state: paused (Play button: #77 \"播放\")"))
+        #expect(summary.contains("#76 row \"晴天 周杰伦\" [selected] (420,380)"))
+        #expect(summary.contains("#77 btn \"播放\" (500,920)"))
+        let rowLines = summary.split(separator: "\n").filter { $0.hasPrefix("#") }
+        #expect(rowLines.count == 64)
+    }
+
+    @MainActor
+    @Test
+    func spaceKeyParsesAndEmitsVirtualKeyCode49() throws {
+        let space = try GlideStep.parse(#"{"action":"key","key":"space","message":"Toggle play","review":false}"#)
+        let alias = try GlideStep.parse(#"{"action":"key","key":"spacebar","message":"Toggle play","review":false}"#)
+        #expect(space.action == .key(.space))
+        #expect(alias.action == .key(.space))
+        let events = try GlideInput.events(for: .key(.space), in: CGRect(x: 0, y: 0, width: 800, height: 600))
+        #expect(events.count == 2)
+        #expect(events[0].getIntegerValueField(.keyboardEventKeycode) == 49)
+    }
+
+    @Test @MainActor
+    func sessionRejectsPrematurePlaybackDoneOnceAndCompactsHistory() async throws {
+        let pausedElements: [GlideInferenceRequest.Element] = [
+            .init(id: 5, role: "AXButton", label: "播放", x: 500, y: 900),
+        ]
+        let playingElements: [GlideInferenceRequest.Element] = [
+            .init(id: 5, role: "AXButton", label: "暂停", x: 500, y: 900),
+        ]
+        #expect(GlideSession.shouldRejectPrematurePlaybackDone(task: "播放我选择的歌曲", elements: pausedElements, nudgeCount: 0))
+        #expect(!GlideSession.shouldRejectPrematurePlaybackDone(task: "播放我选择的歌曲", elements: pausedElements, nudgeCount: 1))
+        #expect(!GlideSession.shouldRejectPrematurePlaybackDone(task: "查看歌词", elements: pausedElements, nudgeCount: 0))
+        #expect(!GlideSession.shouldRejectPrematurePlaybackDone(task: "播放我选择的歌曲", elements: playingElements, nudgeCount: 0))
+
+        let longHistory = (0..<8).map { i in
+            AIOutboundMessage(role: i.isMultiple(of: 2) ? .user : .assistant, content: "msg-\(i)")
+        }
+        let compacted = GlideSession.compactedMessages(longHistory, maxTrailingMessages: 4)
+        #expect(compacted.count == 5)
+        #expect(compacted[0].content == "msg-0")
+        #expect(compacted[1].content.contains("Earlier actions: msg-1 | msg-3"))
+        #expect(compacted.last?.content == "msg-7")
+
+        var turn = 0
+        var pressedIDs: [Int] = []
+        var sawCorrectionPrompt = false
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) },
+                captureObservation: { _ in
+                    var obs = GlideObservation(jpeg: Data([UInt8(turn + 1)]), axContext: "ctx-\(turn)")
+                    obs.elements = turn >= 2 ? playingElements : pausedElements
+                    return obs
+                },
+                plan: { messages in
+                    turn += 1
+                    if turn == 1 {
+                        return #"{"action":"done","message":"已打开歌词页","review":false}"#
+                    }
+                    if turn == 2 {
+                        sawCorrectionPrompt = messages.last?.content.contains("Playback has not started yet") == true
+                        return #"{"action":"press","id":5,"message":"播放","review":false}"#
+                    }
+                    return #"{"action":"done","message":"正在播放","review":false}"#
+                },
+                target: { _ in GlideTarget(pid: 9, label: "播放", requiresReview: false, identity: 1) },
+                perform: { action in
+                    if case .press(let id) = action { pressedIDs.append(id) }
+                },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, highlight: { _ in })
+        session.speed = GlideOptions.Speed.fast
+        session.submit("播放我选择的歌曲")
+        await session.task?.value
+        #expect(turn == 3)
+        #expect(sawCorrectionPrompt)
+        #expect(pressedIDs == [5])
+        #expect(session.lastRunSucceeded)
+    }
+
+    @Test
+    func playSelectedRequestTargetsRowCenterAvoidingAlbumCoverAndSectionNavSkipsInlinePlay() {
+        #expect(GlideInferenceRequest.isPlaySelectedRequest("播放我选择的歌曲"))
+        #expect(GlideInferenceRequest.isPlaySelectedRequest("play the selected track"))
+        #expect(!GlideInferenceRequest.isPlaySelectedRequest("暂停我选择的歌曲"))
+        #expect(!GlideInferenceRequest.isPlaySelectedRequest("打开歌词"))
+        #expect(!GlideInferenceRequest.isPlaySelectedRequest("播放我喜欢的音乐"))
+
+        let rect = CGRect(x: 100, y: 200, width: 400, height: 60)
+        let fromRect = GlideInferenceRequest.selectedRowDoubleClickPoint(selectedRect: rect, elements: [])
+        #expect(fromRect?.point == CGPoint(x: 320, y: 230))
+
+        let selectedRow = GlideInferenceRequest.Element(
+            id: 9, role: "AXRow", label: "稻香", x: 120, y: 310, isSelected: true,
+            frame: CGRect(x: 100, y: 280, width: 400, height: 60)
+        )
+        let fromElement = GlideInferenceRequest.selectedRowDoubleClickPoint(selectedRect: nil, elements: [selectedRow])
+        #expect(fromElement?.point == CGPoint(x: 320, y: 310))
+        #expect(fromElement?.label == "稻香")
+
+        let navCandidates: [GlideInferenceRequest.Element] = [
+            .init(id: 1, role: "AXButton", label: "我喜欢的音乐 播放", x: 120, y: 200),
+            .init(id: 2, role: "AXRow", label: "我喜欢的音乐", x: 120, y: 200),
+        ]
+        #expect(GlideInferenceRequest.uniqueDirectElement(for: "我喜欢的音乐", in: navCandidates, isSectionNavigation: true)?.id == 2)
+        let onlyInlinePlay: [GlideInferenceRequest.Element] = [
+            .init(id: 1, role: "AXButton", label: "我喜欢的音乐 播放", x: 120, y: 200),
+        ]
+        #expect(GlideInferenceRequest.uniqueDirectElement(for: "我喜欢的音乐", in: onlyInlinePlay, isSectionNavigation: true) == nil)
+        #expect(GlideInferenceRequest.uniqueDirectElement(for: "我喜欢的音乐", in: [
+            .init(id: 3, role: "AXButton", label: "Favorites Play", x: 120, y: 200),
+        ], isSectionNavigation: true) == nil)
+        #expect(GlideInferenceRequest.uniqueDirectElement(for: "Favorites", in: [
+            .init(id: 4, role: "AXButton", label: "Favorites Play", x: 120, y: 200),
+        ], isSectionNavigation: true) == nil)
+    }
+
+    @Test
+    func backgroundClickVerificationHandlesAmbientMotionAXStateAndLocalChanges() {
+        func makeFrame(whiteRects: [CGRect]) -> CGImage {
+            let ctx = CGContext(
+                data: nil,
+                width: 256,
+                height: 160,
+                bitsPerComponent: 8,
+                bytesPerRow: 256,
+                space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue
+            )!
+            ctx.setFillColor(gray: 0, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: 256, height: 160))
+            ctx.setFillColor(gray: 1, alpha: 1)
+            for rect in whiteRects { ctx.fill(rect) }
+            return ctx.makeImage()!
+        }
+
+        let observation = makeFrame(whiteRects: [])
+        let beforeStatic = makeFrame(whiteRects: [])
+        let beforeAnimated = makeFrame(whiteRects: [CGRect(x: 16, y: 12, width: 12, height: 12)])
+        let afterDistantLarge = makeFrame(whiteRects: [CGRect(x: 200, y: 12, width: 24, height: 24)])
+        let afterDistantTiny = makeFrame(whiteRects: [CGRect(x: 220, y: 12, width: 8, height: 4)])
+        let afterLocal = makeFrame(whiteRects: [CGRect(x: 112, y: 64, width: 32, height: 32)])
+        let center = CGPoint(x: 500, y: 500)
+
+        // When a window already exhibits ambient motion before clicking, distant frame diffs are inconclusive.
+        #expect(!GlideScreen.didBackgroundClickTakeEffect(
+            observation: observation,
+            before: beforeAnimated,
+            after: afterDistantLarge,
+            at: center,
+            stateChanged: false,
+            windowButton: nil,
+            windowActionConfirmed: false
+        ))
+        #expect(GlideScreen.didBackgroundClickTakeEffect(
+            observation: observation,
+            before: beforeAnimated,
+            after: afterDistantLarge,
+            at: center,
+            stateChanged: true,
+            windowButton: nil,
+            windowActionConfirmed: false
+        ))
+        #expect(GlideScreen.didBackgroundClickTakeEffect(
+            observation: observation,
+            before: beforeAnimated,
+            after: afterLocal,
+            at: center,
+            stateChanged: false,
+            windowButton: nil,
+            windowActionConfirmed: false
+        ))
+        // Static windows ignore tiny distant changes but accept substantial diffs.
+        #expect(!GlideScreen.didBackgroundClickTakeEffect(
+            observation: observation,
+            before: beforeStatic,
+            after: afterDistantTiny,
+            at: center,
+            stateChanged: false,
+            windowButton: nil,
+            windowActionConfirmed: false
+        ))
+        #expect(GlideScreen.didBackgroundClickTakeEffect(
+            observation: observation,
+            before: beforeStatic,
+            after: afterDistantLarge,
+            at: center,
+            stateChanged: false,
+            windowButton: nil,
+            windowActionConfirmed: false
+        ))
+        // Window buttons must be confirmed via their window attribute regardless of pixel or state diffs.
+        #expect(!GlideScreen.didBackgroundClickTakeEffect(
+            observation: observation,
+            before: beforeStatic,
+            after: afterDistantLarge,
+            at: center,
+            stateChanged: true,
+            windowButton: .minimize,
+            windowActionConfirmed: false
+        ))
+    }
 }
 
 private struct GlideEmptySecretStore: AIAgentSecretStoring {
@@ -3544,7 +5497,7 @@ private final class GlideStubURLProtocol: URLProtocol, @unchecked Sendable {
             try #require(json["reasoning_effort"] as? String == "none")
             try #require(json["temperature"] as? Double == 0)
             let streaming = try #require(json["stream"] as? Bool)
-            try #require(json["max_tokens"] == nil)
+            try #require(json["max_tokens"] as? Int == 256)
             let response = HTTPURLResponse(
                 url: request.url!, statusCode: 200, httpVersion: nil,
                 headerFields: ["Content-Type": streaming ? "text/event-stream" : "application/json"]

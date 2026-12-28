@@ -23,7 +23,11 @@ struct AgentChatActivity: View {
                             Image(systemName: "bolt.horizontal.circle").frame(width: 14)
                         }
                         AppLocalizedText(active ? "正在处理" : "工具调用")
-                        if !turn.results.isEmpty { Text(verbatim: "\(turn.results.count)").monospacedDigit() }
+                        if !turn.results.isEmpty {
+                            Text(verbatim: "·")
+                            Text(verbatim: "\(turn.results.count)").monospacedDigit()
+                        }
+                        Text(verbatim: "·")
                         if let end = turn.finishedAt {
                             elapsed(end)
                         } else {

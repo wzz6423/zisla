@@ -4405,3 +4405,16 @@
 "分组名称已存在" = "Grup dengan nama ini sudah ada";
 "更新模型" = "Perbarui Model";
 "更新失败" = "Pembaruan gagal";
+"操作审批" = "Persetujuan tindakan";
+"询问" = "Tanya";
+"智能审批" = "Persetujuan cerdas";
+"直接操作" = "Bertindak langsung";
+"操作时在屏幕上显示光标" = "Tampilkan kursor di layar saat bertindak";
+"按 Tab 使用预测" = "Tekan Tab untuk memakai prediksi";
+"批量删除" = "Hapus Massal";
+"删除 %ld 个对话？" = "Hapus %ld percakapan?";
+"删除所选 (%ld)" = "Hapus yang dipilih (%ld)";
+"已选择 %ld 项" = "%ld dipilih";
+"暂无已归档的对话" = "Belum ada percakapan terarsip";
+"归档的对话会显示在这里，可随时恢复或批量删除。" = "Percakapan yang diarsipkan akan muncul di sini untuk dipulihkan atau dihapus sekaligus.";
+"删除后无法恢复。" = "Tindakan ini tidak dapat dibatalkan.";

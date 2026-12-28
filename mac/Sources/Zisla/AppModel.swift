@@ -436,6 +436,9 @@ final class AppModel: ObservableObject {
         )
         plugin.onRoutine = { [weak self, weak plugin] chat, input in
             guard let self, let plugin else { return }
+            if chat.model == nil {
+                chat.model = plugin.defaultModel(in: self.aiAgent.store.state)
+            }
             chat.draft = input
             plugin.send(chat, using: self)
         }
@@ -456,7 +459,7 @@ final class AppModel: ObservableObject {
     }
 
     private(set) lazy var glide = GlidePlugin(
-        store: aiAgent.store, language: languageStore, lipReading: lipReading
+        store: aiAgent.store, language: languageStore, lipReading: lipReading, settingsStore: settingsStore
     )
     private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.

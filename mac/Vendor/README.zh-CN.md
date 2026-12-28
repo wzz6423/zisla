@@ -56,3 +56,12 @@
 - 版本：`1.23.2`
 - 许可证：MIT，副本位于 `Resources/ThirdPartyLicenses/ONNXRuntime-LICENSE.txt`
 - 运行时动态库：用户安装可选「唇读增强」模型时按需下载 `libonnxruntime.1.23.2.dylib` 并校验 SHA-256。
+
+`GliderInference` 用于可选 Qwen3-VL 2B Metal 模型的 `llama.cpp` 运行时动态库与 C 头文件：
+
+- 来源：`https://github.com/ggml-org/llama.cpp/releases/tag/b13743`
+- 版本：`b13743`
+- 发布文件：`llama-b13743-bin-macos-arm64.tar.gz`
+- SHA-256：`fb427cec41ab9f33b0be11c321cf532b4e469b486a2db37fcaff3ae5c09f313d`
+- 许可证：MIT，副本位于 `Resources/ThirdPartyLicenses/LlamaCpp-LICENSE.txt`
+- 内置头文件：`Helpers/Glider/CGliderLlama/include/` 下的 `ggml.h`、`ggml-alloc.h`、`ggml-backend.h`、`ggml-cpu.h`、`ggml-opt.h`、`gguf.h`、`llama.h`、`mtmd.h`、`mtmd-helper.h`

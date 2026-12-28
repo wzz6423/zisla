@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Foundation
 import SwiftUI
 import Testing
@@ -25,6 +26,39 @@ struct AgentChatPluginTests {
         #expect(AgentChatTextSelection.text(in: message, range: NSRange(location: 5, length: 3)).isEmpty)
     }
 
+    @Test
+    func selectableTextStylesDarkModeHugsContentAndActivitySeparatesFields() throws {
+        let dark = AgentChatSelectableText.styledAttributedString(from: AttributedString("Orbit OK"), colorScheme: .dark)
+        let darkColor = try #require(dark.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor)
+        let darkSRGB = try #require(darkColor.usingColorSpace(.sRGB))
+        #expect(darkSRGB.brightnessComponent >= 0.85)
+        #expect(dark.attribute(.font, at: 0, effectiveRange: nil) is NSFont)
+
+        let light = AgentChatSelectableText.styledAttributedString(from: AttributedString("Orbit OK"), colorScheme: .light)
+        let lightColor = try #require(light.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor)
+        #expect(lightColor == NSColor.labelColor)
+
+        let shortSize = AgentChatSelectableText.measuredSize(for: dark, proposedWidth: 520)
+        #expect(shortSize.width < 200)
+        let longText = AgentChatSelectableText.styledAttributedString(
+            from: AttributedString(String(repeating: "Long line wrapping check ", count: 8)),
+            colorScheme: .dark
+        )
+        let longSize = AgentChatSelectableText.measuredSize(for: longText, proposedWidth: 260)
+        #expect(longSize.width <= 260)
+        #expect(longSize.height > 30)
+
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let activitySource = try String(
+            contentsOf: packageRoot.appendingPathComponent("Sources/Zisla/Plugins/AgentChat/AgentChatActivity.swift"),
+            encoding: .utf8
+        )
+        #expect(activitySource.components(separatedBy: #"Text(verbatim: "·")"#).count - 1 == 2)
+    }
+
     private static let sampleModel = AgentChatModel(
         reference: .local(UUID()),
         name: "qwen-test",
@@ -41,6 +75,7 @@ struct AgentChatPluginTests {
         let disabled = CommandPaletteCatalog.commands(settings: settings, locale: AppLanguage.english.locale)
         #expect(!disabled.contains { $0.action == .module(.agentChat) })
         #expect(!SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.glide]))
+        #expect(SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
         #expect(SettingsSection.ai.isVisible(settings: settings, enabledPlugins: [.agentChat]))
         let commands = CommandPaletteCatalog.commands(settings: settings, locale: AppLanguage.english.locale, enabledPlugins: [.agentChat])
         let item = try #require(commands.first { $0.action == .module(.agentChat) })
@@ -83,12 +118,13 @@ struct AgentChatPluginTests {
     func settingsSearchFindsOfficialPluginInChineseAndEnglish() {
         let byName = SettingsSearchIndex.results(for: "Luma", settings: .default, locale: AppLanguage.english.locale,
                                                  displayCount: 1, enabledPlugins: [.agentChat])
-        #expect(byName.first?.section != .agentChat)
+        #expect(byName.contains { $0.section == .agentChat })
         let zhMatches = SettingsSearchIndex.results(for: "智能体对话", settings: .default, locale: AppLanguage.simplifiedChinese.locale, displayCount: 1)
         #expect(zhMatches.contains { $0.section == .plugins && $0.title == AgentChatPlugin.titleKey })
+        #expect(!zhMatches.contains { $0.section == .agentChat })
         let enMatches = SettingsSearchIndex.results(for: "Agent Chat", settings: .default, locale: AppLanguage.english.locale,
                                                     displayCount: 1, enabledPlugins: [.agentChat])
-        #expect(!enMatches.contains { $0.section == .agentChat && $0.title == AgentChatPlugin.titleKey })
+        #expect(enMatches.contains { $0.section == .agentChat && $0.title == AgentChatPlugin.titleKey })
     }
 
     @Test
@@ -1020,13 +1056,26 @@ struct AgentChatPluginTests {
         var options = AgentChatPlugin.Options()
         #expect(options.newChatHotkey == AgentChatPlugin.Options.defaultNewChatHotkey)
         #expect(options.newChatHotkey == VoiceInputHotkeyPreset(
-            keyCode: 8, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "C"
+            keyCode: 45, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "N"
         ))
 
         let custom = VoiceInputHotkeyPreset(keyCode: 21, carbonModifiers: 0x0100 | 0x0200, keyDisplayName: "4")
         options.newChatHotkey = custom
         let restored = try JSONDecoder().decode(AgentChatPlugin.Options.self, from: JSONEncoder().encode(options))
         #expect(restored.newChatHotkey == custom)
+    }
+
+    @Test @MainActor
+    func lumaSettingsViewRendersShortcutCardCompactly() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let plugin = AgentChatPlugin(defaults: defaults)
+        let card = LumaSettingsView(plugin: plugin).shortcutCard
+            .environment(\.locale, AppLanguage.simplifiedChinese.locale)
+            .frame(width: 658)
+        let height = NSHostingView(rootView: card).fittingSize.height
+        #expect((44...84).contains(height))
     }
 
     @Test
@@ -1048,6 +1097,337 @@ struct AgentChatPluginTests {
         #expect(row.contains("AgentChatRunningIndicator()"))
         #expect(!row.contains("chat.model?.name"))
         #expect(!row.contains(#"Image(systemName: "bubble.left")"#))
+    }
+
+    @Test
+    func composerMenuPopupLeavesClearGapBelowTriggerAndMatchesPillGeometry() {
+        #expect(AgentComposerMenuLayout.pillHeight == 24)
+        #expect(AgentComposerMenuLayout.cornerRadius == AgentComposerMenuLayout.pillHeight / 2)
+        #expect(AgentComposerMenuLayout.popupGap >= 6)
+
+        let single: [AgentComposerMenuItem] = [
+            .item(title: "Local · qwen", symbol: "cpu", isSelected: true) {},
+        ]
+        #expect(AgentComposerMenuLayout.contentHeight(for: single) == AgentComposerMenuLayout.pillHeight)
+
+        let multi: [AgentComposerMenuItem] = [
+            .item(title: "Alpha", symbol: "cpu", isSelected: true) {},
+            .divider,
+            .item(title: "Beta", symbol: "shield", isSelected: false) {},
+        ]
+        #expect(AgentComposerMenuLayout.dividerHeight == 9)
+        #expect(
+            AgentComposerMenuLayout.contentHeight(for: multi) == 57
+        )
+        #expect(AgentComposerMenuLayout.contentHeight(for: []) == 0)
+
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let anchor = CGRect(x: 200, y: 300, width: 120, height: AgentComposerMenuLayout.pillHeight)
+        let singleHeight = AgentComposerMenuLayout.contentHeight(for: single)
+        let ltr = AgentComposerMenuLayout.popupFrame(
+            anchorScreenFrame: anchor,
+            contentSize: CGSize(width: 210, height: singleHeight),
+            visibleScreenFrame: screen,
+            isRightToLeft: false
+        )
+        #expect(ltr.minX == anchor.minX)
+        #expect(ltr.height == AgentComposerMenuLayout.pillHeight)
+        #expect(anchor.minY - ltr.maxY == AgentComposerMenuLayout.popupGap)
+        #expect(ltr.width == 210)
+
+        let rtl = AgentComposerMenuLayout.popupFrame(
+            anchorScreenFrame: anchor,
+            contentSize: CGSize(width: 210, height: singleHeight),
+            visibleScreenFrame: screen,
+            isRightToLeft: true
+        )
+        #expect(rtl.maxX == anchor.maxX)
+        #expect(anchor.minY - rtl.maxY == AgentComposerMenuLayout.popupGap)
+
+        let clampedWidth = AgentComposerMenuLayout.popupFrame(
+            anchorScreenFrame: CGRect(x: 900, y: 300, width: 80, height: AgentComposerMenuLayout.pillHeight),
+            contentSize: CGSize(width: 500, height: singleHeight),
+            visibleScreenFrame: screen,
+            isRightToLeft: false
+        )
+        #expect(clampedWidth.width == AgentComposerMenuLayout.maximumPopupWidth)
+        #expect(clampedWidth.maxX == screen.maxX - AgentComposerMenuLayout.screenMargin)
+
+        let nearBottomAnchor = CGRect(x: 200, y: 10, width: 120, height: AgentComposerMenuLayout.pillHeight)
+        let flippedAbove = AgentComposerMenuLayout.popupFrame(
+            anchorScreenFrame: nearBottomAnchor,
+            contentSize: CGSize(width: 180, height: singleHeight),
+            visibleScreenFrame: screen,
+            isRightToLeft: false
+        )
+        #expect(flippedAbove.minY == nearBottomAnchor.maxY + AgentComposerMenuLayout.popupGap)
+    }
+
+    @Test
+    func composerDropdownOpensGlassPanelMatchesPillHeightAndSupportsKeyboardAndSelection() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let plugin = AgentChatPlugin(defaults: defaults, isOrbit: false)
+        plugin.options.enabled = true
+        let chat = plugin.selected
+        let store = AIAgentStore(
+            storageURL: FileManager.default.temporaryDirectory.appendingPathComponent(suite),
+            secretStore: MemorySecretStore(), persistenceDelay: 0, persistenceWriter: { _, _ in }
+        )
+        store.upsertLocalModel(AIAgentLocalModel(
+            id: UUID(), name: "Local", endpoint: AIEndpoint(name: "Local", baseURL: "http://127.0.0.1:11434/v1"),
+            modelName: "qwen/qwen3.5-9b"
+        ))
+        var transientWindow: NSWindow?
+        let locale = AppLanguage.simplifiedChinese.locale
+        let pane = AgentChatPane(plugin: plugin, chat: chat, store: store, submit: { _ in },
+                                 copyAnswer: { _ in }, selectModel: { _ in }, archive: {}, delete: {})
+            .environment(\.locale, locale)
+            .environment(\.islandTransientWindowChanged) { _, window, _ in
+                transientWindow = window
+            }
+            .frame(width: 584, height: 396)
+        let host = NSHostingView(rootView: pane)
+        let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 584, height: 396),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+        await settle(host)
+
+        func menuButtons(in view: NSView) -> [AgentComposerMenuButton] {
+            var found: [AgentComposerMenuButton] = []
+            if let button = view as? AgentComposerMenuButton { found.append(button) }
+            for subview in view.subviews { found.append(contentsOf: menuButtons(in: subview)) }
+            return found
+        }
+
+        let model = try #require(chat.model)
+        let buttons = menuButtons(in: host)
+        let modelButton = try #require(buttons.first { $0.accessibilityHelp() == model.title(locale: locale) })
+        let effortButton = try #require(buttons.first { $0.accessibilityHelp() == AppLocalization.text("思考强度") })
+
+        modelButton.performClick(nil)
+        let modelPanel = try #require(modelButton.popupPanel)
+        defer { modelButton.closeMenu() }
+        let modelAnchor = window.convertToScreen(modelButton.convert(modelButton.bounds, to: nil))
+        #expect(modelPanel.isVisible)
+        #expect(modelPanel.frame.height == AgentComposerMenuLayout.pillHeight)
+        #expect(abs((modelAnchor.minY - modelPanel.frame.maxY) - AgentComposerMenuLayout.popupGap) < 0.5)
+        #expect(modelPanel.frame.width >= modelAnchor.width)
+        #expect(transientWindow === modelPanel)
+
+        #expect(modelButton.handleKeyCode(kVK_Escape))
+        #expect(modelButton.popupPanel == nil)
+        #expect(transientWindow == nil)
+
+        effortButton.performClick(nil)
+        let effortPanel = try #require(effortButton.popupPanel)
+        defer { effortButton.closeMenu() }
+        #expect(effortPanel.frame.height == AgentComposerMenuLayout.pillHeight * 2)
+        #expect(effortButton.handleKeyCode(kVK_DownArrow))
+        #expect(effortButton.handleKeyCode(kVK_DownArrow))
+        #expect(effortButton.handleKeyCode(kVK_Return))
+        #expect(chat.thinkingDisabled)
+        #expect(effortButton.popupPanel == nil)
+        #expect(transientWindow == nil)
+    }
+
+    @Test
+    func effortIconTransitionAndSidebarSelectionContract() {
+        #expect(AgentChatPane.effortSymbol(thinkingDisabled: false) == "lightbulb")
+        #expect(AgentChatPane.effortSymbol(thinkingDisabled: true) == "lightbulb.slash")
+        #expect(!AgentChatView.usesHorizontalSlideTransition)
+
+        let pinnedID = UUID()
+        let otherID = UUID()
+        #expect(!AgentChatSidebar.usesAccentSelectionGlow(isOrbit: true, selectedID: pinnedID, pinnedBotID: pinnedID))
+        #expect(AgentChatSidebar.usesAccentSelectionGlow(isOrbit: true, selectedID: otherID, pinnedBotID: pinnedID))
+        #expect(AgentChatSidebar.usesAccentSelectionGlow(isOrbit: false, selectedID: pinnedID, pinnedBotID: pinnedID))
+
+        #expect(AgentChatSidebar.focusDepth(rowIndex: 2, focusedIndex: 2) == 0)
+        #expect(AgentChatSidebar.focusDepth(rowIndex: 4, focusedIndex: 2) == 0.5)
+        #expect(AgentChatSidebar.focusDepth(rowIndex: 8, focusedIndex: 2) == 1.0)
+        #expect(AgentChatSidebar.focusDepth(rowIndex: 2, focusedIndex: nil) == 0)
+    }
+
+    @Test
+    func lumaRealMultiTurnConversationToolsForkAndPersistenceFlow() async throws {
+        final class LoopbackState: @unchecked Sendable {
+            let lock = NSLock()
+            var callCount = 0
+            var bodies: [[String: Any]] = []
+            func next(body: [String: Any]) -> (Int, [String: Any]) {
+                lock.withLock {
+                    bodies.append(body)
+                    callCount += 1
+                    return (callCount, body)
+                }
+            }
+            func reset() {
+                lock.withLock {
+                    callCount = 0
+                    bodies.removeAll()
+                }
+            }
+        }
+        final class LumaLoopbackProtocol: URLProtocol, @unchecked Sendable {
+            static let state = LoopbackState()
+            override class func canInit(with request: URLRequest) -> Bool {
+                request.url?.host == "127.0.0.1" && request.url?.port == 18441
+            }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+            override func startLoading() {
+                do {
+                    let stream = try #require(request.httpBodyStream ?? request.httpBody.map(InputStream.init(data:)))
+                    stream.open()
+                    defer { stream.close() }
+                    let body = try #require(JSONSerialization.jsonObject(with: stream) as? [String: Any])
+                    let (step, _) = Self.state.next(body: body)
+                    let message: [String: Any]
+                    switch step {
+                    case 1:
+                        message = [
+                            "role": "assistant",
+                            "tool_calls": [
+                                ["id": "c1", "type": "function", "function": ["name": "current_time", "arguments": #"{"input":"Asia/Shanghai"}"#]],
+                                ["id": "c2", "type": "function", "function": ["name": "update_tasks", "arguments": #"{"input":"[x] Plan\n[ ] Verify"}"#]],
+                            ],
+                        ]
+                    case 2:
+                        message = [
+                            "role": "assistant",
+                            "tool_calls": [
+                                ["id": "c3", "type": "function", "function": ["name": "create_note", "arguments": #"{"input":"Daily Note"}"#]],
+                            ],
+                        ]
+                    case 3:
+                        message = ["role": "assistant", "content": "All done"]
+                    default:
+                        message = ["role": "assistant", "content": "Summary ready"]
+                    }
+                    let payload: [String: Any] = ["choices": [["message": message]]]
+                    let data = try JSONSerialization.data(withJSONObject: payload)
+                    let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+                                                   headerFields: ["Content-Type": "application/json"])!
+                    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                    client?.urlProtocol(self, didLoad: data)
+                    client?.urlProtocolDidFinishLoading(self)
+                } catch {
+                    client?.urlProtocol(self, didFailWithError: error)
+                }
+            }
+            override func stopLoading() {}
+        }
+
+        LumaLoopbackProtocol.state.reset()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [LumaLoopbackProtocol.self]
+        let client = AIChatClient(session: URLSession(configuration: config))
+
+        let suite = UUID().uuidString
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let storageURL = dir.appendingPathComponent("sessions.json")
+        let plugin = AgentChatPlugin(defaults: defaults, storageURL: storageURL, isOrbit: false)
+        plugin.options.enabled = true
+        let endpoint = AIEndpoint(name: "Loopback", baseURL: "http://127.0.0.1:18441/v1", isEnabled: true)
+        let model = AgentChatModel(
+            reference: .local(UUID()),
+            name: "qwen-loopback",
+            endpoint: endpoint.baseURL,
+            accountID: nil,
+            protocolKind: .openAICompatible
+        )
+        let chat = plugin.selected
+        chat.model = model
+
+        var createdNotes: [String] = []
+        chat.draft = "Check time, update tasks, and save a note"
+        chat.send(
+            locale: AppLanguage.english.locale,
+            allowsMacControl: false,
+            complete: { _, instructions, messages, tools in
+                try await client.complete(
+                    endpoint: endpoint,
+                    protocolKind: .openAICompatible,
+                    model: model.name,
+                    systemPrompt: instructions,
+                    messages: messages,
+                    localInference: true,
+                    tools: tools
+                )
+            },
+            createNote: { text in
+                createdNotes.append(text)
+                return true
+            }
+        )
+        for _ in 0..<200 where chat.proposedNote == nil {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(chat.proposedNote == "Daily Note")
+        chat.decideNote(allow: true)
+        await chat.run?.value
+
+        #expect(chat.turns.count == 1)
+        #expect(chat.turns[0].answer == "All done")
+        #expect(chat.turns[0].results.map(\.name) == [.currentTime, .updateTasks, .createNote])
+        #expect(chat.turns[0].results.allSatisfy { !$0.failed })
+        #expect(chat.steps.map(\.title) == ["Plan", "Verify"])
+        #expect(createdNotes == ["Daily Note"])
+
+        // Turn 2 must include Turn 1's question and final answer in history.
+        chat.draft = "Summarize"
+        chat.send(
+            locale: AppLanguage.english.locale,
+            allowsMacControl: false,
+            complete: { _, instructions, messages, tools in
+                try await client.complete(
+                    endpoint: endpoint,
+                    protocolKind: .openAICompatible,
+                    model: model.name,
+                    systemPrompt: instructions,
+                    messages: messages,
+                    localInference: true,
+                    tools: tools
+                )
+            },
+            createNote: { _ in false }
+        )
+        await chat.run?.value
+        #expect(chat.turns.count == 2)
+        #expect(chat.turns[1].answer == "Summary ready")
+        let capturedTurn2 = LumaLoopbackProtocol.state.lock.withLock { LumaLoopbackProtocol.state.bodies[3] }
+        let wireMessages = try #require(capturedTurn2["messages"] as? [[String: Any]])
+        #expect(wireMessages.contains { ($0["role"] as? String) == "assistant" && ($0["content"] as? String) == "All done" })
+        let turn1Tools = try #require(LumaLoopbackProtocol.state.lock.withLock {
+            LumaLoopbackProtocol.state.bodies[0]["tools"] as? [[String: Any]]
+        })
+        let toolNames = turn1Tools.compactMap { ($0["function"] as? [String: Any])?["name"] as? String }
+        #expect(toolNames.contains("current_time"))
+        #expect(toolNames.contains("create_note"))
+        #expect(!toolNames.contains("update_memory"))
+
+        plugin.fork(chat, through: chat.turns[0].id, locale: AppLanguage.english.locale)
+        let forkedID = plugin.selected.id
+        #expect(plugin.selected.turns.count == 1)
+        plugin.archive(chat)
+        #expect(plugin.archived.contains { $0.id == chat.id })
+        plugin.unarchive(chat)
+        #expect(plugin.sessions.contains { $0.id == chat.id })
+        plugin.flushPendingChanges()
+
+        let reloaded = AgentChatPlugin(defaults: defaults, storageURL: storageURL, isOrbit: false)
+        #expect(reloaded.sessions.contains { $0.id == forkedID && $0.turns.count == 1 })
+        #expect(reloaded.sessions.contains { $0.id == chat.id && $0.turns.count == 2 && $0.steps.count == 2 })
     }
 
     @Test(.serialized, arguments: [false, true], [AppLanguage.simplifiedChinese, .english, .arabic])
@@ -1233,6 +1613,29 @@ struct AgentChatPluginTests {
             }
         }
 
+        let dialogSource = try String(
+            contentsOf: packageRoot.appendingPathComponent("Sources/Zisla/Plugins/AgentChat/AgentChatView.swift"),
+            encoding: .utf8
+        )
+        #expect(!dialogSource.contains("Color.black.opacity(0.42)"), "Dialog overlay must not dim the island with a rectangular scrim")
+        let automationsSource = try String(
+            contentsOf: packageRoot.appendingPathComponent("Sources/Zisla/Plugins/AgentChat/AgentChatAutomationsView.swift"),
+            encoding: .utf8
+        )
+        #expect(automationsSource.contains(#"Image(systemName: "clock")"#))
+        #expect(!automationsSource.contains("clock.arrow.circlepath"))
+        let sidebarSource = try String(
+            contentsOf: packageRoot.appendingPathComponent("Sources/Zisla/Plugins/AgentChat/AgentChatSidebar.swift"),
+            encoding: .utf8
+        )
+        #expect(sidebarSource.contains(#"Image(systemName: "clock")"#))
+        #expect(sidebarSource.contains(#"Image(systemName: "clock.arrow.circlepath")"#))
+        #expect(!dialogSource.contains(".archiveChat("))
+        #expect(dialogSource.contains(".accessibilityAddTraits(.isButton)"))
+        #expect(dialogSource.contains("Color(white: 0.13)"))
+        #expect(dialogSource.contains("isBlockedByDialog: activeDialog != nil"))
+        #expect(dialogSource.contains("(focused && !isBlockedByDialog)"))
+
         let locale = AppLanguage.simplifiedChinese.locale
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
@@ -1273,21 +1676,27 @@ struct AgentChatPluginTests {
         try pressButton(AppLocalization.string("删除", locale: locale), in: deleteTuple.1)
         #expect(confirmed == 1 && dismissed == 2)
 
-        // Archive dialog: confirm fires.
-        var archived = 0
-        let archiveTuple = hostDialog(
-            AgentChatDialogRequest(kind: .archiveChat(title: "Draft") { archived += 1 }),
+        // Batch delete dialog: cancel does not confirm; confirm fires once with formatted count and preview.
+        var batchDeleted = 0
+        let batchTuple = hostDialog(
+            AgentChatDialogRequest(kind: .batchDeleteChats(count: 3, preview: "A, B, C") { batchDeleted += 1 }),
             dismiss: {}
         )
-        defer { archiveTuple.0.contentView = nil; archiveTuple.0.close() }
+        defer { batchTuple.0.contentView = nil; batchTuple.0.close() }
         for _ in 0..<8 {
-            archiveTuple.1.layoutSubtreeIfNeeded()
-            archiveTuple.1.displayIfNeeded()
+            batchTuple.1.layoutSubtreeIfNeeded()
+            batchTuple.1.displayIfNeeded()
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-            if buttons(AppLocalization.string("归档", locale: locale), in: archiveTuple.1).count == 1 { break }
+            if buttons(AppLocalization.string("删除", locale: locale), in: batchTuple.1).count == 1 { break }
         }
-        try pressButton(AppLocalization.string("归档", locale: locale), in: archiveTuple.1)
-        #expect(archived == 1)
+        #expect(elements(batchTuple.1).contains {
+            read($0, "accessibilityValue") as? String == AppLocalization.format("删除 %ld 个对话？", locale: locale, [3])
+                || read($0, "accessibilityLabel") as? String == AppLocalization.format("删除 %ld 个对话？", locale: locale, [3])
+        })
+        try pressButton(AppLocalization.string("取消", locale: locale), in: batchTuple.1)
+        #expect(batchDeleted == 0)
+        try pressButton(AppLocalization.string("删除", locale: locale), in: batchTuple.1)
+        #expect(batchDeleted == 1)
 
         // Group name dialog: duplicate name disables Save and shows duplicate warning.
         var savedGroup: String?
@@ -1380,7 +1789,64 @@ struct AgentChatPluginTests {
         }
         #expect(buttons(AppLocalization.text("删除"), in: host).count == 1)
         #expect(buttons(AppLocalization.text("取消归档"), in: host).count == 1)
+        #expect(buttons(AppLocalization.text("批量删除"), in: host).count == 1)
         #expect(plugin.sessions.contains { $0 === retained })
+
+        // In-island archived view: instant unarchive without confirmation and batch-delete selection.
+        var capturedDialog: AgentChatDialogRequest?
+        let archivedViewHost = NSHostingView(rootView: AnyView(
+            AgentChatArchivedView(
+                plugin: plugin,
+                presentDialog: { capturedDialog = $0 },
+                onBack: {}
+            )
+            .environment(\.locale, locale)
+            .frame(width: 600, height: 320)
+        ))
+        let archivedWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 320), styleMask: .borderless,
+                                      backing: .buffered, defer: false)
+        archivedWindow.isReleasedWhenClosed = false
+        archivedWindow.contentView = archivedViewHost
+        defer { archivedWindow.contentView = nil; archivedWindow.close() }
+        for _ in 0..<12 {
+            archivedViewHost.layoutSubtreeIfNeeded()
+            archivedViewHost.displayIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            if buttons(AppLocalization.string("取消归档", locale: locale), in: archivedViewHost).count == 1 { break }
+        }
+        try pressButton(AppLocalization.string("取消归档", locale: locale), in: archivedViewHost)
+        #expect(capturedDialog == nil)
+        #expect(plugin.archived.isEmpty)
+        #expect(plugin.selected === target)
+
+        // Batch delete removes archived and active chats together and keeps at least one active session.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let storageURL = dir.appendingPathComponent("sessions.json")
+        let batchSuite = UUID().uuidString
+        let batchDefaults = try #require(UserDefaults(suiteName: batchSuite))
+        defer { batchDefaults.removePersistentDomain(forName: batchSuite) }
+        let batchPlugin = AgentChatPlugin(defaults: batchDefaults, storageURL: storageURL)
+        let c1 = batchPlugin.selected
+        batchPlugin.rename(c1, to: "First")
+        batchPlugin.newChat(model: Self.sampleModel)
+        let c2 = batchPlugin.selected
+        batchPlugin.rename(c2, to: "Second")
+        batchPlugin.newChat(model: Self.sampleModel)
+        let c3 = batchPlugin.selected
+        batchPlugin.rename(c3, to: "Third")
+        batchPlugin.archive(c1)
+        let c4 = AgentChatSession()
+        #expect(AgentChatDialogRequest.batchDeletePreview(for: []) == nil)
+        #expect(AgentChatDialogRequest.batchDeletePreview(for: [c1, c2, c3, c4]) == "First, Second, Third…")
+        batchPlugin.removeMany([])
+        #expect(batchPlugin.sessions.count == 2 && batchPlugin.archived.count == 1)
+        batchPlugin.removeMany([c1, c2, c3])
+        #expect(batchPlugin.archived.isEmpty)
+        #expect(batchPlugin.sessions.count == 1)
+        #expect(batchPlugin.selected.id != c1.id && batchPlugin.selected.id != c2.id && batchPlugin.selected.id != c3.id)
+        let persisted = try String(contentsOf: storageURL, encoding: .utf8)
+        #expect(!persisted.contains("First") && !persisted.contains("Second") && !persisted.contains("Third"))
     }
 
     @Test
@@ -1449,7 +1915,7 @@ struct AgentChatPluginTests {
         SettingsSection.agentChat.subtitle,
         SettingsSection.orbit.subtitle,
         "已归档的对话",
-        "归档对话？",
+        "删除所选 (%ld)",
         "新建分组",
         "新建分组…",
         "重命名分组",

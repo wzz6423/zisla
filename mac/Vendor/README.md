@@ -56,3 +56,12 @@ The C API headers `onnxruntime_c_api.h` and `onnxruntime_ep_c_api.h` under `Sour
 - Version: `1.23.2`
 - License: MIT, copied to `Resources/ThirdPartyLicenses/ONNXRuntime-LICENSE.txt`
 - Runtime library: `libonnxruntime.1.23.2.dylib` is downloaded on demand with SHA-256 verification when the user installs the optional Lip Reading Enhancement model.
+
+`llama.cpp` runtime libraries and C headers used by `GliderInference` for the optional Qwen3-VL 2B Metal model:
+
+- Source: `https://github.com/ggml-org/llama.cpp/releases/tag/b13743`
+- Version: `b13743`
+- Asset: `llama-b13743-bin-macos-arm64.tar.gz`
+- SHA-256: `fb427cec41ab9f33b0be11c321cf532b4e469b486a2db37fcaff3ae5c09f313d`
+- License: MIT, copied to `Resources/ThirdPartyLicenses/LlamaCpp-LICENSE.txt`
+- Vendored headers: `ggml.h`, `ggml-alloc.h`, `ggml-backend.h`, `ggml-cpu.h`, `ggml-opt.h`, `gguf.h`, `llama.h`, `mtmd.h`, and `mtmd-helper.h` under `Helpers/Glider/CGliderLlama/include/`

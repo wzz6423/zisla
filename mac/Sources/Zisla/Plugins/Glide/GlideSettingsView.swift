@@ -92,11 +92,24 @@ struct GlideSettingsView: View {
                         }
                     }
                     Divider()
+                    row("操作审批") {
+                        DraggableGlassSelector(
+                            selection: $plugin.options.approvalMode,
+                            options: Array(GlideOptions.ApprovalMode.allCases),
+                            selectionID: "glide-approval-mode-selection",
+                            usesLiquidGlass: visualStyle == .transparent,
+                            accessibilityLabel: { AppLocalization.text($0.title) },
+                            onDragSelectionChange: { haptic(.alignment) }
+                        ) { mode, isActive in
+                            glassOption(mode.title, isActive: isActive)
+                        }
+                    }
+                    Divider()
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
                             AppLocalizedText("展示操作光标")
                                 .font(.system(size: 13))
-                            AppLocalizedText("操作时在屏幕上显示光标和当前步骤提示")
+                            AppLocalizedText("操作时在屏幕上显示光标")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -136,7 +149,7 @@ struct GlideSettingsView: View {
                 Text(verbatim: plugin.gemmaUpdateFailed ? AppLocalization.text("更新失败")
                     : GlideGemma.isInstalled ? AppLocalization.text("下载完成")
                     : plugin.gemmaDownloadFailed ? AppLocalization.text("下载失败")
-                    : AppLocalization.text("推荐") + " · 3.19 GB")
+                    : AppLocalization.text("推荐") + " · \(GlideGemma.displaySize)")
                     .font(.caption)
                     .foregroundStyle(plugin.gemmaUpdateFailed ? Color.red : Color.secondary)
             }
@@ -168,7 +181,7 @@ struct GlideSettingsView: View {
                 HStack(spacing: 10) {
                     AppLocalizedText("语音")
                         .font(.caption)
-                        .frame(width: 56, alignment: .leading)
+                        .frame(width: 84, alignment: .leading)
                     HotkeyRecorder(hotkey: Binding(get: { plugin.options.hotkey }, set: { value in
                         if let value { plugin.options.hotkey = value }
                     }))
@@ -176,9 +189,17 @@ struct GlideSettingsView: View {
                 HStack(spacing: 10) {
                     AppLocalizedText("文字")
                         .font(.caption)
-                        .frame(width: 56, alignment: .leading)
+                        .frame(width: 84, alignment: .leading)
                     HotkeyRecorder(hotkey: Binding(get: { plugin.options.textHotkey }, set: { value in
                         if let value { plugin.options.textHotkey = value }
+                    }))
+                }
+                HStack(spacing: 10) {
+                    AppLocalizedText("选择目标")
+                        .font(.caption)
+                        .frame(width: 84, alignment: .leading)
+                    HotkeyRecorder(hotkey: Binding(get: { plugin.options.pickHotkey }, set: { value in
+                        if let value { plugin.options.pickHotkey = value }
                     }))
                 }
                 if let issue = plugin.hotkeyIssue {

@@ -4405,3 +4405,16 @@
 "分组名称已存在" = "Đã có nhóm mang tên này";
 "更新模型" = "Cập nhật mô hình";
 "更新失败" = "Cập nhật thất bại";
+"操作审批" = "Phê duyệt thao tác";
+"询问" = "Hỏi";
+"智能审批" = "Phê duyệt thông minh";
+"直接操作" = "Thao tác trực tiếp";
+"操作时在屏幕上显示光标" = "Hiển thị con trỏ trên màn hình khi thao tác";
+"按 Tab 使用预测" = "Nhấn Tab để dùng gợi ý";
+"批量删除" = "Xóa hàng loạt";
+"删除 %ld 个对话？" = "Xóa %ld cuộc trò chuyện?";
+"删除所选 (%ld)" = "Xóa mục đã chọn (%ld)";
+"已选择 %ld 项" = "Đã chọn %ld";
+"暂无已归档的对话" = "Chưa có cuộc trò chuyện nào được lưu trữ";
+"归档的对话会显示在这里，可随时恢复或批量删除。" = "Các cuộc trò chuyện đã lưu trữ sẽ hiển thị tại đây để khôi phục hoặc xóa hàng loạt bất cứ lúc nào.";
+"删除后无法恢复。" = "Không thể hoàn tác thao tác này.";

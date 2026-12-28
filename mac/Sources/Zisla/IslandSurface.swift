@@ -800,6 +800,7 @@ struct VisualEffectBackground: NSViewRepresentable {
 struct LiquidGlassPaneBackground: NSViewRepresentable {
     var cornerRadius: CGFloat
     var appearance: NSAppearance.Name? = nil
+    var material: NativeLiquidGlassMaterial = .clear
 
     func makeNSView(context: Context) -> NSView {
         guard #available(macOS 26.0, *) else { return NSView() }
@@ -822,10 +823,9 @@ struct LiquidGlassPaneBackground: NSViewRepresentable {
 
     @available(macOS 26.0, *)
     private func configure(_ view: NSGlassEffectView) {
-        // `.regular` plus a dark tint reads as frosted; the clear material keeps the input
-        // pane visibly distinct from the frosted-mode branch while retaining native refraction.
+        // Keep `tintColor = nil` so `.regular` adds native backdrop diffusion without a smoked gray coat.
         view.appearance = appearance.flatMap(NSAppearance.init(named:))
-        view.style = .clear
+        view.style = material == .regular ? .regular : .clear
         view.tintColor = nil
         view.cornerRadius = cornerRadius
     }
@@ -946,3 +946,72 @@ private final class LiquidGlassShellView: NSGlassEffectView {
 }
 
 // `IconButton` has been moved to DesignSystem.swift (unified implementation with size and activation-state tokens).
+
+/// Standalone surface matching the expanded Dynamic Island's active material without its top crown.
+struct StandaloneExpandedIslandBackground: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    let visualStyle: IslandVisualStyle
+    let surfaceTone: IslandSurfaceTone
+    let cornerRadius: CGFloat
+
+    private var stops: ([IslandSurfaceTone.GradientStopSpec]) -> [Gradient.Stop] {
+        { specs in
+            specs.map { .init(color: Color(white: $0.white).opacity($0.opacity), location: $0.location) }
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        Group {
+            if reduceTransparency {
+                LinearGradient(
+                    stops: stops(surfaceTone.opaqueFallbackStops),
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            } else if visualStyle == .transparent, #available(macOS 26.0, *) {
+                ZStack {
+                    NativeLiquidGlassShell(
+                        isCollapsed: false,
+                        material: .clear,
+                        cornerRadius: cornerRadius,
+                        surfaceTone: surfaceTone
+                    )
+                    NativeLiquidGlassShell(
+                        isCollapsed: false,
+                        material: .regular,
+                        cornerRadius: cornerRadius,
+                        surfaceTone: surfaceTone
+                    )
+                    .mask(alignment: .bottom) {
+                        LinearGradient(
+                            stops: stops(IslandSurfaceTone.expandedLiquidGlassMaskStops),
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    LinearGradient(
+                        stops: stops(surfaceTone.liquidGlassBodyVeilStops),
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+            } else {
+                ZStack {
+                    Color.black.opacity(0.35)
+                    VisualEffectBackground()
+                    LinearGradient(
+                        stops: stops(surfaceTone.frostedBodyVeilStops),
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .overlay {
+                    shape.strokeBorder(.white.opacity(0.14), lineWidth: 1)
+                }
+            }
+        }
+        .clipShape(shape)
+        .allowsHitTesting(false)
+    }
+}

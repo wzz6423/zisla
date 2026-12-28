@@ -32,6 +32,16 @@ Both sources are checked against the same SHA-256. The model originates from
 The download uses the proxy configured in Zisla when that option is enabled.
 These components use Apache License 2.0. See `MacTools-LICENSE.txt` for the license text.
 
+For Qwen3-VL 2B Metal inference, Glider also links against prebuilt
+[llama.cpp b13743](https://github.com/ggml-org/llama.cpp/releases/tag/b13743)
+libraries (`llama-b13743-bin-macos-arm64.tar.gz`, SHA-256
+`fb427cec41ab9f33b0be11c321cf532b4e469b486a2db37fcaff3ae5c09f313d`), pinned in
+`mac/Vendor/GliderCore/config/runtime.lock`. Its C API headers are vendored under
+`mac/Helpers/Glider/CGliderLlama/include/`. Licensed under the MIT License; see
+`LlamaCpp-LICENSE.txt` in this directory. The optional model pack is downloaded from
+[ModelScope](https://modelscope.cn/models/wzz6423/zisla-glider) or
+[Hugging Face](https://huggingface.co/wzz6423/zisla-glider) (`resolve/main`).
+
 Zed token usage decoding uses zstd.swift v1.0.2 and Zstandard:
 
 https://github.com/awxkee/zstd.swift

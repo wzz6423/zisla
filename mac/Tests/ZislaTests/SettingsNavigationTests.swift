@@ -259,7 +259,9 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.plugins.group == .basics)
         #expect(!SettingsSection.glide.isVisible(settings: settings))
         #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
-        #expect(!SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
+        #expect(!SettingsSection.agentChat.isVisible(settings: settings))
+        #expect(SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
+        #expect(!SettingsSection.orbit.isVisible(settings: settings, enabledPlugins: [.orbit]))
         #expect(!SettingsSection.glide.prefersWideLayout)
         let groups = SettingsSectionGroup.allCases
         #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })
@@ -365,7 +367,9 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.plugins.group == .basics)
         #expect(!SettingsSection.glide.isVisible(settings: settings))
         #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
-        #expect(!SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
+        #expect(!SettingsSection.agentChat.isVisible(settings: settings))
+        #expect(SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
+        #expect(!SettingsSection.orbit.isVisible(settings: settings, enabledPlugins: [.orbit]))
         #expect(!SettingsSection.glide.prefersWideLayout)
         let groups = SettingsSectionGroup.allCases
         #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })

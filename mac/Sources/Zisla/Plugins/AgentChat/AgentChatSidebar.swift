@@ -11,12 +11,36 @@ struct AgentChatSidebar: View {
     let delete: (AgentChatSession) -> Void
     var presentDialog: (AgentChatDialogRequest) -> Void = { _ in }
     var onOpenAutomations: (() -> Void)? = nil
+    var isAutomationsOpen: Bool = false
+    var onOpenArchived: (() -> Void)? = nil
+    var isArchivedOpen: Bool = false
+    var onSelectChat: (() -> Void)? = nil
     @StateObject private var pulse = SettingsSidebarFocusPulse()
     @State private var collapsed: Set<URL> = []
     @State private var collapsedGroups: Set<String> = []
     @State private var renaming: AgentChatSession?
     @State private var name = ""
+    @State private var isSelecting = false
+    @State private var selectedIDs: Set<UUID> = []
+    @State private var hoveredID: UUID?
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func usesAccentSelectionGlow(isOrbit: Bool, selectedID: UUID, pinnedBotID: UUID?) -> Bool {
+        !(isOrbit && selectedID == pinnedBotID)
+    }
+
+    static func focusDepth(rowIndex: Int, focusedIndex: Int?) -> CGFloat {
+        focusedIndex.map { min(1, CGFloat(abs(rowIndex - $0)) / 4) } ?? 0
+    }
+
+    private var selectedTargets: [AgentChatSession] {
+        plugin.sessions.filter { selectedIDs.contains($0.id) }
+    }
+
+    private var allSelected: Bool {
+        !plugin.sessions.isEmpty && selectedIDs.count == plugin.sessions.count
+    }
 
     private struct SelectionBounds: PreferenceKey {
         static var defaultValue: Anchor<CGRect>? { nil }
@@ -31,10 +55,22 @@ struct AgentChatSidebar: View {
                 AppLocalizedText(plugin.titleKey).font(.system(size: 12, weight: .semibold))
                 Spacer()
                 if !plugin.isOrbit, let onOpenAutomations {
-                    Button(action: onOpenAutomations) { Image(systemName: "clock.arrow.circlepath") }
-                        .buttonStyle(.plain)
-                        .help(AppLocalization.text("定时任务"))
-                        .accessibilityLabel(AppLocalization.text("定时任务"))
+                    Button(action: onOpenAutomations) {
+                        Image(systemName: "clock")
+                            .foregroundStyle(isAutomationsOpen ? Color.accentColor : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(AppLocalization.text("定时任务"))
+                    .accessibilityLabel(AppLocalization.text("定时任务"))
+                }
+                if !plugin.isOrbit, let onOpenArchived {
+                    Button(action: onOpenArchived) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .foregroundStyle(isArchivedOpen ? Color.accentColor : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(AppLocalization.text("已归档的对话"))
+                    .accessibilityLabel(AppLocalization.text("已归档的对话"))
                 }
                 if plugin.isOrbit {
                     Button {
@@ -70,8 +106,16 @@ struct AgentChatSidebar: View {
                 AppLocalizedText("无法保存对话").font(.caption).foregroundStyle(.orange)
             }
             list
+            if !plugin.isOrbit && isSelecting {
+                selectionFooter
+            }
         }
         .frame(width: 166)
+        .onChange(of: plugin.sessions.map(\.id)) { _, ids in
+            let valid = Set(ids)
+            selectedIDs.formIntersection(valid)
+            if valid.isEmpty { isSelecting = false }
+        }
         .alert(AppLocalization.text("重命名"), isPresented: Binding(
             get: { renaming != nil }, set: { if !$0 { renaming = nil } }
         ), presenting: renaming) { chat in
@@ -88,12 +132,35 @@ struct AgentChatSidebar: View {
         let pinned = plugin.pinnedBot
         let remainingBots = plugin.isOrbit ? plugin.sessions.filter { $0.id != pinned?.id } : []
         let botSections = Dictionary(grouping: remainingBots, by: { $0.bot?.group })
+        let visibleIDs: [UUID] = {
+            var ids: [UUID] = []
+            if plugin.isOrbit {
+                if let pinned { ids.append(pinned.id) }
+                for group in plugin.botGroups where !collapsedGroups.contains(group) {
+                    ids.append(contentsOf: (botSections[group] ?? []).map(\.id))
+                }
+                ids.append(contentsOf: (botSections[nil] ?? []).map(\.id))
+            } else {
+                for project in plugin.projects where !collapsed.contains(project) {
+                    ids.append(contentsOf: (groups[project] ?? []).map(\.id))
+                }
+                ids.append(contentsOf: (groups[nil] ?? []).map(\.id))
+            }
+            return ids
+        }()
+        let rowIndices = Dictionary(uniqueKeysWithValues: visibleIDs.enumerated().map { ($0.element, $0.offset) })
+        let isPinnedBotSelected = !Self.usesAccentSelectionGlow(
+            isOrbit: plugin.isOrbit,
+            selectedID: plugin.selected.id,
+            pinnedBotID: plugin.pinnedBotID
+        )
+        let focusedIndex: Int? = (raised && !isSelecting && !isPinnedBotSelected) ? rowIndices[plugin.selected.id] : nil
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 2) {
                     if plugin.isOrbit {
                         if let pinned {
-                            pinnedBotCard(pinned)
+                            pinnedBotCard(pinned, depth: Self.focusDepth(rowIndex: rowIndices[pinned.id] ?? 0, focusedIndex: focusedIndex))
                             if !remainingBots.isEmpty || !plugin.botGroups.isEmpty {
                                 Divider()
                                     .opacity(0.45)
@@ -104,7 +171,9 @@ struct AgentChatSidebar: View {
                         ForEach(plugin.botGroups, id: \.self) { group in
                             botGroupHeader(group)
                             if !collapsedGroups.contains(group) {
-                                ForEach(botSections[group] ?? []) { row($0) }
+                                ForEach(botSections[group] ?? []) { chat in
+                                    row(chat, depth: Self.focusDepth(rowIndex: rowIndices[chat.id] ?? 0, focusedIndex: focusedIndex))
+                                }
                             }
                         }
                         if !plugin.botGroups.isEmpty, !(botSections[nil] ?? []).isEmpty {
@@ -112,12 +181,16 @@ struct AgentChatSidebar: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.leading, 10).padding(.top, 7)
                         }
-                        ForEach(botSections[nil] ?? []) { row($0) }
+                        ForEach(botSections[nil] ?? []) { chat in
+                            row(chat, depth: Self.focusDepth(rowIndex: rowIndices[chat.id] ?? 0, focusedIndex: focusedIndex))
+                        }
                     } else {
                         ForEach(plugin.projects, id: \.self) { project in
                             folder(project)
                             if !collapsed.contains(project) {
-                                ForEach(groups[project] ?? []) { row($0) }
+                                ForEach(groups[project] ?? []) { chat in
+                                    row(chat, depth: Self.focusDepth(rowIndex: rowIndices[chat.id] ?? 0, focusedIndex: focusedIndex))
+                                }
                             }
                         }
                         if !plugin.projects.isEmpty, groups[nil] != nil {
@@ -125,20 +198,23 @@ struct AgentChatSidebar: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.leading, 10).padding(.top, 7)
                         }
-                        ForEach(groups[nil] ?? []) { row($0) }
+                        ForEach(groups[nil] ?? []) { chat in
+                            row(chat, depth: Self.focusDepth(rowIndex: rowIndices[chat.id] ?? 0, focusedIndex: focusedIndex))
+                        }
                     }
                 }
                 .padding(.trailing, 6)
                 .background(SidebarDocumentWidth(scrollersHidden: raised) { pulse.observeScrollOffset($0) }
                     .frame(width: 0, height: 0))
+                .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.18 : 0.36), value: raised)
             }
             .scrollIndicators(.visible)
             .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
             .backgroundPreferenceValue(SelectionBounds.self) { anchor in
-                if let anchor {
+                if let anchor, !isSelecting {
                     GeometryReader { geometry in
                         let rect = geometry[anchor]
-                        SettingsSidebarSelection(raised: raised, glowColor: .accentColor)
+                        SettingsSidebarSelection(raised: raised, glowColor: isPinnedBotSelected ? nil : .accentColor)
                             .frame(width: raised ? geometry.size.width : rect.width, height: rect.height)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.32 : 0.56), value: raised)
@@ -148,7 +224,11 @@ struct AgentChatSidebar: View {
                     .clipped().allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
-            .onChange(of: plugin.selected.id, initial: true) { _, id in
+            .onAppear { pulse.observeScrollOffset(0) }
+            .onChange(of: plugin.selected.id, initial: true) { oldID, id in
+                if oldID != id, !isSelecting {
+                    pulse.select(reduceMotion: reduceMotion)
+                }
                 if plugin.isOrbit {
                     if plugin.selected.id != plugin.pinnedBotID,
                        let group = plugin.selected.bot?.group {
@@ -194,7 +274,7 @@ struct AgentChatSidebar: View {
         .frame(height: 25)
     }
 
-    private func pinnedBotCard(_ chat: AgentChatSession) -> some View {
+    private func pinnedBotCard(_ chat: AgentChatSession, depth: CGFloat = 0) -> some View {
         let selected = plugin.selected === chat
         return Button {
             pulse.select(reduceMotion: reduceMotion)
@@ -234,6 +314,9 @@ struct AgentChatSidebar: View {
         }
         .id(chat.id)
         .buttonStyle(.plain)
+        .blur(radius: depth * 2.9)
+        .opacity(1 - depth * 0.46)
+        .animation(selected || reduceMotion ? nil : ZislaMotion.selection, value: selected)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
         .contextMenu {
@@ -319,23 +402,51 @@ struct AgentChatSidebar: View {
         .frame(height: 25)
     }
 
-    @ViewBuilder private func row(_ chat: AgentChatSession) -> some View {
+    @ViewBuilder private func row(_ chat: AgentChatSession, depth: CGFloat = 0) -> some View {
         let selected = plugin.selected === chat
+        let isChecked = selectedIDs.contains(chat.id)
         Button {
-            pulse.select(reduceMotion: reduceMotion)
-            plugin.selected = chat
+            if !plugin.isOrbit && isSelecting {
+                if !selectedIDs.insert(chat.id).inserted {
+                    selectedIDs.remove(chat.id)
+                }
+            } else {
+                pulse.select(reduceMotion: reduceMotion)
+                plugin.selected = chat
+                onSelectChat?()
+            }
         } label: {
-            AgentChatRow(
-                chat: chat,
-                isOrbit: plugin.isOrbit,
-                hasAutomation: !plugin.isOrbit && plugin.automations.contains { $0.isEnabled && $0.sessionID == chat.id }
-            )
+            HStack(spacing: 6) {
+                if !plugin.isOrbit && isSelecting {
+                    Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 13))
+                        .foregroundStyle(isChecked ? Color.accentColor : Color.secondary)
+                }
+                AgentChatRow(
+                    chat: chat,
+                    isOrbit: plugin.isOrbit,
+                    hasAutomation: !plugin.isOrbit && plugin.automations.contains { $0.isEnabled && $0.sessionID == chat.id },
+                    isSelected: !isSelecting && selected
+                )
+            }
             .padding(.horizontal, 9).padding(.vertical, 7)
-            .contentShape(Rectangle())
+            .background {
+                if !selected && hoveredID == chat.id {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.fillControl)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .id(chat.id)
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .onHover { hovering in
+            if hovering { hoveredID = chat.id }
+            else if hoveredID == chat.id { hoveredID = nil }
+        }
+        .blur(radius: depth * 2.9)
+        .opacity(1 - depth * 0.46)
+        .animation(selected || reduceMotion ? nil : ZislaMotion.selection, value: selected)
+        .accessibilityAddTraits((!plugin.isOrbit && isSelecting ? isChecked : selected) ? .isSelected : [])
         .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
         .contextMenu {
             if plugin.isOrbit {
@@ -356,10 +467,72 @@ struct AgentChatSidebar: View {
                     }
                 }
                 Button(AppLocalization.text("归档")) { archive(chat) }
+                Button(AppLocalization.text("批量删除")) {
+                    isSelecting = true
+                    selectedIDs = [chat.id]
+                }
             }
             Divider()
             Button(AppLocalization.text("删除"), role: .destructive) { delete(chat) }
         }
+    }
+
+    private var selectionFooter: some View {
+        VStack(spacing: 6) {
+            Hairline()
+            HStack(spacing: 6) {
+                Text(verbatim: AppLocalization.format("已选择 %ld 项", locale: locale, [selectedTargets.count]))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Button(AppLocalization.string(allSelected ? "取消全选" : "全选", locale: locale)) {
+                    if allSelected {
+                        selectedIDs.removeAll()
+                    } else {
+                        selectedIDs = Set(plugin.sessions.map(\.id))
+                    }
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(Color.accentColor)
+            }
+            HStack(spacing: 6) {
+                Button(AppLocalization.string("取消", locale: locale)) {
+                    isSelecting = false
+                    selectedIDs.removeAll()
+                }
+                .buttonStyle(SettingsTintedButtonStyle())
+                .font(.system(size: 11))
+                Spacer(minLength: 0)
+                Button(role: .destructive) {
+                    let targets = selectedTargets
+                    presentDialog(AgentChatDialogRequest(kind: .batchDeleteChats(
+                        count: targets.count,
+                        preview: AgentChatDialogRequest.batchDeletePreview(for: targets)
+                    ) {
+                        plugin.removeMany(targets)
+                        selectedIDs.removeAll()
+                        isSelecting = false
+                    }))
+                } label: {
+                    Text(AppLocalization.string("删除", locale: locale))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(selectedTargets.isEmpty ? Color.secondary : Color.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(
+                            selectedTargets.isEmpty ? Color.primary.opacity(0.12) : Color.red.opacity(0.88),
+                            in: Capsule()
+                        )
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(selectedTargets.isEmpty)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 6)
     }
 
     private func move(_ chat: AgentChatSession, to folder: URL) {
@@ -387,38 +560,134 @@ struct AgentChatSidebar: View {
 
 struct ArchivedChats: View {
     @ObservedObject var plugin: AgentChatPlugin
-    @State private var pendingDeletion: AgentChatSession?
+    @Environment(\.locale) private var locale
+    @State private var isSelecting = false
+    @State private var selectedIDs: Set<UUID> = []
+    @State private var pendingDeletionTargets: [AgentChatSession]?
+
+    private var selectedTargets: [AgentChatSession] {
+        plugin.archived.filter { selectedIDs.contains($0.id) }
+    }
+
+    private var allSelected: Bool {
+        !plugin.archived.isEmpty && selectedIDs.count == plugin.archived.count
+    }
+
+    private var alertTitle: String {
+        guard let targets = pendingDeletionTargets, targets.count > 1 else {
+            return AppLocalization.string("删除对话？", locale: locale)
+        }
+        return AppLocalization.format("删除 %ld 个对话？", locale: locale, [targets.count])
+    }
 
     var body: some View {
-        ForEach(plugin.archived) { chat in
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: chat.title).lineLimit(1)
-                    if let project = chat.project {
-                        Text(verbatim: project.path)
-                            .font(.caption).foregroundStyle(.secondary)
-                            .lineLimit(1).truncationMode(.middle)
+        VStack(alignment: .leading, spacing: 6) {
+            if !plugin.archived.isEmpty {
+                HStack(spacing: 8) {
+                    if isSelecting {
+                        Text(verbatim: AppLocalization.format("已选择 %ld 项", locale: locale, [selectedTargets.count]))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(AppLocalization.string(allSelected ? "取消全选" : "全选", locale: locale)) {
+                            if allSelected {
+                                selectedIDs.removeAll()
+                            } else {
+                                selectedIDs = Set(plugin.archived.map(\.id))
+                            }
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        Button(AppLocalization.string("取消", locale: locale)) {
+                            isSelecting = false
+                            selectedIDs.removeAll()
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        Button(role: .destructive) {
+                            pendingDeletionTargets = selectedTargets
+                        } label: {
+                            Text(verbatim: AppLocalization.format("删除所选 (%ld)", locale: locale, [selectedTargets.count]))
+                                .foregroundStyle(selectedTargets.isEmpty ? Color.secondary : Color.red)
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        .disabled(selectedTargets.isEmpty)
+                    } else {
+                        Spacer()
+                        Button(AppLocalization.string("批量删除", locale: locale)) {
+                            isSelecting = true
+                            selectedIDs.removeAll()
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
                     }
                 }
-                Spacer()
-                Button(AppLocalization.text("取消归档")) { plugin.unarchive(chat) }
-                    .buttonStyle(SettingsTintedButtonStyle())
-                Button(AppLocalization.text("删除")) {
-                    pendingDeletion = chat
-                }
-                .buttonStyle(SettingsTintedButtonStyle())
+                .padding(.bottom, 2)
             }
-            .padding(.vertical, 8)
+
+            ForEach(plugin.archived) { chat in
+                let isSelected = selectedIDs.contains(chat.id)
+                HStack(spacing: 12) {
+                    if isSelecting {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 14))
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: chat.title).lineLimit(1)
+                        if let project = chat.project {
+                            Text(verbatim: project.path)
+                                .font(.caption).foregroundStyle(.secondary)
+                                .lineLimit(1).truncationMode(.middle)
+                        }
+                    }
+                    Spacer()
+                    if !isSelecting {
+                        Button(AppLocalization.text("取消归档")) { plugin.unarchive(chat) }
+                            .buttonStyle(SettingsTintedButtonStyle())
+                        Button(AppLocalization.text("删除")) {
+                            pendingDeletionTargets = [chat]
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                    }
+                }
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard isSelecting else { return }
+                    if !selectedIDs.insert(chat.id).inserted {
+                        selectedIDs.remove(chat.id)
+                    }
+                }
+            }
+        }
+        .onChange(of: plugin.archived.map(\.id)) { _, ids in
+            let valid = Set(ids)
+            selectedIDs.formIntersection(valid)
+            if valid.isEmpty { isSelecting = false }
         }
         .alert(
-            AppLocalization.text("删除对话？"),
-            isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
-            presenting: pendingDeletion
-        ) { chat in
+            alertTitle,
+            isPresented: Binding(
+                get: { pendingDeletionTargets != nil },
+                set: { if !$0 { pendingDeletionTargets = nil } }
+            ),
+            presenting: pendingDeletionTargets
+        ) { targets in
             Button(AppLocalization.text("取消"), role: .cancel) {}
-            Button(AppLocalization.text("删除"), role: .destructive) { plugin.remove(chat) }
-        } message: { chat in
-            Text(verbatim: chat.title)
+            Button(AppLocalization.text("删除"), role: .destructive) {
+                plugin.removeMany(targets)
+                selectedIDs.removeAll()
+                isSelecting = false
+            }
+        } message: { targets in
+            if targets.count > 1 {
+                let note = AppLocalization.string("删除后无法恢复。", locale: locale)
+                if let preview = AgentChatDialogRequest.batchDeletePreview(for: targets) {
+                    Text(verbatim: "\(preview)\n\(note)")
+                } else {
+                    Text(verbatim: note)
+                }
+            } else if let first = targets.first {
+                Text(verbatim: first.title)
+            }
         }
     }
 }

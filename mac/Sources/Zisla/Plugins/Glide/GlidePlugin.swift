@@ -9,6 +9,7 @@ import ZislaKit
 struct GlideOptions: Codable, Equatable {
     static let defaultVoiceHotkey = VoiceInputHotkeyPreset(keyCode: 0, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "A")
     static let defaultTextHotkey = VoiceInputHotkeyPreset(keyCode: 11, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "B")
+    static let defaultPickHotkey = VoiceInputHotkeyPreset(keyCode: 8, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "C")
     private static let legacyDefaultHotkey = VoiceInputHotkeyPreset(
         keyCode: VoiceInputModifier.leftControl.keyCode,
         carbonModifiers: VoiceInputModifier.leftControl.carbonModifier,
@@ -36,18 +37,47 @@ struct GlideOptions: Codable, Equatable {
         }
     }
 
+    enum ApprovalMode: String, Codable, CaseIterable {
+        case smart, direct
+
+        var title: String {
+            switch self {
+            case .smart: "智能审批"
+            case .direct: "直接操作"
+            }
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            let raw = try container.decode(String.self)
+            switch raw {
+            case "smart", "ask":
+                self = .smart
+            case "direct":
+                self = .direct
+            default:
+                throw DecodingError.dataCorruptedError(
+                    in: container,
+                    debugDescription: "Unknown Glider approval mode: \(raw)"
+                )
+            }
+        }
+    }
+
     var enabled = false
     var hotkey = Self.defaultVoiceHotkey
     var textHotkey = Self.defaultTextHotkey
+    var pickHotkey = Self.defaultPickHotkey
     var model: AIModelConfigurationReference?
     var speed = Speed.balanced
+    var approvalMode = ApprovalMode.smart
     var showCursor = true
     var skills: [GlideSkill] = []
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case enabled, hotkey, textHotkey, model, speed, showCursor, skills
+        case enabled, hotkey, textHotkey, pickHotkey, model, speed, approvalMode, showCursor, skills
     }
 
     init(from decoder: Decoder) throws {
@@ -58,8 +88,10 @@ struct GlideOptions: Codable, Equatable {
         hotkey = savedTextHotkey == nil && savedHotkey == Self.legacyDefaultHotkey
             ? Self.defaultVoiceHotkey : savedHotkey ?? Self.defaultVoiceHotkey
         textHotkey = savedTextHotkey ?? Self.defaultTextHotkey
+        pickHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .pickHotkey) ?? Self.defaultPickHotkey
         model = try container.decodeIfPresent(AIModelConfigurationReference.self, forKey: .model)
         speed = try container.decodeIfPresent(Speed.self, forKey: .speed) ?? .balanced
+        approvalMode = try container.decodeIfPresent(ApprovalMode.self, forKey: .approvalMode) ?? .smart
         showCursor = try container.decodeIfPresent(Bool.self, forKey: .showCursor) ?? true
         skills = try container.decodeIfPresent([GlideSkill].self, forKey: .skills) ?? []
     }
@@ -71,7 +103,7 @@ enum GlidePresentationMode: Equatable {
 
 enum GlideIslandPlacement: Equatable {
     case inPlace
-    case leftOfIsland
+    case belowIsland
 }
 
 struct GlideVoiceTurnState {
@@ -131,16 +163,31 @@ struct GlideVoiceTurnState {
 
 @MainActor
 final class GlidePlugin: ObservableObject {
+    typealias LocalModelPredictor = @Sendable (
+        _ appName: String,
+        _ bundleID: String,
+        _ recentCommands: [String],
+        _ languageCode: String
+    ) async -> String?
+
     private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
     nonisolated static let id = "dev.wzz.zisla.desktop-assistant"
     nonisolated static let name = "Glider"
+    private static let predictionHistoryKey = "\(id).prediction-history"
     let store: AIAgentStore
     private let language: AppLanguageStore
     private let defaults: UserDefaults
+    private let settingsStore: FeatureSettingsStore?
+    private let isGemmaInstalled: @MainActor () -> Bool
+    private let secureInputEnabled: @MainActor () -> Bool
+    private let predictionTarget: (@MainActor () -> (appName: String, bundleID: String)?)?
+    private let localModelPredictor: LocalModelPredictor?
     private var gemmaDownloadTask: Task<Void, Never>?
 
     private let voiceHotkey = GlobalHotkeyManager()
     private let textHotkey = GlobalHotkeyManager()
+    private let pickHotkey = GlobalHotkeyManager()
+    private var reopenOnPickerCancel = false
     private var marker: GlideMarker?
     private lazy var picker = GlidePicker()
     private let accessibility = GlideAccessibility()
@@ -158,6 +205,12 @@ final class GlidePlugin: ObservableObject {
     private var voiceConversation = GlideVoiceTurnState()
     private var locked = false
     private var utterance: Task<Void, Never>?
+    private var predictionHistory: GlidePredictionHistory
+    private var lastSubmittedCommand: String?
+    var lastCompletedCommand: String?
+    private var lastPredictionBundleID = ""
+    private var localModelPrediction: String?
+    private var predictionGeneration: UInt64 = 0
     let voice = VoiceInputController(transcriptOnly: true)
     var presentationPoint: CGPoint?
     var hostWindow: () -> NSWindow? = { nil }
@@ -171,6 +224,7 @@ final class GlidePlugin: ObservableObject {
     @Published private(set) var hotkeyIssue: String?
     @Published private(set) var listening = false
     @Published var draft = ""
+    @Published private(set) var predictedAction = ""
     @Published private(set) var gemmaDownloadProgress: Int?
     @Published private(set) var gemmaDownloadFailed = false
     @Published private(set) var gemmaUpdateFailed = false
@@ -244,7 +298,8 @@ final class GlidePlugin: ObservableObject {
         didSet {
             defaults.set(try? JSONEncoder().encode(options), forKey: Self.id)
             if options.enabled != oldValue.enabled || options.hotkey != oldValue.hotkey
-                || options.textHotkey != oldValue.textHotkey { registerShortcut() }
+                || options.textHotkey != oldValue.textHotkey
+                || options.pickHotkey != oldValue.pickHotkey { registerShortcut() }
             if !options.enabled || options.model != oldValue.model { close() }
             if options.enabled, options.model == GlideGemma.reference, GlideGemma.isInstalled {
                 GlideInference.warmUp()
@@ -253,6 +308,7 @@ final class GlidePlugin: ObservableObject {
             }
             if !options.showCursor { marker?.reset() }
             session.speed = options.speed
+            session.approvalMode = options.approvalMode
         }
     }
 
@@ -260,13 +316,27 @@ final class GlidePlugin: ObservableObject {
         store: AIAgentStore,
         language: AppLanguageStore,
         lipReading: LipReadingPlugin? = nil,
-        defaults: UserDefaults = .standard
+        settingsStore: FeatureSettingsStore? = nil,
+        defaults: UserDefaults = .standard,
+        isGemmaInstalled: @escaping @MainActor () -> Bool = { GlideGemma.isInstalled },
+        secureInputEnabled: @escaping @MainActor () -> Bool = { IsSecureEventInputEnabled() },
+        predictionTarget: (@MainActor () -> (appName: String, bundleID: String)?)? = nil,
+        localModelPredictor: LocalModelPredictor? = nil
     ) {
         self.store = store
         self.language = language
+        self.settingsStore = settingsStore
         self.defaults = defaults
+        self.isGemmaInstalled = isGemmaInstalled
+        self.secureInputEnabled = secureInputEnabled
+        self.predictionTarget = predictionTarget
+        self.localModelPredictor = localModelPredictor
         voice.lipReading = lipReading
         options = defaults.data(forKey: Self.id).flatMap { try? JSONDecoder().decode(GlideOptions.self, from: $0) } ?? GlideOptions()
+        predictionHistory = GlidePredictionHistory.load(from: defaults, key: Self.predictionHistoryKey)
+        $draft.dropFirst().removeDuplicates().sink { [weak self] nextDraft in
+            self?.refreshInstantPrediction(draft: nextDraft)
+        }.store(in: &observers)
     }
 
     struct Choice: Identifiable, Equatable {
@@ -321,6 +391,7 @@ final class GlidePlugin: ObservableObject {
 
     func start(monitor: AIStateMonitor) {
         session.speed = options.speed
+        session.approvalMode = options.approvalMode
         registerShortcut()
         store.$state.map { Choice.available(in: $0) }.removeDuplicates().sink { [weak self] choices in
             guard let self, let selected, !choices.contains(selected) else { return }
@@ -362,9 +433,19 @@ final class GlidePlugin: ObservableObject {
                 }
             }
             if case .review = phase, computerUseModel == nil {
+                clearPrediction()
                 reveal(autoListen: false)
             } else if previous == .working, phase == .idle, computerUseModel == nil {
+                if session.lastRunSucceeded, let submitted = lastSubmittedCommand {
+                    lastCompletedCommand = submitted
+                    localModelPrediction = nil
+                }
+                if isPresented {
+                    refreshPrediction(allowLocalModel: true)
+                }
                 completeVoiceTurn(hasMessage: !session.message.isEmpty)
+            } else if phase != .idle {
+                clearPrediction()
             }
             if phase == .idle {
                 if !isPresented { releaseDisplay() }
@@ -453,6 +534,7 @@ final class GlidePlugin: ObservableObject {
         close()
         voiceHotkey.unregister()
         textHotkey.unregister()
+        pickHotkey.unregister()
         observers.removeAll()
     }
 
@@ -483,6 +565,7 @@ final class GlidePlugin: ObservableObject {
         voiceConversation.cancel()
         accessibility.clear()
         mute()
+        clearPrediction(resetContext: true)
         if !draft.isEmpty { draft = "" }
         marker?.reset()
         session.stopForSecureInput()
@@ -498,11 +581,13 @@ final class GlidePlugin: ObservableObject {
     private func registerShortcut() {
         voiceHotkey.unregister()
         textHotkey.unregister()
+        pickHotkey.unregister()
         hotkeyIssue = nil
         guard options.enabled else { return }
         let voiceIssue = register(voiceHotkey, preset: options.hotkey) { [weak self] in self?.activateVoiceShortcut() }
         let textIssue = register(textHotkey, preset: options.textHotkey) { [weak self] in self?.activateTextShortcut() }
-        hotkeyIssue = voiceIssue ?? textIssue
+        let pickIssue = register(pickHotkey, preset: options.pickHotkey) { [weak self] in self?.activatePickShortcut() }
+        hotkeyIssue = voiceIssue ?? textIssue ?? pickIssue
     }
 
     private func register(
@@ -538,6 +623,19 @@ final class GlidePlugin: ObservableObject {
         if isPicking { cancelPicking() }
         if listening { toggleVoice() }
         reveal(mode: .composer, autoListen: false)
+    }
+
+    func activatePickShortcut() {
+        guard options.enabled, !locked else { return }
+        if isPicking {
+            cancelPicking()
+            return
+        }
+        if selected != nil {
+            startPicking()
+        } else {
+            reveal(mode: .composer, autoListen: false)
+        }
     }
 
     func runComputerUse(
@@ -645,11 +743,19 @@ final class GlidePlugin: ObservableObject {
             guard let screen = WindowPlacement.screenUnderMouse(),
                   let id = ScreenshotCaptureService.displayID(for: screen) else { return }
             display = id
+        }
+        if presentationPoint == nil {
             presentationPoint = NSEvent.mouseLocation
+        }
+        if globalMonitor == nil && localMonitor == nil {
             monitorInput()
         }
         presentationMode = mode
         if !wasPresented { isPresented = true }
+        if executionChoice?.isGemma == true, isGemmaInstalled() {
+            GlideInference.warmUp()
+        }
+        refreshPrediction(allowLocalModel: true)
         if autoListen, !listening {
             startListening()
         }
@@ -681,18 +787,25 @@ final class GlidePlugin: ObservableObject {
 
     private func dismiss() {
         guard isPresented else { return }
+        clearPrediction()
         onWillDismiss()
         isPresented = false
     }
 
     func startPicking() {
         guard options.enabled, !locked, selected != nil else { return }
+        let wasPresented = isPresented
         let wasListening = voiceConversation.shouldHandleTranscript(listening: listening)
+        reopenOnPickerCancel = wasPresented
         dismiss()
         mute()
         isPicking = true
-        picker.begin { [weak self] selection in
+        let visualStyle = settingsStore?.settings.islandVisualStyle ?? .frosted
+        let surfaceTone = SystemAppearanceObserver.shared.surfaceTone(for: settingsStore?.settings.appearanceMode ?? .system)
+        picker.begin(visualStyle: visualStyle, surfaceTone: surfaceTone) { [weak self] selection in
             guard let self else { return }
+            let shouldReopenOnCancel = reopenOnPickerCancel
+            reopenOnPickerCancel = false
             isPicking = false
             if let selection {
                 selectedTarget = selection
@@ -702,18 +815,23 @@ final class GlidePlugin: ObservableObject {
                     targetApplication = NSRunningApplication(processIdentifier: window.pid)
                     display = window.displayID ?? display
                 }
-                reveal(autoListen: wasListening)
-            } else {
-                reveal(autoListen: false)
+                presentationPoint = NSEvent.mouseLocation
+                reveal(mode: .composer, autoListen: wasListening)
+            } else if shouldReopenOnCancel {
+                reveal(mode: .composer, autoListen: false)
             }
         }
     }
 
     func cancelPicking() {
         guard isPicking else { return }
+        let shouldReopen = reopenOnPickerCancel
+        reopenOnPickerCancel = false
         picker.cancel(notify: false)
         isPicking = false
-        reveal(autoListen: false)
+        if shouldReopen {
+            reveal(mode: .composer, autoListen: false)
+        }
     }
 
     func clearSelection() {
@@ -738,6 +856,7 @@ final class GlidePlugin: ObservableObject {
         let start = ContinuousClock.now
         dismiss()
         stop()
+        clearPrediction(resetContext: true)
         releaseDisplay()
         Self.logger.info("close duration=\(String(describing: start.duration(to: .now)), privacy: .public)")
     }
@@ -760,6 +879,7 @@ final class GlidePlugin: ObservableObject {
         if selectedTarget != nil { selectedTarget = nil }
         accessibility.clear()
         mute()
+        clearPrediction()
         if !draft.isEmpty { draft = "" }
         marker?.reset()
         session.stop()
@@ -787,14 +907,29 @@ final class GlidePlugin: ObservableObject {
             targetWindow = window
             targetApplication = NSRunningApplication(processIdentifier: window.pid)
             display = window.displayID ?? display
-        }
-        if targetApplication == nil {
+        } else {
             targetApplication = Self.userFacingApplication()
+            targetWindow = nil
         }
+        let targetBundleID = predictionTarget?()?.bundleID ?? targetApplication?.bundleIdentifier ?? ""
+        if !targetBundleID.isEmpty {
+            lastPredictionBundleID = targetBundleID
+        }
+        predictionHistory.record(
+            command: trimmed,
+            bundleID: targetBundleID,
+            previousCommand: lastCompletedCommand
+        )
+        predictionHistory.save(to: defaults, key: Self.predictionHistoryKey)
+        lastSubmittedCommand = trimmed
+        clearPrediction()
         mute()
         draft = ""
         let selection = selectedTarget
         selectedTarget = nil
+        if let host = hostWindow(), host.isKeyWindow {
+            host.resignKey()
+        }
         Self.logger.info("submit len=\(trimmed.count, privacy: .public) hasTarget=\(hasTarget, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
         session.submit(trimmed, selection: selection)
         updateInputAfterSubmission(wasListening: wasListening)
@@ -803,6 +938,9 @@ final class GlidePlugin: ObservableObject {
     func resumeSession() {
         let wasListening = voiceConversation.shouldHandleTranscript(listening: listening)
         mute()
+        if let host = hostWindow(), host.isKeyWindow {
+            host.resignKey()
+        }
         Self.logger.info("resume mutedVoice=\(wasListening, privacy: .public)")
         session.resume()
         updateInputAfterSubmission(wasListening: wasListening)
@@ -897,6 +1035,145 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
+    @discardableResult
+    func acceptPrediction() -> Bool {
+        guard isPresented, session.phase == .idle, !predictedAction.isEmpty else { return false }
+        let accepted = predictedAction
+        clearPrediction()
+        draft = accepted
+        return true
+    }
+
+    func refreshPrediction(allowLocalModel: Bool) {
+        guard let lastCompleted = lastCompletedCommand, !lastCompleted.isEmpty else {
+            clearPrediction()
+            return
+        }
+        if let target = resolvedPredictionTarget(), !target.bundleID.isEmpty {
+            lastPredictionBundleID = target.bundleID
+        }
+        refreshInstantPrediction()
+        guard allowLocalModel,
+              isPresented,
+              session.phase == .idle,
+              !listening,
+              voice.errorDescription == nil,
+              draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !secureInputEnabled(),
+              executionChoice?.isGemma == true,
+              isGemmaInstalled(),
+              let target = resolvedPredictionTarget(),
+              !GlideInput.requiresReview(bundleIdentifier: target.bundleID.isEmpty ? nil : target.bundleID) else {
+            return
+        }
+        predictionGeneration &+= 1
+        let generation = predictionGeneration
+        let recent = predictionHistory.recentCommands(for: target.bundleID)
+        let languageCode = language.language.rawValue
+        let customPredictor = localModelPredictor
+        Task { [weak self] in
+            guard let self else { return }
+            let rawPrediction: String?
+            if let customPredictor {
+                rawPrediction = await customPredictor(target.appName, target.bundleID, recent, languageCode)
+            } else {
+                rawPrediction = await runDefaultLocalModelPrediction(
+                    appName: target.appName,
+                    bundleID: target.bundleID,
+                    recentCommands: recent,
+                    languageCode: languageCode
+                )
+            }
+            guard generation == self.predictionGeneration,
+                  self.isPresented,
+                  self.session.phase == .idle,
+                  !self.listening,
+                  self.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !self.secureInputEnabled() else {
+                return
+            }
+            self.localModelPrediction = rawPrediction
+            self.refreshInstantPrediction()
+        }
+    }
+
+    private func refreshInstantPrediction(draft currentDraft: String? = nil) {
+        guard let lastCompleted = lastCompletedCommand,
+              !lastCompleted.isEmpty,
+              isPresented,
+              session.phase == .idle,
+              !listening,
+              voice.errorDescription == nil else {
+            if !predictedAction.isEmpty { predictedAction = "" }
+            return
+        }
+        let bundleID = resolvedPredictionTarget()?.bundleID ?? lastPredictionBundleID
+        let next = GlideActionPredictor.predict(
+            draft: currentDraft ?? draft,
+            bundleID: bundleID,
+            lastCompletedCommand: lastCompletedCommand,
+            history: predictionHistory,
+            modelPrediction: localModelPrediction
+        ) ?? ""
+        if predictedAction != next {
+            predictedAction = next
+        }
+    }
+
+    private func clearPrediction(resetContext: Bool = false) {
+        predictionGeneration &+= 1
+        localModelPrediction = nil
+        if !predictedAction.isEmpty { predictedAction = "" }
+        if resetContext {
+            lastSubmittedCommand = nil
+            lastCompletedCommand = nil
+        }
+    }
+
+    private func resolvedPredictionTarget() -> (appName: String, bundleID: String)? {
+        if let injected = predictionTarget?() { return injected }
+        guard let application = targetApplication, !application.isTerminated else { return nil }
+        return (application.localizedName ?? "", application.bundleIdentifier ?? "")
+    }
+
+    private func runDefaultLocalModelPrediction(
+        appName: String,
+        bundleID: String,
+        recentCommands: [String],
+        languageCode: String
+    ) async -> String? {
+        guard !secureInputEnabled(),
+              let application = targetApplication,
+              !application.isTerminated,
+              let resolved = try? GlideWindow.resolve(pid: application.processIdentifier, windowID: targetWindow?.id).window,
+              let snapshot = try? await GlideAccessibility().capture(in: resolved, name: appName),
+              !secureInputEnabled() else {
+            return nil
+        }
+        let elements = snapshot.elements.compactMap { item -> GlideInferenceRequest.Element? in
+            guard !item.isSecure else { return nil }
+            return .init(id: item.index, role: item.axRole, label: item.title, x: Int(item.center.x), y: Int(item.center.y))
+        }
+        return await GlideInference.shared.predictNextAction(
+            app: appName,
+            bundleID: bundleID,
+            elements: elements,
+            recentCommands: recentCommands,
+            languageCode: languageCode
+        )
+    }
+
+    static func shouldAcceptPredictionOnTab(
+        isGliderFocused: Bool,
+        isPresented: Bool,
+        phase: GlideSession.Phase,
+        hasPrediction: Bool,
+        hasModifiers: Bool,
+        repeating: Bool
+    ) -> Bool {
+        isGliderFocused && isPresented && phase == .idle && hasPrediction && !hasModifiers && !repeating
+    }
+
     static func shouldCloseOnEscape(
         isGliderFocused: Bool,
         isPresented: Bool,
@@ -911,6 +1188,19 @@ final class GlidePlugin: ObservableObject {
         guard !isPicking else { return false }
         if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == GlideInput.tag {
             return false
+        }
+        if event.type == .keyDown, event.keyCode == kVK_Tab {
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard let host = hostWindow(),
+                  Self.shouldAcceptPredictionOnTab(
+                      isGliderFocused: host.isKeyWindow || event.window === host,
+                      isPresented: isPresented,
+                      phase: session.phase,
+                      hasPrediction: !predictedAction.isEmpty,
+                      hasModifiers: !modifiers.isEmpty,
+                      repeating: event.isARepeat
+                  ) else { return false }
+            return acceptPrediction()
         }
         if event.type == .keyDown, event.keyCode == kVK_Escape {
             guard let host = hostWindow(),
@@ -1046,18 +1336,33 @@ extension GlideRuntime {
         return Self(
             capture: { try await screen.capture(waitForChange: false) },
             captureObservation: { waitForChange in
-                try await screen.captureObservation(waitForChange: waitForChange, accessibility: accessibility)
+                try await screen.captureObservation(
+                    waitForChange: waitForChange,
+                    accessibility: accessibility,
+                    maxLongEdge: local ? 960 : 1280
+                )
+            },
+            captureAnnotatedObservation: { waitForChange, selectionRect, pointerMarker in
+                try await screen.captureObservation(
+                    waitForChange: waitForChange,
+                    accessibility: accessibility,
+                    selectionRect: selectionRect,
+                    pointerMarker: pointerMarker,
+                    maxLongEdge: local ? 960 : 1280
+                )
             },
             captureChanged: { try await screen.capture(waitForChange: true) },
             plan: { messages in
                 try await client.complete(endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt(for: messages),
-                                          messages: messages, apiKey: key, effort: effort, localInference: local).content
+                                          messages: messages, apiKey: key, effort: effort, localInference: local,
+                                          maxOutputTokens: 256).content
             },
             planStream: { messages, onStep in
                 let collector = GlideStreamCollector(onStep: onStep)
                 let response = try await client.stream(
                     endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt(for: messages),
-                    messages: messages, apiKey: key, effort: effort, localInference: local
+                    messages: messages, apiKey: key, effort: effort, localInference: local,
+                    maxOutputTokens: 256
                 ) { delta in
                     collector.push(delta)
                 }
@@ -1080,6 +1385,7 @@ extension GlideRuntime {
             refreshObservation: {
                 screen.refreshObservation()
             },
+            windowActionConfirmed: { screen.windowActionConfirmed($0) },
             finish: {
                 screen.stop()
                 network.invalidateAndCancel()

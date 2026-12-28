@@ -464,7 +464,7 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
       assert.ok(tutorial.steps.some(step => step.includes(token)), `${locale} Orbit guide must document ${token}`);
     }
     const agentReadmeLines = readmes.map(lines => lines.find(line => line.includes('dev.zisla.agent-chat')) || '');
-    assert.ok([agent.description, ...agentReadmeLines].every(line => line.includes('⌃⇧C')),
+    assert.ok([agent.description, ...agentReadmeLines].every(line => line.includes('⌃⇧N')),
       locale + ' must document the default Luma new-chat shortcut');
     const composer = tutorial.steps.find(step => step.includes('⌘D') && step.includes('+'));
     assert.ok(composer && [agent.description, ...agentReadmeLines].every(line => line.includes(composer)),
@@ -504,14 +504,62 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
     }
     assert.ok(readmes[1].some(line => line.includes('Orbit/bots') && line.includes('third-party.json')),
       locale + ' must document the local preset directory');
-    const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glider') && line.includes('每日30首')));
-    assert.ok([description, ...glideGuides].every(text => text?.includes('每日30首')),
-      `${locale} must identify the QQ Music playlist by its in-app name`);
-    assert.ok([description, ...glideGuides].every(text => text.includes('百度') && !/\bGlide\b/.test(text)),
-      locale + ' must use Glider and describe search confirmation');
+    const glideGuides = readmes.map(lines => lines.find(line => line.includes('Glider') && line.includes('Qwen3-VL 2B')));
+    const belowIslandGuidance = {
+      ar: 'يظهر حقل الإدخال في المنتصف أسفل الجزيرة الديناميكية.',
+      de: 'Das Eingabefeld erscheint mittig unter der Dynamic Island.',
+      en: 'The input field appears centered below the Dynamic Island.',
+      es: 'El campo de texto aparece centrado debajo de la Isla dinámica.',
+      fr: 'Le champ de saisie est centré sous la Dynamic Island.',
+      id: 'Kolom input muncul di tengah, tepat di bawah Pulau Dinamis.',
+      it: 'Il campo di testo è centrato sotto l’Isola dinamica.',
+      ja: '入力欄はダイナミックアイランドの真下に中央揃えで表示されます。',
+      ko: '입력란은 다이내믹 아일랜드 바로 아래 중앙에 표시됩니다.',
+      nl: 'Het invoerveld staat in het midden onder het Dynamic Island.',
+      'pt-BR': 'O campo de texto fica centralizado abaixo da Ilha Dinâmica.',
+      ru: 'Поле ввода появляется по центру под панелью «Динамический остров».',
+      th: 'ช่องป้อนข้อความจะปรากฏตรงกลางใต้ไดนามิกไอแลนด์',
+      tr: 'Giriş alanı Dinamik Ada’nın hemen altında ortalanır.',
+      vi: 'Ô nhập liệu nằm ngay bên dưới Đảo động và được căn giữa.',
+      'zh-Hans': '输入框在灵动岛下方居中显示。',
+      'zh-Hant': '輸入框會置中顯示在動態島下方。',
+    };
+    assert.equal(new Set(Object.values(belowIslandGuidance)).size, siteLocales.length);
+    const belowIsland = belowIslandGuidance[locale];
+    assert.ok(belowIsland && [description, ...glideGuides].every(text => text?.includes(belowIsland)),
+      locale + ' must document the centered below-island Glider input field');
+    assert.ok(renderInMemory(locale).html.includes(escapedText(belowIsland)),
+      locale + ' renders centered below-island Glider guidance');
+    const predictionGuidance = {
+      ar: 'يتوقع حقل الإدخال الإجراء التالي من السياق المحلي والسجل، واضغط Tab لملئه.',
+      de: 'Das Eingabefeld schlägt den nächsten Schritt anhand des lokalen Kontexts und Verlaufs vor; zum Übernehmen Tab drücken.',
+      en: 'The input field predicts your next action from local context and history; press Tab to fill it in.',
+      es: 'El campo de texto predice tu siguiente acción a partir del contexto local y el historial; pulsa Tab para rellenarlo.',
+      fr: 'Le champ de saisie prédit l’action suivante à partir du contexte local et de l’historique ; appuyez sur Tab pour la remplir.',
+      id: 'Kolom input memprediksi tindakan berikutnya dari konteks lokal dan riwayat; tekan Tab untuk mengisinya.',
+      it: 'Il campo di testo prevede l’azione successiva dal contesto locale e dalla cronologia; premi Tab per compilarlo.',
+      ja: '入力欄はローカルの状況と履歴から次の操作を予測し、Tab キーで入力できます。',
+      ko: '입력란은 로컬 컨텍스트와 기록을 바탕으로 다음 동작을 예측하며 Tab 키로 입력할 수 있습니다.',
+      nl: 'Het invoerveld voorspelt je volgende actie op basis van lokale context en geschiedenis; druk op Tab om in te vullen.',
+      'pt-BR': 'O campo de texto prevê a próxima ação a partir do contexto local e do histórico; pressione Tab para preenchê-lo.',
+      ru: 'Поле ввода предсказывает следующее действие по локальному контексту и истории; нажмите Tab, чтобы подставить его.',
+      th: 'ช่องป้อนข้อความจะคาดการณ์การทำงานถัดไปจากบริบทและประวัติในเครื่อง กด Tab เพื่อกรอก',
+      tr: 'Giriş alanı yerel bağlam ve geçmişe göre sonraki işlemi tahmin eder; doldurmak için Tab tuşuna basın.',
+      vi: 'Ô nhập liệu dự đoán thao tác tiếp theo từ ngữ cảnh và lịch sử cục bộ; nhấn Tab để điền.',
+      'zh-Hans': '输入框会根据本机上下文和历史预测下一步操作，按 Tab 填入。',
+      'zh-Hant': '輸入框會依本機內容與歷史預測下一步操作，按 Tab 即可填入。',
+    };
+    assert.equal(new Set(Object.values(predictionGuidance)).size, siteLocales.length);
+    const prediction = predictionGuidance[locale];
+    assert.ok(prediction && [description, ...glideGuides].every(text => text?.includes(prediction)),
+      locale + ' must document Tab next-action prediction for Glider');
+    assert.ok(renderInMemory(locale).html.includes(escapedText(prediction)),
+      locale + ' renders Tab next-action prediction guidance for Glider');
+    assert.ok([description, ...glideGuides].every(text => text && !/每日30首|百度搜索|\bGlide\b/.test(text)),
+      locale + ' must describe Glider without app-specific commands');
     const downloadPath = locale === 'ar' ? settings + ' ← Glider' : settings + ' → Glider';
     for (const guide of [description, ...glideGuides]) {
-      for (const token of [downloadPath, 'Gemma 4 E2B', 'macOS 27', home, '⌃⇧A', '⌃⇧B']) {
+      for (const token of [downloadPath, 'Qwen3-VL 2B', 'macOS 27', home, '⌃⇧A', '⌃⇧B']) {
         assert.ok(token && guide.includes(token), locale + ' missing Glider guidance for ' + token);
       }
       assert.ok(!guide.includes('L⌃') && !guide.includes('⌃Space') && !guide.includes(holdHint),
@@ -521,10 +569,23 @@ test('plugin guidance uses the standalone Plugins page and plugin label in all l
     const exitHint = table.match(/^"按 ⌘D 切换语音，按一次 Esc 关闭 Glider 并停止任务。" = "([^"]+)";/m)?.[1];
     assert.ok(exitHint && [exitHint, description, ...glideGuides].every(text => text?.includes('Esc') && text.includes('Glider')),
       `${locale} Glider must document Escape in settings, on the website and in both guides`);
-    for (const key of ['AI 信息', '运行任务']) {
+    for (const key of ['AI 信息', '运行任务', '操作审批', '智能审批', '直接操作']) {
       const label = table.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
       assert.ok(label && [description, ...glideGuides].every(text => text.includes(label)),
-        `${locale} Glider task location must match ${key}`);
+        `${locale} Glider guidance must match ${key}`);
+    }
+    const removedAskLabel = table.match(/^"询问" = "([^"]+)";/m)?.[1];
+    const approvalLabel = table.match(/^"操作审批" = "([^"]+)";/m)?.[1];
+    if (removedAskLabel && approvalLabel) {
+      for (const text of [description, ...glideGuides]) {
+        const index = text.indexOf(approvalLabel);
+        assert.ok(index >= 0, `${locale} missing approval section`);
+        const sentence = text.slice(index, index + 140);
+        assert.ok(!sentence.includes(`“${removedAskLabel}”`) && !sentence.includes(`「${removedAskLabel}」`)
+          && !sentence.includes(`«${removedAskLabel}»`) && !sentence.includes(`« ${removedAskLabel} »`)
+          && !sentence.includes(`„${removedAskLabel}“`) && !sentence.includes(`‘${removedAskLabel}’`),
+          `${locale} must not list removed Glider ask mode in approval guidance: ${sentence}`);
+      }
     }
     for (const key of ['插件']) {
       const label = table.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];

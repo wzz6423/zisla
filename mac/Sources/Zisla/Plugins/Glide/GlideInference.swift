@@ -38,7 +38,7 @@ extension GlideGemma {
 }
 
 struct GlideInferenceIdleBackoff: Equatable, Sendable {
-    static let initialSeconds = 30
+    static let initialSeconds = 120
     static let maximumSeconds = 300
     private(set) var seconds = initialSeconds
 
@@ -59,6 +59,7 @@ struct GlideSearchEntry {
 @MainActor
 final class GlideInferenceContext {
     var task = ""
+    var selection: GlideSelection?
     var observation: GlideObservation?
     var pendingHistory = ""
     var done: [String] = []
@@ -114,11 +115,27 @@ extension GlideRuntime {
                 context.observation = observation
                 return observation
             },
+            captureAnnotatedObservation: { waitForChange, selectionRect, pointerMarker in
+                let observation = try await screen.captureObservation(
+                    waitForChange: waitForChange,
+                    accessibility: accessibility,
+                    selectionRect: selectionRect,
+                    pointerMarker: pointerMarker
+                )
+                context.observation = observation
+                return observation
+            },
             plan: { _ in
                 guard let observation = context.observation else { throw GlideError.unresolved }
-                let response = try await GlideInference.shared.plan(task: context.task, done: context.done, observation: observation,
-                                                                    searchOrigin: context.searchOrigin,
-                                                                    screenUnchanged: context.screenUnchanged)
+                let response = try await GlideInference.shared.plan(
+                    task: context.task,
+                    done: context.done,
+                    observation: observation,
+                    searchOrigin: context.searchOrigin,
+                    screenUnchanged: context.screenUnchanged,
+                    selectedRect: context.selection?.targetRect,
+                    selectedLabel: context.selection?.label
+                )
                 return try context.nextStep(response)
             },
             target: { action in try screen.target(for: action, accessibility: accessibility) },
@@ -127,6 +144,7 @@ extension GlideRuntime {
                 context.didPerform(action, target: target)
             },
             refreshObservation: { screen.refreshObservation() },
+            windowActionConfirmed: { screen.windowActionConfirmed($0) },
             finish: {
                 context.observation = nil
                 screen.stop()
@@ -215,8 +233,32 @@ actor GlideInference {
         unloaded = true
     }
 
+    func predictNextAction(
+        app: String,
+        bundleID: String,
+        elements: [GlideInferenceRequest.Element],
+        recentCommands: [String],
+        languageCode: String
+    ) async -> String? {
+        guard let executable = GlideGemma.executable else { return nil }
+        guard idle != nil, let worker, worker.process.isRunning else { return nil }
+        let request = GlideInferenceRequest(
+            task: "",
+            app: app,
+            bundleID: bundleID,
+            elements: Array(elements.prefix(24)),
+            image: nil,
+            done: [],
+            mode: .predict,
+            languageCode: languageCode,
+            recentCommands: Array(recentCommands.prefix(3))
+        )
+        return (try? await exchange(request, executable: executable, root: GlideGemma.root, timeout: .seconds(4)))?.prediction
+    }
+
     func plan(task: String, done: [String], observation: GlideObservation,
-              searchOrigin: CGPoint? = nil, screenUnchanged: Bool = false) async throws -> GlideInferenceReply {
+              searchOrigin: CGPoint? = nil, screenUnchanged: Bool = false,
+              selectedRect: CGRect? = nil, selectedLabel: String? = nil) async throws -> GlideInferenceReply {
         guard let executable = GlideGemma.executable else { throw GlideError.model }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -226,7 +268,9 @@ actor GlideInference {
         let request = GlideInferenceRequest(
             task: task, app: observation.appName, bundleID: observation.bundleID,
             elements: observation.elements, image: image, done: done, searchOrigin: searchOrigin,
-            screenUnchanged: screenUnchanged ? true : nil
+            screenUnchanged: screenUnchanged ? true : nil,
+            selectedRect: selectedRect,
+            selectedLabel: selectedLabel
         )
         return try await exchange(request, executable: executable, root: GlideGemma.root)
     }

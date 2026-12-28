@@ -25,10 +25,21 @@ final class GlideAccessibility {
         let pid: pid_t
         var axRole = ""
         var inputFrame: CGRect?
+        var isSelected = false
+        var isFocused = false
+        var frame: CGRect? = nil
+
+        func matches(role: String, subrole: String, title: String) -> Bool {
+            guard let current = GlideAccessibility.snapshotRole(role, subrole: subrole, title: title) else { return false }
+            return current.ax == axRole && current.title == self.title
+        }
 
         var summaryLine: String {
             let safeTitle = title.replacingOccurrences(of: "\"", with: "'")
-            return "#\(index) \(role) \"\(safeTitle)\" (\(Int(center.x)),\(Int(center.y)))"
+            var tags = ""
+            if isSelected { tags += " [selected]" }
+            if isFocused { tags += " [focused]" }
+            return "#\(index) \(role) \"\(safeTitle)\"\(tags) (\(Int(center.x)),\(Int(center.y)))"
         }
     }
 
@@ -50,12 +61,70 @@ final class GlideAccessibility {
         }
     }
 
+    nonisolated private static let maxPromptElements = 64
+
     nonisolated static func promptSummary(appName: String, elements: [ElementInfo]) -> String {
         guard !elements.isEmpty else {
             return "No AX IDs are available for this window. Use coordinates from the image for pointer actions. Do not use press or fill."
         }
-        let header = "Target app: \(appName). Interactive elements (use press #id or fill #id \"text\"):"
-        let rows = elements.prefix(80).map(\.summaryLine).joined(separator: "\n")
+        let nonSecure = elements.filter { !$0.isSecure }
+        let protocolElements = nonSecure.map { item in
+            GlideInferenceRequest.Element(
+                id: item.index,
+                role: item.axRole,
+                label: item.title,
+                x: Int(item.center.x),
+                y: Int(item.center.y),
+                inputFrame: item.inputFrame,
+                isSelected: item.isSelected ? true : nil,
+                isFocused: item.isFocused ? true : nil,
+                frame: item.frame
+            )
+        }
+        let mediaState = GlideMediaPlaybackState.detect(in: protocolElements)
+        let selected = nonSecure.filter(\.isSelected)
+
+        var header = "Target app: \(appName). Interactive elements (use press #id or fill #id \"text\"):"
+        if !selected.isEmpty {
+            header += "\nSelected: " + selected.prefix(2).map(\.summaryLine).joined(separator: "; ")
+        }
+        switch mediaState {
+        case .paused(let id, let label):
+            header += "\nMedia state: paused (Play button: #\(id) \"\(label)\")"
+        case .playing(let id, let label):
+            header += "\nMedia state: playing (Pause button: #\(id) \"\(label)\")"
+        case .unknown:
+            break
+        }
+
+        // Prioritize selected, focused, search, media transport, and navigation controls before filling tree order.
+        let mediaControlID: Int? = switch mediaState {
+        case .paused(let id, _), .playing(let id, _): id
+        case .unknown: nil
+        }
+        var keptIndices = Set<Int>()
+        for (offset, item) in nonSecure.enumerated() {
+            let isPriority = item.isSelected
+                || item.isFocused
+                || item.index == mediaControlID
+                || GlideInferenceRequest.isSearchField(role: item.axRole, label: item.title)
+                || GlideInferenceRequest.isSearchButton(role: item.axRole, label: item.title)
+                || GlideInferenceRequest.isNavigationRecoveryControl(role: item.axRole, label: item.title)
+            if isPriority {
+                keptIndices.insert(offset)
+            }
+        }
+        if keptIndices.count < maxPromptElements {
+            for offset in nonSecure.indices where !keptIndices.contains(offset) {
+                keptIndices.insert(offset)
+                if keptIndices.count >= maxPromptElements { break }
+            }
+        }
+        let rows = nonSecure.enumerated()
+            .filter { keptIndices.contains($0.offset) }
+            .prefix(maxPromptElements)
+            .map { $0.element.summaryLine }
+            .joined(separator: "\n")
         return header + "\n" + rows
     }
 
@@ -75,7 +144,7 @@ final class GlideAccessibility {
     nonisolated private static let maxElements = 120
     nonisolated private static let maxDepth = 24
     nonisolated private static let maxChildrenPerNode = 48
-    nonisolated private static let scanTimeBudget: Duration = .milliseconds(300)
+    nonisolated private static let scanTimeBudget: Duration = .milliseconds(350)
 
     private(set) var latest: Snapshot?
 
@@ -109,6 +178,30 @@ final class GlideAccessibility {
         _ = AXUIElementSetAttributeValue(element, "AXManualAccessibility" as CFString, kCFBooleanTrue)
     }
 
+    nonisolated static func inferredWindowButton(role: String, title: String) -> GlideWindowButton? {
+        guard role == "AXUnknown" else { return nil }
+        let normalized = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if ["最小化", "minimize"].contains(normalized) {
+            return .minimize
+        }
+        return nil
+    }
+
+    nonisolated static func shouldIncludeUnknownControl(
+        role: String,
+        visibleRect: CGRect,
+        windowBounds: CGRect,
+        title: String
+    ) -> Bool {
+        guard role == "AXUnknown", !title.isEmpty else { return false }
+        let ignoredChrome: Set<String> = ["标题栏", "关闭", "全屏"]
+        guard !ignoredChrome.contains(title) else { return false }
+        return visibleRect.width >= 10
+            && visibleRect.width <= windowBounds.width * 0.55
+            && visibleRect.height >= 10
+            && visibleRect.height <= 90
+    }
+
     nonisolated static func shouldIncludePressable(
         role: String,
         visibleRect: CGRect,
@@ -116,6 +209,14 @@ final class GlideAccessibility {
         title: String,
         supportsPress: Bool
     ) -> Bool {
+        if role == "AXUnknown" {
+            return shouldIncludeUnknownControl(
+                role: role,
+                visibleRect: visibleRect,
+                windowBounds: windowBounds,
+                title: title
+            )
+        }
         guard role == kAXGroupRole || role == kAXStaticTextRole,
               supportsPress,
               !title.isEmpty else { return false }
@@ -127,11 +228,15 @@ final class GlideAccessibility {
     }
 
     nonisolated static func composeDescendantLabels(_ labels: [String]) -> String {
-        labels
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .prefix(2)
-            .joined(separator: " ")
+        var seen = Set<String>()
+        var result: [String] = []
+        for raw in labels {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed.lowercased()).inserted else { continue }
+            result.append(trimmed)
+            if result.count >= 3 { break }
+        }
+        return result.joined(separator: " ")
     }
 
     nonisolated static func hitMatchesTarget<Node>(
@@ -150,13 +255,66 @@ final class GlideAccessibility {
         return false
     }
 
+    nonisolated private static let scanAttributeNames: [String] = [
+        kAXRoleAttribute,
+        kAXSubroleAttribute,
+        kAXPositionAttribute,
+        kAXSizeAttribute,
+        kAXTitleAttribute,
+        kAXDescriptionAttribute,
+        "AXPlaceholderValue",
+        kAXHelpAttribute,
+        kAXSelectedAttribute,
+    ]
+
+    nonisolated private static func batchAttributes(of element: AXUIElement) -> [String: Any] {
+        var values: CFArray?
+        // Never request kAXValueAttribute here because the node may be a secure text field.
+        guard AXUIElementCopyMultipleAttributeValues(
+            element,
+            scanAttributeNames as CFArray,
+            [],
+            &values
+        ) == .success, let list = values as? [AnyObject], list.count == scanAttributeNames.count else {
+            return [:]
+        }
+        var result: [String: Any] = [:]
+        for (name, raw) in zip(scanAttributeNames, list) {
+            if CFGetTypeID(raw) == AXValueGetTypeID(),
+               AXValueGetType(unsafeDowncast(raw, to: AXValue.self)) == .axError {
+                continue
+            }
+            if !(raw is NSNull) {
+                result[name] = raw
+            }
+        }
+        return result
+    }
+
+    nonisolated private static func frame(from attrs: [String: Any]) -> CGRect? {
+        guard let posAny = attrs[kAXPositionAttribute],
+              let sizeAny = attrs[kAXSizeAttribute] else { return nil }
+        let posRef = posAny as AnyObject
+        let sizeRef = sizeAny as AnyObject
+        guard CFGetTypeID(posRef) == AXValueGetTypeID(),
+              CFGetTypeID(sizeRef) == AXValueGetTypeID() else { return nil }
+        var origin = CGPoint.zero
+        var size = CGSize.zero
+        guard AXValueGetValue(unsafeDowncast(posRef, to: AXValue.self), .cgPoint, &origin),
+              AXValueGetValue(unsafeDowncast(sizeRef, to: AXValue.self), .cgSize, &size),
+              origin.x.isFinite, origin.y.isFinite, size.width.isFinite, size.height.isFinite else { return nil }
+        return CGRect(origin: origin, size: size)
+    }
+
     nonisolated private static func scan(window: GlideWindow, name: String) async throws -> Snapshot {
         let displayBounds = window.bounds
         let pid = window.pid
         wakeElectronIfNeeded(pid: pid)
+        let focusedElement = window.focusedElement
+        let focusedHash = focusedElement.map { CFHash($0) }
         var roots = [try window.validate()]
-        if let focused = window.focusedElement, window.contains(focused) {
-            roots.append(focused)
+        if let focusedElement, window.contains(focusedElement) {
+            roots.append(focusedElement)
         }
 
         let deadline = ContinuousClock.now + Self.scanTimeBudget
@@ -179,15 +337,16 @@ final class GlideAccessibility {
             guard seenHashes.insert(hash).inserted else { continue }
             visited += 1
 
-            let role = stringAttribute(kAXRoleAttribute, of: node) ?? ""
-            let subrole = stringAttribute(kAXSubroleAttribute, of: node) ?? ""
+            let attrs = batchAttributes(of: node)
+            let role = attrs[kAXRoleAttribute] as? String ?? ""
+            let subrole = attrs[kAXSubroleAttribute] as? String ?? ""
             let isSecure = subrole == kAXSecureTextFieldSubrole || role == "AXSecureTextField"
             let isInteractive = Self.interactiveRoles.contains(role)
-            let isPressableCandidate = role == kAXGroupRole || role == kAXStaticTextRole
+            let isPressableCandidate = role == kAXGroupRole || role == kAXStaticTextRole || role == "AXUnknown"
             var nodeFrame: CGRect?
 
             if isSecure || isInteractive || isPressableCandidate,
-               let rect = frame(of: node), rect.width >= 4, rect.height >= 4 {
+               let rect = frame(from: attrs), rect.width >= 4, rect.height >= 4 {
                 nodeFrame = rect
                 if isSecure {
                     secureRects.append(rect)
@@ -197,12 +356,7 @@ final class GlideAccessibility {
                         let include: Bool
                         let title: String
                         if isInteractive {
-                            let rawTitle = Self.displayTitle(of: node, role: role)
-                            if rawTitle.isEmpty, role == kAXButtonRole, subrole == "AXCloseButton" || subrole == "AXMinimizeButton" {
-                                title = subrole == "AXCloseButton" ? "关闭" : "最小化"
-                            } else {
-                                title = rawTitle
-                            }
+                            title = Self.displayTitle(of: node, role: role, attrs: attrs)
                             include = true
                         } else if role == kAXGroupRole,
                                   visible.width >= displayBounds.width * 0.92,
@@ -210,7 +364,7 @@ final class GlideAccessibility {
                             title = ""
                             include = false
                         } else {
-                            title = Self.displayTitle(of: node, role: role)
+                            title = Self.displayTitle(of: node, role: role, attrs: attrs)
                             include = shouldIncludePressable(
                                 role: role,
                                 visibleRect: visible,
@@ -225,10 +379,16 @@ final class GlideAccessibility {
                                 .clampedToUnitThousand()
                             let cy = ((visible.midY - displayBounds.minY) / displayBounds.height * 999)
                                 .clampedToUnitThousand()
+                            let normalizedFrame = CGRect(
+                                x: (visible.minX - displayBounds.minX) / displayBounds.width * 999,
+                                y: (visible.minY - displayBounds.minY) / displayBounds.height * 999,
+                                width: visible.width / displayBounds.width * 999,
+                                height: visible.height / displayBounds.height * 999
+                            )
                             let info = ElementInfo(
                                 index: idx,
                                 role: roles.short,
-                                title: String(title.prefix(48)),
+                                title: roles.title,
                                 center: CGPoint(x: cx, y: cy),
                                 isSecure: false,
                                 pid: pid,
@@ -238,7 +398,10 @@ final class GlideAccessibility {
                                     y: (visible.minY - displayBounds.minY) / displayBounds.height * 1000,
                                     width: visible.width / displayBounds.width * 1000,
                                     height: visible.height / displayBounds.height * 1000
-                                ) : nil
+                                ) : nil,
+                                isSelected: (attrs[kAXSelectedAttribute] as? Bool) == true,
+                                isFocused: focusedHash == hash,
+                                frame: normalizedFrame
                             )
                             elements.append(info)
                             refs[idx] = node
@@ -248,7 +411,7 @@ final class GlideAccessibility {
             }
 
             if role == kAXMenuRole {
-                let rect = nodeFrame ?? frame(of: node)
+                let rect = nodeFrame ?? frame(from: attrs)
                 if rect == nil || rect!.width <= 0 || rect!.height <= 0 { continue }
             }
 
@@ -285,39 +448,97 @@ final class GlideAccessibility {
         guard !entry.info.isSecure, role != "AXSecureTextField", subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
         // An app can reuse the same AX object for a different button between clicks.
         if entry.info.role != "field" {
-            guard role == entry.info.axRole, Self.displayTitle(of: entry.ref, role: role).prefix(48) == entry.info.title
+            guard entry.info.matches(role: role, subrole: subrole ?? "", title: Self.displayTitle(of: entry.ref, role: role))
             else { throw GlideError.changed }
         }
         let app = NSRunningApplication(processIdentifier: entry.info.pid)
         let sensitiveApp = GlideInput.requiresReview(bundleIdentifier: app?.bundleIdentifier)
+        let button = subrole.flatMap(GlideWindowButton.init(rawValue:))
+            ?? Self.inferredWindowButton(role: role, title: entry.info.title)
         return GlideTarget(
             pid: entry.info.pid,
             label: entry.info.title,
-            requiresReview: sensitiveApp,
-            identity: CFHash(entry.ref)
+            requiresReview: sensitiveApp || button == .close,
+            identity: CFHash(entry.ref),
+            windowButton: button
         )
     }
 
-    func press(id: Int, in window: GlideWindow) async throws {
+    struct ControlState: Equatable, Sendable {
+        let title: String
+        let value: String?
+        let isSelected: Bool?
+    }
+
+    func controlState(for id: Int) -> ControlState? {
+        guard let entry = latest?.element(id: id),
+              let role = Self.stringAttribute(kAXRoleAttribute, of: entry.ref) else { return nil }
+        let subrole = Self.stringAttribute(kAXSubroleAttribute, of: entry.ref)
+        let isTextOrSecure = role == "AXSecureTextField"
+            || subrole == kAXSecureTextFieldSubrole
+            || role == kAXTextFieldRole
+            || role == kAXTextAreaRole
+            || role == kAXComboBoxRole
+            || role == "AXSearchField"
+        let value: String?
+        if isTextOrSecure {
+            value = nil
+        } else {
+            var rawValue: CFTypeRef?
+            if AXUIElementCopyAttributeValue(entry.ref, kAXValueAttribute as CFString, &rawValue) == .success {
+                if let text = rawValue as? String {
+                    value = text
+                } else if let number = rawValue as? NSNumber {
+                    value = number.stringValue
+                } else {
+                    value = nil
+                }
+            } else {
+                value = nil
+            }
+        }
+        var rawSelected: CFTypeRef?
+        let isSelected: Bool? = AXUIElementCopyAttributeValue(
+            entry.ref,
+            kAXSelectedAttribute as CFString,
+            &rawSelected
+        ) == .success ? (rawSelected as? Bool) : nil
+        return ControlState(
+            title: Self.displayTitle(of: entry.ref, role: role),
+            value: value,
+            isSelected: isSelected
+        )
+    }
+
+    @discardableResult
+    func press(id: Int, in window: GlideWindow, allowBackgroundClickFallback: Bool = true) async throws -> Bool {
         guard let entry = latest?.element(id: id) else { throw GlideError.changed }
         let result = AXUIElementPerformAction(entry.ref, kAXPressAction as CFString)
-        if result == .success { return }
+        if result == .success { return true }
         let click = GlideStep.Action.click(entry.info.center, count: 1)
-        guard result == .actionUnsupported else { throw GlideError.changed }
+        // Custom Qt/Electron controls (such as AXUnknown) may report failure or cannotComplete instead of actionUnsupported.
+        guard result == .actionUnsupported || result == .cannotComplete || result == .failure else {
+            throw GlideError.changed
+        }
         // Keep GlideInput's window containment and secure-field checks before matching ancestor rows or groups.
         _ = try GlideInput.target(click, in: window)
-        let location = GlideStep.location(entry.info.center, in: window.bounds)
-        var hit: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(window.pid), Float(location.x), Float(location.y), &hit) == .success,
-              let hit,
-              Self.hitMatchesTarget(
-                  hit: hit,
-                  target: entry.ref,
-                  equals: { CFEqual($0, $1) },
-                  parentOf: { Self.elementAttribute(kAXParentAttribute, of: $0) }
-              )
-        else { throw GlideError.changed }
+        // Custom Qt/Electron AXUnknown widgets often expose different hit sub-nodes than the scanned node.
+        if entry.info.axRole != "AXUnknown" {
+            let location = GlideStep.location(entry.info.center, in: window.bounds)
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(window.pid), Float(location.x), Float(location.y), &hit) == .success,
+                  let hit,
+                  Self.hitMatchesTarget(
+                      hit: hit,
+                      target: entry.ref,
+                      equals: { CFEqual($0, $1) },
+                      parentOf: { Self.elementAttribute(kAXParentAttribute, of: $0) }
+                  )
+            else { throw GlideError.changed }
+        }
+        guard allowBackgroundClickFallback else { return false }
         try await GlideInput.post(click, in: window)
+        return false
     }
 
     func fill(id: Int, text: String, in window: GlideWindow) async throws {
@@ -355,16 +576,18 @@ final class GlideAccessibility {
         return actions.contains(kAXPressAction)
     }
 
-    nonisolated private static func displayTitle(of element: AXUIElement, role: String = "") -> String {
-        var keys = [kAXTitleAttribute, kAXDescriptionAttribute, "AXPlaceholderValue", kAXHelpAttribute]
-        if ![kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSearchField"].contains(role) {
-            keys.append(kAXValueAttribute)
-        }
+    nonisolated private static func displayTitle(of element: AXUIElement, role: String = "", attrs: [String: Any]? = nil) -> String {
+        let keys = [kAXTitleAttribute, kAXDescriptionAttribute, "AXPlaceholderValue", kAXHelpAttribute]
         for key in keys {
-            if let value = stringAttribute(key, of: element)?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !value.isEmpty {
+            let raw: String? = attrs != nil ? (attrs?[key] as? String) : stringAttribute(key, of: element)
+            if let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
                 return value
             }
+        }
+        if ![kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSearchField"].contains(role),
+           let value = stringAttribute(kAXValueAttribute, of: element)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !value.isEmpty {
+            return value
         }
         guard descendantLabelRoles.contains(role) else { return "" }
         return descendantText(of: element)
@@ -373,11 +596,11 @@ final class GlideAccessibility {
     nonisolated static func descendantText(of element: AXUIElement) -> String {
         guard let initialChildren = children(of: element) else { return "" }
         // AppKit rows and custom pressable groups often hold their text in child AXStaticText nodes.
-        var queue = Array(initialChildren.prefix(10))
+        var queue = Array(initialChildren.prefix(16))
         var head = 0
         var visited = 0
         var labels: [String] = []
-        while head < queue.count, visited < 10, labels.count < 2 {
+        while head < queue.count, visited < 16, labels.count < 3 {
             let child = queue[head]
             head += 1
             visited += 1
@@ -393,7 +616,7 @@ final class GlideAccessibility {
                     }
                 }
             } else if let nested = children(of: child) {
-                for item in nested.prefix(10 - visited) {
+                for item in nested.prefix(16 - visited) {
                     queue.append(item)
                 }
             }
@@ -401,7 +624,10 @@ final class GlideAccessibility {
         return composeDescendantLabels(labels)
     }
 
-    nonisolated static func snapshotRole(_ role: String, subrole: String, title: String) -> (short: String, ax: String)? {
+    nonisolated static func snapshotRole(_ role: String, subrole: String, title: String) -> (short: String, ax: String, title: String)? {
+        if role == "AXUnknown", !title.isEmpty {
+            return ("button", "AXUnknown", String(title.prefix(48)))
+        }
         let short = switch role {
         case kAXButtonRole, kAXMenuButtonRole, kAXPopUpButtonRole: "btn"
         case kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSearchField": "field"
@@ -411,12 +637,13 @@ final class GlideAccessibility {
         case "AXTab": "tab"
         default: role.hasPrefix("AX") ? String(role.dropFirst(2)).lowercased() : role.lowercased()
         }
+        let label = String(title.prefix(48))
         if role == kAXButtonRole && (subrole == "AXCloseButton" || subrole == "AXMinimizeButton") {
-            return ("btn", subrole)
+            return ("btn", subrole, label.isEmpty ? (subrole == "AXCloseButton" ? "关闭" : "最小化") : label)
         }
         guard short == "field" || !title.isEmpty else { return nil }
         let isSearch = role == kAXTextFieldRole && subrole == kAXSearchFieldSubrole
-        return (short, isSearch ? subrole : role)
+        return (short, isSearch ? subrole : role, label)
     }
 
     nonisolated private static func stringAttribute(_ name: String, of element: AXUIElement) -> String? {

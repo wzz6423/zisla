@@ -4405,3 +4405,16 @@
 "分组名称已存在" = "Esiste già un gruppo con questo nome";
 "更新模型" = "Aggiorna modello";
 "更新失败" = "Aggiornamento non riuscito";
+"操作审批" = "Approvazione azioni";
+"询问" = "Chiedi";
+"智能审批" = "Approvazione intelligente";
+"直接操作" = "Agisci direttamente";
+"操作时在屏幕上显示光标" = "Mostra il cursore sullo schermo durante le azioni";
+"按 Tab 使用预测" = "Premi Tab per usare la previsione";
+"批量删除" = "Elimina più elementi";
+"删除 %ld 个对话？" = "Eliminare %ld chat?";
+"删除所选 (%ld)" = "Elimina selezionati (%ld)";
+"已选择 %ld 项" = "%ld selezionati";
+"暂无已归档的对话" = "Nessuna chat archiviata";
+"归档的对话会显示在这里，可随时恢复或批量删除。" = "Le chat archiviate appariranno qui e potranno essere ripristinate o eliminate in blocco.";
+"删除后无法恢复。" = "Questa azione non può essere annullata.";

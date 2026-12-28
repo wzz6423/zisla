@@ -4405,3 +4405,16 @@
 "分组名称已存在" = "Bu ada sahip bir grup zaten var";
 "更新模型" = "Modeli Güncelle";
 "更新失败" = "Güncelleme başarısız";
+"操作审批" = "İşlem onayı";
+"询问" = "Sor";
+"智能审批" = "Akıllı onay";
+"直接操作" = "Doğrudan uygula";
+"操作时在屏幕上显示光标" = "İşlem sırasında imleci ekranda göster";
+"按 Tab 使用预测" = "Tahmini kullanmak için Tab tuşuna basın";
+"批量删除" = "Toplu Sil";
+"删除 %ld 个对话？" = "%ld sohbet silinsin mi?";
+"删除所选 (%ld)" = "Seçilenleri sil (%ld)";
+"已选择 %ld 项" = "%ld seçildi";
+"暂无已归档的对话" = "Arşivlenmiş sohbet yok";
+"归档的对话会显示在这里，可随时恢复或批量删除。" = "Arşivlenen sohbetler burada görünür; istediğiniz zaman geri yükleyebilir veya toplu olarak silebilirsiniz.";
+"删除后无法恢复。" = "Bu işlem geri alınamaz.";

@@ -6,14 +6,17 @@ revision=0a81ba1096de849c6325734f5a9dd451b71a54a7
 cache="$1/$revision"
 contents="$2"
 package="$cache/Glider"
-mkdir -p "$cache" "$package/Sources/GliderInference" "$package/Sources/GliderOnboarding"
-temp="$(mktemp -d "$cache/fetch.XXXXXX")"
-trap 'find "$temp" -depth -delete' EXIT
 vendor="$root/Vendor/GliderCore"
 [[ -d "$vendor/swift/Sources" && -f "$vendor/config/runtime.lock" && -f "$vendor/keymap.json" ]] || {
   print -u2 "vendored Glider sources are missing"
   exit 1
 }
+source "$vendor/config/runtime.lock"
+llama_dir="$cache/llama-lib-${LLAMA_CPP_VERSION}"
+mkdir -p "$cache" "$llama_dir" "$package/Sources/GliderInference" "$package/Sources/GliderOnboarding" "$package/Sources/CGliderLlama"
+mkdir -p "$contents/MacOS" "$contents/Frameworks" "$contents/Resources"
+temp="$(mktemp -d "$cache/fetch.XXXXXX")"
+trap 'find "$temp" -depth -delete' EXIT
 
 function verified() {
   [[ -f "$1" && "$(shasum -a 256 "$1" | cut -d' ' -f1)" == "$2" ]]
@@ -22,8 +25,6 @@ function verified() {
 function fetch() {
   curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 20 --retry 3 "$@"
 }
-
-source "$vendor/config/runtime.lock"
 
 lm=liblitert-lm.dylib
 dispatch=libLiteRtDispatch_AppleCoreAI.dylib
@@ -45,6 +46,36 @@ if ! verified "$cache/$dispatch" "$DISPATCH_LIB_SHA256"; then
   mv "$temp/$dispatch" "$cache/$dispatch"
 fi
 
+llama_dylibs=(
+  libllama.1.2.0.dylib
+  libmtmd.1.2.0.dylib
+  libggml.1.3.0.dylib
+  libggml-base.1.3.0.dylib
+  libggml-cpu.1.3.0.dylib
+  libggml-metal.1.3.0.dylib
+  libggml-blas.1.3.0.dylib
+  libggml-rpc.1.3.0.dylib
+)
+llama_ready=1
+for dylib in "${llama_dylibs[@]}"; do
+  [[ -f "$llama_dir/$dylib" ]] || { llama_ready=0; break; }
+done
+if (( llama_ready == 0 )); then
+  fetch "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_CPP_VERSION}/llama-${LLAMA_CPP_VERSION}-bin-macos-arm64.tar.gz" \
+    -o "$temp/llama-bin.tar.gz"
+  verified "$temp/llama-bin.tar.gz" "$LLAMA_CPP_TARBALL_SHA256" || { print -u2 "llama.cpp tarball checksum mismatch"; exit 1; }
+  mkdir -p "$temp/llama-extract"
+  tar -xzf "$temp/llama-bin.tar.gz" -C "$temp/llama-extract" --strip-components=1
+  for dylib in "${llama_dylibs[@]}"; do
+    cp -P "$temp/llama-extract/$dylib" "$llama_dir/$dylib"
+    major="${dylib%%.*}"
+    rest="${dylib#*.}"
+    minor_major="${rest%%.*}"
+    ln -sf "$dylib" "$llama_dir/${major}.${minor_major}.dylib"
+    ln -sf "${major}.${minor_major}.dylib" "$llama_dir/${major}.dylib"
+  done
+fi
+
 sources="$vendor/swift/Sources"
 rsync -a "$sources/" "$temp/sources/"
 sed -i '' 's/CustomWords.apply(args.task)/CustomWords.apply(args.task, user: [:])/g' "$temp/sources/GliderCore/Cascade.swift"
@@ -52,13 +83,26 @@ touch -r "$temp/sources/GliderCore/Model.swift" "$temp/sources/GliderCore/Cascad
 sources="$temp/sources"
 rsync -a --delete "$sources/GliderLiteRT" "$sources/GliderCore" "$sources/GliderL10n" "$package/Sources/"
 rsync -a "$sources/GliderOnboarding/"{DownloadManager,DownloadFooter,ModelsLock}.swift "$package/Sources/GliderOnboarding/"
+rsync -a --delete "$root/Helpers/Glider/CGliderLlama/" "$package/Sources/CGliderLlama/"
 rsync -a "$root/Helpers/Glider/Package.swift" "$package/"
-rsync -a "$root/Helpers/Glider/GliderInference.swift" "$root/Sources/Zisla/Plugins/Glide/GlideInferenceProtocol.swift" "$package/Sources/GliderInference/"
-build=(swift build --package-path "$package" --triple arm64-apple-macosx27.0 -c release)
+rsync -a "$root/Helpers/Glider/GliderInference.swift" "$root/Helpers/Glider/LlamaModel.swift" "$root/Sources/Zisla/Plugins/Glide/GlideInferenceProtocol.swift" "$package/Sources/GliderInference/"
+build=(swift build --package-path "$package" --triple arm64-apple-macosx27.0 -c release -Xlinker "-L$llama_dir")
 "${build[@]}" --product GliderInference
 bin="$("${build[@]}" --show-bin-path)"
 install -m 0755 "$bin/GliderInference" "$contents/MacOS/GliderInference"
 install -m 0755 "$cache/$lm" "$cache/$dispatch" "$contents/Frameworks/"
 ln -sf liblitert-lm.dylib "$contents/Frameworks/liblitert-lm.so"
+for dylib in "${llama_dylibs[@]}"; do
+  install -m 0755 "$llama_dir/$dylib" "$contents/Frameworks/$dylib"
+  major="${dylib%%.*}"
+  rest="${dylib#*.}"
+  minor_major="${rest%%.*}"
+  ln -sf "$dylib" "$contents/Frameworks/${major}.${minor_major}.dylib"
+  ln -sf "${major}.${minor_major}.dylib" "$contents/Frameworks/${major}.dylib"
+done
+if otool -L "$contents/MacOS/GliderInference" "$contents/Frameworks"/libllama*.dylib "$contents/Frameworks"/libmtmd*.dylib "$contents/Frameworks"/libggml*.dylib | grep -q '/opt/homebrew'; then
+  print -u2 "unexpected /opt/homebrew linkage in GliderInference artifacts"
+  exit 1
+fi
 install -m 0644 "$vendor/keymap.json" "$contents/Resources/keymap.json"
 ditto "$bin/Glider_GliderL10n.bundle" "$contents/Resources/Glider_GliderL10n.bundle"

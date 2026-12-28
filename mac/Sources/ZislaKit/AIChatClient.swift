@@ -168,6 +168,7 @@ public struct AIChatClient: Sendable {
         effort: AgentModelEffort? = nil,
         localInference: Bool = false,
         localThinkingEnabled: Bool = false,
+        maxOutputTokens: Int? = nil,
         onDelta: @Sendable (String) -> Void
     ) async throws -> AIChatResponse {
         let request = try makeRequest(
@@ -180,7 +181,8 @@ public struct AIChatClient: Sendable {
             effort: effort,
             localInference: localInference,
             localThinkingEnabled: localThinkingEnabled,
-            stream: true
+            stream: true,
+            maxOutputTokens: maxOutputTokens
         )
         let blocker = messages.contains { $0.jpeg != nil } ? SubscriptionRedirectBlocker() : nil
         let (bytes, response) = try await session.bytes(for: request, delegate: blocker)

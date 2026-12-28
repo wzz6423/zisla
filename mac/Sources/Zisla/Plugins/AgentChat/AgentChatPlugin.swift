@@ -16,7 +16,7 @@ final class AgentChatPlugin: ObservableObject {
 
     struct Options: Codable, Equatable {
         static let defaultNewChatHotkey = VoiceInputHotkeyPreset(
-            keyCode: 8, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "C"
+            keyCode: 45, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "N"
         )
 
         var enabled = false
@@ -502,6 +502,29 @@ final class AgentChatPlugin: ObservableObject {
         archived.removeAll { $0 === chat }
         observations[chat.id] = nil
         detach(chat)
+        flushPendingChanges()
+    }
+
+    func removeMany(_ targets: [AgentChatSession]) {
+        guard !targets.isEmpty else { return }
+        let ids = Set(targets.map(\.id))
+        let matched = (sessions + archived).filter { ids.contains($0.id) }
+        for chat in matched {
+            chat.stop()
+            observations[chat.id] = nil
+        }
+        archived.removeAll { ids.contains($0.id) }
+        sessions.removeAll { ids.contains($0.id) }
+        if isOrbit, let pinnedBotID, ids.contains(pinnedBotID) {
+            self.pinnedBotID = sessions.first?.id
+        }
+        if sessions.isEmpty, !isOrbit {
+            newChat(model: nil)
+        } else if ids.contains(selected.id) {
+            selected = sessions.first ?? AgentChatSession()
+        }
+        scheduleSave()
+        scheduleRoutine()
         flushPendingChanges()
     }
 

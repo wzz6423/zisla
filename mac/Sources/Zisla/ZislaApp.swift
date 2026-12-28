@@ -982,7 +982,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         .store(in: &cancellables)
         model.glide.hostWindow = { [weak self, weak coordinator, weak model] in
-            if model?.glide.isPresented == true, model?.glide.islandPlacement == .leftOfIsland {
+            if model?.glide.isPresented == true, model?.glide.islandPlacement == .belowIsland {
                 return self?.glideSidePanelController?.panel
             }
             return coordinator?.activePanelWindow
@@ -1018,6 +1018,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         Publishers.MergeMany([
             model.glide.$presentationMode.map { _ in () }.eraseToAnyPublisher(),
             model.glide.$hasDetailRow.map { _ in () }.eraseToAnyPublisher(),
+            model.glide.$selectedTarget.map { _ in () }.eraseToAnyPublisher(),
+            model.$selectedModule.map { _ in () }.eraseToAnyPublisher(),
+            model.$dashboardCardCount.map { _ in () }.eraseToAnyPublisher(),
             model.$isIslandVisible.map { _ in () }.eraseToAnyPublisher(),
             model.$transientMessage.map { _ in () }.eraseToAnyPublisher(),
             model.voiceInput.isCapturingInputPublisher.map { _ in () }.eraseToAnyPublisher(),
@@ -1552,7 +1555,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         runningModel.orbit.stopAll()
         runningModel.orbit.flushPendingChanges()
         runningModel.glide.shutdown()
-        glideSidePanelController?.hide()
+        glideSidePanelController?.hideImmediately()
         glideSidePanelController = nil
         lockScreenOverlayController?.stop()
         lidCloseController?.stop()
@@ -1720,10 +1723,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let hasCompactOther = noticePresenter?.hasOtherCompactContent(on: displayID, excludingNoticeIDs: excluding) == true
         let targetPlacement = GlideSidePanelLayout.placement(hasOtherIslandContent: hasExpandedOther || hasCompactOther)
 
-        if targetPlacement == .leftOfIsland {
+        if targetPlacement == .belowIsland {
             let wasInMain = glideInMainIsland
             glideInMainIsland = false
-            model.glide.updateIslandPlacement(.leftOfIsland)
+            model.glide.updateIslandPlacement(.belowIsland)
             if wasInMain {
                 coordinator.releaseKeyboardFocus()
                 if !model.isPinned, !model.isMirrorPresented, !model.isTeleprompterPresented {
@@ -1732,17 +1735,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     coordinator.setPinned(model.isPinned || model.isMirrorPresented || model.isTeleprompterPresented)
                 }
             }
-            let islandFrame: CGRect
-            if (model.isIslandVisible && !wasInMain) || model.isMirrorPresented || model.isTeleprompterPresented {
-                islandFrame = coordinator.activeLayout?.expandedFrame ?? layout.collapsedFrame
-            } else {
-                islandFrame = noticePresenter?.occupiedCompactFrame(on: displayID) ?? layout.collapsedFrame
-            }
-            let sideSize = IslandModuleLayout.glide(
-                collapsedSize: model.collapsedIslandSize,
-                mode: mode,
-                hasDetail: model.glide.hasDetailRow
-            ).islandSize
+            let sideSize = GlideSidePanelLayout.panelSize(
+                for: layout,
+                compactBarFrame: noticePresenter?.compactBarFrame(on: displayID),
+                hasSelectedTarget: model.glide.selectedTarget != nil
+            )
+            let isExpanded = (model.isIslandVisible && !wasInMain) || model.isMirrorPresented || model.isTeleprompterPresented
+            let islandFrame = GlideSidePanelLayout.anchorFrame(
+                for: layout,
+                isIslandExpanded: isExpanded,
+                activeLayout: coordinator.activeLayout,
+                occupiedCompactFrame: noticePresenter?.occupiedCompactFrame(on: displayID),
+                panelWidth: sideSize.width
+            )
             let sideFrame = GlideSidePanelLayout.frame(
                 panelSize: sideSize,
                 islandFrame: islandFrame,
@@ -1754,8 +1759,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let allowsKey = mode != .voiceOnly
             glideSidePanelController?.show(
                 plugin: model.glide,
+                settingsStore: model.settingsStore,
                 languageStore: model.languageStore,
                 frame: sideFrame,
+                anchorFrame: islandFrame,
+                screenFrame: layout.screenFrame,
+                displayID: displayID,
                 allowsKeyWindow: allowsKey,
                 focusInput: allowsKey && (justPresented || switchedToComposer)
             )

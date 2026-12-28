@@ -420,9 +420,11 @@ struct SettingsView: View {
                                        lipReading: lipReading,
                                        filter: pluginFilter, query: $pluginQuery,
                                        onOpenSettings: { selectSettingsSection($0) }))
-        case .agentChat, .orbit:
+        case .agentChat:
+            AnyView(LumaSettingsView(plugin: agentChat))
+        case .orbit:
             AnyView(LiveObservedSection(model.aiAgent.store) {
-                agentChatContent(input.selection == .orbit ? orbit : agentChat)
+                agentChatContent(orbit)
             })
         case .glide:
             AnyView(GlideSettingsView(plugin: glide, store: model.aiAgent.store))

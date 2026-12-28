@@ -840,4 +840,144 @@ struct OrbitTests {
             }
         }
     }
+
+    @Test
+    func orbitRealConversationMemorySQLiteAndRoutineFlow() async throws {
+        final class OrbitLoopbackState: @unchecked Sendable {
+            let lock = NSLock()
+            var callCount = 0
+            var bodies: [[String: Any]] = []
+            func next(body: [String: Any]) -> Int {
+                lock.withLock {
+                    bodies.append(body)
+                    callCount += 1
+                    return callCount
+                }
+            }
+            func reset() {
+                lock.withLock {
+                    callCount = 0
+                    bodies.removeAll()
+                }
+            }
+        }
+        final class OrbitLoopbackProtocol: URLProtocol, @unchecked Sendable {
+            static let state = OrbitLoopbackState()
+            override class func canInit(with request: URLRequest) -> Bool {
+                request.url?.host == "127.0.0.1" && request.url?.port == 18442
+            }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+            override func startLoading() {
+                do {
+                    let stream = try #require(request.httpBodyStream ?? request.httpBody.map(InputStream.init(data:)))
+                    stream.open()
+                    defer { stream.close() }
+                    let body = try #require(JSONSerialization.jsonObject(with: stream) as? [String: Any])
+                    let step = Self.state.next(body: body)
+                    let message: [String: Any]
+                    if step == 1 {
+                        message = [
+                            "role": "assistant",
+                            "tool_calls": [
+                                ["id": "m1", "type": "function", "function": ["name": "update_memory", "arguments": #"{"input":"User prefers concise Chinese"}"#]],
+                            ],
+                        ]
+                    } else {
+                        message = ["role": "assistant", "content": "Got it"]
+                    }
+                    let data = try JSONSerialization.data(withJSONObject: ["choices": [["message": message]]])
+                    let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+                                                   headerFields: ["Content-Type": "application/json"])!
+                    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                    client?.urlProtocol(self, didLoad: data)
+                    client?.urlProtocolDidFinishLoading(self)
+                } catch {
+                    client?.urlProtocol(self, didFailWithError: error)
+                }
+            }
+            override func stopLoading() {}
+        }
+
+        OrbitLoopbackProtocol.state.reset()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [OrbitLoopbackProtocol.self]
+        let client = AIChatClient(session: URLSession(configuration: config))
+
+        let suite = UUID().uuidString
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let dbURL = dir.appendingPathComponent("bots.sqlite")
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        orbit.options.enabled = true
+
+        let endpoint = AIEndpoint(name: "Loopback", baseURL: "http://127.0.0.1:18442/v1", isEnabled: true)
+        let model = AgentChatModel(
+            reference: .local(UUID()),
+            name: "qwen-orbit",
+            endpoint: endpoint.baseURL,
+            accountID: nil,
+            protocolKind: .openAICompatible
+        )
+        let botA = orbit.selected
+        #expect(orbit.configure(botA, name: "Coach", bot: OrbitBot(avatar: .star, instructions: "Be concise.", group: "Work")))
+        botA.model = model
+        orbit.pinBot(botA)
+
+        orbit.newBot(model: model, group: "Life")
+        let botB = orbit.selected
+        #expect(orbit.configure(botB, name: "Chef", bot: OrbitBot(avatar: .clover, instructions: "Share recipes.", group: "Life")))
+        #expect(orbit.recipient(for: "@Chef dinner idea") === botB)
+
+        botA.draft = "Remember that I prefer concise Chinese"
+        botA.send(
+            locale: AppLanguage.simplifiedChinese.locale,
+            allowsMacControl: false,
+            complete: { _, instructions, messages, tools in
+                try await client.complete(
+                    endpoint: endpoint,
+                    protocolKind: .openAICompatible,
+                    model: model.name,
+                    systemPrompt: instructions,
+                    messages: messages,
+                    localInference: true,
+                    tools: tools
+                )
+            },
+            createNote: { _ in false }
+        )
+        await botA.run?.value
+        #expect(botA.turns.count == 1)
+        #expect(botA.turns[0].answer == "Got it")
+        #expect(botA.bot?.memory == "User prefers concise Chinese")
+
+        let firstTools = try #require(OrbitLoopbackProtocol.state.lock.withLock {
+            OrbitLoopbackProtocol.state.bodies[0]["tools"] as? [[String: Any]]
+        })
+        let toolNames = firstTools.compactMap { ($0["function"] as? [String: Any])?["name"] as? String }
+        #expect(toolNames.contains("update_memory"))
+
+        // Routine trigger runs when due and clears non-daily job.
+        var routineTriggered: (AgentChatSession, String)?
+        orbit.onRoutine = { chat, input in
+            routineTriggered = (chat, input)
+        }
+        botB.bot?.routine = OrbitBot.Routine(input: "Check grocery list", next: Date.distantPast, daily: false)
+        orbit.runDue(at: Date())
+        #expect(routineTriggered?.0 === botB)
+        #expect(routineTriggered?.1 == "Check grocery list")
+        #expect(botB.bot?.routine == nil)
+
+        orbit.flushPendingChanges()
+        let reloaded = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        #expect(reloaded.botGroups == ["Work", "Life"])
+        #expect(reloaded.pinnedBotID == botA.id)
+        let reloadedCoach = try #require(reloaded.sessions.first { $0.id == botA.id })
+        #expect(reloadedCoach.bot?.memory == "User prefers concise Chinese")
+        #expect(reloadedCoach.turns.count == 1)
+        #expect(reloadedCoach.turns[0].answer == "Got it")
+        let reloadedChef = try #require(reloaded.sessions.first { $0.id == botB.id })
+        #expect(reloadedChef.bot?.group == "Life")
+    }
 }

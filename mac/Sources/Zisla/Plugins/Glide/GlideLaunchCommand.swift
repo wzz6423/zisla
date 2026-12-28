@@ -36,6 +36,57 @@ enum GlideLaunchCommand: Equatable {
         return result
     }
 
+    private static func isASCIIAlphaNumeric(_ ch: Character) -> Bool {
+        ch.isASCII && (ch.isLetter || ch.isNumber)
+    }
+
+    private static func fold(_ ch: Character) -> String {
+        String(ch).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    }
+
+    private static func matchRange(of name: String, in text: String, atEnd: Bool) -> Range<String.Index>? {
+        let nameChars = Array(name)
+        guard !nameChars.isEmpty else { return nil }
+        if !atEnd {
+            var idx = text.startIndex
+            var prevNameChar: Character?
+            for nameChar in nameChars {
+                if let prev = prevNameChar,
+                   !prev.isWhitespace,
+                   !nameChar.isWhitespace,
+                   !(isASCIIAlphaNumeric(prev) && isASCIIAlphaNumeric(nameChar)) {
+                    while idx < text.endIndex, text[idx].isWhitespace {
+                        idx = text.index(after: idx)
+                    }
+                }
+                guard idx < text.endIndex, fold(text[idx]) == fold(nameChar) else { return nil }
+                idx = text.index(after: idx)
+                prevNameChar = nameChar
+            }
+            return text.startIndex..<idx
+        }
+        var idx = text.endIndex
+        var nextNameChar: Character?
+        for nameChar in nameChars.reversed() {
+            if let next = nextNameChar,
+               !next.isWhitespace,
+               !nameChar.isWhitespace,
+               !(isASCIIAlphaNumeric(nameChar) && isASCIIAlphaNumeric(next)) {
+                while idx > text.startIndex {
+                    let before = text.index(before: idx)
+                    guard text[before].isWhitespace else { break }
+                    idx = before
+                }
+            }
+            guard idx > text.startIndex else { return nil }
+            let before = text.index(before: idx)
+            guard fold(text[before]) == fold(nameChar) else { return nil }
+            idx = before
+            nextNameChar = nameChar
+        }
+        return idx..<text.endIndex
+    }
+
     private static func namedApp(
         in text: String, applications: [Application], atEnd: Bool = false
     ) -> (app: Application, range: Range<String.Index>)? {
@@ -44,8 +95,7 @@ enum GlideLaunchCommand: Equatable {
         var ambiguous = false
         for app in applications {
             for name in app.names where name.count >= max(2, length) {
-                let options: String.CompareOptions = [.anchored, .caseInsensitive, .diacriticInsensitive, .widthInsensitive]
-                guard let range = text.range(of: name, options: atEnd ? options.union(.backwards) : options) else { continue }
+                guard let range = matchRange(of: name, in: text, atEnd: atEnd) else { continue }
                 let before = atEnd ? text[..<range.lowerBound].last : name.last
                 let after = atEnd ? name.first : text[range.upperBound...].first
                 if let before, let after, before.isASCII, after.isASCII,
@@ -104,11 +154,13 @@ enum GlideLaunchCommand: Equatable {
             guard !goal.isEmpty else { return nil }
             return (.running(pid, match.app.bundleID), goal)
         }
-        guard input.contains(/然后|并|接着|(?i:\s+(?:then|and)\s+)/),
-              !input.contains(/搜索|输入|查找|找到|点击|(?i:\b(?:search|type|find|click)\b)/),
-              let match = namedApp(in: input, applications: applications, atEnd: true), let pid = match.app.pid
+        let trailingTrim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "。.!！?？"))
+        let cleaned = input.trimmingCharacters(in: trailingTrim)
+        guard cleaned.contains(/然后|并|接着|(?i:\s+(?:then|and)\s+)/),
+              !cleaned.contains(/搜索|输入|查找|找到|点击|(?i:\b(?:search|type|find|click)\b)/),
+              let match = namedApp(in: cleaned, applications: applications, atEnd: true), let pid = match.app.pid
         else { return nil }
-        return (.running(pid, match.app.bundleID), input[..<match.range.lowerBound].trimmingCharacters(in: .whitespaces))
+        return (.running(pid, match.app.bundleID), cleaned[..<match.range.lowerBound].trimmingCharacters(in: .whitespaces))
     }
 
     static func windowTasks(in input: String, applications: [Application] = []) -> [WindowTask] {
