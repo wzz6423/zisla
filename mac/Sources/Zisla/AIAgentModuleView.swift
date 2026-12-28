@@ -530,7 +530,7 @@ struct AIAgentModuleView: View {
         paddingLeading: CGFloat
     ) -> some View {
         ForEach(Array(commands.enumerated()), id: \.offset) { _, command in
-            let commandText = formatCommandForDisplay(command)
+            let commandText = Self.formatCommandForDisplay(command)
             HStack(spacing: 4) {
                 Text(commandText)
                     .font(.system(size: 9, design: .monospaced))
@@ -552,16 +552,16 @@ struct AIAgentModuleView: View {
         }
     }
 
-    private func formatCommandForDisplay(_ command: AIAgentCLICommand) -> String {
+    static func formatCommandForDisplay(_ command: AIAgentCLICommand) -> String {
         let executable = command.executableURL.lastPathComponent
         let args = command.arguments.map(shellArgument).joined(separator: " ")
         return "\(executable) \(args)".trimmingCharacters(in: .whitespaces)
     }
 
-    private func shellArgument(_ argument: String) -> String {
-        let shellCharacters = CharacterSet(charactersIn: " \\t\\n\\\\'\\\"$`;&|<>*?()[]{}!~")
+    static func shellArgument(_ argument: String) -> String {
+        let shellCharacters = CharacterSet(charactersIn: " \t\n\\'\"$`;&|<>*?()[]{}!~")
         guard argument.rangeOfCharacter(from: shellCharacters) != nil else { return argument }
-        return "'\(argument.replacingOccurrences(of: "'", with: "'\\\\''"))'"
+        return "'\(argument.replacingOccurrences(of: "'", with: "'\\''"))'"
     }
 
     private func updateAccount(_ id: UUID, _ update: (inout AgentAccount) -> Void) {
