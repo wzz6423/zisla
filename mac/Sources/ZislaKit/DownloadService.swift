@@ -179,6 +179,7 @@ public actor DownloadService {
             stderrHandle: stderrHandle,
             drainGrace: Self.pipeDrainGrace
         )
+        await collector.finish()
 
         try Task.checkCancellation()
         guard exitCode == 0 else {
@@ -363,6 +364,7 @@ public actor DownloadService {
             stderrHandle: stderrHandle,
             drainGrace: Self.pipeDrainGrace
         )
+        await collector.finish()
 
         try throwIfCancelled(taskID: taskID)
         guard exitCode == 0 else {
@@ -1041,22 +1043,35 @@ private final class FileHandleBox: @unchecked Sendable {
 }
 
 private actor DownloadEventCollector {
-    private let onEvent: @Sendable (YTDLPEvent) async -> Void
+    private let eventContinuation: AsyncStream<YTDLPEvent>.Continuation
+    private let deliveryTask: Task<Void, Never>
     private(set) var completedFile: URL?
     private(set) var components: [DownloadedMediaComponent] = []
 
     init(onEvent: @escaping @Sendable (YTDLPEvent) async -> Void = { _ in }) {
-        self.onEvent = onEvent
+        let (stream, continuation) = AsyncStream<YTDLPEvent>.makeStream()
+        eventContinuation = continuation
+        // Deliver callbacks off the pipe drain loop so a slow onEvent cannot stall reads past pipeDrainGrace.
+        deliveryTask = Task.detached(priority: .utility) {
+            for await event in stream {
+                await onEvent(event)
+            }
+        }
     }
 
-    func accept(_ event: YTDLPEvent) async {
+    func accept(_ event: YTDLPEvent) {
         if case let .completedFile(url) = event {
             completedFile = url
         }
         if case let .completedComponent(component) = event {
             components.append(component)
         }
-        await onEvent(event)
+        eventContinuation.yield(event)
+    }
+
+    func finish() async {
+        eventContinuation.finish()
+        await deliveryTask.value
     }
 }
 

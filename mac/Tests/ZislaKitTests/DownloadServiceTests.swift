@@ -1146,6 +1146,70 @@ struct DownloadServiceTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: tasksDirectory.path).isEmpty)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func slowEventCallbackDoesNotLoseFinalCompletedEvent() async throws {
+        let directory = kitTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let executable = directory.appendingPathComponent("tools/yt-dlp")
+        let ffmpeg = directory.appendingPathComponent("tools/ffmpeg")
+        let tasksDirectory = directory.appendingPathComponent("Tasks", isDirectory: true)
+        let outputDirectory = directory.appendingPathComponent("Downloads", isDirectory: true)
+        let outputFile = outputDirectory.appendingPathComponent("result.mp4")
+        let progressEnteredFile = directory.appendingPathComponent("progress-entered")
+        let progressLine = "\(YTDLPOutputParser.sentinel){\"event\":\"progress\",\"percent\":\"50.0%\",\"speed\":\"1.0MiB/s\",\"eta\":\"00:01\"}"
+        let completedLine = "\(YTDLPOutputParser.sentinel){\"event\":\"completed\",\"filepath\":\"\(jsonEscaped(outputFile.path))\"}"
+        let script = """
+        #!/bin/sh
+        /usr/bin/printf '%s\\n' \(shellSingleQuoted(progressLine))
+        # FileHandle.read(upToCount: 32 KiB) waits for a full chunk or EOF before returning.
+        /usr/bin/head -c 32768 /dev/zero | /usr/bin/tr '\\000' x
+        /usr/bin/printf '\\n'
+        # Wait until onEvent has received the progress event so completed is guaranteed to arrive in a later read.
+        i=0
+        while [ ! -f \(shellSingleQuoted(progressEnteredFile.path)) ] && [ "$i" -lt 500 ]; do
+            /bin/sleep 0.01
+            i=$((i + 1))
+        done
+        /usr/bin/printf '%s' 'ok' > \(shellSingleQuoted(outputFile.path))
+        /usr/bin/printf '%s\\n' \(shellSingleQuoted(completedLine))
+        """
+        try writeExecutable(script, to: executable)
+        try writeExecutable("#!/bin/sh\nexit 0\n", to: ffmpeg)
+
+        let service = DownloadService(
+            resolver: YTDLPResolver(
+                bundleURL: directory.appendingPathComponent("Empty.app"),
+                managedToolsDirectory: directory.appendingPathComponent("ManagedTools", isDirectory: true),
+                externalYTDLPCandidates: [executable],
+                externalFFmpegCandidates: [ffmpeg]
+            ),
+            temporaryRootDirectory: tasksDirectory,
+            browserCookieSourceProvider: { [] }
+        )
+        let request = try DownloadRequest(
+            urlString: "https://example.com/video.mp4",
+            mode: .video,
+            outputDirectory: outputDirectory
+        )
+        let recorder = DownloadEventRecorder()
+
+        let result = try await service.download(request) { event in
+            if case .progress = event {
+                try? Data("entered".utf8).write(to: progressEnteredFile)
+                // Exceed the 250ms pipe drain grace while the completed event is still unread in stdout.
+                try? await Task.sleep(for: .milliseconds(400))
+            }
+            await recorder.append(event)
+        }
+
+        #expect(result.fileURL == outputFile.standardizedFileURL)
+        #expect(await recorder.events == [
+            .progress(fraction: 0.5, speed: "1.0MiB/s", eta: "00:01"),
+            .completedFile(outputFile),
+        ])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tasksDirectory.path).isEmpty)
+    }
+
     @Test
     func explicitCancellationTerminatesNativeBilibiliDownload() async throws {
         let directory = kitTemporaryDirectory()
@@ -1552,6 +1616,14 @@ private func shellSingleQuoted(_ string: String) -> String {
 private func jsonEscaped(_ string: String) -> String {
     string.replacingOccurrences(of: "\\", with: "\\\\")
         .replacingOccurrences(of: "\"", with: "\\\"")
+}
+
+private actor DownloadEventRecorder {
+    private(set) var events: [YTDLPEvent] = []
+
+    func append(_ event: YTDLPEvent) {
+        events.append(event)
+    }
 }
 
 private func readRecordedPID(at pidFile: URL) -> pid_t? {
