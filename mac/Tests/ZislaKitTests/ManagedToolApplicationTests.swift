@@ -153,11 +153,153 @@ struct ManagedToolApplicationTests {
         }
     }
 
-    @Test(arguments: ["1 file, 536870913 bytes uncompressed, 1 bytes compressed: 0%", "invalid metadata", "lrwxr-xr-x link\n1 file, 1 bytes uncompressed, 1 bytes compressed: 0%"])
+    @Test(arguments: [
+        "1 file, 536870913 bytes uncompressed, 1 bytes compressed: 0%",
+        "invalid metadata",
+        "lrwxr-xr-x link\n1 file, 1 bytes uncompressed, 1 bytes compressed: 0%",
+        "-rw-r--r--  2.0 unx 0 bX stor 26-Dec-28 22:00 quiet.md.app/a, 1 bytes uncompressed",
+        "-rw-r--r--  2.0 unx 0 bX stor 26-Dec-28 22:00 quiet.md.app/a, 1 bytes uncompressed, 1 bytes compressed: 0%",
+        "prefix 1 file, 1 bytes uncompressed, 1 bytes compressed: 0%",
+    ])
     func archiveValidationRejectsOversizedUnparseableAndSymlinkEntries(details: String) {
         #expect(throws: ManagedToolError.self) {
             try ManagedToolService.validateApplicationArchive(entries: "quiet.md.app/Contents/MacOS/quiet_md", details: details, bundleName: "quiet.md.app")
         }
+    }
+
+    @Test
+    func archiveValidationAcceptsSingularTotalsLine() throws {
+        try ManagedToolService.validateApplicationArchive(
+            entries: "quiet.md.app/Contents/MacOS/quiet_md",
+            details: "1 file, 536870912 bytes uncompressed, 1 bytes compressed: 0%",
+            bundleName: "quiet.md.app"
+        )
+    }
+
+    @Test
+    func archiveValidationRejectsTruncatedZipInfoBypassingSymlinkAndTraversalPast256KiB() async throws {
+        #if arch(arm64)
+            let fixture = try Fixture()
+            let service = fixture.service()
+            let archive = fixture.root.appendingPathComponent("truncated-bypass.zip")
+            // Pad benign entries past 256 KiB and place a forged suffix right at the 256 KiB boundary,
+            // with traversal and symlink entries strictly beyond it.
+            let script = """
+            import subprocess, sys, zipfile
+            out = sys.argv[1]
+            suffix = ', 1 bytes uncompressed'
+            prefix = 'quiet.md.app/Contents/Resources/'
+            def build(pad_before, tail_len, pad_after):
+                with zipfile.ZipFile(out, 'w', compression=zipfile.ZIP_STORED) as z:
+                    for i in range(pad_before):
+                        z.writestr(f'{prefix}p{i:04d}_' + ('a' * 80), '')
+                    z.writestr(prefix + ('b' * tail_len) + suffix, '')
+                    for i in range(pad_after):
+                        z.writestr(f'{prefix}q{i:04d}_' + ('c' * 80), '')
+                    z.writestr('quiet.md.app/../../escaped', 'unsafe')
+                    info = zipfile.ZipInfo('quiet.md.app/Contents/link')
+                    info.create_system = 3
+                    info.external_attr = 0o120777 << 16
+                    z.writestr(info, '../../outside')
+            pad_before = 1444
+            build(pad_before, 10, 900)
+            raw_l = subprocess.check_output(['/usr/bin/zipinfo', '-l', out])
+            end = raw_l.index(suffix.encode()) + len(suffix)
+            tail_len = 10 + (262144 - end)
+            build(pad_before, tail_len, 900)
+            raw_l = subprocess.check_output(['/usr/bin/zipinfo', '-l', out])
+            raw_1 = subprocess.check_output(['/usr/bin/zipinfo', '-1', out])
+            assert raw_l[:262144].endswith(suffix.encode())
+            assert raw_1.find(b'escaped') > 262144
+            assert raw_l.find(b'lrwxrwxrwx') > 262144
+            """
+            guard case .success = await ManagedToolService.runProcess(
+                URL(fileURLWithPath: "/usr/bin/python3"), arguments: ["-c", script, archive.path], timeout: 30
+            ) else { throw ManagedToolError.notExecutable("fixture archiving failed") }
+            // Confirm the exact 256 KiB slice itself is rejected by archive validation.
+            let rawEntries = try await AIAgentProcessRunner.run(
+                executableURL: URL(fileURLWithPath: "/usr/bin/zipinfo"), arguments: ["-1", archive.path], timeout: 30
+            )
+            let rawDetails = try await AIAgentProcessRunner.run(
+                executableURL: URL(fileURLWithPath: "/usr/bin/zipinfo"), arguments: ["-l", archive.path], timeout: 30
+            )
+            #expect(throws: ManagedToolError.self) {
+                try ManagedToolService.validateApplicationArchive(
+                    entries: String(decoding: rawEntries.standardOutput.prefix(256 * 1024), as: UTF8.self),
+                    details: String(decoding: rawDetails.standardOutput.prefix(256 * 1024), as: UTF8.self),
+                    bundleName: "quiet.md.app"
+                )
+            }
+            QuietMDDownloadProtocol.payload = try Data(contentsOf: archive)
+
+            await service.install(.quietMD)
+
+            #expect(service.states[.quietMD]?.errorMessage != nil)
+            #expect(service.states[.quietMD]?.installedVersion == nil)
+            #expect(!FileManager.default.fileExists(atPath: fixture.applications.appendingPathComponent("escaped").path))
+        #endif
+    }
+
+    @Test
+    func runProcessRejectsTruncatedStandardOutput() async {
+        let result = await ManagedToolService.runProcess(
+            URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "printf '%065d' 1"],
+            maximumOutputBytes: 64
+        )
+        switch result {
+        case .success:
+            Issue.record("Expected truncated stdout to fail")
+        case .failure(let error):
+            #expect(error.message.contains(AppLocalization.text("%@ 输出超过大小限制", "sh")))
+        }
+    }
+
+    @Test
+    func installsValidSignedArchiveWhoseZipInfoExceeds256KiB() async throws {
+        #if arch(arm64)
+            let fixture = try Fixture()
+            let service = fixture.service()
+            let source = fixture.root.appendingPathComponent("large-valid")
+            let app = source.appendingPathComponent("quiet.md.app")
+            let executable = app.appendingPathComponent("Contents/MacOS/quiet_md")
+            let resources = app.appendingPathComponent("Contents/Resources")
+            try FileManager.default.createDirectory(at: executable.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: executable)
+            let info = [
+                "CFBundleIdentifier": "com.s1dashu.quietmd",
+                "CFBundleExecutable": "quiet_md",
+                "CFBundlePackageType": "APPL",
+                "CFBundleShortVersionString": "0.1.7",
+            ]
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: app.appendingPathComponent("Contents/Info.plist"))
+            let pad = String(repeating: "a", count: 100)
+            for index in 0..<1500 {
+                let file = resources.appendingPathComponent(String(format: "res_%04d_%@.txt", index, pad))
+                FileManager.default.createFile(atPath: file.path, contents: Data())
+            }
+            guard case .success = await ManagedToolService.runProcess(
+                URL(fileURLWithPath: "/usr/bin/codesign"), arguments: ["--force", "--sign", "-", app.path], timeout: 30
+            ) else { throw ManagedToolError.notExecutable("fixture signing failed") }
+            let archive = source.appendingPathComponent("quiet.zip")
+            guard case .success = await ManagedToolService.runProcess(
+                URL(fileURLWithPath: "/usr/bin/ditto"), arguments: ["-c", "-k", "--keepParent", app.path, archive.path], timeout: 30
+            ) else { throw ManagedToolError.notExecutable("fixture archiving failed") }
+            let detailsCheck = try await AIAgentProcessRunner.run(
+                executableURL: URL(fileURLWithPath: "/usr/bin/zipinfo"),
+                arguments: ["-l", archive.path],
+                timeout: 30
+            )
+            #expect(detailsCheck.standardOutput.count > 256 * 1024)
+            QuietMDDownloadProtocol.payload = try Data(contentsOf: archive)
+
+            await service.install(.quietMD)
+
+            #expect(service.states[.quietMD]?.installedVersion == "0.1.7")
+            #expect(service.states[.quietMD]?.errorMessage == nil)
+        #endif
     }
 
     @Test

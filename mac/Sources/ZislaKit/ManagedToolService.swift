@@ -33,6 +33,7 @@ public final class ManagedToolService: ObservableObject {
     private static let cacheKey = "managed-tool-state-cache-v1"
     private static let latestVersionCacheLifetime: TimeInterval = 5 * 60
     private static let maximumDownloadBytes = 512 * 1024 * 1024
+    private static let maximumZipInfoOutputBytes = 16 * 1024 * 1024
 
     public init(
         toolsDirectory: URL = AppPaths.managedTools,
@@ -410,7 +411,7 @@ public final class ManagedToolService: ObservableObject {
     }
 
     /// Without checksum verification, provenance rests entirely on GitHub's TLS, so HTTPS is required and hosts are restricted.
-    static func validate(_ url: URL) throws {
+    nonisolated static func validate(_ url: URL) throws {
         guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else {
             throw ManagedToolError.untrustedHost(url.host ?? AppLocalization.text("非 HTTPS 地址"))
         }
@@ -775,16 +776,26 @@ public final class ManagedToolService: ObservableObject {
         let latestVersionCheckedAt: Date
     }
 
-    private func download(_ url: URL, for tool: ManagedTool) async throws -> URL {
+    func download(_ url: URL, for tool: ManagedTool, maximumBytes: Int64 = Int64(maximumDownloadBytes)) async throws -> URL {
         try Self.validate(url)
         var request = URLRequest(url: url)
         request.timeoutInterval = 300
-        let progress = ManagedDownloadProgress { [weak self] fraction in
+        let progress = ManagedDownloadProgress(maximumBytes: maximumBytes) { [weak self] fraction in
             guard let self, case .downloading(let previous) = states[tool]?.phase,
                   Int(fraction * 100) > Int(previous * 100) else { return }
             states[tool]?.phase = .downloading(fraction)
         }
-        let (temporaryURL, response) = try await session.download(for: request, delegate: progress)
+        let temporaryURL: URL
+        let response: URLResponse
+        do {
+            (temporaryURL, response) = try await session.download(for: request, delegate: progress)
+        } catch {
+            if let rejectionError = progress.rejectionError {
+                throw rejectionError
+            }
+            throw error
+        }
+        defer { try? FileManager.default.removeItem(at: temporaryURL) }
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw ManagedToolError.downloadFailed(
                 "HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1)"
@@ -794,11 +805,11 @@ public final class ManagedToolService: ObservableObject {
             throw ManagedToolError.downloadFailed(AppLocalization.text("无效的 HTTP 响应"))
         }
         try Self.validate(finalURL)
-        if response.expectedContentLength > Int64(Self.maximumDownloadBytes) {
+        if response.expectedContentLength > maximumBytes {
             throw ManagedToolError.downloadFailed(AppLocalization.text("下载文件超过大小限制"))
         }
         let downloadedSize = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)[.size] as? NSNumber
-        guard downloadedSize?.int64Value ?? 0 <= Int64(Self.maximumDownloadBytes) else {
+        guard downloadedSize?.int64Value ?? 0 <= maximumBytes else {
             throw ManagedToolError.downloadFailed(AppLocalization.text("下载文件超过大小限制"))
         }
         // The temporary file from download(for:) is reclaimed right after this await, so move it into a directory we own first.
@@ -875,10 +886,10 @@ public final class ManagedToolService: ObservableObject {
             throw ManagedToolError.notExecutable(bundleName)
         }
         let lines = details.split(whereSeparator: \.isNewline)
-        let sizeField = lines.last?.components(separatedBy: ", ")
-            .first { $0.hasSuffix(" bytes uncompressed") }
         guard !lines.contains(where: { $0.hasPrefix("l") }),
-              let size = sizeField?.split(separator: " ").first.flatMap({ Int($0) }),
+              let summaryLine = lines.last,
+              let match = summaryLine.prefixMatch(of: #/^\d+ files?, (\d+) bytes uncompressed, /#),
+              let size = Int(match.1),
               size <= maximumDownloadBytes
         else {
             throw ManagedToolError.notExecutable(bundleName)
@@ -889,9 +900,15 @@ public final class ManagedToolService: ObservableObject {
         _ archive: URL, as tool: ManagedTool, bundleName: String, updatingExisting: URL?
     ) async throws -> (URL, String) {
         guard case .success(let entries) = await Self.runProcess(
-            URL(fileURLWithPath: "/usr/bin/zipinfo"), arguments: ["-1", archive.path], timeout: 30
+            URL(fileURLWithPath: "/usr/bin/zipinfo"),
+            arguments: ["-1", archive.path],
+            timeout: 30,
+            maximumOutputBytes: Self.maximumZipInfoOutputBytes
         ), case .success(let details) = await Self.runProcess(
-            URL(fileURLWithPath: "/usr/bin/zipinfo"), arguments: ["-l", archive.path], timeout: 30
+            URL(fileURLWithPath: "/usr/bin/zipinfo"),
+            arguments: ["-l", archive.path],
+            timeout: 30,
+            maximumOutputBytes: Self.maximumZipInfoOutputBytes
         ) else {
             throw ManagedToolError.notExecutable(tool.displayName)
         }
@@ -937,7 +954,8 @@ public final class ManagedToolService: ObservableObject {
         _ executable: URL,
         arguments: [String],
         environment: [String: String] = ProcessInfo.processInfo.environment,
-        timeout: TimeInterval? = nil
+        timeout: TimeInterval? = nil,
+        maximumOutputBytes: Int = 256 * 1024
     ) async -> Result<String, ManagedToolError> {
         do {
             let output = try await AIAgentProcessRunner.run(
@@ -945,7 +963,7 @@ public final class ManagedToolService: ObservableObject {
                 arguments: arguments,
                 environment: environment,
                 timeout: timeout,
-                maximumOutputBytes: 256 * 1024,
+                maximumOutputBytes: maximumOutputBytes,
                 maximumErrorBytes: 64 * 1024
             )
             guard output.status == 0 else {
@@ -956,6 +974,11 @@ public final class ManagedToolService: ObservableObject {
                     message ?? AppLocalization.text("%@ 退出码 %ld", executable.lastPathComponent, Int(output.status))
                 ))
             }
+            guard !output.standardOutputTruncated else {
+                return .failure(.notExecutable(
+                    AppLocalization.text("%@ 输出超过大小限制", executable.lastPathComponent)
+                ))
+            }
             return .success(String(decoding: output.standardOutput, as: UTF8.self))
         } catch {
             return .failure(.notExecutable(error.localizedDescription))
@@ -963,23 +986,71 @@ public final class ManagedToolService: ObservableObject {
     }
 }
 
-private final class ManagedDownloadProgress: NSObject, URLSessionTaskDelegate {
-    private let observation = OSAllocatedUnfairLock<NSKeyValueObservation?>(uncheckedState: nil)
+private final class ManagedDownloadProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private let observations = OSAllocatedUnfairLock<[NSKeyValueObservation]>(uncheckedState: [])
+    private let failure = OSAllocatedUnfairLock<ManagedToolError?>(uncheckedState: nil)
+    private let maximumBytes: Int64
     private let report: @MainActor @Sendable (Double) -> Void
 
-    init(report: @escaping @MainActor @Sendable (Double) -> Void) {
+    init(maximumBytes: Int64, report: @escaping @MainActor @Sendable (Double) -> Void) {
+        self.maximumBytes = maximumBytes
         self.report = report
+    }
+
+    var rejectionError: ManagedToolError? {
+        failure.withLock { $0 }
     }
 
     func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
         // URLSession's progress also counts setup. Only the byte counters describe the file.
-        let token = task.progress.observe(\.fractionCompleted) { [weak task, report] _, _ in
-            guard let task else { return }
-            let length = task.countOfBytesExpectedToReceive
-            guard length > 0 else { return }
-            let fraction = min(1, Double(task.countOfBytesReceived) / Double(length))
+        let checkLimit: @Sendable (URLSessionTask) -> Bool = { [weak self] task in
+            guard let self else { return false }
+            let expected = task.countOfBytesExpectedToReceive
+            let received = task.countOfBytesReceived
+            guard expected > maximumBytes || received > maximumBytes else { return true }
+            recordFailure(.downloadFailed(AppLocalization.text("下载文件超过大小限制")))
+            task.cancel()
+            return false
+        }
+        let expectedObservation = task.observe(\.countOfBytesExpectedToReceive) { task, _ in
+            _ = checkLimit(task)
+        }
+        let receivedObservation = task.observe(\.countOfBytesReceived) { [report] task, _ in
+            guard checkLimit(task) else { return }
+            let expected = task.countOfBytesExpectedToReceive
+            guard expected > 0 else { return }
+            let fraction = min(1, Double(task.countOfBytesReceived) / Double(expected))
             Task { @MainActor in report(fraction) }
         }
-        observation.withLock { $0 = token }
+        observations.withLock { $0 = [expectedObservation, receivedObservation] }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        guard let url = request.url else {
+            recordFailure(.downloadFailed(AppLocalization.text("无效的 HTTP 响应")))
+            task.cancel()
+            completionHandler(nil)
+            return
+        }
+        do {
+            try ManagedToolService.validate(url)
+            completionHandler(request)
+        } catch {
+            recordFailure((error as? ManagedToolError) ?? .downloadFailed(error.localizedDescription))
+            task.cancel()
+            completionHandler(nil)
+        }
+    }
+
+    private func recordFailure(_ error: ManagedToolError) {
+        failure.withLock { current in
+            if current == nil { current = error }
+        }
     }
 }
