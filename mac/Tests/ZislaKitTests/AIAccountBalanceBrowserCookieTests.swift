@@ -659,7 +659,7 @@ struct AIAccountBalanceBrowserCookieTests {
         default: throw CocoaError(.fileReadCorruptFile)
         }
         let reader = AIAccountBalanceBrowserCookieReader(now: { [now] in now }, keychainRead: { _, _ in nil })
-        #expect(throws: AIAccountBalanceBrowserCookieError.invalidData) { try reader.safariCookies(data, website: .zed) }
+        #expect(throws: AIAccountBalanceBrowserCookieError.invalidData) { try reader.safariCookies(data, website: .zed, time: now) }
     }
 
     @Test func seededBoundedCorruptionNeverLeaksCookieValuesOrAcceptsBadCrypto() throws {
@@ -670,34 +670,144 @@ struct AIAccountBalanceBrowserCookieTests {
                 seed = seed &* 6_364_136_223_846_793_005 &+ 1
                 return UInt8(truncatingIfNeeded: seed >> 32)
             })
-            #expect(throws: AIAccountBalanceBrowserCookieError.invalidData) { try reader.safariCookies(data, website: .zed) }
+            #expect(throws: AIAccountBalanceBrowserCookieError.invalidData) { try reader.safariCookies(data, website: .zed, time: now) }
             #expect(AISubscriptionCredentials.decryptChromiumData(data, password: "fixture") == nil)
         }
         for length in [0, 1, 7, 12, 20, 40, 60] {
             let fixture = Self.safariFixture(domain: ".zed.dev", name: "zed.session", value: "private-fixture")
-            #expect(throws: AIAccountBalanceBrowserCookieError.invalidData) { try reader.safariCookies(Data(fixture.prefix(length)), website: .zed) }
+            #expect(throws: AIAccountBalanceBrowserCookieError.invalidData) { try reader.safariCookies(Data(fixture.prefix(length)), website: .zed, time: now) }
+        }
+    }
+
+    @Test func nonApplicableExpiredPartitionedAndOtherSubdomainCookiesDoNotExhaustLimit() throws {
+        let fixture = try BalanceBrowserFixture()
+        defer { fixture.remove() }
+        let chromiumDatabase = try fixture.chromium()
+        try fixture.sql("""
+        WITH RECURSIVE records(id) AS (SELECT 1 UNION ALL SELECT id+1 FROM records WHERE id<257)
+        INSERT INTO cookies SELECT '.google.com','SID','expired-'||id,X'', '/',1,1,'',1,1 FROM records;
+        WITH RECURSIVE records(id) AS (SELECT 1 UNION ALL SELECT id+1 FROM records WHERE id<257)
+        INSERT INTO cookies SELECT '.google.com','SID','partitioned-'||id,X'', '/',\(Int64((2_000_000_000 + 11_644_473_600) * 1_000_000)),1,'https://other.invalid',1,1 FROM records;
+        """, database: chromiumDatabase)
+        try fixture.insertChrome(chromiumDatabase, host: ".google.com", name: "SID", value: "session")
+        let reader = AIAccountBalanceBrowserCookieReader(temporaryDirectory: fixture.root, now: { [now] in now }, keychainRead: { _, _ in nil })
+        #expect(try reader.header(from: .init(browser: .chrome, databaseURL: chromiumDatabase, keychainAccount: "Chrome"), website: .geminiApp)
+            == "SID=session")
+
+        let firefoxDatabase = fixture.support.appendingPathComponent("Firefox/Profiles/active/cookies.sqlite")
+        try fixture.sql("""
+        PRAGMA user_version=16;
+        CREATE TABLE moz_cookies(host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER, originAttributes TEXT);
+        WITH RECURSIVE records(id) AS (SELECT 1 UNION ALL SELECT id+1 FROM records WHERE id<257)
+        INSERT INTO moz_cookies SELECT '.google.com','SID','expired-'||id,'/',1800000000000,'' FROM records;
+        WITH RECURSIVE records(id) AS (SELECT 1 UNION ALL SELECT id+1 FROM records WHERE id<257)
+        INSERT INTO moz_cookies SELECT '.google.com','SID','partitioned-'||id,'/',2000000000000,'^userContextId=2' FROM records;
+        INSERT INTO moz_cookies VALUES('.google.com','SID','session','/',2000000000000,'');
+        """, database: firefoxDatabase)
+        #expect(try reader.header(from: .init(browser: .firefox, databaseURL: firefoxDatabase, keychainAccount: nil), website: .geminiApp)
+            == "SID=session")
+
+        let safariFile = fixture.root.appendingPathComponent("Cookies.binarycookies")
+        let safariRecords = Array(repeating: (".google.com", "SID", "expired", 1_800_000_000.0), count: 257)
+            + Array(repeating: ("mail.google.com", "SID", "mail", 2_000_000_000.0), count: 257)
+            + [(".google.com", "SID", "session", 2_000_000_000.0)]
+        try Self.safariFixture(records: safariRecords).write(to: safariFile)
+        #expect(try reader.header(from: .init(browser: .safari, databaseURL: safariFile, keychainAccount: nil), website: .geminiApp)
+            == "SID=session")
+    }
+
+    @Test func unrelatedEmptyNonASCIIAndEncryptedCookiesDoNotBreakAllowlistedImport() throws {
+        let fixture = try BalanceBrowserFixture()
+        defer { fixture.remove() }
+        let database = try fixture.chromium()
+        try fixture.sql("""
+        WITH RECURSIVE records(id) AS (SELECT 1 UNION ALL SELECT id+1 FROM records WHERE id<257)
+        INSERT INTO cookies SELECT '.google.com','UNRELATED_'||id,'value',X'', '/',0,1,'',0,0 FROM records;
+        """, database: database)
+        try fixture.insertChrome(database, host: ".google.com", name: "SID", value: "session")
+        try fixture.insertChrome(database, host: ".google.com", name: "sid", value: "lowercase")
+        try fixture.insertChrome(database, host: ".google.com", name: "UNRELATED", value: "")
+        try fixture.insertChrome(database, host: ".google.com", name: "LOCALE", value: "中文")
+        try fixture.insertChrome(database, host: ".google.com", name: "PREF", value: "a;b")
+        try fixture.insertChrome(database, host: ".google.com", name: "ENCRYPTED_OTHER", encrypted: Data("corrupt".utf8))
+        try fixture.insertChrome(database, host: ".zed.dev", name: "zed.session", value: "token")
+        try fixture.insertChrome(database, host: ".zed.dev", name: "CF_CLEARANCE", value: "clear")
+        try fixture.insertChrome(database, host: ".zed.dev", name: "TRACKING", value: "")
+        try fixture.insertChrome(database, host: ".zed.dev", name: "LOCALE", value: "中文")
+        let reader = AIAccountBalanceBrowserCookieReader(temporaryDirectory: fixture.root, now: { [now] in now }, keychainRead: { _, _ in
+            Issue.record("Unrelated encrypted cookies must not read Keychain")
+            return nil
+        })
+        let source = AIAccountBalanceBrowserCookieSource(browser: .chrome, databaseURL: database, keychainAccount: "Chrome")
+        #expect(try reader.header(from: source, website: .geminiApp) == "SID=session")
+        #expect(try reader.header(from: source, website: .zed) == "CF_CLEARANCE=clear; zed.session=token")
+
+        let safariFile = fixture.root.appendingPathComponent("Cookies.binarycookies")
+        let safariRecords = Array(repeating: (".google.com", "UNRELATED", "value", 2_000_000_000.0), count: 257)
+            + [(".google.com", "UNRELATED", "", 2_000_000_000.0),
+               (".google.com", "LOCALE", "中文", 2_000_000_000.0),
+               (".google.com", "SID", "session", 2_000_000_000.0)]
+        try Self.safariFixture(records: safariRecords).write(to: safariFile)
+        #expect(try reader.header(from: .init(browser: .safari, databaseURL: safariFile, keychainAccount: nil), website: .geminiApp)
+            == "SID=session")
+    }
+
+    @Test func scannedCookieCapRejectsFloodsOfFilteredCookies() throws {
+        let fixture = try BalanceBrowserFixture()
+        defer { fixture.remove() }
+        let database = try fixture.chromium()
+        try fixture.sql("""
+        WITH RECURSIVE records(id) AS (SELECT 1 UNION ALL SELECT id+1 FROM records WHERE id<16385)
+        INSERT INTO cookies SELECT '.google.com','SID','expired-'||id,X'', '/',1,1,'',1,1 FROM records;
+        """, database: database)
+        try fixture.insertChrome(database, host: ".google.com", name: "SID", value: "session")
+        let reader = AIAccountBalanceBrowserCookieReader(temporaryDirectory: fixture.root, now: { [now] in now }, keychainRead: { _, _ in nil })
+        #expect(throws: AIAccountBalanceBrowserCookieError.invalidData) {
+            try reader.header(from: .init(browser: .chrome, databaseURL: database, keychainAccount: "Chrome"), website: .geminiApp)
+        }
+
+        let safariFile = fixture.root.appendingPathComponent("Cookies.binarycookies")
+        let safariRecords = Array(repeating: ("other.invalid", "k", "v", 2_000_000_000.0), count: 16_385)
+            + [(".google.com", "SID", "session", 2_000_000_000.0)]
+        try Self.safariFixture(records: safariRecords).write(to: safariFile)
+        #expect(throws: AIAccountBalanceBrowserCookieError.invalidData) {
+            try reader.header(from: .init(browser: .safari, databaseURL: safariFile, keychainAccount: nil), website: .geminiApp)
         }
     }
 
     private static func safariFixture(domain: String, name: String, value: String, count: Int = 1) -> Data {
+        safariFixture(records: Array(repeating: (domain, name, value, 2_000_000_000), count: count))
+    }
+
+    private static func safariFixture(records: [(domain: String, name: String, value: String, expires: Double)]) -> Data {
         func integer(_ value: UInt32, bigEndian: Bool = false) -> [UInt8] {
             (0..<4).map { UInt8(truncatingIfNeeded: value >> ((bigEndian ? 3 - $0 : $0) * 8)) }
         }
-        var strings: [UInt8] = []
         var offsets: [UInt32] = []
-        for value in [domain, name, "/", value] { offsets.append(UInt32(56 + strings.count)); strings += Array(value.utf8) + [0] }
-        let expiration = (2_000_000_000 - Date.timeIntervalBetween1970AndReferenceDate).bitPattern
-        var record = integer(UInt32(56 + strings.count)) + integer(0) + integer(1) + integer(0)
-        for offset in offsets { record += integer(offset) }
-        record += [UInt8](repeating: 0, count: 8)
-        record += (0..<8).map { UInt8(truncatingIfNeeded: expiration >> ($0 * 8)) }
-        record += [UInt8](repeating: 0, count: 8)
-        record += strings
-        let headerSize = 12 + count * 4
-        var page = [UInt8]([0, 0, 1, 0]) + integer(UInt32(count))
-        for index in 0..<count { page += integer(UInt32(headerSize + index * record.count)) }
+        offsets.reserveCapacity(records.count)
+        var body: [UInt8] = []
+        let headerSize = 12 + records.count * 4
+        for entry in records {
+            var strings: [UInt8] = []
+            var stringOffsets: [UInt32] = []
+            for value in [entry.domain, entry.name, "/", entry.value] {
+                stringOffsets.append(UInt32(56 + strings.count))
+                strings += Array(value.utf8) + [0]
+            }
+            let expiration = (entry.expires - Date.timeIntervalBetween1970AndReferenceDate).bitPattern
+            offsets.append(UInt32(headerSize + body.count))
+            body += integer(UInt32(56 + strings.count)) + integer(0) + integer(1) + integer(0)
+            for offset in stringOffsets { body += integer(offset) }
+            body += [UInt8](repeating: 0, count: 8)
+            body += (0..<8).map { UInt8(truncatingIfNeeded: expiration >> ($0 * 8)) }
+            body += [UInt8](repeating: 0, count: 8)
+            body += strings
+        }
+        var page = [UInt8]([0, 0, 1, 0]) + integer(UInt32(records.count))
+        page.reserveCapacity(headerSize + body.count)
+        for offset in offsets { page += integer(offset) }
         page += integer(0)
-        for _ in 0..<count { page += record }
+        page += body
         return Data(Array("cook".utf8) + integer(1, bigEndian: true) + integer(UInt32(page.count), bigEndian: true) + page)
     }
 }
