@@ -111,8 +111,10 @@ public struct AIChatClient: Sendable {
             body["reasoning_effort"] = localThinkingEnabled ? (effort ?? .medium).rawValue : "none"
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (bytes, response) = try await session.bytes(for: request)
-        guard let http = response as? HTTPURLResponse else { throw AIChatClientError.invalidResponse }
+        let (bytes, response) = try await session.bytes(for: request, delegate: SubscriptionRedirectBlocker())
+        guard let http = response as? HTTPURLResponse, http.url == request.url else {
+            throw AIChatClientError.invalidResponse
+        }
         guard (200..<300).contains(http.statusCode) else {
             throw AIChatClientError.http(statusCode: http.statusCode)
         }

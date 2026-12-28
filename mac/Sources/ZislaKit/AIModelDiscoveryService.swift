@@ -99,8 +99,10 @@ public struct AIModelDiscoveryService: Sendable {
             request.setValue(authorization, forHTTPHeaderField: "Authorization")
         }
 
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw AIModelDiscoveryError.invalidResponse }
+        let (data, response) = try await session.data(for: request, delegate: SubscriptionRedirectBlocker())
+        guard let http = response as? HTTPURLResponse, http.url == request.url else {
+            throw AIModelDiscoveryError.invalidResponse
+        }
         guard (200..<300).contains(http.statusCode) else {
             throw AIModelDiscoveryError.http(statusCode: http.statusCode)
         }
