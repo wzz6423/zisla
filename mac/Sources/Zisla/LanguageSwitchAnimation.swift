@@ -202,8 +202,116 @@ struct LanguageSwitchSceneryOverlay: View {
     }
 }
 
+/// Models LeiBox's `gravity-focus` language-switch text transition: subtle 1px focus blur,
+/// soft opacity dip, tiny directional travel mirrored for RTL, and instant identity under Reduce Motion.
+struct LanguageSwitchGravityFocus: Equatable, Sendable {
+    let blurRadius: CGFloat
+    let opacity: Double
+    let offsetX: CGFloat
+    let offsetY: CGFloat
+    let scale: CGFloat
+
+    static let identity = LanguageSwitchGravityFocus(
+        blurRadius: 0,
+        opacity: 1,
+        offsetX: 0,
+        offsetY: 0,
+        scale: 1
+    )
+
+    static func state(
+        intensity rawIntensity: CGFloat,
+        layoutDirection: LayoutDirection = .leftToRight,
+        reduceMotion: Bool = false
+    ) -> LanguageSwitchGravityFocus {
+        guard !reduceMotion, rawIntensity.isFinite else { return .identity }
+        let t = min(max(rawIntensity, 0), 1)
+        guard t > 0 else { return .identity }
+        let directionSign: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
+        return LanguageSwitchGravityFocus(
+            blurRadius: 1.1 * t,
+            opacity: 1 - Double(t) * 0.24,
+            offsetX: directionSign * 4.5 * t,
+            offsetY: 3.0 * t,
+            scale: 1 - t * 0.005
+        )
+    }
+}
+
+/// Geometry and animation curves for the archival perforated postage-stamp backing card
+/// inspired by LeiBox's `perforated-stamp-cards`.
+enum LanguageSwitchStampGeometry {
+    static let restingTiltRadians: Double = -0.024
+    static let entryTiltRadians: Double = -0.075
+
+    /// Builds an even-odd perforated stamp path with transparent circular edge notches along all four edges.
+    static func perforatedStampPath(
+        in rect: CGRect,
+        holeRadius: CGFloat = 2.6,
+        pitch: CGFloat = 9.5
+    ) -> CGPath {
+        let path = CGMutablePath()
+        let box = rect.standardized
+        guard box.origin.x.isFinite, box.origin.y.isFinite,
+              box.width.isFinite, box.height.isFinite,
+              holeRadius.isFinite, pitch.isFinite,
+              box.width >= 24, box.height >= 24,
+              holeRadius > 0, pitch > holeRadius * 2 else {
+            return path
+        }
+
+        path.addRect(box)
+        let outwardOffset = holeRadius * 0.25
+        let horizontalCount = max(2, Int((box.width / pitch).rounded(.down)))
+        let verticalCount = max(2, Int((box.height / pitch).rounded(.down)))
+        let xStep = (box.width - holeRadius * 2) / CGFloat(horizontalCount)
+        let yStep = (box.height - holeRadius * 2) / CGFloat(verticalCount)
+
+        func addNotch(cx: CGFloat, cy: CGFloat) {
+            path.addEllipse(in: CGRect(
+                x: cx - holeRadius,
+                y: cy - holeRadius,
+                width: holeRadius * 2,
+                height: holeRadius * 2
+            ))
+        }
+
+        for index in 0...horizontalCount {
+            let cx = box.minX + holeRadius + CGFloat(index) * xStep
+            addNotch(cx: cx, cy: box.minY - outwardOffset)
+            addNotch(cx: cx, cy: box.maxY + outwardOffset)
+        }
+        for index in 1..<verticalCount {
+            let cy = box.minY + holeRadius + CGFloat(index) * yStep
+            addNotch(cx: box.minX - outwardOffset, cy: cy)
+            addNotch(cx: box.maxX + outwardOffset, cy: cy)
+        }
+        return path
+    }
+
+    /// Damped settle tilt from an angled entry toward a subtle resting postcard slant.
+    static func stampTiltRadians(at elapsed: TimeInterval, reduceMotion: Bool = false) -> Double {
+        if reduceMotion { return restingTiltRadians }
+        guard elapsed.isFinite else { return restingTiltRadians }
+        let t = min(max(elapsed / 0.72, 0), 1)
+        let decay = exp(-5.0 * t) * cos(6.2 * t)
+        return restingTiltRadians + (entryTiltRadians - restingTiltRadians) * decay
+    }
+
+    /// Diagonal paper-sheen sweep position (`0...1`) across the archival stamp card.
+    static func sheenProgress(at elapsed: TimeInterval, reduceMotion: Bool = false) -> Double {
+        if reduceMotion { return 0.5 }
+        guard elapsed.isFinite else { return 0 }
+        let raw = (elapsed - 0.30) / 2.20
+        let t = min(max(raw, 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+}
+
 struct LanguageSwitchTextMorph: ViewModifier, Animatable {
     var intensity: CGFloat
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     nonisolated var animatableData: CGFloat {
         get { intensity }
@@ -211,10 +319,16 @@ struct LanguageSwitchTextMorph: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
+        let state = LanguageSwitchGravityFocus.state(
+            intensity: intensity,
+            layoutDirection: layoutDirection,
+            reduceMotion: reduceMotion
+        )
         content
-            .blur(radius: intensity * 2.6, opaque: false)
-            .opacity(1 - Double(intensity) * 0.28)
-            .scaleEffect(1 - intensity * 0.006)
+            .blur(radius: state.blurRadius, opaque: false)
+            .opacity(state.opacity)
+            .offset(x: state.offsetX, y: state.offsetY)
+            .scaleEffect(state.scale)
     }
 }
 
@@ -277,6 +391,16 @@ struct LanguageSwitchSceneryArtwork: View {
                 lineWidth: 0.8
             )
 
+            // Perforated archival stamp card frames the trailing scenery with paper grain, postmark, and sheen.
+            drawPerforatedStampCard(
+                in: &context,
+                size: size,
+                elapsed: elapsed,
+                frame: frame,
+                palette: palette,
+                dark: dark
+            )
+
             if let artworkImage {
                 drawIllustratedArtwork(
                     artworkImage,
@@ -314,6 +438,112 @@ struct LanguageSwitchSceneryArtwork: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func drawPerforatedStampCard(
+        in context: inout GraphicsContext,
+        size: CGSize,
+        elapsed: TimeInterval,
+        frame: LanguageSwitchSceneryTimeline.Frame,
+        palette: SceneryPalette,
+        dark: Bool
+    ) {
+        let cardHeight = min(size.height * 0.84, 96)
+        let cardWidth = min(max(cardHeight * 1.48, 92), size.width * 0.34)
+        guard cardWidth >= 24, cardHeight >= 24 else { return }
+
+        let rise = (1 - frame.backdropProgress) * 14
+        let tilt = LanguageSwitchStampGeometry.stampTiltRadians(at: elapsed, reduceMotion: reduceMotion)
+        let sheen = LanguageSwitchStampGeometry.sheenProgress(at: elapsed, reduceMotion: reduceMotion)
+        let center = CGPoint(
+            x: size.width - cardWidth * 0.62 - 8,
+            y: size.height - cardHeight * 0.50 - 6 + rise
+        )
+        let localRect = CGRect(
+            x: -cardWidth / 2,
+            y: -cardHeight / 2,
+            width: cardWidth,
+            height: cardHeight
+        )
+        let stampPath = Path(LanguageSwitchStampGeometry.perforatedStampPath(in: localRect))
+        guard !stampPath.isEmpty else { return }
+
+        var cardContext = context
+        cardContext.opacity = frame.opacity * (dark ? 0.58 : 0.72)
+        cardContext.translateBy(x: center.x, y: center.y)
+        cardContext.rotate(by: .radians(tilt))
+
+        let paperFill = dark
+            ? Color(red: 0.14, green: 0.15, blue: 0.18)
+            : Color(red: 0.96, green: 0.95, blue: 0.91)
+        let borderInk = dark ? Color.white.opacity(0.18) : Color.black.opacity(0.14)
+        let postmarkInk = palette.accent.opacity(dark ? 0.34 : 0.30)
+
+        cardContext.fill(stampPath, with: .color(paperFill), style: FillStyle(eoFill: true))
+        cardContext.stroke(stampPath, with: .color(borderInk), lineWidth: 0.7)
+
+        var clipped = cardContext
+        clipped.clip(to: stampPath, style: FillStyle(eoFill: true))
+
+        let innerInset: CGFloat = 5.5
+        let innerRect = localRect.insetBy(dx: innerInset, dy: innerInset)
+        clipped.stroke(
+            Path(innerRect),
+            with: .color(palette.primary.opacity(dark ? 0.28 : 0.24)),
+            lineWidth: 0.8
+        )
+
+        // Geometric circular postmark and wavy cancellation lines (no text so RTL mirroring stays clean).
+        let sealRadius = min(cardHeight * 0.17, 13)
+        let sealCenter = CGPoint(x: innerRect.minX + sealRadius + 6, y: innerRect.minY + sealRadius + 5)
+        clipped.stroke(
+            Path(ellipseIn: CGRect(
+                x: sealCenter.x - sealRadius,
+                y: sealCenter.y - sealRadius,
+                width: sealRadius * 2,
+                height: sealRadius * 2
+            )),
+            with: .color(postmarkInk),
+            lineWidth: 0.9
+        )
+        clipped.stroke(
+            Path(ellipseIn: CGRect(
+                x: sealCenter.x - sealRadius * 0.62,
+                y: sealCenter.y - sealRadius * 0.62,
+                width: sealRadius * 1.24,
+                height: sealRadius * 1.24
+            )),
+            with: .color(postmarkInk.opacity(0.75)),
+            lineWidth: 0.6
+        )
+        for wave in 0..<3 {
+            let y = sealCenter.y + CGFloat(wave - 1) * 4.2
+            let startX = sealCenter.x + sealRadius + 2
+            let wavePath = Path { path in
+                path.move(to: CGPoint(x: startX, y: y))
+                path.addCurve(
+                    to: CGPoint(x: startX + 26, y: y),
+                    control1: CGPoint(x: startX + 8.5, y: y - 2.6),
+                    control2: CGPoint(x: startX + 17.5, y: y + 2.6)
+                )
+            }
+            clipped.stroke(wavePath, with: .color(postmarkInk.opacity(0.78)), lineWidth: 0.75)
+        }
+
+        // Subtle diagonal sheen drifts across the paper surface as the transition plays.
+        let sheenX = localRect.minX - localRect.width * 0.35 + localRect.width * 1.7 * sheen
+        clipped.fill(
+            Path(localRect),
+            with: .linearGradient(
+                Gradient(stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: Color.white.opacity(dark ? 0.14 : 0.42), location: 0.5),
+                    .init(color: .clear, location: 1.0),
+                ]),
+                startPoint: CGPoint(x: sheenX - 28, y: localRect.minY),
+                endPoint: CGPoint(x: sheenX + 28, y: localRect.maxY)
+            )
+        )
     }
 
     private func drawIllustratedArtwork(

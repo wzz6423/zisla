@@ -211,7 +211,8 @@ struct IslandRootView: View {
                                             errorDescription: voiceInput.errorDescription,
                                             geometry: voiceRecordingGeometry,
                                             keepsIconsAdjacent: islandLayoutStyle == .pill
-                                                && islandPlacementMode == .custom
+                                                && islandPlacementMode == .custom,
+                                            audioLevel: CGFloat(voiceInput.audioLevel)
                                         )
                                         .frame(height: layout.islandSize.height, alignment: .top)
                                     } else if showsCompactTransientNotice, let notice = model.transientMessage {
@@ -946,6 +947,7 @@ struct VoiceTranscriptionView: View {
     let errorDescription: String?
     let geometry: VoiceRecordingIslandGeometry
     let keepsIconsAdjacent: Bool
+    var audioLevel: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
@@ -955,6 +957,12 @@ struct VoiceTranscriptionView: View {
             ? AnyLayout(VStackLayout(spacing: 8))
             : AnyLayout(HStackLayout(spacing: keepsIconsAdjacent ? 8 : 0))
         ZStack {
+            VoiceGlowOverlay(
+                level: audioLevel,
+                isRecording: isRecording,
+                edge: geometry.edge
+            )
+
             iconLayout {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 13, weight: .semibold))

@@ -204,6 +204,52 @@ struct LanguageSwitchAnimationTests {
     }
 
     @Test
+    func gravityFocusTransitionMatchesSubtleBlurAndMirrorsForRTL() {
+        #expect(LanguageSwitchGravityFocus.state(intensity: 0) == .identity)
+        #expect(LanguageSwitchGravityFocus.state(intensity: -1) == .identity)
+        #expect(LanguageSwitchGravityFocus.state(intensity: .nan) == .identity)
+        #expect(LanguageSwitchGravityFocus.state(intensity: 1, reduceMotion: true) == .identity)
+
+        let ltr = LanguageSwitchGravityFocus.state(intensity: 1, layoutDirection: .leftToRight)
+        let rtl = LanguageSwitchGravityFocus.state(intensity: 1, layoutDirection: .rightToLeft)
+        #expect(ltr.blurRadius > 0 && ltr.blurRadius <= 1.2)
+        #expect(ltr.opacity < 1 && ltr.opacity > 0.7)
+        #expect(ltr.scale < 1 && ltr.scale > 0.99)
+        #expect(ltr.offsetX > 0 && rtl.offsetX == -ltr.offsetX)
+        #expect(ltr.offsetY > 0 && rtl.offsetY == ltr.offsetY)
+
+        let clamped = LanguageSwitchGravityFocus.state(intensity: 5)
+        #expect(clamped == ltr)
+    }
+
+    @Test
+    func perforatedStampGeometryCarvesEdgeNotchesAndFreezesUnderReduceMotion() {
+        #expect(LanguageSwitchStampGeometry.perforatedStampPath(in: CGRect(x: 0, y: 0, width: 10, height: 10)).isEmpty)
+        #expect(LanguageSwitchStampGeometry.perforatedStampPath(in: CGRect(x: CGFloat.nan, y: 0, width: 120, height: 80)).isEmpty)
+
+        let rect = CGRect(x: 0, y: 0, width: 120, height: 80)
+        let stampPath = LanguageSwitchStampGeometry.perforatedStampPath(in: rect)
+        #expect(!stampPath.isEmpty)
+        // Edge notch centers lie slightly outside the edge and carve transparent semicircles inside the rect.
+        #expect(!stampPath.contains(CGPoint(x: 2.6, y: 0.2), using: .evenOdd),
+                "Perforated stamp must carve transparent notches along its border")
+        #expect(stampPath.contains(CGPoint(x: rect.midX, y: rect.midY), using: .evenOdd))
+
+        let entryTilt = LanguageSwitchStampGeometry.stampTiltRadians(at: 0)
+        let settledTilt = LanguageSwitchStampGeometry.stampTiltRadians(at: 1.5)
+        #expect(abs(entryTilt - LanguageSwitchStampGeometry.entryTiltRadians) < 0.001)
+        #expect(abs(settledTilt - LanguageSwitchStampGeometry.restingTiltRadians) < 0.002)
+        #expect(LanguageSwitchStampGeometry.stampTiltRadians(at: 0, reduceMotion: true)
+            == LanguageSwitchStampGeometry.restingTiltRadians)
+
+        #expect(LanguageSwitchStampGeometry.sheenProgress(at: 0.1) == 0)
+        #expect(LanguageSwitchStampGeometry.sheenProgress(at: 1.4) > 0.4 && LanguageSwitchStampGeometry.sheenProgress(at: 1.4) < 0.6)
+        #expect(LanguageSwitchStampGeometry.sheenProgress(at: 2.8) == 1)
+        #expect(LanguageSwitchStampGeometry.sheenProgress(at: 0.1, reduceMotion: true) == 0.5)
+        #expect(LanguageSwitchStampGeometry.sheenProgress(at: 2.8, reduceMotion: true) == 0.5)
+    }
+
+    @Test
     func catalogResolvesPackagedAppResourceLayoutWithoutBundleModule() throws {
         let roots = LanguageSwitchLandmarkCatalog.defaultSearchRoots()
         #expect(!roots.isEmpty)

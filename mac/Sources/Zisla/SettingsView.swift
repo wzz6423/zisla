@@ -47,6 +47,7 @@ struct SettingsView: View {
     @State private var petRemovalError: String?
     @State private var languageSwitchPresentation: LanguageSwitchPresentation?
     @State private var languageLandmarkRotation = LanguageSwitchLandmarkRotation()
+    @State private var languageHeadingMorphIntensity: CGFloat = 0
     @State private var languageMorphIntensity: CGFloat = 0
     @State private var languageSwitchTask: Task<Void, Never>?
     @StateObject private var aiUsageHistoryBox: SettingsAIUsageHistoryBox
@@ -121,6 +122,8 @@ struct SettingsView: View {
         .onDisappear {
             languageSwitchTask?.cancel()
             languageSwitchTask = nil
+            languageHeadingMorphIntensity = 0
+            languageMorphIntensity = 0
         }
         .sheet(item: $petImportSource) { source in
             PetImportView(sourceURL: source.url) { entry in
@@ -247,6 +250,7 @@ struct SettingsView: View {
                         }
                     }
                     .settingsScrollTopRecede(topZone: SettingsScrollTopRecede.headingTopZone, exitMargin: 32, anchor: .leading)
+                    .modifier(LanguageSwitchTextMorph(intensity: reduceMotion ? 0 : languageHeadingMorphIntensity))
                     DeferredMount {
                         selectedContent
                             .id(input.selection)
@@ -304,8 +308,12 @@ struct SettingsView: View {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.18) : .smooth(duration: 0.24)) {
             languageSwitchPresentation = nextPresentation
         }
-        if !reduceMotion {
-            withAnimation(.easeOut(duration: 0.14)) {
+        if reduceMotion {
+            languageHeadingMorphIntensity = 0
+            languageMorphIntensity = 0
+        } else {
+            withAnimation(.easeOut(duration: 0.13)) {
+                languageHeadingMorphIntensity = 1
                 languageMorphIntensity = 1
             }
         }
@@ -313,14 +321,22 @@ struct SettingsView: View {
             ? LanguageSwitchSceneryTimeline.reducedMotionDuration
             : LanguageSwitchSceneryTimeline.totalDuration
         languageSwitchTask = Task { @MainActor in
+            var elapsedMs = 0
             if !reduceMotion {
-                try? await Task.sleep(for: .milliseconds(130))
+                try? await Task.sleep(for: .milliseconds(110))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.24)) {
+                elapsedMs = 110
+                withAnimation(.easeOut(duration: 0.34)) {
+                    languageHeadingMorphIntensity = 0
+                }
+                try? await Task.sleep(for: .milliseconds(55))
+                guard !Task.isCancelled else { return }
+                elapsedMs += 55
+                withAnimation(.easeOut(duration: 0.42)) {
                     languageMorphIntensity = 0
                 }
             }
-            let remainingMs = max(0, Int((duration - (reduceMotion ? 0 : 0.13)) * 1000))
+            let remainingMs = max(0, Int(duration * 1000) - elapsedMs)
             try? await Task.sleep(for: .milliseconds(remainingMs))
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.28)) {

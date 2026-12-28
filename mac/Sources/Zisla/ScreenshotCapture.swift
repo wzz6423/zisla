@@ -1141,6 +1141,7 @@ struct ScreenshotSelectionView: View {
 
     private let pixelSampler: ScreenshotPixelSampler?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var startPoint: CGPoint?
     @State private var selection = CGRect.zero
     @State private var snapSelection: CGRect?
@@ -1183,14 +1184,21 @@ struct ScreenshotSelectionView: View {
                     Color.black.opacity(0.44)
 
                     if displayedSelection.width > 1, displayedSelection.height > 1, let image {
+                        let snapAnimation: Animation? = (!reduceMotion && startPoint == nil) ? ZislaMotion.hover : nil
                         ScreenshotBackingImage(image: image, preservesHDR: true)
                             .frame(width: proxy.size.width, height: proxy.size.height)
-                            .mask(selectionMask(displayedSelection, in: proxy.size))
+                            .mask {
+                                Rectangle()
+                                    .frame(width: displayedSelection.width, height: displayedSelection.height)
+                                    .position(x: displayedSelection.midX, y: displayedSelection.midY)
+                                    .animation(snapAnimation, value: displayedSelection)
+                            }
 
-                        Rectangle()
-                            .stroke(Color.accentColor, lineWidth: 2)
-                            .frame(width: displayedSelection.width, height: displayedSelection.height)
-                            .position(x: displayedSelection.midX, y: displayedSelection.midY)
+                        ScreenshotSelectionBorderFrame(
+                            rect: displayedSelection,
+                            isSnapping: startPoint == nil
+                        )
+                        .animation(snapAnimation, value: displayedSelection)
 
                         ScreenshotSelectionSizeBadge(
                             selection: displayedSelection,
@@ -1337,11 +1345,58 @@ struct ScreenshotSelectionView: View {
             }
     }
 
-    private func selectionMask(_ selection: CGRect, in size: CGSize) -> some View {
-        Canvas { context, canvasSize in
-            context.fill(Path(selection), with: .color(.white))
+}
+
+/// Precision capture frame combining a contrast-backed outline, subtle corner brackets, and a traveling border beam.
+private struct ScreenshotSelectionBorderFrame: View {
+    let rect: CGRect
+    let isSnapping: Bool
+
+    var body: some View {
+        let shape = Rectangle()
+        ZStack {
+            shape
+                .stroke(Color.black.opacity(0.45), lineWidth: 3)
+            BorderBeamOverlay(
+                shape: shape,
+                palette: .accent,
+                lineWidth: 2,
+                arcFraction: 0.28,
+                duration: isSnapping ? 2.8 : 2.1,
+                showsBaseStroke: true,
+                baseStrokeOpacity: 0.65
+            )
+            cornerBrackets
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: rect.width, height: rect.height)
+        .position(x: rect.midX, y: rect.midY)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var cornerBrackets: some View {
+        Canvas { context, size in
+            let arm = min(12, min(size.width, size.height) * 0.28)
+            guard arm >= 3 else { return }
+            var path = Path()
+            path.move(to: CGPoint(x: 0.5, y: arm))
+            path.addLine(to: CGPoint(x: 0.5, y: 0.5))
+            path.addLine(to: CGPoint(x: arm, y: 0.5))
+            path.move(to: CGPoint(x: size.width - arm, y: 0.5))
+            path.addLine(to: CGPoint(x: size.width - 0.5, y: 0.5))
+            path.addLine(to: CGPoint(x: size.width - 0.5, y: arm))
+            path.move(to: CGPoint(x: size.width - 0.5, y: size.height - arm))
+            path.addLine(to: CGPoint(x: size.width - 0.5, y: size.height - 0.5))
+            path.addLine(to: CGPoint(x: size.width - arm, y: size.height - 0.5))
+            path.move(to: CGPoint(x: arm, y: size.height - 0.5))
+            path.addLine(to: CGPoint(x: 0.5, y: size.height - 0.5))
+            path.addLine(to: CGPoint(x: 0.5, y: size.height - arm))
+            context.stroke(
+                path,
+                with: .color(.white.opacity(0.92)),
+                style: StrokeStyle(lineWidth: 2, lineCap: .square, lineJoin: .miter)
+            )
+        }
     }
 }
 

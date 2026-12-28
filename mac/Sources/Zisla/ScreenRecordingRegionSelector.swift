@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import ZislaCore
 
 enum ScreenRecordingRegionGeometry {
@@ -45,6 +46,7 @@ final class ScreenRecordingRegionSelector {
     func cancel() { finish(nil) }
 
     private func finish(_ value: RecordingRect?) {
+        selectionView.stopBeamAnimation()
         panel.orderOut(nil)
         let completion = onFinish
         onFinish = nil
@@ -60,10 +62,37 @@ private final class RegionView: NSView {
     var finish: ((RecordingRect?) -> Void)?
     private var start: CGPoint?
     private var current: CGPoint?
+    private var displayLink: CADisplayLink?
+    private var beamPhase: Double = 0
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
 
     override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { stopBeamAnimation() }
+    }
+
+    private func startBeamAnimationIfNeeded() {
+        guard displayLink == nil,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              let window else { return }
+        let link = window.displayLink(target: self, selector: #selector(stepBeam(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    func stopBeamAnimation() {
+        displayLink?.invalidate()
+        displayLink = nil
+    }
+
+    @objc private func stepBeam(_ link: CADisplayLink) {
+        beamPhase = BorderBeamGeometry.phase(at: link.timestamp, duration: 2.0)
+        needsDisplay = true
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         let mask = NSBezierPath(rect: bounds)
@@ -73,19 +102,36 @@ private final class RegionView: NSView {
             mask.windingRule = .evenOdd
             NSColor.black.withAlphaComponent(0.35).setFill()
             mask.fill()
-            NSColor.systemRed.setStroke()
+
+            let contrast = NSBezierPath(rect: rect)
+            NSColor.black.withAlphaComponent(0.45).setStroke()
+            contrast.lineWidth = 3.2
+            contrast.stroke()
+
             let border = NSBezierPath(rect: rect)
-            border.lineWidth = 2
+            NSColor.systemRed.withAlphaComponent(0.88).setStroke()
+            border.lineWidth = 1.6
+            let dash: [CGFloat] = BoundingBoxResizeGeometry.outlineDashPattern
+            border.setLineDash(dash, count: dash.count, phase: 0)
             border.stroke()
+
+            drawBeamHighlight(around: rect)
+            drawCornerBrackets(around: rect)
+
             let dimensions = String(format: "%.0f × %.0f", rect.width, rect.height) as NSString
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
                                                              .foregroundColor: NSColor.white]
             let size = dimensions.size(withAttributes: attributes)
+            let badgeHeight = size.height + 8
             let badge = CGRect(x: min(rect.minX, bounds.maxX - size.width - 20),
-                               y: min(rect.maxY + 8, bounds.maxY - size.height - 16), width: size.width + 16, height: size.height + 8)
-            NSColor.black.withAlphaComponent(0.8).setFill()
-            NSBezierPath(roundedRect: badge, xRadius: 4, yRadius: 4).fill()
-            dimensions.draw(at: CGPoint(x: badge.minX + 8, y: badge.minY + 4), withAttributes: attributes)
+                               y: min(rect.maxY + 8, bounds.maxY - badgeHeight - 8), width: size.width + 18, height: badgeHeight)
+            NSColor.black.withAlphaComponent(0.82).setFill()
+            NSBezierPath(roundedRect: badge, xRadius: badgeHeight / 2, yRadius: badgeHeight / 2).fill()
+            NSColor.white.withAlphaComponent(0.22).setStroke()
+            let badgeBorder = NSBezierPath(roundedRect: badge, xRadius: badgeHeight / 2, yRadius: badgeHeight / 2)
+            badgeBorder.lineWidth = 0.75
+            badgeBorder.stroke()
+            dimensions.draw(at: CGPoint(x: badge.minX + 9, y: badge.minY + 4), withAttributes: attributes)
         } else {
             NSColor.black.withAlphaComponent(0.35).setFill()
             mask.fill()
@@ -95,9 +141,58 @@ private final class RegionView: NSView {
                                                                      .font: NSFont.systemFont(ofSize: 16, weight: .medium)])
     }
 
+    private func drawBeamHighlight(around rect: CGRect) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let layers: [(offset: Double, fraction: Double, width: CGFloat, color: NSColor)] = [
+            (0, 0.26, 3.0, NSColor.systemRed.withAlphaComponent(0.45)),
+            (0.09, 0.17, 2.2, NSColor(calibratedRed: 1, green: 0.45, blue: 0.34, alpha: 0.88)),
+            (0.19, 0.07, 2.0, NSColor.white.withAlphaComponent(0.92)),
+        ]
+        for layer in layers {
+            let points = BorderBeamGeometry.perimeterPolyline(
+                in: rect,
+                phase: beamPhase + layer.offset,
+                arcFraction: layer.fraction,
+                steps: 18
+            )
+            guard let first = points.first else { continue }
+            let path = NSBezierPath()
+            path.move(to: first)
+            for point in points.dropFirst() { path.line(to: point) }
+            layer.color.setStroke()
+            path.lineWidth = layer.width
+            path.lineCapStyle = .round
+            path.lineJoinStyle = .round
+            path.stroke()
+        }
+    }
+
+    private func drawCornerBrackets(around rect: CGRect) {
+        let arm = min(12, min(rect.width, rect.height) * 0.28)
+        guard arm >= 3 else { return }
+        let brackets = NSBezierPath()
+        brackets.move(to: CGPoint(x: rect.minX, y: rect.minY + arm))
+        brackets.line(to: CGPoint(x: rect.minX, y: rect.minY))
+        brackets.line(to: CGPoint(x: rect.minX + arm, y: rect.minY))
+        brackets.move(to: CGPoint(x: rect.maxX - arm, y: rect.minY))
+        brackets.line(to: CGPoint(x: rect.maxX, y: rect.minY))
+        brackets.line(to: CGPoint(x: rect.maxX, y: rect.minY + arm))
+        brackets.move(to: CGPoint(x: rect.maxX, y: rect.maxY - arm))
+        brackets.line(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        brackets.line(to: CGPoint(x: rect.maxX - arm, y: rect.maxY))
+        brackets.move(to: CGPoint(x: rect.minX + arm, y: rect.maxY))
+        brackets.line(to: CGPoint(x: rect.minX, y: rect.maxY))
+        brackets.line(to: CGPoint(x: rect.minX, y: rect.maxY - arm))
+        NSColor.white.withAlphaComponent(0.92).setStroke()
+        brackets.lineWidth = 2
+        brackets.lineCapStyle = .square
+        brackets.stroke()
+    }
+
     override func mouseDown(with event: NSEvent) {
         start = convert(event.locationInWindow, from: nil)
         current = start
+        startBeamAnimationIfNeeded()
         needsDisplay = true
     }
 
@@ -107,6 +202,7 @@ private final class RegionView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        stopBeamAnimation()
         guard let start else { return }
         let end = convert(event.locationInWindow, from: nil)
         if let selection = ScreenRecordingRegionGeometry.selection(from: start, to: end, size: bounds.size) { finish?(selection) }
@@ -114,6 +210,11 @@ private final class RegionView: NSView {
     }
 
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 53 { finish?(nil) } else { super.keyDown(with: event) }
+        if event.keyCode == 53 {
+            stopBeamAnimation()
+            finish?(nil)
+        } else {
+            super.keyDown(with: event)
+        }
     }
 }
