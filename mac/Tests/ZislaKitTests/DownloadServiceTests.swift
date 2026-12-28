@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import Testing
 @testable import ZislaCore
@@ -964,6 +965,251 @@ struct DownloadServiceTests {
         }
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func formatProbeFinishesAndReleasesSlotWhenDescendantHoldsPipes() async throws {
+        let directory = kitTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let executable = directory.appendingPathComponent("tools/yt-dlp")
+        let tasksDirectory = directory.appendingPathComponent("Tasks", isDirectory: true)
+        let pidFile = directory.appendingPathComponent("probe-sleeper.pid")
+        let output = #"{"title":"Example","formats":[{"format_id":"137","ext":"mp4","width":1920,"height":1080,"fps":60,"vcodec":"avc1","acodec":"none"},{"format_id":"140","ext":"m4a","vcodec":"none","acodec":"mp4a"}]}"#
+        let script = """
+        #!/bin/sh
+        /bin/sleep 30 &
+        /usr/bin/printf '%s\\n' "$!" > \(shellSingleQuoted(pidFile.path))
+        /usr/bin/printf '%s\\n' \(shellSingleQuoted(output))
+        """
+        try writeExecutable(script, to: executable)
+        defer { terminateRecordedProcess(at: pidFile) }
+        let watchdog = startDescendantWatchdog(pidFile: pidFile, delay: .seconds(3))
+        defer { watchdog.cancel() }
+
+        let service = DownloadService(
+            resolver: YTDLPResolver(
+                bundleURL: directory.appendingPathComponent("Empty.app"),
+                managedToolsDirectory: directory.appendingPathComponent("ManagedTools", isDirectory: true),
+                externalYTDLPCandidates: [executable],
+                externalFFmpegCandidates: []
+            ),
+            temporaryRootDirectory: tasksDirectory,
+            browserCookieSourceProvider: { [] },
+            maximumConcurrentOperations: 1
+        )
+
+        let startedAt = ContinuousClock.now
+        let first = try await service.probeFormats(urlString: "https://v.douyin.com/example/")
+        watchdog.cancel()
+        let firstElapsed = ContinuousClock.now - startedAt
+
+        #expect(firstElapsed < .seconds(2))
+        #expect(first.title == "Example")
+        #expect(first.formats.map(\.formatID) == ["137", "140"])
+        let firstPID = try #require(readRecordedPID(at: pidFile))
+        #expect(Darwin.kill(firstPID, 0) == 0)
+        terminateRecordedProcess(at: pidFile)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tasksDirectory.path).isEmpty)
+
+        // Confirm the concurrency slot was released for a subsequent probe.
+        try writeExecutable("#!/bin/sh\n/usr/bin/printf '%s\\n' \(shellSingleQuoted(output))\n", to: executable)
+        let secondStartedAt = ContinuousClock.now
+        let second = try await service.probeFormats(urlString: "https://v.douyin.com/example/")
+        #expect(ContinuousClock.now - secondStartedAt < .seconds(2))
+        #expect(second.title == "Example")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tasksDirectory.path).isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func downloadCancellationFinishesAndReleasesSlotWhenDescendantHoldsPipes() async throws {
+        let directory = kitTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let executable = directory.appendingPathComponent("tools/yt-dlp")
+        let ffmpeg = directory.appendingPathComponent("tools/ffmpeg")
+        let tasksDirectory = directory.appendingPathComponent("Tasks", isDirectory: true)
+        let outputDirectory = directory.appendingPathComponent("Downloads", isDirectory: true)
+        let pidFile = directory.appendingPathComponent("download-sleeper.pid")
+        let script = """
+        #!/bin/sh
+        (trap '' TERM; exec /bin/sleep 30) &
+        /usr/bin/printf '%s\\n' "$!" > \(shellSingleQuoted(pidFile.path))
+        exec /bin/sleep 30
+        """
+        try writeExecutable(script, to: executable)
+        try writeExecutable("#!/bin/sh\nexit 0\n", to: ffmpeg)
+        defer { terminateRecordedProcess(at: pidFile) }
+
+        let service = DownloadService(
+            resolver: YTDLPResolver(
+                bundleURL: directory.appendingPathComponent("Empty.app"),
+                managedToolsDirectory: directory.appendingPathComponent("ManagedTools", isDirectory: true),
+                externalYTDLPCandidates: [executable],
+                externalFFmpegCandidates: [ffmpeg]
+            ),
+            temporaryRootDirectory: tasksDirectory,
+            browserCookieSourceProvider: { [] },
+            maximumConcurrentOperations: 1
+        )
+        let request = try DownloadRequest(
+            urlString: "https://example.com/video.mp4",
+            mode: .video,
+            outputDirectory: outputDirectory
+        )
+        let taskID = UUID()
+        let task = Task { try await service.download(request, taskID: taskID) }
+
+        let sleeperPID = try await waitForRecordedPID(at: pidFile, timeout: .seconds(2))
+        let cancelStartedAt = ContinuousClock.now
+        await service.cancel(taskID: taskID)
+        let watchdog = startDescendantWatchdog(pidFile: pidFile, delay: .seconds(3))
+        defer { watchdog.cancel() }
+
+        do {
+            _ = try await task.value
+            Issue.record("Cancelled download should throw")
+        } catch {
+            #expect(error is CancellationError)
+        }
+        watchdog.cancel()
+
+        #expect(ContinuousClock.now - cancelStartedAt < .seconds(2))
+        #expect(Darwin.kill(sleeperPID, 0) == 0)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tasksDirectory.path).isEmpty)
+
+        // Confirm the concurrency slot was released for a subsequent download.
+        let outputFile = outputDirectory.appendingPathComponent("result.mp4")
+        let payload = "\(YTDLPOutputParser.sentinel){\"event\":\"completed\",\"filepath\":\"\(jsonEscaped(outputFile.path))\"}"
+        let followUpScript = """
+        #!/bin/sh
+        /usr/bin/printf '%s' 'ok' > \(shellSingleQuoted(outputFile.path))
+        /usr/bin/printf '%s\\n' \(shellSingleQuoted(payload))
+        """
+        try writeExecutable(followUpScript, to: executable)
+        let followUpStartedAt = ContinuousClock.now
+        let followUp = try await service.download(request)
+        #expect(ContinuousClock.now - followUpStartedAt < .seconds(2))
+        #expect(followUp.fileURL == outputFile.standardizedFileURL)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tasksDirectory.path).isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func downloadFailurePreservesDiagnosticWhenDescendantHoldsPipes() async throws {
+        let directory = kitTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let executable = directory.appendingPathComponent("tools/yt-dlp")
+        let tasksDirectory = directory.appendingPathComponent("Tasks", isDirectory: true)
+        let outputDirectory = directory.appendingPathComponent("Downloads", isDirectory: true)
+        let pidFile = directory.appendingPathComponent("failed-download-sleeper.pid")
+        let diagnostic = "ERROR: Requested format is not available"
+        let script = """
+        #!/bin/sh
+        /bin/sleep 30 &
+        /usr/bin/printf '%s\\n' "$!" > \(shellSingleQuoted(pidFile.path))
+        /usr/bin/printf '%s\\n' \(shellSingleQuoted(diagnostic)) >&2
+        exit 1
+        """
+        try writeExecutable(script, to: executable)
+        defer { terminateRecordedProcess(at: pidFile) }
+        let watchdog = startDescendantWatchdog(pidFile: pidFile, delay: .seconds(3))
+        defer { watchdog.cancel() }
+
+        let service = DownloadService(
+            resolver: YTDLPResolver(
+                bundleURL: directory.appendingPathComponent("Empty.app"),
+                managedToolsDirectory: directory.appendingPathComponent("ManagedTools", isDirectory: true),
+                externalYTDLPCandidates: [executable],
+                externalFFmpegCandidates: []
+            ),
+            temporaryRootDirectory: tasksDirectory,
+            browserCookieSourceProvider: { [] },
+            maximumConcurrentOperations: 1
+        )
+        let request = try DownloadRequest(
+            urlString: "https://example.com/video.mp4",
+            mode: .video,
+            outputDirectory: outputDirectory
+        )
+
+        let startedAt = ContinuousClock.now
+        await #expect(throws: DownloadServiceError.processFailed(
+            exitCode: 1,
+            diagnostic: DownloadFailureDiagnostics.actionableMessage(
+                rawDiagnostic: diagnostic,
+                urlString: request.urlString
+            )
+        )) {
+            try await service.download(request)
+        }
+        watchdog.cancel()
+
+        #expect(ContinuousClock.now - startedAt < .seconds(2))
+        let sleeperPID = try #require(readRecordedPID(at: pidFile))
+        #expect(Darwin.kill(sleeperPID, 0) == 0)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tasksDirectory.path).isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func slowEventCallbackDoesNotLoseFinalCompletedEvent() async throws {
+        let directory = kitTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let executable = directory.appendingPathComponent("tools/yt-dlp")
+        let ffmpeg = directory.appendingPathComponent("tools/ffmpeg")
+        let tasksDirectory = directory.appendingPathComponent("Tasks", isDirectory: true)
+        let outputDirectory = directory.appendingPathComponent("Downloads", isDirectory: true)
+        let outputFile = outputDirectory.appendingPathComponent("result.mp4")
+        let progressEnteredFile = directory.appendingPathComponent("progress-entered")
+        let progressLine = "\(YTDLPOutputParser.sentinel){\"event\":\"progress\",\"percent\":\"50.0%\",\"speed\":\"1.0MiB/s\",\"eta\":\"00:01\"}"
+        let completedLine = "\(YTDLPOutputParser.sentinel){\"event\":\"completed\",\"filepath\":\"\(jsonEscaped(outputFile.path))\"}"
+        let script = """
+        #!/bin/sh
+        /usr/bin/printf '%s\\n' \(shellSingleQuoted(progressLine))
+        # FileHandle.read(upToCount: 32 KiB) waits for a full chunk or EOF before returning.
+        /usr/bin/head -c 32768 /dev/zero | /usr/bin/tr '\\000' x
+        /usr/bin/printf '\\n'
+        # Wait until onEvent has received the progress event so completed is guaranteed to arrive in a later read.
+        i=0
+        while [ ! -f \(shellSingleQuoted(progressEnteredFile.path)) ] && [ "$i" -lt 500 ]; do
+            /bin/sleep 0.01
+            i=$((i + 1))
+        done
+        /usr/bin/printf '%s' 'ok' > \(shellSingleQuoted(outputFile.path))
+        /usr/bin/printf '%s\\n' \(shellSingleQuoted(completedLine))
+        """
+        try writeExecutable(script, to: executable)
+        try writeExecutable("#!/bin/sh\nexit 0\n", to: ffmpeg)
+
+        let service = DownloadService(
+            resolver: YTDLPResolver(
+                bundleURL: directory.appendingPathComponent("Empty.app"),
+                managedToolsDirectory: directory.appendingPathComponent("ManagedTools", isDirectory: true),
+                externalYTDLPCandidates: [executable],
+                externalFFmpegCandidates: [ffmpeg]
+            ),
+            temporaryRootDirectory: tasksDirectory,
+            browserCookieSourceProvider: { [] }
+        )
+        let request = try DownloadRequest(
+            urlString: "https://example.com/video.mp4",
+            mode: .video,
+            outputDirectory: outputDirectory
+        )
+        let recorder = DownloadEventRecorder()
+
+        let result = try await service.download(request) { event in
+            if case .progress = event {
+                try? Data("entered".utf8).write(to: progressEnteredFile)
+                // Exceed the 250ms pipe drain grace while the completed event is still unread in stdout.
+                try? await Task.sleep(for: .milliseconds(400))
+            }
+            await recorder.append(event)
+        }
+
+        #expect(result.fileURL == outputFile.standardizedFileURL)
+        #expect(await recorder.events == [
+            .progress(fraction: 0.5, speed: "1.0MiB/s", eta: "00:01"),
+            .completedFile(outputFile),
+        ])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tasksDirectory.path).isEmpty)
+    }
+
     @Test
     func explicitCancellationTerminatesNativeBilibiliDownload() async throws {
         let directory = kitTemporaryDirectory()
@@ -1370,6 +1616,50 @@ private func shellSingleQuoted(_ string: String) -> String {
 private func jsonEscaped(_ string: String) -> String {
     string.replacingOccurrences(of: "\\", with: "\\\\")
         .replacingOccurrences(of: "\"", with: "\\\"")
+}
+
+private actor DownloadEventRecorder {
+    private(set) var events: [YTDLPEvent] = []
+
+    func append(_ event: YTDLPEvent) {
+        events.append(event)
+    }
+}
+
+private func readRecordedPID(at pidFile: URL) -> pid_t? {
+    guard let text = try? String(contentsOf: pidFile, encoding: .utf8)
+        .trimmingCharacters(in: .whitespacesAndNewlines),
+        let pid = pid_t(text),
+        pid > 0
+    else {
+        return nil
+    }
+    return pid
+}
+
+private func waitForRecordedPID(at pidFile: URL, timeout: Duration) async throws -> pid_t {
+    let deadline = ContinuousClock.now + timeout
+    while ContinuousClock.now < deadline {
+        if let pid = readRecordedPID(at: pidFile) {
+            return pid
+        }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    Issue.record("Timed out waiting for descendant PID file at \(pidFile.path)")
+    throw CancellationError()
+}
+
+private func terminateRecordedProcess(at pidFile: URL) {
+    guard let pid = readRecordedPID(at: pidFile) else { return }
+    Darwin.kill(pid, SIGKILL)
+}
+
+private func startDescendantWatchdog(pidFile: URL, delay: Duration) -> Task<Void, Never> {
+    Task.detached(priority: .utility) {
+        try? await Task.sleep(for: delay)
+        guard !Task.isCancelled else { return }
+        terminateRecordedProcess(at: pidFile)
+    }
 }
 
 private let bilibiliURLsWithoutNativeSupport = [

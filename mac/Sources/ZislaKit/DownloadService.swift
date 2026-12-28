@@ -46,6 +46,8 @@ enum DownloadProcessEnvironment {
 }
 
 public actor DownloadService {
+    private static let pipeDrainGrace: Duration = .milliseconds(250)
+
     private let resolver: YTDLPResolver
     private let temporaryRootDirectory: URL
     private let mediaMuxer: any MediaMuxing
@@ -155,20 +157,29 @@ public actor DownloadService {
 
         try? stdoutPipe.fileHandleForWriting.close()
         try? stderrPipe.fileHandleForWriting.close()
+        let stdoutHandle = FileHandleBox(stdoutPipe.fileHandleForReading)
+        let stderrHandle = FileHandleBox(stderrPipe.fileHandleForReading)
         let collector = DownloadEventCollector()
-        async let stdout = Self.readProbeOutput(FileHandleBox(stdoutPipe.fileHandleForReading))
-        async let stderr = Self.drain(
-            FileHandleBox(stderrPipe.fileHandleForReading),
-            collector: collector
-        )
+        let stdoutTask = Task.detached(priority: .utility) {
+            await Self.readProbeOutput(stdoutHandle)
+        }
+        let stderrTask = Task.detached(priority: .utility) {
+            await Self.drain(stderrHandle, collector: collector)
+        }
 
         let exitCode = await withTaskCancellationHandler {
             await Self.waitForExit(processBox)
         } onCancel: {
             processBox.terminate()
         }
-        let output = await stdout
-        let diagnostic = await stderr
+        let (output, diagnostic) = await Self.awaitPipes(
+            stdout: stdoutTask,
+            stderr: stderrTask,
+            stdoutHandle: stdoutHandle,
+            stderrHandle: stderrHandle,
+            drainGrace: Self.pipeDrainGrace
+        )
+        await collector.finish()
 
         try Task.checkCancellation()
         guard exitCode == 0 else {
@@ -331,22 +342,29 @@ public actor DownloadService {
 
         try? stdoutPipe.fileHandleForWriting.close()
         try? stderrPipe.fileHandleForWriting.close()
+        let stdoutHandle = FileHandleBox(stdoutPipe.fileHandleForReading)
+        let stderrHandle = FileHandleBox(stderrPipe.fileHandleForReading)
         let collector = DownloadEventCollector(onEvent: onEvent)
-        async let stdoutDiagnostic = Self.drain(
-            FileHandleBox(stdoutPipe.fileHandleForReading),
-            collector: collector
-        )
-        async let stderrDiagnostic = Self.drain(
-            FileHandleBox(stderrPipe.fileHandleForReading),
-            collector: collector
-        )
+        let stdoutTask = Task.detached(priority: .utility) {
+            await Self.drain(stdoutHandle, collector: collector)
+        }
+        let stderrTask = Task.detached(priority: .utility) {
+            await Self.drain(stderrHandle, collector: collector)
+        }
 
         let exitCode = await withTaskCancellationHandler {
             await Self.waitForExit(processBox)
         } onCancel: {
             processBox.terminate()
         }
-        let diagnostics = await (stdoutDiagnostic, stderrDiagnostic)
+        let diagnostics = await Self.awaitPipes(
+            stdout: stdoutTask,
+            stderr: stderrTask,
+            stdoutHandle: stdoutHandle,
+            stderrHandle: stderrHandle,
+            drainGrace: Self.pipeDrainGrace
+        )
+        await collector.finish()
 
         try throwIfCancelled(taskID: taskID)
         guard exitCode == 0 else {
@@ -845,76 +863,92 @@ public actor DownloadService {
         }
     }
 
+    private nonisolated static func awaitPipes<Stdout: Sendable, Stderr: Sendable>(
+        stdout: Task<Stdout, Never>,
+        stderr: Task<Stderr, Never>,
+        stdoutHandle: FileHandleBox,
+        stderrHandle: FileHandleBox,
+        drainGrace: Duration
+    ) async -> (Stdout, Stderr) {
+        // Detached so caller cancellation neither skips closing pipes nor truncates buffered output early.
+        let graceTask = Task.detached(priority: .utility) {
+            try? await Task.sleep(for: drainGrace)
+            guard !Task.isCancelled else { return }
+            stdoutHandle.close()
+            stderrHandle.close()
+        }
+        let stdoutResult = await stdout.value
+        let stderrResult = await stderr.value
+        graceTask.cancel()
+        return (stdoutResult, stderrResult)
+    }
+
     private nonisolated static func drain(
         _ fileHandle: FileHandleBox,
         collector: DownloadEventCollector
     ) async -> String {
-        await Task.detached(priority: .utility) {
-            var pending = Data()
-            var discardingLine = false
-            var diagnostic = BoundedData(limit: 128 * 1_024)
-            do {
-                while let chunk = try await fileHandle.read(upToCount: 32 * 1_024), !chunk.isEmpty {
-                    diagnostic.append(chunk)
-                    var remainingChunk = chunk
-                    if discardingLine {
-                        guard let newline = remainingChunk.firstIndex(of: 0x0A) else { continue }
-                        remainingChunk = Data(remainingChunk.suffix(from: remainingChunk.index(after: newline)))
-                        discardingLine = false
-                    }
-                    pending.append(remainingChunk)
-                    while let newline = pending.firstIndex(of: 0x0A) {
-                        let lineData = pending[..<newline]
-                        pending.removeSubrange(...newline)
-                        if lineData.count <= 128 * 1_024 {
-                            let line = String(decoding: lineData, as: UTF8.self)
-                            if let event = YTDLPOutputParser.parse(line) {
-                                await collector.accept(event)
-                            }
+        var pending = Data()
+        var discardingLine = false
+        var diagnostic = BoundedData(limit: 128 * 1_024)
+        do {
+            while let chunk = try await fileHandle.read(upToCount: 32 * 1_024), !chunk.isEmpty {
+                diagnostic.append(chunk)
+                var remainingChunk = chunk
+                if discardingLine {
+                    guard let newline = remainingChunk.firstIndex(of: 0x0A) else { continue }
+                    remainingChunk = Data(remainingChunk.suffix(from: remainingChunk.index(after: newline)))
+                    discardingLine = false
+                }
+                pending.append(remainingChunk)
+                while let newline = pending.firstIndex(of: 0x0A) {
+                    let lineData = pending[..<newline]
+                    pending.removeSubrange(...newline)
+                    if lineData.count <= 128 * 1_024 {
+                        let line = String(decoding: lineData, as: UTF8.self)
+                        if let event = YTDLPOutputParser.parse(line) {
+                            await collector.accept(event)
                         }
                     }
-                    if pending.count > 128 * 1_024 {
-                        pending.removeAll(keepingCapacity: false)
-                        discardingLine = true
-                    }
                 }
-                if !pending.isEmpty,
-                   let event = YTDLPOutputParser.parse(String(decoding: pending, as: UTF8.self)) {
-                    await collector.accept(event)
+                if pending.count > 128 * 1_024 {
+                    pending.removeAll(keepingCapacity: false)
+                    discardingLine = true
                 }
-            } catch {
-                diagnostic.append(Data("\n\(error.localizedDescription)".utf8))
             }
-            return diagnostic.string
-        }.value
+            if !pending.isEmpty,
+               let event = YTDLPOutputParser.parse(String(decoding: pending, as: UTF8.self)) {
+                await collector.accept(event)
+            }
+        } catch {
+            diagnostic.append(Data("\n\(error.localizedDescription)".utf8))
+        }
+        return diagnostic.string
     }
 
     private nonisolated static func readProbeOutput(
         _ fileHandle: FileHandleBox
     ) async -> BoundedProcessOutput {
-        await Task.detached(priority: .utility) {
-            let limit = 4 * 1_024 * 1_024
-            var data = Data()
-            var isTruncated = false
-            do {
-                while let chunk = try await fileHandle.read(upToCount: 32 * 1_024), !chunk.isEmpty {
-                    let remaining = limit - data.count
-                    if remaining > 0 {
-                        data.append(chunk.prefix(remaining))
-                    }
-                    if chunk.count > remaining {
-                        isTruncated = true
-                    }
+        let limit = 4 * 1_024 * 1_024
+        var data = Data()
+        var isTruncated = false
+        do {
+            while let chunk = try await fileHandle.read(upToCount: 32 * 1_024), !chunk.isEmpty {
+                let remaining = limit - data.count
+                if remaining > 0 {
+                    data.append(chunk.prefix(remaining))
                 }
-            } catch {
-                data.append(Data("\n\(error.localizedDescription)".utf8))
-                isTruncated = true
+                if chunk.count > remaining {
+                    isTruncated = true
+                }
             }
-            return BoundedProcessOutput(
-                string: String(decoding: data, as: UTF8.self),
-                isTruncated: isTruncated
-            )
-        }.value
+        } catch {
+            data.append(Data("\n\(error.localizedDescription)".utf8))
+            isTruncated = true
+        }
+        return BoundedProcessOutput(
+            string: String(decoding: data, as: UTF8.self),
+            isTruncated: isTruncated
+        )
     }
 
     private nonisolated static func combinedDiagnostic(stdout: String, stderr: String) -> String {
@@ -960,6 +994,8 @@ private final class ProcessBox: @unchecked Sendable {
 
 private final class FileHandleBox: @unchecked Sendable {
     private let fileHandle: FileHandle
+    private let lock = NSLock()
+    private var isClosed = false
 
     init(_ fileHandle: FileHandle) {
         self.fileHandle = fileHandle
@@ -968,30 +1004,74 @@ private final class FileHandleBox: @unchecked Sendable {
     // A pipe can stay open until a different task completes; never block its cooperative worker.
     func read(upToCount count: Int) async throws -> Data? {
         try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .utility).async { [fileHandle] in
-                continuation.resume(with: Result { try fileHandle.read(upToCount: count) })
+            DispatchQueue.global(qos: .utility).async {
+                continuation.resume(with: self.readChunk(upToCount: count))
             }
         }
+    }
+
+    private func readChunk(upToCount count: Int) -> Result<Data?, Error> {
+        lock.lock()
+        let alreadyClosed = isClosed
+        lock.unlock()
+        guard !alreadyClosed else { return .success(nil) }
+
+        do {
+            return .success(try fileHandle.read(upToCount: count))
+        } catch {
+            lock.lock()
+            let closedWhileReading = isClosed
+            lock.unlock()
+            if closedWhileReading {
+                return .success(nil)
+            }
+            return .failure(error)
+        }
+    }
+
+    func close() {
+        lock.lock()
+        guard !isClosed else {
+            lock.unlock()
+            return
+        }
+        isClosed = true
+        lock.unlock()
+        // Close outside the lock because read(upToCount:) blocks until EOF or descriptor closure.
+        try? fileHandle.close()
     }
 }
 
 private actor DownloadEventCollector {
-    private let onEvent: @Sendable (YTDLPEvent) async -> Void
+    private let eventContinuation: AsyncStream<YTDLPEvent>.Continuation
+    private let deliveryTask: Task<Void, Never>
     private(set) var completedFile: URL?
     private(set) var components: [DownloadedMediaComponent] = []
 
     init(onEvent: @escaping @Sendable (YTDLPEvent) async -> Void = { _ in }) {
-        self.onEvent = onEvent
+        let (stream, continuation) = AsyncStream<YTDLPEvent>.makeStream()
+        eventContinuation = continuation
+        // Deliver callbacks off the pipe drain loop so a slow onEvent cannot stall reads past pipeDrainGrace.
+        deliveryTask = Task.detached(priority: .utility) {
+            for await event in stream {
+                await onEvent(event)
+            }
+        }
     }
 
-    func accept(_ event: YTDLPEvent) async {
+    func accept(_ event: YTDLPEvent) {
         if case let .completedFile(url) = event {
             completedFile = url
         }
         if case let .completedComponent(component) = event {
             components.append(component)
         }
-        await onEvent(event)
+        eventContinuation.yield(event)
+    }
+
+    func finish() async {
+        eventContinuation.finish()
+        await deliveryTask.value
     }
 }
 
