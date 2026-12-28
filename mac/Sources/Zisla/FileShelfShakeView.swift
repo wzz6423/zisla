@@ -3,8 +3,18 @@ import SwiftUI
 import ZislaCore
 import ZislaKit
 
+@MainActor
+final class FileShelfShakePresentation: ObservableObject {
+    @Published var isVisible: Bool
+
+    init(isVisible: Bool = true) {
+        self.isVisible = isVisible
+    }
+}
+
 struct FileShelfShakeView: View {
     @ObservedObject var settingsStore: FeatureSettingsStore
+    @ObservedObject var presentation: FileShelfShakePresentation = FileShelfShakePresentation()
     @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
     var presetActions: ShelfContextActions? = nil
     var onPresetDrop: (ShelfDropPreset.ID, [FileShelfDropItem]) -> Bool = { _, _ in false }
@@ -32,6 +42,7 @@ struct FileShelfShakeView: View {
                     .environment(\.layoutDirection, layoutDirection)
             }
         }
+        .scaleEffect(reduceMotion || presentation.isVisible ? 1 : FileShelfShakeLayout.hiddenScale)
         .environment(\.layoutDirection, .leftToRight)
         .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
         .environment(\.islandSurfaceTone, systemAppearance.surfaceTone(for: settingsStore.settings.appearanceMode))

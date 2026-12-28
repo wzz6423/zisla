@@ -60,6 +60,42 @@ private final class SharingPickerDelegateProxy: NSObject,
     }
 }
 
+@MainActor
+struct SharingPickerLifecycle {
+    private(set) var activePicker: NSSharingServicePicker?
+    private var dismissesClipboardAssistant = false
+    private var onComplete: (() -> Void)?
+
+    mutating func replace(
+        with picker: NSSharingServicePicker,
+        dismissesClipboardAssistant: Bool,
+        onComplete: (() -> Void)?
+    ) -> (previousPicker: NSSharingServicePicker?, previousCompletion: (() -> Void)?) {
+        let previous = (activePicker, self.onComplete)
+        activePicker = picker
+        self.dismissesClipboardAssistant = dismissesClipboardAssistant
+        self.onComplete = onComplete
+        return previous
+    }
+
+    mutating func complete(_ picker: NSSharingServicePicker) -> (dismissesClipboardAssistant: Bool, completion: (() -> Void)?)? {
+        guard activePicker === picker else { return nil }
+        let result = (dismissesClipboardAssistant, onComplete)
+        activePicker = nil
+        dismissesClipboardAssistant = false
+        onComplete = nil
+        return result
+    }
+
+    mutating func reset() -> (picker: NSSharingServicePicker?, completion: (() -> Void)?) {
+        let result = (activePicker, onComplete)
+        activePicker = nil
+        dismissesClipboardAssistant = false
+        onComplete = nil
+        return result
+    }
+}
+
 struct MailComposeRequest: Equatable {
     let id = UUID()
     let recipient: String
@@ -620,8 +656,7 @@ final class AppModel: ObservableObject {
         )?
     private let launchDate = Date()
     private let sharingPickerDelegate = SharingPickerDelegateProxy()
-    private var sharingPicker: NSSharingServicePicker?
-    private var sharingPickerDismissesClipboardAssistant = false
+    private var sharingPickerLifecycle = SharingPickerLifecycle()
     private var voiceInputTarget: VoiceTranscriptDeliveryTarget?
     private var voiceInputTargetProcessIdentifier: pid_t?
     private var voiceInputTargetMouseLocation: CGPoint?
@@ -1285,11 +1320,10 @@ final class AppModel: ObservableObject {
         clearFocusModeNotices()
         notices.removeAll()
         detectedLink = nil
-        let picker = sharingPicker
-        sharingPicker = nil
-        sharingPickerDismissesClipboardAssistant = false
+        let activeSharing = sharingPickerLifecycle.reset()
         isSharingPickerVisible = false
-        picker?.close()
+        activeSharing.picker?.close()
+        activeSharing.completion?()
         applicationVolumes.stop(waitForHardware: false)
     }
 
@@ -3351,7 +3385,7 @@ final class AppModel: ObservableObject {
         prepareDownload(detectedLink)
     }
 
-    func share(_ items: [TransferDropItem], from view: NSView? = nil) {
+    func share(_ items: [TransferDropItem], from view: NSView? = nil, onComplete: (() -> Void)? = nil) {
         guard !items.isEmpty else { return }
         let values = items.map(\.shareValue)
         let anchor = Self.sharingPickerAnchor(from: view)
@@ -3361,12 +3395,28 @@ final class AppModel: ObservableObject {
         }
         let picker = NSSharingServicePicker(items: values)
         picker.delegate = sharingPickerDelegate
-        let previousPicker = sharingPicker
-        sharingPicker = picker
-        sharingPickerDismissesClipboardAssistant = anchor === clipboardAssistant.sharingAnchorView
-        isSharingPickerVisible = anchor.window is IslandPanel && !sharingPickerDismissesClipboardAssistant
-        previousPicker?.close()
+        let clipboardAssistantAnchor = clipboardAssistant.sharingAnchorView
+        let previous = sharingPickerLifecycle.replace(
+            with: picker,
+            dismissesClipboardAssistant: anchor === clipboardAssistantAnchor,
+            onComplete: onComplete
+        )
+        isSharingPickerVisible = Self.holdsDynamicIslandForSharing(
+            anchor: anchor,
+            clipboardAssistantAnchor: clipboardAssistantAnchor
+        )
+        previous.previousPicker?.close()
+        previous.previousCompletion?()
         picker.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
+    }
+
+    static func holdsDynamicIslandForSharing(
+        anchor: NSView,
+        clipboardAssistantAnchor: NSView?
+    ) -> Bool {
+        guard anchor !== clipboardAssistantAnchor,
+              let panel = anchor.window as? IslandPanel else { return false }
+        return panel.isDynamicIsland
     }
 
     static func sharingPickerAnchor(
@@ -3398,12 +3448,10 @@ final class AppModel: ObservableObject {
     }
 
     private func sharingPickerDidComplete(_ picker: NSSharingServicePicker) {
-        guard sharingPicker === picker else { return }
-        let dismissesClipboardAssistant = sharingPickerDismissesClipboardAssistant
-        sharingPicker = nil
-        sharingPickerDismissesClipboardAssistant = false
+        guard let finished = sharingPickerLifecycle.complete(picker) else { return }
         isSharingPickerVisible = false
-        if dismissesClipboardAssistant { clipboardAssistant.dismiss() }
+        if finished.dismissesClipboardAssistant { clipboardAssistant.dismiss() }
+        finished.completion?()
     }
 
     private func prepareDownload(_ url: URL) {

@@ -1044,7 +1044,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             presetActions: model.shelfContextActions,
             onPresetDrop: { model.performShelfDropPreset($0, from: .drop($1)) },
             onItems: { model.receiveShelfDropItems($0) },
-            onShare: { model.share($0, from: $1) }
+            onShare: { [weak self] items, anchor in
+                let generation = self?.fileShelfShakeController?.sharingGeneration
+                model.share(items, from: anchor) { [weak self] in
+                    self?.fileShelfShakeController?.sharingDidEnd(for: generation)
+                }
+            }
         )
         contextNoteController = ContextNoteController(
             settingsStore: model.settingsStore, languageStore: model.languageStore, shelf: model.shelf,
@@ -1369,8 +1374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         model.$isSharingPickerVisible
             .removeDuplicates()
-            .sink { [weak self, weak coordinator] visible in
-                if !visible { self?.fileShelfShakeController?.sharingDidEnd() }
+            .sink { [weak coordinator] visible in
                 Task { @MainActor in
                     coordinator?.setTransientInteractionVisible(visible)
                 }
