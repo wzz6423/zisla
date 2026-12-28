@@ -408,7 +408,7 @@ struct FileShelfShakeViewTests {
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
-        let edgePixel = try #require(bitmap.colorAt(x: Int(2 * scale), y: Int(72 * scale)))
+        let edgePixel = try #require(bitmap.colorAt(x: Int(14 * scale), y: Int(72 * scale)))
         if !config.isVisible && !config.reduceMotion {
             #expect(edgePixel.alphaComponent == 0, "Hidden shake targets must scale inward before appearing or after closing.")
         } else {
@@ -883,11 +883,53 @@ struct FileShelfShakeControllerTests {
 
         fixture.controller.setScreenshotActive(true)
         #expect(fixture.controller.closingWindows.isEmpty)
+        #expect(panel.alphaValue == 0)
+        fixture.pendingDismissAnimations.removeAll()
+    }
+
+    @Test
+    func postDismissDraggingEventsDoNotAbortInFlightDismissalAnimations() throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let panel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        let anchor = NSView()
+        panel.contentView?.addSubview(anchor)
+        fixture.onPresentWindow = { controller, _ in
+            controller.window = panel
+        }
+        fixture.files()
+        fixture.shake()
+        fixture.controller.share([.file(URL(fileURLWithPath: "/tmp/share.txt"))], from: anchor, forChangeCount: fixture.pasteboard.changeCount)
+        fixture.flushPendingShares()
+        fixture.controller.handleSharingPopoverWillClose(popoverWindowParent: panel)
+        #expect(fixture.controller.closingWindows.count == 1)
+        #expect(fixture.pendingDismissAnimations.count == 1)
+        #expect(panel.alphaValue == 1)
+
+        // Clicking outside a transient popover with minor pointer movement emits a non-file drag event.
+        fixture.controller.handlePointer(at: CGPoint(x: 500, y: 500), interaction: .dragging(hasSupportedPayload: false), timestamp: 1)
+        fixture.pasteboard.clearContents()
+        fixture.pasteboard.setString("plain text", forType: .string)
+        fixture.controller.handlePointer(at: CGPoint(x: 500, y: 500), interaction: .dragging(hasSupportedPayload: true), timestamp: 1.1)
+        #expect(fixture.controller.closingWindows.count == 1)
+        #expect(panel.alphaValue == 1)
+        #expect(fixture.pendingDismissAnimations.count == 1)
+
+        fixture.controller.setScreenshotActive(true)
+        #expect(fixture.controller.closingWindows.isEmpty)
+        #expect(panel.alphaValue == 0)
         fixture.pendingDismissAnimations.removeAll()
     }
 
     @Test
     func presentationAndDismissalAnimatorsRespectReduceMotionAndCancellation() async throws {
+        #expect(FileShelfShakeController.appearDuration == 0.22)
+        #expect(FileShelfShakeController.dismissDuration == 0.22)
+        #expect(FileShelfShakeController.dismissAlphaTiming == .easeIn)
+
         let reducedPanel = FileShelfShakeController.makeWindow(
             contentView: NSView(),
             frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
@@ -952,17 +994,44 @@ struct FileShelfShakeControllerTests {
         )
         #expect(reducedDismissed)
 
+        let dismissPanel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        defer { dismissPanel.close() }
         let dismissPresentation = FileShelfShakePresentation(isVisible: true)
         let dismissCompleted = XCTestExpectation(description: "dismiss animation completed")
         FileShelfShakeController.animateDismissal(
-            panel: animatedPanel,
+            panel: dismissPanel,
             presentation: dismissPresentation,
             reduceMotion: false,
             completion: { dismissCompleted.fulfill() }
         )
+        #expect(dismissPresentation.isVisible)
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
         #expect(!dismissPresentation.isVisible)
         let result = await XCTWaiter.fulfillment(of: [dismissCompleted], timeout: 5)
         #expect(result == .completed)
+
+        let cancelledDismissPanel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        defer { cancelledDismissPanel.close() }
+        let cancelledDismissPresentation = FileShelfShakePresentation(isVisible: true)
+        let cancelledDismissCompleted = XCTestExpectation(description: "cancelled dismiss completed")
+        FileShelfShakeController.animateDismissal(
+            panel: cancelledDismissPanel,
+            presentation: cancelledDismissPresentation,
+            reduceMotion: false,
+            completion: { cancelledDismissCompleted.fulfill() }
+        )
+        cancelledDismissPanel.alphaValue = 0
+        let cancelledResult = await XCTWaiter.fulfillment(of: [cancelledDismissCompleted], timeout: 5)
+        #expect(cancelledResult == .completed)
+        #expect(cancelledDismissPresentation.isVisible)
     }
 
     @Test(arguments: [false, true], [false, true])

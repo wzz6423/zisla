@@ -36,7 +36,7 @@ enum FileShelfShakeLayout {
     static let shareWidth: CGFloat = 50
     static let targetsHeight: CGFloat = 144
     static let presetBarSpacing: CGFloat = 5
-    static let hiddenScale: CGFloat = 0.92
+    static let hiddenScale: CGFloat = 0.88
     static let size = CGSize(width: shareWidth + IslandModuleLayout.shelfColumnSpacing + 220, height: targetsHeight)
 
     static func size(showingPresets: Bool) -> CGSize {
@@ -62,8 +62,9 @@ enum FileShelfShakeLayout {
 @MainActor
 final class FileShelfShakeController: NSObject {
     static let releasePollInterval: TimeInterval = 0.03
-    static let appearDuration: TimeInterval = 0.20
-    static let dismissDuration: TimeInterval = 0.16
+    static let appearDuration: TimeInterval = 0.22
+    static let dismissDuration: TimeInterval = 0.22
+    static let dismissAlphaTiming: CAMediaTimingFunctionName = .easeIn
 
     private static let fileTypes: [NSPasteboard.PasteboardType] = [.fileURL]
         + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
@@ -210,7 +211,7 @@ final class FileShelfShakeController: NSObject {
         case .dragging(let supported):
             let changeCount = dragPasteboard.changeCount
             let hasFiles = dragPasteboard.availableType(from: Self.fileTypes) != nil
-            if !supported || !hasFiles || (session.changeCount != nil && session.changeCount != changeCount) {
+            if isPresented, !supported || !hasFiles || (session.changeCount != nil && session.changeCount != changeCount) {
                 dismiss(animated: false)
             }
             dismissTask?.cancel()
@@ -345,6 +346,7 @@ final class FileShelfShakeController: NSObject {
         let windows = closingWindows
         closingWindows.removeAll()
         for panel in windows {
+            panel.alphaValue = 0
             panel.close()
         }
     }
@@ -426,16 +428,25 @@ final class FileShelfShakeController: NSObject {
             completion()
             return
         }
-        withAnimation(.easeOut(duration: dismissDuration)) {
-            presentation?.isVisible = false
+        // Defer one main-queue turn so synchronous drop or popover teardown finishes before the fade clock starts.
+        DispatchQueue.main.async { [weak panel, weak presentation] in
+            MainActor.assumeIsolated {
+                guard let panel, panel.alphaValue > 0 else {
+                    completion()
+                    return
+                }
+                withAnimation(.easeOut(duration: dismissDuration)) {
+                    presentation?.isVisible = false
+                }
+                NSAnimationContext.runAnimationGroup({ context in
+                    context.duration = dismissDuration
+                    context.timingFunction = CAMediaTimingFunction(name: dismissAlphaTiming)
+                    panel.animator().alphaValue = 0
+                }, completionHandler: {
+                    MainActor.assumeIsolated { completion() }
+                })
+            }
         }
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = dismissDuration
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            panel.animator().alphaValue = 0
-        }, completionHandler: {
-            MainActor.assumeIsolated { completion() }
-        })
     }
 
     static func makeWindow(contentView: NSView, frame: CGRect) -> IslandPanel {
