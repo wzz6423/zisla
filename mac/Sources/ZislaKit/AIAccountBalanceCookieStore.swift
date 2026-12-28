@@ -31,6 +31,24 @@ public enum AIAccountBalanceWebsite: String, CaseIterable, Identifiable, Sendabl
         switch self { case .qoder: "qoder.com"; case .qoderChina: "qoder.com.cn"; case .trae: "trae.cn"; case .zed: "zed.dev"; case .geminiApp: "google.com" }
     }
 
+    private static let zedAllowedCookieNames: Set<String> = ["zed.session", "c15t", "__cf_bm", "cf_clearance"]
+    private static let geminiAppAllowedCookieNames: Set<String> = ["SID", "HSID", "SSID", "APISID", "SAPISID", "__Secure-1PSID", "__Secure-3PSID",
+                                                                   "__Secure-1PAPISID", "__Secure-3PAPISID", "__Secure-1PSIDTS", "__Secure-3PSIDTS",
+                                                                   "__Secure-1PSIDCC", "__Secure-3PSIDCC", "SIDCC", "OSID", "__Secure-OSID"]
+
+    var allowedCookieNames: Set<String>? {
+        switch self {
+        case .zed: Self.zedAllowedCookieNames
+        case .geminiApp: Self.geminiAppAllowedCookieNames
+        case .qoder, .qoderChina, .trae: nil
+        }
+    }
+
+    func allowsCookie(named name: String) -> Bool {
+        guard let allowedCookieNames else { return true }
+        return allowedCookieNames.contains(self == .zed ? name.lowercased() : name)
+    }
+
     public static func selected(for monitoredProviders: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>,
                                 geminiSources: Set<AIAccountBalanceGeminiSource> = Set(AIAccountBalanceGeminiSource.allCases)) -> [Self] {
         allCases.filter { website in
@@ -81,17 +99,14 @@ public struct AIAccountBalanceCookieStore: Sendable {
         }
         if website == .zed {
             guard pairs.contains(where: { $0.0.lowercased() == "zed.session" }) else { throw AIAccountBalanceError.invalidCredentials }
-            return pairs.filter { ["zed.session", "c15t", "__cf_bm", "cf_clearance"].contains($0.0.lowercased()) }
+            return pairs.filter { website.allowsCookie(named: $0.0) }
                 .map { $0.0 + "=" + $0.1 }.joined(separator: "; ")
         }
         if website == .geminiApp {
-            let allowed: Set<String> = ["SID", "HSID", "SSID", "APISID", "SAPISID", "__Secure-1PSID", "__Secure-3PSID",
-                                        "__Secure-1PAPISID", "__Secure-3PAPISID", "__Secure-1PSIDTS", "__Secure-3PSIDTS",
-                                        "__Secure-1PSIDCC", "__Secure-3PSIDCC", "SIDCC", "OSID", "__Secure-OSID"]
             guard pairs.contains(where: { ["SID", "__Secure-1PSID", "__Secure-3PSID"].contains($0.0) }) else {
                 throw AIAccountBalanceError.invalidCredentials
             }
-            return pairs.filter { allowed.contains($0.0) }.map { $0.0 + "=" + $0.1 }.joined(separator: "; ")
+            return pairs.filter { website.allowsCookie(named: $0.0) }.map { $0.0 + "=" + $0.1 }.joined(separator: "; ")
         }
         return pairs.map { $0.0 + "=" + $0.1 }.joined(separator: "; ")
     }
