@@ -92,11 +92,15 @@ public enum MarkdownHTMLRenderer {
         var result = escapeHTML(text)
 
         // 1. Inline code `code` → placeholder (protects inner content)
-        var codeStore: [(token: String, html: String)] = []
-        result = MarkdownRegexReplacement.replace(result, pattern: "`([^`]+)`") { match in
-            let token = "%%ZISLACODE\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))%%"
-            codeStore.append((token, "<code>\(match[1])</code>"))
+        var placeholders: [(token: String, html: String)] = []
+        func storePlaceholder(_ html: String) -> String {
+            let token = "%%ZISLAPLACEHOLDER\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))%%"
+            placeholders.append((token, html))
             return token
+        }
+
+        result = MarkdownRegexReplacement.replace(result, pattern: "`([^`]+)`") { match in
+            storePlaceholder("<code>\(match[1])</code>")
         }
 
         // The block parser uses a private marker so leading whitespace survives paragraph joining.
@@ -108,18 +112,19 @@ public enum MarkdownHTMLRenderer {
         // Matches a non-empty URL with one level of balanced parentheses without nested quantifiers.
         let urlPattern = #"(?=[^)])[^()]*(?:\([^()]*\)[^()]*)*"#
 
-        // 2. Image ![alt](url)
+        // 2. Image ![alt](url) → placeholder (prevents emphasis regexes from corrupting attributes)
         result = MarkdownRegexReplacement.replace(result, pattern: #"!\[([^\[\]]*)\]\((\#(urlPattern))\)"#) { match in
             let alt = match[1]
             let url = match[2].trimmingCharacters(in: .whitespaces)
-            return "<img src=\"\(attributeEscape(url))\" alt=\"\(attributeEscape(alt))\">"
+            return storePlaceholder("<img src=\"\(attributeEscape(url))\" alt=\"\(attributeEscape(alt))\">")
         }
 
-        // 3. Link [text](url)
+        // 3. Link [text](url) → protect only the opening tag so emphasis still applies to link text
         result = MarkdownRegexReplacement.replace(result, pattern: #"\[([^\[\]]+)\]\((\#(urlPattern))\)"#) { match in
             let title = match[1]
             let url = match[2].trimmingCharacters(in: .whitespaces)
-            return "<a href=\"\(attributeEscape(url))\">\(title)</a>"
+            guard isSafeLinkURL(url) else { return title }
+            return "\(storePlaceholder("<a href=\"\(attributeEscape(url))\">"))\(title)</a>"
         }
 
         // 4. Bold **x** / __x__
@@ -133,14 +138,26 @@ public enum MarkdownHTMLRenderer {
         // 6. Strikethrough ~~x~~
         result = MarkdownRegexReplacement.replace(result, pattern: "~~([^~]+)~~") { match in "<del>\(match[1])</del>" }
 
-        // Restore inline code placeholders
-        for code in codeStore.reversed() {
-            result = result.replacingOccurrences(of: code.token, with: code.html)
+        // Restore placeholders in reverse order so nested inline code and images inside links expand cleanly.
+        for entry in placeholders.reversed() {
+            result = result.replacingOccurrences(of: entry.token, with: entry.html)
         }
         return result
     }
 
     // MARK: - Utilities
+
+    private static let allowedLinkSchemes: Set<String> = ["http", "https", "mailto"]
+
+    /// Uses an explicit allowlist without stripping control characters so malformed
+    /// or obfuscated schemes (including mixed case and embedded whitespace) fail closed.
+    private static func isSafeLinkURL(_ rawURL: String) -> Bool {
+        let normalized = rawURL.lowercased()
+        if normalized.hasPrefix("#") { return true }
+        guard let colonIndex = normalized.firstIndex(of: ":") else { return false }
+        let scheme = String(normalized[..<colonIndex])
+        return allowedLinkSchemes.contains(scheme)
+    }
 
     /// Escapes `&` `<` `>` in HTML text nodes.
     private static func escapeHTML(_ string: String) -> String {
@@ -232,6 +249,7 @@ public enum MarkdownHTMLRenderer {
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
         \(style)
         </head>
         <body>\(body)</body>
