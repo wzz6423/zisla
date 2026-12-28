@@ -21,6 +21,7 @@ function createIntroPage(reducedMotion = false) {
   const documentListeners = new Map();
   const windowListeners = new Map();
   let nextFrameId = 0;
+  let now = 0;
   const track = (resource, collection) => {
     collection.push(resource);
     resource.addEventListener('dispose', () => {
@@ -94,7 +95,7 @@ function createIntroPage(reducedMotion = false) {
       matchMedia: () => motionQuery,
     },
     document,
-    performance: { now: () => 0 },
+    performance: { now: () => now },
     requestAnimationFrame: (callback) => {
       const id = ++nextFrameId;
       frames.push(callback);
@@ -120,6 +121,9 @@ function createIntroPage(reducedMotion = false) {
       context.window.innerWidth = width;
       context.window.innerHeight = height;
       windowListeners.get('resize')();
+    },
+    setNow(value) {
+      now = value;
     },
     setHidden(value) {
       document.hidden = value;
@@ -188,8 +192,19 @@ test('morphing reuses the scene mesh and material and disposes each replaced geo
 
   state.phase = 'outro';
   updateIslandMorph(0);
-  assert.equal(shapeHeight(island.geometry), 34);
+  assert.equal(shapeHeight(island.geometry), 340);
+  assert.equal(island.geometry, expandedGeometry);
+  assert.ok(modules.every((module) => module.visible));
+
+  updateIslandMorph(0.25);
+  const collapsingGeometry = island.geometry;
+  assert.ok(Math.abs(shapeHeight(collapsingGeometry) - 187) < 1e-8);
   assert.equal(disposals.get(expandedGeometry), 1);
+  assert.ok(modules.every((module) => module.visible));
+
+  updateIslandMorph(0.5);
+  assert.equal(shapeHeight(island.geometry), 34);
+  assert.equal(disposals.get(collapsingGeometry), 1);
   assert.ok(modules.every((module) => !module.visible));
   assert.equal(island.parent, scene);
   assert.ok(scene.children.includes(island));
@@ -273,13 +288,118 @@ test('playback pauses rendering and visibility changes stop and resume the anima
   state.isPlaying = true;
   state.phase = 'outro';
   state.progress = 0;
-  runFrame(2400);
+  runFrame(3600);
   assert.equal(shapeHeight(island.geometry), 34);
   assert.ok(modules.every((module) => !module.visible));
   assert.equal(renders.length, 6);
   assert.ok(renders.every(({ scene: renderedScene }) => renderedScene === scene));
   assert.equal(scene.getObjectById(island.id), island);
-  assert.equal(island.rotation.y, Math.cos(2400 * 0.0002) * 0.1);
+  assert.equal(island.rotation.y, Math.cos(3600 * 0.0002) * 0.1);
+});
+
+test('chapters keep the expanded island geometry without reallocating and outro collapses smoothly', () => {
+  const { island, modules, state, geometries, runFrame } = createIntroPage();
+  runFrame(3000);
+  assert.equal(state.phase, 1);
+  assert.equal(shapeHeight(island.geometry), 34);
+  assert.ok(modules.every((module) => !module.visible));
+
+  runFrame(3300);
+  assert.ok(Math.abs(shapeHeight(island.geometry) - 95.2) < 1e-8);
+  assert.ok(modules.every((module) => module.visible));
+
+  runFrame(4500);
+  assert.equal(shapeHeight(island.geometry), 340);
+  const expandedGeometry = island.geometry;
+  const expandedGeometryCount = geometries.length;
+
+  for (const [time, expectedPhase] of [
+    [6000, 2],
+    [6300, 2],
+    [7500, 2],
+    [9000, 3],
+    [9300, 3],
+    [10500, 3],
+    [12000, 4],
+    [12300, 4],
+    [13500, 4],
+  ]) {
+    runFrame(time);
+    assert.equal(state.phase, expectedPhase, `at ${time}ms phase must be ${expectedPhase}`);
+    assert.equal(shapeHeight(island.geometry), 340, `at ${time}ms island must stay expanded`);
+    assert.equal(island.geometry, expandedGeometry, `at ${time}ms geometry instance must be reused`);
+    assert.equal(geometries.length, expandedGeometryCount, `at ${time}ms no geometry may be allocated`);
+    assert.ok(modules.every((module) => module.visible), `at ${time}ms modules must stay visible`);
+  }
+
+  runFrame(15000);
+  assert.equal(state.phase, 'outro');
+  assert.equal(shapeHeight(island.geometry), 340);
+  assert.equal(island.geometry, expandedGeometry);
+  assert.equal(geometries.length, expandedGeometryCount);
+  assert.ok(modules.every((module) => module.visible));
+
+  runFrame(15300);
+  assert.ok(Math.abs(shapeHeight(island.geometry) - 278.8) < 1e-8);
+  assert.ok(modules.every((module) => module.visible));
+
+  runFrame(16200);
+  assert.ok(Math.abs(shapeHeight(island.geometry) - 95.2) < 1e-8);
+  assert.ok(modules.every((module) => module.visible));
+
+  runFrame(16350);
+  assert.ok(Math.abs(shapeHeight(island.geometry) - 64.6) < 1e-8);
+  assert.ok(modules.every((module) => !module.visible));
+
+  runFrame(16500);
+  const collapsedGeometry = island.geometry;
+  const collapsedGeometryCount = geometries.length;
+  assert.equal(shapeHeight(collapsedGeometry), 34);
+  assert.ok(modules.every((module) => !module.visible));
+
+  runFrame(18000);
+  assert.equal(state.phase, 'intro');
+  assert.equal(shapeHeight(island.geometry), 34);
+  assert.equal(island.geometry, collapsedGeometry);
+  assert.equal(geometries.length, collapsedGeometryCount);
+  assert.ok(modules.every((module) => !module.visible));
+});
+
+test('negative frame delta after resume and out-of-range morph progress stay clamped', () => {
+  const { island, state, playPauseBtn, setNow, setHidden, runFrame, updateIslandMorph } = createIntroPage();
+  state.phase = 1;
+  state.progress = 0;
+
+  playPauseBtn.listeners.get('click')();
+  setNow(100);
+  playPauseBtn.listeners.get('click')();
+  runFrame(90);
+  assert.equal(state.progress, 0);
+  assert.equal(shapeHeight(island.geometry), 34);
+
+  runFrame(690);
+  assert.equal(state.progress, 0.2);
+  const resumedHeight = shapeHeight(island.geometry);
+  assert.ok(Math.abs(resumedHeight - 156.4) < 1e-8);
+
+  setHidden(true);
+  setNow(800);
+  setHidden(false);
+  runFrame(790);
+  assert.equal(state.progress, 0.2);
+  assert.ok(Math.abs(shapeHeight(island.geometry) - resumedHeight) < 1e-8);
+
+  state.phase = 1;
+  updateIslandMorph(-0.1);
+  assert.equal(shapeHeight(island.geometry), 34);
+  updateIslandMorph(0.8);
+  assert.equal(shapeHeight(island.geometry), 340);
+
+  state.phase = 'outro';
+  updateIslandMorph(-0.1);
+  assert.equal(shapeHeight(island.geometry), 340);
+  updateIslandMorph(0.8);
+  assert.equal(shapeHeight(island.geometry), 34);
 });
 
 test('reduced-motion preference starts the introduction paused and stops active playback', () => {
