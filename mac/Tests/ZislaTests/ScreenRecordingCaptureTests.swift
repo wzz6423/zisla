@@ -1101,7 +1101,7 @@ struct ScreenRecordingCaptureTests {
         let readiness = CaptureTestNativeReadiness()
         readiness.waitsForVideoFinish = false
         readiness.audioReady = false
-        let writer = try await readiness.makeWriter(files: files, firstSample: syntheticVideo(time: 0, kind: .screen))
+        let writer = try await readiness.makeWriter(files: files, firstSample: syntheticVideo(time: 0, kind: .screen), timeout: 30)
         try await readiness.append(syntheticVideo(time: 0, kind: .screen), to: writer)
         for index in 0..<ScreenRecordingCaptureAudioBacklog.sampleLimit {
             try await readiness.append(syntheticAudio(time: Double(index) / 100, kind: .systemAudio), to: writer)

@@ -8,6 +8,7 @@ import XCTest
 @testable import ZislaKit
 @testable import KeyboardKit
 
+@Suite(.serialized)
 struct ThinScrollChromeTests {
     @Test(arguments: [CGFloat(40), 400], [NSScroller.Style.legacy, .overlay]) @MainActor
     func requestedScrollerStyleKeepsTheExpectedContentWidth(

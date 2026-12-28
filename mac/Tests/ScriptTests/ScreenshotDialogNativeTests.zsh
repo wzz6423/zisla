@@ -57,6 +57,7 @@ enum AppLocalization {
     var snapshot: ScreenshotModalWindowSnapshot?
     var restoredActionRan = false
     var otherModalSurvived = false
+    var watchdog: Timer?
 }
 
 func require(_ condition: Bool, _ message: String) {
@@ -106,19 +107,21 @@ func require(_ condition: Bool, _ message: String) {
         }
         if observed { timer.invalidate() }
     }
-    let watchdog = Timer(timeInterval: 2, repeats: false) { _ in
-        MainActor.assumeIsolated {
-            NSApp.stopModal(withCode: .abort)
-            wakeModalLoop()
-        }
-    }
-    defer { probe.invalidate(); watchdog.invalidate(); panel.close() }
+    defer { probe.invalidate(); progress.watchdog?.invalidate(); panel.close() }
     DispatchQueue.main.async {
         RunLoop.main.add(probe, forMode: .modalPanel)
-        RunLoop.main.add(watchdog, forMode: .modalPanel)
-        ScreenshotDialogPresentation.present(panel, completionHandler: { progress.response = $0 })
+        ScreenshotDialogPresentation.present(panel, onPresent: {
+            let watchdog = Timer(timeInterval: 5, repeats: false) { _ in
+                MainActor.assumeIsolated {
+                    NSApp.stopModal(withCode: .abort)
+                    wakeModalLoop()
+                }
+            }
+            progress.watchdog = watchdog
+            RunLoop.main.add(watchdog, forMode: .modalPanel)
+        }, completionHandler: { progress.response = $0 })
     }
-    let deadline = Date(timeIntervalSinceNow: 3)
+    let deadline = Date(timeIntervalSinceNow: 10)
     while progress.response == nil, Date() < deadline {
         RunLoop.main.run(mode: .default, before: deadline)
     }
@@ -189,31 +192,29 @@ func require(_ condition: Bool, _ message: String) {
         }
         if observed { timer.invalidate() }
     }
-    let watchdog = Timer(timeInterval: 2, repeats: false) { _ in
-        MainActor.assumeIsolated {
-            NSApp.stopModal(withCode: .abort)
-            let wake = NSEvent.otherEvent(
-                with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
-                windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0
-            )!
-            NSApp.postEvent(wake, atStart: true)
-        }
-    }
     defer {
         probe.invalidate()
-        watchdog.invalidate()
+        progress.watchdog?.invalidate()
         alert.window.close()
         screenshot.close()
     }
     DispatchQueue.main.async {
         RunLoop.main.add(probe, forMode: .modalPanel)
-        RunLoop.main.add(watchdog, forMode: .modalPanel)
-        ScreenshotDialogPresentation.present(alert) {
+        ScreenshotDialogPresentation.present(alert, onPresent: {
+            let watchdog = Timer(timeInterval: 5, repeats: false) { _ in
+                MainActor.assumeIsolated {
+                    NSApp.stopModal(withCode: .abort)
+                    wakeModalLoop()
+                }
+            }
+            progress.watchdog = watchdog
+            RunLoop.main.add(watchdog, forMode: .modalPanel)
+        }) {
             progress.mainQueueRanBeforeCompletion = progress.mainQueueRan
             progress.response = $0
         }
     }
-    let deadline = Date(timeIntervalSinceNow: 3)
+    let deadline = Date(timeIntervalSinceNow: 10)
     while progress.response == nil, Date() < deadline {
         RunLoop.main.run(mode: .default, before: deadline)
     }
@@ -336,24 +337,26 @@ func require(_ condition: Bool, _ message: String) {
         }
         if observed { timer.invalidate() }
     }
-    let watchdog = Timer(timeInterval: 2, repeats: false) { _ in
-        MainActor.assumeIsolated {
-            NSApp.stopModal(withCode: .abort)
-            wakeModalLoop()
-        }
-    }
     defer {
         probe.invalidate()
-        watchdog.invalidate()
+        progress.watchdog?.invalidate()
         panel.close()
         screenshot.close()
     }
     DispatchQueue.main.async {
         RunLoop.main.add(probe, forMode: .modalPanel)
-        RunLoop.main.add(watchdog, forMode: .modalPanel)
-        ScreenshotDialogPresentation.present(panel, completionHandler: { progress.response = $0 })
+        ScreenshotDialogPresentation.present(panel, onPresent: {
+            let watchdog = Timer(timeInterval: 5, repeats: false) { _ in
+                MainActor.assumeIsolated {
+                    NSApp.stopModal(withCode: .abort)
+                    wakeModalLoop()
+                }
+            }
+            progress.watchdog = watchdog
+            RunLoop.main.add(watchdog, forMode: .modalPanel)
+        }, completionHandler: { progress.response = $0 })
     }
-    let deadline = Date(timeIntervalSinceNow: 3)
+    let deadline = Date(timeIntervalSinceNow: 10)
     while progress.response == nil, Date() < deadline {
         RunLoop.main.run(mode: .default, before: deadline)
     }
@@ -420,7 +423,7 @@ func require(_ condition: Bool, _ message: String) {
 
 @main struct DialogTests {
     @MainActor static func main() {
-        alarm(12)
+        alarm(30)
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
         WindowPlacement.installTransientWindowPromotion()

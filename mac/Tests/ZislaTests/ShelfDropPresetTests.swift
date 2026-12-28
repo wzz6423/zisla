@@ -383,6 +383,41 @@ struct ShelfDropPresetTests {
     }
 
     @Test
+    func destinationFallsBackToMinimalBookmarkAndRejectsInvalidOrMissingTargets() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let bookmark = try ShelfDropPreset.Destination.makeBookmark(for: fixture.destination) { _ in
+            throw CocoaError(.fileReadUnknown)
+        }
+        let destination = ShelfDropPreset.Destination(bookmark: bookmark, displayPath: fixture.destination.path)
+        let resolved = try destination.resolve(presetName: "Fallback")
+        #expect(resolved.resolvingSymlinksInPath() == fixture.destination.resolvingSymlinksInPath())
+
+        let fallbackResolved = try destination.resolve(presetName: "Fallback") { _, stale in
+            stale = true
+            throw CocoaError(.fileReadUnknown)
+        }
+        #expect(fallbackResolved.resolvingSymlinksInPath() == fixture.destination.resolvingSymlinksInPath())
+
+        #expect(throws: CocoaError.self) {
+            try destination.resolve(presetName: "Fallback") { _, _ in
+                try #require(URL(string: "https://example.com"))
+            }
+        }
+        #expect(throws: CocoaError.self) {
+            try destination.resolve(presetName: "Fallback") { _, stale in
+                stale = true
+                return fixture.destination
+            }
+        }
+
+        try FileManager.default.removeItem(at: fixture.destination)
+        #expect(throws: CocoaError.self) {
+            try destination.resolve(presetName: "Fallback")
+        }
+    }
+
+    @Test
     func cancellationWaitsForWorkerAndRemovesUncommittedOutput() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }

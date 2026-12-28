@@ -82,7 +82,15 @@ class ScreenshotRecognitionResultPanel: NSPanel {
         if copying { onCopy?() }
         onCopy = nil
         // A screenshot may restore this window after aborting its original modal session.
-        if NSApp.modalWindow === self { NSApp.stopModal(withCode: response) }
+        if NSApp.modalWindow === self {
+            NSApp.stopModal(withCode: response)
+            if let wake = NSEvent.otherEvent(
+                with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0
+            ) {
+                NSApp.postEvent(wake, atStart: true)
+            }
+        }
         super.close()
     }
 }
