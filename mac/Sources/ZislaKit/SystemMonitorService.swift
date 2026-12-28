@@ -2645,27 +2645,27 @@ public enum SystemDiskCleanup {
     }
 
     private static func residualOwnerIdentifiers(for identifier: String) -> [String] {
-        var values: Set<String> = [identifier]
-        if identifier.hasPrefix("group.") {
-            values.insert(String(identifier.dropFirst("group.".count)))
-        }
-        let parts = identifier.split(separator: ".")
+        let normalized = identifier.lowercased()
+        var values: Set<String> = [normalized]
+        let parts = normalized.split(separator: ".")
         if let first = parts.first,
            first.unicodeScalars.count == 10,
            first.unicodeScalars.allSatisfy({ scalar in
-               (48...57).contains(scalar.value) || (65...90).contains(scalar.value)
+               (48...57).contains(scalar.value) || (97...122).contains(scalar.value)
            }) {
             values.insert(parts.dropFirst().joined(separator: "."))
         }
-        let currentValues = values
-        for value in currentValues where value.hasSuffix(".savedState") {
-            values.insert(String(value.dropLast(".savedState".count)))
+        for value in values where value.hasPrefix("group.") {
+            values.insert(String(value.dropFirst("group.".count)))
+        }
+        for value in values where value.hasSuffix(".savedstate") {
+            values.insert(String(value.dropLast(".savedstate".count)))
         }
         return Array(values)
     }
 
     private static func isOwnedByInstalledApplication(_ identifier: String, installed: Set<String>) -> Bool {
-        let ownerIdentifiers = residualOwnerIdentifiers(for: identifier.lowercased())
+        let ownerIdentifiers = residualOwnerIdentifiers(for: identifier)
         if ownerIdentifiers.contains(where: installed.contains) {
             return true
         }

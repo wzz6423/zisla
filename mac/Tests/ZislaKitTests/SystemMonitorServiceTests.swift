@@ -2201,6 +2201,71 @@ struct SystemMonitorServiceTests {
     }
 
     @Test
+    func applicationResidualsProtectTeamIDAndSavedStateOfInstalledApplications() throws {
+        let mock = MockFileManager()
+        let home = URL(fileURLWithPath: "/Users/test")
+        let groups = home.appendingPathComponent("Library/Group Containers")
+        let teamGroup = groups.appendingPathComponent("AB12CD34EF.com.example.current")
+        let teamPrefixedGroup = groups.appendingPathComponent("AB12CD34EF.group.com.example.current")
+        let removedTeamGroup = groups.appendingPathComponent("AB12CD34EF.com.removed.legacy")
+        let removedTeamPrefixedGroup = groups.appendingPathComponent("AB12CD34EF.group.com.removed.legacy")
+        let savedStates = home.appendingPathComponent("Library/Saved Application State")
+        let installedSavedState = savedStates.appendingPathComponent("com.example.current.savedState")
+        let singleSegmentSavedState = savedStates.appendingPathComponent("standalone.savedState")
+        let applications = URL(fileURLWithPath: "/Applications")
+        let currentApp = applications.appendingPathComponent("Current.app")
+        let currentInfo = currentApp.appendingPathComponent("Contents/Info.plist")
+        let standaloneApp = applications.appendingPathComponent("Standalone.app")
+        let standaloneInfo = standaloneApp.appendingPathComponent("Contents/Info.plist")
+        mock.homeDirectory = home
+        mock.existingPaths = [
+            groups.path, teamGroup.path, teamPrefixedGroup.path, removedTeamGroup.path, removedTeamPrefixedGroup.path,
+            savedStates.path, installedSavedState.path, singleSegmentSavedState.path,
+            applications.path, currentApp.path, currentInfo.path, standaloneApp.path, standaloneInfo.path,
+        ]
+        mock.directoryContents[groups.path] = [teamGroup, teamPrefixedGroup, removedTeamGroup, removedTeamPrefixedGroup]
+        mock.directoryContents[savedStates.path] = [installedSavedState, singleSegmentSavedState]
+        mock.directoryContents[applications.path] = [currentApp, standaloneApp]
+        for url in [teamGroup, teamPrefixedGroup, removedTeamGroup, removedTeamPrefixedGroup, installedSavedState, singleSegmentSavedState] {
+            mock.fileAttributes[url.path] = [.size: NSNumber(value: 2 * 1024 * 1024)]
+            mock.trashResults[url.standardizedFileURL] = .success(home.appendingPathComponent(".Trash/\(url.lastPathComponent)"))
+        }
+        mock.fileContentsData[currentInfo.path] = try PropertyListSerialization.data(
+            fromPropertyList: ["CFBundleIdentifier": "com.example.current"], format: .xml, options: 0
+        )
+        mock.fileContentsData[standaloneInfo.path] = try PropertyListSerialization.data(
+            fromPropertyList: ["CFBundleIdentifier": "standalone"], format: .xml, options: 0
+        )
+
+        let residuals = SystemDiskCleanup.scanCandidates(
+            fileManager: mock,
+            kinds: [.applicationResidual],
+            maxConcurrentScans: 1
+        )
+        #expect(Set(residuals.map(\.url)) == [
+            removedTeamGroup.standardizedFileURL,
+            removedTeamPrefixedGroup.standardizedFileURL,
+        ])
+
+        let protectedCandidates = [teamGroup, teamPrefixedGroup, installedSavedState, singleSegmentSavedState].map { url in
+            DiskCleanupCandidate(
+                url: url,
+                kind: .applicationResidual,
+                byteSize: 2 * 1024 * 1024,
+                displayName: url.lastPathComponent,
+                safetyLevel: .requiresManualReview
+            )
+        }
+        let protectedResult = SystemDiskCleanup.trashSelected(candidates: protectedCandidates, fileManager: mock)
+        #expect(protectedResult.successCount == 0)
+        #expect(Set(protectedResult.failures.map(\.url)) == Set(protectedCandidates.map(\.url)))
+
+        let trashableResult = SystemDiskCleanup.trashSelected(candidates: residuals, fileManager: mock)
+        #expect(trashableResult.successCount == 2)
+        #expect(trashableResult.failures.isEmpty)
+    }
+
+    @Test
     func candidateCleanupRejectsCrossKindPathsWhileAllowingUserFileCandidates() {
         let mock = MockFileManager()
         let home = URL(fileURLWithPath: "/Users/test")
