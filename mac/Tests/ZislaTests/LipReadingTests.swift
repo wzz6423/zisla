@@ -635,6 +635,96 @@ struct LipReadingTests {
         }
     }
 
+    @Test @MainActor
+    func installedSettingsRowMergesUpdateIntoSingleCapsule() async throws {
+        let name = "zisla-lip-settings-merged-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let directory = root.appendingPathComponent("installed")
+        let manifest = try Self.modelFixture(in: root)
+        let plugin = LipReadingPlugin(
+            settingsStore: FeatureSettingsStore(defaults: defaults),
+            modelDirectory: directory
+        )
+        defer { plugin.shutdown() }
+        try await #require(plugin.startDownload(manifest: manifest)).value
+        #expect(plugin.downloadStates[.english] == .installed)
+
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let locale = AppLocalization.currentLanguage.locale
+        let host = NSHostingView(
+            rootView: LipReadingSettingsView(plugin: plugin)
+                .environment(\.locale, locale)
+                .frame(width: 658)
+        )
+        let panel = NSPanel(
+            contentRect: CGRect(x: -10000, y: 0, width: 658, height: 320),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.contentView = nil; panel.close() }
+        for _ in 0..<4 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+        func allElements(in object: NSObject) -> [NSObject] {
+            guard object.responds(to: NSSelectorFromString("accessibilityChildren")) else { return [object] }
+            let children = object.value(forKey: "accessibilityChildren") as? [NSObject] ?? []
+            return [object] + children.flatMap { allElements(in: $0) }
+        }
+        let buttons = allElements(in: host).compactMap { element -> String? in
+            guard element.responds(to: NSSelectorFromString("accessibilityRole")),
+                  element.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue,
+                  element.responds(to: NSSelectorFromString("accessibilityLabel")) else {
+                return nil
+            }
+            return element.value(forKey: "accessibilityLabel") as? String
+        }
+        #expect(buttons.filter { $0 == AppLocalization.text("更新模型") }.count == 1)
+        #expect(buttons.contains(AppLocalization.string("删除", locale: locale)))
+        #expect(!buttons.contains(AppLocalization.text("下载完成")))
+    }
+
+    #if DEBUG
+        @Test @MainActor
+        func simulatedUpdateCompletesAndCancelsCleanly() async throws {
+            let name = "zisla-lip-simulated-update-\(UUID().uuidString)"
+            let defaults = try #require(UserDefaults(suiteName: name))
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            defer {
+                defaults.removePersistentDomain(forName: name)
+                try? FileManager.default.removeItem(at: root)
+            }
+            let directory = root.appendingPathComponent("installed")
+            let manifest = try Self.modelFixture(in: root)
+            let plugin = LipReadingPlugin(
+                settingsStore: FeatureSettingsStore(defaults: defaults),
+                modelDirectory: directory
+            )
+            defer { plugin.shutdown() }
+            try await #require(plugin.startDownload(manifest: manifest)).value
+            #expect(plugin.downloadStates[.english] == .installed)
+
+            try await #require(plugin.startSimulatedUpdate(.english, pause: { _ in })).value
+            #expect(plugin.downloadStates[.english] == .installed)
+            #expect(plugin.updateErrors[.english] == nil)
+
+            try await #require(plugin.startSimulatedUpdate(.english, pause: { _ in throw CancellationError() })).value
+            #expect(plugin.downloadStates[.english] == .installed)
+            #expect(plugin.updateErrors[.english] == nil)
+        }
+    #endif
+
     @Test
     func mirrorsUseLowercaseRepositoryNameAndRegionalPriority() {
         let domestic = LipReadingModelManifest.resolved(environment: [:], regionCode: "CN")

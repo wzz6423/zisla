@@ -497,9 +497,23 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
+    static func defaultGemmaUpdate(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        pause: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        progress: @MainActor @Sendable (Int) -> Void
+    ) async throws {
+        #if DEBUG
+            if ModelUpdateDebugPreview.isEnabled(environment: environment) {
+                try await ModelUpdateDebugPreview.simulate(pause: pause, progress: progress)
+                return
+            }
+        #endif
+        try await GlideGemma.install(updating: true, progress: progress)
+    }
+
     func startGemmaUpdate(
         installed: Bool = GlideGemma.isInstalled,
-        update: @escaping @MainActor (@MainActor @Sendable (Int) -> Void) async throws -> Void = { try await GlideGemma.install(updating: true, progress: $0) },
+        update: @escaping @MainActor (@MainActor @Sendable (Int) -> Void) async throws -> Void = { try await GlidePlugin.defaultGemmaUpdate(progress: $0) },
         onUpdated: @escaping @MainActor () async -> Void = { GlideInference.shutDown(resetBackoff: true) }
     ) {
         guard gemmaDownloadTask == nil, installed else { return }

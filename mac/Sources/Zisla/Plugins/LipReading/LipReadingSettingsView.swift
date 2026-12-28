@@ -17,6 +17,12 @@ struct LipReadingSettingsView: View {
 
     private func modelRow(_ language: LipReadingLanguage) -> some View {
         let state = plugin.downloadStates[language] ?? .notInstalled
+        let installed = state == .installed
+        let failed: Bool = if case .failed = state {
+            true
+        } else {
+            installed && plugin.updateErrors[language] != nil
+        }
         let title = language == .mandarin ? "LipSense（中文）" : "LipSense（英文）"
         let detail = language == .mandarin
             ? "用于中文唇语识别的本地模型和运行时。模型约 1.1 GB，仅限非商业研究使用。"
@@ -41,17 +47,14 @@ struct LipReadingSettingsView: View {
             Spacer(minLength: 12)
             UpdateProgressCapsule.modelDownload(
                 progress: state.progress,
-                installed: state == .installed,
-                failed: { if case .failed = state { true } else { false } }(),
+                installed: installed,
+                failed: failed,
                 start: { plugin.startDownload(language) },
+                update: { plugin.startUpdate(language) },
                 cancel: { plugin.cancelDownload(language) }
             )
             .fixedSize()
-            if state == .installed {
-                Button(AppLocalization.string("更新模型", locale: locale)) {
-                    plugin.startUpdate(language)
-                }
-                .fixedSize()
+            if installed {
                 Button(AppLocalization.string("删除", locale: locale), role: .destructive) {
                     plugin.deleteModel(language)
                 }

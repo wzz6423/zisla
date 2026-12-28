@@ -1964,6 +1964,56 @@ struct GlideInferenceLifecycleTests {
         #expect(reloaded == 1 && !plugin.gemmaUpdateFailed)
     }
 
+    #if DEBUG
+        @Test @MainActor
+        func gemmaDebugUpdatePreviewCompletesAndCancelsWithoutNetwork() async throws {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-gemma-debug-update-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let defaultsName = "glide-debug-update-\(UUID().uuidString)"
+            let defaults = try #require(UserDefaults(suiteName: defaultsName))
+            defer { defaults.removePersistentDomain(forName: defaultsName) }
+            let plugin = GlidePlugin(
+                store: AIAgentStore(storageURL: root.appendingPathComponent("models.json")),
+                language: AppLanguageStore(defaults: defaults),
+                defaults: defaults
+            )
+            defer { plugin.shutdown() }
+            var reloaded = 0
+            plugin.startGemmaUpdate(
+                installed: true,
+                update: { progress in
+                    try await GlidePlugin.defaultGemmaUpdate(
+                        environment: ["ZISLA_DEBUG_MODEL_UPDATE": "1"],
+                        pause: { _ in },
+                        progress: progress
+                    )
+                },
+                onUpdated: { reloaded += 1 }
+            )
+            for await _ in plugin.$gemmaDownloadProgress.first(where: { $0 == nil }).values { break }
+            #expect(reloaded == 1 && !plugin.gemmaUpdateFailed)
+
+            var steps = 0
+            plugin.startGemmaUpdate(
+                installed: true,
+                update: { progress in
+                    try await GlidePlugin.defaultGemmaUpdate(
+                        environment: ["ZISLA_DEBUG_MODEL_UPDATE": "1"],
+                        pause: { _ in
+                            steps += 1
+                            if steps == 5 { throw CancellationError() }
+                        },
+                        progress: progress
+                    )
+                },
+                onUpdated: { reloaded += 1 }
+            )
+            for await _ in plugin.$gemmaDownloadProgress.first(where: { $0 == nil }).values { break }
+            #expect(reloaded == 1 && !plugin.gemmaUpdateFailed)
+        }
+    #endif
+
     @Test
     func gemmaDownloadURLsUseMainBranchAndSupportLegacyMigrationAndPackValidation() throws {
         let cnURLs = GlideGemma.downloadURLs(isMainlandChina: true)
@@ -3644,8 +3694,8 @@ struct GlideInteractionTests {
         if source == .channel { plugin.options.model = .channel(UUID(), modelName: "remote") }
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
-        let root = GlideSettingsView(plugin: plugin, store: store, showsGemmaDownload: true)
-            .environment(\.locale, AppLanguage.simplifiedChinese.locale)
+        let root = GlideSettingsView(plugin: plugin, store: store, showsGemmaDownload: true, isGemmaInstalled: { false })
+            .environment(\.locale, AppLocalization.currentLanguage.locale)
             .environment(\.layoutDirection, LayoutDirection.leftToRight)
             .frame(width: 658)
         let host = NSHostingView(rootView: root)
@@ -3676,6 +3726,150 @@ struct GlideInteractionTests {
         let content = labels(in: host).joined(separator: "\n")
         #expect(content.contains(GlideGemma.name))
         #expect(content.contains(AppLocalization.text("下载")))
+    }
+
+    @Test @MainActor
+    func gemmaInstalledRowMergesUpdateIntoSingleCapsule() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let store = AIAgentStore(storageURL: directory.appendingPathComponent("models.json"))
+        let plugin = GlidePlugin(
+            store: store, language: AppLanguageStore(defaults: defaults), defaults: defaults
+        )
+        defer { plugin.shutdown() }
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let locale = AppLocalization.currentLanguage.locale
+        let root = GlideSettingsView(plugin: plugin, store: store, showsGemmaDownload: true, isGemmaInstalled: { true })
+            .environment(\.locale, locale)
+            .environment(\.layoutDirection, .leftToRight)
+            .frame(width: 658)
+        let host = NSHostingView(rootView: root)
+        let panel = NSPanel(
+            contentRect: CGRect(x: -10000, y: 0, width: 658, height: 820),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.contentView = nil; panel.close() }
+        func settleLayout() async {
+            for _ in 0..<4 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+            }
+        }
+        func allElements(in object: NSObject) -> [NSObject] {
+            guard object.responds(to: NSSelectorFromString("accessibilityChildren")) else { return [object] }
+            let children = object.value(forKey: "accessibilityChildren") as? [NSObject] ?? []
+            return [object] + children.flatMap { allElements(in: $0) }
+        }
+        func buttonLabels(in object: NSObject) -> [String] {
+            allElements(in: object).compactMap { element in
+                guard element.responds(to: NSSelectorFromString("accessibilityRole")),
+                      element.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue,
+                      element.responds(to: NSSelectorFromString("accessibilityLabel")) else {
+                    return nil
+                }
+                return element.value(forKey: "accessibilityLabel") as? String
+            }
+        }
+        await settleLayout()
+        let updateTitle = AppLocalization.text("更新模型")
+        let initialButtons = buttonLabels(in: host)
+        #expect(initialButtons.filter { $0 == updateTitle }.count == 1)
+        #expect(!initialButtons.contains(AppLocalization.text("下载完成")))
+
+        plugin.startGemmaUpdate(installed: true, update: { _ in
+            throw URLError(.cannotConnectToHost)
+        }, onUpdated: {})
+        for await _ in plugin.$gemmaDownloadProgress.first(where: { $0 == nil }).values { break }
+        await settleLayout()
+        let failedTitle = AppLocalization.text("更新失败")
+        let failedButtons = buttonLabels(in: host)
+        #expect(failedButtons.filter { $0 == failedTitle }.count == 1)
+    }
+
+    @Test @MainActor
+    func glideSettingsShortcutLabelVerticallyAlignsWithFirstRecorder() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let store = AIAgentStore(storageURL: directory.appendingPathComponent("models.json"))
+        let plugin = GlidePlugin(
+            store: store, language: AppLanguageStore(defaults: defaults), defaults: defaults
+        )
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let locale = AppLanguage.simplifiedChinese.locale
+        let host = NSHostingView(
+            rootView: GlideSettingsView(plugin: plugin, store: store).shortcutRow
+                .environment(\.locale, locale)
+                .environment(\.layoutDirection, .leftToRight)
+                .frame(width: 658)
+        )
+        let panel = NSPanel(
+            contentRect: CGRect(x: -10000, y: 0, width: 658, height: 220),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.contentView = nil; panel.close() }
+        for _ in 0..<4 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+        func allElements(in object: NSObject) -> [NSObject] {
+            guard object.responds(to: NSSelectorFromString("accessibilityChildren")) else { return [object] }
+            let children = object.value(forKey: "accessibilityChildren") as? [NSObject] ?? []
+            return [object] + children.flatMap { allElements(in: $0) }
+        }
+        func textFrame(_ title: String) throws -> CGRect {
+            let item = try #require(allElements(in: host).first { element in
+                let label = element.responds(to: NSSelectorFromString("accessibilityLabel"))
+                    ? element.value(forKey: "accessibilityLabel") as? String : nil
+                let value = element.responds(to: NSSelectorFromString("accessibilityValue"))
+                    ? element.value(forKey: "accessibilityValue") as? String : nil
+                return label == title || value == title
+            } as? any NSAccessibilityElementProtocol, "Missing text element: \(title)")
+            return item.accessibilityFrame()
+        }
+        func recorders(in view: NSView) -> [HotkeyRecorderButton] {
+            var matches: [HotkeyRecorderButton] = []
+            if let button = view as? HotkeyRecorderButton { matches.append(button) }
+            for subview in view.subviews { matches.append(contentsOf: recorders(in: subview)) }
+            return matches
+        }
+
+        let shortcutFrame = try textFrame(AppLocalization.string("快捷键", locale: locale))
+        let voiceFrame = try textFrame(AppLocalization.string("语音", locale: locale))
+        // AppKit screen coordinates increase upward, so the top row has the largest midY.
+        let topRecorder = try #require(recorders(in: host).max {
+            panel.convertToScreen($0.convert($0.bounds, to: nil)).midY <
+                panel.convertToScreen($1.convert($1.bounds, to: nil)).midY
+        })
+        let topRecorderFrame = panel.convertToScreen(topRecorder.convert(topRecorder.bounds, to: nil))
+
+        #expect(abs(shortcutFrame.midY - voiceFrame.midY) <= 1.5,
+                "shortcut midY \(shortcutFrame.midY) vs voice midY \(voiceFrame.midY)")
+        #expect(abs(shortcutFrame.midY - topRecorderFrame.midY) <= 1.5,
+                "shortcut midY \(shortcutFrame.midY) vs recorder midY \(topRecorderFrame.midY)")
     }
 
     @Test @MainActor

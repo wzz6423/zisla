@@ -13,11 +13,18 @@ struct GlideSettingsView: View {
     @State private var modelSource: AIModelConfigurationSource
     @State private var skillImportError: String?
     private let showsGemmaDownload: Bool
+    private let isGemmaInstalled: () -> Bool
 
-    init(plugin: GlidePlugin, store: AIAgentStore, showsGemmaDownload: Bool = GlideGemma.executable != nil) {
+    init(
+        plugin: GlidePlugin,
+        store: AIAgentStore,
+        showsGemmaDownload: Bool = GlideGemma.executable != nil,
+        isGemmaInstalled: @escaping () -> Bool = { GlideGemma.isInstalled }
+    ) {
         self.plugin = plugin
         self.store = store
         self.showsGemmaDownload = showsGemmaDownload
+        self.isGemmaInstalled = isGemmaInstalled
         _modelSource = State(initialValue: plugin.options.model?.source ?? .local)
     }
 
@@ -26,7 +33,7 @@ struct GlideSettingsView: View {
     }
 
     private var configuredChoices: [GlidePlugin.Choice] {
-        availableChoices.filter { !$0.isGemma || GlideGemma.isInstalled }
+        availableChoices.filter { !$0.isGemma || isGemmaInstalled() }
     }
 
     private var modelSelection: Binding<AIModelConfigurationReference?> {
@@ -141,32 +148,30 @@ struct GlideSettingsView: View {
     }
 
     private var recommendedModelRow: some View {
-        HStack(alignment: .center, spacing: 12) {
+        let installed = isGemmaInstalled()
+        let failed = installed ? plugin.gemmaUpdateFailed : plugin.gemmaDownloadFailed
+        return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: GlideGemma.name)
                     .font(.system(size: 12.5, weight: .medium))
                     .lineLimit(2)
                 Text(verbatim: plugin.gemmaUpdateFailed ? AppLocalization.text("更新失败")
-                    : GlideGemma.isInstalled ? AppLocalization.text("下载完成")
+                    : installed ? AppLocalization.text("下载完成")
                     : plugin.gemmaDownloadFailed ? AppLocalization.text("下载失败")
                     : AppLocalization.text("推荐") + " · \(GlideGemma.displaySize)")
                     .font(.caption)
                     .foregroundStyle(plugin.gemmaUpdateFailed ? Color.red : Color.secondary)
             }
             Spacer(minLength: 8)
-            HStack(spacing: 8) {
-                UpdateProgressCapsule.modelDownload(
-                    progress: plugin.gemmaDownloadProgress, installed: GlideGemma.isInstalled,
-                    start: { plugin.startGemmaDownload() }, cancel: plugin.cancelGemmaDownload
-                )
-                .fixedSize()
-                if GlideGemma.isInstalled && plugin.gemmaDownloadProgress == nil {
-                    Button(AppLocalization.text("更新模型")) {
-                        plugin.startGemmaUpdate()
-                    }
-                    .fixedSize()
-                }
-            }
+            UpdateProgressCapsule.modelDownload(
+                progress: plugin.gemmaDownloadProgress,
+                installed: installed,
+                failed: failed,
+                start: { plugin.startGemmaDownload() },
+                update: { plugin.startGemmaUpdate() },
+                cancel: plugin.cancelGemmaDownload
+            )
+            .fixedSize()
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -176,6 +181,7 @@ struct GlideSettingsView: View {
         HStack(alignment: .top, spacing: 12) {
             AppLocalizedText("快捷键")
                 .font(.system(size: 13))
+                .frame(minHeight: HotkeyRecorder.controlHeight, alignment: .leading)
             Spacer(minLength: 8)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {

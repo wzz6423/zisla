@@ -19,14 +19,60 @@ struct ModelDownload: Identifiable, Equatable {
 
 extension UpdateProgressCapsule {
     static func modelDownload(
-        progress: Int?, installed: Bool, failed: Bool = false,
-        start: @escaping () -> Void, cancel: @escaping () -> Void
+        progress: Int?,
+        installed: Bool,
+        failed: Bool = false,
+        start: @escaping () -> Void,
+        update: @escaping () -> Void,
+        cancel: @escaping () -> Void
     ) -> Self {
-        let phase = progress.map { Phase.working(Double($0) / 100) } ?? (installed ? .completed : .idle)
+        let phase: Phase = if let progress {
+            .working(Double(progress) / 100)
+        } else if installed && !failed {
+            .completed
+        } else {
+            .idle
+        }
+        let titleKey = if progress != nil {
+            "下载"
+        } else if installed {
+            failed ? "更新失败" : "更新模型"
+        } else {
+            failed ? "下载失败" : "下载"
+        }
         return Self(
-            title: AppLocalization.text(phase == .completed ? "下载完成" : (failed ? "下载失败" : "下载")),
-            symbol: phase == .completed ? "checkmark" : "arrow.down",
-            phase: phase, compact: true, action: phase == .idle ? start : nil, cancel: progress == nil ? nil : cancel
+            title: AppLocalization.text(titleKey),
+            symbol: progress == nil && installed ? "arrow.clockwise" : "arrow.down",
+            phase: phase,
+            compact: true,
+            action: progress == nil ? (installed ? update : start) : nil,
+            cancel: progress == nil ? nil : cancel
         )
     }
 }
+
+#if DEBUG
+    enum ModelUpdateDebugPreview {
+        static let environmentKey = "ZISLA_DEBUG_MODEL_UPDATE"
+        static let stepCount = 100
+        static let stepDuration: Duration = .milliseconds(60)
+
+        static func isEnabled(
+            environment: [String: String] = ProcessInfo.processInfo.environment
+        ) -> Bool {
+            environment[environmentKey] == "1"
+        }
+
+        @MainActor
+        static func simulate(
+            pause: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+            progress: @MainActor (Int) -> Void
+        ) async throws {
+            for percent in 1...stepCount {
+                try await pause(stepDuration)
+                try Task.checkCancellation()
+                progress(percent)
+            }
+        }
+    }
+#endif

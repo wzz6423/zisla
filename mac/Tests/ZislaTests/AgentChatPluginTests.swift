@@ -1078,6 +1078,56 @@ struct AgentChatPluginTests {
         #expect((44...84).contains(height))
     }
 
+    @Test(arguments: [AppLanguage.simplifiedChinese, .arabic]) @MainActor
+    func lumaSettingsShortcutLabelVerticallyAlignsWithRecorder(language: AppLanguage) async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let plugin = AgentChatPlugin(defaults: defaults)
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let host = NSHostingView(
+            rootView: LumaSettingsView(plugin: plugin).shortcutCard
+                .environment(\.locale, language.locale)
+                .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+                .frame(width: 658)
+        )
+        let panel = NSPanel(
+            contentRect: CGRect(x: -10000, y: 0, width: 658, height: 160),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.contentView = nil; panel.close() }
+        await settle(host)
+
+        func textFrame(_ title: String) throws -> CGRect {
+            let item = try #require(elements(host).first {
+                read($0, "accessibilityLabel") as? String == title ||
+                    read($0, "accessibilityValue") as? String == title
+            } as? any NSAccessibilityElementProtocol, "Missing text element: \(title)")
+            return item.accessibilityFrame()
+        }
+        func recorders(in view: NSView) -> [HotkeyRecorderButton] {
+            var matches: [HotkeyRecorderButton] = []
+            if let button = view as? HotkeyRecorderButton { matches.append(button) }
+            for subview in view.subviews { matches.append(contentsOf: recorders(in: subview)) }
+            return matches
+        }
+
+        let shortcutFrame = try textFrame(AppLocalization.string("快捷键", locale: language.locale))
+        let newChatFrame = try textFrame(AppLocalization.string("新建对话", locale: language.locale))
+        let recorder = try #require(recorders(in: host).first)
+        let recorderFrame = panel.convertToScreen(recorder.convert(recorder.bounds, to: nil))
+
+        #expect(abs(shortcutFrame.midY - newChatFrame.midY) <= 1.5,
+                "shortcut midY \(shortcutFrame.midY) vs sublabel midY \(newChatFrame.midY)")
+        #expect(abs(shortcutFrame.midY - recorderFrame.midY) <= 1.5,
+                "shortcut midY \(shortcutFrame.midY) vs recorder midY \(recorderFrame.midY)")
+    }
+
     @Test
     func lumaSessionRowsShowTitlesFoldersAndRunningAnimationWithoutModelNames() throws {
         let root = URL(fileURLWithPath: #filePath)

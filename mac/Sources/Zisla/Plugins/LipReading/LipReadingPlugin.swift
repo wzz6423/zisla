@@ -123,8 +123,46 @@ final class LipReadingPlugin: ObservableObject {
 
     @discardableResult
     func startUpdate(_ language: LipReadingLanguage) -> Task<Void, Never>? {
-        startUpdate(manifest: .resolved(language: language))
+        #if DEBUG
+            if ModelUpdateDebugPreview.isEnabled() {
+                return startSimulatedUpdate(language)
+            }
+        #endif
+        return startUpdate(manifest: .resolved(language: language))
     }
+
+    #if DEBUG
+        @discardableResult
+        func startSimulatedUpdate(
+            _ language: LipReadingLanguage,
+            pause: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        ) -> Task<Void, Never>? {
+            guard downloads[language] == nil else { return nil }
+            let id = UUID()
+            updateErrors[language] = nil
+            downloadStates[language] = .downloading(0)
+            let downloadTask = Task { [weak self] in
+                do {
+                    try await ModelUpdateDebugPreview.simulate(pause: pause) { percent in
+                        guard let self, self.downloads[language]?.id == id else { return }
+                        if self.downloadStates[language]?.progress != percent {
+                            self.downloadStates[language] = .downloading(percent)
+                        }
+                    }
+                    guard let self, self.downloads[language]?.id == id else { return }
+                    self.downloads[language] = nil
+                    self.downloadStates[language] = .installed
+                    self.updateErrors[language] = nil
+                } catch {
+                    guard let self, self.downloads[language]?.id == id else { return }
+                    self.downloads[language] = nil
+                    self.refreshState(language)
+                }
+            }
+            downloads[language] = (id, downloadTask)
+            return downloadTask
+        }
+    #endif
 
     @discardableResult
     func startUpdate(manifest: LipReadingModelManifest) -> Task<Void, Never>? {

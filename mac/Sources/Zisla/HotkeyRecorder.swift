@@ -29,6 +29,8 @@ extension VoiceInputHotkeyPreset {
 }
 
 struct HotkeyRecorder: View {
+    static let controlHeight: CGFloat = 26
+
     @Binding var hotkey: VoiceInputHotkeyPreset?
     var allowsVoiceChord = false
 
@@ -77,7 +79,7 @@ private struct HotkeyRecorderRepresentable: NSViewRepresentable {
         nsView: HotkeyRecorderButton,
         context: Context
     ) -> CGSize? {
-        CGSize(width: nsView.settledWidth, height: 26)
+        CGSize(width: nsView.settledWidth, height: HotkeyRecorder.controlHeight)
     }
 
     @MainActor

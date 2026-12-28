@@ -19,6 +19,7 @@ struct LumaSettingsView: View {
             HStack(alignment: .top, spacing: 12) {
                 AppLocalizedText("快捷键")
                     .font(.system(size: 13))
+                    .frame(minHeight: HotkeyRecorder.controlHeight, alignment: .leading)
                 Spacer(minLength: 8)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 10) {

@@ -14,22 +14,61 @@ struct UpdateProgressCapsuleTests {
     @Test
     func modelDownloadShowsOnlyActionsForTheCurrentStage() {
         var starts = 0
+        var updates = 0
         var cancels = 0
         func control(_ percent: Int?, installed: Bool = false, failed: Bool = false) -> UpdateProgressCapsule {
-            .modelDownload(progress: percent, installed: installed, failed: failed,
-                           start: { starts += 1 }, cancel: { cancels += 1 })
+            .modelDownload(
+                progress: percent,
+                installed: installed,
+                failed: failed,
+                start: { starts += 1 },
+                update: { updates += 1 },
+                cancel: { cancels += 1 }
+            )
         }
         let idle = control(nil)
-        #expect(idle.compact && idle.phase == .idle && idle.cancel == nil)
+        #expect(idle.compact && idle.phase == .idle && idle.title == AppLocalization.text("下载"))
+        #expect(idle.symbol == "arrow.down" && idle.cancel == nil)
         idle.action?()
-        let active = control(42, installed: true)
-        #expect(active.compact && active.phase == .working(0.42) && active.action == nil)
-        active.cancel?()
-        let failed = control(nil, failed: true)
-        #expect(failed.phase == .idle && failed.title == AppLocalization.text("下载失败") && failed.action != nil)
-        let completed = control(nil, installed: true)
-        #expect(completed.phase == .completed && completed.action == nil && completed.cancel == nil)
-        #expect(starts == 1 && cancels == 1)
+        let downloadFailed = control(nil, failed: true)
+        #expect(downloadFailed.phase == .idle && downloadFailed.title == AppLocalization.text("下载失败"))
+        #expect(downloadFailed.symbol == "arrow.down" && downloadFailed.cancel == nil)
+        downloadFailed.action?()
+        let activeNew = control(42, installed: false)
+        #expect(activeNew.compact && activeNew.phase == .working(0.42))
+        #expect(activeNew.title == AppLocalization.text("下载") && activeNew.symbol == "arrow.down" && activeNew.action == nil)
+        activeNew.cancel?()
+        let activeInstalled = control(42, installed: true)
+        #expect(activeInstalled.compact && activeInstalled.phase == .working(0.42))
+        #expect(activeInstalled.title == AppLocalization.text("下载") && activeInstalled.symbol == "arrow.down" && activeInstalled.action == nil)
+        activeInstalled.cancel?()
+        let installed = control(nil, installed: true)
+        #expect(installed.compact && installed.phase == .completed && installed.title == AppLocalization.text("更新模型"))
+        #expect(installed.symbol == "arrow.clockwise" && installed.cancel == nil)
+        installed.action?()
+        let updateFailed = control(nil, installed: true, failed: true)
+        #expect(updateFailed.phase == .idle && updateFailed.title == AppLocalization.text("更新失败"))
+        #expect(updateFailed.symbol == "arrow.clockwise" && updateFailed.cancel == nil)
+        updateFailed.action?()
+        #expect(starts == 2 && updates == 2 && cancels == 2)
+    }
+
+    @Test
+    func modelDownloadLocalizationCoversAllLanguages() throws {
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let localizationRoot = packageRoot.appendingPathComponent("Resources/Localization", isDirectory: true)
+        let keys = ["下载", "下载失败", "更新模型", "更新失败"]
+        for language in AppLanguage.allCases {
+            let url = localizationRoot.appendingPathComponent("\(language.rawValue).lproj/Localizable.strings")
+            let table = try #require(NSDictionary(contentsOf: url) as? [String: String])
+            for key in keys {
+                let value = try #require(table[key], "Missing '\(key)' in \(language.rawValue)")
+                #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
     }
 
     @Test
@@ -90,4 +129,39 @@ struct UpdateProgressCapsuleTests {
         #expect(completed.startsRipple(after: completed, initial: true))
         #expect(!completed.startsRipple(after: completed))
     }
+
+    #if DEBUG
+        @Test
+        func modelUpdateDebugPreviewSimulatesSixSecondDownloadAndCancellation() async throws {
+            #expect(ModelUpdateDebugPreview.isEnabled(environment: ["ZISLA_DEBUG_MODEL_UPDATE": "1"]))
+            for value in [nil, "", "0", "true", " 1"] {
+                let env = value.map { ["ZISLA_DEBUG_MODEL_UPDATE": $0] } ?? [:]
+                #expect(!ModelUpdateDebugPreview.isEnabled(environment: env))
+            }
+
+            var reported: [Int] = []
+            var elapsed = Duration.zero
+            try await ModelUpdateDebugPreview.simulate(
+                pause: { elapsed += $0 },
+                progress: { reported.append($0) }
+            )
+            #expect(reported == Array(1...100))
+            #expect(elapsed == .seconds(6))
+
+            var cancelledProgress: [Int] = []
+            var steps = 0
+            do {
+                try await ModelUpdateDebugPreview.simulate(
+                    pause: { _ in
+                        steps += 1
+                        if steps == 10 { throw CancellationError() }
+                    },
+                    progress: { cancelledProgress.append($0) }
+                )
+                Issue.record("Expected CancellationError when pause cancels simulation")
+            } catch is CancellationError {
+                #expect(cancelledProgress == Array(1...9))
+            }
+        }
+    #endif
 }
