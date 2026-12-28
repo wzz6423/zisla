@@ -1273,13 +1273,13 @@ enum GlideBackdropLuminance {
         var pixels = [UInt8](repeating: 0, count: pixelCount * 4)
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
-                data: &pixels,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: width * 4,
-                space: colorSpace,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  data: &pixels,
+                  width: width,
+                  height: height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: width * 4,
+                  space: colorSpace,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
               ) else { return nil }
         context.interpolationQuality = .low
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
@@ -1846,8 +1846,8 @@ private struct GlideSideIslandMorphSlot: View {
                     cornerRadius: min(geometry.capsule.height / 2, GlideSidePanelLayout.singleRowSize.height / 2),
                     style: .continuous
                 )
-                    .frame(width: geometry.capsule.width, height: geometry.capsule.height)
-                    .position(x: geometry.capsule.midX, y: geometry.capsule.midY)
+                .frame(width: geometry.capsule.width, height: geometry.capsule.height)
+                .position(x: geometry.capsule.midX, y: geometry.capsule.midY)
             }
             .opacity(geometry.contentOpacity)
             .allowsHitTesting(progress > 0.01 && !isCollapsing)

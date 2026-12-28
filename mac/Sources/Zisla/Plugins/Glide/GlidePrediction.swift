@@ -28,7 +28,7 @@ struct GlidePredictionHistory: Codable, Equatable, Sendable {
         }
         if !bundleID.isEmpty,
            GlideInput.requiresReview(bundleIdentifier: bundleID)
-            || bundleID.lowercased() == "com.apple.keychainaccess" {
+           || bundleID.lowercased() == "com.apple.keychainaccess" {
             return false
         }
         let lowered = trimmed.lowercased()

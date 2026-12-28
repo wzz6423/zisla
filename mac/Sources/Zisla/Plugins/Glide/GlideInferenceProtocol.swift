@@ -192,8 +192,8 @@ struct GlideInferenceRequest: Codable, Sendable {
             let matches = elements.indices.filter { index in
                 let element = elements[index]
                 return element.label == name && ["AXButton", "AXLink", "AXTab", "AXRow", "AXCell", "AXOutlineRow",
-                                                  "AXIncrementor", "AXGroup", "AXStaticText", "AXMinimizeButton",
-                                                  "AXUnknown"].contains(element.role)
+                                                 "AXIncrementor", "AXGroup", "AXStaticText", "AXMinimizeButton",
+                                                 "AXUnknown"].contains(element.role)
             }
             return matches.count == 1 ? matches[0] : nil
         }
@@ -696,7 +696,7 @@ extension GlideInferenceRequest {
                 } else if lowered.hasPrefix(loweredTarget) {
                     candidate = 30
                 } else if lowered.contains(loweredTarget)
-                            || (text.count >= 2 && loweredTarget.contains(lowered)) {
+                    || (text.count >= 2 && loweredTarget.contains(lowered)) {
                     candidate = 24
                 } else {
                     let bigramHits = cjkBigrams(text).intersection(targetBigrams).count
@@ -809,7 +809,7 @@ extension GlideInferenceRequest {
         for (index, element) in filtered {
             if !excludeTextFields,
                isSearchField(role: element.role, label: element.label)
-                || isSearchButton(role: element.role, label: element.label) {
+               || isSearchButton(role: element.role, label: element.label) {
                 searchSlots.append((index, element))
             } else {
                 let score = relevanceScore(

@@ -361,8 +361,8 @@ struct GliderInference {
 
         func visualGroundPoint(target: String, allowTrafficLightZone: Bool = true) -> (x: Int, y: Int)? {
             guard !GlideInferenceRequest.isUnaskedUndoControl(
-                label: target, role: "AXButton", task: request.task
-            ),
+                      label: target, role: "AXButton", task: request.task
+                  ),
                   let point = try? model.ground(image: image, target: target),
                   (0...1000).contains(point.x), (0...1000).contains(point.y) else {
                 return nil
@@ -574,7 +574,7 @@ struct GliderInference {
                        for: activeQuery, mode: .find, done: request.done, task: request.task,
                        in: visualRegions().filter { isResult($0.text, x: $0.x, y: $0.y) }
                    ), GlideInferenceRequest.findMatchScore(label: hit.text, query: activeQuery)
-                       > GlideInferenceRequest.findMatchScore(label: ranked?.label ?? "", query: activeQuery) {
+                   > GlideInferenceRequest.findMatchScore(label: ranked?.label ?? "", query: activeQuery) {
                     return emitVisualClick(x: hit.x, y: hit.y, label: hit.text)
                 }
                 if let ranked {
@@ -883,7 +883,7 @@ struct GliderInference {
         return (request.results ?? []).compactMap { observation in
             guard let text = observation.topCandidates(1).first?.string
                 .trimmingCharacters(in: .whitespacesAndNewlines),
-                  !text.isEmpty else { return nil }
+                !text.isEmpty else { return nil }
             let box = observation.boundingBox
             let x = min(999, max(0, Int((box.midX * 1000).rounded())))
             let y = min(999, max(0, Int(((1 - box.midY) * 1000).rounded())))

@@ -383,7 +383,7 @@ struct GlideSessionTests {
             GlideRuntime(capture: { Data() }, captureObservation: { _ in
                 GlideObservation(jpeg: Data(), axContext: "")
             }, plan: { _ in throw GlideError.model }, target: { _ in Self.safeTarget },
-                         perform: { actions.append($0) }, finish: {}, sleep: { _ in })
+            perform: { actions.append($0) }, finish: {}, sleep: { _ in })
         }, highlight: { _ in })
         session.submit("一直点这里", selection: selection)
         defer { session.stop() }
