@@ -9,11 +9,18 @@ enum ScreenshotImageRendering {
 
     static func bitmapContext(width: Int, height: Int, matching image: CGImage) -> CGContext? {
         let hdr = isHDR(image)
+        let space: CGColorSpace
+        if hdr {
+            space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
+        } else if let sourceSpace = image.colorSpace, sourceSpace.model == .rgb, sourceSpace.supportsOutput {
+            space = sourceSpace
+        } else {
+            space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        }
         return CGContext(
             data: nil, width: width, height: height,
             bitsPerComponent: hdr ? 16 : 8, bytesPerRow: 0,
-            space: hdr ? CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
-                : image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+            space: space,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
                 | (hdr ? CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder16Little.rawValue : 0)
         )

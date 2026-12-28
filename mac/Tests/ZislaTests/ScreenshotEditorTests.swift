@@ -5222,4 +5222,144 @@ struct ScreenshotEditorTests {
         #expect(ScreenshotInlineTextLayout.placeholderOpacity > 0)
         #expect(ScreenshotInlineTextLayout.placeholderOpacity < 1)
     }
+
+    @Test
+    func indexedPalettePNGSupportsBitmapContextAndCompleteRendering() throws {
+        // 4x4 8-bit indexed-color PNG (color type 3) with a white/blue palette.
+        let base64 = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAMAAACeL25MAAAABlBMVEX///8AAP94wDzzAAAADklEQVR4nGNgYARCVAIAAGAACZs7M4MAAAAASUVORK5CYII="
+        let data = try #require(Data(base64Encoded: base64))
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        let indexed = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(indexed.colorSpace?.model == .indexed)
+
+        #expect(ScreenshotImageRendering.bitmapContext(
+            width: indexed.width,
+            height: indexed.height,
+            matching: indexed
+        ) != nil)
+
+        let model = ScreenshotEditorModel(
+            image: NSImage(cgImage: indexed, size: CGSize(width: indexed.width, height: indexed.height))
+        )
+        let rendered = try model.renderedImage(requireCompleteRendering: true)
+        let renderedCG = try #require(rendered.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        #expect(renderedCG.width == indexed.width)
+        #expect(renderedCG.height == indexed.height)
+        #expect(renderedCG.colorSpace?.model == .rgb)
+
+        let png = try #require(model.pngData(requireCompleteRendering: true))
+        let decodedSource = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+        #expect(CGImageSourceCreateImageAtIndex(decodedSource, 0, nil) != nil)
+    }
+
+    @Test
+    func cmykImageSupportsBitmapContextAndCompleteRendering() throws {
+        let width = 4
+        let height = 4
+        let bytes = Data(repeating: 0, count: width * height * 4)
+        let provider = try #require(CGDataProvider(data: bytes as CFData))
+        let cmyk = try #require(CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceCMYK(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+        #expect(cmyk.colorSpace?.model == .cmyk)
+
+        #expect(ScreenshotImageRendering.bitmapContext(
+            width: width,
+            height: height,
+            matching: cmyk
+        ) != nil)
+
+        let model = ScreenshotEditorModel(
+            image: NSImage(cgImage: cmyk, size: CGSize(width: width, height: height))
+        )
+        let rendered = try model.renderedImage(requireCompleteRendering: true)
+        let renderedCG = try #require(rendered.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        #expect(renderedCG.width == width)
+        #expect(renderedCG.height == height)
+        #expect(renderedCG.colorSpace?.model == .rgb)
+        #expect(model.pngData(requireCompleteRendering: true) != nil)
+    }
+
+    @Test
+    func grayscaleImagePreservesColorAnnotationsWhenRendered() throws {
+        let width = 40
+        let height = 40
+        let bytes = Data(repeating: 0xFF, count: width * height)
+        let provider = try #require(CGDataProvider(data: bytes as CFData))
+        let gray = try #require(CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 8,
+            bytesPerRow: width,
+            space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+        #expect(gray.colorSpace?.model == .monochrome)
+
+        let model = ScreenshotEditorModel(
+            image: NSImage(cgImage: gray, size: CGSize(width: width, height: height))
+        )
+        model.add(ScreenshotAnnotation(
+            kind: .rectangle,
+            rect: CGRect(x: 6, y: 6, width: 28, height: 28),
+            color: ScreenshotRGBA(red: 1, green: 0, blue: 0),
+            lineWidth: 6
+        ))
+
+        let rendered = try model.renderedImage(requireCompleteRendering: true)
+        let renderedCG = try #require(rendered.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        #expect(renderedCG.colorSpace?.model == .rgb)
+
+        let strokePixel = try #require(pixelColor(in: renderedCG, at: CGPoint(x: 20, y: 6)))
+        #expect(strokePixel.r > 200)
+        #expect(strokePixel.g < 50)
+        #expect(strokePixel.b < 50)
+    }
+
+    @Test(arguments: [CGColorSpace.sRGB as String, CGColorSpace.displayP3 as String])
+    func rgbOutputColorSpacesArePreservedByBitmapContext(name: String) throws {
+        let cfName = name as CFString
+        let space = try #require(CGColorSpace(name: cfName))
+        let width = 4
+        let height = 4
+        let bytes = Data(repeating: 0xFF, count: width * height * 4)
+        let provider = try #require(CGDataProvider(data: bytes as CFData))
+        let image = try #require(CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: width * 4,
+            space: space,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+        #expect(image.colorSpace?.model == .rgb)
+        #expect(image.colorSpace?.supportsOutput == true)
+
+        let context = try #require(ScreenshotImageRendering.bitmapContext(
+            width: width,
+            height: height,
+            matching: image
+        ))
+        #expect(context.colorSpace?.name == cfName)
+    }
 }
