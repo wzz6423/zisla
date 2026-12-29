@@ -235,6 +235,8 @@ final class CoreAudioApplicationVolumeBackend: ApplicationVolumeMixing {
         self.deliver = deliver
     }
 
+    isolated deinit { stop(waitForHardware: false) }
+
     func start() {
         guard !isRunning, isSupported else { return }
         isRunning = true

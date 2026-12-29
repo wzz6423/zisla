@@ -1,3 +1,4 @@
+import Combine
 import CoreAudio
 import Foundation
 import Testing
@@ -462,6 +463,53 @@ struct ApplicationVolumeMixerServiceTests {
     }
 
     @Test
+    func deinitStopsMonitorAndBackendWithoutWaitingForHardware() {
+        let monitor = ApplicationVolumeMonitorStub(sources: [Self.source("music", pids: [101])])
+        let backend = ApplicationVolumeBackendStub()
+        backend.failures = ["music": .permissionDenied]
+        var applicationSnapshots: [[ApplicationVolumeApplication]] = []
+        var errorSnapshots: [String?] = []
+        var subscriptions: Set<AnyCancellable> = []
+        defer { subscriptions.removeAll() }
+
+        weak var weakService: ApplicationVolumeMixerService?
+        var isReleasing = false
+        var releasedApplicationSnapshots: [[ApplicationVolumeApplication]] = []
+        var releasedErrorSnapshots: [String?] = []
+        do {
+            let service = makeService(monitor, backend)
+            weakService = service
+            service.$applications.sink {
+                if isReleasing {
+                    releasedApplicationSnapshots.append($0)
+                } else {
+                    applicationSnapshots.append($0)
+                }
+            }.store(in: &subscriptions)
+            service.$errorMessage.sink {
+                if isReleasing {
+                    releasedErrorSnapshots.append($0)
+                } else {
+                    errorSnapshots.append($0)
+                }
+            }.store(in: &subscriptions)
+            service.start()
+            #expect(!service.applications.isEmpty)
+            #expect(service.errorMessage != nil)
+            #expect(applicationSnapshots.last?.isEmpty == false)
+            #expect((errorSnapshots.last ?? nil) != nil)
+            isReleasing = true
+        }
+
+        #expect(weakService == nil)
+        #expect(monitor.stopCount == 1)
+        #expect(backend.stopCount == 1)
+        #expect(backend.stopWaitForHardware == [false])
+        #expect(releasedApplicationSnapshots.isEmpty)
+        #expect(releasedErrorSnapshots.isEmpty)
+    }
+
+    @Test
     func unsupportedSystemsNeverStartMonitoringOrCapture() {
         let monitor = ApplicationVolumeMonitorStub(sources: [Self.source("music", pids: [101])])
         let backend = ApplicationVolumeBackendStub()
@@ -524,13 +572,18 @@ private final class ApplicationVolumeBackendStub: ApplicationVolumeMixing {
     var onPlaybackChanged: (@MainActor (Set<String>) -> Void)?
     var startCount = 0
     var stopCount = 0
+    var stopWaitForHardware: [Bool] = []
     var failures: [String: ApplicationVolumeFailure] = [:]
     var completesImmediately = true
     var appliedRequests: [[ApplicationVolumeRequest]] = []
     private var completions: [@MainActor ([String: ApplicationVolumeFailure]) -> Void] = []
 
     func start() { startCount += 1 }
-    func stop(waitForHardware: Bool) { stopCount += 1; playingApplications = [] }
+    func stop(waitForHardware: Bool) {
+        stopCount += 1
+        stopWaitForHardware.append(waitForHardware)
+        playingApplications = []
+    }
     func apply(
         _ requests: [ApplicationVolumeRequest], retryingApplication: String?,
         completion: @escaping @MainActor ([String: ApplicationVolumeFailure]) -> Void
