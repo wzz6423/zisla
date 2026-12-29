@@ -4196,7 +4196,7 @@
 
 /* Seasonal, festival, and city Dynamic Island scenery */
 "四季节日城市" = "Décors de saisons, fêtes et villes";
-"展开灵动岛时在两侧展示四季树影、节日与所选地区插画" = "Affiche des feuillages de saison animés à gauche et l’illustration de la région ou de la fête à droite en mode déployé";
+"展开灵动岛时在两侧轻柔展示当前季节、节日与界面语言对应地区插画" = "Affiche discrètement la saison actuelle, les fêtes et des illustrations adaptées à la langue de l’app sur les côtés en mode déployé";
 "展示地区" = "Région affichée";
 "选择右侧展示的地区图案与本地节日" = "Choisissez les illustrations régionales et les fêtes locales affichées à droite";
 "季节模式" = "Mode saisonnier";

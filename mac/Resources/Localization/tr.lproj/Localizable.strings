@@ -4200,7 +4200,7 @@
 
 /* Seasonal, festival, and city Dynamic Island scenery */
 "四季节日城市" = "Mevsim, Bayram ve Şehir Manzaraları";
-"展开灵动岛时在两侧展示四季树影、节日与所选地区插画" = "Genişletildiğinde solda mevsimsel ağaçlar ve süzülen parçacıklar, sağda seçili bölge veya bayram çizimleri gösterir";
+"展开灵动岛时在两侧轻柔展示当前季节、节日与界面语言对应地区插画" = "Genişletildiğinde kenarlarda geçerli mevsimi, bayramları ve uygulama diline uyan bölge çizimlerini hafifçe gösterir";
 "展示地区" = "Gösterilen Bölge";
 "选择右侧展示的地区图案与本地节日" = "Sağ tarafta gösterilecek bölge çizimlerini ve yerel bayramları seçin";
 "季节模式" = "Mevsim Modu";

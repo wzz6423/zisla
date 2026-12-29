@@ -3,6 +3,7 @@ import AppKit
 import SwiftUI
 import Testing
 import ZislaCore
+import ZislaKit
 
 @testable import Zisla
 
@@ -67,53 +68,41 @@ struct LeiBoxMotionTests {
     }
 
     @Test
-    func borderBeamOverlayAnimatesRespectsAccessibilityAndDistinguishesPalettes() throws {
-        let early = try renderBorderBeam(palette: .accent, time: 0.1, reduceMotion: false, reduceTransparency: false)
-        let later = try renderBorderBeam(palette: .accent, time: 1.2, reduceMotion: false, reduceTransparency: false)
+    func borderBeamOverlayAnimatesRespectsAccessibilityAndBuildsDoubledPath() throws {
+        let early = try renderBorderBeam(palette: .zislaBlue, time: 0.1, reduceMotion: false, reduceTransparency: false)
+        let later = try renderBorderBeam(palette: .zislaBlue, time: 1.2, reduceMotion: false, reduceTransparency: false)
         #expect(maximumPixelDifference(early, later) > 25, "Beam must travel visibly around the border")
 
-        let frozenA = try renderBorderBeam(palette: .accent, time: 0.1, reduceMotion: true, reduceTransparency: false)
-        let frozenB = try renderBorderBeam(palette: .accent, time: 1.2, reduceMotion: true, reduceTransparency: false)
+        let frozenA = try renderBorderBeam(palette: .zislaBlue, time: 0.1, reduceMotion: true, reduceTransparency: false)
+        let frozenB = try renderBorderBeam(palette: .zislaBlue, time: 1.2, reduceMotion: true, reduceTransparency: false)
         #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must freeze border beam pixels")
 
-        let solidA = try renderBorderBeam(palette: .ocean, time: 0.4, reduceMotion: false, reduceTransparency: true)
-        let softA = try renderBorderBeam(palette: .ocean, time: 0.4, reduceMotion: false, reduceTransparency: false)
-        #expect(maximumPixelDifference(solidA, softA) > 4, "Reduce Transparency must disable blur bloom")
+        let solidA = try renderBorderBeam(palette: .zislaBlue, time: 0.4, reduceMotion: false, reduceTransparency: true)
+        let softA = try renderBorderBeam(palette: .zislaBlue, time: 0.4, reduceMotion: false, reduceTransparency: false)
+        #expect(maximumPixelDifference(solidA, softA) > 4, "Reduce Transparency must disable halo stroke")
 
-        let palettes: [BorderBeamPalette] = [.accent, .spectrum, .ocean, .emerald]
-        let renders = try palettes.map {
-            ($0, try renderBorderBeam(palette: $0, time: 0.4, reduceMotion: false, reduceTransparency: false))
-        }
-        for i in renders.indices {
-            for j in (i + 1)..<renders.count {
-                #expect(maximumPixelDifference(renders[i].1, renders[j].1) > 10,
-                        "Palettes \(renders[i].0) and \(renders[j].0) must differ visually")
-            }
-        }
+        let emptyDoubled = BorderBeamGeometry.doubledPerimeterPath(from: CGMutablePath())
+        #expect(emptyDoubled.isEmpty)
+
+        let single = CGPath(roundedRect: CGRect(x: 0, y: 0, width: 100, height: 60), cornerWidth: 8, cornerHeight: 8, transform: nil)
+        let doubled = BorderBeamGeometry.doubledPerimeterPath(from: single)
+        #expect(!doubled.isEmpty)
+        #expect(pathElementCount(doubled) == pathElementCount(single) * 2,
+                "Doubled perimeter path must append the closed path twice back-to-back for seamless GPU stroke wrapping")
     }
 
     // MARK: - Bounding Box Resize
 
     @Test
-    func boundingBoxMorphVerticesInterpolateRotateAndClamp() {
-        #expect(BoundingBoxResizeGeometry.squareVertices.count == 10)
-        #expect(BoundingBoxResizeGeometry.arrowVertices.count == 10)
+    func boundingBoxCircleHandleScaleFollowsInteractionAndReduceMotion() {
+        #expect(BoundingBoxResizeGeometry.circleHandleScale(isActive: false, isDragging: false, reduceMotion: false) == 1)
+        let hovered = BoundingBoxResizeGeometry.circleHandleScale(isActive: true, isDragging: false, reduceMotion: false)
+        let dragged = BoundingBoxResizeGeometry.circleHandleScale(isActive: true, isDragging: true, reduceMotion: false)
+        #expect(hovered > 1)
+        #expect(dragged > hovered)
 
-        let resting = BoundingBoxResizeGeometry.morphVertices(morph: 0, angleRadians: .pi / 4)
-        #expect(resting == BoundingBoxResizeGeometry.squareVertices)
-
-        let horizontalArrow = BoundingBoxResizeGeometry.morphVertices(morph: 1, angleRadians: 0)
-        #expect(horizontalArrow[0].x == -11 && horizontalArrow[5].x == 11)
-
-        let verticalArrow = BoundingBoxResizeGeometry.morphVertices(morph: 1, angleRadians: .pi / 2)
-        #expect(abs(verticalArrow[0].y + 11) < 0.001 && abs(verticalArrow[5].y - 11) < 0.001)
-
-        let guarded = BoundingBoxResizeGeometry.morphVertices(morph: .nan, angleRadians: .infinity, scale: .nan)
-        #expect(guarded == BoundingBoxResizeGeometry.squareVertices)
-
-        let squarePath = BoundingBoxResizeGeometry.morphCGPath(morph: 0, angleRadians: 0, center: .zero)
-        let arrowPath = BoundingBoxResizeGeometry.morphCGPath(morph: 1, angleRadians: 0, center: .zero)
-        #expect(arrowPath.boundingBoxOfPath.width > squarePath.boundingBoxOfPath.width * 1.8)
+        #expect(BoundingBoxResizeGeometry.circleHandleScale(isActive: true, isDragging: false, reduceMotion: true) == 1)
+        #expect(BoundingBoxResizeGeometry.circleHandleScale(isActive: true, isDragging: true, reduceMotion: true) == 1)
     }
 
     @Test
@@ -188,10 +177,16 @@ struct LeiBoxMotionTests {
     }
 
     @Test
-    func boundingBoxMorphShapeRendersVisiblyDifferentSquareAndArrow() throws {
-        let square = try renderMorphHandle(morph: 0)
-        let arrow = try renderMorphHandle(morph: 1)
-        #expect(maximumPixelDifference(square, arrow) > 100)
+    func boundingBoxCircleHandleRendersLargerWhenActiveOrDragging() throws {
+        let idle = try renderCircleHandle(isActive: false, isDragging: false)
+        let hovered = try renderCircleHandle(isActive: true, isDragging: false)
+        let dragged = try renderCircleHandle(isActive: true, isDragging: true)
+        #expect(maximumPixelDifference(idle, hovered) > 15, "Hovered blue circle handle must grow visibly")
+        #expect(maximumPixelDifference(hovered, dragged) > 15, "Dragged blue circle handle must grow beyond hover")
+
+        let reducedIdle = try renderCircleHandle(isActive: false, isDragging: false, reduceMotion: true)
+        let reducedDragged = try renderCircleHandle(isActive: true, isDragging: true, reduceMotion: true)
+        #expect(maximumPixelDifference(reducedIdle, reducedDragged) <= 1, "Reduce Motion must keep circle handle scale fixed")
     }
 
     // MARK: - Voice Glow
@@ -276,6 +271,112 @@ struct LeiBoxMotionTests {
         #expect(maximumPixelDifference(frameA, bar) > 10, "Reduce Transparency must draw solid bar fallback")
     }
 
+    // MARK: - Settings Weather Atmosphere
+
+    @Test
+    func settingsWeatherEffectKindResolvesConditionsAndTemperatureThresholds() {
+        func makeSnapshot(symbol: String, temperature: Double) -> WeatherSnapshot {
+            WeatherSnapshot(
+                temperature: temperature,
+                condition: WeatherCondition(summary: "test", symbolName: symbol),
+                timezone: "Asia/Shanghai",
+                fetchedAt: Date(timeIntervalSinceReferenceDate: 0),
+                coordinate: GeoCoordinate(latitude: 31.2, longitude: 121.5)
+            )
+        }
+
+        let snow = makeSnapshot(symbol: "snowflake", temperature: -3)
+        #expect(SettingsWeatherEffectKind.resolve(from: snow, weatherEnabled: false) == .none)
+        #expect(SettingsWeatherEffectKind.resolve(from: nil, weatherEnabled: true) == .none)
+
+        for symbol in ["snowflake", "cloud.snow.fill", "cloud.sleet.fill", "cloud.hail.fill"] {
+            #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: symbol, temperature: 2), weatherEnabled: true) == .snow)
+        }
+        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "cloud.bolt.rain.fill", temperature: 20), weatherEnabled: true) == .storm)
+        for symbol in ["cloud.drizzle.fill", "cloud.rain.fill", "cloud.heavyrain.fill"] {
+            #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: symbol, temperature: 12), weatherEnabled: true) == .rain)
+        }
+        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true) == .frost)
+        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "sun.max.fill", temperature: 18), weatherEnabled: true) == .sunny)
+        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true) == .frost)
+        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 8), weatherEnabled: true) == .mist)
+        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true) == .frost)
+        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "moon.stars.fill", temperature: 12), weatherEnabled: true) == .clearNight)
+        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "questionmark.circle", temperature: 10), weatherEnabled: true) == .none)
+    }
+
+    @Test
+    func settingsWeatherGeometryBoundsFrostToOuterCornersAndGuardsInvalidInputs() {
+        #expect(SettingsWeatherGeometry.topRidgePath(in: .zero).isEmpty)
+        #expect(SettingsWeatherGeometry.topRidgePath(in: CGRect(x: 0, y: 0, width: 8, height: 6)).isEmpty)
+        #expect(SettingsWeatherGeometry.topRidgePath(in: CGRect(x: CGFloat.nan, y: 0, width: 120, height: 30)).isEmpty)
+        #expect(SettingsWeatherGeometry.topRidgePath(in: CGRect(x: 0, y: 0, width: 120, height: 30), amplitude: .nan).isEmpty)
+
+        let ridge = SettingsWeatherGeometry.topRidgePath(in: CGRect(x: 0, y: 0, width: 220, height: 32), amplitude: 2.2)
+        #expect(!ridge.isEmpty)
+        #expect(ridge.boundingBoxOfPath.maxY <= 4.0)
+
+        #expect(SettingsWeatherGeometry.frostCornerBranches(in: CGRect(x: 0, y: 0, width: 20, height: 14), isLeadingBottom: true).isEmpty)
+        #expect(SettingsWeatherGeometry.frostCornerBranches(in: CGRect(x: CGFloat.nan, y: 0, width: 120, height: 30), isLeadingBottom: false).isEmpty)
+
+        for rect in [CGRect(x: 0, y: 0, width: 240, height: 36), CGRect(x: 0, y: 0, width: 100, height: 28), CGRect(x: 0, y: 0, width: 28, height: 18)] {
+            let leading = SettingsWeatherGeometry.frostCornerBranches(in: rect, isLeadingBottom: true)
+            let trailing = SettingsWeatherGeometry.frostCornerBranches(in: rect, isLeadingBottom: false)
+            #expect(!leading.isEmpty && !trailing.isEmpty)
+            for branch in leading {
+                #expect(branch.start.x <= rect.minX + rect.width * 0.28)
+                #expect(branch.end.x <= rect.minX + rect.width * 0.28)
+            }
+            for branch in trailing {
+                #expect(branch.start.x >= rect.maxX - rect.width * 0.28)
+                #expect(branch.end.x >= rect.maxX - rect.width * 0.28)
+            }
+        }
+
+        let size = CGSize(width: 400, height: 96)
+        #expect(SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 1, count: 8, kind: .none, reduceMotion: false).isEmpty)
+        #expect(SettingsWeatherGeometry.ambientParticleSamples(in: .zero, at: 1, count: 8, kind: .snow, reduceMotion: false).isEmpty)
+        #expect(SettingsWeatherGeometry.ambientParticleSamples(in: CGSize(width: CGFloat.nan, height: 96), at: 1, count: 8, kind: .rain, reduceMotion: false).isEmpty)
+        #expect(SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 1, count: 0, kind: .snow, reduceMotion: false).isEmpty)
+
+        for kind in [SettingsWeatherEffectKind.snow, .rain, .sunny] {
+            let a = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 0.5, count: 8, kind: kind, reduceMotion: false)
+            let b = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 2.0, count: 8, kind: kind, reduceMotion: false)
+            #expect(a.count == 8 && a != b)
+            #expect(a.allSatisfy { $0.x >= 0 && $0.x <= size.width && $0.y >= 0 && $0.y <= size.height })
+
+            let frozenA = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 0.5, count: 8, kind: kind, reduceMotion: true)
+            let frozenB = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 2.0, count: 8, kind: kind, reduceMotion: true)
+            #expect(frozenA == frozenB, "Reduce Motion must freeze Settings ambient particles for \(kind)")
+        }
+    }
+
+    @Test
+    func settingsWeatherInputDecorationAndAmbientOverlayRenderRespectModesAndFreeze() throws {
+        let plainInput = try renderWeatherInput(effect: .none, colorScheme: .light)
+        let frostLight = try renderWeatherInput(effect: .frost, colorScheme: .light)
+        let frostDark = try renderWeatherInput(effect: .frost, colorScheme: .dark)
+        #expect(maximumPixelDifference(plainInput, frostLight) > 15, "Frost input trim must render visibly")
+        #expect(maximumPixelDifference(frostLight, frostDark) > 10, "Frost tint must adapt between light and dark schemes")
+
+        for effect in [SettingsWeatherEffectKind.snow, .rain, .storm, .sunny, .clearNight, .mist] {
+            let rendered = try renderWeatherInput(effect: effect, colorScheme: .light)
+            #expect(maximumPixelDifference(plainInput, rendered) > 10, "Effect \(effect) must visibly decorate Settings input")
+        }
+
+        let plainAmbient = try renderWeatherAmbient(effect: .none, time: 0.5)
+        let snowEarly = try renderWeatherAmbient(effect: .snow, time: 0.5)
+        let snowLate = try renderWeatherAmbient(effect: .snow, time: 2.2)
+        let rainEarly = try renderWeatherAmbient(effect: .rain, time: 0.5)
+        #expect(maximumPixelDifference(plainAmbient, snowEarly) > 15, "Ambient snow motes must render visibly")
+        #expect(maximumPixelDifference(plainAmbient, rainEarly) > 15, "Ambient rain streaks must render visibly")
+        #expect(maximumPixelDifference(snowEarly, snowLate) > 15, "Ambient snow must move over time")
+
+        let frozenA = try renderWeatherAmbient(effect: .snow, time: 0.5, reduceMotion: true)
+        let frozenB = try renderWeatherAmbient(effect: .snow, time: 2.2, reduceMotion: true)
+        #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must freeze ambient weather overlay")
+    }
+
     // MARK: - Helpers
 
     private func renderBorderBeam(
@@ -303,16 +404,63 @@ struct LeiBoxMotionTests {
         return try #require(image.dataProvider?.data) as Data
     }
 
-    private func renderMorphHandle(morph: CGFloat) throws -> Data {
+    private func renderCircleHandle(isActive: Bool, isDragging: Bool, reduceMotion: Bool = false) throws -> Data {
         let renderer = ImageRenderer(
-            content: BoundingBoxHandleMorphShape(morph: morph, angleRadians: 0, scale: 1.5)
-                .fill(Color.white)
-                .frame(width: 48, height: 48)
-                .background(Color.black)
+            content: BoundingBoxCircleHandle(
+                diameter: 14,
+                strokeWidth: 2,
+                isActive: isActive,
+                isDragging: isDragging,
+                hitSize: 40
+            )
+            .background(Color.black)
+            .environment(\._accessibilityReduceMotion, reduceMotion)
         )
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
         return try #require(image.dataProvider?.data) as Data
+    }
+
+    private func renderWeatherInput(effect: SettingsWeatherEffectKind, colorScheme: ColorScheme) throws -> Data {
+        let background: Color = colorScheme == .dark ? Color(white: 0.14) : .white
+        let renderer = ImageRenderer(
+            content: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(background)
+                .overlay {
+                    SettingsWeatherInputDecoration(cornerRadius: 6, effectOverride: effect)
+                }
+                .frame(width: 220, height: 34)
+                .background(background)
+                .environment(\.colorScheme, colorScheme)
+        )
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        return try #require(image.dataProvider?.data) as Data
+    }
+
+    private func renderWeatherAmbient(
+        effect: SettingsWeatherEffectKind,
+        time: TimeInterval,
+        reduceMotion: Bool = false
+    ) throws -> Data {
+        let renderer = ImageRenderer(
+            content: ZStack {
+                Color(white: 0.12)
+                SettingsWeatherAmbientOverlay(effectOverride: effect, staticTime: time)
+            }
+            .frame(width: 320, height: 96)
+            .environment(\.colorScheme, .dark)
+            .environment(\._accessibilityReduceMotion, reduceMotion)
+        )
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        return try #require(image.dataProvider?.data) as Data
+    }
+
+    private func pathElementCount(_ path: CGPath) -> Int {
+        var count = 0
+        path.applyWithBlock { _ in count += 1 }
+        return count
     }
 
     private func renderVoiceGlow(

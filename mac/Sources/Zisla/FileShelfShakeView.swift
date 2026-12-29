@@ -90,12 +90,11 @@ struct FileShelfShakeView: View {
                 if isTargeted {
                     BorderBeamOverlay(
                         shape: RoundedRectangle(cornerRadius: 18, style: .continuous),
-                        palette: tint == .cyan ? .ocean : .emerald,
+                        palette: .zislaBlue,
                         lineWidth: 2,
-                        arcFraction: 0.30,
+                        arcFraction: 0.32,
                         duration: 1.8,
-                        showsBaseStroke: true,
-                        baseStrokeOpacity: 0.48
+                        showsBaseStroke: false
                     )
                 }
             }

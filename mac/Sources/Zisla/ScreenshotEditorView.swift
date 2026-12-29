@@ -4423,7 +4423,7 @@ struct ScreenshotEditorView: View {
             if isProcessing {
                 BorderBeamOverlay(
                     shape: shape,
-                    palette: .spectrum,
+                    palette: .zislaBlue,
                     lineWidth: 2.2,
                     arcFraction: 0.30,
                     duration: 2.0,
@@ -4451,11 +4451,15 @@ struct ScreenshotEditorView: View {
             ? ScreenshotCanvasGeometry(canvasSize: selectionRect.size, imageSize: model.image.size, zoom: canvasZoom).scale
             : 1
         let isDragging = cornerRadiusDragStart != nil
-        let visualScale: CGFloat = reduceMotion ? 1 : (isDragging ? 1.28 : (hoveredCornerRadiusHandle ? 1.18 : 1))
+        let visualScale = BoundingBoxResizeGeometry.circleHandleScale(
+            isActive: hoveredCornerRadiusHandle,
+            isDragging: isDragging,
+            reduceMotion: reduceMotion
+        )
         return Circle()
-            .fill(isDragging ? Color.accentColor : Color.white)
-            .overlay(Circle().stroke(isDragging ? Color.white : Color.accentColor, lineWidth: 1.8))
-            .shadow(color: .black.opacity(0.35), radius: 1.5)
+            .fill(BorderBeamPalette.coreBlue)
+            .overlay(Circle().stroke(.white, lineWidth: 2))
+            .shadow(color: BorderBeamPalette.coreBlue.opacity(isDragging ? 0.38 : 0.18), radius: isDragging ? 3 : 1.5)
             .scaleEffect(visualScale)
             .animation(reduceMotion ? nil : BoundingBoxResizeGeometry.springAnimation, value: hoveredCornerRadiusHandle)
             .animation(reduceMotion ? nil : BoundingBoxResizeGeometry.springAnimation, value: isDragging)
@@ -4500,11 +4504,11 @@ struct ScreenshotEditorView: View {
             dragging: activeSelectionResizeHandle,
             hovered: hoveredSelectionHandle
         )
-        return BoundingBoxMorphHandle(
-            direction: BoundingBoxHandleDirection(selectionHandle: handle),
+        return BoundingBoxCircleHandle(
+            diameter: 12,
+            strokeWidth: 2,
             isActive: activeHandle == handle,
             isDragging: activeSelectionResizeHandle == handle,
-            scale: 1,
             hitSize: 28
         )
         .position(ScreenshotSelectionGeometry.position(of: handle, in: selectionRect))
@@ -4685,7 +4689,6 @@ struct ScreenshotEditorView: View {
         let rect = ScreenshotAnnotationGeometry.bounds(for: annotation)
         let canvasRect = geometry.canvasRect(from: rect)
         let handleSize = max(8, 10 * geometry.scale)
-        let handleScale = min(1.25, max(0.72, geometry.scale))
         let showRotationHandle = annotation.kind == .rectangle
             || annotation.kind == .ellipse
             || annotation.kind == .highlighter
@@ -4736,12 +4739,12 @@ struct ScreenshotEditorView: View {
                 )
 
                 ForEach(Array(directionalHandles.enumerated()), id: \.offset) { _, item in
-                    BoundingBoxMorphHandle(
-                        direction: item.direction,
+                    BoundingBoxCircleHandle(
+                        diameter: handleSize,
+                        strokeWidth: 1.2,
                         isActive: activeHandle == item.handle,
                         isDragging: draggingHandle == item.handle,
-                        scale: handleScale,
-                        hitSize: max(20, 24 * handleScale)
+                        hitSize: max(20, handleSize + 10)
                     )
                     .position(item.point)
                 }
@@ -4750,11 +4753,15 @@ struct ScreenshotEditorView: View {
                     let isDragging = draggingHandle == endpoint.handle
                     let isActive = activeHandle == endpoint.handle
                     Circle()
-                        .fill(isDragging ? Color.accentColor : Color.white)
-                        .overlay(Circle().stroke(isDragging ? Color.white : Color.accentColor, lineWidth: 1.4))
-                        .shadow(color: .black.opacity(0.35), radius: 1.2)
+                        .fill(BorderBeamPalette.coreBlue)
+                        .overlay(Circle().stroke(.white, lineWidth: 1.2))
+                        .shadow(color: BorderBeamPalette.coreBlue.opacity(isDragging ? 0.38 : 0.18), radius: 1.5)
                         .frame(width: handleSize, height: handleSize)
-                        .scaleEffect(reduceMotion ? 1 : (isDragging ? 1.25 : (isActive ? 1.15 : 1)))
+                        .scaleEffect(BoundingBoxResizeGeometry.circleHandleScale(
+                            isActive: isActive,
+                            isDragging: isDragging,
+                            reduceMotion: reduceMotion
+                        ))
                         .animation(reduceMotion ? nil : BoundingBoxResizeGeometry.springAnimation, value: isActive)
                         .position(endpoint.point)
                 }
@@ -4811,12 +4818,16 @@ struct ScreenshotEditorView: View {
         let radius = ScreenshotRoundedCornerGeometry.clampedRadius(annotation.cornerRadius ?? 0, in: rect.size) * scale
         let position = ScreenshotRoundedCornerGeometry.handlePosition(onTopEdgeOf: localBounds, radius: radius)
         let isDragging = annotationCornerRadiusDragStart != nil
-        let visualScale: CGFloat = reduceMotion ? 1 : (isDragging ? 1.28 : (hoveredAnnotationCornerRadiusHandle ? 1.18 : 1))
+        let visualScale = BoundingBoxResizeGeometry.circleHandleScale(
+            isActive: hoveredAnnotationCornerRadiusHandle,
+            isDragging: isDragging,
+            reduceMotion: reduceMotion
+        )
         return ZStack {
             Circle()
-                .fill(isDragging ? Color.accentColor : Color.white)
-                .overlay(Circle().stroke(isDragging ? Color.white : Color.accentColor, lineWidth: 1.8))
-                .shadow(color: .black.opacity(0.35), radius: 1.5)
+                .fill(BorderBeamPalette.coreBlue)
+                .overlay(Circle().stroke(.white, lineWidth: 2))
+                .shadow(color: BorderBeamPalette.coreBlue.opacity(isDragging ? 0.38 : 0.18), radius: isDragging ? 3 : 1.5)
                 .scaleEffect(visualScale)
                 .animation(reduceMotion ? nil : BoundingBoxResizeGeometry.springAnimation, value: hoveredAnnotationCornerRadiusHandle)
                 .animation(reduceMotion ? nil : BoundingBoxResizeGeometry.springAnimation, value: isDragging)
@@ -6991,23 +7002,10 @@ struct ScreenshotPinnedImageView: View {
             .frame(width: imageSize.width, height: imageSize.height)
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .overlay {
-                let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-                ZStack {
-                    shape
-                        .stroke(borderColor, lineWidth: borderWidth)
-                        .shadow(color: glowColor, radius: glowRadius)
-                    if focusState.isActive {
-                        BorderBeamOverlay(
-                            shape: shape,
-                            palette: .accent,
-                            lineWidth: 1.5,
-                            arcFraction: 0.24,
-                            duration: 3.4,
-                            showsBaseStroke: false
-                        )
-                    }
-                }
-                .allowsHitTesting(false)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .stroke(borderColor, lineWidth: borderWidth)
+                    .shadow(color: glowColor, radius: glowRadius)
+                    .allowsHitTesting(false)
             }
 
             if toolbarVisible {
@@ -7235,7 +7233,7 @@ private struct ScreenshotLongCaptureRangeView: View {
 
                 BorderBeamOverlay(
                     shape: Rectangle(),
-                    palette: .ocean,
+                    palette: .zislaBlue,
                     lineWidth: 3,
                     arcFraction: 0.26,
                     duration: 2.2,

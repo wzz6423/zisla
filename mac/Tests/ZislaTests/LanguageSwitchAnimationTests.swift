@@ -310,24 +310,40 @@ struct LanguageSwitchAnimationTests {
         #expect(LanguageSwitchTransitMotion.fittedSize(imageSize: .zero, in: card, kind: .road) == .zero)
         #expect(LanguageSwitchTransitMotion.fittedSize(imageSize: CGSize(width: CGFloat.nan, height: 100), in: card, kind: .sea) == .zero)
 
-        let railEarly = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.4, kind: .rail)
-        let railMid = LanguageSwitchTransitMotion.sample(in: card, elapsed: 1.6, kind: .rail)
+        let railEarly = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.4, kind: .rail, drawSize: trainSize)
+        let railMid = LanguageSwitchTransitMotion.sample(in: card, elapsed: 1.6, kind: .rail, drawSize: trainSize)
         #expect(railEarly.center.y == railMid.center.y, "Rail vehicle must glide along a level track")
         #expect(railEarly.rotationRadians == 0 && railMid.rotationRadians == 0)
+        #expect(abs((railEarly.center.y + trainSize.height / 2) - card.height) <= 1.5,
+                "High-speed train must sit flush on the bottom ground edge")
+        let railFrozen = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.4, kind: .rail, drawSize: trainSize, reduceMotion: true)
+        #expect(abs((railFrozen.center.y + trainSize.height / 2) - card.height) <= 1.5,
+                "Reduce Motion rail vehicle must remain grounded")
+
+        let roadSize = LanguageSwitchTransitMotion.fittedSize(imageSize: CGSize(width: 300, height: 180), in: card, kind: .road)
+        let roadMid = LanguageSwitchTransitMotion.sample(in: card, elapsed: 1.2, kind: .road, drawSize: roadSize)
+        let roadFrozen = LanguageSwitchTransitMotion.sample(in: card, elapsed: 1.2, kind: .road, drawSize: roadSize, reduceMotion: true)
+        #expect(abs((roadMid.center.y + roadSize.height / 2) - card.height) <= 1.5, "Road vehicle must stay grounded")
+        #expect(abs((roadFrozen.center.y + roadSize.height / 2) - card.height) <= 1.5)
 
         let planeEarly = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.25, kind: .airplane)
         let planeMid = LanguageSwitchTransitMotion.sample(in: card, elapsed: 1.6, kind: .airplane)
         let planeLate = LanguageSwitchTransitMotion.sample(in: card, elapsed: 2.95, kind: .airplane)
         #expect(planeMid.center.y < planeEarly.center.y, "Airplane must arc higher at midpoint than on entry")
+        #expect(planeMid.center.y < card.height * 0.5, "Airplane must remain airborne")
         #expect(planeEarly.rotationRadians < 0, "Airplane must pitch nose-up on climb")
         #expect(planeLate.rotationRadians > 0, "Airplane must pitch nose-down on descent")
 
-        let seaA = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.5, kind: .sea)
-        let seaB = LanguageSwitchTransitMotion.sample(in: card, elapsed: 1.1, kind: .sea)
+        let seaSize = LanguageSwitchTransitMotion.fittedSize(imageSize: CGSize(width: 400, height: 200), in: card, kind: .sea)
+        let seaA = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.5, kind: .sea, drawSize: seaSize)
+        let seaB = LanguageSwitchTransitMotion.sample(in: card, elapsed: 1.1, kind: .sea, drawSize: seaSize)
+        let seaFrozen = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.5, kind: .sea, drawSize: seaSize, reduceMotion: true)
         #expect(abs(seaA.rotationRadians) <= 0.06 && seaA.center.y != seaB.center.y, "Sea vessel must swell gently")
+        #expect(abs((seaFrozen.center.y + seaSize.height / 2) - card.height) <= 1.5, "Sea vessel must sit at the bottom waterline")
 
-        let balloonSample = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.8, kind: .balloon)
+        let balloonSample = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.8, kind: .balloon, drawSize: balloonSize)
         #expect(abs(balloonSample.rotationRadians) <= 0.06, "Hot-air balloon must remain upright")
+        #expect(balloonSample.center.y < card.height * 0.5, "Hot-air balloon must remain airborne")
     }
 
     private func pixels(

@@ -50,16 +50,6 @@ enum BoundingBoxHandleDirection: Hashable, CaseIterable, Sendable {
         }
     }
 
-    /// Base arrow orientation matching LeiBox's Bounding Box Resize (`0°`, `90°`, `±45°`).
-    var arrowAngleRadians: CGFloat {
-        switch self {
-        case .left, .right: 0
-        case .top, .bottom: .pi / 2
-        case .topLeft, .bottomRight: .pi / 4
-        case .topRight, .bottomLeft: -.pi / 4
-        }
-    }
-
     var isCorner: Bool {
         switch self {
         case .topLeft, .topRight, .bottomRight, .bottomLeft: true
@@ -73,8 +63,8 @@ enum BoundingBoxHandleDirection: Hashable, CaseIterable, Sendable {
     var showsHeightPill: Bool { isCorner || self == .top || self == .bottom }
 }
 
-/// Pure geometry and spring physics for LeiBox's Bounding Box Resize interaction:
-/// 10-vertex square-to-arrow morphing, center-axis guides, and handle-anchored dimension pills.
+/// Pure geometry and spring physics for bounding-box selection handles, center-axis guides,
+/// and handle-anchored dimension pills.
 enum BoundingBoxResizeGeometry {
     static let springStiffness: Double = 550
     static let springDamping: Double = 34
@@ -91,35 +81,7 @@ enum BoundingBoxResizeGeometry {
         damping: springDamping
     )
 
-    /// 10-vertex resting square polygon from LeiBox `bounding-box-resize`.
-    static let squareVertices: [CGPoint] = [
-        CGPoint(x: -5, y: 0),
-        CGPoint(x: -5, y: -5),
-        CGPoint(x: -2.5, y: -5),
-        CGPoint(x: 2.5, y: -5),
-        CGPoint(x: 5, y: -5),
-        CGPoint(x: 5, y: 0),
-        CGPoint(x: 5, y: 5),
-        CGPoint(x: 2.5, y: 5),
-        CGPoint(x: -2.5, y: 5),
-        CGPoint(x: -5, y: 5),
-    ]
-
-    /// 10-vertex horizontal bidirectional resize arrow from LeiBox `bounding-box-resize`.
-    static let arrowVertices: [CGPoint] = [
-        CGPoint(x: -11, y: 0),
-        CGPoint(x: -4, y: -7),
-        CGPoint(x: -4, y: -3),
-        CGPoint(x: 4, y: -3),
-        CGPoint(x: 4, y: -7),
-        CGPoint(x: 11, y: 0),
-        CGPoint(x: 4, y: 7),
-        CGPoint(x: 4, y: 3),
-        CGPoint(x: -4, y: 3),
-        CGPoint(x: -4, y: 7),
-    ]
-
-    /// Semi-implicit 4-substep damped spring channel matching LeiBox's `a = 550*(target - value) - 34*v`.
+    /// Semi-implicit 4-substep damped spring channel (`a = 550*(target - value) - 34*v`).
     struct SpringChannel: Equatable, Sendable {
         var value: Double = 0
         var velocity: Double = 0
@@ -174,48 +136,9 @@ enum BoundingBoxResizeGeometry {
         let position: CGPoint
     }
 
-    /// Dragging handle always owns morph focus over hovering handles.
+    /// Dragging handle always owns focus over hovering handles.
     static func activeHandle<Handle: Equatable>(dragging: Handle?, hovered: Handle?) -> Handle? {
         dragging ?? hovered
-    }
-
-    /// Interpolates the 10 vertices between the idle square and the oriented bidirectional arrow.
-    static func morphVertices(
-        morph rawMorph: CGFloat,
-        angleRadians: CGFloat,
-        scale rawScale: CGFloat = 1
-    ) -> [CGPoint] {
-        let morph = rawMorph.isFinite ? min(max(rawMorph, -0.25), 1.25) : 0
-        let angle = angleRadians.isFinite ? angleRadians : 0
-        let scale = rawScale.isFinite ? max(0.1, rawScale) : 1
-        let cosine = cos(angle)
-        let sine = sin(angle)
-        return zip(squareVertices, arrowVertices).map { square, arrow in
-            let rotatedX = arrow.x * cosine - arrow.y * sine
-            let rotatedY = arrow.x * sine + arrow.y * cosine
-            return CGPoint(
-                x: (square.x + (rotatedX - square.x) * morph) * scale,
-                y: (square.y + (rotatedY - square.y) * morph) * scale
-            )
-        }
-    }
-
-    /// Builds a closed `CGPath` for a handle polygon at `center`.
-    static func morphCGPath(
-        morph: CGFloat,
-        angleRadians: CGFloat,
-        center: CGPoint = .zero,
-        scale: CGFloat = 1
-    ) -> CGPath {
-        let vertices = morphVertices(morph: morph, angleRadians: angleRadians, scale: scale)
-        let path = CGMutablePath()
-        guard let first = vertices.first else { return path }
-        path.move(to: CGPoint(x: center.x + first.x, y: center.y + first.y))
-        for vertex in vertices.dropFirst() {
-            path.addLine(to: CGPoint(x: center.x + vertex.x, y: center.y + vertex.y))
-        }
-        path.closeSubpath()
-        return path
     }
 
     /// Returns the anchor point for `direction` on `rect`.
@@ -253,7 +176,7 @@ enum BoundingBoxResizeGeometry {
         }
     }
 
-    /// Computes clamped handle-anchored width/height pills using LeiBox's inward `32pt` / `25pt` offsets.
+    /// Computes clamped handle-anchored width/height pills using inward `32pt` / `25pt` offsets.
     static func dimensionPills(
         for direction: BoundingBoxHandleDirection,
         in rect: CGRect,
@@ -317,108 +240,47 @@ enum BoundingBoxResizeGeometry {
         }
         return placements
     }
-}
 
-/// Animatable 10-vertex polygon shape morphing continuously from a square into a directional arrow.
-struct BoundingBoxHandleMorphShape: Shape {
-    var morph: CGFloat
-    let angleRadians: CGFloat
-    var scale: CGFloat = 1
-
-    var animatableData: CGFloat {
-        get { morph }
-        set { morph = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        Path(BoundingBoxResizeGeometry.morphCGPath(
-            morph: morph,
-            angleRadians: angleRadians,
-            center: CGPoint(x: rect.midX, y: rect.midY),
-            scale: scale
-        ))
+    /// Spring scale multiplier shared by blue circular resize and corner-radius handles.
+    static func circleHandleScale(isActive: Bool, isDragging: Bool, reduceMotion: Bool) -> CGFloat {
+        guard !reduceMotion else { return 1 }
+        if isDragging { return 1.22 }
+        return isActive ? 1.14 : 1
     }
 }
 
-/// Spring-animated fill interpolation transitioning cleanly from white to the system accent color while dragging.
-private struct BoundingBoxHandleGlyphView: View, Animatable {
-    var morph: CGFloat
-    var fillProgress: CGFloat
-    let angleRadians: CGFloat
-    let scale: CGFloat
-    let reduceTransparency: Bool
-
-    nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(morph, fillProgress) }
-        set {
-            morph = newValue.first
-            fillProgress = newValue.second
-        }
-    }
-
-    var body: some View {
-        let clampedFill = min(max(fillProgress, 0), 1)
-        let shape = BoundingBoxHandleMorphShape(
-            morph: morph,
-            angleRadians: angleRadians,
-            scale: scale
-        )
-        ZStack {
-            // Contrast halo separates the handle cleanly from both light and dark screenshot regions.
-            shape
-                .stroke(
-                    Color.black.opacity(reduceTransparency ? 0.82 : 0.42),
-                    style: StrokeStyle(lineWidth: 2.6 * scale, lineJoin: .miter)
-                )
-            shape
-                .fill(.white)
-            shape
-                .fill(Color.accentColor)
-                .opacity(Double(clampedFill))
-            shape
-                .stroke(
-                    Color.accentColor,
-                    style: StrokeStyle(lineWidth: 1.15 * scale, lineJoin: .miter)
-                )
-                .opacity(Double(1 - clampedFill * 0.85))
-            shape
-                .stroke(
-                    Color.white.opacity(0.92),
-                    style: StrokeStyle(lineWidth: 0.9 * scale, lineJoin: .miter)
-                )
-                .opacity(Double(clampedFill))
-        }
-    }
-}
-
-/// Interactive resize handle that springs from a 10x10 square into an oriented directional arrow on hover/drag.
-struct BoundingBoxMorphHandle: View {
-    let direction: BoundingBoxHandleDirection
+/// Crisp Zisla Blue circular resize handle with subtle damped spring scale on hover and drag.
+struct BoundingBoxCircleHandle: View {
+    var diameter: CGFloat = 12
+    var strokeWidth: CGFloat = 2
     var isActive: Bool
     var isDragging: Bool
-    var scale: CGFloat = 1
     var hitSize: CGFloat = 28
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let animation = reduceMotion ? nil : BoundingBoxResizeGeometry.springAnimation
-        BoundingBoxHandleGlyphView(
-            morph: isActive ? 1 : 0,
-            fillProgress: isDragging ? 1 : 0,
-            angleRadians: direction.arrowAngleRadians,
-            scale: scale,
-            reduceTransparency: reduceTransparency
+        let scale = BoundingBoxResizeGeometry.circleHandleScale(
+            isActive: isActive,
+            isDragging: isDragging,
+            reduceMotion: reduceMotion
         )
-        .frame(width: hitSize, height: hitSize)
-        .contentShape(Rectangle())
-        .animation(animation, value: isActive)
-        .animation(animation, value: isDragging)
+        let pulse = isDragging && !reduceMotion
+        Circle()
+            .fill(BorderBeamPalette.coreBlue)
+            .overlay(Circle().stroke(.white, lineWidth: strokeWidth))
+            .shadow(color: BorderBeamPalette.coreBlue.opacity(pulse ? 0.38 : 0.18), radius: pulse ? 3 : 1.5)
+            .frame(width: diameter, height: diameter)
+            .scaleEffect(scale)
+            .frame(width: hitSize, height: hitSize)
+            .contentShape(Rectangle())
+            .animation(animation, value: isActive)
+            .animation(animation, value: isDragging)
     }
 }
 
-/// High-contrast LeiBox-style dashed selection border (`[4, 3]`) readable on any wallpaper brightness.
+/// High-contrast Zisla Blue dashed selection border (`[4, 3]`) without a muddy black backing ring.
 struct BoundingBoxDashedOutline<OutlineShape: Shape>: View {
     let shape: OutlineShape
     var lineWidth: CGFloat = 1.5
@@ -427,10 +289,10 @@ struct BoundingBoxDashedOutline<OutlineShape: Shape>: View {
     var body: some View {
         ZStack {
             shape
-                .stroke(Color.black.opacity(0.45), lineWidth: lineWidth + 1.2)
+                .stroke(Color.white.opacity(0.42), lineWidth: lineWidth + 0.8)
             shape
                 .stroke(
-                    Color.accentColor,
+                    BorderBeamPalette.coreBlue,
                     style: StrokeStyle(
                         lineWidth: lineWidth,
                         dash: BoundingBoxResizeGeometry.outlineDashPattern,
@@ -457,11 +319,11 @@ struct BoundingBoxAxisGuideOverlay: View {
                 }
                 ZStack {
                     path.stroke(
-                        Color.black.opacity(0.28),
-                        style: StrokeStyle(lineWidth: 2, dash: BoundingBoxResizeGeometry.guideDashPattern)
+                        Color.white.opacity(0.32),
+                        style: StrokeStyle(lineWidth: 1.8, dash: BoundingBoxResizeGeometry.guideDashPattern)
                     )
                     path.stroke(
-                        Color.accentColor.opacity(0.68),
+                        BorderBeamPalette.coreBlue.opacity(0.76),
                         style: StrokeStyle(lineWidth: 1, dash: BoundingBoxResizeGeometry.guideDashPattern)
                     )
                 }
@@ -487,9 +349,9 @@ struct BoundingBoxDimensionPillsOverlay: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .frame(height: 18)
-                    .background(Color.accentColor, in: Capsule())
+                    .background(BorderBeamPalette.coreBlue, in: Capsule())
                     .overlay(Capsule().stroke(Color.white.opacity(0.35), lineWidth: 0.75))
-                    .shadow(color: .black.opacity(0.25), radius: 2.5, y: 1)
+                    .shadow(color: BorderBeamPalette.coreBlue.opacity(0.28), radius: 2.5, y: 1)
                     .fixedSize()
                     .position(placement.position)
                     .transition(
@@ -505,7 +367,7 @@ struct BoundingBoxDimensionPillsOverlay: View {
     }
 }
 
-/// Tactile rotation handle that mirrors the morphing handle language with hover/active feedback.
+/// Zisla Blue circular rotation handle matching the corner resize handles.
 struct BoundingBoxRotationHandle: View {
     var isHovered: Bool
     var isActive: Bool
@@ -513,18 +375,20 @@ struct BoundingBoxRotationHandle: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let highlighted = isHovered || isActive
-        let scale: CGFloat = reduceMotion ? 1 : (isActive ? 1.18 : (isHovered ? 1.10 : 1))
+        let scale = BoundingBoxResizeGeometry.circleHandleScale(
+            isActive: isHovered,
+            isDragging: isActive,
+            reduceMotion: reduceMotion
+        )
         ZStack {
             Circle()
-                .fill(isActive ? Color.accentColor : Color.white)
-                .shadow(color: .black.opacity(0.35), radius: 1.5)
+                .fill(BorderBeamPalette.coreBlue)
+                .shadow(color: BorderBeamPalette.coreBlue.opacity(isActive ? 0.38 : 0.2), radius: isActive ? 2.5 : 1.5)
             Circle()
-                .stroke(isActive ? Color.white : Color.accentColor, lineWidth: highlighted ? 1.5 : 1.1)
+                .stroke(Color.white, lineWidth: 1.2)
             Image(systemName: "arrow.clockwise")
-                .font(.system(size: max(6, size * 0.56), weight: .bold))
-                .foregroundStyle(isActive ? Color.white : Color.accentColor)
-                .opacity(highlighted ? 1 : 0.78)
+                .font(.system(size: max(6, size * 0.54), weight: .bold))
+                .foregroundStyle(Color.white)
         }
         .frame(width: size, height: size)
         .scaleEffect(scale)

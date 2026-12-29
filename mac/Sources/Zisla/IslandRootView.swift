@@ -515,16 +515,15 @@ struct IslandRootView: View {
 
     private var activeSceneryRegion: AppLanguage? {
         guard settingsStore.settings.islandSceneryEnabled, !isIslandToolPresented else { return nil }
-        return settingsStore.settings.islandSceneryRegion
-            .resolvedLanguage(currentLanguage: model.languageStore.language)
+        return model.languageStore.language
     }
 
     private var resolvedSceneryConfiguration: IslandSceneryConfiguration? {
         guard settingsStore.settings.islandSceneryEnabled, !isIslandToolPresented else { return nil }
         let snapshot = IslandSceneryResolver.resolve(
             date: Date(),
-            regionPreference: settingsStore.settings.islandSceneryRegion,
-            mode: settingsStore.settings.islandSceneryMode,
+            regionPreference: .followLanguage,
+            mode: .automatic,
             currentLanguage: model.languageStore.language
         )
         let artwork = IslandSceneryAssetCatalog.resolveArtwork(for: snapshot)

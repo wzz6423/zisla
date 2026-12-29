@@ -62,10 +62,34 @@ private final class RegionView: NSView {
     var finish: ((RecordingRect?) -> Void)?
     private var start: CGPoint?
     private var current: CGPoint?
-    private var displayLink: CADisplayLink?
-    private var beamPhase: Double = 0
+
+    // GPU-composited beam layers driven by Core Animation strokeStart/strokeEnd with zero CPU redraws.
+    private let beamHaloLayer = CAShapeLayer()
+    private let beamBodyLayer = CAShapeLayer()
+    private let beamHeadLayer = CAShapeLayer()
+    private var beamAnimationsInstalled = false
+
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        for sublayer in [beamHaloLayer, beamBodyLayer, beamHeadLayer] {
+            sublayer.fillColor = nil
+            sublayer.lineCap = .round
+            sublayer.lineJoin = .round
+            layer?.addSublayer(sublayer)
+        }
+        beamHaloLayer.strokeColor = BorderBeamPalette.nsHalo.cgColor
+        beamHaloLayer.lineWidth = 5.0
+        beamBodyLayer.strokeColor = BorderBeamPalette.nsBody.cgColor
+        beamBodyLayer.lineWidth = 2.4
+        beamHeadLayer.strokeColor = BorderBeamPalette.nsHead.cgColor
+        beamHeadLayer.lineWidth = 2.0
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
 
@@ -74,24 +98,59 @@ private final class RegionView: NSView {
         if newWindow == nil { stopBeamAnimation() }
     }
 
-    private func startBeamAnimationIfNeeded() {
-        guard displayLink == nil,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              let window else { return }
-        let link = window.displayLink(target: self, selector: #selector(stepBeam(_:)))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-        link.add(to: .main, forMode: .common)
-        displayLink = link
+    private func updateBeamLayers(for rect: CGRect?) {
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        guard !reduceMotion, let rect, rect.width >= 2, rect.height >= 2 else {
+            stopBeamAnimation()
+            return
+        }
+        let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        let doubled = BorderBeamGeometry.doubledPerimeterPath(from: CGPath(rect: rect, transform: nil))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        beamHaloLayer.frame = bounds
+        beamBodyLayer.frame = bounds
+        beamHeadLayer.frame = bounds
+        beamHaloLayer.isHidden = reduceTransparency
+        beamHaloLayer.path = reduceTransparency ? nil : doubled
+        beamBodyLayer.path = doubled
+        beamHeadLayer.path = doubled
+        CATransaction.commit()
+
+        if !beamAnimationsInstalled {
+            if !reduceTransparency {
+                BorderBeamGeometry.applyStrokeAnimation(
+                    to: beamHaloLayer,
+                    arcFraction: 0.28,
+                    duration: 2.0,
+                    key: "regionBeamHalo"
+                )
+            }
+            BorderBeamGeometry.applyStrokeAnimation(
+                to: beamBodyLayer,
+                arcFraction: 0.20,
+                duration: 2.0,
+                key: "regionBeamBody"
+            )
+            BorderBeamGeometry.applyStrokeAnimation(
+                to: beamHeadLayer,
+                arcFraction: 0.08,
+                duration: 2.0,
+                key: "regionBeamHead"
+            )
+            beamAnimationsInstalled = true
+        }
     }
 
     func stopBeamAnimation() {
-        displayLink?.invalidate()
-        displayLink = nil
-    }
-
-    @objc private func stepBeam(_ link: CADisplayLink) {
-        beamPhase = BorderBeamGeometry.phase(at: link.timestamp, duration: 2.0)
-        needsDisplay = true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for sublayer in [beamHaloLayer, beamBodyLayer, beamHeadLayer] {
+            sublayer.removeAllAnimations()
+            sublayer.path = nil
+        }
+        CATransaction.commit()
+        beamAnimationsInstalled = false
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -103,19 +162,13 @@ private final class RegionView: NSView {
             NSColor.black.withAlphaComponent(0.35).setFill()
             mask.fill()
 
-            let contrast = NSBezierPath(rect: rect)
-            NSColor.black.withAlphaComponent(0.45).setStroke()
-            contrast.lineWidth = 3.2
-            contrast.stroke()
-
             let border = NSBezierPath(rect: rect)
-            NSColor.systemRed.withAlphaComponent(0.88).setStroke()
+            BorderBeamPalette.nsBase.withAlphaComponent(0.85).setStroke()
             border.lineWidth = 1.6
             let dash: [CGFloat] = BoundingBoxResizeGeometry.outlineDashPattern
             border.setLineDash(dash, count: dash.count, phase: 0)
             border.stroke()
 
-            drawBeamHighlight(around: rect)
             drawCornerBrackets(around: rect)
 
             let dimensions = String(format: "%.0f × %.0f", rect.width, rect.height) as NSString
@@ -139,32 +192,6 @@ private final class RegionView: NSView {
         let instruction = AppLocalization.text("拖动选择录制区域，按 Esc 取消") as NSString
         instruction.draw(at: CGPoint(x: 24, y: 24), withAttributes: [.foregroundColor: NSColor.white,
                                                                      .font: NSFont.systemFont(ofSize: 16, weight: .medium)])
-    }
-
-    private func drawBeamHighlight(around rect: CGRect) {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        let layers: [(offset: Double, fraction: Double, width: CGFloat, color: NSColor)] = [
-            (0, 0.26, 3.0, NSColor.systemRed.withAlphaComponent(0.45)),
-            (0.09, 0.17, 2.2, NSColor(calibratedRed: 1, green: 0.45, blue: 0.34, alpha: 0.88)),
-            (0.19, 0.07, 2.0, NSColor.white.withAlphaComponent(0.92)),
-        ]
-        for layer in layers {
-            let points = BorderBeamGeometry.perimeterPolyline(
-                in: rect,
-                phase: beamPhase + layer.offset,
-                arcFraction: layer.fraction,
-                steps: 18
-            )
-            guard let first = points.first else { continue }
-            let path = NSBezierPath()
-            path.move(to: first)
-            for point in points.dropFirst() { path.line(to: point) }
-            layer.color.setStroke()
-            path.lineWidth = layer.width
-            path.lineCapStyle = .round
-            path.lineJoinStyle = .round
-            path.stroke()
-        }
     }
 
     private func drawCornerBrackets(around rect: CGRect) {
@@ -192,12 +219,17 @@ private final class RegionView: NSView {
     override func mouseDown(with event: NSEvent) {
         start = convert(event.locationInWindow, from: nil)
         current = start
-        startBeamAnimationIfNeeded()
+        updateBeamLayers(for: nil)
         needsDisplay = true
     }
 
     override func mouseDragged(with event: NSEvent) {
         current = convert(event.locationInWindow, from: nil)
+        if let start, let current, let region = ScreenRecordingRegionGeometry.selection(from: start, to: current, size: bounds.size) {
+            updateBeamLayers(for: CGRect(x: region.x, y: region.y, width: region.width, height: region.height))
+        } else {
+            updateBeamLayers(for: nil)
+        }
         needsDisplay = true
     }
 

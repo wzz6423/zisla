@@ -283,12 +283,16 @@ struct IslandSceneryTests {
 
         settings.islandSceneryEnabled = true
         let visibleItems = SettingsSearchIndex.items(settings: settings, displayCount: 1)
-        #expect(visibleItems.contains { $0.title == "展示地区" })
-        #expect(visibleItems.contains { $0.title == "季节模式" })
+        #expect(!visibleItems.contains { $0.title == "展示地区" })
+        #expect(!visibleItems.contains { $0.title == "季节模式" })
+
+        #expect(SettingsSection.general.iconColor(for: "sparkles") == SettingsSection.general.iconColor,
+                "General section scenery sparkles icon must stay unified gray")
+        #expect(SettingsSection.ai.iconColor(for: "sparkles") == SettingsSection.ai.iconColor)
 
         let allKeys: [String] = [
             "四季节日城市",
-            "展开灵动岛时在两侧展示四季树影、节日与所选地区插画",
+            "展开灵动岛时在两侧轻柔展示当前季节、节日与界面语言对应地区插画",
             "展示地区",
             "选择右侧展示的地区图案与本地节日",
             "季节模式",
@@ -532,6 +536,25 @@ struct IslandSceneryTests {
         let trLTR = try renderCanvasPixels(configuration: withTransitConfig, time: 1.2, layoutDirection: .leftToRight)
         let trRTL = try renderCanvasPixels(configuration: withTransitConfig, time: 1.2, layoutDirection: .rightToLeft)
         #expect(maximumPixelDifference(trLTR, trRTL) > 20, "RTL must mirror live island transit vehicle")
+    }
+
+    @Test
+    func islandSceneryBackdropMetricsKeepExpandedArtworkCompactAndSubtle() {
+        for size in [CGSize(width: 748, height: 324), CGSize(width: 460, height: 220)] {
+            let left = IslandSceneryBackdropMetrics.leftMaxSize(in: size, isPreview: false)
+            let right = IslandSceneryBackdropMetrics.rightMaxSize(in: size, isPreview: false)
+            #expect(left.height <= size.height * 0.40, "Expanded left corner artwork must stay compact vertically")
+            #expect(left.width <= size.width * 0.20, "Expanded left corner artwork must stay compact horizontally")
+            #expect(right.height <= size.height * 0.40, "Expanded right corner artwork must stay compact vertically")
+            #expect(right.width <= size.width * 0.20, "Expanded right corner artwork must stay compact horizontally")
+        }
+
+        let dayAlpha = IslandSceneryBackdropMetrics.artworkAlpha(isPreview: false, surfaceTone: .day, reduceTransparency: false)
+        let nightAlpha = IslandSceneryBackdropMetrics.artworkAlpha(isPreview: false, surfaceTone: .night, reduceTransparency: false)
+        let reducedAlpha = IslandSceneryBackdropMetrics.artworkAlpha(isPreview: false, surfaceTone: .night, reduceTransparency: true)
+        let previewAlpha = IslandSceneryBackdropMetrics.artworkAlpha(isPreview: true, surfaceTone: .night, reduceTransparency: false)
+        #expect(dayAlpha <= 0.30 && nightAlpha <= 0.30 && reducedAlpha <= 0.30)
+        #expect(previewAlpha > nightAlpha)
     }
 
     // MARK: - Helpers

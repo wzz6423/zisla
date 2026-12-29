@@ -1,58 +1,24 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
-/// Color palettes for traveling perimeter light beams, inspired by LeiBox's Border Beam.
+/// Luminous Zisla Blue color palette shared across GPU and static perimeter light beams.
 enum BorderBeamPalette: Equatable, Sendable {
-    case accent
-    case spectrum
-    case ocean
-    case emerald
+    case zislaBlue
 
-    func trailColors(accent: Color) -> [Color] {
-        switch self {
-        case .accent:
-            [
-                accent.opacity(0.0),
-                accent.opacity(0.45),
-                Color(red: 0.36, green: 0.78, blue: 1.0).opacity(0.92),
-                Color.white.opacity(0.96),
-            ]
-        case .spectrum:
-            [
-                Color(red: 0.71, green: 0.59, blue: 0.99).opacity(0.0),
-                Color(red: 0.47, green: 0.59, blue: 1.0).opacity(0.65),
-                Color(red: 0.34, green: 0.82, blue: 0.72).opacity(0.9),
-                Color(red: 0.95, green: 0.65, blue: 0.42).opacity(0.95),
-                Color.white.opacity(0.95),
-            ]
-        case .ocean:
-            [
-                Color.cyan.opacity(0.0),
-                Color(red: 0.24, green: 0.58, blue: 1.0).opacity(0.55),
-                Color.cyan.opacity(0.92),
-                Color.white.opacity(0.96),
-            ]
-        case .emerald:
-            [
-                Color.green.opacity(0.0),
-                Color(red: 0.22, green: 0.78, blue: 0.54).opacity(0.6),
-                Color(red: 0.44, green: 0.95, blue: 0.72).opacity(0.92),
-                Color.white.opacity(0.95),
-            ]
-        }
-    }
+    static let coreBlue = Color(red: 0.04, green: 0.52, blue: 1.0)
+    static let trailSky = Color(red: 0.34, green: 0.74, blue: 1.0)
+    static let headIce = Color(red: 0.86, green: 0.96, blue: 1.0)
 
-    func steadyColor(accent: Color) -> Color {
-        switch self {
-        case .accent: accent
-        case .spectrum: Color(red: 0.55, green: 0.62, blue: 1.0)
-        case .ocean: Color.cyan
-        case .emerald: Color.green
-        }
-    }
+    static let nsHalo = NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 0.22)
+    static let nsBody = NSColor(calibratedRed: 0.34, green: 0.74, blue: 1.0, alpha: 0.82)
+    static let nsHead = NSColor(calibratedRed: 0.88, green: 0.97, blue: 1.0, alpha: 0.96)
+    static let nsBase = NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 1.0)
+
+    var steadyColor: Color { Self.coreBlue }
 }
 
-/// Pure perimeter phase and wrap-safe trimming math for traveling border beams.
+/// Pure perimeter phase, wrap-safe trimming, and doubled-path builders for GPU border beams.
 enum BorderBeamGeometry {
     struct TrimSegment: Equatable, Sendable {
         let start: CGFloat
@@ -67,7 +33,7 @@ enum BorderBeamGeometry {
     }
 
     /// Splits a wrapping perimeter arc `[phase, phase + arcFraction]` into 1 or 2 `0...1` segments
-    /// so `Shape.trim(from:to:)` crosses the `1.0 -> 0.0` seam without blinking.
+    /// so `Path.trimmedPath(from:to:)` crosses the `1.0 -> 0.0` seam without blinking.
     static func trimSegments(phase rawPhase: Double, arcFraction rawArc: Double) -> [TrimSegment] {
         guard rawPhase.isFinite, rawArc.isFinite else { return [] }
         let arc = min(max(rawArc, 0), 1)
@@ -85,6 +51,16 @@ enum BorderBeamGeometry {
             TrimSegment(start: CGFloat(start), end: 1),
             TrimSegment(start: 0, end: CGFloat(end - 1)),
         ]
+    }
+
+    /// Appends `path` twice back-to-back so a `CAShapeLayer` animating `strokeStart` (`0 -> 0.5`)
+    /// and `strokeEnd` (`arc/2 -> 0.5 + arc/2`) wraps seamlessly around the closed perimeter on GPU.
+    static func doubledPerimeterPath(from path: CGPath) -> CGPath {
+        guard !path.isEmpty else { return CGMutablePath() }
+        let doubled = CGMutablePath()
+        doubled.addPath(path)
+        doubled.addPath(path)
+        return doubled
     }
 
     /// Evaluates a point along a clockwise rectangular perimeter at normalized fraction `0...1`.
@@ -110,7 +86,7 @@ enum BorderBeamGeometry {
         return CGPoint(x: normalized.minX, y: normalized.maxY - min(distance, normalized.height))
     }
 
-    /// Samples a polyline along a rectangular perimeter for AppKit beam rendering.
+    /// Samples a polyline along a rectangular perimeter.
     static func perimeterPolyline(
         in rect: CGRect,
         phase rawPhase: Double,
@@ -127,20 +103,224 @@ enum BorderBeamGeometry {
             return perimeterPoint(at: rawPhase + arc * progress, in: normalized)
         }
     }
+
+    /// Attaches or updates synchronized `strokeStart`/`strokeEnd` GPU animations for one doubled-path beam layer.
+    static func applyStrokeAnimation(
+        to layer: CAShapeLayer,
+        arcFraction: Double,
+        duration: TimeInterval,
+        key: String
+    ) {
+        let clampedArc = min(max(arcFraction.isFinite ? arcFraction : 0.25, 0.01), 0.99)
+        let safeDuration = max(0.2, duration.isFinite ? duration : 2.0)
+        let halfArc = clampedArc * 0.5
+
+        let startAnim = CABasicAnimation(keyPath: "strokeStart")
+        startAnim.fromValue = 0.0
+        startAnim.toValue = 0.5
+
+        let endAnim = CABasicAnimation(keyPath: "strokeEnd")
+        endAnim.fromValue = halfArc
+        endAnim.toValue = 0.5 + halfArc
+
+        let group = CAAnimationGroup()
+        group.animations = [startAnim, endAnim]
+        group.duration = safeDuration
+        group.repeatCount = .infinity
+        group.timingFunction = CAMediaTimingFunction(name: .linear)
+        group.isRemovedOnCompletion = false
+        layer.add(group, forKey: key)
+    }
 }
 
-/// A restrained traveling light ribbon that runs along any `InsettableShape` border.
+/// GPU-composited `CAShapeLayer` host that runs traveling border beams entirely on the render server
+/// with zero `TimelineView` / `CADisplayLink` CPU wakeups.
+@MainActor
+private struct BorderBeamGPULayerView: NSViewRepresentable {
+    let cgPath: CGPath
+    let size: CGSize
+    let lineWidth: CGFloat
+    let arcFraction: Double
+    let duration: TimeInterval
+    let showsBaseStroke: Bool
+    let baseStrokeOpacity: Double
+    let reduceTransparency: Bool
+
+    func makeNSView(context: Context) -> BorderBeamHostView {
+        BorderBeamHostView()
+    }
+
+    func updateNSView(_ view: BorderBeamHostView, context: Context) {
+        view.configure(
+            cgPath: cgPath,
+            size: size,
+            lineWidth: lineWidth,
+            arcFraction: arcFraction,
+            duration: duration,
+            showsBaseStroke: showsBaseStroke,
+            baseStrokeOpacity: baseStrokeOpacity,
+            reduceTransparency: reduceTransparency
+        )
+    }
+
+    static func dismantleNSView(_ view: BorderBeamHostView, coordinator: ()) {
+        view.stopAnimations()
+    }
+}
+
+@MainActor
+private final class BorderBeamHostView: NSView {
+    private let baseLayer = CAShapeLayer()
+    private let haloLayer = CAShapeLayer()
+    private let bodyLayer = CAShapeLayer()
+    private let headLayer = CAShapeLayer()
+
+    private var lastBoundsSize: CGSize = .zero
+    private var lastLineWidth: CGFloat = 0
+    private var lastArcFraction: Double = 0
+    private var lastDuration: TimeInterval = 0
+    private var lastShowsBase = false
+    private var lastBaseOpacity: Double = 0
+    private var lastReduceTransparency = false
+    private var lastPath: CGPath?
+    private var animationsInstalled = false
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        for sublayer in [baseLayer, haloLayer, bodyLayer, headLayer] {
+            sublayer.fillColor = nil
+            sublayer.lineCap = .round
+            sublayer.lineJoin = .round
+            layer?.addSublayer(sublayer)
+        }
+        haloLayer.strokeColor = BorderBeamPalette.nsHalo.cgColor
+        bodyLayer.strokeColor = BorderBeamPalette.nsBody.cgColor
+        headLayer.strokeColor = BorderBeamPalette.nsHead.cgColor
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil {
+            stopAnimations()
+        } else if let lastPath, !lastPath.isEmpty {
+            installAnimationsIfNeeded()
+        }
+    }
+
+    func configure(
+        cgPath: CGPath,
+        size: CGSize,
+        lineWidth: CGFloat,
+        arcFraction: Double,
+        duration: TimeInterval,
+        showsBaseStroke: Bool,
+        baseStrokeOpacity: Double,
+        reduceTransparency: Bool
+    ) {
+        let sizeChanged = lastBoundsSize != size
+        let pathChanged = lastPath != cgPath
+        let strokeChanged = lastLineWidth != lineWidth
+            || lastShowsBase != showsBaseStroke
+            || lastBaseOpacity != baseStrokeOpacity
+            || lastReduceTransparency != reduceTransparency
+        let timingChanged = lastArcFraction != arcFraction || lastDuration != duration
+
+        guard sizeChanged || pathChanged || strokeChanged || timingChanged || !animationsInstalled else {
+            return
+        }
+
+        lastBoundsSize = size
+        lastPath = cgPath
+        lastLineWidth = lineWidth
+        lastArcFraction = arcFraction
+        lastDuration = duration
+        lastShowsBase = showsBaseStroke
+        lastBaseOpacity = baseStrokeOpacity
+        lastReduceTransparency = reduceTransparency
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+
+        let layerBounds = CGRect(origin: .zero, size: size)
+        for sublayer in [baseLayer, haloLayer, bodyLayer, headLayer] {
+            sublayer.frame = layerBounds
+        }
+
+        baseLayer.isHidden = !showsBaseStroke
+        baseLayer.strokeColor = BorderBeamPalette.nsBase.withAlphaComponent(baseStrokeOpacity).cgColor
+        baseLayer.lineWidth = max(1, lineWidth * 0.75)
+        baseLayer.path = showsBaseStroke ? cgPath : nil
+
+        let doubled = BorderBeamGeometry.doubledPerimeterPath(from: cgPath)
+        haloLayer.isHidden = reduceTransparency
+        haloLayer.lineWidth = lineWidth * 2.5
+        haloLayer.path = reduceTransparency ? nil : doubled
+
+        bodyLayer.lineWidth = lineWidth * 1.25
+        bodyLayer.path = doubled
+
+        headLayer.lineWidth = lineWidth * 1.05
+        headLayer.path = doubled
+
+        CATransaction.commit()
+
+        if timingChanged || !animationsInstalled {
+            stopAnimations()
+            installAnimationsIfNeeded()
+        }
+    }
+
+    private func installAnimationsIfNeeded() {
+        guard window != nil, !animationsInstalled, lastArcFraction > 0, lastDuration > 0 else { return }
+        if !lastReduceTransparency {
+            BorderBeamGeometry.applyStrokeAnimation(
+                to: haloLayer,
+                arcFraction: lastArcFraction,
+                duration: lastDuration,
+                key: "borderBeamHalo"
+            )
+        }
+        BorderBeamGeometry.applyStrokeAnimation(
+            to: bodyLayer,
+            arcFraction: lastArcFraction * 0.72,
+            duration: lastDuration,
+            key: "borderBeamBody"
+        )
+        BorderBeamGeometry.applyStrokeAnimation(
+            to: headLayer,
+            arcFraction: lastArcFraction * 0.30,
+            duration: lastDuration,
+            key: "borderBeamHead"
+        )
+        animationsInstalled = true
+    }
+
+    func stopAnimations() {
+        haloLayer.removeAnimation(forKey: "borderBeamHalo")
+        bodyLayer.removeAnimation(forKey: "borderBeamBody")
+        headLayer.removeAnimation(forKey: "borderBeamHead")
+        animationsInstalled = false
+    }
+}
+
+/// Luminous Zisla Blue light ribbon running along any `InsettableShape` border.
 ///
-/// Honors Reduce Motion (steady border with no ticking timeline) and Reduce Transparency
-/// (solid stroke with no blur bloom). Mount only while active so idle surfaces incur zero cost.
+/// Live animation runs on GPU `CAShapeLayer`s with zero CPU frame loops; static snapshots and
+/// Reduce Motion use a single-pass Metal-backed `Canvas` (`.drawingGroup()`) with no offscreen blur.
 struct BorderBeamOverlay<BeamShape: InsettableShape>: View {
     let shape: BeamShape
-    var palette: BorderBeamPalette = .accent
+    var palette: BorderBeamPalette = .zislaBlue
     var lineWidth: CGFloat = 2
     var arcFraction: Double = 0.28
     var duration: TimeInterval = 2.4
     var showsBaseStroke = true
-    var baseStrokeOpacity = 0.42
+    var baseStrokeOpacity = 0.56
     var staticTime: TimeInterval? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -151,10 +331,21 @@ struct BorderBeamOverlay<BeamShape: InsettableShape>: View {
             if reduceMotion {
                 steadyBeam
             } else if let staticTime {
-                animatedBeam(at: staticTime)
+                staticCanvasBeam(at: staticTime)
             } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
-                    animatedBeam(at: context.date.timeIntervalSinceReferenceDate)
+                GeometryReader { proxy in
+                    let rect = CGRect(origin: .zero, size: proxy.size)
+                    let path = shape.inset(by: lineWidth / 2).path(in: rect).cgPath
+                    BorderBeamGPULayerView(
+                        cgPath: path,
+                        size: proxy.size,
+                        lineWidth: lineWidth,
+                        arcFraction: arcFraction,
+                        duration: duration,
+                        showsBaseStroke: showsBaseStroke,
+                        baseStrokeOpacity: baseStrokeOpacity,
+                        reduceTransparency: reduceTransparency
+                    )
                 }
             }
         }
@@ -162,103 +353,50 @@ struct BorderBeamOverlay<BeamShape: InsettableShape>: View {
         .accessibilityHidden(true)
     }
 
-    private var steadyColor: Color {
-        palette.steadyColor(accent: .accentColor)
-    }
-
     private var steadyBeam: some View {
         ZStack {
             if !reduceTransparency {
                 shape
-                    .strokeBorder(steadyColor.opacity(0.32), lineWidth: lineWidth * 2.1)
-                    .blur(radius: 2.4)
+                    .strokeBorder(palette.steadyColor.opacity(0.24), lineWidth: lineWidth * 2.1)
             }
             shape
-                .strokeBorder(steadyColor.opacity(0.92), lineWidth: lineWidth)
+                .strokeBorder(palette.steadyColor.opacity(0.92), lineWidth: lineWidth)
         }
     }
 
-    private func animatedBeam(at time: TimeInterval) -> some View {
+    /// Single-pass blur-free Metal-backed renderer for deterministic pixel assertions.
+    private func staticCanvasBeam(at time: TimeInterval) -> some View {
         let phase = BorderBeamGeometry.phase(at: time, duration: duration)
-        let insetShape = shape.inset(by: lineWidth / 2)
-        let layers = beamLayers(phase: phase)
-        return ZStack {
+        return Canvas(opaque: false, rendersAsynchronously: false) { context, size in
+            guard size.width > 0, size.height > 0 else { return }
+            let rect = CGRect(origin: .zero, size: size)
+            let insetPath = shape.inset(by: lineWidth / 2).path(in: rect)
+
             if showsBaseStroke {
-                shape
-                    .strokeBorder(steadyColor.opacity(baseStrokeOpacity), lineWidth: max(1, lineWidth * 0.75))
+                context.stroke(
+                    insetPath,
+                    with: .color(BorderBeamPalette.coreBlue.opacity(baseStrokeOpacity)),
+                    style: StrokeStyle(lineWidth: max(1, lineWidth * 0.75), lineCap: .round, lineJoin: .round)
+                )
             }
-            ForEach(Array(layers.enumerated()), id: \.offset) { _, layer in
-                ForEach(Array(layer.segments.enumerated()), id: \.offset) { _, segment in
-                    let trimmed = insetShape.trim(from: segment.start, to: segment.end)
-                    if !reduceTransparency, layer.glowRadius > 0 {
-                        trimmed
-                            .stroke(
-                                layer.color.opacity(layer.glowOpacity),
-                                style: StrokeStyle(lineWidth: lineWidth * layer.glowWidthScale, lineCap: .round, lineJoin: .round)
-                            )
-                            .blur(radius: layer.glowRadius)
-                    }
-                    trimmed
-                        .stroke(
-                            layer.color.opacity(layer.opacity),
-                            style: StrokeStyle(lineWidth: lineWidth * layer.widthScale, lineCap: .round, lineJoin: .round)
-                        )
+
+            let layers: [(offset: Double, arc: Double, color: Color, width: CGFloat, isHalo: Bool)] = [
+                (0, arcFraction, BorderBeamPalette.coreBlue.opacity(0.22), lineWidth * 2.5, true),
+                (arcFraction * 0.28, arcFraction * 0.72, BorderBeamPalette.trailSky.opacity(0.82), lineWidth * 1.25, false),
+                (arcFraction * 0.70, arcFraction * 0.30, BorderBeamPalette.headIce.opacity(0.96), lineWidth * 1.05, false),
+            ]
+            for layer in layers {
+                if layer.isHalo && reduceTransparency { continue }
+                let style = StrokeStyle(lineWidth: layer.width, lineCap: .round, lineJoin: .round)
+                for segment in BorderBeamGeometry.trimSegments(phase: phase + layer.offset, arcFraction: layer.arc) {
+                    context.stroke(
+                        insetPath.trimmedPath(from: segment.start, to: segment.end),
+                        with: .color(layer.color),
+                        style: style
+                    )
                 }
             }
         }
-    }
-
-    private struct BeamLayer {
-        let segments: [BorderBeamGeometry.TrimSegment]
-        let color: Color
-        let opacity: Double
-        let widthScale: CGFloat
-        let glowRadius: CGFloat
-        let glowOpacity: Double
-        let glowWidthScale: CGFloat
-    }
-
-    /// Layers overlapping tapered trims along the exact perimeter path so the luminous head and
-    /// colorful trail stay aligned on any aspect ratio without polar-angle distortion.
-    private func beamLayers(phase: Double) -> [BeamLayer] {
-        let colors = palette.trailColors(accent: .accentColor)
-        let tailColor = colors.count > 1 ? colors[1] : steadyColor
-        let bodyColor = colors.count > 2 ? colors[colors.count - 2] : steadyColor
-        let headColor = colors.last ?? .white
-        return [
-            BeamLayer(
-                segments: BorderBeamGeometry.trimSegments(phase: phase, arcFraction: arcFraction),
-                color: tailColor,
-                opacity: 0.48,
-                widthScale: 0.92,
-                glowRadius: 3.4,
-                glowOpacity: 0.36,
-                glowWidthScale: 2.3
-            ),
-            BeamLayer(
-                segments: BorderBeamGeometry.trimSegments(
-                    phase: phase + arcFraction * 0.34,
-                    arcFraction: arcFraction * 0.66
-                ),
-                color: bodyColor,
-                opacity: 0.84,
-                widthScale: 1.0,
-                glowRadius: 2.6,
-                glowOpacity: 0.48,
-                glowWidthScale: 1.9
-            ),
-            BeamLayer(
-                segments: BorderBeamGeometry.trimSegments(
-                    phase: phase + arcFraction * 0.72,
-                    arcFraction: arcFraction * 0.28
-                ),
-                color: headColor,
-                opacity: 0.96,
-                widthScale: 1.08,
-                glowRadius: 1.8,
-                glowOpacity: 0.52,
-                glowWidthScale: 1.5
-            ),
-        ]
+        .drawingGroup()
     }
 }

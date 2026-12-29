@@ -230,7 +230,67 @@ enum IslandSceneryMotion {
     }
 }
 
-/// Renders left-side seasonal/festival foliage with drifting particles and right-side regional/festival artwork.
+/// Pure layout and opacity tokens keeping expanded Dynamic Island scenery subtle and unobstructed.
+enum IslandSceneryBackdropMetrics {
+    static func artworkAlpha(isPreview: Bool, surfaceTone: IslandSurfaceTone, reduceTransparency: Bool) -> Double {
+        if isPreview { return 0.78 }
+        if reduceTransparency { return 0.18 }
+        return surfaceTone == .day ? 0.24 : 0.22
+    }
+
+    static func topEffectAlpha(isPreview: Bool, reduceTransparency: Bool) -> Double {
+        if isPreview { return 0.72 }
+        return reduceTransparency ? 0.34 : 0.42
+    }
+
+    static func particleAlpha(isPreview: Bool) -> Double {
+        isPreview ? 0.68 : 0.36
+    }
+
+    static func particleCount(isPreview: Bool) -> Int {
+        isPreview ? 8 : 8
+    }
+
+    static func particleScale(isPreview: Bool) -> CGFloat {
+        isPreview ? 1.85 : 1.65
+    }
+
+    static func leftMaxSize(in size: CGSize, isPreview: Bool) -> CGSize {
+        if isPreview {
+            return CGSize(width: size.width * 0.30, height: size.height * 0.68)
+        }
+        return CGSize(width: min(size.width * 0.16, 120), height: min(size.height * 0.38, 86))
+    }
+
+    static func rightMaxSize(in size: CGSize, isPreview: Bool) -> CGSize {
+        if isPreview {
+            return CGSize(width: size.width * 0.34, height: size.height * 0.68)
+        }
+        return CGSize(width: min(size.width * 0.19, 140), height: min(size.height * 0.38, 86))
+    }
+
+    static func fireworkBurstCount(isPreview: Bool) -> Int {
+        isPreview ? 2 : 2
+    }
+
+    static func fireworkBaseDimension(in size: CGSize, isPreview: Bool) -> CGFloat {
+        isPreview ? min(size.height * 0.42, 48) : min(size.height * 0.22, 48)
+    }
+
+    static func garlandMaxHeight(in size: CGSize, isPreview: Bool) -> CGFloat {
+        isPreview ? min(size.height * 0.24, 28) : min(size.height * 0.14, 34)
+    }
+
+    static func glowAlpha(isLeft: Bool, isPreview: Bool) -> Double {
+        if isPreview { return isLeft ? 0.20 : 0.22 }
+        return isLeft ? 0.09 : 0.10
+    }
+}
+
+/// GPU-accelerated seasonal/festival backdrop:
+/// - Static corner foliage, regional artwork, atmosphere, and garlands are cached in a Metal `.drawingGroup()` texture.
+/// - Steady ambient particles run on a GPU `CAEmitterLayer` (zero CPU frame wakeups).
+/// - Lightweight `TimelineView` runs only during transient fireworks or transit vehicle animations.
 struct IslandSceneryBackdropView: View {
     let configuration: IslandSceneryConfiguration
     var isActive: Bool = true
@@ -241,6 +301,11 @@ struct IslandSceneryBackdropView: View {
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
+        let isPreview = configuration.presentation == .settingsPreview
+        let needsTimeline = !reduceMotion && isActive && (
+            !configuration.artwork.fireworkImages.isEmpty
+            || configuration.transitTransition != nil
+        )
         Group {
             if reduceMotion || !isActive {
                 IslandSceneryCanvas(
@@ -251,8 +316,8 @@ struct IslandSceneryBackdropView: View {
                     reduceTransparency: reduceTransparency,
                     layoutDirection: layoutDirection
                 )
-            } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+            } else if isPreview {
+                TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
                     IslandSceneryCanvas(
                         configuration: configuration,
                         time: context.date.timeIntervalSinceReferenceDate,
@@ -262,10 +327,198 @@ struct IslandSceneryBackdropView: View {
                         layoutDirection: layoutDirection
                     )
                 }
+            } else {
+                ZStack {
+                    // Cached GPU texture: static corner art is never re-rasterized per frame.
+                    IslandSceneryCanvas(
+                        configuration: configuration,
+                        time: IslandSceneryMotion.heroTime,
+                        surfaceTone: surfaceTone,
+                        reduceMotion: true,
+                        reduceTransparency: reduceTransparency,
+                        layoutDirection: layoutDirection,
+                        drawsParticles: false,
+                        drawsFireworks: false,
+                        drawsTransit: false
+                    )
+                    if needsTimeline {
+                        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                            IslandSceneryCanvas(
+                                configuration: configuration,
+                                time: context.date.timeIntervalSinceReferenceDate,
+                                surfaceTone: surfaceTone,
+                                reduceMotion: false,
+                                reduceTransparency: reduceTransparency,
+                                layoutDirection: layoutDirection,
+                                drawsStaticLayers: false,
+                                drawsParticles: true,
+                                drawsFireworks: true,
+                                drawsTransit: true
+                            )
+                        }
+                    } else if !configuration.artwork.particleSprites.isEmpty {
+                        IslandSceneryParticleEmitterView(
+                            sprites: configuration.artwork.particleSprites,
+                            alpha: Float(IslandSceneryBackdropMetrics.particleAlpha(isPreview: false)),
+                            isActive: isActive,
+                            layoutDirection: layoutDirection
+                        )
+                    } else {
+                        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
+                            IslandSceneryCanvas(
+                                configuration: configuration,
+                                time: context.date.timeIntervalSinceReferenceDate,
+                                surfaceTone: surfaceTone,
+                                reduceMotion: false,
+                                reduceTransparency: reduceTransparency,
+                                layoutDirection: layoutDirection,
+                                drawsStaticLayers: false,
+                                drawsParticles: true,
+                                drawsFireworks: false,
+                                drawsTransit: false
+                            )
+                        }
+                    }
+                }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+@MainActor
+private struct IslandSceneryParticleEmitterView: NSViewRepresentable {
+    let sprites: [IslandSceneryParticleSprite]
+    let alpha: Float
+    let isActive: Bool
+    let layoutDirection: LayoutDirection
+
+    func makeNSView(context: Context) -> IslandSceneryEmitterHostView {
+        IslandSceneryEmitterHostView()
+    }
+
+    func updateNSView(_ view: IslandSceneryEmitterHostView, context: Context) {
+        view.configure(sprites: sprites, alpha: alpha, isActive: isActive, layoutDirection: layoutDirection)
+    }
+
+    static func dismantleNSView(_ view: IslandSceneryEmitterHostView, coordinator: ()) {
+        view.stop()
+    }
+}
+
+@MainActor
+private final class IslandSceneryEmitterHostView: NSView {
+    private let emitterLayer = CAEmitterLayer()
+    private var lastSignature: String = ""
+    private var lastSize: CGSize = .zero
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        emitterLayer.renderMode = .unordered
+        layer?.addSublayer(emitterLayer)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { stop() }
+    }
+
+    override func layout() {
+        super.layout()
+        updateGeometry()
+    }
+
+    func configure(
+        sprites: [IslandSceneryParticleSprite],
+        alpha: Float,
+        isActive: Bool,
+        layoutDirection: LayoutDirection
+    ) {
+        guard isActive, !sprites.isEmpty else {
+            stop()
+            return
+        }
+        let signature = "\(sprites.map(\.id).joined(separator: ","))|\(alpha)|\(layoutDirection == .rightToLeft)"
+        if signature != lastSignature {
+            lastSignature = signature
+            var cells: [CAEmitterCell] = []
+            let perSpriteRate = max(0.18, 0.85 / Float(sprites.count))
+            for sprite in sprites {
+                guard let cgImage = sprite.image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                    continue
+                }
+                let cell = CAEmitterCell()
+                cell.contents = cgImage
+                cell.birthRate = perSpriteRate
+                cell.lifetime = 8.0
+                cell.lifetimeRange = 2.0
+                cell.alphaRange = 0.25
+                cell.alphaSpeed = -0.09
+                cell.scale = 0.055
+                cell.scaleRange = 0.025
+                cell.color = NSColor.white.withAlphaComponent(CGFloat(alpha)).cgColor
+                switch sprite.motion {
+                case .risingUpright:
+                    cell.velocity = 18
+                    cell.velocityRange = 8
+                    cell.emissionLongitude = -.pi / 2
+                    cell.emissionRange = 0.25
+                    cell.spin = 0
+                    cell.spinRange = 0.08
+                case .floatingFirefly, .floatingSparkle:
+                    cell.velocity = 10
+                    cell.velocityRange = 6
+                    cell.emissionLongitude = -.pi / 2
+                    cell.emissionRange = .pi
+                    cell.spin = 0
+                    cell.spinRange = 0.1
+                case .fullWidthFallUpright:
+                    cell.velocity = 24
+                    cell.velocityRange = 10
+                    cell.emissionLongitude = .pi / 2
+                    cell.emissionRange = 0.18
+                    cell.spin = 0
+                    cell.spinRange = 0.08
+                case .canopyFall, .fullWidthFallTumble:
+                    cell.velocity = 22
+                    cell.velocityRange = 10
+                    cell.emissionLongitude = .pi / 2
+                    cell.emissionRange = 0.4
+                    cell.xAcceleration = layoutDirection == .rightToLeft ? -6 : 6
+                    cell.spin = 0.45
+                    cell.spinRange = 0.65
+                }
+                cells.append(cell)
+            }
+            emitterLayer.emitterCells = cells
+        }
+        emitterLayer.birthRate = 1
+        updateGeometry()
+    }
+
+    private func updateGeometry() {
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        guard lastSize != bounds.size else { return }
+        lastSize = bounds.size
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        emitterLayer.frame = bounds
+        emitterLayer.emitterShape = .line
+        emitterLayer.emitterPosition = CGPoint(x: bounds.midX, y: -4)
+        emitterLayer.emitterSize = CGSize(width: bounds.width, height: 1)
+        CATransaction.commit()
+    }
+
+    func stop() {
+        emitterLayer.birthRate = 0
+        lastSignature = ""
     }
 }
 
@@ -276,18 +529,26 @@ struct IslandSceneryCanvas: View {
     var reduceMotion: Bool = false
     var reduceTransparency: Bool = false
     var layoutDirection: LayoutDirection = .leftToRight
+    var drawsStaticLayers: Bool = true
+    var drawsParticles: Bool = true
+    var drawsFireworks: Bool = true
+    var drawsTransit: Bool = true
 
     var body: some View {
         let snapshot = configuration.snapshot
         let isPreview = configuration.presentation == .settingsPreview
         let palette = SceneryPalette(season: snapshot.season, festival: snapshot.festival)
         let hasTopEffects = configuration.artwork.topGarlandImage != nil || !configuration.artwork.fireworkImages.isEmpty
-        let artworkAlpha: Double = isPreview
-            ? 0.96
-            : (reduceTransparency ? 0.44 : (surfaceTone == .day ? 0.56 : 0.48))
-        let topEffectAlpha: Double = isPreview
-            ? 0.94
-            : (reduceTransparency ? 0.62 : 0.78)
+        let artworkAlpha = IslandSceneryBackdropMetrics.artworkAlpha(
+            isPreview: isPreview,
+            surfaceTone: surfaceTone,
+            reduceTransparency: reduceTransparency
+        )
+        let topEffectAlpha = IslandSceneryBackdropMetrics.topEffectAlpha(
+            isPreview: isPreview,
+            reduceTransparency: reduceTransparency
+        )
+        let particleAlpha = IslandSceneryBackdropMetrics.particleAlpha(isPreview: isPreview)
 
         Canvas(opaque: false, rendersAsynchronously: false) { baseContext, size in
             guard size.width.isFinite, size.height.isFinite, size.width > 16, size.height > 16 else { return }
@@ -298,53 +559,46 @@ struct IslandSceneryCanvas: View {
                 context.scaleBy(x: -1, y: 1)
             }
 
-            drawAtmosphereGlow(in: &context, size: size, palette: palette, isPreview: isPreview)
-            drawTopFireworks(in: &context, size: size, alpha: topEffectAlpha, isPreview: isPreview)
-            drawRightSide(in: &context, size: size, palette: palette, alpha: artworkAlpha, isPreview: isPreview)
-            drawLeftSide(in: &context, size: size, palette: palette, alpha: artworkAlpha, isPreview: isPreview)
-            drawTransitTransition(in: &context, size: size, isPreview: isPreview)
-            drawTopGarland(in: &context, size: size, alpha: topEffectAlpha, isPreview: isPreview)
-            drawParticles(in: &context, size: size, palette: palette, alpha: isPreview ? 0.92 : 0.78)
-
-            if !isPreview {
-                // Keep center module text and cards legible over decorative side artwork.
-                let centerGlow = CGRect(x: size.width * 0.24, y: 0, width: size.width * 0.52, height: size.height)
-                context.fill(
-                    Path(centerGlow),
-                    with: .linearGradient(
-                        Gradient(stops: [
-                            .init(color: .clear, location: 0),
-                            .init(color: .black.opacity(surfaceTone == .day ? 0.14 : 0.22), location: 0.5),
-                            .init(color: .clear, location: 1),
-                        ]),
-                        startPoint: CGPoint(x: centerGlow.minX, y: size.height / 2),
-                        endPoint: CGPoint(x: centerGlow.maxX, y: size.height / 2)
-                    )
-                )
+            if drawsStaticLayers {
+                drawAtmosphereGlow(in: &context, size: size, palette: palette, isPreview: isPreview)
+            }
+            if drawsFireworks {
+                drawTopFireworks(in: &context, size: size, alpha: topEffectAlpha, isPreview: isPreview)
+            }
+            if drawsStaticLayers {
+                drawRightSide(in: &context, size: size, palette: palette, alpha: artworkAlpha, isPreview: isPreview)
+                drawLeftSide(in: &context, size: size, palette: palette, alpha: artworkAlpha, isPreview: isPreview)
+            }
+            if drawsTransit {
+                drawTransitTransition(in: &context, size: size, isPreview: isPreview)
+            }
+            if drawsStaticLayers {
+                drawTopGarland(in: &context, size: size, alpha: topEffectAlpha, isPreview: isPreview)
+            }
+            if drawsParticles {
+                drawParticles(in: &context, size: size, palette: palette, alpha: particleAlpha)
             }
         }
         .mask {
             if isPreview {
                 Rectangle()
             } else if hasTopEffects {
-                // Keep top fireworks and hanging festival garlands clearly visible while softening the very edge.
                 LinearGradient(
                     stops: [
-                        .init(color: .white.opacity(0.34), location: 0.0),
-                        .init(color: .white.opacity(0.78), location: 0.16),
-                        .init(color: .white.opacity(0.96), location: 0.38),
+                        .init(color: .white.opacity(0.28), location: 0.0),
+                        .init(color: .white.opacity(0.72), location: 0.16),
+                        .init(color: .white.opacity(0.96), location: 0.36),
                         .init(color: .white, location: 1.0),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
             } else {
-                // Keep the top notch/header chrome clear while revealing the full side scenery below.
                 LinearGradient(
                     stops: [
-                        .init(color: .white.opacity(0.08), location: 0.0),
-                        .init(color: .white.opacity(0.42), location: 0.22),
-                        .init(color: .white.opacity(0.92), location: 0.44),
+                        .init(color: .white.opacity(0.06), location: 0.0),
+                        .init(color: .white.opacity(0.38), location: 0.22),
+                        .init(color: .white.opacity(0.90), location: 0.44),
                         .init(color: .white, location: 1.0),
                     ],
                     startPoint: .top,
@@ -352,6 +606,7 @@ struct IslandSceneryCanvas: View {
                 )
             }
         }
+        .drawingGroup()
     }
 
     // MARK: - Top Fireworks & Festival Garlands
@@ -364,7 +619,7 @@ struct IslandSceneryCanvas: View {
     ) {
         let fireworks = configuration.artwork.fireworkImages
         guard !fireworks.isEmpty else { return }
-        let burstCount = isPreview ? 3 : 4
+        let burstCount = IslandSceneryBackdropMetrics.fireworkBurstCount(isPreview: isPreview)
         let samples = IslandSceneryMotion.fireworkSamples(
             in: size,
             at: time,
@@ -372,7 +627,7 @@ struct IslandSceneryCanvas: View {
             avoidCenterNotch: !isPreview,
             reduceMotion: reduceMotion
         )
-        let baseDimension = min(size.height * (isPreview ? 0.56 : 0.44), isPreview ? 66 : 96)
+        let baseDimension = IslandSceneryBackdropMetrics.fireworkBaseDimension(in: size, isPreview: isPreview)
 
         for sample in samples {
             let image = fireworks[sample.variant % fireworks.count]
@@ -422,7 +677,7 @@ struct IslandSceneryCanvas: View {
         let resolved = context.resolve(Image(nsImage: garland))
         guard resolved.size.width > 0, resolved.size.height > 0 else { return }
         let aspect = resolved.size.width / resolved.size.height
-        let maxHeight = min(size.height * (isPreview ? 0.34 : 0.24), isPreview ? 40 : 74)
+        let maxHeight = IslandSceneryBackdropMetrics.garlandMaxHeight(in: size, isPreview: isPreview)
         let singleWidth = maxHeight * aspect
         let sway = IslandSceneryMotion.swayRadians(at: time, reduceMotion: reduceMotion)
 
@@ -463,14 +718,6 @@ struct IslandSceneryCanvas: View {
     ) {
         guard let transit = configuration.transitTransition else { return }
         let elapsed = time - transit.startedAt.timeIntervalSinceReferenceDate
-        let sample = LanguageSwitchTransitMotion.sample(
-            in: size,
-            elapsed: elapsed,
-            duration: transit.duration,
-            kind: transit.artwork.kind,
-            reduceMotion: reduceMotion
-        )
-        guard sample.opacity > 0.001 else { return }
         let resolved = context.resolve(Image(nsImage: transit.artwork.image))
         let drawSize = LanguageSwitchTransitMotion.fittedSize(
             imageSize: resolved.size,
@@ -478,9 +725,18 @@ struct IslandSceneryCanvas: View {
             kind: transit.artwork.kind
         )
         guard drawSize.width > 0, drawSize.height > 0 else { return }
+        let sample = LanguageSwitchTransitMotion.sample(
+            in: size,
+            elapsed: elapsed,
+            duration: transit.duration,
+            kind: transit.artwork.kind,
+            drawSize: drawSize,
+            reduceMotion: reduceMotion
+        )
+        guard sample.opacity > 0.001 else { return }
 
         var tctx = context
-        tctx.opacity = sample.opacity * (isPreview ? 0.94 : (reduceTransparency ? 0.80 : 0.90))
+        tctx.opacity = sample.opacity * (isPreview ? 0.94 : (reduceTransparency ? 0.72 : 0.84))
         tctx.translateBy(x: sample.center.x, y: sample.center.y)
         tctx.rotate(by: .radians(sample.rotationRadians))
         tctx.draw(resolved, in: CGRect(x: -drawSize.width / 2, y: -drawSize.height / 2, width: drawSize.width, height: drawSize.height))
@@ -494,8 +750,8 @@ struct IslandSceneryCanvas: View {
         palette: SceneryPalette,
         isPreview: Bool
     ) {
-        let leftCenter = CGPoint(x: size.width * 0.12, y: size.height * 0.62)
-        let leftRadius = max(size.width * 0.34, size.height * 0.95)
+        let leftCenter = CGPoint(x: size.width * 0.12, y: size.height * 0.72)
+        let leftRadius = max(size.width * 0.26, size.height * 0.65)
         context.fill(
             Path(ellipseIn: CGRect(
                 x: leftCenter.x - leftRadius, y: leftCenter.y - leftRadius,
@@ -503,8 +759,8 @@ struct IslandSceneryCanvas: View {
             )),
             with: .radialGradient(
                 Gradient(stops: [
-                    .init(color: palette.leftGlow.opacity(isPreview ? 0.28 : 0.16), location: 0),
-                    .init(color: palette.leftGlow.opacity(0.04), location: 0.58),
+                    .init(color: palette.leftGlow.opacity(IslandSceneryBackdropMetrics.glowAlpha(isLeft: true, isPreview: isPreview)), location: 0),
+                    .init(color: palette.leftGlow.opacity(0.02), location: 0.58),
                     .init(color: .clear, location: 1),
                 ]),
                 center: leftCenter,
@@ -513,8 +769,8 @@ struct IslandSceneryCanvas: View {
             )
         )
 
-        let rightCenter = CGPoint(x: size.width * 0.84, y: size.height * 0.68)
-        let rightRadius = max(size.width * 0.36, size.height * 0.95)
+        let rightCenter = CGPoint(x: size.width * 0.86, y: size.height * 0.74)
+        let rightRadius = max(size.width * 0.26, size.height * 0.65)
         context.fill(
             Path(ellipseIn: CGRect(
                 x: rightCenter.x - rightRadius, y: rightCenter.y - rightRadius,
@@ -522,8 +778,8 @@ struct IslandSceneryCanvas: View {
             )),
             with: .radialGradient(
                 Gradient(stops: [
-                    .init(color: palette.rightGlow.opacity(isPreview ? 0.30 : 0.18), location: 0),
-                    .init(color: palette.rightGlow.opacity(0.04), location: 0.58),
+                    .init(color: palette.rightGlow.opacity(IslandSceneryBackdropMetrics.glowAlpha(isLeft: false, isPreview: isPreview)), location: 0),
+                    .init(color: palette.rightGlow.opacity(0.02), location: 0.58),
                     .init(color: .clear, location: 1),
                 ]),
                 center: rightCenter,
@@ -548,9 +804,8 @@ struct IslandSceneryCanvas: View {
             let resolved = context.resolve(Image(nsImage: leftImage))
             guard resolved.size.width > 0, resolved.size.height > 0 else { return }
             let aspect = resolved.size.width / resolved.size.height
-            let maxHeight = size.height * (isPreview ? 0.94 : 0.86)
-            let maxWidth = size.width * (isPreview ? 0.44 : 0.36)
-            let drawWidth = min(maxWidth, maxHeight * aspect)
+            let maxBounds = IslandSceneryBackdropMetrics.leftMaxSize(in: size, isPreview: isPreview)
+            let drawWidth = min(maxBounds.width, maxBounds.height * aspect)
             let drawHeight = drawWidth / aspect
             let anchor = CGPoint(x: 0, y: size.height)
 
@@ -585,8 +840,8 @@ struct IslandSceneryCanvas: View {
         alpha: Double,
         isPreview: Bool
     ) {
-        let treeHeight = min(size.height * (isPreview ? 0.94 : 0.84), isPreview ? 120 : 215)
-        let treeWidth = min(size.width * 0.34, treeHeight * 1.48)
+        let treeHeight = min(size.height * (isPreview ? 0.68 : 0.38), isPreview ? 82 : 86)
+        let treeWidth = min(size.width * (isPreview ? 0.28 : 0.16), treeHeight * 1.48)
         let baseY = size.height + 2
 
         var treeContext = context
@@ -849,9 +1104,8 @@ struct IslandSceneryCanvas: View {
             let resolved = context.resolve(Image(nsImage: rightImage))
             guard resolved.size.width > 0, resolved.size.height > 0 else { return }
             let aspect = resolved.size.width / resolved.size.height
-            let maxHeight = size.height * (isPreview ? 0.92 : 0.82)
-            let maxWidth = size.width * (isPreview ? 0.56 : 0.48)
-            let drawWidth = min(maxWidth, maxHeight * aspect)
+            let maxBounds = IslandSceneryBackdropMetrics.rightMaxSize(in: size, isPreview: isPreview)
+            let drawWidth = min(maxBounds.width, maxBounds.height * aspect)
             let drawHeight = drawWidth / aspect
             let rect = CGRect(
                 x: size.width - drawWidth + driftX + 4,
@@ -892,7 +1146,7 @@ struct IslandSceneryCanvas: View {
         alpha: Double,
         isPreview: Bool
     ) {
-        let h = min(size.height * (isPreview ? 0.86 : 0.76), isPreview ? 102 : 185)
+        let h = min(size.height * (isPreview ? 0.66 : 0.38), isPreview ? 76 : 86)
         let cx = size.width - h * 0.72
         let baseY = size.height - 2
         var fctx = context
@@ -1119,7 +1373,7 @@ struct IslandSceneryCanvas: View {
         }
 
         let isPreview = configuration.presentation == .settingsPreview
-        let count = isPreview ? 14 : 18
+        let count = IslandSceneryBackdropMetrics.particleCount(isPreview: isPreview)
         let samples = IslandSceneryMotion.particleSamples(
             in: size,
             at: time,
@@ -1138,7 +1392,7 @@ struct IslandSceneryCanvas: View {
                 let sprite = particleSprites[sample.variant % particleSprites.count]
                 let resolved = pctx.resolve(Image(nsImage: sprite.image))
                 if resolved.size.width > 0, resolved.size.height > 0 {
-                    let targetMax = sample.size * (isPreview ? 2.6 : 3.2)
+                    let targetMax = sample.size * IslandSceneryBackdropMetrics.particleScale(isPreview: isPreview)
                     let aspect = resolved.size.width / resolved.size.height
                     let drawWidth = aspect >= 1 ? targetMax : targetMax * aspect
                     let drawHeight = aspect >= 1 ? targetMax / aspect : targetMax

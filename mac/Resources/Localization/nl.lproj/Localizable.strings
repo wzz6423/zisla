@@ -4200,7 +4200,7 @@
 
 /* Seasonal, festival, and city Dynamic Island scenery */
 "四季节日城市" = "Seizoens-, feest- en stadsscènes";
-"展开灵动岛时在两侧展示四季树影、节日与所选地区插画" = "Toont seizoensgebladerte met dwarrelende deeltjes links en regionale of feestelijke illustraties rechts bij uitklappen";
+"展开灵动岛时在两侧轻柔展示当前季节、节日与界面语言对应地区插画" = "Toont bij uitklappen subtiel het huidige seizoen, feesten en illustraties passend bij de app-taal aan de zijkanten";
 "展示地区" = "Weergegeven regio";
 "选择右侧展示的地区图案与本地节日" = "Kies de regionale illustraties en lokale feestdagen aan de rechterzijde";
 "季节模式" = "Seizoensmodus";

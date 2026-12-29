@@ -1355,16 +1355,14 @@ private struct ScreenshotSelectionBorderFrame: View {
     var body: some View {
         let shape = Rectangle()
         ZStack {
-            shape
-                .stroke(Color.black.opacity(0.45), lineWidth: 3)
             BorderBeamOverlay(
                 shape: shape,
-                palette: .accent,
+                palette: .zislaBlue,
                 lineWidth: 2,
                 arcFraction: 0.28,
-                duration: isSnapping ? 2.8 : 2.1,
+                duration: isSnapping ? 2.6 : 2.0,
                 showsBaseStroke: true,
-                baseStrokeOpacity: 0.65
+                baseStrokeOpacity: 0.62
             )
             cornerBrackets
         }

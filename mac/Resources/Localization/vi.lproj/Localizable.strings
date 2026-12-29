@@ -4200,7 +4200,7 @@
 
 /* Seasonal, festival, and city Dynamic Island scenery */
 "四季节日城市" = "Cảnh sắc bốn mùa, lễ hội & thành phố";
-"展开灵动岛时在两侧展示四季树影、节日与所选地区插画" = "Hiển thị tán cây bốn mùa cùng cánh hoa lá bay bên trái và tranh vùng miền hoặc lễ hội bên phải khi mở rộng";
+"展开灵动岛时在两侧轻柔展示当前季节、节日与界面语言对应地区插画" = "Hiển thị nhẹ nhàng mùa hiện tại, lễ hội và minh họa vùng miền theo ngôn ngữ ứng dụng ở hai bên khi mở rộng";
 "展示地区" = "Khu vực hiển thị";
 "选择右侧展示的地区图案与本地节日" = "Chọn tranh minh họa khu vực và các lễ hội địa phương hiển thị bên phải";
 "季节模式" = "Chế độ mùa";

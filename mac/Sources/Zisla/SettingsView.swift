@@ -49,6 +49,7 @@ struct SettingsView: View {
     @State private var languageLandmarkRotation = LanguageSwitchLandmarkRotation()
     @State private var languageHeadingMorphIntensity: CGFloat = 0
     @State private var languageMorphIntensity: CGFloat = 0
+    @State private var settingsWeatherEffect: SettingsWeatherEffectKind = .none
     @State private var languageSwitchTask: Task<Void, Never>?
     @State private var languageTransitSequence: Int = 0
     @State private var sceneryRegionTransit: IslandSceneryTransitTransition?
@@ -90,6 +91,7 @@ struct SettingsView: View {
         }
         .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
         .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+        .environment(\.settingsWeatherEffect, settingsWeatherEffect)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
         .background(AIUsageHistoryPanelPresenter(presentationState: aiUsageHistoryPresentation,
@@ -105,7 +107,11 @@ struct SettingsView: View {
             model.refreshVoiceInputInputMonitoringAccess()
             model.refreshAssistantAccessibility()
             model.aiMonitor.refreshAvailableProviders()
+            refreshSettingsWeatherEffect()
             ensureSelectionIsVisible()
+        }
+        .onReceive(model.$weatherSnapshotsByLocationID) { _ in
+            refreshSettingsWeatherEffect()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             launchAtLogin.refresh()
@@ -117,6 +123,7 @@ struct SettingsView: View {
             activityNoticeScreens = NSScreen.screens
         }
         .onChange(of: settingsStore.settings) { _, _ in
+            refreshSettingsWeatherEffect()
             ensureSelectionIsVisible()
         }
         .onChange(of: languageStore.language) { _, newLanguage in
@@ -271,7 +278,20 @@ struct SettingsView: View {
         }
         .buttonStyle(SettingsTintedButtonStyle())
         .textFieldStyle(SettingsGlassTextFieldStyle())
+        .overlay(alignment: .top) {
+            SettingsWeatherAmbientOverlay()
+        }
         .animation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch, value: input.selection)
+    }
+
+    private func refreshSettingsWeatherEffect() {
+        let next = SettingsWeatherEffectKind.resolve(
+            from: model.weather,
+            weatherEnabled: settingsStore.settings.weatherEnabled
+        )
+        if next != settingsWeatherEffect {
+            settingsWeatherEffect = next
+        }
     }
 
     private func selectSettingsSection(_ section: SettingsSection, searchTarget: SettingsSearchAnchor? = nil) {
@@ -320,8 +340,7 @@ struct SettingsView: View {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.18) : .smooth(duration: 0.24)) {
             languageSwitchPresentation = nextPresentation
         }
-        if settingsStore.settings.islandSceneryEnabled
-            && settingsStore.settings.islandSceneryRegion == .followLanguage {
+        if settingsStore.settings.islandSceneryEnabled {
             triggerSceneryRegionTransit(for: language)
         }
         if reduceMotion {
@@ -3276,7 +3295,7 @@ struct SettingsView: View {
                 settingRow(
                     symbol: "sparkles",
                     title: "四季节日城市",
-                    detail: "展开灵动岛时在两侧展示四季树影、节日与所选地区插画"
+                    detail: "展开灵动岛时在两侧轻柔展示当前季节、节日与界面语言对应地区插画"
                 ) {
                     Toggle(
                         AppLocalization.string("四季节日城市", locale: locale),
@@ -3289,52 +3308,6 @@ struct SettingsView: View {
                     .toggleStyle(.switch)
                 }
                 if settingsStore.settings.islandSceneryEnabled {
-                    rowDivider
-                    settingRow(
-                        symbol: "globe.asia.australia",
-                        title: "展示地区",
-                        detail: "选择右侧展示的地区图案与本地节日"
-                    ) {
-                        Picker(
-                            AppLocalization.string("展示地区", locale: locale),
-                            selection: Binding(
-                                get: { settingsStore.settings.islandSceneryRegion },
-                                set: { newRegion in
-                                    let oldLanguage = settingsStore.settings.islandSceneryRegion
-                                        .resolvedLanguage(currentLanguage: model.languageStore.language)
-                                    settingsStore.settings.islandSceneryRegion = newRegion
-                                    let nextLanguage = newRegion
-                                        .resolvedLanguage(currentLanguage: model.languageStore.language)
-                                    if oldLanguage != nextLanguage {
-                                        triggerSceneryRegionTransit(for: nextLanguage)
-                                    }
-                                }
-                            )
-                        ) {
-                            ForEach(IslandSceneryRegion.allCases, id: \.self) { region in
-                                AppLocalizedText(region.title).tag(region)
-                            }
-                        }
-                        .labelsHidden()
-                        .settingsGlassMenuPicker()
-                        .keepsIntrinsicWidth()
-                    }
-                    rowDivider
-                    settingRow(
-                        symbol: "calendar",
-                        title: "季节模式",
-                        detail: "自动按日期与节日切换，或固定为指定季节"
-                    ) {
-                        IslandOutlinedPicker(
-                            selection: Binding(
-                                get: { settingsStore.settings.islandSceneryMode },
-                                set: { settingsStore.settings.islandSceneryMode = $0 }
-                            ),
-                            options: IslandSceneryMode.allCases,
-                            title: { $0.title },
-                            selectionID: "island-scenery-mode"
-                        )
-                    }
                     rowDivider
                     islandSceneryPreviewCard
                         .padding(.vertical, 8)
@@ -3349,8 +3322,8 @@ struct SettingsView: View {
     private var islandSceneryPreviewCard: some View {
         let snapshot = IslandSceneryResolver.resolve(
             date: Date(),
-            regionPreference: settingsStore.settings.islandSceneryRegion,
-            mode: settingsStore.settings.islandSceneryMode,
+            regionPreference: .followLanguage,
+            mode: .automatic,
             currentLanguage: model.languageStore.language
         )
         let artwork = IslandSceneryAssetCatalog.resolveArtwork(for: snapshot)

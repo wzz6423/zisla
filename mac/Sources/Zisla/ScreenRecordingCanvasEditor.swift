@@ -177,33 +177,32 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
             hdrSelectionOutline.frame = backingImageView.bounds
             hdrSelectionHandles.frame = backingImageView.bounds
             hdrActiveHandle.frame = backingImageView.bounds
-            hdrSelectionOutline.strokeColor = NSColor.controlAccentColor.cgColor
+            hdrSelectionOutline.strokeColor = BorderBeamPalette.nsBase.cgColor
             hdrSelectionOutline.lineWidth = 1.2
             hdrSelectionOutline.lineDashPattern = BoundingBoxResizeGeometry.outlineDashPattern.map { NSNumber(value: Double($0)) }
-            hdrSelectionHandles.strokeColor = NSColor.controlAccentColor.cgColor
-            hdrSelectionHandles.fillColor = NSColor.white.cgColor
-            hdrSelectionHandles.lineWidth = 1.1
+            hdrSelectionHandles.strokeColor = NSColor.white.cgColor
+            hdrSelectionHandles.fillColor = BorderBeamPalette.nsBase.cgColor
+            hdrSelectionHandles.lineWidth = 1.4
             hdrActiveHandle.strokeColor = NSColor.white.cgColor
-            hdrActiveHandle.fillColor = NSColor.controlAccentColor.cgColor
-            hdrActiveHandle.lineWidth = 1.1
+            hdrActiveHandle.fillColor = BorderBeamPalette.nsBase.cgColor
+            hdrActiveHandle.lineWidth = 1.8
             hdrSelectionOutline.path = CGPath(rect: backingImageView.convert(box, from: self), transform: nil)
             let handles = CGMutablePath()
             let activePath = CGMutablePath()
             if textEditor == nil {
                 for (handle, point) in canvasHandles {
                     let position = backingImageView.convert(viewPoint(point), from: self)
-                    let morph = CGFloat(handleMorphs[handle]?.value ?? 0)
-                    let angle = -handleAngleRadians(for: handle, in: canvasHandles)
-                    let path = BoundingBoxResizeGeometry.morphCGPath(
-                        morph: morph,
-                        angleRadians: angle,
-                        center: position,
-                        scale: 0.9
+                    let hover = CGFloat(min(max(handleMorphs[handle]?.value ?? 0, 0), 1))
+                    let drag = CGFloat(min(max(handleFills[handle]?.value ?? 0, 0), 1))
+                    let radius = 4.5 * (1 + 0.16 * hover + 0.10 * drag)
+                    let circle = CGPath(
+                        ellipseIn: CGRect(x: position.x - radius, y: position.y - radius, width: radius * 2, height: radius * 2),
+                        transform: nil
                     )
                     if handle == resizeHandle {
-                        activePath.addPath(path)
+                        activePath.addPath(circle)
                     } else {
-                        handles.addPath(path)
+                        handles.addPath(circle)
                     }
                 }
             }
@@ -211,12 +210,12 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
             hdrActiveHandle.path = activePath.isEmpty ? nil : activePath
             return
         }
-        NSColor.black.withAlphaComponent(0.35).setStroke()
+        NSColor.white.withAlphaComponent(0.38).setStroke()
         let contrastOutline = NSBezierPath(rect: box)
-        contrastOutline.lineWidth = 2.2
+        contrastOutline.lineWidth = 2.0
         contrastOutline.stroke()
 
-        NSColor.controlAccentColor.setStroke()
+        BorderBeamPalette.nsBase.setStroke()
         let outline = NSBezierPath(rect: box)
         outline.lineWidth = 1.2
         let dash = BoundingBoxResizeGeometry.outlineDashPattern
@@ -225,55 +224,20 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
         if textEditor == nil {
             for (handle, point) in canvasHandles {
                 let position = viewPoint(point)
-                let morph = CGFloat(handleMorphs[handle]?.value ?? 0)
-                let fillProgress = CGFloat(min(max(handleFills[handle]?.value ?? 0, 0), 1))
-                let angle = handleAngleRadians(for: handle, in: canvasHandles)
-                let cgPath = BoundingBoxResizeGeometry.morphCGPath(
-                    morph: morph,
-                    angleRadians: angle,
-                    center: position,
-                    scale: 0.9
-                )
+                let hover = CGFloat(min(max(handleMorphs[handle]?.value ?? 0, 0), 1))
+                let drag = CGFloat(min(max(handleFills[handle]?.value ?? 0, 0), 1))
+                let radius = 4.5 * (1 + 0.16 * hover + 0.10 * drag)
+                let circleRect = CGRect(x: position.x - radius, y: position.y - radius, width: radius * 2, height: radius * 2)
                 guard let context = NSGraphicsContext.current?.cgContext else { continue }
                 context.saveGState()
-                context.addPath(cgPath)
-                context.setStrokeColor(NSColor.black.withAlphaComponent(0.38).cgColor)
-                context.setLineWidth(2.4)
-                context.setLineJoin(.miter)
-                context.strokePath()
-
-                let accent = NSColor.controlAccentColor.usingColorSpace(.deviceRGB) ?? NSColor.systemBlue
-                let fillColor = NSColor(
-                    calibratedRed: 1 + (accent.redComponent - 1) * fillProgress,
-                    green: 1 + (accent.greenComponent - 1) * fillProgress,
-                    blue: 1 + (accent.blueComponent - 1) * fillProgress,
-                    alpha: 1
-                )
-                context.addPath(cgPath)
-                context.setFillColor(fillColor.cgColor)
-                context.fillPath()
-
-                context.addPath(cgPath)
-                let strokeColor = fillProgress > 0.5 ? NSColor.white : NSColor.controlAccentColor
-                context.setStrokeColor(strokeColor.cgColor)
-                context.setLineWidth(1.05)
-                context.setLineJoin(.miter)
-                context.strokePath()
+                context.setFillColor(BorderBeamPalette.nsBase.cgColor)
+                context.fillEllipse(in: circleRect)
+                context.setStrokeColor(NSColor.white.cgColor)
+                context.setLineWidth(drag > 0.5 ? 1.8 : 1.4)
+                context.strokeEllipse(in: circleRect)
                 context.restoreGState()
             }
         }
-    }
-
-    private func handleAngleRadians(
-        for handle: RecordingCanvasHandle,
-        in handles: [(RecordingCanvasHandle, CGPoint)]
-    ) -> CGFloat {
-        if let direction = BoundingBoxHandleDirection(recordingHandle: handle) {
-            return direction.arrowAngleRadians
-        }
-        guard let start = handles.first(where: { $0.0 == .start })?.1,
-              let end = handles.first(where: { $0.0 == .end })?.1 else { return 0 }
-        return atan2(end.y - start.y, end.x - start.x)
     }
 
     private func updateHoveredHandle(at point: CGPoint) {

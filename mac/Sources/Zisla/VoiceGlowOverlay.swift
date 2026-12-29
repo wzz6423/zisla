@@ -186,5 +186,6 @@ struct VoiceGlowOverlay: View {
             }
         }
         .blendMode(.screen)
+        .drawingGroup()
     }
 }

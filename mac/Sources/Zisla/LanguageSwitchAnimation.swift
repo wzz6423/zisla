@@ -208,6 +208,7 @@ enum LanguageSwitchTransitMotion {
         elapsed: TimeInterval,
         duration: TimeInterval = LanguageSwitchSceneryTimeline.totalDuration,
         kind: IslandSceneryTransitKind,
+        drawSize: CGSize = .zero,
         reduceMotion: Bool = false
     ) -> Sample {
         guard size.width.isFinite, size.height.isFinite,
@@ -215,14 +216,17 @@ enum LanguageSwitchTransitMotion {
               duration.isFinite, duration > 0 else {
             return Sample(center: .zero, rotationRadians: 0, opacity: 0)
         }
+        let groundY: CGFloat = (drawSize.height.isFinite && drawSize.height > 0)
+            ? (size.height - drawSize.height / 2)
+            : (size.height * 0.80)
         if reduceMotion {
-            let yFraction: CGFloat = switch kind {
-            case .airplane: 0.28
-            case .balloon: 0.36
-            case .rail, .road, .sea: 0.78
+            let y: CGFloat = switch kind {
+            case .airplane: size.height * 0.28
+            case .balloon: size.height * 0.36
+            case .rail, .road, .sea: groundY
             }
             return Sample(
-                center: CGPoint(x: size.width * 0.44, y: size.height * yFraction),
+                center: CGPoint(x: size.width * 0.44, y: y),
                 rotationRadians: 0,
                 opacity: 0.92
             )
@@ -250,23 +254,23 @@ enum LanguageSwitchTransitMotion {
         case .rail:
             (
                 size.width * CGFloat(0.08 + eased * 0.84),
-                size.height * 0.80,
+                groundY,
                 0,
                 0
             )
         case .road:
             (
                 size.width * CGFloat(0.08 + eased * 0.84),
-                size.height * 0.80,
-                CGFloat(sin(raw * .pi * 6.0)) * 1.2,
-                sin(raw * .pi * 6.0) * 0.018
+                groundY,
+                -abs(CGFloat(sin(raw * .pi * 6.0))) * 0.8,
+                sin(raw * .pi * 6.0) * 0.012
             )
         case .sea:
             (
                 size.width * CGFloat(0.08 + eased * 0.84),
-                size.height * 0.80,
-                CGFloat(sin(raw * .pi * 3.0)) * 2.6,
-                cos(raw * .pi * 3.0) * 0.042
+                groundY + (drawSize.height > 0 ? 1.0 : 0),
+                CGFloat(sin(raw * .pi * 3.0)) * 1.4,
+                cos(raw * .pi * 3.0) * 0.032
             )
         }
         let fadeIn = smoothstep(raw / 0.14)
@@ -570,6 +574,7 @@ struct LanguageSwitchSceneryArtwork: View {
                 endPoint: layoutDirection == .rightToLeft ? .leading : .trailing
             )
         }
+        .drawingGroup()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -729,14 +734,6 @@ struct LanguageSwitchSceneryArtwork: View {
         elapsed: TimeInterval,
         dark: Bool
     ) {
-        let sample = LanguageSwitchTransitMotion.sample(
-            in: size,
-            elapsed: elapsed,
-            duration: LanguageSwitchSceneryTimeline.totalDuration,
-            kind: transit.kind,
-            reduceMotion: reduceMotion
-        )
-        guard sample.opacity > 0.001 else { return }
         let resolved = context.resolve(Image(nsImage: transit.image))
         let drawSize = LanguageSwitchTransitMotion.fittedSize(
             imageSize: resolved.size,
@@ -744,6 +741,15 @@ struct LanguageSwitchSceneryArtwork: View {
             kind: transit.kind
         )
         guard drawSize.width > 0, drawSize.height > 0 else { return }
+        let sample = LanguageSwitchTransitMotion.sample(
+            in: size,
+            elapsed: elapsed,
+            duration: LanguageSwitchSceneryTimeline.totalDuration,
+            kind: transit.kind,
+            drawSize: drawSize,
+            reduceMotion: reduceMotion
+        )
+        guard sample.opacity > 0.001 else { return }
 
         var vctx = context
         vctx.opacity = sample.opacity * (dark ? 0.90 : 0.96)

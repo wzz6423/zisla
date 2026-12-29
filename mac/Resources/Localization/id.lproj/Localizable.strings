@@ -4200,7 +4200,7 @@
 
 /* Seasonal, festival, and city Dynamic Island scenery */
 "四季节日城市" = "Latar Musim, Festival & Kota";
-"展开灵动岛时在两侧展示四季树影、节日与所选地区插画" = "Menampilkan pepohonan musiman dengan partikel melayang di kiri serta ilustrasi wilayah atau festival di kanan saat diperluas";
+"展开灵动岛时在两侧轻柔展示当前季节、节日与界面语言对应地区插画" = "Menampilkan secara lembut musim saat ini, festival, dan ilustrasi sesuai bahasa aplikasi di kedua sisi saat diperluas";
 "展示地区" = "Wilayah yang ditampilkan";
 "选择右侧展示的地区图案与本地节日" = "Pilih ilustrasi wilayah dan festival lokal yang ditampilkan di sisi kanan";
 "季节模式" = "Mode Musim";
