@@ -298,11 +298,68 @@ struct AIModelDiscoveryServiceTests {
         let withModelInfo = Data(#"{"parameters":"","model_info":{"qwen3.context_length":40960}}"#.utf8)
         #expect(AIModelDiscoveryService.ollamaContextWindow(from: withModelInfo, modelName: "qwen3") == 40_960)
     }
+
+    @Test(arguments: [307, 302])
+    func refusesHTTPRedirectWithoutLeakingAPIKey(statusCode: Int) async throws {
+        let apiKey = "sk-discovery-secret"
+        let target = try await LoopbackHTTPTestServer {
+            LoopbackHTTPTestServer.httpResponse(
+                status: "200 OK",
+                body: #"{"data":[{"id":"leaked-model"}]}"#
+            )
+        }
+        defer { target.stop() }
+        let origin = try await LoopbackHTTPTestServer {
+            LoopbackHTTPTestServer.redirectResponse(
+                statusCode: statusCode,
+                location: "\(target.baseURL)/v1/models"
+            )
+        }
+        defer { origin.stop() }
+
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let service = AIModelDiscoveryService(session: session)
+
+        do {
+            _ = try await service.models(
+                for: AIEndpoint(name: "Origin", baseURL: origin.baseURL),
+                apiKey: apiKey
+            )
+            Issue.record("Expected HTTP \(statusCode) error for redirect response")
+        } catch let AIModelDiscoveryError.http(receivedStatus) {
+            #expect(receivedStatus == statusCode)
+        }
+
+        #expect(origin.receivedRequests.count == 1)
+        #expect(origin.receivedRequests[0].lowercased().contains("authorization: bearer \(apiKey)"))
+        #expect(target.receivedRequests.isEmpty)
+    }
+
+    @Test
+    func rejectsResponseWithMismatchedURL() async throws {
+        DiscoveryStubURLProtocol.reset()
+        DiscoveryStubURLProtocol.responseURL = try #require(URL(string: "https://other.example/v1/models"))
+        DiscoveryStubURLProtocol.nextResponseBody = #"{"data":[{"id":"other-model"}]}"#
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [DiscoveryStubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); DiscoveryStubURLProtocol.reset() }
+        let service = AIModelDiscoveryService(session: session)
+
+        do {
+            _ = try await service.models(for: AIEndpoint(name: "Origin", baseURL: "https://origin.example/v1"))
+            Issue.record("Expected invalidResponse for mismatched response URL")
+        } catch AIModelDiscoveryError.invalidResponse {
+            // Expected.
+        }
+    }
 }
 private final class DiscoveryStubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var lastRequest: URLRequest?
     nonisolated(unsafe) static var requests: [URLRequest] = []
     nonisolated(unsafe) static var nextResponseBody: String?
+    nonisolated(unsafe) static var responseURL: URL?
     nonisolated(unsafe) static var statusCode = 200
     nonisolated(unsafe) static var nextError: URLError?
     nonisolated(unsafe) static var responsesByPath: [String: (Int, String)] = [:]
@@ -320,7 +377,7 @@ private final class DiscoveryStubURLProtocol: URLProtocol, @unchecked Sendable {
         }
         let stub = Self.responsesByPath[request.url!.path]
         let response = HTTPURLResponse(
-            url: request.url!,
+            url: Self.responseURL ?? request.url!,
             statusCode: stub?.0 ?? Self.statusCode,
             httpVersion: nil,
             headerFields: ["Content-Type": "application/json"]
@@ -337,6 +394,7 @@ private final class DiscoveryStubURLProtocol: URLProtocol, @unchecked Sendable {
         lastRequest = nil
         requests = []
         nextResponseBody = nil
+        responseURL = nil
         statusCode = 200
         nextError = nil
         responsesByPath = [:]

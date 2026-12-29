@@ -288,7 +288,7 @@ final class RecordingExportFrameReader {
     deinit { reader.cancelReading() }
 
     func frame(at time: CMTime, slice: RecordingExportSlice, useFirstFrame: Bool) throws -> CIImage? {
-        guard let range = ranges[slice.index], time < range.end,
+        guard let range = ranges[slice.index], useFirstFrame || time < range.end,
               useFirstFrame || time >= range.start else { current = nil; return nil }
         if currentSlice != slice.index {
             currentSlice = slice.index
@@ -366,6 +366,8 @@ final class RecordingExportMP4Writer: @unchecked Sendable {
         self.checkpoint = checkpoint
         let preservesHDR = frames.preservesHDR
         writer = try AVAssetWriter(outputURL: url, fileType: fileType)
+        // Match the schedule timescale so sub-1/600s tails retain the final frame.
+        writer.movieTimeScale = 60_000
         let width = Int(frames.canvas.width)
         let height = Int(frames.canvas.height)
         var compression: [String: Any] = [
@@ -387,6 +389,7 @@ final class RecordingExportMP4Writer: @unchecked Sendable {
             ],
         ])
         videoInput.expectsMediaDataInRealTime = false
+        videoInput.mediaTimeScale = 60_000
         adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoInput, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: preservesHDR ? RecordingHDR.pixelFormat : kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: width,
@@ -395,7 +398,9 @@ final class RecordingExportMP4Writer: @unchecked Sendable {
         ])
         guard writer.canAdd(videoInput) else { throw ScreenRecordingExportError.encoderFailure }
         writer.add(videoInput)
-        if let composition = audioComposition, !audioTracks.isEmpty {
+        let readEnd = min(Int64((duration * 48_000).rounded()), audioTracks.flatMap(\.segments)
+            .filter { !$0.isEmpty }.map { Int64(($0.timeMapping.target.end.seconds * 48_000).rounded(.down)) }.max() ?? 0)
+        if let composition = audioComposition, !audioTracks.isEmpty, readEnd > 0 {
             let reader = try AVAssetReader(asset: composition)
             let output = AVAssetReaderAudioMixOutput(audioTracks: audioTracks, audioSettings: [
                 AVFormatIDKey: kAudioFormatLinearPCM,
@@ -410,8 +415,6 @@ final class RecordingExportMP4Writer: @unchecked Sendable {
             output.alwaysCopiesSampleData = false
             guard reader.canAdd(output) else { throw ScreenRecordingExportError.unavailableMedia }
             reader.add(output)
-            let readEnd = min(Int64((duration * 48_000).rounded()), audioTracks.flatMap(\.segments)
-                .filter { !$0.isEmpty }.map { Int64(($0.timeMapping.target.end.seconds * 48_000).rounded(.down)) }.max() ?? 0)
             reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(value: readEnd, timescale: 48_000))
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,

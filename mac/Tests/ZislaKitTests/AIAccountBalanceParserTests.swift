@@ -319,6 +319,64 @@ struct AIAccountBalanceParserTests {
         #expect(zedWindows.count == 1 && zedWindows[0].remainingPercent == 80 && zedWindows[0].resetsAt != nil)
     }
 
+    @Test func googleAIUltraAndOMPParsersRejectEmptyInvalidAndExcludeModelShares() throws {
+        let valid = Data(#"{"remainingPercentage":64.5,"resetTime":"2030-01-10T00:00:00Z","modelUsages":[{"modelId":"gemini-4-neon","usedPercentage":80}]}"#.utf8)
+        let windows = try AIAccountBalanceParser.googleAIUltra(valid)
+        #expect(windows.count == 1)
+        #expect(windows[0].id == "monthly" && windows[0].kind == .monthly)
+        #expect(windows[0].remainingPercent == 64.5 && windows[0].resetsAt != nil)
+
+        #expect(throws: AIAccountBalanceError.noQuota) {
+            try AIAccountBalanceParser.googleAIUltra(Data("{}".utf8))
+        }
+        for invalid in [
+            #"{"remainingPercentage":true}"#,
+            #"{"remainingPercentage":-1}"#,
+            #"{"remainingPercentage":101}"#,
+            #"{"remainingPercentage":50,"resetTime":"not-a-date"}"#,
+        ] {
+            #expect(throws: AIAccountBalanceError.invalidResponse) {
+                try AIAccountBalanceParser.googleAIUltra(Data(invalid.utf8))
+            }
+        }
+
+        let ompUsed = Data(#"{"reports":[{"provider":"google-ai-ultra","fetchedAt":1700000000000,"limits":[{"id":"monthly","window":{"resetsAt":1900000000000},"amount":{"unit":"percent","used":30}}],"metadata":{"accountId":"sub-1","email":"omp@example.test"}}]}"#.utf8)
+        let parsedUsed = try #require(try AIAccountBalanceParser.ompGoogleAIUltra(ompUsed, now: now))
+        #expect(parsedUsed.windows.first?.remainingPercent == 70)
+        #expect(parsedUsed.accountID == "sub-1" && parsedUsed.accountName == "omp@example.test")
+
+        let ompFraction = Data(#"{"reports":[{"provider":"google-ai-ultra","fetchedAt":1700000000000,"limits":[{"id":"monthly","amount":{"unit":"percent","usedFraction":0.4}}]}]}"#.utf8)
+        #expect(try AIAccountBalanceParser.ompGoogleAIUltra(ompFraction, now: now)?.windows.first?.remainingPercent == 60)
+
+        #expect(try AIAccountBalanceParser.ompGoogleAIUltra(Data(#"{"reports":[]}"#.utf8), now: now) == nil)
+        #expect(throws: AIAccountBalanceError.noQuota) {
+            try AIAccountBalanceParser.ompGoogleAIUltra(Data(#"{"reports":[],"accountsWithoutUsage":[{"provider":"google-ai-ultra"}]}"#.utf8), now: now)
+        }
+        #expect(throws: AIAccountBalanceError.credentialsExpired) {
+            try AIAccountBalanceParser.ompGoogleAIUltra(Data(#"{"error":"Please sign in again"}"#.utf8), now: now)
+        }
+        #expect(throws: AIAccountBalanceError.invalidResponse) {
+            try AIAccountBalanceParser.ompGoogleAIUltra(Data(#"{"reports":"bad"}"#.utf8), now: now)
+        }
+
+        // Seeded fuzz check ensures neither parser crashes or produces invalid quota windows.
+        var seed: UInt64 = 0x5A15_1A01
+        func nextByte() -> UInt8 {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return UInt8((seed >> 33) & 0xff)
+        }
+        for _ in 0..<200 {
+            let length = Int(nextByte() % 48)
+            let bytes = Data((0..<length).map { _ in nextByte() })
+            if let result = try? AIAccountBalanceParser.googleAIUltra(bytes) {
+                #expect(result.allSatisfy { $0.isValid })
+            }
+            if let result = try? AIAccountBalanceParser.ompGoogleAIUltra(bytes, now: now) {
+                #expect(result.windows.allSatisfy { $0.isValid })
+            }
+        }
+    }
+
     private func parse(_ text: String, _ provider: AIProvider) throws -> [AIAccountQuotaWindow] {
         try AIAccountBalanceParser.parse(Data(text.utf8), provider: provider, now: now)
     }

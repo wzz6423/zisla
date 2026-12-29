@@ -115,6 +115,8 @@ struct AIAccountBalanceServiceTests {
                 let expected: AIAccountBalanceStatus = switch provider {
                 case .harness, .pi, .orca: .connectedAccount
                 case .qwen, .doubao: .queryUnsupported
+                case .gemini where row.quotaGroup == "amp": .queryUnsupported
+                case .gemini where AIAccountBalanceGeminiSource(rawValue: row.quotaGroup ?? "")?.isThirdPartyUltraAgent == true: .notSignedIn
                 default: .available
                 }
                 #expect(row.status == expected, "\(provider) login must not enable an unsupported quota")
@@ -137,6 +139,7 @@ struct AIAccountBalanceServiceTests {
                 case .qwen, .doubao: .queryUnsupported
                 case .coder, .trae, .delta: .additionalCredentialsRequired
                 case .gemini where row.quotaGroup == "app": .additionalCredentialsRequired
+                case .gemini where row.quotaGroup == "amp": .queryUnsupported
                 default: .notSignedIn
                 }
                 #expect(row.status == expected, "\(provider) must distinguish login, billing and unsupported quotas")
@@ -480,7 +483,8 @@ struct AIAccountBalanceServiceTests {
         #expect(try await service.accountBalances(for: []).isEmpty)
         let unsupported = try await service.accountBalances(for: [.qwen, .pi, .doubao, .harness, .orca])
         #expect(unsupported.count == 5 && unsupported.allSatisfy { $0.status == .queryUnsupported || $0.status == .connectedAccount })
-        #expect(!AIAccountBalanceCatalog.supportsBalanceQuery(.pi) && !AIAccountBalanceCatalog.supportsBalanceQuery(.harness))
+        #expect(AIAccountBalanceCatalog.supportsBalanceQuery(.pi) && !AIAccountBalanceCatalog.supportsBalanceQuery(.harness))
+        #expect(!AIAccountBalanceCatalog.supportsBalanceQuery(.orca))
         #expect(AIAccountBalanceCatalog.supportsBalanceSelection(.pi) && AIAccountBalanceCatalog.supportsBalanceSelection(.harness))
         #expect(!AIAccountBalanceCatalog.supportsBalanceSelection(.qwen) && !AIAccountBalanceCatalog.supportsBalanceSelection(.doubao))
         #expect(AIAccountBalanceCatalog.supportsBalanceQuery(.delta) && AIAccountBalanceCatalog.supportsBalanceQuery(.cursor))
@@ -706,7 +710,7 @@ struct AIAccountBalanceServiceTests {
         let service = makeService(credentials: { _, _, _ in nil }, antigravity: { snapshot })
         let rows = try await service.accountBalances(for: [.antigravity, .gemini])
         let ag = rows.filter { $0.providers == [.antigravity] }
-        let gem = try #require(rows.first { $0.providers == [.gemini] })
+        let gem = try #require(rows.first { $0.providers == [.gemini] && $0.quotaGroup == "cli" })
         #expect(ag.count == 2 && ag.allSatisfy { $0.status == .available })
         #expect(ag.map(\.quotaGroup) == ["gemini", "claudeGPT"])
         #expect(ag.map { $0.windows.count } == [3, 2])
@@ -717,6 +721,8 @@ struct AIAccountBalanceServiceTests {
         let app = try #require(rows.first { $0.providers == [.gemini] && $0.quotaGroup == "app" })
         #expect(app.status == .additionalCredentialsRequired && app.windows.isEmpty)
         #expect(app.id != gem.id && app.noticeID != gem.noticeID)
+        let amp = try #require(rows.first { $0.providers == [.gemini] && $0.quotaGroup == "amp" })
+        #expect(amp.status == .queryUnsupported && amp.windows.isEmpty)
 
         // Expired Gemini CLI credentials must fail without falling back to the local Antigravity daemon.
         let expiredCLI = makeService(credentials: { _, _, _ in throw AIAccountBalanceError.credentialsExpired }, antigravity: {
@@ -789,7 +795,7 @@ struct AIAccountBalanceServiceTests {
             Issue.record("Gemini App and CLI must not query Antigravity")
             return nil
         }, geminiAppCookie: { "SID=app-fixture; unrelated=private" })
-        let rows = try await service.accountBalances(for: [.gemini])
+        let rows = try await service.accountBalances(for: [.gemini], qoderRegions: [.global], geminiSources: [.cli, .app])
         #expect(rows.map(\.quotaGroup) == ["cli", "app"])
         #expect(rows.allSatisfy { $0.status == .available } && Set(rows.map(\.noticeID)).count == 2)
         #expect(rows[0].windows.first?.remainingPercent == 70)
@@ -838,7 +844,8 @@ struct AIAccountBalanceServiceTests {
         responses["/v1internal:loadCodeAssist"] = [.json(#"{"cloudaicompanionProject":"project"}"#)]
         responses["/v1internal:retrieveUserQuota"] = [.json(#"{"buckets":[{"modelId":"gemini-pro","remainingFraction":0.8}]}"#)]
         BalanceURLProtocol.configure(responses)
-        let rows = try await makeService(geminiAppCookie: { "SID=private-cookie" }).accountBalances(for: [.gemini])
+        let rows = try await makeService(geminiAppCookie: { "SID=private-cookie" })
+            .accountBalances(for: [.gemini], qoderRegions: [.global], geminiSources: [.cli, .app])
         #expect(rows[0].status == .available && rows[0].windows.first?.remainingPercent == 80)
         #expect(rows[1].status == scenario.1 && rows[1].windows.isEmpty)
         #expect(!String(describing: rows).contains("private-cookie") && !String(describing: rows).contains("private-body"))
@@ -960,18 +967,99 @@ struct AIAccountBalanceServiceTests {
         #expect(BalanceURLProtocol.requests.isEmpty)
     }
 
+    @Test func thirdPartyGoogleAIUltraAgentsStayIsolatedAndKeepPerAgentTitles() async throws {
+        let monthlyJSON = #"{"remainingPercentage":64.5,"resetTime":"2030-01-10T00:00:00Z","modelUsages":[{"modelId":"gemini-4-neon","usedPercentage":80}]}"#
+        let ompJSON = #"{"reports":[{"provider":"google-ai-ultra","fetchedAt":1700000000000,"limits":[{"id":"monthly","window":{"resetsAt":1900000000000},"amount":{"unit":"percent","usedFraction":0.25}}],"metadata":{"accountId":"sub-1","email":"u@example.test"}}]}"#
+        BalanceURLProtocol.configure([
+            "/zen/go/v1/usage": [.json(#"{"usage":{"rolling":{"percent":10},"weekly":{"percent":20}}}"#)],
+            "/v1alpha:getUsagePerUserQuota": Array(repeating: .json(monthlyJSON), count: 5),
+        ])
+        let service = makeService(
+            credentials: { provider, _, _ in
+                if provider == .opencode { return AIAccountBalanceCredential(token: "go-key") }
+                return nil
+            },
+            googleAIUltraCredentials: { agent, _, _ in
+                AIAccountBalanceCredential(token: "tok-\(agent.rawValue)", accountID: "sub-\(agent.rawValue)", accountName: "\(agent.rawValue)@example.test")
+            },
+            ompGoogleAIUltraUsage: { Data(ompJSON.utf8) }
+        )
+        let rows = try await service.accountBalances(
+            for: [.opencode, .pi, .gemini],
+            qoderRegions: [],
+            geminiSources: [.amp, .fx, .hermes, .omp, .openclaw]
+        )
+        let opencodeRows = rows.filter { $0.providers == [.opencode] }
+        #expect(opencodeRows.count == 2)
+        #expect(opencodeRows.map { $0.providerTitle(language: .english) } == ["OpenCode", "OpenCode · Gemini"])
+        #expect(opencodeRows[1].windows.count == 1 && opencodeRows[1].windows[0].remainingPercent == 64.5)
+
+        let piRow = try #require(rows.first { $0.providers == [.pi] })
+        #expect(piRow.providerTitle(language: .english) == "Pi · Gemini")
+        #expect(piRow.status == .available && piRow.windows.count == 1 && piRow.windows[0].remainingPercent == 64.5)
+
+        let geminiRows = Dictionary(uniqueKeysWithValues: rows.filter { $0.providers == [.gemini] }.map { ($0.quotaGroup ?? "", $0) })
+        #expect(geminiRows["amp"]?.status == .queryUnsupported)
+        #expect(geminiRows["fx"]?.status == .available && geminiRows["fx"]?.providerTitle(language: .english) == "fx · Gemini")
+        #expect(geminiRows["hermes"]?.status == .available && geminiRows["hermes"]?.providerTitle(language: .english) == "Hermes Agent · Gemini")
+        #expect(geminiRows["openclaw"]?.status == .available && geminiRows["openclaw"]?.providerTitle(language: .english) == "OpenClaw · Gemini")
+        #expect(geminiRows["omp"]?.status == .available && geminiRows["omp"]?.providerTitle(language: .english) == "omp · Gemini")
+        #expect(geminiRows["omp"]?.windows.first?.remainingPercent == 75)
+        #expect(Set(rows.map(\.noticeID)).count == rows.count)
+
+        let nonGoOpenCode = makeService(
+            credentials: { _, _, _ in throw AIAccountBalanceError.unsupportedLogin },
+            googleAIUltraCredentials: { agent, _, _ in
+                agent == .opencode ? AIAccountBalanceCredential(token: "ultra-only", accountID: "sub-1") : nil
+            }
+        )
+        BalanceURLProtocol.configure(["/v1alpha:getUsagePerUserQuota": [.json(monthlyJSON)]])
+        let ultraOnlyRows = try await nonGoOpenCode.accountBalances(for: [.opencode])
+        #expect(ultraOnlyRows.count == 1 && ultraOnlyRows[0].providerTitle(language: .english) == "OpenCode · Gemini")
+        #expect(ultraOnlyRows[0].status == .available)
+        let statuses = await nonGoOpenCode.credentialStatuses(for: [.opencode, .pi, .gemini])
+        #expect(statuses.first { $0.providers == [.opencode] }?.status == .available)
+        #expect(statuses.first { $0.providers == [.pi] }?.status == .connectedAccount)
+        #expect(statuses.first { $0.providers == [.gemini] && $0.quotaGroup == "amp" }?.status == .queryUnsupported)
+
+        let fxPrompted = LockedFlag()
+        let fxService = makeService(googleAIUltraCredentials: { agent, _, allowPrompt in
+            if agent == .fx { fxPrompted.set(allowPrompt) }
+            return nil
+        })
+        _ = try await fxService.accountBalances(for: [.gemini], qoderRegions: [], geminiSources: [.fx], authorizing: (.gemini, nil))
+        #expect(fxPrompted.value)
+
+        // Cancellation must propagate instead of converting into an unavailable row.
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await nonGoOpenCode.accountBalances(for: [.opencode])
+        }
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+    }
+
     private func makeService(credentials: @escaping @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential? = { _, _, _ in
         AIAccountBalanceCredential(token: "fixture-secret", accountID: "fixture-account")
-    }, debug: @escaping @Sendable () -> [AIAccountBalance]? = { nil },
+    }, googleAIUltraCredentials: @escaping @Sendable (AIAccountBalanceGoogleUltraAgent, Date, Bool) throws -> AIAccountBalanceCredential? = { _, _, _ in nil },
+    ompGoogleAIUltraUsage: @escaping @Sendable () async throws -> Data? = { nil },
+    debug: @escaping @Sendable () -> [AIAccountBalance]? = { nil },
     muse: @escaping @Sendable () async throws -> Data? = { nil },
     antigravity: @escaping @Sendable () async throws -> AIAccountAntigravitySnapshot? = { nil },
     openAIProvider: @escaping @Sendable () -> AIProvider? = { nil },
     geminiAppCookie: @escaping @Sendable () throws -> String? = { nil }) -> AIAccountBalanceService {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [BalanceURLProtocol.self]
-        return .init(credentials: credentials, configuration: configuration, now: { now }, museUsage: muse,
+        return .init(credentials: credentials, googleAIUltraCredentials: googleAIUltraCredentials,
+                     ompGoogleAIUltraUsage: ompGoogleAIUltraUsage, configuration: configuration, now: { now }, museUsage: muse,
                      antigravityProbe: antigravity, geminiAppCookie: geminiAppCookie, debugBalances: debug, preferredOpenAIProvider: openAIProvider)
     }
+}
+
+private final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = false
+    var value: Bool { lock.withLock { stored } }
+    func set(_ next: Bool) { lock.withLock { stored = next } }
 }
 
 private final class BalanceURLProtocol: URLProtocol, @unchecked Sendable {

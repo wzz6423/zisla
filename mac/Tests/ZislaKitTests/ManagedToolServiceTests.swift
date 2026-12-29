@@ -1029,6 +1029,138 @@ struct ManagedToolServiceTests {
     }
 
     @Test
+    func rejectsIntermediateUntrustedRedirectHopWithoutContactingIt() async {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-managed-tool-hop-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        MultiHopRedirectURLProtocol.reset()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MultiHopRedirectURLProtocol.self]
+        let service = ManagedToolService(
+            toolsDirectory: root.appendingPathComponent("Tools", isDirectory: true),
+            bundleURL: root,
+            session: URLSession(configuration: configuration),
+            releaseLoader: { [payload = releaseJSON(tag: "2026.06.09", assets: ["yt-dlp_macos"])] _ in
+                payload
+            }
+        )
+
+        await service.install(.ytDLP)
+
+        #expect(MultiHopRedirectURLProtocol.evilHopHits == 0)
+        #expect(service.states[.ytDLP]?.errorMessage == ManagedToolError.untrustedHost("evil.example.com").message)
+    }
+
+    @Test
+    func allowsTrustedRedirectChainToGitHubObjects() async throws {
+        let root = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".zisla-trusted-redirect-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        TrustedRedirectURLProtocol.reset()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [TrustedRedirectURLProtocol.self]
+        let service = ManagedToolService(
+            toolsDirectory: root.appendingPathComponent("Tools", isDirectory: true),
+            bundleURL: root,
+            session: URLSession(configuration: configuration),
+            releaseLoader: { [payload = releaseJSON(tag: "2026.06.09", assets: ["yt-dlp_macos"])] _ in
+                payload
+            }
+        )
+
+        await service.install(.ytDLP)
+
+        #expect(TrustedRedirectURLProtocol.requests.count == 2)
+        #expect(service.states[.ytDLP]?.installedVersion == "2026.06.09")
+        #expect(service.states[.ytDLP]?.errorMessage == nil)
+    }
+
+    @Test
+    func cancelsDownloadEarlyWhenExpectedContentLengthExceedsLimit() async {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-managed-tool-oversized-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        OversizedExpectedLengthURLProtocol.reset()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OversizedExpectedLengthURLProtocol.self]
+        let service = ManagedToolService(
+            toolsDirectory: root.appendingPathComponent("Tools", isDirectory: true),
+            bundleURL: root,
+            session: URLSession(configuration: configuration),
+            releaseLoader: { [payload = releaseJSON(tag: "2026.06.09", assets: ["yt-dlp_macos"])] _ in
+                payload
+            }
+        )
+
+        await service.install(.ytDLP)
+
+        #expect(OversizedExpectedLengthURLProtocol.waitForStop())
+        #expect(service.states[.ytDLP]?.errorMessage == ManagedToolError.downloadFailed(
+            AppLocalization.text("下载文件超过大小限制")
+        ).message)
+    }
+
+    @Test
+    func cancelsStreamingDownloadEarlyWhenReceivedBytesExceedLimit() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-managed-tool-stream-oversized-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        OversizedStreamingURLProtocol.reset()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OversizedStreamingURLProtocol.self]
+        let service = ManagedToolService(
+            toolsDirectory: root.appendingPathComponent("Tools", isDirectory: true),
+            bundleURL: root,
+            session: URLSession(configuration: configuration),
+            releaseLoader: { _ in Data() }
+        )
+        let url = try #require(URL(string: "https://github.com/o/r/releases/download/v2026.06.09/yt-dlp_macos"))
+
+        await #expect(throws: ManagedToolError.downloadFailed(AppLocalization.text("下载文件超过大小限制"))) {
+            try await service.download(url, for: .ytDLP, maximumBytes: 64)
+        }
+        #expect(OversizedStreamingURLProtocol.waitForStop())
+    }
+
+    @Test(arguments: ["http500", "untrustedFinalURL", "oversized", "moveFailure"])
+    func failedDownloadRemovesCFNetworkTemporaryFile(scenario: String) async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-managed-tool-temp-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tempDir = FileManager.default.temporaryDirectory
+        let marker = Data("zisla-temp-cleanup-\(scenario)-\(UUID().uuidString)".utf8)
+        DownloadTempCleanupURLProtocol.scenario = scenario
+        DownloadTempCleanupURLProtocol.payload = marker
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [DownloadTempCleanupURLProtocol.self]
+        let assetURL = scenario == "moveFailure"
+            ? "https://github.com/"
+            : "https://github.com/o/r/releases/download/v2026.06.09/yt-dlp_macos"
+        let release = Data("""
+        {"tag_name":"v2026.06.09","assets":[{"name":"yt-dlp_macos","browser_download_url":"\(assetURL)"}]}
+        """.utf8)
+        let service = ManagedToolService(
+            toolsDirectory: root.appendingPathComponent("Tools", isDirectory: true),
+            bundleURL: root,
+            session: URLSession(configuration: configuration),
+            releaseLoader: { _ in release }
+        )
+
+        await service.install(.ytDLP)
+
+        let leaked = ((try? FileManager.default.contentsOfDirectory(atPath: tempDir.path)) ?? [])
+            .filter { $0.hasPrefix("CFNetworkDownload_") }
+            .filter { (try? Data(contentsOf: tempDir.appendingPathComponent($0))) == marker }
+        defer {
+            for name in leaked {
+                try? FileManager.default.removeItem(at: tempDir.appendingPathComponent(name))
+            }
+        }
+        #expect(service.states[.ytDLP]?.errorMessage != nil)
+        #expect(leaked.isEmpty, "Leaked CFNetwork temp files for \(scenario): \(leaked)")
+    }
+
+    @Test
     func restoresCachedInstallAndLatestVersionsBeforeRefreshingAgain() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -1197,6 +1329,231 @@ private final class UntrustedRedirectDownloadURLProtocol: URLProtocol, @unchecke
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data("untrusted executable".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+private final class MultiHopRedirectURLProtocol: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var _evilHopHits = 0
+    static var evilHopHits: Int { lock.withLock { _evilHopHits } }
+
+    static func reset() {
+        lock.withLock { _evilHopHits = 0 }
+    }
+
+    nonisolated override class func canInit(with request: URLRequest) -> Bool { true }
+    nonisolated override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let url = request.url!
+        if url.host == "github.com" {
+            let hop = URL(string: "http://evil.example.com/hop")!
+            let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: nil, headerFields: ["Location": hop.absoluteString])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: hop), redirectResponse: response)
+        } else if url.host == "evil.example.com" {
+            Self.lock.withLock { Self._evilHopHits += 1 }
+            let finalURL = URL(string: "https://objects.githubusercontent.com/yt-dlp_macos")!
+            let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: nil, headerFields: ["Location": finalURL.absoluteString])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: finalURL), redirectResponse: response)
+        } else {
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data("ok".utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+
+    override func stopLoading() {}
+}
+
+private final class TrustedRedirectURLProtocol: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var _requests: [URL] = []
+    static var requests: [URL] { lock.withLock { _requests } }
+
+    static func reset() {
+        lock.withLock { _requests = [] }
+    }
+
+    nonisolated override class func canInit(with request: URLRequest) -> Bool { true }
+    nonisolated override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let url = request.url!
+        Self.lock.withLock { Self._requests.append(url) }
+        if url.host == "github.com" {
+            let finalURL = URL(string: "https://objects.githubusercontent.com/yt-dlp_macos")!
+            let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: nil, headerFields: ["Location": finalURL.absoluteString])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: finalURL), redirectResponse: response)
+        } else {
+            let payload = Data("""
+            #!/bin/sh
+            if [ "$1" = --version ]; then
+              echo 2026.06.09
+            elif [ "$*" = '--ignore-config --no-plugin-dirs --impersonate= --list-impersonate-targets' ]; then
+              echo 'Chrome-136 Macos-15 curl_cffi'
+            else
+              exit 64
+            fi
+            """.utf8)
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Length": String(payload.count)])!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: payload)
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+
+    override func stopLoading() {}
+}
+
+private final class OversizedExpectedLengthURLProtocol: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var _stopSignal = DispatchSemaphore(value: 0)
+    nonisolated(unsafe) private static var _wasStopped = false
+    private let stateLock = NSLock()
+    private var finished = false
+    private let stopped = DispatchSemaphore(value: 0)
+
+    static func reset() {
+        lock.withLock {
+            _stopSignal = DispatchSemaphore(value: 0)
+            _wasStopped = false
+        }
+    }
+
+    static func waitForStop() -> Bool {
+        let signal = lock.withLock { _stopSignal }
+        _ = signal.wait(timeout: .now() + 1)
+        return lock.withLock { _wasStopped }
+    }
+
+    nonisolated override class func canInit(with request: URLRequest) -> Bool { true }
+    nonisolated override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let response = HTTPURLResponse(
+            url: request.url!,
+            statusCode: 200,
+            httpVersion: nil,
+            headerFields: ["Content-Length": String(512 * 1024 * 1024 + 1)]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        // Send >512 bytes to flush CFNetwork's URLProtocol buffer so task KVO fires before EOF.
+        client?.urlProtocol(self, didLoad: Data(repeating: 0x41, count: 1024))
+        // Wait off the URLProtocol queue so stopLoading() can run immediately on cancellation.
+        let stopped = self.stopped
+        let client = self.client
+        DispatchQueue.global().async {
+            if stopped.wait(timeout: .now() + 2) == .timedOut {
+                let shouldFinish = self.stateLock.withLock {
+                    guard !self.finished else { return false }
+                    self.finished = true
+                    return true
+                }
+                if shouldFinish { client?.urlProtocolDidFinishLoading(self) }
+            }
+        }
+    }
+
+    override func stopLoading() {
+        let stoppedEarly = stateLock.withLock {
+            guard !finished else { return false }
+            finished = true
+            return true
+        }
+        if stoppedEarly {
+            let signal = Self.lock.withLock {
+                Self._wasStopped = true
+                return Self._stopSignal
+            }
+            signal.signal()
+        }
+        stopped.signal()
+    }
+}
+
+private final class OversizedStreamingURLProtocol: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var _stopSignal = DispatchSemaphore(value: 0)
+    nonisolated(unsafe) private static var _wasStopped = false
+    private let stateLock = NSLock()
+    private var finished = false
+    private let stopped = DispatchSemaphore(value: 0)
+
+    static func reset() {
+        lock.withLock {
+            _stopSignal = DispatchSemaphore(value: 0)
+            _wasStopped = false
+        }
+    }
+
+    static func waitForStop() -> Bool {
+        let signal = lock.withLock { _stopSignal }
+        _ = signal.wait(timeout: .now() + 1)
+        return lock.withLock { _wasStopped }
+    }
+
+    nonisolated override class func canInit(with request: URLRequest) -> Bool { true }
+    nonisolated override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        // Omit Content-Length to exercise streaming received-byte cancellation.
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        // Send >512 bytes to flush CFNetwork's URLProtocol buffer so task KVO fires before EOF.
+        client?.urlProtocol(self, didLoad: Data(repeating: 0x42, count: 1024))
+        let stopped = self.stopped
+        let client = self.client
+        DispatchQueue.global().async {
+            if stopped.wait(timeout: .now() + 2) == .timedOut {
+                let shouldFinish = self.stateLock.withLock {
+                    guard !self.finished else { return false }
+                    self.finished = true
+                    return true
+                }
+                if shouldFinish { client?.urlProtocolDidFinishLoading(self) }
+            }
+        }
+    }
+
+    override func stopLoading() {
+        let stoppedEarly = stateLock.withLock {
+            guard !finished else { return false }
+            finished = true
+            return true
+        }
+        if stoppedEarly {
+            let signal = Self.lock.withLock {
+                Self._wasStopped = true
+                return Self._stopSignal
+            }
+            signal.signal()
+        }
+        stopped.signal()
+    }
+}
+
+private final class DownloadTempCleanupURLProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var scenario = ""
+    nonisolated(unsafe) static var payload = Data("payload".utf8)
+
+    nonisolated override class func canInit(with request: URLRequest) -> Bool { true }
+    nonisolated override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let statusCode = Self.scenario == "http500" ? 500 : 200
+        let url = Self.scenario == "untrustedFinalURL"
+            ? URL(string: "https://evil.example.com/yt-dlp_macos")!
+            : request.url!
+        let headers: [String: String] = Self.scenario == "oversized"
+            ? ["Content-Length": String(512 * 1024 * 1024 + 1)]
+            : [:]
+        let response = HTTPURLResponse(url: url, statusCode: statusCode, httpVersion: nil, headerFields: headers)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.payload)
         client?.urlProtocolDidFinishLoading(self)
     }
 

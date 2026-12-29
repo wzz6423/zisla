@@ -38,6 +38,27 @@ struct AIAccountAntigravityProbe: Sendable {
         let extensionPort: Int?
         let extensionCsrfToken: String?
         let hubPort: Int?
+        let isGeminiApp: Bool
+
+        init(
+            pid: Int,
+            kind: ProcessKind,
+            csrfToken: String,
+            desktopRPCPort: Int?,
+            extensionPort: Int?,
+            extensionCsrfToken: String?,
+            hubPort: Int?,
+            isGeminiApp: Bool = false
+        ) {
+            self.pid = pid
+            self.kind = kind
+            self.csrfToken = csrfToken
+            self.desktopRPCPort = desktopRPCPort
+            self.extensionPort = extensionPort
+            self.extensionCsrfToken = extensionCsrfToken
+            self.hubPort = hubPort
+            self.isGeminiApp = isGeminiApp
+        }
     }
 
     struct EndpointCandidate: Sendable, Equatable {
@@ -384,7 +405,11 @@ struct AIAccountAntigravityProbe: Sendable {
             }
         }
         if !infos.isEmpty {
-            return infos.sorted { $0.kind.rank != $1.kind.rank ? $0.kind.rank < $1.kind.rank : $0.pid < $1.pid }
+            // Prefer native Antigravity.app over Gemini.app's bundled hub regardless of PID order.
+            return infos.sorted {
+                $0.kind.rank != $1.kind.rank ? $0.kind.rank < $1.kind.rank
+                    : ($0.isGeminiApp != $1.isGeminiApp ? !$0.isGeminiApp : $0.pid < $1.pid)
+            }
         }
         if sawTokenlessCsrfClient {
             throw AIAccountBalanceError.credentialsUnavailable
@@ -422,8 +447,13 @@ struct AIAccountAntigravityProbe: Sendable {
             desktopRPCPort: desktopHub?.httpPort,
             extensionPort: extractPortFlag("--extension_server_port", from: command),
             extensionCsrfToken: extensionToken,
-            hubPort: extractPortFlag("--hub-port", from: command)
+            hubPort: extractPortFlag("--hub-port", from: command),
+            isGeminiApp: isGeminiAppCommand(lower)
         )
+    }
+
+    private static func isGeminiAppCommand(_ lower: String) -> Bool {
+        lower.contains("/gemini.app/") || lower.contains("\\gemini.app\\")
     }
 
     private static func commandForMatching(_ command: String) -> String {

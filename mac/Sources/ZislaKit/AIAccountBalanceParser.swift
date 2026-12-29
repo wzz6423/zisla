@@ -865,6 +865,81 @@ enum AIAccountBalanceParser {
         return nestedData?["Accounts"] as? [[String: Any]] ?? nestedData?["accounts"] as? [[String: Any]]
     }
 
+    /// Parses Google AI Ultra's monthly pooled allowance from `/v1alpha:getUsagePerUserQuota`.
+    /// Missing remaining percentage stays unavailable rather than implying zero; modelUsages are share-of-spent breakdowns.
+    static func googleAIUltra(_ data: Data) throws -> [AIAccountQuotaWindow] {
+        let root = try AIAccountBalanceCredentials.object(data)
+        guard let rawRemaining = root["remainingPercentage"], !(rawRemaining is NSNull) else {
+            throw AIAccountBalanceError.noQuota
+        }
+        let remaining = try percent(rawRemaining)
+        let resetsAt = try date(root["resetTime"], ignoreNonPositive: true)
+        let window = AIAccountQuotaWindow(id: "monthly", kind: .monthly, remainingPercent: remaining, resetsAt: resetsAt)
+        guard window.isValid else { throw AIAccountBalanceError.invalidResponse }
+        return [window]
+    }
+
+    /// Parses `omp usage --provider google-ai-ultra --json --no-extensions` without inventing zero quota.
+    static func ompGoogleAIUltra(
+        _ data: Data,
+        now: Date
+    ) throws -> (windows: [AIAccountQuotaWindow], accountID: String?, accountName: String?)? {
+        let root = try AIAccountBalanceCredentials.object(data)
+        if let error = (root["error"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !error.isEmpty {
+            let lower = error.lowercased()
+            if ["sign in", "log in", "login", "not logged in", "not authenticated", "expired", "unauthorized"]
+                .contains(where: { lower.contains($0) }) {
+                throw AIAccountBalanceError.credentialsExpired
+            }
+            throw AIAccountBalanceError.noQuota
+        }
+        guard let reports = root["reports"] as? [[String: Any]] else {
+            throw AIAccountBalanceError.invalidResponse
+        }
+        let ultraReports = reports.filter { $0["provider"] as? String == "google-ai-ultra" }
+        if ultraReports.isEmpty {
+            let hasAccount = (root["accountsWithoutUsage"] as? [[String: Any]])?
+                .contains { $0["provider"] as? String == "google-ai-ultra" } == true
+            if hasAccount { throw AIAccountBalanceError.noQuota }
+            return nil
+        }
+        guard ultraReports.count == 1 else { throw AIAccountBalanceError.invalidResponse }
+        let report = ultraReports[0]
+        guard let fetchedAt = try date(report["fetchedAt"], autoMilliseconds: true),
+              fetchedAt <= now.addingTimeInterval(300),
+              let limits = report["limits"] as? [[String: Any]] else {
+            throw AIAccountBalanceError.invalidResponse
+        }
+        let monthly = limits.filter { $0["id"] as? String == "monthly" }
+        guard monthly.count == 1,
+              let amount = monthly[0]["amount"] as? [String: Any],
+              amount["unit"] as? String == "percent" else {
+            throw AIAccountBalanceError.invalidResponse
+        }
+        let usedPercent: Double
+        if let rawUsed = amount["used"], !(rawUsed is NSNull) {
+            usedPercent = try percent(rawUsed)
+        } else if let rawFraction = amount["usedFraction"], !(rawFraction is NSNull) {
+            let fraction = try number(rawFraction)
+            guard fraction <= 1 else { throw AIAccountBalanceError.invalidResponse }
+            usedPercent = fraction * 100
+        } else {
+            throw AIAccountBalanceError.invalidResponse
+        }
+        let remaining = max(0, min(100, 100 - usedPercent))
+        let resetsAt = try date((monthly[0]["window"] as? [String: Any])?["resetsAt"], autoMilliseconds: true, ignoreNonPositive: true)
+        let window = AIAccountQuotaWindow(id: "monthly", kind: .monthly, remainingPercent: remaining, resetsAt: resetsAt)
+        guard window.isValid else { throw AIAccountBalanceError.invalidResponse }
+        let metadata = report["metadata"] as? [String: Any]
+        let accountID = (metadata?["accountId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let accountName = (metadata?["email"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (
+            windows: [window],
+            accountID: accountID?.isEmpty == false ? accountID : nil,
+            accountName: accountName?.isEmpty == false ? accountName : nil
+        )
+    }
+
     /// Requires both rolling and weekly windows; an explicit rate-limited state means zero remaining allowance.
     private static func opencode(_ root: [String: Any]) throws -> [AIAccountQuotaWindow] {
         let usage = try object(root["usage"])

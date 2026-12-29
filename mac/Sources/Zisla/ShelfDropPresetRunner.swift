@@ -7,16 +7,40 @@ extension ShelfDropPreset.Destination {
     init(directory: URL) throws {
         let scoped = directory.startAccessingSecurityScopedResource()
         defer { if scoped { directory.stopAccessingSecurityScopedResource() } }
-        let bookmark = try directory.bookmarkData(options: .withSecurityScope,
-                                                  includingResourceValuesForKeys: nil, relativeTo: nil)
+        let bookmark = try Self.makeBookmark(for: directory)
         self.init(bookmark: bookmark, displayPath: directory.path)
     }
 
-    func resolve(presetName: String) throws -> URL {
+    static func makeBookmark(
+        for url: URL,
+        scopedBookmark: (URL) throws -> Data = {
+            try $0.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+        }
+    ) throws -> Data {
+        do {
+            return try scopedBookmark(url)
+        } catch {
+            // Ad-hoc binaries and headless runners can fail to fetch an app-scope key from scopedbookmarksagent.
+            return try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+        }
+    }
+
+    func resolve(
+        presetName: String,
+        resolveScoped: (Data, inout Bool) throws -> URL = { bookmark, stale in
+            try URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI],
+                    relativeTo: nil, bookmarkDataIsStale: &stale)
+        }
+    ) throws -> URL {
         var stale = false
-        guard let directory = try? URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI],
-                                       relativeTo: nil, bookmarkDataIsStale: &stale),
-            directory.isFileURL, !stale else {
+        let directory: URL?
+        if let scopedDirectory = try? resolveScoped(bookmark, &stale) {
+            directory = scopedDirectory
+        } else {
+            directory = try? URL(resolvingBookmarkData: bookmark, options: .withoutUI,
+                                 relativeTo: nil, bookmarkDataIsStale: &stale)
+        }
+        guard let directory, directory.isFileURL, !stale else {
             throw CocoaError(.fileReadNoPermission, userInfo: [
                 NSLocalizedDescriptionKey: AppLocalization.text("请重新为“%@”选择目标文件夹", presetName),
             ])

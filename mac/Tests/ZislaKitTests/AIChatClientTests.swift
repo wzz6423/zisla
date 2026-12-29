@@ -1,4 +1,6 @@
 import Foundation
+import Network
+import os
 import Testing
 
 @testable import ZislaCore
@@ -1093,6 +1095,74 @@ struct AIChatClientTests {
         #expect(fbContent.joined() == "Fallback text")
         #expect(fbResult.reasoning == "Fallback plan" && fbResult.content == "Fallback text")
     }
+
+    @Test(arguments: AgentChannelProtocol.allCases)
+    func refusesHTTPRedirectWithoutLeakingKeyOrBody(protocolKind: AgentChannelProtocol) async throws {
+        let apiKey = "sk-redirect-secret"
+        let systemPrompt = "secret-system-prompt"
+        let userMessage = "secret-user-transcript"
+        let target = try await LoopbackHTTPTestServer {
+            LoopbackHTTPTestServer.httpResponse(
+                status: "200 OK",
+                body: #"{"choices":[{"message":{"content":"leaked"}}],"content":[{"text":"leaked"}],"candidates":[{"content":{"parts":[{"text":"leaked"}]}}]}"#
+            )
+        }
+        defer { target.stop() }
+        let origin = try await LoopbackHTTPTestServer {
+            LoopbackHTTPTestServer.redirectResponse(
+                statusCode: 307,
+                location: "\(target.baseURL)/capture"
+            )
+        }
+        defer { origin.stop() }
+
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let client = AIChatClient(session: session)
+
+        await #expect(throws: AIChatClientError.http(statusCode: 307)) {
+            try await client.complete(
+                endpoint: AIEndpoint(name: "Origin", baseURL: origin.baseURL),
+                protocolKind: protocolKind,
+                model: "test-model",
+                systemPrompt: systemPrompt,
+                messages: [AIOutboundMessage(role: .user, content: userMessage)],
+                apiKey: apiKey
+            )
+        }
+
+        #expect(origin.receivedRequests.count == 1)
+        let originRequest = origin.receivedRequests[0].lowercased()
+        let expectedHeader = switch protocolKind {
+        case .openAICompatible, .openAIResponses: "authorization: bearer \(apiKey)"
+        case .anthropicMessages: "x-api-key: \(apiKey)"
+        case .geminiGenerateContent: "x-goog-api-key: \(apiKey)"
+        }
+        #expect(originRequest.contains(expectedHeader))
+        #expect(originRequest.contains(systemPrompt))
+        #expect(originRequest.contains(userMessage))
+        #expect(target.receivedRequests.isEmpty)
+    }
+
+    @Test
+    func rejectsResponseWithMismatchedURL() async throws {
+        StubURLProtocol.reset()
+        StubURLProtocol.responseURL = try #require(URL(string: "https://other.example/v1/chat/completions"))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        let client = AIChatClient(session: session)
+
+        await #expect(throws: AIChatClientError.invalidResponse) {
+            try await client.complete(
+                endpoint: AIEndpoint(name: "Origin", baseURL: "https://origin.example/v1"),
+                model: "test-model",
+                systemPrompt: "",
+                messages: [AIOutboundMessage(role: .user, content: "hello")]
+            )
+        }
+    }
 }
 
 private func requestBody(_ request: URLRequest) -> Data? {
@@ -1117,6 +1187,7 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var nextResponseBody: String?
     nonisolated(unsafe) static var nextContentType: String?
     nonisolated(unsafe) static var redirectLocation: String?
+    nonisolated(unsafe) static var responseURL: URL?
     nonisolated(unsafe) static var statusCode = 200
 
     nonisolated static override func canInit(with request: URLRequest) -> Bool { true }
@@ -1140,7 +1211,7 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
             return
         }
         let response = HTTPURLResponse(
-            url: request.url!,
+            url: Self.responseURL ?? request.url!,
             statusCode: Self.statusCode,
             httpVersion: nil,
             headerFields: ["Content-Type": Self.nextContentType ?? "application/json"]
@@ -1160,6 +1231,141 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         nextResponseBody = nil
         nextContentType = nil
         redirectLocation = nil
+        responseURL = nil
         statusCode = 200
+    }
+}
+
+final class LoopbackHTTPTestServer: @unchecked Sendable {
+    private let queue: DispatchQueue
+    private let listener: NWListener
+    private let state: OSAllocatedUnfairLock<State>
+
+    private struct State {
+        var requests: [String] = []
+        var connections: [NWConnection] = []
+    }
+
+    let port: UInt16
+    var baseURL: String { "http://127.0.0.1:\(port)" }
+    var receivedRequests: [String] { state.withLock { $0.requests } }
+
+    init(response: @escaping @Sendable () -> Data) async throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let listener = try NWListener(using: parameters)
+        self.listener = listener
+        let queue = DispatchQueue(label: "zisla.tests.loopback-http")
+        let state = OSAllocatedUnfairLock(initialState: State())
+        self.queue = queue
+        self.state = state
+        let port = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UInt16, Error>) in
+            let resumed = OSAllocatedUnfairLock(initialState: false)
+            listener.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    guard resumed.withLock({ let was = $0; $0 = true; return !was }) else { return }
+                    if let rawPort = listener.port?.rawValue {
+                        continuation.resume(returning: rawPort)
+                    } else {
+                        continuation.resume(throwing: URLError(.cannotOpenFile))
+                    }
+                case let .failed(error):
+                    guard resumed.withLock({ let was = $0; $0 = true; return !was }) else { return }
+                    continuation.resume(throwing: error)
+                default:
+                    break
+                }
+            }
+            listener.newConnectionHandler = { connection in
+                Self.handle(connection, queue: queue, state: state, response: response)
+            }
+            listener.start(queue: queue)
+        }
+        self.port = port
+    }
+
+    func stop() {
+        let connections = state.withLock { current -> [NWConnection] in
+            let existing = current.connections
+            current.connections.removeAll()
+            return existing
+        }
+        listener.cancel()
+        connections.forEach { $0.cancel() }
+    }
+
+    private static func handle(
+        _ connection: NWConnection,
+        queue: DispatchQueue,
+        state: OSAllocatedUnfairLock<State>,
+        response: @escaping @Sendable () -> Data
+    ) {
+        state.withLock { $0.connections.append(connection) }
+        connection.start(queue: queue)
+        receive(connection, buffer: Data(), state: state, response: response)
+    }
+
+    private static func receive(
+        _ connection: NWConnection,
+        buffer: Data,
+        state: OSAllocatedUnfairLock<State>,
+        response: @escaping @Sendable () -> Data
+    ) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, isComplete, error in
+            var accumulated = buffer
+            if let data { accumulated.append(data) }
+            if error != nil {
+                connection.cancel()
+                return
+            }
+            if isComplete || hasCompleteHTTPRequest(accumulated) {
+                if !accumulated.isEmpty {
+                    let raw = String(decoding: accumulated, as: UTF8.self)
+                    state.withLock { $0.requests.append(raw) }
+                }
+                connection.send(content: response(), completion: .contentProcessed { _ in connection.cancel() })
+                return
+            }
+            receive(connection, buffer: accumulated, state: state, response: response)
+        }
+    }
+
+    private static func hasCompleteHTTPRequest(_ data: Data) -> Bool {
+        let delimiter = Data("\r\n\r\n".utf8)
+        guard let headerEnd = data.range(of: delimiter) else { return false }
+        let headerText = String(decoding: data[..<headerEnd.lowerBound], as: UTF8.self)
+        let contentLength = headerText
+            .split(separator: "\r\n")
+            .compactMap { line -> Int? in
+                guard let colon = line.firstIndex(of: ":") else { return nil }
+                let name = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+                guard name == "content-length" else { return nil }
+                return Int(line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces))
+            }
+            .first ?? 0
+        return data.count - headerEnd.upperBound >= contentLength
+    }
+
+    static func httpResponse(status: String, body: String = "") -> Data {
+        let bodyData = Data(body.utf8)
+        let headers = [
+            "HTTP/1.1 \(status)",
+            "Content-Type: application/json",
+            "Content-Length: \(bodyData.count)",
+            "Connection: close",
+        ].joined(separator: "\r\n")
+        return Data((headers + "\r\n\r\n").utf8) + bodyData
+    }
+
+    static func redirectResponse(statusCode: Int, location: String) -> Data {
+        let reason = statusCode == 307 ? "Temporary Redirect" : "Found"
+        let headers = [
+            "HTTP/1.1 \(statusCode) \(reason)",
+            "Location: \(location)",
+            "Content-Length: 0",
+            "Connection: close",
+        ].joined(separator: "\r\n")
+        return Data((headers + "\r\n\r\n").utf8)
     }
 }

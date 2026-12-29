@@ -488,10 +488,10 @@ public struct PDFProcessingService: Sendable {
             guard let page = document.page(at: index) else {
                 throw PDFProcessingError.cannotRenderPage(index)
             }
-            let bounds = page.bounds(for: .mediaBox)
+            let pageSize = visiblePageSize(for: page, bounds: page.bounds(for: .mediaBox))
             let scale = CGFloat(dpi) / 72
             let thumbnail = page.thumbnail(
-                of: NSSize(width: max(1, bounds.width * scale), height: max(1, bounds.height * scale)),
+                of: NSSize(width: max(1, pageSize.width * scale), height: max(1, pageSize.height * scale)),
                 for: .mediaBox
             )
             guard let data = rasterData(from: thumbnail, format: format) else {
@@ -623,29 +623,8 @@ public struct PDFProcessingService: Sendable {
         guard !watermark.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw PDFProcessingError.emptyPageSelection
         }
-        let document = try loadDocument(at: inputURL)
-        try prepareOutput(outputURL, inputURLs: [inputURL])
-        guard let firstPage = document.page(at: 0) else {
-            throw PDFProcessingError.invalidDocument(inputURL)
-        }
-        var firstBox = firstPage.bounds(for: .mediaBox)
-        guard let context = CGContext(outputURL as CFURL, mediaBox: &firstBox, nil) else {
-            throw PDFProcessingError.cannotWriteOutput(outputURL)
-        }
-        defer { context.closePDF() }
-
-        for pageIndex in 0..<document.pageCount {
-            guard let page = document.page(at: pageIndex) else {
-                throw PDFProcessingError.invalidPageIndex(pageIndex)
-            }
-            var pageBox = page.bounds(for: .mediaBox)
-            let pageInfo = [
-                kCGPDFContextMediaBox as String: Data(bytes: &pageBox, count: MemoryLayout<CGRect>.size),
-            ] as CFDictionary
-            context.beginPDFPage(pageInfo)
-            page.draw(with: .mediaBox, to: context)
-            draw(watermark, in: pageBox, context: context)
-            context.endPDFPage()
+        try writeOverlayPDF(to: inputURL, outputURL: outputURL) { _, visibleBounds, context in
+            draw(watermark, in: visibleBounds, context: context)
         }
     }
 
@@ -658,33 +637,16 @@ public struct PDFProcessingService: Sendable {
         outputURL: URL
     ) throws {
         guard scale > 0, scale <= 1 else { throw PDFProcessingError.invalidWatermarkScale(scale) }
-        let document = try loadDocument(at: inputURL)
         let image = try loadImage(at: imageURL)
-        try prepareOutput(outputURL, inputURLs: [inputURL, imageURL])
-        guard let firstPage = document.page(at: 0) else {
-            throw PDFProcessingError.invalidDocument(inputURL)
-        }
-        var firstBox = firstPage.bounds(for: .mediaBox)
-        guard let context = CGContext(outputURL as CFURL, mediaBox: &firstBox, nil) else {
-            throw PDFProcessingError.cannotWriteOutput(outputURL)
-        }
-        defer { context.closePDF() }
-
-        for pageIndex in 0..<document.pageCount {
-            guard let page = document.page(at: pageIndex) else {
-                throw PDFProcessingError.invalidPageIndex(pageIndex)
-            }
-            var pageBox = page.bounds(for: .mediaBox)
-            let pageInfo = [
-                kCGPDFContextMediaBox as String: Data(bytes: &pageBox, count: MemoryLayout<CGRect>.size),
-            ] as CFDictionary
-            context.beginPDFPage(pageInfo)
-            page.draw(with: .mediaBox, to: context)
+        try writeOverlayPDF(
+            to: inputURL,
+            additionalInputURLs: [imageURL],
+            outputURL: outputURL
+        ) { _, visibleBounds, context in
             context.saveGState()
             context.setAlpha(min(max(opacity, 0), 1))
-            context.draw(image, in: imageRect(image, in: pageBox, position: position, scale: scale))
+            context.draw(image, in: imageRect(image, in: visibleBounds, position: position, scale: scale))
             context.restoreGState()
-            context.endPDFPage()
         }
     }
 
@@ -694,35 +656,81 @@ public struct PDFProcessingService: Sendable {
         outputURL: URL
     ) throws {
         guard style.fontSize > 0 else { throw PDFProcessingError.invalidWatermarkScale(style.fontSize) }
-        let document = try loadDocument(at: inputURL)
-        try prepareOutput(outputURL, inputURLs: [inputURL])
-        guard let firstPage = document.page(at: 0) else {
-            throw PDFProcessingError.invalidDocument(inputURL)
-        }
-        var firstBox = firstPage.bounds(for: .mediaBox)
-        guard let context = CGContext(outputURL as CFURL, mediaBox: &firstBox, nil) else {
-            throw PDFProcessingError.cannotWriteOutput(outputURL)
-        }
-        defer { context.closePDF() }
-
-        for pageIndex in 0..<document.pageCount {
-            guard let page = document.page(at: pageIndex) else {
-                throw PDFProcessingError.invalidPageIndex(pageIndex)
-            }
-            var pageBox = page.bounds(for: .mediaBox)
-            let pageInfo = [
-                kCGPDFContextMediaBox as String: Data(bytes: &pageBox, count: MemoryLayout<CGRect>.size),
-            ] as CFDictionary
-            context.beginPDFPage(pageInfo)
-            page.draw(with: .mediaBox, to: context)
+        try writeOverlayPDF(to: inputURL, outputURL: outputURL) { pageIndex, visibleBounds, context in
             drawPageNumber(
                 "\(style.prefix)\(pageIndex + 1)\(style.suffix)",
-                in: pageBox,
+                in: visibleBounds,
                 style: style,
                 context: context
             )
-            context.endPDFPage()
         }
+    }
+
+    func writeOverlayPDF(
+        to inputURL: URL,
+        additionalInputURLs: [URL] = [],
+        outputURL: URL,
+        checkCancellation: @Sendable () throws -> Void = { try Task.checkCancellation() },
+        draw: (Int, CGRect, CGContext) -> Void
+    ) throws {
+        try checkCancellation()
+        let document = try loadDocument(at: inputURL)
+        try prepareOutput(outputURL, inputURLs: [inputURL] + additionalInputURLs)
+        let staging = outputURL.deletingLastPathComponent()
+            .appendingPathComponent(".zisla-pdf-overlay-" + UUID().uuidString)
+        try FileManager.default.createDirectory(
+            at: staging,
+            withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o700]
+        )
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let stagedOutput = staging.appendingPathComponent("rendered.pdf")
+        do {
+            guard let context = CGContext(stagedOutput as CFURL, mediaBox: nil, nil) else {
+                throw PDFProcessingError.cannotWriteOutput(outputURL)
+            }
+            defer { context.closePDF() }
+            for pageIndex in 0..<document.pageCount {
+                try checkCancellation()
+                guard let page = document.page(at: pageIndex), let pageReference = page.pageRef else {
+                    throw PDFProcessingError.invalidPageIndex(pageIndex)
+                }
+                var mediaBox = page.bounds(for: .mediaBox)
+                let cropBox = page.bounds(for: .cropBox)
+                let pageInfo = [
+                    kCGPDFContextMediaBox as String: Data(bytes: &mediaBox, count: MemoryLayout<CGRect>.size),
+                ] as CFDictionary
+                context.beginPDFPage(pageInfo)
+                context.drawPDFPage(pageReference)
+                let visibleBounds = CGRect(origin: .zero, size: visiblePageSize(for: page, bounds: cropBox))
+                context.saveGState()
+                // Position overlays in visible page coordinates so crops and rotations align.
+                context.concatenate(pageReference.getDrawingTransform(
+                    .cropBox,
+                    rect: visibleBounds,
+                    rotate: 0,
+                    preserveAspectRatio: true
+                ).inverted())
+                draw(pageIndex, visibleBounds, context)
+                context.restoreGState()
+                context.endPDFPage()
+            }
+        }
+        let output = try loadDocument(at: stagedOutput)
+        output.documentAttributes = document.documentAttributes
+        for pageIndex in 0..<document.pageCount {
+            guard let original = document.page(at: pageIndex), let page = output.page(at: pageIndex) else {
+                throw PDFProcessingError.cannotRenderPage(pageIndex)
+            }
+            page.rotation = original.rotation
+            for box in [PDFDisplayBox.mediaBox, .cropBox, .bleedBox, .trimBox, .artBox] {
+                page.setBounds(original.bounds(for: box), for: box)
+            }
+        }
+        let finalOutput = staging.appendingPathComponent("final.pdf")
+        try write(output, to: finalOutput)
+        try checkCancellation()
+        try FileManager.default.moveItem(at: finalOutput, to: outputURL)
     }
 
     private func loadDocument(at url: URL) throws -> PDFDocument {
@@ -907,6 +915,13 @@ public struct PDFProcessingService: Sendable {
         context.textPosition = CGPoint(x: -bounds.width / 2, y: -bounds.midY)
         CTLineDraw(line, context)
         context.restoreGState()
+    }
+
+    private func visiblePageSize(for page: PDFPage, bounds: CGRect) -> CGSize {
+        let rotation = normalizedRotation(page.rotation)
+        return rotation == 90 || rotation == 270
+            ? CGSize(width: bounds.height, height: bounds.width)
+            : bounds.size
     }
 
     private func normalizedRotation(_ degrees: Int) -> Int {

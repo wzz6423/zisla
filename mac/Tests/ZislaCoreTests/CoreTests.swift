@@ -1438,6 +1438,44 @@ struct CLIParserTests {
     }
 
     @Test
+    func valueOptionsRequireDoubleDashPrefixBeforeMatchingFlags() throws {
+        let update = try CLIParser.parse(arguments: [
+            "update", "--id", "job", "--provider", "codex", "--title", "Task",
+            "--detail", "enqueued=5",
+        ])
+        guard case let .update(task) = update else {
+            Issue.record("Expected update")
+            return
+        }
+        #expect(task.detail == "enqueued=5")
+        #expect(task.status == .running)
+
+        for value in ["onfailed=retry", "  failed=1"] {
+            let finish = try CLIParser.parse(arguments: [
+                "finish", "--id", "job", "--detail", value,
+            ])
+            guard case let .finish(id, failed, detail) = finish else {
+                Issue.record("Expected finish for \(value)")
+                return
+            }
+            #expect(id == "job")
+            #expect(!failed, "\(value)")
+            #expect(detail == value, "\(value)")
+        }
+
+        let prefixedFlag = try CLIParser.parse(arguments: [
+            "finish", "--id", "job", "--detail", "--failed",
+        ])
+        guard case let .finish(id, failed, detail) = prefixedFlag else {
+            Issue.record("Expected finish for prefixed flag")
+            return
+        }
+        #expect(id == "job")
+        #expect(failed)
+        #expect(detail == "")
+    }
+
+    @Test
     func queuedAcceptsTheSameExplicitBooleansAsFailed() throws {
         for (arguments, expected) in [
             (["--queued"], AIProgressStatus.queued),

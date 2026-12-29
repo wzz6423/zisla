@@ -29,6 +29,7 @@ struct AIAccountBalanceBrowserCookie: Sendable {
 struct AIAccountBalanceBrowserCookieReader: Sendable {
     static let maximumDatabaseBytes = 64 * 1_024 * 1_024
     static let maximumCookies = 256
+    static let maximumScannedCookies = 16_384
     var temporaryDirectory: URL = FileManager.default.temporaryDirectory
     var now: @Sendable () -> Date = Date.init
     var keychainRead: @Sendable (String, String) throws -> Data? = { service, account in
@@ -41,7 +42,7 @@ struct AIAccountBalanceBrowserCookieReader: Sendable {
             let time = now()
             let cookies: [AIAccountBalanceBrowserCookie]
             if source.browser == .safari {
-                cookies = try safariCookies(regularData(source.databaseURL, maximumBytes: 16 * 1_024 * 1_024), website: website)
+                cookies = try safariCookies(regularData(source.databaseURL, maximumBytes: 16 * 1_024 * 1_024), website: website, time: time)
             } else {
                 cookies = try sqliteCookies(source, website: website, time: time)
             }
@@ -102,13 +103,13 @@ struct AIAccountBalanceBrowserCookieReader: Sendable {
         let version = try self.databaseVersion(database, firefox: firefox)
         guard !firefox || (0...17).contains(version) else { throw AIAccountBalanceBrowserCookieError.invalidData }
         var cookies: [AIAccountBalanceBrowserCookie] = []
-        var count = 0
+        var scanned = 0
         var chromiumPassword: String?
         while true {
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE { return cookies }
-            guard result == SQLITE_ROW, count < Self.maximumCookies else { throw AIAccountBalanceBrowserCookieError.invalidData }
-            count += 1
+            guard result == SQLITE_ROW, scanned < Self.maximumScannedCookies else { throw AIAccountBalanceBrowserCookieError.invalidData }
+            scanned += 1
             func index(_ name: String) -> Int32 { Int32(fields.firstIndex(of: name)!) }
             let attributes = firefox ? "originAttributes" : "top_frame_site_key"
             if fields.contains(attributes), try text(statement, index(attributes)) != "" { continue }
@@ -121,7 +122,8 @@ struct AIAccountBalanceBrowserCookieReader: Sendable {
             }
             var cookie = AIAccountBalanceBrowserCookie(domain: try text(statement, index(hostColumn)),
                                                        name: try text(statement, index("name")), value: "", path: try text(statement, index("path")), expires: expires)
-            guard cookie.applies(to: website, now: time) else { continue }
+            guard website.allowsCookie(named: cookie.name), cookie.applies(to: website, now: time) else { continue }
+            guard cookies.count < Self.maximumCookies else { throw AIAccountBalanceBrowserCookieError.invalidData }
             let encryptedIndex = firefox ? nil : index("encrypted_value")
             if let encryptedIndex, sqlite3_column_bytes(statement, encryptedIndex) > 0 {
                 let password: String
@@ -284,7 +286,7 @@ struct AIAccountBalanceBrowserCookieReader: Sendable {
         return value
     }
 
-    func safariCookies(_ data: Data, website: AIAccountBalanceWebsite) throws -> [AIAccountBalanceBrowserCookie] {
+    func safariCookies(_ data: Data, website: AIAccountBalanceWebsite, time: Date) throws -> [AIAccountBalanceBrowserCookie] {
         let bytes = [UInt8](data)
         func integer(_ offset: Int, bigEndian: Bool = false, count: Int = 4) throws -> UInt64 {
             guard offset >= 0, offset <= bytes.count - count else { throw AIAccountBalanceBrowserCookieError.invalidData }
@@ -297,6 +299,7 @@ struct AIAccountBalanceBrowserCookieReader: Sendable {
         guard pages <= (bytes.count - 8) / 4 else { throw AIAccountBalanceBrowserCookieError.invalidData }
         var pageOffset = 8 + pages * 4
         var cookies: [AIAccountBalanceBrowserCookie] = []
+        var scanned = 0
         for page in 0..<pages {
             let size = Int(try integer(8 + page * 4, bigEndian: true))
             guard size >= 8, size <= bytes.count - pageOffset,
@@ -304,6 +307,8 @@ struct AIAccountBalanceBrowserCookieReader: Sendable {
             let count = Int(try integer(pageOffset + 4))
             guard count <= (size - 8) / 4 else { throw AIAccountBalanceBrowserCookieError.invalidData }
             for index in 0..<count {
+                guard scanned < Self.maximumScannedCookies else { throw AIAccountBalanceBrowserCookieError.invalidData }
+                scanned += 1
                 let recordOffset = Int(try integer(pageOffset + 8 + index * 4))
                 guard recordOffset >= 8 + count * 4, recordOffset <= size - 56 else { throw AIAccountBalanceBrowserCookieError.invalidData }
                 let start = pageOffset + recordOffset
@@ -322,11 +327,15 @@ struct AIAccountBalanceBrowserCookieReader: Sendable {
                 let domain = try string(16)
                 let bare = domain.hasPrefix(".") ? String(domain.dropFirst()) : domain
                 guard bare == website.cookieDomain || bare.hasSuffix("." + website.cookieDomain) else { continue }
-                guard cookies.count < Self.maximumCookies else { throw AIAccountBalanceBrowserCookieError.invalidData }
+                let name = try string(20)
+                let path = try string(24)
                 let expiration = Double(bitPattern: try integer(start + 40, count: 8))
-                cookies.append(AIAccountBalanceBrowserCookie(domain: domain, name: try string(20), value: try string(28),
-                                                             path: try string(24),
-                                                             expires: expiration + Date.timeIntervalBetween1970AndReferenceDate))
+                var cookie = AIAccountBalanceBrowserCookie(domain: domain, name: name, value: "", path: path,
+                                                           expires: expiration + Date.timeIntervalBetween1970AndReferenceDate)
+                guard website.allowsCookie(named: name), cookie.applies(to: website, now: time) else { continue }
+                guard cookies.count < Self.maximumCookies else { throw AIAccountBalanceBrowserCookieError.invalidData }
+                cookie.value = try string(28)
+                cookies.append(cookie)
             }
             pageOffset += size
         }

@@ -1037,6 +1037,103 @@ struct ScreenRecordingExportTests {
         #expect(try fixture.stagingFiles().isEmpty)
     }
 
+    @Test
+    func legacyExportDropsNonOverlappingAudioTracksAndPreservesRemainingVolume() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try await fixture.createVideo()
+        try fixture.createTone(name: "microphone.m4a", frequency: 880, duration: 0.5)
+        var project = Self.project()
+        project.microphoneFile = "microphone.m4a"
+        project.edits.segments = [.init(start: 1, end: 2)]
+        let timeline = try RecordingExportTimeline(project: project)
+        let silentMedia = try await RecordingExportMedia.prepare(project: project, directory: fixture.directory,
+                                                                 timeline: timeline)
+        #expect(silentMedia.audioComposition == nil)
+        #expect(silentMedia.audioTracks.isEmpty)
+        #expect(silentMedia.audioVolumes.isEmpty)
+
+        let destination = fixture.root.appendingPathComponent("trimmed-silent.mp4")
+        try await ScreenRecordingExporter().export(project: project, directory: fixture.directory, to: destination,
+                                                   configuration: .init(resolution: .source, frameRate: 12))
+        let asset = AVURLAsset(url: destination)
+        #expect(abs(try await asset.load(.duration).seconds - 1) < 0.03)
+        #expect(try await asset.loadTracks(withMediaType: .audio).isEmpty)
+        #expect(try await RecordingMultitrackTestFixture.decode(asset).count == 12)
+
+        try await fixture.createVideo(name: "partial-audio.mp4", withAudio: true, audioDuration: 0.5)
+        try fixture.createTone(name: "full-mic.m4a", frequency: 880, duration: 2)
+        project.videoFile = "partial-audio.mp4"
+        project.microphoneFile = "full-mic.m4a"
+        project.edits.screenAudioVolume = 0.9
+        project.edits.microphoneVolume = 0.3
+        let partialMedia = try await RecordingExportMedia.prepare(project: project, directory: fixture.directory,
+                                                                  timeline: timeline)
+        #expect(partialMedia.audioTracks.count == 1)
+        #expect(partialMedia.audioComposition?.tracks.count == 1)
+        #expect(partialMedia.audioVolumes == [Float(0.3)])
+    }
+
+    @Test
+    func mp4WriterTreatsEmptyAudioTrackAsSilentVideo() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try await fixture.createVideo(frames: Array(0..<12), duration: 1)
+        let project = Self.project(duration: 1)
+        let timeline = try RecordingExportTimeline(project: project)
+        let media = try await RecordingExportMedia.prepare(project: project, directory: fixture.directory,
+                                                           timeline: timeline)
+        let renderer = try RecordingExportRenderer(project: project, size: CGSize(width: 160, height: 120))
+        let schedule = try RecordingExportFrameSchedule(duration: 1, configuration: .init(frameRate: 12))
+        let composition = AVMutableComposition()
+        let emptyTrack = try #require(composition.addMutableTrack(withMediaType: .audio,
+                                                                  preferredTrackID: kCMPersistentTrackID_Invalid))
+        emptyTrack.insertEmptyTimeRange(CMTimeRange(start: .zero, duration: CMTime(seconds: 1, preferredTimescale: 60_000)))
+        let destination = fixture.root.appendingPathComponent("empty-audio.mp4")
+        let writer = try RecordingExportMP4Writer(
+            url: destination,
+            frames: RecordingLegacyExportFrames(media: media, renderer: renderer),
+            audioComposition: composition, audioTracks: [emptyTrack], audioMix: AVMutableAudioMix(),
+            duration: 1, adjustsSpeed: false, schedule: schedule, checkpoint: { _ in }
+        )
+        try await writer.run { _ in }
+        let asset = AVURLAsset(url: destination)
+        #expect(try await asset.loadTracks(withMediaType: .audio).isEmpty)
+        #expect(try await RecordingMultitrackTestFixture.decode(asset).count == 12)
+    }
+
+    @Test(arguments: [false, true], [RecordingExportFormat.mp4, .gif])
+    func endOfMediaToleranceExportsFinalFrameAndEndsOverlay(multitrack: Bool, format: RecordingExportFormat) async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try await fixture.createVideo(frames: Array(0..<12), duration: 1)
+        try await fixture.createVideo(name: "camera.mp4", camera: true, frames: Array(0..<12), duration: 1)
+        var project = Self.project(duration: 1.0005)
+        project.cameraFile = "camera.mp4"
+        project.edits.cameraSize = 0.4
+        project.edits.cameraPosition = .topLeft
+        project.edits.segments = [.init(start: 0, end: 1.0005)]
+        if multitrack { project.timeline = .migrating(project) }
+        let destination = fixture.root.appendingPathComponent("tolerance.\(format.rawValue)")
+        try await ScreenRecordingExporter().export(project: project, directory: fixture.directory, to: destination,
+                                                   configuration: .init(format: format, resolution: .source, frameRate: 30))
+        let images: [CGImage]
+        if format == .mp4 {
+            images = try await RecordingMultitrackTestFixture.decode(AVURLAsset(url: destination)).map(\.1)
+        } else {
+            let source = try #require(CGImageSourceCreateWithURL(destination as CFURL, nil))
+            images = try (0..<CGImageSourceGetCount(source)).map { try #require(CGImageSourceCreateImageAtIndex(source, $0, nil)) }
+        }
+        try #require(images.count == 31)
+        let beforeEnd = try Self.pixel(images[29], x: 27, y: 27)
+        let finalOverlayArea = try Self.pixel(images[30], x: 27, y: 27)
+        let finalScreen = try Self.pixel(images[30], x: 100, y: 80)
+        #expect(beforeEnd.green > 0.7 && beforeEnd.red < 0.3)
+        #expect(finalOverlayArea.red > 0.7 && finalOverlayArea.green < 0.2)
+        #expect(finalScreen.red > 0.7 && finalScreen.blue < 0.2)
+        #expect(try fixture.stagingFiles().isEmpty)
+    }
+
     private static func project(duration: Double = 2) -> ScreenRecordingProject {
         var project = ScreenRecordingProject(name: "Fixture", createdAt: Date(timeIntervalSince1970: 0),
                                              videoFile: "screen.mp4", duration: duration, width: 160, height: 120)
@@ -1155,22 +1252,23 @@ struct ScreenRecordingExportTests {
                 .filter { $0.hasPrefix(".zisla-recording-export-") }.sorted()
         }
 
-        func createTone(name: String, frequency: Double) throws {
+        func createTone(name: String, frequency: Double, duration: Double = 2) throws {
             let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
             let settings: [String: Any] = name.hasSuffix(".m4a") ? [
                 AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000,
                 AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 128_000,
             ] : format.settings
+            let frameCount = AVAudioFrameCount((duration * 48_000).rounded())
             let file = try AVAudioFile(forWriting: directory.appendingPathComponent(name), settings: settings)
-            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 96_000))
-            buffer.frameLength = 96_000
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount))
+            buffer.frameLength = frameCount
             let channel = try #require(buffer.floatChannelData?[0])
-            for index in 0..<96_000 { channel[index] = Float(0.15 * sin(2 * Double.pi * frequency * Double(index) / 48_000)) }
+            for index in 0..<Int(frameCount) { channel[index] = Float(0.15 * sin(2 * Double.pi * frequency * Double(index) / 48_000)) }
             try file.write(from: buffer)
         }
 
         func createVideo(name: String = "screen.mp4", camera: Bool = false, withAudio: Bool = false,
-                         frames: [Int] = Array(0..<24)) async throws {
+                         frames: [Int] = Array(0..<24), duration: Double = 2, audioDuration: Double = 2) async throws {
             let plainURL = directory.appendingPathComponent(withAudio ? "plain.mp4" : name)
             let writer = try AVAssetWriter(outputURL: plainURL, fileType: .mp4)
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -1194,11 +1292,11 @@ struct ScreenRecordingExportTests {
                 #expect(adaptor.append(try #require(buffer), withPresentationTime: CMTime(value: Int64(index), timescale: 12)))
             }
             input.markAsFinished()
-            writer.endSession(atSourceTime: .init(seconds: 2, preferredTimescale: 600))
+            writer.endSession(atSourceTime: .init(seconds: duration, preferredTimescale: 600))
             await writer.finishWriting()
             #expect(writer.status == .completed)
             if withAudio {
-                try createTone(name: "system.m4a", frequency: 440)
+                try createTone(name: "system.m4a", frequency: 440, duration: audioDuration)
                 try await NativeMediaMuxer().mux(videoURL: plainURL, audioURL: directory.appendingPathComponent("system.m4a"),
                                                  outputURL: directory.appendingPathComponent(name))
             }

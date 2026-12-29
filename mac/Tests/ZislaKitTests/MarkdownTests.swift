@@ -149,6 +149,19 @@ struct MarkdownParserTests {
     }
 
     @Test
+    func parsesStandaloneTableDelimiterLinesWithoutHanging() {
+        #expect(MarkdownParser.parse("| --- | --- |") == [.paragraph(text: "| --- | --- |")])
+        #expect(MarkdownParser.parse("--- | ---") == [.paragraph(text: "--- | ---")])
+        #expect(MarkdownParser.parse("Intro\n| --- | --- |") == [.paragraph(text: "Intro | --- | --- |")])
+        #expect(MarkdownParser.parse("| --- | --- |\n| 1 | 2 |") == [.paragraph(text: "| --- | --- | | 1 | 2 |")])
+        #expect(MarkdownParser.parse("| :---: | ---: |") == [.paragraph(text: "| :---: | ---: |")])
+        #expect(MarkdownParser.parse("| --- | --- |\n| A | B |\n| --- | --- |\n| 1 | 2 |") == [
+            .paragraph(text: "| --- | --- |"),
+            .table(header: ["A", "B"], rows: [["1", "2"]]),
+        ])
+    }
+
+    @Test
     func requiresThreeHyphensInEveryTableDelimiterCell() {
         let source = "| A | B |\n| - | - |\n| 1 | 2 |"
         #expect(MarkdownParser.parse(source) == [.paragraph(text: "| A | B | | - | - | | 1 | 2 |")])
@@ -326,6 +339,79 @@ struct MarkdownRendererTests {
         #expect(linkHTML.contains(longUnclosedLink))
         #expect(!imageHTML.contains("<img "))
         #expect(imageHTML.contains(longUnclosedImage))
+    }
+
+    @Test
+    func preservesEmphasisCharactersInLinkAndImageURLs() {
+        let wiki = MarkdownHTMLRenderer.bodyHTML(from: "[Swift](https://en.wikipedia.org/wiki/Swift_(programming_language))")
+        #expect(wiki == #"<p><a href="https://en.wikipedia.org/wiki/Swift_(programming_language)">Swift</a></p>"#)
+
+        let twoLinks = MarkdownHTMLRenderer.bodyHTML(from: "[A](https://a.com/a_1) and [B](https://b.com/b_2)")
+        #expect(twoLinks == #"<p><a href="https://a.com/a_1">A</a> and <a href="https://b.com/b_2">B</a></p>"#)
+
+        let starLinks = MarkdownHTMLRenderer.bodyHTML(from: "[Star](https://a.com/a*b) and [Other](https://b.com/c*d)")
+        #expect(starLinks == #"<p><a href="https://a.com/a*b">Star</a> and <a href="https://b.com/c*d">Other</a></p>"#)
+
+        let tildeLinks = MarkdownHTMLRenderer.bodyHTML(from: "[Tilde](https://a.com/~~x) and [End](https://b.com/y~~)")
+        #expect(tildeLinks == #"<p><a href="https://a.com/~~x">Tilde</a> and <a href="https://b.com/y~~">End</a></p>"#)
+
+        let formattedText = MarkdownHTMLRenderer.bodyHTML(from: "[**Bold** link](https://example.com/a_b)")
+        #expect(formattedText == #"<p><a href="https://example.com/a_b"><strong>Bold</strong> link</a></p>"#)
+
+        let nestedBadge = MarkdownHTMLRenderer.bodyHTML(from: "[![Badge](https://example.com/b_1.svg)](https://example.com/p_2)")
+        #expect(nestedBadge == #"<p><a href="https://example.com/p_2"><img src="https://example.com/b_1.svg" alt="Badge"></a></p>"#)
+
+        let inlineImage = MarkdownHTMLRenderer.bodyHTML(from: "See ![my_alt](https://example.com/my_img.png) here")
+        #expect(inlineImage == #"<p>See <img src="https://example.com/my_img.png" alt="my_alt"> here</p>"#)
+    }
+
+    @Test
+    func rejectsUnsafeLinkSchemesAndAllowsSafeLinks() {
+        let safeLinks = [
+            "https://example.com",
+            "HTTPS://example.com/path",
+            "http://example.com",
+            "mailto:user@example.com",
+            "MAILTO:user@example.com",
+            "#section-1",
+        ]
+        for url in safeLinks {
+            let html = MarkdownHTMLRenderer.bodyHTML(from: "[Safe](\(url))")
+            #expect(html == #"<p><a href="\#(url)">Safe</a></p>"#, "Expected safe link to remain clickable: \(url)")
+        }
+
+        let unsafeLinks = [
+            "javascript:alert(1)",
+            "JaVaScRiPt:alert(1)",
+            "  javascript:alert(1)",
+            "\t\njavascript:alert(1)",
+            "java\tscript:alert(1)",
+            "\u{01}javascript:alert(1)",
+            "\u{7F}javascript:alert(1)",
+            "vbscript:msgbox(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "file:///etc/passwd",
+            "zisla://action",
+            "//evil.com/path",
+            "relative/path.md",
+        ]
+        for url in unsafeLinks {
+            let html = MarkdownHTMLRenderer.bodyHTML(from: "[Unsafe](\(url))")
+            #expect(html == "<p>Unsafe</p>", "Expected unsafe link to downgrade to plain text: \(url.debugDescription)")
+        }
+
+        #expect(MarkdownHTMLRenderer.bodyHTML(from: "[**Click**](javascript:alert(1))") == "<p><strong>Click</strong></p>")
+        #expect(
+            MarkdownHTMLRenderer.bodyHTML(from: "[![Badge](https://example.com/b.svg)](javascript:alert(1))")
+                == #"<p><img src="https://example.com/b.svg" alt="Badge"></p>"#
+        )
+    }
+
+    @Test
+    func includesRestrictiveContentSecurityPolicyMeta() {
+        let expectedMeta = #"<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">"#
+        #expect(MarkdownHTMLRenderer.html(from: "hello").contains(expectedMeta))
+        #expect(MarkdownHTMLRenderer.html(fromNotesHTML: "<p>hello</p>").contains(expectedMeta))
     }
 }
 
@@ -837,6 +923,24 @@ struct NotesAppBridgeTests {
         defer { try? FileManager.default.removeItem(at: dir) }
 
         let path = dir.appendingPathComponent("my shot (1).jpg").path
+        try makeTestJPEG().write(to: URL(fileURLWithPath: path))
+
+        let html = MarkdownHTMLRenderer.html(from: "See ![Shot](\(path)) here")
+
+        #expect(html.contains("data:image/jpeg;base64,"))
+        #expect(!html.contains(path))
+        #expect(html.contains(#"alt="Shot""#))
+    }
+
+    @Test
+    func fullPipelineInlinesInlineImageWithUnderscoresInPath() throws {
+        MarkdownImageInliner.clearCache()
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla_my_dir_\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let path = dir.appendingPathComponent("my_shot.jpg").path
         try makeTestJPEG().write(to: URL(fileURLWithPath: path))
 
         let html = MarkdownHTMLRenderer.html(from: "See ![Shot](\(path)) here")

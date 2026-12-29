@@ -3,7 +3,12 @@ import CryptoKit
 import Darwin
 import Foundation
 import Security
+import SQLite3
 import ZislaCore
+
+enum AIAccountBalanceGoogleUltraAgent: String, CaseIterable, Sendable {
+    case opencode, pi, hermes, openclaw, fx
+}
 
 struct AIAccountBalanceCredential: Sendable {
     let token: String
@@ -35,6 +40,18 @@ struct AIAccountBalanceCredentials: Sendable {
     var providerPassword: @Sendable (String, String, Bool) -> String?
     var keychainRead: @Sendable (String, Bool) throws -> AISubscriptionCredentials.KeychainCredential? = {
         try AISubscriptionCredentials.readKeychainCredentialWithoutPrompt(service: $0, internetPassword: $1)
+    }
+    var fxKeychainData: @Sendable (Bool) throws -> Data? = { allowPrompt in
+        if allowPrompt {
+            guard AISubscriptionCredentials.keychainGenericPasswordExistsWithoutPrompt(service: "FX_GOOGLE_SESSION_V1") else {
+                return nil
+            }
+            return AISubscriptionCredentials.readKeychainWithPrompt(service: "FX_GOOGLE_SESSION_V1")
+        }
+        return try AISubscriptionCredentials.readKeychainCredentialWithoutPrompt(
+            service: "FX_GOOGLE_SESSION_V1",
+            internetPassword: false
+        )?.data
     }
     var websiteCookie: @Sendable (AIAccountBalanceWebsite) throws -> String? = { try AIAccountBalanceCookieStore().cookie(for: $0) }
 
@@ -293,6 +310,329 @@ struct AIAccountBalanceCredentials: Sendable {
             return try Self.credential(token: token, accountID: userID)
         default: return nil
         }
+    }
+
+    /// Reads an existing third-party agent's Google AI Ultra OAuth access token without refreshing or modifying its store.
+    /// SQLite stores are verified as regular non-symlink files before opening read-only.
+    func loadGoogleAIUltra(for agent: AIAccountBalanceGoogleUltraAgent, at now: Date,
+                           allowKeychainPrompt: Bool = false) throws -> AIAccountBalanceCredential? {
+        switch agent {
+        case .opencode:
+            return try openCodeGoogleAIUltraCredential(at: now)
+        case .pi:
+            let dir = directory("PI_CODING_AGENT_DIR", fallback: ".pi/agent")
+            guard let root = try json(dir.appendingPathComponent("auth.json")),
+                  let raw = root["google-ai-ultra"] else { return nil }
+            guard let entry = raw as? [String: Any], entry["type"] as? String == "oauth" else {
+                throw AIAccountBalanceError.invalidCredentials
+            }
+            let accountID = (entry["accountId"] as? String) ?? (entry["sub"] as? String)
+            return try googleUltraOAuthCredential(
+                entry: entry,
+                tokenKey: "access",
+                expiryKey: "expires",
+                accountID: accountID,
+                email: entry["email"] as? String,
+                at: now
+            )
+        case .hermes:
+            return try hermesGoogleAIUltraCredential(at: now)
+        case .openclaw:
+            return try openClawGoogleAIUltraCredential(at: now)
+        case .fx:
+            return try fxGoogleAIUltraCredential(at: now, allowKeychainPrompt: allowKeychainPrompt)
+        }
+    }
+
+    private func openCodeGoogleAIUltraCredential(at now: Date) throws -> AIAccountBalanceCredential? {
+        let entry: [String: Any]?
+        var fallbackID: String?
+        if let content = environment["OPENCODE_AUTH_CONTENT"] {
+            let root = try Self.object(Data(content.utf8))
+            guard let raw = root["google-ai-plan"] else { return nil }
+            guard let object = raw as? [String: Any] else { throw AIAccountBalanceError.invalidCredentials }
+            entry = object
+        } else {
+            let dataRoot = environment["XDG_DATA_HOME"].flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : nil }
+                ?? home.appendingPathComponent(".local/share")
+            let opencodeDir = dataRoot.appendingPathComponent("opencode")
+            let dbOverride = environment["OPENCODE_DB"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+            var foundTable = false
+            var dbRow: (id: String, value: [String: Any])?
+            if dbOverride != ":memory:" {
+                let dbURL: URL?
+                if let dbOverride, !dbOverride.isEmpty {
+                    if dbOverride.hasPrefix("/") {
+                        dbURL = URL(fileURLWithPath: dbOverride)
+                    } else if !dbOverride.split(separator: "/").contains("..") {
+                        dbURL = opencodeDir.appendingPathComponent(dbOverride)
+                    } else {
+                        throw AIAccountBalanceError.credentialsUnavailable
+                    }
+                } else {
+                    dbURL = opencodeDir.appendingPathComponent("opencode.db")
+                }
+                if let dbURL, let queryResult = try querySQLiteSingleRow(
+                    at: dbURL,
+                    tableCheck: "credential",
+                    sql: """
+                    SELECT id, value FROM credential
+                    WHERE integration_id = 'google-ai-plan' AND (active = 1 OR active IS NULL)
+                    ORDER BY active DESC, time_created DESC, id DESC
+                    LIMIT 1
+                    """
+                ) {
+                    foundTable = queryResult.hasTable
+                    if let row = queryResult.row, let valueText = row["value"] as? String {
+                        let parsed = try Self.object(Data(valueText.utf8))
+                        dbRow = (row["id"] as? String ?? "google-ai-plan", parsed)
+                    }
+                }
+            }
+            if foundTable {
+                guard let dbRow else { return nil }
+                fallbackID = dbRow.id
+                entry = dbRow.value
+            } else {
+                guard let document = try json(opencodeDir.appendingPathComponent("auth.json")),
+                      let raw = document["google-ai-plan"] else { return nil }
+                guard let object = raw as? [String: Any] else { throw AIAccountBalanceError.invalidCredentials }
+                entry = object
+            }
+        }
+        guard let entry, entry["type"] as? String == "oauth" else {
+            throw AIAccountBalanceError.invalidCredentials
+        }
+        let metadata = entry["metadata"] as? [String: Any]
+        if metadata?["rejected"] as? Bool == true {
+            throw AIAccountBalanceError.credentialsExpired
+        }
+        return try googleUltraOAuthCredential(
+            entry: entry,
+            tokenKey: "access",
+            expiryKey: "expires",
+            allowZeroExpiry: true,
+            accountID: (metadata?["sub"] as? String) ?? fallbackID,
+            email: metadata?["email"] as? String,
+            at: now
+        )
+    }
+
+    private func hermesGoogleAIUltraCredential(at now: Date) throws -> AIAccountBalanceCredential? {
+        let hermesHome = directory("HERMES_HOME", fallback: ".hermes")
+        var document = try json(hermesHome.appendingPathComponent("credentials/google_accounts.json"))
+        let parentDir = hermesHome.deletingLastPathComponent()
+        if (document == nil || ((document?["accounts"] as? [String: Any])?.isEmpty ?? true)),
+           parentDir.lastPathComponent == "profiles" {
+            let rootHome = parentDir.deletingLastPathComponent()
+            document = try json(rootHome.appendingPathComponent("credentials/google_accounts.json"))
+        }
+        guard let root = document,
+              let activeSub = (root["active_sub"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !activeSub.isEmpty,
+              let accounts = root["accounts"] as? [String: Any],
+              !accounts.isEmpty else { return nil }
+        guard let entry = accounts[activeSub] as? [String: Any] else {
+            throw AIAccountBalanceError.invalidCredentials
+        }
+        return try googleUltraOAuthCredential(
+            entry: entry,
+            tokenKey: "access_token",
+            expiryKey: "expires_at",
+            accountID: (entry["sub"] as? String) ?? activeSub,
+            email: entry["email"] as? String,
+            at: now
+        )
+    }
+
+    private func openClawGoogleAIUltraCredential(at now: Date) throws -> AIAccountBalanceCredential? {
+        let stateDir = directory("OPENCLAW_STATE_DIR", fallback: ".openclaw")
+        let resolvedAgentDir = environment["OPENCLAW_AGENT_DIR"].flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : nil }
+            ?? stateDir.appendingPathComponent("agents/main/agent")
+
+        var storeObject: [String: Any]?
+        if let shared = try querySQLiteSingleRow(
+            at: stateDir.appendingPathComponent("state/openclaw.sqlite"),
+            tableCheck: "config_machine_state",
+            sql: "SELECT value_json FROM config_machine_state WHERE state_key = 'authProfiles.store' LIMIT 1"
+        ), shared.hasTable, let text = shared.row?["value_json"] as? String {
+            storeObject = try Self.object(Data(text.utf8))
+        }
+        if storeObject == nil,
+           let local = try querySQLiteSingleRow(
+               at: resolvedAgentDir.appendingPathComponent("openclaw-agent.sqlite"),
+               tableCheck: "auth_profile_store",
+               sql: "SELECT store_json FROM auth_profile_store WHERE store_key = 'primary' LIMIT 1"
+           ), local.hasTable, let text = local.row?["store_json"] as? String {
+            storeObject = try Self.object(Data(text.utf8))
+        }
+        if storeObject == nil {
+            storeObject = try json(resolvedAgentDir.appendingPathComponent("auth-profiles.json"))
+        }
+        guard let storeObject,
+              let profiles = storeObject["profiles"] as? [String: Any] else { return nil }
+        let googleProfiles = profiles.compactMap { id, raw -> (id: String, profile: [String: Any])? in
+            guard let profile = raw as? [String: Any],
+                  profile["type"] as? String == "oauth",
+                  (profile["provider"] as? String)?.lowercased() == "google" else { return nil }
+            return (id, profile)
+        }
+        guard !googleProfiles.isEmpty else { return nil }
+        let lastGoodID = (storeObject["lastGood"] as? [String: Any])?["google"] as? String
+        let selected = lastGoodID.flatMap { preferred in googleProfiles.first { $0.id == preferred } }
+            ?? googleProfiles.sorted { lhs, rhs in
+                let leftExpiry = Self.expirationSeconds(lhs.profile["expires"]) ?? -.infinity
+                let rightExpiry = Self.expirationSeconds(rhs.profile["expires"]) ?? -.infinity
+                return leftExpiry != rightExpiry ? leftExpiry > rightExpiry : lhs.id < rhs.id
+            }.first!
+        return try googleUltraOAuthCredential(
+            entry: selected.profile,
+            tokenKey: "access",
+            expiryKey: "expires",
+            accountID: (selected.profile["accountId"] as? String) ?? selected.id,
+            email: selected.profile["email"] as? String,
+            at: now
+        )
+    }
+
+    private func fxGoogleAIUltraCredential(at now: Date, allowKeychainPrompt: Bool) throws -> AIAccountBalanceCredential? {
+        let fxDir: URL
+        if let override = environment["FX_HOME"]?.trimmingCharacters(in: .whitespacesAndNewlines), !override.isEmpty {
+            let trimmed = override.hasSuffix("/") ? String(override.dropLast(override.reversed().prefix(while: { $0 == "/" }).count)) : override
+            let homeTrimmed = home.path.hasSuffix("/") ? String(home.path.dropLast(home.path.reversed().prefix(while: { $0 == "/" }).count)) : home.path
+            guard override.hasPrefix("/"), !trimmed.isEmpty, trimmed != homeTrimmed else {
+                return nil
+            }
+            fxDir = URL(fileURLWithPath: trimmed)
+        } else {
+            fxDir = home.appendingPathComponent(".fx")
+        }
+        let data: Data?
+        if let fileData = try fileRead(fxDir.appendingPathComponent("google-auth.json")) {
+            data = fileData
+        } else {
+            do {
+                data = try fxKeychainData(allowKeychainPrompt)
+            } catch {
+                throw AIAccountBalanceError.credentialsUnavailable
+            }
+        }
+        guard let data else { return nil }
+        let root = try Self.object(data)
+        guard let activeSub = (root["active_account_sub"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !activeSub.isEmpty,
+              let accounts = root["accounts"] as? [String: Any],
+              !accounts.isEmpty else { return nil }
+        guard let entry = accounts[activeSub] as? [String: Any] else {
+            throw AIAccountBalanceError.invalidCredentials
+        }
+        return try googleUltraOAuthCredential(
+            entry: entry,
+            tokenKey: "access_token",
+            expiryKey: "access_token_expires_at_s",
+            accountID: (entry["subject"] as? String) ?? activeSub,
+            email: entry["email"] as? String,
+            at: now
+        )
+    }
+
+    private func googleUltraOAuthCredential(
+        entry: [String: Any],
+        tokenKey: String,
+        expiryKey: String,
+        allowZeroExpiry: Bool = false,
+        accountID: String?,
+        email: String?,
+        at now: Date
+    ) throws -> AIAccountBalanceCredential {
+        guard let token = (entry[tokenKey] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !token.isEmpty else {
+            throw AIAccountBalanceError.invalidCredentials
+        }
+        if let rawExpiry = entry[expiryKey], !(rawExpiry is NSNull) {
+            if allowZeroExpiry, Self.number(rawExpiry) == 0 {
+                return try Self.credential(token: token, accountID: accountID, name: email)
+            }
+            guard let expiration = Self.expirationSeconds(rawExpiry), expiration > now.timeIntervalSince1970 + 60 else {
+                throw AIAccountBalanceError.credentialsExpired
+            }
+        }
+        return try Self.credential(token: token, accountID: accountID, name: email)
+    }
+
+    /// Reads at most one row from a verified regular non-symlink SQLite database without creating or modifying it.
+    private func querySQLiteSingleRow(
+        at url: URL,
+        tableCheck: String,
+        sql: String
+    ) throws -> (hasTable: Bool, row: [String: Any]?)? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else {
+            if errno == ENOENT { return nil }
+            throw AIAccountBalanceError.credentialsUnavailable
+        }
+        guard (info.st_mode & S_IFMT) == S_IFREG else {
+            throw AIAccountBalanceError.credentialsUnavailable
+        }
+        // Resolve ancestor symlinks (such as /var -> /private/var on macOS) without dereferencing the leaf file.
+        let parentPath = url.deletingLastPathComponent().path
+        var resolvedParent = [CChar](repeating: 0, count: Int(PATH_MAX))
+        guard realpath(parentPath, &resolvedParent) != nil else {
+            throw AIAccountBalanceError.credentialsUnavailable
+        }
+        let resolvedParentString = String(
+            decoding: resolvedParent.prefix(while: { $0 != 0 }).map(UInt8.init(bitPattern:)),
+            as: UTF8.self
+        )
+        let openPath = resolvedParentString + "/" + url.lastPathComponent
+        var database: OpaquePointer?
+        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX | SQLITE_OPEN_NOFOLLOW
+        guard sqlite3_open_v2(openPath, &database, flags, nil) == SQLITE_OK, let database else {
+            sqlite3_close(database)
+            throw AIAccountBalanceError.credentialsUnavailable
+        }
+        defer { sqlite3_close(database) }
+        sqlite3_busy_timeout(database, 500)
+
+        var checkStatement: OpaquePointer?
+        let checkSQL = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1"
+        guard sqlite3_prepare_v3(database, checkSQL, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &checkStatement, nil) == SQLITE_OK,
+              let checkStatement else {
+            sqlite3_finalize(checkStatement)
+            throw AIAccountBalanceError.credentialsUnavailable
+        }
+        defer { sqlite3_finalize(checkStatement) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_bind_text(checkStatement, 1, tableCheck, -1, transient) == SQLITE_OK else {
+            throw AIAccountBalanceError.credentialsUnavailable
+        }
+        let checkResult = sqlite3_step(checkStatement)
+        guard checkResult == SQLITE_ROW || checkResult == SQLITE_DONE else {
+            throw AIAccountBalanceError.credentialsUnavailable
+        }
+        if checkResult == SQLITE_DONE { return (false, nil) }
+
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil) == SQLITE_OK,
+              let statement else {
+            sqlite3_finalize(statement)
+            throw AIAccountBalanceError.credentialsUnavailable
+        }
+        defer { sqlite3_finalize(statement) }
+        let result = sqlite3_step(statement)
+        if result == SQLITE_DONE { return (true, nil) }
+        guard result == SQLITE_ROW else { throw AIAccountBalanceError.credentialsUnavailable }
+        var row: [String: Any] = [:]
+        for index in 0..<sqlite3_column_count(statement) {
+            let key = String(cString: sqlite3_column_name(statement, index))
+            if sqlite3_column_type(statement, index) == SQLITE_TEXT,
+               let text = sqlite3_column_text(statement, index) {
+                let bytes = Int(sqlite3_column_bytes(statement, index))
+                guard bytes <= 1_024 * 1_024 else { throw AIAccountBalanceError.invalidResponse }
+                row[key] = String(cString: text)
+            }
+        }
+        return (true, row)
     }
 
     /// Identifies a saved login when the provider's token is encrypted or its Keychain ACL blocks Zisla.

@@ -123,10 +123,9 @@ public enum MarkdownParser {
             let line = lines[index]
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.isEmpty { break }
-            // Stop when the start of the next block is encountered.
-            if isBlockStart(line) { break }
-            // isBlockStart only recognizes separator rows; headers require the next line to distinguish tables immediately after paragraphs (without a blank line).
-            // Otherwise the header is consumed and the body degrades into bare pipe-delimited text. Leave the first row for the main loop's table branch.
+            // Guard index > start so the first line always advances if isBlockStart drifts from parse(_:).
+            if index > start, isBlockStart(line) { break }
+            // Table headers require next-line lookahead so tables immediately following a paragraph are not swallowed.
             if index > start, line.contains("|"),
                index + 1 < lines.count, isTableDelimiter(lines[index + 1]) {
                 break
@@ -213,7 +212,6 @@ public enum MarkdownParser {
             || isHorizontalRule(line)
             || headingInfo(line) != nil
             || imageInfo(line) != nil
-            || isTableDelimiter(line)
             || line.hasPrefix(">")
             || isBulletItem(line)
             || orderedItemPrefix(line) != nil

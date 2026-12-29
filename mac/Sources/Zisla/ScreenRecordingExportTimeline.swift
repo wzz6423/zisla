@@ -183,18 +183,25 @@ struct RecordingExportMedia {
         }
         let audioComposition = audioSources.isEmpty ? nil : AVMutableComposition()
         var audioTracks: [AVMutableCompositionTrack] = []
+        var audioVolumes: [Float] = []
         if let audioComposition {
             for source in audioSources {
                 let part = try makeTrack(source: source.track, range: try await availableRange(of: source.track),
                                          transform: .identity, timeline: timeline, mediaType: .audio,
                                          composition: audioComposition)
+                guard part.availableRanges.contains(where: { $0 != nil }) else {
+                    audioComposition.removeTrack(part.track)
+                    continue
+                }
                 audioTracks.append(part.track)
+                audioVolumes.append(source.volume)
             }
         }
         // AVAssetTrack holds its asset weakly; retain every source until composition insertion finishes.
         withExtendedLifetime(sourceAssets) {}
-        return RecordingExportMedia(video: video, camera: camera, audioComposition: audioComposition,
-                                    audioTracks: audioTracks, audioVolumes: audioSources.map { $0.volume },
+        return RecordingExportMedia(video: video, camera: camera,
+                                    audioComposition: audioTracks.isEmpty ? nil : audioComposition,
+                                    audioTracks: audioTracks, audioVolumes: audioVolumes,
                                     sourceSize: sourceBounds.size, timeline: timeline, voiceMedia: voiceMedia)
     }
 

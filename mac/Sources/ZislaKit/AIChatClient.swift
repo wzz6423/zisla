@@ -133,9 +133,10 @@ public struct AIChatClient: Sendable {
             maxOutputTokens: maxOutputTokens,
             tools: tools
         )
-        let blocker = messages.contains { $0.jpeg != nil } ? SubscriptionRedirectBlocker() : nil
-        let (bytes, response) = try await session.bytes(for: request, delegate: blocker)
-        guard let http = response as? HTTPURLResponse else { throw AIChatClientError.invalidResponse }
+        let (bytes, response) = try await session.bytes(for: request, delegate: SubscriptionRedirectBlocker())
+        guard let http = response as? HTTPURLResponse, http.url == request.url else {
+            throw AIChatClientError.invalidResponse
+        }
         guard (200..<300).contains(http.statusCode) else {
             throw AIChatClientError.http(statusCode: http.statusCode)
         }
@@ -186,9 +187,10 @@ public struct AIChatClient: Sendable {
             stream: true,
             maxOutputTokens: maxOutputTokens
         )
-        let blocker = messages.contains { $0.jpeg != nil } ? SubscriptionRedirectBlocker() : nil
-        let (bytes, response) = try await session.bytes(for: request, delegate: blocker)
-        guard let http = response as? HTTPURLResponse else { throw AIChatClientError.invalidResponse }
+        let (bytes, response) = try await session.bytes(for: request, delegate: SubscriptionRedirectBlocker())
+        guard let http = response as? HTTPURLResponse, http.url == request.url else {
+            throw AIChatClientError.invalidResponse
+        }
         guard (200..<300).contains(http.statusCode) else {
             throw AIChatClientError.http(statusCode: http.statusCode)
         }
@@ -263,9 +265,10 @@ public struct AIChatClient: Sendable {
             maxOutputTokens: maxOutputTokens,
             tools: tools
         )
-        let blocker = messages.contains { $0.jpeg != nil } ? SubscriptionRedirectBlocker() : nil
-        let (bytes, response) = try await session.bytes(for: request, delegate: blocker)
-        guard let http = response as? HTTPURLResponse else { throw AIChatClientError.invalidResponse }
+        let (bytes, response) = try await session.bytes(for: request, delegate: SubscriptionRedirectBlocker())
+        guard let http = response as? HTTPURLResponse, http.url == request.url else {
+            throw AIChatClientError.invalidResponse
+        }
         guard (200..<300).contains(http.statusCode) else {
             throw AIChatClientError.http(statusCode: http.statusCode)
         }

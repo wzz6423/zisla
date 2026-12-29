@@ -202148,8 +202148,8 @@
       ]
     }
   },
-  "cldrRevision": "a4b67247b446fd51b475991017a2481911210c60",
-  "cldrVersion": "49.0",
+  "cldrRevision": "72ac80309c11b63a0a67f64211ac10274fa49bf7",
+  "cldrVersion": "49.1",
   "emojiTestRevision": "6e25b6181e50d52c0f4669956f014c395f3510b9",
   "emojiVersion": "18.0",
   "fallbackLanguage": "en",
@@ -827024,7 +827024,7 @@
     }
   },
   "sources": {
-    "annotations": "https://github.com/unicode-org/cldr-json/tree/a4b67247b446fd51b475991017a2481911210c60/cldr-json",
-    "emojiTest": "https://github.com/unicode-org/cldr/blob/96e54b273d2da4ec6fbad350ba19ff23fa24a588/tools/cldr-code/src/main/resources/org/unicode/cldr/util/data/emoji/emoji-test.txt"
+    "annotations": "https://github.com/unicode-org/cldr-json/tree/72ac80309c11b63a0a67f64211ac10274fa49bf7/cldr-json",
+    "emojiTest": "https://github.com/unicode-org/cldr/blob/1b98531561a28455c66522b7fdff24718433472a/tools/cldr-code/src/main/resources/org/unicode/cldr/util/data/emoji/emoji-test.txt"
   }
 }

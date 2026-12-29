@@ -27,6 +27,7 @@ struct MarkdownWebView: NSViewRepresentable {
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
+        context.coordinator.baseURL = baseURL
         context.coordinator.allowedLinkSchemes = allowedLinkSchemes
         guard context.coordinator.lastHTML != html else { return }
         context.coordinator.lastHTML = html
@@ -34,19 +35,25 @@ struct MarkdownWebView: NSViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(allowedLinkSchemes: allowedLinkSchemes)
+        Coordinator(baseURL: baseURL, allowedLinkSchemes: allowedLinkSchemes)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
-        var lastHTML: String?
-        var allowedLinkSchemes: Set<String>?
+        static let defaultAllowedLinkSchemes: Set<String> = ["https", "http", "mailto"]
 
-        init(allowedLinkSchemes: Set<String>? = nil) {
+        var lastHTML: String?
+        var baseURL: URL?
+        var allowedLinkSchemes: Set<String>?
+        var openLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
+        init(baseURL: URL? = nil, allowedLinkSchemes: Set<String>? = nil) {
+            self.baseURL = baseURL
             self.allowedLinkSchemes = allowedLinkSchemes
         }
 
         func allowsExternalLink(_ url: URL) -> Bool {
-            allowedLinkSchemes.map { $0.contains(url.scheme?.lowercased() ?? "") } ?? true
+            let schemes = allowedLinkSchemes ?? Self.defaultAllowedLinkSchemes
+            return schemes.contains(url.scheme?.lowercased() ?? "")
         }
 
         func webView(
@@ -54,15 +61,36 @@ struct MarkdownWebView: NSViewRepresentable {
             decidePolicyFor navigationAction: WKNavigationAction,
             decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
         ) {
-            // Only allow loading our injected HTML; user link clicks open externally.
-            if navigationAction.navigationType == .linkActivated {
-                if let url = navigationAction.request.url, allowsExternalLink(url) {
-                    NSWorkspace.shared.open(url)
+            decisionHandler(navigationPolicy(
+                for: navigationAction.request.url,
+                isMainFrame: navigationAction.targetFrame?.isMainFrame == true,
+                isLink: navigationAction.navigationType == .linkActivated
+            ))
+        }
+
+        func navigationPolicy(for url: URL?, isMainFrame: Bool, isLink: Bool) -> WKNavigationActionPolicy {
+            guard let url else { return .cancel }
+            if isLink {
+                if allowsExternalLink(url) {
+                    openLink(url)
                 }
-                decisionHandler(.cancel)
-            } else {
-                decisionHandler(.allow)
+                return .cancel
             }
+            guard isMainFrame, isAllowedLocalDocumentURL(url) else { return .cancel }
+            return .allow
+        }
+
+        private func isAllowedLocalDocumentURL(_ url: URL) -> Bool {
+            if url.absoluteString == "about:blank" || url.absoluteString.hasPrefix("about:blank#") {
+                return true
+            }
+            guard let baseURL,
+                  var candidate = URLComponents(url: url, resolvingAgainstBaseURL: true),
+                  var base = URLComponents(url: baseURL, resolvingAgainstBaseURL: true)
+            else { return false }
+            candidate.fragment = nil
+            base.fragment = nil
+            return candidate.url == base.url
         }
     }
 }

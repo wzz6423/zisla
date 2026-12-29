@@ -791,6 +791,78 @@ struct CoreAudioApplicationVolumeBackendTests {
     }
 
     @Test
+    func deinitCleansUpListenersTimersWakeObserverAndStopsHardwareAsynchronously() {
+        let hardware = ApplicationVolumeHardwareStub()
+        let queue = DispatchQueue(label: "fixture.application-volume-backend-deinit")
+        let properties = ApplicationVolumePropertyStub()
+        let watchdog = ApplicationVolumeWatchdogStub()
+        let playback = ApplicationVolumeWatchdogStub()
+        let clock = ApplicationVolumeClockStub()
+        let events = ApplicationVolumeBackendEvents()
+        let notifications = ApplicationVolumeNotificationCenterStub()
+        var outputChanges = 0
+        let enteredStop = DispatchSemaphore(value: 0)
+        let releaseStop = DispatchSemaphore(value: 0)
+        let stopOnMain = ApplicationVolumeBoolBox()
+        defer { releaseStop.signal() }
+        hardware.beforeStopIO = {
+            stopOnMain.value = Thread.isMainThread
+            enteredStop.signal()
+            _ = releaseStop.wait(timeout: .now() + .seconds(2))
+        }
+
+        weak var weakBackend: CoreAudioApplicationVolumeBackend?
+        do {
+            let backend = CoreAudioApplicationVolumeBackend(
+                hardware: hardware, queue: queue, dispose: { $0() },
+                registerProperty: { properties.register($0, address: $1, callback: $2, adding: $3) },
+                wakeNotifications: notifications,
+                scheduleWatchdog: { watchdog.schedule(queue: $0, event: $1) },
+                schedulePlaybackCheck: { playback.schedule(queue: $0, event: $1) },
+                now: { clock.time },
+                deliver: { events.enqueue($0) }
+            )
+            weakBackend = backend
+            backend.onOutputChanged = { outputChanges += 1 }
+            backend.start()
+            backend.apply([Self.request()], retryingApplication: nil) { _ in }
+            queue.sync {}
+            while events.count > 0 {
+                events.runNext()
+                queue.sync {}
+            }
+            #expect(properties.active.keys.contains { $0.object == hardware.output.id })
+            #expect(properties.active.keys.contains { $0.object == 101 })
+            #expect(notifications.activeObserverCount == 1)
+            #expect(watchdog.entries.count == 1 && !watchdog.entries[0].cancelled)
+            #expect(playback.entries.count == 1 && !playback.entries[0].cancelled)
+            #expect(hardware.liveIO.count == 1)
+        }
+
+        let stopEntered = enteredStop.wait(timeout: .now() + .seconds(2)) == .success
+        #expect(weakBackend == nil)
+        #expect(properties.active.isEmpty)
+        #expect(notifications.activeObserverCount == 0)
+        #expect(watchdog.entries.allSatisfy { $0.cancelled })
+        #expect(playback.entries.allSatisfy { $0.cancelled })
+        #expect(stopEntered, "deinit must stop active audio graphs asynchronously")
+        #expect(stopOnMain.value == false, "deinit must not run store.stop() on the main thread")
+        #expect(hardware.liveIO.count == 1, "deinit must return while stopIO is still blocked")
+
+        notifications.post(name: NSWorkspace.didWakeNotification, object: nil)
+        #expect(outputChanges == 0)
+
+        releaseStop.signal()
+        queue.sync {}
+        while events.count > 0 {
+            events.runNext()
+            queue.sync {}
+        }
+        #expect(hardware.events.filter { $0.hasPrefix("stopIO:") }.count == 1)
+        #expect(hardware.liveTaps.isEmpty && hardware.liveAggregates.isEmpty && hardware.liveIO.isEmpty)
+    }
+
+    @Test
     func failedListenerRegistrationDoesNotLeaveAnUnremovableSubscription() {
         let fixture = ApplicationVolumeBackendFixture()
         defer { fixture.stop() }
@@ -927,6 +999,36 @@ private final class ApplicationVolumeClockStub: @unchecked Sendable {
     var time: TimeInterval {
         get { lock.withLock { value } }
         set { lock.withLock { value = newValue } }
+    }
+}
+
+private final class ApplicationVolumeBoolBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = false
+    var value: Bool {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
+    }
+}
+
+private final class ApplicationVolumeNotificationCenterStub: NotificationCenter, @unchecked Sendable {
+    private let lock = NSLock()
+    private var observers: Set<ObjectIdentifier> = []
+
+    var activeObserverCount: Int { lock.withLock { observers.count } }
+
+    override func addObserver(
+        forName name: NSNotification.Name?, object obj: Any?, queue: OperationQueue?,
+        using block: @escaping @Sendable (Notification) -> Void
+    ) -> NSObjectProtocol {
+        let token = super.addObserver(forName: name, object: obj, queue: queue, using: block)
+        lock.withLock { _ = observers.insert(ObjectIdentifier(token as AnyObject)) }
+        return token
+    }
+
+    override func removeObserver(_ observer: Any) {
+        lock.withLock { _ = observers.remove(ObjectIdentifier(observer as AnyObject)) }
+        super.removeObserver(observer)
     }
 }
 

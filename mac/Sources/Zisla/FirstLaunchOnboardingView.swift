@@ -219,8 +219,7 @@ struct FirstLaunchOnboardingView: View {
     private var introductionPillars: some View {
         OnboardingTagFlowLayout(
             horizontalSpacing: 8,
-            verticalSpacing: 8,
-            isRightToLeft: layoutDirection == .rightToLeft
+            verticalSpacing: 8
         ) {
             ForEach(OnboardingFeatureCatalog.pillars) { pillar in
                 HStack(spacing: 6) {
@@ -516,7 +515,6 @@ private struct OnboardingFeatureCard: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.layoutDirection) private var layoutDirection
     @State private var isHovering = false
 
     var body: some View {
@@ -559,8 +557,7 @@ private struct OnboardingFeatureCard: View {
 
             OnboardingTagFlowLayout(
                 horizontalSpacing: 6,
-                verticalSpacing: 6,
-                isRightToLeft: layoutDirection == .rightToLeft
+                verticalSpacing: 6
             ) {
                 ForEach(item.highlightKeys, id: \.self) { key in
                     AppLocalizedText(key)
@@ -719,10 +716,9 @@ private struct OnboardingLiquidGlassSurface<ShapeType: InsettableShape>: View {
     }
 }
 
-private struct OnboardingTagFlowLayout: Layout {
+struct OnboardingTagFlowLayout: Layout {
     var horizontalSpacing: CGFloat = 6
     var verticalSpacing: CGFloat = 6
-    var isRightToLeft: Bool = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
@@ -767,17 +763,14 @@ private struct OnboardingTagFlowLayout: Layout {
         var currentY = bounds.minY
         for row in rows {
             let rowHeight = row.map(\.size.height).max() ?? 0
-            var cursorX = isRightToLeft ? bounds.maxX : bounds.minX
+            var cursorX = bounds.minX
             for item in row {
-                let originX = isRightToLeft ? cursorX - item.size.width : cursorX
                 let originY = currentY + (rowHeight - item.size.height) / 2
                 item.subview.place(
-                    at: CGPoint(x: originX, y: originY),
+                    at: CGPoint(x: cursorX, y: originY),
                     proposal: ProposedViewSize(item.size)
                 )
-                cursorX = isRightToLeft
-                    ? originX - horizontalSpacing
-                    : originX + item.size.width + horizontalSpacing
+                cursorX += item.size.width + horizontalSpacing
             }
             currentY += rowHeight + verticalSpacing
         }

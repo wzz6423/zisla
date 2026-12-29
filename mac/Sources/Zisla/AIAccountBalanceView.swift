@@ -267,11 +267,15 @@ struct AIAccountBalanceProviderStatus: View {
             $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
                 && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
         }
-        let live = monitor.accountBalances.first {
+        let liveMatches = monitor.accountBalances.filter {
             $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
                 && (antigravityGroup == nil || $0.quotaGroup == antigravityGroup?.rawValue)
                 && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
         }
+        let live = liveMatches.first { $0.status == .available }
+            ?? liveMatches.first { $0.status == .credentialsExpired }
+            ?? liveMatches.first { $0.status == .notSignedIn }
+            ?? liveMatches.first
         if let live, [.available, .credentialsExpired, .notSignedIn].contains(live.status) { return live.status }
         if credential?.status == .signedIn { return .signedIn }
         if [.workbuddy, .workbuddyAI, .cursor, .grokBot, .coder, .copilot].contains(provider),
@@ -281,14 +285,23 @@ struct AIAccountBalanceProviderStatus: View {
             return credential.status == .available ? .signedIn : credential.status
         }
         let fallback = AIAccountBalanceCatalog.placeholder(for: [provider], qoderRegion: qoderRegion)
+        if geminiSource == .amp { return .queryUnsupported }
         return antigravityGroup == .gemini || geminiSource == .app ? .additionalCredentialsRequired : fallback.status
     }
 
+    var showsAuthorizationButton: Bool {
+        let canAuthorize = [.coder, .cursor, .grokBot, .copilot].contains(provider)
+            || (provider == .gemini && geminiSource == .fx)
+        return canAuthorize && monitor.isMonitoringAccountBalance(provider)
+            && monitor.accountBalances.contains(where: {
+                $0.providers.contains(provider) && $0.qoderRegion == qoderRegion
+                    && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
+                    && $0.status == .credentialsUnavailable
+            })
+    }
+
     @ViewBuilder var authorizationButton: some View {
-        if [.coder, .cursor, .grokBot, .copilot].contains(provider), monitor.isMonitoringAccountBalance(provider),
-           monitor.accountBalances.contains(where: {
-               $0.providers.contains(provider) && $0.qoderRegion == qoderRegion && $0.status == .credentialsUnavailable
-           }) {
+        if showsAuthorizationButton {
             Button {
                 monitor.authorizeAccountBalanceKeychainAndRefresh(for: provider, qoderRegion: qoderRegion)
             } label: {

@@ -97,6 +97,38 @@ struct MediaProcessingAnimationTests {
         #expect(corner.redComponent > 0.98 && corner.greenComponent > 0.98 && corner.blueComponent > 0.98)
     }
 
+    @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft])
+    func indeterminateTrackMovesFromLeadingToTrailingWithoutDoubleFlip(direction: LayoutDirection) throws {
+        let renderer = ImageRenderer(
+            content: MediaProcessingIndeterminateTrack(tint: .blue, progress: 0.2)
+                .frame(width: 200, height: 4)
+                .background(.white)
+                .environment(\.colorScheme, .light)
+                .environment(\.layoutDirection, direction)
+        )
+        renderer.scale = 1
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+
+        var weightedX = 0.0
+        var count = 0
+        for y in 0..<4 {
+            for x in 0..<200 {
+                let c = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
+                if c.blueComponent - c.redComponent > 0.15 {
+                    weightedX += Double(x)
+                    count += 1
+                }
+            }
+        }
+        #expect(count > 0, "Expected colored indeterminate bar pixels in \(direction)")
+        let averageX = weightedX / Double(count)
+        if direction == .leftToRight {
+            #expect(averageX < 100, "LTR bar at progress 0.2 must sit in left half (got averageX \(averageX))")
+        } else {
+            #expect(averageX > 100, "RTL bar at progress 0.2 must sit in right half (got averageX \(averageX))")
+        }
+    }
+
     @Test
     func motionProgressClampsExplicitAndInvalidValuesAndFreezesUnderReduceMotion() {
         #expect(MediaProcessingArtwork.motionProgress(phase: 0.2, explicitProgress: -0.5, reduceMotion: true) == 0.08)

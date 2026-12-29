@@ -30,7 +30,7 @@ struct AIAccountBalanceRegionSettingsTests {
         #expect(monitored.wrappedValue && displayed.wrappedValue)
         #expect(settings.aiAccountBalanceMonitoredProviders.contains(.pi))
         #expect(settings.aiAccountBalanceDisplayedProviders.contains(.pi))
-        #expect(!AIAccountBalanceCatalog.supportsBalanceQuery(.pi))
+        #expect(AIAccountBalanceCatalog.supportsBalanceQuery(.pi))
         #expect(AIAccountBalanceCatalog.supportsBalanceSelection(.pi))
         #expect(AIAccountBalanceCatalog.placeholder(for: [.pi]).status == .connectedAccount)
         #expect(!AIAccountBalanceCatalog.supportsBalanceSelection(.qwen))
@@ -50,7 +50,7 @@ struct AIAccountBalanceRegionSettingsTests {
         app.wrappedValue = true
         antigravity.wrappedValue = true
         #expect(settings.aiAccountBalanceQoderRegions == [.global, .china])
-        #expect(settings.aiAccountBalanceMonitoredGeminiSources == [.cli, .app])
+        #expect(settings.aiAccountBalanceMonitoredGeminiSources == Set(AIAccountBalanceGeminiSource.allCases))
         #expect(settings.aiAccountBalanceMonitoredAntigravityGroups == [.claudeGPT, .gemini])
     }
     @Test func geminiSourceBindingsSeparateMonitoringFromDisplayWithoutChangingProviderSelection() {
@@ -211,6 +211,39 @@ struct AIAccountBalanceRegionSettingsTests {
         try #require(await waitFor { !monitor.isRefreshingAccountBalances })
     }
 
+    @Test func openCodeDualStatusAmpUnsupportedAndFxAuthorizationButtonFollowTheirSources() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-ultra-status-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let monitor = AIStateMonitor(
+            directoryURL: root,
+            activityDetectors: [],
+            accountBalanceDetector: UltraViewDetector(),
+            accountBalanceNotificationCenter: NotificationCenter(),
+            detectorRefreshInterval: 3_600,
+            availableProviders: [.opencode, .pi, .gemini],
+            availableGeminiSources: [.cli, .app, .amp, .fx]
+        )
+        defer { monitor.stop() }
+        let opencode = AIAccountBalanceProviderStatus(monitor: monitor, provider: .opencode, language: .english)
+        let pi = AIAccountBalanceProviderStatus(monitor: monitor, provider: .pi, language: .english)
+        let amp = AIAccountBalanceProviderStatus(monitor: monitor, provider: .gemini, language: .english, geminiSource: .amp)
+        let fx = AIAccountBalanceProviderStatus(monitor: monitor, provider: .gemini, language: .english, geminiSource: .fx)
+        let cli = AIAccountBalanceProviderStatus(monitor: monitor, provider: .gemini, language: .english, geminiSource: .cli)
+        #expect(amp.status == .queryUnsupported)
+        #expect(pi.status == .connectedAccount)
+        monitor.configureAccountBalanceProviders([.opencode, .pi, .gemini], geminiSources: [.cli, .amp, .fx])
+        monitor.start()
+        try #require(await waitFor { monitor.accountBalances.count >= 4 })
+        #expect(opencode.status == .available)
+        #expect(pi.status == .available)
+        #expect(amp.status == .queryUnsupported)
+        #expect(fx.status == .credentialsUnavailable)
+        #expect(fx.showsAuthorizationButton)
+        #expect(!cli.showsAuthorizationButton)
+        #expect(!amp.showsAuthorizationButton)
+        #expect(cli.status == .notSignedIn)
+    }
+
     private func waitFor(_ condition: () -> Bool) async throws -> Bool {
         let deadline = ContinuousClock.now + .seconds(5)
         while ContinuousClock.now < deadline {
@@ -253,5 +286,22 @@ private struct GeminiStatusDetector: AIAccountBalanceDetecting {
         [.init(id: "gemini:app", providers: [.gemini], status: .available,
                windows: [.init(id: "weekly", kind: .weekly, remainingPercent: 80)], quotaGroup: "app"),
          .init(id: "gemini:cli", providers: [.gemini], status: .credentialsExpired, quotaGroup: "cli")]
+    }
+}
+
+private struct UltraViewDetector: AIAccountBalanceDetecting {
+    func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>) async throws -> [AIAccountBalance] {
+        [
+            .init(id: "opencode:go", providers: [.opencode], status: .unavailable),
+            .init(id: "opencode:gemini:u1", providers: [.opencode], status: .available,
+                  windows: [.init(id: "monthly", kind: .monthly, remainingPercent: 50)],
+                  quotaGroup: AIAccountBalanceCatalog.googleAIUltraQuotaGroup),
+            .init(id: "pi:gemini:p1", providers: [.pi], status: .available,
+                  windows: [.init(id: "monthly", kind: .monthly, remainingPercent: 40)],
+                  quotaGroup: AIAccountBalanceCatalog.googleAIUltraQuotaGroup),
+            .init(id: "gemini:amp", providers: [.gemini], status: .queryUnsupported, quotaGroup: "amp"),
+            .init(id: "gemini:fx", providers: [.gemini], status: .credentialsUnavailable, quotaGroup: "fx"),
+            .init(id: "gemini:cli", providers: [.gemini], status: .notSignedIn, quotaGroup: "cli"),
+        ]
     }
 }

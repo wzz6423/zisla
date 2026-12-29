@@ -1538,6 +1538,156 @@ struct ScreenshotRecognitionTests {
         #expect(fragments.allSatisfy { !$0.boundingBox.isEmpty })
     }
 
+    @Test
+    func plainTextAndTableHandleDirectReadingOrderCycleDeterministically() {
+        let a = ScreenshotRecognizedFragment(text: "A", boundingBox: CGRect(x: 0.50, y: 0.500, width: 0.1, height: 0.10))
+        let b = ScreenshotRecognizedFragment(text: "B", boundingBox: CGRect(x: 0.10, y: 0.470, width: 0.1, height: 0.10))
+        let c = ScreenshotRecognizedFragment(text: "C", boundingBox: CGRect(x: 0.05, y: 0.440, width: 0.1, height: 0.10))
+        let permutations = [
+            [a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a],
+        ]
+        let expectedText = "C\nB\nA"
+        let expectedTable = ScreenshotRecognizedTable(rows: [["C B", "A"]], merges: [])
+
+        for permutation in permutations {
+            #expect(ScreenshotRecognitionFormatter.plainText(from: permutation) == expectedText)
+            #expect(ScreenshotRecognitionFormatter.table(from: permutation) == expectedTable)
+        }
+    }
+
+    @Test
+    func plainTextAndTableStayInvariantForTiltedMixedHeightFragments() {
+        let heights: [CGFloat] = [0.06, 0.10, 0.08, 0.12, 0.07]
+        let fragments = (0..<50).map { index in
+            let row = index / 10
+            let column = index % 10
+            let height = heights[(index + row) % heights.count]
+            let centerY = 0.90 - CGFloat(row) * 0.20 + CGFloat(column) * 0.015
+            let minX = 0.04 + CGFloat(column) * 0.09
+            return ScreenshotRecognizedFragment(
+                text: String(format: "R%dC%02d", row, column),
+                boundingBox: CGRect(x: minX, y: centerY - height / 2, width: 0.07, height: height)
+            )
+        }
+        let reversed = Array(fragments.reversed())
+        let permuted = (0..<fragments.count).map { fragments[($0 * 17) % fragments.count] }
+
+        let baselineText = ScreenshotRecognitionFormatter.plainText(from: fragments)
+        let baselineTable = ScreenshotRecognitionFormatter.table(from: fragments)
+        let lines = baselineText.split(separator: "\n").map(String.init)
+        #expect(lines.count == fragments.count)
+        #expect(Set(lines) == Set(fragments.map(\.text)))
+        #expect(ScreenshotRecognitionFormatter.plainText(from: reversed) == baselineText)
+        #expect(ScreenshotRecognitionFormatter.plainText(from: permuted) == baselineText)
+        #expect(ScreenshotRecognitionFormatter.table(from: reversed) == baselineTable)
+        #expect(ScreenshotRecognitionFormatter.table(from: permuted) == baselineTable)
+    }
+
+    @Test
+    func verticalTableCellHandlesDirectReadingOrderCycleDeterministically() throws {
+        let image = try #require(makeVerticalCycleGridImage())
+        let a = ScreenshotRecognizedFragment(text: "A", boundingBox: CGRect(x: 0.25, y: 0.60, width: 0.05, height: 0.10))
+        let b = ScreenshotRecognizedFragment(text: "B", boundingBox: CGRect(x: 0.15, y: 0.57, width: 0.05, height: 0.10))
+        let c = ScreenshotRecognizedFragment(text: "C", boundingBox: CGRect(x: 0.10, y: 0.54, width: 0.05, height: 0.10))
+        let fragments = [a, b, c]
+
+        let forward = ScreenshotRecognitionFormatter.table(from: fragments, image: image)
+        let reversed = ScreenshotRecognitionFormatter.table(from: fragments.reversed(), image: image)
+
+        #expect(forward.verticalCells.contains(.init(row: 0, column: 0)))
+        #expect(forward.rows[0][0] == "CBA")
+        #expect(forward == reversed)
+    }
+
+    @Test
+    func plainTextTieBreakersProduceStrictOrderRegardlessOfInputOrder() {
+        let cases: [([ScreenshotRecognizedFragment], String)] = [
+            (
+                [
+                    ScreenshotRecognizedFragment(text: "B", boundingBox: CGRect(x: 0.20, y: 0.50, width: 0.10, height: 0.10)),
+                    ScreenshotRecognizedFragment(text: "A", boundingBox: CGRect(x: 0.10, y: 0.50, width: 0.10, height: 0.10)),
+                ],
+                "A\nB"
+            ),
+            (
+                [
+                    ScreenshotRecognizedFragment(text: "A", boundingBox: CGRect(x: 0.10, y: 0.45, width: 0.10, height: 0.20)),
+                    ScreenshotRecognizedFragment(text: "B", boundingBox: CGRect(x: 0.10, y: 0.55, width: 0.10, height: 0.10)),
+                ],
+                "B\nA"
+            ),
+            (
+                [
+                    ScreenshotRecognizedFragment(text: "A", boundingBox: CGRect(x: 0.10, y: 0.50, width: 0.10, height: 0.10)),
+                    ScreenshotRecognizedFragment(text: "B", boundingBox: CGRect(x: 0.10, y: 0.45, width: 0.10, height: 0.20)),
+                ],
+                "B\nA"
+            ),
+            (
+                [
+                    ScreenshotRecognizedFragment(text: "A", boundingBox: CGRect(x: 0.10, y: 0.50, width: 0.20, height: 0.10)),
+                    ScreenshotRecognizedFragment(text: "B", boundingBox: CGRect(x: 0.10, y: 0.50, width: 0.10, height: 0.10)),
+                ],
+                "B\nA"
+            ),
+            (
+                [
+                    ScreenshotRecognizedFragment(text: "beta", boundingBox: CGRect(x: 0.10, y: 0.50, width: 0.10, height: 0.10)),
+                    ScreenshotRecognizedFragment(text: "alpha", boundingBox: CGRect(x: 0.10, y: 0.50, width: 0.10, height: 0.10)),
+                ],
+                "alpha\nbeta"
+            ),
+        ]
+
+        for (pair, expected) in cases {
+            #expect(ScreenshotRecognitionFormatter.plainText(from: pair) == expected)
+            #expect(ScreenshotRecognitionFormatter.plainText(from: pair.reversed()) == expected)
+            #expect(ScreenshotRecognitionFormatter.table(from: pair)
+                == ScreenshotRecognitionFormatter.table(from: pair.reversed()))
+        }
+
+        let top = ScreenshotRecognizedFragment(text: "T", boundingBox: CGRect(x: 0.10, y: 0.575, width: 0.10, height: 0.05))
+        let leftShort = ScreenshotRecognizedFragment(text: "L", boundingBox: CGRect(x: 0.10, y: 0.525, width: 0.10, height: 0.05))
+        let rightTall = ScreenshotRecognizedFragment(text: "R", boundingBox: CGRect(x: 0.50, y: 0.500, width: 0.10, height: 0.10))
+        let baseline = ScreenshotRecognitionFormatter.table(from: [top, leftShort, rightTall])
+        #expect(baseline.rows == [["T", ""], ["L", "R"]])
+        #expect(ScreenshotRecognitionFormatter.table(from: [rightTall, leftShort, top]) == baseline)
+    }
+
+    private func makeVerticalCycleGridImage() -> CGImage? {
+        let width = 140
+        let height = 110
+        let bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 255, count: height * bytesPerRow)
+        guard let context = CGContext(
+            data: &pixels,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        context.setShouldAntialias(false)
+        context.setStrokeColor(NSColor.black.cgColor)
+        context.setLineWidth(1)
+        for (start, end) in [
+            (CGPoint(x: 10, y: 10), CGPoint(x: 130, y: 10)),
+            (CGPoint(x: 10, y: 40), CGPoint(x: 130, y: 40)),
+            (CGPoint(x: 50, y: 70), CGPoint(x: 130, y: 70)),
+            (CGPoint(x: 10, y: 100), CGPoint(x: 130, y: 100)),
+            (CGPoint(x: 10, y: 10), CGPoint(x: 10, y: 100)),
+            (CGPoint(x: 50, y: 10), CGPoint(x: 50, y: 100)),
+            (CGPoint(x: 90, y: 40), CGPoint(x: 90, y: 100)),
+            (CGPoint(x: 130, y: 10), CGPoint(x: 130, y: 100)),
+        ] {
+            context.move(to: start)
+            context.addLine(to: end)
+        }
+        context.strokePath()
+        return context.makeImage()
+    }
+
     private nonisolated static func fragments(_ text: String) -> [ScreenshotRecognizedFragment] {
         [ScreenshotRecognizedFragment(text: text, boundingBox: CGRect(x: 0.1, y: 0.5, width: 0.8, height: 0.2))]
     }

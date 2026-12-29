@@ -1922,6 +1922,29 @@ test('AI quota sources and shared Zed and Delta billing are documented in every 
   }
 });
 
+test('per-agent Google AI Ultra quotas and Antigravity priority are authored in every locale', () => {
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const caption = authored.showcase.modules.aiMonitor.caption;
+    const step = authored.help.guides.ai.steps[1];
+    for (const term of ['OpenCode · Gemini', 'Pi · Gemini', 'Hermes Agent · Gemini', 'omp · Gemini', 'OpenClaw · Gemini', 'fx · Gemini', 'Amp · Gemini']) {
+      assert.ok(caption.includes(term), `${locale}: AI caption includes ${term}`);
+      assert.ok(step.includes(term), `${locale}: AI help step includes ${term}`);
+    }
+    for (const term of ['Antigravity.app', 'Gemini.app', 'conversation_summaries.db', 'session_v2']) {
+      assert.ok(step.includes(term), `${locale}: AI help step documents priority ${term}`);
+    }
+    assert.equal(content.showcase.modules.aiMonitor.caption, caption);
+    assert.equal(content.help.guides.ai.steps[1], step);
+    if (locale !== 'en') {
+      assert.notEqual(caption, english.showcase.modules.aiMonitor.caption);
+      assert.notEqual(step, english.help.guides.ai.steps[1]);
+    }
+    assert.ok(renderInMemory(locale, site.changelogEntries, {}, { page: 'help' }).html.includes(escapedText(step)));
+  }
+});
+
 test('Qoder regions, single-line credentials and scroll effects are documented in every locale', () => {
   const baseline = english.help.guides.ai.steps[2];
   assert.match(baseline, /title, input and actions on one line/);

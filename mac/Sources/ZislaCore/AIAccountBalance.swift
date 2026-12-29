@@ -34,9 +34,30 @@ public enum AIAccountBalanceAntigravityGroup: String, CaseIterable, Codable, Sen
 }
 
 public enum AIAccountBalanceGeminiSource: String, CaseIterable, Codable, Sendable {
-    case cli, app
+    case cli, app, amp, fx, hermes, omp, openclaw
 
-    public var title: String { self == .cli ? "Gemini CLI" : "Gemini App" }
+    public var title: String {
+        switch self {
+        case .cli: "Gemini CLI"
+        case .app: "Gemini App"
+        case .amp: "Amp · Gemini"
+        case .fx: "fx · Gemini"
+        case .hermes: "Hermes Agent · Gemini"
+        case .omp: "omp · Gemini"
+        case .openclaw: "OpenClaw · Gemini"
+        }
+    }
+
+    public var isThirdPartyUltraAgent: Bool {
+        switch self {
+        case .cli, .app: false
+        case .amp, .fx, .hermes, .omp, .openclaw: true
+        }
+    }
+
+    public var supportsBalanceQuery: Bool {
+        self != .amp
+    }
 }
 
 public enum AIAccountQuotaSeverity: Int, Codable, Comparable, Sendable {
@@ -229,6 +250,10 @@ public struct AIAccountBalance: Codable, Equatable, Sendable, Identifiable {
                 ?? (quotaGroup.hasPrefix("custom:") ? String(quotaGroup.dropFirst("custom:".count)) : quotaGroup)
             return title + " · " + groupTitle
         }
+        if quotaGroup == AIAccountBalanceCatalog.googleAIUltraQuotaGroup,
+           providers == [.opencode] || providers == [.pi] {
+            return title + " · Gemini"
+        }
         return qoderRegion.map { title + " · " + AppLocalization.string($0.title, language: language) } ?? title
     }
 
@@ -277,7 +302,10 @@ public struct AIAccountBalance: Codable, Equatable, Sendable, Identifiable {
 }
 
 public enum AIAccountBalanceCatalog {
+    public static let googleAIUltraQuotaGroup = "gemini"
+
     public static func supportsBalanceQuery(_ provider: AIProvider) -> Bool {
+        if provider == .pi { return true }
         let status = placeholder(for: [provider]).status
         return status == .notSignedIn || status == .additionalCredentialsRequired
     }

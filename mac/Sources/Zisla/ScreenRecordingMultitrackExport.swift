@@ -96,7 +96,7 @@ final class RecordingMultitrackExportFrames: RecordingExportFrameProviding {
         func cancel() { reader.cancelReading() }
 
         func frame(at time: CMTime, layer: RecordingMultitrackVideoLayer, allowsLeadingFrame: Bool) throws -> CIImage? {
-            guard time < layer.range.end, allowsLeadingFrame || time >= layer.range.start else { return nil }
+            guard allowsLeadingFrame || time < layer.range.end, allowsLeadingFrame || time >= layer.range.start else { return nil }
             if currentKey != layer.key {
                 currentKey = layer.key
                 current = nil

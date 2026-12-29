@@ -252,16 +252,17 @@ function updateChapterText(phase: Phase) {
 
 // Animate island morph
 function updateIslandMorph(progress: number) {
-  const targetHeight =
-    state.phase === 'intro' || state.phase === 'outro'
-      ? ISLAND_HEIGHT_COLLAPSED
-      : ISLAND_HEIGHT_EXPANDED;
-
-  const currentHeight = THREE.MathUtils.lerp(
-    ISLAND_HEIGHT_COLLAPSED,
-    targetHeight,
-    Math.min(progress * 2, 1)
-  );
+  const t = Math.max(0, Math.min(progress * 2, 1));
+  let currentHeight: number;
+  if (state.phase === 'intro') {
+    currentHeight = ISLAND_HEIGHT_COLLAPSED;
+  } else if (state.phase === 1) {
+    currentHeight = THREE.MathUtils.lerp(ISLAND_HEIGHT_COLLAPSED, ISLAND_HEIGHT_EXPANDED, t);
+  } else if (state.phase === 'outro') {
+    currentHeight = THREE.MathUtils.lerp(ISLAND_HEIGHT_EXPANDED, ISLAND_HEIGHT_COLLAPSED, t);
+  } else {
+    currentHeight = ISLAND_HEIGHT_EXPANDED;
+  }
 
   if (currentHeight !== islandHeight) {
     const previousGeometry = island.geometry;
@@ -305,7 +306,7 @@ function animate(time: number) {
   animationFrame = null;
   if (!state.isPlaying || document.hidden) return;
 
-  const delta = time - lastTime;
+  const delta = Math.max(0, time - lastTime);
   state.progress += delta / phaseTimings[state.phase];
 
   if (state.progress >= 1) {

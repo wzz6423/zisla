@@ -229,6 +229,45 @@ struct AIAgentModuleViewRefreshTests {
         }
     }
 
+    @Test
+    func shellArgumentLeavesOrdinaryArgumentsUnquoted() {
+        #expect(AIAgentModuleView.shellArgument("install") == "install")
+        let command = AIAgentCLICommand(
+            executableURL: URL(fileURLWithPath: "/usr/local/bin/npm"),
+            arguments: ["install", "--global", "@anthropic-ai/claude-code"]
+        )
+        #expect(
+            AIAgentModuleView.formatCommandForDisplay(command)
+                == "npm install --global @anthropic-ai/claude-code"
+        )
+    }
+
+    @Test
+    func shellArgumentQuotesSpecialCharactersForPOSIXShell() throws {
+        #expect(AIAgentModuleView.shellArgument("a\tb") == "'a\tb'")
+        #expect(AIAgentModuleView.shellArgument("a\nb") == "'a\nb'")
+        #expect(AIAgentModuleView.shellArgument("a\\b") == "'a\\b'")
+        #expect(AIAgentModuleView.shellArgument("it's") == "'it'\\''s'")
+
+        for input in ["it's", "a b\tc\nd $HOME 'quoted'"] {
+            let quoted = AIAgentModuleView.shellArgument(input)
+            let output = Pipe()
+            let errorOutput = Pipe()
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", "printf '%s' \(quoted)"]
+            process.standardOutput = output
+            process.standardError = errorOutput
+            try process.run()
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            let errorData = errorOutput.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            let stderr = String(data: errorData, encoding: .utf8) ?? ""
+            #expect(process.terminationStatus == 0, "POSIX shell failed for \(quoted): \(stderr)")
+            #expect(String(data: data, encoding: .utf8) == input)
+        }
+    }
+
     private func writeExecutable(at url: URL, contents: String = "#!/bin/sh\nexit 0\n") throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),

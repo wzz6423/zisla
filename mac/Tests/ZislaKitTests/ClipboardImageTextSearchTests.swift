@@ -463,6 +463,47 @@ struct ClipboardImageTextSearchTests {
     }
 
     @Test
+    func clearingHistorySilentlyCancelsQueuedUnpinnedImagesWithoutPublishingAnError() async throws {
+        let fixture = try ImageHistoryFixture()
+        defer { fixture.cleanup() }
+        let recognizer = ImageRecognitionGate()
+        let store = fixture.store(recognizer: recognizer)
+        await store.waitUntilLoaded()
+        #expect(store.record(.image(Data([1]))))
+        try await recognizer.waitForCalls(1)
+        #expect(store.record(.image(Data([2]))))
+        let queuedID = try #require(store.items.first?.id)
+        #expect(store.imageRecognitionStates[queuedID] == .queued)
+        store.removeAllHistory()
+        await recognizer.complete(.success("first image"))
+        await store.waitUntilImageRecognitionFinished()
+        #expect(store.imageRecognitionError == nil)
+        #expect(store.imageRecognitionStates.isEmpty)
+        #expect(await recognizer.callCount == 1)
+    }
+
+    @Test
+    func missingQueuedImageWithoutHistoryClearStillReportsRecognitionError() async throws {
+        let fixture = try ImageHistoryFixture()
+        defer { fixture.cleanup() }
+        let recognizer = ImageRecognitionGate()
+        let store = fixture.store(recognizer: recognizer)
+        await store.waitUntilLoaded()
+        #expect(store.record(.image(Data([1]))))
+        try await recognizer.waitForCalls(1)
+        #expect(store.record(.image(Data([2]))))
+        let queuedID = try #require(store.items.first?.id)
+        #expect(store.imageRecognitionStates[queuedID] == .queued)
+        store.flushPendingChanges()
+        try fixture.execute("DELETE FROM clipboard_history WHERE id = '\(queuedID.uuidString)'")
+        await recognizer.complete(.success("first image"))
+        await store.waitUntilImageRecognitionFinished()
+        #expect(store.imageRecognitionError?.id == queuedID)
+        #expect(store.imageRecognitionStates.isEmpty)
+        #expect(await recognizer.callCount == 1)
+    }
+
+    @Test
     func deduplicationAndPinUpdatesRetainThePersistedImageIndex() async throws {
         let fixture = try ImageHistoryFixture()
         defer { fixture.cleanup() }

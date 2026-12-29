@@ -162,6 +162,9 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
     ]
 
     private var hotKeyRef: EventHotKeyRef?
+    private let hasInputMonitoringAccessProvider: () -> Bool
+    private let makeSideSpecificEventTap: (CGEventMask, UnsafeMutableRawPointer) -> (port: CFMachPort, canSuppress: Bool)?
+    private let makeEventTapRunLoopSource: (CFMachPort) -> CFRunLoopSource?
     fileprivate private(set) var registeredCarbonHotkeyID: UInt32?
     private var carbonHotkey: (keyCode: UInt32, modifiers: UInt32)?
     private var carbonHotkeyIsPressed = false
@@ -181,8 +184,45 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
 
     private let observeModifierHold: Bool
 
-    public init(observeModifierHold: Bool = false) {
+    public convenience init(observeModifierHold: Bool = false) {
+        self.init(
+            observeModifierHold: observeModifierHold,
+            hasInputMonitoringAccess: { Self.hasInputMonitoringAccess },
+            makeSideSpecificEventTap: { eventMask, selfPtr in
+                let filteringTap = observeModifierHold ? nil : CGEvent.tapCreate(
+                    tap: .cgSessionEventTap,
+                    place: .headInsertEventTap,
+                    options: .defaultTap,
+                    eventsOfInterest: eventMask,
+                    callback: globalHotkeyEventTapCallback,
+                    userInfo: selfPtr
+                )
+                let eventTap = filteringTap ?? CGEvent.tapCreate(
+                    tap: .cgSessionEventTap,
+                    place: .headInsertEventTap,
+                    options: .listenOnly,
+                    eventsOfInterest: eventMask,
+                    callback: globalHotkeyEventTapCallback,
+                    userInfo: selfPtr
+                )
+                return eventTap.map { ($0, filteringTap != nil) }
+            },
+            makeEventTapRunLoopSource: {
+                CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0)
+            }
+        )
+    }
+
+    init(
+        observeModifierHold: Bool = false,
+        hasInputMonitoringAccess: @escaping () -> Bool,
+        makeSideSpecificEventTap: @escaping (CGEventMask, UnsafeMutableRawPointer) -> (port: CFMachPort, canSuppress: Bool)?,
+        makeEventTapRunLoopSource: @escaping (CFMachPort) -> CFRunLoopSource?
+    ) {
         self.observeModifierHold = observeModifierHold
+        hasInputMonitoringAccessProvider = hasInputMonitoringAccess
+        self.makeSideSpecificEventTap = makeSideSpecificEventTap
+        self.makeEventTapRunLoopSource = makeEventTapRunLoopSource
         Self.instances.add(self)
         if !Self.recordingOwners.isEmpty { suspensionReasons.insert("recording") }
     }
@@ -245,7 +285,7 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
         let registration: () -> GlobalHotkeyRegistrationResult = { [weak self] in
             guard let self else { return .registrationFailed }
             if hotkey.requiresInputMonitoring {
-                guard Self.hasInputMonitoringAccess else { return .inputMonitoringPermissionRequired }
+                guard self.hasInputMonitoringAccessProvider() else { return .inputMonitoringPermissionRequired }
                 self.voiceOptions = voiceOptions
                 return self.registerSideSpecific(hotkey: hotkey, onKeyDown: onKeyDown, onKeyUp: onKeyUp)
             }
@@ -253,7 +293,7 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
                                        onKeyDown: onKeyDown, onKeyUp: onKeyUp)
         }
         requestedRegistration = registration
-        if hotkey.requiresInputMonitoring, !Self.hasInputMonitoringAccess {
+        if hotkey.requiresInputMonitoring, !hasInputMonitoringAccessProvider() {
             return .inputMonitoringPermissionRequired
         }
         return isSuspended ? .registered : registration()
@@ -292,12 +332,17 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
             RemoveEventHandler(eventHandler)
             self.eventHandler = nil
         }
+        if let eventTap {
+            CGEvent.tapEnable(tap: eventTap, enable: false)
+        }
         if let eventTapRunLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), eventTapRunLoopSource, .commonModes)
             self.eventTapRunLoopSource = nil
         }
         if let eventTap {
-            CGEvent.tapEnable(tap: eventTap, enable: false)
+            // Invalidate the Mach port after detaching the source to break their retain cycle and
+            // drop the kernel receive right immediately.
+            CFMachPortInvalidate(eventTap)
             self.eventTap = nil
         }
         canSuppressSideSpecificEvents = false
@@ -459,30 +504,18 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
     ) -> GlobalHotkeyRegistrationResult {
         let eventMask = eventMask(for: [.flagsChanged, .keyDown, .keyUp])
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
-        let filteringTap = observeModifierHold ? nil : CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: eventMask,
-            callback: globalHotkeyEventTapCallback,
-            userInfo: selfPtr
-        )
-        let eventTap = filteringTap ?? CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .listenOnly,
-            eventsOfInterest: eventMask,
-            callback: globalHotkeyEventTapCallback,
-            userInfo: selfPtr
-        )
-        guard let eventTap else {
+        guard let tap = makeSideSpecificEventTap(eventMask, selfPtr) else {
             return .registrationFailed
         }
+        let eventTap = tap.port
 
-        let runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
+        guard let runLoopSource = makeEventTapRunLoopSource(eventTap) else {
+            CFMachPortInvalidate(eventTap)
+            return .registrationFailed
+        }
         self.eventTap = eventTap
         eventTapRunLoopSource = runLoopSource
-        canSuppressSideSpecificEvents = filteringTap != nil
+        canSuppressSideSpecificEvents = tap.canSuppress
         sideSpecificHotkey = hotkey
         pressedModifierSides = currentModifierSides()
         self.onKeyDown = onKeyDown

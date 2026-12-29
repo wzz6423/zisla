@@ -319,6 +319,127 @@ struct GlobalHotkeyManagerTests {
         ))
     }
 
+    @Test
+    func sideSpecificEventTapPortIsInvalidatedOnUnregister() throws {
+        let tracker = PortInvalidationTracker()
+        let port = try makeTrackedMachPort(tracker: tracker)
+        defer { CFMachPortInvalidate(port) }
+
+        let manager = makeSideSpecificManager(port: port)
+        let hotkey = makeSideSpecificHotkey()
+        #expect(hotkey.requiresInputMonitoring)
+        #expect(manager.register(hotkey: hotkey, onKeyDown: {}, onKeyUp: {}) == .registered)
+        #expect(CFMachPortIsValid(port))
+        #expect(tracker.invalidationCount == 0)
+
+        manager.unregister()
+
+        #expect(!CFMachPortIsValid(port))
+        #expect(tracker.invalidationCount == 1)
+    }
+
+    @Test
+    func sideSpecificEventTapPortIsInvalidatedOnSuspend() throws {
+        let tracker = PortInvalidationTracker()
+        let port = try makeTrackedMachPort(tracker: tracker)
+        defer { CFMachPortInvalidate(port) }
+
+        let manager = makeSideSpecificManager(port: port)
+        let hotkey = makeSideSpecificHotkey()
+        #expect(hotkey.requiresInputMonitoring)
+        #expect(manager.register(hotkey: hotkey, onKeyDown: {}, onKeyUp: {}) == .registered)
+
+        manager.setSuspended(true, reason: "recording")
+
+        #expect(!CFMachPortIsValid(port))
+        #expect(tracker.invalidationCount == 1)
+    }
+
+    @Test
+    func sideSpecificEventTapPortIsInvalidatedOnDeinit() throws {
+        let tracker = PortInvalidationTracker()
+        let port = try makeTrackedMachPort(tracker: tracker)
+        defer { CFMachPortInvalidate(port) }
+
+        do {
+            let manager = makeSideSpecificManager(port: port)
+            let hotkey = makeSideSpecificHotkey()
+            #expect(hotkey.requiresInputMonitoring)
+            #expect(manager.register(hotkey: hotkey, onKeyDown: {}, onKeyUp: {}) == .registered)
+            #expect(CFMachPortIsValid(port))
+        }
+
+        #expect(!CFMachPortIsValid(port))
+        #expect(tracker.invalidationCount == 1)
+    }
+
+    @Test
+    func sideSpecificEventTapPortIsInvalidatedWhenRunLoopSourceCreationFails() throws {
+        let tracker = PortInvalidationTracker()
+        let port = try makeTrackedMachPort(tracker: tracker)
+        defer { CFMachPortInvalidate(port) }
+
+        let manager = makeSideSpecificManager(port: port, makeRunLoopSource: { _ in nil })
+        let hotkey = makeSideSpecificHotkey()
+        #expect(hotkey.requiresInputMonitoring)
+        let result = manager.register(hotkey: hotkey, onKeyDown: {}, onKeyUp: {})
+
+        #expect(result == .registrationFailed)
+        #expect(!manager.hasActiveRegistration)
+        #expect(!CFMachPortIsValid(port))
+        #expect(tracker.invalidationCount == 1)
+    }
+
+    private func makeSideSpecificHotkey() -> VoiceInputHotkeyPreset {
+        let rightOption = VoiceInputModifier.rightOption
+        return VoiceInputHotkeyPreset(
+            keyCode: rightOption.keyCode,
+            carbonModifiers: rightOption.carbonModifier,
+            keyDisplayName: "R⌥",
+            modifierSides: [rightOption]
+        )
+    }
+
+    private func makeSideSpecificManager(
+        port: CFMachPort,
+        makeRunLoopSource: @escaping (CFMachPort) -> CFRunLoopSource? = {
+            CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0)
+        }
+    ) -> GlobalHotkeyManager {
+        GlobalHotkeyManager(
+            hasInputMonitoringAccess: { true },
+            makeSideSpecificEventTap: { _, _ in (port, true) },
+            makeEventTapRunLoopSource: makeRunLoopSource
+        )
+    }
+
+    private func makeTrackedMachPort(tracker: PortInvalidationTracker) throws -> CFMachPort {
+        var context = CFMachPortContext(
+            version: 0,
+            info: Unmanaged.passRetained(tracker).toOpaque(),
+            retain: { pointer in
+                guard let pointer else { return nil }
+                _ = Unmanaged<PortInvalidationTracker>.fromOpaque(pointer).retain()
+                return UnsafeRawPointer(pointer)
+            },
+            release: { pointer in
+                guard let pointer else { return }
+                Unmanaged<PortInvalidationTracker>.fromOpaque(pointer).release()
+            },
+            copyDescription: nil
+        )
+        // Balance the initial passRetained whether CFMachPortCreate retains the context or returns nil.
+        defer { Unmanaged<PortInvalidationTracker>.fromOpaque(context.info!).release() }
+        let port = try #require(
+            CFMachPortCreate(kCFAllocatorDefault, { _, _, _, _ in }, &context, nil)
+        )
+        CFMachPortSetInvalidationCallBack(port) { _, info in
+            guard let info else { return }
+            Unmanaged<PortInvalidationTracker>.fromOpaque(info).takeUnretainedValue().invalidationCount += 1
+        }
+        return port
+    }
+
     private func sendHotkeyPressed(keyCode: UInt32, modifiers: UInt32) throws {
         var createdEvent: EventRef?
         let createResult = CreateEvent(
@@ -351,4 +472,8 @@ struct GlobalHotkeyManagerTests {
 
         #expect(SendEventToEventTarget(event, GetApplicationEventTarget()) == noErr)
     }
+}
+
+private final class PortInvalidationTracker {
+    var invalidationCount = 0
 }
