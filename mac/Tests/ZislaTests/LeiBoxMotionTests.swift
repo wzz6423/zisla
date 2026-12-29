@@ -289,24 +289,34 @@ struct LeiBoxMotionTests {
         }
 
         let snow = makeSnapshot(symbol: "snowflake", temperature: -3)
-        #expect(SettingsWeatherEffectKind.resolve(from: snow, weatherEnabled: false) == .none)
-        #expect(SettingsWeatherEffectKind.resolve(from: nil, weatherEnabled: true) == .none)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: snow, weatherEnabled: false) == .none)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: true) == .none)
 
         for symbol in ["snowflake", "cloud.snow.fill", "cloud.sleet.fill", "cloud.hail.fill"] {
-            #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: symbol, temperature: 2), weatherEnabled: true) == .snow)
+            #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: symbol, temperature: 2), weatherEnabled: true) == .snow)
         }
-        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "cloud.bolt.rain.fill", temperature: 20), weatherEnabled: true) == .storm)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.bolt.rain.fill", temperature: 20), weatherEnabled: true) == .storm)
         for symbol in ["cloud.drizzle.fill", "cloud.rain.fill", "cloud.heavyrain.fill"] {
-            #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: symbol, temperature: 12), weatherEnabled: true) == .rain)
+            #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: symbol, temperature: 12), weatherEnabled: true) == .rain)
         }
-        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true) == .frost)
-        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "sun.max.fill", temperature: 18), weatherEnabled: true) == .sunny)
-        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true) == .frost)
-        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 8), weatherEnabled: true) == .mist)
-        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true) == .frost)
-        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "moon.stars.fill", temperature: 12), weatherEnabled: true) == .clearNight)
-        #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "questionmark.circle", temperature: 10), weatherEnabled: true) == .none)
-        #expect(SettingsWeatherEffectKind.resolve(from: nil, weatherEnabled: false, debugOverride: .frost) == .frost)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true) == .sunny)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.sun.fill", temperature: -2), weatherEnabled: true) == .sunny)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true) == .clearNight)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true) == .mist)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.fill", temperature: 0), weatherEnabled: true) == .mist)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "questionmark.circle", temperature: 10), weatherEnabled: true) == .none)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: false, weatherDebugOverride: .frost) == .frost)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: false, weatherDebugOverride: .snow) == .snow)
+
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: snow, weatherEnabled: false) == .none)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true) == .frost)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "sun.max.fill", temperature: 18), weatherEnabled: true) == .sunny)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true) == .frost)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 8), weatherEnabled: true) == .mist)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true) == .frost)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "moon.stars.fill", temperature: 12), weatherEnabled: true) == .clearNight)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "questionmark.circle", temperature: 10), weatherEnabled: true) == .none)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: nil, weatherEnabled: false, weatherDebugOverride: .frost) == .frost)
 
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "snow"], isDebugBuild: false) == nil)
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": ""], isDebugBuild: true) == nil)
@@ -320,14 +330,14 @@ struct LeiBoxMotionTests {
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "rain"], isDebugBuild: true) == .rain)
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "none"], isDebugBuild: true) == .some(SettingsWeatherEffectKind.none))
 
-        // 4-season resolution via scenery debug override.
+        // 4-season resolution via scenery debug override applies to inputs only.
         for (season, expected) in [
             (IslandSeason.spring, SettingsWeatherEffectKind.spring),
             (.summer, .summer),
             (.autumn, .autumn),
             (.winter, .frost),
         ] {
-            #expect(SettingsWeatherEffectKind.resolve(
+            #expect(SettingsWeatherEffectKind.resolveInputDecoration(
                 from: makeSnapshot(symbol: "cloud.rain.fill", temperature: 12),
                 weatherEnabled: true,
                 scenerySeason: season,
@@ -338,13 +348,13 @@ struct LeiBoxMotionTests {
         }
 
         // Seasonal fallback when scenery is enabled with weather off or calm warm sun.
-        #expect(SettingsWeatherEffectKind.resolve(
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(
             from: nil,
             weatherEnabled: false,
             scenerySeason: .spring,
             sceneryEnabled: true
         ) == .spring)
-        #expect(SettingsWeatherEffectKind.resolve(
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(
             from: makeSnapshot(symbol: "sun.max.fill", temperature: 22),
             weatherEnabled: true,
             scenerySeason: .spring,
@@ -352,13 +362,13 @@ struct LeiBoxMotionTests {
         ) == .spring)
 
         // Active precipitation or freezing weather takes precedence over seasonal fallback.
-        #expect(SettingsWeatherEffectKind.resolve(
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(
             from: makeSnapshot(symbol: "cloud.rain.fill", temperature: 12),
             weatherEnabled: true,
             scenerySeason: .spring,
             sceneryEnabled: true
         ) == .rain)
-        #expect(SettingsWeatherEffectKind.resolve(
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(
             from: makeSnapshot(symbol: "sun.max.fill", temperature: -3),
             weatherEnabled: true,
             scenerySeason: .autumn,
@@ -366,7 +376,7 @@ struct LeiBoxMotionTests {
         ) == .frost)
 
         // Explicit weather debug override takes top precedence over scenery debug override.
-        #expect(SettingsWeatherEffectKind.resolve(
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(
             from: makeSnapshot(symbol: "cloud.rain.fill", temperature: 12),
             weatherEnabled: true,
             scenerySeason: .spring,
@@ -377,7 +387,7 @@ struct LeiBoxMotionTests {
     }
 
     @Test
-    func settingsWeatherGeometryBoundsFrostToOuterCornersAndGuardsInvalidInputs() {
+    func settingsWeatherGeometryBoundsFrostToOuterCornersAndGuardsInvalidInputs() throws {
         #expect(SettingsWeatherGeometry.topRidgePath(in: .zero).isEmpty)
         #expect(SettingsWeatherGeometry.topRidgePath(in: CGRect(x: 0, y: 0, width: 8, height: 6)).isEmpty)
         #expect(SettingsWeatherGeometry.topRidgePath(in: CGRect(x: CGFloat.nan, y: 0, width: 120, height: 30)).isEmpty)
@@ -423,24 +433,46 @@ struct LeiBoxMotionTests {
         #expect((capsuleFrost.first?.start.x ?? 0) > 4.0,
                 "Capsule frost tendrils must start inside the rounded pill curve so they are not clipped away")
 
-        let size = CGSize(width: 400, height: 96)
+        #expect(SettingsWeatherGeometry.ambientBandHeight >= 136 && SettingsWeatherGeometry.ambientBandHeight <= 170,
+                "Settings ambient band must stay within bottom 1/5 to 1/4 of the 680pt window")
+
+        let size = CGSize(width: 400, height: SettingsWeatherGeometry.ambientBandHeight)
         #expect(SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 1, count: 8, kind: .none, reduceMotion: false).isEmpty)
         #expect(SettingsWeatherGeometry.ambientParticleSamples(in: .zero, at: 1, count: 8, kind: .snow, reduceMotion: false).isEmpty)
         #expect(SettingsWeatherGeometry.ambientParticleSamples(in: CGSize(width: CGFloat.nan, height: 96), at: 1, count: 8, kind: .rain, reduceMotion: false).isEmpty)
         #expect(SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 1, count: 0, kind: .snow, reduceMotion: false).isEmpty)
 
-        for kind in [SettingsWeatherEffectKind.snow, .rain, .sunny, .spring, .summer, .autumn] {
+        for kind in [SettingsWeatherEffectKind.snow, .frost, .rain, .sunny, .spring, .summer, .autumn] {
             let a = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 0.5, count: 8, kind: kind, reduceMotion: false)
             let b = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 2.0, count: 8, kind: kind, reduceMotion: false)
             #expect(a.count == 8 && a != b)
             #expect(a.allSatisfy { $0.x >= 0 && $0.x <= size.width && $0.y >= 0 && $0.y <= size.height })
-            #expect(a.allSatisfy { $0.size >= 4.5 && $0.rotationRadians.isFinite },
-                    "Settings ambient particles must stay large enough to read clearly for \(kind)")
+            #expect(a.allSatisfy { $0.size >= 2.8 && $0.size <= 5.2 && $0.rotationRadians.isFinite },
+                    "Settings ambient particles must stay in a refined 3–5pt scale for \(kind)")
+            if kind == .rain {
+                #expect(a.allSatisfy { $0.streakLength >= 8.0 && $0.streakLength <= 11.0 })
+            }
 
             let frozenA = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 0.5, count: 8, kind: kind, reduceMotion: true)
             let frozenB = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 2.0, count: 8, kind: kind, reduceMotion: true)
             #expect(frozenA == frozenB, "Reduce Motion must freeze Settings ambient particles for \(kind)")
         }
+
+        let frostEarly = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 0.5, count: 8, kind: .frost, reduceMotion: false)
+        let frostLate = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 2.0, count: 8, kind: .frost, reduceMotion: false)
+        #expect(frostEarly.map(\.y) == frostLate.map(\.y), "Frost shimmer glints must stay stationary in Y instead of falling")
+        #expect(frostEarly.allSatisfy { $0.y >= size.height * 0.20 })
+
+        let snowEarly = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 0.5, count: 8, kind: .snow, reduceMotion: false)
+        let snowLate = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 2.0, count: 8, kind: .snow, reduceMotion: false)
+        #expect(snowEarly.map(\.y) != snowLate.map(\.y), "Snow particles must fall over time")
+
+        let fadeSamples = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 0.14, count: 8, kind: .snow, reduceMotion: false)
+        let topSample = try #require(fadeSamples.first)
+        #expect(topSample.y < size.height * 0.08 && topSample.opacity == 0,
+                "Particles entering the top edge of the bottom band must fade from zero opacity")
+        #expect(fadeSamples.contains { $0.y > size.height * 0.35 && $0.opacity > 0.25 },
+                "Particles in the lower body of the bottom band must remain visible")
     }
 
     @Test
@@ -473,17 +505,32 @@ struct LeiBoxMotionTests {
             }
         }
 
-        let plainAmbient = try renderWeatherAmbient(effect: .none, time: 0.5)
-        for effect in [SettingsWeatherEffectKind.snow, .rain, .spring, .summer, .autumn] {
-            let early = try renderWeatherAmbient(effect: effect, time: 0.5)
-            let late = try renderWeatherAmbient(effect: effect, time: 2.2)
-            #expect(maximumPixelDifference(plainAmbient, early) > 15, "Ambient \(effect) must render visibly")
-            #expect(maximumPixelDifference(early, late) > 15, "Ambient \(effect) must move over time")
+        let plainAmbient = try renderWeatherAmbientImage(effect: .none, time: 0.5)
+        let plainAmbientData = try imageBytes(plainAmbient)
+        for effect in [SettingsWeatherEffectKind.snow, .frost, .rain, .sunny, .spring, .summer, .autumn] {
+            let early = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 0.5))
+            let late = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 2.2))
+            #expect(maximumPixelDifference(plainAmbientData, early) > 15, "Ambient \(effect) must render visibly")
+            #expect(maximumPixelDifference(early, late) > 10, "Ambient \(effect) must move over time")
 
-            let frozenA = try renderWeatherAmbient(effect: effect, time: 0.5, reduceMotion: true)
-            let frozenB = try renderWeatherAmbient(effect: effect, time: 2.2, reduceMotion: true)
+            let frozenA = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 0.5, reduceMotion: true))
+            let frozenB = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 2.2, reduceMotion: true))
             #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must freeze ambient \(effect) overlay")
         }
+
+        let snowGlyph = try renderAmbientGlyph(effect: .snow)
+        let frostGlyph = try renderAmbientGlyph(effect: .frost)
+        #expect(maximumPixelDifference(snowGlyph, frostGlyph) > 20,
+                "Frost glint glyph must render distinctly from falling snowflake")
+
+        let fadeImage = try renderWeatherAmbientImage(effect: .snow, time: 0.14)
+        let fadeData = try imageBytes(fadeImage)
+        let topBytes = fadeImage.bytesPerRow * 8
+        let lowerStart = fadeImage.bytesPerRow * 74
+        let topDiff = maximumPixelDifference(Array(plainAmbientData[0..<topBytes]), Array(fadeData[0..<topBytes]))
+        let lowerDiff = maximumPixelDifference(Array(plainAmbientData[lowerStart..<fadeData.count]), Array(fadeData[lowerStart..<fadeData.count]))
+        #expect(topDiff <= 4, "Top edge of the bottom ambient band must fade cleanly to transparent")
+        #expect(lowerDiff > 15, "Lower body of the bottom ambient band must remain visible")
     }
 
     // MARK: - Helpers
@@ -554,23 +601,54 @@ struct LeiBoxMotionTests {
         return try #require(image.dataProvider?.data) as Data
     }
 
-    private func renderWeatherAmbient(
+    private func renderWeatherAmbientImage(
         effect: SettingsWeatherEffectKind,
         time: TimeInterval,
         reduceMotion: Bool = false
-    ) throws -> Data {
+    ) throws -> CGImage {
         let renderer = ImageRenderer(
             content: ZStack {
                 Color(white: 0.12)
                 SettingsWeatherAmbientOverlay(effectOverride: effect, staticTime: time)
             }
-            .frame(width: 320, height: 96)
+            .frame(width: 320, height: SettingsWeatherGeometry.ambientBandHeight)
             .environment(\.colorScheme, .dark)
             .environment(\._accessibilityReduceMotion, reduceMotion)
         )
         renderer.scale = 1
-        let image = try #require(renderer.cgImage)
-        return try #require(image.dataProvider?.data) as Data
+        return try #require(renderer.cgImage)
+    }
+
+    private func renderAmbientGlyph(effect: SettingsWeatherEffectKind) throws -> Data {
+        let sample = SettingsWeatherGeometry.ParticleSample(
+            x: 16,
+            y: 16,
+            size: 4.5,
+            opacity: 1.0,
+            streakLength: 0,
+            rotationRadians: 0
+        )
+        let renderer = ImageRenderer(
+            content: ZStack {
+                Color(white: 0.12)
+                Canvas(opaque: false, rendersAsynchronously: false) { context, _ in
+                    SettingsWeatherAmbientOverlay.drawParticle(
+                        in: context,
+                        sample: sample,
+                        index: 0,
+                        effect: effect,
+                        dark: true
+                    )
+                }
+            }
+            .frame(width: 32, height: 32)
+        )
+        renderer.scale = 1
+        return try imageBytes(try #require(renderer.cgImage))
+    }
+
+    private func imageBytes(_ image: CGImage) throws -> Data {
+        try #require(image.dataProvider?.data) as Data
     }
 
     private func pathElementCount(_ path: CGPath) -> Int {
@@ -606,7 +684,8 @@ struct LeiBoxMotionTests {
         return try #require(image.dataProvider?.data) as Data
     }
 
-    private func maximumPixelDifference(_ first: Data, _ second: Data) -> Int {
+    private func maximumPixelDifference<C1: Collection, C2: Collection>(_ first: C1, _ second: C2) -> Int
+        where C1.Element == UInt8, C2.Element == UInt8 {
         zip(first, second).map { abs(Int($0) - Int($1)) }.max() ?? 0
     }
 }

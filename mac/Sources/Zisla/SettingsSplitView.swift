@@ -27,7 +27,8 @@ struct SettingsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
             settingsQuery: input.settingsQuery,
             visualStyle: env.islandVisualStyle,
             controlStyle: env.islandControlStyle,
-            weatherEffect: env.settingsWeatherEffect
+            weatherEffect: env.settingsWeatherEffect,
+            inputDecoration: env.settingsInputDecoration
         )
         controller.update(
             sidebarKey: sidebarKey,
@@ -75,6 +76,7 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         let visualStyle: IslandVisualStyle
         let controlStyle: IslandControlStyle
         let weatherEffect: SettingsWeatherEffectKind
+        let inputDecoration: SettingsWeatherEffectKind
     }
 
     private struct ToolbarRenderKey: Equatable {

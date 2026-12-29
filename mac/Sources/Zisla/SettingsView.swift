@@ -50,6 +50,7 @@ struct SettingsView: View {
     @State private var languageHeadingMorphIntensity: CGFloat = 0
     @State private var languageMorphIntensity: CGFloat = 0
     @State private var settingsWeatherEffect: SettingsWeatherEffectKind = .none
+    @State private var settingsInputDecoration: SettingsWeatherEffectKind = .none
     @State private var languageSwitchTask: Task<Void, Never>?
     @State private var languageTransitSequence: Int = 0
     @State private var sceneryRegionTransit: IslandSceneryTransitTransition?
@@ -76,7 +77,12 @@ struct SettingsView: View {
             currentLanguage: model.languageStore.language,
             override: IslandSceneryDebug.activeOverride
         )
-        _settingsWeatherEffect = State(initialValue: SettingsWeatherEffectKind.resolve(
+        _settingsWeatherEffect = State(initialValue: SettingsWeatherEffectKind.resolveLiveWeather(
+            from: model.weather,
+            weatherEnabled: model.settingsStore.settings.weatherEnabled,
+            weatherDebugOverride: SettingsWeatherDebug.overrideEffect
+        ))
+        _settingsInputDecoration = State(initialValue: SettingsWeatherEffectKind.resolveInputDecoration(
             from: model.weather,
             weatherEnabled: model.settingsStore.settings.weatherEnabled,
             scenerySeason: initialScenery.season,
@@ -105,6 +111,7 @@ struct SettingsView: View {
         .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
         .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
         .environment(\.settingsWeatherEffect, settingsWeatherEffect)
+        .environment(\.settingsInputDecoration, settingsInputDecoration)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
         .background(AIUsageHistoryPanelPresenter(presentationState: aiUsageHistoryPresentation,
@@ -293,8 +300,8 @@ struct SettingsView: View {
         }
         .buttonStyle(SettingsTintedButtonStyle())
         .textFieldStyle(SettingsGlassTextFieldStyle())
-        .overlay(alignment: .top) {
-            SettingsWeatherAmbientOverlay(height: 168, particleCount: 15)
+        .overlay(alignment: .bottom) {
+            SettingsWeatherAmbientOverlay(height: SettingsWeatherGeometry.ambientBandHeight, particleCount: 12)
         }
         .animation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch, value: input.selection)
     }
@@ -312,7 +319,12 @@ struct SettingsView: View {
             currentLanguage: activeLanguage,
             override: IslandSceneryDebug.activeOverride
         )
-        let next = SettingsWeatherEffectKind.resolve(
+        let nextWeather = SettingsWeatherEffectKind.resolveLiveWeather(
+            from: snapshot,
+            weatherEnabled: activeSettings.weatherEnabled,
+            weatherDebugOverride: SettingsWeatherDebug.overrideEffect
+        )
+        let nextInput = SettingsWeatherEffectKind.resolveInputDecoration(
             from: snapshot,
             weatherEnabled: activeSettings.weatherEnabled,
             scenerySeason: scenery.season,
@@ -320,8 +332,11 @@ struct SettingsView: View {
             sceneryDebugOverride: IslandSceneryDebug.activeOverride,
             weatherDebugOverride: SettingsWeatherDebug.overrideEffect
         )
-        if next != settingsWeatherEffect {
-            settingsWeatherEffect = next
+        if nextWeather != settingsWeatherEffect {
+            settingsWeatherEffect = nextWeather
+        }
+        if nextInput != settingsInputDecoration {
+            settingsInputDecoration = nextInput
         }
     }
 

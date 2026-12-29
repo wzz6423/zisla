@@ -2,7 +2,7 @@ import SwiftUI
 import ZislaCore
 import ZislaKit
 
-/// Live weather and seasonal atmospheric accent applied to Settings inputs, sidebar, and detail top band.
+/// Live weather and seasonal atmospheric accent applied to Settings inputs and bottom ambient band.
 enum SettingsWeatherEffectKind: Equatable, Sendable {
     case none
     case snow
@@ -25,22 +25,34 @@ enum SettingsWeatherEffectKind: Equatable, Sendable {
         }
     }
 
-    static func resolve(
+    /// Resolves ambient Settings particles strictly from live weather (or explicit weather debug override).
+    static func resolveLiveWeather(
         from snapshot: WeatherSnapshot?,
         weatherEnabled: Bool,
-        debugOverride: SettingsWeatherEffectKind?
+        weatherDebugOverride: SettingsWeatherEffectKind? = nil
     ) -> SettingsWeatherEffectKind {
-        resolve(
-            from: snapshot,
-            weatherEnabled: weatherEnabled,
-            scenerySeason: nil,
-            sceneryEnabled: false,
-            sceneryDebugOverride: nil,
-            weatherDebugOverride: debugOverride
-        )
+        if let weatherDebugOverride { return weatherDebugOverride }
+        guard weatherEnabled, let snapshot else { return .none }
+        switch snapshot.condition.symbolName {
+        case "snowflake", "cloud.snow.fill", "cloud.sleet.fill", "cloud.hail.fill":
+            return .snow
+        case "cloud.bolt.rain.fill":
+            return .storm
+        case "cloud.drizzle.fill", "cloud.rain.fill", "cloud.heavyrain.fill":
+            return .rain
+        case "cloud.fog.fill", "cloud.fill":
+            return .mist
+        case "sun.max.fill", "cloud.sun.fill":
+            return .sunny
+        case "moon.stars.fill", "moon.fill", "cloud.moon.fill":
+            return .clearNight
+        default:
+            return .none
+        }
     }
 
-    static func resolve(
+    /// Resolves Settings input rim/corner trims from live weather plus seasonal scenery fallbacks.
+    static func resolveInputDecoration(
         from snapshot: WeatherSnapshot?,
         weatherEnabled: Bool,
         scenerySeason: IslandSeason? = nil,
@@ -127,10 +139,19 @@ private struct SettingsWeatherEffectKey: EnvironmentKey {
     static let defaultValue: SettingsWeatherEffectKind = .none
 }
 
+private struct SettingsInputDecorationKey: EnvironmentKey {
+    static let defaultValue: SettingsWeatherEffectKind = .none
+}
+
 extension EnvironmentValues {
     var settingsWeatherEffect: SettingsWeatherEffectKind {
         get { self[SettingsWeatherEffectKey.self] }
         set { self[SettingsWeatherEffectKey.self] = newValue }
+    }
+
+    var settingsInputDecoration: SettingsWeatherEffectKind {
+        get { self[SettingsInputDecorationKey.self] }
+        set { self[SettingsInputDecorationKey.self] = newValue }
     }
 }
 
@@ -159,6 +180,8 @@ enum SettingsWeatherGeometry {
     }
 
     static let heroTime: TimeInterval = 3.2
+    /// Bottom 1/5–1/4 band height relative to `SettingsWindowLayout.height` (680pt).
+    static let ambientBandHeight: CGFloat = 148
 
     /// Soft wavy cap hugging the top rim of an input box or capsule search field.
     static func topRidgePath(in rect: CGRect, amplitude: CGFloat = 2.0, isCapsule: Bool = false) -> CGPath {
@@ -210,8 +233,8 @@ enum SettingsWeatherGeometry {
         let insetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 1
         let insetY: CGFloat = isCapsule ? 1.5 : 1
         let maxOuterSpan = max(0, rect.width * 0.28 - insetX)
-        let spanX = min(rect.width * 0.24, 34, maxOuterSpan)
-        let spanY = min(rect.height * 0.62, 26)
+        let spanX = min(rect.width * 0.22, 30, maxOuterSpan)
+        let spanY = min(rect.height * 0.58, 24)
         let origin = isLeadingBottom
             ? CGPoint(x: rect.minX + insetX, y: rect.maxY - insetY)
             : CGPoint(x: rect.maxX - insetX, y: rect.minY + insetY)
@@ -223,16 +246,16 @@ enum SettingsWeatherGeometry {
         }
 
         return [
-            FrostBranch(start: pt(0, 0), end: pt(0.82, 0.72), lineWidth: 1.3),
-            FrostBranch(start: pt(0.32, 0.28), end: pt(0.72, 0.16), lineWidth: 1.0),
-            FrostBranch(start: pt(0.45, 0.40), end: pt(0.30, 0.86), lineWidth: 0.95),
-            FrostBranch(start: pt(0.05, 0.22), end: pt(0.56, 0.95), lineWidth: 1.05),
-            FrostBranch(start: pt(0.24, 0.56), end: pt(0.10, 0.92), lineWidth: 0.85),
-            FrostBranch(start: pt(0.22, 0.04), end: pt(1.0, 0.34), lineWidth: 1.05),
-            FrostBranch(start: pt(0.60, 0.18), end: pt(0.92, 0.58), lineWidth: 0.9),
-            FrostBranch(start: pt(0.58, 0.50), end: pt(0.94, 0.72), lineWidth: 0.85),
-            FrostBranch(start: pt(0.74, 0.28), end: pt(0.96, 0.18), lineWidth: 0.85),
-            FrostBranch(start: pt(0.36, 0.68), end: pt(0.64, 0.90), lineWidth: 0.85),
+            FrostBranch(start: pt(0, 0), end: pt(0.82, 0.72), lineWidth: 1.10),
+            FrostBranch(start: pt(0.32, 0.28), end: pt(0.72, 0.16), lineWidth: 0.85),
+            FrostBranch(start: pt(0.45, 0.40), end: pt(0.30, 0.86), lineWidth: 0.80),
+            FrostBranch(start: pt(0.05, 0.22), end: pt(0.56, 0.95), lineWidth: 0.90),
+            FrostBranch(start: pt(0.24, 0.56), end: pt(0.10, 0.92), lineWidth: 0.72),
+            FrostBranch(start: pt(0.22, 0.04), end: pt(1.0, 0.34), lineWidth: 0.90),
+            FrostBranch(start: pt(0.60, 0.18), end: pt(0.92, 0.58), lineWidth: 0.76),
+            FrostBranch(start: pt(0.58, 0.50), end: pt(0.94, 0.72), lineWidth: 0.70),
+            FrostBranch(start: pt(0.74, 0.28), end: pt(0.96, 0.18), lineWidth: 0.70),
+            FrostBranch(start: pt(0.36, 0.68), end: pt(0.64, 0.90), lineWidth: 0.72),
         ]
     }
 
@@ -250,8 +273,8 @@ enum SettingsWeatherGeometry {
         let insetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 4
         let insetY: CGFloat = isCapsule ? 5 : 4
         let maxOuterSpan = max(0, rect.width * 0.26 - insetX)
-        let spanX = min(rect.width * 0.22, 28, maxOuterSpan)
-        let spanY = min(rect.height * 0.56, 20)
+        let spanX = min(rect.width * 0.20, 26, maxOuterSpan)
+        let spanY = min(rect.height * 0.54, 18)
         let origin = isLeadingBottom
             ? CGPoint(x: rect.minX + insetX, y: rect.maxY - insetY)
             : CGPoint(x: rect.maxX - insetX, y: rect.minY + insetY)
@@ -263,10 +286,10 @@ enum SettingsWeatherGeometry {
         }
 
         return [
-            LeafAccent(center: pt(0.18, 0.16), size: CGSize(width: 9.5, height: 6.2), rotationRadians: -0.45 * Double(dx), isSecondary: false),
-            LeafAccent(center: pt(0.56, 0.28), size: CGSize(width: 7.4, height: 4.8), rotationRadians: 0.35 * Double(dx), isSecondary: true),
-            LeafAccent(center: pt(0.34, 0.66), size: CGSize(width: 6.8, height: 4.6), rotationRadians: -0.82 * Double(dx), isSecondary: false),
-            LeafAccent(center: pt(0.84, 0.18), size: CGSize(width: 5.4, height: 3.8), rotationRadians: 0.65 * Double(dx), isSecondary: true),
+            LeafAccent(center: pt(0.18, 0.16), size: CGSize(width: 8.2, height: 5.4), rotationRadians: -0.45 * Double(dx), isSecondary: false),
+            LeafAccent(center: pt(0.56, 0.28), size: CGSize(width: 6.4, height: 4.2), rotationRadians: 0.35 * Double(dx), isSecondary: true),
+            LeafAccent(center: pt(0.34, 0.66), size: CGSize(width: 5.8, height: 4.0), rotationRadians: -0.82 * Double(dx), isSecondary: false),
+            LeafAccent(center: pt(0.84, 0.18), size: CGSize(width: 4.8, height: 3.4), rotationRadians: 0.65 * Double(dx), isSecondary: true),
         ]
     }
 
@@ -286,42 +309,53 @@ enum SettingsWeatherGeometry {
         let effectiveTime = (reduceMotion || !time.isFinite) ? heroTime : time
         return (0..<count).map { index in
             let seed = Double(index)
-            let cycle = kind == .rain || kind == .storm ? 2.4 + Double(index % 4) * 0.4 : 7.0 + Double(index % 4) * 1.5
+            let cycle = kind == .rain || kind == .storm ? 2.2 + Double(index % 4) * 0.35 : 7.0 + Double(index % 4) * 1.5
             let offset = (seed * 0.317).truncatingRemainder(dividingBy: 1.0)
             let raw = (effectiveTime / cycle + offset).truncatingRemainder(dividingBy: 1.0)
             let progress = raw < 0 ? raw + 1 : raw
             let baseX = 0.04 + ((seed * 0.271).truncatingRemainder(dividingBy: 0.92))
-            let sway = (kind == .rain || kind == .storm) ? 0.0 : sin(effectiveTime * 0.9 + seed * 1.8) * 10.0
+            let sway: Double = switch kind {
+            case .rain, .storm:
+                0.0
+            case .sunny, .clearNight, .mist, .frost:
+                sin(effectiveTime * 0.7 + seed * 1.8) * 4.0
+            default:
+                sin(effectiveTime * 0.9 + seed * 1.8) * 8.0
+            }
             let x = size.width * CGFloat(baseX) + CGFloat(sway)
             let y: CGFloat = switch kind {
-            case .sunny, .clearNight, .mist:
-                size.height * CGFloat(0.14 + 0.72 * ((seed * 0.43).truncatingRemainder(dividingBy: 1.0)))
+            case .sunny, .clearNight, .mist, .frost:
+                size.height * CGFloat(0.24 + 0.66 * ((seed * 0.43).truncatingRemainder(dividingBy: 1.0)))
             case .summer:
-                size.height * CGFloat(0.92 - progress * 0.84) + CGFloat(cos(effectiveTime * 1.2 + seed) * 7.0)
+                size.height * CGFloat(0.92 - progress * 0.84) + CGFloat(cos(effectiveTime * 1.2 + seed) * 5.0)
             default:
-                size.height * CGFloat(-0.08 + progress * 1.16)
+                size.height * CGFloat(0.02 + progress * 0.96)
             }
-            let fade = min(min(progress / 0.14, 1), min((1 - progress) / 0.20, 1))
-            let pulse = (kind == .sunny || kind == .clearNight || kind == .summer)
-                ? (0.48 + 0.52 * abs(sin(effectiveTime * 1.45 + seed * 1.7)))
+            let clampedY = min(max(y, 0), size.height)
+            let normalizedY = Double(clampedY / size.height)
+            // Softly fade particles in near the top of the bottom strip without an extra compositing mask.
+            let topFade = min(max((normalizedY - 0.08) / 0.26, 0.0), 1.0)
+            let fade = min(min(progress / 0.14, 1), min((1 - progress) / 0.18, 1))
+            let pulse = (kind == .sunny || kind == .clearNight || kind == .summer || kind == .frost)
+                ? (0.42 + 0.58 * abs(sin(effectiveTime * 1.35 + seed * 1.7)))
                 : fade
-            let particleSize = CGFloat(4.8 + Double(index % 4) * 1.4)
+            let particleSize = CGFloat(3.0 + Double(index % 4) * 0.65)
             let streak: CGFloat = switch kind {
-            case .rain, .storm: CGFloat(12 + (index % 3) * 2)
+            case .rain, .storm: CGFloat(8.0 + Double(index % 3) * 1.5)
             default: 0
             }
             let direction = index.isMultiple(of: 2) ? 1.0 : -1.0
             let rotation: Double = switch kind {
-            case .snow, .frost, .spring, .autumn:
-                effectiveTime * 0.65 * direction + seed * 0.9
+            case .snow, .spring, .autumn:
+                effectiveTime * 0.6 * direction + seed * 0.9
             default:
-                sin(effectiveTime * 1.1 + seed) * 0.22
+                sin(effectiveTime * 0.9 + seed) * 0.18
             }
             return ParticleSample(
                 x: min(max(x, 0), size.width),
-                y: min(max(y, 0), size.height),
+                y: clampedY,
                 size: particleSize,
-                opacity: 0.40 + 0.46 * max(0, pulse),
+                opacity: (0.28 + 0.38 * max(0, pulse)) * topFade,
                 streakLength: streak,
                 rotationRadians: rotation
             )
@@ -336,7 +370,7 @@ struct SettingsWeatherInputDecoration: View {
     var isCapsule: Bool = false
     var effectOverride: SettingsWeatherEffectKind? = nil
 
-    @Environment(\.settingsWeatherEffect) private var environmentEffect
+    @Environment(\.settingsInputDecoration) private var environmentEffect
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -410,7 +444,7 @@ struct SettingsWeatherInputDecoration: View {
         let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 0
 
         return ZStack(alignment: .topLeading) {
-            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 3.6, isCapsule: isCapsule))
+            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 3.0, isCapsule: isCapsule))
                 .fill(ridgeGradient)
 
             cornerGlow(
@@ -451,7 +485,7 @@ struct SettingsWeatherInputDecoration: View {
         let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
             + SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
         return ZStack(alignment: .topLeading) {
-            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 3.2, isCapsule: isCapsule))
+            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.8, isCapsule: isCapsule))
                 .fill(ridgeGradient)
             cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius, color: blossomPink.opacity(dark ? 0.24 : 0.28))
             cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: blush.opacity(dark ? 0.22 : 0.28))
@@ -483,7 +517,7 @@ struct SettingsWeatherInputDecoration: View {
         let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
             + SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
         return ZStack(alignment: .topLeading) {
-            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 3.0, isCapsule: isCapsule))
+            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.6, isCapsule: isCapsule))
                 .fill(ridgeGradient)
             cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius, color: emerald.opacity(dark ? 0.24 : 0.28))
             cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: sunlitGold.opacity(dark ? 0.26 : 0.30))
@@ -518,7 +552,7 @@ struct SettingsWeatherInputDecoration: View {
         let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
             + SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
         return ZStack(alignment: .topLeading) {
-            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 3.2, isCapsule: isCapsule))
+            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.8, isCapsule: isCapsule))
                 .fill(ridgeGradient)
             cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius, color: amber.opacity(dark ? 0.24 : 0.28))
             cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: crimson.opacity(dark ? 0.22 : 0.26))
@@ -619,13 +653,13 @@ struct SettingsWeatherInputDecoration: View {
     }
 }
 
-/// Pure-SwiftUI expressive ambient weather and seasonal particles drifting along the top band of Settings panes.
+/// Pure-SwiftUI live weather particles drifting across the bottom 1/5–1/4 band of Settings panes.
 /// Avoids AppKit `CAEmitterLayer` / `.drawingGroup()` overlays over `SettingsSplitView` glass surfaces.
 struct SettingsWeatherAmbientOverlay: View {
     var effectOverride: SettingsWeatherEffectKind? = nil
     var staticTime: TimeInterval? = nil
-    var height: CGFloat = 160
-    var particleCount: Int = 14
+    var height: CGFloat = SettingsWeatherGeometry.ambientBandHeight
+    var particleCount: Int = 11
 
     @Environment(\.settingsWeatherEffect) private var environmentEffect
     @Environment(\.colorScheme) private var colorScheme
@@ -662,116 +696,150 @@ struct SettingsWeatherAmbientOverlay: View {
                 kind: effect,
                 reduceMotion: reduceMotion
             )
-            for (index, sample) in samples.enumerated() {
-                var pctx = context
-                pctx.opacity = sample.opacity
-                pctx.translateBy(x: sample.x, y: sample.y)
-                pctx.rotate(by: .radians(sample.rotationRadians))
-                let s = sample.size
-
-                switch effect {
-                case .none:
-                    break
-                case .snow, .frost:
-                    let tint = dark ? Color(red: 0.80, green: 0.92, blue: 1.0) : Color(red: 0.34, green: 0.62, blue: 0.96)
-                    if index.isMultiple(of: 2) {
-                        for spoke in 0..<3 {
-                            let angle = Double(spoke) * (.pi / 3.0)
-                            let dx = CGFloat(cos(angle)) * s * 0.65
-                            let dy = CGFloat(sin(angle)) * s * 0.65
-                            var line = Path()
-                            line.move(to: CGPoint(x: -dx, y: -dy))
-                            line.addLine(to: CGPoint(x: dx, y: dy))
-                            pctx.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
-                        }
-                        pctx.fill(Path(ellipseIn: CGRect(x: -1.4, y: -1.4, width: 2.8, height: 2.8)), with: .color(.white.opacity(0.9)))
-                    } else {
-                        let diamond = Path { p in
-                            p.move(to: CGPoint(x: 0, y: -s * 0.55))
-                            p.addLine(to: CGPoint(x: s * 0.42, y: 0))
-                            p.addLine(to: CGPoint(x: 0, y: s * 0.55))
-                            p.addLine(to: CGPoint(x: -s * 0.42, y: 0))
-                            p.closeSubpath()
-                        }
-                        pctx.fill(diamond, with: .color(tint.opacity(0.85)))
-                    }
-                case .spring:
-                    let pink = index.isMultiple(of: 3)
-                        ? Color(red: 1.0, green: 0.78, blue: 0.86)
-                        : Color(red: 0.98, green: 0.56, blue: 0.72)
-                    let petal = Path { p in
-                        p.move(to: CGPoint(x: -s * 0.65, y: 0))
-                        p.addQuadCurve(to: CGPoint(x: s * 0.65, y: 0), control: CGPoint(x: 0, y: -s * 0.58))
-                        p.addQuadCurve(to: CGPoint(x: -s * 0.65, y: 0), control: CGPoint(x: 0, y: s * 0.42))
-                        p.closeSubpath()
-                    }
-                    pctx.fill(petal, with: .color(pink))
-                case .summer:
-                    if index.isMultiple(of: 2) {
-                        let gold = Color(red: 1.0, green: 0.88, blue: 0.36)
-                        pctx.fill(
-                            Path(ellipseIn: CGRect(x: -s * 0.95, y: -s * 0.95, width: s * 1.9, height: s * 1.9)),
-                            with: .radialGradient(
-                                Gradient(colors: [gold.opacity(0.68), .clear]),
-                                center: .zero,
-                                startRadius: 0,
-                                endRadius: s * 0.95
-                            )
-                        )
-                        pctx.fill(Path(ellipseIn: CGRect(x: -s * 0.25, y: -s * 0.25, width: s * 0.5, height: s * 0.5)), with: .color(.white.opacity(0.95)))
-                    } else {
-                        let emerald = Color(red: 0.28, green: 0.78, blue: 0.52)
-                        let leaf = Path { p in
-                            p.move(to: CGPoint(x: -s * 0.65, y: 0))
-                            p.addQuadCurve(to: CGPoint(x: s * 0.65, y: 0), control: CGPoint(x: 0, y: -s * 0.52))
-                            p.addQuadCurve(to: CGPoint(x: -s * 0.65, y: 0), control: CGPoint(x: 0, y: s * 0.52))
-                            p.closeSubpath()
-                        }
-                        pctx.fill(leaf, with: .color(emerald.opacity(0.82)))
-                    }
-                case .autumn:
-                    let leafColor = index.isMultiple(of: 2)
-                        ? Color(red: 0.94, green: 0.56, blue: 0.16)
-                        : Color(red: 0.86, green: 0.28, blue: 0.18)
-                    let leaf = Path { p in
-                        p.move(to: CGPoint(x: -s * 0.72, y: 0))
-                        p.addQuadCurve(to: CGPoint(x: s * 0.72, y: 0), control: CGPoint(x: 0, y: -s * 0.62))
-                        p.addQuadCurve(to: CGPoint(x: -s * 0.72, y: 0), control: CGPoint(x: 0, y: s * 0.62))
-                        p.closeSubpath()
-                    }
-                    pctx.fill(leaf, with: .color(leafColor.opacity(0.88)))
-                case .rain, .storm:
-                    let tint = dark ? Color(red: 0.56, green: 0.78, blue: 1.0) : Color(red: 0.20, green: 0.56, blue: 0.94)
-                    var path = Path()
-                    path.move(to: .zero)
-                    path.addLine(to: CGPoint(x: -2.2, y: sample.streakLength))
-                    pctx.stroke(path, with: .color(tint), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                case .sunny:
-                    let gold = Color(red: 1.0, green: 0.78, blue: 0.28)
-                    pctx.fill(
-                        Path(ellipseIn: CGRect(x: -s * 0.9, y: -s * 0.9, width: s * 1.8, height: s * 1.8)),
-                        with: .radialGradient(
-                            Gradient(colors: [gold.opacity(0.55), .clear]),
-                            center: .zero,
-                            startRadius: 0,
-                            endRadius: s * 0.9
-                        )
-                    )
-                case .clearNight:
-                    let tint = dark ? Color(red: 0.78, green: 0.88, blue: 1.0) : Color(red: 0.34, green: 0.48, blue: 0.90)
-                    let star = Path { p in
-                        p.move(to: CGPoint(x: 0, y: -s * 0.6))
-                        p.addQuadCurve(to: CGPoint(x: s * 0.6, y: 0), control: .zero)
-                        p.addQuadCurve(to: CGPoint(x: 0, y: s * 0.6), control: .zero)
-                        p.addQuadCurve(to: CGPoint(x: -s * 0.6, y: 0), control: .zero)
-                        p.addQuadCurve(to: CGPoint(x: 0, y: -s * 0.6), control: .zero)
-                    }
-                    pctx.fill(star, with: .color(tint))
-                case .mist:
-                    let mist = dark ? Color.white.opacity(0.28) : Color(white: 0.56).opacity(0.32)
-                    pctx.fill(Path(ellipseIn: CGRect(x: -s * 1.4, y: -s * 0.42, width: s * 2.8, height: s * 0.84)), with: .color(mist))
-                }
+            for (index, sample) in samples.enumerated() where sample.opacity > 0.001 {
+                Self.drawParticle(in: context, sample: sample, index: index, effect: effect, dark: dark)
             }
+        }
+    }
+
+    static func drawParticle(
+        in context: GraphicsContext,
+        sample: SettingsWeatherGeometry.ParticleSample,
+        index: Int,
+        effect: SettingsWeatherEffectKind,
+        dark: Bool
+    ) {
+        var pctx = context
+        pctx.opacity = sample.opacity
+        pctx.translateBy(x: sample.x, y: sample.y)
+        pctx.rotate(by: .radians(sample.rotationRadians))
+        let s = sample.size
+
+        switch effect {
+        case .none:
+            break
+        case .snow:
+            let tint = dark ? Color(red: 0.80, green: 0.92, blue: 1.0) : Color(red: 0.34, green: 0.62, blue: 0.96)
+            if index.isMultiple(of: 2) {
+                for spoke in 0..<3 {
+                    let angle = Double(spoke) * (.pi / 3.0)
+                    let dx = CGFloat(cos(angle)) * s * 0.55
+                    let dy = CGFloat(sin(angle)) * s * 0.55
+                    var line = Path()
+                    line.move(to: CGPoint(x: -dx, y: -dy))
+                    line.addLine(to: CGPoint(x: dx, y: dy))
+                    pctx.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 0.85, lineCap: .round))
+                }
+                pctx.fill(Path(ellipseIn: CGRect(x: -0.8, y: -0.8, width: 1.6, height: 1.6)), with: .color(.white.opacity(0.9)))
+            } else {
+                let diamond = Path { p in
+                    p.move(to: CGPoint(x: 0, y: -s * 0.45))
+                    p.addLine(to: CGPoint(x: s * 0.34, y: 0))
+                    p.addLine(to: CGPoint(x: 0, y: s * 0.45))
+                    p.addLine(to: CGPoint(x: -s * 0.34, y: 0))
+                    p.closeSubpath()
+                }
+                pctx.fill(diamond, with: .color(tint.opacity(0.85)))
+            }
+        case .frost:
+            let tint = dark ? Color(red: 0.76, green: 0.92, blue: 1.0) : Color(red: 0.38, green: 0.68, blue: 0.96)
+            pctx.fill(
+                Path(ellipseIn: CGRect(x: -s * 0.72, y: -s * 0.72, width: s * 1.44, height: s * 1.44)),
+                with: .radialGradient(
+                    Gradient(colors: [tint.opacity(0.32), .clear]),
+                    center: .zero,
+                    startRadius: 0,
+                    endRadius: s * 0.72
+                )
+            )
+            let glint = Path { p in
+                p.move(to: CGPoint(x: 0, y: -s * 0.42))
+                p.addQuadCurve(to: CGPoint(x: s * 0.42, y: 0), control: .zero)
+                p.addQuadCurve(to: CGPoint(x: 0, y: s * 0.42), control: .zero)
+                p.addQuadCurve(to: CGPoint(x: -s * 0.42, y: 0), control: .zero)
+                p.addQuadCurve(to: CGPoint(x: 0, y: -s * 0.42), control: .zero)
+            }
+            pctx.fill(glint, with: .color(tint.opacity(0.85)))
+        case .spring:
+            let pink = index.isMultiple(of: 3)
+                ? Color(red: 1.0, green: 0.78, blue: 0.86)
+                : Color(red: 0.98, green: 0.56, blue: 0.72)
+            let petal = Path { p in
+                p.move(to: CGPoint(x: -s * 0.52, y: 0))
+                p.addQuadCurve(to: CGPoint(x: s * 0.52, y: 0), control: CGPoint(x: 0, y: -s * 0.46))
+                p.addQuadCurve(to: CGPoint(x: -s * 0.52, y: 0), control: CGPoint(x: 0, y: s * 0.34))
+                p.closeSubpath()
+            }
+            pctx.fill(petal, with: .color(pink))
+        case .summer:
+            if index.isMultiple(of: 2) {
+                let gold = Color(red: 1.0, green: 0.88, blue: 0.36)
+                pctx.fill(
+                    Path(ellipseIn: CGRect(x: -s * 0.78, y: -s * 0.78, width: s * 1.56, height: s * 1.56)),
+                    with: .radialGradient(
+                        Gradient(colors: [gold.opacity(0.62), .clear]),
+                        center: .zero,
+                        startRadius: 0,
+                        endRadius: s * 0.78
+                    )
+                )
+                pctx.fill(Path(ellipseIn: CGRect(x: -s * 0.21, y: -s * 0.21, width: s * 0.42, height: s * 0.42)), with: .color(.white.opacity(0.92)))
+            } else {
+                let emerald = Color(red: 0.28, green: 0.78, blue: 0.52)
+                let leaf = Path { p in
+                    p.move(to: CGPoint(x: -s * 0.52, y: 0))
+                    p.addQuadCurve(to: CGPoint(x: s * 0.52, y: 0), control: CGPoint(x: 0, y: -s * 0.42))
+                    p.addQuadCurve(to: CGPoint(x: -s * 0.52, y: 0), control: CGPoint(x: 0, y: s * 0.42))
+                    p.closeSubpath()
+                }
+                pctx.fill(leaf, with: .color(emerald.opacity(0.80)))
+            }
+        case .autumn:
+            let leafColor = index.isMultiple(of: 2)
+                ? Color(red: 0.94, green: 0.56, blue: 0.16)
+                : Color(red: 0.86, green: 0.28, blue: 0.18)
+            let leaf = Path { p in
+                p.move(to: CGPoint(x: -s * 0.56, y: 0))
+                p.addQuadCurve(to: CGPoint(x: s * 0.56, y: 0), control: CGPoint(x: 0, y: -s * 0.48))
+                p.addQuadCurve(to: CGPoint(x: -s * 0.56, y: 0), control: CGPoint(x: 0, y: s * 0.48))
+                p.closeSubpath()
+            }
+            pctx.fill(leaf, with: .color(leafColor.opacity(0.84)))
+        case .rain, .storm:
+            let tint = effect == .storm
+                ? (dark ? Color(red: 0.58, green: 0.68, blue: 0.98) : Color(red: 0.34, green: 0.46, blue: 0.88))
+                : (dark ? Color(red: 0.56, green: 0.78, blue: 1.0) : Color(red: 0.20, green: 0.56, blue: 0.94))
+            var path = Path()
+            path.move(to: .zero)
+            path.addLine(to: CGPoint(x: -1.6, y: sample.streakLength))
+            pctx.stroke(path, with: .color(tint), style: StrokeStyle(lineWidth: 1.0, lineCap: .round))
+        case .sunny:
+            let gold = dark
+                ? Color(red: 1.0, green: 0.80, blue: 0.30)
+                : Color(red: 0.96, green: 0.70, blue: 0.16)
+            pctx.fill(
+                Path(ellipseIn: CGRect(x: -s * 0.85, y: -s * 0.85, width: s * 1.7, height: s * 1.7)),
+                with: .radialGradient(
+                    Gradient(colors: [gold.opacity(dark ? 0.55 : 0.48), .clear]),
+                    center: .zero,
+                    startRadius: 0,
+                    endRadius: s * 0.85
+                )
+            )
+            pctx.fill(Path(ellipseIn: CGRect(x: -s * 0.22, y: -s * 0.22, width: s * 0.44, height: s * 0.44)), with: .color(gold.opacity(0.65)))
+        case .clearNight:
+            let tint = dark ? Color(red: 0.78, green: 0.88, blue: 1.0) : Color(red: 0.34, green: 0.48, blue: 0.90)
+            let star = Path { p in
+                p.move(to: CGPoint(x: 0, y: -s * 0.48))
+                p.addQuadCurve(to: CGPoint(x: s * 0.48, y: 0), control: .zero)
+                p.addQuadCurve(to: CGPoint(x: 0, y: s * 0.48), control: .zero)
+                p.addQuadCurve(to: CGPoint(x: -s * 0.48, y: 0), control: .zero)
+                p.addQuadCurve(to: CGPoint(x: 0, y: -s * 0.48), control: .zero)
+            }
+            pctx.fill(star, with: .color(tint))
+        case .mist:
+            let mist = dark ? Color.white.opacity(0.22) : Color(white: 0.56).opacity(0.26)
+            pctx.fill(Path(ellipseIn: CGRect(x: -s * 1.05, y: -s * 0.32, width: s * 2.1, height: s * 0.64)), with: .color(mist))
         }
     }
 }

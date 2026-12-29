@@ -419,8 +419,8 @@ struct SettingsSidebar: View {
         .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background(Color.primary.opacity(colorScheme == .dark ? 0.035 : 0.025))
-        .overlay(alignment: .top) {
-            SettingsWeatherAmbientOverlay(height: 150, particleCount: 9)
+        .overlay(alignment: .bottom) {
+            SettingsWeatherAmbientOverlay(height: SettingsWeatherGeometry.ambientBandHeight, particleCount: 7)
         }
     }
 
