@@ -1,5 +1,6 @@
 import AppKit
 import CoreImage
+import QuartzCore
 import SwiftUI
 import ZislaCore
 
@@ -66,12 +67,19 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
     private(set) var draft: RecordingCanvasElement?
     private var gestureOrigin: CGPoint?
     private var resizeHandle: RecordingCanvasHandle?
+    private var hoveredHandle: RecordingCanvasHandle?
+    private var handleMorphs: [RecordingCanvasHandle: BoundingBoxResizeGeometry.SpringChannel] = [:]
+    private var handleFills: [RecordingCanvasHandle: BoundingBoxResizeGeometry.SpringChannel] = [:]
+    private var handleDisplayLink: CADisplayLink?
+    private var lastHandleTimestamp: CFTimeInterval = 0
+    private var trackingArea: NSTrackingArea?
     private var moved = false
     private(set) var textEditor: NSTextView?
     private(set) var renderedImage: CGImage?
     let backingImageView = ScreenshotBackingImageView()
     private let hdrSelectionOutline = CAShapeLayer()
     private let hdrSelectionHandles = CAShapeLayer()
+    private let hdrActiveHandle = CAShapeLayer()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -80,6 +88,7 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
         hdrSelectionOutline.fillColor = nil
         backingImageView.layer?.addSublayer(hdrSelectionOutline)
         backingImageView.layer?.addSublayer(hdrSelectionHandles)
+        backingImageView.layer?.addSublayer(hdrActiveHandle)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -124,46 +133,186 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
         needsDisplay = true
     }
 
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .mouseMoved, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { stopHandleDisplayLink() }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        updateHoveredHandle(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if hoveredHandle != nil {
+            hoveredHandle = nil
+            syncHandleMotionTargets()
+        }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         hdrSelectionOutline.path = nil
         hdrSelectionHandles.path = nil
+        hdrActiveHandle.path = nil
         if let renderedImage, !ScreenshotImageRendering.isHDR(renderedImage) {
             NSImage(cgImage: renderedImage, size: canvasSize).draw(in: canvasRect, from: .zero,
                                                                    operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         guard editable, let element = selectedElement else { return }
         let box = viewRect(element.bounds(canvas: canvasSize))
+        let canvasHandles = RecordingCanvasGeometry.handles(for: element, canvas: canvasSize)
         if renderedImage.map(ScreenshotImageRendering.isHDR) == true {
             hdrSelectionOutline.frame = backingImageView.bounds
             hdrSelectionHandles.frame = backingImageView.bounds
-            hdrSelectionOutline.strokeColor = NSColor.controlAccentColor.cgColor
-            hdrSelectionHandles.strokeColor = NSColor.controlAccentColor.cgColor
-            hdrSelectionHandles.fillColor = NSColor.white.cgColor
+            hdrActiveHandle.frame = backingImageView.bounds
+            hdrSelectionOutline.strokeColor = BorderBeamPalette.nsBase.cgColor
+            hdrSelectionOutline.lineWidth = 1.2
+            hdrSelectionOutline.lineDashPattern = nil
+            hdrSelectionHandles.strokeColor = NSColor.white.cgColor
+            hdrSelectionHandles.fillColor = BorderBeamPalette.nsBase.cgColor
+            hdrSelectionHandles.lineWidth = 1.4
+            hdrActiveHandle.strokeColor = NSColor.white.cgColor
+            hdrActiveHandle.fillColor = BorderBeamPalette.nsBase.cgColor
+            hdrActiveHandle.lineWidth = 1.8
             hdrSelectionOutline.path = CGPath(rect: backingImageView.convert(box, from: self), transform: nil)
             let handles = CGMutablePath()
+            let activePath = CGMutablePath()
             if textEditor == nil {
-                for (_, point) in RecordingCanvasGeometry.handles(for: element, canvas: canvasSize) {
+                for (handle, point) in canvasHandles {
                     let position = backingImageView.convert(viewPoint(point), from: self)
-                    handles.addRect(.init(x: position.x - 4, y: position.y - 4, width: 8, height: 8))
+                    let hover = CGFloat(min(max(handleMorphs[handle]?.value ?? 0, 0), 1))
+                    let drag = CGFloat(min(max(handleFills[handle]?.value ?? 0, 0), 1))
+                    let radius = 4.5 * (1 + 0.16 * hover + 0.10 * drag)
+                    let circle = CGPath(
+                        ellipseIn: CGRect(x: position.x - radius, y: position.y - radius, width: radius * 2, height: radius * 2),
+                        transform: nil
+                    )
+                    if handle == resizeHandle {
+                        activePath.addPath(circle)
+                    } else {
+                        handles.addPath(circle)
+                    }
                 }
             }
             hdrSelectionHandles.path = handles
+            hdrActiveHandle.path = activePath.isEmpty ? nil : activePath
             return
         }
-        NSColor.controlAccentColor.setStroke()
+        NSColor.white.withAlphaComponent(0.38).setStroke()
+        let contrastOutline = NSBezierPath(rect: box)
+        contrastOutline.lineWidth = 2.0
+        contrastOutline.stroke()
+
+        BorderBeamPalette.nsBase.setStroke()
         let outline = NSBezierPath(rect: box)
-        outline.lineWidth = 1
+        outline.lineWidth = 1.2
         outline.stroke()
         if textEditor == nil {
-            for (_, point) in RecordingCanvasGeometry.handles(for: element, canvas: canvasSize) {
+            for (handle, point) in canvasHandles {
                 let position = viewPoint(point)
-                let handle = NSBezierPath(rect: CGRect(x: position.x - 4, y: position.y - 4, width: 8, height: 8))
-                NSColor.white.setFill()
-                handle.fill()
-                NSColor.controlAccentColor.setStroke()
-                handle.stroke()
+                let hover = CGFloat(min(max(handleMorphs[handle]?.value ?? 0, 0), 1))
+                let drag = CGFloat(min(max(handleFills[handle]?.value ?? 0, 0), 1))
+                let radius = 4.5 * (1 + 0.16 * hover + 0.10 * drag)
+                let circleRect = CGRect(x: position.x - radius, y: position.y - radius, width: radius * 2, height: radius * 2)
+                guard let context = NSGraphicsContext.current?.cgContext else { continue }
+                context.saveGState()
+                context.setFillColor(BorderBeamPalette.nsBase.cgColor)
+                context.fillEllipse(in: circleRect)
+                context.setStrokeColor(NSColor.white.cgColor)
+                context.setLineWidth(drag > 0.5 ? 1.8 : 1.4)
+                context.strokeEllipse(in: circleRect)
+                context.restoreGState()
             }
         }
+    }
+
+    private func updateHoveredHandle(at point: CGPoint) {
+        guard editable, textEditor == nil, let element = selectedElement else {
+            if hoveredHandle != nil {
+                hoveredHandle = nil
+                syncHandleMotionTargets()
+            }
+            return
+        }
+        let hit = RecordingCanvasGeometry.handles(for: element, canvas: canvasSize).first { _, handlePoint in
+            let pointOnView = viewPoint(handlePoint)
+            return hypot(pointOnView.x - point.x, pointOnView.y - point.y) <= 11
+        }?.0
+        if hit != hoveredHandle {
+            hoveredHandle = hit
+            syncHandleMotionTargets()
+        }
+    }
+
+    private func syncHandleMotionTargets() {
+        let active = BoundingBoxResizeGeometry.activeHandle(dragging: resizeHandle, hovered: hoveredHandle)
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || window == nil
+        var needsStep = false
+        for handle in RecordingCanvasHandle.allCases {
+            var morph = handleMorphs[handle] ?? BoundingBoxResizeGeometry.SpringChannel()
+            var fill = handleFills[handle] ?? BoundingBoxResizeGeometry.SpringChannel()
+            morph.target = handle == active ? 1 : 0
+            fill.target = handle == resizeHandle ? 1 : 0
+            if reduceMotion {
+                morph.snap()
+                fill.snap()
+            } else if !morph.isSettled || !fill.isSettled {
+                needsStep = true
+            }
+            handleMorphs[handle] = morph
+            handleFills[handle] = fill
+        }
+        if needsStep {
+            startHandleDisplayLinkIfNeeded()
+        } else {
+            stopHandleDisplayLink()
+        }
+        needsDisplay = true
+    }
+
+    private func startHandleDisplayLinkIfNeeded() {
+        guard handleDisplayLink == nil, let window else { return }
+        lastHandleTimestamp = 0
+        let link = window.displayLink(target: self, selector: #selector(stepHandleSprings(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.add(to: .main, forMode: .common)
+        handleDisplayLink = link
+    }
+
+    private func stopHandleDisplayLink() {
+        handleDisplayLink?.invalidate()
+        handleDisplayLink = nil
+        lastHandleTimestamp = 0
+    }
+
+    @objc private func stepHandleSprings(_ link: CADisplayLink) {
+        let now = link.timestamp
+        let dt = lastHandleTimestamp > 0 ? max(0, now - lastHandleTimestamp) : (1.0 / 60.0)
+        lastHandleTimestamp = now
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        var moving = false
+        for handle in RecordingCanvasHandle.allCases {
+            var morph = handleMorphs[handle] ?? BoundingBoxResizeGeometry.SpringChannel()
+            var fill = handleFills[handle] ?? BoundingBoxResizeGeometry.SpringChannel()
+            if morph.step(dt: dt, reduceMotion: reduceMotion) { moving = true }
+            if fill.step(dt: dt, reduceMotion: reduceMotion) { moving = true }
+            handleMorphs[handle] = morph
+            handleFills[handle] = fill
+        }
+        needsDisplay = true
+        if !moving { stopHandleDisplayLink() }
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -254,7 +403,7 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
         gestureOrigin = point
         resizeHandle = handle
         moved = false
-        needsDisplay = true
+        syncHandleMotionTargets()
     }
 
     private func beginTextEditing(_ element: RecordingCanvasElement) {
@@ -324,6 +473,7 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
         gestureOrigin = nil
         resizeHandle = nil
         moved = false
+        syncHandleMotionTargets()
     }
 
     private func commit(_ original: RecordingCanvasElement, _ replacement: RecordingCanvasElement) {

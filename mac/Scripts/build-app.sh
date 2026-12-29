@@ -252,6 +252,10 @@ if [[ -d "$ROOT/Resources/LanguageLandmarks" ]]; then
   ditto "$ROOT/Resources/LanguageLandmarks" "$CONTENTS/Resources/LanguageLandmarks"
 fi
 
+if [[ -d "$ROOT/Resources/IslandScenes" ]]; then
+  ditto "$ROOT/Resources/IslandScenes" "$CONTENTS/Resources/IslandScenes"
+fi
+
 if [[ -d "$ROOT/Resources/Pets" ]]; then
   ditto "$ROOT/Resources/Pets" "$CONTENTS/Resources/Pets"
 fi

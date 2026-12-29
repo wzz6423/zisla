@@ -157,6 +157,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 
     func iconColor(for symbol: String) -> Color {
+        if self == .general, symbol == "sparkles" {
+            return Self.general.iconColor
+        }
         if let section = Self.allCases.first(where: { $0.symbol == symbol }) {
             return section.iconColor
         }
@@ -416,6 +419,9 @@ struct SettingsSidebar: View {
         .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background(Color.primary.opacity(colorScheme == .dark ? 0.035 : 0.025))
+        .overlay(alignment: .bottom) {
+            SettingsWeatherAmbientOverlay(height: SettingsWeatherGeometry.ambientBandHeight, particleCount: 7)
+        }
     }
 
     private func sidebarButton(_ section: SettingsSection, depth: CGFloat) -> some View {
@@ -486,6 +492,7 @@ struct SettingsSidebar: View {
         .padding(.horizontal, 12)
         .frame(height: 34)
         .background { ControlGlassBackground(isCapsule: true) }
+        .overlay { SettingsWeatherInputDecoration(isCapsule: true) }
     }
 }
 

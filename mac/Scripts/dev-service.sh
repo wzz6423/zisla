@@ -198,6 +198,12 @@ function start_service() {
   if [[ -n "$motion_preview" ]]; then
     plutil -insert EnvironmentVariables.ZISLA_DEBUG_MOTION -string "$motion_preview" "$LAUNCH_AGENT"
   fi
+  if [[ "${CONFIGURATION:-debug}" == debug && -n "${ZISLA_DEBUG_ISLAND_SCENERY:-}" ]]; then
+    plutil -insert EnvironmentVariables.ZISLA_DEBUG_ISLAND_SCENERY -string "$ZISLA_DEBUG_ISLAND_SCENERY" "$LAUNCH_AGENT"
+  fi
+  if [[ "${CONFIGURATION:-debug}" == debug && -n "${ZISLA_DEBUG_SETTINGS_WEATHER:-}" ]]; then
+    plutil -insert EnvironmentVariables.ZISLA_DEBUG_SETTINGS_WEATHER -string "$ZISLA_DEBUG_SETTINGS_WEATHER" "$LAUNCH_AGENT"
+  fi
   if [[ -n "${ZISLA_DEBUG_AI_ACCOUNT_BALANCE:-}" ]]; then
     plutil -insert EnvironmentVariables.ZISLA_DEBUG_AI_ACCOUNT_BALANCE -string "$ZISLA_DEBUG_AI_ACCOUNT_BALANCE" "$LAUNCH_AGENT"
   fi

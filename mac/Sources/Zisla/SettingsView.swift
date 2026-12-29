@@ -47,8 +47,14 @@ struct SettingsView: View {
     @State private var petRemovalError: String?
     @State private var languageSwitchPresentation: LanguageSwitchPresentation?
     @State private var languageLandmarkRotation = LanguageSwitchLandmarkRotation()
+    @State private var languageHeadingMorphIntensity: CGFloat = 0
     @State private var languageMorphIntensity: CGFloat = 0
+    @State private var settingsWeatherEffect: SettingsWeatherEffectKind = .none
+    @State private var settingsInputDecoration: SettingsWeatherEffectKind = .none
     @State private var languageSwitchTask: Task<Void, Never>?
+    @State private var languageTransitSequence: Int = 0
+    @State private var sceneryRegionTransit: IslandSceneryTransitTransition?
+    @State private var sceneryRegionTransitTask: Task<Void, Never>?
     @StateObject private var aiUsageHistoryBox: SettingsAIUsageHistoryBox
     @StateObject private var aiUsageHistoryPresentation = SystemMetricsHistoryPanelPresentationState()
     @StateObject private var localModelServerActions = LocalModelServerActionsState()
@@ -66,6 +72,26 @@ struct SettingsView: View {
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
+        let initialScenery = IslandSceneryDebug.resolve(
+            date: Date(),
+            currentLanguage: model.languageStore.language,
+            override: IslandSceneryDebug.activeOverride
+        )
+        _settingsWeatherEffect = State(initialValue: SettingsWeatherEffectKind.resolveLiveWeather(
+            from: model.weather,
+            weatherEnabled: model.settingsStore.settings.weatherEnabled,
+            sceneryEnabled: model.settingsStore.settings.islandSceneryEnabled,
+            weatherDebugOverride: SettingsWeatherDebug.overrideEffect
+        ))
+        _settingsInputDecoration = State(initialValue: SettingsWeatherEffectKind.resolveInputDecoration(
+            from: model.weather,
+            weatherEnabled: model.settingsStore.settings.weatherEnabled,
+            scenerySeason: initialScenery.season,
+            sceneryFestival: initialScenery.festival,
+            sceneryEnabled: model.settingsStore.settings.islandSceneryEnabled,
+            sceneryDebugOverride: IslandSceneryDebug.activeOverride,
+            weatherDebugOverride: SettingsWeatherDebug.overrideEffect
+        ))
         _aiUsageHistoryBox = StateObject(wrappedValue: SettingsAIUsageHistoryBox(monitor: model.aiMonitor))
     }
 
@@ -86,6 +112,8 @@ struct SettingsView: View {
         }
         .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
         .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+        .environment(\.settingsWeatherEffect, settingsWeatherEffect)
+        .environment(\.settingsInputDecoration, settingsInputDecoration)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
         .background(AIUsageHistoryPanelPresenter(presentationState: aiUsageHistoryPresentation,
@@ -101,26 +129,38 @@ struct SettingsView: View {
             model.refreshVoiceInputInputMonitoringAccess()
             model.refreshAssistantAccessibility()
             model.aiMonitor.refreshAvailableProviders()
+            refreshSettingsWeatherEffect()
             ensureSelectionIsVisible()
+        }
+        .onReceive(model.$weatherSnapshotsByLocationID) { snapshots in
+            refreshSettingsWeatherEffect(snapshots: snapshots)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             launchAtLogin.refresh()
             model.refreshVoiceInputInputMonitoringAccess()
             model.refreshAssistantAccessibility()
             model.backgroundSounds.refresh()
+            refreshSettingsWeatherEffect()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             activityNoticeScreens = NSScreen.screens
         }
-        .onChange(of: settingsStore.settings) { _, _ in
+        .onChange(of: settingsStore.settings) { _, newSettings in
+            refreshSettingsWeatherEffect(settings: newSettings)
             ensureSelectionIsVisible()
         }
         .onChange(of: languageStore.language) { _, newLanguage in
+            refreshSettingsWeatherEffect(language: newLanguage)
             handleLanguageChange(to: newLanguage)
         }
         .onDisappear {
             languageSwitchTask?.cancel()
             languageSwitchTask = nil
+            sceneryRegionTransitTask?.cancel()
+            sceneryRegionTransitTask = nil
+            sceneryRegionTransit = nil
+            languageHeadingMorphIntensity = 0
+            languageMorphIntensity = 0
         }
         .sheet(item: $petImportSource) { source in
             PetImportView(sourceURL: source.url) { entry in
@@ -247,6 +287,7 @@ struct SettingsView: View {
                         }
                     }
                     .settingsScrollTopRecede(topZone: SettingsScrollTopRecede.headingTopZone, exitMargin: 32, anchor: .leading)
+                    .modifier(LanguageSwitchTextMorph(intensity: reduceMotion ? 0 : languageHeadingMorphIntensity))
                     DeferredMount {
                         selectedContent
                             .id(input.selection)
@@ -261,7 +302,46 @@ struct SettingsView: View {
         }
         .buttonStyle(SettingsTintedButtonStyle())
         .textFieldStyle(SettingsGlassTextFieldStyle())
+        .overlay(alignment: .bottom) {
+            SettingsWeatherAmbientOverlay(height: SettingsWeatherGeometry.ambientBandHeight, particleCount: 12)
+        }
         .animation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch, value: input.selection)
+    }
+
+    private func refreshSettingsWeatherEffect(
+        snapshots: [String: WeatherSnapshot]? = nil,
+        settings: FeatureSettings? = nil,
+        language: AppLanguage? = nil
+    ) {
+        let activeSettings = settings ?? settingsStore.settings
+        let activeLanguage = language ?? languageStore.language
+        let snapshot = snapshots.map { model.weatherLocations.orderedSnapshots($0).first } ?? model.weather
+        let scenery = IslandSceneryDebug.resolve(
+            date: Date(),
+            currentLanguage: activeLanguage,
+            override: IslandSceneryDebug.activeOverride
+        )
+        let nextWeather = SettingsWeatherEffectKind.resolveLiveWeather(
+            from: snapshot,
+            weatherEnabled: activeSettings.weatherEnabled,
+            sceneryEnabled: activeSettings.islandSceneryEnabled,
+            weatherDebugOverride: SettingsWeatherDebug.overrideEffect
+        )
+        let nextInput = SettingsWeatherEffectKind.resolveInputDecoration(
+            from: snapshot,
+            weatherEnabled: activeSettings.weatherEnabled,
+            scenerySeason: scenery.season,
+            sceneryFestival: scenery.festival,
+            sceneryEnabled: activeSettings.islandSceneryEnabled,
+            sceneryDebugOverride: IslandSceneryDebug.activeOverride,
+            weatherDebugOverride: SettingsWeatherDebug.overrideEffect
+        )
+        if nextWeather != settingsWeatherEffect {
+            settingsWeatherEffect = nextWeather
+        }
+        if nextInput != settingsInputDecoration {
+            settingsInputDecoration = nextInput
+        }
     }
 
     private func selectSettingsSection(_ section: SettingsSection, searchTarget: SettingsSearchAnchor? = nil) {
@@ -290,22 +370,35 @@ struct SettingsView: View {
 
     private func handleLanguageChange(to language: AppLanguage) {
         languageSwitchTask?.cancel()
+        languageTransitSequence += 1
         let variant = languageLandmarkRotation.nextVariant(
             for: language,
             from: LanguageSwitchLandmarkCatalog.variants(for: language)
         )
         let image = variant.flatMap { NSImage(contentsOf: $0.url) }
+        let transitArtwork = IslandSceneryAssetCatalog.resolveTransit(
+            for: language,
+            seed: "\(language.rawValue)|\(languageTransitSequence)"
+        )
         let nextPresentation = LanguageSwitchPresentation(
             language: language,
             startedAt: Date(),
             artworkVariant: variant,
-            artworkImage: image
+            artworkImage: image,
+            transitArtwork: transitArtwork
         )
         withAnimation(reduceMotion ? .easeInOut(duration: 0.18) : .smooth(duration: 0.24)) {
             languageSwitchPresentation = nextPresentation
         }
-        if !reduceMotion {
-            withAnimation(.easeOut(duration: 0.14)) {
+        if settingsStore.settings.islandSceneryEnabled {
+            triggerSceneryRegionTransit(for: language)
+        }
+        if reduceMotion {
+            languageHeadingMorphIntensity = 0
+            languageMorphIntensity = 0
+        } else {
+            withAnimation(.easeOut(duration: 0.13)) {
+                languageHeadingMorphIntensity = 1
                 languageMorphIntensity = 1
             }
         }
@@ -313,14 +406,22 @@ struct SettingsView: View {
             ? LanguageSwitchSceneryTimeline.reducedMotionDuration
             : LanguageSwitchSceneryTimeline.totalDuration
         languageSwitchTask = Task { @MainActor in
+            var elapsedMs = 0
             if !reduceMotion {
-                try? await Task.sleep(for: .milliseconds(130))
+                try? await Task.sleep(for: .milliseconds(110))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.24)) {
+                elapsedMs = 110
+                withAnimation(.easeOut(duration: 0.34)) {
+                    languageHeadingMorphIntensity = 0
+                }
+                try? await Task.sleep(for: .milliseconds(55))
+                guard !Task.isCancelled else { return }
+                elapsedMs += 55
+                withAnimation(.easeOut(duration: 0.42)) {
                     languageMorphIntensity = 0
                 }
             }
-            let remainingMs = max(0, Int((duration - (reduceMotion ? 0 : 0.13)) * 1000))
+            let remainingMs = max(0, Int(duration * 1000) - elapsedMs)
             try? await Task.sleep(for: .milliseconds(remainingMs))
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.28)) {
@@ -3244,9 +3345,75 @@ struct SettingsView: View {
                         )
                     }
                 }
+                rowDivider
+                settingRow(
+                    symbol: "sparkles",
+                    title: "四季节日城市",
+                    detail: "展开灵动岛时在两侧轻柔展示当前季节、节日与界面语言对应地区插画"
+                ) {
+                    Toggle(
+                        AppLocalization.string("四季节日城市", locale: locale),
+                        isOn: Binding(
+                            get: { settingsStore.settings.islandSceneryEnabled },
+                            set: { settingsStore.settings.islandSceneryEnabled = $0 }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
+                if settingsStore.settings.islandSceneryEnabled {
+                    rowDivider
+                    islandSceneryPreviewCard
+                        .padding(.vertical, 8)
+                }
             }
             if !activityNoticeDisplays.isEmpty {
                 islandDisplaySettingsContent
+            }
+        }
+    }
+
+    private var islandSceneryPreviewCard: some View {
+        let snapshot = IslandSceneryDebug.resolve(
+            date: Date(),
+            currentLanguage: model.languageStore.language,
+            override: IslandSceneryDebug.activeOverride
+        )
+        let artwork = IslandSceneryAssetCatalog.resolveArtwork(for: snapshot)
+        let regionKey = IslandSceneryRegion.forLanguage(snapshot.region).title
+        let badgeKey = snapshot.festival?.title ?? snapshot.season.title
+        return IslandScenerySettingsPreview(
+            configuration: IslandSceneryConfiguration(
+                snapshot: snapshot,
+                artwork: artwork,
+                presentation: .settingsPreview
+            ),
+            regionTitle: AppLocalization.string(regionKey, locale: locale),
+            badgeTitle: AppLocalization.string(badgeKey, locale: locale),
+            transitTransition: sceneryRegionTransit
+        )
+    }
+
+    private func triggerSceneryRegionTransit(for language: AppLanguage) {
+        sceneryRegionTransitTask?.cancel()
+        languageTransitSequence += 1
+        guard let artwork = IslandSceneryAssetCatalog.resolveTransit(
+            for: language,
+            seed: "preview|\(language.rawValue)|\(languageTransitSequence)"
+        ) else {
+            sceneryRegionTransit = nil
+            return
+        }
+        let duration: TimeInterval = reduceMotion ? 1.2 : 2.4
+        let next = IslandSceneryTransitTransition(artwork: artwork, startedAt: Date(), duration: duration)
+        sceneryRegionTransit = next
+        sceneryRegionTransitTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(duration * 1000)))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.22)) {
+                if sceneryRegionTransit?.id == next.id {
+                    sceneryRegionTransit = nil
+                }
             }
         }
     }
@@ -3856,19 +4023,15 @@ struct SettingsView: View {
                     .help(AppLocalization.text("清除"))
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 11)
             .frame(height: 28)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05))
-            )
+            .background { ControlGlassBackground(isCapsule: true) }
+            .overlay { SettingsWeatherInputDecoration(isCapsule: true) }
             .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                Capsule()
                     .strokeBorder(
-                        searchFieldFocused
-                            ? Color.accentColor.opacity(0.6)
-                            : Color.primary.opacity(0.12),
-                        lineWidth: searchFieldFocused ? 1 : 0.5
+                        searchFieldFocused ? Color.accentColor.opacity(0.6) : Color.clear,
+                        lineWidth: searchFieldFocused ? 1 : 0
                     )
             )
             .animation(.easeInOut(duration: 0.15), value: searchFieldFocused)
@@ -3879,14 +4042,9 @@ struct SettingsView: View {
             }
             .buttonStyle(.plain)
             .frame(width: 36, height: 28)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-            )
+            .background { ControlGlassBackground(isCapsule: true) }
+            .clipShape(Capsule())
+            .contentShape(Capsule())
             .help(AppLocalization.text("搜索地区"))
             .disabled(input.weatherQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }

@@ -101,6 +101,7 @@ struct IslandSurface<Content: View>: View {
     private let collapsedFrame: CGRect?
     private let edge: IslandEdge
     private let contentTopInset: CGFloat
+    private let scenery: IslandSceneryConfiguration?
     private let revealAnimation: Animation
     private let recycleAnimation: Animation
     private let materialReleaseWait: (@Sendable () async -> Void)?
@@ -130,6 +131,7 @@ struct IslandSurface<Content: View>: View {
         collapsedFrame: CGRect? = nil,
         edge: IslandEdge = .top,
         contentTopInset: CGFloat = IslandDashboardLayout.contentTopInset,
+        scenery: IslandSceneryConfiguration? = nil,
         revealAnimation: Animation = ZislaMotion.islandReveal,
         recycleAnimation: Animation = ZislaMotion.islandRecycle,
         materialReleaseWait: (@Sendable () async -> Void)? = nil,
@@ -149,6 +151,7 @@ struct IslandSurface<Content: View>: View {
         self.collapsedFrame = collapsedFrame
         self.edge = edge
         self.contentTopInset = contentTopInset
+        self.scenery = scenery
         self.revealAnimation = revealAnimation
         self.recycleAnimation = recycleAnimation
         self.materialReleaseWait = materialReleaseWait
@@ -227,6 +230,15 @@ struct IslandSurface<Content: View>: View {
         // expand/collapse reveal animation.
         ZStack(alignment: .top) {
             unifiedSurface
+            if showsExpandedMaterial, effectiveCrownMode == .full, let scenery {
+                IslandSceneryBackdropView(
+                    configuration: scenery,
+                    isActive: !isCollapsed,
+                    surfaceTone: surfaceTone,
+                    reduceTransparency: reduceTransparency
+                )
+                .environment(\.layoutDirection, layoutDirection)
+            }
         }
         .allowsHitTesting(false)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

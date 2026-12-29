@@ -30,6 +30,9 @@ struct IslandRootView: View {
     @State private var lastCompactSurfaceSize: CGSize?
     @State private var recyclingCompactSurfaceSize: CGSize?
     @State private var compactRecycleTask: Task<Void, Never>?
+    @State private var sceneryTransit: IslandSceneryTransitTransition?
+    @State private var sceneryTransitSequence: Int = 0
+    @State private var sceneryTransitTask: Task<Void, Never>?
 
     private var islandLayoutStyle: IslandLayoutStyle {
         model.islandScreenLayout?.style ?? settingsStore.settings.islandLayoutStyle
@@ -182,7 +185,8 @@ struct IslandRootView: View {
                     layoutStyle: islandLayoutStyle,
                     collapsedFrame: pillCollapsedFrame(in: renderedSurfaceSize, panelSize: proxy.size, direction: .leftToRight),
                     edge: model.islandEdge,
-                    contentTopInset: contentTopInset
+                    contentTopInset: contentTopInset,
+                    scenery: resolvedSceneryConfiguration
                 ) {
                     IslandToolContentTransition(
                         isToolPresented: isIslandToolPresented,
@@ -211,7 +215,8 @@ struct IslandRootView: View {
                                             errorDescription: voiceInput.errorDescription,
                                             geometry: voiceRecordingGeometry,
                                             keepsIconsAdjacent: islandLayoutStyle == .pill
-                                                && islandPlacementMode == .custom
+                                                && islandPlacementMode == .custom,
+                                            audioLevel: CGFloat(voiceInput.audioLevel)
                                         )
                                         .frame(height: layout.islandSize.height, alignment: .top)
                                     } else if showsCompactTransientNotice, let notice = model.transientMessage {
@@ -464,6 +469,9 @@ struct IslandRootView: View {
             .onDisappear {
                 compactRecycleTask?.cancel()
                 compactRecycleTask = nil
+                sceneryTransitTask?.cancel()
+                sceneryTransitTask = nil
+                sceneryTransit = nil
             }
         }
         .background(
@@ -490,10 +498,77 @@ struct IslandRootView: View {
                 recyclingCompactSurfaceSize = nil
             }
         }
+        .onChange(of: activeSceneryRegion) { oldRegion, newRegion in
+            if let oldRegion, let newRegion, oldRegion != newRegion {
+                triggerIslandSceneryTransit(for: newRegion)
+            } else if newRegion == nil {
+                sceneryTransitTask?.cancel()
+                sceneryTransitTask = nil
+                sceneryTransit = nil
+            }
+        }
     }
 
     private var isIslandToolPresented: Bool {
         model.isMirrorPresented || model.isTeleprompterPresented
+    }
+
+    private var isSceneryActive: Bool {
+        (settingsStore.settings.islandSceneryEnabled || IslandSceneryDebug.activeOverride != nil)
+            && !isIslandToolPresented
+    }
+
+    private var activeSceneryRegion: AppLanguage? {
+        guard isSceneryActive else { return nil }
+        return model.languageStore.language
+    }
+
+    private var resolvedSceneryConfiguration: IslandSceneryConfiguration? {
+        guard isSceneryActive else { return nil }
+        let snapshot = IslandSceneryDebug.resolve(
+            date: Date(),
+            currentLanguage: model.languageStore.language,
+            override: IslandSceneryDebug.activeOverride
+        )
+        let artwork = IslandSceneryAssetCatalog.resolveArtwork(for: snapshot)
+        let liveWeather: SettingsWeatherEffectKind = IslandSceneryDebug.activeOverride != nil
+            ? .none
+            : SettingsWeatherEffectKind.resolveLiveWeather(
+                from: model.weather,
+                weatherEnabled: settingsStore.settings.weatherEnabled,
+                sceneryEnabled: settingsStore.settings.islandSceneryEnabled,
+                weatherDebugOverride: SettingsWeatherDebug.overrideEffect
+            )
+        return IslandSceneryConfiguration(
+            snapshot: snapshot,
+            artwork: artwork,
+            transitTransition: sceneryTransit,
+            liveWeather: liveWeather
+        )
+    }
+
+    private func triggerIslandSceneryTransit(for language: AppLanguage) {
+        sceneryTransitTask?.cancel()
+        sceneryTransitSequence += 1
+        guard let artwork = IslandSceneryAssetCatalog.resolveTransit(
+            for: language,
+            seed: "island|\(language.rawValue)|\(sceneryTransitSequence)"
+        ) else {
+            sceneryTransit = nil
+            return
+        }
+        let duration: TimeInterval = reduceMotion ? 1.2 : 2.4
+        let next = IslandSceneryTransitTransition(artwork: artwork, startedAt: Date(), duration: duration)
+        sceneryTransit = next
+        sceneryTransitTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(duration * 1000)))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.22)) {
+                if sceneryTransit?.id == next.id {
+                    sceneryTransit = nil
+                }
+            }
+        }
     }
 
     private var toolRail: some View {
@@ -946,6 +1021,7 @@ struct VoiceTranscriptionView: View {
     let errorDescription: String?
     let geometry: VoiceRecordingIslandGeometry
     let keepsIconsAdjacent: Bool
+    var audioLevel: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
@@ -955,6 +1031,12 @@ struct VoiceTranscriptionView: View {
             ? AnyLayout(VStackLayout(spacing: 8))
             : AnyLayout(HStackLayout(spacing: keepsIconsAdjacent ? 8 : 0))
         ZStack {
+            VoiceGlowOverlay(
+                level: audioLevel,
+                isRecording: isRecording,
+                edge: geometry.edge
+            )
+
             iconLayout {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 13, weight: .semibold))

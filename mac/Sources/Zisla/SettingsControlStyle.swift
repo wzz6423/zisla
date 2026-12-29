@@ -48,9 +48,10 @@ struct SettingsGlassTextFieldStyle: TextFieldStyle {
     func _body(configuration: TextField<Self._Label>) -> some View {
         configuration
             .textFieldStyle(.plain)
-            .padding(.horizontal, 7)
+            .padding(.horizontal, 11)
             .padding(.vertical, 4)
-            .background { ControlGlassBackground(cornerRadius: 6) }
+            .background { ControlGlassBackground(isCapsule: true) }
+            .overlay { SettingsWeatherInputDecoration(isCapsule: true) }
             .opacity(isEnabled ? 1 : 0.5)
     }
 }
