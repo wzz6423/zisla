@@ -311,6 +311,8 @@ struct LanguageSwitchSceneryArtwork: View {
                 startPoint: layoutDirection == .rightToLeft ? .trailing : .leading,
                 endPoint: layoutDirection == .rightToLeft ? .leading : .trailing
             )
+            // Keep physical gradient endpoints because startPoint/endPoint are already swapped for RTL.
+            .environment(\.layoutDirection, .leftToRight)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

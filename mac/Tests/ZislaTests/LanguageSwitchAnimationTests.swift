@@ -85,6 +85,55 @@ struct LanguageSwitchAnimationTests {
         #expect(maximumPixelDifference(ltr, rtl) > 8, "RTL Arabic scenery must mirror horizontally relative to LTR")
     }
 
+    @Test
+    func rtlSceneryMaskRevealsPhysicalLeftLandmarkAndHidesRightLabelEdge() throws {
+        let solid = NSImage(size: CGSize(width: 400, height: 100))
+        solid.lockFocus()
+        NSColor.systemBlue.setFill()
+        NSRect(x: 0, y: 0, width: 400, height: 100).fill()
+        solid.unlockFocus()
+
+        let renderer = ImageRenderer(
+            content: LanguageSwitchSceneryArtwork(
+                language: .arabic,
+                elapsed: LanguageSwitchSceneryTimeline.heroElapsed,
+                colorScheme: .light,
+                layoutDirection: .rightToLeft,
+                artworkImage: solid
+            )
+            .frame(width: 420, height: 110)
+            .background(.white)
+            .environment(\.colorScheme, .light)
+            .environment(\.layoutDirection, .rightToLeft)
+        )
+        renderer.scale = 1
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+
+        var leftNonWhitePixels = 0
+        for y in 50..<100 {
+            for x in 4..<48 {
+                let c = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
+                if c.redComponent < 0.90 || c.greenComponent < 0.90 || c.blueComponent < 0.90 {
+                    leftNonWhitePixels += 1
+                }
+            }
+        }
+        #expect(leftNonWhitePixels > 500,
+                "RTL mask must not double-flip and clip the landmark on the physical left edge (found \(leftNonWhitePixels) non-white pixels)")
+
+        var rightNonWhitePixels = 0
+        for y in 50..<100 {
+            for x in 372..<416 {
+                let c = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
+                if c.redComponent < 0.95 || c.greenComponent < 0.95 || c.blueComponent < 0.95 {
+                    rightNonWhitePixels += 1
+                }
+            }
+        }
+        #expect(rightNonWhitePixels == 0,
+                "RTL mask must keep the physical right label edge clean white (found \(rightNonWhitePixels) non-white pixels)")
+    }
+
     @Test(arguments: AppLanguage.allCases)
     func bundledIllustratedLandmarksLoadAnimateFreezeAndMirror(language: AppLanguage) throws {
         let variants = LanguageSwitchLandmarkCatalog.variants(for: language)
