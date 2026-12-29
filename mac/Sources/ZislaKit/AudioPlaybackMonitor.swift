@@ -33,6 +33,7 @@ public struct AudioPlaybackSource: Equatable, Identifiable, Sendable {
 final class ApplicationIconDataCache {
     static let shared = ApplicationIconDataCache()
     static let didCacheIconNotification = Notification.Name("ApplicationIconDataCacheDidCacheIcon")
+    static let defaultMaximumRetryAttempts = 5
 
     private static let pixelSize = 128
     private static let pointSize = 64
@@ -42,6 +43,7 @@ final class ApplicationIconDataCache {
     private let applicationURL: @MainActor (String) -> URL?
     private let fileIcon: @MainActor (URL) -> NSImage?
     private let runningApplication: @MainActor (pid_t) -> (bundleIdentifier: String?, icon: NSImage?)?
+    private let maximumRetryAttempts: Int
     private var retries: [String: Task<Void, Never>] = [:]
     private var retryGeneration: UInt64 = 0
 
@@ -63,13 +65,15 @@ final class ApplicationIconDataCache {
         runningApplication: @escaping @MainActor (pid_t) -> (bundleIdentifier: String?, icon: NSImage?)? = { pid in
             guard let application = NSRunningApplication(processIdentifier: pid) else { return nil }
             return (application.bundleIdentifier, application.icon)
-        }
+        },
+        maximumRetryAttempts: Int = ApplicationIconDataCache.defaultMaximumRetryAttempts
     ) {
         genericIconData = genericIcons.compactMap { Self.renderPNG(from: $0) }
         self.waitForRetry = waitForRetry
         self.applicationURL = applicationURL
         self.fileIcon = fileIcon
         self.runningApplication = runningApplication
+        self.maximumRetryAttempts = maximumRetryAttempts
         cache.countLimit = 64
         cache.totalCostLimit = 2 * 1_024 * 1_024
     }
@@ -78,7 +82,11 @@ final class ApplicationIconDataCache {
         for retry in retries.values { retry.cancel() }
     }
 
-    func data(for cacheKey: String, load: @escaping @MainActor () -> [NSImage]) -> Data? {
+    func data(
+        for cacheKey: String,
+        shouldContinueRetrying: (@MainActor () -> Bool)? = nil,
+        load: @escaping @MainActor () -> [NSImage]
+    ) -> Data? {
         let key = cacheKey as NSString
         if let cached = cache.object(forKey: key) {
             return cached as Data
@@ -90,18 +98,19 @@ final class ApplicationIconDataCache {
         }
 
         let waitForRetry = waitForRetry
+        let maximumRetryAttempts = maximumRetryAttempts
         let generation = retryGeneration
         retries[cacheKey] = Task { [weak self] in
             defer {
                 if self?.retryGeneration == generation { self?.retries[cacheKey] = nil }
             }
-            while true {
+            for _ in 0..<maximumRetryAttempts {
                 do {
                     try await waitForRetry()
                 } catch {
                     return
                 }
-                guard !Task.isCancelled, let self else { return }
+                guard !Task.isCancelled, let self, shouldContinueRetrying?() ?? true else { return }
                 if let data = self.validData(from: load()) {
                     self.cache.setObject(data as NSData, forKey: key, cost: data.count)
                     NotificationCenter.default.post(
@@ -125,7 +134,16 @@ final class ApplicationIconDataCache {
         let applicationURL = applicationURL
         let fileIcon = fileIcon
         let runningApplication = runningApplication
-        return data(for: cacheKey) {
+        let shouldContinueRetrying: (@MainActor () -> Bool)?
+        if bundleIdentifier == nil && fallbackURL == nil {
+            guard let processIdentifier, runningApplication(processIdentifier) != nil else {
+                return nil
+            }
+            shouldContinueRetrying = { runningApplication(processIdentifier) != nil }
+        } else {
+            shouldContinueRetrying = nil
+        }
+        return data(for: cacheKey, shouldContinueRetrying: shouldContinueRetrying) {
             var images: [NSImage] = []
             if let url = bundleIdentifier.flatMap(applicationURL) ?? fallbackURL,
                let icon = fileIcon(url) {

@@ -371,6 +371,85 @@ struct ApplicationIconDataCacheTests {
         #expect(clock.cancellationCount == 1)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func stopsRetryingAfterMaximumAttemptsAndAllowsSubsequentLoad() async throws {
+        let clock = ApplicationIconRetryClock()
+        let image = try #require(makeImage(pixelSize: 64))
+        let cache = ApplicationIconDataCache(
+            genericIcons: [],
+            waitForRetry: { try await clock.wait() }
+        )
+        defer { cache.cancelPendingRetries() }
+        let expectedValue = cache.data(for: "expected", load: { [image] })
+        let expected = try #require(expectedValue)
+        var loadCount = 0
+        let maxAttempts = ApplicationIconDataCache.defaultMaximumRetryAttempts
+
+        #expect(cache.data(for: "app", load: { loadCount += 1; return [] }) == nil)
+        for attempt in 1...maxAttempts {
+            await clock.scheduled(attempt)
+            try clock.advance()
+            await clock.completed(attempt)
+        }
+
+        #expect(clock.scheduledCount == maxAttempts)
+        #expect(loadCount == maxAttempts + 1)
+        #expect(cache.data(for: "app", load: { [image] }) == expected)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [nil, 42] as [pid_t?])
+    func doesNotRetryExitedOrMissingPIDOnlySource(processIdentifier: pid_t?) async throws {
+        let clock = ApplicationIconRetryClock()
+        let image = try #require(makeImage(pixelSize: 64))
+        let cache = ApplicationIconDataCache(
+            genericIcons: [],
+            waitForRetry: { try await clock.wait() },
+            applicationURL: { _ in nil },
+            runningApplication: { _ in nil }
+        )
+        defer { cache.cancelPendingRetries() }
+        let expectedValue = cache.data(for: "expected", load: { [image] })
+        let expected = try #require(expectedValue)
+
+        #expect(cache.data(
+            forApplication: "pid:42",
+            bundleIdentifier: nil,
+            processIdentifier: processIdentifier
+        ) == nil)
+        await Task.yield()
+        #expect(clock.scheduledCount == 0)
+        #expect(cache.data(for: "pid:42", load: { [image] }) == expected)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func stopsRetryingPIDOnlySourceWhenProcessExits() async throws {
+        let clock = ApplicationIconRetryClock()
+        let image = try #require(makeImage(pixelSize: 64))
+        var application: (bundleIdentifier: String?, icon: NSImage?)? = (nil, nil)
+        let cache = ApplicationIconDataCache(
+            genericIcons: [],
+            waitForRetry: { try await clock.wait() },
+            applicationURL: { _ in nil },
+            runningApplication: { _ in application }
+        )
+        defer { cache.cancelPendingRetries() }
+        let expectedValue = cache.data(for: "expected", load: { [image] })
+        let expected = try #require(expectedValue)
+
+        #expect(cache.data(
+            forApplication: "pid:42",
+            bundleIdentifier: nil,
+            processIdentifier: 42
+        ) == nil)
+        await clock.scheduled(1)
+        application = nil
+        try clock.advance()
+        await clock.completed(1)
+
+        #expect(clock.scheduledCount == 1)
+        #expect(cache.data(for: "pid:42", load: { [image] }) == expected)
+    }
+
     @Test
     func preservesFaintBlackPixels() throws {
         let bitmap = try #require(makeBitmap(pixelSize: 128))
