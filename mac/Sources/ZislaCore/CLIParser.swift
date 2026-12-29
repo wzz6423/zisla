@@ -157,6 +157,7 @@ public enum CLIParser {
     }
 
     private static func splitOption(_ token: String) -> (name: String, inlineValue: String?) {
+        guard token.hasPrefix("--") else { return (token, nil) }
         let body = token.dropFirst(2)
         guard let separator = body.firstIndex(of: "=") else { return (token, nil) }
         return ("--" + body[..<separator], String(body[body.index(after: separator)...]))
