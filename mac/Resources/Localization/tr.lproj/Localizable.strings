@@ -4458,3 +4458,7 @@
 "核心备注" = "Temel Notlar";
 "引用了 %ld 条记忆" = "%ld bellek kullanıldı";
 "暂无记忆" = "Henüz bellek yok";
+"禁止操作的应用" = "Engellenen uygulamalar";
+"阻止 Glider 截屏、启动或操控列表中的应用。" = "Glider'ın listedeki uygulamaların ekranını yakalamasını, başlatmasını veya kontrol etmesini engeller.";
+"添加应用" = "Uygulama ekle";
+"已禁止 Glider 操作此应用" = "Glider'ın bu uygulamayı kontrol etmesi engellendi";

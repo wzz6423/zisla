@@ -47,9 +47,9 @@ final class GlideAccessibility {
     struct Snapshot: @unchecked Sendable {
         let appName: String
         let pid: pid_t
-        let elements: [ElementInfo]
+        fileprivate(set) var elements: [ElementInfo]
         let secureRects: [CGRect]
-        fileprivate let refs: [Int: AXUIElement]
+        fileprivate var refs: [Int: AXUIElement]
 
         var promptSummary: String {
             GlideAccessibility.promptSummary(appName: appName, elements: elements)
@@ -323,6 +323,14 @@ final class GlideAccessibility {
     }
 
     nonisolated static func scan(window: GlideWindow, name: String) async throws -> Snapshot {
+        try scanSync(window: window, name: name) { try Task.checkCancellation() }
+    }
+
+    nonisolated private static func scanSync(
+        window: GlideWindow,
+        name: String,
+        checkCancellation: () throws -> Void
+    ) throws -> Snapshot {
         let displayBounds = window.bounds
         let pid = window.pid
         wakeElectronIfNeeded(pid: pid)
@@ -346,7 +354,7 @@ final class GlideAccessibility {
               visited < Self.maxVisitedNodes,
               elements.count < Self.maxElements,
               ContinuousClock.now < deadline {
-            try Task.checkCancellation()
+            try checkCancellation()
             let (node, depth) = queue[head]
             head += 1
             let hash = CFHash(node)
@@ -457,6 +465,41 @@ final class GlideAccessibility {
         )
     }
 
+    nonisolated static func isWindowEdited(windowElement: AXUIElement?, closeButton: AXUIElement? = nil) -> Bool {
+        func boolAttr(_ name: String, of element: AXUIElement) -> Bool {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return false }
+            return value as? Bool == true
+        }
+        if let closeButton, boolAttr(kAXEditedAttribute, of: closeButton) || boolAttr("AXDocumentEdited", of: closeButton) {
+            return true
+        }
+        guard let windowElement else { return false }
+        if boolAttr(kAXEditedAttribute, of: windowElement) || boolAttr("AXDocumentEdited", of: windowElement) {
+            return true
+        }
+        if let title = stringAttribute(kAXTitleAttribute, of: windowElement), GlideStep.isEditedWindowTitle(title) {
+            return true
+        }
+        return false
+    }
+
+    nonisolated static func matchingUniqueElement(
+        previous: ElementInfo,
+        in elements: [ElementInfo],
+        maxDistance: CGFloat = 40
+    ) -> ElementInfo? {
+        guard !previous.isSecure, !previous.title.isEmpty, !previous.axRole.isEmpty else { return nil }
+        let matches = elements.filter { candidate in
+            !candidate.isSecure
+                && candidate.pid == previous.pid
+                && candidate.axRole == previous.axRole
+                && candidate.title == previous.title
+                && hypot(candidate.center.x - previous.center.x, candidate.center.y - previous.center.y) <= maxDistance
+        }
+        return matches.count == 1 ? matches[0] : nil
+    }
+
     func target(for id: Int, in window: GlideWindow) throws -> GlideTarget {
         guard let entry = latest?.element(id: id), entry.info.pid == window.pid, window.contains(entry.ref),
               let role = Self.stringAttribute(kAXRoleAttribute, of: entry.ref) else { throw GlideError.changed }
@@ -468,15 +511,83 @@ final class GlideAccessibility {
             else { throw GlideError.changed }
         }
         let app = NSRunningApplication(processIdentifier: entry.info.pid)
-        let sensitiveApp = GlideInput.requiresReview(bundleIdentifier: app?.bundleIdentifier)
+        let bundleID = app?.bundleIdentifier ?? ""
+        let sensitiveApp = GlideInput.requiresReview(bundleIdentifier: bundleID)
         let button = subrole.flatMap(GlideWindowButton.init(rawValue:))
             ?? Self.inferredWindowButton(role: role, title: entry.info.title)
+        let edited: Bool = if button == .close {
+            Self.isWindowEdited(
+                windowElement: try? window.validate(),
+                closeButton: entry.ref
+            )
+        } else {
+            false
+        }
         return GlideTarget(
             pid: entry.info.pid,
             label: entry.info.title,
             requiresReview: sensitiveApp || button == .close,
             identity: CFHash(entry.ref),
-            windowButton: button
+            windowButton: button,
+            role: role,
+            bundleID: bundleID,
+            hasUnsavedChanges: edited
+        )
+    }
+
+    /// Re-resolves a non-secure, non-review element once after a benign redraw when a unique match exists at roughly the same position.
+    func reResolve(id: Int, in window: GlideWindow, appName: String) throws -> GlideTarget {
+        guard let entry = latest?.element(id: id), entry.info.pid == window.pid, !entry.info.isSecure else {
+            throw GlideError.changed
+        }
+        let app = NSRunningApplication(processIdentifier: entry.info.pid)
+        let bundleID = app?.bundleIdentifier ?? ""
+        // snapshotRole stores AXCloseButton/AXMinimizeButton subroles in axRole.
+        let prevButton = GlideWindowButton(rawValue: entry.info.axRole)
+            ?? Self.inferredWindowButton(role: entry.info.axRole, title: entry.info.title)
+        guard !GlideInput.requiresReview(bundleIdentifier: bundleID), prevButton != .close else {
+            throw GlideError.changed
+        }
+        let fresh = try Self.scanSync(window: window, name: appName, checkCancellation: {})
+        guard let matched = Self.matchingUniqueElement(previous: entry.info, in: fresh.elements),
+              let ref = fresh.refs[matched.index],
+              window.contains(ref),
+              let role = Self.stringAttribute(kAXRoleAttribute, of: ref) else {
+            throw GlideError.changed
+        }
+        let subrole = Self.stringAttribute(kAXSubroleAttribute, of: ref)
+        guard role != "AXSecureTextField", subrole != kAXSecureTextFieldSubrole else {
+            throw GlideError.secure
+        }
+        let button = subrole.flatMap(GlideWindowButton.init(rawValue:))
+            ?? Self.inferredWindowButton(role: role, title: matched.title)
+        guard button != .close else { throw GlideError.changed }
+        latest?.refs[id] = ref
+        if let elemOffset = latest?.elements.firstIndex(where: { $0.index == id }) {
+            let refreshedInfo = ElementInfo(
+                index: id,
+                role: matched.role,
+                title: matched.title,
+                center: matched.center,
+                isSecure: matched.isSecure,
+                pid: matched.pid,
+                axRole: matched.axRole,
+                inputFrame: matched.inputFrame,
+                isSelected: matched.isSelected,
+                isFocused: matched.isFocused,
+                frame: matched.frame
+            )
+            latest?.elements[elemOffset] = refreshedInfo
+        }
+        return GlideTarget(
+            pid: matched.pid,
+            label: matched.title,
+            requiresReview: false,
+            identity: CFHash(ref),
+            windowButton: button,
+            role: role,
+            bundleID: bundleID,
+            hasUnsavedChanges: false
         )
     }
 
@@ -484,6 +595,23 @@ final class GlideAccessibility {
         let title: String
         let value: String?
         let isSelected: Bool?
+
+        static func hasMeaningfulChange(from before: ControlState?, to after: ControlState?, role: String) -> Bool {
+            guard let before, let after else { return false }
+            if before.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                != after.title.trimmingCharacters(in: .whitespacesAndNewlines) {
+                return true
+            }
+            let normBefore = before.value?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let normAfter = after.value?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleanBefore = (normBefore?.isEmpty == false) ? normBefore : nil
+            let cleanAfter = (normAfter?.isEmpty == false) ? normAfter : nil
+            if cleanBefore != cleanAfter { return true }
+            if role != "AXUnknown", (before.isSelected ?? false) != (after.isSelected ?? false), after.isSelected == true {
+                return true
+            }
+            return false
+        }
     }
 
     func controlState(for id: Int) -> ControlState? {

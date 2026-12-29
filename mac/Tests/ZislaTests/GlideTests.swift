@@ -3200,6 +3200,80 @@ struct GlideInteractionTests {
         #expect(lightController.panel?.appearance?.name == .aqua)
         lightController.hideImmediately()
         #expect(lightController.currentBackdropIsLight == nil)
+
+        // Reopening while collapsing and nil luminance samples must both clear stale backdrop polarity.
+        let sampleLock = OSAllocatedUnfairLock<Double?>(initialState: 0.08)
+        let nilResetController = GlideSidePanelController(
+            reduceMotion: { false },
+            sampleBackdropLuminance: { _, _ in sampleLock.withLock { $0 } }
+        )
+        defer { nilResetController.hideImmediately() }
+        nilResetController.show(
+            plugin: plugin,
+            settingsStore: settings,
+            languageStore: language,
+            frame: target,
+            anchorFrame: anchor,
+            screenFrame: screen,
+            displayID: 1,
+            allowsKeyWindow: false,
+            focusInput: false
+        )
+        for _ in 0..<50 where nilResetController.currentBackdropIsLight == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(nilResetController.currentBackdropIsLight == false)
+
+        nilResetController.hide()
+        #expect(nilResetController.isCollapsing)
+        #expect(nilResetController.currentBackdropIsLight == false)
+        sampleLock.withLock { $0 = nil }
+        nilResetController.show(
+            plugin: plugin,
+            settingsStore: settings,
+            languageStore: language,
+            frame: target,
+            anchorFrame: anchor,
+            screenFrame: screen,
+            displayID: 1,
+            allowsKeyWindow: false,
+            focusInput: false
+        )
+        #expect(nilResetController.currentBackdropIsLight == nil)
+        nilResetController.hideImmediately()
+
+        sampleLock.withLock { $0 = 0.08 }
+        nilResetController.show(
+            plugin: plugin,
+            settingsStore: settings,
+            languageStore: language,
+            frame: target,
+            anchorFrame: anchor,
+            screenFrame: screen,
+            displayID: 1,
+            allowsKeyWindow: false,
+            focusInput: false
+        )
+        for _ in 0..<50 where nilResetController.currentBackdropIsLight == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(nilResetController.currentBackdropIsLight == false)
+        sampleLock.withLock { $0 = nil }
+        nilResetController.show(
+            plugin: plugin,
+            settingsStore: settings,
+            languageStore: language,
+            frame: target.offsetBy(dx: 8, dy: 0),
+            anchorFrame: anchor,
+            screenFrame: screen,
+            displayID: 1,
+            allowsKeyWindow: false,
+            focusInput: false
+        )
+        for _ in 0..<50 where nilResetController.currentBackdropIsLight != nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(nilResetController.currentBackdropIsLight == nil)
     }
 
     @Test
@@ -5130,6 +5204,7 @@ struct GlideRuntimeTests {
         let playTarget = GlideTarget(pid: 7, label: "播放", requiresReview: false, identity: 3)
         let pageTarget = GlideTarget(pid: 7, label: "下一页", requiresReview: false, identity: 4)
         let riskyTarget = GlideTarget(pid: 7, label: "Delete", requiresReview: true, identity: 2)
+        let closeTarget = GlideTarget(pid: 7, label: "关闭", requiresReview: true, identity: 9, windowButton: .close)
 
         #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: safeStep))
         #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: playTarget, step: playStep))
@@ -5137,10 +5212,12 @@ struct GlideRuntimeTests {
         #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: enterStep))
         #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: dragStep))
         #expect(GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: riskyTarget, step: safeStep))
+        #expect(GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: closeTarget, step: safeStep))
         #expect(GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: riskyStep))
         #expect(GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: payStep))
         #expect(GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: false, target: safeTarget, step: settingsStep))
-        #expect(!GlideSession.requiresConfirmation(mode: .direct, autoApproveSteps: false, target: riskyTarget, step: riskyStep))
+        #expect(GlideSession.requiresConfirmation(mode: .direct, autoApproveSteps: false, target: riskyTarget, step: riskyStep))
+        #expect(!GlideSession.requiresConfirmation(mode: .direct, autoApproveSteps: false, target: safeTarget, step: safeStep))
         #expect(!GlideSession.requiresConfirmation(mode: .smart, autoApproveSteps: true, target: riskyTarget, step: riskyStep))
 
         var smartActions: [GlideStep.Action] = []
@@ -5185,11 +5262,11 @@ struct GlideRuntimeTests {
                 capture: { Data([1]) },
                 plan: { _ in
                     defer { sent = true }
-                    return sent ? #"["done","Done",false]"# : #"["click","Delete item",true,20,20]"#
+                    return sent ? #"["done","Done",false]"# : #"["click","Open",false,20,20]"#
                 },
                 target: { _ in
                     if secure { throw GlideError.secure }
-                    return riskyTarget
+                    return safeTarget
                 },
                 perform: { directActions.append($0) },
                 finish: {},
@@ -5197,14 +5274,44 @@ struct GlideRuntimeTests {
             )
         }, highlight: { _ in })
         directSession.approvalMode = .direct
-        directSession.submit("Delete item")
+        directSession.submit("Open item")
         await directSession.task?.value
         #expect(directSession.lastRunSucceeded && directActions.count == 1)
         secure = true
-        directSession.submit("Delete item")
+        directSession.submit("Open item")
         await directSession.task?.value
         #expect(!directSession.lastRunSucceeded && directSession.message == GlideError.secure.message)
         #expect(directActions.count == 1)
+
+        var directHighImpactActions: [GlideStep.Action] = []
+        let directHighImpactSession = GlideSession(runtime: {
+            var sent = false
+            return GlideRuntime(
+                capture: { Data([1]) },
+                plan: { _ in
+                    defer { sent = true }
+                    return sent ? #"["done","Done",false]"# : #"["click","Delete item",true,20,20]"#
+                },
+                target: { _ in riskyTarget },
+                perform: { directHighImpactActions.append($0) },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, highlight: { _ in })
+        directHighImpactSession.approvalMode = .direct
+        directHighImpactSession.submit("Delete item")
+        for _ in 0..<100 {
+            if case .review = directHighImpactSession.phase { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        guard case .review = directHighImpactSession.phase else {
+            Issue.record("Expected review before high-impact delete action in direct mode")
+            return
+        }
+        #expect(directHighImpactActions.isEmpty)
+        directHighImpactSession.resume()
+        await directHighImpactSession.task?.value
+        #expect(directHighImpactSession.lastRunSucceeded && directHighImpactActions.count == 1)
     }
 
     @Test
@@ -5549,6 +5656,361 @@ struct GlideRuntimeTests {
         for mixed in ["暂停播放并最小化", "最小化然后打开设置", "打开设置"] {
             #expect(!GlideInferenceRequest.isPureMinimizeRequest(mixed), "\(mixed)")
         }
+    }
+
+    @Test
+    func qqMusicLikedSectionDisambiguationAndCollectionGuards() {
+        typealias Request = GlideInferenceRequest
+        let headerStatic = Request.Element(id: 1, role: "AXStaticText", label: "我喜欢", x: 310, y: 110)
+        let sidebar = Request.Element(id: 4, role: "AXUnknown", label: "我喜欢", x: 80, y: 240, isSelected: true)
+        #expect(Request.uniqueDirectElement(for: "我喜欢", in: [headerStatic, sidebar], isSectionNavigation: true)?.id == 4)
+
+        let headerUnknown = Request.Element(id: 1, role: "AXUnknown", label: "我喜欢", x: 310, y: 110)
+        let sidebarUnknown = Request.Element(id: 2, role: "AXUnknown", label: "我喜欢", x: 80, y: 240)
+        #expect(Request.uniqueDirectElement(for: "我喜欢", in: [headerUnknown, sidebarUnknown], isSectionNavigation: true)?.id == 2)
+
+        let ocrSidebar = Request.bestVisualTextMatch(
+            for: "我喜欢",
+            mode: .click,
+            done: [],
+            task: "播放我喜欢的歌曲",
+            in: [
+                .init(text: "我喜欢", x: 310, y: 110),
+                .init(text: "我喜欢", x: 80, y: 240),
+            ],
+            preferSidebar: true
+        )
+        #expect(ocrSidebar?.x == 80)
+
+        let likedElements = [
+            headerStatic,
+            Request.Element(id: 2, role: "AXUnknown", label: "播放全部", x: 310, y: 175),
+            sidebar,
+            Request.Element(id: 5, role: "AXUnknown", label: "播放", x: 500, y: 950),
+        ]
+        #expect(Request.isAlreadyInSection("我喜欢", actionTarget: "播放", task: "播放我喜欢的歌曲", elements: likedElements, visualRegions: []))
+        let homeElements = [
+            Request.Element(id: 1, role: "AXUnknown", label: "我喜欢", x: 80, y: 240),
+            Request.Element(id: 2, role: "AXUnknown", label: "播放", x: 500, y: 950),
+        ]
+        #expect(!Request.isAlreadyInSection("我喜欢", actionTarget: "播放", task: "播放我喜欢的歌曲", elements: homeElements, visualRegions: []))
+        let recentElements = [
+            Request.Element(id: 1, role: "AXStaticText", label: "最近播放", x: 310, y: 110),
+            Request.Element(id: 2, role: "AXUnknown", label: "播放全部", x: 310, y: 175),
+            Request.Element(id: 3, role: "AXUnknown", label: "我喜欢", x: 80, y: 240),
+        ]
+        #expect(!Request.isAlreadyInSection("我喜欢", actionTarget: "播放", task: "播放我喜欢的歌曲", elements: recentElements, visualRegions: []))
+
+        #expect(Request.collectionVerb(in: "播放全部 128首") == "播放")
+        #expect(Request.collectionVerb(in: "播放全部(128首)") == "播放")
+
+        for (action, task, done) in [
+            ("播放", "播放我喜欢的", ["click 我喜欢"]),
+            ("播放", "播放我喜欢", ["click 我喜欢"]),
+            ("播放", "播放我喜欢里的歌曲", ["click 我喜欢"]),
+            ("播放", "播放喜欢的歌曲", ["click 我喜欢"]),
+            ("播放", "播放我喜欢的歌曲", ["click 我喜欢 128"]),
+        ] {
+            #expect(Request.targetsCollection(action: action, task: task, done: done), "\(task) / \(done)")
+        }
+        for (action, task, done) in [
+            ("播放", "播放我喜欢的第1首歌", ["click 我喜欢"]),
+            ("播放", "播放我喜欢里的这首歌", ["click 我喜欢"]),
+            ("导出", "导出归档的第一个文件", ["click 归档"]),
+            ("删除", "删除我喜欢的", ["click 我喜欢"]),
+            ("导出", "导出归档", ["click 归档"]),
+        ] {
+            #expect(!Request.targetsCollection(action: action, task: task, done: done), "Unexpected true for \(task)")
+        }
+
+        #expect(Request.parseDecomposedSteps("click 我喜欢的", task: "播放我喜欢的歌曲") == [.click("我喜欢"), .click("播放")])
+        #expect(Request.parseDecomposedSteps("click 我喜欢", task: "播放我喜欢") == [.click("我喜欢"), .click("播放")])
+        #expect(Request.parseDecomposedSteps("click 播放 | click 喜欢", task: "播放喜欢的歌曲") == [.click("喜欢"), .click("播放")])
+
+        #expect(!Request.hasPerformedPlaybackAction(in: ["click 我喜欢"]))
+        #expect(Request.hasPerformedPlaybackAction(in: ["click 我喜欢", "click ▶ 播放全部128"]))
+        #expect(Request.hasPerformedPlaybackAction(in: ["click 播放"]))
+    }
+
+    @Test
+    func playerChromeToggleAndPlaybackControlGuards() {
+        typealias Request = GlideInferenceRequest
+        for label in ["播放模式（顺序播放）", "单曲循环", "列表循环", "随机播放", "心动模式", "Repeat", "Shuffle"] {
+            #expect(Request.isPlayerChromeToggle(role: "AXUnknown", label: label, task: "播放我喜欢"), "\(label)")
+            #expect(Request.isPlayerChromeToggle(role: "AXButton", label: label, task: "播放我喜欢的歌曲"), "\(label)")
+        }
+        #expect(!Request.isPlayerChromeToggle(role: "AXUnknown", label: "全部播放", task: "播放我喜欢"))
+        #expect(!Request.isPlayerChromeToggle(role: "AXUnknown", label: "播放", task: "播放我喜欢"))
+        #expect(!Request.isPlayerChromeToggle(role: "AXUnknown", label: "播放模式（顺序播放）", task: "切换随机播放"))
+        #expect(!Request.isPlayerChromeToggle(role: "AXUnknown", label: "Repeat", task: "turn on repeat mode"))
+        #expect(!Request.isPlayerChromeToggle(role: "AXTextField", label: "播放模式", task: "播放我喜欢"))
+
+        let elements: [Request.Element] = [
+            .init(id: 1, role: "AXUnknown", label: "播放模式（顺序播放）", x: 730, y: 920),
+            .init(id: 2, role: "AXUnknown", label: "全部播放", x: 310, y: 220),
+        ]
+        let shortlisted = Request.shortlistedCandidates(task: "播放我喜欢", query: "播放", done: [], elements: elements)
+        #expect(shortlisted.map(\.id) == [2])
+
+        let regions: [Request.TextRegion] = [
+            .init(text: "播放模式（顺序播放）", x: 730, y: 920),
+            .init(text: "随机播放", x: 700, y: 920),
+        ]
+        #expect(Request.bestVisualTextMatch(for: "播放", mode: .click, done: [], task: "播放我喜欢", in: regions) == nil)
+
+        #expect(!Request.hasAnyPlaybackControl(in: [
+            .init(id: 1, role: "AXButton", label: "Settings", x: 80, y: 900),
+            .init(id: 2, role: "AXUnknown", label: "播放模式（顺序播放）", x: 730, y: 920),
+        ]))
+        #expect(Request.hasAnyPlaybackControl(in: elements))
+        #expect(Request.hasAnyPlaybackControl(in: [], visualRegions: [.init(text: "暂停播放", x: 500, y: 920)]))
+
+        let sidebarElements: [Request.Element] = [
+            .init(id: 1, role: "AXUnknown", label: "推荐", x: 90, y: 140),
+            .init(id: 2, role: "AXUnknown", label: "我的收藏", x: 90, y: 440),
+        ]
+        #expect(Request.uniqueDirectElement(for: "我收藏", in: sidebarElements, isSectionNavigation: true)?.id == 2)
+    }
+
+    @Test
+    func systemSettingsPaneFinderFolderAndPreferredPlaybackRouting() throws {
+        #expect(GlideLaunchCommand.canAutoLaunch(bundleIdentifier: "com.apple.systempreferences"))
+        for blocked in ["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.scripteditor2", "com.apple.Passwords"] {
+            #expect(!GlideLaunchCommand.canAutoLaunch(bundleIdentifier: blocked), "\(blocked)")
+        }
+
+        let bluetoothURL = try #require(URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings"))
+        let downloadsURL = URL(fileURLWithPath: "/Users/test/Downloads", isDirectory: true)
+        let settingsApp = GlideLaunchCommand.Application(names: ["系统设置", "system settings"], bundleID: "com.apple.systempreferences", pid: 20)
+        let finderApp = GlideLaunchCommand.Application(names: ["访达", "finder"], bundleID: "com.apple.finder", pid: 21)
+        let qqApp = GlideLaunchCommand.Application(names: ["qq音乐", "qqmusic"], bundleID: "com.tencent.QQMusicMac", pid: 30)
+        let musicApp = GlideLaunchCommand.Application(names: ["音乐", "music"], bundleID: "com.apple.Music", pid: 31)
+
+        #expect(GlideLaunchCommand.settingsPaneURL(for: "蓝牙页面", canOpen: { $0 == bluetoothURL }) == bluetoothURL)
+        #expect(GlideLaunchCommand.settingsPaneURL(for: "Bluetooth", canOpen: { $0 == bluetoothURL }) == bluetoothURL)
+        #expect(GlideLaunchCommand.settingsPaneURL(for: "不存在面板", canOpen: { _ in true }) == nil)
+
+        let paneTask = GlideLaunchCommand.task(
+            in: "打开系统设置的蓝牙页面",
+            applications: [],
+            canOpenURL: { $0 == bluetoothURL }
+        )
+        #expect(paneTask?.app == .settingsPane(bluetoothURL))
+        #expect(paneTask?.goal == "")
+
+        let unknownPaneTask = GlideLaunchCommand.task(
+            in: "打开系统设置的未知页面",
+            applications: [settingsApp],
+            canOpenURL: { _ in true }
+        )
+        #expect(unknownPaneTask?.app == .application("系统设置"))
+        #expect(unknownPaneTask?.goal == "")
+
+        let finderTask = GlideLaunchCommand.task(
+            in: "打开访达的下载文件夹",
+            applications: [finderApp],
+            directoryLookup: { $0 == .downloadsDirectory ? downloadsURL : nil }
+        )
+        #expect(finderTask?.app == .folder(downloadsURL))
+        #expect(finderTask?.goal == "")
+
+        let customParts = GlideLaunchCommand.launchParts(in: "打开访达的项目目录", applications: [finderApp])
+        #expect(customParts?.followUp == "项目目录")
+
+        let safariTask = GlideLaunchCommand.task(in: "打开Safari搜索今天天气", applications: [])
+        #expect(safariTask?.app == .application("safari"))
+        #expect(safariTask?.goal == "搜索今天天气")
+
+        let routed = GlideLaunchCommand.preferredPlaybackApplication(
+            for: "播放喜欢的歌曲",
+            frontmostBundleID: "com.google.antigravity",
+            applications: [qqApp]
+        )
+        #expect(routed?.bundleID == "com.tencent.QQMusicMac")
+        #expect(GlideLaunchCommand.preferredPlaybackApplication(
+            for: "播放喜欢的歌曲",
+            frontmostBundleID: "com.apple.Safari",
+            applications: [qqApp]
+        ) == nil)
+        #expect(GlideLaunchCommand.preferredPlaybackApplication(
+            for: "播放喜欢的歌曲",
+            frontmostBundleID: "com.google.antigravity",
+            applications: [qqApp, musicApp]
+        ) == nil)
+        #expect(GlideLaunchCommand.preferredPlaybackApplication(
+            for: "打开QQ音乐并播放我喜欢的歌曲",
+            frontmostBundleID: "com.google.antigravity",
+            applications: [qqApp]
+        ) == nil)
+    }
+
+    @Test
+    func calculatorStepsCreateWritePayloadAndPausedRetryRoundTrip() throws {
+        typealias Request = GlideInferenceRequest
+        #expect(Request.calculatorSteps(in: "计算12乘8") == ["1", "2", "×", "8", "="])
+        #expect(Request.calculatorSteps(in: "12*8=") == ["1", "2", "×", "8", "="])
+        #expect(Request.calculatorSteps(in: "20除以4等于多少") == ["2", "0", "÷", "4", "="])
+        #expect(Request.calculatorSteps(in: "打开计算器") == nil)
+        #expect(Request.calculatorSteps(in: "播放12+8") == nil)
+
+        #expect(Request.createAndWritePayload(in: "新建一条笔记写测试") == "测试")
+        #expect(Request.createAndWritePayload(in: "新建笔记并写入「你好世界」") == "你好世界")
+        #expect(Request.createAndWritePayload(in: "打开备忘录") == nil)
+
+        let req = Request(
+            task: "播放我喜欢",
+            app: "QQ音乐",
+            bundleID: "com.tencent.QQMusicMac",
+            elements: [],
+            image: nil,
+            done: ["click 全部播放"],
+            playbackStillPaused: true
+        )
+        let decoded = try JSONDecoder().decode(Request.self, from: JSONEncoder().encode(req))
+        #expect(decoded.playbackStillPaused == true)
+
+        let legacyJSON = #"{"task":"播放我喜欢","app":"QQ音乐","bundleID":"com.tencent.QQMusicMac","elements":[],"done":[]}"#
+        let legacyDecoded = try JSONDecoder().decode(Request.self, from: Data(legacyJSON.utf8))
+        #expect(legacyDecoded.playbackStillPaused == nil)
+    }
+
+    @Test @MainActor
+    func blockedAppsOptionsLaunchMinimizeAndPlaybackRouting() async throws {
+        // Legacy decode defaults to empty.
+        let legacy = try JSONDecoder().decode(GlideOptions.self, from: Data(#"{"enabled":true}"#.utf8))
+        #expect(legacy.blockedBundleIdentifiers.isEmpty)
+
+        // Normalization, dedup, case-insensitive sorting, add/remove.
+        let dirtyJSON = #"{"enabled":true,"blockedBundleIdentifiers":[" Com.Apple.Terminal ","com.apple.terminal","","COM.APPLE.FINDER","com.apple.calculator"]}"#
+        var options = try JSONDecoder().decode(GlideOptions.self, from: Data(dirtyJSON.utf8))
+        #expect(options.blockedBundleIdentifiers == ["com.apple.calculator", "com.apple.finder", "com.apple.terminal"])
+        #expect(options.isAppBlocked("COM.APPLE.CALCULATOR"))
+        #expect(!options.isAppBlocked("com.tencent.QQMusicMac"))
+        let addedBlank = options.addBlockedApp(bundleIdentifier: "  ")
+        #expect(!addedBlank)
+        let addedDuplicate = options.addBlockedApp(bundleIdentifier: "Com.Apple.Finder")
+        #expect(!addedDuplicate)
+        let addedSafari = options.addBlockedApp(bundleIdentifier: " Com.Apple.Safari ")
+        #expect(addedSafari)
+        #expect(options.blockedBundleIdentifiers == ["com.apple.calculator", "com.apple.finder", "com.apple.safari", "com.apple.terminal"])
+        options.removeBlockedApp(bundleIdentifier: "COM.APPLE.SAFARI")
+        #expect(!options.isAppBlocked("com.apple.safari"))
+
+        // Round-trip preserves normalized list.
+        let roundTripped = try JSONDecoder().decode(GlideOptions.self, from: JSONEncoder().encode(options))
+        #expect(roundTripped.blockedBundleIdentifiers == options.blockedBundleIdentifiers)
+
+        // Blocked apps throw .blockedApp before launch/canAutoLaunch/minimize.
+        let blocked: Set<String> = ["com.apple.terminal", "com.apple.systempreferences", "com.apple.finder", "com.apple.calculator", "com.tencent.qqmusicmac"]
+        do {
+            _ = try await GlideLaunchCommand.application("Terminal").perform(blockedBundleIdentifiers: blocked) { _ in
+                Issue.record("Should not launch blocked app")
+            }
+            Issue.record("Expected GlideError.blockedApp for Terminal")
+        } catch let error as GlideError {
+            #expect(error == .blockedApp)
+        }
+        do {
+            let pane = try #require(URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings"))
+            _ = try await GlideLaunchCommand.settingsPane(pane).perform(blockedBundleIdentifiers: blocked) { _ in
+                Issue.record("Should not open blocked System Settings")
+            }
+            Issue.record("Expected GlideError.blockedApp for settingsPane")
+        } catch let error as GlideError {
+            #expect(error == .blockedApp)
+        }
+        do {
+            let downloads = URL(fileURLWithPath: "/Users/test/Downloads", isDirectory: true)
+            _ = try await GlideLaunchCommand.folder(downloads).perform(blockedBundleIdentifiers: blocked) { _ in
+                Issue.record("Should not open blocked Finder")
+            }
+            Issue.record("Expected GlideError.blockedApp for folder")
+        } catch let error as GlideError {
+            #expect(error == .blockedApp)
+        }
+        do {
+            _ = try await GlideLaunchCommand.running(999, "com.apple.calculator").perform(blockedBundleIdentifiers: blocked) { _ in
+                Issue.record("Should not bind blocked running app")
+            }
+            Issue.record("Expected GlideError.blockedApp for running")
+        } catch let error as GlideError {
+            #expect(error == .blockedApp)
+        }
+        do {
+            try await GlideLaunchCommand.performMinimize(
+                .runningApps([.init(pid: 999, bundleID: "com.apple.calculator")]),
+                blockedBundleIdentifiers: blocked,
+                fallbackPID: { nil }
+            )
+            Issue.record("Expected GlideError.blockedApp for minimize")
+        } catch let error as GlideError {
+            #expect(error == .blockedApp)
+        }
+        if let probe = URL(string: "https://example.com"),
+           let appURL = NSWorkspace.shared.urlForApplication(toOpen: probe),
+           let defaultBrowserBundle = Bundle(url: appURL)?.bundleIdentifier {
+            do {
+                _ = try await GlideLaunchCommand.defaultBrowser.perform(blockedBundleIdentifiers: [defaultBrowserBundle]) { _ in
+                    Issue.record("Should not open blocked default browser")
+                }
+                Issue.record("Expected GlideError.blockedApp for defaultBrowser")
+            } catch let error as GlideError {
+                #expect(error == .blockedApp)
+            }
+            do {
+                _ = try await GlideLaunchCommand.webURL(probe).perform(blockedBundleIdentifiers: [defaultBrowserBundle]) { _ in
+                    Issue.record("Should not open webURL in blocked browser")
+                }
+                Issue.record("Expected GlideError.blockedApp for webURL")
+            } catch let error as GlideError {
+                #expect(error == .blockedApp)
+            }
+        }
+
+        // preferredPlaybackApplication skips blocked music apps.
+        let qqApp = GlideLaunchCommand.Application(names: ["qq音乐"], bundleID: "com.tencent.QQMusicMac", pid: 30)
+        let musicApp = GlideLaunchCommand.Application(names: ["音乐"], bundleID: "com.apple.Music", pid: 31)
+        #expect(GlideLaunchCommand.preferredPlaybackApplication(
+            for: "播放喜欢的歌曲",
+            frontmostBundleID: "com.google.antigravity",
+            applications: [qqApp],
+            blockedBundleIdentifiers: blocked
+        ) == nil)
+        #expect(GlideLaunchCommand.preferredPlaybackApplication(
+            for: "播放喜欢的歌曲",
+            frontmostBundleID: "com.google.antigravity",
+            applications: [qqApp, musicApp],
+            blockedBundleIdentifiers: ["com.tencent.qqmusicmac"]
+        )?.bundleID == "com.apple.Music")
+
+        // Blocked frontmost app must not prevent launching an explicitly named non-blocked app.
+        let explicitLaunch = GlideLaunchCommand.task(
+            in: "打开QQ音乐并播放我喜欢的歌曲",
+            applications: [qqApp],
+            frontmostBundleID: "com.apple.calculator"
+        )
+        #expect(explicitLaunch?.app == .application("qq音乐"))
+        #expect(explicitLaunch?.goal == "播放我喜欢的歌曲")
+    }
+
+    @Test
+    func closeWindowAndSectionNavigationTransportGuards() {
+        typealias Request = GlideInferenceRequest
+        for prompt in ["关闭窗口", "关闭当前窗口", "关闭这个窗口", "close window", "Close the window", "close current window"] {
+            #expect(Request.isPureCloseWindowRequest(prompt), "\(prompt)")
+        }
+        for prompt in ["打开QQ音乐并关闭窗口", "关闭", "关闭标签页", "最小化窗口", "打开Safari搜索关闭按钮"] {
+            #expect(!Request.isPureCloseWindowRequest(prompt), "\(prompt)")
+        }
+
+        // Section navigation for "最近播放" must never match bottom-bar transport "播放",
+        // and count suffixes like "最近·2500" must still resolve cleanly.
+        let elements: [Request.Element] = [
+            .init(id: 1, role: "AXUnknown", label: "最近·2500", x: 90, y: 340),
+            .init(id: 2, role: "AXUnknown", label: "播放", x: 593, y: 912),
+        ]
+        #expect(Request.uniqueDirectElement(for: "最近播放", in: elements, isSectionNavigation: true)?.id == 1)
+        #expect(Request.uniqueDirectElement(for: "播放", in: [elements[1]], isSectionNavigation: true) == nil)
     }
 }
 

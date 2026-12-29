@@ -217,6 +217,7 @@ struct GlideInferenceRequest: Codable, Sendable {
     var recentCommands: [String]? = nil
     var selectedRect: CGRect? = nil
     var selectedLabel: String? = nil
+    var playbackStillPaused: Bool? = nil
 
     struct Plan {
         let goal: String
@@ -398,6 +399,18 @@ extension GlideInferenceRequest {
         done.count { $0.hasPrefix("nav: ") || $0 == "press Escape" }
     }
 
+    static func isPureCloseWindowRequest(_ task: String) -> Bool {
+        let trailing = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "。.!！?？"))
+        let cleaned = task.trimmingCharacters(in: trailing)
+        guard !cleaned.isEmpty,
+              cleaned.wholeMatch(
+                  of: /^(?:请帮我|帮我|请|(?i:please\s+))?(?:关闭(?:当前|这个|此)?(?:的?窗口)?|(?i:close\s+(?:(?:the|this|current)\s+)?window))$/
+              ) != nil else {
+            return false
+        }
+        return cleaned.contains("窗口") || cleaned.lowercased().contains("window")
+    }
+
     static func isPureMinimizeRequest(_ task: String) -> Bool {
         let trailing = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "。.!！?？"))
         let cleaned = task.trimmingCharacters(in: trailing)
@@ -432,6 +445,116 @@ extension GlideInferenceRequest {
             "back", "collapse", "return", "sidebar", "show sidebar", "home",
         ]
         return exact.contains(normalized)
+    }
+
+    static func isPlayerChromeToggle(role: String, label: String, task: String) -> Bool {
+        guard !textInputRoles.contains(role) else { return false }
+        let normalized = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty else { return false }
+        let loweredTask = task.lowercased()
+        let taskWords = Set(asciiWords(task))
+        let allowsMode = ["模式", "循环", "随机", "顺序", "洗牌", "mode", "repeat", "shuffle", "loop", "autoplay"]
+            .contains { loweredTask.contains($0) }
+            || !taskWords.isDisjoint(with: ["mode", "repeat", "shuffle", "loop", "autoplay"])
+        if allowsMode { return false }
+        let chineseTerms = ["播放模式", "单曲循环", "列表循环", "顺序播放", "随机播放", "心动模式", "循环播放", "单曲播放", "洗牌"]
+        if chineseTerms.contains(where: { normalized.contains($0) }) { return true }
+        let englishPhrases = ["play mode", "playback mode", "auto play", "autoplay"]
+        if englishPhrases.contains(where: { normalized.contains($0) }) { return true }
+        let labelWords = Set(asciiWords(label))
+        return !labelWords.isDisjoint(with: ["repeat", "shuffle", "loop"])
+    }
+
+    static let knownMusicBundleIDs: Set<String> = [
+        "com.tencent.qqmusicmac",
+        "com.netease.163music",
+        "com.apple.music",
+        "com.spotify.client",
+        "com.kugou.mac",
+        "com.kuwo.mac",
+    ]
+
+    static func isKnownMusicBundle(_ bundleID: String) -> Bool {
+        knownMusicBundleIDs.contains(bundleID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    static func isKnownMusicApp(bundleID: String, appName: String) -> Bool {
+        if isKnownMusicBundle(bundleID) { return true }
+        let name = appName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !name.isEmpty else { return false }
+        return ["music", "音乐", "spotify", "itunes", "podcast", "播客", "iina", "vlc", "quicktime"]
+            .contains { name.contains($0) }
+    }
+
+    static func isMediaControlCommand(_ task: String) -> Bool {
+        if isPlaybackRequest(task) { return true }
+        let lowered = task.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let exactChinese: Set<String> = ["暂停", "暂停播放", "停止播放", "继续播放", "下一首", "上一首", "切歌"]
+        if exactChinese.contains(lowered) { return true }
+        return lowered.wholeMatch(of: /^(?:pause|stop|resume|next|previous)(?:\s+(?:playback|music|song|track))?$/) != nil
+    }
+
+    static func hasAnyPlaybackControl(in elements: [Element], visualRegions: [TextRegion] = []) -> Bool {
+        if GlideMediaPlaybackState.detect(in: elements) != .unknown { return true }
+        let transportTerms: Set<String> = ["上一首", "下一首", "暂停", "暂停播放", "previous", "next", "pause", "pause playback"]
+        for elem in elements where !textInputRoles.contains(elem.role) {
+            if isPlayerChromeToggle(role: elem.role, label: elem.label, task: "") { continue }
+            let verb = collectionVerb(in: elem.label)
+            if verb == "播放" || verb == "play" { return true }
+            let norm = elem.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if GlideMediaPlaybackState.isPlayLabel(norm) || transportTerms.contains(norm) { return true }
+        }
+        for region in visualRegions {
+            if isPlayerChromeToggle(role: "AXButton", label: region.text, task: "") { continue }
+            let verb = collectionVerb(in: region.text)
+            if verb == "播放" || verb == "play" { return true }
+            let norm = region.text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if GlideMediaPlaybackState.isPlayLabel(norm) || transportTerms.contains(norm) { return true }
+        }
+        return false
+    }
+
+    static func calculatorSteps(in task: String) -> [String]? {
+        let trimmed = task.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        guard let match = trimmed.wholeMatch(
+            of: /^(?:请帮我|帮我|请)?(?:计算|算一下|求|(?i:calculate|compute))?\s*([\d.\s+\-*\/×÷加减乘除乘以除以加上减去]+?)\s*(?:等于多少|等于|=|[？?。.!！])?$/
+        ) else { return nil }
+        var expr = String(match.1)
+        expr = expr
+            .replacingOccurrences(of: "乘以", with: "×")
+            .replacingOccurrences(of: "除以", with: "÷")
+            .replacingOccurrences(of: "加上", with: "+")
+            .replacingOccurrences(of: "减去", with: "-")
+            .replacingOccurrences(of: "乘", with: "×")
+            .replacingOccurrences(of: "除", with: "÷")
+            .replacingOccurrences(of: "加", with: "+")
+            .replacingOccurrences(of: "减", with: "-")
+            .replacingOccurrences(of: "*", with: "×")
+            .replacingOccurrences(of: "/", with: "÷")
+            .replacingOccurrences(of: " ", with: "")
+        let allowed = Set("0123456789.+-×÷")
+        let operators = Set("+-×÷")
+        guard !expr.isEmpty, expr.count <= 24, expr.allSatisfy({ allowed.contains($0) }),
+              expr.contains(where: { operators.contains($0) }),
+              expr.contains(where: { $0.isASCII && $0.isNumber }),
+              let first = expr.first, let last = expr.last,
+              !operators.contains(first), !operators.contains(last) else { return nil }
+        return expr.map(String.init) + ["="]
+    }
+
+    static func createAndWritePayload(in task: String) -> String? {
+        let trimmed = task.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        guard let match = trimmed.wholeMatch(
+            of: /^(?:请帮我|帮我|请)?(?:新建|创建)(?:一条|一个|新)?(?:笔记|备忘录|文档|草稿)(?:并|然后|接着|[，,])?\s*(?:写上|写入|写|输入|内容为?)\s*(.+)$/
+        ) else { return nil }
+        var payload = String(match.1).trimmingCharacters(in: .whitespacesAndNewlines)
+        if payload.wholeMatch(of: /「.+」|“.+”|".+"/) != nil {
+            payload = String(payload.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard !payload.isEmpty, payload.count <= 128, task.contains(payload) else { return nil }
+        return payload
     }
 
     static func isUnaskedUndoControl(label: String, role: String, task: String) -> Bool {
@@ -561,10 +684,17 @@ extension GlideInferenceRequest {
 
         let targetHasAction = ["播放", "play", "暂停", "pause", "删除", "delete", "下载", "download"]
             .contains { normalized.contains($0) }
-        let eligible = (isSectionNavigation && !targetHasAction)
+        let eligible = isSectionNavigation
             ? candidates.filter { candidate in
                 let label = candidate.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                return !label.contains("播放") && !label.contains("play")
+                let isBottomTransport = candidate.y >= 700
+                    && (GlideMediaPlaybackState.isPlayLabel(label)
+                        || ["暂停", "暂停播放", "pause", "下一首", "上一首", "next", "previous"].contains(label))
+                if isBottomTransport { return false }
+                if !targetHasAction {
+                    return !label.contains("播放") && !label.contains("play")
+                }
+                return !GlideMediaPlaybackState.isPlayLabel(label)
             }
             : candidates
 
@@ -572,6 +702,15 @@ extension GlideInferenceRequest {
             $0.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalized
         }
         if exact.count == 1 { return exact[0] }
+        if isSectionNavigation, exact.count > 1 {
+            let nonStatic = exact.filter { $0.role != "AXStaticText" }
+            if nonStatic.count == 1 { return nonStatic[0] }
+            let pool = nonStatic.isEmpty ? exact : nonStatic
+            let sidebar = pool.filter { $0.x <= 250 }
+            if sidebar.count == 1, pool.contains(where: { $0.x > 250 }) {
+                return sidebar[0]
+            }
+        }
 
         // Window controls often expose only the verb, without the object in the user's instruction.
         if let intent = normalized.wholeMatch(of: /(.+?)(?:(?:当前|这个)?窗口|\s+(?:(?:the|this)\s+)?(?:current\s+)?window)/) {
@@ -606,6 +745,31 @@ extension GlideInferenceRequest {
                 return label.count >= 2 && normalized.contains(label)
             }
             if contained.count == 1 { return contained[0] }
+            if isSectionNavigation {
+                let normStripped = normalized.replacingOccurrences(of: "的", with: "")
+                if normStripped.count >= 2 {
+                    let possessive = eligible.filter { candidate in
+                        let label = candidate.label
+                            .replacing(/\s*(?:[·•]\s*\d+|[(（]\s*\d+\s*[首项条个]?\s*[)）]|\s+\d+)$/, with: "")
+                            .trimmingCharacters(in: .whitespacesAndNewlines)
+                            .lowercased()
+                        let labelStripped = label.replacingOccurrences(of: "的", with: "")
+                        return labelStripped == normStripped
+                    }
+                    if possessive.count == 1 { return possessive[0] }
+                }
+                let countStrippedMatches = eligible.filter { candidate in
+                    let label = candidate.label
+                        .replacing(/\s*(?:[·•]\s*\d+|[(（]\s*\d+\s*[首项条个]?\s*[)）]|\s+\d+)$/, with: "")
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .lowercased()
+                    return label.count >= 2
+                        && !GlideMediaPlaybackState.isPlayLabel(label)
+                        && !["更多", "more"].contains(label)
+                        && normalized.contains(label)
+                }
+                if countStrippedMatches.count == 1 { return countStrippedMatches[0] }
+            }
         }
         return nil
     }
@@ -618,7 +782,11 @@ extension GlideInferenceRequest {
             let trimmed = base.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? nil : trimmed
         }
-        guard clickedLabels.count == 1, let clicked = clickedLabels.first else { return nil }
+        guard clickedLabels.count == 1, let rawClicked = clickedLabels.first else { return nil }
+        let clicked = rawClicked
+            .replacing(/\s*(?:[·•]\s*\d+|[(（]\s*\d+\s*[首项条个]?\s*[)）]|\s+\d+)$/, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clicked.isEmpty else { return nil }
 
         let trimmedTask = task.trimmingCharacters(in: .whitespacesAndNewlines)
         var anchorRange = trimmedTask.range(of: clicked, options: [.caseInsensitive, .diacriticInsensitive])
@@ -626,6 +794,18 @@ extension GlideInferenceRequest {
             let section = String(clicked[..<separator.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
             if section.count >= 2 {
                 anchorRange = trimmedTask.range(of: section, options: [.caseInsensitive, .diacriticInsensitive])
+            }
+        }
+        if anchorRange == nil {
+            let strippedDe = clicked.replacingOccurrences(of: "的", with: "")
+            if strippedDe != clicked, strippedDe.count >= 2 {
+                anchorRange = trimmedTask.range(of: strippedDe, options: [.caseInsensitive, .diacriticInsensitive])
+            }
+        }
+        if anchorRange == nil {
+            let strippedWo = clicked.replacing(/^(?:我的|我)/, with: "")
+            if strippedWo != clicked, strippedWo.count >= 2 {
+                anchorRange = trimmedTask.range(of: strippedWo, options: [.caseInsensitive, .diacriticInsensitive])
             }
         }
         guard let anchorRange else { return nil }
@@ -667,7 +847,7 @@ extension GlideInferenceRequest {
             name.removeFirst()
         }
         name = name
-            .replacing(/\s*(?:[·•]\s*\d+|[(（]\d+[)）]|\d+)$/, with: "")
+            .replacing(/\s*(?:[·•]\s*\d+|[(（]\s*\d+\s*[首项条个]?\s*[)）]|\d+\s*[首项条个]?)$/, with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
         let verb: String?
@@ -688,13 +868,15 @@ extension GlideInferenceRequest {
         guard completedStepCount(in: done) == 1,
               let click = done.last(where: { $0.hasPrefix("click ") && !isSearchTriggerClick($0) }),
               !isUnaskedUndoControl(label: action, role: "AXButton", task: "") else { return false }
-        var section = String(click.dropFirst("click ".count)).replacing(/\s*(?:[·•]\s*\d+|[(（]\d+[)）])$/, with: "")
+        var section = String(click.dropFirst("click ".count))
+            .replacing(/\s*(?:[·•]\s*\d+|[(（]\s*\d+\s*[首项条个]?\s*[)）]|\s+\d+)$/, with: "")
         if section.count >= 3, section.hasSuffix("的") {
             section = String(section.dropLast())
         }
         let goal = task.lowercased()
         let sectionLower = section.lowercased()
         let strippedSection = sectionLower.replacingOccurrences(of: "的", with: "")
+        let strippedWo = sectionLower.replacing(/^(?:我的|我)/, with: "")
         let matchKey: String
         let range: Range<String.Index>
         if let direct = goal.range(of: sectionLower) {
@@ -703,6 +885,9 @@ extension GlideInferenceRequest {
         } else if strippedSection != sectionLower, strippedSection.count >= 2, let relaxed = goal.range(of: strippedSection) {
             matchKey = strippedSection
             range = relaxed
+        } else if strippedWo != sectionLower, strippedWo.count >= 2, let relaxed = goal.range(of: strippedWo) {
+            matchKey = strippedWo
+            range = relaxed
         } else {
             return false
         }
@@ -710,10 +895,59 @@ extension GlideInferenceRequest {
               let verb = remainingActionTarget(task: goal, done: ["click \(matchKey)"]),
               verb == action.lowercased() || verb == action.lowercased() + "我" else { return false }
         let items = goal[range.upperBound...]
+        if items.contains(/第|这|那|当前|选中|首|末|最后|[一二三四五六七八九十\d]/) {
+            return false
+        }
         if items.hasPrefix("的") {
-            return items.count > 1 && !items.contains(/第|这|那|当前|选中|首|末|最后|[一二三四五六七八九十\d]/)
+            return !items.isEmpty
+        }
+        if items.hasPrefix("里") || items.hasPrefix("中") {
+            return true
+        }
+        if items.isEmpty && isPlaybackRequest(task) {
+            return true
         }
         return goal[..<range.lowerBound].hasSuffix(" my ") && items.wholeMatch(of: /\s+[a-z]+s/) != nil
+    }
+
+    static func isAlreadyInSection(
+        _ section: String,
+        actionTarget: String,
+        task: String,
+        elements: [Element],
+        visualRegions: [TextRegion]
+    ) -> Bool {
+        let sec = section.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard sec.count >= 2 else { return false }
+        func matchesSection(_ raw: String) -> Bool {
+            let norm = raw
+                .replacing(/\s*(?:[·•]\s*\d+|[(（]\s*\d+\s*[首项条个]?\s*[)）]|\s+\d+)$/, with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+            if norm == sec { return true }
+            return norm.hasSuffix(sec) && norm.count <= sec.count + 2 && norm.hasPrefix("我")
+        }
+        let sectionActive = elements.contains { elem in
+            (elem.isSelected == true && matchesSection(elem.label))
+                || (elem.x >= 200 && elem.y <= 260 && matchesSection(elem.label))
+        } || visualRegions.contains { region in
+            region.x >= 200 && region.y <= 260 && matchesSection(region.text)
+        }
+        let actionLower = actionTarget.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let hasCollectionButton = elements.contains { collectionVerb(in: $0.label) == actionLower }
+            || visualRegions.contains { collectionVerb(in: $0.text) == actionLower }
+        return sectionActive && hasCollectionButton && targetsCollection(action: actionTarget, task: task, done: ["click \(section)"])
+    }
+
+    static func hasPerformedPlaybackAction(in done: [String]) -> Bool {
+        done.contains { entry in
+            guard entry.hasPrefix("click ") else { return false }
+            let raw = String(entry.dropFirst("click ".count))
+            let label = raw.range(of: " (").map { String(raw[..<$0.lowerBound]) } ?? raw
+            return GlideMediaPlaybackState.isPlayLabel(label)
+                || collectionVerb(in: label) == "播放"
+                || collectionVerb(in: label) == "play"
+        }
     }
 
     static func bestVisualTextMatch(
@@ -721,7 +955,8 @@ extension GlideInferenceRequest {
         mode: VisualMatchMode,
         done: [String],
         task: String,
-        in regions: [TextRegion]
+        in regions: [TextRegion],
+        preferSidebar: Bool = false
     ) -> TextRegion? {
         let trimmedTarget = target.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTarget.isEmpty else { return nil }
@@ -736,6 +971,7 @@ extension GlideInferenceRequest {
                   (0...999).contains(region.x),
                   (0...999).contains(region.y),
                   !isAlreadyClicked(label: text, done: done),
+                  !isPlayerChromeToggle(role: "AXButton", label: text, task: task),
                   !isUnaskedUndoControl(label: text, role: "AXButton", task: task),
                   !isWindowCloseControl(role: "AXButton", label: text, x: region.x, y: region.y, task: task)
             else { continue }
@@ -777,7 +1013,15 @@ extension GlideInferenceRequest {
                 guard candidate > 0 else { continue }
                 score = candidate
             }
-            if let current = best, score <= current.score { continue }
+            if let current = best {
+                let isBetterSidebarTie = preferSidebar
+                    && score == current.score
+                    && region.x <= 250
+                    && current.region.x > 250
+                if score < current.score || (score == current.score && !isBetterSidebarTie) {
+                    continue
+                }
+            }
             best = (TextRegion(text: text, x: region.x, y: region.y), score)
         }
         return best?.region
@@ -861,6 +1105,7 @@ extension GlideInferenceRequest {
             if excludeSearchButtons && isSearchButton(role: element.role, label: element.label) { return false }
             // Never drop a search field just because a search button sharing the same label was clicked.
             if !searchField && isAlreadyClicked(label: element.label, done: done) { return false }
+            if isPlayerChromeToggle(role: element.role, label: element.label, task: task) { return false }
             if isUnaskedUndoControl(label: element.label, role: element.role, task: task) { return false }
             if isWindowCloseControl(role: element.role, label: element.label, x: element.x, y: element.y, task: task) {
                 return false
@@ -1032,9 +1277,17 @@ extension GlideInferenceRequest {
         }
         // The model sometimes returns only the collection and omits the verb that precedes it.
         if steps.count == 1, case .click(let label) = steps[0],
-           label.contains("的") || label.lowercased().hasPrefix("my "),
            let action = remainingActionTarget(task: task, done: ["click \(label)"]) {
             steps.append(.click(action))
+        }
+        // Fix backwards verb-first decompositions like "click 播放 | click 喜欢" for collection requests.
+        if steps.count == 2,
+           case .click(let first) = steps[0],
+           case .click(let second) = steps[1],
+           !task.contains(/然后|接着|并且|并|(?i:\s+(?:and|then)\s+)/),
+           remainingActionTarget(task: task, done: ["click \(second)"])?.lowercased() == first.lowercased(),
+           targetsCollection(action: first, task: task, done: ["click \(second)"]) {
+            return [.click(second), .click(first)]
         }
         return steps
     }

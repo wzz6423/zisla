@@ -17,6 +17,7 @@ struct GlideRuntime {
     var pointerLocation: ((GlideStep.Action) -> CGPoint?)? = nil
     var refreshObservation: (() -> Void)? = nil
     var windowActionConfirmed: ((GlideWindowButton) -> Bool)? = nil
+    var targetBundleID: (() -> String?)? = nil
     var finish: () -> Void
     var sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 }
@@ -27,6 +28,9 @@ struct GlideTarget: Equatable {
     let requiresReview: Bool
     let identity: CFHashCode
     var windowButton: GlideWindowButton?
+    var role: String = ""
+    var bundleID: String = ""
+    var hasUnsavedChanges: Bool = false
 }
 
 @MainActor
@@ -58,6 +62,20 @@ final class GlideSession: ObservableObject {
     private let minimize: (@MainActor (GlideLaunchCommand.MinimizePlan) async throws -> Void)?
     var speed = GlideOptions.Speed.balanced
     var approvalMode = GlideOptions.ApprovalMode.smart
+    var blockedBundleIdentifiers: Set<String> = []
+
+    nonisolated static func isBlocked(bundleIdentifier: String?, in blocked: Set<String>) -> Bool {
+        guard !blocked.isEmpty,
+              let normalized = bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !normalized.isEmpty else { return false }
+        return blocked.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalized }
+    }
+
+    private func ensureNotBlocked(_ bundleIdentifier: String?) throws {
+        if Self.isBlocked(bundleIdentifier: bundleIdentifier, in: blockedBundleIdentifiers) {
+            throw GlideError.blockedApp
+        }
+    }
 
     init(
         runtime: @escaping () throws -> GlideRuntime,
@@ -313,21 +331,25 @@ final class GlideSession: ObservableObject {
         stage = "modelSetup"
         let runtime = try await readWindow(retries: afterLaunch ? 40 : 6) { try self.runtime() }
         defer { runtime.finish() }
+        try ensureNotBlocked(runtime.targetBundleID?())
         try await execute(using: runtime, waitForInitialChange: afterLaunch)
     }
 
     private func executeClicks(_ plan: GlideClickPlan, using runtime: GlideRuntime) async throws {
         // A pause can race with the final dispatched click, which settles before resume.
         if plan.target != nil, plan.remaining == 0 { return }
+        try ensureNotBlocked(runtime.targetBundleID?())
         stage = "capture"
         guard let frame = try await runtime.captureObservation?(false) else { throw GlideError.unresolved }
         try Task.checkCancellation()
+        try ensureNotBlocked(frame.bundleID)
         let step = try await frame.clickStep(for: plan)
         stage = step.action.logName
         message = step.message
         highlight(step.action)
         while plan.remaining != 0 {
             try Task.checkCancellation()
+            try ensureNotBlocked(runtime.targetBundleID?())
             _ = try await performInput(step, using: runtime, clicks: plan)
             if plan.remaining == 0 { break }
             // Even at the fastest speed each click must leave time for new input and cancellation.
@@ -397,6 +419,7 @@ final class GlideSession: ObservableObject {
         var playbackNudgeCount = 0
         var isFirstObservation = true
         while remaining > 0 {
+            try ensureNotBlocked(runtime.targetBundleID?())
             stage = "capture"
             let start = ContinuousClock.now
             let isVisualModel = runtime.planStream != nil
@@ -415,6 +438,7 @@ final class GlideSession: ObservableObject {
             }
             isFirstObservation = false
             try Task.checkCancellation()
+            try ensureNotBlocked(observation.bundleID)
             if waitForScreenChange, let lastWait, lastWait.jpeg == observation.jpeg, lastWait.axContext == observation.axContext {
                 identicalWaits += 1
                 if identicalWaits >= 3 {
@@ -429,6 +453,7 @@ final class GlideSession: ObservableObject {
                 $0.jpeg == observation.jpeg && $0.axContext == observation.axContext
             } == true
             inference.screenUnchanged = screenUnchanged
+            inference.playbackStillPaused = playbackNudgeCount > 0
             // Only the current frame and AX snapshot leave the process. Past turns contain text alone.
             var messages = Self.compactedMessages(history)
             if isVisualModel, !usedAnnotatedCapture, let lastPointerPoint {
@@ -618,7 +643,7 @@ final class GlideSession: ObservableObject {
         guard !autoApproveSteps else { return false }
         switch mode {
         case .smart: return target.requiresReview || step.needsReview(target: target.label)
-        case .direct: return false
+        case .direct: return step.isHighImpact(target: target)
         }
     }
 
@@ -632,12 +657,23 @@ final class GlideSession: ObservableObject {
         guard current.pid == previous.pid,
               current.windowButton == previous.windowButton,
               current.requiresReview == previous.requiresReview else { return false }
+        // Never silently drift from a routine target onto a high-impact target (e.g. Delete/Pay/Send in .direct mode).
+        if !GlideStep.isHighImpact(action: action, target: previous),
+           GlideStep.isHighImpact(action: action, target: current) {
+            return false
+        }
         switch action {
         case .click, .scroll, .drag:
             if !previous.requiresReview {
                 return previous.label.isEmpty || current.label == previous.label
             }
-            return didConfirm && !previous.label.isEmpty && current.label == previous.label
+            return didConfirm && previous.windowButton != .close && !previous.label.isEmpty && current.label == previous.label
+        case .key(let key):
+            guard !previous.requiresReview, !GlideStep.destructiveKeys.contains(key) else { return false }
+            if key == .enter || key == .space {
+                return current.label == previous.label
+            }
+            return true
         default:
             return false
         }
@@ -649,9 +685,11 @@ final class GlideSession: ObservableObject {
         let refresh = visualRepeat ? nil : runtime.refreshObservation
         let target: GlideTarget
         let windowButton: GlideWindowButton?
+        try ensureNotBlocked(runtime.targetBundleID?())
         do {
             let pinned = clicks?.target
             target = try pinned ?? runtime.target(step.action)
+            try ensureNotBlocked(target.bundleID)
             windowButton = switch step.action {
             case .press, .click: target.windowButton
             case .key(.minimize): .minimize
@@ -671,15 +709,28 @@ final class GlideSession: ObservableObject {
                 try await runtime.sleep(speed.delay)
             }
             try Task.checkCancellation()
-            let current = try await readWindow(retries: pinned == nil ? 0 : 1, refresh: refresh) {
+            try ensureNotBlocked(runtime.targetBundleID?())
+            let canRetryRead = pinned != nil || !target.requiresReview
+            var current = try await readWindow(retries: canRetryRead ? 1 : 0, refresh: refresh) {
                 try runtime.target(step.action)
             }
-            guard Self.targetMatchesAfterCheck(previous: target, current: current, action: step.action, didConfirm: didConfirm) else {
-                throw GlideError.changed
+            try ensureNotBlocked(current.bundleID)
+            if !Self.targetMatchesAfterCheck(previous: target, current: current, action: step.action, didConfirm: didConfirm) {
+                if !target.requiresReview {
+                    try await runtime.sleep(.milliseconds(60))
+                    refresh?()
+                    current = try runtime.target(step.action)
+                    try ensureNotBlocked(current.bundleID)
+                }
+                guard Self.targetMatchesAfterCheck(previous: target, current: current, action: step.action, didConfirm: didConfirm) else {
+                    Self.logger.notice("targetChanged stage=\(step.action.logName, privacy: .public) reason=mismatch prevPid=\(target.pid) currPid=\(current.pid) review=\(target.requiresReview ? 1 : 0)")
+                    throw GlideError.changed
+                }
             }
         } catch GlideError.changed where clicks == nil {
             throw StaleTarget()
         }
+        try ensureNotBlocked(runtime.targetBundleID?())
         if clicks == nil { attempted.append("\(step.action.logName): \(step.message)") }
         try await runtime.perform(step.action)
         clicks?.remaining? -= 1

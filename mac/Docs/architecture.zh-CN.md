@@ -18,6 +18,8 @@
 
 运行 `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update`，在刘海模式或摄像头位置预览模拟下载。进度线从左侧起步，顺时针走完一圈用时 4 秒，满圈停留 1 秒后重复。运行 `make update` 退出预览。
 
+运行 `ZISLA_DEBUG_GLIDE_CURSOR=1 make update`，在调试版空闲时将 Glider 的执行光标固定在主屏幕中央（任务执行期间恢复正常跟随）。运行 `make update` 退出预览。
+
 ## 窗口
 
 新耳机连接会替换尚未收回的耳机提醒，不会同时占用两侧胶囊。

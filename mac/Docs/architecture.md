@@ -18,6 +18,8 @@ In debug builds, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` injects synthetic AI
 
 Run `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` to preview a simulated download at the notch or camera position. The outline fills clockwise from the left in four seconds, stays full for one second, then repeats. Run `make update` to end the preview.
 
+Run `ZISLA_DEBUG_GLIDE_CURSOR=1 make update` to keep Glider’s execution cursor parked at the center of the main screen while idle in debug builds (normal cursor tracking still takes over during tasks). Run `make update` to end the preview.
+
 ## Window
 
 A new headphone connection replaces any pending connection notice, so it cannot occupy both side capsules.

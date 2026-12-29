@@ -4458,3 +4458,7 @@
 "核心备注" = "Note principali";
 "引用了 %ld 条记忆" = "%ld ricordi usati";
 "暂无记忆" = "Nessun ricordo ancora";
+"禁止操作的应用" = "App bloccate";
+"阻止 Glider 截屏、启动或操控列表中的应用。" = "Impedisce a Glider di acquisire, avviare o controllare le app elencate.";
+"添加应用" = "Aggiungi app";
+"已禁止 Glider 操作此应用" = "A Glider è impedito controllare questa app";

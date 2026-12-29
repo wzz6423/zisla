@@ -18,6 +18,8 @@ Hata ayıklama derlemelerinde `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` yapay A
 
 Çentik modunda veya kamera konumunda bir indirmeyi simüle etmek için `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` komutunu çalıştırın. İlerleme çizgisi soldan başlayıp saat yönünde 4 saniyede bir tur atar. Çizgi 1 saniye boyunca tam dolu kalır, ardından döngü tekrarlanır. Önizlemeyi kapatmak için `make update` komutunu çalıştırın.
 
+Hata ayıklama derlemelerinde boşta iken Glider yürütme imlecini ana ekranın ortasında tutmak için `ZISLA_DEBUG_GLIDE_CURSOR=1 make update` komutunu çalıştırın (görevler sırasında normal imleç takibi devreye girer). Önizlemeyi kapatmak için `make update` komutunu çalıştırın.
+
 ## Pencere
 
 Yeni bir kulaklık bağlantısı bekleyen önceki bağlantı bildirimini değiştirir. Aynı bildirim iki yan kapsülü birden kullanmaz.

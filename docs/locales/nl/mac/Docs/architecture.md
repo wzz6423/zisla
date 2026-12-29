@@ -18,6 +18,8 @@ In debugbuilds voegt `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` gesimuleerde AI-
 
 Voer `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` uit om een download te simuleren in de notchmodus of op de camerapositie. De voortgangslijn begint links en volgt de omtrek in 4 seconden met de klok mee. De volledige omtrek blijft 1 seconde zichtbaar, waarna de cyclus opnieuw begint. Voer `make update` uit om het voorbeeld te sluiten.
 
+Voer `ZISLA_DEBUG_GLIDE_CURSOR=1 make update` uit om de uitvoeringscursor van Glider in debug-builds tijdens inactiviteit in het midden van het hoofdscherm te plaatsen (tijdens taken neemt de normale cursorbesturing het over). Voer `make update` uit om het voorbeeld te sluiten.
+
 ## Venster
 
 Een nieuwe koptelefoonverbinding vervangt een nog zichtbare verbindingsmelding. Dezelfde melding bezet niet beide zijcapsules.

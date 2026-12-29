@@ -4458,3 +4458,7 @@
 "核心备注" = "Catatan Inti";
 "引用了 %ld 条记忆" = "Menggunakan %ld memori";
 "暂无记忆" = "Belum ada memori";
+"禁止操作的应用" = "Aplikasi yang diblokir";
+"阻止 Glider 截屏、启动或操控列表中的应用。" = "Cegah Glider mengambil layar, membuka, atau mengendalikan aplikasi dalam daftar.";
+"添加应用" = "Tambah aplikasi";
+"已禁止 Glider 操作此应用" = "Glider diblokir agar tidak mengendalikan aplikasi ini";

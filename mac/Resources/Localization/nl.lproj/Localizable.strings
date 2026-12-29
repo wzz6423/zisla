@@ -4458,3 +4458,7 @@
 "核心备注" = "Kernnotities";
 "引用了 %ld 条记忆" = "%ld herinneringen gebruikt";
 "暂无记忆" = "Nog geen herinneringen";
+"禁止操作的应用" = "Geblokkeerde apps";
+"阻止 Glider 截屏、启动或操控列表中的应用。" = "Voorkomt dat Glider de vermelde apps vastlegt, opent of bedient.";
+"添加应用" = "App toevoegen";
+"已禁止 Glider 操作此应用" = "Glider mag deze app niet bedienen";

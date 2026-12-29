@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import OSLog
 import os.lock
 import ZislaKit
 
@@ -99,7 +100,7 @@ struct GlideWindow: Equatable, Sendable {
 
     static func containsWindowNode<Node>(
         _ element: Node,
-        maxParentHops: Int = 8,
+        maxParentHops: Int = 24,
         directRoots: (Node) -> [Node],
         parentOf: (Node) -> Node?,
         matchesWindow: (Node) -> Bool
@@ -147,6 +148,7 @@ private extension CGRect {
 
 @MainActor
 enum GlideInput {
+    private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
     static let tag: Int64 = 0x5A474C494445
     nonisolated private static let mouseEventCounter = OSAllocatedUnfairLock<Int64>(initialState: 1)
 
@@ -226,6 +228,11 @@ enum GlideInput {
 
     static func target(_ action: GlideStep.Action, in window: GlideWindow) throws -> GlideTarget {
         let bounds = window.bounds
+        let isNonDestructiveKey: Bool = if case .key(let key) = action {
+            !GlideStep.destructiveKeys.contains(key)
+        } else {
+            false
+        }
         let element: AXUIElement
         if let point = action.start {
             let location = GlideStep.location(point, in: bounds)
@@ -237,24 +244,62 @@ enum GlideInput {
         } else if case .key = action {
             element = try window.validate()
         } else {
+            Self.logger.notice("targetChanged stage=\(action.logName, privacy: .public) reason=noFocus pid=\(window.pid)")
             throw GlideError.changed
         }
-        guard window.contains(element),
-              let app = NSRunningApplication(processIdentifier: window.pid),
-              let role = attribute(kAXRoleAttribute, of: element) as? String else { throw GlideError.changed }
+        guard window.contains(element) else {
+            Self.logger.notice("targetChanged stage=\(action.logName, privacy: .public) reason=contains pid=\(window.pid)")
+            throw GlideError.changed
+        }
+        guard let app = NSRunningApplication(processIdentifier: window.pid) else {
+            Self.logger.notice("targetChanged stage=\(action.logName, privacy: .public) reason=noApp pid=\(window.pid)")
+            throw GlideError.changed
+        }
+        let rawRole = attribute(kAXRoleAttribute, of: element) as? String
+        let role: String
+        if let rawRole {
+            role = rawRole
+        } else if isNonDestructiveKey {
+            _ = try window.validate()
+            role = kAXWindowRole
+        } else {
+            Self.logger.notice("targetChanged stage=\(action.logName, privacy: .public) reason=noRole pid=\(window.pid)")
+            throw GlideError.changed
+        }
         if action.start == nil {
-            guard let position = attribute(kAXPositionAttribute, of: element),
-                  CFGetTypeID(position) == AXValueGetTypeID() else { throw GlideError.changed }
-            var point = CGPoint.zero
-            guard AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &point) else { throw GlideError.changed }
-            var rectSize: CGSize?
-            if let sizeValue = attribute(kAXSizeAttribute, of: element), CFGetTypeID(sizeValue) == AXValueGetTypeID() {
-                var size = CGSize.zero
-                if AXValueGetValue(unsafeDowncast(sizeValue, to: AXValue.self), .cgSize, &size) {
-                    rectSize = size
+            if let position = attribute(kAXPositionAttribute, of: element),
+               CFGetTypeID(position) == AXValueGetTypeID() {
+                var point = CGPoint.zero
+                if !AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &point) {
+                    if isNonDestructiveKey {
+                        _ = try window.validate()
+                    } else {
+                        Self.logger.notice("targetChanged stage=\(action.logName, privacy: .public) reason=position pid=\(window.pid)")
+                        throw GlideError.changed
+                    }
+                    point = bounds.origin
                 }
+                var rectSize: CGSize?
+                if let sizeValue = attribute(kAXSizeAttribute, of: element), CFGetTypeID(sizeValue) == AXValueGetTypeID() {
+                    var size = CGSize.zero
+                    if AXValueGetValue(unsafeDowncast(sizeValue, to: AXValue.self), .cgSize, &size) {
+                        rectSize = size
+                    }
+                }
+                if !intersectsDisplay(origin: point, size: rectSize, bounds: bounds) {
+                    if isNonDestructiveKey {
+                        _ = try window.validate()
+                    } else {
+                        Self.logger.notice("targetChanged stage=\(action.logName, privacy: .public) reason=offBounds pid=\(window.pid)")
+                        throw GlideError.changed
+                    }
+                }
+            } else if isNonDestructiveKey {
+                _ = try window.validate()
+            } else {
+                Self.logger.notice("targetChanged stage=\(action.logName, privacy: .public) reason=noPosition pid=\(window.pid)")
+                throw GlideError.changed
             }
-            guard intersectsDisplay(origin: point, size: rectSize, bounds: bounds) else { throw GlideError.changed }
         }
         let subrole = attribute(kAXSubroleAttribute, of: element) as? String
         guard role != "AXSecureTextField", subrole != kAXSecureTextFieldSubrole else { throw GlideError.secure }
@@ -290,11 +335,18 @@ enum GlideInput {
                 }
             )
         }
-        let sensitiveApp = requiresReview(bundleIdentifier: app.bundleIdentifier)
+        let bundleID = app.bundleIdentifier ?? ""
+        let sensitiveApp = requiresReview(bundleIdentifier: bundleID)
         let button = subrole.flatMap(GlideWindowButton.init(rawValue:))
             ?? GlideAccessibility.inferredWindowButton(role: role, title: label)
+        let isClose = button == .close || action == .key(.close)
+        let edited = isClose ? GlideAccessibility.isWindowEdited(
+            windowElement: try? window.validate(),
+            closeButton: button == .close ? element : nil
+        ) : false
         return GlideTarget(pid: window.pid, label: label, requiresReview: sensitiveApp || button == .close,
-                           identity: CFHash(element), windowButton: button)
+                           identity: CFHash(element), windowButton: button, role: role,
+                           bundleID: bundleID, hasUnsavedChanges: edited)
     }
 
     static func replaceSearch(_ previous: GlideSearchEntry, with text: String, target: GlideTarget,

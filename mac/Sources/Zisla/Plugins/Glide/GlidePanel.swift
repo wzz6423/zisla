@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import ScreenCaptureKit
 import SwiftUI
 import ZislaCore
@@ -599,6 +600,34 @@ final class GlideMarker: NSPanel {
         return CursorLayout(frame: frame, tipInView: tipInView)
     }
 
+    #if DEBUG
+    static let debugCenterPreviewKey = "ZISLA_DEBUG_GLIDE_CURSOR"
+    static let debugCenterNormalizedPoint = CGPoint(x: 500, y: 500)
+
+    static func debugCenterPreviewEnabled(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Bool {
+        environment[debugCenterPreviewKey] == "1"
+    }
+
+    static func debugCenterPoint(in screenFrame: CGRect) -> CGPoint {
+        CGPoint(x: screenFrame.midX, y: screenFrame.midY)
+    }
+
+    func showDebugCenterPreview(showCursor: Bool, on screen: NSScreen?) {
+        guard let targetScreen = screen ?? NSScreen.main ?? NSScreen.screens.first else {
+            orderOut(nil)
+            return
+        }
+        show(
+            .point(Self.debugCenterNormalizedPoint),
+            showCursor: showCursor,
+            on: targetScreen,
+            targetBounds: nil
+        )
+    }
+    #endif
+
     func reset() {
         lastPoint = nil
         lastDisplayID = nil
@@ -823,6 +852,14 @@ enum GlideSidePanelLayout {
 
     static func legibilityHaloColor(usesDarkForeground: Bool) -> Color {
         usesDarkForeground ? Color.white.opacity(0.78) : Color.black.opacity(0.45)
+    }
+
+    static func shouldForceClearTextView(
+        text: String,
+        previousText: String,
+        focusChanged: Bool
+    ) -> Bool {
+        text.isEmpty && (focusChanged || !previousText.isEmpty)
     }
 
     static func usesDarkForeground(
@@ -1118,6 +1155,7 @@ private struct GlideScrollableTextFieldRepresentable: NSViewRepresentable {
 
         context.coordinator.textView = textView
         context.coordinator.lastUsesDarkForeground = usesDarkForeground
+        context.coordinator.lastText = text
         return scrollView
     }
 
@@ -1145,13 +1183,29 @@ private struct GlideScrollableTextFieldRepresentable: NSViewRepresentable {
             textView.textColor = targetColor
             textView.typingAttributes[.foregroundColor] = targetColor
         }
-        if !textView.hasMarkedText(), textView.string != text {
+        let focusChanged = focusRequestID != context.coordinator.lastFocusRequestID
+        if GlideSidePanelLayout.shouldForceClearTextView(
+            text: text,
+            previousText: context.coordinator.lastText,
+            focusChanged: focusChanged
+        ) {
+            if textView.hasMarkedText() {
+                textView.unmarkText()
+            }
+            if !textView.string.isEmpty {
+                textView.string = ""
+                let start = NSRange(location: 0, length: 0)
+                textView.setSelectedRange(start)
+                textView.scrollRangeToVisible(start)
+            }
+        } else if !textView.hasMarkedText(), textView.string != text {
             textView.string = text
             let end = NSRange(location: (text as NSString).length, length: 0)
             textView.setSelectedRange(end)
             textView.scrollRangeToVisible(end)
         }
-        if focusRequestID != context.coordinator.lastFocusRequestID {
+        context.coordinator.lastText = text
+        if focusChanged {
             context.coordinator.lastFocusRequestID = focusRequestID
             context.coordinator.requestFocus()
         }
@@ -1163,6 +1217,7 @@ private struct GlideScrollableTextFieldRepresentable: NSViewRepresentable {
         weak var textView: GlideSingleLineTextView?
         var lastFocusRequestID: UInt64 = 0
         var lastUsesDarkForeground: Bool = false
+        var lastText: String = ""
 
         init(parent: GlideScrollableTextFieldRepresentable) {
             self.parent = parent
@@ -1266,7 +1321,7 @@ enum GlideBackdropLuminance {
         )
     }
 
-    nonisolated static func medianLuminance(of image: CGImage) -> Double? {
+    nonisolated static func luminanceStats(of image: CGImage) -> (p10: Double, median: Double, p90: Double, minAlpha: UInt8)? {
         let width = 24
         let height = 8
         let pixelCount = width * height
@@ -1286,15 +1341,30 @@ enum GlideBackdropLuminance {
 
         var luminances = [Double]()
         luminances.reserveCapacity(pixelCount)
+        var minAlpha: UInt8 = 255
         for index in stride(from: 0, to: pixels.count, by: 4) {
+            let alpha = pixels[index + 3]
+            if alpha < minAlpha { minAlpha = alpha }
+            guard alpha > 0 else { continue }
             let r = Double(pixels[index])
             let g = Double(pixels[index + 1])
             let b = Double(pixels[index + 2])
             luminances.append((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0)
         }
+        guard !luminances.isEmpty else { return nil }
         luminances.sort()
-        let mid = luminances.count / 2
-        return (luminances[mid - 1] + luminances[mid]) / 2.0
+        let count = luminances.count
+        let mid = count / 2
+        let median = count.isMultiple(of: 2)
+            ? (luminances[mid - 1] + luminances[mid]) / 2.0
+            : luminances[mid]
+        let p10 = luminances[min(count - 1, count / 10)]
+        let p90 = luminances[min(count - 1, (count * 9) / 10)]
+        return (p10, median, p90, minAlpha)
+    }
+
+    nonisolated static func medianLuminance(of image: CGImage) -> Double? {
+        luminanceStats(of: image)?.median
     }
 
     nonisolated static func resolveIsLight(luminance: Double, previous: Bool?) -> Bool {
@@ -1306,10 +1376,13 @@ enum GlideBackdropLuminance {
 }
 
 private actor GlideBackdropSampler {
+    private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
     private var cachedFilter: (displayID: CGDirectDisplayID, filter: SCContentFilter)?
+    private var lastLoggedLight: Bool?
 
     func invalidate() {
         cachedFilter = nil
+        lastLoggedLight = nil
     }
 
     func sample(sourceRect: CGRect, displayID: CGDirectDisplayID) async -> Double? {
@@ -1330,20 +1403,27 @@ private actor GlideBackdropSampler {
 
             let config = SCScreenshotConfiguration()
             config.sourceRect = sourceRect
-            config.width = 24
-            config.height = 8
+            config.width = max(1, Int(sourceRect.width.rounded()))
+            config.height = max(1, Int(sourceRect.height.rounded()))
             config.showsCursor = false
             config.ignoreShadows = true
-            config.ignoreClipping = true
+            config.ignoreClipping = false
             config.includeChildWindows = true
             config.displayIntent = .local
             config.dynamicRange = .sdr
 
             let output = try await SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: config)
-            guard let image = output.sdrImage else { return nil }
-            return GlideBackdropLuminance.medianLuminance(of: image)
+            guard let image = output.sdrImage,
+                  let stats = GlideBackdropLuminance.luminanceStats(of: image) else { return nil }
+            let isLight = stats.median >= GlideBackdropLuminance.initialLightThreshold
+            if lastLoggedLight != isLight {
+                lastLoggedLight = isLight
+                Self.logger.debug("backdrop img=\(image.width, privacy: .public)x\(image.height, privacy: .public) p10=\(String(format: "%.3f", stats.p10), privacy: .public) p50=\(String(format: "%.3f", stats.median), privacy: .public) p90=\(String(format: "%.3f", stats.p90), privacy: .public) minA=\(stats.minAlpha, privacy: .public) rect=\(String(describing: sourceRect), privacy: .public)")
+            }
+            return stats.median
         } catch {
             cachedFilter = nil
+            Self.logger.debug("backdrop sample failed display=\(displayID, privacy: .public) rect=\(String(describing: sourceRect), privacy: .public) error=\(error.localizedDescription, privacy: .public)")
             return nil
         }
     }
@@ -1369,6 +1449,7 @@ final class GlideSidePanelController {
         let sourceRect: CGRect
     }
 
+    private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
     private static let morphDuration: TimeInterval = 0.28
     private static let backdropPollInterval: Duration = .milliseconds(450)
 
@@ -1446,6 +1527,8 @@ final class GlideSidePanelController {
         let desiredName: NSAppearance.Name = usesDarkInk ? .aqua : .darkAqua
         if hostPanel.appearance?.name != desiredName {
             hostPanel.appearance = NSAppearance(named: desiredName)
+            let backdrop = String(describing: state.backdropIsLight)
+            Self.logger.debug("panel appearance=\(desiredName.rawValue, privacy: .public) surfaceTone=\(surfaceTone.rawValue, privacy: .public) backdropIsLight=\(backdrop, privacy: .public) visualStyle=\(settingsStore.settings.islandVisualStyle.rawValue, privacy: .public)")
         }
         hostPanel.keepsNativeGlassActive = (settingsStore.settings.islandVisualStyle == .transparent)
     }
@@ -1534,14 +1617,21 @@ final class GlideSidePanelController {
             let luminance = await sampleBackdropLuminance(target.sourceRect, target.displayID)
             guard !Task.isCancelled, backdropMonitorGeneration == generation else { return }
             if let luminance {
+                let previous = state.backdropIsLight
                 let resolved = GlideBackdropLuminance.resolveIsLight(
                     luminance: luminance,
-                    previous: state.backdropIsLight
+                    previous: previous
                 )
-                if state.backdropIsLight != resolved {
+                if previous != resolved {
                     state.backdropIsLight = resolved
+                    let surfaceTone = SystemAppearanceObserver.shared.surfaceTone(for: settingsStore.settings.appearanceMode)
+                    Self.logger.debug("backdrop luma=\(String(format: "%.3f", luminance), privacy: .public) prev=\(String(describing: previous), privacy: .public) resolved=\(resolved, privacy: .public) surfaceTone=\(surfaceTone.rawValue, privacy: .public) display=\(target.displayID, privacy: .public) rect=\(String(describing: target.sourceRect), privacy: .public)")
                 }
                 syncHostPanelAppearance(settingsStore: settingsStore)
+            } else if state.backdropIsLight != nil {
+                state.backdropIsLight = nil
+                syncHostPanelAppearance(settingsStore: settingsStore)
+                Self.logger.debug("backdrop cleared on nil sample display=\(target.displayID, privacy: .public) rect=\(String(describing: target.sourceRect), privacy: .public)")
             }
         } while needsFollowUpBackdropSample && !Task.isCancelled && backdropMonitorGeneration == generation
     }
@@ -1611,6 +1701,10 @@ final class GlideSidePanelController {
             hostPanel.avoidsAppActivation = false
             panel = hostPanel
             wasVisible = false
+        }
+
+        if wasCollapsing || !wasVisible {
+            state.backdropIsLight = nil
         }
 
         syncHostPanelAppearance(settingsStore: settingsStore)

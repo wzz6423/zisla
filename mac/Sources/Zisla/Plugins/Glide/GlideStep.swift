@@ -2,7 +2,7 @@ import Foundation
 import ZislaCore
 
 enum GlideError: String, Error, Equatable {
-    case invalidStep, model, inference, unresolved, screen, control, changed, limit, secure, launch
+    case invalidStep, model, inference, unresolved, screen, control, changed, limit, secure, launch, blockedApp
 
     var message: String {
         switch self {
@@ -16,6 +16,7 @@ enum GlideError: String, Error, Equatable {
         case .limit: AppLocalization.text("已达到操作步数上限。")
         case .secure: AppLocalization.text("安全输入期间已停止操作。")
         case .launch: AppLocalization.text("无法打开应用")
+        case .blockedApp: AppLocalization.text("已禁止 Glider 操作此应用")
         }
     }
 }
@@ -225,12 +226,25 @@ struct GlideStep: Decodable, Equatable {
         CGPoint(x: bounds.minX + bounds.width * point.x / 1000, y: bounds.minY + bounds.height * point.y / 1000)
     }
 
+    static let destructiveKeys: Set<Key> = [.delete, .save, .close]
+
+    static func isEditedWindowTitle(_ title: String) -> Bool {
+        let normalized = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty else { return false }
+        let suffixes = [
+            "— 已编辑", "- 已编辑", "– 已编辑",
+            "— 未保存", "- 未保存", "– 未保存",
+            "— edited", "- edited", "– edited",
+            "— unsaved", "- unsaved", "– unsaved",
+            "— 編集済み", "- 編集済み",
+            "— 편집됨", "- 편집됨",
+        ]
+        return suffixes.contains(where: { normalized.hasSuffix($0) })
+    }
+
     func needsReview(target: String) -> Bool {
         if review { return true }
-        switch action {
-        case .key(.delete), .key(.save), .key(.close): return true
-        default: break
-        }
+        if case .key(let key) = action, Self.destructiveKeys.contains(key) { return true }
         let label = (message + " " + target).lowercased()
         let substrings = [
             // Payment and financial actions.
@@ -256,6 +270,89 @@ struct GlideStep: Decodable, Equatable {
         if substrings.contains(where: { label.contains($0) }) { return true }
         let words = label.split { !$0.isLetter && !$0.isNumber }.map(String.init)
         return words.contains { $0 == "sil" || $0 == "öde" }
+    }
+
+    /// Narrow high-impact classifier for `.direct` mode: inspects only target identity/role/label, never step narration or list text.
+    func isHighImpact(target: GlideTarget) -> Bool {
+        Self.isHighImpact(action: action, target: target)
+    }
+
+    static func isHighImpact(action: Action, target: GlideTarget) -> Bool {
+        if target.bundleID.lowercased() == "com.apple.passwords" { return true }
+        let isCloseAction = target.windowButton == .close || action == .key(.close)
+        if isCloseAction && target.hasUnsavedChanges { return true }
+
+        let role = target.role
+        let normalized = target.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty else { return false }
+
+        let inputRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXSecureTextField"]
+        if inputRoles.contains(role) || { if case .fill = action { true } else if case .type = action { true } else { false } }() {
+            let credentialTerms = [
+                "password", "passcode", "credential", "verification code", "one-time code", "otp",
+                "cvv", "card number", "keychain", "密码", "口令", "验证码", "安全码", "银行卡", "钥匙串",
+            ]
+            return credentialTerms.contains(where: { normalized.contains($0) })
+        }
+
+        // Ignore list rows, cells, static text, and media containers so song/file titles cannot trigger prompts.
+        let actionableRoles: Set<String> = [
+            "", "AXButton", "AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXLink", "AXUnknown", "AXCheckBox", "AXSwitch",
+        ]
+        guard actionableRoles.contains(role) else { return false }
+
+        // Never treat explicit negations or benign editor/view controls as high-impact actions.
+        if ["don't allow", "do not allow", "disallow", "不允许", "拒绝", "取消", "删除线", "重置缩放", "reset zoom"].contains(normalized) {
+            return false
+        }
+
+        let explicitPhrases = [
+            // Unsaved-changes sheets and destructive file/data actions.
+            "don't save", "do not save", "不存储", "不保存", "丢弃", "放弃更改",
+            "移到废纸篓", "清空废纸篓", "永久删除", "删除", "move to trash", "empty trash", "permanently delete",
+            "factory reset", "恢复出厂", "格式化", "卸载", "重置",
+            // Payment, purchase, and subscriptions.
+            "apple pay", "立即购买", "确认订单", "提交订单", "提交支付", "确认支付", "确认付款",
+            "支付", "付款", "购买", "结算", "结账", "订阅", "充值",
+            "submit order", "submit payment", "pay now", "buy now", "purchase now", "check out",
+            // Credentials, privacy permissions, and account exit.
+            "keychain", "钥匙串", "password", "passcode", "credential", "密码", "口令", "验证码",
+            "allow access", "grant access", "allow once", "always allow", "允许访问", "始终允许", "允许一次", "授权",
+            "sign out", "log out", "退出登录", "注销",
+            // Sending messages/emails/publishing.
+            "发送邮件", "发送消息", "确认发送", "立即发送", "提交表单", "提交申请",
+            "send email", "send message", "submit form",
+        ]
+        let words = Set(normalized.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        let paymentWords: Set<String> = ["pay", "buy", "purchase", "checkout", "subscribe"]
+        if !words.isDisjoint(with: paymentWords) {
+            return true
+        }
+        let playbackPrefixes = ["播放", "暂停", "下一首", "上一首", "play ", "pause ", "next track", "previous track"]
+        let isPlaybackLabel = playbackPrefixes.contains(where: { normalized.hasPrefix($0) })
+        if explicitPhrases.contains(where: { normalized.contains($0) }) {
+            let paymentOrCredentialTerms = [
+                "apple pay", "立即购买", "确认订单", "提交订单", "提交支付", "确认支付", "确认付款",
+                "支付", "付款", "购买", "结算", "结账", "订阅", "充值", "keychain", "钥匙串",
+                "password", "passcode", "credential", "密码", "口令", "验证码",
+            ]
+            if !isPlaybackLabel || paymentOrCredentialTerms.contains(where: { normalized.contains($0) }) {
+                return true
+            }
+        }
+        if isPlaybackLabel { return false }
+
+        let exactActionLabels: Set<String> = [
+            "发送", "发布", "允许", "send", "post", "publish", "allow", "discard", "delete",
+        ]
+        if exactActionLabels.contains(normalized) {
+            return true
+        }
+
+        let highImpactWords: Set<String> = [
+            "delete", "erase", "uninstall", "reset", "format", "discard",
+        ]
+        return !words.isDisjoint(with: highImpactWords)
     }
 }
 

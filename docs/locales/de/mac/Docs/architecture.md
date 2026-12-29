@@ -18,6 +18,8 @@ In Debug-Builds speist `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` simulierte KI-
 
 Mit `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` lässt sich ein Download im Notch-Modus oder an der Kameraposition simulieren. Die Fortschrittslinie beginnt links und verläuft in 4 Sekunden im Uhrzeigersinn einmal um die Kapsel. Nach 1 Sekunde mit vollständiger Kontur beginnt der Ablauf von vorn. `make update` beendet die Vorschau.
 
+Mit `ZISLA_DEBUG_GLIDE_CURSOR=1 make update` bleibt der Ausführungszeiger von Glider in Debug-Builds im Leerlauf in der Mitte des Hauptbildschirms positioniert (während Aufgaben übernimmt die normale Zeigersteuerung). `make update` beendet die Vorschau.
+
 ## Fenster
 
 Eine neue Kopfhörerverbindung ersetzt eine noch angezeigte Verbindungsmeldung. Dieselbe Meldung belegt nicht beide Seitenkapseln.

@@ -6,6 +6,8 @@ enum GlideLaunchCommand: Equatable {
     case application(String)
     case defaultBrowser
     case webURL(URL)
+    case settingsPane(URL)
+    case folder(URL)
     case running(pid_t, String)
 
     struct MinimizeTarget: Equatable, Sendable {
@@ -27,9 +29,194 @@ enum GlideLaunchCommand: Equatable {
         let pid: pid_t?
     }
 
+    private static let cryptexApplicationsDirectory = URL(
+        fileURLWithPath: "/System/Volumes/Preboot/Cryptexes/App/System/Applications"
+    )
+
+    private static let knownBrowserBundleIDs: Set<String> = [
+        "com.apple.safari",
+        "com.google.chrome",
+        "company.thebrowser.browser",
+        "org.mozilla.firefox",
+        "com.microsoft.edgemac",
+        "com.brave.browser",
+    ]
+
+    private static let systemSettingsAliases: Set<String> = [
+        "系统设置", "系统偏好设置", "system settings", "system preferences",
+    ]
+
+    private static let systemSettingsBundleID = "com.apple.systempreferences"
+
+    private static let systemSettingsPanes: [(keys: [String], urls: [String])] = [
+        (["蓝牙", "bluetooth"], [
+            "x-apple.systempreferences:com.apple.BluetoothSettings",
+            "x-apple.systempreferences:com.apple.preferences.Bluetooth",
+        ]),
+        (["wi-fi", "wifi", "无线局域网", "无线网络"], [
+            "x-apple.systempreferences:com.apple.wifi-settings-extension",
+            "x-apple.systempreferences:com.apple.preference.network",
+        ]),
+        (["显示器", "displays", "display"], [
+            "x-apple.systempreferences:com.apple.Displays-Settings.extension",
+            "x-apple.systempreferences:com.apple.preference.displays",
+        ]),
+        (["声音", "sound"], [
+            "x-apple.systempreferences:com.apple.Sound-Settings.extension",
+            "x-apple.systempreferences:com.apple.preference.sound",
+        ]),
+        (["通知", "notifications", "notification"], [
+            "x-apple.systempreferences:com.apple.Notifications-Settings.extension",
+            "x-apple.systempreferences:com.apple.preference.notifications",
+        ]),
+        (["键盘", "keyboard"], [
+            "x-apple.systempreferences:com.apple.Keyboard-Settings.extension",
+            "x-apple.systempreferences:com.apple.preference.keyboard",
+        ]),
+        (["辅助功能", "accessibility"], [
+            "x-apple.systempreferences:com.apple.Accessibility-Settings.extension",
+            "x-apple.systempreferences:com.apple.preference.universalaccess",
+        ]),
+        (["隐私与安全性", "隐私和安全", "隐私", "privacy & security", "privacy and security", "privacy"], [
+            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
+            "x-apple.systempreferences:com.apple.preference.security",
+        ]),
+        (["通用", "general"], [
+            "x-apple.systempreferences:com.apple.General-Settings.extension",
+            "x-apple.systempreferences:com.apple.SystemProfiler.AboutExtension",
+        ]),
+    ]
+
+    private static let finderAliases: Set<String> = ["访达", "finder"]
+
+    private static let finderStandardFolders: [(keys: [String], directory: FileManager.SearchPathDirectory)] = [
+        (["下载文件夹", "下载目录", "下载", "downloads folder", "downloads"], .downloadsDirectory),
+        (["文稿文件夹", "文稿目录", "文稿", "documents folder", "documents"], .documentDirectory),
+        (["桌面文件夹", "桌面目录", "桌面", "desktop folder", "desktop"], .desktopDirectory),
+        (["图片文件夹", "图片", "pictures folder", "pictures"], .picturesDirectory),
+        (["影片文件夹", "影片", "视频文件夹", "movies folder", "movies"], .moviesDirectory),
+        (["音乐文件夹", "音乐目录", "music folder"], .musicDirectory),
+    ]
+
+    static func canAutoLaunch(bundleIdentifier: String) -> Bool {
+        if bundleIdentifier.lowercased() == systemSettingsBundleID { return true }
+        return !GlideInput.requiresReview(bundleIdentifier: bundleIdentifier)
+    }
+
+    static func settingsPaneURL(
+        for rawPane: String,
+        canOpen: (URL) -> Bool = { NSWorkspace.shared.urlForApplication(toOpen: $0) != nil }
+    ) -> URL? {
+        let key = InstalledApplicationCatalog.matchKey(for: rawPane)
+            .replacing(/(?:的)?(?:页面|设置|面板)$|(?i:\s+(?:settings|pane|page))$|^的/, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return nil }
+        guard let entry = systemSettingsPanes.first(where: { $0.keys.contains(key) }) else { return nil }
+        for rawURL in entry.urls {
+            guard let url = URL(string: rawURL),
+                  url.scheme?.lowercased() == "x-apple.systempreferences",
+                  canOpen(url) else { continue }
+            return url
+        }
+        return nil
+    }
+
+    static func finderFolderURL(
+        for rawFolder: String,
+        directoryLookup: (FileManager.SearchPathDirectory) -> URL? = {
+            FileManager.default.urls(for: $0, in: .userDomainMask).first
+        }
+    ) -> URL? {
+        let key = InstalledApplicationCatalog.matchKey(for: rawFolder)
+            .replacing(/^的/, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let entry = finderStandardFolders.first(where: { $0.keys.contains(key) }) else { return nil }
+        return directoryLookup(entry.directory)
+    }
+
+    static func preferredPlaybackApplication(
+        for instruction: String,
+        frontmostBundleID: String?,
+        applications: [Application],
+        blockedBundleIdentifiers: Set<String> = []
+    ) -> Application? {
+        guard GlideInferenceRequest.isMediaControlCommand(instruction),
+              parse(instruction) == nil,
+              launchParts(in: instruction, applications: applications) == nil else {
+            return nil
+        }
+        let front = (frontmostBundleID ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if GlideInferenceRequest.isKnownMusicBundle(front) || knownBrowserBundleIDs.contains(front) {
+            return nil
+        }
+        let runningMusic = applications.filter { app in
+            app.pid != nil
+                && GlideInferenceRequest.isKnownMusicBundle(app.bundleID)
+                && !isBundleBlocked(app.bundleID, in: blockedBundleIdentifiers)
+        }
+        return runningMusic.count == 1 ? runningMusic[0] : nil
+    }
+
+    static func isBundleBlocked(_ bundleIdentifier: String?, in blocked: Set<String>) -> Bool {
+        guard let bundleIdentifier,
+              let normalized = GlideOptions.normalizedBundleIdentifier(bundleIdentifier) else { return false }
+        return blocked.contains { $0.caseInsensitiveCompare(normalized) == .orderedSame }
+    }
+
+    private static func extraApplications() -> [InstalledApplication] {
+        // InstalledApplicationCatalog skips /Applications/Safari.app symlinks pointing into Cryptexes.
+        let contents = (try? FileManager.default.contentsOfDirectory(
+            at: cryptexApplicationsDirectory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
+        )) ?? []
+        return contents.compactMap { url in
+            guard url.pathExtension == "app",
+                  let bundle = Bundle(url: url),
+                  let bundleIdentifier = bundle.bundleIdentifier,
+                  !bundleIdentifier.isEmpty else { return nil }
+            let info = bundle.infoDictionary ?? [:]
+            let localizedInfo = bundle.localizedInfoDictionary ?? [:]
+            let fileBaseName = url.deletingPathExtension().lastPathComponent
+            let candidates = [
+                localizedInfo["CFBundleDisplayName"] as? String,
+                localizedInfo["CFBundleName"] as? String,
+                info["CFBundleDisplayName"] as? String,
+                info["CFBundleName"] as? String,
+                fileBaseName,
+            ].compactMap { $0 }
+            guard let displayName = candidates.first else { return nil }
+            return InstalledApplication(
+                bundleIdentifier: bundleIdentifier,
+                displayName: displayName,
+                matchKeys: Set(candidates.map(InstalledApplicationCatalog.matchKey(for:)))
+            )
+        }
+    }
+
+    @MainActor
+    private static func resolveApplication(named name: String) async -> InstalledApplication? {
+        if let app = await InstalledApplicationCatalog.shared.application(named: name) {
+            return app
+        }
+        let extra = extraApplications()
+        if let match = InstalledApplicationCatalog.application(named: name, in: extra) {
+            return match
+        }
+        let key = InstalledApplicationCatalog.matchKey(for: name)
+        if systemSettingsAliases.contains(key) {
+            return InstalledApplication(
+                bundleIdentifier: systemSettingsBundleID,
+                displayName: "System Settings",
+                matchKeys: systemSettingsAliases
+            )
+        }
+        return nil
+    }
+
     @MainActor
     static func applications() -> [Application] {
-        let catalog = InstalledApplicationCatalog.shared.currentApplications
+        let catalog = InstalledApplicationCatalog.shared.currentApplications + extraApplications()
         let running = NSWorkspace.shared.runningApplications.filter {
             $0.activationPolicy == .regular && $0.processIdentifier != getpid() && !$0.isTerminated
         }
@@ -39,11 +226,14 @@ enum GlideLaunchCommand: Equatable {
             let aliases = [app.localizedName, app.bundleURL?.deletingPathExtension().lastPathComponent].compactMap { $0 }
             var names = Set(aliases.map(InstalledApplicationCatalog.matchKey(for:)))
             for item in registered[bundle] ?? [] { names.formUnion(item.matchKeys) }
+            if bundle.lowercased() == systemSettingsBundleID { names.formUnion(systemSettingsAliases) }
             return Application(names: names, bundleID: bundle, pid: app.processIdentifier)
         }
         let active = Set(result.map(\.bundleID))
         for item in catalog where !active.contains(item.bundleIdentifier) {
-            result.append(Application(names: item.matchKeys, bundleID: item.bundleIdentifier, pid: nil))
+            var keys = item.matchKeys
+            if item.bundleIdentifier.lowercased() == systemSettingsBundleID { keys.formUnion(systemSettingsAliases) }
+            result.append(Application(names: keys, bundleID: item.bundleIdentifier, pid: nil))
         }
         return result
     }
@@ -385,7 +575,11 @@ enum GlideLaunchCommand: Equatable {
     }
 
     @MainActor
-    static func performMinimize(_ plan: MinimizePlan, fallbackPID: () -> pid_t?) async throws {
+    static func performMinimize(
+        _ plan: MinimizePlan,
+        blockedBundleIdentifiers: Set<String> = [],
+        fallbackPID: () -> pid_t?
+    ) async throws {
         try Task.checkCancellation()
         try GlideInput.checkSecureInput()
         switch plan {
@@ -393,11 +587,18 @@ enum GlideLaunchCommand: Equatable {
             throw GlideError.unresolved
         case .frontmostWindow:
             guard let pid = fallbackPID() else { throw GlideError.unresolved }
-            try await minimizeApplication(pid: pid, expectedBundleID: nil)
+            if let app = NSRunningApplication(processIdentifier: pid),
+               isBundleBlocked(app.bundleIdentifier, in: blockedBundleIdentifiers) {
+                throw GlideError.blockedApp
+            }
+            try await minimizeApplication(pid: pid, expectedBundleID: nil, blockedBundleIdentifiers: blockedBundleIdentifiers)
         case .runningApps(let targets):
             for target in targets {
                 try Task.checkCancellation()
-                try await minimizeApplication(pid: target.pid, expectedBundleID: target.bundleID)
+                if isBundleBlocked(target.bundleID, in: blockedBundleIdentifiers) {
+                    throw GlideError.blockedApp
+                }
+                try await minimizeApplication(pid: target.pid, expectedBundleID: target.bundleID, blockedBundleIdentifiers: blockedBundleIdentifiers)
             }
         }
     }
@@ -427,11 +628,18 @@ enum GlideLaunchCommand: Equatable {
     }
 
     @MainActor
-    private static func minimizeApplication(pid: pid_t, expectedBundleID: String?) async throws {
+    private static func minimizeApplication(
+        pid: pid_t,
+        expectedBundleID: String?,
+        blockedBundleIdentifiers: Set<String> = []
+    ) async throws {
         guard let app = NSRunningApplication(processIdentifier: pid),
               !app.isTerminated,
               expectedBundleID == nil || app.bundleIdentifier == expectedBundleID else {
             throw GlideError.changed
+        }
+        if isBundleBlocked(app.bundleIdentifier, in: blockedBundleIdentifiers) {
+            throw GlideError.blockedApp
         }
         let resolved: (window: GlideWindow, element: AXUIElement)
         do {
@@ -506,7 +714,11 @@ enum GlideLaunchCommand: Equatable {
         if let match = namedApp(in: body, applications: applications) {
             let tail = body[match.range.upperBound...]
             let start = tail.prefixMatch(of: connector)?.range.upperBound ?? tail.startIndex
-            let goal = tail[start...].trimmingCharacters(in: .whitespaces)
+            var goal = tail[start...].trimmingCharacters(in: .whitespaces)
+            if goal.hasPrefix("的"), goal.count >= 2 {
+                goal.removeFirst()
+                goal = goal.trimmingCharacters(in: .whitespaces)
+            }
             guard !goal.isEmpty else { return nil }
             return (String(lead.0) + body[match.range], goal)
         }
@@ -533,23 +745,59 @@ enum GlideLaunchCommand: Equatable {
         launchParts(in: input).flatMap { parse($0.app) }
     }
 
-    static func task(in input: String, applications: [Application]) -> WindowTask? {
+    static func task(
+        in input: String,
+        applications: [Application],
+        frontmostBundleID: String? = nil,
+        canOpenURL: (URL) -> Bool = { NSWorkspace.shared.urlForApplication(toOpen: $0) != nil },
+        directoryLookup: (FileManager.SearchPathDirectory) -> URL? = {
+            FileManager.default.urls(for: $0, in: .userDomainMask).first
+        }
+    ) -> WindowTask? {
         guard input.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
         if let parts = launchParts(in: input, applications: applications), let app = parse(parts.app) {
-            if case .application(let name) = app,
-               !hasLocalApplication(named: name, in: applications),
-               let web = webTask(forSite: name, goal: parts.followUp) {
-                return web
+            if case .application(let name) = app {
+                let normalizedName = InstalledApplicationCatalog.matchKey(for: name)
+                if systemSettingsAliases.contains(normalizedName) {
+                    if let paneURL = settingsPaneURL(for: parts.followUp, canOpen: canOpenURL) {
+                        return (.settingsPane(paneURL), "")
+                    }
+                    // Open System Settings cleanly instead of navigating panes by blind clicks.
+                    return (.application(name), "")
+                }
+                if finderAliases.contains(normalizedName),
+                   let folderURL = finderFolderURL(for: parts.followUp, directoryLookup: directoryLookup) {
+                    return (.folder(folderURL), "")
+                }
+                if !hasLocalApplication(named: name, in: applications),
+                   let web = webTask(forSite: name, goal: parts.followUp) {
+                    return web
+                }
             }
             return (app, parts.followUp)
         }
         if let app = parse(input) {
-            if case .application(let name) = app,
-               !hasLocalApplication(named: name, in: applications),
-               let web = webTask(forSite: name, goal: "") {
-                return web
+            if case .application(let name) = app {
+                let normalizedName = InstalledApplicationCatalog.matchKey(for: name)
+                for alias in systemSettingsAliases where normalizedName.hasPrefix(alias) && normalizedName != alias {
+                    let remainder = String(normalizedName.dropFirst(alias.count))
+                    if let paneURL = settingsPaneURL(for: remainder, canOpen: canOpenURL) {
+                        return (.settingsPane(paneURL), "")
+                    }
+                    return (.application(alias), "")
+                }
+                if !hasLocalApplication(named: name, in: applications),
+                   let web = webTask(forSite: name, goal: "") {
+                    return web
+                }
             }
             return (app, "")
+        }
+
+        if let preferred = preferredPlaybackApplication(
+            for: input, frontmostBundleID: frontmostBundleID, applications: applications
+        ), let pid = preferred.pid {
+            return (.running(pid, preferred.bundleID), input.trimmingCharacters(in: .whitespacesAndNewlines))
         }
 
         // An implicit reference can only bind an already running process, never start one.
@@ -608,23 +856,36 @@ enum GlideLaunchCommand: Equatable {
     }
 
     @MainActor
-    func perform(onLaunched: (NSRunningApplication) throws -> Void) async throws -> Bool {
+    func perform(
+        blockedBundleIdentifiers: Set<String> = [],
+        onLaunched: (NSRunningApplication) throws -> Void
+    ) async throws -> Bool {
         try Task.checkCancellation()
         try GlideInput.checkSecureInput()
         let id: String
         switch self {
         case .application(let name):
-            guard let app = await InstalledApplicationCatalog.shared.application(named: name),
-                  !GlideInput.requiresReview(bundleIdentifier: app.bundleIdentifier) else { return false }
+            guard let app = await Self.resolveApplication(named: name) else { return false }
+            if Self.isBundleBlocked(app.bundleIdentifier, in: blockedBundleIdentifiers) {
+                throw GlideError.blockedApp
+            }
+            guard Self.canAutoLaunch(bundleIdentifier: app.bundleIdentifier) else { return false }
             id = app.bundleIdentifier
         case .defaultBrowser:
             guard let probe = URL(string: "https://example.com"),
                   let appURL = NSWorkspace.shared.urlForApplication(toOpen: probe),
                   let bundle = Bundle(url: appURL)?.bundleIdentifier else { throw GlideError.launch }
+            if Self.isBundleBlocked(bundle, in: blockedBundleIdentifiers) {
+                throw GlideError.blockedApp
+            }
             id = bundle
         case .webURL(let url):
             guard url.scheme?.lowercased() == "https", url.host != nil,
                   let browserURL = NSWorkspace.shared.urlForApplication(toOpen: url) else { throw GlideError.launch }
+            if let browserBundle = Bundle(url: browserURL)?.bundleIdentifier,
+               Self.isBundleBlocked(browserBundle, in: blockedBundleIdentifiers) {
+                throw GlideError.blockedApp
+            }
             try Task.checkCancellation()
             try GlideInput.checkSecureInput()
             let config = NSWorkspace.OpenConfiguration()
@@ -633,7 +894,37 @@ enum GlideLaunchCommand: Equatable {
             Self.unminimizeIfNeeded(pid: app.processIdentifier)
             try onLaunched(app)
             return true
+        case .settingsPane(let url):
+            if Self.isBundleBlocked(Self.systemSettingsBundleID, in: blockedBundleIdentifiers) {
+                throw GlideError.blockedApp
+            }
+            guard url.scheme?.lowercased() == "x-apple.systempreferences",
+                  NSWorkspace.shared.urlForApplication(toOpen: url) != nil else { throw GlideError.launch }
+            try Task.checkCancellation()
+            try GlideInput.checkSecureInput()
+            let config = NSWorkspace.OpenConfiguration()
+            let app = try await NSWorkspace.shared.open(url, configuration: config)
+            try Task.checkCancellation()
+            Self.unminimizeIfNeeded(pid: app.processIdentifier)
+            try onLaunched(app)
+            return true
+        case .folder(let url):
+            if Self.isBundleBlocked("com.apple.finder", in: blockedBundleIdentifiers) {
+                throw GlideError.blockedApp
+            }
+            guard url.isFileURL else { throw GlideError.launch }
+            try Task.checkCancellation()
+            try GlideInput.checkSecureInput()
+            let config = NSWorkspace.OpenConfiguration()
+            let app = try await NSWorkspace.shared.open(url, configuration: config)
+            try Task.checkCancellation()
+            Self.unminimizeIfNeeded(pid: app.processIdentifier)
+            try onLaunched(app)
+            return true
         case .running(let pid, let bundle):
+            if Self.isBundleBlocked(bundle, in: blockedBundleIdentifiers) {
+                throw GlideError.blockedApp
+            }
             guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
                   app.bundleIdentifier == bundle else { throw GlideError.changed }
             try onLaunched(app)

@@ -4458,3 +4458,7 @@
 "核心备注" = "Core Notes";
 "引用了 %ld 条记忆" = "Used %ld memories";
 "暂无记忆" = "No memories yet";
+"禁止操作的应用" = "Blocked apps";
+"阻止 Glider 截屏、启动或操控列表中的应用。" = "Prevent Glider from capturing, launching, or controlling listed apps.";
+"添加应用" = "Add app";
+"已禁止 Glider 操作此应用" = "Glider is blocked from controlling this app";

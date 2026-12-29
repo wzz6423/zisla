@@ -132,6 +132,8 @@ struct GlideSettingsView: View {
             }
 
             skillsCard
+
+            blockedAppsCard
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear {
@@ -329,6 +331,106 @@ struct GlideSettingsView: View {
             return
         }
         plugin.options.skills = GlideSkill.merge(imported, into: plugin.options.skills)
+    }
+
+    private var blockedAppsCard: some View {
+        card {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        AppLocalizedText("禁止操作的应用")
+                            .font(.system(size: 13, weight: .semibold))
+                        AppLocalizedText("阻止 Glider 截屏、启动或操控列表中的应用。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 12)
+                    Button(AppLocalization.text("添加应用")) {
+                        addBlockedApps()
+                    }
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .keepsIntrinsicWidth()
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+
+                ForEach(plugin.options.blockedBundleIdentifiers, id: \.self) { bundleID in
+                    Divider()
+                    blockedAppRow(bundleID)
+                }
+            }
+        }
+    }
+
+    private func blockedAppRow(_ bundleID: String) -> some View {
+        let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+        let displayName = blockedAppDisplayName(for: bundleID, url: appURL)
+        return HStack(spacing: 10) {
+            if let appURL {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: appURL.path))
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 24, height: 24)
+            } else {
+                Image(systemName: "app.dashed")
+                    .font(.system(size: 16))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: displayName)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .lineLimit(1)
+                Text(verbatim: bundleID)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer(minLength: 8)
+            Button(role: .destructive) {
+                plugin.options.removeBlockedApp(bundleIdentifier: bundleID)
+            } label: {
+                Image(systemName: "trash")
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .help(AppLocalization.text("删除"))
+            .accessibilityLabel(Text(AppLocalization.text("删除") + " " + displayName))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private func blockedAppDisplayName(for bundleID: String, url: URL?) -> String {
+        guard let url else { return bundleID }
+        if let bundle = Bundle(url: url),
+           let name = bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String
+               ?? bundle.infoDictionary?["CFBundleDisplayName"] as? String
+               ?? bundle.localizedInfoDictionary?["CFBundleName"] as? String
+               ?? bundle.infoDictionary?["CFBundleName"] as? String,
+           !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return name
+        }
+        let name = FileManager.default.displayName(atPath: url.path)
+        return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+    }
+
+    private func addBlockedApps() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        for url in panel.urls {
+            guard let bundleID = Bundle(url: url)?.bundleIdentifier else { continue }
+            _ = plugin.options.addBlockedApp(bundleIdentifier: bundleID)
+        }
     }
 
     private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {

@@ -65,6 +65,7 @@ final class GlideInferenceContext {
     var done: [String] = []
     var searchOrigin: CGPoint?
     var screenUnchanged = false
+    var playbackStillPaused = false
     private var lastEntry: GlideSearchEntry?
     private var resultWaits = 0
     private(set) var replacement: GlideSearchEntry?
@@ -134,7 +135,8 @@ extension GlideRuntime {
                     searchOrigin: context.searchOrigin,
                     screenUnchanged: context.screenUnchanged,
                     selectedRect: context.selection?.targetRect,
-                    selectedLabel: context.selection?.label
+                    selectedLabel: context.selection?.label,
+                    playbackStillPaused: context.playbackStillPaused
                 )
                 return try context.nextStep(response)
             },
@@ -145,6 +147,7 @@ extension GlideRuntime {
             },
             refreshObservation: { screen.refreshObservation() },
             windowActionConfirmed: { screen.windowActionConfirmed($0) },
+            targetBundleID: { screen.targetBundleID },
             finish: {
                 context.observation = nil
                 screen.stop()
@@ -294,7 +297,8 @@ actor GlideInference {
 
     func plan(task: String, done: [String], observation: GlideObservation,
               searchOrigin: CGPoint? = nil, screenUnchanged: Bool = false,
-              selectedRect: CGRect? = nil, selectedLabel: String? = nil) async throws -> GlideInferenceReply {
+              selectedRect: CGRect? = nil, selectedLabel: String? = nil,
+              playbackStillPaused: Bool = false) async throws -> GlideInferenceReply {
         guard let executable = GlideGemma.executable else { throw GlideError.model }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -306,7 +310,8 @@ actor GlideInference {
             elements: observation.elements, image: image, done: done, searchOrigin: searchOrigin,
             screenUnchanged: screenUnchanged ? true : nil,
             selectedRect: selectedRect,
-            selectedLabel: selectedLabel
+            selectedLabel: selectedLabel,
+            playbackStillPaused: playbackStillPaused ? true : nil
         )
         return try await exchange(request, executable: executable, root: GlideGemma.root)
     }

@@ -4458,3 +4458,7 @@
 "核心备注" = "Ghi chú cốt lõi";
 "引用了 %ld 条记忆" = "Đã dùng %ld mục nhớ";
 "暂无记忆" = "Chưa có bộ nhớ nào";
+"禁止操作的应用" = "Ứng dụng bị chặn";
+"阻止 Glider 截屏、启动或操控列表中的应用。" = "Ngăn Glider chụp màn hình, mở hoặc điều khiển các ứng dụng trong danh sách.";
+"添加应用" = "Thêm ứng dụng";
+"已禁止 Glider 操作此应用" = "Glider bị chặn điều khiển ứng dụng này";

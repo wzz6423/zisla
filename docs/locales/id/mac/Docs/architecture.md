@@ -18,6 +18,8 @@ Pada build debug, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` menyisipkan aktivit
 
 Jalankan `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` untuk menyimulasikan unduhan dalam mode takik atau di posisi kamera. Garis progres bergerak dari kiri searah jarum jam mengelilingi kapsul dalam 4 detik. Garis tetap penuh selama 1 detik, lalu siklus berulang. Jalankan `make update` untuk mengakhiri pratinjau.
 
+Jalankan `ZISLA_DEBUG_GLIDE_CURSOR=1 make update` untuk menahan kursor eksekusi Glider di tengah layar utama saat diam pada build debug (pelacakan kursor normal tetap berjalan selama tugas berlangsung). Jalankan `make update` untuk mengakhiri pratinjau.
+
 ## Jendela
 
 Koneksi headphone baru menggantikan pemberitahuan koneksi yang masih menunggu. Pemberitahuan yang sama tidak menempati kedua kapsul samping.

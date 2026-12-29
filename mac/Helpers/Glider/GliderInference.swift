@@ -281,6 +281,8 @@ struct GliderInference {
         var complete = false
         var replacingQuery: String?
         var customHistory: String?
+        var collectionDoneContext: [String]?
+        var allowRepeatHistory = false
         guard let plan = request.plan else { throw Failure.unsupported }
         let remainingClicks = plan.remainingClicks(after: request.done)
         let requestedClick = remainingClicks?.first
@@ -288,6 +290,11 @@ struct GliderInference {
         func isAcceptable(_ candidate: PlannedAction) -> Bool {
             switch candidate {
             case .click(let element, let x, let y):
+                if GlideInferenceRequest.isPlayerChromeToggle(
+                    role: element.role, label: element.label, task: request.task
+                ) {
+                    return false
+                }
                 if GlideInferenceRequest.isUnaskedUndoControl(
                     label: element.label, role: element.role, task: request.task
                 ) {
@@ -299,11 +306,18 @@ struct GliderInference {
                     return false
                 }
                 return "click \(element.label)" != request.done.last
+            case .clickPoint(_, _, let target):
+                if GlideInferenceRequest.isPlayerChromeToggle(
+                    role: "AXButton", label: target, task: request.task
+                ) {
+                    return false
+                }
+                return true
             case .answer:
                 return !GlideInferenceRequest.isPrematureCompletion(task: request.task, done: request.done)
             case .press(let combo):
                 return GlideInferenceRequest.allowsShortcut(combo.keys, in: request.task)
-            case .type, .scroll, .clickPoint, .point:
+            case .type, .scroll, .point:
                 return true
             case .ask, .decline, .open, .openURL, .drag, .highlight:
                 return false
@@ -459,15 +473,29 @@ struct GliderInference {
             threshold: Double,
             isSectionNavigation: Bool = false,
             allowVisionGround: Bool = true,
-            allowRecovery: Bool = true
+            allowRecovery: Bool = true,
+            effectiveDone: [String]? = nil,
+            isCollectionPlayback: Bool = false
         ) throws -> (action: PlannedAction, directID: Int?) {
-            let clickable = clickableCandidates(
+            let activeDone = effectiveDone ?? request.done
+            let rawClickable = clickableCandidates(
                 query: target,
                 excludeSearchButtons: !GlideInferenceRequest.isSearchButton(role: "AXButton", label: target)
             )
+            let clickable = isSectionNavigation
+                ? rawClickable.filter { elem in
+                    let label = elem.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    if GlideMediaPlaybackState.isPlayLabel(label) { return false }
+                    if elem.y >= 700, ["暂停", "暂停播放", "pause", "下一首", "上一首", "next", "previous"].contains(label) {
+                        return false
+                    }
+                    return true
+                }
+                : rawClickable
             // A row button may have the exact verb while the collection button exists only in the image.
-            if GlideInferenceRequest.targetsCollection(action: target, task: request.task, done: request.done),
-               !needsConfirmation(task: request.task, label: target) {
+            let expectsCollection = isCollectionPlayback
+                || GlideInferenceRequest.targetsCollection(action: target, task: request.task, done: activeDone)
+            if expectsCollection, !needsConfirmation(task: request.task, label: target) {
                 let buttons = clickable.filter { GlideInferenceRequest.collectionVerb(in: $0.label) == target.lowercased() }
                 if let button = buttons.first {
                     let chosen = try element(from: button)
@@ -478,9 +506,21 @@ struct GliderInference {
                         && !request.isSearchInput(x: $0.x, y: $0.y)
                 }
                 if let hit = GlideInferenceRequest.bestVisualTextMatch(
-                    for: target, mode: mode, done: request.done, task: request.task, in: matches
+                    for: target, mode: mode, done: activeDone, task: request.task, in: matches, preferSidebar: false
                 ) {
                     return emitVisualClick(x: hit.x, y: hit.y, label: hit.text)
+                }
+                // Never fall back to a bottom-bar transport Play button when a collection page has not exposed Play All.
+                if request.playbackStillPaused != true,
+                   target.lowercased() == "播放" || target.lowercased() == "play",
+                   let nonTransportPlay = clickable.first(where: { $0.y < 700 && GlideMediaPlaybackState.isPlayLabel($0.label) }) {
+                    let chosen = try element(from: nonTransportPlay)
+                    return (.click(element: chosen, x: chosen.x, y: chosen.y), nonTransportPlay.id)
+                }
+                if request.playbackStillPaused != true,
+                   GlideInferenceRequest.isPlaybackRequest(request.task),
+                   !visualRegions().contains(where: { $0.y < 700 && GlideMediaPlaybackState.isPlayLabel($0.text) }) {
+                    throw Failure.unsupported
                 }
             }
             // Tier 0: Exact/unique lexical AX match avoids model decide, OCR, and grounding latency.
@@ -511,7 +551,7 @@ struct GliderInference {
             }
             // Tier 2: Video-frame OCR matching when AX misses or omits custom controls.
             if let hit = GlideInferenceRequest.bestVisualTextMatch(
-                for: target, mode: mode, done: request.done, task: request.task, in: visualRegions()
+                for: target, mode: mode, done: activeDone, task: request.task, in: visualRegions(), preferSidebar: isSectionNavigation
             ) {
                 return emitVisualClick(x: hit.x, y: hit.y, label: hit.text)
             }
@@ -549,6 +589,12 @@ struct GliderInference {
         func executeDecomposed(
             _ steps: [GlideInferenceRequest.DecomposedStep]
         ) throws -> (action: PlannedAction, directID: Int?) {
+            // Once a playback click has already started playback, never issue a second playback click.
+            if GlideInferenceRequest.isPlaybackRequest(request.task),
+               GlideInferenceRequest.hasPerformedPlaybackAction(in: request.done),
+               case .playing = GlideMediaPlaybackState.detect(in: request.elements) {
+                return (.answer(text: request.task), nil)
+            }
             let completed = GlideInferenceRequest.completedStepCount(in: request.done)
             guard completed < steps.count else {
                 if steps.count == 1, let residual = resolveResidualAction() {
@@ -561,11 +607,30 @@ struct GliderInference {
                 guard let keyCombo = agentKeys(combo) else { throw Failure.unsupported }
                 return (.press(keyCombo), nil)
             case .click(let target):
+                if completed == 0, steps.count == 2, case .click(let act) = steps[1],
+                   GlideInferenceRequest.isAlreadyInSection(
+                       target, actionTarget: act, task: request.task,
+                       elements: request.elements, visualRegions: visualRegions()
+                   ) {
+                    collectionDoneContext = ["click \(target)"]
+                    return try resolveClick(
+                        target: act,
+                        mode: .click,
+                        threshold: 0.45,
+                        isSectionNavigation: false,
+                        effectiveDone: collectionDoneContext
+                    )
+                }
+                let isCollectionPlayback = completed == 1
+                    && steps.count == 2
+                    && GlideInferenceRequest.isPlaybackRequest(request.task)
+                    && (target.lowercased() == "播放" || target.lowercased() == "play")
                 return try resolveClick(
                     target: target,
                     mode: .click,
                     threshold: 0.45,
-                    isSectionNavigation: steps.count >= 2 && completed == 0
+                    isSectionNavigation: steps.count >= 2 && completed == 0,
+                    isCollectionPlayback: isCollectionPlayback
                 )
             case .find(let name):
                 let shortened = GlideInferenceRequest.shortenedSearchQuery(from: name)
@@ -652,12 +717,26 @@ struct GliderInference {
         } else if let query = plan.query {
             if request.done.contains("type \"\(query)\"") {
                 guard plan.orderedClicks == nil else { throw Failure.unsupported }
-                action = .answer(text: request.task)
+                if request.done.contains(where: { $0.lowercased() == "press return" || $0 == "press ↩" }) {
+                    action = .answer(text: request.task)
+                } else {
+                    action = .press(KeyCombo(modifiers: [], key: "return"))
+                    customHistory = "press return"
+                }
             } else {
                 guard let entry = searchEntry(for: query) else { throw Failure.unsupported }
                 action = entry.action
                 directElementID = entry.directID
             }
+        } else if GlideInferenceRequest.isPureCloseWindowRequest(request.task) {
+            let closeButtons = request.elements.filter { $0.role == GlideWindowButton.close.rawValue }
+            guard closeButtons.count == 1, let closeButton = closeButtons.first else {
+                throw Failure.unsupported
+            }
+            let chosen = try element(from: closeButton)
+            action = .click(element: chosen, x: chosen.x, y: chosen.y)
+            directElementID = closeButton.id
+            complete = true
         } else if GlideInferenceRequest.isPureMinimizeRequest(request.task) {
             let clickable = clickableCandidates(query: request.task, excludeSearchButtons: true)
             if let direct = GlideInferenceRequest.uniqueDirectElement(for: "最小化", in: clickable)
@@ -669,6 +748,71 @@ struct GliderInference {
                 complete = true
             } else {
                 throw Failure.unsupported
+            }
+        } else if request.bundleID.lowercased() == "com.apple.calculator",
+                  let calcTokens = GlideInferenceRequest.calculatorSteps(in: request.task) {
+            if request.done.count >= calcTokens.count {
+                action = .answer(text: request.task)
+            } else {
+                let token = calcTokens[request.done.count]
+                let aliases: Set<String> = switch token {
+                case "×": ["×", "*", "x", "乘", "multiply"]
+                case "÷": ["÷", "/", "除", "divide"]
+                case "+": ["+", "加", "add"]
+                case "-": ["-", "−", "减", "subtract"]
+                case "=": ["=", "等于", "equals"]
+                default: [token]
+                }
+                let matches = request.elements.filter { elem in
+                    guard elem.role == "AXButton" || elem.role == "AXUnknown" else { return false }
+                    return aliases.contains(elem.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+                }
+                guard matches.count == 1, let button = matches.first else { throw Failure.unsupported }
+                let chosen = try element(from: button)
+                action = .click(element: chosen, x: chosen.x, y: chosen.y)
+                directElementID = button.id
+                allowRepeatHistory = true
+            }
+        } else if GlideInferenceRequest.isPlaybackRequest(request.task),
+                  request.done.isEmpty,
+                  !GlideInferenceRequest.isKnownMusicApp(bundleID: request.bundleID, appName: request.app),
+                  !GlideInferenceRequest.hasAnyPlaybackControl(in: request.elements) {
+            // Never click randomly inside an unrelated app that exposes no AX playback controls.
+            throw Failure.unsupported
+        } else if let writePayload = GlideInferenceRequest.createAndWritePayload(in: request.task) {
+            let hasClickedNew = request.done.contains(where: { entry in
+                entry.hasPrefix("click ") && (entry.contains("新建") || entry.contains("新备忘录") || entry.lowercased().contains("new"))
+            })
+            if !hasClickedNew {
+                let buttonRoles: Set<String> = ["AXButton", "AXMenuButton", "AXUnknown"]
+                let exactNewLabels: Set<String> = ["新建备忘录", "新备忘录", "新建笔记", "new note"]
+                let exactMatches = request.elements.filter {
+                    buttonRoles.contains($0.role)
+                        && exactNewLabels.contains($0.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+                }
+                let broadMatches = exactMatches.isEmpty ? request.elements.filter {
+                    buttonRoles.contains($0.role)
+                        && ["新建", "new"].contains($0.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+                } : exactMatches
+                guard broadMatches.count == 1, let newButton = broadMatches.first else {
+                    throw Failure.unsupported
+                }
+                let chosen = try element(from: newButton)
+                action = .click(element: chosen, x: chosen.x, y: chosen.y)
+                directElementID = newButton.id
+            } else if request.done.contains("type \"\(writePayload)\"") {
+                action = .answer(text: request.task)
+            } else {
+                let areas = elements.filter { $0.role == "AXTextArea" || $0.role == "AXTextField" }
+                let focusedArea = request.elements.first {
+                    $0.isFocused == true && ($0.role == "AXTextArea" || $0.role == "AXTextField")
+                }.flatMap { try? element(from: $0) }
+                if let targetArea = focusedArea ?? (areas.count == 1 ? areas[0] : nil) {
+                    action = .type(text: writePayload, into: targetArea)
+                    directElementID = Int(targetArea.id)
+                } else {
+                    action = .type(text: writePayload, into: nil)
+                }
             }
         } else if GlideInferenceRequest.isPlaySelectedRequest(request.task) {
             let mediaState = GlideMediaPlaybackState.detect(in: request.elements)
@@ -794,7 +938,51 @@ struct GliderInference {
                 }
             }
         }
-        review = Self.windowActionNeedsConfirmation(action, task: request.task, frontAppName: request.app)
+        var resolvedAction = action
+        // Never report done for a playback request while the window still shows a paused Play button
+        // and either no playback action has run yet or the caller confirmed playback is still paused.
+        if case .answer = resolvedAction,
+           GlideInferenceRequest.isPlaybackRequest(request.task),
+           (!GlideInferenceRequest.hasPerformedPlaybackAction(in: request.done) || request.playbackStillPaused == true),
+           case .paused(let playID, let playLabel) = GlideMediaPlaybackState.detect(in: request.elements) {
+            let forceRetry = request.playbackStillPaused == true
+            let playCandidates = clickableCandidates(query: "播放", excludeSearchButtons: true)
+            let collectionButton = playCandidates.first { candidate in
+                guard let verb = GlideInferenceRequest.collectionVerb(in: candidate.label) else { return false }
+                return (verb == "播放" || verb == "play")
+                    && !request.done.contains("click \(candidate.label)")
+                    && !needsConfirmation(task: request.task, label: verb)
+                    && GlideInferenceRequest.targetsCollection(action: verb, task: request.task, done: collectionDoneContext ?? request.done)
+            }
+            if let button = collectionButton, let chosen = try? element(from: button) {
+                resolvedAction = .click(element: chosen, x: chosen.x, y: chosen.y)
+                directElementID = button.id
+            } else if let hit = GlideInferenceRequest.bestVisualTextMatch(
+                for: "播放",
+                mode: .click,
+                done: request.done,
+                task: request.task,
+                in: visualRegions().filter { region in
+                    guard let verb = GlideInferenceRequest.collectionVerb(in: region.text),
+                          !request.isSearchInput(x: region.x, y: region.y) else { return false }
+                    return (verb == "播放" || verb == "play")
+                        && !needsConfirmation(task: request.task, label: verb)
+                        && GlideInferenceRequest.targetsCollection(action: verb, task: request.task, done: collectionDoneContext ?? request.done)
+                }
+            ) {
+                let emitted = emitVisualClick(x: hit.x, y: hit.y, label: hit.text)
+                resolvedAction = emitted.action
+                directElementID = emitted.directID
+            } else if !request.done.contains("click \(playLabel)"),
+                      let rawPlay = request.elements.first(where: { $0.id == playID }),
+                      let playElement = try? element(from: rawPlay) {
+                resolvedAction = .click(element: playElement, x: playElement.x, y: playElement.y)
+                directElementID = playID
+            } else if forceRetry {
+                throw Failure.unsupported
+            }
+        }
+        review = Self.windowActionNeedsConfirmation(resolvedAction, task: request.task, frontAppName: request.app)
         // The planner reranks controls and assigns new IDs. Only a unique match can recover Zisla's AX handle.
         func identifier(_ element: Element) throws -> Int {
             if let directElementID, String(directElementID) == element.id,
@@ -808,14 +996,19 @@ struct GliderInference {
             return id
         }
         func reply(_ kind: String, _ message: String, _ history: String, _ args: Any...) throws -> GlideInferenceReply {
+            if kind == "press" || kind == "click" {
+                guard !GlideInferenceRequest.isPlayerChromeToggle(
+                    role: "AXButton", label: message, task: request.task
+                ) else { throw Failure.unsupported }
+            }
             if kind == "press" || kind == "click", let verb = GlideInferenceRequest.collectionVerb(in: message),
                !request.task.contains(/全部|所有|(?i:\ball\b)/) {
                 guard !needsConfirmation(task: request.task, label: verb),
-                      GlideInferenceRequest.targetsCollection(action: verb, task: request.task, done: request.done)
+                      GlideInferenceRequest.targetsCollection(action: verb, task: request.task, done: collectionDoneContext ?? request.done)
                 else { throw Failure.unsupported }
             }
             let finalHistory = customHistory ?? history
-            guard finalHistory.isEmpty || finalHistory != request.done.last || finalHistory == requestedClick else {
+            guard finalHistory.isEmpty || finalHistory != request.done.last || finalHistory == requestedClick || allowRepeatHistory else {
                 throw Failure.unsupported
             }
             let values: [Any] = [kind, String(message.prefix(300)), review] + args
@@ -823,7 +1016,7 @@ struct GliderInference {
             return GlideInferenceReply(step: String(decoding: data, as: UTF8.self), history: finalHistory,
                                        complete: complete, replacingQuery: replacingQuery)
         }
-        switch action {
+        switch resolvedAction {
         case .click(let element, _, _):
             return try reply("press", element.label, "click \(element.label)", identifier(element))
         case .clickPoint(_, _, let target):

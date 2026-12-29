@@ -73,11 +73,12 @@ struct GlideOptions: Codable, Equatable {
     var approvalMode = ApprovalMode.smart
     var showCursor = true
     var skills: [GlideSkill] = []
+    var blockedBundleIdentifiers: [String] = []
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case enabled, hotkey, textHotkey, pickHotkey, model, speed, approvalMode, showCursor, skills
+        case enabled, hotkey, textHotkey, pickHotkey, model, speed, approvalMode, showCursor, skills, blockedBundleIdentifiers
     }
 
     init(from decoder: Decoder) throws {
@@ -94,6 +95,45 @@ struct GlideOptions: Codable, Equatable {
         approvalMode = try container.decodeIfPresent(ApprovalMode.self, forKey: .approvalMode) ?? .smart
         showCursor = try container.decodeIfPresent(Bool.self, forKey: .showCursor) ?? true
         skills = try container.decodeIfPresent([GlideSkill].self, forKey: .skills) ?? []
+        let rawBlocked = try container.decodeIfPresent([String].self, forKey: .blockedBundleIdentifiers) ?? []
+        blockedBundleIdentifiers = Self.normalizedBlockedBundleIdentifiers(rawBlocked)
+    }
+
+    static func normalizedBundleIdentifier(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func normalizedBlockedBundleIdentifiers(_ raw: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for item in raw {
+            guard let normalized = normalizedBundleIdentifier(item),
+                  seen.insert(normalized).inserted else { continue }
+            result.append(normalized)
+        }
+        return result.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
+    func isAppBlocked(_ bundleIdentifier: String?) -> Bool {
+        guard let bundleIdentifier,
+              let normalized = Self.normalizedBundleIdentifier(bundleIdentifier) else { return false }
+        return blockedBundleIdentifiers.contains {
+            $0.caseInsensitiveCompare(normalized) == .orderedSame
+        }
+    }
+
+    @discardableResult
+    mutating func addBlockedApp(bundleIdentifier: String) -> Bool {
+        guard let normalized = Self.normalizedBundleIdentifier(bundleIdentifier),
+              !isAppBlocked(normalized) else { return false }
+        blockedBundleIdentifiers = Self.normalizedBlockedBundleIdentifiers(blockedBundleIdentifiers + [normalized])
+        return true
+    }
+
+    mutating func removeBlockedApp(bundleIdentifier: String) {
+        guard let normalized = Self.normalizedBundleIdentifier(bundleIdentifier) else { return }
+        blockedBundleIdentifiers.removeAll { $0.caseInsensitiveCompare(normalized) == .orderedSame }
     }
 }
 
@@ -189,6 +229,9 @@ final class GlidePlugin: ObservableObject {
     private let pickHotkey = GlobalHotkeyManager()
     private var reopenOnPickerCancel = false
     private var marker: GlideMarker?
+    #if DEBUG
+    private var isShutDown = false
+    #endif
     private lazy var picker = GlidePicker()
     private let accessibility = GlideAccessibility()
     private var voiceStart: Task<Void, Never>?
@@ -234,6 +277,7 @@ final class GlidePlugin: ObservableObject {
             guard let self, !locked, let display, let choice = executionChoice,
                   let application = targetApplication ?? Self.userFacingApplication(),
                   !application.isTerminated else { throw GlideError.changed }
+            guard !options.isAppBlocked(application.bundleIdentifier) else { throw GlideError.blockedApp }
             targetApplication = application
             let window: GlideWindow
             if let targetWindow {
@@ -262,7 +306,7 @@ final class GlidePlugin: ObservableObject {
         launch: { [weak self] command in
             guard let self, !locked, options.enabled || computerUseModel != nil else { throw CancellationError() }
             try GlideInput.checkSecureInput()
-            return try await command.perform { application in
+            return try await command.perform(blockedBundleIdentifiers: session.blockedBundleIdentifiers) { application in
                 self.targetApplication = application
                 self.targetWindow = nil
                 self.accessibility.clear()
@@ -270,7 +314,7 @@ final class GlidePlugin: ObservableObject {
         },
         minimize: { [weak self] plan in
             guard let self, !locked, options.enabled || computerUseModel != nil else { throw CancellationError() }
-            try await GlideLaunchCommand.performMinimize(plan) {
+            try await GlideLaunchCommand.performMinimize(plan, blockedBundleIdentifiers: session.blockedBundleIdentifiers) {
                 self.targetApplication?.processIdentifier ?? Self.userFacingApplication()?.processIdentifier
             }
         },
@@ -313,8 +357,12 @@ final class GlidePlugin: ObservableObject {
                 GlideInference.shutDown()
             }
             if !options.showCursor { marker?.reset() }
+            #if DEBUG
+            syncDebugCursorPreview()
+            #endif
             session.speed = options.speed
             session.approvalMode = options.approvalMode
+            session.blockedBundleIdentifiers = Set(options.blockedBundleIdentifiers.compactMap(GlideOptions.normalizedBundleIdentifier))
         }
     }
 
@@ -340,6 +388,7 @@ final class GlidePlugin: ObservableObject {
         voice.lipReading = lipReading
         options = defaults.data(forKey: Self.id).flatMap { try? JSONDecoder().decode(GlideOptions.self, from: $0) } ?? GlideOptions()
         predictionHistory = GlidePredictionHistory.load(from: defaults, key: Self.predictionHistoryKey)
+        session.blockedBundleIdentifiers = Set(options.blockedBundleIdentifiers.compactMap(GlideOptions.normalizedBundleIdentifier))
         $draft.dropFirst().removeDuplicates().sink { [weak self] nextDraft in
             self?.refreshInstantPrediction(draft: nextDraft)
         }.store(in: &observers)
@@ -398,6 +447,7 @@ final class GlidePlugin: ObservableObject {
     func start(monitor: AIStateMonitor) {
         session.speed = options.speed
         session.approvalMode = options.approvalMode
+        session.blockedBundleIdentifiers = Set(options.blockedBundleIdentifiers.compactMap(GlideOptions.normalizedBundleIdentifier))
         registerShortcut()
         store.$state.map { Choice.available(in: $0) }.removeDuplicates().sink { [weak self] choices in
             guard let self, let selected, !choices.contains(selected) else { return }
@@ -458,12 +508,37 @@ final class GlidePlugin: ObservableObject {
             } else {
                 startSecureInputMonitorIfNeeded()
             }
+            #if DEBUG
+            syncDebugCursorPreview()
+            #endif
         }.store(in: &observers)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)
             .merge(with: NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification))
             .sink { [weak self] _ in self?.close() }
             .store(in: &observers)
+        #if DEBUG
+        syncDebugCursorPreview()
+        #endif
     }
+
+    #if DEBUG
+    private func syncDebugCursorPreview() {
+        let shouldPreview = !isShutDown
+            && computerUseModel == nil
+            && options.enabled
+            && !locked
+            && session.phase == .idle
+            && GlideMarker.debugCenterPreviewEnabled()
+        if shouldPreview {
+            if marker == nil { marker = GlideMarker() }
+            let targetScreen = NSScreen.main ?? NSScreen.screens.first
+            marker?.showDebugCenterPreview(showCursor: options.showCursor, on: targetScreen)
+            Self.logger.debug("debugCursorPreview active=true screen=\(targetScreen != nil, privacy: .public)")
+        } else {
+            marker?.reset()
+        }
+    }
+    #endif
 
     private static func progressTask(for phase: GlideSession.Phase, startedAt: Date?) -> AIProgressTask? {
         let detail: String
@@ -548,6 +623,9 @@ final class GlidePlugin: ObservableObject {
     }
 
     func shutdown() {
+        #if DEBUG
+        isShutDown = true
+        #endif
         gemmaDownloadTask?.cancel()
         secureInputTask?.cancel()
         secureInputTask = nil
@@ -589,6 +667,9 @@ final class GlidePlugin: ObservableObject {
         if !draft.isEmpty { draft = "" }
         marker?.reset()
         session.stopForSecureInput()
+        #if DEBUG
+        syncDebugCursorPreview()
+        #endif
         reveal(autoListen: false)
         return true
     }
@@ -596,6 +677,9 @@ final class GlidePlugin: ObservableObject {
     func setScreenLocked(_ value: Bool) {
         locked = value
         if value { close() }
+        #if DEBUG
+        syncDebugCursorPreview()
+        #endif
     }
 
     private func registerShortcut() {
@@ -903,6 +987,9 @@ final class GlidePlugin: ObservableObject {
         if !draft.isEmpty { draft = "" }
         marker?.reset()
         session.stop()
+        #if DEBUG
+        syncDebugCursorPreview()
+        #endif
     }
 
     func send() {
@@ -923,24 +1010,47 @@ final class GlidePlugin: ObservableObject {
         guard selected != nil, !trimmed.isEmpty else { return }
         voiceConversation.submittedWhileListening(wasListening)
         let hasTarget = selectedTarget != nil
+        let frontApp = NSWorkspace.shared.frontmostApplication
         if let window = selectedTarget?.targetWindow {
             targetWindow = window
             targetApplication = NSRunningApplication(processIdentifier: window.pid)
             display = window.displayID ?? display
+        } else if let front = frontApp,
+                  front.processIdentifier != getpid(),
+                  !front.isTerminated,
+                  front.activationPolicy == .regular {
+            targetApplication = front
+            targetWindow = nil
+        } else if let existing = targetApplication, !existing.isTerminated {
+            // Preserve the app captured when Glider opened instead of jumping to an unrelated window.
+            targetWindow = nil
         } else {
             targetApplication = Self.userFacingApplication()
             targetWindow = nil
         }
-        let targetBundleID = predictionTarget?()?.bundleID ?? targetApplication?.bundleIdentifier ?? ""
-        if !targetBundleID.isEmpty {
-            lastPredictionBundleID = targetBundleID
+        if !hasTarget,
+           let preferred = GlideLaunchCommand.preferredPlaybackApplication(
+               for: trimmed,
+               frontmostBundleID: targetApplication?.bundleIdentifier,
+               applications: GlideLaunchCommand.applications(),
+               blockedBundleIdentifiers: session.blockedBundleIdentifiers
+           ),
+           let preferredPID = preferred.pid,
+           let preferredApp = NSRunningApplication(processIdentifier: preferredPID),
+           !preferredApp.isTerminated {
+            targetApplication = preferredApp
+            targetWindow = nil
         }
-        predictionHistory.record(
-            command: trimmed,
-            bundleID: targetBundleID,
-            previousCommand: lastCompletedCommand
-        )
-        predictionHistory.save(to: defaults, key: Self.predictionHistoryKey)
+        let targetBundleID = predictionTarget?()?.bundleID ?? targetApplication?.bundleIdentifier ?? ""
+        if !targetBundleID.isEmpty, !options.isAppBlocked(targetBundleID) {
+            lastPredictionBundleID = targetBundleID
+            predictionHistory.record(
+                command: trimmed,
+                bundleID: targetBundleID,
+                previousCommand: lastCompletedCommand
+            )
+            predictionHistory.save(to: defaults, key: Self.predictionHistoryKey)
+        }
         lastSubmittedCommand = trimmed
         clearPrediction()
         mute()
@@ -950,7 +1060,7 @@ final class GlidePlugin: ObservableObject {
         if let host = hostWindow(), host.isKeyWindow {
             host.resignKey()
         }
-        Self.logger.info("submit len=\(trimmed.count, privacy: .public) hasTarget=\(hasTarget, privacy: .public) mutedVoice=\(wasListening, privacy: .public)")
+        Self.logger.info("submit len=\(trimmed.count, privacy: .public) hasTarget=\(hasTarget, privacy: .public) mutedVoice=\(wasListening, privacy: .public) targetPID=\(self.targetApplication?.processIdentifier ?? 0, privacy: .public) targetBundle=\(self.targetApplication?.bundleIdentifier ?? "", privacy: .public) frontPID=\(frontApp?.processIdentifier ?? 0, privacy: .public)")
         session.submit(trimmed, selection: selection)
         updateInputAfterSubmission(wasListening: wasListening)
     }
@@ -1070,6 +1180,10 @@ final class GlidePlugin: ObservableObject {
             return
         }
         if let target = resolvedPredictionTarget(), !target.bundleID.isEmpty {
+            if options.isAppBlocked(target.bundleID) {
+                clearPrediction()
+                return
+            }
             lastPredictionBundleID = target.bundleID
         }
         refreshInstantPrediction()
@@ -1083,6 +1197,7 @@ final class GlidePlugin: ObservableObject {
               executionChoice?.isGemma == true,
               isGemmaInstalled(),
               let target = resolvedPredictionTarget(),
+              !options.isAppBlocked(target.bundleID),
               !GlideInput.requiresReview(bundleIdentifier: target.bundleID.isEmpty ? nil : target.bundleID) else {
             return
         }
@@ -1128,6 +1243,10 @@ final class GlidePlugin: ObservableObject {
             return
         }
         let bundleID = resolvedPredictionTarget()?.bundleID ?? lastPredictionBundleID
+        guard !options.isAppBlocked(bundleID) else {
+            if !predictedAction.isEmpty { predictedAction = "" }
+            return
+        }
         let next = GlideActionPredictor.predict(
             draft: currentDraft ?? draft,
             bundleID: bundleID,
@@ -1442,6 +1561,7 @@ extension GlideRuntime {
                 screen.refreshObservation()
             },
             windowActionConfirmed: { screen.windowActionConfirmed($0) },
+            targetBundleID: { screen.targetBundleID },
             finish: {
                 screen.stop()
                 network.invalidateAndCancel()

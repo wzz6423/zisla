@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import ImageIO
+import OSLog
 import ScreenCaptureKit
 import UniformTypeIdentifiers
 import VideoToolbox
@@ -210,6 +211,7 @@ struct GlideFrameChangeWait: Sendable {
 
 @MainActor
 final class GlideScreen {
+    private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "Glide")
     private(set) var display: CGDirectDisplayID
     private let application: NSRunningApplication?
     private(set) var window: GlideWindow?
@@ -224,6 +226,7 @@ final class GlideScreen {
     private var requiresForegroundDelivery = false
     private(set) var frontAppName = ""
     private(set) var frontBundleID = ""
+    var targetBundleID: String? { application?.bundleIdentifier ?? (frontBundleID.isEmpty ? nil : frontBundleID) }
 
     init(display: CGDirectDisplayID, application: NSRunningApplication? = nil, expectedWindow: GlideWindow? = nil) {
         self.display = display
@@ -650,24 +653,37 @@ final class GlideScreen {
         guard let window, let observation else { throw GlideError.changed }
         switch action {
         case .press(let id), .fill(let id, _):
-            return try accessibility.target(for: id, in: window)
+            do {
+                return try accessibility.target(for: id, in: window)
+            } catch GlideError.changed {
+                let rebound = try accessibility.reResolve(id: id, in: window, appName: frontAppName)
+                Self.logger.notice("targetReResolved stage=\(action.logName, privacy: .public) pid=\(rebound.pid) role=\"\(Self.sanitizeLogField(rebound.role), privacy: .public)\" label=\"\(Self.sanitizeLogField(rebound.label), privacy: .public)\"")
+                return rebound
+            }
         default:
             let resolved = try GlideInput.target(action, in: window)
             if resolved.requiresReview, let point = action.start, !Self.matches(observation, latest, at: point) {
+                Self.logger.notice("targetChanged stage=\(action.logName, privacy: .public) reason=reviewDrift pid=\(resolved.pid)")
                 throw GlideError.changed
             }
             guard Self.matchesCapturedFocus(action: action, captured: focusedIdentity, current: resolved.identity) else {
+                Self.logger.notice("targetChanged stage=\(action.logName, privacy: .public) reason=focus pid=\(resolved.pid)")
                 throw GlideError.changed
             }
             return resolved
         }
     }
 
-    nonisolated static func hasVisibleFrameChange(before: CGImage?, after: CGImage?, minChangedCells: Int = 4) -> Bool {
+    nonisolated static func hasVisibleFrameChange(
+        before: CGImage?,
+        after: CGImage?,
+        threshold: Int = 6,
+        minChangedCells: Int = 4
+    ) -> Bool {
         guard let before, let after,
               var beforeGrid = GlideFrameGate.grid(of: before),
               let afterGrid = GlideFrameGate.grid(of: after) else { return true }
-        var gate = GlideFrameGate()
+        var gate = GlideFrameGate(threshold: threshold)
         _ = gate.hasChanged(beforeGrid)
         beforeGrid.removeAll(keepingCapacity: false)
         return gate.hasChanged(afterGrid, minChangedCells: minChangedCells)
@@ -688,8 +704,8 @@ final class GlideScreen {
         if stateChanged {
             return true
         }
-        guard let before, let after else { return true }
-        if let point, !Self.matches(before, after, at: point) {
+        guard let before, let after else { return false }
+        if let point, Self.hasSubstantialLocalChange(before, after, at: point) {
             return true
         }
         // If the window already had ambient motion before clicking (video, timer, spinner, live log),
@@ -697,7 +713,27 @@ final class GlideScreen {
         if let observation, Self.hasVisibleFrameChange(before: observation, after: before, minChangedCells: 4) {
             return false
         }
-        return Self.hasVisibleFrameChange(before: before, after: after, minChangedCells: 24)
+        return Self.hasVisibleFrameChange(before: before, after: after, threshold: 32, minChangedCells: 24)
+    }
+
+    nonisolated private static func sanitizeLogField(_ value: String) -> String {
+        let cleaned = value
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\"", with: "'")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(cleaned.prefix(48))
+    }
+
+    private func logStep(
+        action: GlideStep.Action,
+        target: GlideTarget,
+        point: CGPoint?,
+        fgFallback: Bool,
+        bgCheck: String
+    ) {
+        let coords = point.map { "(\(Int($0.x.rounded())),\(Int($0.y.rounded())))" } ?? "none"
+        Self.logger.notice("step action=\(action.logName, privacy: .public) pid=\(target.pid) app=\"\(Self.sanitizeLogField(self.frontAppName), privacy: .public)\" role=\"\(Self.sanitizeLogField(target.role), privacy: .public)\" label=\"\(Self.sanitizeLogField(target.label), privacy: .public)\" point=\(coords, privacy: .public) fgFallback=\(fgFallback ? "true" : "false", privacy: .public) bgCheck=\(bgCheck, privacy: .public)")
     }
 
     @discardableResult
@@ -710,33 +746,48 @@ final class GlideScreen {
             switch action {
             case .type(let text), .fill(_, let text):
                 try await GlideInput.replaceSearch(previous, with: text, target: resolved, in: window)
+                logStep(action: action, target: resolved, point: nil, fgFallback: false, bgCheck: "replace")
                 return resolved
             default: throw GlideError.invalidStep
             }
         }
+        var didForegroundFallback = false
+        var bgCheck = "n/a"
+        var loggedPoint = action.start
         switch action {
         case .press(let id):
             let beforeFrame = try? frames.latest()
             let beforeState = accessibility.controlState(for: id)
             let fallbackPoint = accessibility.latest?.element(id: id)?.info.center
+            loggedPoint = fallbackPoint
             let fallbackAction = fallbackPoint.map { GlideStep.Action.click($0, count: 1) }
             if requiresForegroundDelivery {
                 let didAXPress = try await accessibility.press(id: id, in: window, allowBackgroundClickFallback: false)
                 if !didAXPress, let fallbackAction {
+                    didForegroundFallback = true
                     try await GlideInput.postForegroundFallback(fallbackAction, in: window, windowElement: windowElement)
                 }
+                bgCheck = didAXPress ? "ax" : "forcedFg"
             } else {
                 let didAXPress = try await accessibility.press(id: id, in: window, allowBackgroundClickFallback: true)
                 let needsVerification = !didAXPress || resolved.windowButton != nil
-                if let fallbackAction, needsVerification {
+                if !needsVerification {
+                    bgCheck = "ax"
+                } else if let fallbackAction {
                     try await Task.sleep(for: .milliseconds(120))
                     let confirmedBefore = resolved.windowButton.map { windowActionConfirmed($0) } ?? false
                     if resolved.windowButton != nil && confirmedBefore {
+                        bgCheck = "btn"
+                        logStep(action: action, target: resolved, point: loggedPoint, fgFallback: false, bgCheck: bgCheck)
                         return resolved
                     }
                     let afterFrame = try? frames.latest()
                     let afterState = accessibility.controlState(for: id)
-                    let stateChanged = beforeState != nil && afterState != nil && afterState != beforeState
+                    let stateChanged = GlideAccessibility.ControlState.hasMeaningfulChange(
+                        from: beforeState,
+                        to: afterState,
+                        role: resolved.role
+                    )
                     if !Self.didBackgroundClickTakeEffect(
                         observation: observation,
                         before: beforeFrame,
@@ -746,12 +797,18 @@ final class GlideScreen {
                         windowButton: resolved.windowButton,
                         windowActionConfirmed: confirmedBefore
                     ) {
+                        bgCheck = "fallback"
+                        didForegroundFallback = true
                         try await GlideInput.postForegroundFallback(fallbackAction, in: window, windowElement: windowElement)
                         try await Task.sleep(for: .milliseconds(120))
                         let confirmedAfter = resolved.windowButton.map { windowActionConfirmed($0) } ?? false
                         let postFrame = try? frames.latest()
                         let postState = accessibility.controlState(for: id)
-                        let postStateChanged = beforeState != nil && postState != nil && postState != beforeState
+                        let postStateChanged = GlideAccessibility.ControlState.hasMeaningfulChange(
+                            from: beforeState,
+                            to: postState,
+                            role: resolved.role
+                        )
                         if Self.didBackgroundClickTakeEffect(
                             observation: observation,
                             before: beforeFrame,
@@ -763,26 +820,32 @@ final class GlideScreen {
                         ) {
                             requiresForegroundDelivery = true
                         }
+                    } else {
+                        bgCheck = stateChanged ? "state" : "pixels"
                     }
                 }
             }
         case .fill(let id, let text):
+            loggedPoint = accessibility.latest?.element(id: id)?.info.center
             try await accessibility.fill(id: id, text: text, in: window)
         case .click(let point, let count):
             if requiresForegroundDelivery {
+                didForegroundFallback = true
+                bgCheck = "forcedFg"
                 try await GlideInput.postForegroundFallback(action, in: window, windowElement: windowElement)
             } else {
                 let beforeFrame = try? frames.latest()
                 let beforeLabel = resolved.label
-                if count == 1, GlideInput.tryAccessibilityPress(at: point, in: window) {
-                    // Handled directly through AX press.
-                } else {
+                let didAXPress = count == 1 && GlideInput.tryAccessibilityPress(at: point, in: window)
+                if !didAXPress {
                     try await GlideInput.post(action, in: window)
                 }
                 if beforeFrame != nil || resolved.windowButton != nil {
                     try await Task.sleep(for: .milliseconds(120))
                     let confirmedBefore = resolved.windowButton.map { windowActionConfirmed($0) } ?? false
                     if resolved.windowButton != nil && confirmedBefore {
+                        bgCheck = "btn"
+                        logStep(action: action, target: resolved, point: loggedPoint, fgFallback: false, bgCheck: bgCheck)
                         return resolved
                     }
                     let afterFrame = try? frames.latest()
@@ -800,6 +863,8 @@ final class GlideScreen {
                         windowButton: resolved.windowButton,
                         windowActionConfirmed: confirmedBefore
                     ) {
+                        bgCheck = "fallback"
+                        didForegroundFallback = true
                         try await GlideInput.postForegroundFallback(action, in: window, windowElement: windowElement)
                         try await Task.sleep(for: .milliseconds(120))
                         let confirmedAfter = resolved.windowButton.map { windowActionConfirmed($0) } ?? false
@@ -820,11 +885,17 @@ final class GlideScreen {
                         ) {
                             requiresForegroundDelivery = true
                         }
+                    } else {
+                        bgCheck = stateChanged ? "state" : "pixels"
                     }
+                } else if didAXPress {
+                    bgCheck = "ax"
                 }
             }
         case .key:
             if requiresForegroundDelivery {
+                didForegroundFallback = true
+                bgCheck = "forcedFg"
                 try await GlideInput.postForegroundFallback(action, in: window, windowElement: windowElement)
             } else {
                 let beforeFrame = try? frames.latest()
@@ -833,17 +904,22 @@ final class GlideScreen {
                     try await Task.sleep(for: .milliseconds(120))
                     let afterFrame = try? frames.latest()
                     if !Self.hasVisibleFrameChange(before: beforeFrame, after: afterFrame) {
+                        bgCheck = "fallback"
+                        didForegroundFallback = true
                         try await GlideInput.postForegroundFallback(action, in: window, windowElement: windowElement)
                         try await Task.sleep(for: .milliseconds(120))
                         if Self.hasVisibleFrameChange(before: beforeFrame, after: try? frames.latest()) {
                             requiresForegroundDelivery = true
                         }
+                    } else {
+                        bgCheck = "pixels"
                     }
                 }
             }
         default:
             try await GlideInput.post(action, in: window)
         }
+        logStep(action: action, target: resolved, point: loggedPoint, fgFallback: didForegroundFallback, bgCheck: bgCheck)
         return resolved
     }
 
@@ -860,9 +936,7 @@ final class GlideScreen {
         }
     }
 
-    // A dialog or a page transition can replace a target while the model is responding.
-    nonisolated static func matches(_ previous: CGImage, _ current: CGImage, at point: CGPoint) -> Bool {
-        guard previous !== current else { return true }
+    nonisolated private static func patchMeanAbsDiff(_ previous: CGImage, _ current: CGImage, at point: CGPoint) -> Int? {
         func patch(_ image: CGImage) -> [UInt8]? {
             let size = CGSize(width: image.width, height: image.height)
             let center = GlideStep.location(point, in: CGRect(origin: .zero, size: size))
@@ -873,7 +947,20 @@ final class GlideScreen {
             context.draw(crop, in: CGRect(x: 0, y: 0, width: 8, height: 8))
             return Array(UnsafeBufferPointer(start: bytes.assumingMemoryBound(to: UInt8.self), count: 64))
         }
-        guard let a = patch(previous), let b = patch(current) else { return false }
-        return zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) } < 64 * 12
+        guard let a = patch(previous), let b = patch(current) else { return nil }
+        return zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+    }
+
+    /// Higher local threshold for background-click verification so hover tints or focus rings do not skip foreground fallback.
+    nonisolated static func hasSubstantialLocalChange(_ previous: CGImage, _ current: CGImage, at point: CGPoint, minMeanDiff: Int = 36) -> Bool {
+        guard previous !== current, let total = patchMeanAbsDiff(previous, current, at: point) else { return false }
+        return total >= 64 * minMeanDiff
+    }
+
+    // A dialog or a page transition can replace a target while the model is responding.
+    nonisolated static func matches(_ previous: CGImage, _ current: CGImage, at point: CGPoint) -> Bool {
+        guard previous !== current else { return true }
+        guard let total = patchMeanAbsDiff(previous, current, at: point) else { return false }
+        return total < 64 * 12
     }
 }
