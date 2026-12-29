@@ -282,7 +282,6 @@ struct GliderInference {
         var replacingQuery: String?
         var customHistory: String?
         var collectionDoneContext: [String]?
-        var allowRepeatHistory = false
         guard let plan = request.plan else { throw Failure.unsupported }
         let remainingClicks = plan.remainingClicks(after: request.done)
         let requestedClick = remainingClicks?.first
@@ -749,71 +748,6 @@ struct GliderInference {
             } else {
                 throw Failure.unsupported
             }
-        } else if request.bundleID.lowercased() == "com.apple.calculator",
-                  let calcTokens = GlideInferenceRequest.calculatorSteps(in: request.task) {
-            if request.done.count >= calcTokens.count {
-                action = .answer(text: request.task)
-            } else {
-                let token = calcTokens[request.done.count]
-                let aliases: Set<String> = switch token {
-                case "×": ["×", "*", "x", "乘", "multiply"]
-                case "÷": ["÷", "/", "除", "divide"]
-                case "+": ["+", "加", "add"]
-                case "-": ["-", "−", "减", "subtract"]
-                case "=": ["=", "等于", "equals"]
-                default: [token]
-                }
-                let matches = request.elements.filter { elem in
-                    guard elem.role == "AXButton" || elem.role == "AXUnknown" else { return false }
-                    return aliases.contains(elem.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
-                }
-                guard matches.count == 1, let button = matches.first else { throw Failure.unsupported }
-                let chosen = try element(from: button)
-                action = .click(element: chosen, x: chosen.x, y: chosen.y)
-                directElementID = button.id
-                allowRepeatHistory = true
-            }
-        } else if GlideInferenceRequest.isPlaybackRequest(request.task),
-                  request.done.isEmpty,
-                  !GlideInferenceRequest.isKnownMusicApp(bundleID: request.bundleID, appName: request.app),
-                  !GlideInferenceRequest.hasAnyPlaybackControl(in: request.elements) {
-            // Never click randomly inside an unrelated app that exposes no AX playback controls.
-            throw Failure.unsupported
-        } else if let writePayload = GlideInferenceRequest.createAndWritePayload(in: request.task) {
-            let hasClickedNew = request.done.contains(where: { entry in
-                entry.hasPrefix("click ") && (entry.contains("新建") || entry.contains("新备忘录") || entry.lowercased().contains("new"))
-            })
-            if !hasClickedNew {
-                let buttonRoles: Set<String> = ["AXButton", "AXMenuButton", "AXUnknown"]
-                let exactNewLabels: Set<String> = ["新建备忘录", "新备忘录", "新建笔记", "new note"]
-                let exactMatches = request.elements.filter {
-                    buttonRoles.contains($0.role)
-                        && exactNewLabels.contains($0.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
-                }
-                let broadMatches = exactMatches.isEmpty ? request.elements.filter {
-                    buttonRoles.contains($0.role)
-                        && ["新建", "new"].contains($0.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
-                } : exactMatches
-                guard broadMatches.count == 1, let newButton = broadMatches.first else {
-                    throw Failure.unsupported
-                }
-                let chosen = try element(from: newButton)
-                action = .click(element: chosen, x: chosen.x, y: chosen.y)
-                directElementID = newButton.id
-            } else if request.done.contains("type \"\(writePayload)\"") {
-                action = .answer(text: request.task)
-            } else {
-                let areas = elements.filter { $0.role == "AXTextArea" || $0.role == "AXTextField" }
-                let focusedArea = request.elements.first {
-                    $0.isFocused == true && ($0.role == "AXTextArea" || $0.role == "AXTextField")
-                }.flatMap { try? element(from: $0) }
-                if let targetArea = focusedArea ?? (areas.count == 1 ? areas[0] : nil) {
-                    action = .type(text: writePayload, into: targetArea)
-                    directElementID = Int(targetArea.id)
-                } else {
-                    action = .type(text: writePayload, into: nil)
-                }
-            }
         } else if GlideInferenceRequest.isPlaySelectedRequest(request.task) {
             let mediaState = GlideMediaPlaybackState.detect(in: request.elements)
             if !request.done.isEmpty {
@@ -1008,7 +942,7 @@ struct GliderInference {
                 else { throw Failure.unsupported }
             }
             let finalHistory = customHistory ?? history
-            guard finalHistory.isEmpty || finalHistory != request.done.last || finalHistory == requestedClick || allowRepeatHistory else {
+            guard finalHistory.isEmpty || finalHistory != request.done.last || finalHistory == requestedClick else {
                 throw Failure.unsupported
             }
             let values: [Any] = [kind, String(message.prefix(300)), review] + args

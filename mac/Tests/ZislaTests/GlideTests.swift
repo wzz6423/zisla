@@ -5758,13 +5758,6 @@ struct GlideRuntimeTests {
         ]
         #expect(Request.bestVisualTextMatch(for: "播放", mode: .click, done: [], task: "播放我喜欢", in: regions) == nil)
 
-        #expect(!Request.hasAnyPlaybackControl(in: [
-            .init(id: 1, role: "AXButton", label: "Settings", x: 80, y: 900),
-            .init(id: 2, role: "AXUnknown", label: "播放模式（顺序播放）", x: 730, y: 920),
-        ]))
-        #expect(Request.hasAnyPlaybackControl(in: elements))
-        #expect(Request.hasAnyPlaybackControl(in: [], visualRegions: [.init(text: "暂停播放", x: 500, y: 920)]))
-
         let sidebarElements: [Request.Element] = [
             .init(id: 1, role: "AXUnknown", label: "推荐", x: 90, y: 140),
             .init(id: 2, role: "AXUnknown", label: "我的收藏", x: 90, y: 440),
@@ -5773,90 +5766,16 @@ struct GlideRuntimeTests {
     }
 
     @Test
-    func systemSettingsPaneFinderFolderAndPreferredPlaybackRouting() throws {
-        #expect(GlideLaunchCommand.canAutoLaunch(bundleIdentifier: "com.apple.systempreferences"))
-        for blocked in ["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.scripteditor2", "com.apple.Passwords"] {
-            #expect(!GlideLaunchCommand.canAutoLaunch(bundleIdentifier: blocked), "\(blocked)")
-        }
-
-        let bluetoothURL = try #require(URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings"))
-        let downloadsURL = URL(fileURLWithPath: "/Users/test/Downloads", isDirectory: true)
-        let settingsApp = GlideLaunchCommand.Application(names: ["系统设置", "system settings"], bundleID: "com.apple.systempreferences", pid: 20)
-        let finderApp = GlideLaunchCommand.Application(names: ["访达", "finder"], bundleID: "com.apple.finder", pid: 21)
-        let qqApp = GlideLaunchCommand.Application(names: ["qq音乐", "qqmusic"], bundleID: "com.tencent.QQMusicMac", pid: 30)
-        let musicApp = GlideLaunchCommand.Application(names: ["音乐", "music"], bundleID: "com.apple.Music", pid: 31)
-
-        #expect(GlideLaunchCommand.settingsPaneURL(for: "蓝牙页面", canOpen: { $0 == bluetoothURL }) == bluetoothURL)
-        #expect(GlideLaunchCommand.settingsPaneURL(for: "Bluetooth", canOpen: { $0 == bluetoothURL }) == bluetoothURL)
-        #expect(GlideLaunchCommand.settingsPaneURL(for: "不存在面板", canOpen: { _ in true }) == nil)
-
-        let paneTask = GlideLaunchCommand.task(
-            in: "打开系统设置的蓝牙页面",
-            applications: [],
-            canOpenURL: { $0 == bluetoothURL }
-        )
-        #expect(paneTask?.app == .settingsPane(bluetoothURL))
-        #expect(paneTask?.goal == "")
-
-        let unknownPaneTask = GlideLaunchCommand.task(
-            in: "打开系统设置的未知页面",
-            applications: [settingsApp],
-            canOpenURL: { _ in true }
-        )
-        #expect(unknownPaneTask?.app == .application("系统设置"))
-        #expect(unknownPaneTask?.goal == "")
-
-        let finderTask = GlideLaunchCommand.task(
-            in: "打开访达的下载文件夹",
-            applications: [finderApp],
-            directoryLookup: { $0 == .downloadsDirectory ? downloadsURL : nil }
-        )
-        #expect(finderTask?.app == .folder(downloadsURL))
-        #expect(finderTask?.goal == "")
-
-        let customParts = GlideLaunchCommand.launchParts(in: "打开访达的项目目录", applications: [finderApp])
+    func launchPartsStripsPossessiveAndPausedRetryRoundTrips() throws {
+        let genericApp = GlideLaunchCommand.Application(names: ["访达", "finder"], bundleID: "com.apple.finder", pid: 21)
+        let customParts = GlideLaunchCommand.launchParts(in: "打开访达的项目目录", applications: [genericApp])
         #expect(customParts?.followUp == "项目目录")
 
         let safariTask = GlideLaunchCommand.task(in: "打开Safari搜索今天天气", applications: [])
         #expect(safariTask?.app == .application("safari"))
         #expect(safariTask?.goal == "搜索今天天气")
 
-        let routed = GlideLaunchCommand.preferredPlaybackApplication(
-            for: "播放喜欢的歌曲",
-            frontmostBundleID: "com.google.antigravity",
-            applications: [qqApp]
-        )
-        #expect(routed?.bundleID == "com.tencent.QQMusicMac")
-        #expect(GlideLaunchCommand.preferredPlaybackApplication(
-            for: "播放喜欢的歌曲",
-            frontmostBundleID: "com.apple.Safari",
-            applications: [qqApp]
-        ) == nil)
-        #expect(GlideLaunchCommand.preferredPlaybackApplication(
-            for: "播放喜欢的歌曲",
-            frontmostBundleID: "com.google.antigravity",
-            applications: [qqApp, musicApp]
-        ) == nil)
-        #expect(GlideLaunchCommand.preferredPlaybackApplication(
-            for: "打开QQ音乐并播放我喜欢的歌曲",
-            frontmostBundleID: "com.google.antigravity",
-            applications: [qqApp]
-        ) == nil)
-    }
-
-    @Test
-    func calculatorStepsCreateWritePayloadAndPausedRetryRoundTrip() throws {
         typealias Request = GlideInferenceRequest
-        #expect(Request.calculatorSteps(in: "计算12乘8") == ["1", "2", "×", "8", "="])
-        #expect(Request.calculatorSteps(in: "12*8=") == ["1", "2", "×", "8", "="])
-        #expect(Request.calculatorSteps(in: "20除以4等于多少") == ["2", "0", "÷", "4", "="])
-        #expect(Request.calculatorSteps(in: "打开计算器") == nil)
-        #expect(Request.calculatorSteps(in: "播放12+8") == nil)
-
-        #expect(Request.createAndWritePayload(in: "新建一条笔记写测试") == "测试")
-        #expect(Request.createAndWritePayload(in: "新建笔记并写入「你好世界」") == "你好世界")
-        #expect(Request.createAndWritePayload(in: "打开备忘录") == nil)
-
         let req = Request(
             task: "播放我喜欢",
             app: "QQ音乐",
@@ -5875,7 +5794,7 @@ struct GlideRuntimeTests {
     }
 
     @Test @MainActor
-    func blockedAppsOptionsLaunchMinimizeAndPlaybackRouting() async throws {
+    func blockedAppsOptionsLaunchAndMinimize() async throws {
         // Legacy decode defaults to empty.
         let legacy = try JSONDecoder().decode(GlideOptions.self, from: Data(#"{"enabled":true}"#.utf8))
         #expect(legacy.blockedBundleIdentifiers.isEmpty)
@@ -5900,31 +5819,13 @@ struct GlideRuntimeTests {
         let roundTripped = try JSONDecoder().decode(GlideOptions.self, from: JSONEncoder().encode(options))
         #expect(roundTripped.blockedBundleIdentifiers == options.blockedBundleIdentifiers)
 
-        // Blocked apps throw .blockedApp before launch/canAutoLaunch/minimize.
-        let blocked: Set<String> = ["com.apple.terminal", "com.apple.systempreferences", "com.apple.finder", "com.apple.calculator", "com.tencent.qqmusicmac"]
+        // Blocked apps throw .blockedApp before launch/requiresReview/minimize.
+        let blocked: Set<String> = ["com.apple.terminal", "com.apple.calculator", "com.tencent.qqmusicmac"]
         do {
             _ = try await GlideLaunchCommand.application("Terminal").perform(blockedBundleIdentifiers: blocked) { _ in
                 Issue.record("Should not launch blocked app")
             }
             Issue.record("Expected GlideError.blockedApp for Terminal")
-        } catch let error as GlideError {
-            #expect(error == .blockedApp)
-        }
-        do {
-            let pane = try #require(URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings"))
-            _ = try await GlideLaunchCommand.settingsPane(pane).perform(blockedBundleIdentifiers: blocked) { _ in
-                Issue.record("Should not open blocked System Settings")
-            }
-            Issue.record("Expected GlideError.blockedApp for settingsPane")
-        } catch let error as GlideError {
-            #expect(error == .blockedApp)
-        }
-        do {
-            let downloads = URL(fileURLWithPath: "/Users/test/Downloads", isDirectory: true)
-            _ = try await GlideLaunchCommand.folder(downloads).perform(blockedBundleIdentifiers: blocked) { _ in
-                Issue.record("Should not open blocked Finder")
-            }
-            Issue.record("Expected GlideError.blockedApp for folder")
         } catch let error as GlideError {
             #expect(error == .blockedApp)
         }
@@ -5967,27 +5868,11 @@ struct GlideRuntimeTests {
             }
         }
 
-        // preferredPlaybackApplication skips blocked music apps.
+        // Explicit launch still resolves the named app.
         let qqApp = GlideLaunchCommand.Application(names: ["qq音乐"], bundleID: "com.tencent.QQMusicMac", pid: 30)
-        let musicApp = GlideLaunchCommand.Application(names: ["音乐"], bundleID: "com.apple.Music", pid: 31)
-        #expect(GlideLaunchCommand.preferredPlaybackApplication(
-            for: "播放喜欢的歌曲",
-            frontmostBundleID: "com.google.antigravity",
-            applications: [qqApp],
-            blockedBundleIdentifiers: blocked
-        ) == nil)
-        #expect(GlideLaunchCommand.preferredPlaybackApplication(
-            for: "播放喜欢的歌曲",
-            frontmostBundleID: "com.google.antigravity",
-            applications: [qqApp, musicApp],
-            blockedBundleIdentifiers: ["com.tencent.qqmusicmac"]
-        )?.bundleID == "com.apple.Music")
-
-        // Blocked frontmost app must not prevent launching an explicitly named non-blocked app.
         let explicitLaunch = GlideLaunchCommand.task(
             in: "打开QQ音乐并播放我喜欢的歌曲",
-            applications: [qqApp],
-            frontmostBundleID: "com.apple.calculator"
+            applications: [qqApp]
         )
         #expect(explicitLaunch?.app == .application("qq音乐"))
         #expect(explicitLaunch?.goal == "播放我喜欢的歌曲")

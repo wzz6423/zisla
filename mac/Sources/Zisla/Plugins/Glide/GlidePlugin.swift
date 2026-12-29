@@ -1028,19 +1028,6 @@ final class GlidePlugin: ObservableObject {
             targetApplication = Self.userFacingApplication()
             targetWindow = nil
         }
-        if !hasTarget,
-           let preferred = GlideLaunchCommand.preferredPlaybackApplication(
-               for: trimmed,
-               frontmostBundleID: targetApplication?.bundleIdentifier,
-               applications: GlideLaunchCommand.applications(),
-               blockedBundleIdentifiers: session.blockedBundleIdentifiers
-           ),
-           let preferredPID = preferred.pid,
-           let preferredApp = NSRunningApplication(processIdentifier: preferredPID),
-           !preferredApp.isTerminated {
-            targetApplication = preferredApp
-            targetWindow = nil
-        }
         let targetBundleID = predictionTarget?()?.bundleID ?? targetApplication?.bundleIdentifier ?? ""
         if !targetBundleID.isEmpty, !options.isAppBlocked(targetBundleID) {
             lastPredictionBundleID = targetBundleID
