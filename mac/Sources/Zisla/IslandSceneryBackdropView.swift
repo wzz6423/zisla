@@ -301,7 +301,7 @@ enum IslandSceneryBackdropMetrics {
     }
 
     static func garlandMaxHeight(in size: CGSize, isPreview: Bool) -> CGFloat {
-        isPreview ? min(size.height * 0.24, 28) : min(size.height * 0.14, 34)
+        isPreview ? min(size.height * 0.24, 28) : min(size.height * 0.15, 38)
     }
 
     static func glowAlpha(isLeft: Bool, isPreview: Bool) -> Double {
@@ -558,33 +558,79 @@ struct IslandSceneryCanvas: View {
         let sway = IslandSceneryMotion.swayRadians(at: time, reduceMotion: reduceMotion)
 
         if singleWidth < size.width * 0.72 {
-            // Frame both top wings symmetrically so the garland spans wide islands without hiding behind the center notch.
+            // Frame both top wings symmetrically and feather inner edges so cut-off pine/lantern textures dissolve cleanly.
             let wingWidth = min(singleWidth, size.width * 0.52)
             let wingHeight = wingWidth / aspect
+            let wingFade = Gradient(stops: [
+                .init(color: .white, location: 0.0),
+                .init(color: .white, location: 0.52),
+                .init(color: .white.opacity(0.62), location: 0.72),
+                .init(color: .white.opacity(0.18), location: 0.88),
+                .init(color: .clear, location: 0.99),
+            ])
 
-            var leftCtx = context
-            leftCtx.opacity = alpha
-            leftCtx.translateBy(x: -2, y: -2)
-            leftCtx.rotate(by: .radians(sway * 0.35))
-            leftCtx.draw(resolved, in: CGRect(x: 0, y: 0, width: wingWidth, height: wingHeight))
+            context.drawLayer { layerCtx in
+                layerCtx.translateBy(x: -2, y: -2)
+                layerCtx.rotate(by: .radians(sway * 0.35))
+                var imageCtx = layerCtx
+                imageCtx.opacity = alpha
+                imageCtx.draw(resolved, in: CGRect(x: 0, y: 0, width: wingWidth, height: wingHeight))
+                layerCtx.blendMode = .destinationIn
+                layerCtx.fill(
+                    Path(CGRect(x: -4, y: -4, width: wingWidth + 8, height: wingHeight + 16)),
+                    with: .linearGradient(
+                        wingFade,
+                        startPoint: CGPoint(x: 0, y: 0),
+                        endPoint: CGPoint(x: wingWidth, y: 0)
+                    )
+                )
+            }
 
-            var rightCtx = context
-            rightCtx.opacity = alpha
-            rightCtx.translateBy(x: size.width + 2, y: -2)
-            rightCtx.scaleBy(x: -1, y: 1)
-            rightCtx.rotate(by: .radians(-sway * 0.35))
-            rightCtx.draw(resolved, in: CGRect(x: 0, y: 0, width: wingWidth, height: wingHeight))
+            context.drawLayer { layerCtx in
+                layerCtx.translateBy(x: size.width + 2, y: -2)
+                layerCtx.scaleBy(x: -1, y: 1)
+                layerCtx.rotate(by: .radians(-sway * 0.35))
+                var imageCtx = layerCtx
+                imageCtx.opacity = alpha
+                imageCtx.draw(resolved, in: CGRect(x: 0, y: 0, width: wingWidth, height: wingHeight))
+                layerCtx.blendMode = .destinationIn
+                layerCtx.fill(
+                    Path(CGRect(x: -4, y: -4, width: wingWidth + 8, height: wingHeight + 16)),
+                    with: .linearGradient(
+                        wingFade,
+                        startPoint: CGPoint(x: 0, y: 0),
+                        endPoint: CGPoint(x: wingWidth, y: 0)
+                    )
+                )
+            }
             return
         }
 
         let maxWidth = size.width * (isPreview ? 0.92 : 0.88)
         let drawWidth = min(maxWidth, singleWidth)
         let drawHeight = drawWidth / aspect
-        var gctx = context
-        gctx.opacity = alpha
-        gctx.translateBy(x: size.width / 2, y: -2)
-        gctx.rotate(by: .radians(sway * 0.45))
-        gctx.draw(resolved, in: CGRect(x: -drawWidth / 2, y: 0, width: drawWidth, height: drawHeight))
+        let spanFade = Gradient(stops: [
+            .init(color: .clear, location: 0.0),
+            .init(color: .white, location: 0.10),
+            .init(color: .white, location: 0.90),
+            .init(color: .clear, location: 1.0),
+        ])
+        context.drawLayer { layerCtx in
+            layerCtx.translateBy(x: size.width / 2, y: -2)
+            layerCtx.rotate(by: .radians(sway * 0.45))
+            var imageCtx = layerCtx
+            imageCtx.opacity = alpha
+            imageCtx.draw(resolved, in: CGRect(x: -drawWidth / 2, y: 0, width: drawWidth, height: drawHeight))
+            layerCtx.blendMode = .destinationIn
+            layerCtx.fill(
+                Path(CGRect(x: -drawWidth / 2 - 4, y: -4, width: drawWidth + 8, height: drawHeight + 16)),
+                with: .linearGradient(
+                    spanFade,
+                    startPoint: CGPoint(x: -drawWidth / 2, y: 0),
+                    endPoint: CGPoint(x: drawWidth / 2, y: 0)
+                )
+            )
+        }
     }
 
     private func drawTransitTransition(

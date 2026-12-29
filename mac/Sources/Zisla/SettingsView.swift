@@ -71,10 +71,18 @@ struct SettingsView: View {
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
+        let initialScenery = IslandSceneryDebug.resolve(
+            date: Date(),
+            currentLanguage: model.languageStore.language,
+            override: IslandSceneryDebug.activeOverride
+        )
         _settingsWeatherEffect = State(initialValue: SettingsWeatherEffectKind.resolve(
             from: model.weather,
             weatherEnabled: model.settingsStore.settings.weatherEnabled,
-            debugOverride: SettingsWeatherDebug.overrideEffect
+            scenerySeason: initialScenery.season,
+            sceneryEnabled: model.settingsStore.settings.islandSceneryEnabled,
+            sceneryDebugOverride: IslandSceneryDebug.activeOverride,
+            weatherDebugOverride: SettingsWeatherDebug.overrideEffect
         ))
         _aiUsageHistoryBox = StateObject(wrappedValue: SettingsAIUsageHistoryBox(monitor: model.aiMonitor))
     }
@@ -115,23 +123,25 @@ struct SettingsView: View {
             refreshSettingsWeatherEffect()
             ensureSelectionIsVisible()
         }
-        .onReceive(model.$weatherSnapshotsByLocationID) { _ in
-            refreshSettingsWeatherEffect()
+        .onReceive(model.$weatherSnapshotsByLocationID) { snapshots in
+            refreshSettingsWeatherEffect(snapshots: snapshots)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             launchAtLogin.refresh()
             model.refreshVoiceInputInputMonitoringAccess()
             model.refreshAssistantAccessibility()
             model.backgroundSounds.refresh()
+            refreshSettingsWeatherEffect()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             activityNoticeScreens = NSScreen.screens
         }
-        .onChange(of: settingsStore.settings) { _, _ in
-            refreshSettingsWeatherEffect()
+        .onChange(of: settingsStore.settings) { _, newSettings in
+            refreshSettingsWeatherEffect(settings: newSettings)
             ensureSelectionIsVisible()
         }
         .onChange(of: languageStore.language) { _, newLanguage in
+            refreshSettingsWeatherEffect(language: newLanguage)
             handleLanguageChange(to: newLanguage)
         }
         .onDisappear {
@@ -284,16 +294,31 @@ struct SettingsView: View {
         .buttonStyle(SettingsTintedButtonStyle())
         .textFieldStyle(SettingsGlassTextFieldStyle())
         .overlay(alignment: .top) {
-            SettingsWeatherAmbientOverlay()
+            SettingsWeatherAmbientOverlay(height: 168, particleCount: 15)
         }
         .animation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch, value: input.selection)
     }
 
-    private func refreshSettingsWeatherEffect() {
+    private func refreshSettingsWeatherEffect(
+        snapshots: [String: WeatherSnapshot]? = nil,
+        settings: FeatureSettings? = nil,
+        language: AppLanguage? = nil
+    ) {
+        let activeSettings = settings ?? settingsStore.settings
+        let activeLanguage = language ?? languageStore.language
+        let snapshot = snapshots.map { model.weatherLocations.orderedSnapshots($0).first } ?? model.weather
+        let scenery = IslandSceneryDebug.resolve(
+            date: Date(),
+            currentLanguage: activeLanguage,
+            override: IslandSceneryDebug.activeOverride
+        )
         let next = SettingsWeatherEffectKind.resolve(
-            from: model.weather,
-            weatherEnabled: settingsStore.settings.weatherEnabled,
-            debugOverride: SettingsWeatherDebug.overrideEffect
+            from: snapshot,
+            weatherEnabled: activeSettings.weatherEnabled,
+            scenerySeason: scenery.season,
+            sceneryEnabled: activeSettings.islandSceneryEnabled,
+            sceneryDebugOverride: IslandSceneryDebug.activeOverride,
+            weatherDebugOverride: SettingsWeatherDebug.overrideEffect
         )
         if next != settingsWeatherEffect {
             settingsWeatherEffect = next

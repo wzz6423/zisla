@@ -312,9 +312,68 @@ struct LeiBoxMotionTests {
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": ""], isDebugBuild: true) == nil)
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "tornado"], isDebugBuild: true) == nil)
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": " FROST "], isDebugBuild: true) == .frost)
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "spring"], isDebugBuild: true) == .spring)
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "summer"], isDebugBuild: true) == .summer)
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "autumn"], isDebugBuild: true) == .autumn)
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "winter"], isDebugBuild: true) == .frost)
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "clear-night"], isDebugBuild: true) == .clearNight)
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "rain"], isDebugBuild: true) == .rain)
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "none"], isDebugBuild: true) == .some(SettingsWeatherEffectKind.none))
+
+        // 4-season resolution via scenery debug override.
+        for (season, expected) in [
+            (IslandSeason.spring, SettingsWeatherEffectKind.spring),
+            (.summer, .summer),
+            (.autumn, .autumn),
+            (.winter, .frost),
+        ] {
+            #expect(SettingsWeatherEffectKind.resolve(
+                from: makeSnapshot(symbol: "cloud.rain.fill", temperature: 12),
+                weatherEnabled: true,
+                scenerySeason: season,
+                sceneryEnabled: false,
+                sceneryDebugOverride: .season(season),
+                weatherDebugOverride: nil
+            ) == expected)
+        }
+
+        // Seasonal fallback when scenery is enabled with weather off or calm warm sun.
+        #expect(SettingsWeatherEffectKind.resolve(
+            from: nil,
+            weatherEnabled: false,
+            scenerySeason: .spring,
+            sceneryEnabled: true
+        ) == .spring)
+        #expect(SettingsWeatherEffectKind.resolve(
+            from: makeSnapshot(symbol: "sun.max.fill", temperature: 22),
+            weatherEnabled: true,
+            scenerySeason: .spring,
+            sceneryEnabled: true
+        ) == .spring)
+
+        // Active precipitation or freezing weather takes precedence over seasonal fallback.
+        #expect(SettingsWeatherEffectKind.resolve(
+            from: makeSnapshot(symbol: "cloud.rain.fill", temperature: 12),
+            weatherEnabled: true,
+            scenerySeason: .spring,
+            sceneryEnabled: true
+        ) == .rain)
+        #expect(SettingsWeatherEffectKind.resolve(
+            from: makeSnapshot(symbol: "sun.max.fill", temperature: -3),
+            weatherEnabled: true,
+            scenerySeason: .autumn,
+            sceneryEnabled: true
+        ) == .frost)
+
+        // Explicit weather debug override takes top precedence over scenery debug override.
+        #expect(SettingsWeatherEffectKind.resolve(
+            from: makeSnapshot(symbol: "cloud.rain.fill", temperature: 12),
+            weatherEnabled: true,
+            scenerySeason: .spring,
+            sceneryEnabled: true,
+            sceneryDebugOverride: .season(.spring),
+            weatherDebugOverride: .autumn
+        ) == .autumn)
     }
 
     @Test
@@ -349,6 +408,15 @@ struct LeiBoxMotionTests {
                     #expect(branch.start.x >= rect.maxX - rect.width * 0.28 - 0.001)
                     #expect(branch.end.x >= rect.maxX - rect.width * 0.28 - 0.001)
                 }
+                let leadingAccents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
+                let trailingAccents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
+                #expect(!leadingAccents.isEmpty && !trailingAccents.isEmpty)
+                for accent in leadingAccents {
+                    #expect(accent.center.x <= rect.minX + rect.width * 0.28 + 0.001)
+                }
+                for accent in trailingAccents {
+                    #expect(accent.center.x >= rect.maxX - rect.width * 0.28 - 0.001)
+                }
             }
         }
         let capsuleFrost = SettingsWeatherGeometry.frostCornerBranches(in: capsuleRect, isLeadingBottom: true, isCapsule: true)
@@ -361,11 +429,13 @@ struct LeiBoxMotionTests {
         #expect(SettingsWeatherGeometry.ambientParticleSamples(in: CGSize(width: CGFloat.nan, height: 96), at: 1, count: 8, kind: .rain, reduceMotion: false).isEmpty)
         #expect(SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 1, count: 0, kind: .snow, reduceMotion: false).isEmpty)
 
-        for kind in [SettingsWeatherEffectKind.snow, .rain, .sunny] {
+        for kind in [SettingsWeatherEffectKind.snow, .rain, .sunny, .spring, .summer, .autumn] {
             let a = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 0.5, count: 8, kind: kind, reduceMotion: false)
             let b = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 2.0, count: 8, kind: kind, reduceMotion: false)
             #expect(a.count == 8 && a != b)
             #expect(a.allSatisfy { $0.x >= 0 && $0.x <= size.width && $0.y >= 0 && $0.y <= size.height })
+            #expect(a.allSatisfy { $0.size >= 4.5 && $0.rotationRadians.isFinite },
+                    "Settings ambient particles must stay large enough to read clearly for \(kind)")
 
             let frozenA = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 0.5, count: 8, kind: kind, reduceMotion: true)
             let frozenB = SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 2.0, count: 8, kind: kind, reduceMotion: true)
@@ -381,22 +451,39 @@ struct LeiBoxMotionTests {
         #expect(maximumPixelDifference(plainInput, frostLight) > 15, "Frost input trim must render visibly")
         #expect(maximumPixelDifference(frostLight, frostDark) > 10, "Frost tint must adapt between light and dark schemes")
 
-        for effect in [SettingsWeatherEffectKind.snow, .rain, .storm, .sunny, .clearNight, .mist] {
+        for effect in [SettingsWeatherEffectKind.snow, .rain, .storm, .sunny, .clearNight, .mist, .spring, .summer, .autumn] {
             let rendered = try renderWeatherInput(effect: effect, colorScheme: .light)
             #expect(maximumPixelDifference(plainInput, rendered) > 10, "Effect \(effect) must visibly decorate Settings input")
         }
 
-        let plainAmbient = try renderWeatherAmbient(effect: .none, time: 0.5)
-        let snowEarly = try renderWeatherAmbient(effect: .snow, time: 0.5)
-        let snowLate = try renderWeatherAmbient(effect: .snow, time: 2.2)
-        let rainEarly = try renderWeatherAmbient(effect: .rain, time: 0.5)
-        #expect(maximumPixelDifference(plainAmbient, snowEarly) > 15, "Ambient snow motes must render visibly")
-        #expect(maximumPixelDifference(plainAmbient, rainEarly) > 15, "Ambient rain streaks must render visibly")
-        #expect(maximumPixelDifference(snowEarly, snowLate) > 15, "Ambient snow must move over time")
+        let plainCapsule = try renderWeatherInput(effect: .none, colorScheme: .light, isCapsule: true)
+        let seasonalKinds: [SettingsWeatherEffectKind] = [.spring, .summer, .autumn, .frost]
+        var seasonalRenders: [(SettingsWeatherEffectKind, Data)] = []
+        for kind in seasonalKinds {
+            let rectRender = try renderWeatherInput(effect: kind, colorScheme: .light, isCapsule: false)
+            let capsuleRender = try renderWeatherInput(effect: kind, colorScheme: .light, isCapsule: true)
+            #expect(maximumPixelDifference(plainInput, rectRender) > 15, "Season \(kind) must visibly decorate rounded Settings input")
+            #expect(maximumPixelDifference(plainCapsule, capsuleRender) > 15, "Season \(kind) must visibly decorate capsule search field")
+            seasonalRenders.append((kind, capsuleRender))
+        }
+        for i in seasonalRenders.indices {
+            for j in (i + 1)..<seasonalRenders.count {
+                #expect(maximumPixelDifference(seasonalRenders[i].1, seasonalRenders[j].1) > 10,
+                        "Seasonal inputs \(seasonalRenders[i].0) and \(seasonalRenders[j].0) must look distinct")
+            }
+        }
 
-        let frozenA = try renderWeatherAmbient(effect: .snow, time: 0.5, reduceMotion: true)
-        let frozenB = try renderWeatherAmbient(effect: .snow, time: 2.2, reduceMotion: true)
-        #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must freeze ambient weather overlay")
+        let plainAmbient = try renderWeatherAmbient(effect: .none, time: 0.5)
+        for effect in [SettingsWeatherEffectKind.snow, .rain, .spring, .summer, .autumn] {
+            let early = try renderWeatherAmbient(effect: effect, time: 0.5)
+            let late = try renderWeatherAmbient(effect: effect, time: 2.2)
+            #expect(maximumPixelDifference(plainAmbient, early) > 15, "Ambient \(effect) must render visibly")
+            #expect(maximumPixelDifference(early, late) > 15, "Ambient \(effect) must move over time")
+
+            let frozenA = try renderWeatherAmbient(effect: effect, time: 0.5, reduceMotion: true)
+            let frozenB = try renderWeatherAmbient(effect: effect, time: 2.2, reduceMotion: true)
+            #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must freeze ambient \(effect) overlay")
+        }
     }
 
     // MARK: - Helpers
@@ -443,13 +530,20 @@ struct LeiBoxMotionTests {
         return try #require(image.dataProvider?.data) as Data
     }
 
-    private func renderWeatherInput(effect: SettingsWeatherEffectKind, colorScheme: ColorScheme) throws -> Data {
+    private func renderWeatherInput(effect: SettingsWeatherEffectKind, colorScheme: ColorScheme, isCapsule: Bool = false) throws -> Data {
         let background: Color = colorScheme == .dark ? Color(white: 0.14) : .white
+        let shape = isCapsule
+            ? AnyShape(Capsule())
+            : AnyShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         let renderer = ImageRenderer(
-            content: RoundedRectangle(cornerRadius: 6, style: .continuous)
+            content: shape
                 .fill(background)
                 .overlay {
-                    SettingsWeatherInputDecoration(cornerRadius: 6, effectOverride: effect)
+                    SettingsWeatherInputDecoration(
+                        cornerRadius: isCapsule ? 17 : 6,
+                        isCapsule: isCapsule,
+                        effectOverride: effect
+                    )
                 }
                 .frame(width: 220, height: 34)
                 .background(background)

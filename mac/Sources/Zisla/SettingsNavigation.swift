@@ -419,6 +419,9 @@ struct SettingsSidebar: View {
         .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background(Color.primary.opacity(colorScheme == .dark ? 0.035 : 0.025))
+        .overlay(alignment: .top) {
+            SettingsWeatherAmbientOverlay(height: 150, particleCount: 9)
+        }
     }
 
     private func sidebarButton(_ section: SettingsSection, depth: CGFloat) -> some View {

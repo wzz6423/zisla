@@ -511,6 +511,34 @@ struct IslandSceneryTests {
         #expect(maxPixelDiffInRegion(plainWide, garlandWide, rect: CGRect(x: wideSize.width - 120, y: 0, width: 120, height: 74)) > 20,
                 "Wide-island top garland must render on the top-right wing")
 
+        // Christmas pine-lights garland must show on the outer corner and smoothly feather to zero before wingWidth.
+        let xmasSnapshot = IslandScenerySnapshot(region: .english, season: .winter, festival: .christmas, dayKey: "2026-12-25")
+        let xmasVariant = try #require(IslandSceneryAssetCatalog.topGarlandVariant(for: .christmas))
+        let xmasGarlandImage = try #require(NSImage(contentsOf: xmasVariant.url))
+        let xmasBare = IslandSceneryConfiguration(snapshot: xmasSnapshot, artwork: bareArtwork, presentation: .islandBackdrop)
+        let xmasGarlandOnly = IslandSceneryConfiguration(
+            snapshot: xmasSnapshot,
+            artwork: IslandSceneryResolvedArtwork(
+                leftURL: nil,
+                rightURL: nil,
+                leftImage: nil,
+                rightImage: nil,
+                topGarlandURL: xmasVariant.url,
+                topGarlandImage: xmasGarlandImage,
+                fireworkImages: [],
+                particleSprites: []
+            ),
+            presentation: .islandBackdrop
+        )
+        let xmasPlainImg = try renderCanvasImage(configuration: xmasBare, time: 1.0, size: wideSize, reduceMotion: true)
+        let xmasGarlandImg = try renderCanvasImage(configuration: xmasGarlandOnly, time: 1.0, size: wideSize, reduceMotion: true)
+        let maxHeight = IslandSceneryBackdropMetrics.garlandMaxHeight(in: wideSize, isPreview: false)
+        let wingWidth = min(maxHeight * (xmasGarlandImage.size.width / xmasGarlandImage.size.height), wideSize.width * 0.52)
+        #expect(maxPixelDiffInRegion(xmasPlainImg, xmasGarlandImg, rect: CGRect(x: 8, y: 0, width: 62, height: 42)) > 20,
+                "Christmas garland must stay visible near the outer top-left corner")
+        #expect(maxPixelDiffInRegion(xmasPlainImg, xmasGarlandImg, rect: CGRect(x: wingWidth - 4, y: 0, width: 6, height: 42)) <= 6,
+                "Christmas garland inner edge must feather smoothly to transparent instead of cutting off bluntly")
+
         // Live island backdrop transit transition renders, glides, freezes under Reduce Motion, and mirrors in RTL.
         let transit = try #require(IslandSceneryAssetCatalog.resolveTransit(for: .simplifiedChinese, seed: "island-transit-test"))
         let transition = IslandSceneryTransitTransition(artwork: transit, startedAt: Date(timeIntervalSinceReferenceDate: 0), duration: 2.4)
