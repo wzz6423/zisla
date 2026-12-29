@@ -4321,23 +4321,9 @@ struct ScreenshotEditorView: View {
                    ), let preview = model.outlineAnnotation(in: candidate.rows, padding: 4) {
                     let path = Path(ScreenshotRegionOutline.path(for: preview.outlineRows.map(geometry.canvasRect(from:)),
                                                                  cornerRadius: (preview.cornerRadius ?? 0) * geometry.scale))
-                    TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
-                        let dashPhase = reduceMotion
-                            ? 0
-                            : CGFloat(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10) * 14)
-                        path.fill(model.color.swiftUIColor.opacity(0.12))
-                            .overlay(
-                                path.stroke(
-                                    model.color.swiftUIColor,
-                                    style: StrokeStyle(
-                                        lineWidth: 1.25,
-                                        dash: BoundingBoxResizeGeometry.outlineDashPattern,
-                                        dashPhase: -dashPhase
-                                    )
-                                )
-                            )
-                    }
-                    .allowsHitTesting(false)
+                    path.fill(model.color.swiftUIColor.opacity(0.12))
+                        .overlay(path.stroke(model.color.swiftUIColor, lineWidth: 1.25))
+                        .allowsHitTesting(false)
                 }
 
                 ScreenshotPointerInteractionView(
@@ -4419,7 +4405,7 @@ struct ScreenshotEditorView: View {
         let shape = RoundedRectangle(cornerRadius: selectionCornerRadius, style: .circular)
         let isProcessing = model.isRecognizing || model.isExtracting || model.isRedacting
         return ZStack {
-            BoundingBoxDashedOutline(shape: shape, lineWidth: 1.5)
+            BoundingBoxSelectionOutline(shape: shape, lineWidth: 1.5)
             if isProcessing {
                 BorderBeamOverlay(
                     shape: shape,
@@ -4729,9 +4715,9 @@ struct ScreenshotEditorView: View {
                         geometry.canvasRect(from: $0).offsetBy(dx: -canvasRect.minX, dy: -canvasRect.minY)
                     }
                     let regionPath = Path(ScreenshotRegionOutline.path(for: rows, cornerRadius: (annotation.cornerRadius ?? 0) * geometry.scale))
-                    BoundingBoxDashedOutline(shape: regionPath, lineWidth: 1.25)
+                    BoundingBoxSelectionOutline(shape: regionPath, lineWidth: 1.25)
                 } else {
-                    BoundingBoxDashedOutline(shape: Rectangle(), lineWidth: 1.25)
+                    BoundingBoxSelectionOutline(shape: Rectangle(), lineWidth: 1.25)
                 }
 
                 BoundingBoxAxisGuideOverlay(
@@ -4771,7 +4757,7 @@ struct ScreenshotEditorView: View {
                         path.move(to: CGPoint(x: canvasRect.width / 2, y: 0))
                         path.addLine(to: CGPoint(x: canvasRect.width / 2, y: -rotationDistance))
                     }
-                    .stroke(Color.accentColor.opacity(0.85), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                    .stroke(Color.accentColor.opacity(0.85), lineWidth: 1)
 
                     BoundingBoxRotationHandle(
                         isHovered: activeHandle == .rotation,
@@ -5500,7 +5486,7 @@ struct ScreenshotEditorView: View {
                 for point in points.dropFirst() { path.addLine(to: geometry.canvasPoint(from: point)) }
                 path.closeSubpath()
                 context.fill(path, with: .color(.accentColor.opacity(0.18)), style: FillStyle(eoFill: true))
-                context.stroke(path, with: .color(.accentColor), style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                context.stroke(path, with: .color(.accentColor), style: StrokeStyle(lineWidth: 1.5))
             }
         }
         .allowsHitTesting(false)

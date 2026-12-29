@@ -342,6 +342,146 @@ public struct IslandScenerySnapshot: Equatable, Hashable, Sendable {
     }
 }
 
+/// Debug-only environment override (`ZISLA_DEBUG_ISLAND_SCENERY`) accepting a season,
+/// festival raw value, or strict `YYYY-MM-DD` Gregorian date.
+public enum IslandSceneryDebug {
+    public enum Override: Equatable, Sendable {
+        case season(IslandSeason)
+        case festival(IslandFestival)
+        case date(Date)
+    }
+
+    public static var activeOverride: Override? {
+        #if DEBUG
+            parse(environment: ProcessInfo.processInfo.environment, isDebugBuild: true)
+        #else
+            nil
+        #endif
+    }
+
+    public static func parse(
+        environment: [String: String],
+        isDebugBuild: Bool,
+        timeZone: TimeZone = .current
+    ) -> Override? {
+        guard isDebugBuild,
+              let raw = environment["ZISLA_DEBUG_ISLAND_SCENERY"]?
+                  .trimmingCharacters(in: .whitespacesAndNewlines)
+                  .lowercased(),
+              !raw.isEmpty else {
+            return nil
+        }
+        if let season = IslandSeason(rawValue: raw) {
+            return .season(season)
+        }
+        if let festival = IslandFestival(rawValue: raw) {
+            return .festival(festival)
+        }
+        if let date = parseISODate(raw, timeZone: timeZone) {
+            return .date(date)
+        }
+        return nil
+    }
+
+    public static func resolve(
+        date: Date,
+        currentLanguage: AppLanguage,
+        override: Override?,
+        timeZone: TimeZone = .current
+    ) -> IslandScenerySnapshot {
+        switch override {
+        case nil:
+            return IslandSceneryResolver.resolve(
+                date: date,
+                regionPreference: .followLanguage,
+                mode: .automatic,
+                currentLanguage: currentLanguage,
+                timeZone: timeZone
+            )
+        case .season(let season):
+            return IslandScenerySnapshot(
+                region: currentLanguage,
+                season: season,
+                festival: nil,
+                dayKey: formattedDayKey(date, timeZone: timeZone)
+            )
+        case .festival(let festival):
+            return IslandScenerySnapshot(
+                region: currentLanguage,
+                season: defaultSeason(for: festival, fallbackDate: date, region: currentLanguage, timeZone: timeZone),
+                festival: festival,
+                dayKey: formattedDayKey(date, timeZone: timeZone)
+            )
+        case .date(let overrideDate):
+            return IslandSceneryResolver.resolve(
+                date: overrideDate,
+                regionPreference: .followLanguage,
+                mode: .automatic,
+                currentLanguage: currentLanguage,
+                timeZone: timeZone
+            )
+        }
+    }
+
+    private static func parseISODate(_ raw: String, timeZone: TimeZone) -> Date? {
+        let bytes = Array(raw.utf8)
+        guard bytes.count == 10, bytes[4] == 45, bytes[7] == 45 else { return nil }
+        let digitIndices = [0, 1, 2, 3, 5, 6, 8, 9]
+        guard digitIndices.allSatisfy({ bytes[$0] >= 48 && bytes[$0] <= 57 }),
+              let year = Int(raw.prefix(4)),
+              let month = Int(raw.dropFirst(5).prefix(2)),
+              let day = Int(raw.suffix(2)),
+              (1...12).contains(month),
+              (1...31).contains(day) else {
+            return nil
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        var components = DateComponents()
+        components.calendar = calendar
+        components.timeZone = timeZone
+        components.year = year
+        components.month = month
+        components.day = day
+        components.hour = 12
+        guard let date = calendar.date(from: components) else { return nil }
+        let roundTrip = calendar.dateComponents([.year, .month, .day], from: date)
+        guard roundTrip.year == year, roundTrip.month == month, roundTrip.day == day else { return nil }
+        return date
+    }
+
+    private static func formattedDayKey(_ date: Date, timeZone: TimeZone) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    private static func defaultSeason(
+        for festival: IslandFestival,
+        fallbackDate: Date,
+        region: AppLanguage,
+        timeZone: TimeZone
+    ) -> IslandSeason {
+        switch festival {
+        case .christmas, .orthodoxChristmas, .newYear, .shogatsu, .springFestival, .lanternFestival,
+             .seollal, .tet, .diaDeReyes, .maslenitsa:
+            .winter
+        case .hanami, .tulipFestival, .istanbulTulipFestival, .songkran, .kingsDay, .lasFallas,
+             .valentinesDay, .carnivalBrazil, .carnevaleVenezia:
+            .spring
+        case .independenceDayUS, .bastilleDay, .feteDeLaMusique, .festaJunina, .dragonBoatFestival,
+             .qixiFestival, .tanabata, .obon, .ferragosto, .laTomatina, .indonesiaIndependenceDay:
+            .summer
+        case .halloween, .thanksgiving, .midAutumnFestival, .chinaNationalDay, .chuseok, .oktoberfest,
+             .germanUnityDay, .batikDay, .loyKrathong, .tetTrungThu, .republicDayTurkey:
+            .autumn
+        case .ramadanNights, .eidAlFitr, .eidAlAdha:
+            IslandSeason.current(for: fallbackDate, region: region, timeZone: timeZone)
+        }
+    }
+}
+
 /// Pure, deterministic seasonal and festival calendar resolver for all 17 supported regions.
 public enum IslandSceneryResolver {
     public static func resolve(

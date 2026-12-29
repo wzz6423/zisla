@@ -179,7 +179,7 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
             hdrActiveHandle.frame = backingImageView.bounds
             hdrSelectionOutline.strokeColor = BorderBeamPalette.nsBase.cgColor
             hdrSelectionOutline.lineWidth = 1.2
-            hdrSelectionOutline.lineDashPattern = BoundingBoxResizeGeometry.outlineDashPattern.map { NSNumber(value: Double($0)) }
+            hdrSelectionOutline.lineDashPattern = nil
             hdrSelectionHandles.strokeColor = NSColor.white.cgColor
             hdrSelectionHandles.fillColor = BorderBeamPalette.nsBase.cgColor
             hdrSelectionHandles.lineWidth = 1.4
@@ -218,8 +218,6 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
         BorderBeamPalette.nsBase.setStroke()
         let outline = NSBezierPath(rect: box)
         outline.lineWidth = 1.2
-        let dash = BoundingBoxResizeGeometry.outlineDashPattern
-        outline.setLineDash(dash, count: dash.count, phase: 0)
         outline.stroke()
         if textEditor == nil {
             for (handle, point) in canvasHandles {

@@ -2,20 +2,70 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// Luminous Zisla Blue color palette shared across GPU and static perimeter light beams.
+/// Luminous color palettes shared across GPU and static perimeter light beams.
 enum BorderBeamPalette: Equatable, Sendable {
     case zislaBlue
+    case recordingRed
 
-    static let coreBlue = Color(red: 0.04, green: 0.52, blue: 1.0)
-    static let trailSky = Color(red: 0.34, green: 0.74, blue: 1.0)
-    static let headIce = Color(red: 0.86, green: 0.96, blue: 1.0)
+    static let coreBlue = BorderBeamPalette.zislaBlue.coreColor
+    static let trailSky = BorderBeamPalette.zislaBlue.trailColor
+    static let headIce = BorderBeamPalette.zislaBlue.headColor
 
-    static let nsHalo = NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 0.22)
-    static let nsBody = NSColor(calibratedRed: 0.34, green: 0.74, blue: 1.0, alpha: 0.82)
-    static let nsHead = NSColor(calibratedRed: 0.88, green: 0.97, blue: 1.0, alpha: 0.96)
-    static let nsBase = NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 1.0)
+    static let nsHalo = BorderBeamPalette.zislaBlue.nsHalo
+    static let nsBody = BorderBeamPalette.zislaBlue.nsBody
+    static let nsHead = BorderBeamPalette.zislaBlue.nsHead
+    static let nsBase = BorderBeamPalette.zislaBlue.nsBase
 
-    var steadyColor: Color { Self.coreBlue }
+    var coreColor: Color {
+        switch self {
+        case .zislaBlue: Color(red: 0.04, green: 0.52, blue: 1.0)
+        case .recordingRed: Color(red: 1.0, green: 0.23, blue: 0.19)
+        }
+    }
+
+    var trailColor: Color {
+        switch self {
+        case .zislaBlue: Color(red: 0.34, green: 0.74, blue: 1.0)
+        case .recordingRed: Color(red: 1.0, green: 0.45, blue: 0.40)
+        }
+    }
+
+    var headColor: Color {
+        switch self {
+        case .zislaBlue: Color(red: 0.86, green: 0.96, blue: 1.0)
+        case .recordingRed: Color(red: 1.0, green: 0.88, blue: 0.84)
+        }
+    }
+
+    var steadyColor: Color { coreColor }
+
+    var nsHalo: NSColor {
+        switch self {
+        case .zislaBlue: NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 0.22)
+        case .recordingRed: NSColor(calibratedRed: 1.0, green: 0.23, blue: 0.19, alpha: 0.24)
+        }
+    }
+
+    var nsBody: NSColor {
+        switch self {
+        case .zislaBlue: NSColor(calibratedRed: 0.34, green: 0.74, blue: 1.0, alpha: 0.82)
+        case .recordingRed: NSColor(calibratedRed: 1.0, green: 0.44, blue: 0.38, alpha: 0.86)
+        }
+    }
+
+    var nsHead: NSColor {
+        switch self {
+        case .zislaBlue: NSColor(calibratedRed: 0.88, green: 0.97, blue: 1.0, alpha: 0.96)
+        case .recordingRed: NSColor(calibratedRed: 1.0, green: 0.90, blue: 0.86, alpha: 0.96)
+        }
+    }
+
+    var nsBase: NSColor {
+        switch self {
+        case .zislaBlue: NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 1.0)
+        case .recordingRed: NSColor(calibratedRed: 1.0, green: 0.23, blue: 0.19, alpha: 1.0)
+        }
+    }
 }
 
 /// Pure perimeter phase, wrap-safe trimming, and doubled-path builders for GPU border beams.
@@ -139,6 +189,7 @@ enum BorderBeamGeometry {
 private struct BorderBeamGPULayerView: NSViewRepresentable {
     let cgPath: CGPath
     let size: CGSize
+    let palette: BorderBeamPalette
     let lineWidth: CGFloat
     let arcFraction: Double
     let duration: TimeInterval
@@ -154,6 +205,7 @@ private struct BorderBeamGPULayerView: NSViewRepresentable {
         view.configure(
             cgPath: cgPath,
             size: size,
+            palette: palette,
             lineWidth: lineWidth,
             arcFraction: arcFraction,
             duration: duration,
@@ -176,6 +228,7 @@ private final class BorderBeamHostView: NSView {
     private let headLayer = CAShapeLayer()
 
     private var lastBoundsSize: CGSize = .zero
+    private var lastPalette: BorderBeamPalette?
     private var lastLineWidth: CGFloat = 0
     private var lastArcFraction: Double = 0
     private var lastDuration: TimeInterval = 0
@@ -194,9 +247,9 @@ private final class BorderBeamHostView: NSView {
             sublayer.lineJoin = .round
             layer?.addSublayer(sublayer)
         }
-        haloLayer.strokeColor = BorderBeamPalette.nsHalo.cgColor
-        bodyLayer.strokeColor = BorderBeamPalette.nsBody.cgColor
-        headLayer.strokeColor = BorderBeamPalette.nsHead.cgColor
+        haloLayer.strokeColor = BorderBeamPalette.zislaBlue.nsHalo.cgColor
+        bodyLayer.strokeColor = BorderBeamPalette.zislaBlue.nsBody.cgColor
+        headLayer.strokeColor = BorderBeamPalette.zislaBlue.nsHead.cgColor
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -216,6 +269,7 @@ private final class BorderBeamHostView: NSView {
     func configure(
         cgPath: CGPath,
         size: CGSize,
+        palette: BorderBeamPalette,
         lineWidth: CGFloat,
         arcFraction: Double,
         duration: TimeInterval,
@@ -225,7 +279,8 @@ private final class BorderBeamHostView: NSView {
     ) {
         let sizeChanged = lastBoundsSize != size
         let pathChanged = lastPath != cgPath
-        let strokeChanged = lastLineWidth != lineWidth
+        let strokeChanged = lastPalette != palette
+            || lastLineWidth != lineWidth
             || lastShowsBase != showsBaseStroke
             || lastBaseOpacity != baseStrokeOpacity
             || lastReduceTransparency != reduceTransparency
@@ -237,6 +292,7 @@ private final class BorderBeamHostView: NSView {
 
         lastBoundsSize = size
         lastPath = cgPath
+        lastPalette = palette
         lastLineWidth = lineWidth
         lastArcFraction = arcFraction
         lastDuration = duration
@@ -253,18 +309,21 @@ private final class BorderBeamHostView: NSView {
         }
 
         baseLayer.isHidden = !showsBaseStroke
-        baseLayer.strokeColor = BorderBeamPalette.nsBase.withAlphaComponent(baseStrokeOpacity).cgColor
+        baseLayer.strokeColor = palette.nsBase.withAlphaComponent(baseStrokeOpacity).cgColor
         baseLayer.lineWidth = max(1, lineWidth * 0.75)
         baseLayer.path = showsBaseStroke ? cgPath : nil
 
         let doubled = BorderBeamGeometry.doubledPerimeterPath(from: cgPath)
         haloLayer.isHidden = reduceTransparency
+        haloLayer.strokeColor = palette.nsHalo.cgColor
         haloLayer.lineWidth = lineWidth * 2.5
         haloLayer.path = reduceTransparency ? nil : doubled
 
+        bodyLayer.strokeColor = palette.nsBody.cgColor
         bodyLayer.lineWidth = lineWidth * 1.25
         bodyLayer.path = doubled
 
+        headLayer.strokeColor = palette.nsHead.cgColor
         headLayer.lineWidth = lineWidth * 1.05
         headLayer.path = doubled
 
@@ -339,6 +398,7 @@ struct BorderBeamOverlay<BeamShape: InsettableShape>: View {
                     BorderBeamGPULayerView(
                         cgPath: path,
                         size: proxy.size,
+                        palette: palette,
                         lineWidth: lineWidth,
                         arcFraction: arcFraction,
                         duration: duration,
@@ -375,15 +435,15 @@ struct BorderBeamOverlay<BeamShape: InsettableShape>: View {
             if showsBaseStroke {
                 context.stroke(
                     insetPath,
-                    with: .color(BorderBeamPalette.coreBlue.opacity(baseStrokeOpacity)),
+                    with: .color(palette.coreColor.opacity(baseStrokeOpacity)),
                     style: StrokeStyle(lineWidth: max(1, lineWidth * 0.75), lineCap: .round, lineJoin: .round)
                 )
             }
 
             let layers: [(offset: Double, arc: Double, color: Color, width: CGFloat, isHalo: Bool)] = [
-                (0, arcFraction, BorderBeamPalette.coreBlue.opacity(0.22), lineWidth * 2.5, true),
-                (arcFraction * 0.28, arcFraction * 0.72, BorderBeamPalette.trailSky.opacity(0.82), lineWidth * 1.25, false),
-                (arcFraction * 0.70, arcFraction * 0.30, BorderBeamPalette.headIce.opacity(0.96), lineWidth * 1.05, false),
+                (0, arcFraction, palette.coreColor.opacity(0.22), lineWidth * 2.5, true),
+                (arcFraction * 0.28, arcFraction * 0.72, palette.trailColor.opacity(0.82), lineWidth * 1.25, false),
+                (arcFraction * 0.70, arcFraction * 0.30, palette.headColor.opacity(0.96), lineWidth * 1.05, false),
             ]
             for layer in layers {
                 if layer.isHalo && reduceTransparency { continue }

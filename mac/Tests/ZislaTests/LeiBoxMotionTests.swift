@@ -81,6 +81,9 @@ struct LeiBoxMotionTests {
         let softA = try renderBorderBeam(palette: .zislaBlue, time: 0.4, reduceMotion: false, reduceTransparency: false)
         #expect(maximumPixelDifference(solidA, softA) > 4, "Reduce Transparency must disable halo stroke")
 
+        let red = try renderBorderBeam(palette: .recordingRed, time: 0.4, reduceMotion: false, reduceTransparency: false)
+        #expect(maximumPixelDifference(softA, red) > 25, "Recording beam must render distinct red pixels relative to Zisla Blue")
+
         let emptyDoubled = BorderBeamGeometry.doubledPerimeterPath(from: CGMutablePath())
         #expect(emptyDoubled.isEmpty)
 
@@ -303,6 +306,15 @@ struct LeiBoxMotionTests {
         #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true) == .frost)
         #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "moon.stars.fill", temperature: 12), weatherEnabled: true) == .clearNight)
         #expect(SettingsWeatherEffectKind.resolve(from: makeSnapshot(symbol: "questionmark.circle", temperature: 10), weatherEnabled: true) == .none)
+        #expect(SettingsWeatherEffectKind.resolve(from: nil, weatherEnabled: false, debugOverride: .frost) == .frost)
+
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "snow"], isDebugBuild: false) == nil)
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": ""], isDebugBuild: true) == nil)
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "tornado"], isDebugBuild: true) == nil)
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": " FROST "], isDebugBuild: true) == .frost)
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "clear-night"], isDebugBuild: true) == .clearNight)
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "rain"], isDebugBuild: true) == .rain)
+        #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "none"], isDebugBuild: true) == .some(SettingsWeatherEffectKind.none))
     }
 
     @Test
@@ -316,22 +328,32 @@ struct LeiBoxMotionTests {
         #expect(!ridge.isEmpty)
         #expect(ridge.boundingBoxOfPath.maxY <= 4.0)
 
+        let capsuleRect = CGRect(x: 0, y: 0, width: 220, height: 34)
+        let capsuleRidge = SettingsWeatherGeometry.topRidgePath(in: capsuleRect, amplitude: 2.2, isCapsule: true)
+        #expect(capsuleRidge.boundingBoxOfPath.minX > 4.0 && capsuleRidge.boundingBoxOfPath.maxX < capsuleRect.maxX - 4.0,
+                "Capsule top ridge must inset horizontally to hug the curved search pill")
+
         #expect(SettingsWeatherGeometry.frostCornerBranches(in: CGRect(x: 0, y: 0, width: 20, height: 14), isLeadingBottom: true).isEmpty)
         #expect(SettingsWeatherGeometry.frostCornerBranches(in: CGRect(x: CGFloat.nan, y: 0, width: 120, height: 30), isLeadingBottom: false).isEmpty)
 
         for rect in [CGRect(x: 0, y: 0, width: 240, height: 36), CGRect(x: 0, y: 0, width: 100, height: 28), CGRect(x: 0, y: 0, width: 28, height: 18)] {
-            let leading = SettingsWeatherGeometry.frostCornerBranches(in: rect, isLeadingBottom: true)
-            let trailing = SettingsWeatherGeometry.frostCornerBranches(in: rect, isLeadingBottom: false)
-            #expect(!leading.isEmpty && !trailing.isEmpty)
-            for branch in leading {
-                #expect(branch.start.x <= rect.minX + rect.width * 0.28)
-                #expect(branch.end.x <= rect.minX + rect.width * 0.28)
-            }
-            for branch in trailing {
-                #expect(branch.start.x >= rect.maxX - rect.width * 0.28)
-                #expect(branch.end.x >= rect.maxX - rect.width * 0.28)
+            for isCapsule in [false, true] {
+                let leading = SettingsWeatherGeometry.frostCornerBranches(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
+                let trailing = SettingsWeatherGeometry.frostCornerBranches(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
+                #expect(!leading.isEmpty && !trailing.isEmpty)
+                for branch in leading {
+                    #expect(branch.start.x <= rect.minX + rect.width * 0.28 + 0.001)
+                    #expect(branch.end.x <= rect.minX + rect.width * 0.28 + 0.001)
+                }
+                for branch in trailing {
+                    #expect(branch.start.x >= rect.maxX - rect.width * 0.28 - 0.001)
+                    #expect(branch.end.x >= rect.maxX - rect.width * 0.28 - 0.001)
+                }
             }
         }
+        let capsuleFrost = SettingsWeatherGeometry.frostCornerBranches(in: capsuleRect, isLeadingBottom: true, isCapsule: true)
+        #expect((capsuleFrost.first?.start.x ?? 0) > 4.0,
+                "Capsule frost tendrils must start inside the rounded pill curve so they are not clipped away")
 
         let size = CGSize(width: 400, height: 96)
         #expect(SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 1, count: 8, kind: .none, reduceMotion: false).isEmpty)

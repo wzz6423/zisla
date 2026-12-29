@@ -72,7 +72,6 @@ enum BoundingBoxResizeGeometry {
     static let springMaxDT: TimeInterval = 0.032
     static let springSettleThreshold: Double = 0.002
 
-    static let outlineDashPattern: [CGFloat] = [4, 3]
     static let guideDashPattern: [CGFloat] = [1.2, 3]
 
     static let springAnimation: Animation = .interpolatingSpring(
@@ -280,25 +279,17 @@ struct BoundingBoxCircleHandle: View {
     }
 }
 
-/// High-contrast Zisla Blue dashed selection border (`[4, 3]`) without a muddy black backing ring.
-struct BoundingBoxDashedOutline<OutlineShape: Shape>: View {
+/// High-contrast solid Zisla Blue selection border without dashes or a muddy black backing ring.
+struct BoundingBoxSelectionOutline<OutlineShape: Shape>: View {
     let shape: OutlineShape
     var lineWidth: CGFloat = 1.5
-    var dashPhase: CGFloat = 0
 
     var body: some View {
         ZStack {
             shape
                 .stroke(Color.white.opacity(0.42), lineWidth: lineWidth + 0.8)
             shape
-                .stroke(
-                    BorderBeamPalette.coreBlue,
-                    style: StrokeStyle(
-                        lineWidth: lineWidth,
-                        dash: BoundingBoxResizeGeometry.outlineDashPattern,
-                        dashPhase: dashPhase
-                    )
-                )
+                .stroke(BorderBeamPalette.coreBlue, lineWidth: lineWidth)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

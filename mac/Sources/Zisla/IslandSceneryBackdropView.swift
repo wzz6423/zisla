@@ -58,6 +58,7 @@ enum IslandSceneryMotion {
         at time: TimeInterval,
         count: Int,
         motions: [IslandSceneryParticleMotion],
+        verticalBand: ClosedRange<CGFloat> = 0.0...1.0,
         reduceMotion: Bool
     ) -> [ParticleSample] {
         guard size.width.isFinite, size.height.isFinite,
@@ -66,13 +67,18 @@ enum IslandSceneryMotion {
             return []
         }
         let effectiveTime = (reduceMotion || !time.isFinite) ? heroTime : time
+        let bandTop = size.height * verticalBand.lowerBound
+        let bandSpan = size.height * max(0.05, verticalBand.upperBound - verticalBand.lowerBound)
+        let isCompactBand = (verticalBand.upperBound - verticalBand.lowerBound) < 0.5
         var samples: [ParticleSample] = []
         samples.reserveCapacity(count)
 
         for index in 0..<count {
             let motion = motions[index % motions.count]
             let seed = Double(index)
-            let cycle = 6.5 + Double(index % 5) * 1.45
+            let cycle = isCompactBand
+                ? (5.5 + Double(index % 5) * 1.25)
+                : (6.5 + Double(index % 5) * 1.45)
             let phaseOffset = (seed * 0.371).truncatingRemainder(dividingBy: 1.0)
             let rawProgress = (effectiveTime / cycle + phaseOffset).truncatingRemainder(dividingBy: 1.0)
             let progress = rawProgress < 0 ? rawProgress + 1.0 : rawProgress
@@ -90,34 +96,45 @@ enum IslandSceneryMotion {
                 let originX = 0.02 + ((seed * 0.193).truncatingRemainder(dividingBy: 0.46))
                 let flutter = sin(effectiveTime * (1.1 + Double(index % 4) * 0.25) + seed * 1.7) * 12.0
                 x = size.width * CGFloat(originX + progress * 0.24) + CGFloat(flutter)
-                y = size.height * CGFloat(-0.06 + progress * 1.14)
+                y = isCompactBand
+                    ? (bandTop + bandSpan * CGFloat(progress * 1.04))
+                    : (bandTop + bandSpan * CGFloat(-0.06 + progress * 1.14))
                 rotation = effectiveTime * 0.90 * directionSign + seed * 0.9
                 opacity = edgeFade
             case .fullWidthFallTumble:
                 let originX = 0.02 + ((seed * 0.317).truncatingRemainder(dividingBy: 0.92))
                 let flutter = sin(effectiveTime * (0.9 + Double(index % 4) * 0.2) + seed * 1.7) * 10.0
                 x = size.width * CGFloat(originX + progress * 0.08) + CGFloat(flutter)
-                y = size.height * CGFloat(-0.06 + progress * 1.14)
+                y = isCompactBand
+                    ? (bandTop + bandSpan * CGFloat(progress * 1.04))
+                    : (bandTop + bandSpan * CGFloat(-0.06 + progress * 1.14))
                 rotation = effectiveTime * 0.55 * directionSign + seed * 0.9
                 opacity = edgeFade
             case .fullWidthFallUpright:
                 let originX = 0.04 + ((seed * 0.317).truncatingRemainder(dividingBy: 0.88))
                 let flutter = sin(effectiveTime * 1.0 + seed * 1.5) * 8.0
                 x = size.width * CGFloat(originX + progress * 0.06) + CGFloat(flutter)
-                y = size.height * CGFloat(-0.06 + progress * 1.14)
+                y = isCompactBand
+                    ? (bandTop + bandSpan * CGFloat(progress * 1.04))
+                    : (bandTop + bandSpan * CGFloat(-0.06 + progress * 1.14))
                 rotation = sin(effectiveTime * 1.6 + seed * 1.3) * 0.14
                 opacity = edgeFade
             case .risingUpright:
                 let originX = 0.05 + ((seed * 0.317).truncatingRemainder(dividingBy: 0.88))
                 let flutter = sin(effectiveTime * 0.95 + seed * 1.7) * 6.0
                 x = size.width * CGFloat(originX + progress * 0.05) + CGFloat(flutter)
-                y = size.height * CGFloat(1.06 - progress * 1.14)
+                y = isCompactBand
+                    ? (bandTop + bandSpan * CGFloat(1.02 - progress * 1.02))
+                    : (bandTop + bandSpan * CGFloat(1.06 - progress * 1.14))
                 rotation = sin(effectiveTime * 1.2 + seed * 1.5) * 0.12
                 opacity = edgeFade
             case .floatingFirefly:
                 let originX = 0.04 + ((seed * 0.271).truncatingRemainder(dividingBy: 0.68))
                 x = size.width * CGFloat(originX + progress * 0.06) + CGFloat(sin(effectiveTime * 0.9 + seed * 2.1) * 18.0)
-                y = size.height * CGFloat(0.96 - progress * 0.88) + CGFloat(cos(effectiveTime * 1.3 + seed) * 10.0)
+                let wave = CGFloat(cos(effectiveTime * 1.3 + seed) * (isCompactBand ? min(bandSpan * 0.14, 6.0) : 10.0))
+                y = isCompactBand
+                    ? max(bandTop, bandTop + bandSpan * CGFloat(0.94 - progress * 0.84) + wave)
+                    : (bandTop + bandSpan * CGFloat(0.96 - progress * 0.88) + wave)
                 rotation = sin(effectiveTime * 1.4 + seed) * 0.14
                 let pulse = 0.55 + 0.45 * (0.5 + 0.5 * sin(effectiveTime * 2.6 + seed * 2.3))
                 opacity = edgeFade * pulse
@@ -125,7 +142,9 @@ enum IslandSceneryMotion {
                 let originX = 0.05 + ((seed * 0.317).truncatingRemainder(dividingBy: 0.88))
                 let flutter = sin(effectiveTime * 1.0 + seed * 1.9) * 5.0
                 x = size.width * CGFloat(originX + progress * 0.04) + CGFloat(flutter)
-                y = size.height * CGFloat(1.04 - progress * 1.10)
+                y = isCompactBand
+                    ? (bandTop + bandSpan * CGFloat(1.00 - progress * 0.96))
+                    : (bandTop + bandSpan * CGFloat(1.04 - progress * 1.10))
                 rotation = effectiveTime * 0.35 * directionSign + seed * 0.9
                 let twinkle = 0.62 + 0.38 * (0.5 + 0.5 * sin(effectiveTime * 3.1 + seed * 1.9))
                 opacity = edgeFade * twinkle
@@ -244,15 +263,19 @@ enum IslandSceneryBackdropMetrics {
     }
 
     static func particleAlpha(isPreview: Bool) -> Double {
-        isPreview ? 0.68 : 0.36
+        isPreview ? 0.68 : 0.56
     }
 
     static func particleCount(isPreview: Bool) -> Int {
-        isPreview ? 8 : 8
+        isPreview ? 8 : 10
+    }
+
+    static func particleVerticalBand(isPreview: Bool) -> ClosedRange<CGFloat> {
+        isPreview ? 0.0...1.0 : 0.78...1.0
     }
 
     static func particleScale(isPreview: Bool) -> CGFloat {
-        isPreview ? 1.85 : 1.65
+        isPreview ? 1.85 : 2.05
     }
 
     static func leftMaxSize(in size: CGSize, isPreview: Bool) -> CGSize {
@@ -287,10 +310,9 @@ enum IslandSceneryBackdropMetrics {
     }
 }
 
-/// GPU-accelerated seasonal/festival backdrop:
+/// GPU-split seasonal/festival backdrop:
 /// - Static corner foliage, regional artwork, atmosphere, and garlands are cached in a Metal `.drawingGroup()` texture.
-/// - Steady ambient particles run on a GPU `CAEmitterLayer` (zero CPU frame wakeups).
-/// - Lightweight `TimelineView` runs only during transient fireworks or transit vehicle animations.
+/// - Foreground particles, fireworks, and transit run in a lightweight `TimelineView` overlay with a gentler top fade mask.
 struct IslandSceneryBackdropView: View {
     let configuration: IslandSceneryConfiguration
     var isActive: Bool = true
@@ -302,10 +324,9 @@ struct IslandSceneryBackdropView: View {
 
     var body: some View {
         let isPreview = configuration.presentation == .settingsPreview
-        let needsTimeline = !reduceMotion && isActive && (
-            !configuration.artwork.fireworkImages.isEmpty
-            || configuration.transitTransition != nil
-        )
+        let hasFireworks = !configuration.artwork.fireworkImages.isEmpty
+        let hasGarland = configuration.artwork.topGarlandImage != nil
+        let hasTransit = configuration.transitTransition != nil
         Group {
             if reduceMotion || !isActive {
                 IslandSceneryCanvas(
@@ -339,186 +360,29 @@ struct IslandSceneryBackdropView: View {
                         layoutDirection: layoutDirection,
                         drawsParticles: false,
                         drawsFireworks: false,
-                        drawsTransit: false
+                        drawsTransit: false,
+                        drawsGarland: false
                     )
-                    if needsTimeline {
-                        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                            IslandSceneryCanvas(
-                                configuration: configuration,
-                                time: context.date.timeIntervalSinceReferenceDate,
-                                surfaceTone: surfaceTone,
-                                reduceMotion: false,
-                                reduceTransparency: reduceTransparency,
-                                layoutDirection: layoutDirection,
-                                drawsStaticLayers: false,
-                                drawsParticles: true,
-                                drawsFireworks: true,
-                                drawsTransit: true
-                            )
-                        }
-                    } else if !configuration.artwork.particleSprites.isEmpty {
-                        IslandSceneryParticleEmitterView(
-                            sprites: configuration.artwork.particleSprites,
-                            alpha: Float(IslandSceneryBackdropMetrics.particleAlpha(isPreview: false)),
-                            isActive: isActive,
-                            layoutDirection: layoutDirection
+                    TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
+                        IslandSceneryCanvas(
+                            configuration: configuration,
+                            time: context.date.timeIntervalSinceReferenceDate,
+                            surfaceTone: surfaceTone,
+                            reduceMotion: false,
+                            reduceTransparency: reduceTransparency,
+                            layoutDirection: layoutDirection,
+                            drawsStaticLayers: false,
+                            drawsParticles: true,
+                            drawsFireworks: hasFireworks,
+                            drawsTransit: hasTransit,
+                            drawsGarland: hasGarland
                         )
-                    } else {
-                        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
-                            IslandSceneryCanvas(
-                                configuration: configuration,
-                                time: context.date.timeIntervalSinceReferenceDate,
-                                surfaceTone: surfaceTone,
-                                reduceMotion: false,
-                                reduceTransparency: reduceTransparency,
-                                layoutDirection: layoutDirection,
-                                drawsStaticLayers: false,
-                                drawsParticles: true,
-                                drawsFireworks: false,
-                                drawsTransit: false
-                            )
-                        }
                     }
                 }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-@MainActor
-private struct IslandSceneryParticleEmitterView: NSViewRepresentable {
-    let sprites: [IslandSceneryParticleSprite]
-    let alpha: Float
-    let isActive: Bool
-    let layoutDirection: LayoutDirection
-
-    func makeNSView(context: Context) -> IslandSceneryEmitterHostView {
-        IslandSceneryEmitterHostView()
-    }
-
-    func updateNSView(_ view: IslandSceneryEmitterHostView, context: Context) {
-        view.configure(sprites: sprites, alpha: alpha, isActive: isActive, layoutDirection: layoutDirection)
-    }
-
-    static func dismantleNSView(_ view: IslandSceneryEmitterHostView, coordinator: ()) {
-        view.stop()
-    }
-}
-
-@MainActor
-private final class IslandSceneryEmitterHostView: NSView {
-    private let emitterLayer = CAEmitterLayer()
-    private var lastSignature: String = ""
-    private var lastSize: CGSize = .zero
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-        emitterLayer.renderMode = .unordered
-        layer?.addSublayer(emitterLayer)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override var isFlipped: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func viewWillMove(toWindow newWindow: NSWindow?) {
-        super.viewWillMove(toWindow: newWindow)
-        if newWindow == nil { stop() }
-    }
-
-    override func layout() {
-        super.layout()
-        updateGeometry()
-    }
-
-    func configure(
-        sprites: [IslandSceneryParticleSprite],
-        alpha: Float,
-        isActive: Bool,
-        layoutDirection: LayoutDirection
-    ) {
-        guard isActive, !sprites.isEmpty else {
-            stop()
-            return
-        }
-        let signature = "\(sprites.map(\.id).joined(separator: ","))|\(alpha)|\(layoutDirection == .rightToLeft)"
-        if signature != lastSignature {
-            lastSignature = signature
-            var cells: [CAEmitterCell] = []
-            let perSpriteRate = max(0.18, 0.85 / Float(sprites.count))
-            for sprite in sprites {
-                guard let cgImage = sprite.image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-                    continue
-                }
-                let cell = CAEmitterCell()
-                cell.contents = cgImage
-                cell.birthRate = perSpriteRate
-                cell.lifetime = 8.0
-                cell.lifetimeRange = 2.0
-                cell.alphaRange = 0.25
-                cell.alphaSpeed = -0.09
-                cell.scale = 0.055
-                cell.scaleRange = 0.025
-                cell.color = NSColor.white.withAlphaComponent(CGFloat(alpha)).cgColor
-                switch sprite.motion {
-                case .risingUpright:
-                    cell.velocity = 18
-                    cell.velocityRange = 8
-                    cell.emissionLongitude = -.pi / 2
-                    cell.emissionRange = 0.25
-                    cell.spin = 0
-                    cell.spinRange = 0.08
-                case .floatingFirefly, .floatingSparkle:
-                    cell.velocity = 10
-                    cell.velocityRange = 6
-                    cell.emissionLongitude = -.pi / 2
-                    cell.emissionRange = .pi
-                    cell.spin = 0
-                    cell.spinRange = 0.1
-                case .fullWidthFallUpright:
-                    cell.velocity = 24
-                    cell.velocityRange = 10
-                    cell.emissionLongitude = .pi / 2
-                    cell.emissionRange = 0.18
-                    cell.spin = 0
-                    cell.spinRange = 0.08
-                case .canopyFall, .fullWidthFallTumble:
-                    cell.velocity = 22
-                    cell.velocityRange = 10
-                    cell.emissionLongitude = .pi / 2
-                    cell.emissionRange = 0.4
-                    cell.xAcceleration = layoutDirection == .rightToLeft ? -6 : 6
-                    cell.spin = 0.45
-                    cell.spinRange = 0.65
-                }
-                cells.append(cell)
-            }
-            emitterLayer.emitterCells = cells
-        }
-        emitterLayer.birthRate = 1
-        updateGeometry()
-    }
-
-    private func updateGeometry() {
-        guard bounds.width > 0, bounds.height > 0 else { return }
-        guard lastSize != bounds.size else { return }
-        lastSize = bounds.size
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        emitterLayer.frame = bounds
-        emitterLayer.emitterShape = .line
-        emitterLayer.emitterPosition = CGPoint(x: bounds.midX, y: -4)
-        emitterLayer.emitterSize = CGSize(width: bounds.width, height: 1)
-        CATransaction.commit()
-    }
-
-    func stop() {
-        emitterLayer.birthRate = 0
-        lastSignature = ""
     }
 }
 
@@ -533,6 +397,7 @@ struct IslandSceneryCanvas: View {
     var drawsParticles: Bool = true
     var drawsFireworks: Bool = true
     var drawsTransit: Bool = true
+    var drawsGarland: Bool = true
 
     var body: some View {
         let snapshot = configuration.snapshot
@@ -572,7 +437,7 @@ struct IslandSceneryCanvas: View {
             if drawsTransit {
                 drawTransitTransition(in: &context, size: size, isPreview: isPreview)
             }
-            if drawsStaticLayers {
+            if drawsGarland {
                 drawTopGarland(in: &context, size: size, alpha: topEffectAlpha, isPreview: isPreview)
             }
             if drawsParticles {
@@ -582,6 +447,17 @@ struct IslandSceneryCanvas: View {
         .mask {
             if isPreview {
                 Rectangle()
+            } else if !drawsStaticLayers {
+                LinearGradient(
+                    stops: [
+                        .init(color: .white.opacity(0.45), location: 0.0),
+                        .init(color: .white.opacity(0.92), location: 0.14),
+                        .init(color: .white, location: 0.26),
+                        .init(color: .white, location: 1.0),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             } else if hasTopEffects {
                 LinearGradient(
                     stops: [
@@ -1379,6 +1255,7 @@ struct IslandSceneryCanvas: View {
             at: time,
             count: count,
             motions: motions,
+            verticalBand: IslandSceneryBackdropMetrics.particleVerticalBand(isPreview: isPreview),
             reduceMotion: reduceMotion
         )
 

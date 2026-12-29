@@ -513,18 +513,22 @@ struct IslandRootView: View {
         model.isMirrorPresented || model.isTeleprompterPresented
     }
 
+    private var isSceneryActive: Bool {
+        (settingsStore.settings.islandSceneryEnabled || IslandSceneryDebug.activeOverride != nil)
+            && !isIslandToolPresented
+    }
+
     private var activeSceneryRegion: AppLanguage? {
-        guard settingsStore.settings.islandSceneryEnabled, !isIslandToolPresented else { return nil }
+        guard isSceneryActive else { return nil }
         return model.languageStore.language
     }
 
     private var resolvedSceneryConfiguration: IslandSceneryConfiguration? {
-        guard settingsStore.settings.islandSceneryEnabled, !isIslandToolPresented else { return nil }
-        let snapshot = IslandSceneryResolver.resolve(
+        guard isSceneryActive else { return nil }
+        let snapshot = IslandSceneryDebug.resolve(
             date: Date(),
-            regionPreference: .followLanguage,
-            mode: .automatic,
-            currentLanguage: model.languageStore.language
+            currentLanguage: model.languageStore.language,
+            override: IslandSceneryDebug.activeOverride
         )
         let artwork = IslandSceneryAssetCatalog.resolveArtwork(for: snapshot)
         return IslandSceneryConfiguration(

@@ -71,6 +71,11 @@ struct SettingsView: View {
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
+        _settingsWeatherEffect = State(initialValue: SettingsWeatherEffectKind.resolve(
+            from: model.weather,
+            weatherEnabled: model.settingsStore.settings.weatherEnabled,
+            debugOverride: SettingsWeatherDebug.overrideEffect
+        ))
         _aiUsageHistoryBox = StateObject(wrappedValue: SettingsAIUsageHistoryBox(monitor: model.aiMonitor))
     }
 
@@ -287,7 +292,8 @@ struct SettingsView: View {
     private func refreshSettingsWeatherEffect() {
         let next = SettingsWeatherEffectKind.resolve(
             from: model.weather,
-            weatherEnabled: settingsStore.settings.weatherEnabled
+            weatherEnabled: settingsStore.settings.weatherEnabled,
+            debugOverride: SettingsWeatherDebug.overrideEffect
         )
         if next != settingsWeatherEffect {
             settingsWeatherEffect = next
@@ -3320,11 +3326,10 @@ struct SettingsView: View {
     }
 
     private var islandSceneryPreviewCard: some View {
-        let snapshot = IslandSceneryResolver.resolve(
+        let snapshot = IslandSceneryDebug.resolve(
             date: Date(),
-            regionPreference: .followLanguage,
-            mode: .automatic,
-            currentLanguage: model.languageStore.language
+            currentLanguage: model.languageStore.language,
+            override: IslandSceneryDebug.activeOverride
         )
         let artwork = IslandSceneryAssetCatalog.resolveArtwork(for: snapshot)
         let regionKey = IslandSceneryRegion.forLanguage(snapshot.region).title

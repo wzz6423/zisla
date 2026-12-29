@@ -240,4 +240,46 @@ struct IslandSceneryStyleTests {
         #expect(observed == Set(IslandFestival.allCases),
                 "Every festival in IslandFestival.allCases must be reachable during a calendar year")
     }
+
+    @Test
+    func debugOverrideParsesSeasonsFestivalsDatesAndRejectsReleaseOrInvalid() {
+        for raw in ["winter", "christmas", "2026-12-25"] {
+            #expect(IslandSceneryDebug.parse(environment: ["ZISLA_DEBUG_ISLAND_SCENERY": raw], isDebugBuild: false, timeZone: utc) == nil)
+        }
+        for invalid in ["", "   ", "monsoon", "2026-02-30", "2026-13-01", "2026/12/25", "2026-1-5"] {
+            #expect(IslandSceneryDebug.parse(environment: ["ZISLA_DEBUG_ISLAND_SCENERY": invalid], isDebugBuild: true, timeZone: utc) == nil)
+        }
+
+        let referenceDate = gregorianDate(2026, 12, 29)
+        for season in IslandSeason.allCases {
+            let parsed = IslandSceneryDebug.parse(
+                environment: ["ZISLA_DEBUG_ISLAND_SCENERY": " \(season.rawValue.uppercased()) "],
+                isDebugBuild: true,
+                timeZone: utc
+            )
+            #expect(parsed == .season(season))
+            let resolved = IslandSceneryDebug.resolve(date: referenceDate, currentLanguage: .english, override: parsed, timeZone: utc)
+            #expect(resolved.season == season && resolved.festival == nil && resolved.region == .english)
+        }
+
+        let christmas = IslandSceneryDebug.parse(
+            environment: ["ZISLA_DEBUG_ISLAND_SCENERY": "christmas"],
+            isDebugBuild: true,
+            timeZone: utc
+        )
+        #expect(christmas == .festival(.christmas))
+        let christmasResolved = IslandSceneryDebug.resolve(date: gregorianDate(2026, 6, 15), currentLanguage: .english, override: christmas, timeZone: utc)
+        #expect(christmasResolved.festival == .christmas && christmasResolved.season == .winter && christmasResolved.region == .english)
+
+        let dateOverride = IslandSceneryDebug.parse(
+            environment: ["ZISLA_DEBUG_ISLAND_SCENERY": "2026-12-25"],
+            isDebugBuild: true,
+            timeZone: utc
+        )
+        let resolvedChristmasDate = IslandSceneryDebug.resolve(date: referenceDate, currentLanguage: .english, override: dateOverride, timeZone: utc)
+        #expect(resolvedChristmasDate.festival == .christmas && resolvedChristmasDate.season == .winter && resolvedChristmasDate.dayKey == "2026-12-25")
+
+        let regularToday = IslandSceneryDebug.resolve(date: referenceDate, currentLanguage: .english, override: nil, timeZone: utc)
+        #expect(regularToday.festival == nil && regularToday.season == .winter)
+    }
 }

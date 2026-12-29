@@ -81,11 +81,11 @@ private final class RegionView: NSView {
             sublayer.lineJoin = .round
             layer?.addSublayer(sublayer)
         }
-        beamHaloLayer.strokeColor = BorderBeamPalette.nsHalo.cgColor
+        beamHaloLayer.strokeColor = BorderBeamPalette.recordingRed.nsHalo.cgColor
         beamHaloLayer.lineWidth = 5.0
-        beamBodyLayer.strokeColor = BorderBeamPalette.nsBody.cgColor
+        beamBodyLayer.strokeColor = BorderBeamPalette.recordingRed.nsBody.cgColor
         beamBodyLayer.lineWidth = 2.4
-        beamHeadLayer.strokeColor = BorderBeamPalette.nsHead.cgColor
+        beamHeadLayer.strokeColor = BorderBeamPalette.recordingRed.nsHead.cgColor
         beamHeadLayer.lineWidth = 2.0
     }
 
@@ -163,10 +163,8 @@ private final class RegionView: NSView {
             mask.fill()
 
             let border = NSBezierPath(rect: rect)
-            BorderBeamPalette.nsBase.withAlphaComponent(0.85).setStroke()
+            BorderBeamPalette.recordingRed.nsBase.withAlphaComponent(0.88).setStroke()
             border.lineWidth = 1.6
-            let dash: [CGFloat] = BoundingBoxResizeGeometry.outlineDashPattern
-            border.setLineDash(dash, count: dash.count, phase: 0)
             border.stroke()
 
             drawCornerBrackets(around: rect)

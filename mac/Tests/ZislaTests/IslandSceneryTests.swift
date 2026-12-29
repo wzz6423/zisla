@@ -557,7 +557,98 @@ struct IslandSceneryTests {
         #expect(previewAlpha > nightAlpha)
     }
 
+    @Test
+    func dynamicParticleLayerAnimatesAcrossAllFourSeasonsAndFreezesForReduceMotion() throws {
+        let size = CGSize(width: 748, height: 324)
+        let allMotions: [IslandSceneryParticleMotion] = [
+            .canopyFall, .fullWidthFallTumble, .fullWidthFallUpright,
+            .risingUpright, .floatingFirefly, .floatingSparkle,
+        ]
+        let boundedSamples = IslandSceneryMotion.particleSamples(
+            in: size,
+            at: 1.5,
+            count: 12,
+            motions: allMotions,
+            verticalBand: 0.78...1.0,
+            reduceMotion: false
+        )
+        #expect(boundedSamples.count == 12)
+        #expect(boundedSamples.allSatisfy { $0.y >= size.height * 0.76 },
+                "Compact bottom-band particles must stay inside the bottom quarter of the island")
+
+        let upperBand = CGRect(x: 0, y: 0, width: size.width, height: size.height * 0.70)
+        let bottomBand = CGRect(x: 0, y: size.height * 0.72, width: size.width, height: size.height * 0.28)
+        for season in IslandSeason.allCases {
+            let snapshot = IslandScenerySnapshot(region: .english, season: season, festival: nil, dayKey: "2026-12-29")
+            let config = IslandSceneryConfiguration(
+                snapshot: snapshot,
+                artwork: IslandSceneryAssetCatalog.resolveArtwork(for: snapshot),
+                presentation: .islandBackdrop
+            )
+            let frameA = try renderParticleOnlyImage(configuration: config, time: 0.6, size: size, reduceMotion: false)
+            let frameB = try renderParticleOnlyImage(configuration: config, time: 3.2, size: size, reduceMotion: false)
+            #expect(maxPixelDiffInRegion(frameA, frameB, rect: bottomBand) > 25,
+                    "Dynamic particle layer must visibly animate inside the bottom quarter in \(season.rawValue)")
+            #expect(maxPixelDiffInRegion(frameA, frameB, rect: upperBand) <= 1,
+                    "Upper 70% of the island must stay clear of drifting particles in \(season.rawValue)")
+
+            let frozenA = try renderParticleOnlyImage(configuration: config, time: 0.6, size: size, reduceMotion: true)
+            let frozenB = try renderParticleOnlyImage(configuration: config, time: 3.2, size: size, reduceMotion: true)
+            let frozenDataA = try #require(frozenA.dataProvider?.data) as Data
+            let frozenDataB = try #require(frozenB.dataProvider?.data) as Data
+            #expect(maximumPixelDifference(frozenDataA, frozenDataB) <= 1,
+                    "Reduce Motion must freeze particle-only layer in \(season.rawValue)")
+        }
+
+        // Verify English + Christmas override loads garland, right scene, and snow/sparkle sprites and animates.
+        let christmasSnapshot = IslandSceneryDebug.resolve(
+            date: Date(timeIntervalSinceReferenceDate: 0),
+            currentLanguage: .english,
+            override: .festival(.christmas)
+        )
+        let christmasArtwork = IslandSceneryAssetCatalog.resolveArtwork(for: christmasSnapshot)
+        #expect(christmasArtwork.leftImage != nil)
+        #expect(christmasArtwork.rightImage != nil)
+        #expect(christmasArtwork.topGarlandURL?.lastPathComponent.hasPrefix("top-christmas-pine-lights") == true)
+        #expect(!christmasArtwork.particleSprites.isEmpty)
+        let christmasConfig = IslandSceneryConfiguration(
+            snapshot: christmasSnapshot,
+            artwork: christmasArtwork,
+            presentation: .islandBackdrop
+        )
+        let xmasA = try renderCanvasImage(configuration: christmasConfig, time: 0.6, size: size, reduceMotion: false)
+        let xmasB = try renderCanvasImage(configuration: christmasConfig, time: 3.2, size: size, reduceMotion: false)
+        #expect(maxPixelDiffInRegion(xmasA, xmasB, rect: bottomBand) > 20,
+                "English Christmas festival particles must animate inside the bottom quarter")
+    }
+
     // MARK: - Helpers
+
+    private func renderParticleOnlyImage(
+        configuration: IslandSceneryConfiguration,
+        time: TimeInterval,
+        size: CGSize,
+        reduceMotion: Bool
+    ) throws -> CGImage {
+        let renderer = ImageRenderer(
+            content: IslandSceneryCanvas(
+                configuration: configuration,
+                time: time,
+                surfaceTone: .night,
+                reduceMotion: reduceMotion,
+                reduceTransparency: false,
+                layoutDirection: .leftToRight,
+                drawsStaticLayers: false,
+                drawsParticles: true,
+                drawsFireworks: false,
+                drawsTransit: false
+            )
+            .frame(width: size.width, height: size.height)
+            .background(Color(white: 0.08))
+        )
+        renderer.scale = 1
+        return try #require(renderer.cgImage)
+    }
 
     private func makeTinyPNGData(color: NSColor) throws -> Data {
         let rep = try #require(NSBitmapImageRep(
