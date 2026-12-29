@@ -24,9 +24,6 @@ final class AgentChatPlugin: ObservableObject {
         static let defaultNewChatHotkey = VoiceInputHotkeyPreset(
             keyCode: 45, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "N"
         )
-        static let defaultOrbitOpenHotkey = VoiceInputHotkeyPreset(
-            keyCode: 31, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "O"
-        )
         static let lumaDefaultAppshotHotkey = VoiceInputHotkeyPreset(
             keyCode: 32, carbonModifiers: 0, keyDisplayName: "U"
         )
@@ -37,20 +34,7 @@ final class AgentChatPlugin: ObservableObject {
         var enabled = false
         var model: AIModelConfigurationReference?
         var newChatHotkey = Self.defaultNewChatHotkey
-        var orbitOpenHotkeySetting: AppshotHotkeySetting = .automatic
-        var orbitNewBotHotkey: VoiceInputHotkeyPreset?
         var appshotHotkeySetting: AppshotHotkeySetting = .automatic
-
-        var orbitOpenHotkey: VoiceInputHotkeyPreset? {
-            switch orbitOpenHotkeySetting {
-            case .automatic:
-                Self.defaultOrbitOpenHotkey
-            case let .custom(preset):
-                preset
-            case .disabled:
-                nil
-            }
-        }
 
         func appshotHotkey(isOrbit: Bool) -> VoiceInputHotkeyPreset? {
             switch appshotHotkeySetting {
@@ -64,7 +48,7 @@ final class AgentChatPlugin: ObservableObject {
         }
 
         private enum CodingKeys: String, CodingKey {
-            case enabled, model, newChatHotkey, orbitOpenHotkeySetting, orbitNewBotHotkey, appshotHotkeySetting
+            case enabled, model, newChatHotkey, appshotHotkeySetting
         }
 
         init() {}
@@ -75,9 +59,6 @@ final class AgentChatPlugin: ObservableObject {
             model = try container.decodeIfPresent(AIModelConfigurationReference.self, forKey: .model)
             newChatHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .newChatHotkey)
                 ?? Self.defaultNewChatHotkey
-            orbitOpenHotkeySetting = try container.decodeIfPresent(AppshotHotkeySetting.self, forKey: .orbitOpenHotkeySetting)
-                ?? .automatic
-            orbitNewBotHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .orbitNewBotHotkey)
             appshotHotkeySetting = try container.decodeIfPresent(AppshotHotkeySetting.self, forKey: .appshotHotkeySetting)
                 ?? .automatic
         }
@@ -86,14 +67,7 @@ final class AgentChatPlugin: ObservableObject {
     private let defaults: UserDefaults
     private weak var monitor: AIStateMonitor?
     private let newChatHotkey = GlobalHotkeyManager()
-    private let orbitNewBotHotkeyManager = GlobalHotkeyManager()
     var onNewChatShortcut: (() -> Void)? {
-        didSet { registerNewChatShortcut() }
-    }
-    var onOpenOrbitShortcut: (() -> Void)? {
-        didSet { registerNewChatShortcut() }
-    }
-    var onNewBotShortcut: (() -> Void)? {
         didSet { registerNewChatShortcut() }
     }
     struct Library: Codable, Sendable {
@@ -166,13 +140,7 @@ final class AgentChatPlugin: ObservableObject {
     private var observations: [UUID: AnyCancellable] = [:]
     @Published private(set) var storageFailed = false
     @Published private(set) var hotkeyIssue: String?
-    @Published private(set) var newBotHotkeyIssue: String?
     @Published var appshotHotkeyIssue: String?
-
-    var orbitOpenHotkey: VoiceInputHotkeyPreset? {
-        get { options.orbitOpenHotkey }
-        set { options.orbitOpenHotkeySetting = newValue.map { .custom($0) } ?? .disabled }
-    }
 
     var appshotHotkey: VoiceInputHotkeyPreset? {
         get { options.appshotHotkey(isOrbit: isOrbit) }
@@ -195,9 +163,7 @@ final class AgentChatPlugin: ObservableObject {
                 scheduleRoutine()
             }
             if options.enabled != oldValue.enabled
-                || options.newChatHotkey != oldValue.newChatHotkey
-                || options.orbitOpenHotkeySetting != oldValue.orbitOpenHotkeySetting
-                || options.orbitNewBotHotkey != oldValue.orbitNewBotHotkey {
+                || options.newChatHotkey != oldValue.newChatHotkey {
                 registerNewChatShortcut()
             }
         }
@@ -435,37 +401,9 @@ final class AgentChatPlugin: ObservableObject {
 
     private func registerNewChatShortcut() {
         newChatHotkey.unregister()
-        orbitNewBotHotkeyManager.unregister()
         hotkeyIssue = nil
-        newBotHotkeyIssue = nil
         guard options.enabled else { return }
-        if isOrbit {
-            let openPreset = options.orbitOpenHotkey
-            if let openPreset, onOpenOrbitShortcut != nil {
-                hotkeyIssue = registerShortcut(
-                    openPreset,
-                    on: newChatHotkey,
-                    labelKey: "打开 Orbit",
-                    action: { [weak self] in self?.onOpenOrbitShortcut?() }
-                )
-            }
-            if let newBotPreset = options.orbitNewBotHotkey, onNewBotShortcut != nil {
-                if let openPreset, newBotPreset.conflicts(with: openPreset) {
-                    newBotHotkeyIssue = AppLocalization.text(
-                        "%@快捷键与系统或其他应用冲突，未能启用",
-                        AppLocalization.text("新建 Bot")
-                    )
-                } else {
-                    newBotHotkeyIssue = registerShortcut(
-                        newBotPreset,
-                        on: orbitNewBotHotkeyManager,
-                        labelKey: "新建 Bot",
-                        action: { [weak self] in self?.onNewBotShortcut?() }
-                    )
-                }
-            }
-            return
-        }
+        if isOrbit { return }
         guard onNewChatShortcut != nil else { return }
         hotkeyIssue = registerShortcut(
             options.newChatHotkey,
@@ -768,6 +706,18 @@ final class AgentChatPlugin: ObservableObject {
                     caller: chat,
                     using: model,
                     delegationDepth: delegationDepth
+                )
+            },
+            streamComplete: { option, instructions, messages, tools, onReasoning, onContent in
+                try await option.completeStreaming(
+                    store: model.aiAgent.store,
+                    prompt: instructions,
+                    messages: messages,
+                    tools: tools,
+                    effort: chat.effort,
+                    thinkingDisabled: chat.thinkingDisabled,
+                    onReasoningDelta: onReasoning,
+                    onContentDelta: onContent
                 )
             }
         )
@@ -1467,14 +1417,26 @@ final class AgentChatPlugin: ObservableObject {
         }
     }
 
+    @discardableResult
+    func triggerRoutineNow(for chat: AgentChatSession, input: String) -> Bool {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isOrbit, options.enabled, let onRoutine,
+              !trimmed.isEmpty, trimmed.count <= CommandPaletteSession.maximumPromptLength,
+              chat.run == nil, chat.draft.isEmpty, chat.attachment == nil else {
+            return false
+        }
+        onRoutine(chat, trimmed)
+        return true
+    }
+
     func runDue(at now: Date) {
         guard options.enabled else { return }
         if let onRoutine {
             for chat in sessions {
                 guard var job = chat.bot?.routine, job.next <= now, chat.run == nil, chat.draft.isEmpty, chat.attachment == nil else { continue }
-                if job.daily, let next = Calendar.current.nextDate(after: now, matching: Calendar.current.dateComponents(
-                    [.hour, .minute, .second], from: job.next
-                ), matchingPolicy: .nextTime) {
+                if case .once = job.effectiveSchedule() {
+                    chat.bot?.routine = nil
+                } else if let next = job.nextDate(after: now) {
                     job.next = next
                     chat.bot?.routine = job
                 } else {

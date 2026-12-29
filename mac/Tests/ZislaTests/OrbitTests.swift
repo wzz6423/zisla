@@ -1058,18 +1058,29 @@ struct OrbitTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let orbit = AgentChatPlugin(defaults: defaults, isOrbit: true)
-        #expect(orbit.orbitOpenHotkey == AgentChatPlugin.Options.defaultOrbitOpenHotkey)
-        #expect(orbit.options.orbitNewBotHotkey == nil)
+        #expect(orbit.appshotHotkey == AgentChatPlugin.Options.orbitDefaultAppshotHotkey)
 
-        let customNew = VoiceInputHotkeyPreset(keyCode: 11, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "B")
-        orbit.orbitOpenHotkey = nil
-        orbit.options.orbitNewBotHotkey = customNew
-        let decoded = try JSONDecoder().decode(
+        let customAppshot = VoiceInputHotkeyPreset(keyCode: 11, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "B")
+        let legacyJSON = try JSONSerialization.data(withJSONObject: [
+            "enabled": true,
+            "orbitOpenHotkeySetting": ["automatic": [:]],
+            "orbitNewBotHotkey": ["keyCode": 11, "carbonModifiers": 4608, "keyDisplayName": "B"],
+            "appshotHotkeySetting": [
+                "custom": [
+                    "_0": ["keyCode": customAppshot.keyCode, "carbonModifiers": customAppshot.carbonModifiers, "keyDisplayName": "B"],
+                ],
+            ],
+        ])
+        let decodedLegacy = try JSONDecoder().decode(AgentChatPlugin.Options.self, from: legacyJSON)
+        #expect(decodedLegacy.enabled)
+        #expect(decodedLegacy.appshotHotkey(isOrbit: true) == customAppshot)
+
+        orbit.appshotHotkey = nil
+        let decodedCleared = try JSONDecoder().decode(
             AgentChatPlugin.Options.self,
             from: JSONEncoder().encode(orbit.options)
         )
-        #expect(decoded.orbitOpenHotkey == nil)
-        #expect(decoded.orbitNewBotHotkey == customNew)
+        #expect(decodedCleared.appshotHotkey(isOrbit: true) == nil)
 
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
@@ -1089,7 +1100,43 @@ struct OrbitTests {
             host.layoutSubtreeIfNeeded()
             await Task.yield()
         }
-        #expect(host.fittingSize.height > 60)
+        #expect(host.fittingSize.height > 40)
+        let strings = Self.collectAccessibilityStrings(from: host)
+        #expect(strings.contains { $0.contains("应用快照") })
+        #expect(!strings.contains { $0.contains("打开 Orbit") })
+        #expect(!strings.contains { $0.contains("新建 Bot") })
+    }
+
+    private static func collectAccessibilityStrings(from root: AnyObject) -> [String] {
+        var visited = Set<ObjectIdentifier>()
+        var strings: [String] = []
+        var stack: [AnyObject] = [root]
+        func readString(_ object: NSObject, _ key: String) -> String? {
+            guard object.responds(to: NSSelectorFromString(key)),
+                  let value = object.value(forKey: key) as? String, !value.isEmpty else { return nil }
+            return value
+        }
+        while let current = stack.popLast() {
+            let id = ObjectIdentifier(current)
+            guard visited.insert(id).inserted else { continue }
+            if let object = current as? NSObject {
+                for key in ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"] {
+                    if let text = readString(object, key) { strings.append(text) }
+                }
+                if object.responds(to: NSSelectorFromString("accessibilityChildren")),
+                   let children = object.value(forKey: "accessibilityChildren") as? [AnyObject] {
+                    for child in children {
+                        stack.append(child)
+                    }
+                }
+            }
+            if let view = current as? NSView {
+                for subview in view.subviews {
+                    stack.append(subview)
+                }
+            }
+        }
+        return strings
     }
 
     @Test
@@ -1371,7 +1418,7 @@ struct OrbitTests {
             try #require(sqlite3_step(stmt) == SQLITE_ROW)
             return Int(sqlite3_column_int64(stmt, 0))
         }
-        #expect(try scalarInt("PRAGMA user_version") == 5)
+        #expect(try scalarInt("PRAGMA user_version") == 6)
         #expect(try scalarInt("SELECT COUNT(*) FROM memories WHERE bot IS NOT NULL") == 2)
         #expect(try scalarInt("SELECT COUNT(*) FROM memories WHERE bot IS NULL AND scope='shared'") == 1)
         #expect(try scalarInt("SELECT COUNT(*) FROM turn_recalled_memories") == 3)
@@ -1440,5 +1487,320 @@ struct OrbitTests {
         }, createNote: { _ in false })
         await luma.run?.value
         #expect(luma.turns.last?.failure == .request)
+    }
+
+    @Test
+    func orbitDatabaseMigratesIntermediateV5AndLumaV5ToV6Losslessly() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-v5-v6-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        // Seed an intermediate Orbit v5 database storing memories, skills, and citations in legacy BLOB columns/tables.
+        let orbitDBURL = dir.appendingPathComponent("bots.sqlite")
+        var rawDB: OpaquePointer?
+        try #require(sqlite3_open(orbitDBURL.path, &rawDB) == SQLITE_OK)
+        let botID = UUID()
+        let turnID = UUID()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let botMemory = OrbitMemoryEntry(
+            scope: .bot, category: .preference, content: "Legacy v5 bot memory", tags: ["pref"],
+            source: .user, createdAt: now, updatedAt: now
+        )
+        let dailyMemory = OrbitMemoryEntry(
+            scope: .daily, category: .taskLog, content: "Legacy v5 daily log", tags: [],
+            source: .auto, createdAt: now, updatedAt: now, dayKey: "2026-12-28"
+        )
+        let sharedMemory = OrbitMemoryEntry(
+            scope: .shared, category: .fact, content: "Legacy v5 shared memory", tags: ["shared"],
+            source: .user, createdAt: now, updatedAt: now
+        )
+        let cited = OrbitRecalledMemory(id: botMemory.id, scope: .bot, content: botMemory.content)
+        let encoder = PropertyListEncoder()
+        let skillsBlob = try encoder.encode(["summarize"])
+        let memoriesBlob = try encoder.encode([botMemory, dailyMemory])
+        let sharedBlob = try encoder.encode(sharedMemory)
+        let recalledBlob = try encoder.encode([cited])
+
+        let intermediateSQL = """
+        CREATE TABLE state (id INTEGER PRIMARY KEY CHECK(id=1), selected TEXT NOT NULL, revision TEXT NOT NULL, pinned_bot TEXT);
+        CREATE TABLE bots (
+            id TEXT PRIMARY KEY, position INTEGER NOT NULL, archived INTEGER NOT NULL, name TEXT NOT NULL,
+            avatar TEXT NOT NULL, instructions TEXT NOT NULL, memory TEXT, routine BLOB, model BLOB,
+            draft TEXT NOT NULL, attachment BLOB, steps BLOB, effort TEXT, thinking_disabled INTEGER NOT NULL,
+            context_limit INTEGER, permission TEXT NOT NULL, group_name TEXT, hidden INTEGER NOT NULL DEFAULT 0,
+            skills BLOB, memory_entries BLOB, auto_memory INTEGER NOT NULL DEFAULT 1,
+            uses_shared_memory INTEGER NOT NULL DEFAULT 1, private_mode INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE groups (name TEXT PRIMARY KEY, position INTEGER NOT NULL);
+        CREATE TABLE skills (name TEXT PRIMARY KEY, instructions TEXT NOT NULL, updated REAL NOT NULL);
+        CREATE TABLE shared_memories (id TEXT PRIMARY KEY, entry BLOB NOT NULL);
+        CREATE TABLE avatars (bot TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE, image BLOB NOT NULL);
+        CREATE TABLE turns (
+            bot TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, position INTEGER NOT NULL, id TEXT NOT NULL,
+            question TEXT NOT NULL, answer TEXT, attachment BLOB, started REAL NOT NULL, finished REAL,
+            results BLOB, failure TEXT, recalled_memories BLOB, PRIMARY KEY(bot, position)
+        );
+        INSERT INTO state VALUES (1, '\(botID.uuidString)', 'rev-v5-blob', '\(botID.uuidString)');
+        INSERT INTO skills VALUES ('summarize', 'Keep replies brief', \(now.timeIntervalSinceReferenceDate));
+        PRAGMA user_version=5;
+        """
+        try #require(sqlite3_exec(rawDB, intermediateSQL, nil, nil, nil) == SQLITE_OK)
+
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        func bindBlob(_ stmt: OpaquePointer?, _ index: Int32, _ data: Data) {
+            data.withUnsafeBytes {
+                _ = sqlite3_bind_blob(stmt, index, $0.baseAddress, Int32(data.count), transient)
+            }
+        }
+        var insertBot: OpaquePointer?
+        try #require(sqlite3_prepare_v2(
+            rawDB,
+            "INSERT INTO bots VALUES (?, 0, 0, 'LegacyBot', 'star', 'Help', 'Core note', NULL, NULL, '', NULL, NULL, NULL, 0, NULL, 'askEveryTime', NULL, 0, ?, ?, 1, 1, 0)",
+            -1, &insertBot, nil
+        ) == SQLITE_OK)
+        sqlite3_bind_text(insertBot, 1, botID.uuidString, Int32(botID.uuidString.utf8.count), transient)
+        bindBlob(insertBot, 2, skillsBlob)
+        bindBlob(insertBot, 3, memoriesBlob)
+        try #require(sqlite3_step(insertBot) == SQLITE_DONE)
+        sqlite3_finalize(insertBot)
+
+        var insertShared: OpaquePointer?
+        try #require(sqlite3_prepare_v2(rawDB, "INSERT INTO shared_memories VALUES (?, ?)", -1, &insertShared, nil) == SQLITE_OK)
+        sqlite3_bind_text(insertShared, 1, sharedMemory.id.uuidString, Int32(sharedMemory.id.uuidString.utf8.count), transient)
+        bindBlob(insertShared, 2, sharedBlob)
+        try #require(sqlite3_step(insertShared) == SQLITE_DONE)
+        sqlite3_finalize(insertShared)
+
+        var insertTurn: OpaquePointer?
+        try #require(sqlite3_prepare_v2(
+            rawDB,
+            "INSERT INTO turns VALUES (?, 0, ?, 'Hello', 'World', NULL, ?, ?, NULL, NULL, ?)",
+            -1, &insertTurn, nil
+        ) == SQLITE_OK)
+        sqlite3_bind_text(insertTurn, 1, botID.uuidString, Int32(botID.uuidString.utf8.count), transient)
+        sqlite3_bind_text(insertTurn, 2, turnID.uuidString, Int32(turnID.uuidString.utf8.count), transient)
+        sqlite3_bind_double(insertTurn, 3, now.timeIntervalSinceReferenceDate)
+        sqlite3_bind_double(insertTurn, 4, now.timeIntervalSinceReferenceDate)
+        bindBlob(insertTurn, 5, recalledBlob)
+        try #require(sqlite3_step(insertTurn) == SQLITE_DONE)
+        sqlite3_finalize(insertTurn)
+        sqlite3_close(rawDB)
+
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: orbitDBURL, isOrbit: true)
+        #expect(!orbit.storageFailed)
+        let migratedBot = try #require(orbit.sessions.first { $0.id == botID })
+        #expect(migratedBot.name == "LegacyBot")
+        #expect(migratedBot.bot?.skillNames == ["summarize"])
+        #expect(migratedBot.bot?.memoryEntries.contains { $0.content == "Legacy v5 bot memory" && $0.scope == .bot } == true)
+        #expect(migratedBot.bot?.memoryEntries.contains { $0.content == "Legacy v5 daily log" && $0.scope == .daily } == true)
+        #expect(orbit.sharedMemories.contains { $0.content == "Legacy v5 shared memory" && $0.scope == .shared })
+        #expect(migratedBot.turns.first?.recalledMemories == [cited])
+
+        // Confirm subsequent saves succeed against v6 and legacy table is removed.
+        #expect(orbit.configure(migratedBot, name: "LegacyBot", bot: migratedBot.bot ?? OrbitBot()))
+        orbit.flushPendingChanges()
+        #expect(!orbit.storageFailed)
+
+        var checkDB: OpaquePointer?
+        try #require(sqlite3_open_v2(orbitDBURL.path, &checkDB, SQLITE_OPEN_READONLY, nil) == SQLITE_OK)
+        defer { sqlite3_close(checkDB) }
+        func scalarInt(_ db: OpaquePointer?, _ sql: String) throws -> Int {
+            var stmt: OpaquePointer?
+            try #require(sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK)
+            defer { sqlite3_finalize(stmt) }
+            try #require(sqlite3_step(stmt) == SQLITE_ROW)
+            return Int(sqlite3_column_int64(stmt, 0))
+        }
+        #expect(try scalarInt(checkDB, "PRAGMA user_version") == 6)
+        #expect(try scalarInt(checkDB, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='shared_memories'") == 0)
+        #expect(try scalarInt(checkDB, "SELECT COUNT(*) FROM bot_skills") == 1)
+        #expect(try scalarInt(checkDB, "SELECT COUNT(*) FROM memories WHERE bot IS NOT NULL") == 2)
+        #expect(try scalarInt(checkDB, "SELECT COUNT(*) FROM memories WHERE bot IS NULL AND scope='shared'") == 1)
+        #expect(try scalarInt(checkDB, "SELECT COUNT(*) FROM turn_recalled_memories") == 1)
+
+        // Verify normalized Luma v5 database also upgrades cleanly to v6 preserving projects and automations.
+        let lumaDBURL = dir.appendingPathComponent("sessions.sqlite")
+        var lumaRaw: OpaquePointer?
+        try #require(sqlite3_open(lumaDBURL.path, &lumaRaw) == SQLITE_OK)
+        let sessionID = UUID()
+        let autoID = UUID()
+        let lumaV5SQL = """
+        CREATE TABLE state (id INTEGER PRIMARY KEY CHECK(id=1), selected TEXT NOT NULL, revision TEXT NOT NULL, pinned_bot TEXT);
+        CREATE TABLE bots (
+            id TEXT PRIMARY KEY, position INTEGER NOT NULL, archived INTEGER NOT NULL, name TEXT NOT NULL,
+            avatar TEXT NOT NULL, instructions TEXT NOT NULL, memory TEXT, routine BLOB, model BLOB,
+            draft TEXT NOT NULL, attachment BLOB, steps BLOB, effort TEXT, thinking_disabled INTEGER NOT NULL,
+            context_limit INTEGER, permission TEXT NOT NULL, group_name TEXT, hidden INTEGER NOT NULL DEFAULT 0,
+            auto_memory INTEGER NOT NULL DEFAULT 1, uses_shared_memory INTEGER NOT NULL DEFAULT 1,
+            private_mode INTEGER NOT NULL DEFAULT 0, project_url TEXT
+        );
+        CREATE TABLE groups (name TEXT PRIMARY KEY, position INTEGER NOT NULL);
+        CREATE TABLE skills (name TEXT PRIMARY KEY, instructions TEXT NOT NULL, updated REAL NOT NULL);
+        CREATE TABLE bot_skills (bot TEXT NOT NULL, position INTEGER NOT NULL, skill_name TEXT NOT NULL, PRIMARY KEY(bot, position));
+        CREATE TABLE memories (id TEXT PRIMARY KEY, bot TEXT, scope TEXT NOT NULL, category TEXT NOT NULL, content TEXT NOT NULL, tags TEXT NOT NULL, source TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, last_recalled REAL, day_key TEXT);
+        CREATE TABLE turn_recalled_memories (bot TEXT NOT NULL, turn_id TEXT NOT NULL, position INTEGER NOT NULL, memory_id TEXT NOT NULL, scope TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY(bot, turn_id, position));
+        CREATE TABLE projects (position INTEGER PRIMARY KEY, path TEXT NOT NULL);
+        CREATE TABLE automations (id TEXT PRIMARY KEY, position INTEGER NOT NULL, name TEXT NOT NULL, prompt TEXT NOT NULL, schedule_kind TEXT NOT NULL, schedule_data TEXT NOT NULL, enabled INTEGER NOT NULL, model BLOB, permission TEXT NOT NULL, session_id TEXT, next_run REAL, last_run REAL);
+        CREATE TABLE avatars (bot TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE, image BLOB NOT NULL);
+        CREATE TABLE turns (bot TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, position INTEGER NOT NULL, id TEXT NOT NULL, question TEXT NOT NULL, answer TEXT, attachment BLOB, started REAL NOT NULL, finished REAL, results BLOB, failure TEXT, PRIMARY KEY(bot, position));
+        INSERT INTO state VALUES (1, '\(sessionID.uuidString)', 'rev-luma-v5', NULL);
+        INSERT INTO bots VALUES ('\(sessionID.uuidString)', 0, 0, 'LumaChat', 'star', '', NULL, NULL, NULL, '', NULL, NULL, NULL, 0, NULL, 'askEveryTime', NULL, 0, 1, 1, 0, '/tmp/demo');
+        INSERT INTO projects VALUES (0, '/tmp/demo');
+        INSERT INTO automations VALUES ('\(autoID.uuidString)', 0, 'Digest', 'Summarize', 'daily', '9:0', 1, NULL, 'askEveryTime', NULL, NULL, NULL);
+        PRAGMA user_version=5;
+        """
+        try #require(sqlite3_exec(lumaRaw, lumaV5SQL, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(lumaRaw)
+
+        let lumaSuite = UUID().uuidString
+        let lumaDefaults = try #require(UserDefaults(suiteName: lumaSuite))
+        defer { lumaDefaults.removePersistentDomain(forName: lumaSuite) }
+        let luma = AgentChatPlugin(defaults: lumaDefaults, storageURL: lumaDBURL, isOrbit: false)
+        #expect(!luma.storageFailed)
+        #expect(luma.sessions.first?.name == "LumaChat")
+        #expect(luma.projects.map(\.path) == ["/tmp/demo"])
+        #expect(luma.automations.first?.name == "Digest")
+        var lumaCheck: OpaquePointer?
+        try #require(sqlite3_open_v2(lumaDBURL.path, &lumaCheck, SQLITE_OPEN_READONLY, nil) == SQLITE_OK)
+        defer { sqlite3_close(lumaCheck) }
+        #expect(try scalarInt(lumaCheck, "PRAGMA user_version") == 6)
+    }
+
+    @Test
+    func orbitRoutineSupportsOnceIntervalDailyWeeklyAndTriggerNow() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-routines-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let dbURL = dir.appendingPathComponent("bots.sqlite")
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let base = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 8, minute: 0)))
+        let timeOfDay = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 9, minute: 30)))
+
+        // Build all 4 structured schedule types via OrbitEditor.buildRoutine.
+        let once = try #require(OrbitEditor.buildRoutine(
+            enabled: true, input: "One-time ping", kind: .once, onceDate: base.addingTimeInterval(600),
+            intervalMinutes: 15, timeOfDay: timeOfDay, weekdays: [2], now: base, calendar: calendar
+        ))
+        let interval = try #require(OrbitEditor.buildRoutine(
+            enabled: true, input: "Check build", kind: .interval, onceDate: base,
+            intervalMinutes: 15, timeOfDay: timeOfDay, weekdays: [2], now: base, calendar: calendar
+        ))
+        let daily = try #require(OrbitEditor.buildRoutine(
+            enabled: true, input: "Morning brief", kind: .daily, onceDate: base,
+            intervalMinutes: 15, timeOfDay: timeOfDay, weekdays: [2], now: base, calendar: calendar
+        ))
+        let weekly = try #require(OrbitEditor.buildRoutine(
+            enabled: true, input: "Weekly review", kind: .weekly, onceDate: base,
+            intervalMinutes: 15, timeOfDay: timeOfDay, weekdays: [2, 6], now: base, calendar: calendar
+        ))
+        #expect(OrbitEditor.buildRoutine(
+            enabled: false, input: "Disabled", kind: .daily, onceDate: base,
+            intervalMinutes: 15, timeOfDay: timeOfDay, weekdays: [2], now: base, calendar: calendar
+        ) == nil)
+        #expect(once.effectiveSchedule(calendar: calendar) == .once(base.addingTimeInterval(600)))
+        #expect(interval.effectiveSchedule(calendar: calendar) == .intervalMinutes(15))
+        #expect(daily.effectiveSchedule(calendar: calendar) == .daily(hour: 9, minute: 30))
+        #expect(weekly.effectiveSchedule(calendar: calendar) == .weekly(weekdays: [2, 6], hour: 9, minute: 30))
+        #expect(interval.next == base.addingTimeInterval(900))
+        #expect(calendar.component(.hour, from: daily.next) == 9)
+        #expect(calendar.component(.minute, from: daily.next) == 30)
+
+        // Legacy PropertyList without 'schedule' field decodes cleanly via effectiveSchedule().
+        let legacyPlist = try PropertyListSerialization.data(
+            fromPropertyList: ["input": "Legacy daily", "next": timeOfDay, "daily": true],
+            format: .binary, options: 0
+        )
+        let decodedLegacy = try PropertyListDecoder().decode(OrbitBot.Routine.self, from: legacyPlist)
+        #expect(decodedLegacy.schedule == nil)
+        #expect(decodedLegacy.effectiveSchedule(calendar: calendar) == .daily(hour: 9, minute: 30))
+
+        // Verify interval and weekly routines advance cleanly in runDue and persist across SQLite v6 reload.
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        orbit.options.enabled = true
+        var fired: [String] = []
+        orbit.onRoutine = { _, input in fired.append(input) }
+
+        let bot = orbit.selected
+        orbit.configure(bot, name: "Scheduler", bot: OrbitBot(routine: interval))
+        let due = interval.next
+        orbit.runDue(at: due)
+        orbit.runDue(at: due)
+        #expect(fired == ["Check build"])
+        #expect(try #require(bot.bot?.routine?.next) > due)
+
+        orbit.configure(bot, name: "Scheduler", bot: OrbitBot(routine: weekly))
+        orbit.flushPendingChanges()
+        let reloaded = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: true)
+        reloaded.options.enabled = true
+        let reloadedBot = try #require(reloaded.sessions.first { $0.name == "Scheduler" })
+        #expect(reloadedBot.bot?.routine?.effectiveSchedule(calendar: calendar) == .weekly(weekdays: [2, 6], hour: 9, minute: 30))
+
+        var manual: [String] = []
+        reloaded.onRoutine = { _, input in manual.append(input) }
+        reloadedBot.draft = "unsent draft"
+        #expect(!reloaded.triggerRoutineNow(for: reloadedBot, input: "Run now"))
+        reloadedBot.draft = ""
+        #expect(!reloaded.triggerRoutineNow(for: reloadedBot, input: "   "))
+        #expect(reloaded.triggerRoutineNow(for: reloadedBot, input: "Run now"))
+        #expect(manual == ["Run now"])
+        reloaded.options.enabled = false
+        #expect(!reloaded.triggerRoutineNow(for: reloadedBot, input: "Blocked"))
+        reloaded.stopAll()
+    }
+
+    @Test
+    func orbitEditorSeparatesStreamlinedCreateFromTabbedEditAndRoutineControls() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let orbit = AgentChatPlugin(defaults: defaults, isOrbit: true)
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        func renderStrings(for chat: AgentChatSession) async -> [String] {
+            let host = NSHostingView(
+                rootView: OrbitEditor(chat: chat, plugin: orbit, dismiss: {})
+                    .environment(\.locale, AppLanguage.simplifiedChinese.locale)
+                    .frame(width: 560, height: 520)
+            )
+            let panel = NSPanel(
+                contentRect: CGRect(x: -100_000, y: 0, width: 560, height: 520),
+                styleMask: .borderless, backing: .buffered, defer: false
+            )
+            panel.isReleasedWhenClosed = false
+            panel.contentView = host
+            defer { panel.contentView = nil; panel.close() }
+            for _ in 0..<4 {
+                host.layoutSubtreeIfNeeded()
+                await Task.yield()
+            }
+            return Self.collectAccessibilityStrings(from: host)
+        }
+
+        // Create New Bot screen stays minimal without memory/skills/routine clutter.
+        orbit.newBot(model: nil)
+        let createStrings = await renderStrings(for: orbit.selected)
+        #expect(createStrings.contains { $0.contains("新建 Bot") })
+        #expect(createStrings.contains { $0 == "创建" })
+        #expect(createStrings.contains { $0.contains("名称") })
+        #expect(!createStrings.contains { $0.contains("启用定时任务") })
+        #expect(!createStrings.contains { $0.contains("长期记忆") })
+        #expect(!createStrings.contains { $0.contains("共享技能") })
+
+        // Edit Existing Bot screen exposes the 3 structured tabs and Save action.
+        orbit.selectSession(at: 0)
+        let editStrings = await renderStrings(for: orbit.selected)
+        #expect(editStrings.contains { $0 == "基本信息" })
+        #expect(editStrings.contains { $0 == "记忆与技能" })
+        #expect(editStrings.contains { $0 == "定时任务" })
+        #expect(editStrings.contains { $0 == "保存" })
     }
 }

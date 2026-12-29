@@ -938,6 +938,161 @@ struct AIChatClientTests {
         #expect(jsonResult.content == #"["done","ok",false]"#)
         #expect(fallback.snapshot().joined() == jsonResult.content)
     }
+
+    @Test
+    func completeExtractsStructuredReasoningAcrossAllFourProtocols() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let client = AIChatClient(session: session)
+        let endpoint = AIEndpoint(name: "Fixture", baseURL: "https://fixture.test")
+
+        let cases: [(AgentChannelProtocol, String, String)] = [
+            (.openAICompatible, #"{"choices":[{"message":{"reasoning_content":"Think OAI","content":"Ans OAI"}}]}"#, "Think OAI"),
+            (.openAIResponses, #"{"output":[{"type":"reasoning","summary":[{"type":"summary_text","text":"Think Resp"}]},{"type":"message","content":[{"type":"output_text","text":"Ans Resp"}]}]}"#, "Think Resp"),
+            (.anthropicMessages, #"{"content":[{"type":"thinking","thinking":"Think Anth"},{"type":"text","text":"Ans Anth"}]}"#, "Think Anth"),
+            (.geminiGenerateContent, #"{"candidates":[{"content":{"parts":[{"text":"Think Gem","thought":true},{"text":"Ans Gem"}]}}]}"#, "Think Gem"),
+        ]
+
+        for (kind, body, expectedReasoning) in cases {
+            StubURLProtocol.reset()
+            StubURLProtocol.nextContentType = "application/json"
+            StubURLProtocol.nextResponseBody = body
+            let reply = try await client.complete(
+                endpoint: endpoint, protocolKind: kind, model: "m", systemPrompt: "", messages: [.init(role: .user, content: "hi")]
+            )
+            #expect(reply.reasoning == expectedReasoning, "Mismatch for \(kind)")
+            #expect(reply.content.hasPrefix("Ans "), "Visible answer mismatch for \(kind)")
+        }
+    }
+
+    @Test
+    func completeStreamingSplitsInlineThinkAndStreamsToolCallsAcrossProtocols() async throws {
+        final class LockedChunks: @unchecked Sendable {
+            private let lock = NSLock()
+            private var values: [String] = []
+            func append(_ value: String) { lock.withLock { values.append(value) } }
+            func joined() -> String { lock.withLock { values.joined() } }
+        }
+
+        // Verify chunk-split inline <think> tags route cleanly into reasoning.
+        var splitter = AIChatClient.InlineThinkingSplitter()
+        let p1 = splitter.feed("<th")
+        let p2 = splitter.feed("ink>plan ")
+        let p3 = splitter.feed("step</thi")
+        let p4 = splitter.feed("nk>final answer")
+        let tail = splitter.finish()
+        #expect((p1.reasoning + p2.reasoning + p3.reasoning + p4.reasoning + tail.reasoning) == "plan step")
+        #expect((p1.content + p2.content + p3.content + p4.content + tail.content) == "final answer")
+
+        let merged = AIChatClient.splitInlineThinking(content: "<think>inline</think>Visible", existingReasoning: "Header")
+        #expect(merged.content == "Visible")
+        #expect(merged.reasoning == "Header\n\ninline")
+
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let client = AIChatClient(session: session)
+        let endpoint = AIEndpoint(name: "Fixture", baseURL: "https://fixture.test")
+        let tools = AIChatTools()
+
+        // 1. OpenAI-compatible SSE with reasoning_content + fragmented tool call.
+        StubURLProtocol.reset()
+        StubURLProtocol.nextContentType = "text/event-stream"
+        StubURLProtocol.nextResponseBody = [
+            #"data: {"choices":[{"delta":{"reasoning_content":"Check "}}]}"#,
+            #"data: {"choices":[{"delta":{"reasoning_content":"clock"}}]}"#,
+            #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"current_","arguments":"{\"input\":"}}]}}]}"#,
+            #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"time","arguments":"\"UTC\"}"}}]}}]}"#,
+            "data: [DONE]",
+        ].joined(separator: "\n")
+        let oaiReasoning = LockedChunks()
+        let oaiResult = try await client.completeStreaming(
+            endpoint: endpoint, protocolKind: .openAICompatible, model: "m", systemPrompt: "",
+            messages: [.init(role: .user, content: "time?")], tools: tools,
+            onReasoningDelta: { oaiReasoning.append($0) }
+        )
+        #expect(oaiReasoning.joined() == "Check clock")
+        #expect(oaiResult.reasoning == "Check clock")
+        #expect(oaiResult.toolCalls.first?.id == "c1")
+        #expect(oaiResult.toolCalls.first?.name == .currentTime)
+        #expect(oaiResult.toolCalls.first?.input == "UTC")
+
+        // 2. OpenAI Responses SSE reasoning + text.
+        StubURLProtocol.reset()
+        StubURLProtocol.nextContentType = "text/event-stream"
+        StubURLProtocol.nextResponseBody = [
+            #"data: {"type":"response.reasoning_summary_text.delta","delta":"Plan"}"#,
+            #"data: {"type":"response.output_text.delta","delta":"Hello"}"#,
+            "data: [DONE]",
+        ].joined(separator: "\n")
+        let respReasoning = LockedChunks()
+        let respContent = LockedChunks()
+        let respResult = try await client.completeStreaming(
+            endpoint: endpoint, protocolKind: .openAIResponses, model: "m", systemPrompt: "",
+            messages: [.init(role: .user, content: "hi")],
+            onReasoningDelta: { respReasoning.append($0) },
+            onContentDelta: { respContent.append($0) }
+        )
+        #expect(respReasoning.joined() == "Plan")
+        #expect(respContent.joined() == "Hello")
+        #expect(respResult.reasoning == "Plan" && respResult.content == "Hello")
+
+        // 3. Anthropic SSE thinking + fragmented tool_use.
+        StubURLProtocol.reset()
+        StubURLProtocol.nextContentType = "text/event-stream"
+        StubURLProtocol.nextResponseBody = [
+            #"data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Weighing"}}"#,
+            #"data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"a1","name":"current_time"}}"#,
+            #"data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"input\":\"Asia/Tokyo\"}"}}"#,
+        ].joined(separator: "\n")
+        let anthReasoning = LockedChunks()
+        let anthResult = try await client.completeStreaming(
+            endpoint: endpoint, protocolKind: .anthropicMessages, model: "m", systemPrompt: "",
+            messages: [.init(role: .user, content: "tokyo")], tools: tools,
+            onReasoningDelta: { anthReasoning.append($0) }
+        )
+        #expect(anthReasoning.joined() == "Weighing")
+        #expect(anthResult.toolCalls.first?.id == "a1")
+        #expect(anthResult.toolCalls.first?.input == "Asia/Tokyo")
+
+        // 4. Gemini SSE thought + visible text.
+        StubURLProtocol.reset()
+        StubURLProtocol.nextContentType = "text/event-stream"
+        StubURLProtocol.nextResponseBody = [
+            #"data: {"candidates":[{"content":{"parts":[{"text":"Step 1","thought":true}]}}]}"#,
+            #"data: {"candidates":[{"content":{"parts":[{"text":"Answer"}]}}]}"#,
+        ].joined(separator: "\n")
+        let gemReasoning = LockedChunks()
+        let gemContent = LockedChunks()
+        let gemResult = try await client.completeStreaming(
+            endpoint: endpoint, protocolKind: .geminiGenerateContent, model: "gemini-2.5-pro", systemPrompt: "",
+            messages: [.init(role: .user, content: "go")],
+            onReasoningDelta: { gemReasoning.append($0) },
+            onContentDelta: { gemContent.append($0) }
+        )
+        #expect(gemReasoning.joined() == "Step 1")
+        #expect(gemContent.joined() == "Answer")
+        #expect(gemResult.reasoning == "Step 1" && gemResult.content == "Answer")
+
+        // 5. Non-SSE JSON fallback splits inline <think> cleanly.
+        StubURLProtocol.reset()
+        StubURLProtocol.nextContentType = "application/json"
+        StubURLProtocol.nextResponseBody = #"{"choices":[{"message":{"content":"<think>Fallback plan</think>Fallback text"}}]}"#
+        let fbReasoning = LockedChunks()
+        let fbContent = LockedChunks()
+        let fbResult = try await client.completeStreaming(
+            endpoint: endpoint, protocolKind: .openAICompatible, model: "local", systemPrompt: "",
+            messages: [.init(role: .user, content: "go")], localInference: true,
+            onReasoningDelta: { fbReasoning.append($0) },
+            onContentDelta: { fbContent.append($0) }
+        )
+        #expect(fbReasoning.joined() == "Fallback plan")
+        #expect(fbContent.joined() == "Fallback text")
+        #expect(fbResult.reasoning == "Fallback plan" && fbResult.content == "Fallback text")
+    }
 }
 
 private func requestBody(_ request: URLRequest) -> Data? {

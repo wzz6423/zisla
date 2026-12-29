@@ -470,17 +470,6 @@ final class AppModel: ObservableObject {
         let plugin = AgentChatPlugin(
             monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Orbit/bots.sqlite"), isOrbit: true
         )
-        plugin.onOpenOrbitShortcut = { [weak self] in
-            guard let self else { return }
-            self.selectModule(.orbit)
-            self.islandExpansionRequested = true
-        }
-        plugin.onNewBotShortcut = { [weak self, weak plugin] in
-            guard let self, let plugin else { return }
-            plugin.newBot(model: plugin.defaultModel(in: self.aiAgent.store.state))
-            self.selectModule(.orbit)
-            self.islandExpansionRequested = true
-        }
         plugin.onRoutine = { [weak self, weak plugin] chat, input in
             guard let self, let plugin else { return }
             if chat.model == nil {

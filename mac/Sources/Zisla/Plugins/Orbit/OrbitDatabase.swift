@@ -1,6 +1,7 @@
 import Foundation
 import SQLite3
 import ZislaCore
+import ZislaKit
 
 /// Persists Orbit bots and Luma chats in normalized relational SQLite tables with row-level incremental updates.
 /// Loaded once during init, then accessed exclusively on AgentChatPlugin's serial storage queue.
@@ -60,9 +61,9 @@ final class OrbitDatabase: @unchecked Sendable {
                     hasExplicitPinnedBot: old.hasExplicitPinnedBot,
                     to: db
                 )
-            } else if let version, (1...4).contains(version) {
-                try migrateToV5(in: db)
-            } else if version != 5 {
+            } else if let version, (1...5).contains(version) {
+                try migrateToV6(in: db)
+            } else if version != 6 {
                 throw Failure.invalidData
             }
             return try readLibrary(from: db)
@@ -136,6 +137,11 @@ final class OrbitDatabase: @unchecked Sendable {
         return Set(names)
     }
 
+    private func tableExists(_ table: String, in db: Connection) throws -> Bool {
+        let names = try db.rows("SELECT name FROM sqlite_master WHERE type='table' AND name=?", [.text(table)]) { $0.string(0) }
+        return !names.isEmpty
+    }
+
     private func createSchema(in db: Connection) throws {
         try db.exec("""
         CREATE TABLE state (id INTEGER PRIMARY KEY CHECK(id=1), selected TEXT NOT NULL, revision TEXT NOT NULL, pinned_bot TEXT);
@@ -179,6 +185,20 @@ final class OrbitDatabase: @unchecked Sendable {
             content TEXT NOT NULL,
             PRIMARY KEY(bot, turn_id, position)
         );
+        CREATE TABLE turn_activities (
+            bot TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+            turn_id TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            step_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            text TEXT NOT NULL,
+            tool_name TEXT,
+            tool_input TEXT,
+            failed INTEGER NOT NULL DEFAULT 0,
+            started REAL NOT NULL,
+            finished REAL,
+            PRIMARY KEY(bot, turn_id, position)
+        );
         CREATE TABLE projects (position INTEGER PRIMARY KEY, path TEXT NOT NULL);
         CREATE TABLE automations (
             id TEXT PRIMARY KEY,
@@ -200,11 +220,11 @@ final class OrbitDatabase: @unchecked Sendable {
             question TEXT NOT NULL, answer TEXT, attachment BLOB, started REAL NOT NULL, finished REAL,
             results BLOB, failure TEXT, PRIMARY KEY(bot, position)
         );
-        PRAGMA user_version=5;
+        PRAGMA user_version=6;
         """)
     }
 
-    private func migrateToV5(in db: Connection) throws {
+    private func migrateToV6(in db: Connection) throws {
         let stateCols = try tableColumns("state", in: db)
         if !stateCols.contains("pinned_bot") {
             try db.exec("ALTER TABLE state ADD COLUMN pinned_bot TEXT;")
@@ -261,6 +281,20 @@ final class OrbitDatabase: @unchecked Sendable {
             content TEXT NOT NULL,
             PRIMARY KEY(bot, turn_id, position)
         );
+        CREATE TABLE IF NOT EXISTS turn_activities (
+            bot TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+            turn_id TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            step_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            text TEXT NOT NULL,
+            tool_name TEXT,
+            tool_input TEXT,
+            failed INTEGER NOT NULL DEFAULT 0,
+            started REAL NOT NULL,
+            finished REAL,
+            PRIMARY KEY(bot, turn_id, position)
+        );
         CREATE TABLE IF NOT EXISTS projects (position INTEGER PRIMARY KEY, path TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS automations (
             id TEXT PRIMARY KEY,
@@ -290,7 +324,66 @@ final class OrbitDatabase: @unchecked Sendable {
                 }
             }
         }
-        try db.exec("PRAGMA user_version=5;")
+        // Migrate intermediate v5 blob columns/tables that were stamped user_version=5 before normalization.
+        if botCols.contains("memory_entries") {
+            let legacyMemoryRows = try db.rows("SELECT id, memory_entries FROM bots WHERE memory_entries IS NOT NULL") { row in
+                (try row.uuid(0), try row.decode(1) as [OrbitMemoryEntry]? ?? [])
+            }
+            for (botID, entries) in legacyMemoryRows {
+                for entry in entries {
+                    let owner: String? = entry.scope == .shared ? nil : botID.uuidString
+                    try db.run("""
+                    INSERT OR IGNORE INTO memories
+                        (id, bot, scope, category, content, tags, source, created, updated, last_recalled, day_key)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                    """, [
+                        .text(entry.id.uuidString), .text(owner), .text(entry.scope.rawValue),
+                        .text(entry.category.rawValue), .text(entry.content), .text(entry.tags.joined(separator: "\n")),
+                        .text(entry.source.rawValue), .date(entry.createdAt), .date(entry.updatedAt),
+                        .date(entry.lastRecalledAt), .text(entry.dayKey),
+                    ])
+                }
+            }
+        }
+        if try tableExists("shared_memories", in: db) {
+            let sharedCols = try tableColumns("shared_memories", in: db)
+            if sharedCols.contains("entry") {
+                let rows = try db.rows("SELECT entry FROM shared_memories WHERE entry IS NOT NULL") { row in
+                    try row.decode(0) as OrbitMemoryEntry?
+                }
+                for case let entry? in rows {
+                    try db.run("""
+                    INSERT OR IGNORE INTO memories
+                        (id, bot, scope, category, content, tags, source, created, updated, last_recalled, day_key)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                    """, [
+                        .text(entry.id.uuidString), .text(nil), .text(OrbitMemoryEntry.Scope.shared.rawValue),
+                        .text(entry.category.rawValue), .text(entry.content), .text(entry.tags.joined(separator: "\n")),
+                        .text(entry.source.rawValue), .date(entry.createdAt), .date(entry.updatedAt),
+                        .date(entry.lastRecalledAt), .text(entry.dayKey),
+                    ])
+                }
+            }
+            try db.exec("DROP TABLE shared_memories;")
+        }
+        let turnCols = try tableColumns("turns", in: db)
+        if turnCols.contains("recalled_memories") {
+            let legacyRecalledRows = try db.rows("SELECT bot, id, recalled_memories FROM turns WHERE recalled_memories IS NOT NULL") { row in
+                (try row.uuid(0), try row.uuid(1), try row.decode(2) as [OrbitRecalledMemory]? ?? [])
+            }
+            for (botID, turnID, items) in legacyRecalledRows {
+                for (position, item) in items.enumerated() {
+                    try db.run("""
+                    INSERT OR IGNORE INTO turn_recalled_memories (bot, turn_id, position, memory_id, scope, content)
+                    VALUES (?,?,?,?,?,?)
+                    """, [
+                        .text(botID.uuidString), .text(turnID.uuidString), .number(position),
+                        .text(item.id.uuidString), .text(item.scope.rawValue), .text(item.content),
+                    ])
+                }
+            }
+        }
+        try db.exec("PRAGMA user_version=6;")
     }
 
     private func readLibrary(from db: Connection) throws -> Library {
@@ -383,6 +476,31 @@ final class OrbitDatabase: @unchecked Sendable {
             )
         }
 
+        var activitiesByTurn: [RecalledKey: [AgentChatSession.ActivityStep]] = [:]
+        _ = try db.rows("""
+        SELECT bot, turn_id, step_id, kind, text, tool_name, tool_input, failed, started, finished
+        FROM turn_activities ORDER BY bot, turn_id, position
+        """) { row in
+            let botID = try row.uuid(0)
+            let turnID = try row.uuid(1)
+            guard let kind = AgentChatSession.ActivityStep.Kind(rawValue: row.string(3)) else {
+                throw Failure.invalidData
+            }
+            let toolName = row.optionalString(5).flatMap(AIChatTools.Name.init(rawValue:))
+            activitiesByTurn[RecalledKey(botID: botID, turnID: turnID), default: []].append(
+                AgentChatSession.ActivityStep(
+                    id: row.string(2),
+                    kind: kind,
+                    text: row.string(4),
+                    toolName: toolName,
+                    toolInput: row.optionalString(6),
+                    failed: row.int(7) != 0,
+                    startedAt: Date(timeIntervalSinceReferenceDate: row.double(8)),
+                    finishedAt: row.isNull(9) ? nil : Date(timeIntervalSinceReferenceDate: row.double(9))
+                )
+            )
+        }
+
         let projects: [URL] = isOrbit ? [] : try db.rows("SELECT path FROM projects ORDER BY position") {
             URL(fileURLWithPath: $0.string(0)).standardizedFileURL
         }
@@ -449,7 +567,9 @@ final class OrbitDatabase: @unchecked Sendable {
                     id: turnID, question: item.string(1), attachment: item.decode(3),
                     startedAt: Date(timeIntervalSinceReferenceDate: item.double(4)),
                     finishedAt: item.isNull(5) ? nil : Date(timeIntervalSinceReferenceDate: item.double(5)),
-                    results: item.decode(6) ?? [], answer: item.optionalString(2),
+                    results: item.decode(6) ?? [],
+                    activities: activitiesByTurn[RecalledKey(botID: id, turnID: turnID)] ?? [],
+                    answer: item.optionalString(2),
                     failure: item.optionalString(7).flatMap(AgentChatSession.Failure.init(rawValue:)),
                     recalledMemories: recalledByTurn[RecalledKey(botID: id, turnID: turnID)] ?? []
                 )
@@ -698,6 +818,10 @@ final class OrbitDatabase: @unchecked Sendable {
                             "DELETE FROM turn_recalled_memories WHERE bot=? AND turn_id=?",
                             [id, .text(removedTurn.id.uuidString)]
                         )
+                        try db.run(
+                            "DELETE FROM turn_activities WHERE bot=? AND turn_id=?",
+                            [id, .text(removedTurn.id.uuidString)]
+                        )
                     }
                     try db.run("DELETE FROM turns WHERE bot=? AND position>=?", [id, .number(record.turns.count)])
                 }
@@ -731,6 +855,30 @@ final class OrbitDatabase: @unchecked Sendable {
                             """, [
                                 id, .text(turn.id.uuidString), .number(recallPos),
                                 .text(item.id.uuidString), .text(item.scope.rawValue), .text(item.content),
+                            ])
+                        }
+                    }
+                    if prior?.activities != turn.activities || prior?.id != turn.id {
+                        if let prior, prior.id != turn.id {
+                            try db.run(
+                                "DELETE FROM turn_activities WHERE bot=? AND turn_id=?",
+                                [id, .text(prior.id.uuidString)]
+                            )
+                        }
+                        try db.run(
+                            "DELETE FROM turn_activities WHERE bot=? AND turn_id=?",
+                            [id, .text(turn.id.uuidString)]
+                        )
+                        for (actPos, step) in turn.activities.enumerated() {
+                            try db.run("""
+                            INSERT INTO turn_activities
+                                (bot, turn_id, position, step_id, kind, text, tool_name, tool_input, failed, started, finished)
+                            VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                            """, [
+                                id, .text(turn.id.uuidString), .number(actPos),
+                                .text(step.id), .text(step.kind.rawValue), .text(step.text),
+                                .text(step.toolName?.rawValue), .text(step.toolInput),
+                                .number(step.failed ? 1 : 0), .date(step.startedAt), .date(step.finishedAt),
                             ])
                         }
                     }

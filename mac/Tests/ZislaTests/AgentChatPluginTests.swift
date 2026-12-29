@@ -56,7 +56,10 @@ struct AgentChatPluginTests {
             contentsOf: packageRoot.appendingPathComponent("Sources/Zisla/Plugins/AgentChat/AgentChatActivity.swift"),
             encoding: .utf8
         )
-        #expect(activitySource.components(separatedBy: #"Text(verbatim: "·")"#).count - 1 == 2)
+        #expect(activitySource.contains("TrajectoryMiniGraph"))
+        #expect(activitySource.contains("StreamingLabelSheen"))
+        #expect(activitySource.contains("LatestActivityWheel"))
+        #expect(activitySource.contains("accessibilityReduceMotion"))
     }
 
     private static let sampleModel = AgentChatModel(
@@ -807,6 +810,13 @@ struct AgentChatPluginTests {
             "隐私模式已开启，本次对话不会写入记忆", "Bot 记忆", "每日日志", "搜索记忆",
             "添加一条记忆", "忘记", "清空记忆", "核心备注",
             "引用了 %ld 条记忆", "暂无记忆",
+            "创建", "基本信息", "记忆与技能", "从预设创建", "启用定时任务",
+            "可选：描述角色或要求，也可以创建后直接对话告知",
+            "开启后，Bot 会按设定周期自动执行任务提示词。",
+            "思考中…", "生成回复中…", "正在执行 %@", "已思考", "已思考 %@",
+            "已工作", "已工作 %@", "已停止 %@", "执行出错 %@",
+            "%ld 项工具", "%ld 项失败", "输入", "输出", "执行中",
+            "展开过程", "收起过程",
         ]
         for language in AppLanguage.allCases {
             let table = try #require(Self.stringsTable(for: language), "Missing table for \(language.rawValue)")
@@ -2642,6 +2652,129 @@ struct AgentChatPluginTests {
             }
         }
         return keys.sorted()
+    }
+
+    @Test
+    func nanobotActivityTracksStreamingRoundsPersistsTurnActivitiesAndRendersStates() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("luma-activity-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let dbURL = dir.appendingPathComponent("sessions.sqlite")
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        // Pure helper contracts.
+        #expect(AgentChatActivity.compactReasoningPreview("## Step 1\n- Check time\n\n  now") == "Step 1 Check time now")
+        #expect(AgentChatActivity.formatDuration(0.42, precise: true) == "0.4s")
+        #expect(AgentChatActivity.formatDuration(0.4, precise: false) == "1s")
+        #expect(AgentChatActivity.formatDuration(65, precise: false) == "1m 5s")
+        let pretty = AgentChatActivity.prettyFormattedInput(#"{"b":"2","a":"1"}"#)
+        #expect(pretty.contains("\"a\"") && pretty.contains("\n"))
+        #expect(AgentChatActivity.prettyFormattedInput("plain text") == "plain text")
+
+        // Legacy turn with results only synthesizes activity steps.
+        let legacyTurn = AgentChatSession.Turn(
+            question: "Old",
+            results: [.init(id: "t1", name: .currentTime, input: "UTC", output: "2026-12-28", failed: false)],
+            answer: "Done"
+        )
+        #expect(AgentChatActivity.effectiveActivities(for: legacyTurn, running: nil, streamingReasoning: "").count == 1)
+        #expect(AgentChatActivity.resolveStatus(turn: legacyTurn, hasFailedStep: false) == .done)
+        #expect(AgentChatActivity.resolveStatus(turn: legacyTurn, hasFailedStep: true) == .error)
+
+        // Multi-round interleaved reasoning -> tool -> reasoning -> answer streaming.
+        let luma = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: false)
+        let chat = luma.selected
+        chat.model = Self.sampleModel
+        chat.draft = "Check UTC time"
+        var step = 0
+        chat.send(
+            locale: AppLanguage.simplifiedChinese.locale,
+            complete: { _, _, _, _ in Issue.record("Expected streamComplete"); return AIChatResponse(content: "") },
+            createNote: { _ in false },
+            streamComplete: { _, _, _, _, onReasoning, onContent in
+                step += 1
+                if step == 1 {
+                    onReasoning("First I will query UTC.")
+                    let call = try AIChatTools.Call(id: "time-1", name: AIChatTools.Name.currentTime.rawValue, arguments: ["input": "UTC"])
+                    return AIChatResponse(content: "", toolCalls: [call], reasoning: "First I will query UTC.")
+                }
+                onReasoning("Now summarizing the result.")
+                onContent("Current time is ready.")
+                return AIChatResponse(content: "Current time is ready.", reasoning: "Now summarizing the result.")
+            }
+        )
+        await chat.run?.value
+        #expect(chat.streamingReasoning.isEmpty)
+        #expect(chat.streamingAnswer.isEmpty)
+        let finishedTurn = try #require(chat.turns.last)
+        #expect(finishedTurn.answer == "Current time is ready.")
+        #expect(finishedTurn.activities.map(\.kind) == [.reasoning, .tool, .reasoning])
+        #expect(finishedTurn.activities.allSatisfy { $0.finishedAt != nil })
+        #expect(finishedTurn.activities[1].toolName == .currentTime)
+
+        // Persist and reload turn_activities via SQLite v6.
+        luma.flushPendingChanges()
+        let reloaded = AgentChatPlugin(defaults: defaults, storageURL: dbURL, isOrbit: false)
+        #expect(!reloaded.storageFailed)
+        let reloadedTurn = try #require(reloaded.selected.turns.last)
+        #expect(reloadedTurn.activities.map(\.kind) == [.reasoning, .tool, .reasoning])
+        #expect(reloadedTurn.activities[0].text == "First I will query UTC.")
+        #expect(reloadedTurn.activities[1].toolName == .currentTime)
+        #expect(reloadedTurn.activities[2].text == "Now summarizing the result.")
+
+        // Render active, completed, and bounded 12-step views offscreen without errors.
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        func measureHeight(_ view: some View) async -> CGFloat {
+            let host = NSHostingView(
+                rootView: view
+                    .environment(\.locale, AppLanguage.simplifiedChinese.locale)
+                    .frame(width: 480)
+            )
+            let panel = NSPanel(
+                contentRect: CGRect(x: -100_000, y: 0, width: 480, height: 600),
+                styleMask: .borderless, backing: .buffered, defer: false
+            )
+            panel.isReleasedWhenClosed = false
+            panel.contentView = host
+            defer { panel.contentView = nil; panel.close() }
+            for _ in 0..<4 {
+                host.layoutSubtreeIfNeeded()
+                await Task.yield()
+            }
+            return host.fittingSize.height
+        }
+
+        let completedHeight = await measureHeight(AgentChatActivity(turn: finishedTurn, running: nil))
+        #expect(completedHeight >= 24 && completedHeight < 80)
+
+        let baseTime = Date()
+        var activeSteps: [AgentChatSession.ActivityStep] = []
+        for index in 0..<12 {
+            let isReasoning = index.isMultiple(of: 2)
+            let kind: AgentChatSession.ActivityStep.Kind = isReasoning ? .reasoning : .tool
+            let toolName: AIChatTools.Name? = isReasoning ? nil : .operateMac
+            let toolInput: String? = isReasoning ? nil : "Click \(index)"
+            let started = baseTime.addingTimeInterval(-Double(12 - index))
+            let finished: Date? = index == 11 ? nil : baseTime.addingTimeInterval(-Double(11 - index))
+            activeSteps.append(AgentChatSession.ActivityStep(
+                id: "s\(index)",
+                kind: kind,
+                text: "Step \(index)",
+                toolName: toolName,
+                toolInput: toolInput,
+                failed: index == 3,
+                startedAt: started,
+                finishedAt: finished
+            ))
+        }
+        let activeTurn = AgentChatSession.Turn(question: "Work", activities: activeSteps)
+        let boundedHeight = await measureHeight(
+            AgentChatActivity(turn: activeTurn, running: nil, streamingReasoning: "Working")
+        )
+        #expect(boundedHeight > 120 && boundedHeight <= 420)
     }
 
     private static func stringsTable(for language: AppLanguage) -> [String: String]? {

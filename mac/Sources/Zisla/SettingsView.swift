@@ -5545,6 +5545,12 @@ struct SettingsView: View {
     }
 
     private func brandIcon(named name: String) -> NSImage? {
+        BrandIconAsset.image(named: name)
+    }
+}
+
+enum BrandIconAsset {
+    static func image(named name: String) -> NSImage? {
         let sourceRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -5570,7 +5576,7 @@ struct SettingsView: View {
 }
 
 /// Vector fallback for GitHub's Invertocat silhouette so the icon never degrades to a code glyph.
-private struct GitHubMarkShape: Shape {
+struct GitHubMarkShape: Shape {
     func path(in rect: CGRect) -> Path {
         let scale = min(rect.width, rect.height) / 24
         let offsetX = rect.minX + (rect.width - 24 * scale) / 2

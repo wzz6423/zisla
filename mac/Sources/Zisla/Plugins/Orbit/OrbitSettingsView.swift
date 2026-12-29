@@ -22,31 +22,35 @@ struct OrbitSettingsView: View {
                     .frame(minHeight: HotkeyRecorder.controlHeight, alignment: .leading)
                 Spacer(minLength: 8)
                 VStack(alignment: .leading, spacing: 8) {
-                    shortcutRow(
-                        labelKey: "打开 Orbit",
-                        hotkey: Binding(
-                            get: { plugin.orbitOpenHotkey },
-                            set: { plugin.orbitOpenHotkey = $0 }
-                        ),
-                        issue: plugin.hotkeyIssue
-                    )
-                    shortcutRow(
-                        labelKey: "新建 Bot",
-                        hotkey: Binding(
-                            get: { plugin.options.orbitNewBotHotkey },
-                            set: { plugin.options.orbitNewBotHotkey = $0 }
-                        ),
-                        issue: plugin.newBotHotkeyIssue
-                    )
-                    shortcutRow(
-                        labelKey: "应用快照",
-                        hotkey: Binding(
-                            get: { plugin.appshotHotkey },
-                            set: { plugin.appshotHotkey = $0 }
-                        ),
-                        detail: LumaSettingsView.appshotHotkeyDetail(for: plugin.appshotHotkey),
-                        issue: plugin.appshotHotkeyIssue
-                    )
+                    HStack(spacing: 10) {
+                        AppLocalizedText("应用快照")
+                            .font(.caption)
+                            .frame(width: 84, alignment: .leading)
+                        HStack(spacing: 4) {
+                            HotkeyRecorder(hotkey: Binding(
+                                get: { plugin.appshotHotkey },
+                                set: { plugin.appshotHotkey = $0 }
+                            ))
+                            if plugin.appshotHotkey != nil {
+                                Button {
+                                    plugin.appshotHotkey = nil
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .help(AppLocalization.text("清除快捷键"))
+                            }
+                        }
+                    }
+                    Text(verbatim: LumaSettingsView.appshotHotkeyDetail(for: plugin.appshotHotkey))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let issue = plugin.appshotHotkeyIssue {
+                        Text(verbatim: issue)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -57,42 +61,5 @@ struct OrbitSettingsView: View {
             Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
             in: RoundedRectangle(cornerRadius: 14)
         )
-    }
-
-    @ViewBuilder
-    private func shortcutRow(
-        labelKey: String,
-        hotkey: Binding<VoiceInputHotkeyPreset?>,
-        detail: String? = nil,
-        issue: String?
-    ) -> some View {
-        HStack(spacing: 10) {
-            AppLocalizedText(labelKey)
-                .font(.caption)
-                .frame(width: 84, alignment: .leading)
-            HStack(spacing: 4) {
-                HotkeyRecorder(hotkey: hotkey)
-                if hotkey.wrappedValue != nil {
-                    Button {
-                        hotkey.wrappedValue = nil
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help(AppLocalization.text("清除快捷键"))
-                }
-            }
-        }
-        if let detail {
-            Text(verbatim: detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        if let issue {
-            Text(verbatim: issue)
-                .font(.caption)
-                .foregroundStyle(.orange)
-        }
     }
 }

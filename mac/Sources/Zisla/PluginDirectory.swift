@@ -93,6 +93,12 @@ struct PluginDirectoryCatalog: Decodable {
 
     private enum CodingKeys: CodingKey { case schemaVersion, official, thirdParty }
 
+    init(schemaVersion: Int = 1, official: [PluginDirectoryEntry], thirdParty: [PluginDirectoryEntry]) {
+        self.schemaVersion = schemaVersion
+        self.official = official
+        self.thirdParty = thirdParty
+    }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
@@ -211,3 +217,112 @@ struct PluginDirectoryResults {
         }
     }
 }
+
+struct ThirdPartyPluginStarTarget: Equatable, Sendable {
+    enum Host: String, Equatable, Sendable {
+        case github
+        case gitee
+        case gitlab
+        case codeberg
+        case bitbucket
+        case gitcode
+
+        var displayName: String {
+            switch self {
+            case .github: "GitHub"
+            case .gitee: "Gitee"
+            case .gitlab: "GitLab"
+            case .codeberg: "Codeberg"
+            case .bitbucket: "Bitbucket"
+            case .gitcode: "GitCode"
+            }
+        }
+    }
+
+    let url: URL
+    let host: Host
+
+    init?(url: URL) {
+        guard url.scheme?.lowercased() == "https",
+              url.user == nil,
+              url.password == nil,
+              url.port == nil,
+              let rawHost = url.host?.lowercased(),
+              !rawHost.isEmpty
+        else { return nil }
+        let normalizedHost = rawHost.hasPrefix("www.") ? String(rawHost.dropFirst(4)) : rawHost
+        let matchedHost: Host? = switch normalizedHost {
+        case "github.com": .github
+        case "gitee.com": .gitee
+        case "gitlab.com": .gitlab
+        case "codeberg.org": .codeberg
+        case "bitbucket.org": .bitbucket
+        case "gitcode.com": .gitcode
+        default: nil
+        }
+        guard let matchedHost else { return nil }
+        let rawPath = url.path(percentEncoded: true)
+        let loweredPath = rawPath.lowercased()
+        guard !loweredPath.contains("%2e"),
+              !loweredPath.contains("%2f"),
+              !loweredPath.contains("%5c")
+        else { return nil }
+        let segments = rawPath.split(separator: "/", omittingEmptySubsequences: true)
+        guard segments.count >= 2,
+              !segments.contains("."),
+              !segments.contains("..")
+        else { return nil }
+        self.url = url
+        host = matchedHost
+    }
+}
+
+#if DEBUG
+    enum ThirdPartyPluginStarDebugPreview {
+        static let environmentKey = "ZISLA_DEBUG_THIRD_PARTY_PLUGINS"
+
+        static func isEnabled(
+            environment: [String: String] = ProcessInfo.processInfo.environment
+        ) -> Bool {
+            environment[environmentKey] == "1"
+        }
+
+        static let directoryEntries: [PluginDirectoryEntry] = [
+            PluginDirectoryEntry(
+                id: "debug.preview.gitlab-timer",
+                title: "Focus Timer (GitLab)",
+                url: URL(string: "https://gitlab.com/acme/zisla-focus-timer")!,
+                sourceURL: URL(string: "https://gitlab.com/acme/zisla-focus-timer/-/blob/main/Plugin.swift")!,
+                license: "MIT",
+                licenseURL: URL(string: "https://gitlab.com/acme/zisla-focus-timer/-/blob/main/LICENSE")!
+            ),
+        ]
+
+        static let installedPlugins: [LocalPluginManifest] = [
+            LocalPluginManifest(
+                schemaVersion: 1,
+                id: "debug.preview.github-plugin",
+                version: "1.0.0",
+                title: "GitHub Preview Plugin",
+                message: "Preview plugin linking to GitHub.",
+                url: URL(string: "https://github.com/wzz6423/zisla")!
+            ),
+            LocalPluginManifest(
+                schemaVersion: 1,
+                id: "debug.preview.gitee-plugin",
+                version: "1.0.0",
+                title: "Gitee Preview Plugin",
+                message: "Preview plugin linking to Gitee.",
+                url: URL(string: "https://gitee.com/wzz6423/zisla")!
+            ),
+            LocalPluginManifest(
+                schemaVersion: 1,
+                id: "debug.preview.website-plugin",
+                version: "1.0.0",
+                title: "Website Preview Plugin",
+                message: "Preview plugin with a non-Git URL (Star button stays hidden).",
+                url: URL(string: "https://example.com/zisla-plugin")!
+            ),
+        ]
+    }
+#endif

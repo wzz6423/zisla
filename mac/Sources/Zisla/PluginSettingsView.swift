@@ -44,15 +44,20 @@ struct PluginSettingsView: View {
     var filter: PluginDirectoryFilter = .all
     @Binding var query: String
     var onOpenSettings: (SettingsSection) -> Void = { _ in }
+    var environment: [String: String] = ProcessInfo.processInfo.environment
+    var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @State private var dropTargeted = false
     @State private var importing = false
     @State private var notice: Notice?
     @State private var catalog: PluginDirectoryCatalog?
+    #if DEBUG
+        @State private var dismissedDebugPluginIDs: Set<String> = []
+    #endif
 
     var body: some View {
-        let results = PluginDirectoryResults(catalog: catalog, installed: library.installed,
+        let results = PluginDirectoryResults(catalog: effectiveCatalog, installed: effectiveInstalled,
                                              builtInOfficial: BuiltInOfficialPlugin.all,
                                              filter: filter, query: query, locale: locale)
         VStack(alignment: .leading, spacing: 16) {
@@ -164,7 +169,7 @@ struct PluginSettingsView: View {
                 VStack(spacing: 0) {
                     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 { Divider() }
-                        directoryRow(entry)
+                        directoryRow(entry, showStarButton: true)
                     }
                     if !entries.isEmpty && !installed.isEmpty { Divider() }
                     ForEach(Array(installed.enumerated()), id: \.element.id) { index, plugin in
@@ -179,6 +184,35 @@ struct PluginSettingsView: View {
         }
     }
 
+    private var effectiveCatalog: PluginDirectoryCatalog? {
+        #if DEBUG
+            guard ThirdPartyPluginStarDebugPreview.isEnabled(environment: environment) else { return catalog }
+            let existingThirdParty = catalog?.thirdParty ?? []
+            let existingIDs = Set(existingThirdParty.map(\.id))
+            let previewEntries = ThirdPartyPluginStarDebugPreview.directoryEntries.filter { !existingIDs.contains($0.id) }
+            return PluginDirectoryCatalog(
+                schemaVersion: catalog?.schemaVersion ?? 1,
+                official: catalog?.official ?? [],
+                thirdParty: existingThirdParty + previewEntries
+            )
+        #else
+            return catalog
+        #endif
+    }
+
+    private var effectiveInstalled: [LocalPluginManifest] {
+        #if DEBUG
+            guard ThirdPartyPluginStarDebugPreview.isEnabled(environment: environment) else { return library.installed }
+            let existingIDs = Set(library.installed.map(\.id))
+            let previewPlugins = ThirdPartyPluginStarDebugPreview.installedPlugins.filter {
+                !existingIDs.contains($0.id) && !dismissedDebugPluginIDs.contains($0.id)
+            }
+            return library.installed + previewPlugins
+        #else
+            return library.installed
+        #endif
+    }
+
     private var hasQuery: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private var emptyState: some View {
@@ -187,7 +221,7 @@ struct PluginSettingsView: View {
             .frame(maxWidth: .infinity, minHeight: 44)
     }
 
-    private func directoryRow(_ entry: PluginDirectoryEntry) -> some View {
+    private func directoryRow(_ entry: PluginDirectoryEntry, showStarButton: Bool = false) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: entry.title)
@@ -201,6 +235,9 @@ struct PluginSettingsView: View {
                 .font(.system(size: 11))
             }
             Spacer(minLength: 8)
+            if showStarButton, let target = ThirdPartyPluginStarTarget(url: entry.url) {
+                starRepositoryButton(for: target, pluginTitle: entry.title)
+            }
         }
         .frame(minHeight: 56)
     }
@@ -245,14 +282,67 @@ struct PluginSettingsView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
+            if let target = plugin.url.flatMap(ThirdPartyPluginStarTarget.init(url:)) {
+                starRepositoryButton(for: target, pluginTitle: plugin.title)
+            }
             Button(AppLocalization.text("试用")) {
                 notice = Notice(title: plugin.title, message: plugin.message)
             }
             Button(AppLocalization.text("删除"), role: .destructive) {
+                #if DEBUG
+                    if ThirdPartyPluginStarDebugPreview.installedPlugins.contains(where: { $0.id == plugin.id }),
+                       !library.installed.contains(where: { $0.id == plugin.id }) {
+                        dismissedDebugPluginIDs.insert(plugin.id)
+                        return
+                    }
+                #endif
                 do { try library.remove(plugin) } catch { showFailure(error) }
             }
         }
         .frame(minHeight: 56)
+    }
+
+    private func starRepositoryButton(for target: ThirdPartyPluginStarTarget, pluginTitle: String) -> some View {
+        Button {
+            openURL(target.url)
+        } label: {
+            HStack(spacing: 5) {
+                repositoryHostIcon(target.host)
+                Image(systemName: "star.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Color.orange)
+            }
+        }
+        .buttonStyle(SettingsTintedButtonStyle())
+        .keepsIntrinsicWidth()
+        .help(AppLocalization.format("觉得好用？在 %@ 为 %@ 点个 Star 支持一下", locale: locale, [target.host.displayName, pluginTitle]))
+        .accessibilityLabel(AppLocalization.format("在 %@ 为 %@ 点 Star", locale: locale, [target.host.displayName, pluginTitle]))
+    }
+
+    @ViewBuilder
+    private func repositoryHostIcon(_ host: ThirdPartyPluginStarTarget.Host) -> some View {
+        switch host {
+        case .github:
+            if let image = BrandIconAsset.image(named: "github-mark.svg") {
+                Image(nsImage: image)
+                    .renderingMode(.template)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: 13, height: 13)
+            } else {
+                GitHubMarkShape()
+                    .fill(.primary)
+                    .frame(width: 13, height: 13)
+            }
+        case .gitee:
+            Image(systemName: "g.circle.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color(red: 0.83, green: 0.20, blue: 0.14))
+        case .gitlab, .codeberg, .bitbucket, .gitcode:
+            Image(systemName: "chevron.left.forwardslash.chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+        }
     }
 
     private func choosePlugin() {

@@ -9,6 +9,23 @@ struct LocalPluginManifest: Codable, Equatable, Identifiable {
     let version: String
     let title: String
     let message: String
+    let url: URL?
+
+    init(
+        schemaVersion: Int,
+        id: String,
+        version: String,
+        title: String,
+        message: String,
+        url: URL? = nil
+    ) {
+        self.schemaVersion = schemaVersion
+        self.id = id
+        self.version = version
+        self.title = title
+        self.message = message
+        self.url = url
+    }
 
     private static let filename = "plugin.json"
     private static let manifestLimit = 64 * 1024
@@ -34,7 +51,8 @@ struct LocalPluginManifest: Codable, Equatable, Identifiable {
               manifest.id.utf8.count <= 128,
               manifest.id.wholeMatch(of: /[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+/) != nil,
               isValid(manifest.title, limit: 120), isValid(manifest.version, limit: 48),
-              isValid(manifest.message, limit: 500)
+              isValid(manifest.message, limit: 500),
+              isValidOptionalURL(manifest.url)
         else { throw LocalPluginError.invalidManifest }
         return manifest
     }
@@ -42,6 +60,17 @@ struct LocalPluginManifest: Codable, Equatable, Identifiable {
     private static func isValid(_ value: String, limit: Int) -> Bool {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return !trimmed.isEmpty && value.count <= limit
+    }
+
+    private static func isValidOptionalURL(_ url: URL?) -> Bool {
+        guard let url else { return true }
+        let raw = url.absoluteString
+        return url.scheme?.lowercased() == "https"
+            && url.host?.isEmpty == false
+            && url.user == nil
+            && url.password == nil
+            && raw.count <= 2048
+            && !raw.contains(where: { $0.isWhitespace || $0.isNewline })
     }
 
     private static func readManifest(in directory: URL) throws -> Data {

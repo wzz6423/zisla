@@ -57,10 +57,12 @@ public struct AIOutboundMessage: Sendable {
 public struct AIChatResponse: Sendable {
     public var content: String
     public var toolCalls: [AIChatTools.Call]
+    public var reasoning: String?
 
-    public init(content: String, toolCalls: [AIChatTools.Call] = []) {
+    public init(content: String, toolCalls: [AIChatTools.Call] = [], reasoning: String? = nil) {
         self.content = content
         self.toolCalls = toolCalls
+        self.reasoning = reasoning
     }
 }
 
@@ -155,7 +157,7 @@ public struct AIChatClient: Sendable {
         if localInference, ["<think>", "</think>"].contains(where: { trimmed.localizedCaseInsensitiveContains($0) }) {
             throw AIChatClientError.invalidResponse
         }
-        return AIChatResponse(content: trimmed)
+        return AIChatResponse(content: trimmed, reasoning: reply.reasoning)
     }
 
     public func stream(
@@ -229,6 +231,294 @@ public struct AIChatClient: Sendable {
             throw AIChatClientError.invalidResponse
         }
         return AIChatResponse(content: trimmed)
+    }
+
+    /// Streams reasoning deltas, visible text deltas, and tool calls across all four supported protocols.
+    public func completeStreaming(
+        endpoint: AIEndpoint,
+        protocolKind: AgentChannelProtocol = .openAICompatible,
+        model: String,
+        systemPrompt: String,
+        messages: [AIOutboundMessage],
+        apiKey: String? = nil,
+        effort: AgentModelEffort? = nil,
+        localInference: Bool = false,
+        localThinkingEnabled: Bool = false,
+        maxOutputTokens: Int? = nil,
+        tools: AIChatTools? = nil,
+        onReasoningDelta: (@Sendable (String) -> Void)? = nil,
+        onContentDelta: (@Sendable (String) -> Void)? = nil
+    ) async throws -> AIChatResponse {
+        let request = try makeRequest(
+            endpoint: endpoint,
+            protocolKind: protocolKind,
+            model: model,
+            systemPrompt: systemPrompt,
+            messages: messages,
+            apiKey: apiKey,
+            effort: effort,
+            localInference: localInference,
+            localThinkingEnabled: localThinkingEnabled,
+            stream: true,
+            maxOutputTokens: maxOutputTokens,
+            tools: tools
+        )
+        let blocker = messages.contains { $0.jpeg != nil } ? SubscriptionRedirectBlocker() : nil
+        let (bytes, response) = try await session.bytes(for: request, delegate: blocker)
+        guard let http = response as? HTTPURLResponse else { throw AIChatClientError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            throw AIChatClientError.http(statusCode: http.statusCode)
+        }
+        let limit = 8 * 1_024 * 1_024
+        guard response.expectedContentLength <= limit else { throw AIChatClientError.invalidResponse }
+        let allowedTools = Set(tools?.enabledNames ?? [])
+        let toolsEnabled = tools != nil
+        let contentType = http.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
+        if !contentType.contains("event-stream") {
+            var data = Data()
+            for try await byte in bytes {
+                guard data.count < limit else { throw AIChatClientError.invalidResponse }
+                data.append(byte)
+            }
+            let raw = try decodeResponse(data, protocolKind: protocolKind, tools: tools)
+            let split = Self.splitInlineThinking(content: raw.content, existingReasoning: raw.reasoning)
+            if !raw.toolCalls.isEmpty {
+                guard raw.toolCalls.count <= 4, Set(raw.toolCalls.map(\.id)).count == raw.toolCalls.count
+                else { throw AIChatClientError.invalidResponse }
+                if let reasoning = split.reasoning, !reasoning.isEmpty { onReasoningDelta?(reasoning) }
+                return AIChatResponse(content: split.content, toolCalls: raw.toolCalls, reasoning: split.reasoning)
+            }
+            guard !split.content.isEmpty else { throw AIChatClientError.invalidResponse }
+            if let reasoning = split.reasoning, !reasoning.isEmpty { onReasoningDelta?(reasoning) }
+            onContentDelta?(split.content)
+            return AIChatResponse(content: split.content, reasoning: split.reasoning)
+        }
+
+        struct PartialToolCall {
+            var id = ""
+            var name = ""
+            var arguments = ""
+        }
+
+        var totalBytes = 0
+        var accumulatedContent = ""
+        var accumulatedReasoning = ""
+        var splitter = InlineThinkingSplitter()
+        var partialTools: [Int: PartialToolCall] = [:]
+        var geminiCalls: [AIChatTools.Call] = []
+
+        func emitReasoning(_ chunk: String) {
+            guard !chunk.isEmpty else { return }
+            accumulatedReasoning += chunk
+            onReasoningDelta?(chunk)
+        }
+        func emitContent(_ chunk: String) {
+            guard !chunk.isEmpty else { return }
+            accumulatedContent += chunk
+            onContentDelta?(chunk)
+        }
+
+        for try await line in bytes.lines {
+            try Task.checkCancellation()
+            totalBytes += line.utf8.count
+            guard totalBytes <= limit else { throw AIChatClientError.invalidResponse }
+            guard line.hasPrefix("data:") else { continue }
+            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            if payload == "[DONE]" { break }
+            if payload.isEmpty { continue }
+            let data = Data(payload.utf8)
+
+            switch protocolKind {
+            case .openAICompatible:
+                guard let chunk = try? JSONDecoder().decode(ChatCompletionStreamChunk.self, from: data),
+                      let delta = chunk.choices.first?.delta else { continue }
+                if let r = delta.reasoning_content ?? delta.reasoning, !r.isEmpty {
+                    emitReasoning(r)
+                }
+                if let c = delta.content, !c.isEmpty {
+                    let parts = splitter.feed(c)
+                    emitReasoning(parts.reasoning)
+                    emitContent(parts.content)
+                }
+                if toolsEnabled, let toolDeltas = delta.tool_calls {
+                    for item in toolDeltas {
+                        var current = partialTools[item.index] ?? PartialToolCall()
+                        if let id = item.id, !id.isEmpty { current.id = id }
+                        if let name = item.function?.name, !name.isEmpty { current.name += name }
+                        if let args = item.function?.arguments, !args.isEmpty { current.arguments += args }
+                        partialTools[item.index] = current
+                    }
+                }
+            case .openAIResponses:
+                guard let event = try? JSONDecoder().decode(OpenAIResponsesStreamChunk.self, from: data) else { continue }
+                switch event.type {
+                case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
+                    if let d = event.delta, !d.isEmpty { emitReasoning(d) }
+                case "response.output_text.delta":
+                    if let d = event.delta, !d.isEmpty { emitContent(d) }
+                case "response.output_item.added", "response.output_item.done":
+                    guard toolsEnabled, let idx = event.output_index, let item = event.item, item.type == "function_call" else { continue }
+                    var current = partialTools[idx] ?? PartialToolCall()
+                    if let id = item.call_id ?? item.id, !id.isEmpty { current.id = id }
+                    if let name = item.name, !name.isEmpty { current.name = name }
+                    if let args = item.arguments, !args.isEmpty { current.arguments = args }
+                    partialTools[idx] = current
+                case "response.function_call_arguments.delta":
+                    guard toolsEnabled, let idx = event.output_index, let d = event.delta, !d.isEmpty else { continue }
+                    var current = partialTools[idx] ?? PartialToolCall()
+                    current.arguments += d
+                    partialTools[idx] = current
+                default:
+                    continue
+                }
+            case .anthropicMessages:
+                guard let event = try? JSONDecoder().decode(AnthropicStreamChunk.self, from: data) else { continue }
+                switch event.type {
+                case "content_block_start":
+                    guard toolsEnabled, let idx = event.index, let block = event.content_block, block.type == "tool_use" else { continue }
+                    partialTools[idx] = PartialToolCall(id: block.id ?? "", name: block.name ?? "", arguments: "")
+                case "content_block_delta":
+                    guard let delta = event.delta else { continue }
+                    if delta.type == "thinking_delta", let thinking = delta.thinking, !thinking.isEmpty {
+                        emitReasoning(thinking)
+                    } else if delta.type == "text_delta" || delta.type == nil, let text = delta.text, !text.isEmpty {
+                        emitContent(text)
+                    } else if toolsEnabled, delta.type == "input_json_delta", let idx = event.index, let part = delta.partial_json {
+                        var current = partialTools[idx] ?? PartialToolCall()
+                        current.arguments += part
+                        partialTools[idx] = current
+                    }
+                default:
+                    continue
+                }
+            case .geminiGenerateContent:
+                guard let chunk = try? JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data),
+                      let parts = chunk.candidates.first?.content.parts else { continue }
+                for part in parts {
+                    if part.thought == true, let text = part.text, !text.isEmpty {
+                        emitReasoning(text)
+                    } else if let text = part.visibleText, !text.isEmpty {
+                        emitContent(text)
+                    }
+                    if toolsEnabled, let call = part.functionCall {
+                        let validated = try AIChatTools.Call(
+                            id: call.id ?? UUID().uuidString,
+                            name: call.name,
+                            arguments: call.args,
+                            providerID: call.id,
+                            signature: part.thoughtSignature
+                        )
+                        guard allowedTools.contains(validated.name) else { throw AIChatClientError.invalidResponse }
+                        geminiCalls.append(validated)
+                    }
+                }
+            }
+        }
+
+        let tail = splitter.finish()
+        emitReasoning(tail.reasoning)
+        emitContent(tail.content)
+
+        var calls = geminiCalls
+        for key in partialTools.keys.sorted() {
+            guard let item = partialTools[key], !item.name.isEmpty else { continue }
+            let rawArgs = item.arguments.trimmingCharacters(in: .whitespacesAndNewlines)
+            let parsedArgs = try JSONDecoder().decode(
+                [String: String].self,
+                from: Data((rawArgs.isEmpty ? "{}" : rawArgs).utf8)
+            )
+            let call = try AIChatTools.Call(
+                id: item.id.isEmpty ? UUID().uuidString : item.id,
+                name: item.name,
+                arguments: parsedArgs
+            )
+            guard allowedTools.contains(call.name) else { throw AIChatClientError.invalidResponse }
+            calls.append(call)
+        }
+
+        let trimmedContent = accumulatedContent.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedReasoning = accumulatedReasoning.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reasoning = trimmedReasoning.isEmpty ? nil : trimmedReasoning
+
+        if !calls.isEmpty {
+            guard calls.count <= 4, Set(calls.map(\.id)).count == calls.count else {
+                throw AIChatClientError.invalidResponse
+            }
+            return AIChatResponse(content: trimmedContent, toolCalls: calls, reasoning: reasoning)
+        }
+        guard !trimmedContent.isEmpty else { throw AIChatClientError.invalidResponse }
+        return AIChatResponse(content: trimmedContent, reasoning: reasoning)
+    }
+
+    /// Separates inline `<think>...</think>` blocks from final visible text while merging any structured reasoning.
+    public static func splitInlineThinking(content: String, existingReasoning: String? = nil) -> (content: String, reasoning: String?) {
+        var splitter = InlineThinkingSplitter()
+        let first = splitter.feed(content)
+        let tail = splitter.finish()
+        let visible = (first.content + tail.content).trimmingCharacters(in: .whitespacesAndNewlines)
+        let inlineReasoning = (first.reasoning + tail.reasoning).trimmingCharacters(in: .whitespacesAndNewlines)
+        let existing = existingReasoning?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let combined: String? = switch (existing.isEmpty, inlineReasoning.isEmpty) {
+        case (true, true): nil
+        case (false, true): existing
+        case (true, false): inlineReasoning
+        case (false, false): existing + "\n\n" + inlineReasoning
+        }
+        return (visible, combined)
+    }
+
+    /// Incrementally routes `<think>...</think>` tag spans into reasoning even when split across SSE chunk boundaries.
+    struct InlineThinkingSplitter {
+        private static let openTag = "<think>"
+        private static let closeTag = "</think>"
+        private var inThink = false
+        private var buffer = ""
+
+        mutating func feed(_ chunk: String) -> (reasoning: String, content: String) {
+            buffer += chunk
+            var reasoning = ""
+            var content = ""
+            while !buffer.isEmpty {
+                let tag = inThink ? Self.closeTag : Self.openTag
+                if let range = buffer.range(of: tag, options: .caseInsensitive) {
+                    let prefix = String(buffer[..<range.lowerBound])
+                    if inThink { reasoning += prefix } else { content += prefix }
+                    buffer.removeSubrange(..<range.upperBound)
+                    inThink.toggle()
+                    continue
+                }
+                let hold = trailingPartialTagLength(in: buffer, tag: tag)
+                let emitEnd = buffer.index(buffer.endIndex, offsetBy: -hold)
+                if emitEnd > buffer.startIndex {
+                    let prefix = String(buffer[..<emitEnd])
+                    if inThink { reasoning += prefix } else { content += prefix }
+                    buffer.removeSubrange(..<emitEnd)
+                }
+                break
+            }
+            return (reasoning, content)
+        }
+
+        mutating func finish() -> (reasoning: String, content: String) {
+            let leftover = buffer
+            buffer = ""
+            if inThink {
+                return (leftover, "")
+            }
+            return ("", leftover)
+        }
+
+        private func trailingPartialTagLength(in text: String, tag: String) -> Int {
+            let lowerText = text.lowercased()
+            let maxCheck = min(tag.count - 1, lowerText.count)
+            guard maxCheck > 0 else { return 0 }
+            for length in stride(from: maxCheck, through: 1, by: -1) {
+                if lowerText.hasSuffix(tag.prefix(length)) {
+                    return length
+                }
+            }
+            return 0
+        }
     }
 
     private func makeRequest(
@@ -474,16 +764,26 @@ public struct AIChatClient: Sendable {
                     let input = try JSONDecoder().decode([String: String].self, from: Data(call.function.arguments.utf8))
                     return try validatedToolCall(id: call.id, name: call.function.name, arguments: input)
                 }
-                return AIChatResponse(content: message.content ?? "", toolCalls: calls)
+                let rawReasoning = (message.reasoning_content ?? message.reasoning)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let reasoning = (rawReasoning?.isEmpty == false) ? rawReasoning : nil
+                return AIChatResponse(content: message.content ?? "", toolCalls: calls, reasoning: reasoning)
             case .openAIResponses:
                 let response = try JSONDecoder().decode(OpenAIResponsesResponse.self, from: data)
                 var textParts: [String] = []
+                var reasoningParts: [String] = []
                 var calls: [AIChatTools.Call] = []
                 for item in response.output ?? [] {
                     switch item.type {
                     case "message":
                         for part in item.content ?? [] where part.type == "output_text" {
                             if let text = part.text, !text.isEmpty { textParts.append(text) }
+                        }
+                    case "reasoning":
+                        for part in item.summary ?? [] {
+                            if let text = part.text, !text.isEmpty { reasoningParts.append(text) }
+                        }
+                        for part in item.content ?? [] {
+                            if let text = part.text, !text.isEmpty { reasoningParts.append(text) }
                         }
                     case "function_call":
                         guard toolsEnabled, let name = item.name, let rawArguments = item.arguments else { continue }
@@ -497,7 +797,12 @@ public struct AIChatClient: Sendable {
                 if textParts.isEmpty, let fallback = response.output_text, !fallback.isEmpty {
                     textParts.append(fallback)
                 }
-                return AIChatResponse(content: textParts.joined(separator: "\n"), toolCalls: calls)
+                let reasoning = reasoningParts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                return AIChatResponse(
+                    content: textParts.joined(separator: "\n"),
+                    toolCalls: calls,
+                    reasoning: reasoning.isEmpty ? nil : reasoning
+                )
             case .anthropicMessages:
                 let blocks = try JSONDecoder().decode(AnthropicMessagesResponse.self, from: data).content
                 let calls = try blocks.filter { toolsEnabled && $0.type == "tool_use" }.map { block in
@@ -506,7 +811,16 @@ public struct AIChatClient: Sendable {
                     }
                     return try validatedToolCall(id: id, name: name, arguments: input)
                 }
-                return AIChatResponse(content: blocks.compactMap(\.text).joined(separator: "\n"), toolCalls: calls)
+                let reasoning = blocks
+                    .filter { $0.type == "thinking" }
+                    .compactMap(\.thinking)
+                    .joined(separator: "\n")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                return AIChatResponse(
+                    content: blocks.compactMap(\.text).joined(separator: "\n"),
+                    toolCalls: calls,
+                    reasoning: reasoning.isEmpty ? nil : reasoning
+                )
             case .geminiGenerateContent:
                 let parts = try JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data).candidates.first?.content.parts ?? []
                 let calls = try parts.compactMap { part -> AIChatTools.Call? in
@@ -514,7 +828,16 @@ public struct AIChatClient: Sendable {
                     return try validatedToolCall(id: call.id ?? UUID().uuidString, name: call.name, arguments: call.args,
                                                  providerID: call.id, signature: part.thoughtSignature)
                 }
-                return AIChatResponse(content: parts.compactMap(\.visibleText).joined(separator: "\n"), toolCalls: calls)
+                let reasoning = parts
+                    .filter { $0.thought == true }
+                    .compactMap(\.text)
+                    .joined(separator: "\n")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                return AIChatResponse(
+                    content: parts.compactMap(\.visibleText).joined(separator: "\n"),
+                    toolCalls: calls,
+                    reasoning: reasoning.isEmpty ? nil : reasoning
+                )
             }
         } catch let error as AIChatClientError {
             throw error
@@ -543,6 +866,8 @@ private struct ChatCompletionResponse: Decodable {
 
     struct Message: Decodable {
         var content: String?
+        var reasoning_content: String?
+        var reasoning: String?
         var tool_calls: [ToolCall]?
     }
 
@@ -557,8 +882,18 @@ private struct ChatCompletionResponse: Decodable {
 }
 
 private struct OpenAIResponsesStreamChunk: Decodable {
+    struct Item: Decodable {
+        var id: String?
+        var call_id: String?
+        var type: String?
+        var name: String?
+        var arguments: String?
+    }
+
     var type: String
     var delta: String?
+    var output_index: Int?
+    var item: Item?
 }
 
 private struct OpenAIResponsesResponse: Decodable {
@@ -567,6 +902,7 @@ private struct OpenAIResponsesResponse: Decodable {
         var call_id: String?
         var type: String
         var content: [ContentPart]?
+        var summary: [ContentPart]?
         var name: String?
         var arguments: String?
     }
@@ -585,22 +921,51 @@ private struct ChatCompletionStreamChunk: Decodable {
         var delta: Delta
     }
 
+    struct ToolCallDelta: Decodable {
+        struct FunctionDelta: Decodable {
+            var name: String?
+            var arguments: String?
+        }
+
+        var index: Int
+        var id: String?
+        var function: FunctionDelta?
+    }
+
     struct Delta: Decodable {
         var content: String?
+        var reasoning_content: String?
+        var reasoning: String?
+        var tool_calls: [ToolCallDelta]?
     }
 
     var choices: [Choice]
 }
 
 private struct AnthropicStreamChunk: Decodable {
-    struct Delta: Decodable { var text: String? }
+    struct ContentBlock: Decodable {
+        var type: String?
+        var id: String?
+        var name: String?
+    }
+
+    struct Delta: Decodable {
+        var type: String?
+        var text: String?
+        var thinking: String?
+        var partial_json: String?
+    }
+
     var type: String
+    var index: Int?
+    var content_block: ContentBlock?
     var delta: Delta?
 }
 
 private struct AnthropicMessagesResponse: Decodable {
     struct Block: Decodable {
         var text: String?
+        var thinking: String?
         var type: String?
         var id: String?
         var name: String?

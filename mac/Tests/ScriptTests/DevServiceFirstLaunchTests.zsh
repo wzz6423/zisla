@@ -6,6 +6,7 @@ unset ZISLA_DEBUG_USER_CARE_SECONDS
 unset ZISLA_DEBUG_COLLAPSED_BUBBLES ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP ZISLA_DEBUG_DOWNLOAD_PROGRESS
 unset ZISLA_DEBUG_MOTION
 unset ZISLA_DEBUG_MODEL_UPDATE
+unset ZISLA_DEBUG_THIRD_PARTY_PLUGINS
 unset ZISLA_DEBUG_GLIDE_CURSOR
 
 MAC_ROOT="${0:A:h:h:h}"
@@ -84,6 +85,9 @@ if "TEST_EXPECT_DOWNLOAD_PROGRESS" in os.environ:
 if "TEST_EXPECT_MODEL_UPDATE" in os.environ:
     expected_model_update = os.environ["TEST_EXPECT_MODEL_UPDATE"] or None
     assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_MODEL_UPDATE") == expected_model_update, "Only the requested debug launch should preview model updates"
+if "TEST_EXPECT_THIRD_PARTY_PLUGINS" in os.environ:
+    expected_third_party = os.environ["TEST_EXPECT_THIRD_PARTY_PLUGINS"] or None
+    assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_THIRD_PARTY_PLUGINS") == expected_third_party, "Only the requested debug launch should preview third-party plugins"
 if "TEST_EXPECT_GLIDE_CURSOR" in os.environ:
     expected_glide_cursor = os.environ["TEST_EXPECT_GLIDE_CURSOR"] or None
     assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_GLIDE_CURSOR") == expected_glide_cursor, "Only the requested debug launch should preview the Glider cursor"
@@ -249,6 +253,17 @@ expect_fixture_launch TEST_EXPECT_MODEL_UPDATE "update ignores invalid model upd
   env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_MODEL_UPDATE=true make -C "$TEST_ROOT" update
 expect_fixture_launch TEST_EXPECT_MODEL_UPDATE "release ignores the model update preview" '' \
   env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_MODEL_UPDATE=1 make -C "$TEST_ROOT" release
+
+expect_fixture_launch TEST_EXPECT_THIRD_PARTY_PLUGINS "run previews third-party plugins" 1 \
+  env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_THIRD_PARTY_PLUGINS=1 make -C "$TEST_ROOT" run
+expect_fixture_launch TEST_EXPECT_THIRD_PARTY_PLUGINS "update clears the third-party plugin preview" '' \
+  env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" update
+expect_fixture_launch TEST_EXPECT_THIRD_PARTY_PLUGINS "update accepts the third-party plugin preview from make" 1 \
+  env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" update ZISLA_DEBUG_THIRD_PARTY_PLUGINS=1
+expect_fixture_launch TEST_EXPECT_THIRD_PARTY_PLUGINS "update ignores invalid third-party plugin previews" '' \
+  env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_THIRD_PARTY_PLUGINS=true make -C "$TEST_ROOT" update
+expect_fixture_launch TEST_EXPECT_THIRD_PARTY_PLUGINS "release ignores the third-party plugin preview" '' \
+  env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_THIRD_PARTY_PLUGINS=1 make -C "$TEST_ROOT" release
 
 expect_fixture_launch TEST_EXPECT_GLIDE_CURSOR "run previews the Glider cursor" 1 \
   env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_GLIDE_CURSOR=1 make -C "$TEST_ROOT" run

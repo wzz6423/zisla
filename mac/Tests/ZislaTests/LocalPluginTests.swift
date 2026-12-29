@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import UniformTypeIdentifiers
 import ZislaCore
@@ -194,6 +195,238 @@ struct LocalPluginTests {
         #expect(builtins.first?.anchor == .group("灵动岛功能顺序"))
     }
 
+    @Test
+    func localManifestSupportsOptionalValidatedURLAndRejectsUnsafeSchemes() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+
+        let githubURL = "https://github.com/example/zisla-plugin"
+        let websiteURL = "https://example.com/zisla-plugin"
+        let githubFolder = try fixture.package(folder: "GitHubPkg", id: "com.example.github", url: githubURL)
+        let websiteFolder = try fixture.package(folder: "WebsitePkg", id: "com.example.website", url: websiteURL)
+        let websiteArchive = try await fixture.zip(websiteFolder, wrapped: true)
+
+        let library = PluginLibrary(directory: fixture.registryDirectory)
+        try await library.install(from: githubFolder)
+        try await library.install(from: websiteArchive)
+
+        let reloaded = PluginLibrary(directory: fixture.registryDirectory)
+        try reloaded.reload()
+        #expect(reloaded.installed.first { $0.id == "com.example.github" }?.url == URL(string: githubURL))
+        #expect(reloaded.installed.first { $0.id == "com.example.website" }?.url == URL(string: websiteURL))
+
+        let legacyJSON = try JSONSerialization.data(withJSONObject: [
+            "schemaVersion": 1,
+            "id": "com.example.legacy",
+            "version": "1.0.0",
+            "title": "Legacy Plugin",
+            "message": "No URL field.",
+        ])
+        let legacyManifest = try JSONDecoder().decode(LocalPluginManifest.self, from: legacyJSON)
+        #expect(legacyManifest.url == nil)
+
+        for invalidURL in [
+            "http://github.com/example/repo",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "https://user:pass@github.com/example/repo",
+            "https://example.com/" + String(repeating: "a", count: 2050),
+        ] {
+            let folder = try fixture.package(
+                folder: "Invalid-\(UUID().uuidString)",
+                id: "com.example.invalid",
+                url: invalidURL
+            )
+            await #expect(throws: LocalPluginError.invalidManifest, "\(invalidURL)") {
+                try await library.install(from: folder)
+            }
+        }
+        #expect(library.installed.count == 2)
+    }
+
+    #if DEBUG
+        @Test
+        func thirdPartyStarButtonShowsLeftOfActionsForGitReposHidesForNonGitAndSupportsDebugEnv() async throws {
+            let fixture = try Fixture()
+            defer { fixture.cleanUp() }
+            let suite = UUID().uuidString
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+
+            let library = PluginLibrary(directory: fixture.registryDirectory)
+            let settingsStore = FeatureSettingsStore(defaults: defaults)
+            let languageStore = AppLanguageStore(defaults: defaults)
+            let store = AIAgentStore(
+                storageURL: fixture.root.appendingPathComponent("ai.json"),
+                secretStore: EmptySecretStore()
+            )
+            let lipReading = LipReadingPlugin(
+                settingsStore: settingsStore,
+                modelDirectory: fixture.root.appendingPathComponent("lip-models")
+            )
+            let glide = GlidePlugin(store: store, language: languageStore, defaults: defaults)
+            let agentChat = AgentChatPlugin(defaults: defaults, isOrbit: false)
+            let orbit = AgentChatPlugin(defaults: defaults, isOrbit: true)
+            defer { glide.shutdown() }
+
+            let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+            defer { releaseAccessibility() }
+
+            func accessibilityObjects(from root: NSObject) -> [NSObject] {
+                var visited = Set<ObjectIdentifier>()
+                var result: [NSObject] = []
+                var stack: [NSObject] = [root]
+                let childrenSel = NSSelectorFromString("accessibilityChildren")
+                while let current = stack.popLast() {
+                    guard visited.insert(ObjectIdentifier(current)).inserted else { continue }
+                    result.append(current)
+                    if current.responds(to: childrenSel),
+                       let children = current.value(forKey: "accessibilityChildren") as? [NSObject] {
+                        stack.append(contentsOf: children)
+                    }
+                }
+                return result
+            }
+
+            func axString(_ object: NSObject, key: String) -> String? {
+                guard object.responds(to: NSSelectorFromString(key)) else { return nil }
+                return object.value(forKey: key) as? String
+            }
+
+            func axLabelOrTitle(_ object: NSObject) -> String? {
+                if let label = axString(object, key: "accessibilityLabel"), !label.isEmpty { return label }
+                if let title = axString(object, key: "accessibilityTitle"), !title.isEmpty { return title }
+                return nil
+            }
+
+            func axFrame(_ object: NSObject) -> CGRect {
+                guard object.responds(to: NSSelectorFromString("accessibilityFrame")),
+                      let value = object.value(forKey: "accessibilityFrame") as? NSValue
+                else { return .zero }
+                return value.rectValue
+            }
+
+            func settle(_ host: NSView) async {
+                for _ in 0..<12 {
+                    host.layoutSubtreeIfNeeded()
+                    await withCheckedContinuation { continuation in
+                        DispatchQueue.main.async { continuation.resume() }
+                    }
+                }
+            }
+
+            func withMountedView(
+                environment: [String: String],
+                opened: @escaping (URL) -> Void,
+                body: @MainActor (NSView) async throws -> Void
+            ) async throws {
+                let host = NSHostingView(
+                    rootView: PluginSettingsView(
+                        library: library,
+                        glide: glide,
+                        agentChat: agentChat,
+                        orbit: orbit,
+                        lipReading: lipReading,
+                        query: .constant(""),
+                        environment: environment,
+                        openURL: opened
+                    )
+                    .environment(\.locale, AppLanguage.simplifiedChinese.locale)
+                    .frame(width: 680, height: 900)
+                )
+                host.sizingOptions = []
+                let panel = NSPanel(
+                    contentRect: CGRect(x: -100_000, y: 0, width: 680, height: 900),
+                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
+                )
+                panel.isReleasedWhenClosed = false
+                panel.contentView = host
+                defer {
+                    panel.contentView = nil
+                    panel.close()
+                }
+                await settle(host)
+                try await body(host)
+            }
+
+            let pressSelector = NSSelectorFromString("accessibilityPerformPress")
+
+            // Without the debug env var, preview plugins stay hidden.
+            try await withMountedView(environment: [:], opened: { _ in }) { host in
+                let defaultLabels = accessibilityObjects(from: host).compactMap(axLabelOrTitle)
+                #expect(!defaultLabels.contains { $0.contains("GitHub Preview Plugin") })
+                #expect(!defaultLabels.contains { $0.contains("Focus Timer (GitLab)") })
+            }
+
+            // With ZISLA_DEBUG_THIRD_PARTY_PLUGINS=1, Git host plugins expose Star buttons opening their exact URL.
+            var openedURLs: [URL] = []
+            try await withMountedView(
+                environment: ["ZISLA_DEBUG_THIRD_PARTY_PLUGINS": "1"],
+                opened: { openedURLs.append($0) }
+            ) { host in
+                let debugObjects = accessibilityObjects(from: host)
+                let debugLabels = debugObjects.compactMap(axLabelOrTitle)
+                let expectedTargets: [(label: String, url: String)] = [
+                    ("在 GitHub 为 GitHub Preview Plugin 点 Star", "https://github.com/wzz6423/zisla"),
+                    ("在 Gitee 为 Gitee Preview Plugin 点 Star", "https://gitee.com/wzz6423/zisla"),
+                    ("在 GitLab 为 Focus Timer (GitLab) 点 Star", "https://gitlab.com/acme/zisla-focus-timer"),
+                ]
+                for expected in expectedTargets {
+                    let candidate = debugObjects.first { $0.responds(to: pressSelector) && axLabelOrTitle($0) == expected.label }
+                    let button = try #require(
+                        candidate,
+                        "Missing Star button '\(expected.label)' in AX labels: \(debugLabels)"
+                    )
+                    _ = button.perform(pressSelector)
+                    #expect(openedURLs.last == URL(string: expected.url))
+                }
+
+                // Non-Git website preview plugin and official plugins never show a Star button.
+                #expect(!debugLabels.contains { $0.contains("Website Preview Plugin") && $0.contains("Star") })
+                for officialName in [GlidePlugin.name, AgentChatPlugin.titleKey, IslandModuleOrder.orbit.title, LipReadingPlugin.titleKey] {
+                    #expect(!debugLabels.contains { $0.contains(officialName) && $0.contains("Star") })
+                }
+
+                // Verify Star buttons appear to the left of the row's Try button on the same row.
+                let tryTitle = AppLocalization.text("试用")
+                let deleteTitle = AppLocalization.text("删除")
+                let tryButtons = debugObjects.filter {
+                    axLabelOrTitle($0) == tryTitle && axFrame($0) != .zero
+                }
+                for expected in expectedTargets.prefix(2) {
+                    let starCandidate = debugObjects.first { $0.responds(to: pressSelector) && axLabelOrTitle($0) == expected.label }
+                    let starButton = try #require(starCandidate)
+                    let starFrame = axFrame(starButton)
+                    let sameRowCandidate = tryButtons.first { abs(axFrame($0).midY - starFrame.midY) < 20 }
+                    let sameRowTry = try #require(
+                        sameRowCandidate,
+                        "Expected Try ('\(tryTitle)') button on same row as \(expected.label) (starFrame=\(starFrame), tryFrames=\(tryButtons.map(axFrame)))"
+                    )
+                    #expect(starFrame.maxX <= axFrame(sameRowTry).minX + 1)
+                }
+
+                // Pressing Delete on a debug preview plugin dismisses it in memory without touching disk.
+                let firstStarCandidate = debugObjects.first { $0.responds(to: pressSelector) && axLabelOrTitle($0) == expectedTargets[0].label }
+                let firstStar = try #require(firstStarCandidate)
+                let firstStarY = axFrame(firstStar).midY
+                let deleteCandidate = debugObjects.first {
+                    $0.responds(to: pressSelector)
+                        && axLabelOrTitle($0) == deleteTitle
+                        && abs(axFrame($0).midY - firstStarY) < 20
+                }
+                let deleteButton = try #require(
+                    deleteCandidate,
+                    "Expected Delete ('\(deleteTitle)') button on same row as \(expectedTargets[0].label)"
+                )
+                _ = deleteButton.perform(pressSelector)
+                await settle(host)
+                let afterDeleteLabels = accessibilityObjects(from: host).compactMap(axLabelOrTitle)
+                #expect(!afterDeleteLabels.contains { $0 == expectedTargets[0].label })
+                #expect(!FileManager.default.fileExists(atPath: fixture.registryDirectory.path))
+            }
+        }
+    #endif
+
     @Test(arguments: AppLanguage.allCases)
     func localizesAndFindsPluginSettings(language: AppLanguage) throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -203,13 +436,16 @@ struct LocalPluginTests {
             "插件", "添加插件", "将插件文件夹或 ZIP 拖到此处", "还没有安装插件", "试用",
             "官方插件", "第三方插件", "全部插件", "搜索名称、网址或 ID", "插件来源", "暂无插件", "没有匹配的插件",
             "无法读取插件目录，请检查 PluginDirectory.json。", "访问插件", "查看源码", "开源许可 %@",
+            "觉得好用？在 %@ 为 %@ 点个 Star 支持一下", "在 %@ 为 %@ 点 Star",
             LocalPluginError.unsupportedSource.localizationKey, LocalPluginError.invalidManifest.localizationKey,
             LocalPluginError.duplicate.localizationKey, LocalPluginError.storage.localizationKey,
         ] {
             let localized = AppLocalization.string(key, language: language)
             #expect(!localized.isEmpty)
             #expect(table[key] == localized, "\(language) missing \(key)")
-            #expect(localized.components(separatedBy: "%@").count == key.components(separatedBy: "%@").count)
+            let expectedPlaceholders = key.matches(of: /%(?:\d+\$)?@/).count
+            let actualPlaceholders = localized.matches(of: /%(?:\d+\$)?@/).count
+            #expect(actualPlaceholders == expectedPlaceholders, "\(language) placeholder mismatch for \(key): \(localized)")
             if language != .simplifiedChinese {
                 #expect(localized != key, "Missing \(language) translation for \(key)")
             }
@@ -239,16 +475,18 @@ struct LocalPluginTests {
         }
 
         func package(folder: String, id: String = "com.example.hello", schema: Int = 1,
-                     message: String = "Plugin ran successfully.") throws -> URL {
+                     message: String = "Plugin ran successfully.", url: String? = nil) throws -> URL {
             let directory = root.appendingPathComponent(folder, isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let data = try JSONSerialization.data(withJSONObject: [
+            var payload: [String: Any] = [
                 "schemaVersion": schema,
                 "id": id,
                 "version": "1.0.0",
                 "title": "Hello from Zisla",
                 "message": message,
-            ])
+            ]
+            if let url { payload["url"] = url }
+            let data = try JSONSerialization.data(withJSONObject: payload)
             try data.write(to: directory.appendingPathComponent("plugin.json"))
             return directory
         }
@@ -268,4 +506,10 @@ struct LocalPluginTests {
             try? FileManager.default.removeItem(at: root)
         }
     }
+}
+
+private struct EmptySecretStore: AIAgentSecretStoring {
+    func secret(for reference: String) throws -> String? { nil }
+    func setSecret(_ secret: String, for reference: String) throws {}
+    func removeSecret(for reference: String) throws {}
 }

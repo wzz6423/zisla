@@ -213,6 +213,9 @@ function start_service() {
   if [[ "${CONFIGURATION:-debug}" == debug && "${ZISLA_DEBUG_MODEL_UPDATE:-}" == 1 ]]; then
     plutil -insert EnvironmentVariables.ZISLA_DEBUG_MODEL_UPDATE -string 1 "$LAUNCH_AGENT"
   fi
+  if [[ "${CONFIGURATION:-debug}" == debug && "${ZISLA_DEBUG_THIRD_PARTY_PLUGINS:-}" == 1 ]]; then
+    plutil -insert EnvironmentVariables.ZISLA_DEBUG_THIRD_PARTY_PLUGINS -string 1 "$LAUNCH_AGENT"
+  fi
   if [[ "${CONFIGURATION:-debug}" == debug && "${ZISLA_DEBUG_GLIDE_CURSOR:-}" == 1 ]]; then
     plutil -insert EnvironmentVariables.ZISLA_DEBUG_GLIDE_CURSOR -string 1 "$LAUNCH_AGENT"
   fi

@@ -26,6 +26,63 @@ struct OrbitBot: Codable, Equatable, Sendable {
         let input: String
         var next: Date
         let daily: Bool
+        var schedule: AgentChatAutomation.Schedule?
+
+        init(input: String, next: Date, daily: Bool, schedule: AgentChatAutomation.Schedule? = nil) {
+            self.input = input
+            self.next = next
+            self.daily = daily
+            self.schedule = schedule
+        }
+
+        init(
+            input: String,
+            schedule: AgentChatAutomation.Schedule,
+            now: Date = Date(),
+            calendar: Calendar = .current
+        ) {
+            self.input = input
+            self.schedule = schedule
+            switch schedule {
+            case let .once(date):
+                next = date
+                daily = false
+            case .daily:
+                next = Self.nextDate(for: schedule, after: now, calendar: calendar) ?? now.addingTimeInterval(3600)
+                daily = true
+            case .intervalMinutes, .weekly:
+                next = Self.nextDate(for: schedule, after: now, calendar: calendar) ?? now.addingTimeInterval(3600)
+                daily = false
+            }
+        }
+
+        func effectiveSchedule(calendar: Calendar = .current) -> AgentChatAutomation.Schedule {
+            if let schedule {
+                return schedule
+            }
+            if daily {
+                let components = calendar.dateComponents([.hour, .minute], from: next)
+                return .daily(hour: components.hour ?? 9, minute: components.minute ?? 0)
+            }
+            return .once(next)
+        }
+
+        func nextDate(after now: Date, calendar: Calendar = .current) -> Date? {
+            Self.nextDate(for: effectiveSchedule(calendar: calendar), after: now, calendar: calendar)
+        }
+
+        static func nextDate(
+            for schedule: AgentChatAutomation.Schedule,
+            after now: Date,
+            calendar: Calendar = .current
+        ) -> Date? {
+            AgentChatAutomation(name: "", prompt: "", schedule: schedule).nextDate(after: now, calendar: calendar)
+        }
+
+        func scheduleSummary(locale: Locale, calendar: Calendar = .current) -> String {
+            AgentChatAutomation(name: "", prompt: "", schedule: effectiveSchedule(calendar: calendar))
+                .scheduleSummary(locale: locale, calendar: calendar)
+        }
     }
 
     var avatar = Avatar.star

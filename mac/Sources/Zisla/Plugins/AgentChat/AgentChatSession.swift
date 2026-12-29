@@ -123,14 +123,92 @@ struct AgentChatModel: Hashable, Codable, Sendable {
             apiKey: key, effort: resolvedEffort, localInference: local, localThinkingEnabled: resolvedThinking, tools: tools
         )
     }
+
+    @MainActor
+    func completeStreaming(
+        store: AIAgentStore,
+        prompt: String,
+        messages: [AIOutboundMessage],
+        tools: AIChatTools?,
+        effort: AgentModelEffort? = nil,
+        thinkingDisabled: Bool = false,
+        onReasoningDelta: @escaping @Sendable (String) -> Void,
+        onContentDelta: @escaping @Sendable (String) -> Void
+    ) async throws -> AIChatResponse {
+        guard Self.available(in: store.state).contains(where: matches) else {
+            throw AgentChatSession.Failure.configuration
+        }
+        guard case let .http(endpoint, kind, model, key, defaultEffort, local, defaultThinking) =
+            try AppModel.voicePostProcessingTarget(for: reference, store: store) else {
+            throw AgentChatSession.Failure.configuration
+        }
+        let resolvedEffort: AgentModelEffort?
+        let resolvedThinking: Bool
+        if local {
+            resolvedEffort = nil
+            resolvedThinking = effort != nil ? true : (thinkingDisabled ? false : defaultThinking)
+        } else {
+            resolvedEffort = thinkingDisabled ? nil : (effort ?? defaultEffort)
+            resolvedThinking = false
+        }
+        return try await AIChatClient.agent.completeStreaming(
+            endpoint: endpoint, protocolKind: kind, model: model, systemPrompt: prompt, messages: messages,
+            apiKey: key, effort: resolvedEffort, localInference: local, localThinkingEnabled: resolvedThinking, tools: tools,
+            onReasoningDelta: onReasoningDelta, onContentDelta: onContentDelta
+        )
+    }
 }
 
 @MainActor
 final class AgentChatSession: ObservableObject, Identifiable {
     typealias Completion = @MainActor (AgentChatModel, String, [AIOutboundMessage], AIChatTools?) async throws -> AIChatResponse
+    typealias StreamCompletion = @MainActor (
+        AgentChatModel,
+        String,
+        [AIOutboundMessage],
+        AIChatTools?,
+        @escaping @Sendable (String) -> Void,
+        @escaping @Sendable (String) -> Void
+    ) async throws -> AIChatResponse
     typealias CreateNote = @MainActor (String) async -> Bool
     typealias OperateMac = @MainActor (String, Bool) async -> (succeeded: Bool, summary: String)
     typealias BotToolHandler = @MainActor (AIChatTools.Name, String) async -> (output: String, failed: Bool)
+
+    struct ActivityStep: Identifiable, Codable, Equatable, Sendable {
+        enum Kind: String, Codable, Equatable, Sendable {
+            case reasoning
+            case tool
+        }
+
+        let id: String
+        let kind: Kind
+        var text: String
+        var toolName: AIChatTools.Name?
+        var toolInput: String?
+        var failed: Bool
+        var startedAt: Date
+        var finishedAt: Date?
+
+        init(
+            id: String,
+            kind: Kind,
+            text: String = "",
+            toolName: AIChatTools.Name? = nil,
+            toolInput: String? = nil,
+            failed: Bool = false,
+            startedAt: Date = Date(),
+            finishedAt: Date? = nil
+        ) {
+            self.id = id
+            self.kind = kind
+            self.text = text
+            self.toolName = toolName
+            self.toolInput = toolInput
+            self.failed = failed
+            self.startedAt = startedAt
+            self.finishedAt = finishedAt
+        }
+    }
 
     struct ToolResult: Identifiable, Codable, Equatable, Sendable {
         let id: String
@@ -147,6 +225,7 @@ final class AgentChatSession: ObservableObject, Identifiable {
         var startedAt = Date()
         var finishedAt: Date?
         var results: [ToolResult] = []
+        var activities: [ActivityStep] = []
         var answer: String?
         var failure: Failure?
         var recalledMemories: [OrbitRecalledMemory] = []
@@ -158,6 +237,7 @@ final class AgentChatSession: ObservableObject, Identifiable {
             startedAt: Date = Date(),
             finishedAt: Date? = nil,
             results: [ToolResult] = [],
+            activities: [ActivityStep] = [],
             answer: String? = nil,
             failure: Failure? = nil,
             recalledMemories: [OrbitRecalledMemory] = []
@@ -168,13 +248,14 @@ final class AgentChatSession: ObservableObject, Identifiable {
             self.startedAt = startedAt
             self.finishedAt = finishedAt
             self.results = results
+            self.activities = activities
             self.answer = answer
             self.failure = failure
             self.recalledMemories = recalledMemories
         }
 
         private enum CodingKeys: String, CodingKey {
-            case id, question, attachment, startedAt, finishedAt, results, answer, failure, recalledMemories
+            case id, question, attachment, startedAt, finishedAt, results, activities, answer, failure, recalledMemories
         }
 
         init(from decoder: Decoder) throws {
@@ -185,6 +266,7 @@ final class AgentChatSession: ObservableObject, Identifiable {
             startedAt = try container.decode(Date.self, forKey: .startedAt)
             finishedAt = try container.decodeIfPresent(Date.self, forKey: .finishedAt)
             results = try container.decodeIfPresent([ToolResult].self, forKey: .results) ?? []
+            activities = try container.decodeIfPresent([ActivityStep].self, forKey: .activities) ?? []
             answer = try container.decodeIfPresent(String.self, forKey: .answer)
             failure = try container.decodeIfPresent(Failure.self, forKey: .failure)
             recalledMemories = try container.decodeIfPresent([OrbitRecalledMemory].self, forKey: .recalledMemories) ?? []
@@ -316,6 +398,8 @@ final class AgentChatSession: ObservableObject, Identifiable {
     @Published var draft = ""
     @Published var attachment: OrbitAttachment?
     @Published private(set) var currentCall: AIChatTools.Call?
+    @Published private(set) var streamingReasoning = ""
+    @Published private(set) var streamingAnswer = ""
     @Published var steps: [Step] = []
     @Published private(set) var turns: [Turn] = [] {
         didSet {
@@ -480,7 +564,8 @@ final class AgentChatSession: ObservableObject, Identifiable {
         complete: @escaping Completion,
         createNote: @escaping CreateNote,
         operateMac: @escaping OperateMac = { _, _ in (false, "") },
-        botToolHandler: @escaping BotToolHandler = { _, _ in ("", false) }
+        botToolHandler: @escaping BotToolHandler = { _, _ in ("", false) },
+        streamComplete: StreamCompletion? = nil
     ) {
         guard canSend, let model else { return }
         self.usesBuiltInComputerUse = usesBuiltInComputerUse
@@ -553,21 +638,101 @@ final class AgentChatSession: ObservableObject, Identifiable {
         \(steps.map { ($0.done ? "[x] " : "[ ] ") + $0.title }.joined(separator: "\n"))
         """
         run = Task {
+            // Coalesce streaming deltas so SwiftUI redraws at most ~25 Hz during rapid token streams.
+            final class DeltaBuffer: @unchecked Sendable {
+                private let lock = NSLock()
+                private var reasoning = ""
+                private var content = ""
+                func appendReasoning(_ chunk: String) { lock.withLock { reasoning += chunk } }
+                func appendContent(_ chunk: String) { lock.withLock { content += chunk } }
+                func drain() -> (reasoning: String, content: String) {
+                    lock.withLock {
+                        let out = (reasoning, content)
+                        reasoning = ""
+                        content = ""
+                        return out
+                    }
+                }
+            }
+
             var tools = AIChatTools(
                 allowsMacControl: allowsMacControl,
                 allowsMemory: allowsMemory,
                 allowsBotManagement: allowsBotManagement
             )
             do {
+                var round = 0
                 while true {
                     try Task.checkCancellation()
-                    let reply = try await complete(model, instructions, messages, tools)
+                    let roundID = "reasoning-\(round)-\(UUID().uuidString.prefix(8))"
+                    let roundStartedAt = Date()
+                    round += 1
+                    let buffer = DeltaBuffer()
+                    streamingReasoning = ""
+                    streamingAnswer = ""
+
+                    @MainActor
+                    func flushDeltas() {
+                        let chunk = buffer.drain()
+                        if !chunk.reasoning.isEmpty {
+                            streamingReasoning += chunk.reasoning
+                            if let pos = turns[index].activities.firstIndex(where: { $0.id == roundID }) {
+                                turns[index].activities[pos].text += chunk.reasoning
+                            } else {
+                                turns[index].activities.append(ActivityStep(
+                                    id: roundID, kind: .reasoning, text: chunk.reasoning,
+                                    startedAt: roundStartedAt
+                                ))
+                            }
+                        }
+                        if !chunk.content.isEmpty {
+                            streamingAnswer += chunk.content
+                        }
+                    }
+
+                    let reply: AIChatResponse
+                    if let streamComplete {
+                        let flushTask = Task { @MainActor in
+                            while !Task.isCancelled {
+                                try? await Task.sleep(for: .milliseconds(40))
+                                guard !Task.isCancelled else { break }
+                                flushDeltas()
+                            }
+                        }
+                        defer { flushTask.cancel() }
+                        reply = try await streamComplete(
+                            model, instructions, messages, tools,
+                            { buffer.appendReasoning($0) },
+                            { buffer.appendContent($0) }
+                        )
+                        flushTask.cancel()
+                        flushDeltas()
+                    } else {
+                        reply = try await complete(model, instructions, messages, tools)
+                    }
                     try Task.checkCancellation()
+
+                    let finalReasoning = reply.reasoning?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    if let pos = turns[index].activities.firstIndex(where: { $0.id == roundID }) {
+                        if !finalReasoning.isEmpty {
+                            turns[index].activities[pos].text = finalReasoning
+                        }
+                        turns[index].activities[pos].finishedAt = Date()
+                    } else if !finalReasoning.isEmpty {
+                        turns[index].activities.append(ActivityStep(
+                            id: roundID, kind: .reasoning, text: finalReasoning,
+                            startedAt: roundStartedAt, finishedAt: Date()
+                        ))
+                    }
+                    streamingReasoning = ""
+
                     if reply.toolCalls.isEmpty {
                         guard reply.content.utf8.count <= 131_072 else { throw AIChatClientError.invalidResponse }
                         turns[index].answer = reply.content
+                        streamingAnswer = ""
                         break
                     }
+                    streamingAnswer = ""
                     guard tools.rounds.count < 6 else { throw Failure.limit }
                     var results: [AIChatTools.Result] = []
                     for call in reply.toolCalls {
@@ -581,6 +746,11 @@ final class AgentChatSession: ObservableObject, Identifiable {
                         }
                         guard !turns[index].results.contains(where: { $0.id == call.id }) else { throw Failure.limit }
                         currentCall = call
+                        turns[index].activities.append(ActivityStep(
+                            id: call.id, kind: .tool, text: "",
+                            toolName: call.name, toolInput: call.input,
+                            startedAt: Date()
+                        ))
                         let outcome = await executeDetailed(
                             call,
                             locale: locale,
@@ -590,6 +760,12 @@ final class AgentChatSession: ObservableObject, Identifiable {
                             botToolHandler: botToolHandler
                         )
                         try Task.checkCancellation()
+                        let finished = Date()
+                        if let pos = turns[index].activities.firstIndex(where: { $0.id == call.id }) {
+                            turns[index].activities[pos].text = outcome.output
+                            turns[index].activities[pos].failed = outcome.failed
+                            turns[index].activities[pos].finishedAt = finished
+                        }
                         results.append((call, outcome.output))
                         turns[index].results.append(ToolResult(id: call.id, name: call.name, input: call.input,
                                                                output: outcome.output, failed: outcome.failed))
@@ -599,9 +775,15 @@ final class AgentChatSession: ObservableObject, Identifiable {
                 }
             } catch {
                 guard !Task.isCancelled else { return }
+                let now = Date()
+                for pos in turns[index].activities.indices where turns[index].activities[pos].finishedAt == nil {
+                    turns[index].activities[pos].finishedAt = now
+                }
                 turns[index].failure = error as? Failure ?? .request
                 if turns[index].results.isEmpty { draft = input; attachment = file }
             }
+            streamingReasoning = ""
+            streamingAnswer = ""
             turns[index].finishedAt = Date()
             run = nil
         }
@@ -611,6 +793,8 @@ final class AgentChatSession: ObservableObject, Identifiable {
         guard let run else { return }
         run.cancel()
         currentCall = nil
+        streamingReasoning = ""
+        streamingAnswer = ""
         decideNote(allow: false)
         decideMacAction(allow: false)
         if turns[turns.count - 1].results.isEmpty && !savingNote {
@@ -618,8 +802,13 @@ final class AgentChatSession: ObservableObject, Identifiable {
             draft = cancelled.question
             attachment = cancelled.attachment
         } else {
-            turns[turns.count - 1].failure = .stopped
-            turns[turns.count - 1].finishedAt = Date()
+            let now = Date()
+            let lastIndex = turns.count - 1
+            for pos in turns[lastIndex].activities.indices where turns[lastIndex].activities[pos].finishedAt == nil {
+                turns[lastIndex].activities[pos].finishedAt = now
+            }
+            turns[lastIndex].failure = .stopped
+            turns[lastIndex].finishedAt = now
         }
         self.run = nil
     }

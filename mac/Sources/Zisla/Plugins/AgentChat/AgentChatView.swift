@@ -956,6 +956,8 @@ struct AgentChatPane: View {
                     AgentChatTranscriptView(
                         turns: chat.turns,
                         currentCall: chat.currentCall,
+                        streamingReasoning: chat.streamingReasoning,
+                        streamingAnswer: chat.streamingAnswer,
                         isOrbit: plugin.isOrbit,
                         locale: locale,
                         onQuote: quoteSelection,
@@ -1279,6 +1281,8 @@ struct AgentChatPane: View {
 private struct AgentChatTranscriptView: View, Equatable {
     let turns: [AgentChatSession.Turn]
     let currentCall: AIChatTools.Call?
+    var streamingReasoning: String = ""
+    var streamingAnswer: String = ""
     let isOrbit: Bool
     let locale: Locale
     let onQuote: (String, AgentChatSession.QuoteAction) -> Void
@@ -1289,6 +1293,8 @@ private struct AgentChatTranscriptView: View, Equatable {
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.turns == rhs.turns
             && lhs.currentCall == rhs.currentCall
+            && lhs.streamingReasoning == rhs.streamingReasoning
+            && lhs.streamingAnswer == rhs.streamingAnswer
             && lhs.isOrbit == rhs.isOrbit
             && lhs.locale == rhs.locale
     }
@@ -1318,8 +1324,14 @@ private struct AgentChatTranscriptView: View, Equatable {
                         .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
                         .padding(.leading, 40)
                         .frame(maxWidth: .infinity, alignment: .trailing)
+                        let isLastTurn = turn.id == turns.last?.id
                         VStack(alignment: .leading, spacing: 8) {
-                            AgentChatActivity(turn: turn, running: turn.id == turns.last?.id ? currentCall : nil)
+                            AgentChatActivity(
+                                turn: turn,
+                                running: isLastTurn ? currentCall : nil,
+                                streamingReasoning: isLastTurn ? streamingReasoning : "",
+                                isStreamingAnswer: isLastTurn && !streamingAnswer.isEmpty
+                            )
                             if let answer = turn.answer {
                                 Group {
                                     if isOrbit {
@@ -1353,6 +1365,8 @@ private struct AgentChatTranscriptView: View, Equatable {
                                         onForget: onForgetMemory
                                     )
                                 }
+                            } else if isLastTurn && !streamingAnswer.isEmpty {
+                                AgentChatAnswer(answer: streamingAnswer)
                             } else if let failure = turn.failure {
                                 AppLocalizedText(failure.key).foregroundStyle(.secondary)
                             }
@@ -1814,7 +1828,7 @@ private struct AgentChatComposerView: View {
     }
 }
 
-private struct AgentChatAnswer: View {
+struct AgentChatAnswer: View {
     let answer: String
     @Environment(\.colorScheme) private var colorScheme
 
