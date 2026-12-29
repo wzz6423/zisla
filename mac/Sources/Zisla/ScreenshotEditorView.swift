@@ -3080,6 +3080,8 @@ struct ScreenshotCanvasGeometry {
 
 enum ScreenshotCanvasStyle {
     static let draftDashPattern: [CGFloat] = []
+    static let smartRegionPreviewDashPattern: [CGFloat] = [4, 3]
+    static let smartRegionPreviewLineWidth: CGFloat = 1
 }
 
 @MainActor
@@ -4322,7 +4324,13 @@ struct ScreenshotEditorView: View {
                     let path = Path(ScreenshotRegionOutline.path(for: preview.outlineRows.map(geometry.canvasRect(from:)),
                                                                  cornerRadius: (preview.cornerRadius ?? 0) * geometry.scale))
                     path.fill(model.color.swiftUIColor.opacity(0.12))
-                        .overlay(path.stroke(model.color.swiftUIColor, lineWidth: 1.25))
+                        .overlay(path.stroke(
+                            model.color.swiftUIColor,
+                            style: StrokeStyle(
+                                lineWidth: ScreenshotCanvasStyle.smartRegionPreviewLineWidth,
+                                dash: ScreenshotCanvasStyle.smartRegionPreviewDashPattern
+                            )
+                        ))
                         .allowsHitTesting(false)
                 }
 

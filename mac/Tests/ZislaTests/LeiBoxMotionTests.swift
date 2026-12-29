@@ -778,6 +778,45 @@ struct LeiBoxMotionTests {
         return try #require(renderer.cgImage)
     }
 
+    @Test
+    func smartRegionPreviewBorderUsesDashedStrokeWhileDraftsStaySolid() throws {
+        #expect(ScreenshotCanvasStyle.smartRegionPreviewDashPattern == [4, 3])
+        #expect(ScreenshotCanvasStyle.smartRegionPreviewLineWidth == 1)
+        #expect(ScreenshotCanvasStyle.draftDashPattern.isEmpty)
+
+        let outline = Path(ScreenshotRegionOutline.path(
+            for: [CGRect(x: 10, y: 10, width: 100, height: 40)],
+            cornerRadius: 4
+        ))
+
+        func renderStroke(dashed: Bool) throws -> Data {
+            let renderer = ImageRenderer(
+                content: ZStack {
+                    Color.black
+                    if dashed {
+                        outline.stroke(
+                            Color.white,
+                            style: StrokeStyle(
+                                lineWidth: ScreenshotCanvasStyle.smartRegionPreviewLineWidth,
+                                dash: ScreenshotCanvasStyle.smartRegionPreviewDashPattern
+                            )
+                        )
+                    } else {
+                        outline.stroke(Color.white, lineWidth: 1.25)
+                    }
+                }
+                .frame(width: 120, height: 60)
+            )
+            renderer.scale = 1
+            return try imageBytes(try #require(renderer.cgImage))
+        }
+
+        let dashedPixels = try renderStroke(dashed: true)
+        let solidPixels = try renderStroke(dashed: false)
+        #expect(maximumPixelDifference(dashedPixels, solidPixels) > 40,
+                "Smart region hover preview border must render dashes distinct from a solid stroke")
+    }
+
     private func renderWeatherAmbientImage(
         effect: SettingsWeatherEffectKind,
         time: TimeInterval,
