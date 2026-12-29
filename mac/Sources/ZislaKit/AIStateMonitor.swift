@@ -92,6 +92,7 @@ public final class AIStateMonitor: ObservableObject {
     @Published public private(set) var usageHistoryRevision: UInt64 = 0
     @Published public private(set) var isClearingUsageHistory = false
     @Published public private(set) var availableProviders: Set<AIProvider> = []
+    @Published public private(set) var availableGeminiSources: Set<AIAccountBalanceGeminiSource> = []
 
     private let repository: AIStateRepository
     private var activityDetectors: [any AIActivityDetecting]
@@ -181,6 +182,7 @@ public final class AIStateMonitor: ObservableObject {
         )
         usesDefaultDetectors = true
         availableProviders = []
+        availableGeminiSources = []
     }
 
     public convenience init(
@@ -212,11 +214,13 @@ public final class AIStateMonitor: ObservableObject {
         detectorRefreshInterval: TimeInterval = AIStateMonitor.defaultDetectorRefreshInterval,
         usageRefreshInterval: TimeInterval = AIStateMonitor.defaultUsageRefreshInterval,
         availableProviders: Set<AIProvider> = Set(AIProvider.allCases),
+        availableGeminiSources: Set<AIAccountBalanceGeminiSource> = Set(AIAccountBalanceGeminiSource.allCases),
         environment: [String: String] = ProcessInfo.processInfo.environment,
         now: @escaping () -> Date = Date.init
     ) {
         repository = AIStateRepository(directoryURL: directoryURL)
         self.availableProviders = availableProviders
+        self.availableGeminiSources = availableGeminiSources
         self.activityDetectors = activityDetectors
         self.usageDetectors = usageDetectors
         self.subscriptionUsageDetector = subscriptionUsageDetector
@@ -253,6 +257,7 @@ public final class AIStateMonitor: ObservableObject {
             (.orca, { OrcaSessionActivityDetector() }),
             (.trae, { TraeSessionActivityDetector(maxLogFiles: 4, tailBytes: 256 * 1_024) }),
             (.opencode, { OpenCodeSessionActivityDetector(maxSessions: 4) }),
+            (.antigravity, { AntigravitySessionActivityDetector(maxSessions: 4) }),
             (.pi, { PiSessionActivityDetector(maxSessionFiles: 4) }),
             (.pi, { RakazoActivityDetector() }),
             (.harness, { HarnessSessionActivityDetector(maxFiles: 4) }),
@@ -283,11 +288,13 @@ public final class AIStateMonitor: ObservableObject {
 
     public func configureMonitoredProviders(_ providers: Set<AIProvider>) {
         let available = usesDefaultDetectors ? Self.locallyAvailableProviders() : availableProviders
-        guard monitoredProviders != providers || availableProviders != available else { return }
+        let geminiSources = usesDefaultDetectors ? Self.locallyAvailableGeminiSources() : availableGeminiSources
+        guard monitoredProviders != providers || availableProviders != available || availableGeminiSources != geminiSources else { return }
         let wasRunning = source != nil
         stop()
         monitoredProviders = providers
         availableProviders = available
+        availableGeminiSources = geminiSources
         let tasks = mergedTasks()
         if tasks != state.tasks { state.tasks = tasks }
         if wasRunning { start() }
@@ -295,6 +302,7 @@ public final class AIStateMonitor: ObservableObject {
 
     public func refreshAvailableProviders() {
         guard usesDefaultDetectors else { return }
+        availableGeminiSources = Self.locallyAvailableGeminiSources()
         updateAvailableProviders(Self.locallyAvailableProviders())
     }
 
@@ -338,7 +346,7 @@ public final class AIStateMonitor: ObservableObject {
         case is HarnessSessionActivityDetector: [.harness]
         case is WorkBuddySessionActivityDetector: [.workbuddy]
         case is WorkBuddyAISessionActivityDetector: [.workbuddyAI]
-        case is AntigravityUsageDetector: [.antigravity]
+        case is AntigravitySessionActivityDetector, is AntigravityUsageDetector: [.antigravity]
         default: nil
         }
     }
@@ -352,6 +360,44 @@ public final class AIStateMonitor: ObservableObject {
         activityDetectors = Self.defaultActivityDetectors(providers: providers)
         usageDetectors = Self.defaultUsageDetectors(providers: providers)
         configuredDefaultProviders = providers
+    }
+
+    static func locallyAvailableGeminiSources(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        fileExists: (String) -> Bool = FileManager.default.fileExists(atPath:),
+        executableExists: (URL) -> Bool = { FileManager.default.isExecutableFile(atPath: $0.path) }
+    ) -> Set<AIAccountBalanceGeminiSource> {
+        let directories = AIAgentCLIService.executableSearchDirectories(environment: environment, homeDirectory: home)
+        func hasExecutable(_ name: String) -> Bool {
+            directories.contains { executableExists($0.appendingPathComponent(name)) }
+        }
+        func absDir(_ key: String, fallback: String) -> String {
+            if let value = environment[key]?.trimmingCharacters(in: .whitespacesAndNewlines), value.hasPrefix("/") {
+                return value
+            }
+            return home.appendingPathComponent(fallback).path
+        }
+        var sources: Set<AIAccountBalanceGeminiSource> = [.cli, .app]
+        if hasExecutable("amp") || fileExists(absDir("XDG_DATA_HOME", fallback: ".local/share") + "/amp")
+            || fileExists("/Applications/Amp.app") || fileExists(home.appendingPathComponent("Applications/Amp.app").path) {
+            sources.insert(.amp)
+        }
+        if hasExecutable("fx") || fileExists(absDir("FX_HOME", fallback: ".fx")) {
+            sources.insert(.fx)
+        }
+        if hasExecutable("hermes") || fileExists(absDir("HERMES_HOME", fallback: ".hermes")) {
+            sources.insert(.hermes)
+        }
+        if hasExecutable("omp") || executableExists(home.appendingPathComponent(".bun/bin/omp"))
+            || fileExists(home.appendingPathComponent(".omp").path) {
+            sources.insert(.omp)
+        }
+        if hasExecutable("openclaw") || fileExists(absDir("OPENCLAW_STATE_DIR", fallback: ".openclaw"))
+            || fileExists("/Applications/OpenClaw.app") || fileExists(home.appendingPathComponent("Applications/OpenClaw.app").path) {
+            sources.insert(.openclaw)
+        }
+        return sources
     }
 
     static func locallyAvailableProviders(
@@ -379,13 +425,17 @@ public final class AIStateMonitor: ObservableObject {
         let applications: [AIProvider: [String]] = [
             .codex: ["Codex"], .claude: ["Claude"], .gemini: ["Gemini"], .gpt: ["ChatGPT"],
             .antigravity: ["Antigravity", "Gemini", "Antigravity IDE"], .cursor: ["Grok Build", "Cursor"],
-            .grokBot: ["Grok Bot"], .zed: ["Zed"], .zcode: ["ZCode"],
+            .grokBot: ["Grok Bot"], .zed: ["Zed"], .zcode: ["ZCode"], .opencode: ["OpenCode"],
             .delta: ["Delta"], .orca: ["Orca"], .coder: ["Qoder", "Qoder CN", "QoderWork", "QoderWork CN"], .pi: ["Rakazo"],
             .trae: ["TRAE", "TRAE SOLO CN"], .workbuddy: ["WorkBuddy"], .workbuddyAI: ["WorkBuddy AI"],
         ]
         for (provider, names) in applications where names.contains(where: { name in
             fileExists("/Applications/\(name).app") || fileExists(home.appendingPathComponent("Applications/\(name).app").path)
         }) { providers.insert(provider) }
+        if locallyAvailableGeminiSources(home: home, environment: environment, fileExists: fileExists,
+                                         executableExists: executableExists).contains(where: \.isThirdPartyUltraAgent) {
+            providers.insert(.gemini)
+        }
         return providers
     }
 
@@ -817,7 +867,8 @@ public final class AIStateMonitor: ObservableObject {
         var providers = accountBalanceProviders.intersection(availableProviders)
         if accountBalanceQoderRegions.isEmpty { providers.remove(.coder) }
         if accountBalanceAntigravityGroups.isEmpty { providers.remove(.antigravity) }
-        if accountBalanceGeminiSources.isEmpty { providers.remove(.gemini) }
+        let geminiSources = accountBalanceGeminiSources.intersection(availableGeminiSources)
+        if geminiSources.isEmpty { providers.remove(.gemini) }
         guard source != nil, !accountBalanceSuspended, !providers.isEmpty,
               let detector = accountBalanceDetector, accountBalanceTask == nil,
               now().timeIntervalSince(lastAccountBalanceRefreshAt) >= usageRefreshInterval else { return }
@@ -825,7 +876,6 @@ public final class AIStateMonitor: ObservableObject {
         let generation = accountBalanceGeneration
         let qoderRegions = accountBalanceQoderRegions
         let antigravityGroups = accountBalanceAntigravityGroups
-        let geminiSources = accountBalanceGeminiSources
         isRefreshingAccountBalances = true
         accountBalanceTask = Task { [weak self] in
             guard !Task.isCancelled else { return }

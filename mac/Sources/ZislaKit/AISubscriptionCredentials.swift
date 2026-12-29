@@ -126,33 +126,33 @@ struct AISubscriptionCredentials: Sendable {
     }
 
     /// Reads a provider key only after a user-initiated action allows the system Keychain prompt.
-    static func readKeychainWithPrompt(service: String, account: String) -> Data? {
-        let query: [String: Any] = [
+    static func readKeychainWithPrompt(service: String, account: String? = nil) -> Data? {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
             kSecMatchLimit as String: kSecMatchLimitOne,
             kSecReturnData as String: true,
         ]
+        if let account { query[kSecAttrAccount as String] = account }
         var result: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
         return result as? Data
     }
 
-    static func keychainGenericPasswordExistsWithoutPrompt(service: String, account: String) -> Bool {
+    static func keychainGenericPasswordExistsWithoutPrompt(service: String, account: String? = nil) -> Bool {
         guard let uiFailPolicy = keychainUIFailPolicy else { return false }
         let context = LAContext()
         context.interactionNotAllowed = true
         var result: CFTypeRef?
-        let query: [String: Any] = [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
             kSecMatchLimit as String: kSecMatchLimitOne,
             kSecUseAuthenticationContext as String: context,
             kSecUseAuthenticationUI as String: uiFailPolicy,
             kSecReturnAttributes as String: true,
         ]
+        if let account { query[kSecAttrAccount as String] = account }
         return SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess
     }
 

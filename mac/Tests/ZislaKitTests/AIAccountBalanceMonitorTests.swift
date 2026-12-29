@@ -516,6 +516,51 @@ struct AIAccountBalanceMonitorTests {
         #expect(await detector.calls.count == 2, "Disabling all Antigravity pools must not start a credential or RPC query")
     }
 
+    @Test func locallyAvailableGeminiSourcesAndProvidersDetectThirdPartyAgentsAndOpenCodeApp() {
+        let home = URL(fileURLWithPath: "/fixture-home")
+        let files: Set<String> = [
+            "/Applications/OpenCode.app",
+            "/fixture-home/.fx",
+            "/fixture-home/.omp",
+        ]
+        let executables: Set<String> = ["/opt/homebrew/bin/hermes"]
+        let sources = AIStateMonitor.locallyAvailableGeminiSources(
+            home: home,
+            environment: ["PATH": "/opt/homebrew/bin"],
+            fileExists: { files.contains($0) },
+            executableExists: { executables.contains($0.path) }
+        )
+        #expect(sources == [.cli, .app, .fx, .omp, .hermes])
+        let providers = AIStateMonitor.locallyAvailableProviders(
+            home: home,
+            environment: ["PATH": "/opt/homebrew/bin"],
+            fileExists: { files.contains($0) },
+            executableExists: { executables.contains($0.path) }
+        )
+        #expect(providers.contains(.opencode))
+        #expect(providers.contains(.gemini))
+    }
+
+    @Test func scheduleAccountBalanceRefreshIntersectsGeminiSourcesWithAvailableOnes() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let detector = RecordingGeminiSourcesDetector()
+        let monitor = AIStateMonitor(
+            directoryURL: dir,
+            activityDetectors: [],
+            accountBalanceDetector: detector,
+            accountBalanceNotificationCenter: NotificationCenter(),
+            detectorRefreshInterval: 3_600,
+            availableProviders: [.gemini],
+            availableGeminiSources: [.cli, .app, .fx]
+        )
+        defer { monitor.stop() }
+        monitor.configureAccountBalanceProviders([.gemini], geminiSources: Set(AIAccountBalanceGeminiSource.allCases))
+        monitor.start()
+        try #require(await waitFor { await detector.recordedSources.count == 1 })
+        #expect(await detector.recordedSources == [[.cli, .app, .fx]])
+    }
+
     private func balance(_ provider: AIProvider, percent: Double, qoderRegion: AIAccountBalanceQoderRegion? = nil) -> AIAccountBalance {
         var row = AIAccountBalanceCatalog.placeholder(for: [provider], qoderRegion: qoderRegion)
         row.status = .available
@@ -560,4 +605,18 @@ private actor BalanceDetectorGate: AIAccountBalanceDetecting {
         return try await withCheckedThrowingContinuation { continuations[index] = $0 }
     }
     func release(_ index: Int, result: Result<[AIAccountBalance], Error>) { continuations.removeValue(forKey: index)?.resume(with: result) }
+}
+
+private actor RecordingGeminiSourcesDetector: AIAccountBalanceDetecting {
+    private(set) var recordedSources: [Set<AIAccountBalanceGeminiSource>] = []
+
+    func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>) async throws -> [AIAccountBalance] {
+        []
+    }
+
+    func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>,
+                         geminiSources: Set<AIAccountBalanceGeminiSource>) async throws -> [AIAccountBalance] {
+        recordedSources.append(geminiSources)
+        return []
+    }
 }

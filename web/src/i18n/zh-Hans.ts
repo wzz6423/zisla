@@ -92,7 +92,7 @@ export const zhHans: SiteContent = {
       aiMonitor: {
         name: 'AI 监控',
         caption:
-          '汇总 AI CLI、桌面端与 IDE 的任务和状态。可靠数值用量生成 Token 趋势与贡献热力图，选择日期可查看按供应商和模型拆分的输入、输出及总 Token。可在设置查看、导出全部历史为 .xlsx 或清空历史。显示真实账户剩余额度、重置时间和低额度提醒，按可用数据展示 5h/7d 窗口与 Grok Build 美元预算；不读取提示词和回答正文。各类紧凑灵动岛布局也会显示剩余额度环。可独立选择账号地区；每日用量记录与剩余额度颜色在各布局中保持一致。 Antigravity 的 Gemini 与 Claude/GPT 额度分别监控、展示和提醒。Gemini App 普通对话额度使用所选 Google 账号的网站 Cookie 查询；Gemini CLI 单独监控。 Token 历史会收录 Antigravity 本机会话数据库中保存的用量。 Grok Build 首次导入最多 168 天用量，之后带 24 小时重叠增量读取。',
+          '汇总 AI CLI、桌面端与 IDE 的任务和状态。可靠数值用量生成 Token 趋势与贡献热力图，选择日期可查看按供应商和模型拆分的输入、输出及总 Token。可在设置查看、导出全部历史为 .xlsx 或清空历史。显示真实账户剩余额度、重置时间和低额度提醒，按可用数据展示 5h/7d 窗口与 Grok Build 美元预算；不读取提示词和回答正文。各类紧凑灵动岛布局也会显示剩余额度环。可独立选择账号地区；每日用量记录与剩余额度颜色在各布局中保持一致。 Antigravity 的 Gemini 与 Claude/GPT 额度分别监控、展示和提醒。Gemini App 普通对话额度使用所选 Google 账号的网站 Cookie 查询；Gemini CLI 单独监控。 Token 历史会收录 Antigravity 本机会话数据库中保存的用量。 Grok Build 首次导入最多 168 天用量，之后带 24 小时重叠增量读取。 Google AI Ultra 三方月度额度按 Agent 独立显示为 OpenCode · Gemini、Pi · Gemini、Hermes Agent · Gemini、omp · Gemini、OpenClaw · Gemini 和 fx · Gemini；Amp · Gemini 标记为暂不支持本地查询。',
         points: ['跨工具查看 AI 任务', '模型历史与 .xlsx 导出', '账户额度与重置时间'],
       },
       keyboardSound: {
@@ -444,7 +444,7 @@ export const zhHans: SiteContent = {
         "entry": "设置 → AI；灵动岛 → AI 监控。",
         "steps": [
           "「设置 → AI → 活动与用量监控」只列出已检测的 agent，仅读取其已有本机路径。供应商开关控制对应的活动与 token 用量采集，账户额度监控独立设置。关闭 AI 监控后停止后台工作。",
-          "即使没有额度查询凭据，额度开关仍可设置；供应商状态会说明登录或计费要求。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。 Delta 与 Zed 共用托管模型预算。在「Zed / Delta」中保存同一账号在 dashboard.zed.dev 的 Cookie。保存新 Cookie 会替换原有 Cookie，Zed 和 Delta 都会监控新账号。 关闭额度监控后，设置仍显示检测到的登录状态。启用「设置 → 网络」中的代理后，GPT 和 Codex 使用该代理查询额度。Cursor 显示为 Grok Build，原有设置继续生效。Antigravity CLI（agy）和 Gemini CLI 可分别安装和更新。请在 Antigravity 下查看 agy 额度。Copilot CLI 和 Qoder 可使用本机登录的账号。点按钥匙图标，为所选账号或地区授权。",
+          "即使没有额度查询凭据，额度开关仍可设置；供应商状态会说明登录或计费要求。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。 Delta 与 Zed 共用托管模型预算。在「Zed / Delta」中保存同一账号在 dashboard.zed.dev 的 Cookie。保存新 Cookie 会替换原有 Cookie，Zed 和 Delta 都会监控新账号。 关闭额度监控后，设置仍显示检测到的登录状态。启用「设置 → 网络」中的代理后，GPT 和 Codex 使用该代理查询额度。Cursor 显示为 Grok Build，原有设置继续生效。Antigravity CLI（agy）和 Gemini CLI 可分别安装和更新。请在 Antigravity 下查看 agy 额度。Copilot CLI 和 Qoder 可使用本机登录的账号。点按钥匙图标，为所选账号或地区授权。 同时运行时优先读取 Antigravity.app 的额度，仅在其不可用时回退到 Gemini.app 或 agy CLI。已登录的 Google AI Ultra 三方月度额度分别显示为 OpenCode · Gemini、Pi · Gemini、Hermes Agent · Gemini、omp · Gemini、OpenClaw · Gemini 和 fx · Gemini（fx 使用钥匙串时可点钥匙图标授权）；Amp · Gemini 暂无已验证的本地额度接口。Antigravity 实时会话（conversation_summaries.db，含运行中的子会话冒泡）与 OpenCode v2 会话（session_v2）直接从本机只读 SQLite 数据库监控。",
           "查看采样/重置时间和低额度提醒，浏览用量历史或导出 .xlsx。 Qoder 的「国际区」和「中国区」在同一行，可以分别勾选。每个网站的凭据标题、输入框和操作按钮保持单行。滚动时，展开的条目在顶部略微缩小，在底部略微放大。开启「减少动态效果」后，条目保持原大小。",
           "AI 监控显示运行中的 Rakazo 桌面版机器人。即使桌面应用已关闭，Zisla 也会从本机原生安装导入已记录的 token 用量，归入 Pi。Grok Build 从 ~/.grok/sessions 导入已完成轮次。两者保留原日期和模型，重复扫描不重复计数。",
           "通过 zislactl 推送的状态卡片会直接显示在灵动岛的「首页」，并可附带快捷操作。使用 card-update 更新同一 ID 的卡片，使用 card-list 列出有效卡片，使用 card-remove 移除卡片。卡片会持续显示，到期或移除时消失。",

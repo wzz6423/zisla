@@ -183,6 +183,20 @@ struct AIAccountBalanceNoticeTests {
         #expect((queue.left + queue.right).first?.title.contains("Gemini App") == true)
     }
 
+    @Test func openCodeGoAndOpenCodeGeminiMaintainIndependentLowBalanceNotices() {
+        let queue = SideNoticeQueue()
+        let controller = AIAccountBalanceNoticeController(queue: queue)
+        let go = AIAccountBalance(id: "opencode:go", providers: [.opencode], status: .available,
+                                  windows: [.init(id: "weekly", kind: .weekly, remainingPercent: 10)])
+        let ultra = AIAccountBalance(id: "opencode:gemini:u1", providers: [.opencode], status: .available,
+                                     windows: [.init(id: "monthly", kind: .monthly, remainingPercent: 0)],
+                                     quotaGroup: AIAccountBalanceCatalog.googleAIUltraQuotaGroup)
+        let settings = FeatureSettings(aiAccountBalanceMonitoredProviders: [.opencode], aiAccountBalanceDisplayedProviders: [])
+        controller.update(balances: [go, ultra], settings: settings, language: .english)
+        #expect(Set((queue.left + queue.right).map(\.id)) == [go.noticeID, ultra.noticeID])
+        #expect((queue.left + queue.right).first { $0.id == ultra.noticeID }?.title == "OpenCode · Gemini")
+    }
+
     @Test func antigravityPoolAlertsDoNotBorrowSeverityAndDisplayDoesNotDisableMonitoring() throws {
         let queue = SideNoticeQueue(capacityPerSide: 4), controller = AIAccountBalanceNoticeController(queue: queue)
         defer { queue.removeAll() }
