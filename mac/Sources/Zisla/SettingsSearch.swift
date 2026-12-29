@@ -80,6 +80,11 @@ enum SettingsSearchIndex {
 
         rows(.general, ["界面语言", "界面外观", "灵动岛展开材质"])
         entry(.general, "zisla风格", anchor: .row("zisla风格"), keywords: ["拟物", "扁平"])
+        entry(.general, "四季节日城市", anchor: .row("四季节日城市"),
+              keywords: ["灵动岛样式", "春季", "夏季", "秋季", "冬季"])
+        if settings.islandSceneryEnabled {
+            rows(.general, ["展示地区", "季节模式"])
+        }
         if displayCount > 1 {
             entry(.general, "显示器模式", anchor: .group("显示器模式"),
                   keywords: ["灵动岛样式", "灵动岛位置", "灵动岛模式", "刘海模式", "在该屏幕不显示", "摄像头位置", "其他位置", "调整位置"])

@@ -137,6 +137,7 @@ Les batteries d’accessoires, le catalogue d’applications et les calendriers 
 - L'état masqué n'a aucune fenêtre transparente permanente de zone de déclenchement et n'exécute aucune boucle de rendu ; la surveillance globale des événements et les vérifications géométriques déclenchent le déploiement.
 - Utilise un seul matériau système et passe à un fond opaque lorsque Réduire la transparence est activé.
 - L’îlot déployé et les surfaces vitrées partagées (comme la palette de commandes et les actions rapides) suivent Réglages → Général → Apparence en modes Liquid Glass et Verre dépoli : le mode Clair se fond vers un bas translucide blanc cassé plus lumineux, tandis que le mode Sombre se fond vers un gris fumé (avec des dégradés opaques correspondants lorsque Réduire la transparence est activé).
+- Dans Réglages → Général → Style Dynamic Island, « Décors de saisons, fêtes et villes » (désactivé par défaut) habille l’îlot déployé d’un feuillage saisonnier animé à gauche et d’une illustration de la région choisie à droite, bascule automatiquement sur les fêtes mondiales et locales les jours de fête et reste immobile avec Réduire les animations.
 - Détecte une encoche physique à partir de la zone de sécurité du système ; les écrans externes sans encoche utilisent une superposition de même contour.
 
 Consultez la [conception de l'architecture et des performances](mac/Docs/architecture.md) pour les compromis d'implémentation.

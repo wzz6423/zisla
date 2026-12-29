@@ -3256,11 +3256,90 @@ struct SettingsView: View {
                         )
                     }
                 }
+                rowDivider
+                settingRow(
+                    symbol: "sparkles",
+                    title: "四季节日城市",
+                    detail: "展开灵动岛时在两侧展示四季树影、节日与所选地区插画"
+                ) {
+                    Toggle(
+                        AppLocalization.string("四季节日城市", locale: locale),
+                        isOn: Binding(
+                            get: { settingsStore.settings.islandSceneryEnabled },
+                            set: { settingsStore.settings.islandSceneryEnabled = $0 }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
+                if settingsStore.settings.islandSceneryEnabled {
+                    rowDivider
+                    settingRow(
+                        symbol: "globe.asia.australia",
+                        title: "展示地区",
+                        detail: "选择右侧展示的地区图案与本地节日"
+                    ) {
+                        Picker(
+                            AppLocalization.string("展示地区", locale: locale),
+                            selection: Binding(
+                                get: { settingsStore.settings.islandSceneryRegion },
+                                set: { settingsStore.settings.islandSceneryRegion = $0 }
+                            )
+                        ) {
+                            ForEach(IslandSceneryRegion.allCases, id: \.self) { region in
+                                AppLocalizedText(region.title).tag(region)
+                            }
+                        }
+                        .labelsHidden()
+                        .settingsGlassMenuPicker()
+                        .keepsIntrinsicWidth()
+                    }
+                    rowDivider
+                    settingRow(
+                        symbol: "calendar",
+                        title: "季节模式",
+                        detail: "自动按日期与节日切换，或固定为指定季节"
+                    ) {
+                        IslandOutlinedPicker(
+                            selection: Binding(
+                                get: { settingsStore.settings.islandSceneryMode },
+                                set: { settingsStore.settings.islandSceneryMode = $0 }
+                            ),
+                            options: IslandSceneryMode.allCases,
+                            title: { $0.title },
+                            selectionID: "island-scenery-mode"
+                        )
+                    }
+                    rowDivider
+                    islandSceneryPreviewCard
+                        .padding(.vertical, 8)
+                }
             }
             if !activityNoticeDisplays.isEmpty {
                 islandDisplaySettingsContent
             }
         }
+    }
+
+    private var islandSceneryPreviewCard: some View {
+        let snapshot = IslandSceneryResolver.resolve(
+            date: Date(),
+            regionPreference: settingsStore.settings.islandSceneryRegion,
+            mode: settingsStore.settings.islandSceneryMode,
+            currentLanguage: model.languageStore.language
+        )
+        let artwork = IslandSceneryAssetCatalog.resolveArtwork(for: snapshot)
+        let regionKey = IslandSceneryRegion.forLanguage(snapshot.region).title
+        let badgeKey = snapshot.festival?.title ?? snapshot.season.title
+        return IslandScenerySettingsPreview(
+            configuration: IslandSceneryConfiguration(
+                snapshot: snapshot,
+                artwork: artwork,
+                presentation: .settingsPreview
+            ),
+            regionTitle: AppLocalization.string(regionKey, locale: locale),
+            badgeTitle: AppLocalization.string(badgeKey, locale: locale)
+        )
     }
 
     private func appearanceButton(_ mode: AppearanceMode) -> some View {

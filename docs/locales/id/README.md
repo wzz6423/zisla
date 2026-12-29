@@ -137,6 +137,7 @@ Baterai aksesori, katalog aplikasi, dan kalender diperbarui setiap 180 detik den
 - Keadaan tersembunyi tidak memiliki jendela transparan permanen sebagai area sentuh dan tidak menjalankan loop frame; pemantauan peristiwa global dan pemeriksaan geometri memicu pembukaan.
 - Memakai satu material sistem dan beralih ke latar buram ketika Reduce Transparency aktif.
 - Island yang diperluas dan permukaan kaca bersama (seperti Palet Perintah dan Tindakan Cepat) mengikuti Pengaturan → Umum → Tampilan di mode Liquid Glass maupun Kaca Buram: mode Terang bergradasi ke bagian bawah putih lembut yang tembus cahaya, sedangkan mode Gelap bergradasi ke abu-abu asap (dengan gradasi buram yang setara saat Kurangi Transparansi aktif).
+- Di Pengaturan → Umum → Gaya Dynamic Island, “Latar Musim, Festival & Kota” (mati secara bawaan) menghiasi pulau yang diperluas dengan pepohonan musiman dan partikel melayang di sisi kiri serta ilustrasi wilayah pilihan di sisi kanan, otomatis beralih ke adegan festival global dan lokal saat hari raya, serta tetap diam saat Kurangi Gerakan aktif.
 - Mendeteksi notch fisik dari area aman sistem; layar eksternal tanpa notch memakai overlay dengan bentuk yang sama.
 
 Lihat [desain arsitektur dan kinerja](mac/Docs/architecture.md) untuk pertimbangan implementasinya.

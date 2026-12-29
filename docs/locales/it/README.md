@@ -137,6 +137,7 @@ Le batterie degli accessori, il catalogo delle app e i calendari si aggiornano o
 - Lo stato nascosto non usa una finestra trasparente permanente né un ciclo di rendering; l'espansione dipende da eventi globali e controlli geometrici.
 - Usa un solo materiale di sistema e passa a uno sfondo opaco quando è attiva Riduci trasparenza.
 - L’isola espansa e le superfici in vetro condivise (come la tavolozza dei comandi e le azioni rapide) seguono Impostazioni → Generale → Aspetto sia in modalità Liquid Glass sia in Vetro Smerigliato: la modalità Chiaro sfuma verso una parte inferiore traslucida bianco sporco più luminosa, mentre la modalità Scuro sfuma verso un grigio fumé (con sfumature opache equivalenti quando Riduci trasparenza è attivo).
+- In Impostazioni → Generale → Stile Dynamic Island, «Scenari di stagioni, feste e città» (disattivo per impostazione predefinita) decora l’isola espansa con chiome stagionali e particelle a sinistra e illustrazioni della regione scelta a destra, passa automaticamente alle scene di festività globali e locali nei giorni di festa e resta fermo con Riduci movimento.
 - Rileva il notch fisico tramite l'area sicura di sistema; sugli schermi esterni senza notch usa una sovrapposizione con lo stesso contorno.
 
 Consulta [architettura e prestazioni](mac/Docs/architecture.md) per le scelte implementative.

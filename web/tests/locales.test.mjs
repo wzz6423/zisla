@@ -2634,3 +2634,46 @@ test('synthetic mosaic redaction guidance is authored across all 17 locales and 
     }
   }
 });
+
+test('seasonal, festival, and city Dynamic Island scenery is documented across all 17 locales and docs', () => {
+  const localizedTokens = new Map([
+    ['en', 'Seasonal, Festival & City Scenery'],
+    ['zh-Hans', '四季节日城市'],
+    ['zh-Hant', '四季節日城市'],
+    ['ja', '四季・祝日・都市の風景'],
+    ['ko', '사계절·명절·도시 풍경'],
+    ['fr', 'Décors de saisons, fêtes et villes'],
+    ['de', 'Jahreszeiten-, Fest- & Stadtkulisse'],
+    ['es', 'Paisajes de estaciones, fiestas y ciudades'],
+    ['pt-BR', 'Cenários de estações, festas e cidades'],
+    ['it', 'Scenari di stagioni, feste e città'],
+    ['nl', 'Seizoens-, feest- en stadsscènes'],
+    ['ru', 'Сезоны, праздники и города'],
+    ['ar', 'مشاهد الفصول والأعياد والمدن'],
+    ['th', 'ฉากฤดูกาล เทศกาล และเมือง'],
+    ['id', 'Latar Musim, Festival & Kota'],
+    ['vi', 'Cảnh sắc bốn mùa, lễ hội & thành phố'],
+    ['tr', 'Mevsim, Bayram ve Şehir Manzaraları'],
+  ]);
+  const englishSentence = 'In Settings → General → Dynamic Island Style, “Seasonal, Festival & City Scenery” (off by default) decorates the expanded island with seasonal foliage and drifting particles on the left and the chosen region’s artwork on the right, automatically switching to global and regional festival scenes on holidays and staying still with Reduce Motion.';
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const token = localizedTokens.get(locale);
+    assert.ok(token, `${locale} has expected scenery title token`);
+    const authored = authoredCatalogs.get(locale)?.extensions?.features?.floatingIsland?.description;
+    assert.equal(typeof authored, 'string', `${locale} authors floatingIsland description`);
+    assert.ok(authored.includes(token), `${locale} web catalog documents ${token}`);
+    if (locale !== 'en') {
+      assert.ok(!authored.includes(englishSentence), `${locale} web catalog must not copy English scenery sentence`);
+    }
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    for (const rel of [`${root}README${suffix}`, `${root}mac/README${suffix}`]) {
+      const markdown = readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
+      assert.ok(markdown.includes(token), `${rel} documents ${token}`);
+      if (locale !== 'en') {
+        assert.ok(!markdown.includes(englishSentence), `${rel} must not copy English scenery sentence`);
+      }
+    }
+  }
+});

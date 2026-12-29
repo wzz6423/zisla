@@ -182,7 +182,8 @@ struct IslandRootView: View {
                     layoutStyle: islandLayoutStyle,
                     collapsedFrame: pillCollapsedFrame(in: renderedSurfaceSize, panelSize: proxy.size, direction: .leftToRight),
                     edge: model.islandEdge,
-                    contentTopInset: contentTopInset
+                    contentTopInset: contentTopInset,
+                    scenery: resolvedSceneryConfiguration
                 ) {
                     IslandToolContentTransition(
                         isToolPresented: isIslandToolPresented,
@@ -495,6 +496,18 @@ struct IslandRootView: View {
 
     private var isIslandToolPresented: Bool {
         model.isMirrorPresented || model.isTeleprompterPresented
+    }
+
+    private var resolvedSceneryConfiguration: IslandSceneryConfiguration? {
+        guard settingsStore.settings.islandSceneryEnabled, !isIslandToolPresented else { return nil }
+        let snapshot = IslandSceneryResolver.resolve(
+            date: Date(),
+            regionPreference: settingsStore.settings.islandSceneryRegion,
+            mode: settingsStore.settings.islandSceneryMode,
+            currentLanguage: model.languageStore.language
+        )
+        let artwork = IslandSceneryAssetCatalog.resolveArtwork(for: snapshot)
+        return IslandSceneryConfiguration(snapshot: snapshot, artwork: artwork)
     }
 
     private var toolRail: some View {
