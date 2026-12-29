@@ -802,7 +802,12 @@ extension GlideInferenceRequest {
         guard section.count >= 2,
               let verb = remainingActionTarget(task: goal, done: ["click \(matchKey)"]),
               verb == action.lowercased() || verb == action.lowercased() + "我" else { return false }
-        let items = goal[range.upperBound...]
+        var items = goal[range.upperBound...]
+        let actionLower = action.lowercased()
+        if !items.hasPrefix("的"), !items.hasPrefix("里"), !items.hasPrefix("中"),
+           !items.isEmpty, items.hasPrefix(actionLower) {
+            items = items.dropFirst(actionLower.count)
+        }
         if items.contains(/第|这|那|当前|选中|首|末|最后|[一二三四五六七八九十\d]/) {
             return false
         }

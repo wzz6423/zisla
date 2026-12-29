@@ -301,14 +301,44 @@ final class GlideScreen {
         }
     }
 
+    static func waitForWindowAction(
+        attempts: Int = 6,
+        delay: Duration = .milliseconds(60),
+        sleep: (Duration) async throws -> Void,
+        check: () -> Bool
+    ) async throws -> Bool {
+        for _ in 0..<max(1, attempts) {
+            try await sleep(delay)
+            try Task.checkCancellation()
+            if check() { return true }
+        }
+        return false
+    }
+
+    nonisolated static func isClosedOutcome(
+        appTerminated: Bool,
+        windowInfo: [[String: Any]]?,
+        axWindowValid: () -> Bool
+    ) -> Bool {
+        if appTerminated { return true }
+        // A failed window query is not evidence of a close.
+        guard let windowInfo else { return false }
+        if windowInfo.isEmpty { return true }
+        // Closed AppKit windows can linger off-screen in CGWindowList after disappearing from AX.
+        let isOnScreen = windowInfo.contains { ($0[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true }
+        return !isOnScreen && !axWindowValid()
+    }
+
     func windowActionConfirmed(_ button: GlideWindowButton) -> Bool {
         guard let window, let application else { return false }
         switch button {
         case .close:
-            if application.isTerminated { return true }
-            // A failed window query is not evidence of a close.
-            guard let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, window.id) else { return false }
-            return CFArrayGetCount(windows) == 0
+            let windowInfo = CGWindowListCopyWindowInfo(.optionIncludingWindow, window.id) as? [[String: Any]]
+            return Self.isClosedOutcome(
+                appTerminated: application.isTerminated,
+                windowInfo: windowInfo,
+                axWindowValid: { (try? window.validate()) != nil }
+            )
         case .minimize:
             guard !application.isTerminated else { return false }
             var axMinimized: Bool?
@@ -774,12 +804,20 @@ final class GlideScreen {
                 if !needsVerification {
                     bgCheck = "ax"
                 } else if let fallbackAction {
-                    try await Task.sleep(for: .milliseconds(120))
-                    let confirmedBefore = resolved.windowButton.map { windowActionConfirmed($0) } ?? false
-                    if resolved.windowButton != nil && confirmedBefore {
-                        bgCheck = "btn"
-                        logStep(action: action, target: resolved, point: loggedPoint, fgFallback: false, bgCheck: bgCheck)
-                        return resolved
+                    let confirmedBefore: Bool
+                    if let button = resolved.windowButton {
+                        confirmedBefore = try await Self.waitForWindowAction(
+                            sleep: { try await Task.sleep(for: $0) },
+                            check: { self.windowActionConfirmed(button) }
+                        )
+                        if confirmedBefore {
+                            bgCheck = "btn"
+                            logStep(action: action, target: resolved, point: loggedPoint, fgFallback: false, bgCheck: bgCheck)
+                            return resolved
+                        }
+                    } else {
+                        try await Task.sleep(for: .milliseconds(120))
+                        confirmedBefore = false
                     }
                     let afterFrame = try? frames.latest()
                     let afterState = accessibility.controlState(for: id)

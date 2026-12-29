@@ -242,6 +242,12 @@ struct GlideStep: Decodable, Equatable {
         return suffixes.contains(where: { normalized.hasSuffix($0) })
     }
 
+    static func isEditedStatusLabel(_ label: String) -> Bool {
+        let normalized = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let exact: Set<String> = ["已编辑", "edited", "— 已编辑", "– 已编辑", "- 已编辑", "— edited", "– edited", "- edited"]
+        return exact.contains(normalized)
+    }
+
     func needsReview(target: String) -> Bool {
         if review { return true }
         if case .key(let key) = action, Self.destructiveKeys.contains(key) { return true }

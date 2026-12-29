@@ -361,4 +361,91 @@ struct GlideExecutionTests {
         await allowed.task?.value
         #expect(allowed.lastRunSucceeded && allowedPerforms == 1)
     }
+
+    @Test
+    func editedStatusLabelMatchesOnlyEditedStates() {
+        for label in ["已编辑", "Edited", "edited", "— 已编辑", "– 已编辑", "- 已编辑", "— Edited", "– Edited", "- Edited"] {
+            #expect(GlideStep.isEditedStatusLabel(label), "Expected edited for \(label)")
+        }
+        for label in ["", "编辑", "Edit", "未编辑", "已保存", "Saved", "文稿操作"] {
+            #expect(!GlideStep.isEditedStatusLabel(label), "Unexpected edited for \(label)")
+        }
+    }
+
+    @Test @MainActor
+    func postLaunchInitialCaptureRetriesTransientChangedError() async {
+        var captureAttempts = 0
+        var planCalls = 0
+        let session = GlideSession(runtime: {
+            GlideRuntime(
+                capture: { Data([1]) },
+                captureObservation: { _ in
+                    captureAttempts += 1
+                    if captureAttempts <= 2 {
+                        throw GlideError.changed
+                    }
+                    return GlideObservation(jpeg: Data([1]), axContext: "ok", appName: "Finder", bundleID: "com.apple.finder")
+                },
+                plan: { _ in
+                    planCalls += 1
+                    return #"["done","Done",false]"#
+                },
+                target: { _ in GlideTarget(pid: 1, label: "Open", requiresReview: false, identity: 1) },
+                perform: { _ in },
+                finish: {},
+                sleep: { _ in }
+            )
+        }, launch: { _ in true }, applications: {
+            [GlideLaunchCommand.Application(names: ["finder"], bundleID: "com.apple.finder", pid: 1)]
+        }, highlight: { _ in })
+        session.submit("open finder and check")
+        await session.task?.value
+        #expect(session.lastRunSucceeded)
+        #expect(captureAttempts == 3)
+        #expect(planCalls == 1)
+    }
+
+    @Test
+    func closedOutcomeConfirmsOffscreenInvalidWindowOnly() {
+        let onScreen = [[kCGWindowIsOnscreen as String: true]]
+        let offScreen = [[kCGWindowIsOnscreen as String: false]]
+        let missingKey: [[String: Any]] = [[:]]
+
+        #expect(GlideScreen.isClosedOutcome(appTerminated: true, windowInfo: nil, axWindowValid: { true }))
+        #expect(!GlideScreen.isClosedOutcome(appTerminated: false, windowInfo: nil, axWindowValid: { false }))
+        #expect(GlideScreen.isClosedOutcome(appTerminated: false, windowInfo: [], axWindowValid: { true }))
+        #expect(!GlideScreen.isClosedOutcome(appTerminated: false, windowInfo: onScreen, axWindowValid: { false }))
+        #expect(!GlideScreen.isClosedOutcome(appTerminated: false, windowInfo: offScreen, axWindowValid: { true }))
+        #expect(GlideScreen.isClosedOutcome(appTerminated: false, windowInfo: offScreen, axWindowValid: { false }))
+        #expect(GlideScreen.isClosedOutcome(appTerminated: false, windowInfo: missingKey, axWindowValid: { false }))
+    }
+
+    @Test @MainActor
+    func waitForWindowActionPollsUntilConfirmedOrExhausted() async throws {
+        var checks = 0
+        var sleeps = 0
+        let confirmed = try await GlideScreen.waitForWindowAction(
+            attempts: 6,
+            delay: .milliseconds(10),
+            sleep: { _ in sleeps += 1 },
+            check: {
+                checks += 1
+                return checks == 3
+            }
+        )
+        #expect(confirmed && checks == 3 && sleeps == 3)
+
+        checks = 0
+        sleeps = 0
+        let timedOut = try await GlideScreen.waitForWindowAction(
+            attempts: 4,
+            delay: .milliseconds(10),
+            sleep: { _ in sleeps += 1 },
+            check: {
+                checks += 1
+                return false
+            }
+        )
+        #expect(!timedOut && checks == 4 && sleeps == 4)
+    }
 }

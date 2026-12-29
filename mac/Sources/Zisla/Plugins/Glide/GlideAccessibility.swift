@@ -336,7 +336,13 @@ final class GlideAccessibility {
         wakeElectronIfNeeded(pid: pid)
         let focusedElement = window.focusedElement
         let focusedHash = focusedElement.map { CFHash($0) }
-        var roots = [try window.validate()]
+        let windowElement = try window.validate()
+        var roots = [windowElement]
+        for attrName in [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute] {
+            if let button = elementAttribute(attrName, of: windowElement) {
+                roots.append(button)
+            }
+        }
         if let focusedElement, window.contains(focusedElement) {
             roots.append(focusedElement)
         }
@@ -480,6 +486,14 @@ final class GlideAccessibility {
         }
         if let title = stringAttribute(kAXTitleAttribute, of: windowElement), GlideStep.isEditedWindowTitle(title) {
             return true
+        }
+        if let directChildren = children(of: windowElement) {
+            for child in directChildren.prefix(24) {
+                guard stringAttribute(kAXRoleAttribute, of: child) == kAXMenuButtonRole,
+                      let status = stringAttribute(kAXTitleAttribute, of: child),
+                      GlideStep.isEditedStatusLabel(status) else { continue }
+                return true
+            }
         }
         return false
     }

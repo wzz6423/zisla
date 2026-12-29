@@ -321,7 +321,22 @@ final class GlidePlugin: ObservableObject {
         applications: GlideLaunchCommand.applications,
         highlight: { [weak self] action in
             guard let self else { return }
-            guard let action, action != .done else { marker?.orderOut(nil); return }
+            guard let action, action != .done else {
+                #if DEBUG
+                if session.phase == .idle, Self.shouldShowDebugCursorPreview(
+                    isShutDown: isShutDown,
+                    computerUseActive: computerUseModel != nil,
+                    enabled: options.enabled,
+                    locked: locked,
+                    phase: .idle
+                ) {
+                    syncDebugCursorPreview(phase: .idle)
+                    return
+                }
+                #endif
+                marker?.orderOut(nil)
+                return
+            }
             let resolved: GlideStep.Action
             switch action {
             case .press(let id), .fill(let id, _):
@@ -509,7 +524,7 @@ final class GlidePlugin: ObservableObject {
                 startSecureInputMonitorIfNeeded()
             }
             #if DEBUG
-            syncDebugCursorPreview()
+            syncDebugCursorPreview(phase: phase)
             #endif
         }.store(in: &observers)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)
@@ -522,13 +537,30 @@ final class GlidePlugin: ObservableObject {
     }
 
     #if DEBUG
-    private func syncDebugCursorPreview() {
-        let shouldPreview = !isShutDown
-            && computerUseModel == nil
-            && options.enabled
+    static func shouldShowDebugCursorPreview(
+        isShutDown: Bool,
+        computerUseActive: Bool,
+        enabled: Bool,
+        locked: Bool,
+        phase: GlideSession.Phase,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Bool {
+        !isShutDown
+            && !computerUseActive
+            && enabled
             && !locked
-            && session.phase == .idle
-            && GlideMarker.debugCenterPreviewEnabled()
+            && phase == .idle
+            && GlideMarker.debugCenterPreviewEnabled(environment: environment)
+    }
+
+    private func syncDebugCursorPreview(phase: GlideSession.Phase? = nil) {
+        let shouldPreview = Self.shouldShowDebugCursorPreview(
+            isShutDown: isShutDown,
+            computerUseActive: computerUseModel != nil,
+            enabled: options.enabled,
+            locked: locked,
+            phase: phase ?? session.phase
+        )
         if shouldPreview {
             if marker == nil { marker = GlideMarker() }
             let targetScreen = NSScreen.main ?? NSScreen.screens.first

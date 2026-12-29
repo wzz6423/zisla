@@ -426,7 +426,7 @@ final class GlideSession: ObservableObject {
             let selectionRect = (isFirstObservation && isVisualModel) ? inference.selection?.targetRect : nil
             let pointerMarker = isVisualModel ? lastPointerPoint : nil
             let usedAnnotatedCapture = runtime.captureAnnotatedObservation != nil
-            let observation = try await readWindow(retries: waitForScreenChange ? 1 : 0) {
+            let observation = try await readWindow(retries: (waitForScreenChange || (isFirstObservation && waitForInitialChange)) ? 2 : 0) {
                 if let captureAnnotated = runtime.captureAnnotatedObservation {
                     return try await captureAnnotated(waitForScreenChange, selectionRect, pointerMarker)
                 }

@@ -5710,14 +5710,17 @@ struct GlideRuntimeTests {
             ("播放", "播放我喜欢里的歌曲", ["click 我喜欢"]),
             ("播放", "播放喜欢的歌曲", ["click 我喜欢"]),
             ("播放", "播放我喜欢的歌曲", ["click 我喜欢 128"]),
+            ("播放", "播放最近播放的歌曲", ["click 最近·2500"]),
         ] {
             #expect(Request.targetsCollection(action: action, task: task, done: done), "\(task) / \(done)")
         }
         for (action, task, done) in [
             ("播放", "播放我喜欢的第1首歌", ["click 我喜欢"]),
             ("播放", "播放我喜欢里的这首歌", ["click 我喜欢"]),
+            ("播放", "播放最近播放的第2首", ["click 最近·2500"]),
             ("导出", "导出归档的第一个文件", ["click 归档"]),
             ("删除", "删除我喜欢的", ["click 我喜欢"]),
+            ("删除", "删除最近删除的歌曲", ["click 最近·2500"]),
             ("导出", "导出归档", ["click 归档"]),
         ] {
             #expect(!Request.targetsCollection(action: action, task: task, done: done), "Unexpected true for \(task)")

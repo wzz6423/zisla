@@ -36,6 +36,28 @@ struct GlideMarkerDebugTests {
             #expect(layout.frame.minY + layout.tipInView.y == center.y)
         }
     }
+
+    @Test
+    func shouldShowDebugCursorPreviewFollowsPhaseAndFlags() {
+        let enabledEnv = ["ZISLA_DEBUG_GLIDE_CURSOR": "1"]
+        #expect(GlidePlugin.shouldShowDebugCursorPreview(
+            isShutDown: false, computerUseActive: false, enabled: true, locked: false, phase: .idle, environment: enabledEnv
+        ))
+        for phase in [GlideSession.Phase.working, .paused] {
+            #expect(!GlidePlugin.shouldShowDebugCursorPreview(
+                isShutDown: false, computerUseActive: false, enabled: true, locked: false, phase: phase, environment: enabledEnv
+            ))
+        }
+        #expect(!GlidePlugin.shouldShowDebugCursorPreview(
+            isShutDown: false, computerUseActive: false, enabled: false, locked: false, phase: .idle, environment: enabledEnv
+        ))
+        #expect(!GlidePlugin.shouldShowDebugCursorPreview(
+            isShutDown: true, computerUseActive: false, enabled: true, locked: false, phase: .idle, environment: enabledEnv
+        ))
+        #expect(!GlidePlugin.shouldShowDebugCursorPreview(
+            isShutDown: false, computerUseActive: false, enabled: true, locked: false, phase: .idle, environment: [:]
+        ))
+    }
     #endif
 
     @Test
