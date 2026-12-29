@@ -133,6 +133,11 @@ public final class ApplicationVolumeMixerService: ObservableObject {
         }
     }
 
+    isolated deinit {
+        // Skip @Published resets during teardown to avoid re-entrant Combine emissions.
+        stop(waitForHardware: false, resetPublished: false)
+    }
+
     public func start() {
         guard !isRunning, isSupported else { return }
         isRunning = true
@@ -146,6 +151,10 @@ public final class ApplicationVolumeMixerService: ObservableObject {
     }
 
     package func stop(waitForHardware: Bool) {
+        stop(waitForHardware: waitForHardware, resetPublished: true)
+    }
+
+    private func stop(waitForHardware: Bool, resetPublished: Bool) {
         guard isRunning else { return }
         isRunning = false
         generation &+= 1
@@ -153,6 +162,7 @@ public final class ApplicationVolumeMixerService: ObservableObject {
         backend.stop(waitForHardware: waitForHardware)
         preferences = preferences.filter { !$0.key.hasPrefix("pid:") }
         sources = []
+        guard resetPublished else { return }
         applications = []
         errorMessage = nil
     }
