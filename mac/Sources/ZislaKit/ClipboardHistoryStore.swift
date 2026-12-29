@@ -35,6 +35,7 @@ public final class ClipboardHistoryStore: ObservableObject {
     private var imageRecognitionTask: Task<Void, Never>?
     private var activeImageRecognitionID: UUID?
     private var imageRecognitionPinnedStates: [UUID: Bool] = [:]
+    private var imageRecognitionEnqueueGenerations: [UUID: Int] = [:]
     private var imageHistoryClearGeneration = 0
     private var imageRecognitionCancellation: ClipboardImageRecognitionCancellation?
     private struct ImageRecognitionWaiter {
@@ -444,6 +445,7 @@ public final class ClipboardHistoryStore: ObservableObject {
             pendingImageRecognitionIDs.removeAll { $0 == id }
             imageRecognitionStates.removeValue(forKey: id)
             imageRecognitionPinnedStates.removeValue(forKey: id)
+            imageRecognitionEnqueueGenerations.removeValue(forKey: id)
             if activeImageRecognitionID == id {
                 imageRecognitionCancellation?.cancel()
                 imageRecognitionTask?.cancel()
@@ -486,6 +488,7 @@ public final class ClipboardHistoryStore: ObservableObject {
             pendingImageRecognitionIDs.append(id)
         }
         imageRecognitionStates[id] = .queued
+        imageRecognitionEnqueueGenerations[id] = imageHistoryClearGeneration
         startImageRecognition()
     }
 
@@ -494,6 +497,7 @@ public final class ClipboardHistoryStore: ObservableObject {
               imageRecognitionEnabled, let imageTextRecognizer else { return }
         let id = pendingImageRecognitionIDs.removeFirst()
         let cancellation = ClipboardImageRecognitionCancellation()
+        let enqueueGeneration = imageRecognitionEnqueueGenerations[id]
         activeImageRecognitionID = id
         imageRecognitionCancellation = cancellation
         imageRecognitionStates[id] = .processing
@@ -519,6 +523,9 @@ public final class ClipboardHistoryStore: ObservableObject {
                     }
                 }
                 guard let image = try await database.loadImageForRecognition(id: id, maximumBytes: maximumBytes) else {
+                    if let self, let enqueueGeneration, enqueueGeneration != imageHistoryClearGeneration {
+                        throw CancellationError()
+                    }
                     throw CocoaError(.fileReadNoSuchFile)
                 }
                 try Task.checkCancellation()
@@ -545,6 +552,7 @@ public final class ClipboardHistoryStore: ObservableObject {
             if !cancellation.isCancelled {
                 imageRecognitionStates.removeValue(forKey: id)
                 imageRecognitionPinnedStates.removeValue(forKey: id)
+                imageRecognitionEnqueueGenerations.removeValue(forKey: id)
                 if case let .failure(error) = result, !(error is CancellationError) {
                     imageRecognitionError = (id, AppLocalization.text("识别失败：%@", error.localizedDescription))
                 }
