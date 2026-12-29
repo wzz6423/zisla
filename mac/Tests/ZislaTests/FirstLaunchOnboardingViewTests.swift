@@ -466,4 +466,33 @@ struct FirstLaunchOnboardingViewTests {
                 "Onboarding \(prominence) button must stay transparent clear glass without an opaque gray or blue fill")
     }
 
+    @Test
+    func tagFlowLayoutPlacesChipsRightToLeftWithoutDoubleFlipInRTL() throws {
+        let renderer = ImageRenderer(
+            content: OnboardingTagFlowLayout(
+                horizontalSpacing: 10,
+                verticalSpacing: 0
+            ) {
+                Color.red.frame(width: 40, height: 20)
+                Color.blue.frame(width: 40, height: 20)
+            }
+            .frame(width: 200, height: 20, alignment: .leading)
+            .background(Color.black)
+            .environment(\.layoutDirection, .rightToLeft)
+        )
+        renderer.scale = 1
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+
+        let rightChip = try #require(bitmap.colorAt(x: 180, y: 10)?.usingColorSpace(.deviceRGB))
+        let secondChip = try #require(bitmap.colorAt(x: 130, y: 10)?.usingColorSpace(.deviceRGB))
+        let leftEmpty = try #require(bitmap.colorAt(x: 20, y: 10)?.usingColorSpace(.deviceRGB))
+
+        #expect(rightChip.redComponent - rightChip.blueComponent > 0.5,
+                "First (red) chip must render on the physical right edge in RTL, got \(rightChip)")
+        #expect(secondChip.blueComponent - secondChip.redComponent > 0.5,
+                "Second (blue) chip must render to the left of the first chip in RTL, got \(secondChip)")
+        #expect(leftEmpty.redComponent < 0.1 && leftEmpty.greenComponent < 0.1 && leftEmpty.blueComponent < 0.1,
+                "Physical left edge must remain empty black background in RTL, got \(leftEmpty)")
+    }
+
 }

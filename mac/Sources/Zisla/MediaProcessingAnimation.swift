@@ -8,7 +8,6 @@ struct MediaProcessingProgressView: View {
     var total = 0
     var itemCount = 0
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var startedAt = Date()
 
@@ -111,35 +110,14 @@ struct MediaProcessingProgressView: View {
     }
 
     private var indeterminateTrack: some View {
-        let dark = colorScheme == .dark
-        let trackShape = Capsule(style: .continuous)
-        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
             let elapsed = reduceMotion ? 0 : context.date.timeIntervalSince(startedAt)
             let cycle = fmod(max(0, elapsed) * 0.55, 1.0)
             let eased = cycle * cycle * (3 - 2 * cycle)
-            ZStack {
-                trackShape
-                    .fill(Color.primary.opacity(dark ? 0.14 : 0.08))
-                GeometryReader { proxy in
-                    let barWidth = max(36, proxy.size.width * 0.34)
-                    let span = proxy.size.width + barWidth
-                    let progress = reduceMotion ? 0.5 : eased
-                    let rawX = -barWidth / 2 + span * CGFloat(progress)
-                    let x = layoutDirection == .rightToLeft ? proxy.size.width - rawX : rawX
-                    trackShape
-                        .fill(
-                            LinearGradient(
-                                colors: [activity.tint.opacity(0.35), activity.tint, activity.tint.opacity(0.35)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: barWidth, height: proxy.size.height)
-                        .position(x: x, y: proxy.size.height / 2)
-                }
-                .clipShape(trackShape)
-            }
-            .frame(height: 4)
+            MediaProcessingIndeterminateTrack(
+                tint: activity.tint,
+                progress: reduceMotion ? 0.5 : eased
+            )
         }
     }
 
@@ -158,6 +136,38 @@ struct MediaProcessingProgressView: View {
         case .image: return index == 1 ? "photo.fill" : "sparkles"
         case .audio: return index == 1 ? "waveform" : "music.note"
         }
+    }
+}
+
+struct MediaProcessingIndeterminateTrack: View {
+    let tint: Color
+    let progress: Double
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        let trackShape = Capsule(style: .continuous)
+        ZStack {
+            trackShape
+                .fill(Color.primary.opacity(dark ? 0.14 : 0.08))
+            GeometryReader { proxy in
+                let barWidth = max(36, proxy.size.width * 0.34)
+                let span = proxy.size.width + barWidth
+                let rawX = -barWidth / 2 + span * CGFloat(progress)
+                trackShape
+                    .fill(
+                        LinearGradient(
+                            colors: [tint.opacity(0.35), tint, tint.opacity(0.35)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(width: barWidth, height: proxy.size.height)
+                    .position(x: rawX, y: proxy.size.height / 2)
+            }
+            .clipShape(trackShape)
+        }
+        .frame(height: 4)
     }
 }
 
