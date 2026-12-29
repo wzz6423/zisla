@@ -308,15 +308,51 @@ struct LeiBoxMotionTests {
         #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: false, weatherDebugOverride: .frost) == .frost)
         #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: false, weatherDebugOverride: .snow) == .snow)
 
+        // Input decorations are strictly gated by `islandSceneryEnabled`.
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: snow, weatherEnabled: false) == .none)
-        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true) == .sunny)
-        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "sun.max.fill", temperature: 18), weatherEnabled: true) == .sunny)
-        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true) == .mist)
-        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 8), weatherEnabled: true) == .mist)
-        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true) == .clearNight)
-        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "moon.stars.fill", temperature: 12), weatherEnabled: true) == .clearNight)
-        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "questionmark.circle", temperature: 10), weatherEnabled: true) == .none)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: snow, weatherEnabled: true, sceneryEnabled: false) == .none)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true, sceneryEnabled: false) == .none)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true, sceneryEnabled: false) == .none)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true, sceneryEnabled: false) == .none)
+
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true, sceneryEnabled: true) == .sunny)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "sun.max.fill", temperature: 18), weatherEnabled: true, sceneryEnabled: true) == .sunny)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true, sceneryEnabled: true) == .mist)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 8), weatherEnabled: true, sceneryEnabled: true) == .mist)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true, sceneryEnabled: true) == .clearNight)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "moon.stars.fill", temperature: 12), weatherEnabled: true, sceneryEnabled: true) == .clearNight)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "questionmark.circle", temperature: 10), weatherEnabled: true, sceneryEnabled: true) == .none)
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: nil, weatherEnabled: false, weatherDebugOverride: .frost) == .frost)
+
+        // All 45 festivals map cleanly and take precedence over live weather when scenery is enabled.
+        for festival in IslandFestival.allCases {
+            #expect(SettingsWeatherEffectKind.forFestival(festival) != .none)
+        }
+        for (festival, expected) in [
+            (IslandFestival.christmas, SettingsWeatherEffectKind.festivalChristmas),
+            (.springFestival, .festivalLanterns),
+            (.newYear, .festivalSparks),
+            (.chinaNationalDay, .festivalConfetti),
+            (.hanami, .spring),
+            (.songkran, .rain),
+            (.halloween, .autumn),
+        ] {
+            #expect(SettingsWeatherEffectKind.resolveInputDecoration(
+                from: makeSnapshot(symbol: "cloud.rain.fill", temperature: 12),
+                weatherEnabled: true,
+                scenerySeason: .spring,
+                sceneryFestival: festival,
+                sceneryEnabled: true
+            ) == expected)
+        }
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(
+            from: makeSnapshot(symbol: "cloud.rain.fill", temperature: 12),
+            weatherEnabled: true,
+            scenerySeason: .winter,
+            sceneryFestival: .christmas,
+            sceneryEnabled: false,
+            sceneryDebugOverride: .festival(.christmas)
+        ) == .festivalChristmas)
 
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": "snow"], isDebugBuild: false) == nil)
         #expect(SettingsWeatherDebug.effect(environment: ["ZISLA_DEBUG_SETTINGS_WEATHER": ""], isDebugBuild: true) == nil)
@@ -531,6 +567,10 @@ struct LeiBoxMotionTests {
         }
 
         let plainCapsule = try renderWeatherInput(effect: .none, colorScheme: .light, isCapsule: true)
+        for festivalKind in [SettingsWeatherEffectKind.festivalChristmas, .festivalLanterns, .festivalSparks, .festivalConfetti] {
+            let capsuleRender = try renderWeatherInput(effect: festivalKind, colorScheme: .light, isCapsule: true)
+            #expect(maximumPixelDifference(plainCapsule, capsuleRender) > 15, "Festival \(festivalKind) must visibly decorate capsule input")
+        }
         let seasonalKinds: [SettingsWeatherEffectKind] = [.spring, .summer, .autumn, .frost]
         var seasonalRenders: [(SettingsWeatherEffectKind, Data)] = []
         for kind in seasonalKinds {
@@ -552,8 +592,8 @@ struct LeiBoxMotionTests {
         for effect in [SettingsWeatherEffectKind.snow, .frost, .rain, .sunny, .clearNight, .mist, .spring, .summer, .autumn] {
             let early = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 0.5))
             let late = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 2.2))
-            #expect(maximumPixelDifference(plainAmbientData, early) > 15, "Ambient \(effect) must render visibly")
-            #expect(maximumPixelDifference(early, late) > 10, "Ambient \(effect) must move over time")
+            #expect(maximumPixelDifference(plainAmbientData, early) > 12, "Ambient \(effect) must render visibly")
+            #expect(maximumPixelDifference(early, late) > 8, "Ambient \(effect) must move over time")
 
             let frozenA = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 0.5, reduceMotion: true))
             let frozenB = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 2.2, reduceMotion: true))
@@ -562,7 +602,7 @@ struct LeiBoxMotionTests {
 
         let plainCapsuleImage = try renderWeatherInputImage(effect: .none, colorScheme: .dark, isCapsule: true)
         let plainCapsuleDark = try imageBytes(plainCapsuleImage)
-        for roofEffect in [SettingsWeatherEffectKind.snow, .frost, .spring, .autumn] {
+        for roofEffect in [SettingsWeatherEffectKind.snow, .frost, .festivalChristmas, .spring, .autumn] {
             let capImage = try renderWeatherInputImage(effect: roofEffect, colorScheme: .dark, isCapsule: true)
             let capBytes = try imageBytes(capImage)
             let capStart = capImage.bytesPerRow * 4
@@ -576,17 +616,29 @@ struct LeiBoxMotionTests {
         let moonNoneBytes = try imageBytes(moonNone)
         let moonNightBytes = try imageBytes(moonNight)
         var moonBoxDiff = 0
-        for row in 60..<125 {
+        for row in 96..<134 {
             let leftStart = row * moonNight.bytesPerRow
-            let leftEnd = leftStart + 60 * 4
-            let rightStart = row * moonNight.bytesPerRow + 260 * 4
-            let rightEnd = rightStart + 60 * 4
+            let leftEnd = leftStart + 50 * 4
+            let rightStart = row * moonNight.bytesPerRow + 270 * 4
+            let rightEnd = rightStart + 50 * 4
             moonBoxDiff = max(
                 moonBoxDiff,
                 maximumPixelDifference(Array(moonNightBytes[leftStart..<leftEnd]), Array(moonNightBytes[rightStart..<rightEnd]))
             )
         }
-        #expect(moonBoxDiff > 40, "Wide clear-night bottom band must visibly render the crescent moon cue above uniform wash")
+        #expect(moonBoxDiff > 25 && moonBoxDiff <= 120,
+                "Wide clear-night bottom-right crescent moon must remain subtly visible without dominating")
+
+        var midWashDiff = 0
+        for row in 50..<90 {
+            let start = row * moonNight.bytesPerRow
+            let end = start + 100 * 4
+            midWashDiff = max(
+                midWashDiff,
+                maximumPixelDifference(Array(moonNoneBytes[start..<end]), Array(moonNightBytes[start..<end]))
+            )
+        }
+        #expect(midWashDiff <= 12, "Bottom horizon wash must stay ultra-subtle in the mid band")
 
         for floorEffect in [SettingsWeatherEffectKind.snow, .rain, .spring, .autumn] {
             let floorImage = try renderBackdropAtmosphereImage(effect: floorEffect)
@@ -596,12 +648,12 @@ struct LeiBoxMotionTests {
             #expect(topDiff <= 4, "Top edge of backdrop for \(floorEffect) must remain transparent")
 
             if floorEffect == .snow {
-                let floorStart = floorImage.bytesPerRow * 136
+                let floorStart = floorImage.bytesPerRow * 124
                 let floorDiff = maximumPixelDifference(Array(moonNoneBytes[floorStart..<floorBytes.count]), Array(floorBytes[floorStart..<floorBytes.count]))
-                #expect(floorDiff > 80, "Bottom snowbank for .snow must render distinctly brighter than horizon wash")
+                #expect(floorDiff > 60, "Bottom snowbank for .snow must render distinctly brighter than horizon wash")
             } else {
                 var horizontalContrast = 0
-                for row in 136..<floorImage.height {
+                for row in 124..<floorImage.height {
                     let rowBase = row * floorImage.bytesPerRow
                     let ref0 = Int(floorBytes[rowBase])
                     let ref1 = Int(floorBytes[rowBase + 1])
@@ -616,7 +668,7 @@ struct LeiBoxMotionTests {
                         if d > horizontalContrast { horizontalContrast = d }
                     }
                 }
-                #expect(horizontalContrast > 25, "Bottom ground effect for \(floorEffect) must produce localized contrast beyond uniform wash")
+                #expect(horizontalContrast > 20, "Bottom ground effect for \(floorEffect) must produce localized contrast beyond uniform wash")
             }
         }
 

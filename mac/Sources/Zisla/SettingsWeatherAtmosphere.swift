@@ -15,6 +15,10 @@ enum SettingsWeatherEffectKind: Equatable, Sendable {
     case spring
     case summer
     case autumn
+    case festivalChristmas
+    case festivalLanterns
+    case festivalSparks
+    case festivalConfetti
 
     static func forSeason(_ season: IslandSeason) -> SettingsWeatherEffectKind {
         switch season {
@@ -22,6 +26,18 @@ enum SettingsWeatherEffectKind: Equatable, Sendable {
         case .summer: .summer
         case .autumn: .autumn
         case .winter: .frost
+        }
+    }
+
+    static func forFestival(_ festival: IslandFestival) -> SettingsWeatherEffectKind {
+        switch festival.particleStyle {
+        case .lanterns: .festivalLanterns
+        case .snowSparkles: .festivalChristmas
+        case .cherryPetals: .spring
+        case .waterDroplets: .rain
+        case .autumnLeaves: .autumn
+        case .goldenSparks: .festivalSparks
+        case .confetti: .festivalConfetti
         }
     }
 
@@ -51,26 +67,26 @@ enum SettingsWeatherEffectKind: Equatable, Sendable {
         }
     }
 
-    /// Resolves Settings input rim/corner trims from live weather (matching ambient weather) plus seasonal fallbacks.
+    /// Resolves Settings input rim/corner trims as part of Seasons & Festivals (`islandSceneryEnabled`).
     static func resolveInputDecoration(
         from snapshot: WeatherSnapshot?,
         weatherEnabled: Bool,
         scenerySeason: IslandSeason? = nil,
+        sceneryFestival: IslandFestival? = nil,
         sceneryEnabled: Bool = false,
         sceneryDebugOverride: IslandSceneryDebug.Override? = nil,
         weatherDebugOverride: SettingsWeatherEffectKind? = nil
     ) -> SettingsWeatherEffectKind {
         if let weatherDebugOverride { return weatherDebugOverride }
-        if sceneryDebugOverride != nil, let scenerySeason {
-            return forSeason(scenerySeason)
+        if sceneryDebugOverride != nil {
+            if let sceneryFestival { return forFestival(sceneryFestival) }
+            if let scenerySeason { return forSeason(scenerySeason) }
         }
+        guard sceneryEnabled else { return .none }
+        if let sceneryFestival { return forFestival(sceneryFestival) }
         let live = resolveLiveWeather(from: snapshot, weatherEnabled: weatherEnabled)
-        if live != .none {
-            return live
-        }
-        if sceneryEnabled, let scenerySeason {
-            return forSeason(scenerySeason)
-        }
+        if live != .none { return live }
+        if let scenerySeason { return forSeason(scenerySeason) }
         return .none
     }
 }
@@ -171,8 +187,8 @@ enum SettingsWeatherGeometry {
     }
 
     static let heroTime: TimeInterval = 3.2
-    /// Bottom 1/5–1/4 band height relative to `SettingsWindowLayout.height` (680pt).
-    static let ambientBandHeight: CGFloat = 148
+    /// Bottom 1/5 band height relative to `SettingsWindowLayout.height` (680pt).
+    static let ambientBandHeight: CGFloat = 136
 
     /// Closed puffy snowdrift contour resting strictly above `rect.minY`, tapering smoothly at both shoulders.
     static func roofCapPath(in rect: CGRect, maxHeight: CGFloat = 3.8, isCapsule: Bool = false) -> CGPath {
@@ -296,7 +312,7 @@ enum SettingsWeatherGeometry {
             let y = size.height - 2.2
             let rippleWidth = CGFloat(6.0 + phase * 12.0)
             let dropletLift = CGFloat(sin(phase * Double.pi) * (5.5 + Double(index % 3) * 1.6))
-            let opacity = (1.0 - phase) * 0.65
+            let opacity = (1.0 - phase) * 0.44
             return RainSplashSample(
                 x: x,
                 y: y,
@@ -480,7 +496,7 @@ enum SettingsWeatherGeometry {
                 x: min(max(x, 0), size.width),
                 y: clampedY,
                 size: particleSize,
-                opacity: (0.28 + 0.38 * max(0, pulse)) * topFade,
+                opacity: (0.18 + 0.28 * max(0, pulse)) * topFade,
                 streakLength: streak,
                 rotationRadians: rotation
             )
@@ -549,6 +565,14 @@ struct SettingsWeatherInputDecoration: View {
             summerDecoration(in: rect, dark: dark)
         case .autumn:
             autumnDecoration(in: rect, dark: dark)
+        case .festivalChristmas:
+            christmasDecoration(in: rect, dark: dark)
+        case .festivalLanterns:
+            lanternDecoration(in: rect, dark: dark)
+        case .festivalSparks:
+            sparksDecoration(in: rect, dark: dark)
+        case .festivalConfetti:
+            confettiDecoration(in: rect, dark: dark)
         }
     }
 
@@ -557,7 +581,7 @@ struct SettingsWeatherInputDecoration: View {
         let insetX: CGFloat = isCapsule ? min(rect.height * 0.34, 11) : 2
         let span = max(0, rect.width - insetX * 2)
         switch effect {
-        case .snow, .frost:
+        case .snow, .frost, .festivalChristmas:
             let capPath = Path(SettingsWeatherGeometry.roofCapPath(in: rect, maxHeight: 3.6, isCapsule: isCapsule))
             capPath
                 .fill(
@@ -641,6 +665,44 @@ struct SettingsWeatherInputDecoration: View {
                     .fill(gold.opacity(0.92))
                     .frame(width: 3.6, height: 3.6)
                     .position(x: rect.minX + insetX + span * 0.52, y: rect.minY - 1.8)
+            }
+        case .festivalLanterns:
+            let gold = Color(red: 1.0, green: 0.80, blue: 0.32)
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<2, id: \.self) { index in
+                    Circle()
+                        .fill(gold.opacity(0.92))
+                        .frame(width: 3.4, height: 3.4)
+                        .shadow(color: gold.opacity(0.55), radius: 2.0)
+                        .position(x: rect.minX + insetX + span * CGFloat(0.28 + Double(index) * 0.44), y: rect.minY - 1.5)
+                }
+            }
+        case .festivalSparks:
+            let gold = Color(red: 1.0, green: 0.84, blue: 0.36)
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<3, id: \.self) { index in
+                    fourPointStar(
+                        center: CGPoint(x: rect.minX + insetX + span * CGFloat(0.22 + Double(index) * 0.28), y: rect.minY - 1.8),
+                        radius: index == 1 ? 3.2 : 2.4
+                    )
+                    .fill(gold.opacity(0.92))
+                }
+            }
+        case .festivalConfetti:
+            let colors = [
+                Color(red: 0.94, green: 0.30, blue: 0.36),
+                Color(red: 1.0, green: 0.78, blue: 0.24),
+                Color(red: 0.26, green: 0.64, blue: 0.98),
+                Color(red: 0.28, green: 0.78, blue: 0.50),
+            ]
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<4, id: \.self) { index in
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(colors[index % colors.count])
+                        .frame(width: 5.0, height: 2.6)
+                        .rotationEffect(.radians(index.isMultiple(of: 2) ? 0.35 : -0.30))
+                        .position(x: rect.minX + insetX + span * CGFloat(0.18 + Double(index) * 0.21), y: rect.minY - 1.6)
+                }
             }
         case .sunny, .clearNight, .mist, .none:
             Color.clear
@@ -914,6 +976,110 @@ struct SettingsWeatherInputDecoration: View {
         }
     }
 
+    private func christmasDecoration(in rect: CGRect, dark: Bool) -> some View {
+        let hollyGreen = Color(red: 0.18, green: 0.56, blue: 0.32)
+        let berryRed = Color(red: 0.88, green: 0.22, blue: 0.24)
+        let starGold = Color(red: 1.0, green: 0.82, blue: 0.32)
+        let frostTint = dark
+            ? Color(red: 0.82, green: 0.94, blue: 1.0)
+            : Color(red: 0.32, green: 0.64, blue: 0.98)
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let anchor = CGPoint(x: rect.maxX - insetX - 10, y: rect.midY + 1)
+        return ZStack(alignment: .topLeading) {
+            cornerGlow(center: CGPoint(x: rect.maxX - insetX, y: rect.minY), radius: min(rect.width * 0.26, 36), color: frostTint.opacity(dark ? 0.22 : 0.24))
+            Ellipse()
+                .fill(hollyGreen.opacity(0.88))
+                .frame(width: 8.4, height: 4.2)
+                .rotationEffect(.radians(-0.45))
+                .position(x: anchor.x - 4, y: anchor.y + 1)
+            Ellipse()
+                .fill(hollyGreen.opacity(0.82))
+                .frame(width: 8.0, height: 4.0)
+                .rotationEffect(.radians(0.42))
+                .position(x: anchor.x + 3, y: anchor.y + 1.5)
+            Circle()
+                .fill(berryRed)
+                .frame(width: 3.4, height: 3.4)
+                .position(x: anchor.x - 1.5, y: anchor.y)
+            Circle()
+                .fill(berryRed)
+                .frame(width: 3.0, height: 3.0)
+                .position(x: anchor.x + 2.0, y: anchor.y + 0.5)
+            fourPointStar(center: CGPoint(x: rect.maxX - insetX - 22, y: rect.minY + 7.5), radius: 2.8)
+                .fill(starGold.opacity(0.92))
+        }
+    }
+
+    private func lanternDecoration(in rect: CGRect, dark: Bool) -> some View {
+        let crimson = Color(red: 0.90, green: 0.24, blue: 0.22)
+        let gold = Color(red: 1.0, green: 0.78, blue: 0.28)
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
+        let center = CGPoint(x: rect.maxX - insetX - 10, y: rect.midY)
+        return ZStack(alignment: .topLeading) {
+            cornerGlow(center: center, radius: min(rect.width * 0.26, 36), color: crimson.opacity(dark ? 0.28 : 0.24))
+            Path(rimRect)
+                .fill(LinearGradient(colors: [crimson.opacity(0.68), gold.opacity(0.72)], startPoint: .leading, endPoint: .trailing))
+            Ellipse()
+                .fill(LinearGradient(colors: [crimson, Color(red: 0.98, green: 0.44, blue: 0.24)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 8.6, height: 10.6)
+                .position(center)
+            RoundedRectangle(cornerRadius: 0.8)
+                .fill(gold)
+                .frame(width: 5.0, height: 1.8)
+                .position(x: center.x, y: center.y - 5.6)
+            Path { p in
+                p.move(to: CGPoint(x: center.x, y: center.y + 5.3))
+                p.addLine(to: CGPoint(x: center.x, y: center.y + 9.2))
+            }
+            .stroke(gold, style: StrokeStyle(lineWidth: 1.0, lineCap: .round))
+        }
+    }
+
+    private func sparksDecoration(in rect: CGRect, dark: Bool) -> some View {
+        let gold = Color(red: 1.0, green: 0.80, blue: 0.30)
+        let amber = Color(red: 0.98, green: 0.58, blue: 0.22)
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
+        return ZStack(alignment: .topLeading) {
+            cornerGlow(center: CGPoint(x: rect.maxX - insetX - 8, y: rect.midY), radius: min(rect.width * 0.26, 36), color: gold.opacity(dark ? 0.26 : 0.28))
+            Path(rimRect)
+                .fill(LinearGradient(colors: [amber.opacity(0.60), gold.opacity(0.74)], startPoint: .leading, endPoint: .trailing))
+            fourPointStar(center: CGPoint(x: rect.maxX - insetX - 9, y: rect.midY - 2), radius: 4.8)
+                .fill(gold.opacity(0.92))
+            fourPointStar(center: CGPoint(x: rect.maxX - insetX - 19, y: rect.midY + 4), radius: 3.0)
+                .fill(amber.opacity(0.86))
+        }
+    }
+
+    private func confettiDecoration(in rect: CGRect, dark: Bool) -> some View {
+        let palette = [
+            Color(red: 0.94, green: 0.30, blue: 0.36),
+            Color(red: 1.0, green: 0.78, blue: 0.24),
+            Color(red: 0.26, green: 0.64, blue: 0.98),
+            Color(red: 0.28, green: 0.78, blue: 0.50),
+        ]
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
+        let positions = [
+            CGPoint(x: rect.maxX - insetX - 7, y: rect.midY - 4),
+            CGPoint(x: rect.maxX - insetX - 15, y: rect.midY + 3),
+            CGPoint(x: rect.maxX - insetX - 21, y: rect.midY - 3),
+            CGPoint(x: rect.maxX - insetX - 10, y: rect.midY + 6),
+        ]
+        return ZStack(alignment: .topLeading) {
+            Path(rimRect)
+                .fill(LinearGradient(colors: palette.map { $0.opacity(dark ? 0.58 : 0.66) }, startPoint: .leading, endPoint: .trailing))
+            ForEach(0..<positions.count, id: \.self) { index in
+                RoundedRectangle(cornerRadius: 0.8)
+                    .fill(palette[index].opacity(0.92))
+                    .frame(width: 4.8, height: 2.6)
+                    .rotationEffect(.radians(index.isMultiple(of: 2) ? 0.42 : -0.35))
+                    .position(positions[index])
+            }
+        }
+    }
+
     private func cornerGlow(center: CGPoint, radius: CGFloat, color: Color) -> some View {
         Circle()
             .fill(
@@ -1000,31 +1166,31 @@ struct SettingsWeatherAmbientOverlay: View {
             return
         }
         let washColor: Color = switch effect {
-        case .none:
+        case .none, .festivalChristmas, .festivalLanterns, .festivalSparks, .festivalConfetti:
             .clear
         case .clearNight:
-            (dark ? Color(red: 0.36, green: 0.50, blue: 0.92) : Color(red: 0.32, green: 0.44, blue: 0.86)).opacity(dark ? 0.14 : 0.10)
+            (dark ? Color(red: 0.36, green: 0.50, blue: 0.92) : Color(red: 0.32, green: 0.44, blue: 0.86)).opacity(dark ? 0.055 : 0.04)
         case .sunny:
-            (dark ? Color(red: 1.0, green: 0.78, blue: 0.28) : Color(red: 0.96, green: 0.68, blue: 0.16)).opacity(dark ? 0.11 : 0.09)
+            (dark ? Color(red: 1.0, green: 0.78, blue: 0.28) : Color(red: 0.96, green: 0.68, blue: 0.16)).opacity(dark ? 0.05 : 0.04)
         case .rain, .storm:
-            (dark ? Color(red: 0.34, green: 0.58, blue: 0.96) : Color(red: 0.22, green: 0.52, blue: 0.90)).opacity(dark ? 0.10 : 0.08)
+            (dark ? Color(red: 0.34, green: 0.58, blue: 0.96) : Color(red: 0.22, green: 0.52, blue: 0.90)).opacity(dark ? 0.045 : 0.035)
         case .snow, .frost:
-            (dark ? Color(red: 0.68, green: 0.86, blue: 1.0) : Color(red: 0.38, green: 0.68, blue: 0.96)).opacity(dark ? 0.10 : 0.08)
+            (dark ? Color(red: 0.68, green: 0.86, blue: 1.0) : Color(red: 0.38, green: 0.68, blue: 0.96)).opacity(dark ? 0.045 : 0.035)
         case .mist:
-            (dark ? Color.white : Color(white: 0.56)).opacity(dark ? 0.12 : 0.10)
+            (dark ? Color.white : Color(white: 0.56)).opacity(dark ? 0.055 : 0.045)
         case .spring:
-            Color(red: 0.98, green: 0.56, blue: 0.72).opacity(0.08)
+            Color(red: 0.98, green: 0.56, blue: 0.72).opacity(0.04)
         case .summer:
-            Color(red: 0.28, green: 0.78, blue: 0.52).opacity(0.08)
+            Color(red: 0.28, green: 0.78, blue: 0.52).opacity(0.04)
         case .autumn:
-            Color(red: 0.94, green: 0.54, blue: 0.18).opacity(0.08)
+            Color(red: 0.94, green: 0.54, blue: 0.18).opacity(0.04)
         }
         context.fill(
             Path(CGRect(origin: .zero, size: size)),
             with: .linearGradient(
                 Gradient(stops: [
                     .init(color: .clear, location: 0.0),
-                    .init(color: .clear, location: 0.25),
+                    .init(color: .clear, location: 0.42),
                     .init(color: washColor, location: 1.0),
                 ]),
                 startPoint: CGPoint(x: size.width * 0.5, y: 0),
@@ -1036,28 +1202,28 @@ struct SettingsWeatherAmbientOverlay: View {
         let isWide = size.width >= 260
         switch effect {
         case .snow:
-            let backPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 9.5, phaseOffset: 0.7))
+            let backPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 7.5, phaseOffset: 0.7))
             let backTint = (dark ? Color(red: 0.74, green: 0.86, blue: 0.98) : Color(red: 0.76, green: 0.88, blue: 1.0))
-                .opacity(dark ? 0.48 : 0.55)
+                .opacity(dark ? 0.28 : 0.34)
             context.fill(backPath, with: .color(backTint))
 
-            let frontPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 6.5, phaseOffset: 0))
+            let frontPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 4.8, phaseOffset: 0))
             context.fill(
                 frontPath,
                 with: .linearGradient(
                     Gradient(colors: dark
-                        ? [Color(red: 0.96, green: 0.98, blue: 1.0).opacity(0.85), Color(red: 0.85, green: 0.91, blue: 1.0).opacity(0.85)]
-                        : [Color.white.opacity(0.85), Color(red: 0.82, green: 0.90, blue: 1.0).opacity(0.85)]),
-                    startPoint: CGPoint(x: 0, y: size.height - 6.5),
+                        ? [Color(red: 0.96, green: 0.98, blue: 1.0).opacity(0.56), Color(red: 0.85, green: 0.91, blue: 1.0).opacity(0.56)]
+                        : [Color.white.opacity(0.56), Color(red: 0.82, green: 0.90, blue: 1.0).opacity(0.56)]),
+                    startPoint: CGPoint(x: 0, y: size.height - 4.8),
                     endPoint: CGPoint(x: 0, y: size.height)
                 )
             )
-            context.stroke(frontPath, with: .color(Color.white.opacity(dark ? 0.55 : 0.75)), lineWidth: 0.6)
+            context.stroke(frontPath, with: .color(Color.white.opacity(dark ? 0.32 : 0.42)), lineWidth: 0.6)
         case .frost:
-            let crustPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 3.4, phaseOffset: 0.4))
+            let crustPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 3.0, phaseOffset: 0.4))
             context.fill(
                 crustPath,
-                with: .color((dark ? Color(red: 0.76, green: 0.91, blue: 1.0) : Color(red: 0.52, green: 0.78, blue: 0.98)).opacity(0.36))
+                with: .color((dark ? Color(red: 0.76, green: 0.91, blue: 1.0) : Color(red: 0.52, green: 0.78, blue: 0.98)).opacity(0.18))
             )
         case .rain, .storm:
             let tint = dark
@@ -1065,14 +1231,14 @@ struct SettingsWeatherAmbientOverlay: View {
                 : Color(red: 0.22, green: 0.56, blue: 0.92)
             if effect == .storm {
                 let flashPhase = (effectiveTime * 0.35).truncatingRemainder(dividingBy: 1.0)
-                let flashAlpha = flashPhase > 0.92 ? (flashPhase - 0.92) * 1.4 : 0.0
+                let flashAlpha = flashPhase > 0.92 ? (flashPhase - 0.92) * 0.65 : 0.0
                 if flashAlpha > 0.001 {
                     context.fill(
                         Path(CGRect(origin: .zero, size: size)),
                         with: .linearGradient(
                             Gradient(stops: [
                                 .init(color: .clear, location: 0.0),
-                                .init(color: .clear, location: 0.35),
+                                .init(color: .clear, location: 0.42),
                                 .init(color: Color(red: 0.82, green: 0.90, blue: 1.0).opacity(flashAlpha), location: 1.0),
                             ]),
                             startPoint: CGPoint(x: size.width * 0.5, y: 0),
@@ -1083,7 +1249,7 @@ struct SettingsWeatherAmbientOverlay: View {
             }
             context.fill(
                 Path(CGRect(x: 0, y: size.height - 2.5, width: size.width, height: 2.5)),
-                with: .color(tint.opacity(dark ? 0.32 : 0.26))
+                with: .color(tint.opacity(dark ? 0.16 : 0.14))
             )
             let splashes = SettingsWeatherGeometry.rainSplashSamples(
                 in: size,
@@ -1126,8 +1292,8 @@ struct SettingsWeatherAmbientOverlay: View {
                 pctx.translateBy(x: petal.x, y: petal.y)
                 pctx.rotate(by: .radians(petal.rotationRadians))
                 let color = petal.variant.isMultiple(of: 2)
-                    ? Color(red: 0.98, green: 0.58, blue: 0.74).opacity(0.82)
-                    : Color(red: 1.0, green: 0.80, blue: 0.88).opacity(0.86)
+                    ? Color(red: 0.98, green: 0.58, blue: 0.74).opacity(0.56)
+                    : Color(red: 1.0, green: 0.80, blue: 0.88).opacity(0.60)
                 pctx.fill(
                     Path(ellipseIn: CGRect(
                         x: -petal.size.width * 0.5,
@@ -1145,9 +1311,9 @@ struct SettingsWeatherAmbientOverlay: View {
                 lctx.translateBy(x: leaf.x, y: leaf.y)
                 lctx.rotate(by: .radians(leaf.rotationRadians))
                 let color: Color = switch leaf.variant % 3 {
-                case 0: Color(red: 0.94, green: 0.56, blue: 0.16).opacity(0.86)
-                case 1: Color(red: 0.86, green: 0.28, blue: 0.18).opacity(0.84)
-                default: Color(red: 0.98, green: 0.76, blue: 0.24).opacity(0.82)
+                case 0: Color(red: 0.94, green: 0.56, blue: 0.16).opacity(0.58)
+                case 1: Color(red: 0.86, green: 0.28, blue: 0.18).opacity(0.56)
+                default: Color(red: 0.98, green: 0.76, blue: 0.24).opacity(0.54)
                 }
                 let hw = leaf.size.width * 0.58
                 let hh = leaf.size.height * 0.55
@@ -1163,7 +1329,7 @@ struct SettingsWeatherAmbientOverlay: View {
             let tufts = SettingsWeatherGeometry.groundScatterSamples(in: size, count: isWide ? 12 : 6)
             for tuft in tufts {
                 let bladeHeight = CGFloat(4.0 + Double(tuft.variant % 3) * 2.0)
-                let color = Color(red: 0.26, green: 0.76, blue: 0.50).opacity(0.62)
+                let color = Color(red: 0.26, green: 0.76, blue: 0.50).opacity(0.40)
                 var blade = Path()
                 blade.move(to: CGPoint(x: tuft.x, y: size.height))
                 blade.addQuadCurve(
@@ -1179,7 +1345,7 @@ struct SettingsWeatherAmbientOverlay: View {
                 with: .linearGradient(
                     Gradient(colors: [
                         .clear,
-                        (dark ? Color.white : Color(white: 0.56)).opacity(dark ? 0.20 : 0.22),
+                        (dark ? Color.white : Color(white: 0.56)).opacity(dark ? 0.11 : 0.12),
                     ]),
                     startPoint: CGPoint(x: 0, y: size.height - 16),
                     endPoint: CGPoint(x: 0, y: size.height)
@@ -1188,27 +1354,27 @@ struct SettingsWeatherAmbientOverlay: View {
         case .clearNight:
             context.fill(
                 Path(CGRect(x: 0, y: size.height - 2.0, width: size.width, height: 2.0)),
-                with: .color((dark ? Color(red: 0.76, green: 0.86, blue: 1.0) : Color(red: 0.34, green: 0.46, blue: 0.86)).opacity(0.18))
+                with: .color((dark ? Color(red: 0.76, green: 0.86, blue: 1.0) : Color(red: 0.34, green: 0.46, blue: 0.86)).opacity(0.06))
             )
             if isWide {
-                let moonCenter = CGPoint(x: size.width - 34, y: size.height * 0.62)
-                let haloAlpha = 0.22 + 0.08 * sin(effectiveTime * 0.9)
+                let moonCenter = CGPoint(x: size.width - 20, y: size.height - 20)
+                let haloAlpha = 0.07 + 0.03 * sin(effectiveTime * 0.9)
                 let haloColor = dark
                     ? Color(red: 0.64, green: 0.78, blue: 1.0)
                     : Color(red: 0.34, green: 0.46, blue: 0.86)
                 context.fill(
-                    Path(ellipseIn: CGRect(x: moonCenter.x - 24, y: moonCenter.y - 24, width: 48, height: 48)),
+                    Path(ellipseIn: CGRect(x: moonCenter.x - 15, y: moonCenter.y - 15, width: 30, height: 30)),
                     with: .radialGradient(
                         Gradient(colors: [haloColor.opacity(haloAlpha), .clear]),
                         center: moonCenter,
                         startRadius: 0,
-                        endRadius: 24
+                        endRadius: 15
                     )
                 )
                 let moonTint = dark
-                    ? Color(red: 0.94, green: 0.96, blue: 1.0).opacity(0.78)
-                    : Color(red: 0.34, green: 0.46, blue: 0.86).opacity(0.68)
-                context.fill(Path(SettingsWeatherGeometry.crescentPath(center: moonCenter, radius: 8.5)), with: .color(moonTint))
+                    ? Color(red: 0.94, green: 0.96, blue: 1.0).opacity(0.36)
+                    : Color(red: 0.34, green: 0.46, blue: 0.86).opacity(0.32)
+                context.fill(Path(SettingsWeatherGeometry.crescentPath(center: moonCenter, radius: 6.2)), with: .color(moonTint))
             }
         case .sunny:
             let gold = dark
@@ -1219,7 +1385,7 @@ struct SettingsWeatherAmbientOverlay: View {
                 context.fill(
                     Path(ellipseIn: CGRect(x: px - 18, y: size.height - 4.5, width: 36, height: 4.5)),
                     with: .radialGradient(
-                        Gradient(colors: [gold.opacity(0.28), .clear]),
+                        Gradient(colors: [gold.opacity(0.12), .clear]),
                         center: CGPoint(x: px, y: size.height - 2.2),
                         startRadius: 0,
                         endRadius: 18
@@ -1227,7 +1393,7 @@ struct SettingsWeatherAmbientOverlay: View {
                 )
             }
             if isWide {
-                let pulse = 0.10 + 0.04 * abs(sin(effectiveTime * 0.75))
+                let pulse = 0.04 + 0.02 * abs(sin(effectiveTime * 0.75))
                 for offset in [CGFloat(0), CGFloat(24)] {
                     var ray = Path()
                     ray.move(to: CGPoint(x: size.width - 48 + offset, y: size.height))
@@ -1245,7 +1411,7 @@ struct SettingsWeatherAmbientOverlay: View {
                     )
                 }
             }
-        case .none:
+        case .festivalChristmas, .festivalLanterns, .festivalSparks, .festivalConfetti, .none:
             break
         }
     }
@@ -1264,7 +1430,7 @@ struct SettingsWeatherAmbientOverlay: View {
         let s = sample.size
 
         switch effect {
-        case .none:
+        case .none, .festivalChristmas, .festivalLanterns, .festivalSparks, .festivalConfetti:
             break
         case .snow:
             let tint = dark ? Color(red: 0.80, green: 0.92, blue: 1.0) : Color(red: 0.34, green: 0.62, blue: 0.96)
@@ -1368,19 +1534,19 @@ struct SettingsWeatherAmbientOverlay: View {
             pctx.fill(
                 Path(ellipseIn: CGRect(x: -s * 0.85, y: -s * 0.85, width: s * 1.7, height: s * 1.7)),
                 with: .radialGradient(
-                    Gradient(colors: [gold.opacity(dark ? 0.55 : 0.48), .clear]),
+                    Gradient(colors: [gold.opacity(dark ? 0.32 : 0.28), .clear]),
                     center: .zero,
                     startRadius: 0,
                     endRadius: s * 0.85
                 )
             )
-            pctx.fill(Path(ellipseIn: CGRect(x: -s * 0.22, y: -s * 0.22, width: s * 0.44, height: s * 0.44)), with: .color(gold.opacity(0.65)))
+            pctx.fill(Path(ellipseIn: CGRect(x: -s * 0.22, y: -s * 0.22, width: s * 0.44, height: s * 0.44)), with: .color(gold.opacity(0.45)))
         case .clearNight:
             let tint = dark ? Color(red: 0.82, green: 0.90, blue: 1.0) : Color(red: 0.34, green: 0.48, blue: 0.90)
             pctx.fill(
                 Path(ellipseIn: CGRect(x: -s * 0.85, y: -s * 0.85, width: s * 1.7, height: s * 1.7)),
                 with: .radialGradient(
-                    Gradient(colors: [tint.opacity(0.28), .clear]),
+                    Gradient(colors: [tint.opacity(0.13), .clear]),
                     center: .zero,
                     startRadius: 0,
                     endRadius: s * 0.85
@@ -1393,7 +1559,7 @@ struct SettingsWeatherAmbientOverlay: View {
                 p.addQuadCurve(to: CGPoint(x: -s * 0.56, y: 0), control: .zero)
                 p.addQuadCurve(to: CGPoint(x: 0, y: -s * 0.56), control: .zero)
             }
-            pctx.fill(star, with: .color(tint))
+            pctx.fill(star, with: .color(tint.opacity(0.85)))
         case .mist:
             let mist = dark ? Color.white.opacity(0.24) : Color(white: 0.54).opacity(0.26)
             pctx.scaleBy(x: 1.0, y: 0.27)

@@ -86,6 +86,7 @@ struct SettingsView: View {
             from: model.weather,
             weatherEnabled: model.settingsStore.settings.weatherEnabled,
             scenerySeason: initialScenery.season,
+            sceneryFestival: initialScenery.festival,
             sceneryEnabled: model.settingsStore.settings.islandSceneryEnabled,
             sceneryDebugOverride: IslandSceneryDebug.activeOverride,
             weatherDebugOverride: SettingsWeatherDebug.overrideEffect
@@ -328,6 +329,7 @@ struct SettingsView: View {
             from: snapshot,
             weatherEnabled: activeSettings.weatherEnabled,
             scenerySeason: scenery.season,
+            sceneryFestival: scenery.festival,
             sceneryEnabled: activeSettings.islandSceneryEnabled,
             sceneryDebugOverride: IslandSceneryDebug.activeOverride,
             weatherDebugOverride: SettingsWeatherDebug.overrideEffect
