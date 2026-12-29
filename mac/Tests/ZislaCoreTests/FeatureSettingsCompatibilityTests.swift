@@ -3,6 +3,47 @@ import Testing
 @testable import ZislaCore
 
 struct FeatureSettingsCompatibilityTests {
+    @Test func voiceDefaultsAndLegacyChoicesSurviveReload() throws {
+        for input in ["{}", #"{"voiceInputHotkeyPreset":"optionSpace","voiceLipReadingDefaultMode":"audioAndLip"}"#] {
+            let settings = try JSONDecoder().decode(FeatureSettings.self, from: Data(input.utf8))
+            #expect(settings.voiceLipReadingDefaultMode == .voiceOnly)
+            #expect(settings.voiceInputHotkeyPreset.modifierSides == [.rightOption])
+            #expect(settings.voiceInputHotkeyPreset.isModifierOnly)
+            #expect(settings.activeVoiceInputHotkeys.count == 1)
+        }
+        var settings = FeatureSettings.default
+        settings.voiceLipReadingEnabled = true
+        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "L + M", "L"])
+        settings.voiceLipReadingDefaultMode = .lipOnly
+        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "L + M", "M"])
+        settings.voiceLipReadingDefaultMode = .audioAndLip
+        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "M", "L"])
+        settings.voiceInputHotkeyPreset = .optionSpace
+        settings.voiceLipOnlyHotkey = nil
+        settings.voiceAudioOnlyHotkey = .commandShiftV
+        let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
+        #expect(restored.voiceInputHotkeyPreset == .optionSpace)
+        #expect(restored.voiceLipReadingDefaultMode == .audioAndLip)
+        #expect(restored.voiceLipOnlyHotkey == nil)
+        #expect(restored.voiceAudioOnlyHotkey == .commandShiftV)
+        #expect(restored.voiceCombinedHotkey == settings.voiceCombinedHotkey)
+    }
+
+    @Test func voiceRecognitionLanguageFollowsSystemUntilExplicitlySelected() throws {
+        let decoder = JSONDecoder()
+        for json in ["{}", #"{"voiceLipReadingEnabled":true}"#, #"{"voiceInputLanguage":"unknown"}"#] {
+            let settings = try decoder.decode(FeatureSettings.self, from: Data(json.utf8))
+            #expect(settings.voiceInputLanguage == nil)
+        }
+        for language in [AppLanguage.english, .simplifiedChinese, .traditionalChinese] {
+            var settings = FeatureSettings.default
+            settings.voiceInputLanguage = language
+            let restored = try decoder.decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
+            #expect(restored.voiceInputLanguage == language)
+            #expect(!restored.voiceLipReadingEnabled)
+        }
+    }
+
     @Test func shelfLANTransferDefaultsOnAndPreservesExplicitChoices() throws {
         #expect(FeatureSettings.default.shelfLANTransferEnabled)
         let decoder = JSONDecoder()

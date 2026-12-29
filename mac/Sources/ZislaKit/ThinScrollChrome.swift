@@ -43,13 +43,21 @@ private struct ThinScrollChromeConfigurator: NSViewRepresentable {
 @MainActor
 final class ThinScrollChromeHost: NSView {
     private weak var configuredScrollView: NSScrollView?
+    private weak var observedWindow: NSWindow?
+    private weak var observedScrollViewForNotifications: NSScrollView?
     private var styleObservation: NSKeyValueObservation?
+    private var scrollViewObservations: [NSKeyValueObservation] = []
     private var scrollerObservations: [NSKeyValueObservation] = []
     private var pendingApply = false
+    private var isApplying = false
     private var visibleWhenScrollable: Bool
     private var scrollerStyle: NSScroller.Style
     private var autohidesScrollers: Bool
     private var softensEdges: Bool
+
+    private static func isHostingContainer(_ view: NSView) -> Bool {
+        String(describing: type(of: view)).contains("Hosting")
+    }
 
     init(visibleWhenScrollable: Bool, scrollerStyle: NSScroller.Style = .legacy, autohidesScrollers: Bool = true,
          softensEdges: Bool = false) {
@@ -59,6 +67,12 @@ final class ThinScrollChromeHost: NSView {
         self.softensEdges = softensEdges
         super.init(frame: .zero)
         isHidden = true
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(preferredScrollerStyleDidChange),
+            name: NSScroller.preferredScrollerStyleDidChangeNotification,
+            object: nil
+        )
     }
 
     @available(*, unavailable)
@@ -69,24 +83,100 @@ final class ThinScrollChromeHost: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         invalidateCachedScrollView()
-        scheduleApply()
+        applyImmediatelyAndScheduleFollowUp()
     }
 
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
         invalidateCachedScrollView()
-        scheduleApply()
+        applyImmediatelyAndScheduleFollowUp()
     }
 
     override func layout() {
         super.layout()
+        applyImmediatelyAndScheduleFollowUp()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        if configuredScrollView == nil || (configuredScrollView.map { !isMatchingScrollView($0) } ?? false) {
+            applyImmediatelyAndScheduleFollowUp()
+        }
+    }
+
+    override func setFrameOrigin(_ newOrigin: NSPoint) {
+        super.setFrameOrigin(newOrigin)
+        if configuredScrollView == nil || (configuredScrollView.map { !isMatchingScrollView($0) } ?? false) {
+            applyImmediatelyAndScheduleFollowUp()
+        }
+    }
+
+    @objc private func preferredScrollerStyleDidChange(_ notification: Notification) {
+        invalidateCachedScrollView()
         scheduleApply()
     }
 
+    @objc private func windowDidUpdate(_ notification: Notification) {
+        applyIfNeeded()
+    }
+
+    @objc private func observedScrollGeometryDidChange(_ notification: Notification) {
+        guard let scrollView = configuredScrollView else { return }
+        if !isThinScroller(scrollView.verticalScroller)
+            || !isThinScroller(scrollView.horizontalScroller)
+            || !matchesScrollerConfiguration(on: scrollView) {
+            scheduleApply()
+        }
+    }
+
+    private func updateWindowUpdateObservation() {
+        let shouldObserve = configuredScrollView == nil ? window : nil
+        guard observedWindow !== shouldObserve else { return }
+        let center = NotificationCenter.default
+        if let observedWindow {
+            center.removeObserver(self, name: NSWindow.didUpdateNotification, object: observedWindow)
+        }
+        observedWindow = shouldObserve
+        if let shouldObserve {
+            center.addObserver(
+                self,
+                selector: #selector(windowDidUpdate),
+                name: NSWindow.didUpdateNotification,
+                object: shouldObserve
+            )
+        }
+    }
+
+    private func updateScrollGeometryObservation(for scrollView: NSScrollView) {
+        guard observedScrollViewForNotifications !== scrollView else { return }
+        let center = NotificationCenter.default
+        if let previous = observedScrollViewForNotifications {
+            center.removeObserver(self, name: NSView.frameDidChangeNotification, object: previous)
+            center.removeObserver(self, name: NSView.frameDidChangeNotification, object: previous.contentView)
+            center.removeObserver(self, name: NSView.boundsDidChangeNotification, object: previous.contentView)
+        }
+        observedScrollViewForNotifications = scrollView
+        scrollView.postsFrameChangedNotifications = true
+        scrollView.contentView.postsFrameChangedNotifications = true
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        center.addObserver(self, selector: #selector(observedScrollGeometryDidChange), name: NSView.frameDidChangeNotification, object: scrollView)
+        center.addObserver(self, selector: #selector(observedScrollGeometryDidChange), name: NSView.frameDidChangeNotification, object: scrollView.contentView)
+        center.addObserver(self, selector: #selector(observedScrollGeometryDidChange), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
+    }
+
     private func invalidateCachedScrollView() {
+        let center = NotificationCenter.default
+        if let previous = observedScrollViewForNotifications {
+            center.removeObserver(self, name: NSView.frameDidChangeNotification, object: previous)
+            center.removeObserver(self, name: NSView.frameDidChangeNotification, object: previous.contentView)
+            center.removeObserver(self, name: NSView.boundsDidChangeNotification, object: previous.contentView)
+        }
+        observedScrollViewForNotifications = nil
         configuredScrollView = nil
         styleObservation = nil
+        scrollViewObservations.removeAll()
         scrollerObservations.removeAll()
+        updateWindowUpdateObservation()
     }
 
     func updateConfiguration(
@@ -99,6 +189,11 @@ final class ThinScrollChromeHost: NSView {
         self.scrollerStyle = scrollerStyle
         self.autohidesScrollers = autohidesScrollers
         self.softensEdges = softensEdges
+        applyImmediatelyAndScheduleFollowUp()
+    }
+
+    private func applyImmediatelyAndScheduleFollowUp() {
+        applyIfNeeded()
         scheduleApply()
     }
 
@@ -112,14 +207,24 @@ final class ThinScrollChromeHost: NSView {
     }
 
     func applyIfNeeded() {
+        guard !isApplying else { return }
+        isApplying = true
+        defer { isApplying = false }
         if let scrollView = configuredScrollView, scrollView.window != nil,
+           isMatchingScrollView(scrollView),
            isThinScroller(scrollView.verticalScroller),
            isThinScroller(scrollView.horizontalScroller),
            hasMatchingEdgeBlur(on: scrollView),
            matchesScrollerConfiguration(on: scrollView) {
             return
         }
-        guard let scrollView = nearestScrollView() else { return }
+        if let scrollView = configuredScrollView, !isMatchingScrollView(scrollView) {
+            invalidateCachedScrollView()
+        }
+        guard let scrollView = nearestScrollView() else {
+            updateWindowUpdateObservation()
+            return
+        }
         if configuredScrollView === scrollView,
            isThinScroller(scrollView.verticalScroller),
            isThinScroller(scrollView.horizontalScroller),
@@ -137,12 +242,28 @@ final class ThinScrollChromeHost: NSView {
         styleObservation = scrollView.observe(\.scrollerStyle) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.scheduleApply() }
         }
+        scrollViewObservations = [
+            scrollView.observe(\.verticalScroller) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.scheduleApply() }
+            },
+            scrollView.observe(\.horizontalScroller) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.scheduleApply() }
+            },
+            scrollView.observe(\.hasVerticalScroller) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.scheduleApply() }
+            },
+            scrollView.observe(\.autohidesScrollers) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.scheduleApply() }
+            },
+        ]
         scrollerObservations = [\NSScrollView.verticalScroller?.controlSize, \.horizontalScroller?.controlSize].map { keyPath in
             scrollView.observe(keyPath) { [weak self] _, _ in
                 MainActor.assumeIsolated { self?.scheduleApply() }
             }
         }
         configuredScrollView = scrollView
+        updateScrollGeometryObservation(for: scrollView)
+        updateWindowUpdateObservation()
     }
 
     private func matchesScrollerConfiguration(on scrollView: NSScrollView) -> Bool {
@@ -163,13 +284,31 @@ final class ThinScrollChromeHost: NSView {
         scrollView.subviews.contains { $0 is ScrollEdgeBlur } == softensEdges
     }
 
+    private func isMatchingScrollView(_ scrollView: NSScrollView) -> Bool {
+        if isDescendant(of: scrollView) { return true }
+        if bounds.isEmpty, scrollView.superview === superview,
+           let superview, !Self.isHostingContainer(superview) {
+            return true
+        }
+        guard bounds.width > 0, bounds.height > 0 else { return false }
+        let frame = convert(scrollView.bounds, from: scrollView)
+        let overlap = bounds.intersection(frame)
+        return overlap.width > 0 && overlap.height > 0
+    }
+
     private func nearestScrollView() -> NSScrollView? {
         // SwiftUI often attaches the background to a sibling of the ScrollView wrapper; walk up then scan downward.
+        // Require non-zero overlap for sibling scans so split layouts never lock onto an unrelated ScrollView.
         var node: NSView? = superview
         while let view = node {
             if let scrollView = view as? NSScrollView { return scrollView }
-            if let found = firstDescendant(ofType: NSScrollView.self, in: view) {
+            if bounds.width > 0, bounds.height > 0,
+               let found = firstDescendant(ofType: NSScrollView.self, in: view) {
                 return found
+            }
+            if bounds.isEmpty, view === superview, !Self.isHostingContainer(view),
+               let direct = view.subviews.first(where: { $0 is NSScrollView }) as? NSScrollView {
+                return direct
             }
             node = view.superview
         }
@@ -185,7 +324,7 @@ final class ThinScrollChromeHost: NSView {
                 let frame = convert(match.bounds, from: match)
                 let overlap = bounds.intersection(frame)
                 let area = overlap.width * overlap.height
-                if nearest == nil || area > largestOverlap {
+                if overlap.width > 0, overlap.height > 0, area > largestOverlap {
                     nearest = match
                     largestOverlap = area
                 }
@@ -200,7 +339,7 @@ final class ThinScrollChromeHost: NSView {
 @MainActor
 public enum ThinScrollChrome {
     /// Noticeably narrower than the system default width.
-    static let width: CGFloat = 3
+    nonisolated static let width: CGFloat = 3
 
     public nonisolated static let webStyle = """
     ::-webkit-scrollbar { width: 3px; }
@@ -271,6 +410,7 @@ public enum ThinScrollChrome {
         autohidesScrollers: Bool = true,
         softensEdges: Bool = false
     ) {
+        let previousStyle = scrollView.scrollerStyle
         if visibleWhenScrollable {
             scrollView.scrollerStyle = scrollerStyle
             scrollView.autohidesScrollers = autohidesScrollers
@@ -278,9 +418,16 @@ public enum ThinScrollChrome {
         } else if scrollerStyle == .overlay {
             scrollView.scrollerStyle = .overlay
         }
+        let styleChanged = scrollView.scrollerStyle != previousStyle
         scrollView.scrollerKnobStyle = .default
 
         var replacedScroller = false
+        if visibleWhenScrollable && scrollView.verticalScroller == nil {
+            let scroller = ThinScroller()
+            scroller.controlSize = .mini
+            scrollView.verticalScroller = scroller
+            replacedScroller = true
+        }
         for keyPath in [\NSScrollView.verticalScroller, \.horizontalScroller] {
             guard let current = scrollView[keyPath: keyPath] else { continue }
             if current is ThinScroller {
@@ -292,8 +439,11 @@ public enum ThinScrollChrome {
                 replacedScroller = true
             }
         }
-        if replacedScroller {
+        if replacedScroller || styleChanged {
+            scrollView.tile()
             scrollView.reflectScrolledClipView(scrollView.contentView)
+            scrollView.verticalScroller?.needsDisplay = true
+            scrollView.horizontalScroller?.needsDisplay = true
         }
         if softensEdges {
             ScrollEdgeBlur.install(on: scrollView)
@@ -596,9 +746,115 @@ final class ScrollEdgeBlur: NSView {
     }
 }
 
+private final class ThinScrollerBackingLayer: CALayer {
+    private var sublayerObservations: [NSKeyValueObservation] = []
+    private var isRefreshing = false
+    private var isApplyingMask = false
+
+    override init() {
+        super.init()
+    }
+
+    override init(layer: Any) {
+        super.init(layer: layer)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
+    override var bounds: CGRect {
+        didSet {
+            if oldValue.size != bounds.size {
+                refreshMasks()
+            }
+        }
+    }
+
+    override func addSublayer(_ layer: CALayer) {
+        super.addSublayer(layer)
+        refreshMasks()
+    }
+
+    override func insertSublayer(_ layer: CALayer, at idx: UInt32) {
+        super.insertSublayer(layer, at: idx)
+        refreshMasks()
+    }
+
+    override func replaceSublayer(_ oldLayer: CALayer, with newLayer: CALayer) {
+        super.replaceSublayer(oldLayer, with: newLayer)
+        refreshMasks()
+    }
+
+    func refreshMasks() {
+        guard !isRefreshing, let subs = sublayers, !subs.isEmpty else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        sublayerObservations.removeAll(keepingCapacity: true)
+        for (index, sub) in subs.enumerated() {
+            let isTrack = subs.count >= 2 && index == 0
+            applyMask(to: sub, isTrack: isTrack)
+            nonisolated(unsafe) weak var weakSelf = self
+            nonisolated(unsafe) weak var weakSub = sub
+            sublayerObservations.append(
+                sub.observe(\.bounds, options: [.new]) { _, _ in
+                    guard let owner = weakSelf, let layer = weakSub else { return }
+                    owner.applyMask(to: layer, isTrack: isTrack)
+                }
+            )
+            sublayerObservations.append(
+                sub.observe(\.mask, options: [.new]) { _, _ in
+                    guard let owner = weakSelf, let layer = weakSub else { return }
+                    guard layer.mask == nil || !(layer.mask is CAShapeLayer) else { return }
+                    owner.applyMask(to: layer, isTrack: isTrack)
+                }
+            )
+        }
+    }
+
+    private func applyMask(to sublayer: CALayer, isTrack: Bool) {
+        guard !isApplyingMask else { return }
+        isApplyingMask = true
+        defer { isApplyingMask = false }
+        // Disable implicit Core Animation transactions so scrolling never trails the knob mask.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let mask = (sublayer.mask as? CAShapeLayer) ?? CAShapeLayer()
+        mask.frame = sublayer.bounds
+        if isTrack {
+            mask.path = CGPath(rect: .zero, transform: nil)
+        } else {
+            let b = sublayer.bounds
+            let vertical = bounds.height >= bounds.width
+            let thickness = min(ThinScrollChrome.width, vertical ? b.width : b.height)
+            let rect: CGRect
+            if vertical {
+                rect = CGRect(x: floor((b.width - thickness) / 2), y: 0, width: thickness, height: b.height)
+            } else {
+                rect = CGRect(x: 0, y: floor((b.height - thickness) / 2), width: b.width, height: thickness)
+            }
+            let radius = min(rect.width, rect.height) / 2
+            mask.path = (rect.width > 0 && rect.height > 0)
+                ? CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+                : CGPath(rect: .zero, transform: nil)
+        }
+        if sublayer.mask !== mask {
+            sublayer.mask = mask
+        }
+        CATransaction.commit()
+    }
+}
+
 @MainActor
 final class ThinScroller: NSScroller {
     override class var isCompatibleWithOverlayScrollers: Bool { true }
+
+    override func makeBackingLayer() -> CALayer { ThinScrollerBackingLayer() }
+
+    override func layout() {
+        super.layout()
+        (layer as? ThinScrollerBackingLayer)?.refreshMasks()
+    }
 
     var thinKnobRect: CGRect {
         // Keep native layout metrics: shrinking the control clips AppKit's backing layers.

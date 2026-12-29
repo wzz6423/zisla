@@ -18,6 +18,8 @@ Trong bản dựng gỡ lỗi, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` chèn 
 
 Chạy `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` để xem trước quá trình tải xuống mô phỏng ở chế độ tai thỏ hoặc tại vị trí camera. Đường tiến trình bắt đầu từ bên trái và chạy một vòng theo chiều kim đồng hồ trong 4 giây. Đường viền khép kín trong 1 giây rồi chu kỳ lặp lại. Chạy `make update` để kết thúc chế độ xem trước.
 
+Chạy `ZISLA_DEBUG_GLIDE_CURSOR=1 make update` để giữ con trỏ thực thi của Glider ở giữa màn hình chính khi nhàn rỗi trong bản dựng gỡ lỗi (khi chạy tác vụ, con trỏ sẽ hoạt động bình thường trở lại). Chạy `make update` để kết thúc chế độ xem trước.
+
 ## Cửa sổ
 
 Kết nối tai nghe mới thay thế thông báo kết nối đang chờ. Một thông báo không chiếm cả hai viên nang hai bên.

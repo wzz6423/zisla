@@ -9,18 +9,35 @@ public enum AIModelConfigurationSource: String, Codable, Hashable, Sendable {
 public struct AIModelConfigurationReference: Codable, Equatable, Hashable, Sendable {
     public var source: AIModelConfigurationSource
     public var id: UUID
+    public var modelName: String?
 
-    public init(source: AIModelConfigurationSource, id: UUID) {
+    public init(source: AIModelConfigurationSource, id: UUID, modelName: String? = nil) {
         self.source = source
         self.id = id
+        let trimmed = modelName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.modelName = trimmed?.isEmpty == false ? trimmed : nil
     }
 
     public static func local(_ id: UUID) -> Self {
         Self(source: .local, id: id)
     }
 
-    public static func channel(_ id: UUID) -> Self {
-        Self(source: .channel, id: id)
+    public static func channel(_ id: UUID, modelName: String? = nil) -> Self {
+        Self(source: .channel, id: id, modelName: modelName)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case source
+        case id
+        case modelName
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        source = try container.decode(AIModelConfigurationSource.self, forKey: .source)
+        id = try container.decode(UUID.self, forKey: .id)
+        let trimmed = try container.decodeIfPresent(String.self, forKey: .modelName)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        modelName = trimmed?.isEmpty == false ? trimmed : nil
     }
 }
 
@@ -84,8 +101,10 @@ public struct AIEndpoint: Identifiable, Codable, Equatable, Sendable {
 public struct AIDiscoveredModel: Identifiable, Equatable, Sendable {
     public var id: String { name }
     public var name: String
+    public var contextWindow: Int?
 
-    public init(name: String) {
+    public init(name: String, contextWindow: Int? = nil) {
         self.name = name
+        self.contextWindow = contextWindow.flatMap { $0 > 0 ? $0 : nil }
     }
 }

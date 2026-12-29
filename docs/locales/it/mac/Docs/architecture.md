@@ -18,6 +18,8 @@ Nelle build di debug, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` inserisce attiv
 
 Esegui `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` per simulare un download in modalità tacca o nella posizione della fotocamera. La linea di avanzamento parte da sinistra e percorre il contorno in senso orario in 4 secondi. Il contorno resta completo per 1 secondo, poi il ciclo si ripete. Esegui `make update` per chiudere l’anteprima.
 
+Esegui `ZISLA_DEBUG_GLIDE_CURSOR=1 make update` per mantenere il cursore di esecuzione di Glider al centro dello schermo principale quando è inattivo nelle build di debug (durante le attività riprende il normale tracciamento). Esegui `make update` per chiudere l’anteprima.
+
 ## Finestra
 
 Una nuova connessione delle cuffie sostituisce ogni avviso di connessione ancora in attesa. Lo stesso avviso non occupa entrambe le capsule laterali.

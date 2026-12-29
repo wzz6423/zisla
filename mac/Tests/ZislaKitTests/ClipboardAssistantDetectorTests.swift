@@ -755,6 +755,20 @@ struct ClipboardAssistantDetectorTests {
     }
 
     @Test
+    func shortForeignWordsOfferTranslationForChineseLanguage() {
+        for text in ["hello", "world", "bonjour"] {
+            let detection = ClipboardAssistantDetector.detect(
+                text: text,
+                enabledKinds: allKinds,
+                systemLanguageIdentifier: "zh-Hans"
+            )
+            #expect(detection?.kind == .nonSystemLanguageText, "A copied foreign word must offer translation: \(text)")
+            #expect(detection?.actions.contains(.translate(text)) == true)
+            #expect(detection?.actions.contains(.autoTranslate(text)) == true)
+        }
+    }
+
+    @Test
     func longPlainTextOffersSaveAction() {
         let longText = String(
             repeating: "This is an ordinary English paragraph with enough context for language detection. ",

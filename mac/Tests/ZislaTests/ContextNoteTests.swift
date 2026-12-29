@@ -32,9 +32,11 @@ struct ContextNoteTests {
         var modifiers: NSEvent.ModifierFlags = .command
         var pressedKeys: Set<CGKeyCode> = [55]
         var nextShake = 0.0
-        var screenshotSource = ContextNoteScreenshotSource.window(11, processIdentifier: 42)
+        var frontmostPID: pid_t = 42
         var capturedSources: [ContextNoteScreenshotSource] = []
         var screenshotWarnings: [String?] = []
+        var locationReads = 0
+        var sourceReads = 0
         let screenshotCapture: (@MainActor (ContextNoteScreenshotSource) async throws -> Data)?
 
         init(enabled: Bool = true, parentEnabled: Bool = true,
@@ -54,16 +56,21 @@ struct ContextNoteTests {
                     onWindow?(42, CGRect(x: 0, y: 0, width: 800, height: 600), "Document")
                     return observation
                 },
-                currentLocation: { [unowned self] _, onWindow in
-                    onWindow?(42, CGRect(x: 0, y: 0, width: 800, height: 600), "Document")
-                    return observation
+                frontmostReader: { [unowned self] in
+                    { [unowned self, observation, frontmostPID] _, onWindow in
+                        locationReads += 1
+                        onWindow?(frontmostPID, CGRect(x: 0, y: 0, width: 800, height: 600), "Document")
+                        return observation
+                    }
                 },
                 screenshotSource: { [unowned self] _, window in
+                    sourceReads += 1
                     guard screenshotCapture != nil else { throw ScreenshotCaptureError.permissionRequired }
                     #expect(window?.processIdentifier == 42)
                     #expect(window?.frame == CGRect(x: 0, y: 0, width: 800, height: 600))
                     #expect(window?.title == "Document")
-                    return screenshotSource
+                    guard let pid = window?.processIdentifier else { throw ScreenshotCaptureError.windowUnavailable }
+                    return .window(pid == 42 ? 11 : 90, processIdentifier: pid)
                 },
                 captureScreenshot: { [unowned self] source in
                     capturedSources.append(source)
@@ -331,7 +338,7 @@ struct ContextNoteTests {
         var reminders: [UUID] = []
         let controller = ContextNoteController(settingsStore: fixture.settings,
                                                languageStore: AppLanguageStore(defaults: fixture.defaults), shelf: restored,
-                                               currentLocation: { _, _ in .unavailable }, canInteract: { true },
+                                               frontmostReader: { { _, _ in .unavailable } }, canInteract: { true },
                                                onReminder: { item, _ in reminders.append(item.id); return true },
                                                onCaptureFailure: { _ in }, onSaved: { _, _, _ in })
         defer { controller.stop() }
@@ -603,7 +610,7 @@ struct ContextNoteTests {
         defer { fixture.close() }
         fixture.shake()
         let draft = try #require(fixture.controller.draft)
-        fixture.screenshotSource = .window(90, processIdentifier: 91)
+        fixture.frontmostPID = 91
         fixture.observation = .ignored
         draft.text = "Remember this window"
         await draft.screenshotTask?.value
@@ -617,6 +624,22 @@ struct ContextNoteTests {
     }
 
     @Test
+    func expandingIslandDoesNotReadWindowsOrCheckScreenshotPermission() throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        for _ in 0..<50 {
+            fixture.controller.prepareShelfCapture(at: .zero)
+        }
+        #expect(fixture.locationReads == 0)
+        #expect(fixture.sourceReads == 0)
+        fixture.controller.setScreenLocked(true)
+        fixture.controller.setScreenLocked(false)
+        fixture.observation = .ignored
+        #expect(fixture.controller.makeShelfDraft(at: .zero) == nil)
+        #expect(fixture.sourceReads == 0)
+    }
+
+    @Test
     func shelfCapturePreparesTheOriginalSourceAndOnlyCapturesWhenCreatingANote() async throws {
         let png = try ContextNoteScreenshotTestImage.make().png
         let fixture = try Fixture(enabled: false, parentEnabled: false, screenshotCapture: { _ in png })
@@ -624,7 +647,7 @@ struct ContextNoteTests {
         fixture.controller.prepareShelfCapture(at: .zero)
         #expect(fixture.capturedSources.isEmpty)
         fixture.observation = .ignored
-        fixture.screenshotSource = .window(90, processIdentifier: 91)
+        fixture.frontmostPID = 91
         let draft = try #require(fixture.controller.makeShelfDraft(at: .zero))
         draft.text = "Remember before switching focus"
         await draft.screenshotTask?.value

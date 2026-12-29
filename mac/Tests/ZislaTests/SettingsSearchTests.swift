@@ -381,7 +381,7 @@ struct SettingsSearchTests {
             ("监控样式", .workflow, .row("监控样式")),
             ("合并", .workflow, .group("settings-search-monitor-layout")),
             ("合并状态图标", .workflow, .group("settings-search-monitor-layout")),
-            ("记录历史", .workflow, .row("记录历史")),
+            ("记录历史", .scheduledCleanup, .row("记录历史")),
         ] + SystemMonitorMenuBarMetric.allCases.map { ($0.menuTitle, .workflow, .row($0.menuTitle)) }
         let input = SettingsInput()
         input.weatherQuery = "synthetic location"
@@ -498,7 +498,9 @@ struct SettingsSearchTests {
         let systemTitle = AppLocalization.string("系统信息", language: language)
         let systemMatches = results(systemTitle, locale: language.locale).filter { $0.section == .workflow }
         #expect(systemMatches.contains { $0.title == "播放来源" && $0.anchor == .row("播放来源") })
-        #expect(systemMatches.contains { $0.title == "记录历史" && $0.anchor == .row("记录历史") })
+        let cleanupTitle = AppLocalization.string("系统状态与清理", language: language)
+        let cleanupMatches = results(cleanupTitle, locale: language.locale).filter { $0.section == .scheduledCleanup }
+        #expect(cleanupMatches.contains { $0.title == "记录历史" && $0.anchor == .row("记录历史") })
         let dependencyTitle = AppLocalization.string("依赖组件", language: language)
         let matches = results(dependencyTitle, locale: language.locale)
         let dependencies = matches.filter { $0.section == .download }
@@ -607,6 +609,16 @@ struct SettingsSearchTests {
     }
 
     @Test
+    func combinedVoiceRecognitionSearchFollowsVoiceInputAvailability() {
+        let enabled = results("组合识别", settings: Self.enabledSettings)
+        #expect(enabled.contains { $0.section == .voice && $0.title == "组合识别" })
+
+        var disabled = Self.enabledSettings
+        disabled.voiceInputEnabled = false
+        #expect(!results("组合识别", settings: disabled).contains { $0.section == .voice })
+    }
+
+    @Test
     func fixedPillDimensionsAreNotSettingsSearchEntries() {
         var settings = Self.enabledSettings
         settings.islandLayoutStyle = .pill
@@ -623,7 +635,15 @@ struct SettingsSearchTests {
         let settings = Self.enabledSettings
         let items = SettingsSearchIndex.items(settings: settings, displayCount: 2)
         #expect(Set(items.map(\.id)).count == items.count)
-        #expect(Set(items.map(\.section)) == Set(SettingsSection.allCases))
+        #expect(Set(items.map(\.section)) == Set(SettingsSection.allCases.filter { $0.isVisible(settings: settings) }))
+        let withPlugins = SettingsSearchIndex.items(
+            settings: settings, displayCount: 2,
+            enabledPlugins: [.glide, .agentChat, .orbit, .lipReading]
+        )
+        let visible = Set(SettingsSection.allCases.filter {
+            $0.isVisible(settings: settings, enabledPlugins: [.glide, .agentChat, .orbit, .lipReading])
+        })
+        #expect(Set(withPlugins.map(\.section)) == visible)
         #expect(items.allSatisfy { !$0.title.isEmpty })
         #expect(items.contains { $0.section == .features && $0.title == "宠物" && $0.anchor == .row("宠物") })
         #expect(items.contains { $0.section == .pet && $0.title == "当前宠物" && $0.anchor == .row("当前宠物") })
@@ -759,7 +779,7 @@ struct SettingsSearchTests {
     func nestedConfigurationSearchTargetsReachableEntries() {
         #expect(results("自动更新 CLI").contains { $0.section == .ai && $0.anchor == .group("CLI 与 Skills") })
         #expect(results("底部指示样式").contains { $0.section == .workflow && $0.anchor == .group("settings-search-monitor-layout") })
-        #expect(results("添加本地模型").contains { $0.section == .voice && $0.anchor == .group("本地模型") })
+        #expect(results("添加本地模型").contains { $0.section == .ai && $0.anchor == .group("本地模型") })
         #expect(results("邮件账户").contains { $0.section == .mail && $0.anchor == .group("邮件") })
         #expect(results("辅助功能").contains { $0.section == .clipboardAssistant && $0.anchor == .row("鼠标手势快速复制") })
         #expect(results("输入监控").contains { $0.section == .voice && $0.anchor == .row("快捷键") })

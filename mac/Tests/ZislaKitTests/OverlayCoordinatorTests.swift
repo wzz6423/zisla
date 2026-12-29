@@ -265,6 +265,30 @@ struct OverlayCoordinatorTests {
     }
 
     @Test @MainActor
+    func persistentPetRemainsMountedWhileExpandedIslandRecycles() throws {
+        let probe = PersistentPetPanelProbe()
+        let content = NSView()
+        let coordinator = OverlayCoordinator(
+            contentView: content,
+            persistentContentViewProvider: { probe.contentView(for: $0) },
+            persistentPanelFrameProvider: { $0.collapsedFrame }
+        )
+        defer { coordinator.stop() }
+
+        coordinator.screenSnapshotProvider = { [Self.builtInScreen] }
+        coordinator.updateScreens([Self.builtInScreen], repositionVisiblePanel: false)
+        let point = CGPoint(x: Self.builtInScreen.frame.midX, y: Self.builtInScreen.frame.midY)
+        coordinator.showExpanded(at: point)
+        let petPanel = try #require(probe.panel(for: Self.builtInID))
+        #expect(!petPanel.isVisible, "The active display must hide the independent pet while expanded")
+
+        coordinator.collapseImmediately()
+
+        #expect(petPanel.isVisible, "The pet must return while the island recycle animation is visible")
+        #expect(coordinator.persistentPanelDisplayIDs == [Self.builtInID])
+    }
+
+    @Test @MainActor
     func collapsedIslandAtBottomKeepsExpandedCanvasForCenteredReveal() throws {
         let contentView = NSView()
         let coordinator = OverlayCoordinator(contentView: contentView, collapseDelay: .zero)
@@ -1100,5 +1124,32 @@ extension OverlayCoordinatorTests {
         panel.orderOut(nil)
         try await Task.sleep(for: .milliseconds(10))
         #expect(panel.keepsNativeGlassActive == true)
+    }
+
+    @Test @MainActor
+    func releaseKeyboardFocusKeepsPanelOrderedWithoutCallingOrderOutHandler() throws {
+        let contentView = NSView()
+        let coordinator = OverlayCoordinator(contentView: contentView, collapseDelay: .zero)
+        defer { coordinator.stop() }
+
+        coordinator.updateScreens([Self.builtInScreen], repositionVisiblePanel: false)
+        coordinator.selectActiveDisplay(at: CGPoint(x: 720, y: 450))
+        coordinator.setDragging(true)
+        coordinator.setAllowsKeyWindow(true)
+
+        let panel = try #require(contentView.window as? IslandPanel)
+        var orderOutCount = 0
+        panel.panelOrderOutHandler = { _ in orderOutCount += 1 }
+        panel.makeKey()
+        let wasKey = panel.isKeyWindow
+
+        coordinator.releaseKeyboardFocus()
+
+        #expect(orderOutCount == 0)
+        #expect(panel.isVisible)
+        if wasKey {
+            #expect(!panel.allowsKeyWindow)
+            #expect(!panel.isKeyWindow)
+        }
     }
 }

@@ -72,7 +72,7 @@ struct ClipboardTranslationPresentationTests {
         )
         defer { panel.close() }
         var activationRequests = 0
-        panel.applicationActivationHandler = { activationRequests += 1 }
+        panel.panelKeyFocusHandler = { _ in activationRequests += 1 }
         let click = try #require(NSEvent.mouseEvent(
             with: .leftMouseDown, location: CGPoint(x: 10, y: 10), modifierFlags: [],
             timestamp: 0, windowNumber: panel.windowNumber, context: nil,
@@ -369,6 +369,23 @@ struct ClipboardTranslationPresentationTests {
         #expect(copies == (translationFails ? 0 : 1))
         #expect(expected.statusKey == (translationFails ? "翻译失败，请重试或使用浏览器翻译" : "无法写入剪贴板"))
         #expect(controller.dismissalProgress() == nil, "永不自动关闭设置仍然有效")
+    }
+
+    @Test
+    func configuredTranslationFailureUsesAppNoticeAndDismissesTranslationPanel() async throws {
+        let controller = makeController()
+        var notificationCount = 0
+        controller.onTranslationFailure = { notificationCount += 1 }
+        controller.translate(
+            "source", targetLanguage: "zh-CN",
+            service: .init(providers: [{ _, _ in throw URLError(.notConnectedToInternet) }]),
+            copyResult: { _ in Issue.record("Failed translations must not be copied"); return false }
+        )
+        await controller.translationTask?.value
+
+        #expect(notificationCount == 1)
+        #expect(controller.presentation.detection == nil)
+        #expect(controller.presentation.translation == nil)
     }
 
     @Test

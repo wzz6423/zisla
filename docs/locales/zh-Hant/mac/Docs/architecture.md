@@ -18,6 +18,8 @@
 
 執行 `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update`，在瀏海模式或相機位置預覽模擬下載。進度線從左側開始，順時針繞一圈需 4 秒，滿圈停留 1 秒後重複。執行 `make update` 結束預覽。
 
+執行 `ZISLA_DEBUG_GLIDE_CURSOR=1 make update`，在偵錯版閒置時將 Glider 的執行游標固定於主螢幕中央（任務執行期間恢復正常跟隨）。執行 `make update` 結束預覽。
+
 ## 視窗
 
 新的耳機連線會取代尚未收回的耳機提醒，不會同時佔用兩側膠囊。

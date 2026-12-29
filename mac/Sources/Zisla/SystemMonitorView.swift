@@ -286,7 +286,7 @@ struct SystemMonitorView: View {
                                 AppLocalization.text("切换网络"),
                                 help: AppLocalization.text("打开 Wi-Fi 面板以切换网络"),
                                 iconAnimation: .ethernetPlug,
-                                accentColor: .cyan,
+                                accentColor: .zislaInfo,
                                 action: action
                             )
                         }
@@ -1463,7 +1463,7 @@ private extension DiskCleanupKind {
     var tint: Color {
         switch self {
         case .appCache: .green
-        case .cache: .cyan
+        case .cache: .zislaInfo
         case .log: .orange
         case .trash: .red
         case .developerArtifacts: .purple
@@ -1473,7 +1473,7 @@ private extension DiskCleanupKind {
         case .diskImage: .blue
         case .largeFile: .indigo
         case .duplicateFile: .pink
-        case .browserCache: .cyan
+        case .browserCache: .zislaInfo
         case .mailDownloads: .orange
         case .unfinishedDownload: .teal
         case .iosBackup: .blue

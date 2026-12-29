@@ -298,6 +298,58 @@ struct ApplicationVolumeMixerModuleTests {
         #expect(!window.isVisible)
     }
 
+    @Test(arguments: [true, false]) @MainActor
+    func emptyApplicationStateCentersVerticallyInRemainingArea(isSupported: Bool) async throws {
+        let suite = "Zisla.ApplicationVolumeCenter.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let service = ApplicationVolumeMixerService(
+            monitor: VolumeLayoutMonitor(), backend: VolumeLayoutBackend(isSupported: isSupported),
+            ownProcessIdentifier: -1, ownBundleIdentifier: "fixture.zisla", defaults: defaults
+        )
+        let controls = SystemAVControls(hardware: .init(readOutput: {
+            SystemAVOutputLevel(deviceID: 1, level: 0.5, isMuted: false, canSetLevel: true, canSetMute: true)
+        }), pollInterval: nil)
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.applicationVolumeMixingEnabled = true
+        store.settings.systemAVControls = .init(enabled: false)
+        store.settings.systemAVControls.outputVolumeEnabled = true
+        controls.configure(store.settings.systemAVControls)
+        store.flushPendingChanges()
+
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let windowHeight: CGFloat = 460
+        let host = NSHostingView(
+            rootView: ApplicationVolumeMixerModuleView(service: service, controls: controls, settingsStore: store)
+                .environment(\.locale, AppLanguage.simplifiedChinese.locale)
+        )
+        host.sizingOptions = []
+        let window = NSWindow(
+            contentRect: CGRect(x: -10000, y: 0, width: 752, height: windowHeight),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        for _ in 0..<4 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+
+        let header = try #require(accessibleElement(in: host) { $0 == AppLocalization.text("应用音量") } as? any NSAccessibilityElementProtocol)
+        let emptyTitle = AppLocalization.text(isSupported ? "暂无正在播放声音的应用" : "应用音量混音器")
+        let emptyElement = try #require(accessibleElement(in: host) { $0 == emptyTitle } as? any NSAccessibilityElementProtocol)
+        let headerFrame = header.accessibilityFrame()
+        let emptyFrame = emptyElement.accessibilityFrame()
+        let regionTop = headerFrame.minY
+        let regionBottom = window.frame.minY + 12
+        let expectedMidY = (regionTop + regionBottom) / 2
+        // Account for the icon above and optional detail below the title text inside EmptyState.
+        #expect(abs(emptyFrame.midY - expectedMidY) <= 20,
+                "Empty title midY \(emptyFrame.midY) should sit near region center \(expectedMidY) (top \(regionTop), bottom \(regionBottom))")
+    }
+
     @Test(arguments: [false, true]) @MainActor
     func compactListsKeepScrollingAndPreserveVolumeState(hasFailure: Bool) async throws {
         let monitor = VolumeLayoutMonitor()

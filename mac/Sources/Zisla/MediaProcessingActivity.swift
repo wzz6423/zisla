@@ -78,7 +78,7 @@ enum MediaProcessingActivity: Hashable, Identifiable, CaseIterable {
         switch effect {
         case .encrypt, .decrypt: .mint
         case .watermark: .purple
-        case .compress, .compare: .cyan
+        case .compress, .compare: .zislaInfo
         case .scan, .text, .pageNumbers: .orange
         default:
             if case .audio = self { .pink } else { .blue }

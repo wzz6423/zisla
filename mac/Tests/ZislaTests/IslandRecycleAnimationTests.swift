@@ -3,6 +3,7 @@ import Foundation
 import SwiftUI
 import Testing
 import ZislaCore
+import ZislaKit
 @testable import Zisla
 
 /// The island used to blink out of existence: the reveal mask animated back into the pill while the
@@ -24,6 +25,61 @@ struct IslandRecycleAnimationTests {
     @Test
     func quickNoteClipboardAssistantWaitsUntilTheFoldSettles() {
         #expect(ZislaMotion.islandRecycleSettleDelay == .milliseconds(340))
+    }
+
+    @Test(arguments: [
+        (false, false, false, false), (false, false, false, true),
+        (false, false, true, false), (false, false, true, true),
+        (false, true, false, false), (false, true, false, true),
+        (false, true, true, false), (false, true, true, true),
+        (true, false, false, false), (true, false, false, true),
+        (true, false, true, false), (true, false, true, true),
+        (true, true, false, false), (true, true, false, true),
+        (true, true, true, false), (true, true, true, true),
+    ])
+    func expandedPetStaysMountedOnlyDuringAnimatedCollapse(_ scenario: (Bool, Bool, Bool, Bool)) {
+        let (wasCollapsed, isCollapsed, reduceMotion, isToolPresented) = scenario
+        #expect(
+            IslandRootView.keepsExpandedPetDuringRecycle(
+                wasCollapsed: wasCollapsed,
+                isCollapsed: isCollapsed,
+                petEnabled: true,
+                reduceMotion: reduceMotion,
+                isToolPresented: isToolPresented
+            ) == (!wasCollapsed && isCollapsed && !reduceMotion && !isToolPresented)
+        )
+    }
+
+    @Test(arguments: [PetSide.left, .right])
+    func expandedPetRecycleOffsetEndsAtItsCollapsedNotchSlot(side: PetSide) throws {
+        let screen = ScreenSnapshot(
+            displayID: 7,
+            frame: CGRect(x: 0, y: 0, width: 1_512, height: 982),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1_512, height: 950),
+            safeAreaInsets: ScreenInsets(top: 32),
+            auxiliaryTopLeftArea: CGRect(x: 0, y: 950, width: 716, height: 32),
+            auxiliaryTopRightArea: CGRect(x: 796, y: 950, width: 716, height: 32)
+        )
+        let surfaceSize = CGSize(width: 776, height: 340)
+        let panelSize = ExpandedPetLayout.panelSize(for: surfaceSize, includesPet: true)
+        let panelCenterOffsetX = (panelSize.width - surfaceSize.width) / 2
+            * (side == .right ? 1 : -1)
+        let layout = ScreenLayoutEngine(configuration: ScreenLayoutConfiguration(
+            expandedSize: panelSize, expandedCenterOffsetX: panelCenterOffsetX, layoutStyle: .notch
+        )).layout(for: screen)
+        let aspectRatio = CGFloat(182) / 136
+        let pet = try #require(CollapsedPetLayout.petFrame(for: layout, petAspectRatio: aspectRatio, side: side))
+        let offset = try #require(IslandRootView.expandedPetRecycleOffset(
+            layout: layout, panelSize: panelSize, side: side,
+            petAspectRatio: aspectRatio
+        ))
+        let start = CGPoint(
+            x: side == .right ? panelSize.width - ExpandedPetLayout.outerInset - ExpandedPetLayout.size / 2
+                : ExpandedPetLayout.outerInset + ExpandedPetLayout.size / 2,
+            y: ExpandedPetLayout.topInset + ExpandedPetLayout.size / 2
+        )
+        #expect(abs(start.x + offset.width - (pet.midX - layout.expandedFrame.minX)) < 0.001)
+        #expect(abs(start.y + offset.height - (layout.expandedFrame.maxY - pet.midY)) < 0.001)
     }
 
     @Test(arguments: [IslandLayoutStyle.notch, .pill])
@@ -71,6 +127,34 @@ struct IslandRecycleAnimationTests {
 
     @Test
     @MainActor
+    @available(macOS 26.0, *)
+    func compactFoldKeepsTheOriginalClearShellAndMaskRadiusUntilRelease() async throws {
+        let fixture = SurfaceMotionFixture(isCollapsed: false, layoutStyle: .pill, compactGlass: true)
+        defer { fixture.close() }
+        func shells(_ view: NSView) -> [NSGlassEffectView] {
+            if let glass = view as? NSGlassEffectView { return [glass] }
+            return view.subviews.flatMap { shells($0) }
+        }
+        await fixture.drain()
+        let original = try #require(shells(fixture.host).first)
+        #expect(original.style == .clear)
+        #expect(original.cornerRadius == VoiceRecordingIslandGeometry.bottomCornerRadius)
+
+        fixture.input.isCollapsed = true
+        await fixture.drain()
+
+        #expect(shells(fixture.host) == [original])
+        #expect(original.cornerRadius == VoiceRecordingIslandGeometry.bottomCornerRadius)
+        // At half progress the pill starts at (40, 0). This pixel is inside a 13pt corner but outside a 23pt one.
+        #expect(try fixture.alpha(x: 45, y: 5) > 0.9)
+        await fixture.releaseGate.release()
+        await fixture.drain()
+        #expect(shells(fixture.host).isEmpty)
+        #expect(!fixture.window.isVisible)
+    }
+
+    @Test
+    @MainActor
     func reduceMotionExpandsAndCollapsesWithoutIntermediateMaskFrames() async throws {
         let fixture = SurfaceMotionFixture(isCollapsed: true, layoutStyle: .notch, reduceMotion: true)
         defer { fixture.close() }
@@ -108,6 +192,7 @@ struct IslandRecycleAnimationTests {
         @ObservedObject var input: Input
         let layoutStyle: IslandLayoutStyle
         let releaseGate: ReleaseGate
+        let compactGlass: Bool
         private let collapsedSize = CGSize(width: 80, height: 24)
         private let expandedSize = CGSize(width: 240, height: 160)
 
@@ -117,7 +202,9 @@ struct IslandRecycleAnimationTests {
                     isCollapsed: input.isCollapsed,
                     collapsedSize: collapsedSize,
                     expandedSize: expandedSize,
+                    visualStyle: compactGlass ? .transparent : .frosted,
                     notchBackground: .black,
+                    usesCompactGlassSurface: compactGlass && !input.isCollapsed,
                     layoutStyle: layoutStyle,
                     collapsedFrame: CGRect(x: 80, y: 0, width: 80, height: 24),
                     revealAnimation: Animation(FrozenProgress(progress: 0.5)),
@@ -143,7 +230,7 @@ struct IslandRecycleAnimationTests {
             }
             .frame(width: expandedSize.width, height: expandedSize.height, alignment: .top)
             .environment(\._accessibilityReduceMotion, input.reduceMotion)
-            .environment(\._accessibilityReduceTransparency, true)
+            .environment(\._accessibilityReduceTransparency, !compactGlass)
         }
     }
 
@@ -154,10 +241,12 @@ struct IslandRecycleAnimationTests {
         let host: NSHostingView<SurfaceHarness>
         let window: NSWindow
 
-        init(isCollapsed: Bool, layoutStyle: IslandLayoutStyle, reduceMotion: Bool = false) {
+        init(isCollapsed: Bool, layoutStyle: IslandLayoutStyle, reduceMotion: Bool = false, compactGlass: Bool = false) {
             _ = NSApplication.shared
             input = Input(isCollapsed: isCollapsed, reduceMotion: reduceMotion)
-            host = NSHostingView(rootView: SurfaceHarness(input: input, layoutStyle: layoutStyle, releaseGate: releaseGate))
+            host = NSHostingView(rootView: SurfaceHarness(
+                input: input, layoutStyle: layoutStyle, releaseGate: releaseGate, compactGlass: compactGlass
+            ))
             host.sizingOptions = []
             window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 240, height: 160),
                               styleMask: .borderless, backing: .buffered, defer: false)

@@ -1584,6 +1584,61 @@ struct WindowPreviewLifecycleTests {
         #expect(controller.windows.first?.image === home.image)
     }
 
+    @Test(arguments: [WindowPreviewSource.dock, .switcher], [false, true])
+    func fullscreenSurfacesCannotBorrowTheVisibleWindowsIdentity(
+        source: WindowPreviewSource, captureFails: Bool
+    ) async throws {
+        let system = PreviewSystem()
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let frame = CGRect(x: 0, y: 0, width: 1512, height: 949)
+        let snapshots = [CGWindowID(11), 12, 13].map {
+            WindowPreviewSnapshot(
+                id: $0, title: "Conversation", frame: frame, image: PreviewSystem.snapshot(pid_t($0)).image
+            )
+        }
+        let serverWindows = snapshots.map {
+            PreviewSystem.windowInfo(
+                $0.id, frame: WindowPreviewLayout.appKitFrame(for: frame, mainScreenTop: screen.maxY),
+                isOnScreen: true
+            )
+        }
+        var accessible = snapshots.map { WindowPreviewAccessibleWindow(id: $0.id, frame: frame) }
+        let liveIDs = {
+            WindowPreviewWindowMatch.presentWindowIDs(
+                processIdentifier: 1, windowInfo: serverWindows, accessibleWindows: accessible,
+                screenFrames: [screen], mainScreenTop: screen.maxY
+            )
+        }
+        var captures = 0
+        var dependencies = system.dependencies()
+        dependencies.presentWindowIDs = { _ in liveIDs() }
+        dependencies.captureWindows = { _ in
+            captures += 1
+            if captures > 1, captureFails { throw PreviewCaptureGate.Failure.unavailable }
+            return snapshots.filter { snapshot in
+                WindowPreviewWindowMatch.isPreviewCandidate(
+                    frame: snapshot.frame, isOnScreen: true, accessibleWindows: accessible.compactMap(\.frame),
+                    screenFrames: [screen], companionFrames: snapshots.map(\.frame),
+                    windowID: snapshot.id, accessibleWindowIdentities: accessible
+                )
+            }
+        }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: source))
+        await controller.captureTask?.value
+        try #require(controller.windows.map(\.id) == [11, 12, 13],
+                     "Separate accessible windows must keep their own previews even with identical content and geometry")
+
+        accessible = [WindowPreviewAccessibleWindow(id: 11, frame: frame)]
+        try #require(system.timers.last { $0.timeInterval == 1 }).fire()
+        await controller.captureTask?.value
+        #expect(controller.windows.map(\.id) == [11],
+                "Fullscreen fallback must not retain surfaces that duplicate one identified window")
+        #expect(controller.windows.first?.image === snapshots[0].image)
+    }
+
     @Test
     func unavailableAccessibilityPreservesTheMinimizedImageUntilLivenessRecovers() throws {
         var cache = WindowPreviewImageCache()

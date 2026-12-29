@@ -18,6 +18,8 @@ Em versões de depuração, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` injeta at
 
 Execute `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` para simular um download no modo de entalhe ou na posição da câmera. A linha de progresso parte da esquerda e percorre o contorno no sentido horário em 4 segundos. O contorno fica completo por 1 segundo e o ciclo se repete. Execute `make update` para encerrar a prévia.
 
+Execute `ZISLA_DEBUG_GLIDE_CURSOR=1 make update` para manter o cursor de execução do Glider no centro da tela principal enquanto ocioso em builds de depuração (durante as tarefas o acompanhamento normal assume). Execute `make update` para encerrar a prévia.
+
 ## Janela
 
 Uma nova conexão de fones substitui qualquer aviso de conexão ainda visível. O mesmo aviso não ocupa as duas cápsulas laterais.

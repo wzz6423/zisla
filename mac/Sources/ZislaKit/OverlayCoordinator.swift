@@ -44,6 +44,20 @@ public final class OverlayCoordinator: NSObject {
         layout(for: activeDisplayID)
     }
 
+    public var activePanelWindow: NSWindow? {
+        panel
+    }
+
+    public func releaseKeyboardFocus() {
+        guard let panel, panel.isKeyWindow else { return }
+        panel.allowsKeyWindow = false
+        panel.resignKey()
+        if NSApp.isActive,
+           !NSApp.windows.contains(where: { $0 !== panel && $0.isVisible && $0.canBecomeMain }) {
+            NSApp.deactivate()
+        }
+    }
+
     private let contentView: NSView
     private let persistentContentViewProvider: ((ScreenOverlayLayout) -> NSView?)?
     private let persistentPanelFrameProvider: ((ScreenOverlayLayout) -> CGRect)?
@@ -106,8 +120,8 @@ public final class OverlayCoordinator: NSObject {
         isOnboardingActive || collapsedOnTop ? IslandPanel.onTopLevel : IslandPanel.onBottomLevel
     }
     private var isPersistentContentVisible = true
-    internal var applicationActivationHandler: () -> Void = {
-        NSApp.activate(ignoringOtherApps: true)
+    internal var panelKeyFocusHandler: (IslandPanel) -> Void = { panel in
+        panel.makeKeyAndOrderFront(nil)
     }
     internal var screenSnapshotProvider: @MainActor () -> [ScreenSnapshot] = {
         NSScreen.screens.compactMap(ScreenSnapshot.init(screen:))
@@ -1229,7 +1243,7 @@ public final class OverlayCoordinator: NSObject {
             panel.isDynamicIsland = true
             self.panel = panel
         }
-        panel.applicationActivationHandler = applicationActivationHandler
+        panel.panelKeyFocusHandler = panelKeyFocusHandler
         applyPanelFocusPolicy()
         applyPanelInteractionPolicy()
         applyPanelLevel()
@@ -1298,7 +1312,7 @@ public final class OverlayCoordinator: NSObject {
             }
             panel.allowsKeyWindow = false
             panel.ignoresMouseEvents = true
-            panel.applicationActivationHandler = applicationActivationHandler
+            panel.panelKeyFocusHandler = panelKeyFocusHandler
             panel.level = isScreenshotActive
                 ? IslandPanel.onBottomLevel
                 : IslandPanel.onTopLevel

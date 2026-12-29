@@ -350,7 +350,7 @@ struct CompactPillStatusContent: View {
     private var noticeColor: Color {
         guard showsDismissButton else { return .white }
         return switch presentation.notice.kind {
-        case .info: .cyan
+        case .info: .zislaInfo
         case .success: .green
         case .warning: .orange
         case .error: .red

@@ -1,0 +1,320 @@
+import CLipReadingORT
+import Foundation
+import LipflowKit
+
+public enum LipReadingError: LocalizedError, Equatable, Sendable {
+    case loadFailed(String)
+    case inferenceFailed(String)
+    case invalidVocabulary
+    case invalidFrameCount(Int)
+
+    public var errorDescription: String? {
+        switch self {
+        case let .loadFailed(message):
+            "Failed to load lip reading model: \(message)"
+        case let .inferenceFailed(message):
+            "Lip reading inference failed: \(message)"
+        case .invalidVocabulary:
+            "Invalid lip reading vocabulary file."
+        case let .invalidFrameCount(count):
+            "Lip reading requires 10 to 500 frames, got \(count)."
+        }
+    }
+}
+
+public protocol LipReadingInferenceSession: Sendable {
+    func recognize(crops: [UInt8]) throws -> String
+    func unload()
+}
+
+public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked Sendable {
+    public static let expectedVocabularySize = 5049
+    public static let minimumFrames = 10
+    public static let maximumFrames = 500
+
+    private let lock = NSLock()
+    private var handle: UnsafeMutableRawPointer?
+    private let tokens: Tokens
+
+    public init(
+        dylibURL: URL, modelURL: URL, tokensURL: URL, language: LipReadingLanguage = .english, intraThreads: Int32 = 4
+    ) throws {
+        switch language {
+        case .english:
+            let list = try JSONDecoder().decode([String].self, from: Data(contentsOf: tokensURL))
+            guard list.count == Self.expectedVocabularySize else { throw LipReadingError.invalidVocabulary }
+            tokens = Tokens(list)
+        case .mandarin:
+            let units = try Tokens(contentsOf: tokensURL)
+            guard units.count == 4468, units.list.first == "<unk>" else { throw LipReadingError.invalidVocabulary }
+            tokens = Tokens(["<blank>"] + units.list + ["<eos>"])
+        }
+
+        var errorBuffer = [CChar](repeating: 0, count: 512)
+        let loaded = dylibURL.path.withCString { dylibPath in
+            modelURL.path.withCString { modelPath in
+                zisla_lip_ort_load(dylibPath, modelPath, intraThreads, &errorBuffer, errorBuffer.count)
+            }
+        }
+        guard let loaded else {
+            let bytes = errorBuffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+            let message = String(decoding: bytes, as: UTF8.self)
+            throw LipReadingError.loadFailed(message)
+        }
+        handle = loaded
+    }
+
+    deinit {
+        unload()
+    }
+
+    public func recognize(crops: [UInt8]) throws -> String {
+        let frameStride = MouthCrops.crop * MouthCrops.crop
+        let frameCount = crops.count / frameStride
+        guard (Self.minimumFrames...Self.maximumFrames).contains(frameCount),
+              crops.count == frameCount * frameStride else {
+            throw LipReadingError.invalidFrameCount(frameCount)
+        }
+        let video = Normalize.frames(crops, count: frameCount)
+        var tokenIDs = [Int32](repeating: 0, count: frameCount)
+        var errorBuffer = [CChar](repeating: 0, count: 512)
+
+        let status: Int32 = lock.withLock {
+            guard let handle else { return -100 }
+            return video.withUnsafeBufferPointer { videoPointer in
+                tokenIDs.withUnsafeMutableBufferPointer { idsPointer in
+                    zisla_lip_ort_run(
+                        handle,
+                        videoPointer.baseAddress,
+                        Int64(frameCount),
+                        idsPointer.baseAddress,
+                        Int64(tokens.count),
+                        &errorBuffer,
+                        errorBuffer.count
+                    )
+                }
+            }
+        }
+        guard status == 0 else {
+            let bytes = errorBuffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+            let message = String(decoding: bytes, as: UTF8.self)
+            throw LipReadingError.inferenceFailed(message.isEmpty ? "status \(status)" : message)
+        }
+        let collapsed = CTCGreedy.collapse(tokenIDs.map(Int.init), blank: tokens.blank)
+        return tokens.text(for: collapsed.filter { $0 != tokens.eos })
+    }
+
+    public func unload() {
+        lock.withLock {
+            guard let handle else { return }
+            zisla_lip_ort_unload(handle)
+            self.handle = nil
+        }
+    }
+}
+
+public actor LipReadingModelLifecycle {
+    public static let initialIdleUnloadDelay: TimeInterval = 30
+    public static let reuseBackoffWindow: TimeInterval = 30
+    public static let maximumIdleUnloadDelay: TimeInterval = 300
+
+    public typealias SessionFactory = @Sendable () throws -> any LipReadingInferenceSession
+    public typealias Clock = @Sendable () -> Date
+    public typealias Sleeper = @Sendable (TimeInterval) async throws -> Void
+    public typealias StateObserver = @Sendable (Bool, TimeInterval) -> Void
+
+    private let sessionFactory: SessionFactory
+    private let initialDelay: TimeInterval
+    private let reuseWindow: TimeInterval
+    private let maximumDelay: TimeInterval
+    private let now: Clock
+    private let sleep: Sleeper
+    private let onStateChange: StateObserver?
+
+    private var session: (any LipReadingInferenceSession)?
+    private var loadingTask: Task<any LipReadingInferenceSession, Error>?
+    private var unloadTask: Task<Void, Never>?
+    private var activeOperations = 0
+    private var currentIdleUnloadDelay: TimeInterval
+    private var lastReleasedAt: Date?
+    private var unloadGeneration: UInt64 = 0
+
+    public init(
+        initialDelay: TimeInterval = LipReadingModelLifecycle.initialIdleUnloadDelay,
+        reuseWindow: TimeInterval = LipReadingModelLifecycle.reuseBackoffWindow,
+        maximumDelay: TimeInterval = LipReadingModelLifecycle.maximumIdleUnloadDelay,
+        now: @escaping Clock = { Date() },
+        sleep: @escaping Sleeper = { seconds in
+            try await Task.sleep(for: .seconds(seconds))
+        },
+        onStateChange: StateObserver? = nil,
+        sessionFactory: @escaping SessionFactory
+    ) {
+        self.sessionFactory = sessionFactory
+        self.initialDelay = initialDelay
+        self.reuseWindow = reuseWindow
+        self.maximumDelay = maximumDelay
+        self.now = now
+        self.sleep = sleep
+        self.onStateChange = onStateChange
+        currentIdleUnloadDelay = initialDelay
+    }
+
+    public var isLoaded: Bool {
+        session != nil
+    }
+
+    public var idleUnloadDelay: TimeInterval {
+        currentIdleUnloadDelay
+    }
+
+    public func warmUp() async throws {
+        cancelScheduledUnload()
+        _ = try await ensureSession()
+        if activeOperations == 0 {
+            scheduleIdleUnload()
+        }
+    }
+
+    public func recognize(crops: [UInt8]) async throws -> String {
+        cancelScheduledUnload()
+        updateDelayForUse(at: now())
+        activeOperations += 1
+        defer {
+            activeOperations = max(0, activeOperations - 1)
+            lastReleasedAt = now()
+            if activeOperations == 0, session != nil {
+                scheduleIdleUnload()
+            }
+        }
+        let activeSession = try await ensureSession()
+        return try await Task.detached(priority: .userInitiated) {
+            try activeSession.recognize(crops: crops)
+        }.value
+    }
+
+    public func unloadNow() {
+        cancelScheduledUnload()
+        loadingTask?.cancel()
+        loadingTask = nil
+        if let session {
+            session.unload()
+            self.session = nil
+        }
+        currentIdleUnloadDelay = initialDelay
+        lastReleasedAt = nil
+        notifyState()
+    }
+
+    private func updateDelayForUse(at timestamp: Date) {
+        guard let previousRelease = lastReleasedAt else {
+            currentIdleUnloadDelay = initialDelay
+            return
+        }
+        let elapsed = timestamp.timeIntervalSince(previousRelease)
+        // Double retention only when reused before unloading or within the reuse window.
+        if session != nil || (elapsed >= 0 && elapsed <= reuseWindow) {
+            currentIdleUnloadDelay = min(maximumDelay, currentIdleUnloadDelay * 2)
+        } else {
+            currentIdleUnloadDelay = initialDelay
+        }
+        notifyState()
+    }
+
+    private func ensureSession() async throws -> any LipReadingInferenceSession {
+        if let session {
+            return session
+        }
+        if let loadingTask {
+            return try await loadingTask.value
+        }
+        let factory = sessionFactory
+        let task = Task.detached(priority: .userInitiated) {
+            try factory()
+        }
+        loadingTask = task
+        do {
+            let created = try await task.value
+            loadingTask = nil
+            if Task.isCancelled {
+                created.unload()
+                throw CancellationError()
+            }
+            session = created
+            notifyState()
+            return created
+        } catch {
+            loadingTask = nil
+            throw error
+        }
+    }
+
+    private func cancelScheduledUnload() {
+        unloadGeneration &+= 1
+        unloadTask?.cancel()
+        unloadTask = nil
+    }
+
+    private func scheduleIdleUnload() {
+        cancelScheduledUnload()
+        let generation = unloadGeneration
+        let delay = currentIdleUnloadDelay
+        let sleeper = sleep
+        unloadTask = Task { [weak self] in
+            do {
+                try await sleeper(delay)
+            } catch {
+                return
+            }
+            await self?.unloadIfIdle(generation: generation)
+        }
+    }
+
+    private func unloadIfIdle(generation: UInt64) {
+        guard generation == unloadGeneration, activeOperations == 0 else { return }
+        unloadTask = nil
+        if let session {
+            session.unload()
+            self.session = nil
+        }
+        notifyState()
+    }
+
+    private func notifyState() {
+        onStateChange?(session != nil, currentIdleUnloadDelay)
+    }
+}
+
+public enum LipReadingFusion {
+    public static func select(_ candidates: [String], visual: String) -> String {
+        guard let primary = candidates.first else { return "" }
+        guard candidates.count >= 2 else { return primary }
+        if visual.unicodeScalars.contains(where: { $0.properties.isIdeographic }) {
+            guard visual.unicodeScalars.filter({ $0.properties.isIdeographic }).count >= 2 else { return primary }
+            func normalized(_ text: String) -> String {
+                let simplified = text.applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? text
+                return simplified.filter { !$0.isPunctuation && !$0.isWhitespace }
+            }
+            let target = normalized(visual)
+            let matches = candidates.filter { normalized($0) == target }
+            return matches.count == 1 ? matches[0] : primary
+        }
+        let visualWords = WordErrorRate.words(visual)
+        guard visualWords.count >= 2 else { return primary }
+
+        let scores = candidates.map { candidate in
+            WordErrorRate.errors(hypothesis: candidate, reference: visual).errors
+        }
+        let primaryErrors = scores[0]
+        guard let bestErrors = scores.min(),
+              bestErrors < primaryErrors,
+              bestErrors < visualWords.count else {
+            return primary
+        }
+        let bestIndices = scores.indices.filter { scores[$0] == bestErrors }
+        guard bestIndices.count == 1, let winnerIndex = bestIndices.first else {
+            return primary
+        }
+        return candidates[winnerIndex]
+    }
+}

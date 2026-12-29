@@ -3,8 +3,18 @@ import SwiftUI
 import ZislaCore
 import ZislaKit
 
+@MainActor
+final class FileShelfShakePresentation: ObservableObject {
+    @Published var isVisible: Bool
+
+    init(isVisible: Bool = true) {
+        self.isVisible = isVisible
+    }
+}
+
 struct FileShelfShakeView: View {
     @ObservedObject var settingsStore: FeatureSettingsStore
+    @ObservedObject var presentation: FileShelfShakePresentation = FileShelfShakePresentation()
     @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
     var presetActions: ShelfContextActions? = nil
     var onPresetDrop: (ShelfDropPreset.ID, [FileShelfDropItem]) -> Bool = { _, _ in false }
@@ -32,6 +42,7 @@ struct FileShelfShakeView: View {
                     .environment(\.layoutDirection, layoutDirection)
             }
         }
+        .scaleEffect(reduceMotion || presentation.isVisible ? 1 : FileShelfShakeLayout.hiddenScale)
         .environment(\.layoutDirection, .leftToRight)
         .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
         .environment(\.islandSurfaceTone, systemAppearance.surfaceTone(for: settingsStore.settings.appearanceMode))
@@ -40,11 +51,11 @@ struct FileShelfShakeView: View {
 
     private var standardTargets: some View {
         HStack(spacing: IslandModuleLayout.shelfColumnSpacing) {
-            dropCard(isTargeted: shareTargeted, tint: .cyan) {
+            dropCard(isTargeted: shareTargeted, tint: .zislaInfo) {
                 VStack(spacing: 6) {
                     Image(systemName: shareTargeted ? "square.and.arrow.up.fill" : "square.and.arrow.up")
                         .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(shareTargeted ? Color.cyan : .primary)
+                        .foregroundStyle(shareTargeted ? Color.zislaInfo : .primary)
                         .accessibilityHidden(true)
                     AppLocalizedText("共享")
                         .font(.system(size: 11, weight: .semibold))

@@ -11,7 +11,7 @@ struct OverlayCoordinatorPointerRecoveryTests {
         defer { fixture.coordinator.stop() }
         let panel = try #require(fixture.content.window as? IslandPanel)
         var activations = 0
-        fixture.coordinator.applicationActivationHandler = { activations += 1 }
+        fixture.coordinator.panelKeyFocusHandler = { _ in activations += 1 }
         var visibilityChanges: [Bool] = []
         fixture.coordinator.onVisibilityChanged = { visibilityChanges.append($0) }
         #expect(panel.isVisible)
@@ -44,7 +44,7 @@ struct OverlayCoordinatorPointerRecoveryTests {
         var visibilityChanges: [Bool] = []
         var activations = 0
         fixture.coordinator.onVisibilityChanged = { visibilityChanges.append($0) }
-        fixture.coordinator.applicationActivationHandler = { activations += 1 }
+        fixture.coordinator.panelKeyFocusHandler = { _ in activations += 1 }
         fixture.pointer.location = fixture.trigger
         fixture.coordinator.handlePointer(at: fixture.trigger)
         NSWorkspace.shared.notificationCenter.post(
@@ -90,7 +90,7 @@ struct OverlayCoordinatorPointerRecoveryTests {
         var visibilityChanges: [Bool] = []
         var activations = 0
         fixture.coordinator.onVisibilityChanged = { visibilityChanges.append($0) }
-        fixture.coordinator.applicationActivationHandler = { activations += 1 }
+        fixture.coordinator.panelKeyFocusHandler = { _ in activations += 1 }
         fixture.pointer.location = fixture.trigger
         let frame = panel.frame
 
@@ -164,7 +164,7 @@ struct OverlayCoordinatorPointerRecoveryTests {
             presentations += 1
             panel.orderFrontRegardless()
         }
-        fixture.coordinator.applicationActivationHandler = { activations += 1 }
+        fixture.coordinator.panelKeyFocusHandler = { _ in activations += 1 }
         fixture.coordinator.onVisibilityChanged = { visibilityChanges.append($0) }
         fixture.coordinator.setScreenshotCaptureInProgress(true)
         fixture.coordinator.setTransientNoticePresented(true, at: fixture.outside)
@@ -189,7 +189,7 @@ struct OverlayCoordinatorPointerRecoveryTests {
         defer { fixture.coordinator.stop() }
         let panel = try #require(fixture.content.window as? IslandPanel)
         var activations = 0
-        fixture.coordinator.applicationActivationHandler = { activations += 1 }
+        fixture.coordinator.panelKeyFocusHandler = { _ in activations += 1 }
         fixture.coordinator.setAllowsKeyWindow(true, focusesKeyboardInputSurface: false)
         fixture.pointer.location = fixture.trigger
         fixture.coordinator.handlePointer(at: fixture.trigger)

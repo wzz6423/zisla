@@ -11,7 +11,7 @@ struct IslandAutomaticContentRefreshFocusTests {
 
         let contentView = NSView()
         let coordinator = OverlayCoordinator(contentView: contentView, collapseDelay: .zero)
-        coordinator.applicationActivationHandler = { recorder.record() }
+        coordinator.panelKeyFocusHandler = { _ in recorder.record() }
         defer { coordinator.stop() }
         coordinator.updateScreens([Self.screen], repositionVisiblePanel: false)
         coordinator.selectActiveDisplay(at: CGPoint(x: 720, y: 450))
@@ -48,7 +48,7 @@ struct IslandAutomaticContentRefreshFocusTests {
                 return frame
             }
         )
-        coordinator.applicationActivationHandler = { recorder.record() }
+        coordinator.panelKeyFocusHandler = { _ in recorder.record() }
         defer { coordinator.stop() }
         coordinator.updateScreens([Self.screen], repositionVisiblePanel: false)
         let panel = try #require(persistentView?.window as? IslandPanel)
@@ -74,7 +74,7 @@ struct IslandAutomaticContentRefreshFocusTests {
             contentView: NSView(),
             frame: CGRect(x: 0, y: 0, width: 240, height: 34)
         )
-        panel.applicationActivationHandler = { recorder.record() }
+        panel.panelKeyFocusHandler = { _ in recorder.record() }
         panel.keepsNativeGlassActive = true
         panel.present(at: panel.frame, animated: false)
         defer { panel.orderOut(nil) }
@@ -93,7 +93,7 @@ struct IslandAutomaticContentRefreshFocusTests {
 
         let initialFrame = CGRect(x: 0, y: 0, width: 240, height: 34)
         let panel = IslandPanel(contentView: NSView(), frame: initialFrame)
-        panel.applicationActivationHandler = { recorder.record() }
+        panel.panelKeyFocusHandler = { _ in recorder.record() }
         panel.keepsNativeGlassActive = true
         panel.present(at: initialFrame, animated: false)
         defer { panel.orderOut(nil) }
@@ -112,7 +112,7 @@ struct IslandAutomaticContentRefreshFocusTests {
 
         let initialFrame = CGRect(x: 0, y: 0, width: 240, height: 34)
         let panel = IslandPanel(contentView: NSView(), frame: initialFrame)
-        panel.applicationActivationHandler = { recorder.record() }
+        panel.panelKeyFocusHandler = { _ in recorder.record() }
         panel.keepsNativeGlassActive = true
         panel.present(at: initialFrame, animated: false)
         defer { panel.orderOut(nil) }
@@ -168,7 +168,7 @@ struct IslandAutomaticContentRefreshFocusTests {
 
     /// A deliberate click stays the one and only way the island takes focus.
     @Test @MainActor
-    func clickInsideIslandStillActivatesApplication() throws {
+    func clickInsideIslandStillRequestsKeyFocusWithoutActivatingApp() throws {
         let recorder = ActivationRecorder()
 
         let frame = CGRect(x: 0, y: 0, width: 240, height: 34)
@@ -177,7 +177,8 @@ struct IslandAutomaticContentRefreshFocusTests {
             frame: frame,
             blocksClicksInTransparentAreas: true
         )
-        panel.applicationActivationHandler = { recorder.record() }
+        panel.allowsKeyWindow = true
+        panel.panelKeyFocusHandler = { _ in recorder.record() }
         panel.keepsNativeGlassActive = true
         panel.present(at: frame, animated: false)
         panel.alphaValue = 0
@@ -198,6 +199,97 @@ struct IslandAutomaticContentRefreshFocusTests {
         panel.sendEvent(click)
 
         #expect(recorder.count == 1)
+        #expect(panel.styleMask.contains(.nonactivatingPanel))
+    }
+
+    @Test @MainActor
+    func clickWhenKeyWindowDisallowedLeavesFocusAlone() throws {
+        let recorder = ActivationRecorder()
+
+        let frame = CGRect(x: 0, y: 0, width: 240, height: 34)
+        let panel = IslandPanel(
+            contentView: NSView(),
+            frame: frame,
+            blocksClicksInTransparentAreas: true
+        )
+        panel.allowsKeyWindow = false
+        panel.panelKeyFocusHandler = { _ in recorder.record() }
+        panel.present(at: frame, animated: false)
+        panel.alphaValue = 0
+        defer { panel.orderOut(nil) }
+        let click = try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown,
+            location: CGPoint(x: 120, y: 17),
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: panel.windowNumber,
+            context: nil,
+            eventNumber: 0,
+            clickCount: 1,
+            pressure: 1
+        ))
+        recorder.reset()
+
+        panel.sendEvent(click)
+
+        #expect(recorder.count == 0)
+        #expect(!panel.isKeyWindow)
+    }
+
+    @Test @MainActor
+    func defaultKeyFocusPathDoesNotActivateApplicationOrRaiseBackgroundWindow() throws {
+        let background = NSWindow(
+            contentRect: CGRect(x: 100, y: 100, width: 320, height: 240),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        let frontWindow = NSWindow(
+            contentRect: CGRect(x: 140, y: 140, width: 320, height: 240),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        background.isReleasedWhenClosed = false
+        frontWindow.isReleasedWhenClosed = false
+        background.orderBack(nil)
+        frontWindow.order(.above, relativeTo: background.windowNumber)
+        defer {
+            frontWindow.close()
+            background.close()
+        }
+
+        let frontIndexBefore = try #require(NSApp.orderedWindows.firstIndex(of: frontWindow))
+        let backgroundIndexBefore = try #require(NSApp.orderedWindows.firstIndex(of: background))
+        #expect(frontIndexBefore < backgroundIndexBefore)
+
+        let panel = IslandPanel(
+            contentView: NSView(),
+            frame: CGRect(x: 0, y: 0, width: 240, height: 34),
+            blocksClicksInTransparentAreas: true
+        )
+        panel.allowsKeyWindow = true
+        panel.present(at: panel.frame, animated: false)
+        defer { panel.orderOut(nil) }
+
+        panel.takeKeyboardFocus()
+
+        #expect(panel.styleMask.contains(.nonactivatingPanel))
+        #expect(!panel.canBecomeMain)
+        #expect(!background.isKeyWindow)
+        #expect(!background.isMainWindow)
+        let frontIndexAfter = try #require(NSApp.orderedWindows.firstIndex(of: frontWindow))
+        let backgroundIndexAfter = try #require(NSApp.orderedWindows.firstIndex(of: background))
+        #expect(frontIndexAfter < backgroundIndexAfter)
+
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        for relativePath in ["Sources/ZislaKit/IslandPanel.swift", "Sources/ZislaKit/OverlayCoordinator.swift"] {
+            let source = try String(contentsOf: packageRoot.appendingPathComponent(relativePath), encoding: .utf8)
+            #expect(!source.contains("NSApp.activate("), "\(relativePath) must not call NSApp.activate(")
+        }
     }
 
     /// While dictating, even a click must leave the caret in the app being typed into.
@@ -211,7 +303,7 @@ struct IslandAutomaticContentRefreshFocusTests {
             frame: frame,
             blocksClicksInTransparentAreas: true
         )
-        panel.applicationActivationHandler = { recorder.record() }
+        panel.panelKeyFocusHandler = { _ in recorder.record() }
         panel.avoidsAppActivation = true
         panel.present(at: frame, animated: false)
         panel.alphaValue = 0
@@ -243,7 +335,7 @@ struct IslandAutomaticContentRefreshFocusTests {
 
         let contentView = NSView()
         let coordinator = OverlayCoordinator(contentView: contentView, collapseDelay: .zero)
-        coordinator.applicationActivationHandler = { recorder.record() }
+        coordinator.panelKeyFocusHandler = { _ in recorder.record() }
         defer { coordinator.stop() }
         coordinator.updateScreens([Self.screen], repositionVisiblePanel: false)
         coordinator.selectActiveDisplay(at: CGPoint(x: 720, y: 450))
@@ -269,7 +361,7 @@ struct IslandAutomaticContentRefreshFocusTests {
 
         let contentView = NSView()
         let coordinator = OverlayCoordinator(contentView: contentView, collapseDelay: .zero)
-        coordinator.applicationActivationHandler = { recorder.record() }
+        coordinator.panelKeyFocusHandler = { _ in recorder.record() }
         defer { coordinator.stop() }
         coordinator.updateScreens([Self.screen], repositionVisiblePanel: false)
         coordinator.selectActiveDisplay(at: CGPoint(x: 720, y: 450))
@@ -294,7 +386,7 @@ struct IslandAutomaticContentRefreshFocusTests {
         let recorder = ActivationRecorder()
         let contentView = NSView()
         let coordinator = OverlayCoordinator(contentView: contentView, collapseDelay: .zero)
-        coordinator.applicationActivationHandler = { recorder.record() }
+        coordinator.panelKeyFocusHandler = { _ in recorder.record() }
         defer { coordinator.stop() }
         coordinator.updateScreens([Self.screen], repositionVisiblePanel: false)
         coordinator.selectActiveDisplay(at: CGPoint(x: 720, y: 450))

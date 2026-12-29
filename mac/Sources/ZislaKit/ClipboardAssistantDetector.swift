@@ -276,6 +276,10 @@ public enum ClipboardAssistantDetector {
                 )]
             )
         }
+        if enabledKinds.contains(.nonSystemLanguageText),
+           isSingleWordFromDifferentScript(text, languageIdentifier: systemLanguageIdentifier ?? locale.identifier) {
+            return nonSystemLanguageTextDetection(for: text)
+        }
         // Emoji names run before language/text fallbacks. Exact aliases are primary; a concise
         // near match can expose related paste candidates without treating full sentences as names.
         if enabledKinds.contains(.emojiName), text.count <= 64 {
@@ -299,20 +303,7 @@ public enum ClipboardAssistantDetector {
         }
         if enabledKinds.contains(.nonSystemLanguageText),
            isNonCurrentAppLanguageText(text, languageIdentifier: systemLanguageIdentifier ?? locale.identifier) {
-            let preview = previewText(text)
-            var actions: [ClipboardAssistantAction] = [.translate(text), .autoTranslate(text)]
-            if text.count <= ClipboardAssistantDefaults.saveableTextLength {
-                actions.append(.search(text))
-            } else {
-                actions.append(.saveText(text))
-            }
-            return ClipboardAssistantDetection(
-                kind: .nonSystemLanguageText,
-                title: preview,
-                detail: textDetail(for: text),
-                actions: actions,
-                fullContent: text
-            )
+            return nonSystemLanguageTextDetection(for: text)
         }
         guard enabledKinds.contains(.text) else { return nil }
         let preview = previewText(text)
@@ -927,6 +918,33 @@ public enum ClipboardAssistantDetector {
             return false
         }
         return detectedLanguageCode != appLanguageCode
+    }
+
+    private static func isSingleWordFromDifferentScript(_ text: String, languageIdentifier: String?) -> Bool {
+        guard isSingleWord(text), let appLanguageCode = primaryLanguageCode(from: languageIdentifier) else { return false }
+        let hasCJK = text.unicodeScalars.contains(where: isCJKScalar)
+        return ["zh", "ja", "ko"].contains(appLanguageCode) ? !hasCJK : hasCJK
+    }
+
+    private static func nonSystemLanguageTextDetection(for text: String) -> ClipboardAssistantDetection {
+        var actions: [ClipboardAssistantAction] = [.translate(text), .autoTranslate(text)]
+        if text.count <= ClipboardAssistantDefaults.saveableTextLength {
+            actions.append(.search(text))
+        } else {
+            actions.append(.saveText(text))
+        }
+        return ClipboardAssistantDetection(
+            kind: .nonSystemLanguageText,
+            title: previewText(text),
+            detail: textDetail(for: text),
+            actions: actions,
+            fullContent: text
+        )
+    }
+
+    private static func isSingleWord(_ text: String) -> Bool {
+        guard text.count <= 64, !text.isEmpty else { return false }
+        return text.unicodeScalars.allSatisfy { CharacterSet.letters.contains($0) || CharacterSet.nonBaseCharacters.contains($0) }
     }
 
     private static func primaryLanguageCode(from identifier: String?) -> String? {

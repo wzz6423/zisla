@@ -18,6 +18,8 @@ enum IslandModule: String, CaseIterable, Identifiable {
     case system
     case battery
     case lockScreen
+    case agentChat = "plugin:dev.zisla.agent-chat"
+    case orbit = "plugin:dev.zisla.orbit"
 
     var id: Self { self }
 
@@ -25,7 +27,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
 
     var allowsIslandKeyboardFocus: Bool {
         switch self {
-        case .shelf, .clipboard, .download, .mail, .quickNotes, .toolbox:
+        case .shelf, .clipboard, .download, .mail, .quickNotes, .toolbox, .agentChat, .orbit:
             true
         default:
             false
@@ -42,6 +44,8 @@ enum IslandModule: String, CaseIterable, Identifiable {
         case .agenda: "天气日程"
         case .mail: "邮件"
         case .quickNotes: "随记"
+        case .agentChat: AgentChatPlugin.titleKey
+        case .orbit: IslandModuleOrder.orbit.title
         case .volumeMixer: "应用音量混音器"
         case .toolbox: "小工具"
         case .system: "CPU"
@@ -61,6 +65,8 @@ enum IslandModule: String, CaseIterable, Identifiable {
         case .agenda: "calendar"
         case .mail: "envelope.fill"
         case .quickNotes: "note.text"
+        case .agentChat: AgentChatPlugin.symbol
+        case .orbit: "person.2.wave.2"
         case .volumeMixer: "slider.horizontal.3"
         case .toolbox: "wrench.and.screwdriver.fill"
         case .system: "gauge.with.dots.needle.67percent"
@@ -78,7 +84,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
             .clipboard
         case .aiMonitor:
             .ai
-        case .mail, .quickNotes, .system, .battery, .keyboardSound, .volumeMixer:
+        case .mail, .quickNotes, .agentChat, .orbit, .system, .battery, .keyboardSound, .volumeMixer:
             .system
         case .download, .agenda:
             .agenda
@@ -91,16 +97,18 @@ enum IslandModule: String, CaseIterable, Identifiable {
 }
 
 extension IslandModule {
-    static func configuredOrder(_ settings: FeatureSettings) -> [Self] {
-        IslandModuleOrder.normalized(settings.moduleOrder).compactMap { Self(rawValue: $0.rawValue) }
+    static func configuredOrder(_ settings: FeatureSettings, enabledPlugins: Set<SettingsSection> = []) -> [Self] {
+        IslandModuleOrder.includingPlugins(settings.moduleOrder, enabledPlugins: enabledPlugins)
+            .compactMap { Self(rawValue: $0.rawValue) }
     }
 
-    static func enabledOrder(_ settings: FeatureSettings) -> [Self] {
-        configuredOrder(settings).filter { $0.isEnabled(in: settings) }
+    static func enabledOrder(_ settings: FeatureSettings, enabledPlugins: Set<SettingsSection> = []) -> [Self] {
+        configuredOrder(settings, enabledPlugins: enabledPlugins)
+            .filter { $0.isEnabled(in: settings, enabledPlugins: enabledPlugins) }
     }
 
     /// Formerly a private IslandRootView extension; AppModel also needs it to fall back from a disabled selected module after settings changes.
-    func isEnabled(in settings: FeatureSettings) -> Bool {
+    func isEnabled(in settings: FeatureSettings, enabledPlugins: Set<SettingsSection> = []) -> Bool {
         switch self {
         case .dashboard: true
         case .shelf: settings.fileShelfEnabled || settings.contextNotesEnabled
@@ -110,12 +118,24 @@ extension IslandModule {
         case .agenda: settings.calendarEnabled || settings.weatherEnabled
         case .mail: settings.mailEnabled
         case .quickNotes: settings.quickNotesEnabled
+        case .agentChat: enabledPlugins.contains(.agentChat)
+        case .orbit: enabledPlugins.contains(.orbit)
         case .volumeMixer: settings.volumeMixerEnabled
         case .toolbox: settings.toolboxEnabled
         case .system, .battery: settings.systemMonitorEnabled
         case .lockScreen: settings.lockScreenInfoEnabled
         case .keyboardSound: settings.keyboardEnabled
         }
+    }
+}
+
+extension IslandModuleOrder {
+    // Keep saved plugin positions when disabled without adding optional pages to the built-in defaults.
+    static func includingPlugins(_ order: [Self], enabledPlugins: Set<SettingsSection>) -> [Self] {
+        var result = normalized(order)
+        if enabledPlugins.contains(.agentChat), !result.contains(.agentChat) { result.append(.agentChat) }
+        if enabledPlugins.contains(.orbit), !result.contains(.orbit) { result.append(.orbit) }
+        return result
     }
 }
 
@@ -142,9 +162,10 @@ struct IslandModuleNavigation {
         in direction: Direction,
         selectedModule: IslandModule,
         settings: FeatureSettings,
+        enabledPlugins: Set<SettingsSection> = [],
         isRightToLeft: Bool = false
     ) -> IslandModule {
-        let order = IslandModule.enabledOrder(settings)
+        let order = IslandModule.enabledOrder(settings, enabledPlugins: enabledPlugins)
         let current = pendingSelection ?? selectedModule.navigationTarget
         let index = order.firstIndex(of: current) ?? 0
         let offset = isRightToLeft ? -direction.rawValue : direction.rawValue
@@ -250,6 +271,23 @@ struct IslandModuleLayout: Equatable {
         islandSize: CGSize(width: 760, height: 640),
         panelSize: CGSize(width: 760, height: 644)
     )
+    static let glide = IslandModuleLayout(
+        islandSize: CGSize(width: 460, height: 124),
+        panelSize: CGSize(width: 460, height: 128)
+    )
+    static func glide(
+        collapsedSize: CGSize,
+        mode: GlidePresentationMode = .composer,
+        hasDetail: Bool
+    ) -> IslandModuleLayout {
+        let width = max(mode == .voiceOnly ? 320 : 460, collapsedSize.width)
+        let rows: CGFloat = mode == .voiceOnly ? 28 : 52 + (hasDetail ? 28 : 0)
+        let height = max(28, collapsedSize.height) + rows
+        return IslandModuleLayout(
+            islandSize: CGSize(width: width, height: height),
+            panelSize: CGSize(width: width, height: height + 4)
+        )
+    }
 
     /// Resolves the current layout. Dashboard height follows its rendered activity-card rows.
     nonisolated static func resolved(

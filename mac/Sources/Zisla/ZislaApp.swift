@@ -598,6 +598,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var commandPalette: CommandPaletteController?
     private var lockScreenOverlayController: LockScreenOverlayController?
     private var noticePresenter: SideNoticePresenter?
+    private var glideSidePanelController: GlideSidePanelController?
+    private var glideInMainIsland = false
+    private var wasGlidePresented = false
+    private var lastGlideMode = GlidePresentationMode.composer
     private let systemAVHUDPresenter = SystemAVHUDPresenter()
     private var isClipboardPresentationActive = false
     private var petController: IslandPetController?
@@ -672,13 +676,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var currentApplicationIconTheme: ApplicationIconTheme?
     private var expandedSizeUpdateTask: Task<Void, Never>?
     private var islandClipboardHandoffTask: Task<Void, Never>?
+    private var persistentPetRecycleTask: Task<Void, Never>?
     /// Last panel size actually applied to the coordinator; basis for the two-phase
     /// (union → target) resize that keeps the SwiftUI surface spring unclipped.
     private var lastAppliedPanelGeometry: ExpandedPanelGeometry?
     /// Latest module size held while voice recording uses its compact surface.
     private(set) var voiceRecordingSavedPanelGeometry: ExpandedPanelGeometry?
-    /// Module panel size waiting for the post-recording fold to finish before it is applied.
-    private var pendingVoiceRecordingPanelRestore: ExpandedPanelGeometry?
+    /// Module panel size waiting for the compact surface fold to finish before it is applied.
+    private var pendingCompactPanelRestore: ExpandedPanelGeometry?
     /// Display where the last voice recording happened; scopes the post-recording processing indicator.
     private var voiceRecordingDisplayID: UInt32?
 
@@ -782,6 +787,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             module: model.selectedModule,
             isMirrorPresented: model.isMirrorPresented,
             isTeleprompterPresented: model.isTeleprompterPresented,
+            isGlidePresented: model.glide.isPresented && model.glide.islandPlacement == .inPlace,
             dashboardCardCount: model.dashboardCardCount,
             includesPet: model.settingsStore.settings.petEnabled,
             petSide: model.settingsStore.settings.petSide,
@@ -844,7 +850,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 hostingView.rootView = persistentPetRootView(layout)
             }
         )
-        coordinator.onVisibilityChanged = { [weak self] visible in
+        coordinator.onVisibilityChanged = { [weak self, weak coordinator] visible in
             let wasVisible = model.isIslandVisible
             if visible && !wasVisible {
                 self?.contextNoteController?.prepareShelfCapture(at: NSEvent.mouseLocation)
@@ -853,10 +859,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if visible {
                 self?.islandClipboardHandoffTask?.cancel()
                 self?.islandClipboardHandoffTask = nil
+                self?.persistentPetRecycleTask?.cancel()
+                self?.persistentPetRecycleTask = nil
+                coordinator?.setPersistentContentVisible(model.settingsStore.settings.petEnabled)
                 model.islandDidReexpand()
                 self?.noticePresenter?.setExpandedIslandDisplayID(model.islandScreenLayout?.displayID)
             } else if wasVisible {
                 model.islandDidBeginRecycling()
+                if model.settingsStore.settings.petEnabled,
+                   model.settingsStore.settings.islandLayoutStyle == .notch,
+                   !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                    coordinator?.setPersistentContentVisible(false)
+                    self?.persistentPetRecycleTask?.cancel()
+                    self?.persistentPetRecycleTask = Task { @MainActor [weak self, weak coordinator] in
+                        try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
+                        guard !Task.isCancelled, let self, let coordinator else { return }
+                        coordinator.setPersistentContentVisible(model.settingsStore.settings.petEnabled)
+                        self.persistentPetRecycleTask = nil
+                    }
+                }
                 self?.islandClipboardHandoffTask?.cancel()
                 self?.islandClipboardHandoffTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
@@ -869,7 +890,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self?.noticePresenter?.setExpandedIslandDisplayID(nil)
             }
             if visible {
-                self?.flushVoiceRecordingPanelRestore()
+                self?.flushCompactPanelRestore(on: self?.overlayCoordinator)
                 model.clipboardAssistant.dismiss(animated: false)
                 model.refreshForExpansion()
             }
@@ -936,37 +957,86 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             )
         }
         Self.expandedPanelGeometries(
-            presentation: Publishers.CombineLatest4(
-                model.$selectedModule,
-                model.$isMirrorPresented,
-                model.$isTeleprompterPresented,
-                model.$dashboardCardCount
-            ).eraseToAnyPublisher(),
+            presentation: Publishers.CombineLatest(
+                Publishers.CombineLatest4(
+                    model.$selectedModule,
+                    model.$isMirrorPresented,
+                    model.$isTeleprompterPresented,
+                    model.$dashboardCardCount
+                ),
+                model.glide.$isPresented.combineLatest(model.glide.$islandPlacement)
+                    .map { $0 && $1 == .inPlace }
+            )
+            .map { base, glide in (base.0, base.1, base.2, base.3, glide) }
+            .eraseToAnyPublisher(),
             settings: model.settingsStore.$settings
                 .removeDuplicates().eraseToAnyPublisher(),
             screenLayout: model.$islandScreenLayout.eraseToAnyPublisher()
         )
         .sink { [weak self, weak coordinator] geometry in
             self?.updateExpandedPanelSize(
-                geometry, duringVoiceRecording: model.voiceInput.isCapturingInput, coordinator: coordinator
+                geometry,
+                duringVoiceRecording: model.voiceInput.isCapturingInput,
+                coordinator: coordinator
             )
         }
         .store(in: &cancellables)
-        model.$isMirrorPresented
-            .combineLatest(model.$isTeleprompterPresented)
-            .sink { [weak self, weak coordinator, weak model] isMirrorPresented, isTeleprompterPresented in
-                Task { @MainActor [weak self] in
-                    guard let self, !self.isTerminating, let model else { return }
-                    if isTeleprompterPresented {
-                        coordinator?.start()
-                        coordinator?.selectActiveDisplay(
-                            at: model.teleprompterPresentationPoint ?? NSEvent.mouseLocation
-                        )
-                    }
+        model.glide.hostWindow = { [weak self, weak coordinator, weak model] in
+            if model?.glide.isPresented == true, model?.glide.islandPlacement == .belowIsland {
+                return self?.glideSidePanelController?.panel
+            }
+            return coordinator?.activePanelWindow
+        }
+        model.glide.onWillDismiss = { [weak self, weak coordinator, weak model] in
+            self?.glideSidePanelController?.hide()
+            coordinator?.releaseKeyboardFocus()
+            guard let self, !self.isTerminating, let coordinator, let model, self.glideInMainIsland else { return }
+            self.glideInMainIsland = false
+            guard !model.isPinned, !model.isMirrorPresented, !model.isTeleprompterPresented else { return }
+            self.foldGlidePanel(on: coordinator, restoring: Self.expandedPanelGeometry(for: model, isGlidePresented: false))
+        }
+        Publishers.CombineLatest3(
+            model.$isMirrorPresented,
+            model.$isTeleprompterPresented,
+            model.glide.$isPresented
+        )
+        .sink { [weak self, weak coordinator, weak model] isMirrorPresented, isTeleprompterPresented, isGlidePresented in
+            Task { @MainActor [weak self] in
+                guard let self, !self.isTerminating, let model,
+                      isGlidePresented == model.glide.isPresented else { return }
+                if isTeleprompterPresented {
+                    coordinator?.start()
+                    coordinator?.selectActiveDisplay(at: model.teleprompterPresentationPoint ?? NSEvent.mouseLocation)
+                }
+                self.syncGlidePresentation()
+                if !isGlidePresented {
                     coordinator?.setPinned(isMirrorPresented || isTeleprompterPresented || model.isPinned)
                 }
             }
-            .store(in: &cancellables)
+        }
+        .store(in: &cancellables)
+        Publishers.MergeMany([
+            model.glide.$presentationMode.map { _ in () }.eraseToAnyPublisher(),
+            model.glide.$hasDetailRow.map { _ in () }.eraseToAnyPublisher(),
+            model.glide.$selectedTarget.map { _ in () }.eraseToAnyPublisher(),
+            model.$selectedModule.map { _ in () }.eraseToAnyPublisher(),
+            model.$dashboardCardCount.map { _ in () }.eraseToAnyPublisher(),
+            model.$isIslandVisible.map { _ in () }.eraseToAnyPublisher(),
+            model.$transientMessage.map { _ in () }.eraseToAnyPublisher(),
+            model.voiceInput.isCapturingInputPublisher.map { _ in () }.eraseToAnyPublisher(),
+            model.notices.$left.map { _ in () }.eraseToAnyPublisher(),
+            model.notices.$right.map { _ in () }.eraseToAnyPublisher(),
+            model.aiResultSweep.$current.map { _ in () }.eraseToAnyPublisher(),
+            NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+                .map { _ in () }.eraseToAnyPublisher(),
+        ])
+        .sink { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.runningModel?.glide.isPresented == true else { return }
+                self.syncGlidePresentation()
+            }
+        }
+        .store(in: &cancellables)
         overlayCoordinator = coordinator
         fileShelfShakeController = FileShelfShakeController(
             settingsStore: model.settingsStore,
@@ -974,7 +1044,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             presetActions: model.shelfContextActions,
             onPresetDrop: { model.performShelfDropPreset($0, from: .drop($1)) },
             onItems: { model.receiveShelfDropItems($0) },
-            onShare: { model.share($0, from: $1) }
+            onShare: { [weak self] items, anchor in
+                let generation = self?.fileShelfShakeController?.sharingGeneration
+                model.share(items, from: anchor) { [weak self] in
+                    self?.fileShelfShakeController?.sharingDidEnd(for: generation)
+                }
+            }
         )
         contextNoteController = ContextNoteController(
             settingsStore: model.settingsStore, languageStore: model.languageStore, shelf: model.shelf,
@@ -1010,6 +1085,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         model.onContextNoteSaved = { [weak self] item in self?.contextNoteController?.didSaveNote(item) }
         lockScreenOverlayController.onScreenLockedChanged = { [weak self, weak coordinator] locked in
+            model.glide.setScreenLocked(locked)
             model.dailyBriefing.setScreenLocked(locked)
             model.desktopPins.setScreenLocked(locked)
             coordinator?.setScreenLocked(locked)
@@ -1076,7 +1152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 && self.islandPlacementController?.isSelecting != true
                 && self.onboardingLifecycle?.isPresenting != true
         }
-        noticePresenter?.onCompactLayoutChanged = { [weak coordinator] displayID, expanded, length, sideWidth, iconSize in
+        noticePresenter?.onCompactLayoutChanged = { [weak self, weak coordinator] displayID, expanded, length, sideWidth, iconSize in
             coordinator?.updateCompactStatus(
                 for: displayID,
                 expandsForDetailedStatus: expanded,
@@ -1084,6 +1160,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 compactStatusSideWidth: sideWidth,
                 statusIconSize: iconSize
             )
+            if self?.runningModel?.glide.isPresented == true {
+                self?.syncGlidePresentation()
+            }
         }
         observeSystemAVHUD(model)
         configureMainMenu()
@@ -1108,6 +1187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         registerRecordingHotkeys()
         commandPalette = CommandPaletteController(
             settingsStore: model.settingsStore, languageStore: model.languageStore, agent: model.aiAgent,
+            enabledPlugins: { [weak model] in model?.enabledPluginSections ?? [] },
             canPresent: { [weak self, weak model] in
                 guard let self, let model else { return false }
                 return !self.isTerminating && !self.isScreenshotSessionActive
@@ -1124,6 +1204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self?.reportGlobalHotkeyRegistration(result, actionName: AppLocalization.text("命令面板"))
             }
         )
+        model.glide.start(monitor: model.aiMonitor)
         startSystemScreenshotMonitoring()
         syncAppStatusItem()
         syncMonitorStatusItems(force: true)
@@ -1246,7 +1327,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     && $0.screenshotHotkey == $1.screenshotHotkey
                     && $0.screenshotLongHotkey == $1.screenshotLongHotkey
                     && $0.voiceInputEnabled == $1.voiceInputEnabled
-                    && $0.voiceInputHotkeyPreset == $1.voiceInputHotkeyPreset
+                    && $0.activeVoiceInputBindings == $1.activeVoiceInputBindings
                     && $0.clipboardAssistantEnabled == $1.clipboardAssistantEnabled
                     && $0.clipboardAssistantTriggerConfiguration == $1.clipboardAssistantTriggerConfiguration
                     && $0.clipboardAssistantDismissConfiguration == $1.clipboardAssistantDismissConfiguration
@@ -1293,8 +1374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         model.$isSharingPickerVisible
             .removeDuplicates()
-            .sink { [weak self, weak coordinator] visible in
-                if !visible { self?.fileShelfShakeController?.sharingDidEnd() }
+            .sink { [weak coordinator] visible in
                 Task { @MainActor in
                     coordinator?.setTransientInteractionVisible(visible)
                 }
@@ -1312,16 +1392,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             .store(in: &cancellables)
 
         // Every page accepts navigation after a deliberate click; only pinned text surfaces claim focus automatically.
-        Publishers.CombineLatest3(
+        Publishers.CombineLatest4(
             model.$selectedModule,
             model.$isIslandVisible,
-            model.$isTeleprompterPresented
+            model.$isTeleprompterPresented,
+            model.glide.$isPresented.combineLatest(model.glide.$presentationMode, model.glide.$islandPlacement)
         )
-        .sink { [weak coordinator] module, visible, isTeleprompterPresented in
+        .sink { [weak coordinator] module, visible, isTeleprompterPresented, glide in
             Task { @MainActor in
+                let mainGlide = glide.0 && glide.2 == .inPlace
+                let voiceOnly = mainGlide && glide.1 == .voiceOnly
                 coordinator?.setAllowsKeyWindow(
-                    visible,
-                    focusesKeyboardInputSurface: module.allowsIslandKeyboardFocus || isTeleprompterPresented
+                    visible && !voiceOnly,
+                    focusesKeyboardInputSurface: module.allowsIslandKeyboardFocus || isTeleprompterPresented || mainGlide
                 )
             }
         }
@@ -1340,22 +1423,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                         self.commandPalette?.dismiss()
                         let model = AppModel.shared
                         self.voiceRecordingSavedPanelGeometry = Self.expandedPanelGeometry(
-                            module: model.selectedModule,
-                            isMirrorPresented: model.isMirrorPresented,
-                            isTeleprompterPresented: model.isTeleprompterPresented,
-                            dashboardCardCount: model.dashboardCardCount,
-                            includesPet: model.settingsStore.settings.petEnabled,
-                            petSide: model.settingsStore.settings.petSide,
-                            layoutStyle: model.islandScreenLayout?.style ?? model.settingsStore.settings.islandLayoutStyle,
-                            contentTopInset: IslandRootView.contentTopInset(
-                                layoutStyle: model.islandScreenLayout?.style ?? model.settingsStore.settings.islandLayoutStyle,
-                                screenLayout: model.islandScreenLayout
-                            ),
-                            controlStyle: model.settingsStore.settings.islandControlStyle
+                            for: model, isGlidePresented: model.glide.isPresented && model.glide.islandPlacement == .inPlace
                         )
                         // Direct resize (no two-phase): recording swaps layout instantly by design.
                         self.expandedSizeUpdateTask?.cancel()
-                        self.pendingVoiceRecordingPanelRestore = nil
+                        self.pendingCompactPanelRestore = nil
                         self.overlayCoordinator?.setVoiceRecording(true)
                         let voiceDisplayID = self.overlayCoordinator?.activeDisplayID
                         self.voiceRecordingDisplayID = voiceDisplayID
@@ -1376,7 +1448,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                         self.overlayCoordinator?.setVoiceRecording(false)
                         if let saved = self.voiceRecordingSavedPanelGeometry {
                             self.voiceRecordingSavedPanelGeometry = nil
-                            self.scheduleVoiceRecordingPanelRestore(saved)
+                            self.scheduleCompactPanelRestore(saved)
                         }
                         self.overlayCoordinator?.setPinned(model.isPinned)
                         self.noticePresenter?.setVoiceRecording(false)
@@ -1391,9 +1463,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // wings already suppressed by the expansion, and the mirror and teleprompter swallow it
         // entirely — suppressing anything for a message that never renders would be a regression.
         Self.compactTransientNoticePresentations(
-            presentation: model.$transientMessage
-                .combineLatest(model.$isIslandVisible, model.$isMirrorPresented, model.$isTeleprompterPresented)
-                .eraseToAnyPublisher(),
+            presentation: Publishers.CombineLatest(
+                model.$transientMessage
+                    .combineLatest(model.$isIslandVisible, model.$isMirrorPresented, model.$isTeleprompterPresented),
+                model.glide.$isPresented.combineLatest(model.glide.$islandPlacement)
+                    .map { $0 && $1 == .inPlace }
+            )
+            .map { base, isGlide in (base.0, base.1, base.2, base.3 || isGlide) }
+            .eraseToAnyPublisher(),
             sweep: model.aiResultSweep.$current.eraseToAnyPublisher()
         )
         .combineLatest(model.$islandScreenLayout.map { $0?.displayID }.removeDuplicates())
@@ -1477,6 +1554,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         contextNoteController?.stop()
         commandPalette?.stop()
         commandPalette = nil
+        runningModel.agentChat.stopAll()
+        runningModel.agentChat.flushPendingChanges()
+        runningModel.orbit.stopAll()
+        runningModel.orbit.flushPendingChanges()
+        runningModel.glide.shutdown()
+        glideSidePanelController?.hideImmediately()
+        glideSidePanelController = nil
         lockScreenOverlayController?.stop()
         lidCloseController?.stop()
         systemScreenshotMonitor?.stop()
@@ -1503,6 +1587,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         petController?.stop()
         overlayCoordinator?.stop()
         islandClipboardHandoffTask?.cancel()
+        persistentPetRecycleTask?.cancel()
     }
 
     private func observeSystemAVHUD(_ model: AppModel) {
@@ -1518,6 +1603,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             model.$islandScreenLayout.map { _ in () }.eraseToAnyPublisher(),
             model.$isMirrorPresented.map { _ in () }.eraseToAnyPublisher(),
             model.$isTeleprompterPresented.map { _ in () }.eraseToAnyPublisher(),
+            model.glide.$isPresented.map { _ in () }.eraseToAnyPublisher(),
             model.$isFirstLaunchOnboardingActive.map { _ in () }.eraseToAnyPublisher(),
             model.notices.$left.map { _ in () }.eraseToAnyPublisher(),
             model.notices.$right.map { _ in () }.eraseToAnyPublisher(),
@@ -1539,6 +1625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard let model = runningModel, !isTerminating, !isScreenshotSessionActive, !isClipboardPresentationActive,
               lockScreenOverlayController?.isScreenLocked != true, islandPlacementController?.isSelecting != true,
               !model.voiceInput.isCapturingInput, !model.isMirrorPresented, !model.isTeleprompterPresented,
+              !(model.glide.isPresented && model.glide.islandPlacement == .inPlace),
               !model.isFirstLaunchOnboardingActive else { return nil }
         let layouts = overlayCoordinator?.layouts(for: NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)),
                                                   configuration: model.settingsStore.settings.islandScreenConfiguration) ?? []
@@ -1591,6 +1678,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             hoverActivationEnabled: settings.hoverActivationEnabled,
             petEnabled: settings.petEnabled,
             isPinned: model.isPinned || model.isMirrorPresented || model.isTeleprompterPresented
+                || (model.glide.isPresented && model.glide.islandPlacement == .inPlace)
         )
         coordinator.setCollapsedOnTop(settings.islandCollapsedOnTop)
         if policy.shouldRun || settings.userCareEnabled {
@@ -1602,31 +1690,140 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
-    /// Holds the island panel at its recording size until the recycle fold has folded the pill back
-    /// into the notch.
+    private func syncGlidePresentation() {
+        guard !isTerminating, let model = runningModel else { return }
+        let presented = model.glide.isPresented
+        let mode = model.glide.presentationMode
+        let justPresented = presented && !wasGlidePresented
+        let switchedToComposer = presented && lastGlideMode == .voiceOnly && mode == .composer
+        wasGlidePresented = presented
+        lastGlideMode = mode
+
+        guard presented else {
+            glideSidePanelController?.hide()
+            if glideInMainIsland {
+                glideInMainIsland = false
+                if let coordinator = overlayCoordinator,
+                   !model.isPinned, !model.isMirrorPresented, !model.isTeleprompterPresented {
+                    foldGlidePanel(on: coordinator, restoring: Self.expandedPanelGeometry(for: model, isGlidePresented: false))
+                }
+            }
+            return
+        }
+
+        guard let coordinator = overlayCoordinator else { return }
+        let anchorPoint = model.glide.presentationPoint ?? NSEvent.mouseLocation
+        let screens = NSScreen.screens.compactMap(ScreenSnapshot.init(screen:))
+        let layouts = coordinator.layouts(for: screens, configuration: model.settingsStore.settings.islandScreenConfiguration)
+        guard let layout = layouts.first(where: { $0.screenFrame.contains(anchorPoint) })
+            ?? layouts.first(where: { $0.displayID == coordinator.activeDisplayID })
+            ?? layouts.first else { return }
+        let displayID = layout.displayID
+        let excluding: Set<String> = [GlidePlugin.id, "ai-active-harness-\(GlidePlugin.id)"]
+        let hasExpandedOther = model.isMirrorPresented || model.isTeleprompterPresented
+            || (model.isIslandVisible && !glideInMainIsland)
+            || model.voiceInput.isCapturingInput
+            || model.transientMessage != nil
+        let hasCompactOther = noticePresenter?.hasOtherCompactContent(on: displayID, excludingNoticeIDs: excluding) == true
+        let targetPlacement = GlideSidePanelLayout.placement(hasOtherIslandContent: hasExpandedOther || hasCompactOther)
+
+        if targetPlacement == .belowIsland {
+            let wasInMain = glideInMainIsland
+            glideInMainIsland = false
+            model.glide.updateIslandPlacement(.belowIsland)
+            if wasInMain {
+                coordinator.releaseKeyboardFocus()
+                if !model.isPinned, !model.isMirrorPresented, !model.isTeleprompterPresented {
+                    foldGlidePanel(on: coordinator, restoring: Self.expandedPanelGeometry(for: model, isGlidePresented: false))
+                } else {
+                    coordinator.setPinned(model.isPinned || model.isMirrorPresented || model.isTeleprompterPresented)
+                }
+            }
+            let sideSize = GlideSidePanelLayout.panelSize(
+                for: layout,
+                compactBarFrame: noticePresenter?.compactBarFrame(on: displayID),
+                hasSelectedTarget: model.glide.selectedTarget != nil
+            )
+            let isExpanded = (model.isIslandVisible && !wasInMain) || model.isMirrorPresented || model.isTeleprompterPresented
+            let islandFrame = GlideSidePanelLayout.anchorFrame(
+                for: layout,
+                isIslandExpanded: isExpanded,
+                activeLayout: coordinator.activeLayout,
+                occupiedCompactFrame: noticePresenter?.occupiedCompactFrame(on: displayID),
+                panelWidth: sideSize.width
+            )
+            let sideFrame = GlideSidePanelLayout.frame(
+                panelSize: sideSize,
+                islandFrame: islandFrame,
+                screenFrame: layout.screenFrame
+            )
+            if glideSidePanelController == nil {
+                glideSidePanelController = GlideSidePanelController()
+            }
+            let allowsKey = mode != .voiceOnly
+            glideSidePanelController?.show(
+                plugin: model.glide,
+                settingsStore: model.settingsStore,
+                languageStore: model.languageStore,
+                frame: sideFrame,
+                anchorFrame: islandFrame,
+                screenFrame: layout.screenFrame,
+                displayID: displayID,
+                allowsKeyWindow: allowsKey,
+                focusInput: allowsKey && (justPresented || switchedToComposer)
+            )
+        } else {
+            glideSidePanelController?.hide()
+            let wasInMain = glideInMainIsland
+            glideInMainIsland = true
+            model.glide.updateIslandPlacement(.inPlace)
+            if !wasInMain || lastAppliedPanelGeometry?.size != IslandModuleLayout.glide.panelSize {
+                prepareGlidePanel(on: coordinator)
+            }
+            coordinator.start()
+            coordinator.selectActiveDisplay(at: anchorPoint)
+            coordinator.setPinned(true)
+        }
+    }
+
+    func prepareGlidePanel(on coordinator: OverlayCoordinator) {
+        pendingCompactPanelRestore = nil
+        expandedSizeUpdateTask?.cancel()
+        let size = IslandModuleLayout.glide.panelSize
+        coordinator.updateExpandedSize(size)
+        lastAppliedPanelGeometry = ExpandedPanelGeometry(size: size)
+    }
+
+    func foldGlidePanel(on coordinator: OverlayCoordinator, restoring geometry: ExpandedPanelGeometry) {
+        // Fold with the tool still mounted so the underlying module never gets an expanded frame.
+        coordinator.collapseImmediately()
+        scheduleCompactPanelRestore(geometry)
+    }
+
+    /// Keeps the compact panel size until the pill folds back into the notch.
     ///
-    /// The module panel is wider than the recording surface and reserves a pet slot on one side, so
+    /// The module panel is wider than the compact surface and reserves a pet slot on one side, so
     /// restoring it re-offsets the surface from the panel center. That offset is compensated by the
     /// reveal mask's collapsed center offset — but the two run on different clocks (`surfaceResize`
     /// for the layout, `islandRecycle` for the fold), so applying it while the fold is on screen
     /// drags the pill sideways before it reaches the notch.
-    private func scheduleVoiceRecordingPanelRestore(_ geometry: ExpandedPanelGeometry) {
-        pendingVoiceRecordingPanelRestore = geometry
+    private func scheduleCompactPanelRestore(_ geometry: ExpandedPanelGeometry) {
+        pendingCompactPanelRestore = geometry
         expandedSizeUpdateTask?.cancel()
         expandedSizeUpdateTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
             guard !Task.isCancelled, let self else { return }
             self.expandedSizeUpdateTask = nil
-            self.flushVoiceRecordingPanelRestore()
+            self.flushCompactPanelRestore(on: self.overlayCoordinator)
         }
     }
 
     /// Applies the deferred size early: whatever just expanded the island needs the full panel frame
     /// now, and there is no fold left to protect.
-    private func flushVoiceRecordingPanelRestore() {
-        guard let geometry = pendingVoiceRecordingPanelRestore else { return }
-        pendingVoiceRecordingPanelRestore = nil
-        overlayCoordinator?.updateExpandedSize(geometry.size, centerOffsetX: geometry.centerOffsetX)
+    func flushCompactPanelRestore(on coordinator: OverlayCoordinator?) {
+        guard let geometry = pendingCompactPanelRestore else { return }
+        pendingCompactPanelRestore = nil
+        coordinator?.updateExpandedSize(geometry.size, centerOffsetX: geometry.centerOffsetX)
         lastAppliedPanelGeometry = geometry
     }
 
@@ -1637,6 +1834,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             voiceRecordingSavedPanelGeometry = geometry
             return
         }
+        if pendingCompactPanelRestore != nil {
+            pendingCompactPanelRestore = geometry
+            return
+        }
         scheduleExpandedSizeUpdate(geometry, coordinator: coordinator)
     }
 
@@ -1645,7 +1846,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         coordinator: OverlayCoordinator?
     ) {
         expandedSizeUpdateTask?.cancel()
-        pendingVoiceRecordingPanelRestore = nil
         expandedSizeUpdateTask = Task { @MainActor [weak self, weak coordinator] in
             // Defer module button event handling to the next run-loop turn before resizing the NSPanel
             // frame, avoiding a spurious "mouse exited" AppKit hit-test triggered mid-click.
@@ -1682,6 +1882,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         module: IslandModule,
         isMirrorPresented: Bool,
         isTeleprompterPresented: Bool,
+        isGlidePresented: Bool = false,
         dashboardCardCount: Int,
         includesPet: Bool,
         layoutStyle: IslandLayoutStyle = .notch,
@@ -1690,6 +1891,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     ) -> IslandModuleLayout {
         if isMirrorPresented { return .mirror }
         if isTeleprompterPresented { return .teleprompter }
+        if isGlidePresented { return .glide }
         let layout = IslandModuleLayout.resolved(
             for: module,
             dashboardCardCount: dashboardCardCount,
@@ -1725,10 +1927,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         var centerOffsetX: CGFloat = 0
     }
 
+    private static func expandedPanelGeometry(for model: AppModel, isGlidePresented: Bool) -> ExpandedPanelGeometry {
+        let settings = model.settingsStore.settings
+        let style = model.islandScreenLayout?.style ?? settings.islandLayoutStyle
+        return expandedPanelGeometry(
+            module: model.selectedModule,
+            isMirrorPresented: model.isMirrorPresented,
+            isTeleprompterPresented: model.isTeleprompterPresented,
+            isGlidePresented: isGlidePresented,
+            dashboardCardCount: model.dashboardCardCount,
+            includesPet: settings.petEnabled,
+            petSide: settings.petSide,
+            layoutStyle: style,
+            contentTopInset: IslandRootView.contentTopInset(layoutStyle: style, screenLayout: model.islandScreenLayout),
+            controlStyle: settings.islandControlStyle
+        )
+    }
+
     nonisolated static func expandedPanelGeometry(
         module: IslandModule,
         isMirrorPresented: Bool,
         isTeleprompterPresented: Bool,
+        isGlidePresented: Bool = false,
         dashboardCardCount: Int,
         includesPet: Bool,
         petSide: PetSide,
@@ -1738,7 +1958,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     ) -> ExpandedPanelGeometry {
         let layout = expandedPanelSize(
             module: module, isMirrorPresented: isMirrorPresented,
-            isTeleprompterPresented: isTeleprompterPresented, dashboardCardCount: dashboardCardCount,
+            isTeleprompterPresented: isTeleprompterPresented, isGlidePresented: isGlidePresented,
+            dashboardCardCount: dashboardCardCount,
             includesPet: includesPet, layoutStyle: layoutStyle,
             contentTopInset: contentTopInset, controlStyle: controlStyle
         )
@@ -1754,12 +1975,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         settings: AnyPublisher<FeatureSettings, Never>,
         screenLayout: AnyPublisher<ScreenOverlayLayout?, Never>
     ) -> AnyPublisher<ExpandedPanelGeometry, Never> {
+        expandedPanelGeometries(
+            presentation: presentation.map { ($0.0, $0.1, $0.2, $0.3, false) }.eraseToAnyPublisher(),
+            settings: settings,
+            screenLayout: screenLayout
+        )
+    }
+
+    nonisolated static func expandedPanelGeometries(
+        presentation: AnyPublisher<(IslandModule, Bool, Bool, Int, Bool), Never>,
+        settings: AnyPublisher<FeatureSettings, Never>,
+        screenLayout: AnyPublisher<ScreenOverlayLayout?, Never>
+    ) -> AnyPublisher<ExpandedPanelGeometry, Never> {
         Publishers.CombineLatest3(presentation, settings, screenLayout)
             .map { state, settings, layout in
-                let (module, mirror, teleprompter, cardCount) = state
+                let (module, mirror, teleprompter, cardCount, glide) = state
                 return Self.expandedPanelGeometry(
                     module: module, isMirrorPresented: mirror,
-                    isTeleprompterPresented: teleprompter, dashboardCardCount: cardCount,
+                    isTeleprompterPresented: teleprompter, isGlidePresented: glide,
+                    dashboardCardCount: cardCount,
                     includesPet: settings.petEnabled, petSide: settings.petSide,
                     layoutStyle: layout?.style ?? settings.islandLayoutStyle,
                     contentTopInset: IslandRootView.contentTopInset(

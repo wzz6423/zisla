@@ -107,8 +107,16 @@ struct ScreenshotLongCaptureAutoScroll {
               ))
         else { return false }
         // Direct process posting bypasses WindowServer's window hit test. AppKit otherwise
-        // receives window 0 and cannot route the wheel event to the selected scroll view.
+        // receives window 0 and cannot route the event to the target view.
         event.setIntegerValueField(CGEventField(rawValue: 51)!, value: target.number)
+        let mouseTypes: Set<CGEventType> = [
+            .mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged,
+            .rightMouseDown, .rightMouseUp, .scrollWheel,
+        ]
+        if mouseTypes.contains(event.type) {
+            event.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: target.number)
+            event.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: target.number)
+        }
         postEvent(event, processIdentifier)
         return true
     }

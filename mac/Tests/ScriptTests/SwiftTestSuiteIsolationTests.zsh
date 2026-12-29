@@ -265,6 +265,7 @@ environment.pop("SWIFT_TEST_SHARD_INDEX", None)
 environment.pop("SWIFT_TEST_SUITE_TIMEOUT", None)
 environment.pop("SWIFT_TEST_PREPARATION_TIMEOUT", None)
 environment.pop("SWIFT_TEST_SUITE_FILTER", None)
+environment.pop("SWIFT_TEST_SUITE_EXCLUDE", None)
 command = ["zsh", str(root / "Scripts/swift-test-suites.sh"), "FixtureTests"]
 checks = 0
 
@@ -283,7 +284,7 @@ def check_cleanup(records):
 
 def run_case(mode, status, selected, workers=None, arguments=(), target="FixtureTests",
              shard_count=None, shard_index=None, suite_timeout=None, suite_filter=None,
-             preparation_timeout=None):
+             suite_exclude=None, preparation_timeout=None):
     global checks
     capture = test_root / (mode + "-" + str(checks) + ".jsonl")
     case_environment = dict(environment, SWIFT_TEST_MODE=mode, SWIFT_TEST_CAPTURE=str(capture))
@@ -301,6 +302,8 @@ def run_case(mode, status, selected, workers=None, arguments=(), target="Fixture
         case_environment["SWIFT_TEST_PREPARATION_TIMEOUT"] = preparation_timeout
     if suite_filter is not None:
         case_environment["SWIFT_TEST_SUITE_FILTER"] = suite_filter
+    if suite_exclude is not None:
+        case_environment["SWIFT_TEST_SUITE_EXCLUDE"] = suite_exclude
     result = subprocess.run(command[:-1] + [target] + list(arguments),
         env=case_environment,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=15)
@@ -321,6 +324,8 @@ next_run = run_case("success", 0, expected[:3], suite_filter=r"^FixtureTests\.Fi
 hosts = [record["host"] for record in first_run + next_run]
 assert len(set(hosts)) == len(hosts), "Suites shared a macOS preferences domain across workers or runs"
 run_case("success", 0, expected[3:], suite_filter=r"^(?!FixtureTests\.First$)")
+run_case("success", 0, expected[3:], suite_exclude=r"^FixtureTests\.First$")
+run_case("success", 0, expected, suite_exclude="")
 run_case("success", 1, [], suite_filter=r"^MissingSuite$")
 run_case("invalid-suite-filter", 1, [], suite_filter="[")
 run_case("host-build-failure", 8, [])

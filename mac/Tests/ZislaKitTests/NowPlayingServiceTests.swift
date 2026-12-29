@@ -1,10 +1,294 @@
+import AppKit
+import CoreGraphics
 import Foundation
 import Testing
+import XCTest
 
 @testable import ZislaCore
 @testable import ZislaKit
 
 struct NowPlayingServiceTests {
+    enum LiveQQMusicScenario: String, CaseIterable, Sendable {
+        case minimized
+        case otherAppFrontmost
+        case otherPlaylist
+        case anotherTrackPlaying
+    }
+
+    private static func liveQQMusicAXValue(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        _ = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+        return value
+    }
+
+    private static func liveQQMusicAXElement(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+        guard let value = liveQQMusicAXValue(element, attribute) else { return nil }
+        return unsafeDowncast(value, to: AXUIElement.self)
+    }
+
+    private static func liveQQMusicAXLabels(_ element: AXUIElement) -> [String] {
+        ["AXTitle", "AXValue", "AXDescription", "AXHelp"].compactMap {
+            liveQQMusicAXValue(element, $0) as? String
+        }
+    }
+
+    private static func liveQQMusicFrame(_ element: AXUIElement) -> CGRect? {
+        guard let positionRef = liveQQMusicAXValue(element, kAXPositionAttribute as String),
+              let sizeRef = liveQQMusicAXValue(element, kAXSizeAttribute as String) else { return nil }
+        let position = positionRef as! AXValue
+        let size = sizeRef as! AXValue
+        var origin = CGPoint.zero
+        var extent = CGSize.zero
+        guard AXValueGetValue(position, .cgPoint, &origin), AXValueGetValue(size, .cgSize, &extent) else { return nil }
+        return CGRect(origin: origin, size: extent)
+    }
+
+    private static func liveQQMusicApplication(_ pid: pid_t) -> AXUIElement {
+        let application = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(application, 0.2)
+        return application
+    }
+
+    private static func liveQQMusicFindLabel(
+        pid: pid_t,
+        matching labels: [String]
+    ) -> AXUIElement? {
+        let application = liveQQMusicApplication(pid)
+        let windows = [
+            liveQQMusicAXElement(application, kAXMainWindowAttribute as String),
+            liveQQMusicAXElement(application, kAXFocusedWindowAttribute as String),
+        ].compactMap { $0 }
+            + (liveQQMusicAXValue(application, kAXWindowsAttribute as String) as? [AXUIElement] ?? [])
+        let uniqueWindows = windows.reduce(into: [AXUIElement]()) { result, candidate in
+            if !result.contains(where: { CFEqual($0, candidate) }) { result.append(candidate) }
+        }
+        for window in uniqueWindows {
+            var outlineQueue: [AXUIElement] = [window]
+            var outlineHead = 0
+            var outlineBudget = 180
+            while outlineHead < outlineQueue.count, outlineBudget > 0 {
+                let node = outlineQueue[outlineHead]
+                outlineHead += 1
+                outlineBudget -= 1
+                if liveQQMusicAXValue(node, kAXRoleAttribute as String) as? String == kAXOutlineRole {
+                    let rows = (liveQQMusicAXValue(node, kAXVisibleRowsAttribute as String) as? [AXUIElement] ?? [])
+                        + (liveQQMusicAXValue(node, kAXRowsAttribute as String) as? [AXUIElement] ?? [])
+                    for row in rows {
+                        var rowQueue: [AXUIElement] = [row]
+                        var rowHead = 0
+                        var rowBudget = 48
+                        while rowHead < rowQueue.count, rowBudget > 0 {
+                            let candidate = rowQueue[rowHead]
+                            rowHead += 1
+                            rowBudget -= 1
+                            if liveQQMusicAXLabels(candidate).contains(where: { value in labels.contains(where: { value.contains($0) }) }) {
+                                return row
+                            }
+                            rowQueue.append(contentsOf: (liveQQMusicAXValue(candidate, kAXChildrenAttribute as String) as? [AXUIElement] ?? []).prefix(16))
+                        }
+                    }
+                }
+                outlineQueue.append(contentsOf: (liveQQMusicAXValue(node, kAXChildrenAttribute as String) as? [AXUIElement] ?? []).prefix(32))
+            }
+        }
+        var queue = uniqueWindows.map { (element: $0, depth: 0) }
+        var head = 0
+        var budget = 2_000
+        while head < queue.count, budget > 0 {
+            let item = queue[head]
+            head += 1
+            budget -= 1
+            let values = liveQQMusicAXLabels(item.element)
+            if values.contains(where: { value in labels.contains(where: { value.contains($0) }) }) { return item.element }
+            let role = liveQQMusicAXValue(item.element, kAXRoleAttribute as String) as? String
+            if role == kAXOutlineRole {
+                for attribute in [kAXVisibleRowsAttribute as String, kAXRowsAttribute as String] {
+                    if let rows = liveQQMusicAXValue(item.element, attribute) as? [AXUIElement] {
+                        queue.append(contentsOf: rows.map { (element: $0, depth: item.depth + 1) })
+                    }
+                }
+            }
+            guard item.depth < 14 else { continue }
+            let children = liveQQMusicAXValue(item.element, "AXChildren") as? [AXUIElement] ?? []
+            queue.append(contentsOf: children.prefix(40).map { (element: $0, depth: item.depth + 1) })
+        }
+        return nil
+    }
+
+    private static func liveQQMusicPressLabel(pid: pid_t, labels: [String]) async -> Bool {
+        let previousFrontmostPID = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        let activated = await MainActor.run {
+            guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else { return false }
+            if app.isActive { return true }
+            _ = app.unhide()
+            return app.activate(options: [.activateAllWindows])
+        }
+        guard activated else {
+            print("QQ Music activation request failed frontmost=\(previousFrontmostPID.map(String.init) ?? "nil")")
+            return false
+        }
+        if await MainActor.run(body: { NSWorkspace.shared.frontmostApplication?.processIdentifier != pid }) {
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        guard let element = liveQQMusicFindLabel(pid: pid, matching: labels) else {
+            Issue.record("QQ Music accessibility tree did not contain the requested sidebar label")
+            await MainActor.run {
+                if previousFrontmostPID != pid,
+                   NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                   let app = previousFrontmostPID.flatMap(NSRunningApplication.init(processIdentifier:)) {
+                    _ = app.activate(options: [])
+                }
+            }
+            return false
+        }
+        let row = MediaAppSpecialist.qqMusicSidebarRow(around: element)
+        let target = row ?? element
+        let clicked = await MediaAppSpecialist.postVerifiedForegroundClick(
+            on: row ?? element, pid: pid, eventTag: 0x5A474C494445
+        )
+        let isSelected = liveQQMusicAXValue(target, kAXSelectedAttribute as String) as? Bool ?? false
+        print("QQ Music sidebar row scenario labels=\(labels.joined(separator: ",")) row=\(row != nil) frame=\(liveQQMusicFrame(target).map(NSStringFromRect) ?? "nil") clicked=\(clicked) selected=\(isSelected)")
+        try? await Task.sleep(for: .milliseconds(80))
+        await MainActor.run {
+            if previousFrontmostPID != pid,
+               NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+               let app = previousFrontmostPID.flatMap(NSRunningApplication.init(processIdentifier:)) {
+                _ = app.activate(options: [])
+            }
+        }
+        return clicked
+    }
+
+    private static func liveQQMusicSetMinimized(pid: pid_t, _ minimized: Bool) -> Bool {
+        let application = liveQQMusicApplication(pid)
+        guard let window = Self.liveQQMusicAXElement(application, kAXMainWindowAttribute as String)
+            ?? Self.liveQQMusicAXElement(application, kAXFocusedWindowAttribute as String)
+            ?? (Self.liveQQMusicAXValue(application, kAXWindowsAttribute as String) as? [AXUIElement])?.first else {
+            return false
+        }
+        return AXUIElementSetAttributeValue(
+            window,
+            kAXMinimizedAttribute as CFString,
+            minimized ? kCFBooleanTrue : kCFBooleanFalse
+        ) == .success
+    }
+
+    @Test(.serialized, arguments: LiveQQMusicScenario.allCases)
+    @MainActor
+    func liveQQMusicFavoritesScenarios(_ scenario: LiveQQMusicScenario) async throws {
+        guard ProcessInfo.processInfo.environment["ZISLA_LIVE_QQ_MUSIC_SCENARIOS"] == "1" else { return }
+        if let selected = ProcessInfo.processInfo.environment["ZISLA_LIVE_QQ_MUSIC_SCENARIO"],
+           selected != scenario.rawValue { return }
+        let initialIdle = min(
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown),
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+        )
+        guard initialIdle > 180 else {
+            print("Skipped live QQ Music scenario because the desktop was active")
+            return
+        }
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.tencent.QQMusicMac").first else {
+            print("Skipped live QQ Music scenario because QQ Music is not running")
+            return
+        }
+        guard !app.isActive,
+              let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              frontmostPID != app.processIdentifier else {
+            print("Skipped live QQ Music scenario because QQ Music is already the active app")
+            return
+        }
+        guard !AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier) else {
+            print("Skipped live QQ Music scenario because QQ Music is already playing")
+            return
+        }
+
+        let application = Self.liveQQMusicApplication(app.processIdentifier)
+        let window = (Self.liveQQMusicAXValue(application, "AXWindows") as? [AXUIElement])?.first
+        let wasMinimized = window.flatMap { Self.liveQQMusicAXValue($0, "AXMinimized") as? Bool } ?? true
+        let cursorBefore = NSEvent.mouseLocation
+        let setMinimized = { (value: Bool) in
+            _ = Self.liveQQMusicSetMinimized(pid: app.processIdentifier, value)
+        }
+        defer {
+            _ = MediaAppSpecialist.pressQQMusicMenuItem(pid: app.processIdentifier, labels: ["暂停"])
+            setMinimized(wasMinimized)
+        }
+
+        switch scenario {
+        case .minimized:
+            setMinimized(true)
+        case .otherAppFrontmost:
+            setMinimized(false)
+        case .otherPlaylist:
+            setMinimized(false)
+            try await Task.sleep(for: .milliseconds(300))
+            guard await Self.liveQQMusicPressLabel(pid: app.processIdentifier, labels: ["最近·N", "最近"]) else {
+                Issue.record("The Recent sidebar row must open before Favorites playback starts")
+                setMinimized(wasMinimized)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(500))
+            setMinimized(true)
+        case .anotherTrackPlaying:
+            setMinimized(false)
+            try await Task.sleep(for: .milliseconds(300))
+            guard MediaAppSpecialist.pressQQMusicMenuItem(pid: app.processIdentifier, labels: ["播放", "继续播放"]) else {
+                Issue.record("QQ Music must start its current track before switching playlists")
+                setMinimized(wasMinimized)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(700))
+            guard MediaAppSpecialist.pressQQMusicMenuItem(pid: app.processIdentifier, labels: ["下一首", "下一曲", "下一首歌"]) else {
+                Issue.record("QQ Music must advance to another track before Favorites playback starts")
+                setMinimized(wasMinimized)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(700))
+            setMinimized(true)
+        }
+
+        var state = MediaAppSpecialist.DailyMixState()
+        let deadline = ContinuousClock.now + .seconds(15)
+        while !AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier), ContinuousClock.now < deadline {
+            guard CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) > 2,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == frontmostPID,
+                  NSEvent.mouseLocation == cursorBefore else {
+                print("Skipped live QQ Music scenario because desktop input or focus changed")
+                return
+            }
+            await MediaAppSpecialist.stepQQMusicFavorites(
+                pid: app.processIdentifier, state: &state, eventTag: 0x5A474C494445
+            )
+            try await Task.sleep(for: .milliseconds(200))
+        }
+
+        #expect(state.playPressCount == 1)
+        #expect(AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier))
+        #expect(NSEvent.mouseLocation == cursorBefore)
+        #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == frontmostPID)
+    }
+
+    @Test
+    func favoriteChecksCurrentStateAndNeverTogglesTwice() async throws {
+        for initial: Bool? in [true, false, nil] {
+            var state = initial
+            var writes = 0
+            let done = try await MediaAppSpecialist.ensureFavorite(read: { state }, add: {
+                writes += 1
+                state = true
+                return true
+            }, sleep: { _ in })
+            #expect(done == (initial != nil))
+            #expect(writes == (initial == false ? 1 : 0))
+        }
+        var writes = 0
+        let stale = try await MediaAppSpecialist.ensureFavorite(read: { false }, add: {
+            writes += 1
+            return true
+        }, sleep: { _ in })
+        #expect(!stale && writes == 1)
+    }
+
     @Test
     func adapterStreamOmitsArtworkUntilTheDedicatedMetadataRefresh() {
         let arguments = MediaRemoteAdapterClient.streamArguments()
@@ -787,6 +1071,498 @@ struct NowPlayingServiceTests {
         )
     }
 
+    private static let loadedDailyMix = MediaAppSpecialist.DailyMixPage.dailyPlaylist(playLinks: 1, groupSizes: [1, 4, 30])
+
+    @Test
+    func qqMusicDailyMixRequiresAnUnambiguousLoadedPlaylistBeforePlaying() {
+        var state = MediaAppSpecialist.DailyMixState()
+        let start = ContinuousClock.now
+        func next(_ page: MediaAppSpecialist.DailyMixPage, after seconds: Int) -> MediaAppSpecialist.DailyMixAction {
+            let time = start + .seconds(seconds)
+            return MediaAppSpecialist.nextDailyMixAction(for: page, state: &state, now: time)
+        }
+        let other = MediaAppSpecialist.DailyMixPage.other(hasRecommendationsTab: true)
+        #expect(next(.other(hasRecommendationsTab: false), after: 0) == .wait)
+        #expect(next(other, after: 0) == .selectRecommendations)
+        #expect(next(other, after: 1) == .wait)
+        #expect(next(other, after: 2) == .selectRecommendations)
+        #expect(next(.recommendationsCard, after: 2) == .openCard)
+        #expect(next(other, after: 3) == .wait)
+        #expect(next(.dailyPlaylist(playLinks: 1, groupSizes: [1, 4, 10]), after: 3) == .wait)
+        #expect(next(.dailyPlaylist(playLinks: 0, groupSizes: [30]), after: 3) == .wait)
+        #expect(next(.dailyPlaylist(playLinks: 2, groupSizes: [30]), after: 3) == .wait)
+        #expect(next(Self.loadedDailyMix, after: 3) == .pressPlay(coordinateFallback: false))
+        #expect(next(.recommendationsCard, after: 5) == .wait)
+        #expect(next(other, after: 5) == .wait)
+        #expect(!state.shouldScan(at: start + .seconds(4)))
+        #expect(next(Self.loadedDailyMix, after: 5) == .pressPlay(coordinateFallback: true))
+        #expect(!state.shouldScan(at: start + .seconds(8)))
+    }
+
+    @Test @MainActor
+    func qqMusicDailyLoopWaitsForPlaylistPlayRequestBeforeAcceptingAudio() async throws {
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) }
+        )
+
+        var clock = ContinuousClock.now
+        var steps = 0
+        var playing = false
+        let playedAfterRequest = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (playing, nil) },
+            step: { state in
+                steps += 1
+                let page: MediaAppSpecialist.DailyMixPage = steps == 1
+                    ? .recommendationsCard
+                    : Self.loadedDailyMix
+                if steps == 2 { playing = true }
+                _ = MediaAppSpecialist.nextDailyMixAction(for: page, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: { clock += $0 },
+            timeout: .seconds(2)
+        )
+        #expect(playedAfterRequest)
+        #expect(steps == 2)
+
+        var scans = 0
+        let unchangedAudio = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, nil) },
+            step: { state in
+                scans += 1
+                _ = MediaAppSpecialist.nextDailyMixAction(for: Self.loadedDailyMix, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: { clock += $0 },
+            timeout: .seconds(5)
+        )
+        #expect(scans == 2, "Do not scan the accessibility tree while waiting for playback")
+        #expect(!unchangedAudio, "A previous track can keep playing even when the playlist button does nothing")
+
+        var active = false
+        let changedBeforePress = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { active },
+            playback: { (active, nil) },
+            step: { state in
+                #expect(active)
+                _ = MediaAppSpecialist.nextDailyMixAction(for: Self.loadedDailyMix, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: { clock += $0; active = true },
+            timeout: .milliseconds(600)
+        )
+        #expect(!changedBeforePress, "Restoring the previous queue during a cold launch must not confirm the playlist")
+
+        var track = NowPlayingSnapshot(
+            title: "Previous", artist: "Artist", album: nil, artworkData: nil, duration: 180, elapsedTime: 1, isPlaying: true
+        )
+        let changedTrack = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, track) },
+            step: { state in
+                _ = MediaAppSpecialist.nextDailyMixAction(for: Self.loadedDailyMix, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: {
+                clock += $0
+                if track.elapsedTime == 2 { track.title = "Daily" }
+                track.elapsedTime = 2
+            },
+            timeout: .milliseconds(600)
+        )
+        #expect(changedTrack && track.title == "Daily")
+
+        var sameTrack = NowPlayingSnapshot(
+            title: "Same", artist: "Artist", album: nil, artworkData: nil, duration: 180, elapsedTime: 45, isPlaying: true
+        )
+        let restartedSameTrack = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, sameTrack) },
+            step: { state in
+                _ = MediaAppSpecialist.nextDailyMixAction(for: Self.loadedDailyMix, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: {
+                clock += $0
+                sameTrack.elapsedTime = 1
+            },
+            timeout: .milliseconds(600)
+        )
+        #expect(restartedSameTrack)
+
+        var advancingTrack = NowPlayingSnapshot(
+            title: "Same", artist: "Artist", album: nil, artworkData: nil, duration: 180, elapsedTime: 45, isPlaying: true
+        )
+        let stillAdvancing = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, advancingTrack) },
+            step: { state in
+                _ = MediaAppSpecialist.nextDailyMixAction(for: Self.loadedDailyMix, state: &state, now: clock)
+            },
+            now: { clock },
+            sleep: {
+                clock += $0
+                advancingTrack.elapsedTime = (advancingTrack.elapsedTime ?? 45) + 1
+            },
+            timeout: .milliseconds(600)
+        )
+        #expect(!stillAdvancing)
+    }
+
+    @Test
+    func qqMusicFavoritesStateMachineNavigatesThrottlesAndCapsRetries() {
+        var state = MediaAppSpecialist.DailyMixState()
+        let start = ContinuousClock.now
+        func next(_ page: MediaAppSpecialist.FavoritesPage, after seconds: Int) -> MediaAppSpecialist.FavoritesAction {
+            MediaAppSpecialist.nextFavoritesAction(for: page, state: &state, now: start + .seconds(seconds))
+        }
+        #expect(next(.other(hasFavoritesTab: false), after: 0) == .wait)
+        #expect(next(.other(hasFavoritesTab: true), after: 0) == .selectFavorites)
+        #expect(next(.other(hasFavoritesTab: true), after: 1) == .wait)
+        #expect(next(.other(hasFavoritesTab: true), after: 2) == .selectFavorites)
+        #expect(next(.favoritesPlaylist(playButtons: 0), after: 2) == .wait)
+        #expect(next(.favoritesPlaylist(playButtons: 2), after: 2) == .wait)
+        #expect(next(.favoritesPlaylist(playButtons: 1), after: 2) == .pressPlay(coordinateFallback: false))
+        #expect(next(.other(hasFavoritesTab: true), after: 5) == .wait)
+        #expect(next(.favoritesPlaylist(playButtons: 1), after: 3) == .wait)
+        #expect(next(.favoritesPlaylist(playButtons: 1), after: 4) == .pressPlay(coordinateFallback: true))
+        #expect(!state.shouldScan(at: start + .seconds(10)))
+    }
+
+    @Test
+    func qqMusicFavoritesHelpersMatchLabelsWindowsAndDeduplicateTargets() {
+        #expect(MediaAppSpecialist.isQQMusicPlayAllLabel(["播放全部"]))
+        #expect(MediaAppSpecialist.isQQMusicPlayAllLabel(["全部播放"]))
+        #expect(MediaAppSpecialist.isQQMusicPlayAllLabel(["播放全部 128"]))
+        #expect(MediaAppSpecialist.isQQMusicPlayAllLabel(["播放全部(128)"]))
+        #expect(!MediaAppSpecialist.isQQMusicPlayAllLabel(["播放"]))
+        #expect(!MediaAppSpecialist.isQQMusicPlayAllLabel(["播放控制栏"]))
+        #expect(!MediaAppSpecialist.isQQMusicPlayAllLabel(["播放模式"]))
+        #expect(!MediaAppSpecialist.isQQMusicPlayAllLabel(["全部下载"]))
+
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["我喜欢"]) == 2)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["我喜欢(99)"]) == 1)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["我喜欢歌曲 50首歌曲"]) == 1)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["我喜欢歌曲 50首歌曲", "我喜欢"]) == 2)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["添加到我喜欢"]) == 0)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["从我喜欢删除"]) == 0)
+        #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank(["取消喜欢"]) == 0)
+
+        #expect(MediaAppSpecialist.isAllowedParentHitRole("AXGroup"))
+        #expect(MediaAppSpecialist.isAllowedParentHitRole("AXCell"))
+        #expect(MediaAppSpecialist.isAllowedParentHitRole("AXRow"))
+        #expect(MediaAppSpecialist.isAllowedParentHitRole("AXButton"))
+        #expect(MediaAppSpecialist.isAllowedParentHitRole("AXStaticText"))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole(nil))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXWindow"))
+        #expect(MediaAppSpecialist.acceptsWindowHitForTarget("AXWindow", targetIsDescendant: true, isControlBar: false))
+        #expect(!MediaAppSpecialist.acceptsWindowHitForTarget("AXWindow", targetIsDescendant: false, isControlBar: false))
+        #expect(!MediaAppSpecialist.acceptsWindowHitForTarget("AXWindow", targetIsDescendant: true, isControlBar: true))
+        #expect(!MediaAppSpecialist.acceptsWindowHitForTarget("AXButton", targetIsDescendant: true, isControlBar: false))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXSheet"))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXDialog"))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXPopover"))
+        #expect(!MediaAppSpecialist.isAllowedParentHitRole("AXScrollArea"))
+
+        let selected = MediaAppSpecialist.selectPrimaryWindowIndex(from: [
+            (rect: CGRect(x: 0, y: 0, width: 1512, height: 33), isMain: false, isFocused: false, isStandard: false),
+            (rect: CGRect(x: 0, y: 482, width: 500, height: 500), isMain: false, isFocused: false, isStandard: false),
+            (rect: CGRect(x: 162, y: 122, width: 1180, height: 722), isMain: false, isFocused: false, isStandard: true),
+        ])
+        #expect(selected == 2)
+
+        let deduped = MediaAppSpecialist.deduplicateClickTargets([
+            (element: "staticText", center: CGPoint(x: 420, y: 240), priority: 1),
+            (element: "button", center: CGPoint(x: 432, y: 244), priority: 3),
+            (element: "otherButton", center: CGPoint(x: 560, y: 244), priority: 3),
+        ])
+        #expect(deduped == ["button", "otherButton"])
+    }
+
+    @Test
+    @MainActor
+    func liveQQMusicFavoritesClickRunsWithoutChangingTheUserPointerOrFocus() async throws {
+        guard ProcessInfo.processInfo.environment["ZISLA_LIVE_QQ_MUSIC_CLICK"] == "1" else { return }
+        let initialIdle = min(
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown),
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+        )
+        guard initialIdle > 180 else { throw XCTSkip("Desktop input was active") }
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.tencent.QQMusicMac").first else {
+            throw XCTSkip("QQ Music is not running")
+        }
+        guard !app.isActive,
+              let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              frontmostPID != app.processIdentifier else { throw XCTSkip("QQ Music is active") }
+        guard !AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier) else {
+            throw XCTSkip("QQ Music is already playing")
+        }
+
+        let cursorBefore = NSEvent.mouseLocation
+        var state = MediaAppSpecialist.DailyMixState()
+        let deadline = ContinuousClock.now + .seconds(15)
+        while !AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier), ContinuousClock.now < deadline {
+            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+            guard idle > 2,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == frontmostPID,
+                  NSEvent.mouseLocation == cursorBefore else { throw XCTSkip("Desktop input or focus changed") }
+            await MediaAppSpecialist.stepQQMusicFavorites(
+                pid: app.processIdentifier, state: &state, eventTag: 0x5A474C494445
+            )
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        #expect(state.playPressCount == 1)
+        #expect(AudioPlaybackMonitor.isPlayingAudio(pid: app.processIdentifier))
+        #expect(NSEvent.mouseLocation == cursorBefore)
+        #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == frontmostPID)
+    }
+
+    @Test
+    func qqMusicBackgroundClickTargetsItsWindowWithoutMovingTheSystemPointer() {
+        let frame = CGRect(x: 100, y: 200, width: 900, height: 600)
+        let point = CGPoint(x: 300, y: 450)
+        let cursor = CGPoint(x: 720, y: 520)
+        var locations: [CGPoint] = []
+        var delivered: [(CGEvent, pid_t)] = []
+        let sent = MediaAppSpecialist.postQQMusicWindowClick(
+            at: point,
+            pid: 1234,
+            windowID: 56,
+            frame: frame,
+            eventTag: 77,
+            hasAccess: { true },
+            setWindowLocation: { _, location in
+                locations.append(location)
+                return true
+            },
+            cursorPosition: { cursor },
+            postEvent: { event, pid in delivered.append((event, pid)) }
+        )
+        #expect(sent)
+        #expect(locations == [CGPoint(x: 200, y: 250), CGPoint(x: 200, y: 250)])
+        #expect(delivered.map(\.0.type) == [.leftMouseDown, .leftMouseUp])
+        #expect(delivered.allSatisfy { delivery in
+            delivery.1 == 1234
+                && delivery.0.getIntegerValueField(.eventSourceUserData) == 77
+                && [UInt32(51), 91, 92].allSatisfy { field in
+                    delivery.0.getIntegerValueField(CGEventField(rawValue: field)!) == 56
+                }
+                && delivery.0.location == cursor
+        })
+        #expect(!MediaAppSpecialist.postQQMusicWindowClick(
+            at: point,
+            pid: 1234,
+            windowID: 56,
+            frame: frame,
+            eventTag: 77,
+            hasAccess: { true },
+            setWindowLocation: { _, _ in true },
+            cursorPosition: { nil },
+            postEvent: { _, _ in Issue.record("A click without a system cursor position must not be delivered") }
+        ))
+        #expect(!MediaAppSpecialist.postQQMusicWindowClick(
+            at: CGPoint(x: frame.maxX + 1, y: point.y),
+            pid: 1234,
+            windowID: 56,
+            frame: frame,
+            eventTag: 77,
+            hasAccess: { true },
+            setWindowLocation: { _, _ in true },
+            postEvent: { _, _ in Issue.record("An out-of-window click must not be delivered") }
+        ))
+    }
+
+    @Test
+    func qqMusicBackgroundClickRejectsAnotherProcessWindow() {
+        let frame = CGRect(x: 100, y: 200, width: 900, height: 600)
+        func window(pid: Int, id: Int, layer: Int = 0, frame: CGRect = frame) -> [String: Any] {
+            [
+                kCGWindowOwnerPID as String: NSNumber(value: pid),
+                kCGWindowLayer as String: NSNumber(value: layer),
+                kCGWindowNumber as String: NSNumber(value: id),
+                kCGWindowAlpha as String: NSNumber(value: 1),
+                kCGWindowBounds as String: frame.dictionaryRepresentation,
+            ]
+        }
+        #expect(MediaAppSpecialist.qqMusicWindowID(pid: 1234, frame: frame, windows: [window(pid: 1234, id: 56)]) == 56)
+        #expect(MediaAppSpecialist.qqMusicWindowID(pid: 1234, frame: frame, windows: [window(pid: 4321, id: 56)]) == nil)
+        #expect(MediaAppSpecialist.qqMusicWindowID(pid: 1234, frame: frame, windows: [window(pid: 1234, id: 56, layer: 1)]) == nil)
+        #expect(MediaAppSpecialist.qqMusicWindowID(
+            pid: 1234, frame: frame, windows: [window(pid: 1234, id: 56, frame: frame.offsetBy(dx: 1, dy: 0))]
+        ) == nil)
+    }
+
+    @Test
+    func qqMusicForegroundClickMovesAndRestoresThePointerWithTaggedMouseEvents() {
+        let frame = CGRect(x: 100, y: 200, width: 900, height: 600)
+        let point = CGPoint(x: 300, y: 450)
+        let cursor = CGPoint(x: 720, y: 520)
+        var events: [CGEvent] = []
+        var warped: [CGPoint] = []
+        var waits: [TimeInterval] = []
+        let sent = MediaAppSpecialist.postQQMusicForegroundClick(
+            at: point, windowFrame: frame, eventTag: 77,
+            hasAccess: { true }, cursorPosition: { cursor },
+            warpCursor: { warped.append($0); return true },
+            postEvent: { events.append($0) }, wait: { waits.append($0) }
+        )
+
+        #expect(sent)
+        #expect(events.map { $0.type } == [.mouseMoved, .leftMouseDown, .leftMouseUp, .mouseMoved])
+        #expect(events.map { $0.location } == [point, point, point, cursor])
+        #expect(events.allSatisfy { $0.getIntegerValueField(.eventSourceUserData) == 77 })
+        #expect(warped == [point, cursor])
+        #expect(waits == [0.015, 0.015, 0.03])
+        #expect(!MediaAppSpecialist.postQQMusicForegroundClick(
+            at: CGPoint(x: frame.maxX + 1, y: point.y), windowFrame: frame, eventTag: 77,
+            hasAccess: { true }, cursorPosition: { cursor },
+            warpCursor: { _ in Issue.record("An out-of-window target must not move the pointer"); return true },
+            postEvent: { _ in Issue.record("An out-of-window foreground click must not be delivered") }
+        ))
+    }
+
+    @Test @MainActor
+    func qqMusicDailyLoopDetectsRestartFromLiveElapsedAndFreshTimestamp() async throws {
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) }
+        )
+
+        var clock = ContinuousClock.now
+        let startWall = Date(timeIntervalSince1970: 1_000)
+        var wall = startWall
+        var liveTrack = NowPlayingSnapshot(
+            title: "Same",
+            artist: "Artist",
+            album: nil,
+            artworkData: nil,
+            duration: 180,
+            elapsedTime: 0,
+            timestamp: startWall.addingTimeInterval(-10),
+            isPlaying: true
+        )
+        let restartedFromLiveElapsed = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, liveTrack) },
+            step: { state in
+                _ = MediaAppSpecialist.nextFavoritesAction(for: .favoritesPlaylist(playButtons: 1), state: &state, now: clock)
+            },
+            now: { clock },
+            wallClock: { wall },
+            sleep: {
+                clock += $0
+                wall = wall.addingTimeInterval(0.2)
+                liveTrack.elapsedTime = 0
+                liveTrack.timestamp = wall
+            },
+            timeout: .milliseconds(600)
+        )
+        #expect(restartedFromLiveElapsed)
+
+        var tsClock = ContinuousClock.now
+        let tsWall = Date(timeIntervalSince1970: 2_000)
+        var freshTrack = NowPlayingSnapshot(
+            title: "Same",
+            artist: "Artist",
+            album: nil,
+            artworkData: nil,
+            duration: 180,
+            elapsedTime: 0.5,
+            timestamp: tsWall,
+            isPlaying: true
+        )
+        let restartedWithFreshTimestamp = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, freshTrack) },
+            step: { state in
+                _ = MediaAppSpecialist.nextFavoritesAction(for: .favoritesPlaylist(playButtons: 1), state: &state, now: tsClock)
+            },
+            now: { tsClock },
+            wallClock: { tsWall.addingTimeInterval(0.5) },
+            sleep: {
+                tsClock += $0
+                freshTrack.elapsedTime = 0.2
+                freshTrack.timestamp = tsWall.addingTimeInterval(1)
+            },
+            timeout: .milliseconds(600)
+        )
+        #expect(restartedWithFreshTimestamp)
+    }
+
+    @Test @MainActor
+    func qqMusicDailyLoopStopsForInvalidTerminatedTimedOutAndCancelledPlayers() async throws {
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) }
+        )
+        var clock = ContinuousClock.now
+        let invalidPlayer = try await service.runQQMusicDailyLoop(
+            isValidPlayer: false,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (true, nil) },
+            step: { _ in Issue.record("Invalid player must fail before stepping") },
+            now: { clock },
+            sleep: { clock += $0 }
+        )
+        #expect(!invalidPlayer)
+
+        var terminated = false
+        let stoppedWhenTerminated = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { terminated },
+            isReadyAndActive: { true },
+            playback: { (false, nil) },
+            step: { _ in terminated = true },
+            now: { clock },
+            sleep: { clock += $0 }
+        )
+        #expect(!stoppedWhenTerminated)
+
+        var timeoutClock = ContinuousClock.now
+        let timedOut = try await service.runQQMusicDailyLoop(
+            isValidPlayer: true,
+            isTerminated: { false },
+            isReadyAndActive: { true },
+            playback: { (false, nil) },
+            step: { _ in },
+            now: { timeoutClock },
+            sleep: { timeoutClock += $0 },
+            timeout: .milliseconds(600)
+        )
+        #expect(!timedOut)
+
+        let cancelledTask = Task { @MainActor in
+            try await service.runQQMusicDailyLoop(
+                isValidPlayer: true,
+                isTerminated: { false },
+                isReadyAndActive: { true },
+                playback: { (false, nil) },
+                step: { _ in }
+            )
+        }
+        cancelledTask.cancel()
+        await #expect(throws: CancellationError.self) {
+            _ = try await cancelledTask.value
+        }
+    }
+
     @Test
     func playbackCommandsProduceImmediateOptimisticState() {
         #expect(NowPlayingService.optimisticPlaybackValue(after: .play, current: false) == true)
@@ -1551,5 +2327,119 @@ struct NowPlayingServiceTests {
 
         #expect(!snapshot.isPlaying)
         #expect(snapshot.elapsedTime(at: later) == 30)
+    }
+
+    @Test
+    func visionScreenPointConvertsBottomLeftToQuartzTopLeft() {
+        let crop = CGRect(x: 100, y: 200, width: 400, height: 600)
+        let box = CGRect(x: 0.25, y: 0.70, width: 0.10, height: 0.20)
+        let point = MediaAppSpecialist.screenPoint(forVisionBoundingBox: box, inScreenCropRect: crop)
+        #expect(abs(point.x - 220) < 0.001)
+        #expect(abs(point.y - 320) < 0.001)
+    }
+
+    @Test
+    func pixelCropRectScalesClampsAndRejectsTinyOrDisjointRects() {
+        let windowFrame = CGRect(x: 100, y: 50, width: 1000, height: 700)
+        let valid = MediaAppSpecialist.pixelCropRect(
+            forScreenRect: CGRect(x: 80, y: 50, width: 300, height: 200),
+            inWindowFrame: windowFrame,
+            imageWidth: 2000,
+            imageHeight: 1400
+        )
+        #expect(valid == CGRect(x: 0, y: 0, width: 560, height: 400))
+
+        let disjoint = MediaAppSpecialist.pixelCropRect(
+            forScreenRect: CGRect(x: 2000, y: 2000, width: 100, height: 100),
+            inWindowFrame: windowFrame,
+            imageWidth: 2000,
+            imageHeight: 1400
+        )
+        #expect(disjoint == nil)
+
+        let tiny = MediaAppSpecialist.pixelCropRect(
+            forScreenRect: CGRect(x: 100, y: 50, width: 2, height: 2),
+            inWindowFrame: windowFrame,
+            imageWidth: 2000,
+            imageHeight: 1400
+        )
+        #expect(tiny == nil)
+    }
+
+    @Test
+    func qqMusicCountedFavoritesLabelMatchesTheSidebarButNotTrackActions() {
+        let box = CGRect(x: 0.1, y: 0.5, width: 0.4, height: 0.04)
+        let crop = CGRect(x: 50, y: 75, width: 230, height: 520)
+        for text in ["喜欢·128", "喜欢 · 0", "喜欢•42"] {
+            #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank([text]) == 2)
+            #expect(MediaAppSpecialist.selectQQMusicFavoritesOCRPoint(
+                observations: [.init(text: text, boundingBox: box)], cropRect: crop
+            ) == MediaAppSpecialist.screenPoint(forVisionBoundingBox: box, inScreenCropRect: crop))
+        }
+        for text in ["喜欢", "喜欢·", "喜欢的歌曲", "取消喜欢·42", "喜欢·42首推荐", "最近·42", "添加到我喜欢"] {
+            #expect(MediaAppSpecialist.qqMusicFavoritesLabelRank([text]) == 0)
+        }
+    }
+
+    @Test
+    func selectQQMusicFavoritesOCRPointPrefersExactMatchAndRejectsMutations() {
+        let crop = CGRect(x: 100, y: 100, width: 200, height: 600)
+        let rejected = MediaAppSpecialist.selectQQMusicFavoritesOCRPoint(
+            observations: [
+                .init(text: "添加到我喜欢", boundingBox: CGRect(x: 0.1, y: 0.8, width: 0.5, height: 0.05)),
+                .init(text: "本地和下载", boundingBox: CGRect(x: 0.1, y: 0.6, width: 0.5, height: 0.05)),
+            ],
+            cropRect: crop
+        )
+        #expect(rejected == nil)
+
+        let exact = MediaAppSpecialist.selectQQMusicFavoritesOCRPoint(
+            observations: [
+                .init(text: "我喜欢的音乐", boundingBox: CGRect(x: 0.1, y: 0.9, width: 0.5, height: 0.04)),
+                .init(text: "我喜欢", boundingBox: CGRect(x: 0.1, y: 0.5, width: 0.3, height: 0.04)),
+            ],
+            cropRect: crop
+        )
+        let expected = MediaAppSpecialist.screenPoint(
+            forVisionBoundingBox: CGRect(x: 0.1, y: 0.5, width: 0.3, height: 0.04),
+            inScreenCropRect: crop
+        )
+        #expect(exact == expected)
+    }
+
+    @Test
+    func selectQQMusicPlayAllOCRPointRequiresTitleAndPrefersExplicitPlayAll() {
+        let crop = CGRect(x: 300, y: 100, width: 800, height: 300)
+        let noTitle = MediaAppSpecialist.selectQQMusicPlayAllOCRPoint(
+            observations: [
+                .init(text: "播放全部", boundingBox: CGRect(x: 0.1, y: 0.5, width: 0.1, height: 0.1)),
+            ],
+            cropRect: crop,
+            hasFavoritesTitle: false
+        )
+        #expect(noTitle == nil)
+
+        let playAllBox = CGRect(x: 0.2, y: 0.3, width: 0.1, height: 0.1)
+        let explicit = MediaAppSpecialist.selectQQMusicPlayAllOCRPoint(
+            observations: [
+                .init(text: "播放", boundingBox: CGRect(x: 0.1, y: 0.8, width: 0.1, height: 0.1)),
+                .init(text: "全部播放", boundingBox: playAllBox),
+                .init(text: "我喜欢", boundingBox: CGRect(x: 0.1, y: 0.9, width: 0.2, height: 0.08)),
+            ],
+            cropRect: crop,
+            hasFavoritesTitle: false
+        )
+        #expect(explicit == MediaAppSpecialist.screenPoint(forVisionBoundingBox: playAllBox, inScreenCropRect: crop))
+
+        let visualBox = CGRect(x: 0.1, y: 0.4, width: 0.08, height: 0.08)
+        let visual = MediaAppSpecialist.selectQQMusicPlayAllOCRPoint(
+            observations: [
+                .init(text: "下载", boundingBox: CGRect(x: 0.3, y: 0.4, width: 0.08, height: 0.08)),
+                .init(text: "播放", boundingBox: visualBox),
+            ],
+            cropRect: crop,
+            hasFavoritesTitle: true
+        )
+        #expect(visual == MediaAppSpecialist.screenPoint(forVisionBoundingBox: visualBox, inScreenCropRect: crop))
     }
 }

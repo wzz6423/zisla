@@ -10,6 +10,8 @@ struct IslandDashboardView: View {
     @ObservedObject private var media: NowPlayingService
     @ObservedObject private var browserDownloads: BrowserDownloadMonitor
     @ObservedObject private var notices: SideNoticeQueue
+    @ObservedObject private var glide: GlidePlugin
+    @ObservedObject private var lipReading: LipReadingPlugin
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel) {
@@ -20,6 +22,8 @@ struct IslandDashboardView: View {
         _media = ObservedObject(wrappedValue: model.media)
         _browserDownloads = ObservedObject(wrappedValue: model.browserDownloads)
         _notices = ObservedObject(wrappedValue: model.notices)
+        _glide = ObservedObject(wrappedValue: model.glide)
+        _lipReading = ObservedObject(wrappedValue: model.lipReading)
     }
 
     var body: some View {
@@ -41,6 +45,9 @@ struct IslandDashboardView: View {
         LazyVGrid(columns: gridColumns, spacing: 8) {
             if isPomodoroActive {
                 focusCard.transition(cardTransition)
+            }
+            ForEach(activeModelDownloads) { download in
+                modelDownloadCard(download).transition(cardTransition)
             }
             ForEach(aiWorkSummaries) { summary in
                 aiCard(summary).transition(cardTransition)
@@ -96,6 +103,18 @@ struct IslandDashboardView: View {
     private func aiCard(_ summary: DashboardAIWorkSummary) -> some View {
         dashboardCard(symbol: "sparkles", title: AppLocalization.text("AI 工作"), tint: Color.zislaInfo) {
             DashboardAIWorkContent(summary: summary)
+        }
+    }
+
+    private func modelDownloadCard(_ download: ModelDownload) -> some View {
+        dashboardCard(symbol: "arrow.down.circle", title: download.title, tint: Color.zislaInfo) {
+            VStack(alignment: .leading, spacing: 5) {
+                AppLocalizedFormatText("正在下载 %ld%%", download.progress)
+                    .font(.islandMicro(weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                ProgressView(value: Double(download.progress) / 100).tint(Color.zislaInfo)
+            }
         }
     }
 
@@ -314,6 +333,14 @@ struct IslandDashboardView: View {
         DashboardAIWorkSummary.groups(
             from: aiMonitor.state.tasks,
             enabled: model.settingsStore.settings.aiProgressEnabled
+        )
+    }
+
+    private var activeModelDownloads: [ModelDownload] {
+        ModelDownload.active(
+            glider: glide.gemmaDownloadProgress,
+            lipSense: lipReading.downloadStates[.english]?.progress,
+            lipSenseMandarin: lipReading.downloadStates[.mandarin]?.progress
         )
     }
 

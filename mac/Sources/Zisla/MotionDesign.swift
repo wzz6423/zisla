@@ -46,6 +46,8 @@ enum ZislaMotion {
     static let islandRecycleSettleDelay: Duration = .milliseconds(340)
     static let islandBubble: Animation = .easeInOut(duration: 0.38)
     static let islandBubbleSettleDelay: Duration = .milliseconds(440)
+    static let glideBubble: Animation = .easeInOut(duration: 0.28)
+    static let glideBubbleSettleDelay: Duration = .milliseconds(320)
 }
 
 private struct IslandHapticKey: EnvironmentKey {

@@ -131,6 +131,18 @@ public final class InstalledApplicationCatalog: @unchecked Sendable {
         return applications.first { $0.matchKeys.contains(key) }
     }
 
+    /// Glide also works when the clipboard app index is switched off.
+    public func application(named name: String) async -> InstalledApplication? {
+        let snapshot = currentApplications
+        if !snapshot.isEmpty { return Self.application(named: name, in: snapshot) }
+        return await withCheckedContinuation { continuation in
+            scanQueue.async { [scanDirectories] in
+                let apps = Self.scanApplications(directories: scanDirectories)
+                continuation.resume(returning: Self.application(named: name, in: apps))
+            }
+        }
+    }
+
     /// Normalization shared by copied text and indexed application names.
     public static func matchKey(for name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)

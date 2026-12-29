@@ -33,6 +33,23 @@ struct VoiceInputControllerAudioTapTests {
 
     @MainActor
     @Test
+    func liveDictationForwardsAudioWithoutARecordingFile() throws {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+        let (url, file) = try VoiceInputController(transcriptOnly: true).makeRecordingFile(recordingID: UUID(), format: format)
+        #expect(url == nil && file == nil)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 128))
+        buffer.frameLength = 128
+        let probe = AudioBufferProbe()
+        let handler = VoiceInputController.makeAudioTapHandler(
+            recordingFile: file, recordingID: UUID(), onBuffer: { probe.record($0) },
+            onWriteFailure: { _, _ in Issue.record("Live dictation must not write audio") }
+        )
+        handler(buffer, AVAudioTime(hostTime: 0))
+        #expect(probe.frameLength == 128)
+    }
+
+    @MainActor
+    @Test
     func productionAudioTapHandlerForwardsBufferAndWritesRecording() async throws {
         let format = try #require(AVAudioFormat(
             standardFormatWithSampleRate: 16_000,

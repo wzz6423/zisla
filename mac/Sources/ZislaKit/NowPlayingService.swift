@@ -3,6 +3,7 @@ import Combine
 import Darwin
 import Dispatch
 import Foundation
+import OSLog
 import ZislaCore
 
 public enum NowPlayingPlaybackMode: String, CaseIterable, Equatable, Sendable {
@@ -130,6 +131,7 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
 
 @MainActor
 public final class NowPlayingService: ObservableObject {
+    private static let qqMusicLogger = Logger(subsystem: "dev.wzz.zisla", category: "MediaAppSpecialist")
     enum RemotePlaybackState: Equatable, Sendable {
         case unavailable
         case pending
@@ -296,7 +298,7 @@ public final class NowPlayingService: ObservableObject {
     private var adapterPlaybackMode: NowPlayingPlaybackMode?
     private var adapterPlaybackModeIdentity: ControlIdentity?
     private var playbackModeCommandGeneration: UInt64 = 0
-    private var preferredSource: MediaSourcePreference = .automatic
+    public private(set) var preferredSource: MediaSourcePreference = .automatic
 
     private let controlOverrideLifetime: TimeInterval = 2
 
@@ -600,6 +602,196 @@ public final class NowPlayingService: ObservableObject {
         audioMonitor.refresh()
         if !usesAdapter { refreshRemoteInfo() }
         resolveSnapshot()
+    }
+
+    public func currentMusicPlayer() -> NSRunningApplication? {
+        let players = [MediaSourcePreference.qqMusic, .appleMusic, .spotify].flatMap { source in
+            source.bundleIdentifiers.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
+        }
+        let playing = players.filter { AudioPlaybackMonitor.isPlayingAudio(pid: $0.processIdentifier) }
+        if playing.count == 1 { return playing[0] }
+        return (playing.isEmpty ? players : playing).first {
+            $0.processIdentifier == snapshot?.sourcePID && snapshot?.isVideo == false
+        }
+    }
+
+    public func favoriteCurrentTrack(in app: NSRunningApplication, expected: NowPlayingSnapshot?) async throws -> Bool {
+        if let expected, expected.sourcePID == app.processIdentifier {
+            guard let snapshot, snapshot.sourcePID == expected.sourcePID,
+                  ControlIdentity(snapshot) == ControlIdentity(expected) else { return false }
+        }
+        if MediaSourcePreference.appleMusic.matches(bundleIdentifier: app.bundleIdentifier) {
+            return specialist.favoriteAppleMusicTrack()
+        }
+        guard MediaSourcePreference.qqMusic.matches(bundleIdentifier: app.bundleIdentifier),
+              try await MediaAppSpecialist.favoriteQQMusicTrack(pid: app.processIdentifier) else { return false }
+        if let snapshot, snapshot.sourcePID == app.processIdentifier {
+            scheduleSpecialistFavoriteRefresh(for: snapshot)
+        }
+        return true
+    }
+
+    public func pauseMusic(in app: NSRunningApplication) async throws -> Bool {
+        let pid = app.processIdentifier
+        if MediaSourcePreference.qqMusic.matches(bundleIdentifier: app.bundleIdentifier) {
+            let paused = await withTaskGroup(of: Bool.self) { group in
+                group.addTask { MediaAppSpecialist.pressQQMusicMenuItem(pid: pid, labels: ["暂停"]) }
+                return await group.next() ?? false
+            }
+            if !paused { return snapshot?.sourcePID == pid && snapshot?.isPlaying == false && !AudioPlaybackMonitor.isPlayingAudio(pid: pid) }
+        } else if !specialist.sendScriptedPlaybackCommand(.pause, bundleIdentifier: app.bundleIdentifier) {
+            return false
+        }
+        for _ in 0..<12 {
+            try await Task.sleep(for: .milliseconds(100))
+            guard !app.isTerminated else { return false }
+            if !AudioPlaybackMonitor.isPlayingAudio(pid: pid) { return true }
+        }
+        return false
+    }
+
+    public func minimizeMusicPlayer(_ app: NSRunningApplication) async -> Bool {
+        await MediaAppSpecialist.minimizePlayer(pid: app.processIdentifier)
+    }
+
+    public func playQQMusicDaily(in app: NSRunningApplication, eventTag: Int64) async throws -> Bool {
+        let isValidPlayer = MediaSourcePreference.qqMusic.matches(bundleIdentifier: app.bundleIdentifier)
+        let pid = app.processIdentifier
+        return try await runQQMusicDailyLoop(
+            isValidPlayer: isValidPlayer,
+            isTerminated: { app.isTerminated },
+            isReadyAndActive: { app.isFinishedLaunching },
+            playback: {
+                let track = self.snapshot.flatMap { $0.sourcePID == pid ? $0 : nil }
+                return (track?.isPlaying == true || AudioPlaybackMonitor.isPlayingAudio(pid: pid), track)
+            },
+            step: { state in
+                state = await withTaskGroup(of: MediaAppSpecialist.DailyMixState.self) { group in
+                    group.addTask { [state] in
+                        var updated = state
+                        MediaAppSpecialist.stepQQMusicDailyMix(pid: pid, state: &updated, eventTag: eventTag)
+                        return updated
+                    }
+                    return await group.next() ?? state
+                }
+            }
+        )
+    }
+
+    public func playQQMusicFavorites(in app: NSRunningApplication, eventTag: Int64) async throws -> Bool {
+        let isValidPlayer = MediaSourcePreference.qqMusic.matches(bundleIdentifier: app.bundleIdentifier)
+        let pid = app.processIdentifier
+        return try await runQQMusicDailyLoop(
+            isValidPlayer: isValidPlayer,
+            isTerminated: { app.isTerminated },
+            isReadyAndActive: { app.isFinishedLaunching },
+            playback: {
+                let track = self.snapshot.flatMap { $0.sourcePID == pid ? $0 : nil }
+                return (track?.isPlaying == true || AudioPlaybackMonitor.isPlayingAudio(pid: pid), track)
+            },
+            step: { state in
+                state = await withTaskGroup(of: MediaAppSpecialist.DailyMixState.self) { group in
+                    group.addTask { [state] in
+                        var updated = state
+                        await MediaAppSpecialist.stepQQMusicFavorites(pid: pid, state: &updated, eventTag: eventTag)
+                        return updated
+                    }
+                    return await group.next() ?? state
+                }
+            }
+        )
+    }
+
+    func runQQMusicDailyLoop(
+        isValidPlayer: Bool,
+        isTerminated: () -> Bool,
+        isReadyAndActive: () -> Bool,
+        playback: () -> (playing: Bool, track: NowPlayingSnapshot?),
+        step: (inout MediaAppSpecialist.DailyMixState) async -> Void,
+        now: () -> ContinuousClock.Instant = { .now },
+        wallClock: () -> Date = { .now },
+        sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        timeout: Duration = .seconds(15)
+    ) async throws -> Bool {
+        guard isValidPlayer else { return false }
+        func effectiveElapsed(_ track: NowPlayingSnapshot?) -> TimeInterval? {
+            track?.elapsedTime(at: wallClock()) ?? track?.elapsedTime
+        }
+        var state = MediaAppSpecialist.DailyMixState()
+        let deadline = now() + timeout
+        var wasPlaying = false
+        var previousTrack: ControlIdentity?
+        var previousElapsed: TimeInterval?
+        var previousTimestamp: Date?
+        while true {
+            try Task.checkCancellation()
+            guard !isTerminated() else { return false }
+            let current = playback()
+            // Audio from the old queue can continue even if the playlist ignores AXPress.
+            if state.playPressCount == 0 {
+                wasPlaying = current.playing
+                previousTrack = current.track.map(ControlIdentity.init)
+                previousElapsed = effectiveElapsed(current.track)
+                previousTimestamp = current.track?.timestamp
+            } else if !current.playing {
+                wasPlaying = false
+            } else if !wasPlaying {
+                return true
+            } else if let previousTrack, let track = current.track, previousTrack != ControlIdentity(track) {
+                return true
+            } else if let previousElapsed, let elapsed = effectiveElapsed(current.track),
+                      previousElapsed >= 3, elapsed < previousElapsed - 2 {
+                // Pressing play-all can restart the same track from the beginning.
+                return true
+            } else if let previousTimestamp,
+                      let currentTimestamp = current.track?.timestamp,
+                      currentTimestamp > previousTimestamp,
+                      let rawElapsed = current.track?.elapsedTime,
+                      rawElapsed <= 1.5 {
+                // Restarting a track emits a fresh MediaRemote timestamp near zero elapsed time.
+                return true
+            }
+            let time = now()
+            guard time < deadline else {
+                let readyAndActive = isReadyAndActive()
+                Self.qqMusicLogger.notice(
+                    "qqMusicLoop timeout playPressCount=\(state.playPressCount, privacy: .public) wasPlaying=\(wasPlaying, privacy: .public) readyAndActive=\(readyAndActive, privacy: .public)"
+                )
+                return false
+            }
+            if state.shouldScan(at: time), isReadyAndActive() {
+                await step(&state)
+            }
+            try await sleep(.milliseconds(200))
+        }
+    }
+
+    /// Launching an app does not transfer the system media keys to it. Address the player directly.
+    public func playMusic(in app: NSRunningApplication) async throws -> Bool {
+        guard let id = app.bundleIdentifier, !app.isTerminated else { return false }
+        let pid = app.processIdentifier
+        let deadline = ContinuousClock.now + .seconds(4)
+        var sent = false
+        repeat {
+            try Task.checkCancellation()
+            guard !app.isTerminated else { return false }
+            if (snapshot?.sourcePID == pid && snapshot?.isPlaying == true)
+                || AudioPlaybackMonitor.isPlayingAudio(pid: pid) { return true }
+            if !sent, app.isFinishedLaunching {
+                if MediaSourcePreference.qqMusic.matches(bundleIdentifier: id),
+                   let labels = MediaAppSpecialist.qqMusicMenuLabels(for: .play) {
+                    sent = await withTaskGroup(of: Bool.self) { group in
+                        group.addTask { MediaAppSpecialist.pressQQMusicMenuItem(pid: pid, labels: labels) }
+                        return await group.next() ?? false
+                    }
+                } else {
+                    guard specialist.sendScriptedPlaybackCommand(.play, bundleIdentifier: id) else { return false }
+                    sent = true
+                }
+            }
+            try await Task.sleep(for: .milliseconds(150))
+        } while ContinuousClock.now < deadline
+        return false
     }
 
     /// QQ Music Accessibility waits on the player process, so success on that path means the command was queued.

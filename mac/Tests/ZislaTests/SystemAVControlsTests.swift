@@ -655,6 +655,71 @@ struct SystemAVControlsTests {
         }
         #expect(service.hud == nil)
     }
+
+    @Test
+    func mutingClearsMicrophoneUsageNoticeEvenWhenActivityPollIsNilOrDebounced() {
+        let fake = AVFixture()
+        fake.microphoneInUse = true
+        let service = fake.service()
+        var changes: [String] = []
+        service.onUsageChange = { changes.append("\($0.id):\($1)") }
+        var settings = SystemAVControlSettings(enabled: false)
+        settings.microphoneMuteEnabled = true
+        settings.microphoneNoticeEnabled = true
+        service.configure(settings)
+        #expect(changes == ["system-av-microphone-in-use:true"])
+
+        fake.microphone = SystemAVInputMute(deviceID: 4, isMuted: true, canSetMute: true)
+        fake.microphoneInUse = nil
+        service.refresh()
+        #expect(changes == ["system-av-microphone-in-use:true", "system-av-microphone-in-use:false"])
+
+        fake.microphone = SystemAVInputMute(deviceID: 4, isMuted: false, canSetMute: true)
+        fake.microphoneInUse = true
+        service.refresh()
+        #expect(changes.last == "system-av-microphone-in-use:true")
+
+        fake.microphone = SystemAVInputMute(deviceID: 4, isMuted: true, canSetMute: true)
+        fake.microphoneInUse = false
+        service.refresh()
+        #expect(changes.suffix(2) == ["system-av-microphone-in-use:true", "system-av-microphone-in-use:false"])
+        service.stop()
+    }
+
+    @Test
+    func mutedUseHUDPersistsAndClearsWhenMuteControlIsDisabled() {
+        let fake = AVFixture()
+        fake.microphone = SystemAVInputMute(deviceID: 4, isMuted: true, canSetMute: true)
+        fake.microphoneInUse = true
+        let service = fake.service()
+        var settings = SystemAVControlSettings(enabled: false)
+        settings.microphoneMuteEnabled = false
+        settings.microphoneNoticeEnabled = true
+        service.configure(settings)
+        #expect(service.input == nil)
+        #expect(service.hud?.value == .microphoneMuted(true))
+
+        service.refresh()
+        #expect(service.hud?.value == .microphoneMuted(true))
+
+        fake.microphone = SystemAVInputMute(deviceID: 4, isMuted: false, canSetMute: true)
+        service.refresh()
+        #expect(service.hud == nil)
+
+        fake.microphone = SystemAVInputMute(deviceID: 4, isMuted: true, canSetMute: true)
+        fake.microphoneInUse = false
+        service.refresh()
+        fake.now = fake.now.addingTimeInterval(3)
+        service.refresh()
+        fake.microphoneInUse = true
+        service.refresh()
+        #expect(service.hud?.value == .microphoneMuted(true))
+
+        fake.microphone = SystemAVInputMute(deviceID: 9, isMuted: true, canSetMute: true)
+        service.refresh()
+        #expect(service.hud == nil)
+        service.stop()
+    }
 }
 
 @MainActor

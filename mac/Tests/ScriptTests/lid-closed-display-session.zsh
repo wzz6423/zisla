@@ -14,6 +14,7 @@ import textwrap
 import unittest
 
 source = pathlib.Path(sys.argv[1]).read_text()
+manual_script = textwrap.dedent(source.split('static let manualScript = #"""\n', 1)[1].split('"""#', 1)[0])
 script = textwrap.dedent(source.split('static let script = #"""\n', 1)[1].split('"""#', 1)[0])
 
 
@@ -369,6 +370,118 @@ class SessionTests(unittest.TestCase):
             flag.unlink()
         self.assertEqual(self.stop(), "restored")
         self.assert_restored()
+
+
+class ManualCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="zisla-manual-sleep-test-")
+        self.root = pathlib.Path(self.temp.name)
+        self.state = self.root / "state"
+        self.state.write_text("0")
+        fake = self.root / "fake-pmset"
+        fake.write_text(textwrap.dedent('''\
+            #!/bin/sh
+            root=$(/usr/bin/dirname "$0")
+            if [ "$*" = '-g' ]; then
+                [ ! -f "$root/read-fail" ] || exit 1
+                if [ -f "$root/output" ]; then /bin/cat "$root/output"; exit; fi
+                printf 'System-wide power settings:\n'
+                value=$(/bin/cat "$root/state")
+                if [ "$value" != missing ]; then printf ' SleepDisabled    %s\n' "$value"; fi
+                printf 'Currently in use:\n sleep 1\n displaysleep 10\n'
+                exit 0
+            fi
+            [ "$1 $2" = '-a disablesleep' ] || exit 2
+            printf '%s\n' "$*" >> "$root/writes"
+            if [ "$3" = 1 ]; then
+                [ ! -f "$root/enable-fail" ] || exit 1
+                [ ! -f "$root/enable-noop" ] || exit 0
+                printf 1 > "$root/state"
+                [ ! -f "$root/enable-partial-fail" ] || exit 1
+            else
+                [ ! -f "$root/restore-fail" ] || exit 1
+                [ ! -f "$root/restore-noop" ] || exit 0
+                printf '%s' "$3" > "$root/state"
+            fi
+            '''))
+        fake.chmod(0o700)
+        sudo = self.root / "fake-sudo"
+        sudo.write_text(textwrap.dedent('''\
+            #!/bin/sh
+            root=$(/usr/bin/dirname "$0")
+            [ "$1" = -n ] && [ "$2" = -- ] || exit 1
+            shift 2
+            [ "$1" = "$root/fake-pmset" ] || exit 1
+            shift
+            case "$*" in '-a disablesleep 0'|'-a disablesleep 1') ;; *) exit 1 ;; esac
+            printf '%s\n' "$*" >> "$root/sudo-calls"
+            [ ! -f "$root/sudo-denied" ] || exit 1
+            exec "$root/fake-pmset" "$@"
+            '''))
+        sudo.chmod(0o700)
+        self.script = (manual_script.replace("/usr/bin/pmset", shlex.quote(str(fake)))
+                       .replace("/usr/bin/sudo", shlex.quote(str(sudo))))
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def run_manual(self, arg):
+        return subprocess.run(
+            ["/bin/bash", "-p", "-c", self.script, "zisla-keep-awake-manual", arg],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, timeout=5,
+        )
+
+    def test_enable_and_disable_run_only_the_two_commands(self):
+        self.assertEqual(self.run_manual("1").returncode, 0)
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual(self.run_manual("0").returncode, 0)
+        self.assertEqual(self.state.read_text(), "0")
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0"])
+        self.assertEqual((self.root / "sudo-calls").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0"])
+
+    def test_direct_disable_from_enabled_state_writes_once(self):
+        self.state.write_text("1")
+        self.assertEqual(self.run_manual("0").returncode, 0)
+        self.assertEqual(self.state.read_text(), "0")
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 0"])
+
+    def test_failed_enable_rolls_back_only_when_initially_enabled_sleep(self):
+        for failure in ["enable-fail", "enable-partial-fail", "enable-noop"]:
+            with self.subTest(failure=failure):
+                self.state.write_text("0")
+                flag = self.root / failure
+                flag.touch()
+                self.assertNotEqual(self.run_manual("1").returncode, 0)
+                self.assertEqual(self.state.read_text(), "0")
+                flag.unlink()
+
+    def test_partial_enable_failure_preserves_existing_sleep_disabled(self):
+        self.state.write_text("1")
+        (self.root / "enable-partial-fail").touch()
+        self.assertNotEqual(self.run_manual("1").returncode, 0)
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1"])
+
+    def test_failed_noop_or_denied_disable_exits_nonzero(self):
+        for failure in ["restore-fail", "restore-noop", "sudo-denied"]:
+            with self.subTest(failure=failure):
+                self.state.write_text("1")
+                flag = self.root / failure
+                flag.touch()
+                self.assertNotEqual(self.run_manual("0").returncode, 0)
+                self.assertEqual(self.state.read_text(), "1")
+                flag.unlink()
+
+    def test_invalid_arguments_and_malformed_pmset_fail_without_writing(self):
+        for bad_arg in ["", "2", "1; touch " + str(self.root / "injected")]:
+            with self.subTest(arg=bad_arg):
+                self.assertNotEqual(self.run_manual(bad_arg).returncode, 0)
+                self.assertFalse((self.root / "injected").exists())
+                self.assertFalse((self.root / "writes").exists())
+        (self.root / "output").write_text("Currently in use:\n SleepDisabled 1\n")
+        self.assertNotEqual(self.run_manual("1").returncode, 0)
+        self.assertFalse((self.root / "writes").exists())
 
 
 unittest.main(argv=[sys.argv[0]])

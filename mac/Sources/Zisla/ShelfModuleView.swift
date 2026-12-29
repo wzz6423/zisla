@@ -105,7 +105,13 @@ struct ShelfModuleView: View {
                             onQuickNote: { model.receiveQuickNoteTransferItems(model.shelfTransferItems(model.shelf.items)) },
                             onCopy: { model.copyShelfItems(model.shelf.items) },
                             onShare: { model.share(model.shelfTransferItems(model.shelf.items)) },
-                            onReveal: { revealItems(model.shelf.items) }
+                            onReveal: { revealItems(model.shelf.items) },
+                            onSendToLuma: model.agentChat.options.enabled
+                                ? { model.sendShelfItemsToAgentChat(model.shelf.items, target: .luma) }
+                                : nil,
+                            onSendToOrbit: model.orbit.options.enabled
+                                ? { model.sendShelfItemsToAgentChat(model.shelf.items, target: .orbit) }
+                                : nil
                         )
 
                         MechanicalCircularActionButton(
@@ -282,6 +288,22 @@ struct ShelfModuleView: View {
         return ids.compactMap { items[$0] }
     }
 
+    static func agentChatMenuActions(
+        lumaEnabled: Bool,
+        orbitEnabled: Bool,
+        isEnabled: Bool,
+        send: @escaping (AppModel.AgentChatTransferTarget) -> Void
+    ) -> [ShelfMenuAction] {
+        var result: [ShelfMenuAction] = []
+        if lumaEnabled {
+            result.append(ShelfMenuAction(title: "发送到 Luma", isEnabled: isEnabled) { send(.luma) })
+        }
+        if orbitEnabled {
+            result.append(ShelfMenuAction(title: "发送到 Orbit", isEnabled: isEnabled) { send(.orbit) })
+        }
+        return result
+    }
+
     static func presetSelectionAction(for selection: FileShelfSelection, items: [FileShelfItem],
                                       run: @escaping (ShelfDropPreset.ID, [FileShelfItem]) -> Void) -> ((ShelfDropPreset.ID) -> Void)? {
         guard !selection.ids.isEmpty else { return nil }
@@ -313,6 +335,12 @@ struct ShelfModuleView: View {
         actions.append(ShelfMenuAction(title: "发送到随记", isEnabled: canAct, action: {
             model.receiveQuickNoteTransferItems(model.shelfTransferItems(items))
         }))
+        actions.append(contentsOf: Self.agentChatMenuActions(
+            lumaEnabled: model.agentChat.options.enabled,
+            orbitEnabled: model.orbit.options.enabled,
+            isEnabled: canAct,
+            send: { model.sendShelfItemsToAgentChat(items, target: $0) }
+        ))
         actions.append(ShelfMenuAction(title: "分享", isEnabled: canAct, action: {
             model.share(model.shelfTransferItems(items))
         }))
@@ -573,6 +601,8 @@ struct ShelfBatchActions: View {
     let onCopy: () -> Void
     let onShare: () -> Void
     let onReveal: () -> Void
+    var onSendToLuma: (() -> Void)? = nil
+    var onSendToOrbit: (() -> Void)? = nil
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -586,6 +616,12 @@ struct ShelfBatchActions: View {
     private func buttons(compact: Bool) -> some View {
         HStack(spacing: 8) {
             button("随记", symbol: "note.text", help: "全部发送到随记", compact: compact, action: onQuickNote)
+            if let onSendToLuma {
+                button("Luma", symbol: AgentChatPlugin.symbol, help: "发送到 Luma", compact: compact, action: onSendToLuma)
+            }
+            if let onSendToOrbit {
+                button("Orbit", symbol: IslandModule.orbit.symbol, help: "发送到 Orbit", compact: compact, action: onSendToOrbit)
+            }
             button("复制", symbol: "doc.on.doc", help: "复制全部内容", compact: compact, action: onCopy)
             button("分享", symbol: "square.and.arrow.up", help: "系统分享", compact: compact, action: onShare)
             button("显示", symbol: "folder", help: "在 Finder 中显示", compact: compact, action: onReveal)

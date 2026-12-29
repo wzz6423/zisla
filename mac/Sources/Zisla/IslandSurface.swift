@@ -93,6 +93,7 @@ struct IslandSurface<Content: View>: View {
     private let visualStyle: IslandVisualStyle
     private let notchBackground: IslandNotchBackground
     private let usesCompactGlassSurface: Bool
+    private let showsLiquidMetalRim: Bool
     private let collapsedTopCornerRadius: CGFloat
     private let bottomCornerRadius: CGFloat?
     private let collapsedCenterOffsetX: CGFloat
@@ -123,6 +124,7 @@ struct IslandSurface<Content: View>: View {
         visualStyle: IslandVisualStyle = .frosted,
         notchBackground: IslandNotchBackground = .black,
         usesCompactGlassSurface: Bool = false,
+        showsLiquidMetalRim: Bool = false,
         collapsedTopCornerRadius: CGFloat = 5,
         bottomCornerRadius: CGFloat? = nil,
         collapsedCenterOffsetX: CGFloat = 0,
@@ -143,6 +145,7 @@ struct IslandSurface<Content: View>: View {
         self.visualStyle = visualStyle
         self.notchBackground = notchBackground
         self.usesCompactGlassSurface = usesCompactGlassSurface
+        self.showsLiquidMetalRim = showsLiquidMetalRim
         self.collapsedTopCornerRadius = collapsedTopCornerRadius
         self.bottomCornerRadius = bottomCornerRadius
         self.collapsedCenterOffsetX = collapsedCenterOffsetX
@@ -181,7 +184,7 @@ struct IslandSurface<Content: View>: View {
     /// Compact surfaces may keep their pill radius while reusing the standard reveal path.
     private var rimBottomCornerRadius: CGFloat {
         bottomCornerRadius
-            ?? (usesCompactGlassSurface
+            ?? (effectiveCrownMode == .compact
                 ? VoiceRecordingIslandGeometry.bottomCornerRadius
                 : IslandSurfaceGeometry.expandedBottomCornerRadius)
     }
@@ -245,6 +248,11 @@ struct IslandSurface<Content: View>: View {
         .overlay(alignment: edge == .bottom ? .bottom : .top) {
             content()
                 .environment(\.layoutDirection, layoutDirection)
+        }
+        .overlay {
+            if showsLiquidMetalRim, !maskIsCollapsed, renderingPolicy.usesExpandedMaterial, !reduceTransparency {
+                GlideIslandHalo(style: layoutStyle, radius: rimBottomCornerRadius)
+            }
         }
         .overlay(alignment: .top) {
             if maskIsCollapsed, let resultSweep {
@@ -515,8 +523,9 @@ struct IslandSurface<Content: View>: View {
     /// out toward the bottom) gives the body its smoked contrast — on the full expanded
     /// surface and the compact recording surface alike.
     private var transparentLiquidGlassShell: some View {
-        // The recording surface keeps the collapsed pill's rounded bottom corners.
-        let shellCornerRadius = usesCompactGlassSurface
+        // Keep the original shell through the fold instead of mounting a second glass layer.
+        let isCompactGlass = effectiveCrownMode == .compact
+        let shellCornerRadius = isCompactGlass
             ? VoiceRecordingIslandGeometry.bottomCornerRadius
             : IslandSurfaceGeometry.expandedBottomCornerRadius
 
@@ -528,7 +537,7 @@ struct IslandSurface<Content: View>: View {
                 surfaceTone: surfaceTone
             )
 
-            if usesCompactGlassSurface {
+            if isCompactGlass {
                 // The recording surface uses only `.clear` with a tone-matched gradient overlay.
                 LinearGradient(
                     stops: Self.gradientStops(from: surfaceTone.compactLiquidGlassOverlayStops),
@@ -719,6 +728,20 @@ struct IslandRevealMask: Shape {
     }
 }
 
+struct GlideIslandHalo: View {
+    let style: IslandLayoutStyle
+    let radius: CGFloat
+
+    var body: some View {
+        IridescentPerimeterHalo(
+            shape: IslandSilhouette(topCornerRadius: style == .pill ? radius : 0, bottomCornerRadius: radius)
+        )
+        // Extend the notch sides past the display so the top stroke and its blur stay offscreen.
+        .padding(.top, style == .notch ? -20 : 0)
+        .clipped()
+    }
+}
+
 /// Island outline: expanded state sits flush with the top of the screen; bottom uses a continuous large corner radius.
 struct IslandSilhouette: InsettableShape {
     var topCornerRadius: CGFloat = 0
@@ -789,6 +812,7 @@ struct VisualEffectBackground: NSViewRepresentable {
 struct LiquidGlassPaneBackground: NSViewRepresentable {
     var cornerRadius: CGFloat
     var appearance: NSAppearance.Name? = nil
+    var material: NativeLiquidGlassMaterial = .clear
 
     func makeNSView(context: Context) -> NSView {
         guard #available(macOS 26.0, *) else { return NSView() }
@@ -811,10 +835,9 @@ struct LiquidGlassPaneBackground: NSViewRepresentable {
 
     @available(macOS 26.0, *)
     private func configure(_ view: NSGlassEffectView) {
-        // `.regular` plus a dark tint reads as frosted; the clear material keeps the input
-        // pane visibly distinct from the frosted-mode branch while retaining native refraction.
+        // Keep `tintColor = nil` so `.regular` adds native backdrop diffusion without a smoked gray coat.
         view.appearance = appearance.flatMap(NSAppearance.init(named:))
-        view.style = .clear
+        view.style = material == .regular ? .regular : .clear
         view.tintColor = nil
         view.cornerRadius = cornerRadius
     }
@@ -935,3 +958,72 @@ private final class LiquidGlassShellView: NSGlassEffectView {
 }
 
 // `IconButton` has been moved to DesignSystem.swift (unified implementation with size and activation-state tokens).
+
+/// Standalone surface matching the expanded Dynamic Island's active material without its top crown.
+struct StandaloneExpandedIslandBackground: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    let visualStyle: IslandVisualStyle
+    let surfaceTone: IslandSurfaceTone
+    let cornerRadius: CGFloat
+
+    private var stops: ([IslandSurfaceTone.GradientStopSpec]) -> [Gradient.Stop] {
+        { specs in
+            specs.map { .init(color: Color(white: $0.white).opacity($0.opacity), location: $0.location) }
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        Group {
+            if reduceTransparency {
+                LinearGradient(
+                    stops: stops(surfaceTone.opaqueFallbackStops),
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            } else if visualStyle == .transparent, #available(macOS 26.0, *) {
+                ZStack {
+                    NativeLiquidGlassShell(
+                        isCollapsed: false,
+                        material: .clear,
+                        cornerRadius: cornerRadius,
+                        surfaceTone: surfaceTone
+                    )
+                    NativeLiquidGlassShell(
+                        isCollapsed: false,
+                        material: .regular,
+                        cornerRadius: cornerRadius,
+                        surfaceTone: surfaceTone
+                    )
+                    .mask(alignment: .bottom) {
+                        LinearGradient(
+                            stops: stops(IslandSurfaceTone.expandedLiquidGlassMaskStops),
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    LinearGradient(
+                        stops: stops(surfaceTone.liquidGlassBodyVeilStops),
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+            } else {
+                ZStack {
+                    Color.black.opacity(0.35)
+                    VisualEffectBackground()
+                    LinearGradient(
+                        stops: stops(surfaceTone.frostedBodyVeilStops),
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .overlay {
+                    shape.strokeBorder(.white.opacity(0.14), lineWidth: 1)
+                }
+            }
+        }
+        .clipShape(shape)
+        .allowsHitTesting(false)
+    }
+}

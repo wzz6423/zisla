@@ -381,14 +381,16 @@ struct NowPlayingHeader: View {
                 Text(task.title)
                     .font(.system(size: 12, weight: .semibold))
                     .fitsSingleLine()
-                HStack(spacing: 5) {
-                    Text("\(task.provider.rawValue.uppercased()) \(statusText(for: task.status))")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    if let progress = task.progress {
-                        Text("\(Int((progress * 100).rounded()))%")
-                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                if !BuiltInOfficialPlugin.ownsTask(task) {
+                    HStack(spacing: 5) {
+                        Text("\(task.provider.rawValue.uppercased()) \(statusText(for: task.status))")
+                            .font(.system(size: 9, weight: .medium))
                             .foregroundStyle(.secondary)
+                        if let progress = task.progress {
+                            Text("\(Int((progress * 100).rounded()))%")
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 if let detail = task.detail, !detail.isEmpty {

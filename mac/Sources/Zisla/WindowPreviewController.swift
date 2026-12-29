@@ -346,6 +346,9 @@ struct WindowPreviewWindowMatch {
         guard frame.width <= frame.height * 6, frame.height <= frame.width * 6 else { return false }
         if let windowID, let accessibleWindowIdentities, !accessibleWindowIdentities.isEmpty {
             if accessibleWindowIdentities.contains(where: { $0.id == windowID }) { return true }
+            if accessibleWindowIdentities.contains(where: {
+                $0.id != nil && framesMatch($0.frame, frame, tolerance: 8)
+            }) { return false }
             return accessibleWindowIdentities.contains(where: {
                 $0.id == nil && framesMatch($0.frame, frame, tolerance: 8)
             }) || matchesFullScreenDisplay(frame, screenFrames: screenFrames, companionFrames: companionFrames)

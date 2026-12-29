@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 import XCTest
 import ZislaCore
-import ZislaKit
+@testable import ZislaKit
 
 @testable import Zisla
 
@@ -385,6 +385,37 @@ struct FileShelfShakeViewTests {
         #expect(corner.alphaComponent == 0, "The backing must stay inside the rounded panel.")
     }
 
+    @Test(arguments: [(false, false), (true, false), (false, true)]) @MainActor
+    func presentationScaleShrinksOnlyWhenHiddenAndMotionIsAllowed(config: (isVisible: Bool, reduceMotion: Bool)) throws {
+        let name = "zisla-shake-scale-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let settings = FeatureSettingsStore(defaults: defaults)
+        defer {
+            settings.flushPendingChanges()
+            defaults.removePersistentDomain(forName: name)
+        }
+        settings.settings.islandVisualStyle = .frosted
+        let presentation = FileShelfShakePresentation(isVisible: config.isVisible)
+        let host = NSHostingView(rootView: FileShelfShakeView(
+            settingsStore: settings,
+            presentation: presentation,
+            onItems: { _ in },
+            onShare: { _, _ in }
+        )
+        .environment(\._accessibilityReduceMotion, config.reduceMotion))
+        host.frame = CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        host.layoutSubtreeIfNeeded()
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+        let edgePixel = try #require(bitmap.colorAt(x: Int(14 * scale), y: Int(72 * scale)))
+        if !config.isVisible && !config.reduceMotion {
+            #expect(edgePixel.alphaComponent == 0, "Hidden shake targets must scale inward before appearing or after closing.")
+        } else {
+            #expect(edgePixel.alphaComponent > 0.87, "Visible or reduced-motion shake targets must remain unscaled.")
+        }
+    }
+
     @MainActor
     private func descendants(of view: NSView) -> [NSView] {
         view.subviews.flatMap { [$0] + descendants(of: $0) }
@@ -532,12 +563,14 @@ struct FileShelfShakeControllerTests {
         let anchor = NSView()
         let items: [TransferDropItem] = [.file(URL(fileURLWithPath: "/tmp/share.txt"))]
         fixture.controller.share(items, from: anchor, forChangeCount: fixture.pasteboard.changeCount)
-        #expect(fixture.sharedItems == items)
-        #expect(fixture.sharingAnchor === anchor)
+        #expect(fixture.sharedItems.isEmpty)
         #expect(fixture.receivedCount == 0)
         #expect(fixture.controller.isPresented && fixture.controller.isSharing)
         #expect(!timer.isValid && fixture.controller.releaseTimer == nil)
         #expect(dismissal.isCancelled && fixture.controller.dismissTask == nil)
+        fixture.flushPendingShares()
+        #expect(fixture.sharedItems == items)
+        #expect(fixture.sharingAnchor === anchor)
 
         fixture.controller.handlePointer(at: .zero, interaction: .moved)
         fixture.controller.handlePointer(at: .zero, interaction: .dragEnded)
@@ -591,7 +624,8 @@ struct FileShelfShakeControllerTests {
         defer { fixture.close() }
         fixture.files()
         fixture.shake()
-        fixture.controller.share([.file(URL(fileURLWithPath: "/tmp/share.txt"))], from: NSView(), forChangeCount: fixture.pasteboard.changeCount)
+        let anchor = NSView()
+        fixture.controller.share([.file(URL(fileURLWithPath: "/tmp/share.txt"))], from: anchor, forChangeCount: fixture.pasteboard.changeCount)
         switch change {
         case "lock": fixture.controller.setScreenLocked(true)
         case "screenshot": fixture.controller.setScreenshotActive(true)
@@ -599,9 +633,405 @@ struct FileShelfShakeControllerTests {
         case "display": NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
         default: fixture.controller.stop()
         }
+        withExtendedLifetime(anchor) {
+            fixture.flushPendingShares()
+        }
+        #expect(fixture.sharedItems.isEmpty)
         #expect(!fixture.controller.isPresented && !fixture.controller.isSharing)
         #expect(fixture.controller.releaseTimer == nil && fixture.controller.dismissTask == nil)
         #expect(fixture.receivedCount == 0)
+    }
+
+    @Test
+    func defaultSharePresenterDefersSharingPastPerformDragOperation() async throws {
+        let name = "zisla-shake-default-presenter-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let settings = FeatureSettingsStore(defaults: defaults)
+        let pasteboard = NSPasteboard(name: .init(name))
+        var shared: [TransferDropItem] = []
+        var receivedAnchor: NSView?
+        let delivered = XCTestExpectation(description: "deferred share presented")
+        let controller = FileShelfShakeController(
+            settingsStore: settings,
+            languageStore: AppLanguageStore(defaults: defaults),
+            dragPasteboard: pasteboard,
+            windowPresenter: { _, _ in },
+            onItems: { _ in },
+            onShare: { items, anchor in
+                shared = items
+                receivedAnchor = anchor
+                delivered.fulfill()
+            }
+        )
+        defer {
+            controller.stop()
+            settings.flushPendingChanges()
+            defaults.removePersistentDomain(forName: name)
+            pasteboard.releaseGlobally()
+        }
+        pasteboard.clearContents()
+        pasteboard.setString("file:///tmp/shake-fixture.txt", forType: .fileURL)
+        for index in 0..<5 {
+            controller.handlePointer(
+                at: CGPoint(x: index.isMultiple(of: 2) ? 600 : 650, y: 400),
+                interaction: .dragging(hasSupportedPayload: true),
+                timestamp: Double(index) * 0.1
+            )
+        }
+        let anchor = NSView()
+        let items: [TransferDropItem] = [.file(URL(fileURLWithPath: "/tmp/share.txt"))]
+        controller.share(items, from: anchor, forChangeCount: pasteboard.changeCount)
+        #expect(shared.isEmpty)
+        #expect(receivedAnchor == nil)
+        let result = await XCTWaiter.fulfillment(of: [delivered], timeout: 5)
+        #expect(result == .completed)
+        #expect(shared == items)
+        #expect(receivedAnchor === anchor)
+    }
+
+    @Test
+    func deferredSharePresentationPromotesShakePanelToKeyBeforePresenting() throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        var events: [String] = []
+        let panel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        panel.panelKeyFocusHandler = { _ in
+            events.append("focus")
+        }
+        let anchor = NSView()
+        panel.contentView?.addSubview(anchor)
+        fixture.onShare = { _, _ in
+            events.append("share")
+        }
+        fixture.onPresentWindow = { controller, _ in
+            controller.window = panel
+        }
+        fixture.files()
+        fixture.shake()
+        let items: [TransferDropItem] = [.file(URL(fileURLWithPath: "/tmp/share.txt"))]
+        fixture.controller.share(items, from: anchor, forChangeCount: fixture.pasteboard.changeCount)
+        #expect(!panel.canBecomeKey)
+        #expect(panel.avoidsAppActivation)
+        #expect(events.isEmpty)
+        fixture.flushPendingShares()
+        #expect(events == ["focus", "share"])
+        #expect(panel.canBecomeKey)
+        #expect(!panel.avoidsAppActivation)
+        #expect(!panel.isVisible)
+    }
+
+    @Test
+    func detachedShareAnchorDismissesWithoutOpeningPicker() throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        var focusCalled = false
+        let panel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        panel.panelKeyFocusHandler = { _ in
+            focusCalled = true
+        }
+        let anchor = NSView()
+        panel.contentView?.addSubview(anchor)
+        fixture.onPresentWindow = { controller, _ in
+            controller.window = panel
+        }
+        fixture.files()
+        fixture.shake()
+        let items: [TransferDropItem] = [.file(URL(fileURLWithPath: "/tmp/share.txt"))]
+        fixture.controller.share(items, from: anchor, forChangeCount: fixture.pasteboard.changeCount)
+        anchor.removeFromSuperview()
+        fixture.flushPendingShares()
+        #expect(fixture.sharedItems.isEmpty)
+        #expect(!focusCalled)
+        #expect(!fixture.controller.isPresented && !fixture.controller.isSharing)
+        #expect(fixture.controller.window == nil)
+    }
+
+    @Test
+    func staleSharingCompletionCannotDismissANewerShareSession() throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let items: [TransferDropItem] = [.file(URL(fileURLWithPath: "/tmp/share.txt"))]
+        fixture.files()
+        fixture.shake()
+        fixture.controller.share(items, from: NSView(), forChangeCount: fixture.pasteboard.changeCount)
+        let firstGeneration = fixture.controller.sharingGeneration
+        fixture.controller.setScreenLocked(true)
+        fixture.controller.setScreenLocked(false)
+        fixture.files()
+        fixture.shake(start: 2)
+        fixture.controller.share(items, from: NSView(), forChangeCount: fixture.pasteboard.changeCount)
+        let secondGeneration = fixture.controller.sharingGeneration
+        #expect(secondGeneration != firstGeneration)
+        fixture.controller.sharingDidEnd(for: firstGeneration)
+        #expect(fixture.controller.isPresented && fixture.controller.isSharing)
+        fixture.controller.sharingDidEnd(for: secondGeneration)
+        #expect(!fixture.controller.isPresented && !fixture.controller.isSharing)
+    }
+
+    @Test
+    func sharingPopoverWillCloseImmediatelyAnimatesShakeWindowAwayWithoutWaitingForDidChoose() throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let panel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(x: 100, y: 100, width: FileShelfShakeLayout.size.width, height: FileShelfShakeLayout.size.height)
+        )
+        let otherWindow = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 100, height: 100),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        otherWindow.isReleasedWhenClosed = false
+        defer { otherWindow.close() }
+        let anchor = NSView()
+        panel.contentView?.addSubview(anchor)
+        fixture.onPresentWindow = { controller, _ in
+            controller.window = panel
+        }
+        fixture.files()
+        fixture.shake()
+        fixture.controller.handleSharingPopoverWillClose(popoverWindowParent: panel)
+        #expect(fixture.controller.isPresented && fixture.controller.window === panel)
+        #expect(fixture.pendingDismissAnimations.isEmpty)
+
+        let items: [TransferDropItem] = [.file(URL(fileURLWithPath: "/tmp/share.txt"))]
+        fixture.controller.share(items, from: anchor, forChangeCount: fixture.pasteboard.changeCount)
+        let generation = fixture.controller.sharingGeneration
+        fixture.flushPendingShares()
+
+        fixture.controller.handleSharingPopoverWillClose(popoverWindowParent: otherWindow)
+        fixture.controller.handleSharingPopoverWillClose(popoverWindowParent: nil)
+        #expect(fixture.controller.isPresented && fixture.controller.isSharing && fixture.controller.window === panel)
+        #expect(fixture.pendingDismissAnimations.isEmpty)
+
+        fixture.controller.handleSharingPopoverWillClose(popoverWindowParent: panel)
+        #expect(!fixture.controller.isPresented && !fixture.controller.isSharing)
+        #expect(fixture.controller.window == nil)
+        #expect(panel.ignoresMouseEvents)
+        #expect(fixture.pendingDismissAnimations.count == 1)
+        #expect(fixture.controller.closingWindows.count == 1)
+
+        fixture.controller.sharingDidEnd(for: generation)
+        #expect(fixture.pendingDismissAnimations.count == 1)
+
+        fixture.flushPendingDismissAnimations()
+        #expect(fixture.controller.closingWindows.isEmpty)
+    }
+
+    @Test
+    func dragEndOutsideWindowFrameDismissesImmediatelyWhileInsideFrameKeepsDropGrace() throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let panelFrame = CGRect(x: 100, y: 100, width: FileShelfShakeLayout.size.width, height: FileShelfShakeLayout.size.height)
+        fixture.onPresentWindow = { controller, _ in
+            controller.window = FileShelfShakeController.makeWindow(contentView: NSView(), frame: panelFrame)
+        }
+
+        fixture.files()
+        fixture.shake()
+        let firstPanel = try #require(fixture.controller.window)
+        #expect(fixture.controller.releaseTimer?.timeInterval == 0.03)
+        fixture.controller.handlePointer(at: CGPoint(x: 500, y: 500), interaction: .dragEnded)
+        #expect(!fixture.controller.isPresented)
+        #expect(fixture.controller.dismissTask == nil)
+        #expect(firstPanel.ignoresMouseEvents)
+        #expect(fixture.pendingDismissAnimations.count == 1)
+        fixture.flushPendingDismissAnimations()
+
+        fixture.files()
+        fixture.shake(start: 2)
+        fixture.controller.handlePointer(at: CGPoint(x: 150, y: 150), interaction: .dragEnded)
+        #expect(fixture.controller.isPresented)
+        #expect(fixture.controller.dismissTask != nil)
+        #expect(fixture.pendingDismissAnimations.isEmpty)
+
+        fixture.files()
+        fixture.shake(start: 4)
+        fixture.pointer = CGPoint(x: 500, y: 500)
+        fixture.buttons = 0
+        fixture.controller.releaseTimer?.fire()
+        #expect(!fixture.controller.isPresented)
+        #expect(fixture.controller.dismissTask == nil)
+        #expect(fixture.pendingDismissAnimations.count == 1)
+        fixture.flushPendingDismissAnimations()
+    }
+
+    @Test
+    func immediateTeardownClosesInFlightAnimatedDismissalWindows() throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let panel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        fixture.onPresentWindow = { controller, _ in
+            controller.window = panel
+        }
+        fixture.files()
+        fixture.shake()
+        fixture.controller.receive([.content(.text("shelf item"))], forChangeCount: fixture.pasteboard.changeCount)
+        #expect(fixture.pendingDismissAnimations.count == 1)
+        #expect(fixture.controller.closingWindows.count == 1)
+        #expect(panel.ignoresMouseEvents)
+
+        fixture.controller.setScreenshotActive(true)
+        #expect(fixture.controller.closingWindows.isEmpty)
+        #expect(panel.alphaValue == 0)
+        fixture.pendingDismissAnimations.removeAll()
+    }
+
+    @Test
+    func postDismissDraggingEventsDoNotAbortInFlightDismissalAnimations() throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let panel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        let anchor = NSView()
+        panel.contentView?.addSubview(anchor)
+        fixture.onPresentWindow = { controller, _ in
+            controller.window = panel
+        }
+        fixture.files()
+        fixture.shake()
+        fixture.controller.share([.file(URL(fileURLWithPath: "/tmp/share.txt"))], from: anchor, forChangeCount: fixture.pasteboard.changeCount)
+        fixture.flushPendingShares()
+        fixture.controller.handleSharingPopoverWillClose(popoverWindowParent: panel)
+        #expect(fixture.controller.closingWindows.count == 1)
+        #expect(fixture.pendingDismissAnimations.count == 1)
+        #expect(panel.alphaValue == 1)
+
+        // Clicking outside a transient popover with minor pointer movement emits a non-file drag event.
+        fixture.controller.handlePointer(at: CGPoint(x: 500, y: 500), interaction: .dragging(hasSupportedPayload: false), timestamp: 1)
+        fixture.pasteboard.clearContents()
+        fixture.pasteboard.setString("plain text", forType: .string)
+        fixture.controller.handlePointer(at: CGPoint(x: 500, y: 500), interaction: .dragging(hasSupportedPayload: true), timestamp: 1.1)
+        #expect(fixture.controller.closingWindows.count == 1)
+        #expect(panel.alphaValue == 1)
+        #expect(fixture.pendingDismissAnimations.count == 1)
+
+        fixture.controller.setScreenshotActive(true)
+        #expect(fixture.controller.closingWindows.isEmpty)
+        #expect(panel.alphaValue == 0)
+        fixture.pendingDismissAnimations.removeAll()
+    }
+
+    @Test
+    func presentationAndDismissalAnimatorsRespectReduceMotionAndCancellation() async throws {
+        #expect(FileShelfShakeController.appearDuration == 0.22)
+        #expect(FileShelfShakeController.dismissDuration == 0.22)
+        #expect(FileShelfShakeController.dismissAlphaTiming == .easeIn)
+
+        let reducedPanel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        defer { reducedPanel.close() }
+        let reducedPresentation = FileShelfShakePresentation(isVisible: false)
+        var orderedFront = false
+        FileShelfShakeController.animatePresentation(
+            panel: reducedPanel,
+            presentation: reducedPresentation,
+            reduceMotion: true,
+            orderFront: { _ in orderedFront = true }
+        )
+        #expect(orderedFront)
+        #expect(reducedPresentation.isVisible)
+        #expect(reducedPanel.alphaValue == 1)
+
+        let animatedPanel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        defer { animatedPanel.close() }
+        let animatedPresentation = FileShelfShakePresentation(isVisible: true)
+        FileShelfShakeController.animatePresentation(
+            panel: animatedPanel,
+            presentation: animatedPresentation,
+            reduceMotion: false,
+            orderFront: { _ in }
+        )
+        #expect(!animatedPresentation.isVisible)
+        #expect(animatedPanel.alphaValue == 0)
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(animatedPresentation.isVisible)
+
+        let cancelledPanel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        defer { cancelledPanel.close() }
+        let cancelledPresentation = FileShelfShakePresentation(isVisible: true)
+        FileShelfShakeController.animatePresentation(
+            panel: cancelledPanel,
+            presentation: cancelledPresentation,
+            reduceMotion: false,
+            orderFront: { _ in }
+        )
+        cancelledPanel.ignoresMouseEvents = true
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(!cancelledPresentation.isVisible)
+        #expect(cancelledPanel.alphaValue == 0)
+
+        var reducedDismissed = false
+        FileShelfShakeController.animateDismissal(
+            panel: reducedPanel,
+            presentation: reducedPresentation,
+            reduceMotion: true,
+            completion: { reducedDismissed = true }
+        )
+        #expect(reducedDismissed)
+
+        let dismissPanel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        defer { dismissPanel.close() }
+        let dismissPresentation = FileShelfShakePresentation(isVisible: true)
+        let dismissCompleted = XCTestExpectation(description: "dismiss animation completed")
+        FileShelfShakeController.animateDismissal(
+            panel: dismissPanel,
+            presentation: dismissPresentation,
+            reduceMotion: false,
+            completion: { dismissCompleted.fulfill() }
+        )
+        #expect(dismissPresentation.isVisible)
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(!dismissPresentation.isVisible)
+        let result = await XCTWaiter.fulfillment(of: [dismissCompleted], timeout: 5)
+        #expect(result == .completed)
+
+        let cancelledDismissPanel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size)
+        )
+        defer { cancelledDismissPanel.close() }
+        let cancelledDismissPresentation = FileShelfShakePresentation(isVisible: true)
+        let cancelledDismissCompleted = XCTestExpectation(description: "cancelled dismiss completed")
+        FileShelfShakeController.animateDismissal(
+            panel: cancelledDismissPanel,
+            presentation: cancelledDismissPresentation,
+            reduceMotion: false,
+            completion: { cancelledDismissCompleted.fulfill() }
+        )
+        cancelledDismissPanel.alphaValue = 0
+        let cancelledResult = await XCTWaiter.fulfillment(of: [cancelledDismissCompleted], timeout: 5)
+        #expect(cancelledResult == .completed)
+        #expect(cancelledDismissPresentation.isVisible)
     }
 
     @Test(arguments: [false, true], [false, true])
@@ -868,7 +1298,12 @@ struct FileShelfShakeControllerTests {
         var sharedItems: [TransferDropItem] = []
         var sharingAnchor: NSView?
         var buttons = 1
+        var pointer = CGPoint.zero
         var onItems: (([FileShelfDropItem]) -> Void)?
+        var onShare: (([TransferDropItem], NSView) -> Void)?
+        var onPresentWindow: ((FileShelfShakeController, CGPoint) -> Void)?
+        var pendingSharePresentations: [@MainActor () -> Void] = []
+        var pendingDismissAnimations: [(panel: IslandPanel, presentation: FileShelfShakePresentation?, completion: @MainActor () -> Void)] = []
 
         init(settings initialSettings: FeatureSettings = .default) throws {
             defaults = try #require(UserDefaults(suiteName: name))
@@ -879,9 +1314,17 @@ struct FileShelfShakeControllerTests {
                 settingsStore: settings,
                 languageStore: AppLanguageStore(defaults: defaults),
                 dragPasteboard: pasteboard,
-                windowPresenter: { [weak self] _, point in self?.presentedPoints.append(point) },
+                windowPresenter: { [weak self] controller, point in
+                    self?.presentedPoints.append(point)
+                    self?.onPresentWindow?(controller, point)
+                },
                 dismissSleeper: { [gate] in await gate.sleep(for: $0) },
                 pressedMouseButtons: { [weak self] in self?.buttons ?? 0 },
+                sharePresenter: { [weak self] in self?.pendingSharePresentations.append($0) },
+                pointerLocation: { [weak self] in self?.pointer ?? .zero },
+                dismissWindowAnimator: { [weak self] panel, presentation, completion in
+                    self?.pendingDismissAnimations.append((panel, presentation, completion))
+                },
                 onItems: { [weak self] items in
                     self?.receivedCount += items.count
                     self?.onItems?(items)
@@ -889,8 +1332,25 @@ struct FileShelfShakeControllerTests {
                 onShare: { [weak self] items, anchor in
                     self?.sharedItems += items
                     self?.sharingAnchor = anchor
+                    self?.onShare?(items, anchor)
                 }
             )
+        }
+
+        func flushPendingShares() {
+            let pending = pendingSharePresentations
+            pendingSharePresentations.removeAll()
+            for present in pending {
+                present()
+            }
+        }
+
+        func flushPendingDismissAnimations() {
+            let pending = pendingDismissAnimations
+            pendingDismissAnimations.removeAll()
+            for animation in pending {
+                animation.completion()
+            }
         }
 
         func files() {
@@ -916,6 +1376,7 @@ struct FileShelfShakeControllerTests {
         }
 
         func close() {
+            flushPendingDismissAnimations()
             controller.stop()
             settings.flushPendingChanges()
             defaults.removePersistentDomain(forName: name)

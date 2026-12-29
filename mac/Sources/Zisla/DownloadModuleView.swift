@@ -95,7 +95,7 @@ struct DownloadModuleView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "folder.fill")
-                            .foregroundStyle(Color.cyan)
+                            .foregroundStyle(Color.zislaInfo)
                             .skeuomorphicSymbolMotion("folder.fill")
                         Text(model.downloadDirectory.lastPathComponent)
                             .fitsSingleLine()

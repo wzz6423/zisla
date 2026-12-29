@@ -64,6 +64,12 @@ struct PluginDirectoryTests {
         #expect(search("timer", .thirdParty).installed == [local])
         #expect(search("timer", .thirdParty).thirdParty.count == 1)
         #expect(search("cafe", .thirdParty).isEmpty)
+        #expect(PluginDirectoryResults.matches(id: GlidePlugin.id, values: [GlidePlugin.name, "Skydive"],
+                                               query: "glide", locale: en))
+        #expect(PluginDirectoryResults.matches(id: GlidePlugin.id, values: [GlidePlugin.name, "Skydive"],
+                                               query: "plugin:\(GlidePlugin.id)", locale: en))
+        #expect(!PluginDirectoryResults.matches(id: GlidePlugin.id, values: [GlidePlugin.name, "Skydive"],
+                                                query: "timer", locale: en))
     }
 
     @Test
@@ -98,4 +104,89 @@ struct PluginDirectoryTests {
         #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([], version: 2) }
         #expect(throws: PluginDirectoryError.invalidCatalog) { try PluginDirectoryCatalog.decode(Data("{".utf8)) }
     }
+
+    @Test
+    func normalizesCompleteGitRefsWhileKeepingDistinctRefKindsSeparate() throws {
+        var heads = entry("example.heads")
+        heads["sourceURL"] = "https://raw.githubusercontent.com/example/tools/refs/heads/main/example.heads/Plugin.swift"
+        heads["licenseURL"] = "https://github.com/example/tools/blob/main/LICENSE"
+        #expect(try decode([heads]).official.count == 1)
+
+        var tags = entry("example.tags")
+        tags["url"] = "https://github.com/example/tools/tree/v1.0/example.tags"
+        tags["sourceURL"] = "https://raw.githubusercontent.com/example/tools/refs/tags/v1.0/example.tags/Plugin.swift"
+        tags["licenseURL"] = "https://github.com/example/tools/blob/v1.0/LICENSE"
+        #expect(try decode([tags]).official.count == 1)
+
+        var mismatchedKind = heads
+        mismatchedKind["licenseURL"] = "https://raw.githubusercontent.com/example/tools/refs/tags/main/LICENSE"
+        #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([mismatchedKind]) }
+
+        var sameFile = heads
+        sameFile["sourceURL"] = "https://raw.githubusercontent.com/example/tools/refs/heads/main/LICENSE"
+        #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([sameFile]) }
+
+        var unsupportedRef = heads
+        unsupportedRef["sourceURL"] = "https://raw.githubusercontent.com/example/tools/refs/pull/1/head/Plugin.swift"
+        #expect(throws: PluginDirectoryError.invalidCatalog) { try decode([unsupportedRef]) }
+    }
+
+    @Test
+    func thirdPartyStarTargetAcceptsSupportedGitRepositoriesAndRejectsOthers() throws {
+        let accepted: [(String, ThirdPartyPluginStarTarget.Host)] = [
+            ("https://github.com/owner/repo", .github),
+            ("https://www.github.com/owner/repo/tree/main/plugin", .github),
+            ("https://gitee.com/team/plugin", .gitee),
+            ("https://gitlab.com/group/sub/plugin", .gitlab),
+            ("https://codeberg.org/org/repo", .codeberg),
+            ("https://bitbucket.org/org/repo", .bitbucket),
+            ("https://gitcode.com/org/repo", .gitcode),
+        ]
+        for (raw, expectedHost) in accepted {
+            let url = try #require(URL(string: raw))
+            let target = try #require(ThirdPartyPluginStarTarget(url: url), "Expected valid target for \(raw)")
+            #expect(target.host == expectedHost)
+            #expect(target.url == url)
+        }
+
+        let rejected = [
+            "https://example.com/owner/repo",
+            "https://evil-github.com/owner/repo",
+            "https://github.com.evil.com/owner/repo",
+            "https://raw.githubusercontent.com/owner/repo/main/a.swift",
+            "https://github.com",
+            "https://github.com/owner",
+            "http://github.com/owner/repo",
+            "https://user:pass@github.com/owner/repo",
+            "https://github.com:8443/owner/repo",
+            "https://github.com/owner/../other",
+            "https://github.com/owner/%2e%2e/other",
+            "file:///tmp/repo",
+            "javascript:alert(1)",
+        ]
+        for raw in rejected {
+            let url = try #require(URL(string: raw))
+            #expect(ThirdPartyPluginStarTarget(url: url) == nil, "Expected rejection for \(raw)")
+        }
+    }
+
+    #if DEBUG
+        @Test
+        func thirdPartyStarDebugPreviewRequiresExplicitDebugFlag() {
+            #expect(ThirdPartyPluginStarDebugPreview.isEnabled(environment: ["ZISLA_DEBUG_THIRD_PARTY_PLUGINS": "1"]))
+            for value in [nil, "0", "true", ""] {
+                let env = value.map { ["ZISLA_DEBUG_THIRD_PARTY_PLUGINS": $0] } ?? [:]
+                #expect(!ThirdPartyPluginStarDebugPreview.isEnabled(environment: env))
+            }
+
+            let hosts = Set((ThirdPartyPluginStarDebugPreview.directoryEntries.map(\.url)
+                    + ThirdPartyPluginStarDebugPreview.installedPlugins.compactMap(\.url))
+                .compactMap(ThirdPartyPluginStarTarget.init(url:))
+                .map(\.host))
+            #expect(hosts == [.github, .gitee, .gitlab])
+            #expect(ThirdPartyPluginStarDebugPreview.installedPlugins.contains {
+                $0.url?.host == "example.com" && $0.url.flatMap(ThirdPartyPluginStarTarget.init(url:)) == nil
+            })
+        }
+    #endif
 }

@@ -701,6 +701,8 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
     case battery
     case pdf
     case volumeMixer
+    case agentChat = "plugin:dev.zisla.agent-chat"
+    case orbit = "plugin:dev.zisla.orbit"
 
     public static let defaultOrder: [Self] = [
         .dashboard, .shelf, .clipboard, .download, .agenda, .toolbox,
@@ -739,6 +741,8 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
         case .battery: "电池"
         case .pdf: "PDF 工具"
         case .volumeMixer: "应用音量混音器"
+        case .agentChat: "Luma"
+        case .orbit: "Orbit"
         }
     }
 }
@@ -1019,6 +1023,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var islandCollapsedOnTop: Bool
     public var voiceInputEnabled: Bool
     public var voiceInputMode: VoiceInputMode
+    public var voiceInputLanguage: AppLanguage?
     public var voiceInputHotkeyPreset: VoiceInputHotkeyPreset
     public var voiceRecordingRetentionEnabled: Bool
     public var voiceRecordingCleanupPolicy: VoiceRecordingCleanupPolicy
@@ -1030,6 +1035,31 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var voiceCustomHotwords: [String]
     /// Whether to format explicitly enumerated items into numbered lists during voice transcript cleanup.
     public var voiceStructuredFormattingEnabled: Bool
+    public var voiceLipReadingEnabled: Bool
+    public var voiceLipReadingDefaultMode: VoiceInputRecognitionMode
+    private var voiceHotkeyDefaultsVersion = 1
+    public var voiceCombinedHotkey: VoiceInputHotkeyPreset?
+    public var voiceAudioOnlyHotkey: VoiceInputHotkeyPreset?
+    public var voiceLipOnlyHotkey: VoiceInputHotkeyPreset?
+
+    public var activeVoiceInputBindings: [VoiceInputBinding] {
+        guard voiceInputEnabled else { return [] }
+        let primary = voiceLipReadingEnabled ? voiceLipReadingDefaultMode : .voiceOnly
+        var result = [VoiceInputBinding(label: "语音输入", hotkey: voiceInputHotkeyPreset, mode: primary)]
+        guard voiceLipReadingEnabled else { return result }
+        let alternatives: [(VoiceInputRecognitionMode, VoiceInputHotkeyPreset?)] = [
+            (.audioAndLip, voiceCombinedHotkey), (.voiceOnly, voiceAudioOnlyHotkey), (.lipOnly, voiceLipOnlyHotkey),
+        ]
+        for (mode, shortcut) in alternatives where mode != primary {
+            guard let shortcut, !result.contains(where: { $0.hotkey.conflicts(with: shortcut) }) else { continue }
+            result.append(.init(label: mode.shortcutTitle, hotkey: shortcut, mode: mode))
+        }
+        return result
+    }
+
+    public var activeVoiceInputHotkeys: [(label: String, hotkey: VoiceInputHotkeyPreset)] {
+        activeVoiceInputBindings.map { ($0.label, $0.hotkey) }
+    }
     /// Whether screenshot capture and its global hotkeys are enabled.
     public var screenshotEnabled: Bool
     /// Global hotkey for capturing a screenshot.
@@ -1207,13 +1237,19 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         islandCollapsedOnTop: Bool = true,
         voiceInputEnabled: Bool = true,
         voiceInputMode: VoiceInputMode = .toggle,
-        voiceInputHotkeyPreset: VoiceInputHotkeyPreset = .optionSpace,
+        voiceInputLanguage: AppLanguage? = nil,
+        voiceInputHotkeyPreset: VoiceInputHotkeyPreset = .rightOption,
         voiceRecordingRetentionEnabled: Bool = true,
         voiceRecordingCleanupPolicy: VoiceRecordingCleanupPolicy = .never,
         voiceModelConfiguration: AIModelConfigurationReference? = nil,
         voiceEnabledLexicons: Set<VoiceLexicon> = VoiceLexicon.defaultEnabled,
         voiceCustomHotwords: [String] = [],
         voiceStructuredFormattingEnabled: Bool = true,
+        voiceLipReadingEnabled: Bool = false,
+        voiceLipReadingDefaultMode: VoiceInputRecognitionMode = .voiceOnly,
+        voiceCombinedHotkey: VoiceInputHotkeyPreset? = .rightOptionLM,
+        voiceAudioOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionM,
+        voiceLipOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionL,
         screenshotEnabled: Bool = true,
         screenshotHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.capture,
         screenshotPinHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.pin,
@@ -1399,6 +1435,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.islandCollapsedOnTop = islandCollapsedOnTop
         self.voiceInputEnabled = voiceInputEnabled
         self.voiceInputMode = voiceInputMode
+        self.voiceInputLanguage = voiceInputLanguage
         self.voiceInputHotkeyPreset = voiceInputHotkeyPreset
         self.voiceRecordingRetentionEnabled = voiceRecordingRetentionEnabled
         self.voiceRecordingCleanupPolicy = voiceRecordingCleanupPolicy
@@ -1406,6 +1443,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.voiceEnabledLexicons = voiceEnabledLexicons
         self.voiceCustomHotwords = VoiceLexicon.normalizedCustomTerms(voiceCustomHotwords)
         self.voiceStructuredFormattingEnabled = voiceStructuredFormattingEnabled
+        self.voiceLipReadingEnabled = voiceLipReadingEnabled
+        self.voiceLipReadingDefaultMode = voiceLipReadingDefaultMode
+        self.voiceCombinedHotkey = voiceCombinedHotkey
+        self.voiceAudioOnlyHotkey = voiceAudioOnlyHotkey
+        self.voiceLipOnlyHotkey = voiceLipOnlyHotkey
         self.screenshotEnabled = screenshotEnabled
         self.screenshotHotkey = screenshotHotkey
         self.screenshotPinHotkey = screenshotPinHotkey
@@ -1611,6 +1653,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case islandCollapsedOnTop
         case voiceInputEnabled
         case voiceInputMode
+        case voiceInputLanguage
         case voiceInputHotkeyPreset
         case voiceRecordingRetentionEnabled
         case voiceRecordingCleanupPolicy
@@ -1618,6 +1661,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case voiceEnabledLexicons
         case voiceCustomHotwords
         case voiceStructuredFormattingEnabled
+        case voiceLipReadingEnabled
+        case voiceLipReadingDefaultMode
+        case voiceHotkeyDefaultsVersion
+        case voiceCombinedHotkey
+        case voiceAudioOnlyHotkey
+        case voiceLipOnlyHotkey
         case screenshotEnabled
         case screenshotHotkey
         case screenshotPinHotkey
@@ -2095,6 +2144,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         ) ?? defaults.islandCollapsedOnTop
         voiceInputEnabled = try container.decodeIfPresent(Bool.self, forKey: .voiceInputEnabled) ?? defaults.voiceInputEnabled
         voiceInputMode = try container.decodeIfPresent(VoiceInputMode.self, forKey: .voiceInputMode) ?? defaults.voiceInputMode
+        voiceInputLanguage = try container.decodeIfPresent(String.self, forKey: .voiceInputLanguage).flatMap(AppLanguage.init(rawValue:))
         voiceInputHotkeyPreset = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .voiceInputHotkeyPreset) ?? defaults.voiceInputHotkeyPreset
         voiceRecordingRetentionEnabled = try container.decodeIfPresent(
             Bool.self,
@@ -2120,6 +2170,37 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .voiceStructuredFormattingEnabled
         ) ?? defaults.voiceStructuredFormattingEnabled
+        voiceLipReadingEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .voiceLipReadingEnabled
+        ) ?? defaults.voiceLipReadingEnabled
+        voiceLipReadingDefaultMode = try container.decodeIfPresent(
+            VoiceInputRecognitionMode.self,
+            forKey: .voiceLipReadingDefaultMode
+        ) ?? defaults.voiceLipReadingDefaultMode
+        voiceCombinedHotkey = try container.decodeIfPresent(
+            VoiceInputHotkeyPreset.self,
+            forKey: .voiceCombinedHotkey
+        )
+        voiceAudioOnlyHotkey = try container.decodeIfPresent(
+            VoiceInputHotkeyPreset.self,
+            forKey: .voiceAudioOnlyHotkey
+        )
+        voiceLipOnlyHotkey = try container.decodeIfPresent(
+            VoiceInputHotkeyPreset.self,
+            forKey: .voiceLipOnlyHotkey
+        )
+        // After migration, absent optional bindings mean the user deliberately cleared them.
+        if !container.contains(.voiceHotkeyDefaultsVersion) {
+            if voiceInputHotkeyPreset == .optionSpace, voiceCombinedHotkey == nil,
+               voiceAudioOnlyHotkey == nil, voiceLipOnlyHotkey == nil {
+                voiceInputHotkeyPreset = defaults.voiceInputHotkeyPreset
+                if voiceLipReadingDefaultMode == .audioAndLip { voiceLipReadingDefaultMode = defaults.voiceLipReadingDefaultMode }
+            }
+            voiceCombinedHotkey = voiceCombinedHotkey ?? defaults.voiceCombinedHotkey
+            voiceAudioOnlyHotkey = voiceAudioOnlyHotkey ?? defaults.voiceAudioOnlyHotkey
+            voiceLipOnlyHotkey = voiceLipOnlyHotkey ?? defaults.voiceLipOnlyHotkey
+        }
         screenshotEnabled = try container.decodeIfPresent(
             Bool.self,
             forKey: .screenshotEnabled
@@ -2180,7 +2261,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         // Reserve every saved editor action before filling gaps, including customized new-tool shortcuts.
         var occupied = [screenshotPinHotkey] + Array(screenshotToolHotkeys.values)
         occupied += [savedStashHotkey, savedEditorLongHotkey].compactMap { $0 }
-        if voiceInputEnabled { occupied.append(voiceInputHotkeyPreset) }
+        if voiceInputEnabled {
+            occupied.append(voiceInputHotkeyPreset)
+            if voiceLipReadingEnabled {
+                occupied.append(contentsOf: [voiceCombinedHotkey, voiceAudioOnlyHotkey, voiceLipOnlyHotkey].compactMap { $0 })
+            }
+        }
         if clipboardAssistantEnabled, let hotkey = clipboardAssistantTriggerConfiguration.hotkey {
             occupied.append(hotkey)
         }

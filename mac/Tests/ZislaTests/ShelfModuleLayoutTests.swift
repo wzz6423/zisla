@@ -146,6 +146,69 @@ struct ShelfItemInteractionTests {
         #expect(fixture.opens == 0 && fixture.selections == 0)
     }
 
+    @Test @MainActor
+    func shelfTransfersFilesScreenshotsAndTextToEnabledLumaOrOrbitOnly() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-shelf-chat-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let defaultsName = "shelf-chat-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        defer { defaults.removePersistentDomain(forName: defaultsName) }
+
+        let shelf = FileShelfStore(storageURL: directory.appendingPathComponent("shelf.json"))
+        let luma = AgentChatPlugin(defaults: defaults, storageURL: directory.appendingPathComponent("luma.json"), isOrbit: false)
+        let orbit = AgentChatPlugin(defaults: defaults, storageURL: directory.appendingPathComponent("orbit.json"), isOrbit: true)
+
+        #expect(ShelfModuleView.agentChatMenuActions(lumaEnabled: false, orbitEnabled: false, isEnabled: true, send: { _ in }).isEmpty)
+        let onlyLuma = ShelfModuleView.agentChatMenuActions(lumaEnabled: true, orbitEnabled: false, isEnabled: true, send: { _ in })
+        #expect(onlyLuma.map(\.title) == ["发送到 Luma"])
+        let both = ShelfModuleView.agentChatMenuActions(lumaEnabled: true, orbitEnabled: true, isEnabled: true, send: { _ in })
+        #expect(both.map(\.title) == ["发送到 Luma", "发送到 Orbit"])
+
+        let noteFile = directory.appendingPathComponent("hidden.txt")
+        try Data("from shelf".utf8).write(to: noteFile)
+        let symlink = directory.appendingPathComponent("shelf-link")
+        try FileManager.default.createSymbolicLink(at: symlink, withDestinationURL: noteFile)
+        _ = shelf.add([symlink])
+        let fileItem = try #require(shelf.items.first)
+        let textItem = FileShelfItem(
+            id: UUID(),
+            url: URL(fileURLWithPath: "/synthetic-text"),
+            addedAt: Date(),
+            bookmarkData: Data(),
+            text: "Shelf memo"
+        )
+
+        var selected: [IslandModule] = []
+        var messages: [String] = []
+        let blockedTask = AppModel.transferShelfItems(
+            [fileItem], shelf: shelf, plugin: luma, module: .agentChat,
+            selectModule: { selected.append($0) }, reportMessage: { messages.append($0) }
+        )
+        #expect(blockedTask == nil)
+        #expect(selected.isEmpty && luma.selected.attachment == nil)
+
+        luma.options.enabled = true
+        let pendingTask = AppModel.transferShelfItems(
+            [fileItem, textItem], shelf: shelf, plugin: luma, module: .agentChat,
+            selectModule: { selected.append($0) }, reportMessage: { messages.append($0) }
+        )
+        let task = try #require(pendingTask)
+        await task.value
+        #expect(luma.selected.attachment?.text == "from shelf")
+        #expect(luma.selected.draft == "Shelf memo")
+        #expect(selected == [.agentChat])
+
+        orbit.options.enabled = true
+        let orbitTask = AppModel.transferShelfItems(
+            [textItem], shelf: shelf, plugin: orbit, module: .orbit,
+            selectModule: { selected.append($0) }, reportMessage: { messages.append($0) }
+        )
+        #expect(orbitTask == nil)
+        #expect(orbit.selected.draft == "Shelf memo")
+        #expect(selected == [.agentChat, .orbit])
+    }
+
     @MainActor
     private final class Fixture {
         let panel: NSPanel

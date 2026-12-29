@@ -1081,6 +1081,7 @@ struct MechanicalCircularActionButton: View {
         } else {
             IconButton(symbol: flatSymbol, help: help, size: .compact, action: action)
                 .disabled(isDisabled)
+                .accessibilityLabel(help)
         }
     }
 }
@@ -1103,7 +1104,7 @@ private struct ReportChartCanvas: View {
             )
 
             // Four rising miniature colored report bars.
-            let barColors: [Color] = [.cyan, Color.zislaSuccess, Color.zislaWarning, accentColor]
+            let barColors: [Color] = [.zislaInfo, Color.zislaSuccess, Color.zislaWarning, accentColor]
             let monoOpacities: [Double] = [0.58, 0.70, 0.82, 0.94]
             let barW = s * 0.11
             let gap = s * 0.055

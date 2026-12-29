@@ -60,6 +60,42 @@ private final class SharingPickerDelegateProxy: NSObject,
     }
 }
 
+@MainActor
+struct SharingPickerLifecycle {
+    private(set) var activePicker: NSSharingServicePicker?
+    private var dismissesClipboardAssistant = false
+    private var onComplete: (() -> Void)?
+
+    mutating func replace(
+        with picker: NSSharingServicePicker,
+        dismissesClipboardAssistant: Bool,
+        onComplete: (() -> Void)?
+    ) -> (previousPicker: NSSharingServicePicker?, previousCompletion: (() -> Void)?) {
+        let previous = (activePicker, self.onComplete)
+        activePicker = picker
+        self.dismissesClipboardAssistant = dismissesClipboardAssistant
+        self.onComplete = onComplete
+        return previous
+    }
+
+    mutating func complete(_ picker: NSSharingServicePicker) -> (dismissesClipboardAssistant: Bool, completion: (() -> Void)?)? {
+        guard activePicker === picker else { return nil }
+        let result = (dismissesClipboardAssistant, onComplete)
+        activePicker = nil
+        dismissesClipboardAssistant = false
+        onComplete = nil
+        return result
+    }
+
+    mutating func reset() -> (picker: NSSharingServicePicker?, completion: (() -> Void)?) {
+        let result = (activePicker, onComplete)
+        activePicker = nil
+        dismissesClipboardAssistant = false
+        onComplete = nil
+        return result
+    }
+}
+
 struct MailComposeRequest: Equatable {
     let id = UUID()
     let recipient: String
@@ -190,7 +226,8 @@ final class AppModel: ObservableObject {
         else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, let target = self.moduleNavigation.takePendingSelection() else { return }
-            guard target != self.selectedModule else { return }
+            guard target != self.selectedModule,
+                  target.isEnabled(in: self.settingsStore.settings, enabledPlugins: self.enabledPluginSections) else { return }
             self.selectedModule = target
         }
     }
@@ -198,7 +235,8 @@ final class AppModel: ObservableObject {
     func selectAdjacentModule(in direction: IslandModuleNavigation.Direction, isRightToLeft: Bool) {
         selectModule(
             moduleNavigation.adjacentTarget(
-                in: direction, selectedModule: selectedModule, settings: settingsStore.settings, isRightToLeft: isRightToLeft
+                in: direction, selectedModule: selectedModule, settings: settingsStore.settings,
+                enabledPlugins: enabledPluginSections, isRightToLeft: isRightToLeft
             )
         )
     }
@@ -270,11 +308,16 @@ final class AppModel: ObservableObject {
     @Published private(set) var isMirrorPresented = false
     @Published private(set) var isTeleprompterPresented = false
     private(set) var teleprompterPresentationPoint: CGPoint?
+    private var expansionRefreshTask: Task<Void, Never>?
     @Published var isIslandVisible = false {
         didSet {
             guard oldValue != isIslandVisible else { return }
             if isIslandVisible { dailyBriefing.recordExpansion() }
-            if !isIslandVisible { contextNoteEditor.hide() }
+            if !isIslandVisible {
+                expansionRefreshTask?.cancel()
+                expansionRefreshTask = nil
+                contextNoteEditor.hide()
+            }
             updateSpectrumMonitoring()
             applicationOpenRepairPresenter.flush()
         }
@@ -401,6 +444,60 @@ final class AppModel: ObservableObject {
     let voiceInput = VoiceInputController()
     let voiceHistory = VoiceHistoryStore()
     let aiAgent = AIAgentWorkspace()
+    private(set) lazy var agentChat: AgentChatPlugin = {
+        let plugin = AgentChatPlugin(
+            monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Luma/sessions.sqlite")
+        )
+        plugin.onNewChatShortcut = { [weak self, weak plugin] in
+            guard let self, let plugin else { return }
+            plugin.newChat(model: plugin.defaultModel(in: self.aiAgent.store.state))
+            self.selectModule(.agentChat)
+            self.islandExpansionRequested = true
+        }
+        plugin.onAutomation = { [weak self, weak plugin] automation, chat in
+            guard let self, let plugin else { return }
+            if chat.model == nil {
+                chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
+            }
+            chat.permissionMode = automation.permissionMode
+            chat.draft = automation.prompt
+            plugin.send(chat, using: self)
+        }
+        return plugin
+    }()
+
+    private(set) lazy var orbit: AgentChatPlugin = {
+        let plugin = AgentChatPlugin(
+            monitor: aiMonitor, storageURL: AppPaths.applicationSupport.appendingPathComponent("Orbit/bots.sqlite"), isOrbit: true
+        )
+        plugin.onRoutine = { [weak self, weak plugin] chat, input in
+            guard let self, let plugin else { return }
+            if chat.model == nil {
+                chat.model = plugin.defaultModel(in: self.aiAgent.store.state)
+            }
+            chat.draft = input
+            plugin.send(chat, using: self)
+        }
+        return plugin
+    }()
+
+    var enabledIslandModules: [IslandModule] {
+        IslandModule.enabledOrder(settingsStore.settings, enabledPlugins: enabledPluginSections)
+    }
+
+    var enabledPluginSections: Set<SettingsSection> {
+        var sections: Set<SettingsSection> = []
+        if glide.options.enabled { sections.insert(.glide) }
+        if agentChat.options.enabled { sections.insert(.agentChat) }
+        if orbit.options.enabled { sections.insert(.orbit) }
+        if lipReading.isEnabled { sections.insert(.lipReading) }
+        return sections
+    }
+
+    private(set) lazy var glide = GlidePlugin(
+        store: aiAgent.store, language: languageStore, lipReading: lipReading, settingsStore: settingsStore
+    )
+    private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -479,11 +576,17 @@ final class AppModel: ObservableObject {
         return controller
     }()
     private let downloadService = DownloadService()
-    private let hotkeyManager = GlobalHotkeyManager()
+    private let voiceHotkeyManagers = VoiceInputRecognitionMode.allCases.map { _ in GlobalHotkeyManager() }
     private let clipboardPasteQueueHotkeyManagers: [ClipboardPasteQueueShortcutAction: GlobalHotkeyManager] =
         Dictionary(uniqueKeysWithValues: ClipboardPasteQueueShortcutAction.allCases.map { ($0, GlobalHotkeyManager()) })
     private var registeredClipboardPasteQueueHotkeys: [ClipboardPasteQueueShortcutAction: VoiceInputHotkeyPreset] = [:]
     private let windowPreview = WindowPreviewController()
+    let lumaAppshotTrigger = AgentChatAppshotTriggerMonitor()
+    let orbitAppshotTrigger = AgentChatAppshotTriggerMonitor()
+    let appshotPicker = GlidePicker()
+    private var appshotProcessTracker = ScreenshotSnapTargetProcessTracker()
+    private var didObserveInitialAppshotHotkeys = false
+    private var appshotTask: Task<Void, Never>?
     private let voicePostProcessingQueue = VoicePostProcessingQueue()
     /// Serial voice-processing runs share one pair of wing notices; removed when the last run finishes.
     private var voiceProcessingOperationCount = 0
@@ -559,8 +662,7 @@ final class AppModel: ObservableObject {
         )?
     private let launchDate = Date()
     private let sharingPickerDelegate = SharingPickerDelegateProxy()
-    private var sharingPicker: NSSharingServicePicker?
-    private var sharingPickerDismissesClipboardAssistant = false
+    private var sharingPickerLifecycle = SharingPickerLifecycle()
     private var voiceInputTarget: VoiceTranscriptDeliveryTarget?
     private var voiceInputTargetProcessIdentifier: pid_t?
     private var voiceInputTargetMouseLocation: CGPoint?
@@ -571,10 +673,13 @@ final class AppModel: ObservableObject {
     private init() {
         let networkProxyURL = settingsStore.settings.networkProxyURL
         let networkProxyEnabled = settingsStore.settings.networkProxyEnabled
+        GlideNetworkConfiguration.set(proxyURL: networkProxyURL, enabled: networkProxyEnabled)
         aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+        lipReading.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         Task { await downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
+        voiceInput.lipReading = lipReading
         sharingPickerDelegate.onCompletion = { [weak self] picker in
             self?.sharingPickerDidComplete(picker)
         }
@@ -664,6 +769,10 @@ final class AppModel: ObservableObject {
         clipboardAssistant.onPerformAction = { [weak self] action in
             self?.performClipboardAssistantAction(action)
         }
+        clipboardAssistant.onTranslationFailure = { [weak self] in
+            guard let self else { return }
+            self.transientMessage = AppLocalization.text("翻译失败，请重试或使用浏览器翻译")
+        }
         browserDownloads.onCompletedTransfer = { [weak self] transfer in
             self?.presentCompletedTransfer(transfer)
         }
@@ -733,11 +842,12 @@ final class AppModel: ObservableObject {
         // Disabling the open module in Settings falls the island back to the dashboard, but the panel sizing pipeline observes only
         // selectedModule; failing to reset selection leaves misaligned NSPanel geometry and stale icon highlighting.
         settingsStore.$settings
+            .combineLatest(agentChat.$options.map(\.enabled).removeDuplicates(), orbit.$options.map(\.enabled).removeDuplicates())
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     // Read the live value rather than the emitted snapshot to avoid an incorrect fallback during rapid toggles.
-                    guard !self.selectedModule.isEnabled(in: self.settingsStore.settings) else { return }
+                    guard !self.selectedModule.isEnabled(in: self.settingsStore.settings, enabledPlugins: self.enabledPluginSections) else { return }
                     self.selectedModule = .dashboard
                 }
             }
@@ -757,6 +867,8 @@ final class AppModel: ObservableObject {
             battery.objectWillChange,
             focusMode.objectWillChange,
             quickNotes.objectWillChange,
+            agentChat.objectWillChange,
+            orbit.objectWillChange,
             mail.objectWillChange,
             voiceHistory.objectWillChange,
             aiAgent.objectWillChange,
@@ -800,9 +912,11 @@ final class AppModel: ObservableObject {
                 }
                 let networkProxyURL = settings.networkProxyURL
                 let networkProxyEnabled = settings.networkProxyEnabled
+                GlideNetworkConfiguration.set(proxyURL: networkProxyURL, enabled: networkProxyEnabled)
                 self?.aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+                self?.lipReading.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 Task { await self?.downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
             }
             .store(in: &cancellables)
@@ -855,6 +969,42 @@ final class AppModel: ObservableObject {
         .throttle(for: .seconds(30), scheduler: RunLoop.main, latest: true)
         .sink { [weak self] _ in
             Task { @MainActor [weak self] in self?.dailyBriefing.recordObservation() }
+        }
+        .store(in: &cancellables)
+
+        _ = appshotProcessTracker.target(
+            frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+            currentProcess: getpid()
+        )
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .sink { [weak self] notification in
+                guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else {
+                    return
+                }
+                Task { @MainActor [weak self] in
+                    _ = self?.appshotProcessTracker.target(
+                        frontmost: app.processIdentifier,
+                        currentProcess: getpid()
+                    )
+                }
+            }
+            .store(in: &cancellables)
+
+        Publishers.CombineLatest(
+            agentChat.$options.map { $0.enabled ? $0.appshotHotkey(isOrbit: false) : nil }.removeDuplicates(),
+            orbit.$options.map { $0.enabled ? $0.appshotHotkey(isOrbit: true) : nil }.removeDuplicates()
+        )
+        .sink { [weak self] lumaHotkey, orbitHotkey in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let userInitiated = self.didObserveInitialAppshotHotkeys
+                self.didObserveInitialAppshotHotkeys = true
+                self.refreshAppshotTriggers(
+                    lumaHotkey: lumaHotkey,
+                    orbitHotkey: orbitHotkey,
+                    userInitiated: userInitiated
+                )
+            }
         }
         .store(in: &cancellables)
 
@@ -954,6 +1104,8 @@ final class AppModel: ObservableObject {
         Publishers.MergeMany(
             pomodoro.objectWillChange.eraseToAnyPublisher(),
             aiMonitor.$state.map { _ in () }.eraseToAnyPublisher(),
+            glide.$gemmaDownloadProgress.map { _ in () }.eraseToAnyPublisher(),
+            lipReading.$downloadStates.map { _ in () }.eraseToAnyPublisher(),
             scriptStatusMonitor.$cards.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
@@ -985,7 +1137,13 @@ final class AppModel: ObservableObject {
         ).count
         let browserDownloadCount = settings.showsBrowserDownloadProgress
             ? browserDownloads.snapshots.count : 0
+        let modelDownloadCount = ModelDownload.active(
+            glider: glide.gemmaDownloadProgress,
+            lipSense: lipReading.downloadStates[.english]?.progress,
+            lipSenseMandarin: lipReading.downloadStates[.mandarin]?.progress
+        ).count
         return [pomodoro.phase != .idle, dashboardMediaItem != nil, hasActiveDownloads].filter { $0 }.count
+            + modelDownloadCount
             + aiCardCount + browserDownloadCount + notices.screenRecordingOperations.count
             + scriptStatusMonitor.cards.count
     }
@@ -1108,37 +1266,9 @@ final class AppModel: ObservableObject {
             applyAssistantMouseGesture()
         }
 
-        // Re-register the hotkey when permission changes from denied to granted.
+        // Re-register the hotkeys when permission changes from denied to granted.
         if granted, !wasGranted, settingsStore.settings.voiceInputEnabled {
-            let preset = settingsStore.settings.voiceInputHotkeyPreset
-            let mode = settingsStore.settings.voiceInputMode
-            let registration = hotkeyManager.register(
-                hotkey: preset,
-                onKeyDown: { [weak self] in
-                    guard let self else { return }
-                    switch mode {
-                    case .toggle:
-                        self.voiceInput.toggle()
-                    case .pushToTalk:
-                        self.voiceInput.start()
-                    }
-                },
-                onKeyUp: { [weak self] in
-                    guard let self else { return }
-                    if mode == .pushToTalk {
-                        self.voiceInput.stop()
-                    }
-                }
-            )
-
-            switch registration {
-            case .registered:
-                transientMessage = AppLocalization.text("语音输入快捷键已启用")
-            case .inputMonitoringPermissionRequired:
-                transientMessage = AppLocalization.text("快捷键需要输入监控权限，请在系统设置中授权后重启 App")
-            case .registrationFailed:
-                transientMessage = AppLocalization.text("无法注册语音输入快捷键")
-            }
+            registerVoiceInputHotkeys(settings: settingsStore.settings, reportEnabledMessage: true)
         }
     }
 
@@ -1190,12 +1320,13 @@ final class AppModel: ObservableObject {
         voiceInputTargetProcessIdentifier = nil
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
+        lipReading.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         backgroundSounds.cancelAllDownloads()
         backgroundSounds.stopLifecycleMonitoring()
         backgroundSounds.stop()
-        hotkeyManager.unregister()
+        unregisterAllVoiceInputHotkeys()
         clipboardPasteQueue.stop()
         unregisterAllClipboardPasteQueueHotkeys()
         clipboardMonitor.setEnabled(false)
@@ -1231,11 +1362,10 @@ final class AppModel: ObservableObject {
         clearFocusModeNotices()
         notices.removeAll()
         detectedLink = nil
-        let picker = sharingPicker
-        sharingPicker = nil
-        sharingPickerDismissesClipboardAssistant = false
+        let activeSharing = sharingPickerLifecycle.reset()
         isSharingPickerVisible = false
-        picker?.close()
+        activeSharing.picker?.close()
+        activeSharing.completion?()
         applicationVolumes.stop(waitForHardware: false)
     }
 
@@ -1295,6 +1425,11 @@ final class AppModel: ObservableObject {
             .removeDuplicates()
             .sink { [weak powerAssertions] enabled in
                 powerAssertions?.setTimedIdleSleepPreventionEnabled(enabled)
+                if enabled {
+                    Task { @MainActor [weak powerAssertions] in
+                        await powerAssertions?.refreshManualKeepDisplayAwakeState()
+                    }
+                }
             }
     }
 
@@ -1359,27 +1494,39 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func refreshForExpansion() {
-        let settings = settingsStore.settings
-        let module = selectedModule
-        let weatherStale = isWeatherStale
-        let calendarStale = calendar.isDataStale
+    static func scheduleExpansionRefresh(
+        replacing previous: Task<Void, Never>?,
+        refresh: @escaping @MainActor () async -> Void
+    ) -> Task<Void, Never> {
+        previous?.cancel()
+        return Task {
+            // Reveal and recycle run on the same clock. A shortcut can also fire the visibility callback.
+            do { try await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay) } catch { return }
+            await refresh()
+        }
+    }
 
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(250))
+    func refreshForExpansion() {
+        expansionRefreshTask = Self.scheduleExpansionRefresh(replacing: expansionRefreshTask) { [weak self] in
             guard let self, self.isIslandVisible else { return }
+            let settings = self.settingsStore.settings
+            let module = self.selectedModule
             if settings.mediaEnabled { self.media.refresh() }
             if settings.aiProgressEnabled, module != .aiMonitor { self.aiMonitor.refresh() }
-            if settings.weatherEnabled, weatherStale { self.refreshWeather() }
+            if settings.weatherEnabled, self.isWeatherStale { self.refreshWeather() }
             if settings.systemMonitorEnabled { await self.systemMonitor.sampleOnce() }
+            guard !Task.isCancelled else { return }
             if settings.lockScreenInfoEnabled || settings.systemMonitorEnabled {
                 self.battery.refresh()
             }
             if settings.quickNotesEnabled, module == .quickNotes {
                 await self.quickNotes.refresh()
             }
-            if settings.calendarEnabled, module == .agenda, calendarStale {
+            if settings.calendarEnabled, module == .agenda, self.calendar.isDataStale {
                 await self.calendar.refresh()
+            }
+            if !Task.isCancelled, settings.toolboxEnabled {
+                await self.powerAssertions.refreshManualKeepDisplayAwakeState()
             }
         }
     }
@@ -2817,6 +2964,10 @@ final class AppModel: ObservableObject {
             clipboardAssistant.translate(
                 text,
                 targetLanguage: languageStore.language.translateTargetCode,
+                service: .live(
+                    proxyURL: settingsStore.settings.networkProxyURL,
+                    proxyEnabled: settingsStore.settings.networkProxyEnabled
+                ),
                 isSourceCurrent: { NSPasteboard.general.changeCount == sourceChangeCount }
             ) { [weak self] result in
                 guard let self, ClipboardHistoryPasteboard.write(.text(result), onlyIfChangeCount: sourceChangeCount) else {
@@ -2936,16 +3087,23 @@ final class AppModel: ObservableObject {
     /// Launches a locally installed application by bundle identifier. The assistant
     /// fires from a collapsed island, so activation must go through the workspace
     /// API rather than `open(_:)` on a file URL.
-    private func openInstalledApplication(bundleIdentifier: String) {
-        guard let applicationURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
-            transientMessage = clipboardAssistantMessage("无法打开应用")
-            return
-        }
+    static func launchInstalledApplication(bundleIdentifier: String, activates: Bool = true) async -> NSRunningApplication? {
+        let workspace = NSWorkspace.shared
+        guard let url = workspace.urlForApplication(withBundleIdentifier: bundleIdentifier) else { return nil }
+        return try? await workspace.openApplication(
+            at: url, configuration: applicationOpenConfiguration(activates: activates)
+        )
+    }
+
+    static func applicationOpenConfiguration(activates: Bool) -> NSWorkspace.OpenConfiguration {
         let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        NSWorkspace.shared.openApplication(at: applicationURL, configuration: configuration) { [weak self] _, error in
-            guard error != nil else { return }
-            Task { @MainActor [weak self] in
+        configuration.activates = activates
+        return configuration
+    }
+
+    private func openInstalledApplication(bundleIdentifier: String) {
+        Task { [weak self] in
+            if await Self.launchInstalledApplication(bundleIdentifier: bundleIdentifier) == nil {
                 self?.transientMessage = self?.clipboardAssistantMessage("无法打开应用")
             }
         }
@@ -3187,6 +3345,241 @@ final class AppModel: ObservableObject {
         presentTeleprompter()
     }
 
+    enum AgentChatTransferTarget {
+        case luma
+        case orbit
+    }
+
+    static func appshotHotkeys(
+        luma: VoiceInputHotkeyPreset?,
+        orbit: VoiceInputHotkeyPreset?
+    ) -> (luma: VoiceInputHotkeyPreset?, orbit: VoiceInputHotkeyPreset?, orbitConflicts: Bool) {
+        if let luma, let orbit, orbit.conflicts(with: luma) {
+            return (luma, nil, true)
+        }
+        return (luma, orbit, false)
+    }
+
+    @discardableResult
+    static func deliverAppshot(
+        _ attachment: OrbitAttachment,
+        to plugin: AgentChatPlugin,
+        defaultModel: AgentChatModel?
+    ) -> Bool {
+        var chat = plugin.selected
+        if chat.run != nil {
+            guard !plugin.isOrbit else { return false }
+            plugin.newChat(model: defaultModel)
+            chat = plugin.selected
+        }
+        chat.attachment = attachment
+        return true
+    }
+
+    private func refreshAppshotTriggers(
+        lumaHotkey: VoiceInputHotkeyPreset?,
+        orbitHotkey: VoiceInputHotkeyPreset?,
+        userInitiated: Bool
+    ) {
+        let resolved = Self.appshotHotkeys(luma: lumaHotkey, orbit: orbitHotkey)
+        var requestedPermission = false
+        func apply(
+            _ hotkey: VoiceInputHotkeyPreset?,
+            conflict: Bool,
+            monitor: AgentChatAppshotTriggerMonitor,
+            plugin: AgentChatPlugin
+        ) {
+            if conflict {
+                monitor.stop()
+                plugin.appshotHotkeyIssue = AppLocalization.text(
+                    "%@快捷键与系统或其他应用冲突，未能启用",
+                    AppLocalization.text("应用快照")
+                )
+                return
+            }
+            guard let hotkey else {
+                monitor.stop()
+                plugin.appshotHotkeyIssue = nil
+                return
+            }
+            let result = monitor.start(hotkey: hotkey) { [weak self, weak plugin] in
+                guard let self, let plugin else { return }
+                self.captureAppshot(into: plugin, picking: false)
+            }
+            switch result {
+            case .registered:
+                plugin.appshotHotkeyIssue = nil
+            case .inputMonitoringPermissionRequired:
+                plugin.appshotHotkeyIssue = AppLocalization.text(
+                    "%@快捷键需要输入监控权限",
+                    AppLocalization.text("应用快照")
+                )
+                if userInitiated && !requestedPermission {
+                    requestedPermission = true
+                    _ = GlobalHotkeyManager.requestInputMonitoringAccess()
+                }
+            case .registrationFailed:
+                plugin.appshotHotkeyIssue = AppLocalization.text(
+                    "%@快捷键与系统或其他应用冲突，未能启用",
+                    AppLocalization.text("应用快照")
+                )
+            }
+        }
+        apply(resolved.luma, conflict: false, monitor: lumaAppshotTrigger, plugin: agentChat)
+        apply(resolved.orbit, conflict: resolved.orbitConflicts, monitor: orbitAppshotTrigger, plugin: orbit)
+    }
+
+    func captureAppshot(into plugin: AgentChatPlugin, picking: Bool) {
+        guard plugin.options.enabled else { return }
+        let module: IslandModule = plugin.isOrbit ? .orbit : .agentChat
+        if picking {
+            islandCollapseRequested = true
+            let visualStyle = settingsStore.settings.islandVisualStyle
+            let surfaceTone = SystemAppearanceObserver.shared.surfaceTone(for: settingsStore.settings.appearanceMode)
+            appshotTask?.cancel()
+            appshotTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(300))
+                guard let self, !Task.isCancelled else { return }
+                self.appshotPicker.begin(visualStyle: visualStyle, surfaceTone: surfaceTone) { [weak self] selection in
+                    guard let self else { return }
+                    guard let selection else {
+                        self.selectModule(module)
+                        self.islandExpansionRequested = true
+                        return
+                    }
+                    let target = AgentChatAppshot.target(for: selection)
+                    self.runAppshotCapture(target, into: plugin, module: module)
+                }
+            }
+            return
+        }
+        let pid = appshotProcessTracker.target(
+            frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+            currentProcess: getpid()
+        )
+        guard let pid, let target = AgentChatAppshot.frontmostTarget(pid: pid) else {
+            transientMessage = AppLocalization.text("没有可截取的应用窗口")
+            return
+        }
+        runAppshotCapture(target, into: plugin, module: module)
+    }
+
+    private func runAppshotCapture(
+        _ target: AgentChatAppshotTarget,
+        into plugin: AgentChatPlugin,
+        module: IslandModule
+    ) {
+        appshotTask?.cancel()
+        appshotTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let attachment = try await AgentChatAppshot.capture(target)
+                guard !Task.isCancelled else { return }
+                let delivered = Self.deliverAppshot(
+                    attachment,
+                    to: plugin,
+                    defaultModel: plugin.defaultModel(in: self.aiAgent.store.state)
+                )
+                if delivered {
+                    self.selectModule(module)
+                    self.islandExpansionRequested = true
+                } else {
+                    self.transientMessage = AppLocalization.text("助手正在工作或已有草稿")
+                }
+            } catch let error as ScreenshotCaptureError {
+                guard !Task.isCancelled else { return }
+                self.transientMessage = AppLocalization.text(error.errorDescription ?? "无法截取应用快照")
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.transientMessage = AppLocalization.text("无法截取应用快照")
+            }
+        }
+    }
+
+    @discardableResult
+    func sendShelfItemsToAgentChat(
+        _ items: [FileShelfItem],
+        target: AgentChatTransferTarget
+    ) -> Task<Void, Never>? {
+        Self.transferShelfItems(
+            items,
+            shelf: shelf,
+            plugin: target == .luma ? agentChat : orbit,
+            module: target == .luma ? .agentChat : .orbit,
+            selectModule: { [weak self] in self?.selectModule($0) },
+            reportMessage: { [weak self] in self?.transientMessage = $0 }
+        )
+    }
+
+    @discardableResult
+    static func transferShelfItems(
+        _ items: [FileShelfItem],
+        shelf shelfStore: FileShelfStore,
+        plugin: AgentChatPlugin,
+        module: IslandModule,
+        selectModule: @escaping @MainActor (IslandModule) -> Void,
+        reportMessage: @escaping @MainActor (String) -> Void
+    ) -> Task<Void, Never>? {
+        guard plugin.options.enabled, !items.isEmpty else { return nil }
+        let chat = plugin.selected
+        guard chat.run == nil else {
+            reportMessage(AppLocalization.text("助手正在工作或已有草稿"))
+            return nil
+        }
+        let texts = items.compactMap { item -> String? in
+            guard let text = item.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+                return nil
+            }
+            return text
+        }
+        let fileItem = items.first { $0.text == nil }
+
+        func appendTexts(_ values: [String]) {
+            guard !values.isEmpty else { return }
+            let joined = values.joined(separator: "\n\n")
+            chat.draft = chat.draft.isEmpty ? joined : chat.draft + "\n\n" + joined
+        }
+
+        guard let fileItem else {
+            guard !texts.isEmpty else {
+                reportMessage(AppLocalization.text("无法读取附件"))
+                return nil
+            }
+            appendTexts(texts)
+            selectModule(module)
+            return nil
+        }
+
+        return Task {
+            do {
+                let attachment: OrbitAttachment
+                if fileItem.screenshotMetadata != nil {
+                    let data = try shelfStore.screenshotData(id: fileItem.id)
+                    attachment = try OrbitAttachment.readImage(
+                        data,
+                        name: "\(fileItem.displayName).png",
+                        contentTypeIdentifier: UTType.png.identifier
+                    )
+                } else {
+                    let url = shelfStore.beginAccessing(fileItem)
+                    defer { shelfStore.endAccessing(url) }
+                    attachment = try await OrbitAttachment.read(url)
+                }
+                chat.attachment = attachment
+                appendTexts(texts)
+                selectModule(module)
+            } catch {
+                if texts.isEmpty {
+                    reportMessage(AppLocalization.text("无法读取附件"))
+                } else {
+                    appendTexts(texts)
+                    reportMessage(AppLocalization.text("无法读取附件"))
+                    selectModule(module)
+                }
+            }
+        }
+    }
+
     func receiveQuickNoteTransferItems(_ items: [TransferDropItem]) {
         let content = transferableText(from: items)
         guard !content.isEmpty else {
@@ -3269,7 +3662,7 @@ final class AppModel: ObservableObject {
         prepareDownload(detectedLink)
     }
 
-    func share(_ items: [TransferDropItem], from view: NSView? = nil) {
+    func share(_ items: [TransferDropItem], from view: NSView? = nil, onComplete: (() -> Void)? = nil) {
         guard !items.isEmpty else { return }
         let values = items.map(\.shareValue)
         let anchor = Self.sharingPickerAnchor(from: view)
@@ -3279,12 +3672,28 @@ final class AppModel: ObservableObject {
         }
         let picker = NSSharingServicePicker(items: values)
         picker.delegate = sharingPickerDelegate
-        let previousPicker = sharingPicker
-        sharingPicker = picker
-        sharingPickerDismissesClipboardAssistant = anchor === clipboardAssistant.sharingAnchorView
-        isSharingPickerVisible = anchor.window is IslandPanel && !sharingPickerDismissesClipboardAssistant
-        previousPicker?.close()
+        let clipboardAssistantAnchor = clipboardAssistant.sharingAnchorView
+        let previous = sharingPickerLifecycle.replace(
+            with: picker,
+            dismissesClipboardAssistant: anchor === clipboardAssistantAnchor,
+            onComplete: onComplete
+        )
+        isSharingPickerVisible = Self.holdsDynamicIslandForSharing(
+            anchor: anchor,
+            clipboardAssistantAnchor: clipboardAssistantAnchor
+        )
+        previous.previousPicker?.close()
+        previous.previousCompletion?()
         picker.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
+    }
+
+    static func holdsDynamicIslandForSharing(
+        anchor: NSView,
+        clipboardAssistantAnchor: NSView?
+    ) -> Bool {
+        guard anchor !== clipboardAssistantAnchor,
+              let panel = anchor.window as? IslandPanel else { return false }
+        return panel.isDynamicIsland
     }
 
     static func sharingPickerAnchor(
@@ -3316,12 +3725,10 @@ final class AppModel: ObservableObject {
     }
 
     private func sharingPickerDidComplete(_ picker: NSSharingServicePicker) {
-        guard sharingPicker === picker else { return }
-        let dismissesClipboardAssistant = sharingPickerDismissesClipboardAssistant
-        sharingPicker = nil
-        sharingPickerDismissesClipboardAssistant = false
+        guard let finished = sharingPickerLifecycle.complete(picker) else { return }
         isSharingPickerVisible = false
-        if dismissesClipboardAssistant { clipboardAssistant.dismiss() }
+        if finished.dismissesClipboardAssistant { clipboardAssistant.dismiss() }
+        finished.completion?()
     }
 
     private func prepareDownload(_ url: URL) {
@@ -3962,32 +4369,10 @@ final class AppModel: ObservableObject {
         }
         voiceInputInputMonitoringAccessGranted = GlobalHotkeyManager.hasInputMonitoringAccess
         if settings.voiceInputEnabled {
-            let preset = settings.voiceInputHotkeyPreset
-            let mode = settings.voiceInputMode
-            let registration = hotkeyManager.register(
-                hotkey: preset,
-                onKeyDown: { [weak self] in
-                    guard let self else { return }
-                    switch mode {
-                    case .toggle:
-                        self.voiceInput.toggle()
-                    case .pushToTalk:
-                        self.voiceInput.start()
-                    }
-                },
-                onKeyUp: { [weak self] in
-                    guard let self else { return }
-                    if mode == .pushToTalk {
-                        self.voiceInput.stop()
-                    }
-                }
-            )
-            if registration == .registrationFailed {
-                transientMessage = AppLocalization.text("无法注册语音输入快捷键")
-            }
+            registerVoiceInputHotkeys(settings: settings)
         } else {
             voiceInput.cancel()
-            hotkeyManager.unregister()
+            unregisterAllVoiceInputHotkeys()
         }
         systemAVControls.configure(from: settings)
         updateClipboardPasteQueueShortcuts(settings: settings)
@@ -4095,6 +4480,42 @@ final class AppModel: ObservableObject {
 
     // MARK: - Voice model discovery
 
+    private func registerVoiceInputHotkeys(settings: FeatureSettings, reportEnabledMessage: Bool = false) {
+        unregisterAllVoiceInputHotkeys()
+        let bindings = settings.activeVoiceInputBindings
+        let inputMode = settings.voiceInputMode
+        let press: (VoiceInputRecognitionMode) -> Void = { [weak self] mode in
+            switch inputMode {
+            case .toggle: self?.voiceInput.toggle(mode: mode)
+            case .pushToTalk: self?.voiceInput.start(mode: mode)
+            }
+        }
+        let release: () -> Void = { [weak self] in
+            if inputMode == .pushToTalk { self?.voiceInput.stop() }
+        }
+        var managers = voiceHotkeyManagers.makeIterator()
+        var results: [GlobalHotkeyRegistrationResult] = []
+        let options = bindings.filter { $0.hotkey.voiceOptionKeys != nil }
+        if !options.isEmpty, let manager = managers.next() {
+            results.append(manager.registerVoiceOptions(options, inputMode: inputMode, onPress: press, onRelease: release))
+        }
+        for binding in bindings where binding.hotkey.voiceOptionKeys == nil {
+            guard let manager = managers.next() else { break }
+            results.append(manager.register(hotkey: binding.hotkey, onKeyDown: { press(binding.mode) }, onKeyUp: release))
+        }
+        if results.contains(.registrationFailed) {
+            transientMessage = AppLocalization.text("无法注册语音输入快捷键")
+        } else if reportEnabledMessage {
+            transientMessage = results.contains(.inputMonitoringPermissionRequired)
+                ? AppLocalization.text("快捷键需要输入监控权限，请在系统设置中授权后重启 App")
+                : AppLocalization.text("语音输入快捷键已启用")
+        }
+    }
+
+    private func unregisterAllVoiceInputHotkeys() {
+        for manager in voiceHotkeyManagers { manager.unregister() }
+    }
+
     private func deliverVoiceRecording(_ recording: VoiceRecordingResult) {
         let inputTarget = voiceInputTarget
         let targetProcessIdentifier = voiceInputTargetProcessIdentifier
@@ -4103,7 +4524,7 @@ final class AppModel: ObservableObject {
         voiceInputTargetProcessIdentifier = nil
         voiceInputTargetMouseLocation = nil
         let rawTranscript = recording.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        let retainsAudio = settingsStore.settings.voiceRecordingRetentionEnabled
+        let retainsAudio = recording.audioFileURL != nil && settingsStore.settings.voiceRecordingRetentionEnabled
         let enabledVoiceLexicons = settingsStore.settings.voiceEnabledLexicons
         let customVoiceHotwords = settingsStore.settings.voiceCustomHotwords
         let structuredFormattingEnabled = settingsStore.settings.voiceStructuredFormattingEnabled
@@ -4248,7 +4669,8 @@ final class AppModel: ObservableObject {
     static func voicePostProcessingTarget(
         for reference: AIModelConfigurationReference?,
         store: AIAgentStore,
-        requiresModel: Bool = true
+        requiresModel: Bool = true,
+        allowedProtocols: [AgentChannelProtocol] = AgentChannelProtocol.allCases
     ) throws -> AIProcessingTarget? {
         guard let reference else { return nil }
         switch reference.source {
@@ -4271,7 +4693,8 @@ final class AppModel: ObservableObject {
         case .channel:
             guard let channel = store.channel(id: reference.id),
                   channel.isEnabled,
-                  channel.protocolKind == .openAICompatible || channel.protocolKind == .anthropicMessages,
+                  channel.officialCLI == nil,
+                  allowedProtocols.contains(channel.protocolKind),
                   let endpointGroup = channel.endpointGroups.first,
                   let baseURL = endpointGroup.baseURLs.first?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !baseURL.isEmpty,
@@ -4282,8 +4705,9 @@ final class AppModel: ObservableObject {
                   !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 return nil
             }
-            let model = channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !model.isEmpty else { return nil }
+            let requested = reference.modelName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolved = requested?.isEmpty == false ? requested : (channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? channel.effectiveModels.first : channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard let model = resolved, !model.isEmpty else { return nil }
             return .http(
                 endpoint: AIEndpoint(name: channel.name, baseURL: baseURL, kind: .openAICompatible),
                 protocolKind: channel.protocolKind,
@@ -4500,8 +4924,9 @@ final class AppModel: ObservableObject {
             return modelName.isEmpty ? configuration.name : modelName
         case .channel:
             guard let channel = aiAgent.store.channel(id: reference.id) else { return AppLocalization.text("远端模型") }
-            let modelName = channel.defaultModel.trimmingCharacters(in: .whitespacesAndNewlines)
-            return modelName.isEmpty ? channel.name : modelName
+            let candidate = reference.modelName ?? channel.defaultModel
+            let modelName = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+            return modelName.isEmpty ? (channel.effectiveModels.first ?? channel.name) : modelName
         }
     }
 

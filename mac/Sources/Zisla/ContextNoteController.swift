@@ -174,6 +174,7 @@ final class ContextNoteController {
     typealias LocationCapture = @MainActor (CGPoint, ((pid_t, CGRect?, String) -> Void)?) -> ContextNoteObservation
 
     private enum Capture {
+        case prepared(CGPoint, LocationCapture)
         case location(ContextNoteLocation, Result<ContextNoteScreenshotSource, Error>)
         case ignored
         case unavailable
@@ -183,7 +184,7 @@ final class ContextNoteController {
     private let languageStore: AppLanguageStore
     private let shelf: FileShelfStore
     private let captureLocation: LocationCapture
-    private let currentLocation: LocationCapture
+    private let frontmostReader: @MainActor () -> LocationCapture
     private let screenshotSource: (ContextNoteLocation, ContextNoteScreenshotCapture.WindowReference?) throws -> ContextNoteScreenshotSource
     private let captureScreenshot: @MainActor (ContextNoteScreenshotSource) async throws -> Data
     private let canInteract: () -> Bool
@@ -222,7 +223,7 @@ final class ContextNoteController {
 
     init(settingsStore: FeatureSettingsStore, languageStore: AppLanguageStore, shelf: FileShelfStore,
          captureLocation: @escaping LocationCapture = ContextNoteLocationReader.capture,
-         currentLocation: @escaping LocationCapture = ContextNoteLocationReader.current,
+         frontmostReader: @escaping @MainActor () -> LocationCapture = ContextNoteLocationReader.frontmostReader,
          screenshotSource: @escaping (ContextNoteLocation, ContextNoteScreenshotCapture.WindowReference?) throws -> ContextNoteScreenshotSource = {
              try ContextNoteScreenshotCapture.source(for: $0, window: $1)
          },
@@ -241,7 +242,7 @@ final class ContextNoteController {
         self.languageStore = languageStore
         self.shelf = shelf
         self.captureLocation = captureLocation
-        self.currentLocation = currentLocation
+        self.frontmostReader = frontmostReader
         self.screenshotSource = screenshotSource
         self.captureScreenshot = captureScreenshot
         self.canInteract = canInteract
@@ -412,7 +413,7 @@ final class ContextNoteController {
             }
             return
         }
-        let observation = currentLocation(point, nil)
+        let observation = frontmostReader()(point, nil)
         if let item = visits.candidate(for: observation, items: shelf.items), onReminder(item, point) {
             visits.didPresent()
         }
@@ -420,16 +421,19 @@ final class ContextNoteController {
 
     func prepareShelfCapture(at point: CGPoint) {
         guard !isSuspended else { shelfCapture = .unavailable; return }
-        shelfCapture = captureContext(at: point, using: currentLocation)
+        // AX traversal and screenshot permission checks must not block the island's first frame.
+        shelfCapture = .prepared(point, frontmostReader())
     }
 
     func makeShelfDraft(at point: CGPoint, createdAt: Date = Date()) -> ContextNoteDraft? {
         guard !isSuspended else { return nil }
-        let context = captureContext(at: point, using: currentLocation)
-        // Clicking the island activates this app; keep the context captured before that click.
-        switch context {
-        case .ignored: break
-        case .location, .unavailable: shelfCapture = context
+        let context = captureContext(at: point, using: frontmostReader())
+        if case .ignored = context {
+            if case .prepared(let origin, let read) = shelfCapture {
+                shelfCapture = captureContext(at: origin, using: read)
+            }
+        } else {
+            shelfCapture = context
         }
         guard case .location(let location, let screenshotSource) = shelfCapture else { return nil }
         let draft = ContextNoteDraft(location: location, createdAt: createdAt)

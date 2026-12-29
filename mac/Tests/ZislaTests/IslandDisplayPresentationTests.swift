@@ -8,6 +8,23 @@ import ZislaKit
 
 @MainActor
 struct IslandDisplayPresentationTests {
+    @Test
+    func onlyTheLastVisibleExpansionRefreshesAfterTheAnimation() async {
+        var refreshes: [Int] = []
+        var task: Task<Void, Never>?
+        for i in 0..<20 {
+            task = AppModel.scheduleExpansionRefresh(replacing: task) { refreshes.append(i) }
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(refreshes.isEmpty)
+        await task?.value
+        #expect(refreshes == [19])
+        let collapsed = AppModel.scheduleExpansionRefresh(replacing: task) { refreshes.append(20) }
+        collapsed.cancel()
+        await collapsed.value
+        #expect(refreshes == [19])
+    }
+
     private let primary = ScreenSnapshot(displayID: 1,
                                          frame: CGRect(x: 20000, y: 0, width: 1440, height: 900),
                                          visibleFrame: CGRect(x: 20000, y: 0, width: 1440, height: 876),

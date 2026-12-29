@@ -171,6 +171,7 @@ final class ClipboardAssistantController: ObservableObject {
         value: ClipboardTranslationPresentation, rowWidth: CGFloat, locale: Locale
     )?
     private let windowPresenter: @MainActor (ClipboardAssistantController, ClipboardAssistantDetection) -> Void
+    var onTranslationFailure: (() -> Void)?
     private let animateDismissal: @MainActor (NSWindow, TimeInterval, @escaping @MainActor () -> Void) -> Void
     private let dismissSleeper: @Sendable (Duration) async throws -> Void
     private let makeTriggerMonitor: @MainActor () -> any ClipboardAssistantTriggerRegistering
@@ -587,6 +588,13 @@ final class ClipboardAssistantController: ObservableObject {
                 translation = .failed
             }
             guard let self, self.presentationGeneration == generation else { return }
+            if case .failed = translation {
+                if let onTranslationFailure = self.onTranslationFailure {
+                    onTranslationFailure()
+                    self.dismiss(animated: false)
+                    return
+                }
+            }
             guard isSourceCurrent() else {
                 self.dismiss(animated: false)
                 return

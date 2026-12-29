@@ -193,7 +193,7 @@ struct QuickNoteNavigationShortcutTests {
         defer { panel.contentView = nil; panel.close() }
         await layout(host)
 
-        let notesScrollView = try #require(scrollView(in: host))
+        let notesScrollView = try #require(self.scrollView(in: host))
         let document = try #require(notesScrollView.documentView)
         #expect(document.bounds.height > notesScrollView.contentView.bounds.height,
                 "The fixture must overflow so the scrollbar gutter is measured")

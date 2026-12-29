@@ -22,6 +22,35 @@ public enum VoiceInputMode: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// Selects whether voice input captures microphone audio, lip motion, or both.
+public enum VoiceInputRecognitionMode: String, Codable, CaseIterable, Sendable {
+    case audioAndLip
+    case voiceOnly
+    case lipOnly
+
+    public var displayName: String {
+        switch self {
+        case .audioAndLip: "音频与唇读"
+        case .voiceOnly: "仅语音"
+        case .lipOnly: "仅唇读"
+        }
+    }
+
+    public var shortcutTitle: String {
+        switch self {
+        case .audioAndLip: "组合识别快捷键"
+        case .voiceOnly: "单独语音快捷键"
+        case .lipOnly: "单独唇读快捷键"
+        }
+    }
+}
+
+public struct VoiceInputBinding: Equatable, Sendable {
+    public let label: String
+    public let hotkey: VoiceInputHotkeyPreset
+    public let mode: VoiceInputRecognitionMode
+}
+
 /// Physical modifier key position, used to distinguish left and right keys of the same type on the keyboard.
 public enum VoiceInputModifier: String, Codable, CaseIterable, Hashable, Sendable {
     case leftControl
@@ -84,6 +113,7 @@ public enum VoiceInputModifier: String, Codable, CaseIterable, Hashable, Sendabl
 public struct VoiceInputHotkeyPreset: Codable, Equatable, Sendable {
     /// Carbon virtual key code (see Events.h).
     public let keyCode: UInt32
+    public let additionalKeyCode: UInt32?
     /// Carbon modifier mask (see Events.h).
     public let carbonModifiers: UInt32
     /// Display name of the primary key (without modifier symbols).
@@ -95,12 +125,32 @@ public struct VoiceInputHotkeyPreset: Codable, Equatable, Sendable {
         keyCode: UInt32,
         carbonModifiers: UInt32,
         keyDisplayName: String,
-        modifierSides: Set<VoiceInputModifier>? = nil
+        modifierSides: Set<VoiceInputModifier>? = nil,
+        additionalKeyCode: UInt32? = nil
     ) {
         self.keyCode = keyCode
+        self.additionalKeyCode = additionalKeyCode
         self.carbonModifiers = modifierSides.map(Self.carbonModifiers(for:)) ?? carbonModifiers
         self.keyDisplayName = keyDisplayName
         self.modifierSides = modifierSides
+    }
+
+    public static let rightOption = Self(
+        keyCode: VoiceInputModifier.rightOption.keyCode, carbonModifiers: 0,
+        keyDisplayName: "R⌥", modifierSides: [.rightOption]
+    )
+    public static let rightOptionL = Self(keyCode: 37, carbonModifiers: 0, keyDisplayName: "L", modifierSides: [.rightOption])
+    public static let rightOptionM = Self(keyCode: 46, carbonModifiers: 0, keyDisplayName: "M", modifierSides: [.rightOption])
+    public static let rightOptionLM = Self(
+        keyCode: rightOptionL.keyCode, carbonModifiers: 0, keyDisplayName: "L + M",
+        modifierSides: [.rightOption], additionalKeyCode: rightOptionM.keyCode
+    )
+
+    public var voiceOptionKeys: Set<UInt32>? {
+        guard modifierSides == [.rightOption] else { return nil }
+        if isModifierOnly { return [] }
+        if let additionalKeyCode { return [keyCode, additionalKeyCode] }
+        return [keyCode]
     }
 
     /// ⌥ Space
@@ -139,13 +189,13 @@ public struct VoiceInputHotkeyPreset: Codable, Equatable, Sendable {
     }
 
     public var requiresInputMonitoring: Bool {
-        isModifierOnly
+        isModifierOnly || additionalKeyCode != nil
     }
 
     /// Carbon registers conventional shortcuts by key code and modifier mask; display text and
     /// physical modifier-side metadata do not make an otherwise identical registration distinct.
     public func conflicts(with other: VoiceInputHotkeyPreset) -> Bool {
-        keyCode == other.keyCode && carbonModifiers == other.carbonModifiers
+        keyCode == other.keyCode && additionalKeyCode == other.additionalKeyCode && carbonModifiers == other.carbonModifiers
     }
 
     /// A standalone modifier key has no ordinary keyDown event; it must be triggered by flagsChanged.
@@ -180,6 +230,7 @@ public struct VoiceInputHotkeyPreset: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case keyCode
+        case additionalKeyCode
         case carbonModifiers
         case keyDisplayName
         case modifierSides
@@ -212,6 +263,7 @@ public struct VoiceInputHotkeyPreset: Codable, Equatable, Sendable {
 
         let container = try decoder.container(keyedBy: CodingKeys.self)
         keyCode = try container.decode(UInt32.self, forKey: .keyCode)
+        additionalKeyCode = try container.decodeIfPresent(UInt32.self, forKey: .additionalKeyCode)
         carbonModifiers = try container.decode(UInt32.self, forKey: .carbonModifiers)
         keyDisplayName = try container.decode(String.self, forKey: .keyDisplayName)
         modifierSides = try container.decodeIfPresent(
@@ -223,6 +275,7 @@ public struct VoiceInputHotkeyPreset: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(keyCode, forKey: .keyCode)
+        try container.encodeIfPresent(additionalKeyCode, forKey: .additionalKeyCode)
         try container.encode(carbonModifiers, forKey: .carbonModifiers)
         try container.encode(keyDisplayName, forKey: .keyDisplayName)
         try container.encodeIfPresent(modifierSides, forKey: .modifierSides)

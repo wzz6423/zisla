@@ -923,7 +923,7 @@ struct HeadphoneGlyph: View {
             )
             .font(.system(size: isSingleUnit ? 27 : 25, weight: .medium))
             .foregroundStyle(.white)
-            .shadow(color: .cyan.opacity(0.22), radius: 5, y: 1)
+            .shadow(color: .zislaInfo.opacity(0.22), radius: 5, y: 1)
     }
 }
 
@@ -1208,7 +1208,7 @@ struct CompactUpdateWing: View {
             } else {
                 Image(systemName: "arrow.up.circle")
                     .font(.system(size: min(14, height * 0.46), weight: .semibold))
-                    .foregroundStyle(.cyan)
+                    .foregroundStyle(Color.zislaInfo)
             }
         }
         .frame(width: CompactStatusMetrics.wingWidth, height: height)

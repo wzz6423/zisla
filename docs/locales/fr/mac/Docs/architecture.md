@@ -18,6 +18,8 @@ Dans une version de débogage, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` inject
 
 Exécutez `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` pour simuler un téléchargement en mode encoche ou à l’emplacement de la caméra. Le trait part de la gauche et fait le tour du contour dans le sens des aiguilles d’une montre en 4 secondes. Le contour reste complet pendant 1 seconde, puis le cycle reprend. Exécutez `make update` pour quitter l’aperçu.
 
+Exécutez `ZISLA_DEBUG_GLIDE_CURSOR=1 make update` pour maintenir le curseur d’exécution de Glider au centre de l’écran principal au repos dans les builds de débogage (le suivi normal reprend pendant les tâches). Exécutez `make update` pour quitter l’aperçu.
+
 ## Fenêtre
 
 Une nouvelle connexion de casque remplace toute notification de connexion en attente. Une même notification n’occupe pas les deux capsules latérales.

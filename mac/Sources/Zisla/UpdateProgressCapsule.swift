@@ -186,7 +186,7 @@ struct UpdateProgressCapsule: View {
             let fillWidth = trackWidth * CGFloat(fraction)
             LinearGradient(
                 stops: [
-                    .init(color: Color.cyan.opacity(dark ? 0.42 : 0.48), location: 0),
+                    .init(color: Color.zislaInfo.opacity(dark ? 0.42 : 0.48), location: 0),
                     .init(color: Color.blue.opacity(dark ? 0.25 : 0.20), location: 0.68),
                     .init(color: .clear, location: 1),
                 ],
@@ -312,7 +312,7 @@ struct UpdateProgressCapsule: View {
                     outline.stroke(
                         LinearGradient(
                             colors: [
-                                Color.cyan.opacity(dark ? 0.95 : 0.78),
+                                Color.zislaInfo.opacity(dark ? 0.95 : 0.78),
                                 Color.blue.opacity(dark ? 0.85 : 0.64),
                                 Color.white.opacity(dark ? 0.72 : 0.82),
                             ],
@@ -344,7 +344,7 @@ struct UpdateProgressCapsule: View {
                         EllipticalGradient(
                             colors: [
                                 Color.blue.opacity(dark ? 0.64 : 0.46),
-                                Color.cyan.opacity(dark ? 0.44 : 0.34),
+                                Color.zislaInfo.opacity(dark ? 0.44 : 0.34),
                                 .clear,
                             ],
                             endRadiusFraction: 0.56
@@ -354,7 +354,7 @@ struct UpdateProgressCapsule: View {
                         EllipticalGradient(
                             colors: [
                                 Color.white.opacity(dark ? 0.72 : 0.80),
-                                Color.cyan.opacity(dark ? 0.48 : 0.40),
+                                Color.zislaInfo.opacity(dark ? 0.48 : 0.40),
                                 .clear,
                             ],
                             endRadiusFraction: 0.52
@@ -384,12 +384,12 @@ struct UpdateProgressCapsule: View {
                 let breathe = reduceMotion ? 0.85 : 0.70 + 0.24 * (0.5 + 0.5 * sin(t * 1.9))
                 let ringGradient = AngularGradient(
                     stops: [
-                        .init(color: Color.cyan.opacity(dark ? 0.85 : 0.72), location: 0.00),
+                        .init(color: Color.zislaInfo.opacity(dark ? 0.85 : 0.72), location: 0.00),
                         .init(color: Color.blue.opacity(dark ? 0.42 : 0.34), location: 0.24),
                         .init(color: Color.white.opacity(dark ? 0.68 : 0.82), location: 0.46),
-                        .init(color: Color.cyan.opacity(dark ? 0.78 : 0.64), location: 0.62),
+                        .init(color: Color.zislaInfo.opacity(dark ? 0.78 : 0.64), location: 0.62),
                         .init(color: Color.blue.opacity(dark ? 0.36 : 0.28), location: 0.82),
-                        .init(color: Color.cyan.opacity(dark ? 0.85 : 0.72), location: 1.00),
+                        .init(color: Color.zislaInfo.opacity(dark ? 0.85 : 0.72), location: 1.00),
                     ],
                     center: .center,
                     angle: angle

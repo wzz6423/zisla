@@ -114,7 +114,20 @@ public enum ContextNoteLocationReader {
     }
 
     public static func current(at point: CGPoint, onWindow: ((pid_t, CGRect?, String) -> Void)? = nil) -> ContextNoteObservation {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return .unavailable }
+        frontmostReader()(point, onWindow)
+    }
+
+    public static func frontmostReader() -> @MainActor (CGPoint, ((pid_t, CGRect?, String) -> Void)?) -> ContextNoteObservation {
+        // Retain the application, not just its reusable PID, before the island takes focus.
+        let app = NSWorkspace.shared.frontmostApplication
+        return { point, onWindow in
+            guard let app, !app.isTerminated else { return .unavailable }
+            return current(in: app, at: point, onWindow: onWindow)
+        }
+    }
+
+    private static func current(in app: NSRunningApplication, at point: CGPoint,
+                                onWindow: ((pid_t, CGRect?, String) -> Void)?) -> ContextNoteObservation {
         guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return .ignored }
         let trusted = AccessibilityPermission.isTrusted
         if app.bundleIdentifier == "com.apple.finder" {

@@ -140,6 +140,60 @@ struct LidClosedDisplaySessionTests {
         #expect(try connection.receive() == "")
     }
 
+    @Test
+    func parseSleepDisabledMatchesPmsetFormatAndRejectsMalformedOutput() throws {
+        #expect(try PMSetLidClosedDisplaySession.parseSleepDisabled(from: """
+        System-wide power settings:
+         SleepDisabled\t\t1
+        Currently in use:
+         sleep                1
+        """))
+        #expect(try !PMSetLidClosedDisplaySession.parseSleepDisabled(from: """
+        System-wide power settings:
+         SleepDisabled\t\t0
+        Currently in use:
+         sleep                1
+        """))
+        #expect(try !PMSetLidClosedDisplaySession.parseSleepDisabled(from: """
+        System-wide power settings:
+        Currently in use:
+         sleep                1
+        """))
+        for malformed in [
+            "Currently in use:\n SleepDisabled 1\n",
+            "System-wide power settings:\n SleepDisabled 2\nCurrently in use:\n",
+            "System-wide power settings:\n SleepDisabled 1\n SleepDisabled 0\nCurrently in use:\n",
+            "System-wide power settings:\n SleepDisabled 1 extra\nCurrently in use:\n",
+        ] {
+            #expect(throws: CocoaError.self) {
+                _ = try PMSetLidClosedDisplaySession.parseSleepDisabled(from: malformed)
+            }
+        }
+    }
+
+    @Test
+    func readSleepDisabledRejectsNonZeroExitAndOversizedOutput() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-read-sleep-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let failingScript = dir.appendingPathComponent("fail-pmset")
+        try "#!/bin/sh\nprintf 'System-wide power settings:\\n SleepDisabled 1\\n'\nexit 1\n"
+            .write(to: failingScript, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: failingScript.path)
+        #expect(throws: CocoaError.self) {
+            _ = try PMSetLidClosedDisplaySession.readSleepDisabled(pmsetPath: failingScript.path)
+        }
+
+        let oversizedScript = dir.appendingPathComponent("oversized-pmset")
+        try "#!/bin/sh\nprintf 'System-wide power settings:\\n SleepDisabled 1\\n'\n/usr/bin/head -c 70000 /dev/zero | /usr/bin/tr '\\0' 'x'\n"
+            .write(to: oversizedScript, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: oversizedScript.path)
+        #expect(throws: CocoaError.self) {
+            _ = try PMSetLidClosedDisplaySession.readSleepDisabled(pmsetPath: oversizedScript.path)
+        }
+    }
+
     private struct Connection {
         let peer: Int32
         let pipe: UnsafeMutablePointer<FILE>

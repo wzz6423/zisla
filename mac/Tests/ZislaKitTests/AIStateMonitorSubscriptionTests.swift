@@ -4,6 +4,28 @@ import Testing
 @testable import ZislaKit
 
 struct AIStateMonitorSubscriptionTests {
+    @Test @MainActor func modelDownloadsNeverEnterAIWorkTasks() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-ai-download-filter-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let monitor = AIStateMonitor(directoryURL: root, activityDetectors: [])
+        defer { monitor.stop() }
+        let modelIDs = [
+            "dev.wzz.zisla.glider-model-download", "dev.wzz.zisla.lipsense-model-download",
+        ]
+        for id in modelIDs {
+            monitor.inAppTasks[id] = AIProgressTask(id: id, provider: .harness, title: id,
+                                                    progress: 0.5, status: .running, updatedAt: .now)
+        }
+        let aiTask = AIProgressTask(id: "agent-chat", provider: .harness, title: "Luma",
+                                    progress: nil, status: .running, updatedAt: .now)
+        monitor.inAppTasks[aiTask.id] = aiTask
+        #expect(monitor.state.tasks == [aiTask])
+        let unrelated = AIProgressTask(id: modelIDs[0], provider: .codex, title: "Other task",
+                                       progress: nil, status: .running, updatedAt: .now)
+        monitor.inAppTasks[unrelated.id] = unrelated
+        #expect(monitor.state.tasks == [aiTask, unrelated])
+    }
+
     @Test @MainActor func defaultActivityDetectorsIncludeCursor() {
         #expect(AIStateMonitor.defaultActivityDetectors().contains { $0 is CursorSessionActivityDetector })
     }
