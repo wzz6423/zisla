@@ -650,6 +650,149 @@ struct IslandSceneryTests {
                 "English Christmas festival particles must animate inside the bottom quarter")
     }
 
+    @Test
+    func islandGroundEffectsRenderSnowbankRainCollisionsAndSeasonalFallenAccents() throws {
+        // Verify ground style mapping for all seasons, representative festivals, and live precipitation overrides.
+        func snapshot(season: IslandSeason, festival: IslandFestival? = nil) -> IslandScenerySnapshot {
+            IslandScenerySnapshot(region: .english, season: season, festival: festival, dayKey: "2026-12-29")
+        }
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .winter), liveWeather: .none) == .snow)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .spring), liveWeather: .none) == .petals)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .autumn), liveWeather: .none) == .leaves)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .summer), liveWeather: .none) == .grass)
+
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .winter, festival: .christmas), liveWeather: .none) == .snow)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .spring, festival: .songkran), liveWeather: .none) == .rain)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .spring, festival: .hanami), liveWeather: .none) == .petals)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .autumn, festival: .chuseok), liveWeather: .none) == .leaves)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .summer, festival: .carnivalBrazil), liveWeather: .none) == .confetti)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .winter, festival: .springFestival), liveWeather: .none) == .warmGlow)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .winter, festival: .newYear), liveWeather: .none) == .warmGlow)
+
+        // Live rain, storm, and snow override plain seasons, while festivals keep their own ground style.
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .winter), liveWeather: .rain) == .rain)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .summer), liveWeather: .storm) == .rain)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .autumn), liveWeather: .snow) == .snow)
+        #expect(IslandSceneryCanvas.resolveGroundStyle(snapshot: snapshot(season: .winter, festival: .christmas), liveWeather: .rain) == .snow)
+
+        let size = CGSize(width: 748, height: 324)
+        let upperBand = CGRect(x: 0, y: 0, width: size.width, height: size.height * 0.70)
+        let floor10 = CGRect(x: 0, y: size.height - 10, width: size.width, height: 10)
+        let floor14 = CGRect(x: 0, y: size.height - 14, width: size.width, height: 14)
+
+        let blankRenderer = ImageRenderer(content: Color(white: 0.08).frame(width: size.width, height: size.height))
+        blankRenderer.scale = 1
+        let blankImage = try #require(blankRenderer.cgImage)
+
+        func makeConfig(season: IslandSeason, festival: IslandFestival? = nil, liveWeather: SettingsWeatherEffectKind = .none) -> IslandSceneryConfiguration {
+            let snap = snapshot(season: season, festival: festival)
+            return IslandSceneryConfiguration(
+                snapshot: snap,
+                artwork: IslandSceneryAssetCatalog.resolveArtwork(for: snap),
+                presentation: .islandBackdrop,
+                liveWeather: liveWeather
+            )
+        }
+
+        func renderGroundOnly(
+            season: IslandSeason,
+            festival: IslandFestival? = nil,
+            liveWeather: SettingsWeatherEffectKind = .none,
+            time: TimeInterval,
+            reduceMotion: Bool = false
+        ) throws -> CGImage {
+            let snap = snapshot(season: season, festival: festival)
+            let renderer = ImageRenderer(
+                content: ZStack {
+                    Color(white: 0.08)
+                    Canvas(opaque: false, rendersAsynchronously: false) { baseContext, canvasSize in
+                        var context = baseContext
+                        IslandSceneryCanvas.drawGroundEffect(
+                            in: &context,
+                            size: canvasSize,
+                            snapshot: snap,
+                            liveWeather: liveWeather,
+                            accentColor: Color(red: 1.0, green: 0.80, blue: 0.30),
+                            time: time,
+                            reduceMotion: reduceMotion,
+                            isPreview: false
+                        )
+                    }
+                }
+                .frame(width: size.width, height: size.height)
+            )
+            renderer.scale = 1
+            return try #require(renderer.cgImage)
+        }
+
+        // Winter and Christmas render a faint bottom snowbank without touching the upper 70%.
+        let snowCases: [(IslandSeason, IslandFestival?)] = [(.winter, nil), (.winter, .christmas)]
+        for snowPair in snowCases {
+            let ground = try renderGroundOnly(season: snowPair.0, festival: snowPair.1, time: 0.6)
+            let floorDiff = maxPixelDiffInRegion(blankImage, ground, rect: floor10)
+            #expect(floorDiff > 30 && floorDiff <= 140,
+                    "Bottom snowbank must stay faint yet clearly visible along the island floor (diff=\(floorDiff))")
+            #expect(maxPixelDiffInRegion(blankImage, ground, rect: upperBand) <= 1,
+                    "Upper 70% of the island must stay clear of snow ground effects")
+        }
+
+        // Songkran (.waterDroplets) and live rain animate bottom collision splashes and freeze for Reduce Motion.
+        let rainCases: [(IslandSeason, IslandFestival?, SettingsWeatherEffectKind)] = [
+            (.spring, .songkran, .none),
+            (.winter, nil, .rain),
+        ]
+        for rainCase in rainCases {
+            let frameA = try renderGroundOnly(season: rainCase.0, festival: rainCase.1, liveWeather: rainCase.2, time: 0.25, reduceMotion: false)
+            let frameB = try renderGroundOnly(season: rainCase.0, festival: rainCase.1, liveWeather: rainCase.2, time: 0.75, reduceMotion: false)
+            #expect(maxPixelDiffInRegion(frameA, frameB, rect: floor14) > 20,
+                    "Raindrop collision splashes must visibly animate along the island floor")
+            #expect(maxPixelDiffInRegion(blankImage, frameA, rect: upperBand) <= 1,
+                    "Upper 70% of the island must stay clear of rain ground effects")
+
+            let frozenA = try renderGroundOnly(season: rainCase.0, festival: rainCase.1, liveWeather: rainCase.2, time: 0.25, reduceMotion: true)
+            let frozenB = try renderGroundOnly(season: rainCase.0, festival: rainCase.1, liveWeather: rainCase.2, time: 0.75, reduceMotion: true)
+            #expect(maxPixelDiffInRegion(frozenA, frozenB, rect: floor14) <= 1,
+                    "Reduce Motion must freeze raindrop collision splashes on the island")
+        }
+
+        // Spring and Autumn scatter localized fallen petals and leaves along the bottom floor.
+        for season in [IslandSeason.spring, .autumn] {
+            let ground = try renderGroundOnly(season: season, time: 0.6)
+            let crop = try #require(ground.cropping(to: floor10))
+            let bytes = try #require(crop.dataProvider?.data) as Data
+            var horizontalContrast = 0
+            for row in 0..<crop.height {
+                let rowBase = row * crop.bytesPerRow
+                let refR = Int(bytes[rowBase])
+                let refG = Int(bytes[rowBase + 1])
+                let refB = Int(bytes[rowBase + 2])
+                for col in 1..<crop.width {
+                    let idx = rowBase + col * 4
+                    let d = max(
+                        abs(Int(bytes[idx]) - refR),
+                        abs(Int(bytes[idx + 1]) - refG),
+                        abs(Int(bytes[idx + 2]) - refB)
+                    )
+                    if d > horizontalContrast { horizontalContrast = d }
+                }
+            }
+            #expect(horizontalContrast > 18,
+                    "Fallen petals/leaves must create localized horizontal contrast along the bottom floor for \(season)")
+            #expect(maxPixelDiffInRegion(blankImage, ground, rect: upperBand) <= 1,
+                    "Upper 70% of the island must stay clear of fallen seasonal ground accents")
+        }
+
+        // Full particle+ground layer keeps the upper 70% clear even with live rain enabled.
+        let fullLiveRain = try renderParticleOnlyImage(
+            configuration: makeConfig(season: .winter, liveWeather: .rain),
+            time: 0.6,
+            size: size,
+            reduceMotion: false
+        )
+        #expect(maxPixelDiffInRegion(blankImage, fullLiveRain, rect: upperBand) <= 1,
+                "Upper 70% of the island must stay clear during combined live rain particles and splashes")
+    }
+
     // MARK: - Helpers
 
     private func renderParticleOnlyImage(
@@ -669,7 +812,8 @@ struct IslandSceneryTests {
                 drawsStaticLayers: false,
                 drawsParticles: true,
                 drawsFireworks: false,
-                drawsTransit: false
+                drawsTransit: false,
+                drawsGarland: false
             )
             .frame(width: size.width, height: size.height)
             .background(Color(white: 0.08))

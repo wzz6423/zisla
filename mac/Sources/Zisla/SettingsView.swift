@@ -80,6 +80,7 @@ struct SettingsView: View {
         _settingsWeatherEffect = State(initialValue: SettingsWeatherEffectKind.resolveLiveWeather(
             from: model.weather,
             weatherEnabled: model.settingsStore.settings.weatherEnabled,
+            sceneryEnabled: model.settingsStore.settings.islandSceneryEnabled,
             weatherDebugOverride: SettingsWeatherDebug.overrideEffect
         ))
         _settingsInputDecoration = State(initialValue: SettingsWeatherEffectKind.resolveInputDecoration(
@@ -323,6 +324,7 @@ struct SettingsView: View {
         let nextWeather = SettingsWeatherEffectKind.resolveLiveWeather(
             from: snapshot,
             weatherEnabled: activeSettings.weatherEnabled,
+            sceneryEnabled: activeSettings.islandSceneryEnabled,
             weatherDebugOverride: SettingsWeatherDebug.overrideEffect
         )
         let nextInput = SettingsWeatherEffectKind.resolveInputDecoration(

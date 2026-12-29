@@ -16,22 +16,35 @@ struct IslandSceneryTransitTransition: Equatable, Identifiable {
     var duration: TimeInterval = 2.4
 }
 
+enum IslandSceneryGroundStyle: Equatable, Sendable {
+    case snow
+    case rain
+    case petals
+    case leaves
+    case grass
+    case confetti
+    case warmGlow
+}
+
 struct IslandSceneryConfiguration: Equatable {
     let snapshot: IslandScenerySnapshot
     let artwork: IslandSceneryResolvedArtwork
     let presentation: IslandSceneryPresentationStyle
     var transitTransition: IslandSceneryTransitTransition?
+    var liveWeather: SettingsWeatherEffectKind = .none
 
     init(
         snapshot: IslandScenerySnapshot,
         artwork: IslandSceneryResolvedArtwork,
         presentation: IslandSceneryPresentationStyle = .islandBackdrop,
-        transitTransition: IslandSceneryTransitTransition? = nil
+        transitTransition: IslandSceneryTransitTransition? = nil,
+        liveWeather: SettingsWeatherEffectKind = .none
     ) {
         self.snapshot = snapshot
         self.artwork = artwork
         self.presentation = presentation
         self.transitTransition = transitTransition
+        self.liveWeather = liveWeather
     }
 }
 
@@ -441,6 +454,16 @@ struct IslandSceneryCanvas: View {
                 drawTopGarland(in: &context, size: size, alpha: topEffectAlpha, isPreview: isPreview)
             }
             if drawsParticles {
+                Self.drawGroundEffect(
+                    in: &context,
+                    size: size,
+                    snapshot: configuration.snapshot,
+                    liveWeather: configuration.liveWeather,
+                    accentColor: palette.accent,
+                    time: time,
+                    reduceMotion: reduceMotion,
+                    isPreview: isPreview
+                )
                 drawParticles(in: &context, size: size, palette: palette, alpha: particleAlpha)
             }
         }
@@ -1265,7 +1288,180 @@ struct IslandSceneryCanvas: View {
         }
     }
 
-    // MARK: - Ambient Drifting Particles
+    // MARK: - Ambient Ground Effects & Drifting Particles
+
+    static func resolveGroundStyle(
+        snapshot: IslandScenerySnapshot,
+        liveWeather: SettingsWeatherEffectKind
+    ) -> IslandSceneryGroundStyle {
+        if snapshot.festival == nil {
+            switch liveWeather {
+            case .rain, .storm:
+                return .rain
+            case .snow:
+                return .snow
+            default:
+                break
+            }
+        }
+        if let festivalStyle = snapshot.festival?.particleStyle {
+            return switch festivalStyle {
+            case .snowSparkles: .snow
+            case .waterDroplets: .rain
+            case .cherryPetals: .petals
+            case .autumnLeaves: .leaves
+            case .confetti: .confetti
+            case .lanterns, .goldenSparks: .warmGlow
+            }
+        }
+        return switch snapshot.season {
+        case .winter: .snow
+        case .spring: .petals
+        case .autumn: .leaves
+        case .summer: .grass
+        }
+    }
+
+    static func drawGroundEffect(
+        in context: inout GraphicsContext,
+        size: CGSize,
+        snapshot: IslandScenerySnapshot,
+        liveWeather: SettingsWeatherEffectKind,
+        accentColor: Color,
+        time: TimeInterval,
+        reduceMotion: Bool,
+        isPreview: Bool
+    ) {
+        // Keep accumulation strictly inside the bottom 0-8pt floor so island controls stay clear.
+        let style = resolveGroundStyle(
+            snapshot: snapshot,
+            liveWeather: liveWeather
+        )
+        switch style {
+        case .snow:
+            let backHeight: CGFloat = isPreview ? 5.2 : 7.0
+            let frontHeight: CGFloat = isPreview ? 3.2 : 4.4
+            let backPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: backHeight, phaseOffset: 0.7))
+            context.fill(
+                backPath,
+                with: .color(Color(red: 0.78, green: 0.89, blue: 1.0).opacity(isPreview ? 0.22 : 0.16))
+            )
+            let frontPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: frontHeight, phaseOffset: 0))
+            context.fill(
+                frontPath,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        Color(red: 0.95, green: 0.98, blue: 1.0).opacity(isPreview ? 0.48 : 0.36),
+                        Color(red: 0.84, green: 0.92, blue: 1.0).opacity(isPreview ? 0.42 : 0.28),
+                    ]),
+                    startPoint: CGPoint(x: 0, y: size.height - frontHeight),
+                    endPoint: CGPoint(x: 0, y: size.height)
+                )
+            )
+            context.stroke(
+                frontPath,
+                with: .color(Color.white.opacity(isPreview ? 0.38 : 0.30)),
+                lineWidth: 0.6
+            )
+
+        case .rain:
+            SettingsWeatherAmbientOverlay.drawRainSplashes(
+                in: context,
+                size: size,
+                time: time,
+                tint: Color(red: 0.56, green: 0.84, blue: 1.0),
+                count: isPreview ? 4 : 7,
+                reduceMotion: reduceMotion
+            )
+
+        case .petals:
+            let petals = SettingsWeatherGeometry.groundScatterSamples(in: size, count: isPreview ? 8 : 14)
+            for petal in petals {
+                var pctx = context
+                pctx.translateBy(x: petal.x, y: petal.y)
+                pctx.rotate(by: .radians(petal.rotationRadians))
+                let color = petal.variant.isMultiple(of: 2)
+                    ? Color(red: 0.98, green: 0.58, blue: 0.74).opacity(0.42)
+                    : Color(red: 1.0, green: 0.80, blue: 0.88).opacity(0.44)
+                pctx.fill(
+                    Path(ellipseIn: CGRect(
+                        x: -petal.size.width * 0.5,
+                        y: -petal.size.height * 0.5,
+                        width: petal.size.width,
+                        height: petal.size.height
+                    )),
+                    with: .color(color)
+                )
+            }
+
+        case .leaves:
+            let leaves = SettingsWeatherGeometry.groundScatterSamples(in: size, count: isPreview ? 8 : 14)
+            for leaf in leaves {
+                var lctx = context
+                lctx.translateBy(x: leaf.x, y: leaf.y)
+                lctx.rotate(by: .radians(leaf.rotationRadians))
+                let color: Color = switch leaf.variant % 3 {
+                case 0: Color(red: 0.94, green: 0.56, blue: 0.16).opacity(0.44)
+                case 1: Color(red: 0.86, green: 0.28, blue: 0.18).opacity(0.44)
+                default: Color(red: 0.98, green: 0.76, blue: 0.24).opacity(0.44)
+                }
+                let hw = leaf.size.width * 0.58
+                let hh = leaf.size.height * 0.55
+                let shape = Path { p in
+                    p.move(to: CGPoint(x: -hw, y: 0))
+                    p.addQuadCurve(to: CGPoint(x: hw, y: 0), control: CGPoint(x: 0, y: -hh))
+                    p.addQuadCurve(to: CGPoint(x: -hw, y: 0), control: CGPoint(x: 0, y: hh))
+                    p.closeSubpath()
+                }
+                lctx.fill(shape, with: .color(color))
+            }
+
+        case .grass:
+            let tufts = SettingsWeatherGeometry.groundScatterSamples(in: size, count: isPreview ? 7 : 12)
+            let color = Color(red: 0.28, green: 0.78, blue: 0.52).opacity(0.34)
+            for tuft in tufts {
+                let bladeHeight = CGFloat(3.5 + Double(tuft.variant % 4) * 1.0)
+                var blade = Path()
+                blade.move(to: CGPoint(x: tuft.x, y: size.height))
+                blade.addQuadCurve(
+                    to: CGPoint(x: tuft.x + CGFloat(sin(Double(tuft.variant)) * 2.8), y: size.height - bladeHeight),
+                    control: CGPoint(x: tuft.x - 1.4, y: size.height - bladeHeight * 0.5)
+                )
+                context.stroke(blade, with: .color(color), style: StrokeStyle(lineWidth: 1.15, lineCap: .round))
+            }
+
+        case .confetti:
+            let pieces = SettingsWeatherGeometry.groundScatterSamples(in: size, count: isPreview ? 8 : 14)
+            let colors: [Color] = [
+                Color(red: 0.98, green: 0.36, blue: 0.34),
+                Color(red: 0.98, green: 0.80, blue: 0.26),
+                Color(red: 0.34, green: 0.78, blue: 0.96),
+                Color(red: 0.36, green: 0.82, blue: 0.54),
+            ]
+            for piece in pieces {
+                var cctx = context
+                cctx.translateBy(x: piece.x, y: piece.y)
+                cctx.rotate(by: .radians(piece.rotationRadians))
+                cctx.fill(
+                    Path(roundedRect: CGRect(x: -2.2, y: -1.0, width: 4.4, height: 2.0), cornerRadius: 0.6),
+                    with: .color(colors[piece.variant % colors.count].opacity(0.44))
+                )
+            }
+
+        case .warmGlow:
+            context.fill(
+                Path(CGRect(x: 0, y: size.height - 5.0, width: size.width, height: 5.0)),
+                with: .linearGradient(
+                    Gradient(colors: [
+                        .clear,
+                        accentColor.opacity(isPreview ? 0.20 : 0.14),
+                    ]),
+                    startPoint: CGPoint(x: 0, y: size.height - 5.0),
+                    endPoint: CGPoint(x: 0, y: size.height)
+                )
+            )
+        }
+    }
 
     private func drawParticles(
         in context: inout GraphicsContext,
@@ -1296,12 +1492,39 @@ struct IslandSceneryCanvas: View {
 
         let isPreview = configuration.presentation == .settingsPreview
         let count = IslandSceneryBackdropMetrics.particleCount(isPreview: isPreview)
+        let band = IslandSceneryBackdropMetrics.particleVerticalBand(isPreview: isPreview)
+        if configuration.snapshot.festival == nil,
+           configuration.liveWeather == .rain
+            || configuration.liveWeather == .storm
+            || (configuration.liveWeather == .snow && configuration.snapshot.season != .winter) {
+            let bandTop = size.height * band.lowerBound
+            let bandHeight = size.height * max(0.05, band.upperBound - band.lowerBound)
+            var bandContext = context
+            bandContext.translateBy(x: 0, y: bandTop)
+            let weatherSamples = SettingsWeatherGeometry.ambientParticleSamples(
+                in: CGSize(width: size.width, height: bandHeight),
+                at: time,
+                count: count,
+                kind: configuration.liveWeather,
+                reduceMotion: reduceMotion
+            )
+            for (index, sample) in weatherSamples.enumerated() where sample.opacity > 0.001 {
+                SettingsWeatherAmbientOverlay.drawParticle(
+                    in: bandContext,
+                    sample: sample,
+                    index: index,
+                    effect: configuration.liveWeather,
+                    dark: true
+                )
+            }
+            return
+        }
         let samples = IslandSceneryMotion.particleSamples(
             in: size,
             at: time,
             count: count,
             motions: motions,
-            verticalBand: IslandSceneryBackdropMetrics.particleVerticalBand(isPreview: isPreview),
+            verticalBand: band,
             reduceMotion: reduceMotion
         )
 

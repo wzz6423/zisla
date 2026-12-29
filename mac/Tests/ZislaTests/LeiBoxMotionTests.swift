@@ -289,24 +289,29 @@ struct LeiBoxMotionTests {
         }
 
         let snow = makeSnapshot(symbol: "snowflake", temperature: -3)
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: snow, weatherEnabled: false) == .none)
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: true) == .none)
+        // Ambient live weather is strictly gated by `islandSceneryEnabled`.
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: snow, weatherEnabled: false, sceneryEnabled: true) == .none)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: snow, weatherEnabled: true, sceneryEnabled: false) == .none)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.rain.fill", temperature: 12), weatherEnabled: true, sceneryEnabled: false) == .none)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "sun.max.fill", temperature: 18), weatherEnabled: true, sceneryEnabled: false) == .none)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -2), weatherEnabled: true, sceneryEnabled: false) == .none)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: true, sceneryEnabled: true) == .none)
 
         for symbol in ["snowflake", "cloud.snow.fill", "cloud.sleet.fill", "cloud.hail.fill"] {
-            #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: symbol, temperature: 2), weatherEnabled: true) == .snow)
+            #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: symbol, temperature: 2), weatherEnabled: true, sceneryEnabled: true) == .snow)
         }
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.bolt.rain.fill", temperature: 20), weatherEnabled: true) == .storm)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.bolt.rain.fill", temperature: 20), weatherEnabled: true, sceneryEnabled: true) == .storm)
         for symbol in ["cloud.drizzle.fill", "cloud.rain.fill", "cloud.heavyrain.fill"] {
-            #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: symbol, temperature: 12), weatherEnabled: true) == .rain)
+            #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: symbol, temperature: 12), weatherEnabled: true, sceneryEnabled: true) == .rain)
         }
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true) == .sunny)
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.sun.fill", temperature: -2), weatherEnabled: true) == .sunny)
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true) == .clearNight)
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true) == .mist)
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.fill", temperature: 0), weatherEnabled: true) == .mist)
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "questionmark.circle", temperature: 10), weatherEnabled: true) == .none)
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: false, weatherDebugOverride: .frost) == .frost)
-        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: false, weatherDebugOverride: .snow) == .snow)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true, sceneryEnabled: true) == .sunny)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.sun.fill", temperature: -2), weatherEnabled: true, sceneryEnabled: true) == .sunny)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true, sceneryEnabled: true) == .clearNight)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true, sceneryEnabled: true) == .mist)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "cloud.fill", temperature: 0), weatherEnabled: true, sceneryEnabled: true) == .mist)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: makeSnapshot(symbol: "questionmark.circle", temperature: 10), weatherEnabled: true, sceneryEnabled: true) == .none)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: false, sceneryEnabled: false, weatherDebugOverride: .frost) == .frost)
+        #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: false, sceneryEnabled: false, weatherDebugOverride: .snow) == .snow)
 
         // Input decorations are strictly gated by `islandSceneryEnabled`.
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: snow, weatherEnabled: false) == .none)
@@ -511,7 +516,9 @@ struct LeiBoxMotionTests {
         let splashA = SettingsWeatherGeometry.rainSplashSamples(in: size, at: 0.2, count: 6, reduceMotion: false)
         let splashB = SettingsWeatherGeometry.rainSplashSamples(in: size, at: 0.7, count: 6, reduceMotion: false)
         #expect(splashA.count == 6 && splashA != splashB, "Rain splashes must animate over time")
-        #expect(splashA.allSatisfy { $0.dropletLift >= 0 && $0.rippleWidth >= 6.0 })
+        #expect(splashA.allSatisfy {
+            $0.dropletLift >= 0 && $0.rippleWidth >= 6.0 && $0.spraySpread > 0 && $0.phase >= 0 && $0.phase < 1 && $0.opacity >= 0
+        })
         let splashFrozenA = SettingsWeatherGeometry.rainSplashSamples(in: size, at: 0.2, count: 6, reduceMotion: true)
         let splashFrozenB = SettingsWeatherGeometry.rainSplashSamples(in: size, at: 0.7, count: 6, reduceMotion: true)
         #expect(splashFrozenA == splashFrozenB, "Reduce Motion must freeze rain splash animations")
@@ -672,6 +679,18 @@ struct LeiBoxMotionTests {
             }
         }
 
+        let rainSplashEarly = try renderBackdropAtmosphereImage(effect: .rain, time: 0.2, reduceMotion: false)
+        let rainSplashLate = try renderBackdropAtmosphereImage(effect: .rain, time: 0.7, reduceMotion: false)
+        let rainFloorStart = rainSplashEarly.bytesPerRow * 122
+        let rainSplashDiff = maximumPixelDifference(
+            Array(try imageBytes(rainSplashEarly)[rainFloorStart..<(try imageBytes(rainSplashEarly)).count]),
+            Array(try imageBytes(rainSplashLate)[rainFloorStart..<(try imageBytes(rainSplashLate)).count])
+        )
+        #expect(rainSplashDiff > 20, "Raindrop collision splashes must visibly animate in the bottom floor strip")
+        let rainFrozenA = try imageBytes(try renderBackdropAtmosphereImage(effect: .rain, time: 0.2, reduceMotion: true))
+        let rainFrozenB = try imageBytes(try renderBackdropAtmosphereImage(effect: .rain, time: 0.7, reduceMotion: true))
+        #expect(maximumPixelDifference(rainFrozenA, rainFrozenB) <= 1, "Reduce Motion must freeze raindrop collision splashes")
+
         let snowGlyph = try renderAmbientGlyph(effect: .snow)
         let frostGlyph = try renderAmbientGlyph(effect: .frost)
         #expect(maximumPixelDifference(snowGlyph, frostGlyph) > 20,
@@ -777,7 +796,11 @@ struct LeiBoxMotionTests {
         return try #require(renderer.cgImage)
     }
 
-    private func renderBackdropAtmosphereImage(effect: SettingsWeatherEffectKind) throws -> CGImage {
+    private func renderBackdropAtmosphereImage(
+        effect: SettingsWeatherEffectKind,
+        time: TimeInterval = 0.5,
+        reduceMotion: Bool = false
+    ) throws -> CGImage {
         let renderer = ImageRenderer(
             content: ZStack {
                 Color(white: 0.12)
@@ -785,10 +808,10 @@ struct LeiBoxMotionTests {
                     SettingsWeatherAmbientOverlay.drawBackdropAtmosphere(
                         in: context,
                         size: size,
-                        time: 0.5,
+                        time: time,
                         effect: effect,
                         dark: true,
-                        reduceMotion: false
+                        reduceMotion: reduceMotion
                     )
                 }
             }

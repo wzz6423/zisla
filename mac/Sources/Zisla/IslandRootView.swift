@@ -531,10 +531,19 @@ struct IslandRootView: View {
             override: IslandSceneryDebug.activeOverride
         )
         let artwork = IslandSceneryAssetCatalog.resolveArtwork(for: snapshot)
+        let liveWeather: SettingsWeatherEffectKind = IslandSceneryDebug.activeOverride != nil
+            ? .none
+            : SettingsWeatherEffectKind.resolveLiveWeather(
+                from: model.weather,
+                weatherEnabled: settingsStore.settings.weatherEnabled,
+                sceneryEnabled: settingsStore.settings.islandSceneryEnabled,
+                weatherDebugOverride: SettingsWeatherDebug.overrideEffect
+            )
         return IslandSceneryConfiguration(
             snapshot: snapshot,
             artwork: artwork,
-            transitTransition: sceneryTransit
+            transitTransition: sceneryTransit,
+            liveWeather: liveWeather
         )
     }
 

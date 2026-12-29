@@ -41,14 +41,15 @@ enum SettingsWeatherEffectKind: Equatable, Sendable {
         }
     }
 
-    /// Resolves ambient Settings particles strictly from live weather (or explicit weather debug override).
+    /// Resolves ambient Settings particles strictly from live weather when both `islandSceneryEnabled` and `weatherEnabled` are on (or explicit debug override).
     static func resolveLiveWeather(
         from snapshot: WeatherSnapshot?,
         weatherEnabled: Bool,
+        sceneryEnabled: Bool,
         weatherDebugOverride: SettingsWeatherEffectKind? = nil
     ) -> SettingsWeatherEffectKind {
         if let weatherDebugOverride { return weatherDebugOverride }
-        guard weatherEnabled, let snapshot else { return .none }
+        guard sceneryEnabled, weatherEnabled, let snapshot else { return .none }
         switch snapshot.condition.symbolName {
         case "snowflake", "cloud.snow.fill", "cloud.sleet.fill", "cloud.hail.fill":
             return .snow
@@ -84,7 +85,7 @@ enum SettingsWeatherEffectKind: Equatable, Sendable {
         }
         guard sceneryEnabled else { return .none }
         if let sceneryFestival { return forFestival(sceneryFestival) }
-        let live = resolveLiveWeather(from: snapshot, weatherEnabled: weatherEnabled)
+        let live = resolveLiveWeather(from: snapshot, weatherEnabled: weatherEnabled, sceneryEnabled: sceneryEnabled)
         if live != .none { return live }
         if let scenerySeason { return forSeason(scenerySeason) }
         return .none
@@ -183,6 +184,8 @@ enum SettingsWeatherGeometry {
         let y: CGFloat
         let rippleWidth: CGFloat
         let dropletLift: CGFloat
+        let spraySpread: CGFloat
+        let phase: Double
         let opacity: Double
     }
 
@@ -310,14 +313,17 @@ enum SettingsWeatherGeometry {
             let phase = raw < 0 ? raw + 1.0 : raw
             let x = size.width * CGFloat(0.08 + 0.84 * ((seed * 0.371).truncatingRemainder(dividingBy: 1.0)))
             let y = size.height - 2.2
-            let rippleWidth = CGFloat(6.0 + phase * 12.0)
-            let dropletLift = CGFloat(sin(phase * Double.pi) * (5.5 + Double(index % 3) * 1.6))
-            let opacity = (1.0 - phase) * 0.44
+            let rippleWidth = CGFloat(6.0 + phase * 14.0)
+            let dropletLift = CGFloat(sin(phase * Double.pi) * (5.8 + Double(index % 3) * 1.8))
+            let spraySpread = CGFloat(1.8 + phase * 5.2)
+            let opacity = sin(phase * Double.pi) * 0.56
             return RainSplashSample(
                 x: x,
                 y: y,
                 rippleWidth: rippleWidth,
                 dropletLift: dropletLift,
+                spraySpread: spraySpread,
+                phase: phase,
                 opacity: opacity
             )
         }
@@ -1247,44 +1253,14 @@ struct SettingsWeatherAmbientOverlay: View {
                     )
                 }
             }
-            context.fill(
-                Path(CGRect(x: 0, y: size.height - 2.5, width: size.width, height: 2.5)),
-                with: .color(tint.opacity(dark ? 0.16 : 0.14))
-            )
-            let splashes = SettingsWeatherGeometry.rainSplashSamples(
-                in: size,
-                at: effectiveTime,
+            Self.drawRainSplashes(
+                in: context,
+                size: size,
+                time: effectiveTime,
+                tint: tint,
                 count: isWide ? 6 : 3,
                 reduceMotion: reduceMotion
             )
-            for splash in splashes {
-                var rctx = context
-                rctx.opacity = splash.opacity
-                rctx.stroke(
-                    Path(ellipseIn: CGRect(
-                        x: splash.x - splash.rippleWidth * 0.5,
-                        y: splash.y - 1.1,
-                        width: splash.rippleWidth,
-                        height: 2.2
-                    )),
-                    with: .color(tint),
-                    lineWidth: 0.85
-                )
-                if splash.dropletLift > 0.4 {
-                    for dx in [CGFloat(-2.5), CGFloat(0), CGFloat(2.5)] {
-                        let liftScale: CGFloat = dx == 0 ? 1.0 : 0.72
-                        rctx.fill(
-                            Path(ellipseIn: CGRect(
-                                x: splash.x + dx - 0.9,
-                                y: splash.y - splash.dropletLift * liftScale - 0.9,
-                                width: 1.8,
-                                height: 1.8
-                            )),
-                            with: .color(tint.opacity(0.9))
-                        )
-                    }
-                }
-            }
         case .spring:
             let petals = SettingsWeatherGeometry.groundScatterSamples(in: size, count: isWide ? 14 : 7)
             for petal in petals {
@@ -1413,6 +1389,87 @@ struct SettingsWeatherAmbientOverlay: View {
             }
         case .festivalChristmas, .festivalLanterns, .festivalSparks, .festivalConfetti, .none:
             break
+        }
+    }
+
+    /// Subtle bottom wet sheen, expanding concentric ripples, incoming streaks, and rebounding droplets.
+    static func drawRainSplashes(
+        in context: GraphicsContext,
+        size: CGSize,
+        time: TimeInterval,
+        tint: Color,
+        count: Int,
+        reduceMotion: Bool
+    ) {
+        guard size.width.isFinite, size.height.isFinite,
+              size.width > 12, size.height > 12,
+              count > 0 else {
+            return
+        }
+        let effectiveTime = (reduceMotion || !time.isFinite) ? SettingsWeatherGeometry.heroTime : time
+        context.fill(
+            Path(CGRect(x: 0, y: size.height - 2.2, width: size.width, height: 2.2)),
+            with: .color(tint.opacity(0.14))
+        )
+        let splashes = SettingsWeatherGeometry.rainSplashSamples(
+            in: size,
+            at: effectiveTime,
+            count: count,
+            reduceMotion: reduceMotion
+        )
+        for splash in splashes {
+            var rctx = context
+            rctx.opacity = splash.opacity
+            let rippleHeight = 2.0 + CGFloat(splash.phase) * 1.1
+            rctx.stroke(
+                Path(ellipseIn: CGRect(
+                    x: splash.x - splash.rippleWidth * 0.5,
+                    y: splash.y - rippleHeight * 0.5,
+                    width: splash.rippleWidth,
+                    height: rippleHeight
+                )),
+                with: .color(tint),
+                lineWidth: 0.9
+            )
+            if splash.phase > 0.24 {
+                let echoWidth = splash.rippleWidth * 0.52
+                var echoCtx = context
+                echoCtx.opacity = splash.opacity * 0.55
+                echoCtx.stroke(
+                    Path(ellipseIn: CGRect(
+                        x: splash.x - echoWidth * 0.5,
+                        y: splash.y - 0.7,
+                        width: echoWidth,
+                        height: 1.4
+                    )),
+                    with: .color(tint),
+                    lineWidth: 0.65
+                )
+            }
+            if splash.phase < 0.22 {
+                var streak = Path()
+                streak.move(to: CGPoint(x: splash.x - 0.8, y: splash.y - 5.5))
+                streak.addLine(to: CGPoint(x: splash.x, y: splash.y))
+                rctx.stroke(
+                    streak,
+                    with: .color(tint.opacity(0.72)),
+                    style: StrokeStyle(lineWidth: 0.85, lineCap: .round)
+                )
+            }
+            if splash.dropletLift > 0.35 {
+                for dx in [-splash.spraySpread, CGFloat(0), splash.spraySpread] {
+                    let liftScale: CGFloat = dx == 0 ? 1.0 : 0.78
+                    rctx.fill(
+                        Path(ellipseIn: CGRect(
+                            x: splash.x + dx - 0.85,
+                            y: splash.y - splash.dropletLift * liftScale - 0.85,
+                            width: 1.7,
+                            height: 1.7
+                        )),
+                        with: .color(tint.opacity(0.92))
+                    )
+                }
+            }
         }
     }
 
