@@ -373,8 +373,7 @@ enum ScreenshotRecognitionFormatter {
     }
 
     static func plainText(from fragments: [ScreenshotRecognizedFragment]) -> String {
-        fragments
-            .sorted(by: readingOrder)
+        orderedFragments(from: fragments)
             .map(\.text)
             .joined(separator: "\n")
     }
@@ -540,7 +539,7 @@ enum ScreenshotRecognitionFormatter {
                 && fragments.map(\.text).joined().filter { !$0.isWhitespace }.count <= 12
             let value: String
             if vertical {
-                value = fragments.sorted(by: readingOrder).map(\.text).joined()
+                value = orderedFragments(from: fragments).map(\.text).joined()
                     .filter { !$0.isWhitespace }
                 verticalCells.insert(.init(row: gridOffset + anchor.row, column: anchor.column))
             } else {
@@ -737,6 +736,16 @@ enum ScreenshotRecognitionFormatter {
         min(max(Double(row.averageHeight * CGFloat(imageHeight)) * 0.75 + 8, 18), 42)
     }
 
+    private static func orderedFragments(
+        from fragments: [ScreenshotRecognizedFragment]
+    ) -> [ScreenshotRecognizedFragment] {
+        tableRows(from: fragments)
+            .sorted { $0.centerY > $1.centerY }
+            .flatMap { row in
+                row.fragments.sorted { $0.boundingBox.minX < $1.boundingBox.minX }
+            }
+    }
+
     private static func text(from fragments: [ScreenshotRecognizedFragment]) -> String {
         tableRows(from: fragments)
             .sorted { $0.centerY > $1.centerY }
@@ -749,7 +758,7 @@ enum ScreenshotRecognitionFormatter {
 
     private static func tableRows(from fragments: [ScreenshotRecognizedFragment]) -> [TableRow] {
         var rows: [TableRow] = []
-        for fragment in fragments.sorted(by: readingOrder) {
+        for fragment in fragments.sorted(by: strictReadingOrder) {
             let bestIndex = rows.indices.min { left, right in
                 abs(rows[left].centerY - fragment.boundingBox.midY)
                     < abs(rows[right].centerY - fragment.boundingBox.midY)
@@ -832,15 +841,24 @@ enum ScreenshotRecognitionFormatter {
         ))
     }
 
-    private static func readingOrder(
+    private static func strictReadingOrder(
         _ left: ScreenshotRecognizedFragment,
         _ right: ScreenshotRecognizedFragment
     ) -> Bool {
-        let tolerance = max(left.boundingBox.height, right.boundingBox.height) * 0.45
-        if abs(left.boundingBox.midY - right.boundingBox.midY) <= tolerance {
+        // Pre-sort with a strict total order before row clustering; tolerance-based comparisons can cycle.
+        if left.boundingBox.midY != right.boundingBox.midY {
+            return left.boundingBox.midY > right.boundingBox.midY
+        }
+        if left.boundingBox.minX != right.boundingBox.minX {
             return left.boundingBox.minX < right.boundingBox.minX
         }
-        return left.boundingBox.midY > right.boundingBox.midY
+        if left.boundingBox.maxY != right.boundingBox.maxY {
+            return left.boundingBox.maxY > right.boundingBox.maxY
+        }
+        if left.boundingBox.maxX != right.boundingBox.maxX {
+            return left.boundingBox.maxX < right.boundingBox.maxX
+        }
+        return left.text < right.text
     }
 
 }
