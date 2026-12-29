@@ -124,8 +124,112 @@ struct OpenCodeSessionActivityDetectorTests {
         123 /usr/local/bin/opencode opencode web
         456 /usr/local/bin/node node opencode.js
         789 /usr/local/bin/opencode opencode run task
+        901 /Applications/OpenCode.app/Contents/MacOS/OpenCode OpenCode
+        902 /Applications/OpenCode.app/Contents/Resources/opencode-cli opencode-cli serve
         """.utf8)
-        #expect(OpenCodeSessionActivityDetector.parseRunningProcessIdentifiers(output) == [789, 123])
+        #expect(OpenCodeSessionActivityDetector.parseRunningProcessIdentifiers(output) == [902, 901, 789, 123])
+    }
+
+    @Test
+    func detectsV2BusySessionsAndIgnoresIdleViewedSuspendedAndArchivedRows() throws {
+        let dbURL = makeTempDB()
+        let walURL = URL(fileURLWithPath: dbURL.path + "-wal")
+        defer {
+            try? FileManager.default.removeItem(at: dbURL)
+            try? FileManager.default.removeItem(at: walURL)
+        }
+        try Data().write(to: walURL)
+        let ref = Date(timeIntervalSince1970: 1_798_500_000)
+        let nowMs = Int64(ref.timeIntervalSince1970 * 1_000)
+
+        // Include empty v1 tables alongside populated session_v2 tables, matching OpenCode 2.6.x.
+        try createTables(at: dbURL)
+        try createV2Tables(at: dbURL)
+        try insertV2Session(
+            at: dbURL, id: "ses-busy", title: "Live V2", slug: "live-slug",
+            updatedAt: nowMs - 10_000, timeBusy: nowMs - 5_000, timeIdle: nowMs - 20_000,
+            modelJSON: #"{"id":"gemini-4-neon","providerID":"google-ai-plan","variant":"xhigh"}"#
+        )
+        try insertV2Session(
+            at: dbURL, id: "ses-null-idle", title: nil, slug: "slug-fallback",
+            updatedAt: nowMs - 8_000, timeBusy: nowMs - 4_000, timeIdle: nil,
+            modelJSON: #"{"id":"gemini-4-neon"}"#
+        )
+        // Viewed recently (time_updated bumped), but time_idle >= time_busy must remain idle.
+        try insertV2Session(
+            at: dbURL, id: "ses-viewed-idle", title: "Viewed Idle", slug: "viewed-idle",
+            updatedAt: nowMs - 1_000, timeBusy: nowMs - 600_000, timeIdle: nowMs - 500_000
+        )
+        try insertV2Session(
+            at: dbURL, id: "ses-suspended", title: "Suspended", slug: "suspended",
+            updatedAt: nowMs - 2_000, timeBusy: nowMs - 1_000, timeIdle: nil, timeSuspended: nowMs - 500
+        )
+        try insertV2Session(
+            at: dbURL, id: "ses-archived", title: "Archived", slug: "archived",
+            updatedAt: nowMs - 2_000, timeBusy: nowMs - 1_000, timeIdle: nil, timeArchived: nowMs - 500
+        )
+        // Stale time_busy superseded by a newer idle message row.
+        try insertV2Session(
+            at: dbURL, id: "ses-idle-msg", title: "Idle Msg", slug: "idle-msg",
+            updatedAt: nowMs - 2_000, timeBusy: nowMs - 10_000, timeIdle: nil
+        )
+        try insertV2Message(
+            at: dbURL, id: "msg-idle", sessionID: "ses-idle-msg", type: "idle",
+            seq: 10, updatedAt: nowMs - 5_000, data: #"{"outcome":"failed"}"#
+        )
+        // Fallback to session_message when time_busy is NULL.
+        try insertV2Session(
+            at: dbURL, id: "ses-msg-user", title: "User Waiting", slug: "user-waiting",
+            updatedAt: nowMs - 3_000, timeBusy: nil, timeIdle: nil
+        )
+        try insertV2Message(
+            at: dbURL, id: "msg-user", sessionID: "ses-msg-user", type: "user",
+            seq: 1, updatedAt: nowMs - 3_000, data: #"{}"#
+        )
+        try insertV2Session(
+            at: dbURL, id: "ses-msg-tool", title: "Tool Call", slug: "tool-call",
+            updatedAt: nowMs - 3_000, timeBusy: nil, timeIdle: nil
+        )
+        try insertV2Message(
+            at: dbURL, id: "msg-tool", sessionID: "ses-msg-tool", type: "assistant",
+            seq: 2, updatedAt: nowMs - 3_000, data: #"{"time":{"completed":\#(nowMs - 3_000)},"finish":"tool-calls"}"#
+        )
+        try insertV2Session(
+            at: dbURL, id: "ses-msg-done", title: "Done", slug: "done",
+            updatedAt: nowMs - 3_000, timeBusy: nil, timeIdle: nil
+        )
+        try insertV2Message(
+            at: dbURL, id: "msg-done", sessionID: "ses-msg-done", type: "assistant",
+            seq: 3, updatedAt: nowMs - 3_000, data: #"{"time":{"completed":\#(nowMs - 3_000)},"finish":"error"}"#
+        )
+
+        let detector = OpenCodeSessionActivityDetector(
+            databaseURL: dbURL,
+            maxSessions: 10,
+            recencyThreshold: 1_800,
+            runningProcessIdentifiers: { [901] },
+            now: { ref }
+        )
+        #expect(Set(detector.activityFileURLs) == Set([dbURL, walURL]))
+        let tasks = try detector.activeTasks()
+        let ids = Set(tasks.map(\.id))
+        #expect(ids == Set([
+            OpenCodeSessionActivityDetector.taskID(forSessionID: "ses-busy"),
+            OpenCodeSessionActivityDetector.taskID(forSessionID: "ses-null-idle"),
+            OpenCodeSessionActivityDetector.taskID(forSessionID: "ses-msg-user"),
+            OpenCodeSessionActivityDetector.taskID(forSessionID: "ses-msg-tool"),
+        ]))
+        let busy = try #require(tasks.first { $0.id == OpenCodeSessionActivityDetector.taskID(forSessionID: "ses-busy") })
+        #expect(busy.title == "Live V2" && busy.detail == "gemini-4-neon" && busy.effort == "xhigh" && busy.processIdentifier == 901)
+        let slugTask = try #require(tasks.first { $0.id == OpenCodeSessionActivityDetector.taskID(forSessionID: "ses-null-idle") })
+        #expect(slugTask.title == "slug-fallback")
+
+        let link = FileManager.default.temporaryDirectory.appendingPathComponent("Zisla-opencode-link-\(UUID().uuidString).db")
+        defer { try? FileManager.default.removeItem(at: link) }
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: dbURL)
+        #expect(throws: AIStateRepositoryError.self) {
+            try OpenCodeSessionActivityDetector(databaseURL: link).activeTasks()
+        }
     }
 
     @Test
@@ -468,6 +572,117 @@ private func insertMessage(
 
 private enum OpenCodeTestError: Error {
     case openFailed
+}
+
+private func createV2Tables(at url: URL) throws {
+    var db: OpaquePointer?
+    guard sqlite3_open(url.path, &db) == SQLITE_OK else {
+        sqlite3_close(db)
+        throw OpenCodeTestError.openFailed
+    }
+    defer { sqlite3_close(db) }
+    let sessionSQL = """
+    CREATE TABLE `session_v2` (
+        `id` text PRIMARY KEY,
+        `project_id` text NOT NULL,
+        `slug` text NOT NULL,
+        `directory` text NOT NULL,
+        `title` text,
+        `version` text NOT NULL,
+        `model` text,
+        `time_created` integer NOT NULL,
+        `time_updated` integer NOT NULL,
+        `time_archived` integer,
+        `time_suspended` integer,
+        `time_idle` integer,
+        `time_busy` integer
+    )
+    """
+    let messageSQL = """
+    CREATE TABLE `session_message` (
+        `id` text PRIMARY KEY,
+        `session_id` text NOT NULL,
+        `type` text NOT NULL,
+        `seq` integer NOT NULL,
+        `time_created` integer NOT NULL,
+        `time_updated` integer NOT NULL,
+        `data` text NOT NULL
+    )
+    """
+    try #require(sqlite3_exec(db, sessionSQL, nil, nil, nil) == SQLITE_OK)
+    try #require(sqlite3_exec(db, messageSQL, nil, nil, nil) == SQLITE_OK)
+}
+
+private func insertV2Session(
+    at url: URL,
+    id: String,
+    title: String?,
+    slug: String,
+    updatedAt: Int64,
+    timeBusy: Int64?,
+    timeIdle: Int64?,
+    timeArchived: Int64? = nil,
+    timeSuspended: Int64? = nil,
+    modelJSON: String? = nil
+) throws {
+    var db: OpaquePointer?
+    guard sqlite3_open(url.path, &db) == SQLITE_OK else {
+        sqlite3_close(db)
+        throw OpenCodeTestError.openFailed
+    }
+    defer { sqlite3_close(db) }
+    let sql = """
+    INSERT INTO `session_v2` (
+        id, project_id, slug, directory, title, version, model,
+        time_created, time_updated, time_archived, time_suspended, time_idle, time_busy
+    ) VALUES (?, 'proj1', ?, '/tmp', ?, '2.6.7', ?, ?, ?, ?, ?, ?, ?)
+    """
+    var stmt: OpaquePointer?
+    try #require(sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK && stmt != nil)
+    defer { sqlite3_finalize(stmt) }
+    sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+    sqlite3_bind_text(stmt, 2, slug, -1, SQLITE_TRANSIENT)
+    if let title { sqlite3_bind_text(stmt, 3, title, -1, SQLITE_TRANSIENT) } else { sqlite3_bind_null(stmt, 3) }
+    if let modelJSON { sqlite3_bind_text(stmt, 4, modelJSON, -1, SQLITE_TRANSIENT) } else { sqlite3_bind_null(stmt, 4) }
+    sqlite3_bind_int64(stmt, 5, updatedAt - 60_000)
+    sqlite3_bind_int64(stmt, 6, updatedAt)
+    if let timeArchived { sqlite3_bind_int64(stmt, 7, timeArchived) } else { sqlite3_bind_null(stmt, 7) }
+    if let timeSuspended { sqlite3_bind_int64(stmt, 8, timeSuspended) } else { sqlite3_bind_null(stmt, 8) }
+    if let timeIdle { sqlite3_bind_int64(stmt, 9, timeIdle) } else { sqlite3_bind_null(stmt, 9) }
+    if let timeBusy { sqlite3_bind_int64(stmt, 10, timeBusy) } else { sqlite3_bind_null(stmt, 10) }
+    try #require(sqlite3_step(stmt) == SQLITE_DONE)
+}
+
+private func insertV2Message(
+    at url: URL,
+    id: String,
+    sessionID: String,
+    type: String,
+    seq: Int64,
+    updatedAt: Int64,
+    data: String
+) throws {
+    var db: OpaquePointer?
+    guard sqlite3_open(url.path, &db) == SQLITE_OK else {
+        sqlite3_close(db)
+        throw OpenCodeTestError.openFailed
+    }
+    defer { sqlite3_close(db) }
+    let sql = """
+    INSERT INTO `session_message` (id, session_id, type, seq, time_created, time_updated, data)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    """
+    var stmt: OpaquePointer?
+    try #require(sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK && stmt != nil)
+    defer { sqlite3_finalize(stmt) }
+    sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+    sqlite3_bind_text(stmt, 2, sessionID, -1, SQLITE_TRANSIENT)
+    sqlite3_bind_text(stmt, 3, type, -1, SQLITE_TRANSIENT)
+    sqlite3_bind_int64(stmt, 4, seq)
+    sqlite3_bind_int64(stmt, 5, updatedAt - 1_000)
+    sqlite3_bind_int64(stmt, 6, updatedAt)
+    sqlite3_bind_text(stmt, 7, data, -1, SQLITE_TRANSIENT)
+    try #require(sqlite3_step(stmt) == SQLITE_DONE)
 }
 
 private let SQLITE_TRANSIENT = unsafeBitCast(

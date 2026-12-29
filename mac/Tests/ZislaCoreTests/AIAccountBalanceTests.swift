@@ -16,7 +16,8 @@ struct AIAccountBalanceTests {
                                                           monitoredGeminiSources: [.app], displayedGeminiSources: [.cli]).isEmpty)
         let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data(#"{"aiAccountBalanceMonitoredProviders":["gemini"],"aiAccountBalanceDisplayedProviders":["gemini"]}"#.utf8))
         #expect(legacy.aiAccountBalanceMonitoredProviders == [.gemini])
-        #expect(legacy.aiAccountBalanceMonitoredGeminiSources == [.cli, .app] && legacy.aiAccountBalanceDisplayedGeminiSources == [.cli, .app])
+        #expect(legacy.aiAccountBalanceMonitoredGeminiSources == Set(AIAccountBalanceGeminiSource.allCases)
+            && legacy.aiAccountBalanceDisplayedGeminiSources == Set(AIAccountBalanceGeminiSource.allCases))
         var disabled = legacy
         disabled.aiAccountBalanceMonitoredGeminiSources = []
         disabled.aiAccountBalanceDisplayedGeminiSources = [.app]
@@ -172,7 +173,41 @@ struct AIAccountBalanceTests {
         #expect(groups.contains([.codex, .gpt]))
         #expect(groups.contains([.cursor, .grokBot]))
         #expect(AIAccountBalanceCatalog.placeholder(for: [.pi]).status == .connectedAccount)
+        #expect(AIAccountBalanceCatalog.supportsBalanceQuery(.pi))
+        #expect(!AIAccountBalanceCatalog.supportsBalanceQuery(.harness))
+        #expect(!AIAccountBalanceCatalog.supportsBalanceQuery(.orca))
         #expect(AIAccountQuotaWindow(id: "unlimited", kind: .all, unlimited: true).severity == .normal)
+    }
+
+    @Test(arguments: AppLanguage.allCases)
+    func thirdPartyGoogleAIUltraSourcesKeepDistinctTitlesAndFlags(language: AppLanguage) {
+        let expected: [(AIAccountBalanceGeminiSource, String, Bool, Bool)] = [
+            (.cli, "Gemini CLI", false, true),
+            (.app, "Gemini App", false, true),
+            (.amp, "Amp · Gemini", true, false),
+            (.fx, "fx · Gemini", true, true),
+            (.hermes, "Hermes Agent · Gemini", true, true),
+            (.omp, "omp · Gemini", true, true),
+            (.openclaw, "OpenClaw · Gemini", true, true),
+        ]
+        #expect(Set(AIAccountBalanceGeminiSource.allCases) == Set(expected.map(\.0)))
+        for (source, title, isThirdParty, supportsQuery) in expected {
+            let row = AIAccountBalance(id: "gemini:" + source.rawValue, providers: [.gemini], status: .available,
+                                       windows: [.init(id: "monthly", kind: .monthly, remainingPercent: 60)], quotaGroup: source.rawValue)
+            #expect(source.title == title)
+            #expect(row.providerTitle(language: language) == title)
+            #expect(source.isThirdPartyUltraAgent == isThirdParty)
+            #expect(source.supportsBalanceQuery == supportsQuery)
+        }
+        let openCodeGo = AIAccountBalance(id: "opencode:go", providers: [.opencode], status: .available)
+        let openCodeUltra = AIAccountBalance(id: "opencode:gemini", providers: [.opencode], status: .available,
+                                             quotaGroup: AIAccountBalanceCatalog.googleAIUltraQuotaGroup)
+        let piUltra = AIAccountBalance(id: "pi:gemini", providers: [.pi], status: .available,
+                                       quotaGroup: AIAccountBalanceCatalog.googleAIUltraQuotaGroup)
+        #expect(openCodeGo.providerTitle(language: language) == "OpenCode")
+        #expect(openCodeUltra.providerTitle(language: language) == "OpenCode · Gemini")
+        #expect(piUltra.providerTitle(language: language) == "Pi · Gemini")
+        #expect(openCodeGo.noticeID != openCodeUltra.noticeID)
     }
 
     /// Defaults avoid account reads; unknown IDs are ignored without reviving an explicit empty selection.

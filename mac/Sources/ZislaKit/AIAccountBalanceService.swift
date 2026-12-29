@@ -23,6 +23,8 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
 
     private let credentials: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?
     private let promptedCredentials: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?
+    private let googleAIUltraCredentials: @Sendable (AIAccountBalanceGoogleUltraAgent, Date, Bool) throws -> AIAccountBalanceCredential?
+    private let ompGoogleAIUltraUsage: @Sendable () async throws -> Data?
     private let signedInWithoutQuota: @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) -> Bool
     typealias KeychainAuthorization = (provider: AIProvider, region: AIAccountBalanceQoderRegion?)
     private let session: URLSession
@@ -44,6 +46,10 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         let cli = AIAgentCLIService(environment: environment, homeDirectory: home)
         self.init(credentials: { try source.load(for: $0, at: $1, qoderRegion: $2) },
                   promptedCredentials: { try source.load(for: $0, at: $1, qoderRegion: $2, allowKeychainPrompt: true) },
+                  googleAIUltraCredentials: { try source.loadGoogleAIUltra(for: $0, at: $1, allowKeychainPrompt: $2) },
+                  ompGoogleAIUltraUsage: {
+                      try await Self.runOMPGoogleAIUltraUsage(home: home, environment: environment, cli: cli)
+                  },
                   signedInWithoutQuota: { provider, time, region in
                       (try? source.hasSignedInSession(for: provider, at: time, qoderRegion: region)) == true
                   },
@@ -77,6 +83,8 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
     /// Isolates explicit authentication from ambient cookies and caches, and blocks redirects before credentials move.
     init(credentials: @escaping @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?,
          promptedCredentials: (@Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) throws -> AIAccountBalanceCredential?)? = nil,
+         googleAIUltraCredentials: @escaping @Sendable (AIAccountBalanceGoogleUltraAgent, Date, Bool) throws -> AIAccountBalanceCredential? = { _, _, _ in nil },
+         ompGoogleAIUltraUsage: @escaping @Sendable () async throws -> Data? = { nil },
          signedInWithoutQuota: @escaping @Sendable (AIProvider, Date, AIAccountBalanceQoderRegion) -> Bool = { _, _, _ in false },
          configuration: URLSessionConfiguration = .ephemeral, now: @escaping @Sendable () -> Date = Date.init,
          museUsage: @escaping @Sendable () async throws -> Data? = { nil },
@@ -89,6 +97,8 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
          }) {
         self.credentials = credentials
         self.promptedCredentials = promptedCredentials ?? credentials
+        self.googleAIUltraCredentials = googleAIUltraCredentials
+        self.ompGoogleAIUltraUsage = ompGoogleAIUltraUsage
         self.signedInWithoutQuota = signedInWithoutQuota
         self.now = now
         self.museUsage = museUsage
@@ -128,7 +138,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         var rows: [AIAccountBalance] = []
         for group in AIAccountBalanceCatalog.queryGroups(for: providers, qoderRegions: Set(AIAccountBalanceQoderRegion.allCases)) {
             let provider = group.providers[0]
-            let sources: [AIAccountBalanceGeminiSource?] = provider == .gemini ? [.cli, .app] : [nil]
+            let sources: [AIAccountBalanceGeminiSource?] = provider == .gemini ? AIAccountBalanceGeminiSource.allCases : [nil]
             for source in sources {
                 var row = AIAccountBalanceCatalog.placeholder(for: group.providers, qoderRegion: group.qoderRegion)
                 if let source {
@@ -136,21 +146,60 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                     row.quotaGroup = source.rawValue
                 }
                 if source == .app { row.status = .additionalCredentialsRequired }
+                if source == .amp {
+                    row.status = .queryUnsupported
+                    row.detailKey = "供应商未提供已验证的本地额度查询接口"
+                    rows.append(row)
+                    continue
+                }
                 guard AIAccountBalanceCatalog.supportsBalanceQuery(provider) else { rows.append(row); continue }
                 do {
-                    let ready: Bool
-                    if source == .app {
-                        ready = try geminiAppCookie().map {
-                            try AIAccountBalanceCookieStore.normalizedCookie($0, website: .geminiApp)
-                        } != nil
-                    } else if provider == .antigravity {
-                        ready = try await antigravityProbe() != nil
-                    } else if provider == .muse {
-                        ready = try await museUsage() != nil
+                    if provider == .opencode {
+                        var goError: Error?
+                        var goReady = false
+                        do { goReady = try credentials(.opencode, now(), .global) != nil }
+                        catch { goError = error }
+                        var ultraError: Error?
+                        var ultraReady = false
+                        do { ultraReady = try googleAIUltraCredentials(.opencode, now(), false) != nil }
+                        catch { ultraError = error }
+                        if goReady || ultraReady { row.status = .available }
+                        else if let ultraError { throw ultraError }
+                        else if let goError { throw goError }
+                    } else if provider == .pi {
+                        if try googleAIUltraCredentials(.pi, now(), false) != nil {
+                            row.status = .available
+                        }
                     } else {
-                        ready = try credentials(provider, now(), group.qoderRegion ?? .global) != nil
+                        let ready: Bool
+                        switch source {
+                        case .app:
+                            ready = try geminiAppCookie().map {
+                                try AIAccountBalanceCookieStore.normalizedCookie($0, website: .geminiApp)
+                            } != nil
+                        case .fx:
+                            ready = try googleAIUltraCredentials(.fx, now(), false) != nil
+                        case .hermes:
+                            ready = try googleAIUltraCredentials(.hermes, now(), false) != nil
+                        case .openclaw:
+                            ready = try googleAIUltraCredentials(.openclaw, now(), false) != nil
+                        case .omp:
+                            if let data = try await ompGoogleAIUltraUsage() {
+                                ready = try AIAccountBalanceParser.ompGoogleAIUltra(data, now: now()) != nil
+                            } else {
+                                ready = false
+                            }
+                        default:
+                            if provider == .antigravity {
+                                ready = try await antigravityProbe() != nil
+                            } else if provider == .muse {
+                                ready = try await museUsage() != nil
+                            } else {
+                                ready = try credentials(provider, now(), group.qoderRegion ?? .global) != nil
+                            }
+                        }
+                        if ready { row.status = .available }
                     }
-                    if ready { row.status = .available }
                 } catch {
                     row.status = Self.status(error)
                     if row.status == .credentialsUnavailable,
@@ -194,9 +243,9 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             }
             return [(providers: group.providers, qoderRegion: group.qoderRegion, geminiSource: Optional<AIAccountBalanceGeminiSource>.none)]
         }
-        return try await withThrowingTaskGroup(of: (Int, AIAccountBalance).self) { group in
-            var next = 0, results: [Int: AIAccountBalance] = [:]
-            let refreshGroup: @Sendable (Int) async throws -> (Int, AIAccountBalance) = { index in
+        return try await withThrowingTaskGroup(of: (Int, [AIAccountBalance]).self) { group in
+            var next = 0, results: [Int: [AIAccountBalance]] = [:]
+            let refreshGroup: @Sendable (Int) async throws -> (Int, [AIAccountBalance]) = { index in
                 let item = groups[index]
                 let prompt = authorizing.map { item.providers.contains($0.provider) && providers.contains($0.provider)
                     && item.qoderRegion == $0.region
@@ -209,8 +258,8 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                 next += 1
                 group.addTask { try await refreshGroup(index) }
             }
-            while let (index, balance) = try await group.next() {
-                results[index] = balance
+            while let (index, balances) = try await group.next() {
+                results[index] = balances
                 if next < groups.count {
                     let index = next
                     next += 1
@@ -218,7 +267,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                 }
             }
             try Task.checkCancellation()
-            return groups.indices.compactMap { results[$0] }.flatMap { balance in
+            return groups.indices.flatMap { results[$0] ?? [] }.flatMap { balance in
                 if shareZedBudget, balance.providers.first == .zed {
                     guard balance.providers.contains(.delta) else {
                         return [balance, AIAccountBalanceCatalog.placeholder(for: [.delta])]
@@ -233,13 +282,66 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
     /// Publishes a complete validated reading or a sanitized status, never partial windows or raw error text.
     /// A cancelled query must escape the provider failure path instead of appearing as an unavailable balance.
     private func refresh(_ group: [AIProvider], selected: Set<AIProvider>, qoderRegion: AIAccountBalanceQoderRegion?,
-                         geminiSource: AIAccountBalanceGeminiSource?, allowPrompt: Bool) async throws -> AIAccountBalance {
+                         geminiSource: AIAccountBalanceGeminiSource?, allowPrompt: Bool) async throws -> [AIAccountBalance] {
+        let provider = group[0]
+        if provider == .opencode {
+            let goRow = try await refreshSingle(group, selected: selected, qoderRegion: qoderRegion,
+                                                geminiSource: nil, allowPrompt: false)
+            let ultraRow = try await refreshGoogleAIUltra(provider: .opencode, agent: .opencode,
+                                                          idPrefix: "opencode:gemini:", allowPrompt: false)
+            let hasUltra = ultraRow.status != .notSignedIn
+            // A non-Go API key in auth.json must not mask or duplicate a connected Google AI Ultra plan.
+            let hasGo = goRow.status != .notSignedIn && !(goRow.status == .additionalCredentialsRequired && hasUltra)
+            if hasGo && hasUltra { return [goRow, ultraRow] }
+            if hasUltra { return [ultraRow] }
+            return [goRow]
+        }
+        if provider == .pi {
+            let ultraRow = try await refreshGoogleAIUltra(provider: .pi, agent: .pi,
+                                                          idPrefix: "pi:gemini:", allowPrompt: false)
+            if ultraRow.status == .notSignedIn { return [AIAccountBalanceCatalog.placeholder(for: [.pi])] }
+            return [ultraRow]
+        }
+        return [try await refreshSingle(group, selected: selected, qoderRegion: qoderRegion,
+                                        geminiSource: geminiSource, allowPrompt: allowPrompt)]
+    }
+
+    private func refreshGoogleAIUltra(provider: AIProvider, agent: AIAccountBalanceGoogleUltraAgent,
+                                      idPrefix: String, allowPrompt: Bool) async throws -> AIAccountBalance {
+        var row = AIAccountBalance(id: idPrefix + agent.rawValue, providers: [provider], status: .notSignedIn,
+                                   quotaGroup: AIAccountBalanceCatalog.googleAIUltraQuotaGroup)
+        let time = now()
+        do {
+            try Task.checkCancellation()
+            guard let credential = try googleAIUltraCredentials(agent, time, allowPrompt) else { return row }
+            row.id = idPrefix + credential.identity(provider: provider)
+            row.accountName = credential.accountName
+            row.windows = try await fetchGoogleAIUltra(credential: credential)
+            try Task.checkCancellation()
+            row.status = .available
+            row.updatedAt = time
+            return row
+        } catch {
+            try Task.checkCancellation()
+            row.status = Self.status(error)
+            row.windows = []
+            return row
+        }
+    }
+
+    private func refreshSingle(_ group: [AIProvider], selected: Set<AIProvider>, qoderRegion: AIAccountBalanceQoderRegion?,
+                               geminiSource: AIAccountBalanceGeminiSource?, allowPrompt: Bool) async throws -> AIAccountBalance {
         let provider = group[0]
         var row = AIAccountBalanceCatalog.placeholder(for: group.filter { selected.contains($0) }, qoderRegion: qoderRegion)
         if let geminiSource {
             row.quotaGroup = geminiSource.rawValue
             row.id += ":" + geminiSource.rawValue
             if geminiSource == .app { row.status = .additionalCredentialsRequired }
+            if geminiSource == .amp {
+                row.status = .queryUnsupported
+                row.detailKey = "供应商未提供已验证的本地额度查询接口"
+                return row
+            }
         }
         if provider == .codex, row.providers.count > 1, preferredOpenAIProvider() == .gpt {
             row.providers = [.gpt, .codex]
@@ -254,6 +356,31 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                 let credential = AIAccountBalanceCredential(token: token)
                 row.id = "gemini:app:" + credential.identity(provider: .gemini)
                 row.windows = try await fetchGeminiApp(credential: credential)
+            } else if let geminiSource, geminiSource.isThirdPartyUltraAgent {
+                switch geminiSource {
+                case .fx, .hermes, .openclaw:
+                    let agent: AIAccountBalanceGoogleUltraAgent = switch geminiSource {
+                    case .fx: .fx
+                    case .hermes: .hermes
+                    default: .openclaw
+                    }
+                    guard let credential = try googleAIUltraCredentials(agent, time, allowPrompt && geminiSource == .fx) else {
+                        return row
+                    }
+                    row.id = "gemini:\(geminiSource.rawValue):" + credential.identity(provider: .gemini)
+                    row.accountName = credential.accountName
+                    row.windows = try await fetchGoogleAIUltra(credential: credential)
+                case .omp:
+                    guard let data = try await ompGoogleAIUltraUsage(),
+                          let parsed = try AIAccountBalanceParser.ompGoogleAIUltra(data, now: time) else {
+                        return row
+                    }
+                    row.id = "gemini:omp:" + DesktopAIStorage.identity(["gemini", "omp", parsed.accountID ?? parsed.accountName ?? "default"])
+                    row.accountName = parsed.accountName
+                    row.windows = parsed.windows
+                default:
+                    return row
+                }
             } else if provider == .muse {
                 guard let data = try await museUsage() else { return row }
                 row.windows = try AIAccountBalanceParser.parse(data, provider: provider, now: time)
@@ -283,7 +410,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             else if provider == .zed, row.windows.allSatisfy({ $0.kind == .predictions }) {
                 if !row.providers.contains(.delta) { row.id += ":predictions" }
                 row.detailKey = "仅编辑预测额度，模型余额需要网站登录凭据"
-            } else if provider == .pi || provider == .harness || provider == .orca {
+            } else if provider == .harness || provider == .orca {
                 row.status = .connectedAccount
                 row.detailKey = nil
             } else { row.detailKey = nil }
@@ -294,6 +421,75 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             row.windows = []
             return row
         }
+    }
+
+    private func fetchGoogleAIUltra(credential: AIAccountBalanceCredential) async throws -> [AIAccountQuotaWindow] {
+        let data = try await request("https://generativelanguage.googleapis.com/v1alpha:getUsagePerUserQuota",
+                                     credential: credential)
+        return try AIAccountBalanceParser.googleAIUltra(data)
+    }
+
+    private static func runOMPGoogleAIUltraUsage(
+        home: URL,
+        environment: [String: String],
+        cli: AIAgentCLIService
+    ) async throws -> Data? {
+        let fileManager = FileManager.default
+        let executable: URL?
+        if let override = environment["OMP_CLI_PATH"]?.trimmingCharacters(in: .whitespacesAndNewlines), !override.isEmpty {
+            guard override.hasPrefix("/"), fileManager.isExecutableFile(atPath: override) else { return nil }
+            executable = URL(fileURLWithPath: override)
+        } else {
+            let bunCandidate = home.appendingPathComponent(".bun/bin/omp")
+            executable = fileManager.isExecutableFile(atPath: bunCandidate.path) ? bunCandidate : cli.executable(named: "omp")
+        }
+        guard let executable else { return nil }
+
+        var arguments = ["usage", "--provider", "google-ai-ultra", "--json", "--no-extensions"]
+        let rawProfile = (environment["OMP_PROFILE"] ?? environment["PI_PROFILE"])?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let rawProfile, !rawProfile.isEmpty {
+            guard !rawProfile.contains(".."),
+                  rawProfile.range(of: #"^[A-Za-z0-9._-]{1,64}\z"#, options: .regularExpression) != nil else {
+                throw AIAccountBalanceError.invalidCredentials
+            }
+            arguments.insert(contentsOf: ["--profile", rawProfile], at: 0)
+        }
+
+        let allowedKeys: Set<String> = [
+            "HOME", "PATH", "USER", "TMPDIR", "LANG", "LC_ALL",
+            "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME",
+            "PI_CODING_AGENT_DIR", "PI_CONFIG_DIR", "OMP_PROFILE", "PI_PROFILE",
+            "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY",
+            "https_proxy", "http_proxy", "all_proxy", "no_proxy",
+        ]
+        var sanitized = environment.filter { allowedKeys.contains($0.key) }
+        sanitized["HOME"] = home.path
+        let directories = AIAgentCLIService.executableSearchDirectories(environment: environment, homeDirectory: home).map(\.path)
+        let existing = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
+        var seen = Set<String>()
+        sanitized["PATH"] = (directories + existing + ["/usr/sbin", "/usr/bin", "/bin"])
+            .filter { seen.insert($0).inserted }
+            .joined(separator: ":")
+        let output = try await AIAgentProcessRunner.run(
+            executableURL: executable,
+            arguments: arguments,
+            environment: sanitized,
+            workingDirectoryURL: FileManager.default.temporaryDirectory,
+            timeout: 20,
+            maximumOutputBytes: 512 * 1_024,
+            maximumErrorBytes: 16 * 1_024
+        )
+        guard !output.didTimeout else { throw AIAccountBalanceError.noQuota }
+        if output.status != 0 {
+            let failure = (output.standardError + String(decoding: output.standardOutput, as: UTF8.self)).lowercased()
+            if ["sign in", "log in", "login", "not logged in", "not authenticated", "expired", "unauthorized"]
+                .contains(where: { failure.contains($0) }) {
+                throw AIAccountBalanceError.credentialsExpired
+            }
+            throw AIAccountBalanceError.noQuota
+        }
+        return output.standardOutput
     }
 
     private func fetchGeminiApp(credential: AIAccountBalanceCredential) async throws -> [AIAccountQuotaWindow] {

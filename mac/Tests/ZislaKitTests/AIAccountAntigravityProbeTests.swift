@@ -635,6 +635,68 @@ struct AIAccountAntigravityProbeTests {
         #expect(pathEntries.contains("/bin"))
         #expect(pathEntries.count == Set(pathEntries).count)
     }
+
+    @Test func nativeAntigravityAppOutranksLowerPIDGeminiAppHubAndFallsBackWhenAbsent() async throws {
+        let csrf = "ea1dbb2a-65a8-4766-a155-8e70f032f4ac"
+        let hub = AIAccountAntigravityProbe.DesktopHubDescriptor(pid: 75_523, httpPort: 62_420, csrfToken: csrf, modifiedAt: 1)
+        let geminiHubCmd = "/Applications/Gemini.app/Contents/Helpers/agy --hub --hub-port=62420 --use_host_auth --host_bridge_url=http://127.0.0.1:50714 --read_host_bridge_token_from_stdin --app_data_dir=antigravity"
+        let geminiLSCmd = "/Applications/Gemini.app/Contents/Resources/bin/language_server --csrf_token gem-tok --app_data_dir antigravity"
+        let nativeCmd = "/Applications/Antigravity.app/Contents/Resources/bin/language_server --csrf_token native-tok --app_data_dir antigravity"
+        let psOut = [
+            "75523 \(geminiHubCmd)",
+            "76000 \(geminiLSCmd)",
+            "98978 \(nativeCmd)",
+        ].joined(separator: "\n")
+
+        let parsed = try AIAccountAntigravityProbe.parseProcessList(psOut, desktopHubs: [75_523: hub])
+        #expect(parsed.map(\.pid) == [98_978, 75_523, 76_000])
+        #expect(parsed.map(\.isGeminiApp) == [false, true, true])
+
+        let preferredProbe = AIAccountAntigravityProbe(
+            home: URL(fileURLWithPath: "/fixture"),
+            runCommand: { path, args, _ in
+                if path == "/bin/ps" { return (0, psOut, "") }
+                if path == "/usr/sbin/lsof", args.last == "98978" {
+                    return (0, "ls 98978 user 6u IPv4 0x0 0t0 TCP 127.0.0.1:57873 (LISTEN)\n", "")
+                }
+                if path == "/usr/sbin/lsof", args.last == "75523" {
+                    return (0, "agy 75523 user 6u IPv4 0x0 0t0 TCP 127.0.0.1:62420 (LISTEN)\n", "")
+                }
+                return (1, "", "")
+            },
+            readDesktopHubs: { _ in [75_523: hub] },
+            rpcCall: { candidate, method, _, _ in
+                if method == "RetrieveUserQuotaSummary" {
+                    let fraction = candidate.port == 57_873 ? 0.8 : 0.0
+                    return .init(statusCode: 200, body: Data(#"{"groups":[{"displayName":"Gemini Models","buckets":[{"window":"weekly","remainingFraction":\#(fraction)}]}]}"#.utf8))
+                }
+                return .init(statusCode: 200, body: Data("{}".utf8))
+            }
+        )
+        let preferred = try #require(try await preferredProbe.probe())
+        #expect(preferred.windows.first?.remainingPercent == 80)
+
+        let fallbackProbe = AIAccountAntigravityProbe(
+            home: URL(fileURLWithPath: "/fixture"),
+            runCommand: { path, args, _ in
+                if path == "/bin/ps" { return (0, "75523 \(geminiHubCmd)", "") }
+                if path == "/usr/sbin/lsof", args.last == "75523" {
+                    return (0, "agy 75523 user 6u IPv4 0x0 0t0 TCP 127.0.0.1:62420 (LISTEN)\n", "")
+                }
+                return (1, "", "")
+            },
+            readDesktopHubs: { _ in [75_523: hub] },
+            rpcCall: { candidate, method, _, _ in
+                #expect(candidate.port == 62_420 && candidate.desktopPID == 75_523)
+                if method == "RetrieveUserQuotaSummary" {
+                    return .init(statusCode: 200, body: Data(#"{"groups":[{"displayName":"Gemini Models","buckets":[{"window":"weekly","remainingFraction":0.35}]}]}"#.utf8))
+                }
+                return .init(statusCode: 200, body: Data("{}".utf8))
+            }
+        )
+        let fallback = try #require(try await fallbackProbe.probe())
+        #expect(fallback.windows.first?.remainingPercent == 35)
+    }
 }
 
 private final class LockedCalls: @unchecked Sendable {

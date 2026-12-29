@@ -3,6 +3,7 @@ import Darwin
 import Foundation
 import LocalAuthentication
 import Security
+import SQLite3
 import Testing
 @testable import ZislaCore
 @testable import ZislaKit
@@ -274,6 +275,144 @@ struct AIAccountBalanceCredentialsTests {
         #expect(try source.load(for: .opencode, at: now)?.token == "fixture-inline")
         source.environment = ["OPENCODE_AUTH_CONTENT": "invalid"]
         #expect(throws: AIAccountBalanceError.invalidResponse) { try source.load(for: .opencode, at: now) }
+    }
+
+    @Test func thirdPartyGoogleAIUltraLoadersHandleSQLiteJSONKeychainAndSecurityGuards() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-ultra-creds-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let future = Int(now.timeIntervalSince1970) + 3_600
+        let futureMs = future * 1_000
+        let expired = Int(now.timeIntervalSince1970) - 3_600
+
+        // OpenCode v2 SQLite takes precedence over stale auth.json, including when empty.
+        let opencodeDir = root.appendingPathComponent(".local/share/opencode")
+        try FileManager.default.createDirectory(at: opencodeDir, withIntermediateDirectories: true)
+        try Data(#"{"google-ai-plan":{"type":"oauth","access":"legacy-tok","expires":\#(futureMs)}}"#.utf8)
+            .write(to: opencodeDir.appendingPathComponent("auth.json"))
+        let opencodeDB = opencodeDir.appendingPathComponent("opencode.db")
+        try createSQLiteDB(at: opencodeDB, statements: [
+            "CREATE TABLE credential (id TEXT PRIMARY KEY, integration_id TEXT, value TEXT, active INTEGER, time_created INTEGER)",
+        ])
+        var source = AIAccountBalanceCredentials(home: root, environment: [:])
+        #expect(try source.loadGoogleAIUltra(for: .opencode, at: now) == nil)
+        try createSQLiteDB(at: opencodeDB, statements: [
+            "INSERT INTO credential VALUES ('c1', 'google-ai-plan', '{\"type\":\"oauth\",\"access\":\"null-active\",\"expires\":0,\"metadata\":{\"sub\":\"s1\",\"email\":\"a@example.test\"}}', NULL, 10)",
+            "INSERT INTO credential VALUES ('c2', 'google-ai-plan', '{\"type\":\"oauth\",\"access\":\"active-tok\",\"expires\":\(futureMs),\"metadata\":{\"sub\":\"s2\",\"email\":\"b@example.test\"}}', 1, 5)",
+        ], reset: false)
+        let oc = try #require(try source.loadGoogleAIUltra(for: .opencode, at: now))
+        #expect(oc.token == "active-tok" && oc.accountID == "s2" && oc.accountName == "b@example.test")
+
+        // Rejected OpenCode metadata fails as credentialsExpired.
+        try createSQLiteDB(at: opencodeDB, statements: [
+            "DELETE FROM credential",
+            "INSERT INTO credential VALUES ('c3', 'google-ai-plan', '{\"type\":\"oauth\",\"access\":\"dead\",\"expires\":0,\"metadata\":{\"rejected\":true}}', 1, 20)",
+        ], reset: false)
+        #expect(throws: AIAccountBalanceError.credentialsExpired) {
+            try source.loadGoogleAIUltra(for: .opencode, at: now)
+        }
+
+        // Non-rejected OpenCode row with expires == 0 remains valid.
+        try createSQLiteDB(at: opencodeDB, statements: [
+            "DELETE FROM credential",
+            "INSERT INTO credential VALUES ('c4', 'google-ai-plan', '{\"type\":\"oauth\",\"access\":\"zero-exp-tok\",\"expires\":0,\"metadata\":{\"sub\":\"s4\"}}', 1, 25)",
+        ], reset: false)
+        let ocZero = try #require(try source.loadGoogleAIUltra(for: .opencode, at: now))
+        #expect(ocZero.token == "zero-exp-tok" && ocZero.accountID == "s4")
+
+        // OPENCODE_DB=":memory:" skips disk DB and reads auth.json; traversal fails closed.
+        source.environment = ["OPENCODE_DB": ":memory:"]
+        #expect(try source.loadGoogleAIUltra(for: .opencode, at: now)?.token == "legacy-tok")
+        source.environment = ["OPENCODE_DB": "../escape.db"]
+        #expect(throws: AIAccountBalanceError.credentialsUnavailable) {
+            try source.loadGoogleAIUltra(for: .opencode, at: now)
+        }
+
+        // Symlinked SQLite DB and non-regular FIFO are rejected before opening SQLite.
+        let symlinkDB = opencodeDir.appendingPathComponent("link.db")
+        try FileManager.default.createSymbolicLink(at: symlinkDB, withDestinationURL: opencodeDB)
+        source.environment = ["OPENCODE_DB": symlinkDB.path]
+        #expect(throws: AIAccountBalanceError.credentialsUnavailable) {
+            try source.loadGoogleAIUltra(for: .opencode, at: now)
+        }
+        let pipeDB = opencodeDir.appendingPathComponent("pipe.db")
+        try #require(Darwin.mkfifo(pipeDB.path, 0o600) == 0)
+        source.environment = ["OPENCODE_DB": pipeDB.path]
+        #expect(throws: AIAccountBalanceError.credentialsUnavailable) {
+            try source.loadGoogleAIUltra(for: .opencode, at: now)
+        }
+        source.environment = [:]
+
+        // Pi auth.json loader (valid and expired).
+        let piDir = root.appendingPathComponent(".pi/agent")
+        try FileManager.default.createDirectory(at: piDir, withIntermediateDirectories: true)
+        try Data(#"{"google-ai-ultra":{"type":"oauth","access":"pi-tok","expires":\#(futureMs),"accountId":"pi-sub","email":"pi@example.test"}}"#.utf8)
+            .write(to: piDir.appendingPathComponent("auth.json"))
+        let piCred = try #require(try source.loadGoogleAIUltra(for: .pi, at: now))
+        #expect(piCred.token == "pi-tok" && piCred.accountID == "pi-sub" && piCred.accountName == "pi@example.test")
+        try Data(#"{"google-ai-ultra":{"type":"oauth","access":"pi-tok","expires":\#(expired * 1_000)}}"#.utf8)
+            .write(to: piDir.appendingPathComponent("auth.json"))
+        #expect(throws: AIAccountBalanceError.credentialsExpired) {
+            try source.loadGoogleAIUltra(for: .pi, at: now)
+        }
+
+        // Hermes credentials inheritance from root profile.
+        let hermesRoot = root.appendingPathComponent(".hermes/credentials")
+        let hermesProfile = root.appendingPathComponent(".hermes/profiles/work")
+        try FileManager.default.createDirectory(at: hermesRoot, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: hermesProfile, withIntermediateDirectories: true)
+        try Data(#"{"active_sub":"h1","accounts":{"h1":{"sub":"h1","email":"h@example.test","access_token":"hermes-tok","expires_at":\#(future)}}}"#.utf8)
+            .write(to: hermesRoot.appendingPathComponent("google_accounts.json"))
+        source.environment = ["HERMES_HOME": hermesProfile.path]
+        let hermesCred = try #require(try source.loadGoogleAIUltra(for: .hermes, at: now))
+        #expect(hermesCred.token == "hermes-tok" && hermesCred.accountID == "h1")
+        source.environment = [:]
+
+        // OpenClaw store precedence: state/openclaw.sqlite -> openclaw-agent.sqlite -> auth-profiles.json.
+        let clawAgent = root.appendingPathComponent(".openclaw/agents/main/agent")
+        let clawState = root.appendingPathComponent(".openclaw/state")
+        try FileManager.default.createDirectory(at: clawAgent, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: clawState, withIntermediateDirectories: true)
+        try Data(#"{"profiles":{"google:file":{"type":"oauth","provider":"google","access":"claw-file","expires":\#(futureMs)}}}"#.utf8)
+            .write(to: clawAgent.appendingPathComponent("auth-profiles.json"))
+        #expect(try source.loadGoogleAIUltra(for: .openclaw, at: now)?.token == "claw-file")
+        try createSQLiteDB(at: clawAgent.appendingPathComponent("openclaw-agent.sqlite"), statements: [
+            "CREATE TABLE auth_profile_store (store_key TEXT PRIMARY KEY, store_json TEXT)",
+            "INSERT INTO auth_profile_store VALUES ('primary', '{\"profiles\":{\"google:a\":{\"type\":\"oauth\",\"provider\":\"google\",\"access\":\"older\",\"expires\":\(futureMs)},\"google:b\":{\"type\":\"oauth\",\"provider\":\"google\",\"access\":\"preferred\",\"expires\":\(futureMs - 10_000)}},\"lastGood\":{\"google\":\"google:b\"}}')",
+        ])
+        #expect(try source.loadGoogleAIUltra(for: .openclaw, at: now)?.token == "preferred")
+        try createSQLiteDB(at: clawState.appendingPathComponent("openclaw.sqlite"), statements: [
+            "CREATE TABLE config_machine_state (state_key TEXT PRIMARY KEY, value_json TEXT)",
+            "INSERT INTO config_machine_state VALUES ('authProfiles.store', '{\"profiles\":{\"google:shared\":{\"type\":\"oauth\",\"provider\":\"google\",\"access\":\"shared-tok\",\"expires\":\(futureMs),\"accountId\":\"oc-sub\",\"email\":\"oc@example.test\"}}}')",
+        ])
+        let clawShared = try #require(try source.loadGoogleAIUltra(for: .openclaw, at: now))
+        #expect(clawShared.token == "shared-tok" && clawShared.accountID == "oc-sub")
+
+        // fx google-auth.json, FX_HOME rejection for root/home, and Keychain fallback.
+        let fxJSON = Data(#"{"active_account_sub":"fx1","accounts":{"fx1":{"subject":"fx1","email":"fx@example.test","access_token":"fx-tok","access_token_expires_at_s":\#(future)}}}"#.utf8)
+        source.fxKeychainData = { allowPrompt in
+            #expect(allowPrompt)
+            return fxJSON
+        }
+        #expect(try source.loadGoogleAIUltra(for: .fx, at: now, allowKeychainPrompt: true)?.token == "fx-tok")
+        source.fxKeychainData = { _ in throw AISubscriptionCredentials.KeychainReadError.unavailable }
+        #expect(throws: AIAccountBalanceError.credentialsUnavailable) {
+            try source.loadGoogleAIUltra(for: .fx, at: now, allowKeychainPrompt: false)
+        }
+        source.environment = ["FX_HOME": root.path]
+        #expect(try source.loadGoogleAIUltra(for: .fx, at: now) == nil)
+        source.environment = ["FX_HOME": "/"]
+        #expect(try source.loadGoogleAIUltra(for: .fx, at: now) == nil)
+    }
+
+    private func createSQLiteDB(at url: URL, statements: [String], reset: Bool = true) throws {
+        if reset { try? FileManager.default.removeItem(at: url) }
+        var db: OpaquePointer?
+        try #require(sqlite3_open(url.path, &db) == SQLITE_OK && db != nil)
+        defer { sqlite3_close(db) }
+        for sql in statements {
+            try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
+        }
     }
 
     /// Dotfile links may configure Zed, but malformed targets must fail before the fake native credential read.

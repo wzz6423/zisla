@@ -2032,16 +2032,20 @@ struct SettingsView: View {
                             }
                         }
                         if provider == .gemini {
-                            ForEach(AIAccountBalanceGeminiSource.allCases, id: \.self) { source in
+                            ForEach(AIAccountBalanceGeminiSource.allCases.filter {
+                                !$0.isThirdPartyUltraAgent || aiMonitor.availableGeminiSources.contains($0)
+                            }, id: \.self) { source in
                                 HStack(spacing: 14) {
                                     AIAccountBalanceProviderStatus(monitor: model.aiMonitor, provider: .gemini,
                                                                    language: model.languageStore.language, geminiSource: source)
-                                    Toggle(AppLocalization.text("监控额度"), isOn: Self.geminiSourceBinding(source, monitored: true,
-                                                                                                        settings: $settingsStore.settings))
-                                        .toggleStyle(.switch).fixedSize()
-                                    Toggle(AppLocalization.text("展示额度"), isOn: Self.geminiSourceBinding(source, monitored: false,
-                                                                                                        settings: $settingsStore.settings))
-                                        .toggleStyle(.switch).fixedSize()
+                                    if source.supportsBalanceQuery {
+                                        Toggle(AppLocalization.text("监控额度"), isOn: Self.geminiSourceBinding(source, monitored: true,
+                                                                                                            settings: $settingsStore.settings))
+                                            .toggleStyle(.switch).fixedSize()
+                                        Toggle(AppLocalization.text("展示额度"), isOn: Self.geminiSourceBinding(source, monitored: false,
+                                                                                                            settings: $settingsStore.settings))
+                                            .toggleStyle(.switch).fixedSize()
+                                    }
                                 }
                                 .padding(.leading, 16)
                                 .settingsScrollTopRecede()
