@@ -125,6 +125,9 @@ struct SettingsView: View {
         .onDisappear {
             languageSwitchTask?.cancel()
             languageSwitchTask = nil
+            sceneryRegionTransitTask?.cancel()
+            sceneryRegionTransitTask = nil
+            sceneryRegionTransit = nil
             languageHeadingMorphIntensity = 0
             languageMorphIntensity = 0
         }
@@ -316,6 +319,10 @@ struct SettingsView: View {
         )
         withAnimation(reduceMotion ? .easeInOut(duration: 0.18) : .smooth(duration: 0.24)) {
             languageSwitchPresentation = nextPresentation
+        }
+        if settingsStore.settings.islandSceneryEnabled
+            && settingsStore.settings.islandSceneryRegion == .followLanguage {
+            triggerSceneryRegionTransit(for: language)
         }
         if reduceMotion {
             languageHeadingMorphIntensity = 0

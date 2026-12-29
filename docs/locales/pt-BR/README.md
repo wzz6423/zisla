@@ -137,7 +137,7 @@ Baterias de acessórios, catálogo de aplicativos e calendários são atualizado
 - Oculto, não mantém janela transparente permanente de ativação nem ciclo de quadros; eventos globais e geometria disparam expansão.
 - Usa um material do sistema e fundo opaco quando Reduzir Transparência está ativo.
 - A ilha expandida e as superfícies de vidro compartilhadas (como a Paleta de comandos e as Ações rápidas) seguem Ajustes → Geral → Aparência nos modos Liquid Glass e Vidro Fosco: o modo Claro transita para uma base translúcida esbranquiçada mais luminosa, enquanto o modo Escuro transita para um cinza esfumaçado (com gradientes opacos correspondentes quando Reduzir Transparência está ativado).
-- Em Ajustes → Geral → Estilo da Dynamic Island, “Cenários de estações, festas e cidades” (desativado por padrão) decora a ilha expandida com folhagens sazonais e partículas à esquerda e ilustrações da região escolhida à direita, alterna automaticamente para cenas de festas globais e locais nos feriados e permanece estático com Reduzir Movimento.
+- Em Ajustes → Geral → Estilo da Dynamic Island, “Cenários de estações, festas e cidades” (desativado por padrão) decora a ilha expandida com folhagens sazonais e partículas à esquerda e ilustrações da região escolhida à direita, alterna automaticamente para cenas de festas globais e locais com guirnaldas superiores e fogos de artifício nos feriados, exibe um veículo regional cruzando o banner ao trocar de idioma ou região e permanece estático com Reduzir Movimento.
 - Detecta recorte físico pela área segura; telas externas sem recorte usam sobreposição de mesmo contorno.
 
 Veja decisões no [projeto de arquitetura e desempenho](mac/Docs/architecture.md).

@@ -30,6 +30,9 @@ struct IslandRootView: View {
     @State private var lastCompactSurfaceSize: CGSize?
     @State private var recyclingCompactSurfaceSize: CGSize?
     @State private var compactRecycleTask: Task<Void, Never>?
+    @State private var sceneryTransit: IslandSceneryTransitTransition?
+    @State private var sceneryTransitSequence: Int = 0
+    @State private var sceneryTransitTask: Task<Void, Never>?
 
     private var islandLayoutStyle: IslandLayoutStyle {
         model.islandScreenLayout?.style ?? settingsStore.settings.islandLayoutStyle
@@ -466,6 +469,9 @@ struct IslandRootView: View {
             .onDisappear {
                 compactRecycleTask?.cancel()
                 compactRecycleTask = nil
+                sceneryTransitTask?.cancel()
+                sceneryTransitTask = nil
+                sceneryTransit = nil
             }
         }
         .background(
@@ -492,10 +498,25 @@ struct IslandRootView: View {
                 recyclingCompactSurfaceSize = nil
             }
         }
+        .onChange(of: activeSceneryRegion) { oldRegion, newRegion in
+            if let oldRegion, let newRegion, oldRegion != newRegion {
+                triggerIslandSceneryTransit(for: newRegion)
+            } else if newRegion == nil {
+                sceneryTransitTask?.cancel()
+                sceneryTransitTask = nil
+                sceneryTransit = nil
+            }
+        }
     }
 
     private var isIslandToolPresented: Bool {
         model.isMirrorPresented || model.isTeleprompterPresented
+    }
+
+    private var activeSceneryRegion: AppLanguage? {
+        guard settingsStore.settings.islandSceneryEnabled, !isIslandToolPresented else { return nil }
+        return settingsStore.settings.islandSceneryRegion
+            .resolvedLanguage(currentLanguage: model.languageStore.language)
     }
 
     private var resolvedSceneryConfiguration: IslandSceneryConfiguration? {
@@ -507,7 +528,35 @@ struct IslandRootView: View {
             currentLanguage: model.languageStore.language
         )
         let artwork = IslandSceneryAssetCatalog.resolveArtwork(for: snapshot)
-        return IslandSceneryConfiguration(snapshot: snapshot, artwork: artwork)
+        return IslandSceneryConfiguration(
+            snapshot: snapshot,
+            artwork: artwork,
+            transitTransition: sceneryTransit
+        )
+    }
+
+    private func triggerIslandSceneryTransit(for language: AppLanguage) {
+        sceneryTransitTask?.cancel()
+        sceneryTransitSequence += 1
+        guard let artwork = IslandSceneryAssetCatalog.resolveTransit(
+            for: language,
+            seed: "island|\(language.rawValue)|\(sceneryTransitSequence)"
+        ) else {
+            sceneryTransit = nil
+            return
+        }
+        let duration: TimeInterval = reduceMotion ? 1.2 : 2.4
+        let next = IslandSceneryTransitTransition(artwork: artwork, startedAt: Date(), duration: duration)
+        sceneryTransit = next
+        sceneryTransitTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(duration * 1000)))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.22)) {
+                if sceneryTransit?.id == next.id {
+                    sceneryTransit = nil
+                }
+            }
+        }
     }
 
     private var toolRail: some View {

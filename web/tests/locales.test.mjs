@@ -2655,7 +2655,7 @@ test('seasonal, festival, and city Dynamic Island scenery is documented across a
     ['vi', 'Cảnh sắc bốn mùa, lễ hội & thành phố'],
     ['tr', 'Mevsim, Bayram ve Şehir Manzaraları'],
   ]);
-  const englishSentence = 'In Settings → General → Dynamic Island Style, “Seasonal, Festival & City Scenery” (off by default) decorates the expanded island with seasonal foliage and drifting particles on the left and the chosen region’s artwork on the right, automatically switching to global and regional festival scenes on holidays and staying still with Reduce Motion.';
+  const englishSentence = 'In Settings → General → Dynamic Island Style, “Seasonal, Festival & City Scenery” (off by default) decorates the expanded island with seasonal foliage and drifting particles on the left and the chosen region’s artwork on the right, automatically switching to global and regional festival scenes with top garlands and fireworks on holidays, gliding a regional transit vehicle across when switching language or region, and staying still with Reduce Motion.';
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {
     const token = localizedTokens.get(locale);

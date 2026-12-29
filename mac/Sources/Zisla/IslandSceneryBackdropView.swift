@@ -8,19 +8,30 @@ enum IslandSceneryPresentationStyle: Equatable, Sendable {
     case settingsPreview
 }
 
+/// Transient vehicle animation played inside the Dynamic Island or Settings scenery preview when changing region.
+struct IslandSceneryTransitTransition: Equatable, Identifiable {
+    let id = UUID()
+    let artwork: IslandSceneryTransitArtwork
+    let startedAt: Date
+    var duration: TimeInterval = 2.4
+}
+
 struct IslandSceneryConfiguration: Equatable {
     let snapshot: IslandScenerySnapshot
     let artwork: IslandSceneryResolvedArtwork
     let presentation: IslandSceneryPresentationStyle
+    var transitTransition: IslandSceneryTransitTransition?
 
     init(
         snapshot: IslandScenerySnapshot,
         artwork: IslandSceneryResolvedArtwork,
-        presentation: IslandSceneryPresentationStyle = .islandBackdrop
+        presentation: IslandSceneryPresentationStyle = .islandBackdrop,
+        transitTransition: IslandSceneryTransitTransition? = nil
     ) {
         self.snapshot = snapshot
         self.artwork = artwork
         self.presentation = presentation
+        self.transitTransition = transitTransition
     }
 }
 
@@ -46,12 +57,12 @@ enum IslandSceneryMotion {
         in size: CGSize,
         at time: TimeInterval,
         count: Int,
-        rising: Bool,
+        motions: [IslandSceneryParticleMotion],
         reduceMotion: Bool
     ) -> [ParticleSample] {
         guard size.width.isFinite, size.height.isFinite,
               size.width > 12, size.height > 12,
-              count > 0 else {
+              count > 0, !motions.isEmpty else {
             return []
         }
         let effectiveTime = (reduceMotion || !time.isFinite) ? heroTime : time
@@ -59,31 +70,74 @@ enum IslandSceneryMotion {
         samples.reserveCapacity(count)
 
         for index in 0..<count {
+            let motion = motions[index % motions.count]
             let seed = Double(index)
             let cycle = 6.5 + Double(index % 5) * 1.45
             let phaseOffset = (seed * 0.371).truncatingRemainder(dividingBy: 1.0)
             let rawProgress = (effectiveTime / cycle + phaseOffset).truncatingRemainder(dividingBy: 1.0)
             let progress = rawProgress < 0 ? rawProgress + 1.0 : rawProgress
-
-            let originXFraction = 0.03 + ((seed * 0.193).truncatingRemainder(dividingBy: 0.44))
-            let windTravel = rising ? 0.08 : 0.24
-            let flutter = sin(effectiveTime * (1.1 + Double(index % 4) * 0.25) + seed * 1.7) * (rising ? 6.0 : 12.0)
-            let x = size.width * CGFloat(originXFraction + progress * windTravel) + CGFloat(flutter)
-
-            let normalizedY = rising ? (1.05 - progress * 1.12) : (-0.06 + progress * 1.14)
-            let y = size.height * CGFloat(normalizedY)
-
             let edgeFade = min(smoothstep(progress / 0.14), smoothstep((1.0 - progress) / 0.18))
             let baseSize = CGFloat(3.4 + Double(index % 4) * 1.25)
-            let rotation = effectiveTime * (rising ? 0.25 : 0.95) * (index.isMultiple(of: 2) ? 1.0 : -1.0) + seed * 0.9
+            let directionSign = index.isMultiple(of: 2) ? 1.0 : -1.0
+
+            let x: CGFloat
+            let y: CGFloat
+            let rotation: Double
+            let opacity: Double
+
+            switch motion {
+            case .canopyFall:
+                let originX = 0.02 + ((seed * 0.193).truncatingRemainder(dividingBy: 0.46))
+                let flutter = sin(effectiveTime * (1.1 + Double(index % 4) * 0.25) + seed * 1.7) * 12.0
+                x = size.width * CGFloat(originX + progress * 0.24) + CGFloat(flutter)
+                y = size.height * CGFloat(-0.06 + progress * 1.14)
+                rotation = effectiveTime * 0.90 * directionSign + seed * 0.9
+                opacity = edgeFade
+            case .fullWidthFallTumble:
+                let originX = 0.02 + ((seed * 0.317).truncatingRemainder(dividingBy: 0.92))
+                let flutter = sin(effectiveTime * (0.9 + Double(index % 4) * 0.2) + seed * 1.7) * 10.0
+                x = size.width * CGFloat(originX + progress * 0.08) + CGFloat(flutter)
+                y = size.height * CGFloat(-0.06 + progress * 1.14)
+                rotation = effectiveTime * 0.55 * directionSign + seed * 0.9
+                opacity = edgeFade
+            case .fullWidthFallUpright:
+                let originX = 0.04 + ((seed * 0.317).truncatingRemainder(dividingBy: 0.88))
+                let flutter = sin(effectiveTime * 1.0 + seed * 1.5) * 8.0
+                x = size.width * CGFloat(originX + progress * 0.06) + CGFloat(flutter)
+                y = size.height * CGFloat(-0.06 + progress * 1.14)
+                rotation = sin(effectiveTime * 1.6 + seed * 1.3) * 0.14
+                opacity = edgeFade
+            case .risingUpright:
+                let originX = 0.05 + ((seed * 0.317).truncatingRemainder(dividingBy: 0.88))
+                let flutter = sin(effectiveTime * 0.95 + seed * 1.7) * 6.0
+                x = size.width * CGFloat(originX + progress * 0.05) + CGFloat(flutter)
+                y = size.height * CGFloat(1.06 - progress * 1.14)
+                rotation = sin(effectiveTime * 1.2 + seed * 1.5) * 0.12
+                opacity = edgeFade
+            case .floatingFirefly:
+                let originX = 0.04 + ((seed * 0.271).truncatingRemainder(dividingBy: 0.68))
+                x = size.width * CGFloat(originX + progress * 0.06) + CGFloat(sin(effectiveTime * 0.9 + seed * 2.1) * 18.0)
+                y = size.height * CGFloat(0.96 - progress * 0.88) + CGFloat(cos(effectiveTime * 1.3 + seed) * 10.0)
+                rotation = sin(effectiveTime * 1.4 + seed) * 0.14
+                let pulse = 0.55 + 0.45 * (0.5 + 0.5 * sin(effectiveTime * 2.6 + seed * 2.3))
+                opacity = edgeFade * pulse
+            case .floatingSparkle:
+                let originX = 0.05 + ((seed * 0.317).truncatingRemainder(dividingBy: 0.88))
+                let flutter = sin(effectiveTime * 1.0 + seed * 1.9) * 5.0
+                x = size.width * CGFloat(originX + progress * 0.04) + CGFloat(flutter)
+                y = size.height * CGFloat(1.04 - progress * 1.10)
+                rotation = effectiveTime * 0.35 * directionSign + seed * 0.9
+                let twinkle = 0.62 + 0.38 * (0.5 + 0.5 * sin(effectiveTime * 3.1 + seed * 1.9))
+                opacity = edgeFade * twinkle
+            }
 
             samples.append(ParticleSample(
                 x: x,
                 y: y,
                 size: baseSize,
                 rotationRadians: rotation,
-                opacity: edgeFade,
-                variant: index % 3
+                opacity: opacity,
+                variant: index
             ))
         }
         return samples
@@ -93,6 +147,8 @@ enum IslandSceneryMotion {
         let center: CGPoint
         let scale: CGFloat
         let opacity: Double
+        let rotationRadians: Double
+        let flashOpacity: Double
         let variant: Int
     }
 
@@ -100,6 +156,7 @@ enum IslandSceneryMotion {
         in size: CGSize,
         at time: TimeInterval,
         count: Int,
+        avoidCenterNotch: Bool = false,
         reduceMotion: Bool
     ) -> [FireworkSample] {
         guard size.width.isFinite, size.height.isFinite,
@@ -115,8 +172,16 @@ enum IslandSceneryMotion {
             let seed = Double(index)
             let cycle = 3.2 + Double(index % 3) * 0.75
             let offset = (seed * 0.41).truncatingRemainder(dividingBy: 1.0)
-            let rawProgress = (effectiveTime / cycle + offset).truncatingRemainder(dividingBy: 1.0)
-            let progress = rawProgress < 0 ? rawProgress + 1.0 : rawProgress
+            let cyclePosition = effectiveTime / cycle + offset
+            let cycleIndex = Int(floor(cyclePosition))
+            let progress = cyclePosition - floor(cyclePosition)
+
+            let hashA = UInt64(bitPattern: Int64(cycleIndex)) &* 2_654_435_761 ^ UInt64(index) &* 2_246_822_519
+            let hashB = UInt64(bitPattern: Int64(cycleIndex &+ 17)) &* 1_597_334_677 ^ UInt64(index &+ 3) &* 3_812_015_801
+            let unitA = Double(hashA % 1000) / 999.0
+            let unitB = Double(hashB % 1000) / 999.0
+            let jitterX = (unitA - 0.5) * 0.08
+            let jitterY = (unitB - 0.5) * 0.08
 
             let inv = 1.0 - progress
             let eased = 1.0 - inv * inv * inv
@@ -124,17 +189,35 @@ enum IslandSceneryMotion {
             let fadeIn = smoothstep(progress / 0.14)
             let fadeOut = smoothstep((1.0 - progress) / 0.42)
             let opacity = min(fadeIn, fadeOut)
+            let flashOpacity = reduceMotion ? 0.22 : (smoothstep(progress / 0.10) * smoothstep((0.48 - progress) / 0.30))
+            let rotationRadians = reduceMotion
+                ? 0
+                : (progress - 0.5) * 0.14 * (index.isMultiple(of: 2) ? 1.0 : -1.0)
 
-            let xFraction = count == 1
-                ? 0.52
-                : (0.22 + (Double(index) / Double(max(count - 1, 1))) * 0.58)
-            let baseYFraction = 0.18 + Double(index % 2) * 0.14
+            let xFraction: Double
+            let baseYFraction: Double
+            if avoidCenterNotch {
+                // Keep bursts in the visible left/right upper sky bands outside the center hardware notch strip.
+                if index.isMultiple(of: 2) {
+                    xFraction = min(max(0.17 + ((index / 2).isMultiple(of: 2) ? 0.0 : 0.12) + jitterX, 0.10), 0.33)
+                } else {
+                    xFraction = min(max(0.71 + ((index / 2).isMultiple(of: 2) ? 0.10 : 0.0) + jitterX, 0.67), 0.88)
+                }
+                baseYFraction = 0.20 + Double((index / 2) % 2) * 0.13 + jitterY * 0.4
+            } else {
+                xFraction = count == 1
+                    ? 0.52
+                    : (0.18 + (Double(index) / Double(max(count - 1, 1))) * 0.64 + jitterX)
+                baseYFraction = 0.24 + Double(index % 2) * 0.12 + jitterY * 0.4
+            }
             let driftY = CGFloat(progress * 0.06) * size.height
 
             samples.append(FireworkSample(
                 center: CGPoint(x: size.width * CGFloat(xFraction), y: size.height * CGFloat(baseYFraction) + driftY),
                 scale: reduceMotion ? 0.88 : scale,
                 opacity: reduceMotion ? 0.82 : opacity,
+                rotationRadians: rotationRadians,
+                flashOpacity: flashOpacity,
                 variant: index
             ))
         }
@@ -219,6 +302,7 @@ struct IslandSceneryCanvas: View {
             drawTopFireworks(in: &context, size: size, alpha: topEffectAlpha, isPreview: isPreview)
             drawRightSide(in: &context, size: size, palette: palette, alpha: artworkAlpha, isPreview: isPreview)
             drawLeftSide(in: &context, size: size, palette: palette, alpha: artworkAlpha, isPreview: isPreview)
+            drawTransitTransition(in: &context, size: size, isPreview: isPreview)
             drawTopGarland(in: &context, size: size, alpha: topEffectAlpha, isPreview: isPreview)
             drawParticles(in: &context, size: size, palette: palette, alpha: isPreview ? 0.92 : 0.78)
 
@@ -280,11 +364,12 @@ struct IslandSceneryCanvas: View {
     ) {
         let fireworks = configuration.artwork.fireworkImages
         guard !fireworks.isEmpty else { return }
-        let burstCount = isPreview ? 2 : 3
+        let burstCount = isPreview ? 3 : 4
         let samples = IslandSceneryMotion.fireworkSamples(
             in: size,
             at: time,
             count: burstCount,
+            avoidCenterNotch: !isPreview,
             reduceMotion: reduceMotion
         )
         let baseDimension = min(size.height * (isPreview ? 0.56 : 0.44), isPreview ? 66 : 96)
@@ -296,15 +381,34 @@ struct IslandSceneryCanvas: View {
             let aspect = resolved.size.width / resolved.size.height
             let drawHeight = baseDimension * sample.scale
             let drawWidth = drawHeight * aspect
-            let rect = CGRect(
-                x: sample.center.x - drawWidth / 2,
-                y: sample.center.y - drawHeight / 2,
-                width: drawWidth,
-                height: drawHeight
-            )
+
+            if sample.flashOpacity > 0.005 {
+                let flashRadius = max(drawWidth, drawHeight) * 0.78
+                let flashRect = CGRect(
+                    x: sample.center.x - flashRadius,
+                    y: sample.center.y - flashRadius,
+                    width: flashRadius * 2,
+                    height: flashRadius * 2
+                )
+                context.fill(
+                    Path(ellipseIn: flashRect),
+                    with: .radialGradient(
+                        Gradient(colors: [
+                            Color(red: 1.0, green: 0.78, blue: 0.42).opacity(sample.flashOpacity * alpha * 0.32),
+                            .clear,
+                        ]),
+                        center: sample.center,
+                        startRadius: 0,
+                        endRadius: flashRadius
+                    )
+                )
+            }
+
             var fctx = context
             fctx.opacity = sample.opacity * alpha
-            fctx.draw(resolved, in: rect)
+            fctx.translateBy(x: sample.center.x, y: sample.center.y)
+            fctx.rotate(by: .radians(sample.rotationRadians))
+            fctx.draw(resolved, in: CGRect(x: -drawWidth / 2, y: -drawHeight / 2, width: drawWidth, height: drawHeight))
         }
     }
 
@@ -318,18 +422,68 @@ struct IslandSceneryCanvas: View {
         let resolved = context.resolve(Image(nsImage: garland))
         guard resolved.size.width > 0, resolved.size.height > 0 else { return }
         let aspect = resolved.size.width / resolved.size.height
-        let maxWidth = size.width * (isPreview ? 0.78 : 0.66)
-        let maxHeight = size.height * (isPreview ? 0.42 : 0.30)
-        let drawWidth = min(maxWidth, maxHeight * aspect)
-        let drawHeight = drawWidth / aspect
-        let sway = IslandSceneryMotion.swayRadians(at: time, reduceMotion: reduceMotion) * 0.45
+        let maxHeight = min(size.height * (isPreview ? 0.34 : 0.24), isPreview ? 40 : 74)
+        let singleWidth = maxHeight * aspect
+        let sway = IslandSceneryMotion.swayRadians(at: time, reduceMotion: reduceMotion)
 
+        if singleWidth < size.width * 0.72 {
+            // Frame both top wings symmetrically so the garland spans wide islands without hiding behind the center notch.
+            let wingWidth = min(singleWidth, size.width * 0.52)
+            let wingHeight = wingWidth / aspect
+
+            var leftCtx = context
+            leftCtx.opacity = alpha
+            leftCtx.translateBy(x: -2, y: -2)
+            leftCtx.rotate(by: .radians(sway * 0.35))
+            leftCtx.draw(resolved, in: CGRect(x: 0, y: 0, width: wingWidth, height: wingHeight))
+
+            var rightCtx = context
+            rightCtx.opacity = alpha
+            rightCtx.translateBy(x: size.width + 2, y: -2)
+            rightCtx.scaleBy(x: -1, y: 1)
+            rightCtx.rotate(by: .radians(-sway * 0.35))
+            rightCtx.draw(resolved, in: CGRect(x: 0, y: 0, width: wingWidth, height: wingHeight))
+            return
+        }
+
+        let maxWidth = size.width * (isPreview ? 0.92 : 0.88)
+        let drawWidth = min(maxWidth, singleWidth)
+        let drawHeight = drawWidth / aspect
         var gctx = context
         gctx.opacity = alpha
         gctx.translateBy(x: size.width / 2, y: -2)
-        gctx.rotate(by: .radians(sway))
-        let rect = CGRect(x: -drawWidth / 2, y: 0, width: drawWidth, height: drawHeight)
-        gctx.draw(resolved, in: rect)
+        gctx.rotate(by: .radians(sway * 0.45))
+        gctx.draw(resolved, in: CGRect(x: -drawWidth / 2, y: 0, width: drawWidth, height: drawHeight))
+    }
+
+    private func drawTransitTransition(
+        in context: inout GraphicsContext,
+        size: CGSize,
+        isPreview: Bool
+    ) {
+        guard let transit = configuration.transitTransition else { return }
+        let elapsed = time - transit.startedAt.timeIntervalSinceReferenceDate
+        let sample = LanguageSwitchTransitMotion.sample(
+            in: size,
+            elapsed: elapsed,
+            duration: transit.duration,
+            kind: transit.artwork.kind,
+            reduceMotion: reduceMotion
+        )
+        guard sample.opacity > 0.001 else { return }
+        let resolved = context.resolve(Image(nsImage: transit.artwork.image))
+        let drawSize = LanguageSwitchTransitMotion.fittedSize(
+            imageSize: resolved.size,
+            in: size,
+            kind: transit.artwork.kind
+        )
+        guard drawSize.width > 0, drawSize.height > 0 else { return }
+
+        var tctx = context
+        tctx.opacity = sample.opacity * (isPreview ? 0.94 : (reduceTransparency ? 0.80 : 0.90))
+        tctx.translateBy(x: sample.center.x, y: sample.center.y)
+        tctx.rotate(by: .radians(sample.rotationRadians))
+        tctx.draw(resolved, in: CGRect(x: -drawSize.width / 2, y: -drawSize.height / 2, width: drawSize.width, height: drawSize.height))
     }
 
     // MARK: - Atmosphere
@@ -944,18 +1098,35 @@ struct IslandSceneryCanvas: View {
         alpha: Double
     ) {
         let festivalStyle = configuration.snapshot.festival?.particleStyle
-        let rising = festivalStyle == .lanterns || festivalStyle == .goldenSparks
-            || (festivalStyle == nil && configuration.snapshot.season == .summer)
+        let particleSprites = configuration.artwork.particleSprites
+        let motions: [IslandSceneryParticleMotion]
+        if !particleSprites.isEmpty {
+            motions = particleSprites.map(\.motion)
+        } else if let festivalStyle {
+            motions = switch festivalStyle {
+            case .lanterns: [.risingUpright]
+            case .goldenSparks: [.floatingSparkle]
+            case .snowSparkles, .confetti: [.fullWidthFallTumble]
+            case .waterDroplets: [.fullWidthFallUpright]
+            case .cherryPetals, .autumnLeaves: [.canopyFall]
+            }
+        } else {
+            motions = switch configuration.snapshot.season {
+            case .spring, .autumn: [.canopyFall]
+            case .summer: [.canopyFall, .floatingFirefly]
+            case .winter: [.fullWidthFallTumble]
+            }
+        }
+
         let isPreview = configuration.presentation == .settingsPreview
         let count = isPreview ? 14 : 18
         let samples = IslandSceneryMotion.particleSamples(
             in: size,
             at: time,
             count: count,
-            rising: rising,
+            motions: motions,
             reduceMotion: reduceMotion
         )
-        let particleImages = configuration.artwork.particleImages
 
         for sample in samples {
             var pctx = context
@@ -963,9 +1134,9 @@ struct IslandSceneryCanvas: View {
             pctx.translateBy(x: sample.x, y: sample.y)
             pctx.rotate(by: .radians(sample.rotationRadians))
 
-            if !particleImages.isEmpty {
-                let image = particleImages[sample.variant % particleImages.count]
-                let resolved = pctx.resolve(Image(nsImage: image))
+            if !particleSprites.isEmpty {
+                let sprite = particleSprites[sample.variant % particleSprites.count]
+                let resolved = pctx.resolve(Image(nsImage: sprite.image))
                 if resolved.size.width > 0, resolved.size.height > 0 {
                     let targetMax = sample.size * (isPreview ? 2.6 : 3.2)
                     let aspect = resolved.size.width / resolved.size.height
@@ -992,13 +1163,14 @@ struct IslandSceneryCanvas: View {
         in context: inout GraphicsContext
     ) {
         let s = sample.size
+        let variant = sample.variant % 3
         switch season {
         case .spring:
             // Mix of blush cherry petals and tender spring-green leaves.
-            let isLeaf = sample.variant == 0
+            let isLeaf = variant == 0
             let color = isLeaf
                 ? Color(red: 0.56, green: 0.84, blue: 0.48)
-                : (sample.variant == 1
+                : (variant == 1
                     ? Color(red: 1.0, green: 0.78, blue: 0.86)
                     : Color(red: 1.0, green: 0.88, blue: 0.92))
             let leaf = Path { p in
@@ -1010,7 +1182,7 @@ struct IslandSceneryCanvas: View {
             context.fill(leaf, with: .color(color))
 
         case .summer:
-            if sample.variant == 0 {
+            if variant == 0 {
                 // Softly glowing summer firefly mote.
                 context.fill(
                     Path(ellipseIn: CGRect(x: -s * 1.4, y: -s * 1.4, width: s * 2.8, height: s * 2.8)),
@@ -1027,7 +1199,7 @@ struct IslandSceneryCanvas: View {
             }
 
         case .autumn:
-            let color: Color = switch sample.variant {
+            let color: Color = switch variant {
             case 0: Color(red: 0.94, green: 0.36, blue: 0.20)
             case 1: Color(red: 0.96, green: 0.68, blue: 0.20)
             default: Color(red: 0.84, green: 0.46, blue: 0.16)
@@ -1048,7 +1220,7 @@ struct IslandSceneryCanvas: View {
                 Path(ellipseIn: CGRect(x: -s * 0.55, y: -s * 0.55, width: s * 1.1, height: s * 1.1)),
                 with: .color(Color(red: 0.92, green: 0.96, blue: 1.0).opacity(0.92))
             )
-            if sample.variant == 0 {
+            if variant == 0 {
                 for spoke in 0..<3 {
                     let angle = Double(spoke) * (.pi / 3.0)
                     var line = Path()
@@ -1067,6 +1239,7 @@ struct IslandSceneryCanvas: View {
         in context: inout GraphicsContext
     ) {
         let s = sample.size
+        let variant = sample.variant % 3
         switch style {
         case .lanterns:
             context.fill(
@@ -1080,13 +1253,13 @@ struct IslandSceneryCanvas: View {
             )
             context.fill(
                 Path(roundedRect: CGRect(x: -s * 0.65, y: -s * 0.8, width: s * 1.3, height: s * 1.6), cornerRadius: s * 0.4),
-                with: .color(sample.variant == 0
+                with: .color(variant == 0
                     ? Color(red: 0.96, green: 0.30, blue: 0.20)
                     : Color(red: 1.0, green: 0.78, blue: 0.30))
             )
 
         case .snowSparkles:
-            let color = sample.variant == 0 ? Color(red: 1.0, green: 0.88, blue: 0.46) : .white
+            let color = variant == 0 ? Color(red: 1.0, green: 0.88, blue: 0.46) : .white
             context.fill(
                 Path(ellipseIn: CGRect(x: -s * 0.55, y: -s * 0.55, width: s * 1.1, height: s * 1.1)),
                 with: .color(color.opacity(0.92))
@@ -1106,7 +1279,7 @@ struct IslandSceneryCanvas: View {
             ]
             context.fill(
                 Path(roundedRect: CGRect(x: -s * 0.8, y: -s * 0.32, width: s * 1.6, height: s * 0.64), cornerRadius: 1.2),
-                with: .color(colors[sample.variant])
+                with: .color(colors[variant])
             )
 
         case .goldenSparks:
@@ -1212,14 +1385,6 @@ struct IslandSceneryCanvas: View {
     }
 }
 
-/// Transient vehicle animation played inside the Settings scenery preview when changing region.
-struct IslandSceneryTransitTransition: Equatable, Identifiable {
-    let id = UUID()
-    let artwork: IslandSceneryTransitArtwork
-    let startedAt: Date
-    var duration: TimeInterval = 2.4
-}
-
 /// Compact live banner shown inside Settings → General → Dynamic Island Style when scenery is enabled.
 struct IslandScenerySettingsPreview: View {
     let configuration: IslandSceneryConfiguration
@@ -1228,8 +1393,6 @@ struct IslandScenerySettingsPreview: View {
     var transitTransition: IslandSceneryTransitTransition? = nil
     @Environment(\.islandSurfaceTone) private var surfaceTone
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -1246,33 +1409,13 @@ struct IslandScenerySettingsPreview: View {
                 configuration: IslandSceneryConfiguration(
                     snapshot: configuration.snapshot,
                     artwork: configuration.artwork,
-                    presentation: .settingsPreview
+                    presentation: .settingsPreview,
+                    transitTransition: transitTransition
                 ),
                 isActive: true,
                 surfaceTone: surfaceTone,
                 reduceTransparency: reduceTransparency
             )
-
-            if let transitTransition {
-                Group {
-                    if reduceMotion {
-                        transitOverlayCanvas(
-                            transition: transitTransition,
-                            elapsed: transitTransition.duration * 0.5
-                        )
-                    } else {
-                        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                            transitOverlayCanvas(
-                                transition: transitTransition,
-                                elapsed: context.date.timeIntervalSince(transitTransition.startedAt)
-                            )
-                        }
-                    }
-                }
-                .id(transitTransition.id)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
 
             HStack(spacing: 8) {
                 Label {
@@ -1309,36 +1452,6 @@ struct IslandScenerySettingsPreview: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("\(badgeTitle) · \(regionTitle)"))
-    }
-
-    private func transitOverlayCanvas(
-        transition: IslandSceneryTransitTransition,
-        elapsed: TimeInterval
-    ) -> some View {
-        Canvas(opaque: false, rendersAsynchronously: false) { baseContext, size in
-            let sample = LanguageSwitchTransitMotion.sample(
-                in: size,
-                elapsed: elapsed,
-                duration: transition.duration,
-                isAerial: transition.artwork.isAerial,
-                reduceMotion: reduceMotion
-            )
-            guard sample.opacity > 0.001 else { return }
-            var context = baseContext
-            if layoutDirection == .rightToLeft {
-                context.translateBy(x: size.width, y: 0)
-                context.scaleBy(x: -1, y: 1)
-            }
-            let resolved = context.resolve(Image(nsImage: transition.artwork.image))
-            guard resolved.size.width > 0, resolved.size.height > 0 else { return }
-            let aspect = resolved.size.width / resolved.size.height
-            let drawHeight = min(size.height * (transition.artwork.isAerial ? 0.34 : 0.38), 42)
-            let drawWidth = drawHeight * aspect
-            context.opacity = sample.opacity * 0.94
-            context.translateBy(x: sample.center.x, y: sample.center.y)
-            context.rotate(by: .radians(sample.rotationRadians))
-            context.draw(resolved, in: CGRect(x: -drawWidth / 2, y: -drawHeight / 2, width: drawWidth, height: drawHeight))
-        }
     }
 
     private var seasonSymbol: String {

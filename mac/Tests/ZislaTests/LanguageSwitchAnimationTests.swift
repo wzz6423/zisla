@@ -287,6 +287,49 @@ struct LanguageSwitchAnimationTests {
         #expect(maximumPixelDifference(ltr, rtl) > 20, "RTL language switch must mirror the transit vehicle")
     }
 
+    @Test
+    func transitFittedSizeAndPerKindMotionMatchVehiclePhysics() {
+        let card = CGSize(width: 420, height: 110)
+
+        let trainSize = LanguageSwitchTransitMotion.fittedSize(
+            imageSize: CGSize(width: 640, height: 87),
+            in: card,
+            kind: .rail
+        )
+        #expect(trainSize.width <= 150, "Wide bullet train must be width-capped on compact cards")
+        #expect(trainSize.height > 15, "Bullet train height must remain visible after width capping")
+
+        let balloonSize = LanguageSwitchTransitMotion.fittedSize(
+            imageSize: CGSize(width: 303, height: 480),
+            in: card,
+            kind: .balloon
+        )
+        #expect(balloonSize.height >= 45, "Tall hot-air balloon must scale tall enough to read clearly")
+        #expect(balloonSize.width <= 52, "Hot-air balloon width must stay bounded")
+
+        #expect(LanguageSwitchTransitMotion.fittedSize(imageSize: .zero, in: card, kind: .road) == .zero)
+        #expect(LanguageSwitchTransitMotion.fittedSize(imageSize: CGSize(width: CGFloat.nan, height: 100), in: card, kind: .sea) == .zero)
+
+        let railEarly = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.4, kind: .rail)
+        let railMid = LanguageSwitchTransitMotion.sample(in: card, elapsed: 1.6, kind: .rail)
+        #expect(railEarly.center.y == railMid.center.y, "Rail vehicle must glide along a level track")
+        #expect(railEarly.rotationRadians == 0 && railMid.rotationRadians == 0)
+
+        let planeEarly = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.25, kind: .airplane)
+        let planeMid = LanguageSwitchTransitMotion.sample(in: card, elapsed: 1.6, kind: .airplane)
+        let planeLate = LanguageSwitchTransitMotion.sample(in: card, elapsed: 2.95, kind: .airplane)
+        #expect(planeMid.center.y < planeEarly.center.y, "Airplane must arc higher at midpoint than on entry")
+        #expect(planeEarly.rotationRadians < 0, "Airplane must pitch nose-up on climb")
+        #expect(planeLate.rotationRadians > 0, "Airplane must pitch nose-down on descent")
+
+        let seaA = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.5, kind: .sea)
+        let seaB = LanguageSwitchTransitMotion.sample(in: card, elapsed: 1.1, kind: .sea)
+        #expect(abs(seaA.rotationRadians) <= 0.06 && seaA.center.y != seaB.center.y, "Sea vessel must swell gently")
+
+        let balloonSample = LanguageSwitchTransitMotion.sample(in: card, elapsed: 0.8, kind: .balloon)
+        #expect(abs(balloonSample.rotationRadians) <= 0.06, "Hot-air balloon must remain upright")
+    }
+
     private func pixels(
         language: AppLanguage,
         elapsed: TimeInterval,

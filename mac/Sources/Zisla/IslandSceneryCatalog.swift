@@ -2,6 +2,32 @@ import AppKit
 import Foundation
 import ZislaCore
 
+/// Vehicle motion category used to tailor transit sizing and trajectories.
+enum IslandSceneryTransitKind: Equatable, Sendable {
+    case airplane
+    case balloon
+    case rail
+    case road
+    case sea
+}
+
+/// Particle movement archetype assigned per hand-drawn sprite.
+enum IslandSceneryParticleMotion: Equatable, Sendable {
+    case canopyFall
+    case fullWidthFallTumble
+    case fullWidthFallUpright
+    case risingUpright
+    case floatingFirefly
+    case floatingSparkle
+}
+
+/// Loaded particle sprite paired with its intended motion archetype.
+struct IslandSceneryParticleSprite: Equatable {
+    let id: String
+    let image: NSImage
+    let motion: IslandSceneryParticleMotion
+}
+
 /// Resolved image bundle for a Dynamic Island scenery snapshot; any slot may be `nil`/empty when using procedural fallback art.
 struct IslandSceneryResolvedArtwork: Equatable {
     let leftURL: URL?
@@ -11,7 +37,7 @@ struct IslandSceneryResolvedArtwork: Equatable {
     var topGarlandURL: URL? = nil
     var topGarlandImage: NSImage? = nil
     var fireworkImages: [NSImage] = []
-    var particleImages: [NSImage] = []
+    var particleSprites: [IslandSceneryParticleSprite] = []
 }
 
 /// Resolved transit vehicle sprite displayed while switching language or scenery region.
@@ -19,17 +45,12 @@ struct IslandSceneryTransitArtwork: Equatable {
     let id: String
     let url: URL
     let image: NSImage
-    let isAerial: Bool
+    let kind: IslandSceneryTransitKind
 }
 
 /// Discovers seasonal tree artwork, festival artwork, regional landmark artwork, and animation sprites from bundled or drop-in resources.
 enum IslandSceneryAssetCatalog {
     private static let supportedExtensions: Set<String> = ["webp", "png", "jpg", "jpeg"]
-    private static let aerialTransitIDs: Set<String> = [
-        "transit-airplane-classic",
-        "transit-paper-plane-globe",
-        "transit-hot-air-balloon",
-    ]
     private nonisolated(unsafe) static let imageCache: NSCache<NSURL, NSImage> = {
         let cache = NSCache<NSURL, NSImage>()
         cache.countLimit = 96
@@ -163,8 +184,15 @@ enum IslandSceneryAssetCatalog {
             fireworkVariants(for: festival, searchRoots: searchRoots, fileManager: fileManager)
                 .compactMap { loadImage(at: $0.url) }
         } ?? []
-        let particleImages = particleVariants(for: snapshot, searchRoots: searchRoots, fileManager: fileManager)
-            .compactMap { loadImage(at: $0.url) }
+        let particleSprites = particleVariants(for: snapshot, searchRoots: searchRoots, fileManager: fileManager)
+            .compactMap { variant -> IslandSceneryParticleSprite? in
+                guard let image = loadImage(at: variant.url) else { return nil }
+                return IslandSceneryParticleSprite(
+                    id: variant.id,
+                    image: image,
+                    motion: particleMotion(forSpriteID: variant.id)
+                )
+            }
 
         return IslandSceneryResolvedArtwork(
             leftURL: leftVariant?.url,
@@ -174,8 +202,43 @@ enum IslandSceneryAssetCatalog {
             topGarlandURL: topGarlandVariant?.url,
             topGarlandImage: topGarlandVariant.flatMap { loadImage(at: $0.url) },
             fireworkImages: fireworkImages,
-            particleImages: particleImages
+            particleSprites: particleSprites
         )
+    }
+
+    static func particleMotion(forSpriteID id: String) -> IslandSceneryParticleMotion {
+        switch id.lowercased() {
+        case "petal-sakura-single", "blossom-sakura-flower", "leaf-spring-willow",
+             "leaf-summer-maple", "leaf-autumn-maple", "leaf-autumn-ginkgo", "leaf-autumn-oak":
+            .canopyFall
+        case "snowflake-crystal-01", "snowflake-crystal-02", "particle-confetti-ribbon":
+            .fullWidthFallTumble
+        case "particle-water-droplet", "particle-gold-ingot-envelope":
+            .fullWidthFallUpright
+        case "particle-mini-lantern", "particle-heart-blossom":
+            .risingUpright
+        case "particle-firefly-glow":
+            .floatingFirefly
+        case "particle-golden-spark-star":
+            .floatingSparkle
+        default:
+            .canopyFall
+        }
+    }
+
+    static func transitKind(forSpriteID id: String) -> IslandSceneryTransitKind {
+        switch id.lowercased() {
+        case "transit-airplane-classic", "transit-paper-plane-globe":
+            .airplane
+        case "transit-hot-air-balloon":
+            .balloon
+        case "transit-high-speed-train", "transit-steam-train", "transit-vintage-tram":
+            .rail
+        case "transit-ocean-ferry", "transit-sailboat-junk":
+            .sea
+        default:
+            .road
+        }
     }
 
     static func topGarlandVariant(
@@ -335,7 +398,7 @@ enum IslandSceneryAssetCatalog {
             id: variant.id,
             url: variant.url,
             image: image,
-            isAerial: aerialTransitIDs.contains(variant.id)
+            kind: transitKind(forSpriteID: variant.id)
         )
     }
 

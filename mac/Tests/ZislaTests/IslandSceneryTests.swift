@@ -124,17 +124,61 @@ struct IslandSceneryTests {
         #expect(IslandSceneryMotion.swayRadians(at: 1.5, reduceMotion: true) == 0)
         #expect(IslandSceneryMotion.swayRadians(at: 1.5, reduceMotion: false) != 0)
 
-        #expect(IslandSceneryMotion.particleSamples(in: .zero, at: 1, count: 10, rising: false, reduceMotion: false).isEmpty)
-        #expect(IslandSceneryMotion.particleSamples(in: CGSize(width: CGFloat.nan, height: 200), at: 1, count: 10, rising: false, reduceMotion: false).isEmpty)
+        #expect(IslandSceneryMotion.particleSamples(in: .zero, at: 1, count: 10, motions: [.canopyFall], reduceMotion: false).isEmpty)
+        #expect(IslandSceneryMotion.particleSamples(in: CGSize(width: CGFloat.nan, height: 200), at: 1, count: 10, motions: [.canopyFall], reduceMotion: false).isEmpty)
+        #expect(IslandSceneryMotion.particleSamples(in: CGSize(width: 480, height: 200), at: 1, count: 10, motions: [], reduceMotion: false).isEmpty)
 
         let size = CGSize(width: 480, height: 200)
-        let frozenA = IslandSceneryMotion.particleSamples(in: size, at: 0.4, count: 12, rising: false, reduceMotion: true)
-        let frozenB = IslandSceneryMotion.particleSamples(in: size, at: 5.9, count: 12, rising: false, reduceMotion: true)
+        let frozenA = IslandSceneryMotion.particleSamples(in: size, at: 0.4, count: 12, motions: [.canopyFall], reduceMotion: true)
+        let frozenB = IslandSceneryMotion.particleSamples(in: size, at: 5.9, count: 12, motions: [.canopyFall], reduceMotion: true)
         #expect(frozenA == frozenB)
 
-        let movingA = IslandSceneryMotion.particleSamples(in: size, at: 0.4, count: 12, rising: false, reduceMotion: false)
-        let movingB = IslandSceneryMotion.particleSamples(in: size, at: 2.9, count: 12, rising: false, reduceMotion: false)
+        let movingA = IslandSceneryMotion.particleSamples(in: size, at: 0.4, count: 12, motions: [.canopyFall], reduceMotion: false)
+        let movingB = IslandSceneryMotion.particleSamples(in: size, at: 2.9, count: 12, motions: [.canopyFall], reduceMotion: false)
         #expect(movingA != movingB)
+
+        // Upright particles must stay upright even at real-world reference timestamps.
+        for motion in [IslandSceneryParticleMotion.fullWidthFallUpright, .risingUpright, .floatingFirefly] {
+            let upright = IslandSceneryMotion.particleSamples(
+                in: size,
+                at: 820_000_000.0,
+                count: 14,
+                motions: [motion],
+                reduceMotion: false
+            )
+            #expect(upright.allSatisfy { abs($0.rotationRadians) <= 0.25 },
+                    "\(motion) must stay upright with gentle sway only")
+        }
+
+        // Full-width tumbling snow must populate the right half of the island.
+        let snowSamples = IslandSceneryMotion.particleSamples(
+            in: size,
+            at: 1.5,
+            count: 18,
+            motions: [.fullWidthFallTumble],
+            reduceMotion: false
+        )
+        #expect((snowSamples.map(\.x).max() ?? 0) > size.width * 0.65,
+                "Winter snow must drift across the full island width")
+
+        // Mixed summer maple + firefly particles must keep fireflies upright while falling leaves descend.
+        let summerA = IslandSceneryMotion.particleSamples(
+            in: size,
+            at: 1.0,
+            count: 6,
+            motions: [.canopyFall, .floatingFirefly],
+            reduceMotion: false
+        )
+        let summerB = IslandSceneryMotion.particleSamples(
+            in: size,
+            at: 1.25,
+            count: 6,
+            motions: [.canopyFall, .floatingFirefly],
+            reduceMotion: false
+        )
+        #expect(summerB[0].y > summerA[0].y, "Summer canopy leaf must drift downward")
+        #expect(abs(summerA[1].rotationRadians) <= 0.25, "Summer firefly must stay upright")
+        #expect(summerA[1].opacity != summerB[1].opacity, "Summer firefly opacity must pulse")
     }
 
     @Test
@@ -360,6 +404,20 @@ struct IslandSceneryTests {
         #expect(topIDs.count == 8, "Expected all 8 TopEffects sprites, got \(topIDs.count): \(topIDs.sorted())")
         #expect(particleIDs.count == 16, "Expected all 16 Particles sprites, got \(particleIDs.count): \(particleIDs.sorted())")
         #expect(transitIDs.count == 12, "Expected all 12 Transit sprites, got \(transitIDs.count): \(transitIDs.sorted())")
+
+        // Verify per-sprite particle motion archetypes and all 5 transit vehicle kinds.
+        #expect(IslandSceneryAssetCatalog.particleMotion(forSpriteID: "particle-mini-lantern") == .risingUpright)
+        #expect(IslandSceneryAssetCatalog.particleMotion(forSpriteID: "particle-water-droplet") == .fullWidthFallUpright)
+        #expect(IslandSceneryAssetCatalog.particleMotion(forSpriteID: "particle-firefly-glow") == .floatingFirefly)
+        #expect(IslandSceneryAssetCatalog.particleMotion(forSpriteID: "particle-golden-spark-star") == .floatingSparkle)
+        #expect(IslandSceneryAssetCatalog.particleMotion(forSpriteID: "snowflake-crystal-01") == .fullWidthFallTumble)
+        #expect(IslandSceneryAssetCatalog.particleMotion(forSpriteID: "leaf-autumn-maple") == .canopyFall)
+
+        #expect(IslandSceneryAssetCatalog.transitKind(forSpriteID: "transit-airplane-classic") == .airplane)
+        #expect(IslandSceneryAssetCatalog.transitKind(forSpriteID: "transit-hot-air-balloon") == .balloon)
+        #expect(IslandSceneryAssetCatalog.transitKind(forSpriteID: "transit-high-speed-train") == .rail)
+        #expect(IslandSceneryAssetCatalog.transitKind(forSpriteID: "transit-retro-car") == .road)
+        #expect(IslandSceneryAssetCatalog.transitKind(forSpriteID: "transit-ocean-ferry") == .sea)
     }
 
     @Test
@@ -367,21 +425,27 @@ struct IslandSceneryTests {
         // Motion math guards & Reduce Motion freeze.
         #expect(IslandSceneryMotion.fireworkSamples(in: .zero, at: 1, count: 3, reduceMotion: false).isEmpty)
         #expect(IslandSceneryMotion.fireworkSamples(in: CGSize(width: CGFloat.nan, height: 200), at: 1, count: 3, reduceMotion: false).isEmpty)
-        let fSize = CGSize(width: 480, height: 200)
-        let fwFrozenA = IslandSceneryMotion.fireworkSamples(in: fSize, at: 0.3, count: 3, reduceMotion: true)
-        let fwFrozenB = IslandSceneryMotion.fireworkSamples(in: fSize, at: 4.9, count: 3, reduceMotion: true)
+        let fSize = CGSize(width: 748, height: 324)
+        let fwFrozenA = IslandSceneryMotion.fireworkSamples(in: fSize, at: 0.3, count: 4, avoidCenterNotch: true, reduceMotion: true)
+        let fwFrozenB = IslandSceneryMotion.fireworkSamples(in: fSize, at: 4.9, count: 4, avoidCenterNotch: true, reduceMotion: true)
         #expect(fwFrozenA == fwFrozenB)
-        let fwMovingA = IslandSceneryMotion.fireworkSamples(in: fSize, at: 0.3, count: 3, reduceMotion: false)
-        let fwMovingB = IslandSceneryMotion.fireworkSamples(in: fSize, at: 1.7, count: 3, reduceMotion: false)
+        let fwMovingA = IslandSceneryMotion.fireworkSamples(in: fSize, at: 0.5, count: 4, avoidCenterNotch: true, reduceMotion: false)
+        let fwMovingB = IslandSceneryMotion.fireworkSamples(in: fSize, at: 4.5, count: 4, avoidCenterNotch: true, reduceMotion: false)
         #expect(fwMovingA != fwMovingB)
+        #expect(fwMovingA.map(\.center.x) != fwMovingB.map(\.center.x), "Firework bursts must shift position across cycles")
+        for sample in fwMovingA + fwMovingB {
+            let inNotchX = sample.center.x >= fSize.width * 0.36 && sample.center.x <= fSize.width * 0.64
+            let inNotchY = sample.center.y < fSize.height * 0.16
+            #expect(!(inNotchX && inNotchY), "Firework center must avoid the center hardware notch strip")
+        }
 
-        #expect(LanguageSwitchTransitMotion.sample(in: .zero, elapsed: 0.5, isAerial: true).opacity == 0)
-        #expect(LanguageSwitchTransitMotion.sample(in: fSize, elapsed: .nan, isAerial: false).opacity == 0)
-        let trFrozenA = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 0.2, isAerial: true, reduceMotion: true)
-        let trFrozenB = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 2.5, isAerial: true, reduceMotion: true)
+        #expect(LanguageSwitchTransitMotion.sample(in: .zero, elapsed: 0.5, kind: .airplane).opacity == 0)
+        #expect(LanguageSwitchTransitMotion.sample(in: fSize, elapsed: .nan, kind: .road).opacity == 0)
+        let trFrozenA = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 0.2, kind: .airplane, reduceMotion: true)
+        let trFrozenB = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 2.5, kind: .airplane, reduceMotion: true)
         #expect(trFrozenA == trFrozenB)
-        let trStart = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 0.3, isAerial: false, reduceMotion: false)
-        let trEnd = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 2.6, isAerial: false, reduceMotion: false)
+        let trStart = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 0.3, kind: .road, reduceMotion: false)
+        let trEnd = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 2.6, kind: .road, reduceMotion: false)
         #expect(trEnd.center.x > trStart.center.x)
 
         // Spring Festival uses top garland, fireworks, and hand-drawn particle sprites.
@@ -389,7 +453,7 @@ struct IslandSceneryTests {
         let sfArtwork = IslandSceneryAssetCatalog.resolveArtwork(for: sfSnapshot)
         #expect(sfArtwork.topGarlandImage != nil)
         #expect(!sfArtwork.fireworkImages.isEmpty)
-        #expect(!sfArtwork.particleImages.isEmpty)
+        #expect(!sfArtwork.particleSprites.isEmpty)
 
         let sfConfig = IslandSceneryConfiguration(snapshot: sfSnapshot, artwork: sfArtwork, presentation: .islandBackdrop)
         let frameA = try renderCanvasPixels(configuration: sfConfig, time: 0.4)
@@ -403,6 +467,71 @@ struct IslandSceneryTests {
         let ltr = try renderCanvasPixels(configuration: sfConfig, time: 1.4, layoutDirection: .leftToRight)
         let rtl = try renderCanvasPixels(configuration: sfConfig, time: 1.4, layoutDirection: .rightToLeft)
         #expect(maximumPixelDifference(ltr, rtl) > 20, "RTL must mirror top effects and particle sprites")
+
+        // Wide-island top garland must visibly decorate both the top-left and top-right wings.
+        let wideSize = CGSize(width: 748, height: 324)
+        let bareArtwork = IslandSceneryResolvedArtwork(
+            leftURL: nil,
+            rightURL: nil,
+            leftImage: nil,
+            rightImage: nil,
+            topGarlandURL: nil,
+            topGarlandImage: nil,
+            fireworkImages: [],
+            particleSprites: []
+        )
+        let garlandOnlyArtwork = IslandSceneryResolvedArtwork(
+            leftURL: nil,
+            rightURL: nil,
+            leftImage: nil,
+            rightImage: nil,
+            topGarlandURL: sfArtwork.topGarlandURL,
+            topGarlandImage: sfArtwork.topGarlandImage,
+            fireworkImages: [],
+            particleSprites: []
+        )
+        let plainWide = try renderCanvasImage(
+            configuration: IslandSceneryConfiguration(snapshot: sfSnapshot, artwork: bareArtwork, presentation: .islandBackdrop),
+            time: 1.0,
+            size: wideSize,
+            reduceMotion: true
+        )
+        let garlandWide = try renderCanvasImage(
+            configuration: IslandSceneryConfiguration(snapshot: sfSnapshot, artwork: garlandOnlyArtwork, presentation: .islandBackdrop),
+            time: 1.0,
+            size: wideSize,
+            reduceMotion: true
+        )
+        #expect(maxPixelDiffInRegion(plainWide, garlandWide, rect: CGRect(x: 0, y: 0, width: 120, height: 74)) > 20,
+                "Wide-island top garland must render on the top-left wing")
+        #expect(maxPixelDiffInRegion(plainWide, garlandWide, rect: CGRect(x: wideSize.width - 120, y: 0, width: 120, height: 74)) > 20,
+                "Wide-island top garland must render on the top-right wing")
+
+        // Live island backdrop transit transition renders, glides, freezes under Reduce Motion, and mirrors in RTL.
+        let transit = try #require(IslandSceneryAssetCatalog.resolveTransit(for: .simplifiedChinese, seed: "island-transit-test"))
+        let transition = IslandSceneryTransitTransition(artwork: transit, startedAt: Date(timeIntervalSinceReferenceDate: 0), duration: 2.4)
+        let noTransitConfig = IslandSceneryConfiguration(snapshot: sfSnapshot, artwork: bareArtwork, presentation: .islandBackdrop)
+        let withTransitConfig = IslandSceneryConfiguration(
+            snapshot: sfSnapshot,
+            artwork: bareArtwork,
+            presentation: .islandBackdrop,
+            transitTransition: transition
+        )
+        let trBase = try renderCanvasPixels(configuration: noTransitConfig, time: 1.2)
+        let trOverlay = try renderCanvasPixels(configuration: withTransitConfig, time: 1.2)
+        #expect(maximumPixelDifference(trBase, trOverlay) > 20, "Live island transit vehicle must render visibly")
+
+        let trEarly = try renderCanvasPixels(configuration: withTransitConfig, time: 0.4)
+        let trLate = try renderCanvasPixels(configuration: withTransitConfig, time: 2.0)
+        #expect(maximumPixelDifference(trEarly, trLate) > 20, "Live island transit vehicle must glide across time")
+
+        let trPxFrozenA = try renderCanvasPixels(configuration: withTransitConfig, time: 0.4, reduceMotion: true)
+        let trPxFrozenB = try renderCanvasPixels(configuration: withTransitConfig, time: 2.0, reduceMotion: true)
+        #expect(maximumPixelDifference(trPxFrozenA, trPxFrozenB) <= 1, "Reduce Motion must freeze live island transit vehicle")
+
+        let trLTR = try renderCanvasPixels(configuration: withTransitConfig, time: 1.2, layoutDirection: .leftToRight)
+        let trRTL = try renderCanvasPixels(configuration: withTransitConfig, time: 1.2, layoutDirection: .rightToLeft)
+        #expect(maximumPixelDifference(trLTR, trRTL) > 20, "RTL must mirror live island transit vehicle")
     }
 
     // MARK: - Helpers
@@ -428,12 +557,13 @@ struct IslandSceneryTests {
         return try #require(rep.representation(using: .png, properties: [:]))
     }
 
-    private func renderCanvasPixels(
+    private func renderCanvasImage(
         configuration: IslandSceneryConfiguration,
         time: TimeInterval,
+        size: CGSize = CGSize(width: 420, height: 140),
         reduceMotion: Bool = false,
         layoutDirection: LayoutDirection = .leftToRight
-    ) throws -> Data {
+    ) throws -> CGImage {
         let renderer = ImageRenderer(
             content: IslandSceneryCanvas(
                 configuration: configuration,
@@ -443,13 +573,37 @@ struct IslandSceneryTests {
                 reduceTransparency: false,
                 layoutDirection: layoutDirection
             )
-            .frame(width: 420, height: 140)
+            .frame(width: size.width, height: size.height)
             .background(Color(white: 0.08))
             .environment(\.layoutDirection, layoutDirection)
         )
         renderer.scale = 1
-        let image = try #require(renderer.cgImage)
+        return try #require(renderer.cgImage)
+    }
+
+    private func renderCanvasPixels(
+        configuration: IslandSceneryConfiguration,
+        time: TimeInterval,
+        reduceMotion: Bool = false,
+        layoutDirection: LayoutDirection = .leftToRight
+    ) throws -> Data {
+        let image = try renderCanvasImage(
+            configuration: configuration,
+            time: time,
+            reduceMotion: reduceMotion,
+            layoutDirection: layoutDirection
+        )
         return try #require(image.dataProvider?.data) as Data
+    }
+
+    private func maxPixelDiffInRegion(_ first: CGImage, _ second: CGImage, rect: CGRect) -> Int {
+        guard let cropA = first.cropping(to: rect),
+              let cropB = second.cropping(to: rect),
+              let dataA = cropA.dataProvider?.data as Data?,
+              let dataB = cropB.dataProvider?.data as Data? else {
+            return 0
+        }
+        return maximumPixelDifference(dataA, dataB)
     }
 
     private func renderSurfacePixels<V: View>(_ view: V, size: CGSize) throws -> Data {
