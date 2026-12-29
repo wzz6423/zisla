@@ -1011,6 +1011,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Visual style of the Dynamic Island surface.
     public var islandVisualStyle: IslandVisualStyle
     public var islandControlStyle: IslandControlStyle
+    /// Whether the expanded Dynamic Island displays seasonal, festival, and regional scenery artwork.
+    public var islandSceneryEnabled: Bool
+    /// Region whose landmarks and local festivals decorate the expanded Dynamic Island.
+    public var islandSceneryRegion: IslandSceneryRegion
+    /// Controls automatic date/festival resolution or pins a specific season.
+    public var islandSceneryMode: IslandSceneryMode
     /// Background of the collapsed notch surface.
     public var islandNotchBackground: IslandNotchBackground
     /// Whether the collapsed Dynamic Island floats above other windows; when off, it is covered by other windows and menu bar icons.
@@ -1224,6 +1230,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         islandEdgeInset: Double = 8,
         islandVisualStyle: IslandVisualStyle = .transparent,
         islandControlStyle: IslandControlStyle = .flat,
+        islandSceneryEnabled: Bool = false,
+        islandSceneryRegion: IslandSceneryRegion = .followLanguage,
+        islandSceneryMode: IslandSceneryMode = .automatic,
         islandNotchBackground: IslandNotchBackground = .black,
         islandCollapsedOnTop: Bool = true,
         voiceInputEnabled: Bool = true,
@@ -1419,6 +1428,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.islandEdgeInset = Self.islandDimension(islandEdgeInset, range: 0...64, fallback: 8)
         self.islandVisualStyle = islandVisualStyle
         self.islandControlStyle = islandControlStyle
+        self.islandSceneryEnabled = islandSceneryEnabled
+        self.islandSceneryRegion = islandSceneryRegion
+        self.islandSceneryMode = islandSceneryMode
         self.islandNotchBackground = islandNotchBackground
         self.islandCollapsedOnTop = islandCollapsedOnTop
         self.voiceInputEnabled = voiceInputEnabled
@@ -1634,6 +1646,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case islandEdgeInset
         case islandVisualStyle
         case islandControlStyle
+        case islandSceneryEnabled
+        case islandSceneryRegion
+        case islandSceneryMode
         case islandNotchBackground
         case islandCollapsedOnTop
         case voiceInputEnabled
@@ -2107,6 +2122,18 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             IslandControlStyle.self,
             forKey: .islandControlStyle
         ) ?? defaults.islandControlStyle
+        islandSceneryEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .islandSceneryEnabled
+        ) ?? defaults.islandSceneryEnabled
+        islandSceneryRegion = try container.decodeIfPresent(
+            IslandSceneryRegion.self,
+            forKey: .islandSceneryRegion
+        ) ?? defaults.islandSceneryRegion
+        islandSceneryMode = try container.decodeIfPresent(
+            IslandSceneryMode.self,
+            forKey: .islandSceneryMode
+        ) ?? defaults.islandSceneryMode
         islandNotchBackground = try container.decodeIfPresent(
             IslandNotchBackground.self,
             forKey: .islandNotchBackground

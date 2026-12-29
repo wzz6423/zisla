@@ -8,6 +8,7 @@ unset ZISLA_DEBUG_MOTION
 unset ZISLA_DEBUG_MODEL_UPDATE
 unset ZISLA_DEBUG_THIRD_PARTY_PLUGINS
 unset ZISLA_DEBUG_GLIDE_CURSOR
+unset ZISLA_DEBUG_ISLAND_SCENERY ZISLA_DEBUG_SETTINGS_WEATHER
 
 MAC_ROOT="${0:A:h:h:h}"
 TEMPORARY_ROOT="$(mktemp -d "${TMPDIR%/}/zisla-first-launch-tests.XXXXXX")"
@@ -109,6 +110,12 @@ if "TEST_EXPECT_TOOL_ERRORS" in os.environ:
     expected_errors = os.environ["TEST_EXPECT_TOOL_ERRORS"]
     actual_errors = agent["EnvironmentVariables"].get("ZISLA_DEBUG_RECOMMENDED_TOOL_ERRORS")
     assert actual_errors == (expected_errors or None), "The tool-error fixture must reach launchd exactly and be removed when cleared"
+if "TEST_EXPECT_ISLAND_SCENERY" in os.environ:
+    expected_scenery = os.environ["TEST_EXPECT_ISLAND_SCENERY"] or None
+    assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_ISLAND_SCENERY") == expected_scenery, "Island scenery debug override must reach only requested debug launches"
+if "TEST_EXPECT_SETTINGS_WEATHER" in os.environ:
+    expected_weather = os.environ["TEST_EXPECT_SETTINGS_WEATHER"] or None
+    assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_SETTINGS_WEATHER") == expected_weather, "Settings weather debug override must reach only requested debug launches"
 print(f"plist first={value} home={home} bundle={bundle}")
 PYTHON
 }
@@ -332,6 +339,22 @@ for target in run update; do
       env -u MAKEFLAGS -u MFLAGS "ZISLA_DEBUG_SHOW_CHARGE_TO_FULL=$value" make -C "$TEST_ROOT" "$target"
   done
 done
+
+for target in run update; do
+  TEST_EXPECT_ISLAND_SCENERY=christmas TEST_EXPECT_SETTINGS_WEATHER=frost \
+    expect_launch "$target forwards island scenery and weather debug overrides" 0 0 \
+    env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_ISLAND_SCENERY=christmas ZISLA_DEBUG_SETTINGS_WEATHER=frost make -C "$TEST_ROOT" "$target"
+  TEST_EXPECT_ISLAND_SCENERY=2026-12-25 TEST_EXPECT_SETTINGS_WEATHER=snow \
+    expect_launch "$target forwards scenery and weather make overrides" 0 0 \
+    env -u MAKEFLAGS -u MFLAGS -u ZISLA_DEBUG_ISLAND_SCENERY -u ZISLA_DEBUG_SETTINGS_WEATHER \
+      make -C "$TEST_ROOT" "$target" ZISLA_DEBUG_ISLAND_SCENERY=2026-12-25 ZISLA_DEBUG_SETTINGS_WEATHER=snow
+  TEST_EXPECT_ISLAND_SCENERY='' TEST_EXPECT_SETTINGS_WEATHER='' \
+    expect_launch "$target clears scenery and weather overrides when unset or empty" 0 0 \
+    env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_ISLAND_SCENERY= ZISLA_DEBUG_SETTINGS_WEATHER= make -C "$TEST_ROOT" "$target"
+done
+TEST_EXPECT_CONFIGURATION=release TEST_EXPECT_ISLAND_SCENERY='' TEST_EXPECT_SETTINGS_WEATHER='' \
+  expect_launch "release omits island scenery and weather debug overrides" 0 0 \
+  env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_ISLAND_SCENERY=christmas ZISLA_DEBUG_SETTINGS_WEATHER=frost make -C "$TEST_ROOT" release
 
 for target in run update; do
   expect_launch "$target forwards keyboard statistics environment" 0 0 \

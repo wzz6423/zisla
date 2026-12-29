@@ -83,6 +83,64 @@ struct VoiceInputControllerAudioTapTests {
         #expect(probe.frameLength == 1_024)
     }
 
+    @MainActor
+    @Test
+    func productionAudioTapHandlerReportsNonZeroLevelForSpeechBuffer() async throws {
+        let format = try #require(AVAudioFormat(
+            standardFormatWithSampleRate: 16_000,
+            channels: 1
+        ))
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-voice-tap-level-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let recordingFile = try AVAudioFile(
+            forWriting: directory.appendingPathComponent("recording.caf"),
+            settings: format.settings
+        )
+        let bufferProbe = AudioBufferProbe()
+        let levelProbe = AudioLevelProbe()
+        let handler = VoiceInputController.makeAudioTapHandler(
+            recordingFile: recordingFile,
+            recordingID: UUID(),
+            onBuffer: { bufferProbe.record($0) },
+            onLevel: { levelProbe.record($0) }
+        ) { _, _ in
+            Issue.record("Unexpected audio write failure")
+        }
+
+        await Task.detached {
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 512)!
+            buffer.frameLength = 512
+            if let samples = buffer.floatChannelData?[0] {
+                for index in 0..<512 { samples[index] = 0.25 }
+            }
+            handler(buffer, AVAudioTime(hostTime: 0))
+        }.value
+
+        #expect(recordingFile.length == 512)
+        #expect(bufferProbe.frameLength == 512)
+        #expect(levelProbe.level > 0.5)
+    }
+
+}
+
+private final class AudioLevelProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recordedLevel: Float = 0
+
+    var level: Float {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedLevel
+    }
+
+    func record(_ value: Float) {
+        lock.lock()
+        recordedLevel = value
+        lock.unlock()
+    }
 }
 
 private final class AudioBufferProbe: @unchecked Sendable {

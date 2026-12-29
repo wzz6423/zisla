@@ -26,7 +26,7 @@ struct PetImportView: View {
             previewPane
             VStack(alignment: .leading, spacing: 8) {
                 TextField(AppLocalization.text("宠物名称"), text: $name)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(SettingsGlassTextFieldStyle())
                     .disabled(isImporting)
                 AppLocalizedText("支持图片和视频，动画最长 30 秒，文件最大 100 MB。")
                     .font(.caption)

@@ -18,8 +18,10 @@ final class VoiceInputController: ObservableObject {
     @Published private(set) var transcript = ""
     @Published private(set) var errorDescription: String?
     @Published private(set) var activeRecognitionMode: VoiceInputRecognitionMode = .voiceOnly
+    @Published private(set) var audioLevel: Float = 0
     /// Whether the recognition service is still processing a final result after recording has stopped.
     private var isFinalizingTranscript = false
+    private var lastAudioLevelTimestamp: TimeInterval?
 
     /// Drives the in-island recording surface. Presentation must not wait for `isRecording`:
     /// permission round-trips and the dictation engine's first-run setup take up to a second, so the
@@ -278,11 +280,15 @@ final class VoiceInputController: ObservableObject {
         recordingFile: AVAudioFile?,
         recordingID: UUID,
         onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void,
+        onLevel: (@Sendable (Float) -> Void)? = nil,
         onWriteFailure: @escaping @Sendable (UUID, Error) -> Void
     ) -> AVAudioNodeTapBlock {
         // AVAudioEngine invokes tap blocks on a realtime queue, outside MainActor isolation.
         return { buffer, _ in
             onBuffer(buffer)
+            if let onLevel {
+                onLevel(VoiceAudioLevelMeter.normalizedLevel(from: buffer))
+            }
             do {
                 try recordingFile?.write(from: buffer)
             } catch {
@@ -306,6 +312,7 @@ final class VoiceInputController: ObservableObject {
         recordingFile: AVAudioFile?,
         recordingID: UUID,
         onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void,
+        onLevel: (@Sendable (Float) -> Void)? = nil,
         onWriteFailure: @escaping @Sendable (UUID, Error) -> Void
     ) {
         input.installTap(
@@ -318,6 +325,7 @@ final class VoiceInputController: ObservableObject {
                 recordingFile: recordingFile,
                 recordingID: recordingID,
                 onBuffer: onBuffer,
+                onLevel: onLevel,
                 onWriteFailure: onWriteFailure
             )
         )
@@ -452,7 +460,13 @@ final class VoiceInputController: ObservableObject {
             on: input,
             recordingFile: recordingFile,
             recordingID: recordingID,
-            onBuffer: { session.append($0) }
+            onBuffer: { session.append($0) },
+            onLevel: { [weak self] level in
+                let now = ProcessInfo.processInfo.systemUptime
+                Task { @MainActor [weak self] in
+                    self?.receiveAudioLevel(level, recordingID: recordingID, at: now)
+                }
+            }
         ) { [weak self] recordingID, error in
             Task { @MainActor [weak self] in
                 self?.failRecordingWrite(recordingID: recordingID, error: error)
@@ -529,7 +543,13 @@ final class VoiceInputController: ObservableObject {
             on: input,
             recordingFile: recordingFile,
             recordingID: recordingID,
-            onBuffer: { requestAppender.append($0) }
+            onBuffer: { requestAppender.append($0) },
+            onLevel: { [weak self] level in
+                let now = ProcessInfo.processInfo.systemUptime
+                Task { @MainActor [weak self] in
+                    self?.receiveAudioLevel(level, recordingID: recordingID, at: now)
+                }
+            }
         ) { [weak self] recordingID, error in
             Task { @MainActor [weak self] in
                 self?.failRecordingWrite(recordingID: recordingID, error: error)
@@ -656,6 +676,18 @@ final class VoiceInputController: ObservableObject {
         }
     }
 
+    private func receiveAudioLevel(_ rawLevel: Float, recordingID: UUID, at timestamp: TimeInterval) {
+        guard self.recordingID == recordingID, isRecording else { return }
+        let dt = lastAudioLevelTimestamp.map { max(0, timestamp - $0) } ?? (1.0 / 30.0)
+        // Throttle published SwiftUI refreshes to ~30Hz while still smoothing fast speech peaks.
+        guard lastAudioLevelTimestamp == nil || dt >= 1.0 / 35.0 else { return }
+        lastAudioLevelTimestamp = timestamp
+        let next = VoiceAudioLevelMeter.smoothed(current: audioLevel, target: rawLevel, dt: dt)
+        if abs(next - audioLevel) >= 0.005 || (next == 0 && audioLevel != 0) {
+            audioLevel = next
+        }
+    }
+
     private func stopAudioCapture() {
         guard tapInstalled || isRecording || engine != nil else { return }
         let engineToStop = engine
@@ -665,6 +697,8 @@ final class VoiceInputController: ObservableObject {
         request?.endAudio()
         systemDictationSession?.finishInput()
         isRecording = false
+        audioLevel = 0
+        lastAudioLevelTimestamp = nil
         if let engineToStop {
             Self.audioTeardownQueue.async {
                 if shouldRemoveTap {
@@ -768,6 +802,8 @@ final class VoiceInputController: ObservableObject {
         recordingID = nil
         isRecording = false
         isFinalizingTranscript = false
+        audioLevel = 0
+        lastAudioLevelTimestamp = nil
         systemDictationSegments = []
         if deleteAudioFile, let fileURL {
             try? FileManager.default.removeItem(at: fileURL)

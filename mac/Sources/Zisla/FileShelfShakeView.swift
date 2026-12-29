@@ -99,9 +99,14 @@ struct FileShelfShakeView: View {
             }
             .overlay {
                 if isTargeted {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(tint.opacity(0.8), lineWidth: 2)
-                        .allowsHitTesting(false)
+                    BorderBeamOverlay(
+                        shape: RoundedRectangle(cornerRadius: 18, style: .continuous),
+                        palette: .zislaBlue,
+                        lineWidth: 2,
+                        arcFraction: 0.32,
+                        duration: 1.8,
+                        showsBaseStroke: false
+                    )
                 }
             }
             .animation(reduceMotion ? nil : ZislaMotion.hover, value: isTargeted)

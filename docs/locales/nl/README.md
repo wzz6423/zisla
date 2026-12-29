@@ -145,6 +145,7 @@ Accessoirebatterijen, appcatalogus en agenda’s verversen elke 180 seconden op 
 - De verborgen toestand heeft geen permanent transparant venster en geen renderlus; globale gebeurtenissen en geometrie activeren het uitklappen.
 - Gebruikt één systeemmateriaal en een ondoorzichtige achtergrond wanneer Verminder transparantie is ingeschakeld.
 - Het uitgeklapte eiland en gedeelde glasvlakken (zoals het Opdrachtenpalet en Snelle acties) volgen Instellingen → Algemeen → Uiterlijk in zowel Liquid Glass als Mat glas: de modus Licht verloopt naar een lichtere, gebroken witte doorschijnende onderkant, terwijl Donker verloopt naar rookgrijs (met bijpassende ondoorzichtige verlopen wanneer Verminder transparantie actief is).
+- Onder Instellingen → Algemeen → Dynamic Island-stijl voegt ‘Seizoens-, feest- en stadsscènes’ (standaard uit) subtiele hoekaccenten toe die automatisch het huidige seizoen, feestdagen en de app-taal volgen (plus subtiele live weereffecten in invoervelden en bovenaan Instellingen wanneer weer is ingeschakeld); met Verminder beweging blijft alles stil.
 - Vindt een fysieke notch via het veilige systeemgebied; externe schermen zonder notch krijgen een overlay met dezelfde omtrek.
 
 De [architectuur- en prestatiegids](mac/Docs/architecture.md) beschrijft de implementatiekeuzes.

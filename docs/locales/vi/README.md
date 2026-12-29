@@ -145,6 +145,7 @@ Pin phụ kiện, danh mục ứng dụng và lịch được làm mới mỗi 1
 - Khi ẩn không có cửa sổ trong suốt thường trực bắt chuột hoặc vòng khung hình; theo dõi sự kiện toàn cục và kiểm tra hình học kích hoạt mở.
 - Dùng một vật liệu hệ thống; chuyển nền đục khi Reduce Transparency bật.
 - Đảo mở rộng và các bề mặt kính dùng chung (như Bảng lệnh và Tác vụ nhanh) tuân theo Cài đặt → Chung → Giao diện ở cả chế độ Liquid Glass và Kính Mờ: chế độ Sáng chuyển dần xuống phần đáy trong mờ hơi trắng sáng hơn, còn chế độ Tối chuyển dần xuống màu xám khói (giữ dải chuyển màu đục tương ứng khi bật Giảm độ trong suốt).
+- Trong Cài đặt → Cài đặt chung → Kiểu Dynamic Island, mục “Cảnh sắc bốn mùa, lễ hội & thành phố” (tắt theo mặc định) thêm điểm nhấn nhỏ gọn ở hai góc tự động theo mùa hiện tại, lễ hội và ngôn ngữ ứng dụng (cùng hiệu ứng thời tiết trực tiếp nhẹ nhàng ở ô nhập và phần đầu Cài đặt khi bật thời tiết), đứng yên khi bật Giảm chuyển động.
 - Phát hiện phần khuyết thật từ vùng an toàn hệ thống; màn hình ngoài không có dùng lớp phủ cùng đường viền.
 
 Xem [thiết kế kiến trúc và hiệu năng](mac/Docs/architecture.md) về lựa chọn triển khai.
