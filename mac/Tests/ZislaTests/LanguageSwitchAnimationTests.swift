@@ -267,13 +267,34 @@ struct LanguageSwitchAnimationTests {
                 "LanguageSwitchAnimation must never access Bundle.module because hand-built .app bundles trap on it")
     }
 
+    @Test
+    func transitArtworkRendersAnimatesFreezesAndMirrorsAcrossCard() throws {
+        let transit = try #require(IslandSceneryAssetCatalog.resolveTransit(for: .simplifiedChinese, seed: "test-transit"))
+        let base = try pixels(language: .simplifiedChinese, elapsed: 1.2, colorScheme: .dark, artworkImage: nil, transitArtwork: nil)
+        let withTransit = try pixels(language: .simplifiedChinese, elapsed: 1.2, colorScheme: .dark, artworkImage: nil, transitArtwork: transit)
+        #expect(maximumPixelDifference(base, withTransit) > 20, "Transit artwork must render visibly during language switch")
+
+        let early = try pixels(language: .simplifiedChinese, elapsed: 0.45, colorScheme: .dark, artworkImage: nil, transitArtwork: transit)
+        let late = try pixels(language: .simplifiedChinese, elapsed: 2.4, colorScheme: .dark, artworkImage: nil, transitArtwork: transit)
+        #expect(maximumPixelDifference(early, late) > 20, "Transit vehicle must glide horizontally across the switch card")
+
+        let frozenA = try pixels(language: .simplifiedChinese, elapsed: 0.45, colorScheme: .dark, reduceMotion: true, artworkImage: nil, transitArtwork: transit)
+        let frozenB = try pixels(language: .simplifiedChinese, elapsed: 2.4, colorScheme: .dark, reduceMotion: true, artworkImage: nil, transitArtwork: transit)
+        #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must freeze the transit vehicle")
+
+        let ltr = try pixels(language: .simplifiedChinese, elapsed: 1.1, colorScheme: .dark, layoutDirection: .leftToRight, artworkImage: nil, transitArtwork: transit)
+        let rtl = try pixels(language: .simplifiedChinese, elapsed: 1.1, colorScheme: .dark, layoutDirection: .rightToLeft, artworkImage: nil, transitArtwork: transit)
+        #expect(maximumPixelDifference(ltr, rtl) > 20, "RTL language switch must mirror the transit vehicle")
+    }
+
     private func pixels(
         language: AppLanguage,
         elapsed: TimeInterval,
         colorScheme: ColorScheme,
         layoutDirection: LayoutDirection = .leftToRight,
         reduceMotion: Bool = false,
-        artworkImage: NSImage? = nil
+        artworkImage: NSImage? = nil,
+        transitArtwork: IslandSceneryTransitArtwork? = nil
     ) throws -> Data {
         let background: Color = colorScheme == .dark ? Color(white: 0.12) : .white
         let renderer = ImageRenderer(
@@ -283,7 +304,8 @@ struct LanguageSwitchAnimationTests {
                 colorScheme: colorScheme,
                 layoutDirection: layoutDirection,
                 reduceMotion: reduceMotion,
-                artworkImage: artworkImage
+                artworkImage: artworkImage,
+                transitArtwork: transitArtwork
             )
             .frame(width: 420, height: 110)
             .background(background)

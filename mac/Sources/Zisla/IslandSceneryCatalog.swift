@@ -2,20 +2,37 @@ import AppKit
 import Foundation
 import ZislaCore
 
-/// Resolved image pair for a Dynamic Island scenery snapshot; either slot may be `nil` when using procedural fallback art.
+/// Resolved image bundle for a Dynamic Island scenery snapshot; any slot may be `nil`/empty when using procedural fallback art.
 struct IslandSceneryResolvedArtwork: Equatable {
     let leftURL: URL?
     let rightURL: URL?
     let leftImage: NSImage?
     let rightImage: NSImage?
+    var topGarlandURL: URL? = nil
+    var topGarlandImage: NSImage? = nil
+    var fireworkImages: [NSImage] = []
+    var particleImages: [NSImage] = []
 }
 
-/// Discovers seasonal tree artwork, festival artwork, and regional landmark artwork from bundled or drop-in resources.
+/// Resolved transit vehicle sprite displayed while switching language or scenery region.
+struct IslandSceneryTransitArtwork: Equatable {
+    let id: String
+    let url: URL
+    let image: NSImage
+    let isAerial: Bool
+}
+
+/// Discovers seasonal tree artwork, festival artwork, regional landmark artwork, and animation sprites from bundled or drop-in resources.
 enum IslandSceneryAssetCatalog {
     private static let supportedExtensions: Set<String> = ["webp", "png", "jpg", "jpeg"]
+    private static let aerialTransitIDs: Set<String> = [
+        "transit-airplane-classic",
+        "transit-paper-plane-globe",
+        "transit-hot-air-balloon",
+    ]
     private nonisolated(unsafe) static let imageCache: NSCache<NSURL, NSImage> = {
         let cache = NSCache<NSURL, NSImage>()
-        cache.countLimit = 48
+        cache.countLimit = 96
         return cache
     }()
 
@@ -139,12 +156,208 @@ enum IslandSceneryAssetCatalog {
             seed: "\(snapshot.dayKey)|\(snapshot.region.rawValue)|\(snapshot.festival?.rawValue ?? "none")|right"
         )
 
+        let topGarlandVariant = snapshot.festival.flatMap {
+            topGarlandVariant(for: $0, searchRoots: searchRoots, fileManager: fileManager)
+        }
+        let fireworkImages = snapshot.festival.map { festival in
+            fireworkVariants(for: festival, searchRoots: searchRoots, fileManager: fileManager)
+                .compactMap { loadImage(at: $0.url) }
+        } ?? []
+        let particleImages = particleVariants(for: snapshot, searchRoots: searchRoots, fileManager: fileManager)
+            .compactMap { loadImage(at: $0.url) }
+
         return IslandSceneryResolvedArtwork(
             leftURL: leftVariant?.url,
             rightURL: rightVariant?.url,
             leftImage: leftVariant.flatMap { loadImage(at: $0.url) },
-            rightImage: rightVariant.flatMap { loadImage(at: $0.url) }
+            rightImage: rightVariant.flatMap { loadImage(at: $0.url) },
+            topGarlandURL: topGarlandVariant?.url,
+            topGarlandImage: topGarlandVariant.flatMap { loadImage(at: $0.url) },
+            fireworkImages: fireworkImages,
+            particleImages: particleImages
         )
+    }
+
+    static func topGarlandVariant(
+        for festival: IslandFestival,
+        searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
+        fileManager: FileManager = .default
+    ) -> LanguageSwitchArtworkVariant? {
+        let spriteID: String? = switch festival {
+        case .springFestival, .lanternFestival, .midAutumnFestival, .tet, .tetTrungThu,
+             .chinaNationalDay, .seollal, .chuseok, .dragonBoatFestival, .loyKrathong, .obon:
+            "top-spring-lantern-garland"
+        case .christmas, .orthodoxChristmas:
+            "top-christmas-pine-lights"
+        case .ramadanNights, .eidAlFitr, .eidAlAdha:
+            "top-ramadan-crescent-lamps"
+        case .newYear, .carnivalBrazil, .festaJunina, .carnevaleVenezia, .oktoberfest,
+             .kingsDay, .lasFallas, .laTomatina, .feteDeLaMusique, .songkran, .tanabata,
+             .maslenitsa, .bastilleDay, .independenceDayUS, .germanUnityDay,
+             .indonesiaIndependenceDay, .republicDayTurkey, .ferragosto, .batikDay,
+             .shogatsu, .diaDeReyes:
+            "top-festival-bunting"
+        case .halloween, .valentinesDay, .qixiFestival, .hanami, .thanksgiving,
+             .tulipFestival, .istanbulTulipFestival:
+            nil
+        }
+        guard let spriteID else { return nil }
+        return animationVariant(in: "TopEffects", named: spriteID, searchRoots: searchRoots, fileManager: fileManager)
+    }
+
+    static func fireworkVariants(
+        for festival: IslandFestival,
+        searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
+        fileManager: FileManager = .default
+    ) -> [LanguageSwitchArtworkVariant] {
+        let spriteIDs: [String] = switch festival {
+        case .springFestival, .lanternFestival, .tet, .seollal, .shogatsu,
+             .chinaNationalDay, .republicDayTurkey:
+            ["firework-red-gold", "firework-gold-chrysanthemum", "firework-spark-ring"]
+        case .newYear, .independenceDayUS, .bastilleDay, .germanUnityDay,
+             .indonesiaIndependenceDay, .carnivalBrazil, .lasFallas, .ferragosto,
+             .kingsDay, .loyKrathong:
+            ["firework-multicolor-burst", "firework-gold-chrysanthemum", "firework-spark-ring"]
+        default:
+            []
+        }
+        return spriteIDs.compactMap {
+            animationVariant(in: "TopEffects", named: $0, searchRoots: searchRoots, fileManager: fileManager)
+        }
+    }
+
+    static func particleVariants(
+        for snapshot: IslandScenerySnapshot,
+        searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
+        fileManager: FileManager = .default
+    ) -> [LanguageSwitchArtworkVariant] {
+        let spriteIDs: [String]
+        if let festival = snapshot.festival {
+            spriteIDs = switch festival {
+            case .springFestival, .seollal, .tet:
+                ["particle-mini-lantern", "particle-gold-ingot-envelope", "particle-golden-spark-star"]
+            case .valentinesDay, .qixiFestival:
+                ["particle-heart-blossom", "petal-sakura-single"]
+            case .lanternFestival, .midAutumnFestival, .tetTrungThu, .loyKrathong, .obon:
+                ["particle-mini-lantern", "particle-golden-spark-star"]
+            case .christmas, .orthodoxChristmas:
+                ["snowflake-crystal-01", "snowflake-crystal-02", "particle-golden-spark-star"]
+            case .hanami, .tulipFestival, .istanbulTulipFestival:
+                ["petal-sakura-single", "blossom-sakura-flower"]
+            case .songkran:
+                ["particle-water-droplet", "blossom-sakura-flower"]
+            case .thanksgiving, .chuseok, .halloween, .oktoberfest:
+                ["leaf-autumn-maple", "leaf-autumn-ginkgo", "leaf-autumn-oak"]
+            case .ramadanNights, .eidAlFitr, .eidAlAdha, .shogatsu, .tanabata,
+                 .batikDay, .maslenitsa, .diaDeReyes, .dragonBoatFestival:
+                ["particle-golden-spark-star", "particle-mini-lantern"]
+            case .newYear, .carnivalBrazil, .bastilleDay, .chinaNationalDay, .independenceDayUS,
+                 .germanUnityDay, .kingsDay, .lasFallas, .laTomatina, .festaJunina,
+                 .carnevaleVenezia, .ferragosto, .feteDeLaMusique, .indonesiaIndependenceDay,
+                 .republicDayTurkey:
+                ["particle-confetti-ribbon", "particle-golden-spark-star"]
+            }
+        } else {
+            spriteIDs = switch snapshot.season {
+            case .spring:
+                ["petal-sakura-single", "blossom-sakura-flower", "leaf-spring-willow"]
+            case .summer:
+                ["leaf-summer-maple", "particle-firefly-glow"]
+            case .autumn:
+                ["leaf-autumn-maple", "leaf-autumn-ginkgo", "leaf-autumn-oak"]
+            case .winter:
+                ["snowflake-crystal-01", "snowflake-crystal-02"]
+            }
+        }
+        return spriteIDs.compactMap {
+            animationVariant(in: "Particles", named: $0, searchRoots: searchRoots, fileManager: fileManager)
+        }
+    }
+
+    static func transitVariants(
+        for language: AppLanguage,
+        searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
+        fileManager: FileManager = .default
+    ) -> [LanguageSwitchArtworkVariant] {
+        let spriteIDs: [String] = switch language {
+        case .simplifiedChinese:
+            ["transit-high-speed-train", "transit-airplane-classic", "transit-paper-plane-globe"]
+        case .traditionalChinese:
+            ["transit-vintage-tram", "transit-high-speed-train", "transit-ocean-ferry"]
+        case .english:
+            ["transit-red-double-decker", "transit-airplane-classic", "transit-retro-car"]
+        case .japanese:
+            ["transit-high-speed-train", "transit-ocean-ferry", "transit-paper-plane-globe"]
+        case .korean:
+            ["transit-high-speed-train", "transit-airplane-classic", "transit-retro-car"]
+        case .french:
+            ["transit-high-speed-train", "transit-hot-air-balloon", "transit-retro-car"]
+        case .german:
+            ["transit-steam-train", "transit-high-speed-train", "transit-retro-car"]
+        case .spanish:
+            ["transit-vintage-tram", "transit-retro-car", "transit-sailboat-junk"]
+        case .brazilianPortuguese:
+            ["transit-airplane-classic", "transit-hot-air-balloon", "transit-sailboat-junk"]
+        case .italian:
+            ["transit-vespa-scooter", "transit-vintage-tram", "transit-sailboat-junk"]
+        case .dutch:
+            ["transit-vintage-tram", "transit-ocean-ferry", "transit-steam-train"]
+        case .russian:
+            ["transit-steam-train", "transit-airplane-classic", "transit-hot-air-balloon"]
+        case .arabic:
+            ["transit-airplane-classic", "transit-hot-air-balloon", "transit-sailboat-junk"]
+        case .thai:
+            ["transit-tuktuk-rickshaw", "transit-ocean-ferry", "transit-paper-plane-globe"]
+        case .indonesian:
+            ["transit-tuktuk-rickshaw", "transit-ocean-ferry", "transit-sailboat-junk"]
+        case .vietnamese:
+            ["transit-tuktuk-rickshaw", "transit-sailboat-junk", "transit-vespa-scooter"]
+        case .turkish:
+            ["transit-hot-air-balloon", "transit-vintage-tram", "transit-ocean-ferry"]
+        }
+        return spriteIDs.compactMap {
+            animationVariant(in: "Transit", named: $0, searchRoots: searchRoots, fileManager: fileManager)
+        }
+    }
+
+    static func resolveTransit(
+        for language: AppLanguage,
+        seed: String,
+        searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
+        fileManager: FileManager = .default
+    ) -> IslandSceneryTransitArtwork? {
+        let pool = transitVariants(for: language, searchRoots: searchRoots, fileManager: fileManager)
+        guard let variant = pickVariant(from: pool, seed: seed),
+              let image = loadImage(at: variant.url) else {
+            return nil
+        }
+        return IslandSceneryTransitArtwork(
+            id: variant.id,
+            url: variant.url,
+            image: image,
+            isAerial: aerialTransitIDs.contains(variant.id)
+        )
+    }
+
+    private static func animationVariant(
+        in subfolder: String,
+        named targetID: String,
+        searchRoots: [URL],
+        fileManager: FileManager
+    ) -> LanguageSwitchArtworkVariant? {
+        let lowerTarget = targetID.lowercased()
+        for root in searchRoots {
+            let dir = root
+                .appendingPathComponent("IslandScenes", isDirectory: true)
+                .appendingPathComponent("Animations", isDirectory: true)
+                .appendingPathComponent(subfolder, isDirectory: true)
+            let matches = imageVariants(in: dir, fileManager: fileManager)
+                .filter { $0.id.lowercased() == lowerTarget }
+            if let first = matches.first {
+                return first
+            }
+        }
+        return nil
     }
 
     private static func pickVariant(

@@ -274,6 +274,137 @@ struct IslandSceneryTests {
         #expect(AppLocalization.string("元宵节", locale: Locale(identifier: "en")) == "Lantern Festival")
     }
 
+    @Test
+    func bundledRegionsSeasonsFestivalsAndAnimationSpritesAllDecodeCleanly() throws {
+        // Every one of the 17 regions must carry exactly 23 decodable artworks.
+        for language in AppLanguage.allCases {
+            let variants = LanguageSwitchLandmarkCatalog.variants(for: language)
+            #expect(variants.count == 23,
+                    "Expected exactly 23 artworks for \(language.rawValue), got \(variants.count)")
+            for variant in variants {
+                let image = try #require(NSImage(contentsOf: variant.url),
+                                         "Failed to decode \(language.rawValue)/\(variant.id)")
+                #expect(image.size.width > 100 && image.size.height > 100,
+                        "Unexpectedly small image \(language.rawValue)/\(variant.id): \(image.size)")
+            }
+        }
+
+        // All 4 seasons must supply >= 2 left-side tree artworks.
+        for season in IslandSeason.allCases {
+            let trees = IslandSceneryAssetCatalog.seasonalLeftVariants(for: season)
+            #expect(trees.count >= 2, "Expected >= 2 seasonal trees for \(season.rawValue), got \(trees.count)")
+            for tree in trees {
+                let image = try #require(NSImage(contentsOf: tree.url),
+                                         "Failed to decode seasonal tree \(season.rawValue)/\(tree.id)")
+                #expect(image.size.width > 100 && image.size.height > 100)
+            }
+        }
+
+        // All 44 festivals must resolve right-side artwork for at least one region, and global festivals across regions.
+        for festival in IslandFestival.allCases {
+            let matchedRegions = AppLanguage.allCases.filter { language in
+                let variants = IslandSceneryAssetCatalog.festivalRightVariants(for: festival, region: language)
+                return !variants.isEmpty && NSImage(contentsOf: variants[0].url) != nil
+            }
+            #expect(!matchedRegions.isEmpty, "Festival \(festival.rawValue) must resolve at least one decodable right artwork")
+        }
+        for globalFestival in [IslandFestival.newYear, .christmas, .halloween, .valentinesDay] {
+            for language in AppLanguage.allCases {
+                let variants = IslandSceneryAssetCatalog.festivalRightVariants(for: globalFestival, region: language)
+                #expect(!variants.isEmpty, "Global festival \(globalFestival.rawValue) missing for \(language.rawValue)")
+            }
+        }
+
+        // Verify all 36 animation sprites (8 TopEffects + 16 Particles + 12 Transit) resolve and decode.
+        var topIDs = Set<String>()
+        var particleIDs = Set<String>()
+        var transitIDs = Set<String>()
+
+        for festival in IslandFestival.allCases {
+            if let garland = IslandSceneryAssetCatalog.topGarlandVariant(for: festival) {
+                topIDs.insert(garland.id)
+                let image = try #require(NSImage(contentsOf: garland.url))
+                #expect(image.size.width > 100 && image.size.height > 50)
+            }
+            for fw in IslandSceneryAssetCatalog.fireworkVariants(for: festival) {
+                topIDs.insert(fw.id)
+                let image = try #require(NSImage(contentsOf: fw.url))
+                #expect(image.size.width > 100 && image.size.height > 100)
+            }
+            let snap = IslandScenerySnapshot(region: .simplifiedChinese, season: .spring, festival: festival, dayKey: "2026-01-01")
+            for p in IslandSceneryAssetCatalog.particleVariants(for: snap) {
+                particleIDs.insert(p.id)
+                let image = try #require(NSImage(contentsOf: p.url))
+                #expect(image.size.width > 40 && image.size.height > 40)
+            }
+        }
+        for season in IslandSeason.allCases {
+            let snap = IslandScenerySnapshot(region: .japanese, season: season, festival: nil, dayKey: "2026-04-01")
+            for p in IslandSceneryAssetCatalog.particleVariants(for: snap) {
+                particleIDs.insert(p.id)
+                let image = try #require(NSImage(contentsOf: p.url))
+                #expect(image.size.width > 40 && image.size.height > 40)
+            }
+        }
+        for language in AppLanguage.allCases {
+            let pool = IslandSceneryAssetCatalog.transitVariants(for: language)
+            #expect(!pool.isEmpty, "Transit pool must not be empty for \(language.rawValue)")
+            for v in pool {
+                transitIDs.insert(v.id)
+                let image = try #require(NSImage(contentsOf: v.url))
+                #expect(image.size.width > 80 && image.size.height > 40)
+            }
+            let resolved = try #require(IslandSceneryAssetCatalog.resolveTransit(for: language, seed: "test|\(language.rawValue)"))
+            #expect(resolved.image.size.width > 80)
+        }
+        #expect(topIDs.count == 8, "Expected all 8 TopEffects sprites, got \(topIDs.count): \(topIDs.sorted())")
+        #expect(particleIDs.count == 16, "Expected all 16 Particles sprites, got \(particleIDs.count): \(particleIDs.sorted())")
+        #expect(transitIDs.count == 12, "Expected all 12 Transit sprites, got \(transitIDs.count): \(transitIDs.sorted())")
+    }
+
+    @Test
+    func fireworkAndTransitMotionAndSpritesRenderAnimateFreezeAndMirror() throws {
+        // Motion math guards & Reduce Motion freeze.
+        #expect(IslandSceneryMotion.fireworkSamples(in: .zero, at: 1, count: 3, reduceMotion: false).isEmpty)
+        #expect(IslandSceneryMotion.fireworkSamples(in: CGSize(width: CGFloat.nan, height: 200), at: 1, count: 3, reduceMotion: false).isEmpty)
+        let fSize = CGSize(width: 480, height: 200)
+        let fwFrozenA = IslandSceneryMotion.fireworkSamples(in: fSize, at: 0.3, count: 3, reduceMotion: true)
+        let fwFrozenB = IslandSceneryMotion.fireworkSamples(in: fSize, at: 4.9, count: 3, reduceMotion: true)
+        #expect(fwFrozenA == fwFrozenB)
+        let fwMovingA = IslandSceneryMotion.fireworkSamples(in: fSize, at: 0.3, count: 3, reduceMotion: false)
+        let fwMovingB = IslandSceneryMotion.fireworkSamples(in: fSize, at: 1.7, count: 3, reduceMotion: false)
+        #expect(fwMovingA != fwMovingB)
+
+        #expect(LanguageSwitchTransitMotion.sample(in: .zero, elapsed: 0.5, isAerial: true).opacity == 0)
+        #expect(LanguageSwitchTransitMotion.sample(in: fSize, elapsed: .nan, isAerial: false).opacity == 0)
+        let trFrozenA = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 0.2, isAerial: true, reduceMotion: true)
+        let trFrozenB = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 2.5, isAerial: true, reduceMotion: true)
+        #expect(trFrozenA == trFrozenB)
+        let trStart = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 0.3, isAerial: false, reduceMotion: false)
+        let trEnd = LanguageSwitchTransitMotion.sample(in: fSize, elapsed: 2.6, isAerial: false, reduceMotion: false)
+        #expect(trEnd.center.x > trStart.center.x)
+
+        // Spring Festival uses top garland, fireworks, and hand-drawn particle sprites.
+        let sfSnapshot = IslandScenerySnapshot(region: .simplifiedChinese, season: .winter, festival: .springFestival, dayKey: "2026-02-17")
+        let sfArtwork = IslandSceneryAssetCatalog.resolveArtwork(for: sfSnapshot)
+        #expect(sfArtwork.topGarlandImage != nil)
+        #expect(!sfArtwork.fireworkImages.isEmpty)
+        #expect(!sfArtwork.particleImages.isEmpty)
+
+        let sfConfig = IslandSceneryConfiguration(snapshot: sfSnapshot, artwork: sfArtwork, presentation: .islandBackdrop)
+        let frameA = try renderCanvasPixels(configuration: sfConfig, time: 0.4)
+        let frameB = try renderCanvasPixels(configuration: sfConfig, time: 2.2)
+        #expect(maximumPixelDifference(frameA, frameB) > 15, "Top fireworks and particle sprites must animate visibly")
+
+        let frozenA = try renderCanvasPixels(configuration: sfConfig, time: 0.4, reduceMotion: true)
+        let frozenB = try renderCanvasPixels(configuration: sfConfig, time: 2.2, reduceMotion: true)
+        #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must freeze top effects and particle sprites")
+
+        let ltr = try renderCanvasPixels(configuration: sfConfig, time: 1.4, layoutDirection: .leftToRight)
+        let rtl = try renderCanvasPixels(configuration: sfConfig, time: 1.4, layoutDirection: .rightToLeft)
+        #expect(maximumPixelDifference(ltr, rtl) > 20, "RTL must mirror top effects and particle sprites")
+    }
+
     // MARK: - Helpers
 
     private func makeTinyPNGData(color: NSColor) throws -> Data {

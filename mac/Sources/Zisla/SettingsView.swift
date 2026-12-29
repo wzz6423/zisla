@@ -50,6 +50,9 @@ struct SettingsView: View {
     @State private var languageHeadingMorphIntensity: CGFloat = 0
     @State private var languageMorphIntensity: CGFloat = 0
     @State private var languageSwitchTask: Task<Void, Never>?
+    @State private var languageTransitSequence: Int = 0
+    @State private var sceneryRegionTransit: IslandSceneryTransitTransition?
+    @State private var sceneryRegionTransitTask: Task<Void, Never>?
     @StateObject private var aiUsageHistoryBox: SettingsAIUsageHistoryBox
     @StateObject private var aiUsageHistoryPresentation = SystemMetricsHistoryPanelPresentationState()
     @StateObject private var localModelServerActions = LocalModelServerActionsState()
@@ -294,16 +297,22 @@ struct SettingsView: View {
 
     private func handleLanguageChange(to language: AppLanguage) {
         languageSwitchTask?.cancel()
+        languageTransitSequence += 1
         let variant = languageLandmarkRotation.nextVariant(
             for: language,
             from: LanguageSwitchLandmarkCatalog.variants(for: language)
         )
         let image = variant.flatMap { NSImage(contentsOf: $0.url) }
+        let transitArtwork = IslandSceneryAssetCatalog.resolveTransit(
+            for: language,
+            seed: "\(language.rawValue)|\(languageTransitSequence)"
+        )
         let nextPresentation = LanguageSwitchPresentation(
             language: language,
             startedAt: Date(),
             artworkVariant: variant,
-            artworkImage: image
+            artworkImage: image,
+            transitArtwork: transitArtwork
         )
         withAnimation(reduceMotion ? .easeInOut(duration: 0.18) : .smooth(duration: 0.24)) {
             languageSwitchPresentation = nextPresentation
@@ -3283,7 +3292,16 @@ struct SettingsView: View {
                             AppLocalization.string("展示地区", locale: locale),
                             selection: Binding(
                                 get: { settingsStore.settings.islandSceneryRegion },
-                                set: { settingsStore.settings.islandSceneryRegion = $0 }
+                                set: { newRegion in
+                                    let oldLanguage = settingsStore.settings.islandSceneryRegion
+                                        .resolvedLanguage(currentLanguage: model.languageStore.language)
+                                    settingsStore.settings.islandSceneryRegion = newRegion
+                                    let nextLanguage = newRegion
+                                        .resolvedLanguage(currentLanguage: model.languageStore.language)
+                                    if oldLanguage != nextLanguage {
+                                        triggerSceneryRegionTransit(for: nextLanguage)
+                                    }
+                                }
                             )
                         ) {
                             ForEach(IslandSceneryRegion.allCases, id: \.self) { region in
@@ -3338,8 +3356,33 @@ struct SettingsView: View {
                 presentation: .settingsPreview
             ),
             regionTitle: AppLocalization.string(regionKey, locale: locale),
-            badgeTitle: AppLocalization.string(badgeKey, locale: locale)
+            badgeTitle: AppLocalization.string(badgeKey, locale: locale),
+            transitTransition: sceneryRegionTransit
         )
+    }
+
+    private func triggerSceneryRegionTransit(for language: AppLanguage) {
+        sceneryRegionTransitTask?.cancel()
+        languageTransitSequence += 1
+        guard let artwork = IslandSceneryAssetCatalog.resolveTransit(
+            for: language,
+            seed: "preview|\(language.rawValue)|\(languageTransitSequence)"
+        ) else {
+            sceneryRegionTransit = nil
+            return
+        }
+        let duration: TimeInterval = reduceMotion ? 1.2 : 2.4
+        let next = IslandSceneryTransitTransition(artwork: artwork, startedAt: Date(), duration: duration)
+        sceneryRegionTransit = next
+        sceneryRegionTransitTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(duration * 1000)))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.22)) {
+                if sceneryRegionTransit?.id == next.id {
+                    sceneryRegionTransit = nil
+                }
+            }
+        }
     }
 
     private func appearanceButton(_ mode: AppearanceMode) -> some View {

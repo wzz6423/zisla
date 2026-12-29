@@ -161,6 +161,64 @@ struct LanguageSwitchPresentation: Equatable, Identifiable {
     let startedAt: Date
     var artworkVariant: LanguageSwitchArtworkVariant? = nil
     var artworkImage: NSImage? = nil
+    var transitArtwork: IslandSceneryTransitArtwork? = nil
+}
+
+/// Pure, deterministic motion curve for regional transit vehicles crossing the banner during region/language switches.
+enum LanguageSwitchTransitMotion {
+    static let heroElapsed: TimeInterval = 1.2
+
+    struct Sample: Equatable, Sendable {
+        let center: CGPoint
+        let rotationRadians: Double
+        let opacity: Double
+    }
+
+    static func sample(
+        in size: CGSize,
+        elapsed: TimeInterval,
+        duration: TimeInterval = LanguageSwitchSceneryTimeline.totalDuration,
+        isAerial: Bool,
+        reduceMotion: Bool = false
+    ) -> Sample {
+        guard size.width.isFinite, size.height.isFinite,
+              size.width > 12, size.height > 12,
+              duration.isFinite, duration > 0 else {
+            return Sample(center: .zero, rotationRadians: 0, opacity: 0)
+        }
+        if reduceMotion {
+            return Sample(
+                center: CGPoint(x: size.width * 0.42, y: size.height * (isAerial ? 0.28 : 0.78)),
+                rotationRadians: 0,
+                opacity: 0.92
+            )
+        }
+        guard elapsed.isFinite, elapsed >= 0, elapsed < duration else {
+            return Sample(center: .zero, rotationRadians: 0, opacity: 0)
+        }
+        let raw = min(max(elapsed / duration, 0), 1)
+        let eased = raw * raw * (3 - 2 * raw)
+        let x = size.width * CGFloat(0.08 + eased * 0.84)
+        let baseY = size.height * (isAerial ? 0.28 : 0.78)
+        let arc = isAerial
+            ? -CGFloat(sin(raw * .pi)) * min(size.height * 0.14, 18)
+            : CGFloat(sin(raw * .pi * 6.0)) * 1.6
+        let tilt = isAerial
+            ? -sin(raw * .pi * 2.0) * 0.08
+            : sin(raw * .pi * 6.0) * 0.025
+        let fadeIn = smoothstep(raw / 0.14)
+        let fadeOut = smoothstep((1.0 - raw) / 0.20)
+        return Sample(
+            center: CGPoint(x: x, y: baseY + arc),
+            rotationRadians: tilt,
+            opacity: min(fadeIn, fadeOut)
+        )
+    }
+
+    private static func smoothstep(_ raw: Double) -> Double {
+        let t = min(max(raw, 0), 1)
+        return t * t * (3 - 2 * t)
+    }
 }
 
 struct LanguageSwitchSceneryOverlay: View {
@@ -179,7 +237,8 @@ struct LanguageSwitchSceneryOverlay: View {
                         colorScheme: colorScheme,
                         layoutDirection: layoutDirection,
                         reduceMotion: true,
-                        artworkImage: presentation.artworkImage
+                        artworkImage: presentation.artworkImage,
+                        transitArtwork: presentation.transitArtwork
                     )
                 } else {
                     TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
@@ -189,7 +248,8 @@ struct LanguageSwitchSceneryOverlay: View {
                             colorScheme: colorScheme,
                             layoutDirection: layoutDirection,
                             reduceMotion: false,
-                            artworkImage: presentation.artworkImage
+                            artworkImage: presentation.artworkImage,
+                            transitArtwork: presentation.transitArtwork
                         )
                     }
                 }
@@ -339,6 +399,7 @@ struct LanguageSwitchSceneryArtwork: View {
     var layoutDirection: LayoutDirection = .leftToRight
     var reduceMotion = false
     var artworkImage: NSImage? = nil
+    var transitArtwork: IslandSceneryTransitArtwork? = nil
 
     var body: some View {
         let landmark = LanguageSwitchLandmark(language: language)
@@ -419,6 +480,16 @@ struct LanguageSwitchSceneryArtwork: View {
                     horizonY: horizonY,
                     frame: frame,
                     palette: palette
+                )
+            }
+
+            if let transitArtwork {
+                drawTransitVehicle(
+                    transitArtwork,
+                    in: &context,
+                    size: size,
+                    elapsed: elapsed,
+                    dark: dark
                 )
             }
         }
@@ -586,6 +657,34 @@ struct LanguageSwitchSceneryArtwork: View {
             frame: frame,
             palette: palette
         )
+    }
+
+    private func drawTransitVehicle(
+        _ transit: IslandSceneryTransitArtwork,
+        in context: inout GraphicsContext,
+        size: CGSize,
+        elapsed: TimeInterval,
+        dark: Bool
+    ) {
+        let sample = LanguageSwitchTransitMotion.sample(
+            in: size,
+            elapsed: elapsed,
+            duration: LanguageSwitchSceneryTimeline.totalDuration,
+            isAerial: transit.isAerial,
+            reduceMotion: reduceMotion
+        )
+        guard sample.opacity > 0.001 else { return }
+        let resolved = context.resolve(Image(nsImage: transit.image))
+        guard resolved.size.width > 0, resolved.size.height > 0 else { return }
+        let aspect = resolved.size.width / resolved.size.height
+        let drawHeight = min(size.height * (transit.isAerial ? 0.36 : 0.40), 42)
+        let drawWidth = drawHeight * aspect
+
+        var vctx = context
+        vctx.opacity = sample.opacity * (dark ? 0.90 : 0.96)
+        vctx.translateBy(x: sample.center.x, y: sample.center.y)
+        vctx.rotate(by: .radians(sample.rotationRadians))
+        vctx.draw(resolved, in: CGRect(x: -drawWidth / 2, y: -drawHeight / 2, width: drawWidth, height: drawHeight))
     }
 
     private func drawAmbientOverlay(
