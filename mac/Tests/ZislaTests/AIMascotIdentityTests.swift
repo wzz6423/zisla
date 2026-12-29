@@ -129,6 +129,21 @@ struct AIMascotIdentityTests {
         #expect(bottom.greenComponent > bottom.redComponent && bottom.greenComponent > bottom.blueComponent,
                 "The bottom tip must keep Gemini's green accent")
     }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func openCodeUsesCrispHollowBrandMarkInsteadOfCollapsedSquare(colorScheme: ColorScheme) throws {
+        let renderer = ImageRenderer(content: AIMascotView(
+            identity: .opencode, size: 24, imageCache: AIMascotImageCache()
+        ).environment(\.colorScheme, colorScheme))
+        renderer.scale = 2
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let center = try #require(bitmap.colorAt(x: 24, y: 24)?.usingColorSpace(.deviceRGB))
+        let stroke = try #require(bitmap.colorAt(x: 12, y: 24)?.usingColorSpace(.deviceRGB))
+        let margin = try #require(bitmap.colorAt(x: 2, y: 24)?.usingColorSpace(.deviceRGB))
+        #expect(stroke.alphaComponent > 0.9, "The OpenCode frame stroke must render crisply")
+        #expect(center.alphaComponent < 0.05, "The OpenCode mark center must remain hollow, not a solid square")
+        #expect(margin.alphaComponent < 0.05, "The OpenCode outer margin must remain transparent")
+    }
 }
 
 @MainActor
