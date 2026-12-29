@@ -51,7 +51,7 @@ enum SettingsWeatherEffectKind: Equatable, Sendable {
         }
     }
 
-    /// Resolves Settings input rim/corner trims from live weather plus seasonal scenery fallbacks.
+    /// Resolves Settings input rim/corner trims from live weather (matching ambient weather) plus seasonal fallbacks.
     static func resolveInputDecoration(
         from snapshot: WeatherSnapshot?,
         weatherEnabled: Bool,
@@ -64,37 +64,12 @@ enum SettingsWeatherEffectKind: Equatable, Sendable {
         if sceneryDebugOverride != nil, let scenerySeason {
             return forSeason(scenerySeason)
         }
-        if weatherEnabled, let snapshot {
-            switch snapshot.condition.symbolName {
-            case "snowflake", "cloud.snow.fill", "cloud.sleet.fill", "cloud.hail.fill":
-                return .snow
-            case "cloud.bolt.rain.fill":
-                return .storm
-            case "cloud.drizzle.fill", "cloud.rain.fill", "cloud.heavyrain.fill":
-                return .rain
-            case "cloud.fog.fill", "cloud.fill":
-                if snapshot.temperature <= 0 { return .frost }
-                return .mist
-            case "moon.stars.fill", "moon.fill", "cloud.moon.fill":
-                if snapshot.temperature <= 0 { return .frost }
-            case "sun.max.fill", "cloud.sun.fill":
-                if snapshot.temperature <= 0 { return .frost }
-            default:
-                break
-            }
+        let live = resolveLiveWeather(from: snapshot, weatherEnabled: weatherEnabled)
+        if live != .none {
+            return live
         }
         if sceneryEnabled, let scenerySeason {
             return forSeason(scenerySeason)
-        }
-        if weatherEnabled, let snapshot {
-            switch snapshot.condition.symbolName {
-            case "sun.max.fill", "cloud.sun.fill":
-                return .sunny
-            case "moon.stars.fill", "moon.fill", "cloud.moon.fill":
-                return .clearNight
-            default:
-                return .none
-            }
         }
         return .none
     }
@@ -157,10 +132,10 @@ extension EnvironmentValues {
 
 /// Pure, deterministic geometry for weather- and season-reactive input corner trims and ambient motes.
 enum SettingsWeatherGeometry {
-    struct FrostBranch: Equatable, Sendable {
-        let start: CGPoint
-        let end: CGPoint
-        let lineWidth: CGFloat
+    struct FrostCrystal: Equatable, Sendable {
+        let center: CGPoint
+        let radius: CGFloat
+        let rotationRadians: Double
     }
 
     struct LeafAccent: Equatable, Sendable {
@@ -179,9 +154,158 @@ enum SettingsWeatherGeometry {
         let rotationRadians: Double
     }
 
+    struct GroundScatterSample: Equatable, Sendable {
+        let x: CGFloat
+        let y: CGFloat
+        let size: CGSize
+        let rotationRadians: Double
+        let variant: Int
+    }
+
+    struct RainSplashSample: Equatable, Sendable {
+        let x: CGFloat
+        let y: CGFloat
+        let rippleWidth: CGFloat
+        let dropletLift: CGFloat
+        let opacity: Double
+    }
+
     static let heroTime: TimeInterval = 3.2
     /// Bottom 1/5–1/4 band height relative to `SettingsWindowLayout.height` (680pt).
     static let ambientBandHeight: CGFloat = 148
+
+    /// Closed puffy snowdrift contour resting strictly above `rect.minY`, tapering smoothly at both shoulders.
+    static func roofCapPath(in rect: CGRect, maxHeight: CGFloat = 3.8, isCapsule: Bool = false) -> CGPath {
+        let path = CGMutablePath()
+        guard rect.origin.x.isFinite, rect.origin.y.isFinite,
+              rect.width.isFinite, rect.height.isFinite,
+              maxHeight.isFinite,
+              rect.width > 16, rect.height > 8, maxHeight > 0.5 else {
+            return path
+        }
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.34, 11) : 2
+        let spanWidth = rect.width - insetX * 2
+        guard spanWidth > 8 else { return path }
+
+        let startX = rect.minX + insetX
+        let endX = rect.maxX - insetX
+        let baseY = rect.minY + 0.6
+        let steps = max(12, min(48, Int((spanWidth / 7).rounded())))
+        var points: [CGPoint] = []
+        points.reserveCapacity(steps + 1)
+        for index in 0...steps {
+            let t = Double(index) / Double(steps)
+            let x = startX + spanWidth * CGFloat(t)
+            let taper = sin(Double.pi * t)
+            let wave = max(0.28, 0.56 + 0.24 * sin(t * 17.0 + 0.6) + 0.20 * sin(t * 31.0 + 1.9))
+            let lift = maxHeight * CGFloat(taper * wave)
+            points.append(CGPoint(x: x, y: rect.minY - lift))
+        }
+
+        path.move(to: CGPoint(x: startX, y: baseY))
+        path.addLine(to: points[0])
+        for index in 1..<points.count {
+            let prev = points[index - 1]
+            let curr = points[index]
+            let mid = CGPoint(x: (prev.x + curr.x) * 0.5, y: (prev.y + curr.y) * 0.5)
+            path.addQuadCurve(to: mid, control: prev)
+        }
+        if let last = points.last {
+            path.addLine(to: last)
+        }
+        path.addLine(to: CGPoint(x: endX, y: baseY))
+        path.closeSubpath()
+        return path
+    }
+
+    /// Closed undulating ground accumulation contour (snowbank, frost crust, or fog bank) flush along `y = size.height`.
+    static func groundDriftPath(in size: CGSize, maxHeight: CGFloat = 8.5, phaseOffset: Double = 0) -> CGPath {
+        let path = CGMutablePath()
+        guard size.width.isFinite, size.height.isFinite,
+              maxHeight.isFinite, phaseOffset.isFinite,
+              size.width > 12, size.height > 12, maxHeight > 0.5 else {
+            return path
+        }
+        let segments = max(6, min(20, Int((size.width / 34).rounded())))
+        var points: [CGPoint] = []
+        points.reserveCapacity(segments + 1)
+        for index in 0...segments {
+            let t = Double(index) / Double(segments)
+            let x = size.width * CGFloat(t)
+            let wave = 0.5 + 0.30 * sin(t * 9.5 + phaseOffset) + 0.20 * sin(t * 17.0 + phaseOffset * 1.4)
+            let height = maxHeight * CGFloat(0.35 + 0.65 * max(0, min(1, wave)))
+            points.append(CGPoint(x: x, y: size.height - height))
+        }
+        path.move(to: CGPoint(x: 0, y: size.height))
+        path.addLine(to: points[0])
+        for index in 1..<points.count {
+            let prev = points[index - 1]
+            let curr = points[index]
+            let mid = CGPoint(x: (prev.x + curr.x) * 0.5, y: (prev.y + curr.y) * 0.5)
+            path.addQuadCurve(to: mid, control: prev)
+        }
+        if let last = points.last {
+            path.addLine(to: last)
+        }
+        path.addLine(to: CGPoint(x: size.width, y: size.height))
+        path.closeSubpath()
+        return path
+    }
+
+    static func groundScatterSamples(in size: CGSize, count: Int) -> [GroundScatterSample] {
+        guard size.width.isFinite, size.height.isFinite,
+              size.width > 12, size.height > 12,
+              count > 0 else {
+            return []
+        }
+        return (0..<count).map { index in
+            let seed = Double(index)
+            let x = size.width * CGFloat(0.04 + 0.92 * ((seed * 0.371).truncatingRemainder(dividingBy: 1.0)))
+            let y = size.height - CGFloat(2.0 + Double(index % 4) * 1.4)
+            let width = CGFloat(5.0 + Double(index % 4) * 0.9)
+            let height = CGFloat(2.6 + Double(index % 3) * 0.7)
+            let rotation = -0.55 + Double(index % 5) * 0.275
+            return GroundScatterSample(
+                x: x,
+                y: y,
+                size: CGSize(width: width, height: height),
+                rotationRadians: rotation,
+                variant: index
+            )
+        }
+    }
+
+    static func rainSplashSamples(
+        in size: CGSize,
+        at time: TimeInterval,
+        count: Int,
+        reduceMotion: Bool
+    ) -> [RainSplashSample] {
+        guard size.width.isFinite, size.height.isFinite,
+              size.width > 12, size.height > 12,
+              count > 0 else {
+            return []
+        }
+        let effectiveTime = (reduceMotion || !time.isFinite) ? heroTime : time
+        return (0..<count).map { index in
+            let seed = Double(index)
+            let cycle = 1.15 + Double(index % 3) * 0.25
+            let raw = (effectiveTime / cycle + seed * 0.29).truncatingRemainder(dividingBy: 1.0)
+            let phase = raw < 0 ? raw + 1.0 : raw
+            let x = size.width * CGFloat(0.08 + 0.84 * ((seed * 0.371).truncatingRemainder(dividingBy: 1.0)))
+            let y = size.height - 2.2
+            let rippleWidth = CGFloat(6.0 + phase * 12.0)
+            let dropletLift = CGFloat(sin(phase * Double.pi) * (5.5 + Double(index % 3) * 1.6))
+            let opacity = (1.0 - phase) * 0.65
+            return RainSplashSample(
+                x: x,
+                y: y,
+                rippleWidth: rippleWidth,
+                dropletLift: dropletLift,
+                opacity: opacity
+            )
+        }
+    }
 
     /// Soft wavy cap hugging the top rim of an input box or capsule search field.
     static func topRidgePath(in rect: CGRect, amplitude: CGFloat = 2.0, isCapsule: Bool = false) -> CGPath {
@@ -218,51 +342,33 @@ enum SettingsWeatherGeometry {
         return path
     }
 
-    /// Fine crystalline frost tendrils tucked strictly into outer corners (`<= 28%` width)
-    /// so central placeholder and typed text stay unobstructed.
-    static func frostCornerBranches(
+    /// Delicate miniature frost crystals tucked strictly into the trailing outer corner (`<= 26%` width)
+    /// so leading icons, placeholder text, and typed content remain unobstructed.
+    static func frostCornerCrystals(
         in rect: CGRect,
-        isLeadingBottom: Bool,
         isCapsule: Bool = false
-    ) -> [FrostBranch] {
+    ) -> [FrostCrystal] {
         guard rect.origin.x.isFinite, rect.origin.y.isFinite,
               rect.width.isFinite, rect.height.isFinite,
               rect.width >= 28, rect.height >= 18 else {
             return []
         }
-        let insetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 1
-        let insetY: CGFloat = isCapsule ? 1.5 : 1
-        let maxOuterSpan = max(0, rect.width * 0.28 - insetX)
-        let spanX = min(rect.width * 0.22, 30, maxOuterSpan)
-        let spanY = min(rect.height * 0.58, 24)
-        let origin = isLeadingBottom
-            ? CGPoint(x: rect.minX + insetX, y: rect.maxY - insetY)
-            : CGPoint(x: rect.maxX - insetX, y: rect.minY + insetY)
-        let dx: CGFloat = isLeadingBottom ? 1 : -1
-        let dy: CGFloat = isLeadingBottom ? -1 : 1
-
-        func pt(_ ux: CGFloat, _ uy: CGFloat) -> CGPoint {
-            CGPoint(x: origin.x + dx * spanX * ux, y: origin.y + dy * spanY * uy)
-        }
-
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 5
+        let maxOuterSpan = max(0, rect.width * 0.24 - insetX)
+        let spanX = min(rect.width * 0.18, 22, maxOuterSpan)
+        let spanY = min(rect.height * 0.56, 16)
+        let originX = rect.maxX - insetX
+        let originY = rect.minY + max(4, rect.height * 0.22)
         return [
-            FrostBranch(start: pt(0, 0), end: pt(0.82, 0.72), lineWidth: 1.10),
-            FrostBranch(start: pt(0.32, 0.28), end: pt(0.72, 0.16), lineWidth: 0.85),
-            FrostBranch(start: pt(0.45, 0.40), end: pt(0.30, 0.86), lineWidth: 0.80),
-            FrostBranch(start: pt(0.05, 0.22), end: pt(0.56, 0.95), lineWidth: 0.90),
-            FrostBranch(start: pt(0.24, 0.56), end: pt(0.10, 0.92), lineWidth: 0.72),
-            FrostBranch(start: pt(0.22, 0.04), end: pt(1.0, 0.34), lineWidth: 0.90),
-            FrostBranch(start: pt(0.60, 0.18), end: pt(0.92, 0.58), lineWidth: 0.76),
-            FrostBranch(start: pt(0.58, 0.50), end: pt(0.94, 0.72), lineWidth: 0.70),
-            FrostBranch(start: pt(0.74, 0.28), end: pt(0.96, 0.18), lineWidth: 0.70),
-            FrostBranch(start: pt(0.36, 0.68), end: pt(0.64, 0.90), lineWidth: 0.72),
+            FrostCrystal(center: CGPoint(x: originX - spanX * 0.18, y: originY + spanY * 0.22), radius: 3.4, rotationRadians: 0),
+            FrostCrystal(center: CGPoint(x: originX - spanX * 0.62, y: originY + spanY * 0.58), radius: 2.5, rotationRadians: 0.45),
+            FrostCrystal(center: CGPoint(x: originX - spanX * 0.92, y: originY + spanY * 0.20), radius: 2.0, rotationRadians: 0.9),
         ]
     }
 
-    /// Corner petals or leaves bounded strictly inside outer `<= 28%` width.
+    /// Corner petals or leaves bounded strictly inside the trailing outer `<= 26%` width.
     static func seasonalCornerAccents(
         in rect: CGRect,
-        isLeadingBottom: Bool,
         isCapsule: Bool = false
     ) -> [LeafAccent] {
         guard rect.origin.x.isFinite, rect.origin.y.isFinite,
@@ -270,27 +376,46 @@ enum SettingsWeatherGeometry {
               rect.width >= 28, rect.height >= 18 else {
             return []
         }
-        let insetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 4
-        let insetY: CGFloat = isCapsule ? 5 : 4
-        let maxOuterSpan = max(0, rect.width * 0.26 - insetX)
-        let spanX = min(rect.width * 0.20, 26, maxOuterSpan)
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 5
+        let maxOuterSpan = max(0, rect.width * 0.24 - insetX)
+        let spanX = min(rect.width * 0.18, 24, maxOuterSpan)
         let spanY = min(rect.height * 0.54, 18)
-        let origin = isLeadingBottom
-            ? CGPoint(x: rect.minX + insetX, y: rect.maxY - insetY)
-            : CGPoint(x: rect.maxX - insetX, y: rect.minY + insetY)
-        let dx: CGFloat = isLeadingBottom ? 1 : -1
-        let dy: CGFloat = isLeadingBottom ? -1 : 1
+        let originX = rect.maxX - insetX
+        let originY = rect.minY + max(4, rect.height * 0.24)
 
         func pt(_ ux: CGFloat, _ uy: CGFloat) -> CGPoint {
-            CGPoint(x: origin.x + dx * spanX * ux, y: origin.y + dy * spanY * uy)
+            CGPoint(x: originX - spanX * ux, y: originY + spanY * uy)
         }
 
         return [
-            LeafAccent(center: pt(0.18, 0.16), size: CGSize(width: 8.2, height: 5.4), rotationRadians: -0.45 * Double(dx), isSecondary: false),
-            LeafAccent(center: pt(0.56, 0.28), size: CGSize(width: 6.4, height: 4.2), rotationRadians: 0.35 * Double(dx), isSecondary: true),
-            LeafAccent(center: pt(0.34, 0.66), size: CGSize(width: 5.8, height: 4.0), rotationRadians: -0.82 * Double(dx), isSecondary: false),
-            LeafAccent(center: pt(0.84, 0.18), size: CGSize(width: 4.8, height: 3.4), rotationRadians: 0.65 * Double(dx), isSecondary: true),
+            LeafAccent(center: pt(0.20, 0.20), size: CGSize(width: 7.4, height: 5.0), rotationRadians: 0.45, isSecondary: false),
+            LeafAccent(center: pt(0.58, 0.42), size: CGSize(width: 5.8, height: 4.0), rotationRadians: -0.35, isSecondary: true),
+            LeafAccent(center: pt(0.88, 0.18), size: CGSize(width: 4.8, height: 3.4), rotationRadians: -0.65, isSecondary: true),
         ]
+    }
+
+    /// Closed crescent moon silhouette bounded strictly within `center ± radius` (Y-down SwiftUI coordinates).
+    static func crescentPath(center: CGPoint, radius: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        guard center.x.isFinite, center.y.isFinite, radius.isFinite, radius > 0.5 else {
+            return path
+        }
+        let r = radius
+        let topCusp = CGPoint(x: center.x + 0.28 * r, y: center.y - 0.92 * r)
+        let bottomCusp = CGPoint(x: center.x + 0.78 * r, y: center.y + 0.58 * r)
+        path.move(to: topCusp)
+        path.addCurve(
+            to: bottomCusp,
+            control1: CGPoint(x: center.x - 0.98 * r, y: center.y - 0.82 * r),
+            control2: CGPoint(x: center.x - 0.88 * r, y: center.y + 0.96 * r)
+        )
+        path.addCurve(
+            to: topCusp,
+            control1: CGPoint(x: center.x - 0.10 * r, y: center.y + 0.46 * r),
+            control2: CGPoint(x: center.x - 0.22 * r, y: center.y - 0.36 * r)
+        )
+        path.closeSubpath()
+        return path
     }
 
     static func ambientParticleSamples(
@@ -387,70 +512,155 @@ struct SettingsWeatherInputDecoration: View {
             } else {
                 let rect = CGRect(origin: .zero, size: size)
                 ZStack {
-                    switch effect {
-                    case .none:
-                        Color.clear
-                    case .snow, .frost:
-                        frostDecoration(in: rect, dark: dark)
-                    case .rain, .storm:
-                        rainDecoration(in: rect, dark: dark, storm: effect == .storm)
-                    case .sunny:
-                        sunnyDecoration(in: rect, dark: dark)
-                    case .clearNight:
-                        nightDecoration(in: rect, dark: dark)
-                    case .mist:
-                        mistDecoration(in: rect, dark: dark)
-                    case .spring:
-                        springDecoration(in: rect, dark: dark)
-                    case .summer:
-                        summerDecoration(in: rect, dark: dark)
-                    case .autumn:
-                        autumnDecoration(in: rect, dark: dark)
-                    }
+                    innerDecoration(in: rect, dark: dark)
+                        .clipShape(
+                            isCapsule
+                                ? AnyShape(Capsule())
+                                : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                        )
+                    // Outer roof cap sits above the input rim without clipping so piled snow/petals rest naturally on top.
+                    outerRoofCap(in: rect, dark: dark)
                 }
-                .clipShape(
-                    isCapsule
-                        ? AnyShape(Capsule())
-                        : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                )
             }
         }
+        .flipsForRightToLeftLayoutDirection(true)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
+    @ViewBuilder
+    private func innerDecoration(in rect: CGRect, dark: Bool) -> some View {
+        switch effect {
+        case .none:
+            Color.clear
+        case .snow, .frost:
+            frostDecoration(in: rect, dark: dark)
+        case .rain, .storm:
+            rainDecoration(in: rect, dark: dark, storm: effect == .storm)
+        case .sunny:
+            sunnyDecoration(in: rect, dark: dark)
+        case .clearNight:
+            nightDecoration(in: rect, dark: dark)
+        case .mist:
+            mistDecoration(in: rect, dark: dark)
+        case .spring:
+            springDecoration(in: rect, dark: dark)
+        case .summer:
+            summerDecoration(in: rect, dark: dark)
+        case .autumn:
+            autumnDecoration(in: rect, dark: dark)
+        }
+    }
+
+    @ViewBuilder
+    private func outerRoofCap(in rect: CGRect, dark: Bool) -> some View {
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.34, 11) : 2
+        let span = max(0, rect.width - insetX * 2)
+        switch effect {
+        case .snow, .frost:
+            let capPath = Path(SettingsWeatherGeometry.roofCapPath(in: rect, maxHeight: 3.6, isCapsule: isCapsule))
+            capPath
+                .fill(
+                    LinearGradient(
+                        colors: dark
+                            ? [Color(red: 0.94, green: 0.98, blue: 1.0), Color(red: 0.80, green: 0.90, blue: 0.99)]
+                            : [.white, Color(red: 0.82, green: 0.91, blue: 1.0)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay {
+                    capPath.stroke(
+                        Color(red: 0.62, green: 0.80, blue: 0.98).opacity(dark ? 0.45 : 0.65),
+                        lineWidth: 0.55
+                    )
+                }
+        case .rain, .storm:
+            let tint = effect == .storm
+                ? Color(red: 0.48, green: 0.60, blue: 0.96)
+                : Color(red: 0.30, green: 0.68, blue: 0.99)
+            ZStack(alignment: .topLeading) {
+                Path(CGRect(x: rect.minX + insetX, y: rect.minY - 0.5, width: span, height: 1.4))
+                    .fill(tint.opacity(dark ? 0.68 : 0.72))
+                ForEach(0..<3, id: \.self) { index in
+                    let bx = rect.minX + insetX + span * CGFloat(0.22 + Double(index) * 0.28)
+                    Circle()
+                        .fill(tint.opacity(dark ? 0.88 : 0.90))
+                        .frame(width: 2.8, height: 2.8)
+                        .position(x: bx, y: rect.minY - 1.5)
+                    Path { p in
+                        p.move(to: CGPoint(x: bx - 1.6, y: rect.minY - 0.6))
+                        p.addLine(to: CGPoint(x: bx - 3.2, y: rect.minY - 3.0))
+                        p.move(to: CGPoint(x: bx + 1.6, y: rect.minY - 0.6))
+                        p.addLine(to: CGPoint(x: bx + 3.2, y: rect.minY - 2.8))
+                    }
+                    .stroke(tint.opacity(0.65), style: StrokeStyle(lineWidth: 0.7, lineCap: .round))
+                }
+            }
+        case .spring:
+            let pink = Color(red: 0.98, green: 0.58, blue: 0.74)
+            let blush = Color(red: 1.0, green: 0.80, blue: 0.88)
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<3, id: \.self) { index in
+                    let px = rect.minX + insetX + span * CGFloat(0.18 + Double(index) * 0.32)
+                    Ellipse()
+                        .fill(index == 1 ? blush : pink)
+                        .frame(width: 7.4, height: 4.4)
+                        .rotationEffect(.radians(index == 1 ? -0.18 : 0.22))
+                        .position(x: px, y: rect.minY - 1.8)
+                }
+            }
+        case .autumn:
+            let amber = Color(red: 0.94, green: 0.56, blue: 0.16)
+            let crimson = Color(red: 0.86, green: 0.28, blue: 0.18)
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<3, id: \.self) { index in
+                    let lx = rect.minX + insetX + span * CGFloat(0.20 + Double(index) * 0.30)
+                    Ellipse()
+                        .fill(index == 1 ? crimson : amber)
+                        .frame(width: 7.8, height: 4.4)
+                        .rotationEffect(.radians(index == 0 ? 0.24 : -0.20))
+                        .position(x: lx, y: rect.minY - 1.8)
+                }
+            }
+        case .summer:
+            let emerald = Color(red: 0.24, green: 0.76, blue: 0.50)
+            let gold = Color(red: 0.98, green: 0.84, blue: 0.32)
+            ZStack(alignment: .topLeading) {
+                Ellipse()
+                    .fill(emerald.opacity(0.90))
+                    .frame(width: 7.0, height: 4.0)
+                    .rotationEffect(.radians(-0.22))
+                    .position(x: rect.minX + insetX + span * 0.24, y: rect.minY - 1.6)
+                Ellipse()
+                    .fill(emerald.opacity(0.84))
+                    .frame(width: 6.4, height: 3.6)
+                    .rotationEffect(.radians(0.26))
+                    .position(x: rect.minX + insetX + span * 0.76, y: rect.minY - 1.6)
+                Circle()
+                    .fill(gold.opacity(0.92))
+                    .frame(width: 3.6, height: 3.6)
+                    .position(x: rect.minX + insetX + span * 0.52, y: rect.minY - 1.8)
+            }
+        case .sunny, .clearNight, .mist, .none:
+            Color.clear
+        }
+    }
+
     private func frostDecoration(in rect: CGRect, dark: Bool) -> some View {
-        let ridgeGradient = LinearGradient(
-            colors: dark
-                ? [
-                    Color(red: 0.56, green: 0.82, blue: 1.0).opacity(reduceTransparency ? 0.86 : 0.72),
-                    Color(red: 0.82, green: 0.94, blue: 1.0).opacity(reduceTransparency ? 0.86 : 0.72),
-                ]
-                : [
-                    Color(red: 0.28, green: 0.62, blue: 0.98).opacity(reduceTransparency ? 0.90 : 0.82),
-                    Color(red: 0.68, green: 0.89, blue: 1.0).opacity(reduceTransparency ? 0.90 : 0.82),
-                ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
         let frostTint = dark
-            ? Color(red: 0.80, green: 0.93, blue: 1.0)
-            : Color(red: 0.34, green: 0.65, blue: 0.98)
-        let washAlpha = reduceTransparency ? 0.14 : (dark ? 0.24 : 0.30)
-        let strokeAlpha = dark ? 0.62 : 0.70
-        let washRadius = min(rect.width * 0.28, 44)
-        let leadingBranches = SettingsWeatherGeometry.frostCornerBranches(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
-        let trailingBranches = SettingsWeatherGeometry.frostCornerBranches(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
-        let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 0
+            ? Color(red: 0.82, green: 0.94, blue: 1.0)
+            : Color(red: 0.32, green: 0.64, blue: 0.98)
+        let washAlpha = reduceTransparency ? 0.14 : (dark ? 0.22 : 0.28)
+        let washRadius = min(rect.width * 0.26, 38)
+        let crystals = SettingsWeatherGeometry.frostCornerCrystals(in: rect, isCapsule: isCapsule)
+        let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
 
         return ZStack(alignment: .topLeading) {
-            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 3.0, isCapsule: isCapsule))
-                .fill(ridgeGradient)
-
             cornerGlow(
                 center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY),
-                radius: washRadius,
-                color: frostTint.opacity(washAlpha)
+                radius: washRadius * 0.85,
+                color: frostTint.opacity(washAlpha * 0.45)
             )
             cornerGlow(
                 center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY),
@@ -458,16 +668,39 @@ struct SettingsWeatherInputDecoration: View {
                 color: frostTint.opacity(washAlpha)
             )
 
-            ForEach(Array((leadingBranches + trailingBranches).enumerated()), id: \.offset) { _, branch in
-                Path { path in
-                    path.move(to: branch.start)
-                    path.addLine(to: branch.end)
-                }
-                .stroke(
-                    frostTint.opacity(strokeAlpha),
-                    style: StrokeStyle(lineWidth: branch.lineWidth, lineCap: .round)
-                )
+            ForEach(Array(crystals.enumerated()), id: \.offset) { _, crystal in
+                miniSnowflake(center: crystal.center, radius: crystal.radius, color: frostTint.opacity(dark ? 0.84 : 0.86))
+                    .rotationEffect(.radians(crystal.rotationRadians))
             }
+        }
+    }
+
+    private func miniSnowflake(center: CGPoint, radius: CGFloat, color: Color) -> some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { spoke in
+                let angle = Double(spoke) * (.pi / 3.0)
+                let dx = CGFloat(cos(angle)) * radius
+                let dy = CGFloat(sin(angle)) * radius
+                Path { path in
+                    path.move(to: CGPoint(x: center.x - dx, y: center.y - dy))
+                    path.addLine(to: CGPoint(x: center.x + dx, y: center.y + dy))
+                }
+                .stroke(color, style: StrokeStyle(lineWidth: 0.75, lineCap: .round))
+            }
+            Circle()
+                .fill(Color.white.opacity(0.92))
+                .frame(width: 1.3, height: 1.3)
+                .position(center)
+        }
+    }
+
+    private func fourPointStar(center: CGPoint, radius: CGFloat) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: center.x, y: center.y - radius))
+            p.addQuadCurve(to: CGPoint(x: center.x + radius, y: center.y), control: center)
+            p.addQuadCurve(to: CGPoint(x: center.x, y: center.y + radius), control: center)
+            p.addQuadCurve(to: CGPoint(x: center.x - radius, y: center.y), control: center)
+            p.addQuadCurve(to: CGPoint(x: center.x, y: center.y - radius), control: center)
         }
     }
 
@@ -476,18 +709,17 @@ struct SettingsWeatherInputDecoration: View {
         let blush = Color(red: 1.0, green: 0.78, blue: 0.86)
         let leafGreen = Color(red: 0.42, green: 0.78, blue: 0.46)
         let ridgeGradient = LinearGradient(
-            colors: [blossomPink.opacity(dark ? 0.68 : 0.78), blush.opacity(dark ? 0.58 : 0.72)],
+            colors: [blossomPink.opacity(dark ? 0.66 : 0.76), blush.opacity(dark ? 0.56 : 0.70)],
             startPoint: .top,
             endPoint: .bottom
         )
-        let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 0
-        let washRadius = min(rect.width * 0.26, 40)
-        let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
-            + SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
+        let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let washRadius = min(rect.width * 0.24, 36)
+        let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isCapsule: isCapsule)
         return ZStack(alignment: .topLeading) {
-            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.8, isCapsule: isCapsule))
+            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.2, isCapsule: isCapsule))
                 .fill(ridgeGradient)
-            cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius, color: blossomPink.opacity(dark ? 0.24 : 0.28))
+            cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius * 0.8, color: blossomPink.opacity(dark ? 0.10 : 0.12))
             cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: blush.opacity(dark ? 0.22 : 0.28))
             ForEach(Array(accents.enumerated()), id: \.offset) { _, accent in
                 if accent.isSecondary {
@@ -508,25 +740,24 @@ struct SettingsWeatherInputDecoration: View {
         let emerald = Color(red: 0.24, green: 0.76, blue: 0.50)
         let sunlitGold = Color(red: 0.98, green: 0.84, blue: 0.32)
         let ridgeGradient = LinearGradient(
-            colors: [emerald.opacity(dark ? 0.64 : 0.72), sunlitGold.opacity(dark ? 0.56 : 0.64)],
+            colors: [emerald.opacity(dark ? 0.62 : 0.70), sunlitGold.opacity(dark ? 0.54 : 0.62)],
             startPoint: .leading,
             endPoint: .trailing
         )
-        let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 0
-        let washRadius = min(rect.width * 0.26, 40)
-        let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
-            + SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
+        let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let washRadius = min(rect.width * 0.24, 36)
+        let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isCapsule: isCapsule)
         return ZStack(alignment: .topLeading) {
-            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.6, isCapsule: isCapsule))
+            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.2, isCapsule: isCapsule))
                 .fill(ridgeGradient)
-            cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius, color: emerald.opacity(dark ? 0.24 : 0.28))
-            cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: sunlitGold.opacity(dark ? 0.26 : 0.30))
+            cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius * 0.8, color: emerald.opacity(dark ? 0.10 : 0.12))
+            cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: sunlitGold.opacity(dark ? 0.24 : 0.28))
             ForEach(Array(accents.enumerated()), id: \.offset) { _, accent in
                 if accent.isSecondary {
                     Circle()
                         .fill(sunlitGold.opacity(0.88))
-                        .frame(width: 4.4, height: 4.4)
-                        .shadow(color: sunlitGold.opacity(0.55), radius: 2.5)
+                        .frame(width: 4.2, height: 4.2)
+                        .shadow(color: sunlitGold.opacity(0.5), radius: 2.2)
                         .position(accent.center)
                 } else {
                     Ellipse()
@@ -543,19 +774,18 @@ struct SettingsWeatherInputDecoration: View {
         let amber = Color(red: 0.94, green: 0.56, blue: 0.16)
         let crimson = Color(red: 0.86, green: 0.28, blue: 0.18)
         let ridgeGradient = LinearGradient(
-            colors: [amber.opacity(dark ? 0.68 : 0.76), crimson.opacity(dark ? 0.60 : 0.68)],
+            colors: [amber.opacity(dark ? 0.66 : 0.74), crimson.opacity(dark ? 0.58 : 0.66)],
             startPoint: .top,
             endPoint: .bottom
         )
-        let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 0
-        let washRadius = min(rect.width * 0.26, 40)
-        let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
-            + SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
+        let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let washRadius = min(rect.width * 0.24, 36)
+        let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isCapsule: isCapsule)
         return ZStack(alignment: .topLeading) {
-            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.8, isCapsule: isCapsule))
+            Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.2, isCapsule: isCapsule))
                 .fill(ridgeGradient)
-            cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius, color: amber.opacity(dark ? 0.24 : 0.28))
-            cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: crimson.opacity(dark ? 0.22 : 0.26))
+            cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius * 0.8, color: amber.opacity(dark ? 0.10 : 0.12))
+            cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: crimson.opacity(dark ? 0.20 : 0.24))
             ForEach(Array(accents.enumerated()), id: \.offset) { _, accent in
                 Ellipse()
                     .fill((accent.isSecondary ? crimson : amber).opacity(dark ? 0.78 : 0.82))
@@ -586,55 +816,101 @@ struct SettingsWeatherInputDecoration: View {
         let tint = storm
             ? Color(red: 0.44, green: 0.54, blue: 0.92)
             : Color(red: 0.24, green: 0.64, blue: 0.98)
-        let insetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 0
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.8)
-        let dropOffsets = [rect.minX + insetX + 10, rect.maxX - insetX - 20, rect.maxX - insetX - 9]
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
+        let drops = [
+            CGPoint(x: rect.maxX - insetX - 7, y: rect.minY + 6.5),
+            CGPoint(x: rect.maxX - insetX - 15, y: rect.minY + 10.5),
+            CGPoint(x: rect.maxX - insetX - 23, y: rect.minY + 6.5),
+        ]
         return ZStack(alignment: .topLeading) {
             Path(rimRect).fill(tint.opacity(dark ? 0.64 : 0.68))
-            ForEach(Array(dropOffsets.enumerated()), id: \.offset) { _, x in
-                Path(ellipseIn: CGRect(x: x, y: rect.minY + 3.0, width: 3.0, height: 4.8))
-                    .fill(tint.opacity(dark ? 0.70 : 0.74))
+            cornerGlow(center: CGPoint(x: rect.maxX - insetX, y: rect.minY), radius: min(rect.width * 0.24, 34), color: tint.opacity(dark ? 0.20 : 0.24))
+            ForEach(Array(drops.enumerated()), id: \.offset) { _, pt in
+                Path { p in
+                    p.move(to: pt)
+                    p.addLine(to: CGPoint(x: pt.x - 1.8, y: pt.y + 5.2))
+                }
+                .stroke(tint.opacity(dark ? 0.80 : 0.84), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+            }
+            if storm {
+                let bx = rect.maxX - insetX - 11
+                let by = rect.minY + 5.5
+                Path { p in
+                    p.move(to: CGPoint(x: bx + 1.5, y: by))
+                    p.addLine(to: CGPoint(x: bx - 1.5, y: by + 4.8))
+                    p.addLine(to: CGPoint(x: bx + 1.0, y: by + 4.8))
+                    p.addLine(to: CGPoint(x: bx - 1.8, y: by + 9.5))
+                }
+                .stroke(Color(red: 1.0, green: 0.82, blue: 0.28).opacity(0.9), style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round))
             }
         }
     }
 
     private func sunnyDecoration(in rect: CGRect, dark: Bool) -> some View {
-        let gold = Color(red: 1.0, green: 0.78, blue: 0.28)
-        let insetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 0
-        let glowCenter = CGPoint(x: rect.maxX - insetX - 4, y: rect.minY + 2)
-        let radius = min(rect.width * 0.28, 42)
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.6)
+        let gold = dark
+            ? Color(red: 1.0, green: 0.80, blue: 0.28)
+            : Color(red: 0.96, green: 0.68, blue: 0.14)
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let sunCenter = CGPoint(x: rect.maxX - insetX - 8, y: rect.midY)
+        let radius = min(rect.width * 0.26, 36)
+        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
         return ZStack(alignment: .topLeading) {
-            cornerGlow(center: glowCenter, radius: radius, color: gold.opacity(dark ? 0.32 : 0.38))
-            Path(rimRect).fill(gold.opacity(dark ? 0.58 : 0.62))
+            cornerGlow(center: sunCenter, radius: radius, color: gold.opacity(dark ? 0.28 : 0.34))
+            Path(rimRect).fill(gold.opacity(dark ? 0.56 : 0.60))
+            ForEach(0..<8, id: \.self) { index in
+                let angle = Double(index) * (.pi / 4.0)
+                Path { p in
+                    p.move(to: CGPoint(x: sunCenter.x + CGFloat(cos(angle)) * 3.8, y: sunCenter.y + CGFloat(sin(angle)) * 3.8))
+                    p.addLine(to: CGPoint(x: sunCenter.x + CGFloat(cos(angle)) * 5.6, y: sunCenter.y + CGFloat(sin(angle)) * 5.6))
+                }
+                .stroke(gold.opacity(dark ? 0.86 : 0.88), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
+            }
+            Circle()
+                .fill(gold.opacity(dark ? 0.90 : 0.92))
+                .frame(width: 6.0, height: 6.0)
+                .position(sunCenter)
         }
     }
 
     private func nightDecoration(in rect: CGRect, dark: Bool) -> some View {
         let indigo = dark
-            ? Color(red: 0.64, green: 0.78, blue: 1.0)
-            : Color(red: 0.34, green: 0.48, blue: 0.88)
-        let insetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 0
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.4)
-        let stars = [CGPoint(x: rect.maxX - insetX - 10, y: rect.minY + 7), CGPoint(x: rect.maxX - insetX - 22, y: rect.minY + 12)]
+            ? Color(red: 0.62, green: 0.76, blue: 1.0)
+            : Color(red: 0.34, green: 0.46, blue: 0.88)
+        let moonTint = dark
+            ? Color(red: 0.92, green: 0.95, blue: 1.0)
+            : Color(red: 0.36, green: 0.48, blue: 0.86)
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
+        let moonCenter = CGPoint(x: rect.maxX - insetX - 7, y: rect.midY)
         return ZStack(alignment: .topLeading) {
-            Path(rimRect).fill(indigo.opacity(dark ? 0.54 : 0.58))
-            ForEach(Array(stars.enumerated()), id: \.offset) { _, point in
-                Path(ellipseIn: CGRect(x: point.x - 1.6, y: point.y - 1.6, width: 3.2, height: 3.2))
-                    .fill(indigo.opacity(0.82))
-            }
+            cornerGlow(center: moonCenter, radius: min(rect.width * 0.26, 36), color: indigo.opacity(dark ? 0.24 : 0.22))
+            Path(rimRect).fill(indigo.opacity(dark ? 0.52 : 0.56))
+            Path(SettingsWeatherGeometry.crescentPath(center: moonCenter, radius: 5.0))
+                .fill(moonTint.opacity(dark ? 0.88 : 0.86))
+            fourPointStar(center: CGPoint(x: rect.maxX - insetX - 17, y: rect.minY + 7.5), radius: 2.2)
+                .fill(moonTint.opacity(0.84))
+            fourPointStar(center: CGPoint(x: rect.maxX - insetX - 21, y: rect.maxY - 8.0), radius: 1.6)
+                .fill(indigo.opacity(0.78))
         }
     }
 
     private func mistDecoration(in rect: CGRect, dark: Bool) -> some View {
-        let mist = dark ? Color.white.opacity(0.24) : Color(white: 0.60).opacity(0.28)
-        let insetX: CGFloat = isCapsule ? min(rect.height * 0.32, 11) : 0
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.4)
-        let radius = min(rect.width * 0.26, 38)
+        let mist = dark ? Color.white.opacity(0.28) : Color(white: 0.52).opacity(0.32)
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
+        let radius = min(rect.width * 0.24, 34)
         return ZStack(alignment: .topLeading) {
-            cornerGlow(center: CGPoint(x: rect.minX + insetX, y: rect.maxY), radius: radius, color: mist)
             cornerGlow(center: CGPoint(x: rect.maxX - insetX, y: rect.minY), radius: radius, color: mist)
             Path(rimRect).fill(mist)
+            Capsule()
+                .fill(mist.opacity(0.9))
+                .frame(width: 14, height: 4.5)
+                .position(x: rect.maxX - insetX - 10, y: rect.midY - 2)
+            Capsule()
+                .fill(mist.opacity(0.72))
+                .frame(width: 18, height: 4.2)
+                .position(x: rect.maxX - insetX - 15, y: rect.midY + 3)
         }
     }
 
@@ -688,10 +964,19 @@ struct SettingsWeatherAmbientOverlay: View {
 
     private func ambientCanvas(at time: TimeInterval) -> some View {
         let dark = colorScheme == .dark
+        let effectiveTime = (reduceMotion || !time.isFinite) ? SettingsWeatherGeometry.heroTime : time
         return Canvas(opaque: false, rendersAsynchronously: false) { context, size in
+            Self.drawBackdropAtmosphere(
+                in: context,
+                size: size,
+                time: effectiveTime,
+                effect: effect,
+                dark: dark,
+                reduceMotion: reduceMotion
+            )
             let samples = SettingsWeatherGeometry.ambientParticleSamples(
                 in: size,
-                at: time,
+                at: effectiveTime,
                 count: particleCount,
                 kind: effect,
                 reduceMotion: reduceMotion
@@ -699,6 +984,269 @@ struct SettingsWeatherAmbientOverlay: View {
             for (index, sample) in samples.enumerated() where sample.opacity > 0.001 {
                 Self.drawParticle(in: context, sample: sample, index: index, effect: effect, dark: dark)
             }
+        }
+    }
+
+    /// Subtle horizon wash and landmark weather cues anchored inside the lower band (top 25% stays clear).
+    static func drawBackdropAtmosphere(
+        in context: GraphicsContext,
+        size: CGSize,
+        time: TimeInterval,
+        effect: SettingsWeatherEffectKind,
+        dark: Bool,
+        reduceMotion: Bool
+    ) {
+        guard effect != .none, size.width.isFinite, size.height.isFinite, size.width > 12, size.height > 12 else {
+            return
+        }
+        let washColor: Color = switch effect {
+        case .none:
+            .clear
+        case .clearNight:
+            (dark ? Color(red: 0.36, green: 0.50, blue: 0.92) : Color(red: 0.32, green: 0.44, blue: 0.86)).opacity(dark ? 0.14 : 0.10)
+        case .sunny:
+            (dark ? Color(red: 1.0, green: 0.78, blue: 0.28) : Color(red: 0.96, green: 0.68, blue: 0.16)).opacity(dark ? 0.11 : 0.09)
+        case .rain, .storm:
+            (dark ? Color(red: 0.34, green: 0.58, blue: 0.96) : Color(red: 0.22, green: 0.52, blue: 0.90)).opacity(dark ? 0.10 : 0.08)
+        case .snow, .frost:
+            (dark ? Color(red: 0.68, green: 0.86, blue: 1.0) : Color(red: 0.38, green: 0.68, blue: 0.96)).opacity(dark ? 0.10 : 0.08)
+        case .mist:
+            (dark ? Color.white : Color(white: 0.56)).opacity(dark ? 0.12 : 0.10)
+        case .spring:
+            Color(red: 0.98, green: 0.56, blue: 0.72).opacity(0.08)
+        case .summer:
+            Color(red: 0.28, green: 0.78, blue: 0.52).opacity(0.08)
+        case .autumn:
+            Color(red: 0.94, green: 0.54, blue: 0.18).opacity(0.08)
+        }
+        context.fill(
+            Path(CGRect(origin: .zero, size: size)),
+            with: .linearGradient(
+                Gradient(stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: .clear, location: 0.25),
+                    .init(color: washColor, location: 1.0),
+                ]),
+                startPoint: CGPoint(x: size.width * 0.5, y: 0),
+                endPoint: CGPoint(x: size.width * 0.5, y: size.height)
+            )
+        )
+
+        let effectiveTime = (reduceMotion || !time.isFinite) ? SettingsWeatherGeometry.heroTime : time
+        let isWide = size.width >= 260
+        switch effect {
+        case .snow:
+            let backPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 9.5, phaseOffset: 0.7))
+            let backTint = (dark ? Color(red: 0.74, green: 0.86, blue: 0.98) : Color(red: 0.76, green: 0.88, blue: 1.0))
+                .opacity(dark ? 0.48 : 0.55)
+            context.fill(backPath, with: .color(backTint))
+
+            let frontPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 6.5, phaseOffset: 0))
+            context.fill(
+                frontPath,
+                with: .linearGradient(
+                    Gradient(colors: dark
+                        ? [Color(red: 0.96, green: 0.98, blue: 1.0).opacity(0.85), Color(red: 0.85, green: 0.91, blue: 1.0).opacity(0.85)]
+                        : [Color.white.opacity(0.85), Color(red: 0.82, green: 0.90, blue: 1.0).opacity(0.85)]),
+                    startPoint: CGPoint(x: 0, y: size.height - 6.5),
+                    endPoint: CGPoint(x: 0, y: size.height)
+                )
+            )
+            context.stroke(frontPath, with: .color(Color.white.opacity(dark ? 0.55 : 0.75)), lineWidth: 0.6)
+        case .frost:
+            let crustPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 3.4, phaseOffset: 0.4))
+            context.fill(
+                crustPath,
+                with: .color((dark ? Color(red: 0.76, green: 0.91, blue: 1.0) : Color(red: 0.52, green: 0.78, blue: 0.98)).opacity(0.36))
+            )
+        case .rain, .storm:
+            let tint = dark
+                ? Color(red: 0.60, green: 0.80, blue: 1.0)
+                : Color(red: 0.22, green: 0.56, blue: 0.92)
+            if effect == .storm {
+                let flashPhase = (effectiveTime * 0.35).truncatingRemainder(dividingBy: 1.0)
+                let flashAlpha = flashPhase > 0.92 ? (flashPhase - 0.92) * 1.4 : 0.0
+                if flashAlpha > 0.001 {
+                    context.fill(
+                        Path(CGRect(origin: .zero, size: size)),
+                        with: .linearGradient(
+                            Gradient(stops: [
+                                .init(color: .clear, location: 0.0),
+                                .init(color: .clear, location: 0.35),
+                                .init(color: Color(red: 0.82, green: 0.90, blue: 1.0).opacity(flashAlpha), location: 1.0),
+                            ]),
+                            startPoint: CGPoint(x: size.width * 0.5, y: 0),
+                            endPoint: CGPoint(x: size.width * 0.5, y: size.height)
+                        )
+                    )
+                }
+            }
+            context.fill(
+                Path(CGRect(x: 0, y: size.height - 2.5, width: size.width, height: 2.5)),
+                with: .color(tint.opacity(dark ? 0.32 : 0.26))
+            )
+            let splashes = SettingsWeatherGeometry.rainSplashSamples(
+                in: size,
+                at: effectiveTime,
+                count: isWide ? 6 : 3,
+                reduceMotion: reduceMotion
+            )
+            for splash in splashes {
+                var rctx = context
+                rctx.opacity = splash.opacity
+                rctx.stroke(
+                    Path(ellipseIn: CGRect(
+                        x: splash.x - splash.rippleWidth * 0.5,
+                        y: splash.y - 1.1,
+                        width: splash.rippleWidth,
+                        height: 2.2
+                    )),
+                    with: .color(tint),
+                    lineWidth: 0.85
+                )
+                if splash.dropletLift > 0.4 {
+                    for dx in [CGFloat(-2.5), CGFloat(0), CGFloat(2.5)] {
+                        let liftScale: CGFloat = dx == 0 ? 1.0 : 0.72
+                        rctx.fill(
+                            Path(ellipseIn: CGRect(
+                                x: splash.x + dx - 0.9,
+                                y: splash.y - splash.dropletLift * liftScale - 0.9,
+                                width: 1.8,
+                                height: 1.8
+                            )),
+                            with: .color(tint.opacity(0.9))
+                        )
+                    }
+                }
+            }
+        case .spring:
+            let petals = SettingsWeatherGeometry.groundScatterSamples(in: size, count: isWide ? 14 : 7)
+            for petal in petals {
+                var pctx = context
+                pctx.translateBy(x: petal.x, y: petal.y)
+                pctx.rotate(by: .radians(petal.rotationRadians))
+                let color = petal.variant.isMultiple(of: 2)
+                    ? Color(red: 0.98, green: 0.58, blue: 0.74).opacity(0.82)
+                    : Color(red: 1.0, green: 0.80, blue: 0.88).opacity(0.86)
+                pctx.fill(
+                    Path(ellipseIn: CGRect(
+                        x: -petal.size.width * 0.5,
+                        y: -petal.size.height * 0.5,
+                        width: petal.size.width,
+                        height: petal.size.height
+                    )),
+                    with: .color(color)
+                )
+            }
+        case .autumn:
+            let leaves = SettingsWeatherGeometry.groundScatterSamples(in: size, count: isWide ? 14 : 7)
+            for leaf in leaves {
+                var lctx = context
+                lctx.translateBy(x: leaf.x, y: leaf.y)
+                lctx.rotate(by: .radians(leaf.rotationRadians))
+                let color: Color = switch leaf.variant % 3 {
+                case 0: Color(red: 0.94, green: 0.56, blue: 0.16).opacity(0.86)
+                case 1: Color(red: 0.86, green: 0.28, blue: 0.18).opacity(0.84)
+                default: Color(red: 0.98, green: 0.76, blue: 0.24).opacity(0.82)
+                }
+                let hw = leaf.size.width * 0.58
+                let hh = leaf.size.height * 0.55
+                let shape = Path { p in
+                    p.move(to: CGPoint(x: -hw, y: 0))
+                    p.addQuadCurve(to: CGPoint(x: hw, y: 0), control: CGPoint(x: 0, y: -hh))
+                    p.addQuadCurve(to: CGPoint(x: -hw, y: 0), control: CGPoint(x: 0, y: hh))
+                    p.closeSubpath()
+                }
+                lctx.fill(shape, with: .color(color))
+            }
+        case .summer:
+            let tufts = SettingsWeatherGeometry.groundScatterSamples(in: size, count: isWide ? 12 : 6)
+            for tuft in tufts {
+                let bladeHeight = CGFloat(4.0 + Double(tuft.variant % 3) * 2.0)
+                let color = Color(red: 0.26, green: 0.76, blue: 0.50).opacity(0.62)
+                var blade = Path()
+                blade.move(to: CGPoint(x: tuft.x, y: size.height))
+                blade.addQuadCurve(
+                    to: CGPoint(x: tuft.x + CGFloat(sin(Double(tuft.variant)) * 3.0), y: size.height - bladeHeight),
+                    control: CGPoint(x: tuft.x - 1.5, y: size.height - bladeHeight * 0.5)
+                )
+                context.stroke(blade, with: .color(color), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+            }
+        case .mist:
+            let fogPath = Path(SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 16, phaseOffset: effectiveTime * 0.25))
+            context.fill(
+                fogPath,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        .clear,
+                        (dark ? Color.white : Color(white: 0.56)).opacity(dark ? 0.20 : 0.22),
+                    ]),
+                    startPoint: CGPoint(x: 0, y: size.height - 16),
+                    endPoint: CGPoint(x: 0, y: size.height)
+                )
+            )
+        case .clearNight:
+            context.fill(
+                Path(CGRect(x: 0, y: size.height - 2.0, width: size.width, height: 2.0)),
+                with: .color((dark ? Color(red: 0.76, green: 0.86, blue: 1.0) : Color(red: 0.34, green: 0.46, blue: 0.86)).opacity(0.18))
+            )
+            if isWide {
+                let moonCenter = CGPoint(x: size.width - 34, y: size.height * 0.62)
+                let haloAlpha = 0.22 + 0.08 * sin(effectiveTime * 0.9)
+                let haloColor = dark
+                    ? Color(red: 0.64, green: 0.78, blue: 1.0)
+                    : Color(red: 0.34, green: 0.46, blue: 0.86)
+                context.fill(
+                    Path(ellipseIn: CGRect(x: moonCenter.x - 24, y: moonCenter.y - 24, width: 48, height: 48)),
+                    with: .radialGradient(
+                        Gradient(colors: [haloColor.opacity(haloAlpha), .clear]),
+                        center: moonCenter,
+                        startRadius: 0,
+                        endRadius: 24
+                    )
+                )
+                let moonTint = dark
+                    ? Color(red: 0.94, green: 0.96, blue: 1.0).opacity(0.78)
+                    : Color(red: 0.34, green: 0.46, blue: 0.86).opacity(0.68)
+                context.fill(Path(SettingsWeatherGeometry.crescentPath(center: moonCenter, radius: 8.5)), with: .color(moonTint))
+            }
+        case .sunny:
+            let gold = dark
+                ? Color(red: 1.0, green: 0.82, blue: 0.34)
+                : Color(red: 0.96, green: 0.68, blue: 0.16)
+            for idx in 0..<3 {
+                let px = size.width * CGFloat(0.18 + Double(idx) * 0.32)
+                context.fill(
+                    Path(ellipseIn: CGRect(x: px - 18, y: size.height - 4.5, width: 36, height: 4.5)),
+                    with: .radialGradient(
+                        Gradient(colors: [gold.opacity(0.28), .clear]),
+                        center: CGPoint(x: px, y: size.height - 2.2),
+                        startRadius: 0,
+                        endRadius: 18
+                    )
+                )
+            }
+            if isWide {
+                let pulse = 0.10 + 0.04 * abs(sin(effectiveTime * 0.75))
+                for offset in [CGFloat(0), CGFloat(24)] {
+                    var ray = Path()
+                    ray.move(to: CGPoint(x: size.width - 48 + offset, y: size.height))
+                    ray.addLine(to: CGPoint(x: size.width - 28 + offset, y: size.height))
+                    ray.addLine(to: CGPoint(x: size.width - 4 + offset * 0.3, y: size.height * 0.36))
+                    ray.addLine(to: CGPoint(x: size.width - 22 + offset * 0.3, y: size.height * 0.36))
+                    ray.closeSubpath()
+                    context.fill(
+                        ray,
+                        with: .linearGradient(
+                            Gradient(colors: [.clear, gold.opacity(pulse)]),
+                            startPoint: CGPoint(x: size.width - 14, y: size.height * 0.36),
+                            endPoint: CGPoint(x: size.width - 36, y: size.height)
+                        )
+                    )
+                }
+            }
+        case .none:
+            break
         }
     }
 
@@ -828,18 +1376,37 @@ struct SettingsWeatherAmbientOverlay: View {
             )
             pctx.fill(Path(ellipseIn: CGRect(x: -s * 0.22, y: -s * 0.22, width: s * 0.44, height: s * 0.44)), with: .color(gold.opacity(0.65)))
         case .clearNight:
-            let tint = dark ? Color(red: 0.78, green: 0.88, blue: 1.0) : Color(red: 0.34, green: 0.48, blue: 0.90)
+            let tint = dark ? Color(red: 0.82, green: 0.90, blue: 1.0) : Color(red: 0.34, green: 0.48, blue: 0.90)
+            pctx.fill(
+                Path(ellipseIn: CGRect(x: -s * 0.85, y: -s * 0.85, width: s * 1.7, height: s * 1.7)),
+                with: .radialGradient(
+                    Gradient(colors: [tint.opacity(0.28), .clear]),
+                    center: .zero,
+                    startRadius: 0,
+                    endRadius: s * 0.85
+                )
+            )
             let star = Path { p in
-                p.move(to: CGPoint(x: 0, y: -s * 0.48))
-                p.addQuadCurve(to: CGPoint(x: s * 0.48, y: 0), control: .zero)
-                p.addQuadCurve(to: CGPoint(x: 0, y: s * 0.48), control: .zero)
-                p.addQuadCurve(to: CGPoint(x: -s * 0.48, y: 0), control: .zero)
-                p.addQuadCurve(to: CGPoint(x: 0, y: -s * 0.48), control: .zero)
+                p.move(to: CGPoint(x: 0, y: -s * 0.56))
+                p.addQuadCurve(to: CGPoint(x: s * 0.56, y: 0), control: .zero)
+                p.addQuadCurve(to: CGPoint(x: 0, y: s * 0.56), control: .zero)
+                p.addQuadCurve(to: CGPoint(x: -s * 0.56, y: 0), control: .zero)
+                p.addQuadCurve(to: CGPoint(x: 0, y: -s * 0.56), control: .zero)
             }
             pctx.fill(star, with: .color(tint))
         case .mist:
-            let mist = dark ? Color.white.opacity(0.22) : Color(white: 0.56).opacity(0.26)
-            pctx.fill(Path(ellipseIn: CGRect(x: -s * 1.05, y: -s * 0.32, width: s * 2.1, height: s * 0.64)), with: .color(mist))
+            let mist = dark ? Color.white.opacity(0.24) : Color(white: 0.54).opacity(0.26)
+            pctx.scaleBy(x: 1.0, y: 0.27)
+            let r = s * 2.1
+            pctx.fill(
+                Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)),
+                with: .radialGradient(
+                    Gradient(colors: [mist, .clear]),
+                    center: .zero,
+                    startRadius: 0,
+                    endRadius: r
+                )
+            )
         }
     }
 }

@@ -65,10 +65,9 @@ struct DurationIntervalControl: View {
     private func durationInput(_ title: String, text: Binding<String>, identifier: String) -> some View {
         HStack(spacing: 4) {
             TextField("", text: text)
-                .textFieldStyle(.roundedBorder)
                 .font(.body)
                 .multilineTextAlignment(.trailing)
-                .frame(width: 44)
+                .frame(width: 52)
                 .accessibilityLabel(AppLocalization.string(title, locale: locale))
                 .accessibilityIdentifier("\(identifierPrefix)-\(identifier)")
                 .onSubmit(submit)

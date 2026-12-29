@@ -4015,19 +4015,15 @@ struct SettingsView: View {
                     .help(AppLocalization.text("清除"))
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 11)
             .frame(height: 28)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05))
-            )
+            .background { ControlGlassBackground(isCapsule: true) }
+            .overlay { SettingsWeatherInputDecoration(isCapsule: true) }
             .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                Capsule()
                     .strokeBorder(
-                        searchFieldFocused
-                            ? Color.accentColor.opacity(0.6)
-                            : Color.primary.opacity(0.12),
-                        lineWidth: searchFieldFocused ? 1 : 0.5
+                        searchFieldFocused ? Color.accentColor.opacity(0.6) : Color.clear,
+                        lineWidth: searchFieldFocused ? 1 : 0
                     )
             )
             .animation(.easeInOut(duration: 0.15), value: searchFieldFocused)
@@ -4038,14 +4034,9 @@ struct SettingsView: View {
             }
             .buttonStyle(.plain)
             .frame(width: 36, height: 28)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-            )
+            .background { ControlGlassBackground(isCapsule: true) }
+            .clipShape(Capsule())
+            .contentShape(Capsule())
             .help(AppLocalization.text("搜索地区"))
             .disabled(input.weatherQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }

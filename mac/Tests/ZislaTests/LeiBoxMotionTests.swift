@@ -309,11 +309,11 @@ struct LeiBoxMotionTests {
         #expect(SettingsWeatherEffectKind.resolveLiveWeather(from: nil, weatherEnabled: false, weatherDebugOverride: .snow) == .snow)
 
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: snow, weatherEnabled: false) == .none)
-        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true) == .frost)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "sun.max.fill", temperature: -2), weatherEnabled: true) == .sunny)
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "sun.max.fill", temperature: 18), weatherEnabled: true) == .sunny)
-        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true) == .frost)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 0), weatherEnabled: true) == .mist)
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "cloud.fog.fill", temperature: 8), weatherEnabled: true) == .mist)
-        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true) == .frost)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "moon.stars.fill", temperature: -5), weatherEnabled: true) == .clearNight)
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "moon.stars.fill", temperature: 12), weatherEnabled: true) == .clearNight)
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: makeSnapshot(symbol: "questionmark.circle", temperature: 10), weatherEnabled: true) == .none)
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(from: nil, weatherEnabled: false, weatherDebugOverride: .frost) == .frost)
@@ -347,7 +347,7 @@ struct LeiBoxMotionTests {
             ) == expected)
         }
 
-        // Seasonal fallback when scenery is enabled with weather off or calm warm sun.
+        // Seasonal fallback applies when weather is disabled or unavailable.
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(
             from: nil,
             weatherEnabled: false,
@@ -355,13 +355,13 @@ struct LeiBoxMotionTests {
             sceneryEnabled: true
         ) == .spring)
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(
-            from: makeSnapshot(symbol: "sun.max.fill", temperature: 22),
+            from: makeSnapshot(symbol: "questionmark.circle", temperature: 22),
             weatherEnabled: true,
             scenerySeason: .spring,
             sceneryEnabled: true
         ) == .spring)
 
-        // Active precipitation or freezing weather takes precedence over seasonal fallback.
+        // Live weather conditions match ambient overlay instead of falling back to mismatched frost/season.
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(
             from: makeSnapshot(symbol: "cloud.rain.fill", temperature: 12),
             weatherEnabled: true,
@@ -373,7 +373,13 @@ struct LeiBoxMotionTests {
             weatherEnabled: true,
             scenerySeason: .autumn,
             sceneryEnabled: true
-        ) == .frost)
+        ) == .sunny)
+        #expect(SettingsWeatherEffectKind.resolveInputDecoration(
+            from: makeSnapshot(symbol: "moon.stars.fill", temperature: -2),
+            weatherEnabled: true,
+            scenerySeason: .winter,
+            sceneryEnabled: true
+        ) == .clearNight)
 
         // Explicit weather debug override takes top precedence over scenery debug override.
         #expect(SettingsWeatherEffectKind.resolveInputDecoration(
@@ -402,41 +408,77 @@ struct LeiBoxMotionTests {
         #expect(capsuleRidge.boundingBoxOfPath.minX > 4.0 && capsuleRidge.boundingBoxOfPath.maxX < capsuleRect.maxX - 4.0,
                 "Capsule top ridge must inset horizontally to hug the curved search pill")
 
-        #expect(SettingsWeatherGeometry.frostCornerBranches(in: CGRect(x: 0, y: 0, width: 20, height: 14), isLeadingBottom: true).isEmpty)
-        #expect(SettingsWeatherGeometry.frostCornerBranches(in: CGRect(x: CGFloat.nan, y: 0, width: 120, height: 30), isLeadingBottom: false).isEmpty)
+        #expect(SettingsWeatherGeometry.frostCornerCrystals(in: CGRect(x: 0, y: 0, width: 20, height: 14)).isEmpty)
+        #expect(SettingsWeatherGeometry.frostCornerCrystals(in: CGRect(x: CGFloat.nan, y: 0, width: 120, height: 30)).isEmpty)
 
         for rect in [CGRect(x: 0, y: 0, width: 240, height: 36), CGRect(x: 0, y: 0, width: 100, height: 28), CGRect(x: 0, y: 0, width: 28, height: 18)] {
             for isCapsule in [false, true] {
-                let leading = SettingsWeatherGeometry.frostCornerBranches(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
-                let trailing = SettingsWeatherGeometry.frostCornerBranches(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
-                #expect(!leading.isEmpty && !trailing.isEmpty)
-                for branch in leading {
-                    #expect(branch.start.x <= rect.minX + rect.width * 0.28 + 0.001)
-                    #expect(branch.end.x <= rect.minX + rect.width * 0.28 + 0.001)
+                let crystals = SettingsWeatherGeometry.frostCornerCrystals(in: rect, isCapsule: isCapsule)
+                #expect(!crystals.isEmpty)
+                for crystal in crystals {
+                    #expect(crystal.center.x >= rect.maxX - rect.width * 0.26 - 0.001,
+                            "Frost crystals must stay strictly inside the trailing outer corner so leading icons stay clear")
                 }
-                for branch in trailing {
-                    #expect(branch.start.x >= rect.maxX - rect.width * 0.28 - 0.001)
-                    #expect(branch.end.x >= rect.maxX - rect.width * 0.28 - 0.001)
-                }
-                let leadingAccents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: true, isCapsule: isCapsule)
-                let trailingAccents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isLeadingBottom: false, isCapsule: isCapsule)
-                #expect(!leadingAccents.isEmpty && !trailingAccents.isEmpty)
-                for accent in leadingAccents {
-                    #expect(accent.center.x <= rect.minX + rect.width * 0.28 + 0.001)
-                }
-                for accent in trailingAccents {
-                    #expect(accent.center.x >= rect.maxX - rect.width * 0.28 - 0.001)
+                let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isCapsule: isCapsule)
+                #expect(!accents.isEmpty)
+                for accent in accents {
+                    #expect(accent.center.x >= rect.maxX - rect.width * 0.26 - 0.001,
+                            "Seasonal accents must stay strictly inside the trailing outer corner")
                 }
             }
         }
-        let capsuleFrost = SettingsWeatherGeometry.frostCornerBranches(in: capsuleRect, isLeadingBottom: true, isCapsule: true)
-        #expect((capsuleFrost.first?.start.x ?? 0) > 4.0,
-                "Capsule frost tendrils must start inside the rounded pill curve so they are not clipped away")
+        let capsuleCrystals = SettingsWeatherGeometry.frostCornerCrystals(in: capsuleRect, isCapsule: true)
+        #expect((capsuleCrystals.first?.center.x ?? capsuleRect.maxX) < capsuleRect.maxX - 4.0,
+                "Capsule frost crystals must inset inside the rounded pill curve so they are not clipped away")
+
+        #expect(SettingsWeatherGeometry.crescentPath(center: CGPoint(x: 16, y: 16), radius: 0).isEmpty)
+        #expect(SettingsWeatherGeometry.crescentPath(center: CGPoint(x: CGFloat.nan, y: 16), radius: 8).isEmpty)
+        let moonCenter = CGPoint(x: 20, y: 20)
+        let moonRadius: CGFloat = 8
+        let moonPath = SettingsWeatherGeometry.crescentPath(center: moonCenter, radius: moonRadius)
+        #expect(!moonPath.isEmpty, "Crescent moon path must be non-empty for valid geometry")
+        let moonBounds = moonPath.boundingBoxOfPath
+        #expect(moonBounds.minX >= moonCenter.x - moonRadius - 0.001 && moonBounds.maxX <= moonCenter.x + moonRadius + 0.001)
+        #expect(moonBounds.minY >= moonCenter.y - moonRadius - 0.001 && moonBounds.maxY <= moonCenter.y + moonRadius + 0.001)
+
+        #expect(SettingsWeatherGeometry.roofCapPath(in: .zero).isEmpty)
+        #expect(SettingsWeatherGeometry.roofCapPath(in: CGRect(x: 0, y: 0, width: 12, height: 6)).isEmpty)
+        #expect(SettingsWeatherGeometry.roofCapPath(in: CGRect(x: CGFloat.nan, y: 0, width: 220, height: 34)).isEmpty)
+        let roofCap = SettingsWeatherGeometry.roofCapPath(in: capsuleRect, maxHeight: 3.6, isCapsule: true)
+        #expect(!roofCap.isEmpty, "Roof cap snowdrift path must be non-empty for capsule inputs")
+        #expect(roofCap.boundingBoxOfPath.minY < capsuleRect.minY,
+                "Piled snow cap must sit strictly above the input top rim")
 
         #expect(SettingsWeatherGeometry.ambientBandHeight >= 136 && SettingsWeatherGeometry.ambientBandHeight <= 170,
                 "Settings ambient band must stay within bottom 1/5 to 1/4 of the 680pt window")
 
         let size = CGSize(width: 400, height: SettingsWeatherGeometry.ambientBandHeight)
+        #expect(SettingsWeatherGeometry.groundDriftPath(in: .zero).isEmpty)
+        #expect(SettingsWeatherGeometry.groundDriftPath(in: CGSize(width: 8, height: 8)).isEmpty)
+        #expect(SettingsWeatherGeometry.groundDriftPath(in: CGSize(width: CGFloat.nan, height: 148)).isEmpty)
+        let drift = SettingsWeatherGeometry.groundDriftPath(in: size, maxHeight: 9.5)
+        #expect(!drift.isEmpty, "Ground snowbank contour must be non-empty")
+        let driftBounds = drift.boundingBoxOfPath
+        #expect(abs(driftBounds.maxY - size.height) <= 0.5)
+        #expect(driftBounds.minY >= size.height - 12.0)
+
+        #expect(SettingsWeatherGeometry.groundScatterSamples(in: .zero, count: 8).isEmpty)
+        #expect(SettingsWeatherGeometry.groundScatterSamples(in: CGSize(width: CGFloat.nan, height: 148), count: 8).isEmpty)
+        #expect(SettingsWeatherGeometry.groundScatterSamples(in: size, count: 0).isEmpty)
+        let scatter = SettingsWeatherGeometry.groundScatterSamples(in: size, count: 10)
+        #expect(scatter.count == 10)
+        #expect(scatter.allSatisfy { $0.y >= size.height - 10 && $0.y <= size.height })
+
+        #expect(SettingsWeatherGeometry.rainSplashSamples(in: .zero, at: 0.2, count: 4, reduceMotion: false).isEmpty)
+        #expect(SettingsWeatherGeometry.rainSplashSamples(in: CGSize(width: CGFloat.nan, height: 148), at: 0.2, count: 4, reduceMotion: false).isEmpty)
+        #expect(SettingsWeatherGeometry.rainSplashSamples(in: size, at: 0.2, count: 0, reduceMotion: false).isEmpty)
+        let splashA = SettingsWeatherGeometry.rainSplashSamples(in: size, at: 0.2, count: 6, reduceMotion: false)
+        let splashB = SettingsWeatherGeometry.rainSplashSamples(in: size, at: 0.7, count: 6, reduceMotion: false)
+        #expect(splashA.count == 6 && splashA != splashB, "Rain splashes must animate over time")
+        #expect(splashA.allSatisfy { $0.dropletLift >= 0 && $0.rippleWidth >= 6.0 })
+        let splashFrozenA = SettingsWeatherGeometry.rainSplashSamples(in: size, at: 0.2, count: 6, reduceMotion: true)
+        let splashFrozenB = SettingsWeatherGeometry.rainSplashSamples(in: size, at: 0.7, count: 6, reduceMotion: true)
+        #expect(splashFrozenA == splashFrozenB, "Reduce Motion must freeze rain splash animations")
         #expect(SettingsWeatherGeometry.ambientParticleSamples(in: size, at: 1, count: 8, kind: .none, reduceMotion: false).isEmpty)
         #expect(SettingsWeatherGeometry.ambientParticleSamples(in: .zero, at: 1, count: 8, kind: .snow, reduceMotion: false).isEmpty)
         #expect(SettingsWeatherGeometry.ambientParticleSamples(in: CGSize(width: CGFloat.nan, height: 96), at: 1, count: 8, kind: .rain, reduceMotion: false).isEmpty)
@@ -507,7 +549,7 @@ struct LeiBoxMotionTests {
 
         let plainAmbient = try renderWeatherAmbientImage(effect: .none, time: 0.5)
         let plainAmbientData = try imageBytes(plainAmbient)
-        for effect in [SettingsWeatherEffectKind.snow, .frost, .rain, .sunny, .spring, .summer, .autumn] {
+        for effect in [SettingsWeatherEffectKind.snow, .frost, .rain, .sunny, .clearNight, .mist, .spring, .summer, .autumn] {
             let early = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 0.5))
             let late = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 2.2))
             #expect(maximumPixelDifference(plainAmbientData, early) > 15, "Ambient \(effect) must render visibly")
@@ -516,6 +558,66 @@ struct LeiBoxMotionTests {
             let frozenA = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 0.5, reduceMotion: true))
             let frozenB = try imageBytes(try renderWeatherAmbientImage(effect: effect, time: 2.2, reduceMotion: true))
             #expect(maximumPixelDifference(frozenA, frozenB) <= 1, "Reduce Motion must freeze ambient \(effect) overlay")
+        }
+
+        let plainCapsuleImage = try renderWeatherInputImage(effect: .none, colorScheme: .dark, isCapsule: true)
+        let plainCapsuleDark = try imageBytes(plainCapsuleImage)
+        for roofEffect in [SettingsWeatherEffectKind.snow, .frost, .spring, .autumn] {
+            let capImage = try renderWeatherInputImage(effect: roofEffect, colorScheme: .dark, isCapsule: true)
+            let capBytes = try imageBytes(capImage)
+            let capStart = capImage.bytesPerRow * 4
+            let capEnd = capImage.bytesPerRow * 8
+            let roofDiff = maximumPixelDifference(Array(plainCapsuleDark[capStart..<capEnd]), Array(capBytes[capStart..<capEnd]))
+            #expect(roofDiff > 15, "Outer roof cap for \(roofEffect) must visibly sit above the capsule rim")
+        }
+
+        let moonNone = try renderBackdropAtmosphereImage(effect: .none)
+        let moonNight = try renderBackdropAtmosphereImage(effect: .clearNight)
+        let moonNoneBytes = try imageBytes(moonNone)
+        let moonNightBytes = try imageBytes(moonNight)
+        var moonBoxDiff = 0
+        for row in 60..<125 {
+            let leftStart = row * moonNight.bytesPerRow
+            let leftEnd = leftStart + 60 * 4
+            let rightStart = row * moonNight.bytesPerRow + 260 * 4
+            let rightEnd = rightStart + 60 * 4
+            moonBoxDiff = max(
+                moonBoxDiff,
+                maximumPixelDifference(Array(moonNightBytes[leftStart..<leftEnd]), Array(moonNightBytes[rightStart..<rightEnd]))
+            )
+        }
+        #expect(moonBoxDiff > 40, "Wide clear-night bottom band must visibly render the crescent moon cue above uniform wash")
+
+        for floorEffect in [SettingsWeatherEffectKind.snow, .rain, .spring, .autumn] {
+            let floorImage = try renderBackdropAtmosphereImage(effect: floorEffect)
+            let floorBytes = try imageBytes(floorImage)
+            let topBytes = floorImage.bytesPerRow * 8
+            let topDiff = maximumPixelDifference(Array(moonNoneBytes[0..<topBytes]), Array(floorBytes[0..<topBytes]))
+            #expect(topDiff <= 4, "Top edge of backdrop for \(floorEffect) must remain transparent")
+
+            if floorEffect == .snow {
+                let floorStart = floorImage.bytesPerRow * 136
+                let floorDiff = maximumPixelDifference(Array(moonNoneBytes[floorStart..<floorBytes.count]), Array(floorBytes[floorStart..<floorBytes.count]))
+                #expect(floorDiff > 80, "Bottom snowbank for .snow must render distinctly brighter than horizon wash")
+            } else {
+                var horizontalContrast = 0
+                for row in 136..<floorImage.height {
+                    let rowBase = row * floorImage.bytesPerRow
+                    let ref0 = Int(floorBytes[rowBase])
+                    let ref1 = Int(floorBytes[rowBase + 1])
+                    let ref2 = Int(floorBytes[rowBase + 2])
+                    for col in 1..<floorImage.width {
+                        let idx = rowBase + col * 4
+                        let d = max(
+                            abs(Int(floorBytes[idx]) - ref0),
+                            abs(Int(floorBytes[idx + 1]) - ref1),
+                            abs(Int(floorBytes[idx + 2]) - ref2)
+                        )
+                        if d > horizontalContrast { horizontalContrast = d }
+                    }
+                }
+                #expect(horizontalContrast > 25, "Bottom ground effect for \(floorEffect) must produce localized contrast beyond uniform wash")
+            }
         }
 
         let snowGlyph = try renderAmbientGlyph(effect: .snow)
@@ -578,6 +680,10 @@ struct LeiBoxMotionTests {
     }
 
     private func renderWeatherInput(effect: SettingsWeatherEffectKind, colorScheme: ColorScheme, isCapsule: Bool = false) throws -> Data {
+        try imageBytes(try renderWeatherInputImage(effect: effect, colorScheme: colorScheme, isCapsule: isCapsule))
+    }
+
+    private func renderWeatherInputImage(effect: SettingsWeatherEffectKind, colorScheme: ColorScheme, isCapsule: Bool = false) throws -> CGImage {
         let background: Color = colorScheme == .dark ? Color(white: 0.14) : .white
         let shape = isCapsule
             ? AnyShape(Capsule())
@@ -593,12 +699,12 @@ struct LeiBoxMotionTests {
                     )
                 }
                 .frame(width: 220, height: 34)
+                .padding(.vertical, 8)
                 .background(background)
                 .environment(\.colorScheme, colorScheme)
         )
         renderer.scale = 1
-        let image = try #require(renderer.cgImage)
-        return try #require(image.dataProvider?.data) as Data
+        return try #require(renderer.cgImage)
     }
 
     private func renderWeatherAmbientImage(
@@ -614,6 +720,27 @@ struct LeiBoxMotionTests {
             .frame(width: 320, height: SettingsWeatherGeometry.ambientBandHeight)
             .environment(\.colorScheme, .dark)
             .environment(\._accessibilityReduceMotion, reduceMotion)
+        )
+        renderer.scale = 1
+        return try #require(renderer.cgImage)
+    }
+
+    private func renderBackdropAtmosphereImage(effect: SettingsWeatherEffectKind) throws -> CGImage {
+        let renderer = ImageRenderer(
+            content: ZStack {
+                Color(white: 0.12)
+                Canvas(opaque: false, rendersAsynchronously: false) { context, size in
+                    SettingsWeatherAmbientOverlay.drawBackdropAtmosphere(
+                        in: context,
+                        size: size,
+                        time: 0.5,
+                        effect: effect,
+                        dark: true,
+                        reduceMotion: false
+                    )
+                }
+            }
+            .frame(width: 320, height: SettingsWeatherGeometry.ambientBandHeight)
         )
         renderer.scale = 1
         return try #require(renderer.cgImage)

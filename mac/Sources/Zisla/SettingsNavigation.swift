@@ -492,7 +492,7 @@ struct SettingsSidebar: View {
         .padding(.horizontal, 12)
         .frame(height: 34)
         .background { ControlGlassBackground(isCapsule: true) }
-        .overlay { SettingsWeatherInputDecoration(cornerRadius: 17, isCapsule: true) }
+        .overlay { SettingsWeatherInputDecoration(isCapsule: true) }
     }
 }
 
