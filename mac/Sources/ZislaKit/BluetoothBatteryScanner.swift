@@ -280,7 +280,8 @@ final class BluetoothBatteryScanner: NSObject,
                 isCharging: false,
                 lastSeen: referenceDate,
                 source: .bluetooth,
-                connectionDetail: "BLE"
+                connectionDetail: "BLE",
+                isConnected: target.isConnected
             ))
         }
 
@@ -301,7 +302,8 @@ final class BluetoothBatteryScanner: NSObject,
                 components: readings.map {
                     BatteryLevelComponent(kind: $0.component, level: Double($0.level) / 100)
                 },
-                connectionDetail: "BLE"
+                connectionDetail: "BLE",
+                isConnected: target.isConnected
             ))
         }
         return devices

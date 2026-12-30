@@ -80,32 +80,55 @@ struct LockScreenPolishTests {
     }
 
     @Test
-    func bluetoothBadgesFilterToBluetoothAndCapCount() {
-        let devices = (0..<6).map { index in
+    func bluetoothBadgesFilterToConnectedBluetoothAndCapCount() {
+        let mixedBelowCap = [
+            NetworkBatteryDevice(
+                identifier: "idevice:1234",
+                name: "A Phone",
+                deviceType: .iPhone,
+                batteryLevel: 0.9,
+                isCharging: false,
+                source: .iDevice,
+                isConnected: true
+            ),
+            NetworkBatteryDevice(
+                identifier: "bluetooth:ffffffffffff",
+                name: "Disconnected Buds",
+                deviceType: .airPods,
+                batteryLevel: 0.4,
+                isCharging: false,
+                source: .bluetooth,
+                isConnected: false
+            ),
+            NetworkBatteryDevice(
+                identifier: "bluetooth:000000000001",
+                name: "Z Keyboard",
+                deviceType: .keyboard,
+                batteryLevel: 0.7,
+                isCharging: false,
+                source: .bluetooth,
+                isConnected: true
+            ),
+        ]
+
+        #expect(LockScreenBluetoothBatteryBadge.make(enabled: false, devices: mixedBelowCap).isEmpty)
+        let filtered = LockScreenBluetoothBatteryBadge.make(enabled: true, devices: mixedBelowCap)
+        #expect(filtered.map(\.id) == ["bluetooth:000000000001"])
+
+        let overCap = (0..<6).map { index in
             NetworkBatteryDevice(
                 identifier: "bluetooth:00000000000\(index)",
                 name: "Accessory \(index)",
                 deviceType: .headphones,
                 batteryLevel: 0.5,
                 isCharging: false,
-                source: .bluetooth
+                source: .bluetooth,
+                isConnected: true
             )
-        } + [
-            NetworkBatteryDevice(
-                identifier: "idevice:1234",
-                name: "iPhone",
-                deviceType: .iPhone,
-                batteryLevel: 0.9,
-                isCharging: false,
-                source: .iDevice
-            ),
-        ]
-
-        #expect(LockScreenBluetoothBatteryBadge.make(enabled: false, devices: devices).isEmpty)
-
-        let badges = LockScreenBluetoothBatteryBadge.make(enabled: true, devices: devices)
-        #expect(badges.count == LockScreenBluetoothBatteryBadge.maximumCount)
-        #expect(badges.allSatisfy { $0.id.hasPrefix("bluetooth:") })
+        }
+        let capped = LockScreenBluetoothBatteryBadge.make(enabled: true, devices: overCap)
+        #expect(capped.count == LockScreenBluetoothBatteryBadge.maximumCount)
+        #expect(capped.allSatisfy { $0.id.hasPrefix("bluetooth:") })
     }
 
     @Test

@@ -64,8 +64,8 @@ struct BluetoothAudioControlTests {
     }
 
     @Test @MainActor
-    func timesOutAndIgnoresLateCompletionWithoutMutatingState() async {
-        let gate = BlockingBluetoothTransport()
+    func timesOutAndReconcilesStateWhenLateCompletionFinishes() async {
+        let gate = BlockingBluetoothTransport(connected: true)
         let service = BluetoothAudioControlService(
             transport: gate,
             authorizationStatus: { .authorized },
@@ -78,9 +78,28 @@ struct BluetoothAudioControlTests {
         #expect(service.state(for: device)?.isBusy == false)
         #expect(service.state(for: device)?.isConnected == true)
 
+        gate.setConnected(false)
         await gate.releaseAll(with: .success(()))
-        try? await Task.sleep(for: .milliseconds(20))
-        #expect(service.state(for: device)?.error == .timedOut)
+        for _ in 0..<50 where service.state(for: device)?.isConnected == true {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(service.state(for: device)?.isConnected == false)
+        #expect(service.state(for: device)?.error == nil)
+        #expect(service.state(for: device)?.isBusy == false)
+    }
+
+    @Test @MainActor
+    func toggleConnectionReadsLiveTransportStateBeforeChoosingAction() async {
+        let transport = MockBluetoothAudioTransport(connected: false)
+        let service = BluetoothAudioControlService(
+            transport: transport,
+            authorizationStatus: { .authorized }
+        )
+        let device = Self.airPodsDevice()
+
+        // Device was disconnected externally even though snapshot is still marked connected.
+        await service.toggleConnection(for: device)
+        #expect(await transport.recordedActions == ["connect:aa-bb-cc-dd-ee-ff"])
         #expect(service.state(for: device)?.isConnected == true)
     }
 
@@ -193,8 +212,17 @@ private actor MockBluetoothAudioTransport: BluetoothAudioTransport {
 
 private actor BlockingBluetoothTransport: BluetoothAudioTransport {
     private var continuations: [CheckedContinuation<Result<Void, BluetoothControlError>, Never>] = []
+    private nonisolated(unsafe) var connected: Bool
 
-    nonisolated func isConnected(address _: String) -> Bool? { true }
+    init(connected: Bool = true) {
+        self.connected = connected
+    }
+
+    nonisolated func setConnected(_ value: Bool) {
+        connected = value
+    }
+
+    nonisolated func isConnected(address _: String) -> Bool? { connected }
     nonisolated func listeningMode(address _: String) -> AirPodsListeningMode? { nil }
     nonisolated func availableListeningModes(address _: String) -> [AirPodsListeningMode] { [] }
 

@@ -62,48 +62,92 @@ public enum BrowserPlaybackRateSupport {
         }
     }
 
+    /// Formats any finite positive reported rate accurately for display without coercing it to `1x`.
+    public static func formatDisplayLabel(for rate: Double) -> String {
+        guard rate.isFinite, rate > 0 else { return BrowserPlaybackRate.x1.displayLabel }
+        if let preset = validatedRate(rate) {
+            return preset.displayLabel
+        }
+        let rounded = (rate * 100).rounded() / 100
+        let formatted = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), rounded)
+        let trimmed = formatted
+            .replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
+        return "\(trimmed)x"
+    }
+
     public static func adapterArguments(for rate: Double) -> [String]? {
         guard let validated = validatedRate(rate) else { return nil }
         return ["speed", validated.adapterArgument]
     }
 
     /// Returns a static, non-interpolated AppleScript targeting only a whitelisted browser and rate.
+    /// Scans all tabs for active playing `<video>` elements and returns `false` without mutating any tab
+    /// when zero or multiple playing targets are found (ambiguous).
     public static func appleScript(for bundleIdentifier: String?, rate: Double) -> String? {
         guard let browser = browser(for: bundleIdentifier),
               let validated = validatedRate(rate)
         else { return nil }
         let jsRate = validated.adapterArgument
-        let jsBody = "(function(){var v=document.querySelector('video');if(!v){return false;}v.playbackRate=\(jsRate);return true;})()"
+        let jsProbe = "(function(){return Array.prototype.slice.call(document.querySelectorAll('video')).filter(function(v){return !v.paused&&!v.ended&&v.readyState>0;}).length;})()"
+        let jsApply = "(function(){var vs=Array.prototype.slice.call(document.querySelectorAll('video')).filter(function(v){return !v.paused&&!v.ended&&v.readyState>0;});if(vs.length!==1){return false;}vs[0].playbackRate=\(jsRate);return true;})()"
         switch browser {
         case .safari:
             return """
             if application id "com.apple.Safari" is running then
                 tell application id "com.apple.Safari"
-                    if not (exists front document) then return false
-                    return do JavaScript "\(jsBody)" in current tab of front window
+                    set totalPlaying to 0
+                    set targetTab to missing value
+                    repeat with w in windows
+                        repeat with t in tabs of w
+                            try
+                                set cnt to do JavaScript "\(jsProbe)" in t
+                                if cnt is greater than 0 then
+                                    set totalPlaying to totalPlaying + cnt
+                                    set targetTab to t
+                                end if
+                            end try
+                        end repeat
+                    end repeat
+                    if totalPlaying is 1 and targetTab is not missing value then
+                        return do JavaScript "\(jsApply)" in targetTab
+                    end if
                 end tell
             end if
             return false
             """
         case .chrome:
-            return chromiumScript(bundleID: "com.google.Chrome", jsBody: jsBody)
+            return chromiumScript(bundleID: "com.google.Chrome", jsProbe: jsProbe, jsApply: jsApply)
         case .edge:
-            return chromiumScript(bundleID: "com.microsoft.edgemac", jsBody: jsBody)
+            return chromiumScript(bundleID: "com.microsoft.edgemac", jsProbe: jsProbe, jsApply: jsApply)
         case .brave:
-            return chromiumScript(bundleID: "com.brave.Browser", jsBody: jsBody)
+            return chromiumScript(bundleID: "com.brave.Browser", jsProbe: jsProbe, jsApply: jsApply)
         case .arc:
-            return chromiumScript(bundleID: "company.thebrowser.Browser", jsBody: jsBody)
+            return chromiumScript(bundleID: "company.thebrowser.Browser", jsProbe: jsProbe, jsApply: jsApply)
         case .vivaldi:
-            return chromiumScript(bundleID: "com.vivaldi.Vivaldi", jsBody: jsBody)
+            return chromiumScript(bundleID: "com.vivaldi.Vivaldi", jsProbe: jsProbe, jsApply: jsApply)
         }
     }
 
-    private static func chromiumScript(bundleID: String, jsBody: String) -> String {
+    private static func chromiumScript(bundleID: String, jsProbe: String, jsApply: String) -> String {
         """
         if application id "\(bundleID)" is running then
             tell application id "\(bundleID)"
-                if (count of windows) is 0 then return false
-                return execute active tab of front window javascript "\(jsBody)"
+                set totalPlaying to 0
+                set targetTab to missing value
+                repeat with w in windows
+                    repeat with t in tabs of w
+                        try
+                            set cnt to execute t javascript "\(jsProbe)"
+                            if cnt is greater than 0 then
+                                set totalPlaying to totalPlaying + cnt
+                                set targetTab to t
+                            end if
+                        end try
+                    end repeat
+                end repeat
+                if totalPlaying is 1 and targetTab is not missing value then
+                    return execute targetTab javascript "\(jsApply)"
+                end if
             end tell
         end if
         return false

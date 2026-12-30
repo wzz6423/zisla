@@ -171,7 +171,8 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
     public func elapsedTime(at date: Date) -> Double? {
         guard let elapsedTime else { return nil }
         guard isPlaying, let timestamp else { return elapsedTime }
-        let delta = max(0, date.timeIntervalSince(timestamp))
+        let effectiveRate = playbackRate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 1
+        let delta = max(0, date.timeIntervalSince(timestamp)) * effectiveRate
         guard let advanced = MediaDuration.elapsedSeconds(elapsedTime + delta) else { return nil }
         if let duration, duration > 0 {
             if playbackMode == .repeatOne, advanced >= duration {
@@ -300,7 +301,7 @@ public final class NowPlayingService: ObservableObject {
     private let iconCache: ApplicationIconDataCache
     private let loadLyrics: @Sendable (String, String, Double?, String?) async -> LyricsSearchResult
     private let adapterClient: MediaRemoteAdapterControlling
-    private let appleScriptRunner: @MainActor (String) -> Bool
+    private let appleScriptRunner: @Sendable (String) async -> Bool
     private let specialist = MediaAppSpecialist.shared
     private let prepareQQMusicPlaybackCommand: PrepareQQMusicPlaybackCommand
     private(set) var qqMusicPlaybackTask: Task<Void, Never>?
@@ -358,6 +359,8 @@ public final class NowPlayingService: ObservableObject {
     private var adapterPlaybackMode: NowPlayingPlaybackMode?
     private var adapterPlaybackModeIdentity: ControlIdentity?
     private var playbackModeCommandGeneration: UInt64 = 0
+    private var repeatModeCommandGeneration: UInt64 = 0
+    private var shuffleModeCommandGeneration: UInt64 = 0
     public private(set) var preferredSource: MediaSourcePreference = .automatic
 
     private let controlOverrideLifetime: TimeInterval = 2
@@ -385,7 +388,7 @@ public final class NowPlayingService: ObservableObject {
         setShuffleMode: SetModeFunction? = nil,
         adapterClient: MediaRemoteAdapterControlling = MediaRemoteAdapterClient(),
         usesAdapter: Bool = false,
-        appleScriptRunner: @escaping @MainActor (String) -> Bool = { MediaAppSpecialist.executeStaticAppleScript($0) },
+        appleScriptRunner: @escaping @Sendable (String) async -> Bool = { await MediaAppSpecialist.executeStaticAppleScriptAsync($0) },
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand
     ) {
         self.init(
@@ -417,7 +420,7 @@ public final class NowPlayingService: ObservableObject {
         setShuffleMode: SetModeFunction? = nil,
         adapterClient: MediaRemoteAdapterControlling = MediaRemoteAdapterClient(),
         usesAdapter: Bool = false,
-        appleScriptRunner: @escaping @MainActor (String) -> Bool = { MediaAppSpecialist.executeStaticAppleScript($0) },
+        appleScriptRunner: @escaping @Sendable (String) async -> Bool = { await MediaAppSpecialist.executeStaticAppleScriptAsync($0) },
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand
     ) {
         loadLyrics = loadLyricsWithSource
@@ -987,7 +990,14 @@ public final class NowPlayingService: ObservableObject {
     public func setRepeatMode(_ mode: NowPlayingRepeatMode) -> Bool {
         guard let current = snapshot, current.supportsControls, current.repeatMode != nil else { return false }
         if usesAdapter {
-            guard adapterClient.run(["repeat", "\(mode.rawValue)"]) else { return false }
+            repeatModeCommandGeneration &+= 1
+            let generation = repeatModeCommandGeneration
+            let enqueued = adapterClient.runSequence([["repeat", "\(mode.rawValue)"]]) { [weak self] succeeded in
+                guard let self, self.repeatModeCommandGeneration == generation, !succeeded else { return }
+                self.repeatModeOverride = nil
+                self.resolveSnapshot()
+            }
+            guard enqueued else { return false }
         } else if let setRepeatModeFunction {
             setRepeatModeFunction(mode.rawValue)
         } else {
@@ -1013,7 +1023,14 @@ public final class NowPlayingService: ObservableObject {
     public func setShuffleMode(_ mode: NowPlayingShuffleMode) -> Bool {
         guard let current = snapshot, current.supportsControls, current.shuffleMode != nil else { return false }
         if usesAdapter {
-            guard adapterClient.run(["shuffle", "\(mode.rawValue)"]) else { return false }
+            shuffleModeCommandGeneration &+= 1
+            let generation = shuffleModeCommandGeneration
+            let enqueued = adapterClient.runSequence([["shuffle", "\(mode.rawValue)"]]) { [weak self] succeeded in
+                guard let self, self.shuffleModeCommandGeneration == generation, !succeeded else { return }
+                self.shuffleModeOverride = nil
+                self.resolveSnapshot()
+            }
+            guard enqueued else { return false }
         } else if let setShuffleModeFunction {
             setShuffleModeFunction(mode.rawValue)
         } else {
@@ -1036,30 +1053,88 @@ public final class NowPlayingService: ObservableObject {
     }
 
     @discardableResult
-    public func setPlaybackRate(_ rate: Double, allowAppleScriptFallback: Bool? = nil) -> Bool {
+    public func setPlaybackRate(_ rate: Double, allowAppleScriptFallback: Bool? = nil) async -> Bool {
         guard let current = snapshot,
               current.supportsControls,
               BrowserPlaybackRateSupport.isSupportedBrowser(bundleIdentifier: current.sourceBundleIdentifier),
               let validated = BrowserPlaybackRateSupport.validatedRate(rate)
         else { return false }
 
-        let sentViaAdapter = usesAdapter && adapterClient.run(["speed", validated.adapterArgument])
-        let shouldTryScript = !sentViaAdapter && (allowAppleScriptFallback ?? browserAppleScriptFallbackEnabled)
-        let sentViaScript = shouldTryScript
-            && BrowserPlaybackRateSupport.appleScript(
-                for: current.sourceBundleIdentifier,
-                rate: validated.rawValue
-            ).map(appleScriptRunner) == true
-        guard sentViaAdapter || sentViaScript else { return false }
+        let expectedIdentity = ControlIdentity(current)
+        let bundleIdentifier = current.sourceBundleIdentifier
+        let allowsFallback = allowAppleScriptFallback ?? browserAppleScriptFallbackEnabled
 
+        var applied = false
+        if usesAdapter {
+            let commandSucceeded = await runAdapterSequence([["speed", validated.adapterArgument]])
+            guard let latest = snapshot, ControlIdentity(latest) == expectedIdentity else {
+                return false
+            }
+            if commandSucceeded {
+                let reportedPayload = await fetchAdapterNowPlayingInfo()
+                guard let afterFetch = snapshot, ControlIdentity(afterFetch) == expectedIdentity else {
+                    return false
+                }
+                if let reportedRate = reportedPayload?.playbackRate,
+                   BrowserPlaybackRateSupport.validatedRate(reportedRate) == validated {
+                    applied = true
+                }
+            }
+        }
+
+        if !applied, allowsFallback,
+           let script = BrowserPlaybackRateSupport.appleScript(
+               for: bundleIdentifier,
+               rate: validated.rawValue
+           ) {
+            guard let latest = snapshot, ControlIdentity(latest) == expectedIdentity else {
+                return false
+            }
+            applied = await appleScriptRunner(script)
+        }
+
+        guard applied,
+              let latest = snapshot,
+              ControlIdentity(latest) == expectedIdentity
+        else { return false }
+
+        let now = Date.now
+        if var remote = remoteSnapshot, ControlIdentity(remote) == expectedIdentity {
+            remote.elapsedTime = latest.elapsedTime(at: now) ?? remote.elapsedTime
+            remote.timestamp = now
+            remote.playbackRate = validated.rawValue
+            remoteSnapshot = remote
+        }
         playbackRateOverride = TimedControlOverride(
-            identity: ControlIdentity(current),
+            identity: expectedIdentity,
             value: validated.rawValue,
-            expiresAt: .now.addingTimeInterval(controlOverrideLifetime)
+            expiresAt: now.addingTimeInterval(controlOverrideLifetime)
         )
         schedulePlaybackModeOverrideExpiration()
         resolveSnapshot()
         return true
+    }
+
+    private func runAdapterSequence(_ commands: [[String]]) async -> Bool {
+        await withCheckedContinuation { continuation in
+            let enqueued = adapterClient.runSequence(commands) { succeeded in
+                continuation.resume(returning: succeeded)
+            }
+            if !enqueued {
+                continuation.resume(returning: false)
+            }
+        }
+    }
+
+    private func fetchAdapterNowPlayingInfo() async -> MediaRemoteAdapterPayload? {
+        await withCheckedContinuation { continuation in
+            let enqueued = adapterClient.fetchNowPlayingInfo { payload in
+                continuation.resume(returning: payload)
+            }
+            if !enqueued {
+                continuation.resume(returning: nil)
+            }
+        }
     }
 
     /// Cycles to the next playback mode in sequence when the player does not report a precise mode.

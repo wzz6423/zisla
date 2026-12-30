@@ -307,7 +307,7 @@ struct NowPlayingHeader: View {
                         set: { media.browserAppleScriptFallbackEnabled = $0 }
                     ),
                     onSelect: { rate in
-                        _ = media.setPlaybackRate(rate.rawValue)
+                        Task { _ = await media.setPlaybackRate(rate.rawValue) }
                     }
                 )
             }
@@ -674,8 +674,22 @@ struct PlaybackRateMenu: View {
     var onSelect: (BrowserPlaybackRate) -> Void
     @Environment(\.locale) private var locale
 
-    private var activeRate: BrowserPlaybackRate {
-        currentRate.flatMap(BrowserPlaybackRateSupport.validatedRate) ?? .x1
+    private var reportedRate: Double? {
+        currentRate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+    }
+
+    private var selectedOption: BrowserPlaybackRate? {
+        reportedRate.flatMap(BrowserPlaybackRateSupport.validatedRate)
+    }
+
+    private var displayLabel: String {
+        reportedRate.map(BrowserPlaybackRateSupport.formatDisplayLabel)
+            ?? BrowserPlaybackRate.x1.displayLabel
+    }
+
+    private var isNonDefaultRate: Bool {
+        guard let reportedRate else { return false }
+        return abs(reportedRate - 1.0) > 0.001
     }
 
     var body: some View {
@@ -686,7 +700,7 @@ struct PlaybackRateMenu: View {
                 } label: {
                     Label(
                         rate.displayLabel,
-                        systemImage: activeRate == rate ? "checkmark" : "gauge.medium"
+                        systemImage: selectedOption == rate ? "checkmark" : "gauge.medium"
                     )
                 }
             }
@@ -695,21 +709,21 @@ struct PlaybackRateMenu: View {
                 Text(AppLocalization.string("允许脚本控制倍速", locale: locale))
             }
         } label: {
-            Text(activeRate.displayLabel)
+            Text(displayLabel)
                 .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(activeRate == .x1 ? Color.primary : Color.accentColor)
+                .foregroundStyle(isNonDefaultRate ? Color.accentColor : Color.primary)
                 .padding(.horizontal, 6)
                 .frame(height: 24)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(activeRate == .x1 ? Color.fillControl : Color.accentColor.opacity(0.16))
+                        .fill(isNonDefaultRate ? Color.accentColor.opacity(0.16) : Color.fillControl)
                 )
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help(AppLocalization.format("播放倍速：%@", locale: locale, [activeRate.displayLabel]))
+        .help(AppLocalization.format("播放倍速：%@", locale: locale, [displayLabel]))
     }
 }
 

@@ -302,8 +302,14 @@ public final class BluetoothAudioControlService: ObservableObject {
         else {
             return
         }
-        let current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: true)
-        if current.isConnected {
+        guard authorizationStatus() == .authorized else {
+            recordPermissionRequired(for: address)
+            return
+        }
+        let connected = transport.isConnected(address: address)
+            ?? statesByAddress[address]?.isConnected
+            ?? device.isConnected
+        if connected {
             await disconnect(address: address)
         } else {
             await connect(address: address)
@@ -362,31 +368,78 @@ public final class BluetoothAudioControlService: ObservableObject {
         }
         var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: !targetConnected)
         let generation = beginOperation(for: address, state: &current)
-        let result = await runWithTimeout { [transport] in
-            targetConnected
-                ? await transport.connect(address: address)
-                : await transport.disconnect(address: address)
-        }
+        let result = await runWithTimeout(
+            { [transport] in
+                targetConnected
+                    ? await transport.connect(address: address)
+                    : await transport.disconnect(address: address)
+            },
+            onLateCompletion: { [weak self] lateResult in
+                self?.reconcileLateConnectionCompletion(
+                    address: address,
+                    generation: generation,
+                    targetConnected: targetConnected,
+                    result: lateResult
+                )
+            }
+        )
         guard operationGenerations[address] == generation else { return }
         var updated = statesByAddress[address] ?? current
         updated.isBusy = false
         switch result {
         case .success:
-            updated.isConnected = targetConnected
+            applyConnectionState(
+                transport.isConnected(address: address) ?? targetConnected,
+                address: address,
+                to: &updated
+            )
             updated.error = nil
-            if targetConnected {
-                updated.availableListeningModes = transport.availableListeningModes(address: address)
-                updated.listeningMode = updated.availableListeningModes.isEmpty
-                    ? nil
-                    : transport.listeningMode(address: address)
-            } else {
-                updated.availableListeningModes = []
-                updated.listeningMode = nil
-            }
         case .failure(let error):
             updated.error = error
         }
         statesByAddress[address] = updated
+    }
+
+    private func reconcileLateConnectionCompletion(
+        address: String,
+        generation: UInt64,
+        targetConnected: Bool,
+        result: Result<Void, BluetoothControlError>
+    ) {
+        guard operationGenerations[address] == generation else { return }
+        var updated = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: !targetConnected)
+        updated.isBusy = false
+        switch result {
+        case .success:
+            applyConnectionState(
+                transport.isConnected(address: address) ?? targetConnected,
+                address: address,
+                to: &updated
+            )
+            updated.error = nil
+        case .failure:
+            if let physicalConnected = transport.isConnected(address: address) {
+                applyConnectionState(physicalConnected, address: address, to: &updated)
+            }
+        }
+        statesByAddress[address] = updated
+    }
+
+    private func applyConnectionState(
+        _ connected: Bool,
+        address: String,
+        to state: inout BluetoothDeviceControlState
+    ) {
+        state.isConnected = connected
+        if connected {
+            state.availableListeningModes = transport.availableListeningModes(address: address)
+            state.listeningMode = state.availableListeningModes.isEmpty
+                ? nil
+                : transport.listeningMode(address: address)
+        } else {
+            state.availableListeningModes = []
+            state.listeningMode = nil
+        }
     }
 
     private func recordPermissionRequired(for address: String) {
@@ -406,7 +459,8 @@ public final class BluetoothAudioControlService: ObservableObject {
     }
 
     private func runWithTimeout(
-        _ operation: @escaping @Sendable () async -> Result<Void, BluetoothControlError>
+        _ operation: @escaping @Sendable () async -> Result<Void, BluetoothControlError>,
+        onLateCompletion: (@MainActor @Sendable (Result<Void, BluetoothControlError>) -> Void)? = nil
     ) async -> Result<Void, BluetoothControlError> {
         let timeout = operationTimeout
         return await withCheckedContinuation { continuation in
@@ -422,7 +476,11 @@ public final class BluetoothAudioControlService: ObservableObject {
             Task {
                 let result = await operation()
                 timeoutTask.cancel()
-                gate.resume(result)
+                if !gate.resume(result), let onLateCompletion {
+                    await MainActor.run {
+                        onLateCompletion(result)
+                    }
+                }
             }
         }
     }
@@ -436,11 +494,14 @@ private final class TimeoutResumeGate: @unchecked Sendable {
         self.continuation = continuation
     }
 
-    func resume(_ value: Result<Void, BluetoothControlError>) {
+    @discardableResult
+    func resume(_ value: Result<Void, BluetoothControlError>) -> Bool {
         lock.lock()
         let pending = continuation
         continuation = nil
         lock.unlock()
-        pending?.resume(returning: value)
+        guard let pending else { return false }
+        pending.resume(returning: value)
+        return true
     }
 }

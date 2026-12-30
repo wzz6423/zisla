@@ -107,7 +107,7 @@ struct LockScreenBluetoothBatteryBadge: Identifiable, Equatable, Sendable {
     ) -> [Self] {
         guard enabled, limit > 0 else { return [] }
         return devices
-            .filter { $0.source == .bluetooth }
+            .filter { $0.source == .bluetooth && $0.isConnected }
             .sorted {
                 let nameOrder = $0.name.localizedStandardCompare($1.name)
                 if nameOrder != .orderedSame { return nameOrder == .orderedAscending }

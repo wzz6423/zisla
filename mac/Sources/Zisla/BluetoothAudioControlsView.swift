@@ -43,6 +43,15 @@ struct BluetoothAudioControlsView: View {
             .onAppear {
                 controls.refreshDevice(device)
             }
+            .onChange(of: device) { _, updated in
+                controls.refreshDevice(updated)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                controls.refreshDevice(device)
+            }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+                controls.refreshDevice(device)
+            }
         }
     }
 
