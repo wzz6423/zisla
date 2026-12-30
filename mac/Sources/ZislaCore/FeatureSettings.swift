@@ -921,6 +921,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var contextNotesEnabled: Bool
     public var contextNoteHoldHotkey: VoiceInputHotkeyPreset
     public var sideNoticesEnabled: Bool
+    /// Mirrors third-party macOS notification banners via event-driven Accessibility access.
+    public var systemNotificationMirroringEnabled: Bool
+    public var systemNotificationMirroringActive: Bool {
+        sideNoticesEnabled && systemNotificationMirroringEnabled
+    }
     public var userCareEnabled: Bool
     public var userCareReminderInterval: TimeInterval {
         didSet { userCareReminderInterval = UserCareInterval.normalized(userCareReminderInterval) }
@@ -1184,6 +1189,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         contextNotesEnabled: Bool = true,
         contextNoteHoldHotkey: VoiceInputHotkeyPreset = VoiceInputHotkeyPreset(keyCode: 55, carbonModifiers: 0x0100, keyDisplayName: "Command"),
         sideNoticesEnabled: Bool = true,
+        systemNotificationMirroringEnabled: Bool = false,
         userCareEnabled: Bool = true,
         userCareReminderInterval: TimeInterval = UserCareInterval.defaultSeconds,
         collapsedProgressGlowEnabled: Bool = true,
@@ -1381,6 +1387,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.contextNotesEnabled = contextNotesEnabled
         self.contextNoteHoldHotkey = contextNoteHoldHotkey
         self.sideNoticesEnabled = sideNoticesEnabled
+        self.systemNotificationMirroringEnabled = systemNotificationMirroringEnabled
         self.userCareEnabled = userCareEnabled
         self.userCareReminderInterval = UserCareInterval.normalized(userCareReminderInterval)
         self.collapsedProgressGlowEnabled = collapsedProgressGlowEnabled
@@ -1604,6 +1611,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case contextNotesEnabled
         case contextNoteHoldHotkey
         case sideNoticesEnabled
+        case systemNotificationMirroringEnabled
         case userCareEnabled
         case userCareReminderInterval
         case collapsedProgressGlowEnabled
@@ -2008,6 +2016,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         contextNotesEnabled = try container.decodeIfPresent(Bool.self, forKey: .contextNotesEnabled) ?? defaults.contextNotesEnabled
         contextNoteHoldHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .contextNoteHoldHotkey) ?? defaults.contextNoteHoldHotkey
         sideNoticesEnabled = try container.decodeIfPresent(Bool.self, forKey: .sideNoticesEnabled) ?? defaults.sideNoticesEnabled
+        systemNotificationMirroringEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .systemNotificationMirroringEnabled
+        ) ?? defaults.systemNotificationMirroringEnabled
         userCareEnabled = try container.decodeIfPresent(Bool.self, forKey: .userCareEnabled) ?? defaults.userCareEnabled
         userCareReminderInterval = UserCareInterval.normalized(
             try container.decodeIfPresent(TimeInterval.self, forKey: .userCareReminderInterval)

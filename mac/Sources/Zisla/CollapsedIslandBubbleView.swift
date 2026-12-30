@@ -6,6 +6,7 @@ struct CollapsedIslandBubbleView: View {
     let item: CollapsedIslandBubbles.Item
     let settings: FeatureSettings
     let queue: SideNoticeQueue
+    var onOpenNoticeApp: (String) -> Void = { _ in }
     private let height = CollapsedIslandBubbles.height
 
     var body: some View {
@@ -35,7 +36,8 @@ struct CollapsedIslandBubbleView: View {
             } else {
                 CompactPillStatusContent(presentation: item.presentation, text: item.presentation.text,
                                          edge: .top, visualizationStyle: settings.mediaVisualizationStyle,
-                                         item: nil, date: .now, leadingInset: 8, queue: queue)
+                                         item: nil, date: .now, leadingInset: 8, queue: queue,
+                                         onOpenNoticeApp: onOpenNoticeApp)
             }
         }
         .frame(width: item.width, height: height)
@@ -67,6 +69,7 @@ struct CollapsedIslandBubbleSlot: View, Animatable {
     let item: CollapsedIslandBubbles.Item?
     let settings: FeatureSettings
     let queue: SideNoticeQueue
+    var onOpenNoticeApp: (String) -> Void = { _ in }
     var notchBackground: IslandNotchBackground? = nil
 
     var effectiveNotchBackground: IslandNotchBackground {
@@ -90,7 +93,8 @@ struct CollapsedIslandBubbleSlot: View, Animatable {
                     .environment(\.colorScheme, .dark)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                CollapsedIslandBubbleView(item: item, settings: settings, queue: queue)
+                CollapsedIslandBubbleView(item: item, settings: settings, queue: queue,
+                                          onOpenNoticeApp: onOpenNoticeApp)
                     .mask { Capsule().frame(width: geometry.capsule.width, height: geometry.capsule.height) }
                     .position(x: geometry.capsule.midX, y: geometry.capsule.midY)
                     .opacity(geometry.contentOpacity)

@@ -124,6 +124,8 @@ enum SettingsSearchIndex {
             "始终置顶", "提示条进度光效", "收起态浮岛", "浏览器下载进度", "原生下载进度", "静音 Zisla 通知",
             "宠物", "自动检查更新", "自动下载更新",
         ])
+        entry(.features, "系统通知镜像", anchor: .row("系统通知镜像"),
+              keywords: ["侧翼通知", OnboardingPermissionID.accessibility.titleKey])
         entry(.systemAV, "系统音视频设置", anchor: .group("系统音视频设置"))
         rows(.systemAV, [
             "应用音量", "系统输出音量", "屏幕亮度", "摄像头占用提醒", "麦克风占用提醒",

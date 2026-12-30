@@ -37,6 +37,8 @@ Le schede usano pannelli senza attivazione. Per impostazione predefinita, si tro
 
 La tavolozza usa un pannello indipendente che non attiva l’app. Riceve il focus della tastiera quando lo apri. Se l’integrazione è attiva, la selezione passa il relativo UUID a `/usr/bin/shortcuts` come argomento separato. Zisla include la tavolozza nelle immagini degli schermi e chiude il pannello prima di mostrare la selezione dell’area da acquisire.
 
+`SystemNotificationMirror` (disattivato di default) collega un `AXObserver` basato su eventi e accorpato a `com.apple.notificationcenterui` solo quando l’autorizzazione Accessibilità è già concessa, ignora la cronologia laterale e i widget, sanifica il testo, esclude gli avvisi di Zisla e invia i banner attivi a `SideNoticeQueue` per `SideNoticePresenter` e `CompactStatusBarView` (clic per aprire l’app di origine, `×` per chiudere).
+
 ## Trasferimento sulla rete locale
 
 La vaschetta apre il listener HTTP all'avvio della condivisione. Il listener si associa a un indirizzo IPv4 Wi-Fi o Ethernet e verifica la sottorete del destinatario. L’URL casuale autorizza più download della selezione fino alla scadenza. Ogni download chiude la propria connessione. Il listener e il descrittore del file vengono rilasciati alla scadenza, all’annullamento, se il listener o la lettura non riescono, oppure all’uscita dall’app. Le voci ZIP temporanee vengono rimosse dalla directory dopo l'apertura.

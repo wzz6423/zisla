@@ -1520,6 +1520,32 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle("侧翼通知", detail: "", symbol: "bell.badge.fill", keyPath: \.sideNoticesEnabled)
                     rowDivider
+                    settingRow(
+                        symbol: SystemNotificationMirror.fallbackSymbolName,
+                        title: "系统通知镜像",
+                        detail: "将其他应用的系统通知横幅镜像到灵动岛；需要辅助功能权限",
+                        detailLineLimit: 2,
+                        isNested: true
+                    ) {
+                        Self.systemNotificationMirroringToggle(settings: Binding(
+                            get: { model.settingsStore.settings },
+                            set: { model.settingsStore.settings = $0 }
+                        )) {
+                            model.refreshAssistantAccessibility()
+                            if !model.assistantAccessibilityGranted {
+                                selectSettingsSection(.permissions, searchTarget: .row(OnboardingPermissionID.accessibility.titleKey))
+                            }
+                        }
+                    }
+                    if model.settingsStore.settings.systemNotificationMirroringActive, !model.assistantAccessibilityGranted {
+                        rowDivider
+                        settingRow(symbol: "hand.raised", title: "辅助功能", detail: "", isNested: true) {
+                            Button {
+                                selectSettingsSection(.permissions, searchTarget: .row(OnboardingPermissionID.accessibility.titleKey))
+                            } label: { AppLocalizedText("权限") }
+                        }
+                    }
+                    rowDivider
                     featureToggle("锁屏信息", detail: "", symbol: "lock.display", keyPath: \.lockScreenInfoEnabled)
                     rowDivider
                     featureToggle("专注倒计时", detail: "", symbol: "clock", keyPath: \.focusCountdownIslandEnabled)
@@ -4864,6 +4890,21 @@ struct SettingsView: View {
         .labelsHidden()
         .toggleStyle(.switch)
         .disabled(!settings.wrappedValue.applicationOpenRepairEnabled)
+    }
+
+    static func systemNotificationMirroringToggle(
+        settings: Binding<FeatureSettings>, onEnable: @escaping () -> Void
+    ) -> some View {
+        Toggle("", isOn: Binding(
+            get: { settings.wrappedValue.systemNotificationMirroringEnabled },
+            set: { enabled in
+                settings.wrappedValue.systemNotificationMirroringEnabled = enabled
+                if enabled { onEnable() }
+            }
+        ))
+        .labelsHidden()
+        .toggleStyle(.switch)
+        .disabled(!settings.wrappedValue.sideNoticesEnabled)
     }
 
     /// Instructions keep a usage heading; other single groups inherit their recognition-row title.

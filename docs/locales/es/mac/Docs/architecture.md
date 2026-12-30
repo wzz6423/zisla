@@ -37,6 +37,8 @@ Las tarjetas usan paneles que no activan la app. De forma predeterminada, aparec
 
 La paleta usa un panel independiente que conserva la aplicación activa. Recibe el foco al abrirlo de forma explícita. Si la integración está activa, envía el UUID seleccionado a `/usr/bin/shortcuts` como argumento independiente. Zisla captura la paleta en las imágenes de las pantallas y cierra el panel antes de mostrar la selección de captura.
 
+`SystemNotificationMirror` (desactivado por defecto) vincula un `AXObserver` basado en eventos y agrupado a `com.apple.notificationcenterui` solo mientras el permiso de Accesibilidad ya está concedido, omite el historial lateral y los widgets, sanea el texto, excluye las alertas de Zisla y envía los banners activos a `SideNoticeQueue` para `SideNoticePresenter` y `CompactStatusBarView` (clic para abrir la app de origen, `×` para cerrar).
+
 ## Transferencia por red local
 
 La bandeja abre la escucha HTTP al iniciar el uso compartido. Vincula una dirección IPv4 de Wi-Fi o Ethernet y comprueba la subred del receptor. El enlace aleatorio autoriza varias descargas de la selección hasta que caduca. Cada descarga cierra su propia conexión. La escucha y el descriptor del archivo se liberan al caducar el enlace, cancelar la transferencia, fallar la escucha o la lectura, o salir de la aplicación. La entrada del ZIP temporal se elimina del directorio después de abrir el archivo.
