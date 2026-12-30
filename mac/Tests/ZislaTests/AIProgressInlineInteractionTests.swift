@@ -27,6 +27,13 @@ struct AIProgressInlineInteractionTests {
             let owned = AIProgressTask(id: pluginID, provider: .harness, title: "Plugin", progress: nil, status: .blocked, updatedAt: now)
             #expect(!AIProgressModuleView.supportsInlineInteraction(for: owned, enabled: true))
         }
+
+        let allowResponse = AITaskResponse(taskID: blocked.id, provider: .gemini, decision: .allow, createdAt: now)
+        let denyResponse = AITaskResponse(taskID: blocked.id, provider: .gemini, decision: .deny, createdAt: now)
+        let replyResponse = AITaskResponse(taskID: blocked.id, provider: .gemini, decision: .reply, message: "Hold on", createdAt: now)
+        #expect(!AIProgressModuleView.supportsInlineInteraction(for: blocked, enabled: true, pendingResponse: allowResponse))
+        #expect(!AIProgressModuleView.supportsInlineInteraction(for: blocked, enabled: true, pendingResponse: denyResponse))
+        #expect(AIProgressModuleView.supportsInlineInteraction(for: blocked, enabled: true, pendingResponse: replyResponse))
     }
 
     @Test(arguments: [AppLanguage.simplifiedChinese, .english, .arabic])
@@ -51,7 +58,18 @@ struct AIProgressInlineInteractionTests {
             sessionURL: URL(string: "zisla-nonexistent-scheme://session/ui"),
             startedAt: now.addingTimeInterval(-30)
         )
+        let secondBlockedTask = AIProgressTask(
+            id: "claude-session-ui",
+            provider: .claude,
+            title: "Claude Code",
+            detail: "claude-sonnet-4",
+            progress: nil,
+            status: .blocked,
+            updatedAt: now.addingTimeInterval(-1),
+            startedAt: now.addingTimeInterval(-20)
+        )
         try repository.upsert(blockedTask)
+        try repository.upsert(secondBlockedTask)
 
         let monitor = AIStateMonitor(directoryURL: directory, activityDetectors: [], now: { now })
         defer { monitor.stop() }
@@ -59,6 +77,8 @@ struct AIProgressInlineInteractionTests {
 
         let allowLabel = AppLocalization.format("允许 %@", locale: language.locale, [blockedTask.title])
         let denyLabel = AppLocalization.format("拒绝 %@", locale: language.locale, [blockedTask.title])
+        let secondAllowLabel = AppLocalization.format("允许 %@", locale: language.locale, [secondBlockedTask.title])
+        let secondDenyLabel = AppLocalization.format("拒绝 %@", locale: language.locale, [secondBlockedTask.title])
         let replyLabel = AppLocalization.string("回复或补充说明…", locale: language.locale)
         let sendLabel = AppLocalization.string("发送快捷回复", locale: language.locale)
 
@@ -76,7 +96,7 @@ struct AIProgressInlineInteractionTests {
             ))
             host.sizingOptions = []
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 752, height: 220),
+                contentRect: NSRect(x: 0, y: 0, width: 752, height: 260),
                 styleMask: .borderless,
                 backing: .buffered,
                 defer: false
@@ -125,13 +145,17 @@ struct AIProgressInlineInteractionTests {
             return result
         }
 
-        func findObject(in host: NSView, label: String, role: NSAccessibility.Role? = nil) -> NSObject? {
-            allAccessibilityObjects(in: host).first { object in
+        func findObjects(in host: NSView, label: String, role: NSAccessibility.Role? = nil) -> [NSObject] {
+            allAccessibilityObjects(in: host).filter { object in
                 (role == nil || value(object, "accessibilityRole") as? String == role?.rawValue)
                     && ["accessibilityLabel", "accessibilityValue", "accessibilityTitle"].contains {
                         value(object, $0) as? String == label
                     }
             }
+        }
+
+        func findObject(in host: NSView, label: String, role: NSAccessibility.Role? = nil) -> NSObject? {
+            findObjects(in: host, label: label, role: role).first
         }
 
         // Disabled (default): no inline approval or reply controls are exposed.
@@ -143,15 +167,27 @@ struct AIProgressInlineInteractionTests {
         offWindow.contentView = nil
         offWindow.close()
 
-        // Enabled: Allow, Deny, Quick Reply, and Send are exposed and remain inside bounds.
+        // Enabled: Reply, Send, Allow, and Deny share one compact row in order and stay within bounds.
         let (onHost, onWindow) = makeHost(enabled: true)
         defer { onWindow.contentView = nil; onWindow.close() }
         await settle(onHost)
 
         let allowButton = try #require(findObject(in: onHost, label: allowLabel, role: .button))
         let denyButton = try #require(findObject(in: onHost, label: denyLabel, role: .button))
-        let sendButton = try #require(findObject(in: onHost, label: sendLabel, role: .button))
-        let replyField = try #require(findObject(in: onHost, label: replyLabel))
+        let allowRect = onWindow.convertFromScreen(try #require(allowButton as? any NSAccessibilityElementProtocol).accessibilityFrame())
+        let denyRect = onWindow.convertFromScreen(try #require(denyButton as? any NSAccessibilityElementProtocol).accessibilityFrame())
+        let sendButton = try #require(findObjects(in: onHost, label: sendLabel, role: .button).first { object in
+            guard let element = object as? any NSAccessibilityElementProtocol else { return false }
+            let rect = onWindow.convertFromScreen(element.accessibilityFrame())
+            return abs(rect.midY - allowRect.midY) < 6
+        })
+        let replyField = try #require(findObjects(in: onHost, label: replyLabel, role: .textField).first { object in
+            guard let element = object as? any NSAccessibilityElementProtocol else { return false }
+            let rect = onWindow.convertFromScreen(element.accessibilityFrame())
+            return abs(rect.midY - allowRect.midY) < 6
+        })
+        let sendRect = onWindow.convertFromScreen(try #require(sendButton as? any NSAccessibilityElementProtocol).accessibilityFrame())
+        let replyRect = onWindow.convertFromScreen(try #require(replyField as? any NSAccessibilityElementProtocol).accessibilityFrame())
         let openSessionHelp = AppLocalization.format("在 %@ 中打开会话", locale: language.locale, [blockedTask.title])
         let sessionButton = try #require(allAccessibilityObjects(in: onHost).first { object in
             value(object, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue
@@ -161,10 +197,18 @@ struct AIProgressInlineInteractionTests {
         #expect(!sessionButtonDescendants.contains(ObjectIdentifier(allowButton)))
         #expect(!sessionButtonDescendants.contains(ObjectIdentifier(denyButton)))
         #expect(!sessionButtonDescendants.contains(ObjectIdentifier(sendButton)))
-        for object in [allowButton, denyButton, sendButton, replyField] {
-            let element = try #require(object as? any NSAccessibilityElementProtocol)
-            let rect = onWindow.convertFromScreen(element.accessibilityFrame())
+        for rect in [replyRect, sendRect, allowRect, denyRect] {
             #expect(rect.minX >= -1 && rect.maxX <= onWindow.frame.width + 1)
+            #expect(abs(rect.midY - allowRect.midY) < 4)
+        }
+        if language.isRightToLeft {
+            #expect(denyRect.midX < allowRect.midX)
+            #expect(allowRect.midX < sendRect.midX)
+            #expect(sendRect.midX < replyRect.midX)
+        } else {
+            #expect(replyRect.midX < sendRect.midX)
+            #expect(sendRect.midX < allowRect.midX)
+            #expect(allowRect.midX < denyRect.midX)
         }
 
         func waitUntil(_ condition: @MainActor () -> Bool) async {
@@ -176,22 +220,45 @@ struct AIProgressInlineInteractionTests {
             }
         }
 
+        func hasAccessibleText(in host: NSView, text: String) -> Bool {
+            allAccessibilityObjects(in: host).contains { object in
+                ["accessibilityLabel", "accessibilityValue", "accessibilityTitle"].contains { key in
+                    guard let candidate = value(object, key) as? String else { return false }
+                    return candidate == text || candidate.contains(text)
+                }
+            }
+        }
+
         let press = NSSelectorFromString("accessibilityPerformPress")
+        let allowedBadge = AppLocalization.string("已允许", locale: language.locale)
+        let deniedBadge = AppLocalization.string("已拒绝", locale: language.locale)
+        #expect(!hasAccessibleText(in: onHost, text: allowedBadge))
+        #expect(!hasAccessibleText(in: onHost, text: deniedBadge))
+
+        // Allowing Gemini writes the hook response and dismisses Gemini's inline bar while leaving Claude's intact.
         try #require(allowButton.responds(to: press))
         _ = allowButton.perform(press)
         await waitUntil { monitor.pendingTaskResponses[blockedTask.id]?.decision == .allow }
         #expect(monitor.pendingTaskResponses[blockedTask.id]?.decision == .allow)
         #expect(try repository.loadTaskResponses(taskID: blockedTask.id).last?.decision == .allow)
         await settle(onHost)
-        #expect(findObject(in: onHost, label: AppLocalization.string("已允许", locale: language.locale)) != nil)
+        #expect(hasAccessibleText(in: onHost, text: allowedBadge))
+        #expect(findObject(in: onHost, label: allowLabel, role: .button) == nil)
+        #expect(findObject(in: onHost, label: denyLabel, role: .button) == nil)
+        #expect(findObject(in: onHost, label: secondAllowLabel, role: .button) != nil)
 
-        try #require(denyButton.responds(to: press))
-        _ = denyButton.perform(press)
-        await waitUntil { monitor.pendingTaskResponses[blockedTask.id]?.decision == .deny }
-        #expect(monitor.pendingTaskResponses[blockedTask.id]?.decision == .deny)
-        #expect(try repository.loadTaskResponses(taskID: blockedTask.id).last?.decision == .deny)
+        // Denying Claude Code writes the hook response and dismisses the remaining inline bar.
+        let secondDenyButton = try #require(findObject(in: onHost, label: secondDenyLabel, role: .button))
+        try #require(secondDenyButton.responds(to: press))
+        _ = secondDenyButton.perform(press)
+        await waitUntil { monitor.pendingTaskResponses[secondBlockedTask.id]?.decision == .deny }
+        #expect(monitor.pendingTaskResponses[secondBlockedTask.id]?.decision == .deny)
+        #expect(try repository.loadTaskResponses(taskID: secondBlockedTask.id).last?.decision == .deny)
         await settle(onHost)
-        #expect(findObject(in: onHost, label: AppLocalization.string("已拒绝", locale: language.locale)) != nil)
+        #expect(hasAccessibleText(in: onHost, text: deniedBadge))
+        #expect(findObject(in: onHost, label: secondAllowLabel, role: .button) == nil)
+        #expect(findObject(in: onHost, label: secondDenyLabel, role: .button) == nil)
+        #expect(findObject(in: onHost, label: sendLabel, role: .button) == nil)
     }
 
     @Test
@@ -263,7 +330,7 @@ struct AIProgressInlineInteractionTests {
         ))
         host.sizingOptions = []
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 380, height: 140),
+            contentRect: NSRect(x: 0, y: 0, width: 380, height: 160),
             styleMask: .borderless,
             backing: .buffered,
             defer: false
@@ -275,6 +342,7 @@ struct AIProgressInlineInteractionTests {
         func settle() async {
             for _ in 0..<8 {
                 host.layoutSubtreeIfNeeded()
+                host.displayIfNeeded()
                 await withCheckedContinuation { continuation in
                     DispatchQueue.main.async { continuation.resume() }
                 }
@@ -295,16 +363,50 @@ struct AIProgressInlineInteractionTests {
         }
 
         await settle()
-        let textField = try #require(descendants(in: host).compactMap { $0 as? NSTextField }.first { $0.isEditable })
+        let textView = try #require(descendants(in: host).compactMap { $0 as? NSTextView }.first { $0.isEditable })
+        let scrollView = try #require(textView.enclosingScrollView)
+        let placeholderLabel = AppLocalization.string("回复或补充说明…", locale: locale)
         let sendLabel = AppLocalization.string("发送快捷回复", locale: locale)
         let press = NSSelectorFromString("accessibilityPerformPress")
 
-        // Success path: submits trimmed reply, clears draft, and displays queued status badge.
-        textField.stringValue = "  Run unit tests  "
-        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: textField)
+        // Transparent composer surface: focusing never paints an opaque AppKit field background.
+        #expect(!textView.drawsBackground)
+        #expect(textView.backgroundColor == .clear)
+        #expect(textView.focusRingType == .none)
+        #expect(!scrollView.drawsBackground)
+        #expect(!scrollView.contentView.drawsBackground)
+        #expect(scrollView.focusRingType == .none)
+        #expect(window.makeFirstResponder(textView))
+        await settle()
+        #expect(!textView.drawsBackground)
+        #expect(findObject(label: placeholderLabel, role: .staticText) != nil)
+
+        // Active IME composition hides the placeholder so Pinyin/kana never overlaps it.
+        textView.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        await settle()
+        #expect(findObject(label: placeholderLabel, role: .staticText) == nil)
+        textView.unmarkText()
+        textView.string = ""
+        NotificationCenter.default.post(name: NSText.didChangeNotification, object: textView)
+        await settle()
+        #expect(findObject(label: placeholderLabel, role: .staticText) != nil)
+
+        // Pressing Escape resigns focus cleanly from the inline reply input.
+        textView.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        await settle()
+        #expect(window.firstResponder !== textView)
+
+        // Empty draft keeps the Glider send button disabled and prevents empty submissions.
+        let idleSendButton = try #require(findObject(label: sendLabel, role: .button))
+        #expect(value(idleSendButton, "isAccessibilityEnabled") as? Bool == false)
+
+        // Success path: submits trimmed reply via Glider send button, clears draft, and displays queued status badge.
+        textView.string = "  Run unit tests  "
+        NotificationCenter.default.post(name: NSText.didChangeNotification, object: textView)
         await settle()
 
         let sendButton = try #require(findObject(label: sendLabel, role: .button))
+        #expect(value(sendButton, "isAccessibilityEnabled") as? Bool == true)
         try #require(sendButton.responds(to: press))
         _ = sendButton.perform(press)
         for _ in 0..<20 where hostState.latestPending == nil {
@@ -313,27 +415,41 @@ struct AIProgressInlineInteractionTests {
         #expect(hostState.submissions.count == 1)
         #expect(hostState.submissions[0].0 == .reply)
         #expect(hostState.submissions[0].1 == "Run unit tests")
-        #expect(textField.stringValue.isEmpty)
+        #expect(textView.string.isEmpty)
         await settle()
         #expect(findObject(label: AppLocalization.string("已回复", locale: locale)) != nil)
 
-        // Failure path: surfaces error badge and preserves typed draft text.
-        hostState.shouldFail = true
-        textField.stringValue = "Keep this draft"
-        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: textField)
+        // Pressing Return submits directly and clears draft.
+        textView.string = "Continue with release"
+        NotificationCenter.default.post(name: NSText.didChangeNotification, object: textView)
         await settle()
-
-        let retrySendButton = try #require(findObject(label: sendLabel, role: .button))
-        try #require(retrySendButton.responds(to: press))
-        _ = retrySendButton.perform(press)
+        textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         for _ in 0..<20 where hostState.submissions.count < 2 {
             await settle()
         }
         await settle()
         #expect(hostState.submissions.count == 2)
         #expect(hostState.submissions[1].0 == .reply)
-        #expect(hostState.submissions[1].1 == "Keep this draft")
-        #expect(textField.stringValue == "Keep this draft")
+        #expect(hostState.submissions[1].1 == "Continue with release")
+        #expect(textView.string.isEmpty)
+
+        // Failure path: surfaces error badge and preserves typed draft text.
+        hostState.shouldFail = true
+        textView.string = "Keep this draft"
+        NotificationCenter.default.post(name: NSText.didChangeNotification, object: textView)
+        await settle()
+
+        let retrySendButton = try #require(findObject(label: sendLabel, role: .button))
+        try #require(retrySendButton.responds(to: press))
+        _ = retrySendButton.perform(press)
+        for _ in 0..<20 where hostState.submissions.count < 3 {
+            await settle()
+        }
+        await settle()
+        #expect(hostState.submissions.count == 3)
+        #expect(hostState.submissions[2].0 == .reply)
+        #expect(hostState.submissions[2].1 == "Keep this draft")
+        #expect(textView.string == "Keep this draft")
         #expect(findObject(label: AppLocalization.string("发送失败", locale: locale)) != nil)
     }
 
