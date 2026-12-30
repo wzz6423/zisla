@@ -4531,7 +4531,7 @@ final class AppModel: ObservableObject {
         let historySaved = voiceHistory.record(recording, retainAudio: retainsAudio)
         guard !rawTranscript.isEmpty else {
             transientMessage = historySaved
-                ? (retainsAudio ? AppLocalization.text("录音已保存，但未识别到文字") : "未识别到文字")
+                ? (retainsAudio ? AppLocalization.text("录音已保存，但未识别到文字") : AppLocalization.text("未识别到文字"))
                 : (retainsAudio ? AppLocalization.text("录音文件已保留，但记录索引保存失败") : AppLocalization.text("语音记录保存失败"))
             return
         }

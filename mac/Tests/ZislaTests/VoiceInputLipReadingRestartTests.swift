@@ -41,7 +41,8 @@ struct VoiceInputLipReadingRestartTests {
 
         // Start and stop Take 1 so it suspends inside lip-reading inference.
         controller.start(mode: .lipOnly)
-        #expect(controller.isRecording)
+        let started1 = await waitFor(timeout: .milliseconds(500)) { controller.isRecording }
+        #expect(started1)
         #expect(capture1.startCount == 1)
 
         controller.stop()
@@ -54,8 +55,9 @@ struct VoiceInputLipReadingRestartTests {
 
         // Restart Take 2 while Take 1 inference is still suspended and waitingForLipReading is false.
         controller.start(mode: .lipOnly)
-        #expect(controller.isRecording)
         #expect(take1Gate.wasCancelled)
+        let started2 = await waitFor(timeout: .milliseconds(500)) { controller.isRecording }
+        #expect(started2)
         #expect(capture2.startCount == 1)
         #expect(!delivered.contains(where: { $0.transcript == "first take" }))
 
@@ -88,7 +90,7 @@ struct VoiceInputLipReadingRestartTests {
     }
 
     @Test @MainActor
-    func resetAndLipOnlyStartClearStaleWaitingStateAndAlternatives() throws {
+    func resetAndLipOnlyStartClearStaleWaitingStateAndAlternatives() async throws {
         let fixture = try LipReadingControllerFixture.make()
         defer { fixture.cleanup() }
 
@@ -114,10 +116,11 @@ struct VoiceInputLipReadingRestartTests {
         controller.waitingForLipReading = true
 
         controller.start(mode: .lipOnly)
-        #expect(controller.isRecording)
         #expect(controller.transcript.isEmpty)
         #expect(controller.transcriptAlternatives.isEmpty)
         #expect(!controller.waitingForLipReading)
+        let started = await waitFor(timeout: .milliseconds(500)) { controller.isRecording }
+        #expect(started)
     }
 
     @Test @MainActor
@@ -147,7 +150,8 @@ struct VoiceInputLipReadingRestartTests {
         }
 
         controller.start(mode: .lipOnly)
-        #expect(controller.isRecording)
+        let started1 = await waitFor(timeout: .milliseconds(500)) { controller.isRecording }
+        #expect(started1)
         #expect(capture.startCount == 1)
 
         controller.stop()

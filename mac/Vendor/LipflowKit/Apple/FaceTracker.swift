@@ -88,6 +88,12 @@ public final class FaceTracker {
 }
 
 public extension GrayFrame {
+    private static let videoRangeLumaLUT: [UInt8] = (0..<256).map { (v: Int) -> UInt8 in
+        let scaled = (v - 16) * 255 + 109
+        let expanded = scaled / 219
+        return UInt8(min(max(expanded, 0), 255))
+    }
+
     /// The `box` region (the whole frame if nil) of a camera frame, as the grey the model expects.
     /// - 32BGRA: OpenCV's `BGR2GRAY` (`Gray.fromBGR`), as the Python app.
     /// - 420YpCbCr8BiPlanar full range: the luma plane as is (BT.601 luma is the same weighting).
@@ -106,22 +112,45 @@ public extension GrayFrame {
             guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else { return nil }
             let rowBytes = CVPixelBufferGetBytesPerRow(pixelBuffer)
             let p = base.assumingMemoryBound(to: UInt8.self)
-            for y in 0..<b.height {
-                let row = p + (b.y0 + y) * rowBytes + b.x0 * 4
-                for x in 0..<b.width {
-                    out[y * b.width + x] = Gray.fromBGR(b: row[4 * x], g: row[4 * x + 1], r: row[4 * x + 2])
+            out.withUnsafeMutableBufferPointer { dst in
+                guard let dstBase = dst.baseAddress else { return }
+                for y in 0..<b.height {
+                    let row = p + (b.y0 + y) * rowBytes + b.x0 * 4
+                    let dstRow = dstBase + y * b.width
+                    for x in 0..<b.width {
+                        dstRow[x] = Gray.fromBGR(b: row[4 * x], g: row[4 * x + 1], r: row[4 * x + 2])
+                    }
                 }
             }
-        case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange:
+        case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:
             guard let base = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0) else { return nil }
             let rowBytes = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
             let p = base.assumingMemoryBound(to: UInt8.self)
-            let video = format == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-            for y in 0..<b.height {
-                let row = p + (b.y0 + y) * rowBytes + b.x0
-                for x in 0..<b.width {
-                    let v = Int(row[x])
-                    out[y * b.width + x] = video ? UInt8(min(max(((v - 16) * 255 + 109) / 219, 0), 255)) : UInt8(v)
+            out.withUnsafeMutableBytes { dst in
+                guard let dstBase = dst.baseAddress else { return }
+                if rowBytes == b.width && b.x0 == 0 {
+                    memcpy(dstBase, p + b.y0 * rowBytes, b.width * b.height)
+                } else {
+                    for y in 0..<b.height {
+                        memcpy(dstBase + y * b.width, p + (b.y0 + y) * rowBytes + b.x0, b.width)
+                    }
+                }
+            }
+        case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange:
+            guard let base = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0) else { return nil }
+            let rowBytes = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
+            let p = base.assumingMemoryBound(to: UInt8.self)
+            Self.videoRangeLumaLUT.withUnsafeBufferPointer { lut in
+                guard let lutBase = lut.baseAddress else { return }
+                out.withUnsafeMutableBufferPointer { dst in
+                    guard let dstBase = dst.baseAddress else { return }
+                    for y in 0..<b.height {
+                        let row = p + (b.y0 + y) * rowBytes + b.x0
+                        let dstRow = dstBase + y * b.width
+                        for x in 0..<b.width {
+                            dstRow[x] = lutBase[Int(row[x])]
+                        }
+                    }
                 }
             }
         default:
