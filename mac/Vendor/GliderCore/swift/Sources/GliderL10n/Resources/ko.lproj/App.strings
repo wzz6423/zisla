@@ -1,0 +1,70 @@
+// Menu bar
+"menu.toggleBar" = "막대 보기/가리기";
+"menu.reset" = "막대 위치 재설정";
+"menu.policy" = "할 일을 찾았을 때";
+"menu.history" = "기록…";
+"menu.settings" = "설정…";
+"menu.checkUpdates" = "업데이트 확인…";
+"menu.updateTo" = "%@ 버전으로 업데이트…";
+"menu.newModel" = "모델을 %@ 버전으로 업데이트…";
+"menu.working" = "%@ 요청 작업 중";
+"menu.quit" = "종료";
+
+// App permissions
+"policy.ask" = "앱마다 물어보기";
+"policy.showOnly" = "보여주기만 하기";
+"policy.always" = "모든 앱에서 허용";
+"policy.neverAsk" = "보내기나 삭제 전에도 물어보지 않기";
+"policy.neverTitle" = "확인을 모두 끌까요?";
+"policy.neverDetail" = "Glider이 모든 앱에서 먼저 묻지 않고 보내고, 삭제하고, 구매하고, 닫습니다. 말을 잘못 알아듣거나 다른 버튼을 고르면 되돌리지 못할 수 있습니다.\n\n마우스를 움직이거나 키를 누르면 일시 정지합니다. ⇧⌘Esc를 누르면 중지합니다.";
+"policy.neverButton" = "묻지 않기";
+"policy.allTitle" = "Glider이 모든 앱에서 동작하게 할까요?";
+"policy.allDetail" = "앱마다 묻지 않고 클릭하고 입력합니다. 보내기, 삭제, 구매 전에는 계속 물어봅니다.\n\n마우스를 움직이거나 키를 누르면 일시 정지합니다. ⇧⌘Esc를 누르면 중지합니다.";
+"policy.allButton" = "모든 앱에서 허용";
+
+// Voice
+"voice.runtime" = "음성 인식 런타임";
+"voice.parakeet" = "Parakeet 음성 모델";
+"voice.qwen3ASR" = "Qwen3-ASR 음성 모델";
+"voice.peelListen" = "Peel Listen 음성 모델";
+"voice.detector" = "음성 감지기";
+"voice.missing" = "음성 꺼짐: %@ 설치 안 됨. 설정 › 모델에서 다운로드하세요";
+"voice.microphone" = "마이크";
+"voice.lidClosed" = "소리 없음: 덮개를 닫아 꺼진 마이크입니다(%@). 설정 › 음성에서 다른 마이크를 선택하세요.";
+"voice.silence" = "%@에서 소리가 들어오지 않습니다. 설정 › 음성에서 확인하세요.";
+
+// Another copy
+"copy.title" = "Glider이 이미 실행 중입니다";
+"copy.running" = "Glider이 이미 실행 중입니다.";
+"copy.runningFrom" = "Glider이 이미 %@에서 실행 중입니다.";
+"copy.detail" = "이 앱을 사용하려면 먼저 메뉴 막대에서 실행 중인 Glider을 종료하세요.";
+"copy.detailFrom" = "%@에서 실행 중입니다. 이 앱을 사용하려면 먼저 메뉴 막대에서 실행 중인 Glider을 종료하세요.";
+
+// Snapshot command and sample data
+"cli.checkFailed" = "real-check 실패: %@";
+"cli.debugOnly" = "--onboarding-autopilot은 디버그 전용입니다. 디버그 빌드를 사용하거나 GLIDER_DEBUG=1을 설정하세요";
+"cli.autopilotFailed" = "autopilot 설정 실패: %@";
+"cli.noOnboarding" = "온보딩 컨트롤러가 없습니다";
+"cli.axFailed" = "ax-dump 실패: %@";
+"snapshot.wrote" = "%@.png 저장함";
+"snapshot.wroteSize" = "%@ 저장함(%@×%@)";
+"sample.finder" = "Finder";
+"sample.pizza" = "피자";
+"snapshot.languageUsage" = "--snapshot-language에는 다음 중 하나가 필요합니다: %@";
+"snapshot.failed" = "스냅샷 실패: %@";
+"sample.request" = "3분기 영수증을 ‘재무’ 폴더에 넣어 줘";
+"sample.desktop" = "데스크탑";
+"sample.weather" = "일기 예보";
+"sample.weatherLower" = "일기 예보";
+"sample.weatherQuoted" = "“일기 예보”";
+"sample.proceed" = "“계속 진행”";
+"sample.clickFolder" = "“새로운 폴더” 클릭";
+"sample.readFinder" = "Finder 읽기";
+"sample.notes" = "메모";
+"sample.address" = "주소";
+"sample.calculator" = "계산기";
+"sample.answer" = "페이지에 피자 검색 결과가 표시되어 있습니다.";
+"sample.decline" = "텍스트 편집기에는 새로고침할 것이 없습니다.";
+"sample.searchWeb" = "웹 검색";
+"sample.newFolder" = "새로운 폴더";
+"sample.share" = "공유";

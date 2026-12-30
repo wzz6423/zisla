@@ -3028,14 +3028,36 @@ test('seasonal, festival, and city Dynamic Island scenery is documented across a
     ['vi', 'Cảnh sắc bốn mùa, lễ hội & thành phố'],
     ['tr', 'Mevsim, Bayram ve Şehir Manzaraları'],
   ]);
+  const searchFieldTokens = new Map([
+    ['en', 'Settings search field'],
+    ['zh-Hans', '设置页搜索框'],
+    ['zh-Hant', '設定頁搜尋框'],
+    ['ja', '設定画面の検索欄'],
+    ['ko', '설정 검색란'],
+    ['fr', 'champ de recherche'],
+    ['de', 'im Suchfeld'],
+    ['es', 'campo de búsqueda'],
+    ['pt-BR', 'campo de busca'],
+    ['it', 'campo di ricerca'],
+    ['nl', 'het zoekveld'],
+    ['ru', 'в поле поиска'],
+    ['ar', 'حقل البحث'],
+    ['th', 'ในช่องค้นหา'],
+    ['id', 'kolom pencarian'],
+    ['vi', 'ô tìm kiếm'],
+    ['tr', 'Ayarlar arama kutusu'],
+  ]);
   const englishSentence = 'In Settings → General → Dynamic Island Style, “Seasonal, Festival & City Scenery” (off by default) decorates the expanded island with seasonal foliage and drifting particles on the left and the chosen region’s artwork on the right, automatically switching to global and regional festival scenes with top garlands and fireworks on holidays, gliding a regional transit vehicle across when switching language or region, and staying still with Reduce Motion.';
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {
     const token = localizedTokens.get(locale);
+    const searchFieldToken = searchFieldTokens.get(locale);
     assert.ok(token, `${locale} has expected scenery title token`);
+    assert.ok(searchFieldToken, `${locale} has expected search-field token`);
     const authored = authoredCatalogs.get(locale)?.extensions?.features?.floatingIsland?.description;
     assert.equal(typeof authored, 'string', `${locale} authors floatingIsland description`);
     assert.ok(authored.includes(token), `${locale} web catalog documents ${token}`);
+    assert.ok(authored.includes(searchFieldToken), `${locale} web catalog scopes weather accents to ${searchFieldToken}`);
     if (locale !== 'en') {
       assert.ok(!authored.includes(englishSentence), `${locale} web catalog must not copy English scenery sentence`);
     }
@@ -3044,9 +3066,27 @@ test('seasonal, festival, and city Dynamic Island scenery is documented across a
     for (const rel of [`${root}README${suffix}`, `${root}mac/README${suffix}`]) {
       const markdown = readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
       assert.ok(markdown.includes(token), `${rel} documents ${token}`);
+      assert.ok(markdown.includes(searchFieldToken), `${rel} scopes weather accents to ${searchFieldToken}`);
       if (locale !== 'en') {
         assert.ok(!markdown.includes(englishSentence), `${rel} must not copy English scenery sentence`);
       }
+    }
+  }
+});
+
+test('configurable media skip interval is documented across all 17 locales and docs', () => {
+  const englishStep = authoredCatalogs.get('en')?.help?.guides?.playback?.steps?.[1];
+  assert.equal(typeof englishStep, 'string');
+  assert.ok(englishStep.includes('15'), 'en playback guide step mentions default 15 s skip interval');
+
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.playback?.steps?.[1];
+    assert.equal(typeof step, 'string', `${locale} authors playback guide step[1]`);
+    assert.ok(step.trim().length > 0, `${locale} playback guide step[1] is non-empty`);
+    assert.ok(step.includes('15'), `${locale} playback guide step[1] mentions 15 s default`);
+    if (locale !== 'en') {
+      assert.notEqual(step, englishStep, `${locale} web catalog must not copy English playback guide step[1]`);
     }
   }
 });

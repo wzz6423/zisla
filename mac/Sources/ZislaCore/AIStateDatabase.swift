@@ -1284,7 +1284,12 @@ final class AIStateDatabase {
         }
     }
 
-    private static func protectStoragePath(_ path: String, isDirectory: Bool = false, create: Bool = false) throws {
+    static func protectStoragePath(
+        _ path: String,
+        isDirectory: Bool = false,
+        create: Bool = false,
+        beforeFstat: () -> Void = {}
+    ) throws {
         let permissions: mode_t = isDirectory ? 0o700 : 0o600
         let kind = mode_t(isDirectory ? S_IFDIR : S_IFREG)
         func validate(_ info: stat) throws {
@@ -1311,9 +1316,12 @@ final class AIStateDatabase {
             throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: path])
         }
         defer { Darwin.close(descriptor) }
+        beforeFstat()
         guard fstat(descriptor, &info) == 0 else {
             throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: path])
         }
+        // SQLite unlinks ephemeral sidecar files (such as -journal during WAL transitions) concurrently.
+        if !isDirectory, !create, info.st_nlink == 0 { return }
         try validate(info)
         if info.st_mode & 0o7777 != permissions, fchmod(descriptor, permissions) != 0 {
             throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: path])

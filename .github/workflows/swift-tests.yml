@@ -51,7 +51,7 @@ jobs:
         shard: [0, 1, 2]
         include:
           - runner: xcode-27
-            developer_dir: /Applications/Xcode_27.2.app/Contents/Developer
+            developer_dir: /Applications/Xcode_27.3.app/Contents/Developer
             shard_count: "3"
           # The macOS 27.0.1 hosted image fails accurate Vision OCR and AppKit layout checks.
           # Keep the audio-detachment suite on macOS 26 after its hosted Xcode 27 timeout.
@@ -138,7 +138,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     defaults:
       run:
         working-directory: mac

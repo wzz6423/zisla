@@ -960,6 +960,28 @@ struct SettingsView: View {
                     .settingsGlassMenuPicker()
                     .disabled(!settingsStore.settings.mediaEnabled)
                 }
+                rowDivider
+                settingRow(
+                    symbol: "gobackward.15",
+                    title: "快进快退步长",
+                    detail: "在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数"
+                ) {
+                    Picker(
+                        "",
+                        selection: Binding(
+                            get: { settingsStore.settings.mediaSeekStep },
+                            set: { settingsStore.settings.mediaSeekStep = $0 }
+                        )
+                    ) {
+                        ForEach(MediaSeekStep.allCases, id: \.self) { step in
+                            AppLocalizedText(step.title).tag(step)
+                        }
+                    }
+                    .labelsHidden()
+                    .settingsGlassMenuPicker()
+                    .keepsIntrinsicWidth()
+                    .disabled(!settingsStore.settings.mediaEnabled)
+                }
                 if supportsCustomIsland {
                     rowDivider
                     settingRow(symbol: "menubar.rectangle", title: "机器监控状态显示位置", detail: "") {
@@ -4482,7 +4504,6 @@ struct SettingsView: View {
             .padding(.horizontal, 11)
             .frame(height: 28)
             .background { ControlGlassBackground(isCapsule: true) }
-            .overlay { SettingsWeatherInputDecoration(isCapsule: true) }
             .overlay(
                 Capsule()
                     .strokeBorder(

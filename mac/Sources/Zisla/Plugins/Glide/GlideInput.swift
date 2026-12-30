@@ -569,6 +569,7 @@ enum GlideInput {
             CGWindowListCopyWindowInfo(.optionIncludingWindow, $0) as? [[String: Any]]
         },
         deliver: (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) },
+        beforeDelivery: () throws -> Void = {},
         sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) async throws {
         try Task.checkCancellation()
@@ -589,8 +590,10 @@ enum GlideInput {
             try Task.checkCancellation()
             active = isAppActive(window.pid)
         }
+        guard active else { throw GlideError.changed }
         try Task.checkCancellation()
         try checkSecureInput(in: window)
+        try beforeDelivery()
         let checkPoint = action.start.map { GlideStep.location($0, in: window.bounds) }
             ?? CGPoint(x: window.bounds.midX, y: window.bounds.midY)
         let windows = windowInfo(window.id)
@@ -604,16 +607,29 @@ enum GlideInput {
             try await sleep(.milliseconds(15))
         }
         let events = try events(for: action, in: window.bounds, sourceState: .hidSystemState)
-        for (index, event) in events.enumerated() {
-            deliver(event)
-            if case .click = action, index + 1 < events.count {
-                let delay: Duration = switch event.type {
-                case .mouseMoved: .milliseconds(12)
-                case .leftMouseDown: .milliseconds(25)
-                default: .milliseconds(45)
+        var pendingMouseUp: CGEvent?
+        do {
+            for (index, event) in events.enumerated() {
+                deliver(event)
+                if event.type == .leftMouseDown {
+                    pendingMouseUp = events[(index + 1)...].first { $0.type == .leftMouseUp }
+                } else if event.type == .leftMouseUp {
+                    pendingMouseUp = nil
                 }
-                try await sleep(delay)
+                if case .click = action, index + 1 < events.count {
+                    let delay: Duration = switch event.type {
+                    case .mouseMoved: .milliseconds(12)
+                    case .leftMouseDown: .milliseconds(25)
+                    default: .milliseconds(45)
+                    }
+                    try await sleep(delay)
+                }
             }
+        } catch {
+            if let pendingMouseUp {
+                deliver(pendingMouseUp)
+            }
+            throw error
         }
         // Keep the cursor over the target briefly after mouseUp so Qt/AppKit finish click dispatch before restore.
         try? await sleep(.milliseconds(60))

@@ -285,7 +285,12 @@ final class ThinScrollChromeHost: NSView {
     }
 
     private func isMatchingScrollView(_ scrollView: NSScrollView) -> Bool {
-        if isDescendant(of: scrollView) { return true }
+        if isDescendant(of: scrollView) {
+            if bounds.width > 0, bounds.height > 0 {
+                return nearestScrollView() === scrollView
+            }
+            return true
+        }
         if bounds.isEmpty, scrollView.superview === superview,
            let superview, !Self.isHostingContainer(superview) {
             return true
@@ -309,6 +314,9 @@ final class ThinScrollChromeHost: NSView {
             if bounds.isEmpty, view === superview, !Self.isHostingContainer(view),
                let direct = view.subviews.first(where: { $0 is NSScrollView }) as? NSScrollView {
                 return direct
+            }
+            if bounds.isEmpty, Self.isHostingContainer(view) {
+                return nil
             }
             node = view.superview
         }

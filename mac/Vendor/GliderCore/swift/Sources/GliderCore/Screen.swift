@@ -71,8 +71,10 @@ private final class CaptureBox: @unchecked Sendable {
 }
 
 /// The display at up to `maxWidth` pixels, without Glider's own windows; nil
-/// when ScreenCaptureKit refuses or does not answer in time.
-private func screenImage(_ display: DisplayGeometry, maxWidth: UInt32) -> CGImage? {
+/// when ScreenCaptureKit refuses or does not answer in time. With `area`, only
+/// that part of the display, in points from its top left.
+func screenImage(_ display: DisplayGeometry, maxWidth: UInt32, area: CGRect? = nil) -> CGImage? {
+    let size = area?.size ?? CGSize(width: display.width, height: display.height)
     let box = CaptureBox()
     SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { content, _ in
         guard let content, let target = content.displays.first(where: { $0.displayID == display.id }) else {
@@ -80,11 +82,12 @@ private func screenImage(_ display: DisplayGeometry, maxWidth: UInt32) -> CGImag
         }
         let own = content.applications.filter { $0.processID == getpid() }
         let filter = SCContentFilter(display: target, excludingApplications: own, exceptingWindows: [])
-        let native = display.width * Double(filter.pointPixelScale)
+        let native = size.width * Double(filter.pointPixelScale)
         let width = min(Double(maxWidth), native)
         let configuration = SCStreamConfiguration()
         configuration.width = Int(width)
-        configuration.height = Int((width * display.height / display.width).rounded())
+        configuration.height = Int((width * size.height / size.width).rounded())
+        if let area { configuration.sourceRect = area }
         configuration.showsCursor = false
         SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration) { image, _ in
             box.finish(image)

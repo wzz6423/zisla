@@ -4561,6 +4561,12 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "İstanbul Lale Festivali";
 "土耳其共和国日" = "Cumhuriyet Bayramı";
+"15 秒" = "15 saniye";
+"60 秒" = "60 saniye";
+"快进快退步长" = "Atlama aralığı";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Medya denetimlerinde geri ve ileri atlama düğmelerini gösterir ve her atlama için saniye adımını ayarlar";
+"快退 %ld 秒" = "%ld saniye geri sar";
+"快进 %ld 秒" = "%ld saniye ileri sar";
 "系统通知镜像" = "Sistem Bildirimlerini Yansıt";
 "将其他应用的系统通知横幅镜像到灵动岛" = "Diğer uygulamalardan gelen macOS bildirim şeritlerini Dynamic Island’a yansıtır";
 "打开 %@" = "%@ uygulamasını aç";

@@ -28,13 +28,13 @@ public protocol VolumeSpaceProviding: Sendable {
 }
 
 /// Real free space: the volume's important-usage capacity, falling back to
-/// statfs when the resource value is unavailable.
+/// statfs when the resource value is unavailable or a sandbox reports zero.
 public struct FilesystemVolumeSpace: VolumeSpaceProviding {
     public init() {}
 
     public func freeBytes(at url: URL) throws -> Int64 {
         let values = try url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        if let free = values.volumeAvailableCapacityForImportantUsage { return free }
+        if let free = values.volumeAvailableCapacityForImportantUsage, free > 0 { return free }
         var stats = statfs()
         guard statfs(url.path, &stats) == 0 else {
             throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: nil)
@@ -70,6 +70,7 @@ public struct DownloadProgress: Sendable {
 public enum DownloadPhase: Equatable, Sendable {
     case checkingSpace
     case downloading
+    case retrying
     case verifying
     case installing
     case done
@@ -84,17 +85,34 @@ public final class DownloadManager: @unchecked Sendable {
         case extractionFailed(Int32)
     }
 
+    /// Minimum bytes received in one attempt to count as meaningful forward
+    /// progress and reset the retry counter for long transfers.
+    private static let minProgressBytes: Int64 = 64 * 1024
+
+    private struct ControlState {
+        var cancelRequested = false
+        var activeTask: URLSessionDataTask?
+        var retrySleepTask: Task<Void, any Error>?
+    }
+
     private let session: URLSession
-    private let cancelRequested = Mutex(false)
-    private let activeTask = Mutex(URLSessionDataTask?.none)
+    private let maxRetries: Int
+    private let retryBaseDelay: Duration
+    private let control = Mutex(ControlState())
 
     /// Throttled progress callbacks (at most one per 100 ms).
     public var onProgress: ((DownloadProgress) -> Void)?
     /// Phase changes, for the step's status line.
     public var onPhase: ((DownloadPhase) -> Void)?
 
-    public init(session: URLSession? = nil) {
+    public init(
+        session: URLSession? = nil,
+        maxRetries: Int = 5,
+        retryBaseDelay: Duration = .seconds(2)
+    ) {
         self.session = session ?? Self.sessionFromEnvironment()
+        self.maxRetries = max(0, maxRetries)
+        self.retryBaseDelay = retryBaseDelay
     }
 
     private static func sessionFromEnvironment() -> URLSession {
@@ -205,10 +223,14 @@ public final class DownloadManager: @unchecked Sendable {
 
     // MARK: Controls
 
-    /// Cancel the in-flight task; the partial stays on disk for resume.
+    /// Cancel the in-flight task or retry backoff; the partial stays on disk for resume.
     public func pause() {
-        cancelRequested.withLock { $0 = true }
-        activeTask.withLock { $0 }?.cancel()
+        let (task, sleepTask) = control.withLock { state -> (URLSessionDataTask?, Task<Void, any Error>?) in
+            state.cancelRequested = true
+            return (state.activeTask, state.retrySleepTask)
+        }
+        task?.cancel()
+        sleepTask?.cancel()
     }
 
     // MARK: Fetch
@@ -221,7 +243,11 @@ public final class DownloadManager: @unchecked Sendable {
         space: VolumeSpaceProviding = FilesystemVolumeSpace(),
         l10n: L10n = .english
     ) async throws {
-        cancelRequested.withLock { $0 = false }
+        control.withLock { state in
+            state.cancelRequested = false
+            state.activeTask = nil
+            state.retrySleepTask = nil
+        }
 
         // Already installed: nothing to stream; the step's status goes
         // straight to verified.
@@ -259,6 +285,67 @@ public final class DownloadManager: @unchecked Sendable {
         guard let sourceURL = URL(string: artifact.url) else {
             throw ManagerError.unexpectedStatus(-1)
         }
+
+        var stalledRetries = 0
+
+        while true {
+            try Task.checkCancellation()
+            if control.withLock({ $0.cancelRequested }) {
+                throw CancellationError()
+            }
+
+            var currentOffset = (try? FileManager.default.attributesOfItem(atPath: staging.path)[.size] as? Int64) ?? 0
+            if currentOffset > artifact.bytes {
+                try? FileManager.default.removeItem(at: staging)
+                currentOffset = 0
+            }
+            if currentOffset == artifact.bytes {
+                break
+            }
+
+            emitPhase(.downloading)
+            do {
+                try await streamOnce(
+                    artifact: artifact, sourceURL: sourceURL, staging: staging,
+                    startOffset: currentOffset, token: token
+                )
+                break
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                if control.withLock({ $0.cancelRequested }) {
+                    throw CancellationError()
+                }
+                let newOffset = (try? FileManager.default.attributesOfItem(atPath: staging.path)[.size] as? Int64) ?? 0
+                if newOffset == artifact.bytes {
+                    break
+                }
+                let progressed = newOffset - currentOffset
+                if progressed >= Self.minProgressBytes {
+                    stalledRetries = 0
+                } else {
+                    stalledRetries += 1
+                }
+                guard maxRetries > 0,
+                      Self.isTransientNetworkError(error),
+                      stalledRetries <= maxRetries
+                else {
+                    throw error
+                }
+                let shift = min(max(stalledRetries - 1, 0), 4)
+                let delay = min(retryBaseDelay * (1 << shift), .seconds(30))
+                emitPhase(.retrying)
+                try await sleepBeforeRetry(delay)
+            }
+        }
+
+        try verifyStaged(artifact, at: staging, l10n: l10n)
+    }
+
+    private func streamOnce(
+        artifact: ModelArtifact, sourceURL: URL, staging: URL,
+        startOffset: Int64, token: String?
+    ) async throws {
         var request = URLRequest(url: sourceURL)
         if startOffset > 0 {
             request.setValue("bytes=\(startOffset)-", forHTTPHeaderField: "Range")
@@ -281,23 +368,33 @@ public final class DownloadManager: @unchecked Sendable {
             artifactID: artifact.id, handle: handle,
             startOffset: startOffset, total: artifact.bytes,
             isCancelled: { [weak self] in
-                self?.cancelRequested.withLock { $0 } ?? false
+                self?.control.withLock { $0.cancelRequested } ?? false
             },
             onProgress: { [weak self] progress in self?.onProgress?(progress) }
         )
 
-        emitPhase(.downloading)
         let task = session.dataTask(with: request)
         delegate.attach(to: task)
+        defer { control.withLock { if $0.activeTask === task { $0.activeTask = nil } } }
 
-        // Install the continuation before either pause() or a fast response
-        // can trigger completion on the delegate queue.
+        // Install the continuation before publishing activeTask and resuming:
+        // checking cancelRequested under the same mutex ensures pause() either
+        // prevents task.resume() or cancels a task whose continuation is ready.
         try await withTaskCancellationHandler(
             operation: {
                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                     delegate.completion = continuation
-                    activeTask.withLock { $0 = task }
-                    task.resume()
+                    let shouldResume = control.withLock { state -> Bool in
+                        if state.cancelRequested { return false }
+                        state.activeTask = task
+                        return true
+                    }
+                    if shouldResume {
+                        task.resume()
+                    } else {
+                        delegate.completion = nil
+                        continuation.resume(throwing: CancellationError())
+                    }
                 }
             },
             onCancel: {
@@ -305,13 +402,56 @@ public final class DownloadManager: @unchecked Sendable {
             }
         )
 
-        let cancelled = cancelRequested.withLock { $0 }
-        if cancelled {
+        if control.withLock({ $0.cancelRequested }) {
             // Paused mid-stream: the partial stays for resume.
             throw CancellationError()
         }
+    }
 
-        try verifyStaged(artifact, at: staging, l10n: l10n)
+    private func sleepBeforeRetry(_ delay: Duration) async throws {
+        try Task.checkCancellation()
+        if control.withLock({ $0.cancelRequested }) {
+            throw CancellationError()
+        }
+        guard delay > .zero else { return }
+        let sleepTask = Task<Void, any Error> {
+            try await Task.sleep(for: delay)
+        }
+        let published = control.withLock { state -> Bool in
+            if state.cancelRequested { return false }
+            state.retrySleepTask = sleepTask
+            return true
+        }
+        guard published else {
+            sleepTask.cancel()
+            throw CancellationError()
+        }
+        defer { control.withLock { if $0.retrySleepTask == sleepTask { $0.retrySleepTask = nil } } }
+        try await withTaskCancellationHandler(
+            operation: { try await sleepTask.value },
+            onCancel: { sleepTask.cancel() }
+        )
+        if control.withLock({ $0.cancelRequested }) {
+            throw CancellationError()
+        }
+    }
+
+    /// Transient transport errors where resuming from the staged offset can
+    /// succeed without user intervention. Excludes local connection refusals
+    /// (`cannotConnectToHost`), cancellation, and HTTP status refusals.
+    public static func isTransientNetworkError(_ error: any Error) -> Bool {
+        let nsError = error as NSError
+        guard nsError.domain == NSURLErrorDomain else { return false }
+        switch nsError.code {
+        case NSURLErrorNotConnectedToInternet,
+             NSURLErrorNetworkConnectionLost,
+             NSURLErrorTimedOut,
+             NSURLErrorDNSLookupFailed,
+             NSURLErrorCannotFindHost:
+            return true
+        default:
+            return false
+        }
     }
 
     private func verifyStaged(_ artifact: ModelArtifact, at staging: URL, l10n: L10n = .english) throws {
@@ -333,7 +473,7 @@ public final class DownloadManager: @unchecked Sendable {
             throw ManagerError.checksumMismatch(expected: artifact.sha256, actual: actual)
         }
         // Paused while hashing: the complete file stays staged.
-        if cancelRequested.withLock({ $0 }) { throw CancellationError() }
+        if control.withLock({ $0.cancelRequested }) { throw CancellationError() }
     }
 
     /// SHA-256 of a file, streamed in 1 MB chunks. `progress` reports the

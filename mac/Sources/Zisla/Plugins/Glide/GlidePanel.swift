@@ -601,31 +601,31 @@ final class GlideMarker: NSPanel {
     }
 
     #if DEBUG
-    static let debugCenterPreviewKey = "ZISLA_DEBUG_GLIDE_CURSOR"
-    static let debugCenterNormalizedPoint = CGPoint(x: 500, y: 500)
+        static let debugCenterPreviewKey = "ZISLA_DEBUG_GLIDE_CURSOR"
+        static let debugCenterNormalizedPoint = CGPoint(x: 500, y: 500)
 
-    static func debugCenterPreviewEnabled(
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> Bool {
-        environment[debugCenterPreviewKey] == "1"
-    }
-
-    static func debugCenterPoint(in screenFrame: CGRect) -> CGPoint {
-        CGPoint(x: screenFrame.midX, y: screenFrame.midY)
-    }
-
-    func showDebugCenterPreview(showCursor: Bool, on screen: NSScreen?) {
-        guard let targetScreen = screen ?? NSScreen.main ?? NSScreen.screens.first else {
-            orderOut(nil)
-            return
+        static func debugCenterPreviewEnabled(
+            environment: [String: String] = ProcessInfo.processInfo.environment
+        ) -> Bool {
+            environment[debugCenterPreviewKey] == "1"
         }
-        show(
-            .point(Self.debugCenterNormalizedPoint),
-            showCursor: showCursor,
-            on: targetScreen,
-            targetBounds: nil
-        )
-    }
+
+        static func debugCenterPoint(in screenFrame: CGRect) -> CGPoint {
+            CGPoint(x: screenFrame.midX, y: screenFrame.midY)
+        }
+
+        func showDebugCenterPreview(showCursor: Bool, on screen: NSScreen?) {
+            guard let targetScreen = screen ?? NSScreen.main ?? NSScreen.screens.first else {
+                orderOut(nil)
+                return
+            }
+            show(
+                .point(Self.debugCenterNormalizedPoint),
+                showCursor: showCursor,
+                on: targetScreen,
+                targetBounds: nil
+            )
+        }
     #endif
 
     func reset() {
@@ -1325,31 +1325,37 @@ enum GlideBackdropLuminance {
         let width = 24
         let height = 8
         let pixelCount = width * height
-        var pixels = [UInt8](repeating: 0, count: pixelCount * 4)
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
-                  data: &pixels,
+                  data: nil,
                   width: width,
                   height: height,
                   bitsPerComponent: 8,
                   bytesPerRow: width * 4,
                   space: colorSpace,
                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-              ) else { return nil }
+              ),
+              let baseAddress = context.data else { return nil }
         context.interpolationQuality = .low
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
 
+        let bytesPerRow = context.bytesPerRow
+        let buffer = baseAddress.assumingMemoryBound(to: UInt8.self)
         var luminances = [Double]()
         luminances.reserveCapacity(pixelCount)
         var minAlpha: UInt8 = 255
-        for index in stride(from: 0, to: pixels.count, by: 4) {
-            let alpha = pixels[index + 3]
-            if alpha < minAlpha { minAlpha = alpha }
-            guard alpha > 0 else { continue }
-            let r = Double(pixels[index])
-            let g = Double(pixels[index + 1])
-            let b = Double(pixels[index + 2])
-            luminances.append((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0)
+        for row in 0..<height {
+            let rowOffset = row * bytesPerRow
+            for col in 0..<width {
+                let index = rowOffset + col * 4
+                let alpha = buffer[index + 3]
+                if alpha < minAlpha { minAlpha = alpha }
+                guard alpha > 0 else { continue }
+                let r = Double(buffer[index])
+                let g = Double(buffer[index + 1])
+                let b = Double(buffer[index + 2])
+                luminances.append((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0)
+            }
         }
         guard !luminances.isEmpty else { return nil }
         luminances.sort()
@@ -1403,8 +1409,8 @@ private actor GlideBackdropSampler {
 
             let config = SCScreenshotConfiguration()
             config.sourceRect = sourceRect
-            config.width = max(1, Int(sourceRect.width.rounded()))
-            config.height = max(1, Int(sourceRect.height.rounded()))
+            config.width = 24
+            config.height = 8
             config.showsCursor = false
             config.ignoreShadows = true
             config.ignoreClipping = false
@@ -1484,10 +1490,8 @@ final class GlideSidePanelController {
         }
     }
 
-    deinit {
-        for observer in backdropObservers {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-        }
+    isolated deinit {
+        stopBackdropMonitoring()
     }
 
     static func firstEditableTextView(in root: NSView?) -> NSTextView? {
@@ -1610,7 +1614,11 @@ final class GlideSidePanelController {
             return
         }
         isSamplingBackdrop = true
-        defer { isSamplingBackdrop = false }
+        defer {
+            if backdropMonitorGeneration == generation {
+                isSamplingBackdrop = false
+            }
+        }
 
         repeat {
             needsFollowUpBackdropSample = false
