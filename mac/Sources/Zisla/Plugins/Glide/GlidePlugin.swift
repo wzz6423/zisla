@@ -1057,17 +1057,8 @@ final class GlidePlugin: ObservableObject {
             targetWindow = window
             targetApplication = NSRunningApplication(processIdentifier: window.pid)
             display = window.displayID ?? display
-        } else if let front = frontApp,
-                  front.processIdentifier != getpid(),
-                  !front.isTerminated,
-                  front.activationPolicy == .regular {
-            targetApplication = front
-            targetWindow = nil
-        } else if let existing = targetApplication, !existing.isTerminated {
-            // Preserve the app captured when Glider opened instead of jumping to an unrelated window.
-            targetWindow = nil
         } else {
-            targetApplication = Self.userFacingApplication()
+            targetApplication = Self.userFacingApplication(previous: targetApplication)
             targetWindow = nil
         }
         let targetBundleID = predictionTarget?()?.bundleID ?? targetApplication?.bundleIdentifier ?? ""
@@ -1446,14 +1437,42 @@ final class GlidePlugin: ObservableObject {
         return nil
     }
 
-    private static func userFacingApplication() -> NSRunningApplication? {
+    static func selectTargetPID(
+        frontmostPID: pid_t?,
+        frontmostIsRegularAndAlive: Bool,
+        previousPID: pid_t?,
+        previousIsAlive: Bool,
+        ownPID: pid_t,
+        onScreenWindows: [[String: Any]]?,
+        isRegularAlive: (pid_t) -> Bool
+    ) -> pid_t? {
+        // Prefer the frontmost app, then the previous target, but only while it still shows a window.
+        let preferred: pid_t? = if let frontmostPID, frontmostPID != ownPID, frontmostIsRegularAndAlive {
+            frontmostPID
+        } else if let previousPID, previousIsAlive {
+            previousPID
+        } else {
+            nil
+        }
+        return selectUserFacingPID(
+            frontmostPID: preferred,
+            frontmostIsRegularAndAlive: preferred != nil,
+            ownPID: ownPID,
+            onScreenWindows: onScreenWindows,
+            isRegularAlive: isRegularAlive
+        )
+    }
+
+    private static func userFacingApplication(previous: NSRunningApplication? = nil) -> NSRunningApplication? {
         let ownPID = getpid()
         let frontmost = NSWorkspace.shared.frontmostApplication
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]]
-        let pid = selectUserFacingPID(
+        let pid = selectTargetPID(
             frontmostPID: frontmost?.processIdentifier,
             frontmostIsRegularAndAlive: frontmost.map { !$0.isTerminated && $0.activationPolicy == .regular } ?? false,
+            previousPID: previous?.processIdentifier,
+            previousIsAlive: previous.map { !$0.isTerminated } ?? false,
             ownPID: ownPID,
             onScreenWindows: windows,
             isRegularAlive: { candidatePID in

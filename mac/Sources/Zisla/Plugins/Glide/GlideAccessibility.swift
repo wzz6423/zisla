@@ -699,6 +699,19 @@ final class GlideAccessibility {
         return false
     }
 
+    nonisolated static func expectsLiveResults(role: String, label: String) -> Bool {
+        GlideInferenceRequest.isSearchField(role: role, label: label)
+            || (role == kAXTextAreaRole && GlideInferenceRequest.isSearchField(role: kAXTextFieldRole, label: label))
+    }
+
+    func liveResultsFrame(id: Int) -> CGRect? {
+        guard let entry = latest?.element(id: id),
+              entry.info.role == "field",
+              Self.expectsLiveResults(role: entry.info.axRole, label: entry.info.title)
+        else { return nil }
+        return entry.info.inputFrame
+    }
+
     func fill(id: Int, text: String, in window: GlideWindow) async throws {
         guard let entry = latest?.element(id: id), entry.info.role == "field" else { throw GlideError.changed }
         var settable = DarwinBoolean(false)
@@ -716,6 +729,74 @@ final class GlideAccessibility {
         // Never focus another app to type. Only an existing target-app field can receive this fallback.
         let action = try Self.checkedFillAction(text, field: entry.ref, focused: window.focusedElement)
         try await GlideInput.post(action, in: window)
+    }
+
+    /// Re-enters text with key events so apps that ignore programmatic AX values still receive input.
+    static func retype(
+        _ text: String,
+        focusMatches: () -> Bool,
+        clear: () -> Bool,
+        deliver: (GlideStep.Action) async throws -> Void,
+        value: () -> String?,
+        restore: () -> Void,
+        sleep: (Duration) async throws -> Void
+    ) async throws -> Bool {
+        guard focusMatches(), clear() else { return false }
+        do {
+            try await deliver(.type(text))
+        } catch {
+            restore()
+            throw error
+        }
+        for _ in 0..<8 {
+            if value() == text { return true }
+            try await sleep(.milliseconds(40))
+        }
+        restore()
+        return false
+    }
+
+    func retype(
+        id: Int,
+        text: String,
+        in window: GlideWindow,
+        foreground: Bool,
+        windowElement: AXUIElement?
+    ) async throws -> Bool {
+        guard let entry = latest?.element(id: id), entry.info.role == "field" else { throw GlideError.changed }
+        let field = entry.ref
+        var focusSettable = DarwinBoolean(false)
+        if AXUIElementIsAttributeSettable(field, kAXFocusedAttribute as CFString, &focusSettable) == .success,
+           focusSettable.boolValue {
+            _ = AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        }
+        func focusMatches() -> Bool {
+            guard let focused = window.focusedElement else { return false }
+            return CFEqual(field, focused)
+        }
+        return try await Self.retype(
+            text,
+            focusMatches: focusMatches,
+            clear: { AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, "" as CFTypeRef) == .success },
+            deliver: { action in
+                if foreground {
+                    try await GlideInput.postForegroundFallback(
+                        action,
+                        in: window,
+                        windowElement: windowElement,
+                        beforeDelivery: {
+                            guard focusMatches() else { throw GlideError.changed }
+                        }
+                    )
+                } else {
+                    try GlideInput.checkSecureInput(in: window)
+                    try await GlideInput.post(action, in: window)
+                }
+            },
+            value: { Self.stringAttribute(kAXValueAttribute, of: field) },
+            restore: { _ = AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, text as CFTypeRef) },
+            sleep: { try await Task.sleep(for: $0) }
+        )
     }
 
     nonisolated static func checkedFillAction(_ text: String, field: AXUIElement, focused: AXUIElement?) throws -> GlideStep.Action {

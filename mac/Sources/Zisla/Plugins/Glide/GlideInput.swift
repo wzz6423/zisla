@@ -569,6 +569,7 @@ enum GlideInput {
             CGWindowListCopyWindowInfo(.optionIncludingWindow, $0) as? [[String: Any]]
         },
         deliver: (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) },
+        beforeDelivery: () throws -> Void = {},
         sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) async throws {
         try Task.checkCancellation()
@@ -592,6 +593,7 @@ enum GlideInput {
         guard active else { throw GlideError.changed }
         try Task.checkCancellation()
         try checkSecureInput(in: window)
+        try beforeDelivery()
         let checkPoint = action.start.map { GlideStep.location($0, in: window.bounds) }
             ?? CGPoint(x: window.bounds.midX, y: window.bounds.midY)
         let windows = windowInfo(window.id)
