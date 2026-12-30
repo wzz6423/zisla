@@ -23,7 +23,7 @@ Musik: “Funkorama” oleh Kevin MacLeod · [CC BY 4.0](https://creativecommons
 
 ## Kemampuannya
 
-Seperti cermin, teleprompter ditutup dengan tombol × di sudut kanan atas. Saat cermin atau teleprompter ditutup, konten alat memudar dan konten pulau muncul perlahan. Permukaan tetap terpusat secara horizontal saat lebar dan tingginya berubah. Jika Kurangi Gerakan diaktifkan, konten langsung berganti. Teleprompter di Kotak Alat maupun Studio Perekaman juga mendukung Ikuti Suara opsional: klik tombol mikrofon untuk menggulir dengan pengenalan suara di perangkat (izin Mikrofon dan Pengenalan Suara hanya diminta saat diaktifkan, dan audio tidak pernah disimpan). Mengaktifkannya menjeda gulir otomatis berkecepatan tetap dan sebaliknya, menjeda otomatis saat hening, menghormati Kurangi Gerakan, dan menyesuaikan ulang titik jangkar ke baris yang terlihat saat Anda menggulir manual.
+Seperti cermin, teleprompter ditutup dengan tombol × di sudut kanan atas. Saat cermin atau teleprompter ditutup, konten alat memudar dan konten pulau muncul perlahan. Permukaan tetap terpusat secara horizontal saat lebar dan tingginya berubah. Jika Kurangi Gerakan diaktifkan, konten langsung berganti. Teleprompter di Kotak Alat maupun Studio Perekaman juga mendukung Ikuti Suara opsional: klik tombol mikrofon untuk menggulir dengan pengenalan suara (mengutamakan pemrosesan di perangkat jika tersedia; izin Mikrofon dan Pengenalan Suara hanya diminta saat diaktifkan, dan audio tidak pernah disimpan). Mengaktifkannya menjeda gulir otomatis berkecepatan tetap dan sebaliknya, menjeda otomatis saat hening, menghormati Kurangi Gerakan, dan menyesuaikan ulang titik jangkar ke baris yang terlihat saat Anda menggulir manual.
 
 ### Menjaga pekerjaan desktop berjalan
 

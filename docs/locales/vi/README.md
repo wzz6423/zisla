@@ -23,7 +23,7 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 
 ## Có thể làm gì
 
-Giống như gương, máy nhắc chữ đóng bằng nút × ở góc trên bên phải. Khi đóng gương hoặc máy nhắc chữ, nội dung công cụ mờ dần và nội dung đảo hiện dần. Bề mặt vẫn được căn giữa theo chiều ngang khi chiều rộng và chiều cao thay đổi. Khi bật Giảm chuyển động, nội dung chuyển ngay lập tức. Máy nhắc chữ trong cả Công cụ và Studio ghi hình cũng hỗ trợ cuộn theo giọng nói tùy chọn: nhấn nút micrô để cuộn bằng nhận dạng giọng nói trên thiết bị (chỉ yêu cầu quyền micrô và nhận dạng giọng nói khi bật và không bao giờ lưu âm thanh). Bật tính năng này sẽ tạm dừng cuộn tự động tốc độ cố định và ngược lại, tự tạm dừng khi im lặng, tôn trọng Giảm chuyển động và neo lại theo dòng đang hiển thị khi bạn cuộn thủ công.
+Giống như gương, máy nhắc chữ đóng bằng nút × ở góc trên bên phải. Khi đóng gương hoặc máy nhắc chữ, nội dung công cụ mờ dần và nội dung đảo hiện dần. Bề mặt vẫn được căn giữa theo chiều ngang khi chiều rộng và chiều cao thay đổi. Khi bật Giảm chuyển động, nội dung chuyển ngay lập tức. Máy nhắc chữ trong cả Công cụ và Studio ghi hình cũng hỗ trợ cuộn theo giọng nói tùy chọn: nhấn nút micrô để cuộn bằng nhận dạng giọng nói (ưu tiên xử lý trên thiết bị khi khả dụng; chỉ yêu cầu quyền micrô và nhận dạng giọng nói khi bật và không bao giờ lưu âm thanh). Bật tính năng này sẽ tạm dừng cuộn tự động tốc độ cố định và ngược lại, tự tạm dừng khi im lặng, tôn trọng Giảm chuyển động và neo lại theo dòng đang hiển thị khi bạn cuộn thủ công.
 
 ### Giúp công việc trên máy tính tiếp tục
 

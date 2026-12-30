@@ -49,7 +49,7 @@ protocol TeleprompterSpeechRecognitionBackend {
     ) -> Result<any TeleprompterSpeechRecognizing, TeleprompterVoiceFollowStartError>
 }
 
-/// Coordinates on-device streaming speech recognition with `TeleprompterSpeechMatcher`.
+/// Coordinates streaming speech recognition (preferring on-device when available) with `TeleprompterSpeechMatcher`.
 /// Permissions are requested strictly inside `start()`, and audio is never written to disk.
 @MainActor
 final class TeleprompterVoiceFollower: ObservableObject {
@@ -368,8 +368,7 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) -> Result<any TeleprompterSpeechRecognizing, TeleprompterVoiceFollowStartError> {
         guard let recognizer = SFSpeechRecognizer(locale: locale),
-              recognizer.isAvailable,
-              recognizer.supportsOnDeviceRecognition else {
+              recognizer.isAvailable else {
             return .failure(.unavailable(AppLocalization.text("当前语音识别不可用")))
         }
 
@@ -380,35 +379,21 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
             return .failure(.unavailable(AppLocalization.text("未检测到可用的麦克风输入")))
         }
 
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.requiresOnDeviceRecognition = true
-        request.shouldReportPartialResults = true
-        request.taskHint = .dictation
+        let request = Self.makeRecognitionRequest(
+            supportsOnDeviceRecognition: recognizer.supportsOnDeviceRecognition
+        )
 
         let session = LiveRecognitionSession(teardownQueue: Self.audioTeardownQueue)
-        let task = recognizer.recognitionTask(with: request) { [weak session] result, error in
-            if let result {
-                let text = result.bestTranscription.formattedString
-                let isFinal = result.isFinal
-                Task { @MainActor in
-                    guard let session, !session.isStopped else { return }
-                    onTranscript(text, isFinal)
-                }
-                if isFinal { return }
-            }
-            if let error {
-                let message = error.localizedDescription
-                Task { @MainActor in
-                    guard let session, !session.isStopped else { return }
-                    onFailure(message)
-                }
-            }
-        }
+        let task = Self.startRecognitionTask(
+            with: recognizer,
+            request: request,
+            session: session,
+            onTranscript: onTranscript,
+            onFailure: onFailure
+        )
 
         let appender = RecognitionRequestAppender(request: request)
-        input.installTap(onBus: 0, bufferSize: 1_024, format: nil) { buffer, _ in
-            appender.append(buffer)
-        }
+        Self.installAudioTap(on: input, appender: appender)
         session.attach(engine: engine, request: request, task: task, recognizer: recognizer)
 
         do {
@@ -419,6 +404,82 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
             session.stop()
             return .failure(.failed(error.localizedDescription))
         }
+    }
+
+    nonisolated static func makeRecognitionRequest(
+        supportsOnDeviceRecognition: Bool
+    ) -> SFSpeechAudioBufferRecognitionRequest {
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.requiresOnDeviceRecognition = supportsOnDeviceRecognition
+        request.shouldReportPartialResults = true
+        request.taskHint = .dictation
+        return request
+    }
+
+    nonisolated static func makeAudioTapBlock(
+        onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void
+    ) -> AVAudioNodeTapBlock {
+        // AVAudioEngine invokes tap blocks on a realtime queue, outside MainActor isolation.
+        return { buffer, _ in
+            onBuffer(buffer)
+        }
+    }
+
+    nonisolated static func installAudioTap(
+        on input: AVAudioInputNode,
+        appender: RecognitionRequestAppender
+    ) {
+        input.installTap(
+            onBus: 0,
+            bufferSize: 1_024,
+            format: nil,
+            block: makeAudioTapBlock { buffer in
+                appender.append(buffer)
+            }
+        )
+    }
+
+    nonisolated static func makeRecognitionCallback(
+        isStopped: @escaping @Sendable () -> Bool,
+        onTranscript: @escaping @MainActor @Sendable (String, Bool) -> Void,
+        onFailure: @escaping @MainActor @Sendable (String) -> Void
+    ) -> (SFSpeechRecognitionResult?, (any Error)?) -> Void {
+        // Speech invokes recognition callbacks on arbitrary queues, outside MainActor isolation.
+        return { result, error in
+            if let result {
+                let text = result.bestTranscription.formattedString
+                let isFinal = result.isFinal
+                Task { @MainActor in
+                    guard !isStopped() else { return }
+                    onTranscript(text, isFinal)
+                }
+                if isFinal { return }
+            }
+            if let error {
+                let message = error.localizedDescription
+                Task { @MainActor in
+                    guard !isStopped() else { return }
+                    onFailure(message)
+                }
+            }
+        }
+    }
+
+    nonisolated private static func startRecognitionTask(
+        with recognizer: SFSpeechRecognizer,
+        request: SFSpeechAudioBufferRecognitionRequest,
+        session: LiveRecognitionSession,
+        onTranscript: @escaping @MainActor @Sendable (String, Bool) -> Void,
+        onFailure: @escaping @MainActor @Sendable (String) -> Void
+    ) -> SFSpeechRecognitionTask {
+        recognizer.recognitionTask(
+            with: request,
+            resultHandler: makeRecognitionCallback(
+                isStopped: { [weak session] in session?.isStopped ?? true },
+                onTranscript: onTranscript,
+                onFailure: onFailure
+            )
+        )
     }
 
     // System authorization callbacks fire on arbitrary queues outside MainActor isolation.
@@ -441,7 +502,7 @@ final class LiveTeleprompterSpeechBackend: TeleprompterSpeechRecognitionBackend 
     }
 }
 
-private final class RecognitionRequestAppender: @unchecked Sendable {
+final class RecognitionRequestAppender: @unchecked Sendable {
     private let request: SFSpeechAudioBufferRecognitionRequest
 
     init(request: SFSpeechAudioBufferRecognitionRequest) {

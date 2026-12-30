@@ -23,7 +23,7 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 
 ## What it can do
 
-The teleprompter closes with the × button in the top-right corner, like the mirror. Closing either tool fades its content out and the island content in while the surface stays horizontally centered as its width and height change. With Reduce Motion enabled, the content switches immediately. Both the Toolbox and Recording Studio teleprompters also support optional Voice Follow: click the microphone button to scroll with on-device speech recognition (Microphone and Speech Recognition permissions are requested only when enabled, and audio is never saved). Enabling Voice Follow pauses fixed-speed auto-scroll and vice versa, pauses automatically on silence, honors Reduce Motion, and re-anchors to your visible line when you scroll manually.
+The teleprompter closes with the × button in the top-right corner, like the mirror. Closing either tool fades its content out and the island content in while the surface stays horizontally centered as its width and height change. With Reduce Motion enabled, the content switches immediately. Both the Toolbox and Recording Studio teleprompters also support optional Voice Follow: click the microphone button to scroll with speech recognition (preferring on-device when available; Microphone and Speech Recognition permissions are requested only when enabled, and audio is never saved). Enabling Voice Follow pauses fixed-speed auto-scroll and vice versa, pauses automatically on silence, honors Reduce Motion, and re-anchors to your visible line when you scroll manually.
 
 ### Keep desktop work moving
 

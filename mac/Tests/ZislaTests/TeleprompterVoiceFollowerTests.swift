@@ -1,3 +1,4 @@
+@preconcurrency import AVFoundation
 import Foundation
 import Testing
 import ZislaCore
@@ -274,11 +275,122 @@ struct TeleprompterVoiceFollowerTests {
         #expect(follower.state == .idle)
     }
 
+    @Test
+    func audioTapBlockExecutesOffMainActorWithoutIsolationTrap() async throws {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 256))
+        buffer.frameLength = 128
+        let time = AVAudioTime(sampleTime: 0, atRate: 44_100)
+
+        let result: (ranOffMain: Bool, frameLength: AVAudioFrameCount) = await withCheckedContinuation { continuation in
+            nonisolated(unsafe) let tapBlock = LiveTeleprompterSpeechBackend.makeAudioTapBlock { received in
+                continuation.resume(returning: (!Thread.isMainThread, received.frameLength))
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                tapBlock(buffer, time)
+            }
+        }
+
+        #expect(result.ranOffMain)
+        #expect(result.frameLength == 128)
+    }
+
+    @Test
+    func recognitionCallbackExecutesOffMainActorAndHopsFailureToMainActor() async {
+        let error = NSError(
+            domain: "TeleprompterVoiceFollowerTests",
+            code: 7,
+            userInfo: [NSLocalizedDescriptionKey: "Recognizer interrupted"]
+        )
+        let invokedOffMain = LockBox(false)
+
+        let delivered: (onMain: Bool, message: String) = await withCheckedContinuation { continuation in
+            nonisolated(unsafe) let callback = LiveTeleprompterSpeechBackend.makeRecognitionCallback(
+                isStopped: { false },
+                onTranscript: { _, _ in },
+                onFailure: { message in
+                    continuation.resume(returning: (Thread.isMainThread, message))
+                }
+            )
+            DispatchQueue.global(qos: .userInitiated).async {
+                invokedOffMain.set(!Thread.isMainThread)
+                callback(nil, error)
+            }
+        }
+
+        #expect(invokedOffMain.value)
+        #expect(delivered.onMain)
+        #expect(delivered.message == "Recognizer interrupted")
+    }
+
+    @Test
+    func recognitionCallbackIgnoresFailureAfterStop() async throws {
+        let error = NSError(
+            domain: "TeleprompterVoiceFollowerTests",
+            code: 8,
+            userInfo: [NSLocalizedDescriptionKey: "Late error"]
+        )
+        var failureCount = 0
+
+        await withCheckedContinuation { continuation in
+            nonisolated(unsafe) let callback = LiveTeleprompterSpeechBackend.makeRecognitionCallback(
+                isStopped: { true },
+                onTranscript: { _, _ in },
+                onFailure: { _ in failureCount += 1 }
+            )
+            DispatchQueue.global(qos: .userInitiated).async {
+                callback(nil, error)
+                continuation.resume()
+            }
+        }
+        try await Task.sleep(for: .milliseconds(25))
+
+        #expect(failureCount == 0)
+    }
+
+    @Test
+    func recognitionRequestPrefersOnDeviceWithoutHardRequiringUnavailablePack() {
+        let onDeviceRequest = LiveTeleprompterSpeechBackend.makeRecognitionRequest(
+            supportsOnDeviceRecognition: true
+        )
+        #expect(onDeviceRequest.requiresOnDeviceRecognition)
+        #expect(onDeviceRequest.shouldReportPartialResults)
+        #expect(onDeviceRequest.taskHint == .dictation)
+
+        let fallbackRequest = LiveTeleprompterSpeechBackend.makeRecognitionRequest(
+            supportsOnDeviceRecognition: false
+        )
+        #expect(!fallbackRequest.requiresOnDeviceRecognition)
+        #expect(fallbackRequest.shouldReportPartialResults)
+        #expect(fallbackRequest.taskHint == .dictation)
+    }
+
     private func waitUntil(_ condition: () -> Bool) async throws {
         for _ in 0..<100 where !condition() {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(condition())
+    }
+}
+
+private final class LockBox<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: Value
+
+    init(_ value: Value) {
+        storage = value
+    }
+
+    var value: Value {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
+    }
+
+    func set(_ newValue: Value) {
+        lock.lock()
+        storage = newValue
+        lock.unlock()
     }
 }
 
