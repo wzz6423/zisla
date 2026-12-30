@@ -1495,8 +1495,8 @@ struct IslandSceneryCanvas: View {
         let band = IslandSceneryBackdropMetrics.particleVerticalBand(isPreview: isPreview)
         if configuration.snapshot.festival == nil,
            configuration.liveWeather == .rain
-            || configuration.liveWeather == .storm
-            || (configuration.liveWeather == .snow && configuration.snapshot.season != .winter) {
+           || configuration.liveWeather == .storm
+           || (configuration.liveWeather == .snow && configuration.snapshot.season != .winter) {
             let bandTop = size.height * band.lowerBound
             let bandHeight = size.height * max(0.05, band.upperBound - band.lowerBound)
             var bandContext = context

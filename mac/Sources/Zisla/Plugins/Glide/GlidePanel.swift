@@ -601,31 +601,31 @@ final class GlideMarker: NSPanel {
     }
 
     #if DEBUG
-    static let debugCenterPreviewKey = "ZISLA_DEBUG_GLIDE_CURSOR"
-    static let debugCenterNormalizedPoint = CGPoint(x: 500, y: 500)
+        static let debugCenterPreviewKey = "ZISLA_DEBUG_GLIDE_CURSOR"
+        static let debugCenterNormalizedPoint = CGPoint(x: 500, y: 500)
 
-    static func debugCenterPreviewEnabled(
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> Bool {
-        environment[debugCenterPreviewKey] == "1"
-    }
-
-    static func debugCenterPoint(in screenFrame: CGRect) -> CGPoint {
-        CGPoint(x: screenFrame.midX, y: screenFrame.midY)
-    }
-
-    func showDebugCenterPreview(showCursor: Bool, on screen: NSScreen?) {
-        guard let targetScreen = screen ?? NSScreen.main ?? NSScreen.screens.first else {
-            orderOut(nil)
-            return
+        static func debugCenterPreviewEnabled(
+            environment: [String: String] = ProcessInfo.processInfo.environment
+        ) -> Bool {
+            environment[debugCenterPreviewKey] == "1"
         }
-        show(
-            .point(Self.debugCenterNormalizedPoint),
-            showCursor: showCursor,
-            on: targetScreen,
-            targetBounds: nil
-        )
-    }
+
+        static func debugCenterPoint(in screenFrame: CGRect) -> CGPoint {
+            CGPoint(x: screenFrame.midX, y: screenFrame.midY)
+        }
+
+        func showDebugCenterPreview(showCursor: Bool, on screen: NSScreen?) {
+            guard let targetScreen = screen ?? NSScreen.main ?? NSScreen.screens.first else {
+                orderOut(nil)
+                return
+            }
+            show(
+                .point(Self.debugCenterNormalizedPoint),
+                showCursor: showCursor,
+                on: targetScreen,
+                targetBounds: nil
+            )
+        }
     #endif
 
     func reset() {
