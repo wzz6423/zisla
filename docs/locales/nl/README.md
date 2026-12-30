@@ -23,7 +23,7 @@ Muziek: “Funkorama” van Kevin MacLeod · [CC BY 4.0](https://creativecommons
 
 ## Wat het kan
 
-Net als de spiegel sluit je de teleprompter met de knop × rechtsboven. Bij het sluiten van de spiegel of teleprompter vervaagt de inhoud van het hulpmiddel en verschijnt de eilandinhoud geleidelijk. Het oppervlak blijft horizontaal gecentreerd terwijl de breedte en hoogte veranderen. Als Verminder beweging aanstaat, wisselt de inhoud direct.
+Net als de spiegel sluit je de teleprompter met de knop × rechtsboven. Bij het sluiten van de spiegel of teleprompter vervaagt de inhoud van het hulpmiddel en verschijnt de eilandinhoud geleidelijk. Het oppervlak blijft horizontaal gecentreerd terwijl de breedte en hoogte veranderen. Als Verminder beweging aanstaat, wisselt de inhoud direct. Zowel de teleprompter in Hulpmiddelen als in de Opnamestudio ondersteunt optioneel spraakvolgen: klik op de microfoonknop om te scrollen met spraakherkenning op het apparaat (microfoon- en spraakherkenningsmachtigingen worden pas bij inschakeling gevraagd en audio wordt nooit opgeslagen). Inschakelen pauzeert automatisch scrollen met vaste snelheid en andersom, pauzeert bij stilte, respecteert Verminder beweging en herankert op de zichtbare regel bij handmatig scrollen.
 
 ### Desktopwerk voortzetten
 

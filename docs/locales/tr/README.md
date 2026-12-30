@@ -23,7 +23,7 @@ Müzik: Kevin MacLeod'dan “Funkorama” · [CC BY 4.0](https://creativecommons
 
 ## Neler yapabilir
 
-Ayna gibi teleprompter da sağ üst köşedeki × düğmesiyle kapatılır. Ayna veya teleprompter kapatıldığında araç içeriği yavaşça kaybolur ve ada içeriği belirir. Genişlik ve yükseklik değişirken yüzey yatay olarak ortalanmış kalır. Hareketi Azalt açıkken içerik anında değişir.
+Ayna gibi teleprompter da sağ üst köşedeki × düğmesiyle kapatılır. Ayna veya teleprompter kapatıldığında araç içeriği yavaşça kaybolur ve ada içeriği belirir. Genişlik ve yükseklik değişirken yüzey yatay olarak ortalanmış kalır. Hareketi Azalt açıkken içerik anında değişir. Hem Araçlar hem de Kayıt Stüdyosu teleprompter'ı isteğe bağlı sesle takibi destekler: aygıtta konuşma tanımayla kaydırmak için mikrofon düğmesine tıklayın (mikrofon ve konuşma tanıma izinleri yalnızca etkinleştirildiğinde istenir ve ses hiçbir zaman kaydedilmez). Etkinleştirildiğinde sabit hızlı otomatik kaydırma duraklatılır ve tersi de geçerlidir; sessizlikte otomatik duraklar, Hareketi Azalt ayarını uygular ve elle kaydırdığınızda görünür satıra yeniden sabitlenir.
 
 ### Masaüstü işlerini akıcı tutun
 

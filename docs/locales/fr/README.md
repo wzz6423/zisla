@@ -23,7 +23,7 @@ Musique : « Funkorama » de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 
 ## Ce qu'il peut faire
 
-Comme le miroir, le prompteur se ferme avec le bouton × en haut à droite. À la fermeture du miroir ou du prompteur, le contenu de l’outil s’estompe et celui de l’îlot apparaît progressivement. La surface reste centrée horizontalement lorsque sa largeur et sa hauteur changent. Avec Réduire les animations activé, le contenu change immédiatement.
+Comme le miroir, le prompteur se ferme avec le bouton × en haut à droite. À la fermeture du miroir ou du prompteur, le contenu de l’outil s’estompe et celui de l’îlot apparaît progressivement. La surface reste centrée horizontalement lorsque sa largeur et sa hauteur changent. Avec Réduire les animations activé, le contenu change immédiatement. Les prompteurs de la boîte à outils et du studio d’enregistrement prennent également en charge le suivi vocal optionnel : cliquez sur le bouton microphone pour faire défiler grâce à la reconnaissance vocale sur l’appareil (les autorisations de microphone et de reconnaissance vocale ne sont demandées qu’à l’activation et l’audio n’est jamais enregistré). L’activer met en pause le défilement automatique à vitesse fixe et inversement, se met en pause pendant le silence, respecte Réduire les animations et se réancre sur la ligne visible lors d’un défilement manuel.
 
 ### Faciliter le travail sur le bureau
 

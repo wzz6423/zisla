@@ -23,7 +23,7 @@ Música: “Funkorama”, de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 
 ## O que ele faz
 
-Assim como o espelho, o teleprompter fecha pelo botão × no canto superior direito. Ao fechar o espelho ou o teleprompter, o conteúdo da ferramenta desaparece gradualmente e o da ilha aparece. A superfície permanece centralizada na horizontal enquanto a largura e a altura mudam. Com Reduzir movimento ativado, o conteúdo muda imediatamente.
+Assim como o espelho, o teleprompter fecha pelo botão × no canto superior direito. Ao fechar o espelho ou o teleprompter, o conteúdo da ferramenta desaparece gradualmente e o da ilha aparece. A superfície permanece centralizada na horizontal enquanto a largura e a altura mudam. Com Reduzir movimento ativado, o conteúdo muda imediatamente. Tanto o teleprompter da Caixa de Ferramentas quanto o do Estúdio de Gravação oferecem acompanhamento por voz opcional: clique no botão de microfone para rolar com reconhecimento de voz no dispositivo (as permissões de microfone e reconhecimento de voz só são solicitadas ao ativar e o áudio nunca é salvo). Ativá-lo pausa a rolagem automática em velocidade fixa e vice-versa, pausa no silêncio, respeita Reduzir Movimento e reancora na linha visível ao rolar manualmente.
 
 ### Manter o trabalho da área de trabalho em movimento
 

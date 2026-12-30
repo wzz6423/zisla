@@ -584,6 +584,123 @@ struct TeleprompterViewTests {
         _ = try await waitForButton(withHelp: startHelp, in: host, enabled: true, step: "after pasting same script")
     }
 
+    @Test
+    func voiceFollowAndAutoScrollAreMutuallyExclusiveAndClosingStopsFollower() async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        let suite = "dev.wzz.zisla.test.prompter.voice.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = "screenRecording.teleprompterScript"
+        defaults.set("", forKey: key)
+
+        let backend = HostedMockSpeechBackend()
+        let follower = TeleprompterVoiceFollower(
+            backend: backend,
+            scheduleSilenceCheck: { _ in {} },
+            presentAuthorizationHost: { nil }
+        )
+
+        let model = ScreenRecordingStudioModel()
+        defer { model.shutdown() }
+        let header = ScreenRecordingTeleprompterHeader(model: model, windowID: 23)
+        let size = NSSize(width: 400, height: 220)
+        var closeCount = 0
+        let host = NSHostingView(
+            rootView: TeleprompterView(
+                recordingHeader: header,
+                voiceFollower: follower,
+                onClose: { closeCount += 1 }
+            )
+            .defaultAppStorage(defaults)
+            .frame(width: size.width, height: size.height)
+        )
+        let window = NSWindow(
+            contentRect: CGRect(origin: CGPoint(x: -100_000, y: -100_000), size: size),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+
+        let settingsHelp = AppLocalization.text("设置")
+        let startScrollHelp = AppLocalization.text("开始自动滚动")
+        let pauseScrollHelp = AppLocalization.text("暂停自动滚动")
+        let startVoiceHelp = AppLocalization.text("开启语音跟随")
+        let stopVoiceHelp = AppLocalization.text("停止语音跟随")
+        let closeHelp = AppLocalization.text("关闭提词器")
+
+        // Keep controls visible in the accessibility tree once script becomes non-empty.
+        let settingsButton = try await waitForButton(withHelp: settingsHelp, in: host, step: "settings button")
+        pressAccessibilityButton(settingsButton)
+        defaults.set((1...40).map { "Voice follow line \($0)" }.joined(separator: "\n"), forKey: key)
+
+        // Enabling auto-scroll first, then Voice Follow pauses fixed-speed auto-scroll.
+        let playButton = try await waitForButton(withHelp: startScrollHelp, in: host, enabled: true, step: "play before voice")
+        pressAccessibilityButton(playButton)
+        _ = try await waitForButton(withHelp: pauseScrollHelp, in: host, step: "auto-scroll active")
+
+        let enableVoiceButton = try await waitForButton(withHelp: startVoiceHelp, in: host, enabled: true, step: "enable voice")
+        pressAccessibilityButton(enableVoiceButton)
+        _ = try await waitForButton(withHelp: stopVoiceHelp, in: host, step: "voice active")
+        _ = try await waitForButton(withHelp: startScrollHelp, in: host, enabled: true, step: "auto-scroll paused by voice")
+        #expect(follower.state == .listening)
+
+        // Verify controls remain within the minimum recording panel width.
+        let windowBounds = window.convertToScreen(host.convert(host.bounds, to: nil))
+        let settingsFrame = try #require(settingsButton as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        #expect(settingsFrame.maxX <= windowBounds.maxX + 1, "Recording controls must fit inside 400pt minimum width")
+
+        // Enabling fixed-speed auto-scroll stops Voice Follow.
+        let resumeScrollButton = try await waitForButton(withHelp: startScrollHelp, in: host, enabled: true, step: "resume auto-scroll")
+        pressAccessibilityButton(resumeScrollButton)
+        _ = try await waitForButton(withHelp: startVoiceHelp, in: host, enabled: true, step: "voice stopped by auto-scroll")
+        #expect(follower.state == .idle)
+
+        // Start Voice Follow again and verify closing stops it cleanly.
+        let restartVoiceButton = try await waitForButton(withHelp: startVoiceHelp, in: host, enabled: true, step: "restart voice")
+        pressAccessibilityButton(restartVoiceButton)
+        _ = try await waitForButton(withHelp: stopVoiceHelp, in: host, step: "voice active before close")
+        let closeButton = try await waitForButton(withHelp: closeHelp, in: host, step: "close button")
+        pressAccessibilityButton(closeButton)
+        #expect(closeCount == 1)
+        #expect(follower.state == .idle)
+        #expect(backend.stopCount >= 2)
+    }
+
+    @Test
+    func scrollContainerMapsOffsetsAndSuppressesManualCallbackOnProgrammaticScroll() throws {
+        let scrollView = TeleprompterScrollContainer()
+        scrollView.frame = NSRect(x: 0, y: 0, width: 320, height: 140)
+        let script = (0..<60).map { "Scroll anchor line \($0) with enough words" }.joined(separator: "\n")
+        scrollView.setScript(script, style: .init())
+        scrollView.layoutSubtreeIfNeeded()
+
+        var manualScrollOffsets: [Int] = []
+        scrollView.onManualScroll = { manualScrollOffsets.append($0) }
+
+        let targetTextOffset = (script as NSString).range(of: "Scroll anchor line 30").location
+        scrollView.scroll(toUTF16Offset: targetTextOffset, animated: false)
+        let yAfterJump = scrollView.contentView.bounds.origin.y
+        #expect(yAfterJump > 0)
+        #expect(manualScrollOffsets.isEmpty, "Programmatic instant scroll must not trigger manual re-anchor")
+
+        let roundTrippedOffset = scrollView.firstVisibleUTF16Offset()
+        #expect(roundTrippedOffset > 0)
+        #expect(roundTrippedOffset < script.utf16.count)
+
+        // Simulate a real user scroll to a different position.
+        scrollView.contentView.scroll(to: NSPoint(x: 0, y: 0))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        #expect(manualScrollOffsets.last == 0)
+    }
+
     private func pressAccessibilityButton(_ button: NSObject) {
         button.performSelector(
             onMainThread: NSSelectorFromString("accessibilityPerformPress"),
@@ -663,4 +780,51 @@ struct TeleprompterViewTests {
 private enum TestError: Error {
     case textViewNotCreated
     case accessibilityButtonNotFound(step: String, help: String)
+}
+
+@MainActor
+private final class HostedMockSpeechBackend: TeleprompterSpeechRecognitionBackend {
+    private let counter = StopCounter()
+
+    var stopCount: Int { counter.count }
+
+    func speechAuthorizationStatus() -> TeleprompterSpeechAuthorizationStatus { .authorized }
+    func requestSpeechAuthorization(_ completion: @escaping @Sendable (TeleprompterSpeechAuthorizationStatus) -> Void) {
+        completion(.authorized)
+    }
+    func microphoneAuthorizationStatus() -> TeleprompterSpeechAuthorizationStatus { .authorized }
+    func requestMicrophoneAuthorization(_ completion: @escaping @Sendable (Bool) -> Void) {
+        completion(true)
+    }
+    func startStreaming(
+        locale: Locale,
+        onTranscript: @escaping @MainActor @Sendable (String, Bool) -> Void,
+        onFailure: @escaping @MainActor @Sendable (String) -> Void
+    ) -> Result<any TeleprompterSpeechRecognizing, TeleprompterVoiceFollowStartError> {
+        let counter = self.counter
+        return .success(Session { counter.increment() })
+    }
+
+    private final class StopCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = 0
+
+        var count: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return value
+        }
+
+        func increment() {
+            lock.lock()
+            value += 1
+            lock.unlock()
+        }
+    }
+
+    private final class Session: TeleprompterSpeechRecognizing, @unchecked Sendable {
+        let onStop: @Sendable () -> Void
+        init(onStop: @escaping @Sendable () -> Void) { self.onStop = onStop }
+        func stop() { onStop() }
+    }
 }
