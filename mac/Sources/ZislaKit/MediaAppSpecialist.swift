@@ -463,6 +463,10 @@ final class MediaAppSpecialist {
         """
     }
 
+    static func executeStaticAppleScript(_ source: String) -> Bool {
+        runAppleScript(source)
+    }
+
     private static func runAppleScript(_ source: String) -> Bool {
         runAppleScriptResult(source)?.lowercased() == "true"
     }

@@ -229,7 +229,7 @@ enum SettingsSearchIndex {
                 ? ["连接时短暂显示耳机图标", "优先显示网络错误", "耳机图标大小"] : []))
         }
         if settings.lockScreenInfoEnabled {
-            rows(.notifications, ["锁屏文字", "显示农历"])
+            rows(.notifications, ["锁屏文字", "显示农历", "锁屏番茄钟卡片", "锁屏 AI 任务状态", "锁屏蓝牙设备电量"])
         }
         entry(.info, "收起态展示优先级", anchor: .group("收起态展示优先级"), keywords: ["恢复默认顺序"])
         if displayCount > 1 {

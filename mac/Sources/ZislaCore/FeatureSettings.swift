@@ -843,6 +843,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var lockScreenMessage: String
     /// Whether to show the lunar calendar above the native lock-screen clock; can be shown alongside the custom message.
     public var lockScreenShowsLunar: Bool
+    /// Whether to show an active Pomodoro timer card on the lock screen (omits custom timer names).
+    public var lockScreenShowsPomodoro: Bool
+    /// Whether to show a privacy-safe AI task status summary pill on the lock screen (provider icon, status, count only).
+    public var lockScreenShowsAIStatus: Bool
+    /// Whether to show connected Bluetooth accessory battery badges on the lock screen.
+    public var lockScreenShowsBluetoothBatteries: Bool
     public var quickNotesEnabled: Bool
     /// Mail integration; users can disable it in Settings if they don't want inbox metadata to be read.
     public var mailEnabled: Bool
@@ -1145,6 +1151,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         lockScreenInfoEnabled: Bool = true,
         lockScreenMessage: String = "",
         lockScreenShowsLunar: Bool = true,
+        lockScreenShowsPomodoro: Bool = true,
+        lockScreenShowsAIStatus: Bool = false,
+        lockScreenShowsBluetoothBatteries: Bool = true,
         quickNotesEnabled: Bool = true,
         mailEnabled: Bool = true,
         mailAccountNames: Set<String> = [],
@@ -1323,6 +1332,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.lockScreenInfoEnabled = lockScreenInfoEnabled
         self.lockScreenMessage = lockScreenMessage
         self.lockScreenShowsLunar = lockScreenShowsLunar
+        self.lockScreenShowsPomodoro = lockScreenShowsPomodoro
+        self.lockScreenShowsAIStatus = lockScreenShowsAIStatus
+        self.lockScreenShowsBluetoothBatteries = lockScreenShowsBluetoothBatteries
         self.quickNotesEnabled = quickNotesEnabled
         self.mailEnabled = mailEnabled
         self.mailAccountNames = mailAccountNames
@@ -1559,6 +1571,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case lockScreenInfoEnabled
         case lockScreenMessage
         case lockScreenShowsLunar
+        case lockScreenShowsPomodoro
+        case lockScreenShowsAIStatus
+        case lockScreenShowsBluetoothBatteries
         case quickNotesEnabled
         case mailEnabled
         case mailAccountNames
@@ -1823,6 +1838,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         lockScreenInfoEnabled = try container.decodeIfPresent(Bool.self, forKey: .lockScreenInfoEnabled) ?? defaults.lockScreenInfoEnabled
         lockScreenMessage = try container.decodeIfPresent(String.self, forKey: .lockScreenMessage) ?? defaults.lockScreenMessage
         lockScreenShowsLunar = try container.decodeIfPresent(Bool.self, forKey: .lockScreenShowsLunar) ?? defaults.lockScreenShowsLunar
+        lockScreenShowsPomodoro = try container.decodeIfPresent(Bool.self, forKey: .lockScreenShowsPomodoro) ?? defaults.lockScreenShowsPomodoro
+        lockScreenShowsAIStatus = try container.decodeIfPresent(Bool.self, forKey: .lockScreenShowsAIStatus) ?? defaults.lockScreenShowsAIStatus
+        lockScreenShowsBluetoothBatteries = try container.decodeIfPresent(Bool.self, forKey: .lockScreenShowsBluetoothBatteries) ?? defaults.lockScreenShowsBluetoothBatteries
         quickNotesEnabled = try container.decodeIfPresent(Bool.self, forKey: .quickNotesEnabled) ?? defaults.quickNotesEnabled
         mailEnabled = try container.decodeIfPresent(Bool.self, forKey: .mailEnabled) ?? defaults.mailEnabled
         mailAccountNames = try container.decodeIfPresent(Set<String>.self, forKey: .mailAccountNames) ?? defaults.mailAccountNames

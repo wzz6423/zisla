@@ -656,6 +656,7 @@ struct BatteryTrendPresentation {
 struct BatteryDetailView: View {
     @ObservedObject var batteryMonitor: BatteryMonitor
     @ObservedObject var networkMonitor: NetworkBatteryMonitor
+    @StateObject private var bluetoothControls = BluetoothAudioControlService()
     let onTransientMessage: (String) -> Void
 
     @Environment(\.locale) private var locale
@@ -994,7 +995,9 @@ struct BatteryDetailView: View {
     }
 
     private func deviceRow(_ device: NetworkBatteryDevice) -> some View {
-        HStack(spacing: 10) {
+        let supportsQuickControls = BluetoothAudioControlService.isAudioDevice(device)
+            && BluetoothAudioControlService.bluetoothAddress(fromIdentifier: device.identifier) != nil
+        return HStack(spacing: 10) {
             Image(systemName: device.deviceType.symbolName)
                 .font(.system(size: 22, weight: .regular))
                 .foregroundStyle(.secondary)
@@ -1014,6 +1017,9 @@ struct BatteryDetailView: View {
                 }
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
+                if supportsQuickControls {
+                    BluetoothAudioControlsView(device: device, controls: bluetoothControls)
+                }
             }
 
             Spacer(minLength: 8)
@@ -1039,13 +1045,16 @@ struct BatteryDetailView: View {
             }
         }
         .padding(.horizontal, 10)
+        .padding(.vertical, supportsQuickControls ? 6 : 0)
         .frame(minHeight: 50)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: supportsQuickControls ? .contain : .combine)
         .accessibilityLabel(deviceAccessibilityLabel(device))
     }
 
     private func deviceCard(_ device: NetworkBatteryDevice) -> some View {
-        HStack(spacing: 8) {
+        let supportsQuickControls = BluetoothAudioControlService.isAudioDevice(device)
+            && BluetoothAudioControlService.bluetoothAddress(fromIdentifier: device.identifier) != nil
+        return HStack(spacing: 8) {
             Image(systemName: device.deviceType.symbolName)
                 .font(.system(size: 20, weight: .regular))
                 .foregroundStyle(.secondary)
@@ -1076,6 +1085,10 @@ struct BatteryDetailView: View {
                         .minimumScaleFactor(0.8)
                         .help(componentText(device.components))
                 }
+
+                if supportsQuickControls {
+                    BluetoothAudioControlsView(device: device, controls: bluetoothControls)
+                }
             }
 
             Spacer(minLength: 4)
@@ -1098,7 +1111,7 @@ struct BatteryDetailView: View {
             deviceCardShape
                 .strokeBorder(Color.strokeCard, lineWidth: 0.5)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: supportsQuickControls ? .contain : .combine)
         .accessibilityLabel(deviceAccessibilityLabel(device))
     }
 

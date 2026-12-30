@@ -31,7 +31,25 @@ struct MediaRemoteAdapterPayload: Decodable, Sendable {
 }
 
 @MainActor
-final class MediaRemoteAdapterClient {
+protocol MediaRemoteAdapterControlling: AnyObject {
+    var isListening: Bool { get }
+    func start(
+        onEvent: @escaping @MainActor (MediaRemoteAdapterEvent) -> Void,
+        onTermination: @escaping @MainActor () -> Void
+    ) -> Bool
+    func stop()
+    func run(_ arguments: [String]) -> Bool
+    func fetchNowPlayingInfo(
+        completion: @escaping @MainActor (MediaRemoteAdapterPayload?) -> Void
+    ) -> Bool
+    func runSequence(
+        _ commands: [[String]],
+        completion: @escaping @MainActor (Bool) -> Void
+    ) -> Bool
+}
+
+@MainActor
+final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
     nonisolated static let parentLifecycleEnvironmentKey = "MEDIAREMOTEADAPTER_PARENT_LIFECYCLE"
     private nonisolated static let terminationEscalationDelay: UInt64 = 1_000_000_000
 
