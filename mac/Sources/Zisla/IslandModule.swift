@@ -20,6 +20,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
     case lockScreen
     case agentChat = "plugin:dev.zisla.agent-chat"
     case orbit = "plugin:dev.zisla.orbit"
+    case markdownVault = "plugin:dev.zisla.markdown-vault"
 
     var id: Self { self }
 
@@ -27,7 +28,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
 
     var allowsIslandKeyboardFocus: Bool {
         switch self {
-        case .shelf, .clipboard, .download, .mail, .quickNotes, .toolbox, .agentChat, .orbit:
+        case .shelf, .clipboard, .download, .mail, .quickNotes, .toolbox, .agentChat, .orbit, .markdownVault:
             true
         default:
             false
@@ -46,6 +47,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
         case .quickNotes: "随记"
         case .agentChat: AgentChatPlugin.titleKey
         case .orbit: IslandModuleOrder.orbit.title
+        case .markdownVault: MarkdownVaultPlugin.titleKey
         case .volumeMixer: "应用音量混音器"
         case .toolbox: "小工具"
         case .system: "CPU"
@@ -67,6 +69,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
         case .quickNotes: "note.text"
         case .agentChat: AgentChatPlugin.symbol
         case .orbit: "person.2.wave.2"
+        case .markdownVault: MarkdownVaultPlugin.symbol
         case .volumeMixer: "slider.horizontal.3"
         case .toolbox: "wrench.and.screwdriver.fill"
         case .system: "gauge.with.dots.needle.67percent"
@@ -84,7 +87,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
             .clipboard
         case .aiMonitor:
             .ai
-        case .mail, .quickNotes, .agentChat, .orbit, .system, .battery, .keyboardSound, .volumeMixer:
+        case .mail, .quickNotes, .agentChat, .orbit, .markdownVault, .system, .battery, .keyboardSound, .volumeMixer:
             .system
         case .download, .agenda:
             .agenda
@@ -120,6 +123,7 @@ extension IslandModule {
         case .quickNotes: settings.quickNotesEnabled
         case .agentChat: enabledPlugins.contains(.agentChat)
         case .orbit: enabledPlugins.contains(.orbit)
+        case .markdownVault: enabledPlugins.contains(.markdownVault)
         case .volumeMixer: settings.volumeMixerEnabled
         case .toolbox: settings.toolboxEnabled
         case .system, .battery: settings.systemMonitorEnabled
@@ -135,6 +139,7 @@ extension IslandModuleOrder {
         var result = normalized(order)
         if enabledPlugins.contains(.agentChat), !result.contains(.agentChat) { result.append(.agentChat) }
         if enabledPlugins.contains(.orbit), !result.contains(.orbit) { result.append(.orbit) }
+        if enabledPlugins.contains(.markdownVault), !result.contains(.markdownVault) { result.append(.markdownVault) }
         return result
     }
 }

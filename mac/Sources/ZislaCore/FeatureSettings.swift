@@ -743,6 +743,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
     case volumeMixer
     case agentChat = "plugin:dev.zisla.agent-chat"
     case orbit = "plugin:dev.zisla.orbit"
+    case markdownVault = "plugin:dev.zisla.markdown-vault"
 
     public static let defaultOrder: [Self] = [
         .dashboard, .shelf, .clipboard, .download, .agenda, .toolbox,
@@ -783,6 +784,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
         case .volumeMixer: "应用音量混音器"
         case .agentChat: "Luma"
         case .orbit: "Orbit"
+        case .markdownVault: "本地 Markdown"
         }
     }
 }
@@ -1095,6 +1097,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Whether to format explicitly enumerated items into numbered lists during voice transcript cleanup.
     public var voiceStructuredFormattingEnabled: Bool
     public var voiceLipReadingEnabled: Bool
+    public var markdownVaultEnabled: Bool
     public var voiceLipReadingDefaultMode: VoiceInputRecognitionMode
     private var voiceHotkeyDefaultsVersion = 1
     public var voiceCombinedHotkey: VoiceInputHotkeyPreset?
@@ -1311,6 +1314,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceCustomHotwords: [String] = [],
         voiceStructuredFormattingEnabled: Bool = true,
         voiceLipReadingEnabled: Bool = false,
+        markdownVaultEnabled: Bool = false,
         voiceLipReadingDefaultMode: VoiceInputRecognitionMode = .voiceOnly,
         voiceCombinedHotkey: VoiceInputHotkeyPreset? = .rightOptionLM,
         voiceAudioOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionM,
@@ -1515,6 +1519,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.voiceCustomHotwords = VoiceLexicon.normalizedCustomTerms(voiceCustomHotwords)
         self.voiceStructuredFormattingEnabled = voiceStructuredFormattingEnabled
         self.voiceLipReadingEnabled = voiceLipReadingEnabled
+        self.markdownVaultEnabled = markdownVaultEnabled
         self.voiceLipReadingDefaultMode = voiceLipReadingDefaultMode
         self.voiceCombinedHotkey = voiceCombinedHotkey
         self.voiceAudioOnlyHotkey = voiceAudioOnlyHotkey
@@ -1739,6 +1744,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case voiceCustomHotwords
         case voiceStructuredFormattingEnabled
         case voiceLipReadingEnabled
+        case markdownVaultEnabled
         case voiceLipReadingDefaultMode
         case voiceHotkeyDefaultsVersion
         case voiceCombinedHotkey
@@ -2270,6 +2276,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .voiceLipReadingEnabled
         ) ?? defaults.voiceLipReadingEnabled
+        markdownVaultEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .markdownVaultEnabled
+        ) ?? defaults.markdownVaultEnabled
         voiceLipReadingDefaultMode = try container.decodeIfPresent(
             VoiceInputRecognitionMode.self,
             forKey: .voiceLipReadingDefaultMode

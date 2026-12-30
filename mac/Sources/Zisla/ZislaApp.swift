@@ -1643,6 +1643,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         runningModel.orbit.stopAll()
         runningModel.orbit.flushPendingChanges()
         runningModel.glide.shutdown()
+        runningModel.markdownVault.shutdown()
         glideSidePanelController?.hideImmediately()
         glideSidePanelController = nil
         lockScreenOverlayController?.stop()

@@ -211,6 +211,8 @@ final class AppModel: ObservableObject {
                 refreshAgendaIfEnabled()
             case .quickNotes:
                 if settingsStore.settings.quickNotesEnabled { Task { await quickNotes.refresh() } }
+            case .markdownVault:
+                markdownVault.refreshIfEnabled()
             case .aiMonitor:
                 if settingsStore.settings.aiProgressEnabled { aiMonitor.loadUsageHistory() }
             default:
@@ -493,6 +495,7 @@ final class AppModel: ObservableObject {
         if agentChat.options.enabled { sections.insert(.agentChat) }
         if orbit.options.enabled { sections.insert(.orbit) }
         if lipReading.isEnabled { sections.insert(.lipReading) }
+        if markdownVault.isEnabled { sections.insert(.markdownVault) }
         return sections
     }
 
@@ -500,6 +503,7 @@ final class AppModel: ObservableObject {
         store: aiAgent.store, language: languageStore, lipReading: lipReading, settingsStore: settingsStore
     )
     private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
+    private(set) lazy var markdownVault = MarkdownVaultPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -871,6 +875,7 @@ final class AppModel: ObservableObject {
             quickNotes.objectWillChange,
             agentChat.objectWillChange,
             orbit.objectWillChange,
+            markdownVault.objectWillChange,
             mail.objectWillChange,
             voiceHistory.objectWillChange,
             aiAgent.objectWillChange,
@@ -1332,6 +1337,7 @@ final class AppModel: ObservableObject {
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         lipReading.shutdown()
+        markdownVault.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         backgroundSounds.cancelAllDownloads()

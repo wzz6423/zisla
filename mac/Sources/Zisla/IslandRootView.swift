@@ -324,6 +324,8 @@ struct IslandRootView: View {
                                                             AgentChatView(plugin: model.agentChat, model: model)
                                                         case .orbit:
                                                             AgentChatView(plugin: model.orbit, model: model)
+                                                        case .markdownVault:
+                                                            MarkdownVaultModuleView(plugin: model.markdownVault, model: model, onOpenSettings: onSettingsRequested)
                                                         case .volumeMixer:
                                                             ApplicationVolumeMixerModuleView(
                                                                 service: model.applicationVolumes,
