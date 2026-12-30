@@ -493,7 +493,7 @@ final class AppModel: ObservableObject {
         if lipReading.isEnabled { sections.insert(.lipReading) }
         if devPorts.isEnabled { sections.insert(.devPorts) }
         if cloudShare.isEnabled { sections.insert(.cloudShare) }
-        if shortcutsPanel.isEnabled { sections.insert(.shortcutsPanel) }
+        if settingsStore.settings.shortcutsPanelEnabled { sections.insert(.shortcutsPanel) }
         return sections
     }
 
@@ -509,12 +509,16 @@ final class AppModel: ObservableObject {
         }
     )
     private(set) lazy var cloudShare = CloudSharePlugin(shelf: shelf, settingsStore: settingsStore)
-    private(set) lazy var shortcutsPanel = ShortcutsPanelPlugin(
-        settingsStore: settingsStore,
-        onFeedback: { [weak self] event in
-            self?.handleShortcutsPanelFeedback(event)
-        }
-    )
+    private var didCreateShortcutsPanel = false
+    private(set) lazy var shortcutsPanel: ShortcutsPanelPlugin = {
+        didCreateShortcutsPanel = true
+        return ShortcutsPanelPlugin(
+            settingsStore: settingsStore,
+            onFeedback: { [weak self] event in
+                self?.handleShortcutsPanelFeedback(event)
+            }
+        )
+    }()
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -1348,7 +1352,9 @@ final class AppModel: ObservableObject {
         voiceInput.cancel()
         lipReading.shutdown()
         devPorts.shutdown()
-        shortcutsPanel.shutdown()
+        if didCreateShortcutsPanel {
+            shortcutsPanel.shutdown()
+        }
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         cloudShare.shutdown()

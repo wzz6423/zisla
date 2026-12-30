@@ -4,6 +4,7 @@ import ZislaKit
 
 struct ShortcutsPanelModuleView: View {
     @ObservedObject var plugin: ShortcutsPanelPlugin
+    var onOpenSettings: () -> Void
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -19,6 +20,11 @@ struct ShortcutsPanelModuleView: View {
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .task {
+            if plugin.shouldAutoRefresh {
+                plugin.refreshShortcuts()
+            }
+        }
     }
 
     private var toolbar: some View {
@@ -134,6 +140,18 @@ struct ShortcutsPanelModuleView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                Button {
+                    onOpenSettings()
+                } label: {
+                    AppLocalizedText("打开设置")
+                        .font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(cardFill, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.strokeCard, lineWidth: 1))
+                }
+                .buttonStyle(ShortcutsPanelButtonStyle(reduceMotion: reduceMotion))
+                .padding(.top, 2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if plugin.filteredPins.isEmpty {

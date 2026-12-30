@@ -23,6 +23,11 @@ struct ShortcutsPanelSettingsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .settingsSearchAnchor(.row(ShortcutsPanelPlugin.titleKey))
+        .task {
+            if plugin.shouldAutoRefresh {
+                plugin.refreshShortcuts()
+            }
+        }
     }
 
     private var layoutCard: some View {
@@ -109,23 +114,14 @@ struct ShortcutsPanelSettingsView: View {
 
             Spacer(minLength: 8)
 
-            Menu {
-                ForEach(ShortcutsPanelSymbols.all, id: \.self) { symbol in
-                    Button {
-                        plugin.updatePin(id: pin.id, symbol: symbol)
-                    } label: {
-                        Label(symbol, systemImage: symbol)
-                    }
+            ShortcutsPanelIconPicker(
+                selectedSymbol: pin.symbol,
+                accentColor: pin.accent.color,
+                accessibilityTitle: AppLocalization.string("图标", locale: locale),
+                onSelect: { symbol in
+                    plugin.updatePin(id: pin.id, symbol: symbol)
                 }
-            } label: {
-                Image(systemName: pin.symbol)
-                    .font(.system(size: 12))
-                    .frame(width: 24, height: 24)
-            }
-            .menuStyle(.borderlessButton)
-            .frame(width: 32)
-            .help(AppLocalization.string("图标", locale: locale))
-            .accessibilityLabel(AppLocalization.string("图标", locale: locale))
+            )
 
             Menu {
                 ForEach(ShortcutsPanelAccent.allCases, id: \.self) { accent in
@@ -297,5 +293,57 @@ struct ShortcutsPanelSettingsView: View {
 
     private var cardBackground: Color {
         Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025)
+    }
+}
+
+private struct ShortcutsPanelIconPicker: View {
+    let selectedSymbol: String
+    let accentColor: Color
+    let accessibilityTitle: String
+    let onSelect: (String) -> Void
+    @State private var isPresented = false
+
+    private let columns = Array(repeating: GridItem(.fixed(32), spacing: 6), count: 5)
+
+    var body: some View {
+        Button {
+            isPresented.toggle()
+        } label: {
+            Image(systemName: selectedSymbol)
+                .font(.system(size: 12))
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .frame(width: 32)
+        .help(accessibilityTitle)
+        .accessibilityLabel(accessibilityTitle)
+        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+            LazyVGrid(columns: columns, spacing: 6) {
+                ForEach(ShortcutsPanelSymbols.all, id: \.self) { symbol in
+                    let isSelected = symbol == selectedSymbol
+                    Button {
+                        onSelect(symbol)
+                        isPresented = false
+                    } label: {
+                        Image(systemName: symbol)
+                            .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                            .foregroundStyle(isSelected ? accentColor : .primary)
+                            .frame(width: 32, height: 32)
+                            .background(
+                                isSelected ? accentColor.opacity(0.16) : Color.primary.opacity(0.05),
+                                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .strokeBorder(isSelected ? accentColor.opacity(0.6) : Color.clear, lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            .padding(10)
+        }
     }
 }

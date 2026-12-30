@@ -121,6 +121,10 @@ final class ShortcutsPanelPlugin: ObservableObject {
         availableShortcuts.map { Set($0.map(\.id)) }
     }
 
+    var shouldAutoRefresh: Bool {
+        isEnabled && availableShortcuts == nil && !isRefreshing
+    }
+
     var filteredPins: [PinnedShortcut] {
         Self.filter(configuration.pins, query: searchQuery, name: \.name)
     }

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import ZislaCore
 
 @testable import ZislaKit
 
@@ -40,14 +41,62 @@ struct AppleShortcutServiceTests {
         #expect(await calls.arguments == [["list", "--show-identifiers"], ["run", other.uuidString]])
     }
 
-    @Test(arguments: [(13, false), (0, true)] as [(Int32, Bool)])
-    func failingOrTimedOutProcessesReturnOperationSpecificErrors(status: Int32, timedOut: Bool) async throws {
-        let service = AppleShortcutService { _, _, _ in
-            AIAgentProcessOutput(status: status, standardOutput: Data(), standardError: "private shortcut output", didTimeout: timedOut)
+    @Test
+    func failingProcessesSurfaceStderrWhileTimeoutsDiscardIt() async throws {
+        let failing = AppleShortcutService { _, _, _ in
+            AIAgentProcessOutput(status: 13, standardOutput: Data(), standardError: "  shortcut failed  ", didTimeout: false)
         }
-        await #expect(throws: AppleShortcutService.Failure.list) { try await service.list() }
-        await #expect(throws: AppleShortcutService.Failure.run) {
-            try await service.run(AppleShortcut(id: id, name: "Example"))
+        await #expect(throws: AppleShortcutService.Failure.list(detail: "shortcut failed")) {
+            try await failing.list()
+        }
+        await #expect(throws: AppleShortcutService.Failure.run(detail: "shortcut failed")) {
+            try await failing.run(AppleShortcut(id: id, name: "Example"))
+        }
+
+        let timedOut = AppleShortcutService { _, _, _ in
+            AIAgentProcessOutput(status: 0, standardOutput: Data(), standardError: "partial stderr", didTimeout: true)
+        }
+        await #expect(throws: AppleShortcutService.Failure.list()) { try await timedOut.list() }
+        await #expect(throws: AppleShortcutService.Failure.run()) {
+            try await timedOut.run(AppleShortcut(id: id, name: "Example"))
+        }
+    }
+
+    @Test
+    func stderrIsTrimmedSanitizedTruncatedAndFallsBackWhenBlank() async throws {
+        #expect(AppleShortcutService.maximumErrorBytes == 4096)
+
+        let blank = AppleShortcutService { _, _, _ in
+            AIAgentProcessOutput(status: 1, standardOutput: Data(), standardError: " \n\t\u{0007}\u{001B} ", didTimeout: false)
+        }
+        await #expect(throws: AppleShortcutService.Failure.run()) {
+            try await blank.run(AppleShortcut(id: id, name: "Example"))
+        }
+        #expect(AppleShortcutService.Failure.run().errorDescription == AppLocalization.text("无法运行 Apple 快捷指令"))
+
+        let noisy = AppleShortcutService { _, _, _ in
+            AIAgentProcessOutput(
+                status: 2,
+                standardOutput: Data(),
+                standardError: "  \u{0007}First line\n\n\tSecond\u{0000} line  ",
+                didTimeout: false
+            )
+        }
+        await #expect(throws: AppleShortcutService.Failure.list(detail: "First line Second line")) {
+            try await noisy.list()
+        }
+        #expect(
+            AppleShortcutService.Failure.list(detail: "First line Second line").errorDescription
+                == "\(AppLocalization.text("无法读取 Apple 快捷指令")): First line Second line"
+        )
+
+        let longError = String(repeating: "x", count: AppleShortcutService.maximumErrorMessageLength + 50)
+        let truncatedExpected = String(repeating: "x", count: AppleShortcutService.maximumErrorMessageLength) + "…"
+        let tooLong = AppleShortcutService { _, _, _ in
+            AIAgentProcessOutput(status: 3, standardOutput: Data(), standardError: longError, didTimeout: false)
+        }
+        await #expect(throws: AppleShortcutService.Failure.run(detail: truncatedExpected)) {
+            try await tooLong.run(AppleShortcut(id: id, name: "Example"))
         }
     }
 
@@ -56,7 +105,7 @@ struct AppleShortcutServiceTests {
         let cancelled = AppleShortcutService { _, _, _ in throw CancellationError() }
         await #expect(throws: CancellationError.self) { try await cancelled.list() }
         let unavailable = AppleShortcutService { _, _, _ in throw CocoaError(.executableNotLoadable) }
-        await #expect(throws: AppleShortcutService.Failure.run) {
+        await #expect(throws: AppleShortcutService.Failure.run()) {
             try await unavailable.run(AppleShortcut(id: id, name: "Example"))
         }
     }

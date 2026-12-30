@@ -12,25 +12,53 @@ private actor MockShortcutsClient: ShortcutsPanelClient {
     private(set) var listCalls = 0
     private(set) var runCalls: [UUID] = []
     private var continuations: [CheckedContinuation<Void, Error>] = []
+    private var listContinuations: [CheckedContinuation<[AppleShortcut], Error>] = []
     private var startWaiters: [(Int, CheckedContinuation<Void, Never>)] = []
+    private var listWaiters: [CheckedContinuation<Void, Never>] = []
     private var suspendRuns = false
+    private var suspendLists = false
 
     func configure(
         listed: [AppleShortcut] = [],
         listError: Error? = nil,
         runError: Error? = nil,
-        suspendRuns: Bool = false
+        suspendRuns: Bool = false,
+        suspendLists: Bool = false
     ) {
         self.listed = listed
         self.listError = listError
         self.runError = runError
         self.suspendRuns = suspendRuns
+        self.suspendLists = suspendLists
     }
 
     func list() async throws -> [AppleShortcut] {
         listCalls += 1
+        let pendingWaiters = listWaiters
+        listWaiters.removeAll()
+        for waiter in pendingWaiters { waiter.resume() }
+        if suspendLists {
+            return try await withCheckedThrowingContinuation { continuation in
+                listContinuations.append(continuation)
+            }
+        }
         if let listError { throw listError }
         return listed
+    }
+
+    func waitUntilListStarted() async {
+        guard listCalls == 0 else { return }
+        await withCheckedContinuation { continuation in
+            listWaiters.append(continuation)
+        }
+    }
+
+    func resumeAllLists(with result: Result<[AppleShortcut], Error>) {
+        let pending = listContinuations
+        listContinuations.removeAll()
+        for continuation in pending {
+            continuation.resume(with: result)
+        }
     }
 
     func run(_ shortcut: AppleShortcut) async throws {
@@ -320,6 +348,57 @@ struct ShortcutsPanelPluginTests {
         #expect(plugin.availableShortcuts == nil)
         #expect(plugin.searchQuery.isEmpty)
         #expect(events.last == .clearedAll)
+    }
+
+    @Test
+    func autoRefreshGuardAndMissingShortcutDetectionWork() async throws {
+        let client = MockShortcutsClient()
+        let present = AppleShortcut(id: UUID(), name: "Present")
+        let missing = AppleShortcut(id: UUID(), name: "Deleted")
+        let (plugin, _, dir) = try makeTestPlugin(enabled: false, client: client)
+        defer {
+            plugin.shutdown()
+            try? FileManager.default.removeItem(at: dir)
+        }
+
+        // Disabled plugin must not auto-refresh even when availableShortcuts is nil.
+        #expect(plugin.availableShortcuts == nil)
+        #expect(!plugin.shouldAutoRefresh)
+
+        plugin.isEnabled = true
+        plugin.pin(present)
+        plugin.pin(missing)
+        let presentPin = try #require(plugin.configuration.pins.first { $0.id == present.id })
+        let missingPin = try #require(plugin.configuration.pins.first { $0.id == missing.id })
+        #expect(plugin.shouldAutoRefresh)
+
+        await client.configure(suspendLists: true)
+        let refreshTask = try #require(plugin.refreshShortcuts())
+        await client.waitUntilListStarted()
+        #expect(plugin.isRefreshing)
+        #expect(!plugin.shouldAutoRefresh)
+
+        await client.resumeAllLists(with: .success([present]))
+        await refreshTask.value
+        #expect(!plugin.shouldAutoRefresh)
+        #expect(!plugin.isMissing(presentPin))
+        #expect(plugin.isMissing(missingPin))
+
+        // An empty refreshed list is still loaded state, so auto-refresh stays off and marks pins missing.
+        let emptyClient = MockShortcutsClient()
+        await emptyClient.configure(listed: [])
+        let (emptyPlugin, _, emptyDir) = try makeTestPlugin(enabled: true, client: emptyClient)
+        defer {
+            emptyPlugin.shutdown()
+            try? FileManager.default.removeItem(at: emptyDir)
+        }
+        emptyPlugin.pin(present)
+        let pin = try #require(emptyPlugin.configuration.pins.first)
+        #expect(emptyPlugin.shouldAutoRefresh)
+        await emptyPlugin.refreshShortcuts()?.value
+        #expect(emptyPlugin.availableShortcuts == [])
+        #expect(!emptyPlugin.shouldAutoRefresh)
+        #expect(emptyPlugin.isMissing(pin))
     }
 }
 
