@@ -1,52 +1,18 @@
 @preconcurrency import AVFoundation
 import Foundation
 import LipflowKit
+import os
 
-/// Captures camera frames on a private serial queue and builds 25 fps aligned mouth crops.
-public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
-    private static let maximumCaptureDuration: Double = 20
-    private static let minimumEffectiveFPS: Double = 15
+internal protocol LipReadingCaptureSessionDriver: AnyObject, Sendable {
+    func start(delegate: AVCaptureVideoDataOutputSampleBufferDelegate, sampleQueue: DispatchQueue)
+    func stop()
+}
 
-    private let queue = DispatchQueue(label: "dev.wzz.zisla.lip-reading.capture", qos: .userInitiated)
+private final class AVCaptureSessionDriver: LipReadingCaptureSessionDriver, @unchecked Sendable {
     private let session = AVCaptureSession()
-    private let tracker = FaceTracker()
-    private var frames: [GrayFrame] = []
-    private var anchors: [Anchors?] = []
-    private var times: [Double] = []
-    private var firstTimestamp: Double?
-    private var stopped = false
-    private var expired = false
 
-    public override init() {
-        super.init()
-    }
-
-    public func start() {
-        queue.async { [weak self] in
-            self?.startOnQueue()
-        }
-    }
-
-    public func stopAndExtractCrops() async -> [UInt8]? {
-        await withCheckedContinuation { continuation in
-            queue.async { [self] in
-                stopSessionOnQueue()
-                let crops = buildCropsOnQueue()
-                clearBuffersOnQueue()
-                continuation.resume(returning: crops)
-            }
-        }
-    }
-
-    public func cancel() {
-        queue.async { [self] in
-            stopSessionOnQueue()
-            clearBuffersOnQueue()
-        }
-    }
-
-    private func startOnQueue() {
-        guard !stopped, !session.isRunning else { return }
+    func start(delegate: AVCaptureVideoDataOutputSampleBufferDelegate, sampleQueue: DispatchQueue) {
+        guard !session.isRunning else { return }
         guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified)
             ?? AVCaptureDevice.default(for: .video),
             let input = try? AVCaptureDeviceInput(device: camera),
@@ -58,8 +24,8 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
         output.videoSettings = [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
         ]
-        output.setSampleBufferDelegate(self, queue: queue)
         guard session.canAddOutput(output) else { return }
+        output.setSampleBufferDelegate(delegate, queue: sampleQueue)
 
         session.beginConfiguration()
         if session.canSetSessionPreset(.vga640x480) {
@@ -71,21 +37,105 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
         session.startRunning()
     }
 
-    private func stopSessionOnQueue() {
-        stopped = true
+    func stop() {
         if session.isRunning {
             session.stopRunning()
         }
+        for output in session.outputs {
+            (output as? AVCaptureVideoDataOutput)?.setSampleBufferDelegate(nil, queue: nil)
+            session.removeOutput(output)
+        }
+        for input in session.inputs {
+            session.removeInput(input)
+        }
+    }
+}
+
+/// Captures camera frames using separate session-control and sample-delivery serial queues,
+/// and builds 25 fps aligned mouth crops.
+public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+    private static let maximumCaptureDuration: Double = 20
+    private static let minimumEffectiveFPS: Double = 15
+
+    private let sessionQueue: DispatchQueue
+    private let sampleQueue: DispatchQueue
+    private let driver: any LipReadingCaptureSessionDriver
+    private let acceptingFrames = OSAllocatedUnfairLock(initialState: true)
+    private let tracker = FaceTracker()
+    private var frames: [GrayFrame] = []
+    private var anchors: [Anchors?] = []
+    private var times: [Double] = []
+    private var firstTimestamp: Double?
+    private var expired = false
+
+    var bufferedFrameCount: Int {
+        frames.count
     }
 
-    private func clearBuffersOnQueue() {
+    public override init() {
+        sessionQueue = DispatchQueue(label: "dev.wzz.zisla.lip-reading.session", qos: .userInitiated)
+        sampleQueue = DispatchQueue(label: "dev.wzz.zisla.lip-reading.samples", qos: .userInitiated)
+        driver = AVCaptureSessionDriver()
+        super.init()
+    }
+
+    init(
+        driver: any LipReadingCaptureSessionDriver,
+        sessionQueue: DispatchQueue,
+        sampleQueue: DispatchQueue
+    ) {
+        self.driver = driver
+        self.sessionQueue = sessionQueue
+        self.sampleQueue = sampleQueue
+        super.init()
+    }
+
+    public func start() {
+        sessionQueue.async { [weak self] in
+            self?.startOnSessionQueue()
+        }
+    }
+
+    public func stopAndExtractCrops() async -> [UInt8]? {
+        acceptingFrames.withLock { $0 = false }
+        return await withCheckedContinuation { continuation in
+            sessionQueue.async { [self] in
+                driver.stop()
+                sampleQueue.async { [self] in
+                    let crops = buildCropsOnSampleQueue()
+                    clearBuffersOnSampleQueue()
+                    continuation.resume(returning: crops)
+                }
+            }
+        }
+    }
+
+    public func cancel() {
+        acceptingFrames.withLock { $0 = false }
+        let driver = driver
+        let sampleQueue = sampleQueue
+        // Capture driver directly so stop() still runs if the caller immediately drops self.
+        sessionQueue.async { [weak self] in
+            driver.stop()
+            sampleQueue.async { [weak self] in
+                self?.clearBuffersOnSampleQueue()
+            }
+        }
+    }
+
+    private func startOnSessionQueue() {
+        guard acceptingFrames.withLock({ $0 }) else { return }
+        driver.start(delegate: self, sampleQueue: sampleQueue)
+    }
+
+    private func clearBuffersOnSampleQueue() {
         frames.removeAll()
         anchors.removeAll()
         times.removeAll()
         firstTimestamp = nil
     }
 
-    private func buildCropsOnQueue() -> [UInt8]? {
+    private func buildCropsOnSampleQueue() -> [UInt8]? {
         guard !expired,
               let start = times.first,
               let end = times.last,
@@ -101,18 +151,29 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
         didOutput sampleBuffer: CMSampleBuffer,
         from _: AVCaptureConnection
     ) {
-        guard !stopped, !expired else { return }
-        let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+        processSample(
+            presentationTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds,
+            pixelBuffer: CMSampleBufferGetImageBuffer(sampleBuffer)
+        )
+    }
+
+    func processSample(presentationTime: Double, pixelBuffer: CVPixelBuffer?) {
+        guard acceptingFrames.withLock({ $0 }), !expired else { return }
         guard presentationTime.isFinite else { return }
         let startTime = firstTimestamp ?? presentationTime
         firstTimestamp = startTime
         if presentationTime - startTime > Self.maximumCaptureDuration {
             expired = true
-            stopSessionOnQueue()
-            clearBuffersOnQueue()
+            acceptingFrames.withLock { $0 = false }
+            clearBuffersOnSampleQueue()
+            let driver = driver
+            // Must dispatch off sampleQueue because AVCaptureSession.stopRunning() drains it synchronously.
+            sessionQueue.async {
+                driver.stop()
+            }
             return
         }
-        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        guard let pixelBuffer else { return }
         let observation = tracker.detect(pixelBuffer)
         guard let gray = GrayFrame(pixelBuffer: pixelBuffer, box: observation?.faceBox) else { return }
         frames.append(gray)
