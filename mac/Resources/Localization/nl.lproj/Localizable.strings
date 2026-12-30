@@ -4561,6 +4561,12 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Tulpenfestival van Istanbul";
 "土耳其共和国日" = "Dag van de Republiek Turkije";
+"15 秒" = "15 seconden";
+"60 秒" = "60 seconden";
+"快进快退步长" = "Spronginterval";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Toon knoppen om terug en vooruit te springen in de mediabediening en stel het aantal seconden per sprong in";
+"快退 %ld 秒" = "%ld seconden terugspringen";
+"快进 %ld 秒" = "%ld seconden vooruitspringen";
 "AI 岛内审批与快捷回复" = "AI-goedkeuring en snel antwoord in het eiland";
 "在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Sta wachtende AI-taken toe, weiger ze of antwoord direct in het eiland via lokale zislactl-hooks; standaard uit en leest nooit gesprekstekst";
 "允许" = "Toestaan";

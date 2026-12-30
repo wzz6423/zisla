@@ -420,6 +420,7 @@ final class AgentChatSession: ObservableObject, Identifiable {
     @Published private(set) var run: Task<Void, Never>? {
         didSet { progressChanged?() }
     }
+    private var activeRunID: UUID?
     private var approval: CheckedContinuation<Bool, Never>?
     private var macActionApproval: CheckedContinuation<Bool, Never>?
     private weak var reviewingSession: GlideSession?
@@ -578,6 +579,9 @@ final class AgentChatSession: ObservableObject, Identifiable {
         attachment = nil
         draft = ""
         let index = turns.count - 1
+        let turnID = turns[index].id
+        let runID = UUID()
+        activeRunID = runID
         let now = Date()
         let recall: (promptBlock: String, recalled: [OrbitRecalledMemory], recalledIDs: Set<UUID>)?
         if let current = bot {
@@ -655,6 +659,11 @@ final class AgentChatSession: ObservableObject, Identifiable {
                 }
             }
 
+            @MainActor
+            func isCurrentRun() -> Bool {
+                !Task.isCancelled && activeRunID == runID && turns.indices.contains(index) && turns[index].id == turnID
+            }
+
             var tools = AIChatTools(
                 allowsMacControl: allowsMacControl,
                 allowsMemory: allowsMemory,
@@ -664,6 +673,7 @@ final class AgentChatSession: ObservableObject, Identifiable {
                 var round = 0
                 while true {
                     try Task.checkCancellation()
+                    guard isCurrentRun() else { return }
                     let roundID = "reasoning-\(round)-\(UUID().uuidString.prefix(8))"
                     let roundStartedAt = Date()
                     round += 1
@@ -673,6 +683,7 @@ final class AgentChatSession: ObservableObject, Identifiable {
 
                     @MainActor
                     func flushDeltas() {
+                        guard isCurrentRun() else { return }
                         let chunk = buffer.drain()
                         if !chunk.reasoning.isEmpty {
                             streamingReasoning += chunk.reasoning
@@ -700,17 +711,23 @@ final class AgentChatSession: ObservableObject, Identifiable {
                             }
                         }
                         defer { flushTask.cancel() }
-                        reply = try await streamComplete(
-                            model, instructions, messages, tools,
-                            { buffer.appendReasoning($0) },
-                            { buffer.appendContent($0) }
-                        )
+                        reply = try await withTaskCancellationHandler {
+                            try await streamComplete(
+                                model, instructions, messages, tools,
+                                { buffer.appendReasoning($0) },
+                                { buffer.appendContent($0) }
+                            )
+                        } onCancel: {
+                            flushTask.cancel()
+                        }
                         flushTask.cancel()
+                        try Task.checkCancellation()
                         flushDeltas()
                     } else {
                         reply = try await complete(model, instructions, messages, tools)
                     }
                     try Task.checkCancellation()
+                    guard isCurrentRun() else { return }
 
                     let finalReasoning = reply.reasoning?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                     if let pos = turns[index].activities.firstIndex(where: { $0.id == roundID }) {
@@ -760,6 +777,7 @@ final class AgentChatSession: ObservableObject, Identifiable {
                             botToolHandler: botToolHandler
                         )
                         try Task.checkCancellation()
+                        guard isCurrentRun() else { return }
                         let finished = Date()
                         if let pos = turns[index].activities.firstIndex(where: { $0.id == call.id }) {
                             turns[index].activities[pos].text = outcome.output
@@ -774,7 +792,7 @@ final class AgentChatSession: ObservableObject, Identifiable {
                     tools.rounds.append(results)
                 }
             } catch {
-                guard !Task.isCancelled else { return }
+                guard isCurrentRun() else { return }
                 let now = Date()
                 for pos in turns[index].activities.indices where turns[index].activities[pos].finishedAt == nil {
                     turns[index].activities[pos].finishedAt = now
@@ -782,15 +800,18 @@ final class AgentChatSession: ObservableObject, Identifiable {
                 turns[index].failure = error as? Failure ?? .request
                 if turns[index].results.isEmpty { draft = input; attachment = file }
             }
+            guard isCurrentRun() else { return }
             streamingReasoning = ""
             streamingAnswer = ""
             turns[index].finishedAt = Date()
+            activeRunID = nil
             run = nil
         }
     }
 
     func stop() {
         guard let run else { return }
+        activeRunID = nil
         run.cancel()
         currentCall = nil
         streamingReasoning = ""

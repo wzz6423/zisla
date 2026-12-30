@@ -180,8 +180,8 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 
 ```text
 zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
-zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
-zislactl response-clear [--id <id>]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
 ```
 
 応答は SQLite の `task_responses` テーブル（最新 256 件を保持）に保存され、`createdAt`（Unix 秒）、`decision`（`allow|deny|reply`）、最大 4096 バイトの任意 `message` を含む JSON Lines で出力されます。`--consume` はトランザクション内で原子的に消費し、`response-wait` はタイムアウト時に終了コード `75` を返します。
@@ -189,6 +189,7 @@ zislactl response-clear [--id <id>]
 ```bash
 zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
 zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
 ```
 
 ## 終了コード

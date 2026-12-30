@@ -200,6 +200,7 @@ enum SettingsSearchIndex {
         entry(.dailyBriefing, "简报内容", anchor: .row("简报内容"), keywords: DailyBriefingContent.allCases.map(\.title))
         rows(.dailyBriefing, ["简报模板", "导出时间"])
         rows(.workflow, ["播放来源", "歌词与歌曲信息", "收起态音乐样式", "音乐动效"])
+        entry(.workflow, "快进快退步长", anchor: .row("快进快退步长"), keywords: MediaSeekStep.allCases.map(\.title))
         rows(.notifications, ["活动展示"])
         let multiDisplayIDs = displayCount > 1 ? displayIDs : nil
         let supportsIdleIslandVisibility = multiDisplayIDs?.contains(where: settings.supportsHidingIdleIsland(on:))

@@ -228,7 +228,7 @@ class AutomationWorkflowsTest < Minitest::Test
   def test_swift_formatting_propagates_download_checksum_and_formatter_failures
     formatting = step('ci-lint', 'Check Swift formatting')
     environment = formatting.fetch('env')
-    assert_equal '0.64.7', environment.fetch('SWIFTFORMAT_VERSION')
+    assert_equal '0.64.8', environment.fetch('SWIFTFORMAT_VERSION')
     assert_match(/\A[0-9a-f]{64}\z/, environment.fetch('SWIFTFORMAT_SHA256'))
     File.write(File.join(@directory, 'bin/curl'), <<~'SCRIPT')
       #!/usr/bin/env ruby

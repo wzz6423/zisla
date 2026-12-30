@@ -6,7 +6,9 @@
     "org.mozilla.firefox",
     "com.microsoft.edgemac",
     "com.brave.Browser",
-    "company.thebrowser.Browser"
+    "company.thebrowser.Browser",
+    "com.ardia.browser",
+    "com.citrolabs.ego.lite"
   ],
   "commands": {
     "*": {
@@ -86,6 +88,32 @@
       "find": "cmd+f"
     },
     "company.thebrowser.Browser": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.ardia.browser": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.citrolabs.ego.lite": {
       "next_tab": "cmd+shift+]",
       "prev_tab": "cmd+shift+[",
       "new_tab": "cmd+t",

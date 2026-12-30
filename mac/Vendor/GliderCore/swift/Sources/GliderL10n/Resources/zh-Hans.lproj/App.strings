@@ -6,6 +6,7 @@
 "menu.settings" = "设置…";
 "menu.checkUpdates" = "检查更新…";
 "menu.updateTo" = "更新到 %@…";
+"menu.newModel" = "将模型更新到 %@…";
 "menu.working" = "正在为 %@ 执行任务";
 "menu.quit" = "退出";
 
@@ -22,9 +23,10 @@
 "policy.allButton" = "允许在所有 App 中操作";
 
 // Voice
-"voice.preview" = "你好，我是 Glider。这是我的声音。";
 "voice.runtime" = "语音运行库";
 "voice.parakeet" = "Parakeet 语音模型";
+"voice.qwen3ASR" = "Qwen3-ASR 语音模型";
+"voice.peelListen" = "Peel Listen 语音模型";
 "voice.detector" = "语音检测器";
 "voice.missing" = "语音已关闭，尚未安装%@。请前往“设置”›“模型”下载";
 "voice.microphone" = "麦克风";

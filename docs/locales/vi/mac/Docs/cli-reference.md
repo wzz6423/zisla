@@ -180,8 +180,8 @@ Tùy chọn “Phê duyệt và trả lời nhanh AI trong đảo” (Cài đặ
 
 ```text
 zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
-zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
-zislactl response-clear [--id <id>]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
 ```
 
 Phản hồi được lưu trong SQLite (`task_responses`, giữ tối đa 256 dòng mới nhất) và in ra dạng JSON Lines với `createdAt` tính bằng giây Unix, `decision` là `allow|deny|reply`, và `message` tùy chọn tối đa 4096 byte. `--consume` xóa nguyên tử các dòng đã trả về; `response-wait` thoát với mã `75` khi hết thời gian chờ.
@@ -189,6 +189,7 @@ Phản hồi được lưu trong SQLite (`task_responses`, giữ tối đa 256 d
 ```bash
 zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
 zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
 ```
 
 ## Mã thoát

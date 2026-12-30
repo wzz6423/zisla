@@ -4561,6 +4561,12 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Istanbul Tulip Festival";
 "土耳其共和国日" = "Republic Day of Turkey";
+"15 秒" = "15 seconds";
+"60 秒" = "60 seconds";
+"快进快退步长" = "Skip Interval";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Show skip backward and forward buttons in media controls and set the jump interval";
+"快退 %ld 秒" = "Skip back %ld seconds";
+"快进 %ld 秒" = "Skip forward %ld seconds";
 "AI 岛内审批与快捷回复" = "Inline AI Approval and Quick Reply";
 "在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Allow, deny, or reply to waiting AI tasks right inside the island and return responses locally through zislactl hooks; off by default and never reads conversation bodies";
 "允许" = "Allow";

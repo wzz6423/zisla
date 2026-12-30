@@ -196,8 +196,8 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 
 ```text
 zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
-zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
-zislactl response-clear [--id <id>]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
 ```
 
 回應寫入 SQLite 的 `task_responses` 資料表（最多保留最新 256 筆），並以 JSON Lines 輸出：`createdAt` 使用 Unix 秒，`decision` 為 `allow|deny|reply`，可選 `message` 最多 4096 位元組。`--consume` 會在交易內原子讀取並刪除；`response-wait` 持續等待相符回應，逾時傳回退出碼 `75`。
@@ -205,6 +205,7 @@ zislactl response-clear [--id <id>]
 ```bash
 zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
 zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
 ```
 
 ## 退出碼

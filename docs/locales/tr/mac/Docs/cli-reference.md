@@ -203,8 +203,8 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 
 ```text
 zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
-zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
-zislactl response-clear [--id <id>]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
 ```
 
 Yanıtlar SQLite içinde (`task_responses`, en yeni 256 kayıtla sınırlı) saklanır ve `createdAt` Unix saniyesi, `decision` (`allow|deny|reply`) ile en fazla 4096 baytlık isteğe bağlı `message` içeren JSON Lines olarak yazdırılır. `--consume` dönen satırları atomik biçimde siler; `response-wait` zaman aşımında `75` çıkış kodu döndürür.
@@ -212,6 +212,7 @@ Yanıtlar SQLite içinde (`task_responses`, en yeni 256 kayıtla sınırlı) sak
 ```bash
 zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
 zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
 ```
 
 ## Çıkış kodları

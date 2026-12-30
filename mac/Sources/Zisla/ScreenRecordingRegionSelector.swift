@@ -123,20 +123,23 @@ private final class RegionView: NSView {
                     to: beamHaloLayer,
                     arcFraction: 0.28,
                     duration: 2.0,
-                    key: "regionBeamHalo"
+                    key: "regionBeamHalo",
+                    phaseOffsetFraction: 0
                 )
             }
             BorderBeamGeometry.applyStrokeAnimation(
                 to: beamBodyLayer,
                 arcFraction: 0.20,
                 duration: 2.0,
-                key: "regionBeamBody"
+                key: "regionBeamBody",
+                phaseOffsetFraction: 0.08
             )
             BorderBeamGeometry.applyStrokeAnimation(
                 to: beamHeadLayer,
                 arcFraction: 0.08,
                 duration: 2.0,
-                key: "regionBeamHead"
+                key: "regionBeamHead",
+                phaseOffsetFraction: 0.20
             )
             beamAnimationsInstalled = true
         }

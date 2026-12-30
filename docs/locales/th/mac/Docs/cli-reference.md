@@ -180,8 +180,8 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 
 ```text
 zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
-zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
-zislactl response-clear [--id <id>]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
 ```
 
 คำตอบถูกเก็บใน SQLite (`task_responses` สูงสุด 256 รายการล่าสุด) และพิมพ์เป็น JSON Lines โดยมี `createdAt` เป็นวินาที Unix, `decision` เป็น `allow|deny|reply` และ `message` ทางเลือกไม่เกิน 4096 ไบต์ `--consume` จะลบรายการที่อ่านแบบอะตอมิก ส่วน `response-wait` จะคืนรหัสออก `75` เมื่อหมดเวลา
@@ -189,6 +189,7 @@ zislactl response-clear [--id <id>]
 ```bash
 zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
 zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
 ```
 
 ## รหัสออก

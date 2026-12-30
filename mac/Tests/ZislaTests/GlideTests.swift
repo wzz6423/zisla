@@ -4570,6 +4570,302 @@ struct GlideInteractionTests {
         #expect(session.phase == .idle)
         #expect(session.message == "All set")
     }
+
+    @Test @MainActor
+    func targetSelectionSkipsAppsWithoutVisibleWindows() {
+        let ownPID: pid_t = 999
+        let minimizedPID: pid_t = 101
+        let previousPID: pid_t = 102
+        let visiblePID: pid_t = 103
+        let frontPID: pid_t = 104
+        func entry(pid: pid_t, width: CGFloat = 800, height: CGFloat = 600) -> [String: Any] {
+            [
+                kCGWindowOwnerPID as String: pid,
+                kCGWindowLayer as String: 0,
+                kCGWindowAlpha as String: 1.0,
+                kCGWindowBounds as String: CGRect(x: 0, y: 0, width: width, height: height).dictionaryRepresentation,
+            ]
+        }
+        let alive: Set<pid_t> = [minimizedPID, previousPID, visiblePID, frontPID]
+        let isRegularAlive: (pid_t) -> Bool = { alive.contains($0) }
+
+        let minimizedFront = GlidePlugin.selectTargetPID(
+            frontmostPID: minimizedPID,
+            frontmostIsRegularAndAlive: true,
+            previousPID: minimizedPID,
+            previousIsAlive: true,
+            ownPID: ownPID,
+            onScreenWindows: [entry(pid: visiblePID)],
+            isRegularAlive: isRegularAlive
+        )
+        #expect(minimizedFront == visiblePID)
+
+        let keptPrevious = GlidePlugin.selectTargetPID(
+            frontmostPID: ownPID,
+            frontmostIsRegularAndAlive: true,
+            previousPID: previousPID,
+            previousIsAlive: true,
+            ownPID: ownPID,
+            onScreenWindows: [entry(pid: visiblePID), entry(pid: previousPID)],
+            isRegularAlive: isRegularAlive
+        )
+        #expect(keptPrevious == previousPID)
+
+        let hiddenPrevious = GlidePlugin.selectTargetPID(
+            frontmostPID: ownPID,
+            frontmostIsRegularAndAlive: true,
+            previousPID: previousPID,
+            previousIsAlive: true,
+            ownPID: ownPID,
+            onScreenWindows: [entry(pid: visiblePID)],
+            isRegularAlive: isRegularAlive
+        )
+        #expect(hiddenPrevious == visiblePID)
+
+        let deadPrevious = GlidePlugin.selectTargetPID(
+            frontmostPID: ownPID,
+            frontmostIsRegularAndAlive: true,
+            previousPID: previousPID,
+            previousIsAlive: false,
+            ownPID: ownPID,
+            onScreenWindows: [entry(pid: visiblePID)],
+            isRegularAlive: isRegularAlive
+        )
+        #expect(deadPrevious == visiblePID)
+
+        let noWindowsFallback = GlidePlugin.selectTargetPID(
+            frontmostPID: ownPID,
+            frontmostIsRegularAndAlive: true,
+            previousPID: previousPID,
+            previousIsAlive: true,
+            ownPID: ownPID,
+            onScreenWindows: [],
+            isRegularAlive: isRegularAlive
+        )
+        #expect(noWindowsFallback == previousPID)
+
+        let deadPreviousNoWindows = GlidePlugin.selectTargetPID(
+            frontmostPID: ownPID,
+            frontmostIsRegularAndAlive: true,
+            previousPID: previousPID,
+            previousIsAlive: false,
+            ownPID: ownPID,
+            onScreenWindows: [],
+            isRegularAlive: isRegularAlive
+        )
+        #expect(deadPreviousNoWindows == nil)
+
+        let frontBeatsPrevious = GlidePlugin.selectTargetPID(
+            frontmostPID: frontPID,
+            frontmostIsRegularAndAlive: true,
+            previousPID: previousPID,
+            previousIsAlive: true,
+            ownPID: ownPID,
+            onScreenWindows: [entry(pid: previousPID), entry(pid: frontPID)],
+            isRegularAlive: isRegularAlive
+        )
+        #expect(frontBeatsPrevious == frontPID)
+    }
+
+    @Test
+    func liveResultsFieldsIncludeSearchTextAreas() {
+        #expect(GlideAccessibility.expectsLiveResults(role: kAXTextAreaRole, label: "搜索"))
+        #expect(GlideAccessibility.expectsLiveResults(role: "AXSearchField", label: ""))
+        #expect(GlideAccessibility.expectsLiveResults(role: kAXTextFieldRole, label: "Search contacts"))
+        #expect(!GlideAccessibility.expectsLiveResults(role: kAXTextAreaRole, label: "消息"))
+        #expect(!GlideAccessibility.expectsLiveResults(role: kAXTextFieldRole, label: "Name"))
+    }
+
+    @Test
+    func frameChangeOutsideFieldIgnoresTypedTextAndFocusRing() throws {
+        let width = 256
+        let height = 160
+        let field = CGRect(x: 100, y: 40, width: 300, height: 40)
+
+        func makeImage(draw: (CGContext) -> Void = { _ in }) throws -> CGImage {
+            let context = try #require(CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width,
+                space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ))
+            context.setFillColor(gray: 0, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            context.setFillColor(gray: 1, alpha: 1)
+            context.setStrokeColor(gray: 1, alpha: 1)
+            draw(context)
+            return try #require(context.makeImage())
+        }
+
+        func pixelRect(for windowRect: CGRect) -> CGRect {
+            let x = windowRect.minX * CGFloat(width) / 1000
+            let w = windowRect.width * CGFloat(width) / 1000
+            let h = windowRect.height * CGFloat(height) / 1000
+            let y = CGFloat(height) - (windowRect.minY + windowRect.height) * CGFloat(height) / 1000
+            return CGRect(x: x, y: y, width: w, height: h)
+        }
+
+        let before = try makeImage()
+        let insideOnly = try makeImage { context in
+            context.fill(pixelRect(for: field))
+        }
+        let focusRing = try makeImage { context in
+            context.setLineWidth(4)
+            context.stroke(pixelRect(for: field.insetBy(dx: -4, dy: -4)))
+        }
+        let smallRemote = try makeImage { context in
+            context.fill(pixelRect(for: CGRect(x: 700, y: 600, width: 10, height: 10)))
+        }
+        let resultsBlock = try makeImage { context in
+            context.fill(pixelRect(for: CGRect(x: 100, y: 300, width: 800, height: 600)))
+        }
+        let mirroredBottomBlock = try makeImage { context in
+            context.fill(pixelRect(for: CGRect(x: 100, y: 920, width: 300, height: 40)))
+        }
+
+        #expect(!GlideScreen.hasFrameChange(before: before, after: before, outside: field))
+        #expect(!GlideScreen.hasFrameChange(before: before, after: insideOnly, outside: field))
+        #expect(!GlideScreen.hasFrameChange(before: before, after: focusRing, outside: field))
+        #expect(!GlideScreen.hasFrameChange(before: before, after: smallRemote, outside: field))
+        #expect(GlideScreen.hasFrameChange(before: before, after: resultsBlock, outside: field))
+        #expect(GlideScreen.hasFrameChange(before: before, after: mirroredBottomBlock, outside: field))
+    }
+
+    @Test @MainActor
+    func retypeOnlyTypesIntoTheFocusedFieldAndRestoresOnFailure() async throws {
+        var cleared = 0
+        var delivered = 0
+        var restored = 0
+        var sleeps = 0
+
+        let unfocused = try await GlideAccessibility.retype(
+            "alice",
+            focusMatches: { false },
+            clear: { cleared += 1; return true },
+            deliver: { _ in delivered += 1 },
+            value: { "" },
+            restore: { restored += 1 },
+            sleep: { _ in sleeps += 1 }
+        )
+        #expect(!unfocused && cleared == 0 && delivered == 0 && restored == 0 && sleeps == 0)
+
+        let clearFailed = try await GlideAccessibility.retype(
+            "alice",
+            focusMatches: { true },
+            clear: { cleared += 1; return false },
+            deliver: { _ in delivered += 1 },
+            value: { "" },
+            restore: { restored += 1 },
+            sleep: { _ in sleeps += 1 }
+        )
+        #expect(!clearFailed && cleared == 1 && delivered == 0 && restored == 0 && sleeps == 0)
+
+        var polls = 0
+        delivered = 0
+        restored = 0
+        sleeps = 0
+        let accepted = try await GlideAccessibility.retype(
+            "alice",
+            focusMatches: { true },
+            clear: { true },
+            deliver: { action in
+                delivered += 1
+                #expect(action == .type("alice"))
+            },
+            value: {
+                polls += 1
+                return polls >= 2 ? "alice" : ""
+            },
+            restore: { restored += 1 },
+            sleep: { _ in sleeps += 1 }
+        )
+        #expect(accepted && delivered == 1 && restored == 0 && polls == 2 && sleeps == 1)
+
+        delivered = 0
+        restored = 0
+        sleeps = 0
+        let ignored = try await GlideAccessibility.retype(
+            "alice",
+            focusMatches: { true },
+            clear: { true },
+            deliver: { _ in delivered += 1 },
+            value: { "" },
+            restore: { restored += 1 },
+            sleep: { _ in sleeps += 1 }
+        )
+        #expect(!ignored && delivered == 1 && restored == 1 && sleeps == 8)
+
+        delivered = 0
+        restored = 0
+        sleeps = 0
+        await #expect(throws: GlideError.secure) {
+            try await GlideAccessibility.retype(
+                "alice",
+                focusMatches: { true },
+                clear: { true },
+                deliver: { _ in
+                    delivered += 1
+                    throw GlideError.secure
+                },
+                value: { "" },
+                restore: { restored += 1 },
+                sleep: { _ in sleeps += 1 }
+            )
+        }
+        #expect(delivered == 1 && restored == 1 && sleeps == 0)
+    }
+
+    @Test @MainActor
+    func foregroundFallbackChecksBeforeDeliveringEvents() async throws {
+        let bounds = CGRect(x: 100, y: 200, width: 800, height: 600)
+        let window = GlideWindow(pid: 100001, id: 17, bounds: bounds)
+        let windowInfo: (CGWindowID) -> [[String: Any]]? = { _ in
+            [[kCGWindowOwnerPID as String: NSNumber(value: window.pid), kCGWindowLayer as String: 0,
+              kCGWindowNumber as String: NSNumber(value: window.id), kCGWindowAlpha as String: 1,
+              kCGWindowBounds as String: [
+                  "X": bounds.minX, "Y": bounds.minY, "Width": bounds.width, "Height": bounds.height,
+              ]]]
+        }
+        var blockedCount = 0
+        await #expect(throws: GlideError.changed) {
+            try await GlideInput.postForegroundFallback(
+                .type("abc"),
+                in: window,
+                windowElement: AXUIElementCreateApplication(window.pid),
+                hasAccess: { true },
+                validateWindow: { _ in AXUIElementCreateApplication(window.pid) },
+                currentCursor: { CGPoint(x: 20, y: 30) },
+                warpCursor: { _ in },
+                activate: { _, _ in true },
+                isAppActive: { _ in true },
+                windowInfo: windowInfo,
+                deliver: { _ in blockedCount += 1 },
+                beforeDelivery: { throw GlideError.changed },
+                sleep: { _ in }
+            )
+        }
+        #expect(blockedCount == 0)
+
+        var deliveredCount = 0
+        try await GlideInput.postForegroundFallback(
+            .type("abc"),
+            in: window,
+            windowElement: AXUIElementCreateApplication(window.pid),
+            hasAccess: { true },
+            validateWindow: { _ in AXUIElementCreateApplication(window.pid) },
+            currentCursor: { CGPoint(x: 20, y: 30) },
+            warpCursor: { _ in },
+            activate: { _, _ in true },
+            isAppActive: { _ in true },
+            windowInfo: windowInfo,
+            deliver: { _ in deliveredCount += 1 },
+            sleep: { _ in }
+        )
+        #expect(deliveredCount > 0)
+    }
 }
 
 @MainActor

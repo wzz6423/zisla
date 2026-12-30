@@ -203,8 +203,8 @@ Die optionale Funktion „KI-Freigabe und Schnellantwort in der Island“ (Einst
 
 ```text
 zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
-zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
-zislactl response-clear [--id <id>]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
 ```
 
 Antworten werden in SQLite (`task_responses`, maximal die neuesten 256 Einträge) gespeichert und als JSON Lines mit `createdAt` in Unix-Sekunden, `decision` (`allow|deny|reply`) und optionaler `message` bis 4096 Byte ausgegeben. `--consume` entfernt gelesene Einträge atomar; `response-wait` beendet sich bei Zeitüberschreitung mit Code `75`.
@@ -212,6 +212,7 @@ Antworten werden in SQLite (`task_responses`, maximal die neuesten 256 Einträge
 ```bash
 zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
 zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
 ```
 
 ## Exit-Codes

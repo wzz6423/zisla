@@ -180,8 +180,8 @@ Opsi “Persetujuan & Balasan Cepat AI di Island” (Pengaturan → AI) nonaktif
 
 ```text
 zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
-zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
-zislactl response-clear [--id <id>]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
 ```
 
 Respons disimpan di SQLite (`task_responses`, maksimal 256 baris terbaru) dan dicetak sebagai JSON Lines dengan `createdAt` dalam detik Unix, `decision` bernilai `allow|deny|reply`, dan `message` opsional hingga 4096 byte. `--consume` menghapus baris yang dibaca secara atomik; `response-wait` keluar dengan kode `75` saat waktu habis.
@@ -189,6 +189,7 @@ Respons disimpan di SQLite (`task_responses`, maksimal 256 baris terbaru) dan di
 ```bash
 zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
 zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
 ```
 
 ## Kode keluar

@@ -121,6 +121,7 @@ public final class AIStateMonitor: ObservableObject {
     private var accountBalanceAntigravityGroups = Set(AIAccountBalanceAntigravityGroup.allCases)
     private var accountBalanceGeminiSources = Set(AIAccountBalanceGeminiSource.allCases)
     private var accountBalanceTask: Task<Void, Never>?
+    private var accountBalanceCredentialTask: Task<Void, Never>?
     private var accountBalanceGeneration: UInt64 = 0
     private var accountBalanceCredentialGeneration: UInt64 = 0
     private var lastAccountBalanceRefreshAt = Date.distantPast
@@ -540,6 +541,7 @@ public final class AIStateMonitor: ObservableObject {
 
     isolated deinit {
         accountBalanceTask?.cancel()
+        accountBalanceCredentialTask?.cancel()
         accountBalanceObservers.forEach { accountBalanceNotificationCenter.removeObserver($0) }
     }
 
@@ -548,6 +550,8 @@ public final class AIStateMonitor: ObservableObject {
         refreshCancellation.cancel()
         refreshCancellation = RefreshCancellation()
         cancelAccountBalanceRefresh()
+        accountBalanceCredentialTask?.cancel()
+        accountBalanceCredentialTask = nil
         accountBalanceObservers.forEach { accountBalanceNotificationCenter.removeObserver($0) }
         accountBalanceObservers.removeAll()
         accountBalanceSuspended = false
@@ -816,12 +820,36 @@ public final class AIStateMonitor: ObservableObject {
         guard let detector = accountBalanceDetector else { return }
         accountBalanceCredentialGeneration &+= 1
         let generation = accountBalanceCredentialGeneration
+        accountBalanceCredentialTask?.cancel()
         let providers = availableProviders
-        let rows = await Task.detached(priority: .utility) { await detector.credentialStatuses(for: providers) }.value
-        guard !Task.isCancelled, availableProviders == providers, accountBalanceCredentialGeneration == generation else { return }
-        let shouldRetrySelectedQueries = rows.contains { credentialDidBecomeAvailable($0) }
-        accountBalanceCredentialStatuses = rows
-        if shouldRetrySelectedQueries { refreshAccountBalancesAfterCredentialChange() }
+        let task = Task { @MainActor [weak self] in
+            defer {
+                if let self, self.accountBalanceCredentialGeneration == generation {
+                    self.accountBalanceCredentialTask = nil
+                }
+            }
+            guard !Task.isCancelled else { return }
+            let work = Task.detached(priority: .utility) {
+                await detector.credentialStatuses(for: providers)
+            }
+            let rows = await withTaskCancellationHandler {
+                await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            guard !Task.isCancelled, let self,
+                  self.availableProviders == providers,
+                  self.accountBalanceCredentialGeneration == generation else { return }
+            let shouldRetrySelectedQueries = rows.contains { self.credentialDidBecomeAvailable($0) }
+            self.accountBalanceCredentialStatuses = rows
+            if shouldRetrySelectedQueries { self.refreshAccountBalancesAfterCredentialChange() }
+        }
+        accountBalanceCredentialTask = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     private func credentialDidBecomeAvailable(_ row: AIAccountBalance) -> Bool {

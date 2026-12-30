@@ -52,6 +52,23 @@ struct ScreenRecordingCanvasEditor: NSViewRepresentable {
 }
 
 final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
+    @MainActor
+    final class DisplayLinkProxy: NSObject {
+        weak var owner: RecordingCanvasEditorView?
+
+        init(owner: RecordingCanvasEditorView) {
+            self.owner = owner
+        }
+
+        @objc func step(_ link: CADisplayLink) {
+            guard let owner else {
+                link.invalidate()
+                return
+            }
+            owner.stepHandleSprings(link)
+        }
+    }
+
     var onSelect: (RecordingCanvasSelection?) -> Void = { _ in }
     var onCommit: (RecordingCanvasElement, RecordingCanvasElement) -> Void = { _, _ in }
     var onRenderingFailure: (Error) -> Void = { _ in }
@@ -67,10 +84,11 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
     private(set) var draft: RecordingCanvasElement?
     private var gestureOrigin: CGPoint?
     private var resizeHandle: RecordingCanvasHandle?
-    private var hoveredHandle: RecordingCanvasHandle?
+    private(set) var hoveredHandle: RecordingCanvasHandle?
     private var handleMorphs: [RecordingCanvasHandle: BoundingBoxResizeGeometry.SpringChannel] = [:]
     private var handleFills: [RecordingCanvasHandle: BoundingBoxResizeGeometry.SpringChannel] = [:]
-    private var handleDisplayLink: CADisplayLink?
+    private(set) var handleDisplayLink: CADisplayLink?
+    private(set) weak var handleDisplayLinkProxy: DisplayLinkProxy?
     private var lastHandleTimestamp: CFTimeInterval = 0
     private var trackingArea: NSTrackingArea?
     private var moved = false
@@ -151,6 +169,17 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
         if newWindow == nil { stopHandleDisplayLink() }
     }
 
+    override func viewDidHide() {
+        super.viewDidHide()
+        hoveredHandle = nil
+        stopHandleDisplayLink()
+    }
+
+    isolated deinit {
+        hoveredHandle = nil
+        stopHandleDisplayLink()
+    }
+
     override func mouseMoved(with event: NSEvent) {
         updateHoveredHandle(at: convert(event.locationInWindow, from: nil))
     }
@@ -170,7 +199,9 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
             NSImage(cgImage: renderedImage, size: canvasSize).draw(in: canvasRect, from: .zero,
                                                                    operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
-        guard editable, let element = selectedElement else { return }
+        guard editable, let element = selectedElement,
+              canvasSize.width > 0, canvasSize.height > 0,
+              canvasRect.width > 0, canvasRect.height > 0 else { return }
         let box = viewRect(element.bounds(canvas: canvasSize))
         let canvasHandles = RecordingCanvasGeometry.handles(for: element, canvas: canvasSize)
         if renderedImage.map(ScreenshotImageRendering.isHDR) == true {
@@ -239,7 +270,9 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
     }
 
     private func updateHoveredHandle(at point: CGPoint) {
-        guard editable, textEditor == nil, let element = selectedElement else {
+        guard editable, textEditor == nil, let element = selectedElement,
+              canvasSize.width > 0, canvasSize.height > 0,
+              canvasRect.width > 0, canvasRect.height > 0 else {
             if hoveredHandle != nil {
                 hoveredHandle = nil
                 syncHandleMotionTargets()
@@ -285,7 +318,9 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
     private func startHandleDisplayLinkIfNeeded() {
         guard handleDisplayLink == nil, let window else { return }
         lastHandleTimestamp = 0
-        let link = window.displayLink(target: self, selector: #selector(stepHandleSprings(_:)))
+        let proxy = DisplayLinkProxy(owner: self)
+        handleDisplayLinkProxy = proxy
+        let link = window.displayLink(target: proxy, selector: #selector(DisplayLinkProxy.step(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
         handleDisplayLink = link
@@ -297,7 +332,7 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
         lastHandleTimestamp = 0
     }
 
-    @objc private func stepHandleSprings(_ link: CADisplayLink) {
+    private func stepHandleSprings(_ link: CADisplayLink) {
         let now = link.timestamp
         let dt = lastHandleTimestamp > 0 ? max(0, now - lastHandleTimestamp) : (1.0 / 60.0)
         lastHandleTimestamp = now
@@ -373,11 +408,13 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
     }
 
     func cancelEditing() {
+        hoveredHandle = nil
         textEditor?.delegate = nil
         textEditor?.undoManager?.removeAllActions()
         textEditor?.removeFromSuperview()
         textEditor = nil
         clearDraft()
+        stopHandleDisplayLink()
         render()
     }
 

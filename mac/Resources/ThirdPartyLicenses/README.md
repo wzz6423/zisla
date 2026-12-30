@@ -2,8 +2,8 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Glider includes Swift inference, planning and model-download source from the [upstream computer-use project](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7)
-at commit 0a81ba1096de849c6325734f5a9dd451b71a54a7 under `mac/Vendor/GliderCore`.
+Glider includes Swift inference, planning and model-download source from the [upstream computer-use project](https://github.com/PycKamil/skyfall/tree/6b0f18736158554b985393be26b8305365fb3d2c)
+at v0.4.1 (commit 6b0f18736158554b985393be26b8305365fb3d2c) under `mac/Vendor/GliderCore`.
 The helper uses Zisla window snapshots and omits the upstream personal speech dictionary.
 Copyright (c) 2026 Kamil Pyć. See `GliderCore-LICENSE.txt` (MIT).
 
@@ -17,7 +17,7 @@ The optional English lip-reading weights and vocabulary are mirrored from
 for non-commercial research only (see the upstream model card). Both pinned sources,
 [ModelScope](https://modelscope.cn/models/wzz6423/zisla-lip-reading/files) (`553c48d28dde5980c9dc16f18d8561296fded12c`)
 and [Hugging Face](https://huggingface.co/wzz6423/zisla-lip-reading/tree/0b232a7d002c95214bd40d1b684176e6edb425da),
-use the same SHA-256 checks. The runtime comes from the official ONNX Runtime release or its GitHub asset API.
+use the same SHA-256 checks. The runtime comes from the official ONNX Runtime release or its GitHub asset API (`1.32.0` on Apple silicon, ABI-compatible with the vendored `ORT_API_VERSION` 23 headers; `1.23.2` on Intel).
 The optional Mandarin model graph, cnvsrc2025.onnx, was generated from the CNVSRC 2025 VSR baseline using mac/Scripts/generate-lipsense-graph.py. The graph contains no model weights. LipSense downloads weights from Hugging Face revision b16f238d0df860da7e3b9834f959780b1d388f44 or ModelScope revision 89d927c6453bde23e1ec5f56b90b05adbd95d2f2. The weight SHA-256 is 577cd9558eea111683a406bc25d69c7161cdb79534c2273fc0d0f044c356231c. The Chinese vocabulary comes from the CNVSRC 2025 baseline at commit e5c4454016ba4eef9e586e77dd58e8981bb5c3e1 and uses SHA-256 635e12ebb5f7dcd60637a4f3c329cd543f1e0e34aa4a6d62ba87185c3666aae0.
 Sources: [Hugging Face](https://huggingface.co/ReflectionL/CNVSRC2025Baseline/tree/b16f238d0df860da7e3b9834f959780b1d388f44), [ModelScope](https://modelscope.cn/models/PaintedVeil/CNVSRC2025Baseline), [CNVSRC 2025 VSR baseline](https://github.com/liu12366262626/CNVSRC2025/tree/e5c4454016ba4eef9e586e77dd58e8981bb5c3e1/VSR).
 The upstream VSR license restricts the code to non-commercial research and benchmarking. The Mandarin model is for non-commercial research only. Zisla does not include or redistribute its weights.
@@ -33,9 +33,9 @@ The download uses the proxy configured in Zisla when that option is enabled.
 These components use Apache License 2.0. See `MacTools-LICENSE.txt` for the license text.
 
 For Qwen3-VL 2B Metal inference, Glider also links against prebuilt
-[llama.cpp b13743](https://github.com/ggml-org/llama.cpp/releases/tag/b13743)
-libraries (`llama-b13743-bin-macos-arm64.tar.gz`, SHA-256
-`fb427cec41ab9f33b0be11c321cf532b4e469b486a2db37fcaff3ae5c09f313d`), pinned in
+[llama.cpp b13801](https://github.com/ggml-org/llama.cpp/releases/tag/b13801)
+libraries (`llama-b13801-bin-macos-arm64.tar.gz`, SHA-256
+`b528a0c51f007101cc419bc9141da0a6e1149ad2e063e29138359c977c344183`), pinned in
 `mac/Vendor/GliderCore/config/runtime.lock`. Its C API headers are vendored under
 `mac/Helpers/Glider/CGliderLlama/include/`. Licensed under the MIT License; see
 `LlamaCpp-LICENSE.txt` in this directory. The optional model pack is downloaded from

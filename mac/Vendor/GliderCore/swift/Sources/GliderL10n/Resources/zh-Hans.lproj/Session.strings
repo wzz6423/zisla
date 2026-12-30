@@ -191,6 +191,8 @@
 "status.capture" = "屏幕捕捉失败";
 "status.micFailed" = "麦克风启动失败，%@";
 "status.voiceUnavailable" = "语音组件不可用，缺少 sherpa-onnx 动态库、Parakeet 模型或 Silero VAD";
+"status.qwen3Unavailable" = "语音组件不可用，缺少 sherpa-onnx 动态库、Qwen3-ASR 模型或 Silero VAD";
+"status.peelUnavailable" = "语音组件不可用，缺少 sherpa-onnx 动态库、Peel Listen 模型或 Silero VAD";
 "status.appleFailed" = "Apple 语音识别不可用，%@";
 "status.walkFailed" = "读取屏幕失败，%@";
 "status.cascadeFailed" = "请求处理失败，%@";

@@ -203,8 +203,8 @@ A opção “Aprovação e resposta rápida de IA na ilha” (Ajustes → IA) fi
 
 ```text
 zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
-zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
-zislactl response-clear [--id <id>]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
 ```
 
 As respostas ficam em SQLite (`task_responses`, limite das 256 mais recentes) e são exibidas em JSON Lines com `createdAt` em segundos Unix, `decision` (`allow|deny|reply`) e `message` opcional de até 4096 bytes. `--consume` consome as linhas atomicamente; `response-wait` sai com código `75` em caso de tempo esgotado.
@@ -212,6 +212,7 @@ As respostas ficam em SQLite (`task_responses`, limite das 256 mais recentes) e 
 ```bash
 zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
 zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
 ```
 
 ## Códigos de saída

@@ -63,6 +63,15 @@ public enum TwinAnswer: Sendable {
     case gone
 }
 
+/// A yes accepts the proposed control, provided it is still there and
+/// its name still identifies just one control.
+public func confirmedControl(_ proposed: Element, in elements: [Element]) -> TwinAnswer {
+    let matches = elements.filter { $0.enabled && $0.role == proposed.role && $0.label == proposed.label }
+    if matches.count > 1 { return .unclear(question: twinQuestion(proposed, count: matches.count)) }
+    guard case .found(let current) = relocateExactly(proposed, in: matches) else { return .gone }
+    return .chosen(current)
+}
+
 /// The control called `label` that the answer names.
 public func twinNamed(_ answer: String, label: String, in elements: [Element]) -> TwinAnswer {
     let twins = Dictionary(grouping: elements.filter { $0.enabled && $0.label == label }, by: \.role)
