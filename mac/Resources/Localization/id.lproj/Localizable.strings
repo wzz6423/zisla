@@ -4598,7 +4598,7 @@
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Balik arah gulir vertikal dan horizontal secara terpisah untuk mouse dan trackpad, dengan pengecualian per aplikasi.";
 "滚轮反转运行中" = "Balik Gulir aktif";
 "需要辅助功能权限才能反转滚动方向。" = "Izin Aksesibilitas diperlukan untuk membalik arah gulir.";
-"无法启动滚动事件监听，请检查辅助功能和输入监控权限。" = "Tidak dapat memulai pemantauan gulir. Periksa izin Aksesibilitas dan Pemantauan Input.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "Tidak dapat memulai pemantauan gulir. Periksa izin Aksesibilitas.";
 "暂停滚轮反转" = "Jeda Balik Gulir";
 "开启后临时停止拦截滚动事件，不会清除当前设置。" = "Menghentikan sementara pencegatan gulir tanpa menghapus pengaturan Anda.";
 "所需权限" = "Izin yang diperlukan";

@@ -19,30 +19,29 @@ final class ScrollReverserPlugin: ObservableObject {
     }
 
     @Published private(set) var isPaused = false
-    @Published private(set) var permissions = ScrollReverserPermissions(accessibility: false, inputMonitoring: false)
+    @Published private(set) var permissions = ScrollReverserPermissions(accessibility: false)
     @Published private(set) var status: ScrollReverserService.Status = .stopped
     @Published private(set) var openSettingsError: String?
 
     private let settingsStore: FeatureSettingsStore
     private let service: ScrollReverserService
     private let requestAccessibility: () -> Bool
-    private let requestInputMonitoring: () -> Bool
     private let openURL: (URL) -> Bool
     private let runningAppsProvider: () -> [RunningApp]
     private var settingsCancellable: AnyCancellable?
+    private var activationCancellable: AnyCancellable?
 
     init(
         settingsStore: FeatureSettingsStore,
         service: ScrollReverserService = ScrollReverserService(),
         requestAccessibility: @escaping () -> Bool = { AccessibilityPermission.promptIfNeeded() },
-        requestInputMonitoring: @escaping () -> Bool = { GlobalHotkeyManager.requestInputMonitoringAccess() },
         openURL: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) },
-        runningAppsProvider: @escaping () -> [RunningApp] = { ScrollReverserPlugin.defaultRunningApps() }
+        runningAppsProvider: @escaping () -> [RunningApp] = { ScrollReverserPlugin.defaultRunningApps() },
+        notificationCenter: NotificationCenter = .default
     ) {
         self.settingsStore = settingsStore
         self.service = service
         self.requestAccessibility = requestAccessibility
-        self.requestInputMonitoring = requestInputMonitoring
         self.openURL = openURL
         self.runningAppsProvider = runningAppsProvider
 
@@ -59,12 +58,16 @@ final class ScrollReverserPlugin: ObservableObject {
                 guard let self else { return }
                 self.objectWillChange.send()
                 self.service.updateConfiguration(state.configuration)
-                if state.enabled {
-                    self.sync(enabled: true, configuration: state.configuration, requestPermissions: false)
-                } else {
+                if !state.enabled {
                     self.isPaused = false
-                    self.service.stop()
-                    self.status = .stopped
+                }
+                self.sync(enabled: state.enabled, configuration: state.configuration, requestPermissions: false)
+            }
+
+        activationCancellable = notificationCenter.publisher(for: NSApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.refreshPermissions()
                 }
             }
     }
@@ -103,7 +106,7 @@ final class ScrollReverserPlugin: ObservableObject {
             isPaused = false
             let wasEnabled = settingsStore.settings.scrollReverserEnabled
             if !wasEnabled {
-                _ = requestMissingPermissions()
+                _ = requestAccessibilityIfNeeded()
                 settingsStore.settings.scrollReverserEnabled = true
             } else {
                 sync(
@@ -115,6 +118,7 @@ final class ScrollReverserPlugin: ObservableObject {
         } else {
             isPaused = false
             settingsStore.settings.scrollReverserEnabled = false
+            permissions = service.currentPermissions()
             service.stop()
             status = .stopped
         }
@@ -138,24 +142,22 @@ final class ScrollReverserPlugin: ObservableObject {
         )
     }
 
-    private func requestMissingPermissions() -> ScrollReverserPermissions {
+    private func requestAccessibilityIfNeeded() -> ScrollReverserPermissions {
         let current = service.currentPermissions()
         if !current.accessibility {
             _ = requestAccessibility()
-        }
-        if !current.inputMonitoring {
-            _ = requestInputMonitoring()
         }
         return service.currentPermissions()
     }
 
     private func sync(enabled: Bool, configuration: ScrollReverserConfiguration, requestPermissions: Bool) {
         guard enabled else {
+            permissions = service.currentPermissions()
             service.stop()
             status = .stopped
             return
         }
-        permissions = requestPermissions ? requestMissingPermissions() : service.currentPermissions()
+        permissions = requestPermissions ? requestAccessibilityIfNeeded() : service.currentPermissions()
         guard !isPaused else {
             service.stop()
             status = .stopped
@@ -172,16 +174,6 @@ final class ScrollReverserPlugin: ObservableObject {
         _ = requestAccessibility()
         if !openURL(OnboardingPermissionID.accessibility.settingsURL) {
             openSettingsError = AppLocalization.text("无法打开系统设置的辅助功能页面")
-        } else {
-            openSettingsError = nil
-        }
-        refreshPermissions()
-    }
-
-    func requestInputMonitoringPermission() {
-        _ = requestInputMonitoring()
-        if !openURL(OnboardingPermissionID.inputMonitoring.settingsURL) {
-            openSettingsError = AppLocalization.text("无法打开系统设置的输入监控页面")
         } else {
             openSettingsError = nil
         }

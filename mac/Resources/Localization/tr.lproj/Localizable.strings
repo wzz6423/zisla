@@ -4598,7 +4598,7 @@
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Fare ve izleme dörtgeni için dikey ve yatay kaydırmayı ayrı ayrı ters çevirir, uygulama bazlı hariç tutmayı destekler.";
 "滚轮反转运行中" = "Kaydırma ters çevirme etkin";
 "需要辅助功能权限才能反转滚动方向。" = "Kaydırma yönünü ters çevirmek için Erişilebilirlik izni gerekir.";
-"无法启动滚动事件监听，请检查辅助功能和输入监控权限。" = "Kaydırma olayı izleme başlatılamadı. Erişilebilirlik ve Giriş İzleme izinlerini kontrol edin.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "Kaydırma olayı izleme başlatılamadı. Erişilebilirlik iznini kontrol edin.";
 "暂停滚轮反转" = "Kaydırma ters çevirmeyi duraklat";
 "开启后临时停止拦截滚动事件，不会清除当前设置。" = "Ayarlarınızı silmeden kaydırma olaylarını yakalamayı geçici olarak durdurur.";
 "所需权限" = "Gerekli izinler";

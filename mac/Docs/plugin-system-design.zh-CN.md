@@ -135,12 +135,12 @@ CI 比较远程索引和提交的副本，逐项检查访问页、源码及许�
 
 ## Scroll Reverser 滚轮反转
 
-在「设置 → 插件」启用滚轮反转（`dev.zisla.scroll-reverser`，默认关闭，本机插件清单不可覆盖）。启用后，侧栏「插件」分组显示「滚轮反转」独立设置页，并在命令面板提供快捷开关。
+在「设置 → 插件」启用滚轮反转（`dev.zisla.scroll-reverser`，默认关闭，本机插件清单不可覆盖）。启用后，侧栏「插件」分组显示「滚轮反转」独立设置页；命令面板始终保留滚轮反转开关（关闭状态下也可直接重新开启）。
 
-- 通过 `CGEventTap` 区分鼠标离散滚轮（`isContinuous == 0`）与触控板／妙控鼠标连续滚动（`isContinuous != 0`），提供四项独立开关：反转鼠标垂直滚动（默认开启）、反转鼠标水平滚动、反转触控板垂直滚动、反转触控板水平滚动。
+- 通过 `CGEventTap` 区分鼠标滚动（离散滚轮 `isContinuous == 0`，以及 `scrollPhase == 0 && momentumPhase == 0` 的连续平滑滚动鼠标）与触控板／妙控鼠标（`isContinuous != 0` 且 `scrollPhase != 0 || momentumPhase != 0`），提供四项独立开关：反转鼠标垂直滚动（默认开启）、反转鼠标水平滚动、反转触控板垂直滚动、反转触控板水平滚动。
 - 反转时同步取反行、点与 16.16 定点增量（按行 → 点 → 定点顺序写回），并防护 `Int32.min` / `Int64.min` 溢出、保持 `0` 不变。
-- 支持通过 `.app` 文件选择器和运行中应用列表维护排除列表，按 Bundle ID 忽略大小写匹配；命中的应用保持系统原始滚动方向。
-- 仅在用户主动开启插件或点击授权按钮时检查并请求辅助功能／输入监控权限，启动阶段不会弹出系统权限请求。处理 `.tapDisabledByTimeout` 与 `.tapDisabledByUserInput` 自动重新启用事件监听；停用、暂停、退出应用或对象销毁时，依次禁用 tap、移除 `CFRunLoopSource` 并调用 `CFMachPortInvalidate`。
+- 支持通过 `.app` 文件选择器和运行中应用列表维护排除列表，按 Bundle ID 忽略大小写匹配；命中的应用保持系统原始滚动方向。活跃应用 Bundle ID 在 `start()` 初始化并通过 `NSWorkspace.didActivateApplicationNotification` 缓存，事件回调内不发起同步 `NSWorkspace` IPC，配置、缓存与生命周期状态由锁保护并通过可安全解绑的回调上下文管理。
+- 仅需辅助功能权限（不再请求或展示输入监控权限）；仅在用户主动开启插件或点击授权按钮时请求权限，启动阶段不会弹出系统权限请求。`ScrollReverserPlugin` 监听 `NSApplication.didBecomeActiveNotification`，授权返回 Zisla 后无需进入子页面即可自动启动监听，禁用状态下也会刷新权限状态；监听启动失败时设置页提供「重试」按钮。处理 `.tapDisabledByTimeout` 与 `.tapDisabledByUserInput` 自动重新启用事件监听；停用、暂停、退出应用或对象销毁时，依次解绑回调上下文、移除活跃应用监听、禁用 tap、移除 `CFRunLoopSource` 并调用 `CFMachPortInvalidate`。
 
 ## 扩展接口设计
 

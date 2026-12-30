@@ -17,6 +17,7 @@ struct ScrollReverserServiceTests {
         )
         let continuous = ScrollEventDeltas(
             isContinuous: true,
+            scrollPhase: 2,
             verticalLine: 5,
             horizontalLine: -4,
             verticalPoint: 50,
@@ -44,12 +45,12 @@ struct ScrollReverserServiceTests {
             (
                 ScrollReverserConfiguration(reverseMouseVertical: false, reverseMouseHorizontal: false, reverseTrackpadVertical: true, reverseTrackpadHorizontal: false),
                 continuous,
-                ScrollEventDeltas(isContinuous: true, verticalLine: -5, horizontalLine: -4, verticalPoint: -50, horizontalPoint: -40, verticalFixedPoint: -327_680, horizontalFixedPoint: -262_144)
+                ScrollEventDeltas(isContinuous: true, scrollPhase: 2, verticalLine: -5, horizontalLine: -4, verticalPoint: -50, horizontalPoint: -40, verticalFixedPoint: -327_680, horizontalFixedPoint: -262_144)
             ),
             (
                 ScrollReverserConfiguration(reverseMouseVertical: false, reverseMouseHorizontal: false, reverseTrackpadVertical: false, reverseTrackpadHorizontal: true),
                 continuous,
-                ScrollEventDeltas(isContinuous: true, verticalLine: 5, horizontalLine: 4, verticalPoint: 50, horizontalPoint: 40, verticalFixedPoint: 327_680, horizontalFixedPoint: 262_144)
+                ScrollEventDeltas(isContinuous: true, scrollPhase: 2, verticalLine: 5, horizontalLine: 4, verticalPoint: 50, horizontalPoint: 40, verticalFixedPoint: 327_680, horizontalFixedPoint: 262_144)
             ),
             (
                 ScrollReverserConfiguration(reverseMouseVertical: false, reverseMouseHorizontal: false, reverseTrackpadVertical: true, reverseTrackpadHorizontal: true),
@@ -115,6 +116,159 @@ struct ScrollReverserServiceTests {
     }
 
     @Test
+    func smoothScrollMouseIsClassifiedAsMouseAndPhasedEventsAsTrackpad() throws {
+        let mouseOnlyConfig = ScrollReverserConfiguration(
+            reverseMouseVertical: true,
+            reverseMouseHorizontal: false,
+            reverseTrackpadVertical: false,
+            reverseTrackpadHorizontal: false
+        )
+        let trackpadOnlyConfig = ScrollReverserConfiguration(
+            reverseMouseVertical: false,
+            reverseMouseHorizontal: false,
+            reverseTrackpadVertical: true,
+            reverseTrackpadHorizontal: false
+        )
+
+        let smoothMouse = ScrollEventDeltas(isContinuous: true, scrollPhase: 0, momentumPhase: 0, verticalLine: 4, verticalPoint: 40)
+        #expect(!smoothMouse.isTrackpadScroll)
+        #expect(ScrollReverserTransform.transform(smoothMouse, configuration: mouseOnlyConfig, frontmostBundleIdentifier: nil)?.verticalPoint == -40)
+        #expect(ScrollReverserTransform.transform(smoothMouse, configuration: trackpadOnlyConfig, frontmostBundleIdentifier: nil) == nil)
+
+        let activeTrackpad = ScrollEventDeltas(isContinuous: true, scrollPhase: 2, momentumPhase: 0, verticalLine: 4, verticalPoint: 40)
+        #expect(activeTrackpad.isTrackpadScroll)
+        #expect(ScrollReverserTransform.transform(activeTrackpad, configuration: mouseOnlyConfig, frontmostBundleIdentifier: nil) == nil)
+        #expect(ScrollReverserTransform.transform(activeTrackpad, configuration: trackpadOnlyConfig, frontmostBundleIdentifier: nil)?.verticalPoint == -40)
+
+        let momentumTrackpad = ScrollEventDeltas(isContinuous: true, scrollPhase: 0, momentumPhase: 2, verticalLine: 4, verticalPoint: 40)
+        #expect(momentumTrackpad.isTrackpadScroll)
+        #expect(ScrollReverserTransform.transform(momentumTrackpad, configuration: mouseOnlyConfig, frontmostBundleIdentifier: nil) == nil)
+        #expect(ScrollReverserTransform.transform(momentumTrackpad, configuration: trackpadOnlyConfig, frontmostBundleIdentifier: nil)?.verticalPoint == -40)
+
+        let cgEvent = try #require(
+            CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 8, wheel2: 0, wheel3: 0)
+        )
+        cgEvent.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        cgEvent.setIntegerValueField(.scrollWheelEventScrollPhase, value: 0)
+        cgEvent.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 3)
+        let parsed = ScrollEventDeltas(event: cgEvent)
+        #expect(parsed.scrollPhase == 0)
+        #expect(parsed.momentumPhase == 3)
+        #expect(parsed.isTrackpadScroll)
+    }
+
+    @Test
+    func cachedActiveApplicationUpdatesExcludedMatchingWithoutQueryingFrontmostOnTapCallback() throws {
+        let tracker = PortInvalidationTracker()
+        let port = try makeTrackedMachPort(tracker: tracker)
+        defer { CFMachPortInvalidate(port) }
+
+        var frontmostQueries = 0
+        var removedObservers = 0
+        var notifyAppChange: ((String?) -> Void)?
+        let observerToken = NSObject()
+
+        let service = ScrollReverserService(
+            configuration: ScrollReverserConfiguration(
+                reverseMouseVertical: true,
+                excludedBundleIDs: ["com.example.excluded"]
+            ),
+            backend: .init(
+                currentPermissions: { ScrollReverserPermissions(accessibility: true) },
+                createEventTap: { _, _ in port },
+                createRunLoopSource: { CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0) },
+                addRunLoopSource: { _ in },
+                removeRunLoopSource: { _ in },
+                enableTap: { _, _ in },
+                invalidatePort: { CFMachPortInvalidate($0) },
+                frontmostBundleIdentifier: {
+                    frontmostQueries += 1
+                    return "com.apple.Safari"
+                },
+                observeActiveApplication: { handler in
+                    notifyAppChange = handler
+                    return observerToken
+                },
+                removeObserver: { token in
+                    if (token as AnyObject) === observerToken {
+                        removedObservers += 1
+                    }
+                    notifyAppChange = nil
+                }
+            )
+        )
+
+        #expect(service.start() == .running)
+        #expect(frontmostQueries == 1)
+
+        let deltas = ScrollEventDeltas(isContinuous: false, verticalLine: 3)
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas)?.verticalLine == -3)
+
+        notifyAppChange?("COM.EXAMPLE.EXCLUDED")
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas) == nil)
+
+        notifyAppChange?("com.apple.Finder")
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas)?.verticalLine == -3)
+        #expect(frontmostQueries == 1)
+
+        service.stop()
+        #expect(removedObservers == 1)
+    }
+
+    @Test
+    func concurrentConfigurationAndActiveAppUpdatesRemainSafeDuringTapHandling() async throws {
+        let tracker = PortInvalidationTracker()
+        let port = try makeTrackedMachPort(tracker: tracker)
+        defer { CFMachPortInvalidate(port) }
+
+        let service = ScrollReverserService(
+            configuration: ScrollReverserConfiguration(
+                reverseMouseVertical: true,
+                excludedBundleIDs: ["com.example.excluded"]
+            ),
+            backend: .init(
+                currentPermissions: { ScrollReverserPermissions(accessibility: true) },
+                createEventTap: { _, _ in port },
+                createRunLoopSource: { CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0) },
+                addRunLoopSource: { _ in },
+                removeRunLoopSource: { _ in },
+                enableTap: { _, _ in },
+                invalidatePort: { CFMachPortInvalidate($0) },
+                frontmostBundleIdentifier: { "com.apple.Safari" }
+            )
+        )
+        #expect(service.start() == .running)
+        defer { service.stop() }
+
+        let deltas = ScrollEventDeltas(isContinuous: false, verticalLine: 2)
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                for index in 0..<500 {
+                    service.updateConfiguration(
+                        ScrollReverserConfiguration(
+                            reverseMouseVertical: index.isMultiple(of: 2),
+                            excludedBundleIDs: ["com.example.excluded"]
+                        )
+                    )
+                }
+            }
+            group.addTask {
+                for index in 0..<500 {
+                    service.updateActiveBundleIdentifier(
+                        index.isMultiple(of: 3) ? "com.example.excluded" : "com.apple.Safari"
+                    )
+                }
+            }
+            group.addTask {
+                for _ in 0..<500 {
+                    let result = service.handleTapEvent(type: .scrollWheel, deltas: deltas)
+                    #expect(result == nil || result?.verticalLine == -2)
+                }
+            }
+        }
+    }
+
+    @Test
     func applyUpdatesCGEventDeltasWithoutClobberingUntouchedAxis() throws {
         let event = try #require(
             CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 12, wheel2: 7, wheel3: 0)
@@ -132,7 +286,7 @@ struct ScrollReverserServiceTests {
         let transformed = try #require(
             ScrollReverserTransform.transform(original, configuration: config, frontmostBundleIdentifier: "com.apple.Finder")
         )
-        ScrollReverserTransform.apply(transformed, to: event, axes: config.axesToReverse(isContinuous: original.isContinuous))
+        ScrollReverserTransform.apply(transformed, to: event, axes: config.axesToReverse(for: original))
 
         let result = ScrollEventDeltas(event: event)
         #expect(result.verticalLine == -3)
@@ -148,7 +302,7 @@ struct ScrollReverserServiceTests {
         var createdTap = false
         let service = ScrollReverserService(
             backend: .init(
-                currentPermissions: { ScrollReverserPermissions(accessibility: false, inputMonitoring: true) },
+                currentPermissions: { ScrollReverserPermissions(accessibility: false) },
                 createEventTap: { _, _ in
                     createdTap = true
                     return nil
@@ -171,7 +325,7 @@ struct ScrollReverserServiceTests {
     func startReturnsFailedWhenEventTapCreationFails() {
         let service = ScrollReverserService(
             backend: .init(
-                currentPermissions: { ScrollReverserPermissions(accessibility: true, inputMonitoring: true) },
+                currentPermissions: { ScrollReverserPermissions(accessibility: true) },
                 createEventTap: { _, _ in nil },
                 createRunLoopSource: { _ in nil },
                 addRunLoopSource: { _ in },
@@ -196,7 +350,7 @@ struct ScrollReverserServiceTests {
         var addedSource = false
         let service = ScrollReverserService(
             backend: .init(
-                currentPermissions: { ScrollReverserPermissions(accessibility: true, inputMonitoring: true) },
+                currentPermissions: { ScrollReverserPermissions(accessibility: true) },
                 createEventTap: { _, _ in port },
                 createRunLoopSource: { _ in nil },
                 addRunLoopSource: { _ in addedSource = true },
@@ -229,7 +383,7 @@ struct ScrollReverserServiceTests {
         var invalidatedCount = 0
 
         let backend = ScrollReverserService.Backend(
-            currentPermissions: { ScrollReverserPermissions(accessibility: true, inputMonitoring: true) },
+            currentPermissions: { ScrollReverserPermissions(accessibility: true) },
             createEventTap: { _, _ in port },
             createRunLoopSource: { CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0) },
             addRunLoopSource: { _ in sourceEvents.append("add") },
@@ -283,7 +437,7 @@ struct ScrollReverserServiceTests {
         do {
             let service = ScrollReverserService(
                 backend: .init(
-                    currentPermissions: { ScrollReverserPermissions(accessibility: true, inputMonitoring: true) },
+                    currentPermissions: { ScrollReverserPermissions(accessibility: true) },
                     createEventTap: { _, _ in deinitPort },
                     createRunLoopSource: { CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0) },
                     addRunLoopSource: { _ in deinitSourceEvents.append("add") },

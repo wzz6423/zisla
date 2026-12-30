@@ -4598,7 +4598,7 @@
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Independently reverse vertical and horizontal scrolling for mouse and trackpad, with per-app exclusions.";
 "滚轮反转运行中" = "Scroll Reverser active";
 "需要辅助功能权限才能反转滚动方向。" = "Accessibility permission is required to reverse scrolling.";
-"无法启动滚动事件监听，请检查辅助功能和输入监控权限。" = "Could not start scroll event monitoring. Check Accessibility and Input Monitoring permissions.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "Could not start scroll event monitoring. Check Accessibility permission.";
 "暂停滚轮反转" = "Pause Scroll Reverser";
 "开启后临时停止拦截滚动事件，不会清除当前设置。" = "Temporarily stops intercepting scroll events without clearing your settings.";
 "所需权限" = "Required permissions";

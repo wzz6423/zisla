@@ -23,7 +23,6 @@ struct ScrollReverserSettingsView: View {
             runningApps = plugin.availableRunningApps()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            plugin.refreshPermissions()
             runningApps = plugin.availableRunningApps()
         }
         .onChange(of: plugin.excludedBundleIDs) { _, _ in
@@ -51,6 +50,13 @@ struct ScrollReverserSettingsView: View {
                         }
                     }
                     Spacer(minLength: 12)
+                    if plugin.status == .failed {
+                        Button(AppLocalization.string("重试", locale: locale)) {
+                            plugin.refreshPermissions()
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        .keepsIntrinsicWidth()
+                    }
                     Toggle(
                         AppLocalization.string("暂停滚轮反转", locale: locale),
                         isOn: Binding(
@@ -98,7 +104,7 @@ struct ScrollReverserSettingsView: View {
         case .permissionRequired:
             AppLocalization.string("需要辅助功能权限才能反转滚动方向。", locale: locale)
         case .failed:
-            AppLocalization.string("无法启动滚动事件监听，请检查辅助功能和输入监控权限。", locale: locale)
+            AppLocalization.string("无法启动滚动事件监听，请检查辅助功能权限。", locale: locale)
         case .running, .stopped:
             nil
         }
@@ -121,12 +127,6 @@ struct ScrollReverserSettingsView: View {
                     titleKey: OnboardingPermissionID.accessibility.titleKey,
                     granted: plugin.permissions.accessibility,
                     action: plugin.requestAccessibilityPermission
-                )
-                Divider()
-                permissionRow(
-                    titleKey: OnboardingPermissionID.inputMonitoring.titleKey,
-                    granted: plugin.permissions.inputMonitoring,
-                    action: plugin.requestInputMonitoringPermission
                 )
 
                 if let error = plugin.openSettingsError {

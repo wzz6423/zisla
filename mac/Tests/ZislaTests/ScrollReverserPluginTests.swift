@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import ZislaCore
@@ -47,7 +48,8 @@ struct ScrollReverserPluginTests {
         #expect(enabledSearch.contains { $0.section == .scrollReverser && $0.anchor == .row("反转鼠标垂直滚动") })
 
         let disabledCommands = CommandPaletteCatalog.commands(settings: settings, locale: AppLanguage.english.locale)
-        #expect(!disabledCommands.contains { $0.action == .toggle(\.scrollReverserEnabled) })
+        let disabledToggle = disabledCommands.first { $0.action == .toggle(\.scrollReverserEnabled) }
+        #expect(disabledToggle?.detail == AppLocalization.string("已关闭", locale: AppLanguage.english.locale))
 
         settings.scrollReverserEnabled = true
         let enabledCommands = CommandPaletteCatalog.commands(
@@ -55,19 +57,19 @@ struct ScrollReverserPluginTests {
             locale: AppLanguage.english.locale,
             enabledPlugins: [.scrollReverser]
         )
-        #expect(enabledCommands.contains { $0.action == .toggle(\.scrollReverserEnabled) })
+        let enabledToggle = enabledCommands.first { $0.action == .toggle(\.scrollReverserEnabled) }
+        #expect(enabledToggle?.detail == AppLocalization.string("已开启", locale: AppLanguage.english.locale))
     }
 
     @Test
-    func pluginRequestsPermissionsOnlyOnEnableAndStopsTapOnPauseDisableAndShutdown() throws {
+    func pluginRequestsAccessibilityOnlyOnEnableAndStopsTapOnPauseDisableAndShutdown() throws {
         let suite = "scroll-reverser-plugin-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 
         let store = FeatureSettingsStore(defaults: defaults, persistenceDelay: .seconds(60))
-        var permissions = ScrollReverserPermissions(accessibility: false, inputMonitoring: false)
+        var permissions = ScrollReverserPermissions(accessibility: false)
         var accessibilityRequests = 0
-        var inputMonitoringRequests = 0
         var openURLResult = false
         var createCount = 0
         var invalidateCount = 0
@@ -107,11 +109,6 @@ struct ScrollReverserPluginTests {
                 permissions.accessibility = true
                 return true
             },
-            requestInputMonitoring: {
-                inputMonitoringRequests += 1
-                permissions.inputMonitoring = true
-                return true
-            },
             openURL: { _ in openURLResult },
             runningAppsProvider: {
                 [
@@ -123,13 +120,11 @@ struct ScrollReverserPluginTests {
 
         plugin.syncIfEnabled(requestPermissions: false)
         #expect(accessibilityRequests == 0)
-        #expect(inputMonitoringRequests == 0)
         #expect(createCount == 0)
         #expect(plugin.status == .stopped)
 
         plugin.setEnabled(true)
         #expect(accessibilityRequests == 1)
-        #expect(inputMonitoringRequests == 1)
         #expect(createCount == 1)
         #expect(plugin.status == .running)
         #expect(sourceHistory == ["add"])
@@ -146,7 +141,6 @@ struct ScrollReverserPluginTests {
         #expect(!plugin.isPaused)
         #expect(plugin.status == .running)
         #expect(accessibilityRequests == 1)
-        #expect(inputMonitoringRequests == 1)
 
         plugin.addExcludedApp(bundleIdentifier: "COM.APPLE.SAFARI")
         #expect(plugin.excludedBundleIDs == ["com.apple.safari"])
@@ -157,7 +151,7 @@ struct ScrollReverserPluginTests {
         plugin.requestAccessibilityPermission()
         #expect(plugin.openSettingsError == AppLocalization.text("无法打开系统设置的辅助功能页面"))
         openURLResult = true
-        plugin.requestInputMonitoringPermission()
+        plugin.requestAccessibilityPermission()
         #expect(plugin.openSettingsError == nil)
 
         plugin.setEnabled(false)
@@ -167,6 +161,70 @@ struct ScrollReverserPluginTests {
         plugin.shutdown()
         #expect(plugin.status == .stopped)
         #expect(invalidateCount == 2)
+    }
+
+    @Test
+    func pluginStartsOnAppActivationAfterGrantAndRefreshesPermissionsWhenDisabled() throws {
+        let suite = "scroll-reverser-activation-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = FeatureSettingsStore(defaults: defaults, persistenceDelay: .seconds(60))
+        let notificationCenter = NotificationCenter()
+        var permissions = ScrollReverserPermissions(accessibility: false)
+        var createCount = 0
+        var activePort: CFMachPort?
+        defer {
+            if let activePort { CFMachPortInvalidate(activePort) }
+        }
+
+        let service = ScrollReverserService(
+            backend: .init(
+                currentPermissions: { permissions },
+                createEventTap: { _, _ in
+                    createCount += 1
+                    let port = CFMachPortCreate(kCFAllocatorDefault, { _, _, _, _ in }, nil, nil)
+                    activePort = port
+                    return port
+                },
+                createRunLoopSource: { CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0) },
+                addRunLoopSource: { _ in },
+                removeRunLoopSource: { _ in },
+                enableTap: { _, _ in },
+                invalidatePort: { CFMachPortInvalidate($0) },
+                frontmostBundleIdentifier: { "com.apple.Safari" }
+            )
+        )
+
+        let plugin = ScrollReverserPlugin(
+            settingsStore: store,
+            service: service,
+            requestAccessibility: { false },
+            openURL: { _ in true },
+            runningAppsProvider: { [] },
+            notificationCenter: notificationCenter
+        )
+
+        plugin.setEnabled(true)
+        #expect(plugin.status == .permissionRequired)
+        #expect(!plugin.permissions.accessibility)
+        #expect(createCount == 0)
+
+        permissions.accessibility = true
+        notificationCenter.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        #expect(plugin.permissions.accessibility)
+        #expect(plugin.status == .running)
+        #expect(createCount == 1)
+
+        permissions.accessibility = false
+        plugin.setEnabled(false)
+        #expect(plugin.status == .stopped)
+        #expect(!plugin.permissions.accessibility)
+
+        permissions.accessibility = true
+        plugin.refreshPermissions()
+        #expect(plugin.permissions.accessibility)
+        #expect(plugin.status == .stopped)
     }
 
     @Test
@@ -188,7 +246,7 @@ struct ScrollReverserPluginTests {
             ScrollReverserPlugin.subtitleKey,
             "滚轮反转运行中",
             "需要辅助功能权限才能反转滚动方向。",
-            "无法启动滚动事件监听，请检查辅助功能和输入监控权限。",
+            "无法启动滚动事件监听，请检查辅助功能权限。",
             "暂停滚轮反转",
             "开启后临时停止拦截滚动事件，不会清除当前设置。",
             "所需权限",
@@ -208,13 +266,12 @@ struct ScrollReverserPluginTests {
             "添加应用",
             "删除",
             "打开系统设置",
+            "重试",
             OnboardingPermissionID.accessibility.titleKey,
-            OnboardingPermissionID.inputMonitoring.titleKey,
             "onboarding.granted",
             "onboarding.not_granted",
             "onboarding.grant",
             "无法打开系统设置的辅助功能页面",
-            "无法打开系统设置的输入监控页面",
         ]
         let callPattern = try NSRegularExpression(pattern: #"(?:AppLocalizedText|AppLocalization\.(?:string|text|format))\(\s*"((?:[^"\\]|\\.)*)""#)
         for relativePath in sourceFiles {
@@ -230,7 +287,7 @@ struct ScrollReverserPluginTests {
             ScrollReverserPlugin.subtitleKey,
             "滚轮反转运行中",
             "需要辅助功能权限才能反转滚动方向。",
-            "无法启动滚动事件监听，请检查辅助功能和输入监控权限。",
+            "无法启动滚动事件监听，请检查辅助功能权限。",
             "暂停滚轮反转",
             "开启后临时停止拦截滚动事件，不会清除当前设置。",
             "所需权限",

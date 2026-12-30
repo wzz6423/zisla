@@ -4598,7 +4598,7 @@
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Inverte in modo indipendente lo scorrimento verticale e orizzontale di mouse e trackpad, con esclusioni per app.";
 "滚轮反转运行中" = "Inversione scorrimento attiva";
 "需要辅助功能权限才能反转滚动方向。" = "È richiesta l’autorizzazione Accessibilità per invertire lo scorrimento.";
-"无法启动滚动事件监听，请检查辅助功能和输入监控权限。" = "Impossibile avviare il monitoraggio dello scorrimento. Controlla Accessibilità e Monitoraggio input.";
+"无法启动滚动事件监听，请检查辅助功能权限。" = "Impossibile avviare il monitoraggio dello scorrimento. Controlla l’autorizzazione Accessibilità.";
 "暂停滚轮反转" = "Metti in pausa l’inversione";
 "开启后临时停止拦截滚动事件，不会清除当前设置。" = "Interrompe temporaneamente l’intercettazione dello scorrimento senza cancellare le impostazioni.";
 "所需权限" = "Autorizzazioni richieste";
