@@ -145,7 +145,7 @@ Aksesuar pilleri, uygulama kataloğu ve takvimler farklı zamanlarda 180 saniyed
 - Gizli durumda kalıcı saydam tetikleme penceresi veya kare döngüsü yoktur; genel olay izleme ve geometrik denetimler genişlemeyi tetikler.
 - Tek sistem malzemesi kullanır; Saydamlığı Azalt açıkken opak arka plana geçer.
 - Genişletilmiş ada ve paylaşılan cam yüzeyler (Komut Paleti ve Hızlı Eylemler gibi), hem Liquid Glass hem de Buzlu Cam modlarında Ayarlar → Genel → Görünüm ayarını izler: Açık mod alt kısımda daha aydınlık kırık beyaz yarı saydam tona, Koyu mod ise dumanlı gri tona geçer (Saydamlığı Azalt açıkken eşdeğer opak geçişler korunur).
-- Ayarlar → Genel → Dynamic Island Stili altındaki “Mevsim, Bayram ve Şehir Manzaraları” (varsayılan kapalı), genişletilmiş adanın kenarlarında geçerli mevsimi, bayramları ve uygulama dilini otomatik izleyen sade süslemeler gösterir (hava durumu açıkken Ayarlar giriş kutuları ve üst bölümde hafif canlı hava efektleri ekler); Hareketi Azalt açıkken sabit kalır.
+- Ayarlar → Genel → Dynamic Island Stili altındaki “Mevsim, Bayram ve Şehir Manzaraları” (varsayılan kapalı), genişletilmiş adanın kenarlarında geçerli mevsimi, bayramları ve uygulama dilini otomatik izleyen sade süslemeler gösterir (hava durumu açıkken Ayarlar arama kutusu ve üst bölümde hafif canlı hava efektleri ekler); Hareketi Azalt açıkken sabit kalır.
 - Fiziksel çentiği sistemin güvenli alanından algılar; çentiksiz harici ekranlarda aynı hatlara sahip kaplama kullanır.
 
 Uygulama tercihleri için [mimari ve performans tasarımına](mac/Docs/architecture.md) bakın.

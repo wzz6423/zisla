@@ -2,7 +2,7 @@ import SwiftUI
 import ZislaCore
 import ZislaKit
 
-/// Live weather and seasonal atmospheric accent applied to Settings inputs and bottom ambient band.
+/// Live weather and seasonal atmospheric accent applied to the Settings search field and bottom ambient band.
 enum SettingsWeatherEffectKind: Equatable, Sendable {
     case none
     case snow
@@ -68,7 +68,7 @@ enum SettingsWeatherEffectKind: Equatable, Sendable {
         }
     }
 
-    /// Resolves Settings input rim/corner trims as part of Seasons & Festivals (`islandSceneryEnabled`).
+    /// Resolves Settings search-field rim/corner trims as part of Seasons & Festivals (`islandSceneryEnabled`).
     static func resolveInputDecoration(
         from snapshot: WeatherSnapshot?,
         weatherEnabled: Bool,
@@ -364,6 +364,41 @@ enum SettingsWeatherGeometry {
         return path
     }
 
+    /// Radius of the curved trailing-edge glass sheen, capped so wide inputs never stretch a flat bar across the top.
+    static func trailingRimSheenRadius(for rect: CGRect) -> CGFloat {
+        guard rect.origin.x.isFinite, rect.origin.y.isFinite,
+              rect.width.isFinite, rect.height.isFinite,
+              rect.width >= 24, rect.height >= 16 else {
+            return 0
+        }
+        return min(rect.width * 0.36, 76)
+    }
+
+    /// Soft diagonal sunlit shafts radiating from the trailing sun corner without encroaching on leading text.
+    static func sunbeamPaths(in rect: CGRect, isCapsule: Bool = false) -> [CGPath] {
+        guard rect.origin.x.isFinite, rect.origin.y.isFinite,
+              rect.width.isFinite, rect.height.isFinite,
+              rect.width >= 24, rect.height >= 16 else {
+            return []
+        }
+        let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
+        let originX = rect.maxX - insetX
+        let span = min(rect.width * 0.36, 74)
+        let specs: [(topLead: CGFloat, topTrail: CGFloat, botLead: CGFloat, botTrail: CGFloat)] = [
+            (0.24, 0.04, 0.68, 0.38),
+            (0.56, 0.38, 0.96, 0.76),
+        ]
+        return specs.map { spec in
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: originX - span * spec.topLead, y: rect.minY))
+            path.addLine(to: CGPoint(x: originX - span * spec.topTrail, y: rect.minY))
+            path.addLine(to: CGPoint(x: originX - span * spec.botTrail, y: rect.maxY))
+            path.addLine(to: CGPoint(x: originX - span * spec.botLead, y: rect.maxY))
+            path.closeSubpath()
+            return path
+        }
+    }
+
     /// Delicate miniature frost crystals tucked strictly into the trailing outer corner (`<= 26%` width)
     /// so leading icons, placeholder text, and typed content remain unobstructed.
     static func frostCornerCrystals(
@@ -510,7 +545,7 @@ enum SettingsWeatherGeometry {
     }
 }
 
-/// Pure SwiftUI vector weather and seasonal rim/corner overlay for Settings inputs.
+/// Pure SwiftUI vector weather and seasonal rim/corner overlay for the Settings search field.
 /// Avoids `.drawingGroup()` / offscreen Metal backing so macOS 26 `.glassEffect()` stays stable.
 struct SettingsWeatherInputDecoration: View {
     var cornerRadius: CGFloat = 6
@@ -610,8 +645,6 @@ struct SettingsWeatherInputDecoration: View {
                 ? Color(red: 0.48, green: 0.60, blue: 0.96)
                 : Color(red: 0.30, green: 0.68, blue: 0.99)
             ZStack(alignment: .topLeading) {
-                Path(CGRect(x: rect.minX + insetX, y: rect.minY - 0.5, width: span, height: 1.4))
-                    .fill(tint.opacity(dark ? 0.68 : 0.72))
                 ForEach(0..<3, id: \.self) { index in
                     let bx = rect.minX + insetX + span * CGFloat(0.22 + Double(index) * 0.28)
                     Circle()
@@ -785,17 +818,19 @@ struct SettingsWeatherInputDecoration: View {
         let blossomPink = Color(red: 0.98, green: 0.56, blue: 0.72)
         let blush = Color(red: 1.0, green: 0.78, blue: 0.86)
         let leafGreen = Color(red: 0.42, green: 0.78, blue: 0.46)
-        let ridgeGradient = LinearGradient(
-            colors: [blossomPink.opacity(dark ? 0.66 : 0.76), blush.opacity(dark ? 0.56 : 0.70)],
-            startPoint: .top,
-            endPoint: .bottom
+        let ridgeGradient = trailingRidgeGradient(
+            in: rect,
+            leading: blossomPink.opacity(dark ? 0.48 : 0.54),
+            trailing: blush.opacity(dark ? 0.60 : 0.68)
         )
         let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
         let washRadius = min(rect.width * 0.24, 36)
         let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isCapsule: isCapsule)
+        let sheenAnchor = CGPoint(x: rect.maxX - cornerInsetX - 6, y: rect.minY + rect.height * 0.32)
         return ZStack(alignment: .topLeading) {
             Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.2, isCapsule: isCapsule))
                 .fill(ridgeGradient)
+            trailingRimSheen(in: rect, anchor: sheenAnchor, color: blossomPink.opacity(dark ? 0.54 : 0.50))
             cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius * 0.8, color: blossomPink.opacity(dark ? 0.10 : 0.12))
             cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: blush.opacity(dark ? 0.22 : 0.28))
             ForEach(Array(accents.enumerated()), id: \.offset) { _, accent in
@@ -816,17 +851,19 @@ struct SettingsWeatherInputDecoration: View {
     private func summerDecoration(in rect: CGRect, dark: Bool) -> some View {
         let emerald = Color(red: 0.24, green: 0.76, blue: 0.50)
         let sunlitGold = Color(red: 0.98, green: 0.84, blue: 0.32)
-        let ridgeGradient = LinearGradient(
-            colors: [emerald.opacity(dark ? 0.62 : 0.70), sunlitGold.opacity(dark ? 0.54 : 0.62)],
-            startPoint: .leading,
-            endPoint: .trailing
+        let ridgeGradient = trailingRidgeGradient(
+            in: rect,
+            leading: emerald.opacity(dark ? 0.48 : 0.54),
+            trailing: sunlitGold.opacity(dark ? 0.54 : 0.62)
         )
         let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
         let washRadius = min(rect.width * 0.24, 36)
         let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isCapsule: isCapsule)
+        let sheenAnchor = CGPoint(x: rect.maxX - cornerInsetX - 6, y: rect.minY + rect.height * 0.32)
         return ZStack(alignment: .topLeading) {
             Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.2, isCapsule: isCapsule))
                 .fill(ridgeGradient)
+            trailingRimSheen(in: rect, anchor: sheenAnchor, color: sunlitGold.opacity(dark ? 0.54 : 0.50))
             cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius * 0.8, color: emerald.opacity(dark ? 0.10 : 0.12))
             cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: sunlitGold.opacity(dark ? 0.24 : 0.28))
             ForEach(Array(accents.enumerated()), id: \.offset) { _, accent in
@@ -850,17 +887,19 @@ struct SettingsWeatherInputDecoration: View {
     private func autumnDecoration(in rect: CGRect, dark: Bool) -> some View {
         let amber = Color(red: 0.94, green: 0.56, blue: 0.16)
         let crimson = Color(red: 0.86, green: 0.28, blue: 0.18)
-        let ridgeGradient = LinearGradient(
-            colors: [amber.opacity(dark ? 0.66 : 0.74), crimson.opacity(dark ? 0.58 : 0.66)],
-            startPoint: .top,
-            endPoint: .bottom
+        let ridgeGradient = trailingRidgeGradient(
+            in: rect,
+            leading: amber.opacity(dark ? 0.52 : 0.58),
+            trailing: crimson.opacity(dark ? 0.54 : 0.62)
         )
         let cornerInsetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
         let washRadius = min(rect.width * 0.24, 36)
         let accents = SettingsWeatherGeometry.seasonalCornerAccents(in: rect, isCapsule: isCapsule)
+        let sheenAnchor = CGPoint(x: rect.maxX - cornerInsetX - 6, y: rect.minY + rect.height * 0.32)
         return ZStack(alignment: .topLeading) {
             Path(SettingsWeatherGeometry.topRidgePath(in: rect, amplitude: 2.2, isCapsule: isCapsule))
                 .fill(ridgeGradient)
+            trailingRimSheen(in: rect, anchor: sheenAnchor, color: amber.opacity(dark ? 0.56 : 0.52))
             cornerGlow(center: CGPoint(x: rect.minX + cornerInsetX, y: rect.maxY), radius: washRadius * 0.8, color: amber.opacity(dark ? 0.10 : 0.12))
             cornerGlow(center: CGPoint(x: rect.maxX - cornerInsetX, y: rect.minY), radius: washRadius, color: crimson.opacity(dark ? 0.20 : 0.24))
             ForEach(Array(accents.enumerated()), id: \.offset) { _, accent in
@@ -894,15 +933,15 @@ struct SettingsWeatherInputDecoration: View {
             ? Color(red: 0.44, green: 0.54, blue: 0.92)
             : Color(red: 0.24, green: 0.64, blue: 0.98)
         let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
+        let anchor = CGPoint(x: rect.maxX - insetX - 8, y: rect.minY + rect.height * 0.30)
         let drops = [
             CGPoint(x: rect.maxX - insetX - 7, y: rect.minY + 6.5),
             CGPoint(x: rect.maxX - insetX - 15, y: rect.minY + 10.5),
             CGPoint(x: rect.maxX - insetX - 23, y: rect.minY + 6.5),
         ]
         return ZStack(alignment: .topLeading) {
-            Path(rimRect).fill(tint.opacity(dark ? 0.64 : 0.68))
             cornerGlow(center: CGPoint(x: rect.maxX - insetX, y: rect.minY), radius: min(rect.width * 0.24, 34), color: tint.opacity(dark ? 0.20 : 0.24))
+            trailingRimSheen(in: rect, anchor: anchor, color: tint.opacity(dark ? 0.60 : 0.56))
             ForEach(Array(drops.enumerated()), id: \.offset) { _, pt in
                 Path { p in
                     p.move(to: pt)
@@ -930,11 +969,25 @@ struct SettingsWeatherInputDecoration: View {
             : Color(red: 0.96, green: 0.68, blue: 0.14)
         let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
         let sunCenter = CGPoint(x: rect.maxX - insetX - 8, y: rect.midY)
-        let radius = min(rect.width * 0.26, 36)
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
+        let radius = min(rect.width * 0.28, 40)
+        let shafts = SettingsWeatherGeometry.sunbeamPaths(in: rect, isCapsule: isCapsule)
         return ZStack(alignment: .topLeading) {
-            cornerGlow(center: sunCenter, radius: radius, color: gold.opacity(dark ? 0.28 : 0.34))
-            Path(rimRect).fill(gold.opacity(dark ? 0.56 : 0.60))
+            cornerGlow(center: sunCenter, radius: radius, color: gold.opacity(dark ? 0.28 : 0.32))
+            ForEach(Array(shafts.enumerated()), id: \.offset) { index, shaft in
+                Path(shaft)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                gold.opacity(index == 0 ? (dark ? 0.13 : 0.14) : (dark ? 0.09 : 0.10)),
+                                gold.opacity(index == 0 ? 0.05 : 0.04),
+                                .clear,
+                            ],
+                            startPoint: .topTrailing,
+                            endPoint: .bottomLeading
+                        )
+                    )
+            }
+            trailingRimSheen(in: rect, anchor: sunCenter, color: gold.opacity(dark ? 0.62 : 0.58))
             ForEach(0..<8, id: \.self) { index in
                 let angle = Double(index) * (.pi / 4.0)
                 Path { p in
@@ -958,11 +1011,10 @@ struct SettingsWeatherInputDecoration: View {
             ? Color(red: 0.92, green: 0.95, blue: 1.0)
             : Color(red: 0.36, green: 0.48, blue: 0.86)
         let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
         let moonCenter = CGPoint(x: rect.maxX - insetX - 7, y: rect.midY)
         return ZStack(alignment: .topLeading) {
             cornerGlow(center: moonCenter, radius: min(rect.width * 0.26, 36), color: indigo.opacity(dark ? 0.24 : 0.22))
-            Path(rimRect).fill(indigo.opacity(dark ? 0.52 : 0.56))
+            trailingRimSheen(in: rect, anchor: moonCenter, color: indigo.opacity(dark ? 0.56 : 0.52))
             Path(SettingsWeatherGeometry.crescentPath(center: moonCenter, radius: 5.0))
                 .fill(moonTint.opacity(dark ? 0.88 : 0.86))
             fourPointStar(center: CGPoint(x: rect.maxX - insetX - 17, y: rect.minY + 7.5), radius: 2.2)
@@ -975,11 +1027,11 @@ struct SettingsWeatherInputDecoration: View {
     private func mistDecoration(in rect: CGRect, dark: Bool) -> some View {
         let mist = dark ? Color.white.opacity(0.28) : Color(white: 0.52).opacity(0.32)
         let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
         let radius = min(rect.width * 0.24, 34)
+        let anchor = CGPoint(x: rect.maxX - insetX - 8, y: rect.midY)
         return ZStack(alignment: .topLeading) {
             cornerGlow(center: CGPoint(x: rect.maxX - insetX, y: rect.minY), radius: radius, color: mist)
-            Path(rimRect).fill(mist)
+            trailingRimSheen(in: rect, anchor: anchor, color: mist)
             Capsule()
                 .fill(mist.opacity(0.9))
                 .frame(width: 14, height: 4.5)
@@ -1029,12 +1081,10 @@ struct SettingsWeatherInputDecoration: View {
         let crimson = Color(red: 0.90, green: 0.24, blue: 0.22)
         let gold = Color(red: 1.0, green: 0.78, blue: 0.28)
         let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
         let center = CGPoint(x: rect.maxX - insetX - 10, y: rect.midY)
         return ZStack(alignment: .topLeading) {
             cornerGlow(center: center, radius: min(rect.width * 0.26, 36), color: crimson.opacity(dark ? 0.28 : 0.24))
-            Path(rimRect)
-                .fill(LinearGradient(colors: [crimson.opacity(0.68), gold.opacity(0.72)], startPoint: .leading, endPoint: .trailing))
+            trailingRimSheen(in: rect, anchor: center, color: gold.opacity(dark ? 0.64 : 0.60))
             Ellipse()
                 .fill(LinearGradient(colors: [crimson, Color(red: 0.98, green: 0.44, blue: 0.24)], startPoint: .top, endPoint: .bottom))
                 .frame(width: 8.6, height: 10.6)
@@ -1055,11 +1105,10 @@ struct SettingsWeatherInputDecoration: View {
         let gold = Color(red: 1.0, green: 0.80, blue: 0.30)
         let amber = Color(red: 0.98, green: 0.58, blue: 0.22)
         let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
+        let center = CGPoint(x: rect.maxX - insetX - 8, y: rect.midY)
         return ZStack(alignment: .topLeading) {
-            cornerGlow(center: CGPoint(x: rect.maxX - insetX - 8, y: rect.midY), radius: min(rect.width * 0.26, 36), color: gold.opacity(dark ? 0.26 : 0.28))
-            Path(rimRect)
-                .fill(LinearGradient(colors: [amber.opacity(0.60), gold.opacity(0.74)], startPoint: .leading, endPoint: .trailing))
+            cornerGlow(center: center, radius: min(rect.width * 0.26, 36), color: gold.opacity(dark ? 0.26 : 0.28))
+            trailingRimSheen(in: rect, anchor: center, color: gold.opacity(dark ? 0.66 : 0.62))
             fourPointStar(center: CGPoint(x: rect.maxX - insetX - 9, y: rect.midY - 2), radius: 4.8)
                 .fill(gold.opacity(0.92))
             fourPointStar(center: CGPoint(x: rect.maxX - insetX - 19, y: rect.midY + 4), radius: 3.0)
@@ -1075,7 +1124,7 @@ struct SettingsWeatherInputDecoration: View {
             Color(red: 0.28, green: 0.78, blue: 0.50),
         ]
         let insetX: CGFloat = isCapsule ? min(rect.height * 0.36, 12) : 0
-        let rimRect = CGRect(x: rect.minX + insetX, y: rect.minY, width: max(0, rect.width - insetX * 2), height: 2.2)
+        let anchor = CGPoint(x: rect.maxX - insetX - 10, y: rect.midY)
         let positions = [
             CGPoint(x: rect.maxX - insetX - 7, y: rect.midY - 4),
             CGPoint(x: rect.maxX - insetX - 15, y: rect.midY + 3),
@@ -1083,8 +1132,7 @@ struct SettingsWeatherInputDecoration: View {
             CGPoint(x: rect.maxX - insetX - 10, y: rect.midY + 6),
         ]
         return ZStack(alignment: .topLeading) {
-            Path(rimRect)
-                .fill(LinearGradient(colors: palette.map { $0.opacity(dark ? 0.58 : 0.66) }, startPoint: .leading, endPoint: .trailing))
+            trailingRimSheen(in: rect, anchor: anchor, color: palette[1].opacity(dark ? 0.56 : 0.52))
             ForEach(0..<positions.count, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 0.8)
                     .fill(palette[index].opacity(0.92))
@@ -1092,6 +1140,52 @@ struct SettingsWeatherInputDecoration: View {
                     .rotationEffect(.radians(index.isMultiple(of: 2) ? 0.42 : -0.35))
                     .position(positions[index])
             }
+        }
+    }
+
+    private func trailingRidgeGradient(in rect: CGRect, leading: Color, trailing: Color) -> LinearGradient {
+        let radius = SettingsWeatherGeometry.trailingRimSheenRadius(for: rect)
+        let fadeStart = 1.0 - Double(radius / rect.width)
+        let midStop = fadeStart + (1.0 - fadeStart) * 0.55
+        let peakStop = fadeStart + (1.0 - fadeStart) * 0.84
+        return LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0.0),
+                .init(color: .clear, location: fadeStart),
+                .init(color: leading, location: midStop),
+                .init(color: trailing, location: peakStop),
+                .init(color: .clear, location: 1.0),
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    @ViewBuilder
+    private func trailingRimSheen(
+        in rect: CGRect,
+        anchor: CGPoint,
+        color: Color
+    ) -> some View {
+        let radius = SettingsWeatherGeometry.trailingRimSheenRadius(for: rect)
+        let gradient = RadialGradient(
+            stops: [
+                .init(color: color, location: 0.0),
+                .init(color: color.opacity(0.32), location: 0.45),
+                .init(color: .clear, location: 1.0),
+            ],
+            center: UnitPoint(
+                x: anchor.x / rect.width,
+                y: anchor.y / rect.height
+            ),
+            startRadius: 0,
+            endRadius: radius
+        )
+        if isCapsule {
+            Capsule().strokeBorder(gradient, lineWidth: 1.0)
+        } else {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(gradient, lineWidth: 1.0)
         }
     }
 
