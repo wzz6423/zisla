@@ -4561,3 +4561,9 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Festival das Tulipas de Istambul";
 "土耳其共和国日" = "Dia da República da Turquia";
+"15 秒" = "15 segundos";
+"60 秒" = "60 segundos";
+"快进快退步长" = "Intervalo de avanço e retrocesso";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Exibe botões de retroceder e avançar nos controles de mídia e define os segundos por salto";
+"快退 %ld 秒" = "Voltar %ld segundos";
+"快进 %ld 秒" = "Avançar %ld segundos";

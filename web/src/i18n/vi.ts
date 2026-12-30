@@ -452,7 +452,7 @@ voice: { title: 'Nhập giọng nói và làm sạch', description: 'Nhấn phí
         "entry": "Vùng media → Thiết bị đầu ra; Cài đặt → Nguồn media; đảo → Bộ trộn.",
         "steps": [
           "Phát âm thanh mẫu và chọn đầu ra có sẵn.",
-          "Chọn nguồn tự động hoặc trình phát ưu tiên rồi thử điều khiển.",
+          "Chọn nguồn tự động hoặc trình phát ưu tiên, đặt khoảng tua (5, 10, 15, 30, 60 giây hoặc tắt; mặc định 15 giây) rồi thử các nút phát và tua.",
           "Trên macOS 14.4+, mở bộ trộn, cho phép Ghi âm thanh hệ thống rồi chỉnh hoặc tắt tiếng một app."
         ],
         "shortcuts": "Nút và thanh trượt; không có phím cố định.",

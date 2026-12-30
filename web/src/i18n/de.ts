@@ -580,7 +580,7 @@ export const de: SiteContent = {
         "entry": "Medienbereich → Ausgabegerät; Einstellungen → Medienquelle; Insel → App-Mixer.",
         "steps": [
           "Spiele Beispielaudio und wähle ein verfügbares Ausgabegerät.",
-          "Wähle automatische Quelle oder bevorzugten Player und prüfe die Wiedergabeknöpfe.",
+          "Wähle automatische Quelle oder bevorzugten Player, stelle das Sprungintervall ein (5, 10, 15, 30, 60 s oder Aus; Standard 15 s) und prüfe die Wiedergabe- und Sprungtasten.",
           "Öffne unter macOS 14.4+ den Mixer, erlaube Systemaudioaufnahme und regle oder mute eine App."
         ],
         "shortcuts": "Wiedergabeknöpfe und Regler; kein festes Kürzel.",

@@ -563,7 +563,7 @@ export const en: SiteContent = {
         "entry": "Island media area → Output Device; Settings → Media source; island → Application Volume Mixer.",
         "steps": [
           "Play sample audio and choose the available output device in the media area.",
-          "Choose automatic media source or a preferred player in Settings; test the displayed playback controls.",
+          "Choose automatic media source or a preferred player in Settings, set Skip Interval (5, 10, 15, 30, 60 s, or Off; defaults to 15 s), and test the playback and skip buttons.",
           "On macOS 14.4+, open the application mixer, grant System Audio Recording, then adjust or mute one playing app."
         ],
         "shortcuts": "Use playback controls and sliders; no fixed global shortcut.",

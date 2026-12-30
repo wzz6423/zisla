@@ -452,7 +452,7 @@ voice: { title: 'Input suara dan pembersihan', description: 'Tekan tombol untuk 
         "entry": "Area media → Perangkat keluaran; Pengaturan → Sumber media; pulau → Mixer.",
         "steps": [
           "Putar audio contoh dan pilih keluaran tersedia.",
-          "Pilih sumber otomatis atau pemutar favorit lalu uji kontrol.",
+          "Pilih sumber otomatis atau pemutar favorit, atur interval lompat (5, 10, 15, 30, 60 detik, atau nonaktif; bawaan 15 detik), lalu uji tombol pemutaran dan lompat.",
           "Di macOS 14.4+, buka mixer, izinkan Perekaman Audio Sistem lalu atur atau bisukan aplikasi."
         ],
         "shortcuts": "Tombol dan penggeser; tanpa pintasan tetap.",

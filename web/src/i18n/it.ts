@@ -562,7 +562,7 @@ export const it = createCatalog({
         "entry": "Area media → Uscita; Impostazioni → Sorgente media; isola → Mixer.",
         "steps": [
           "Riproduci audio di esempio e scegli un’uscita disponibile.",
-          "Scegli sorgente automatica o lettore preferito e prova i controlli.",
+          "Scegli sorgente automatica o lettore preferito, imposta l’intervallo di salto (5, 10, 15, 30, 60 s o disattivato; 15 s per impostazione predefinita) e prova i pulsanti di riproduzione e salto.",
           "Su macOS 14.4+, apri il mixer, consenti Registrazione audio di sistema e regola o silenzia un’app."
         ],
         "shortcuts": "Pulsanti e cursori; nessuna scorciatoia fissa.",

@@ -585,7 +585,7 @@ export const fr: SiteContent = {
         "entry": "Zone média → Sortie audio ; Réglages → Source média ; îlot → Mélangeur.",
         "steps": [
           "Lancez un audio d’exemple et choisissez une sortie disponible.",
-          "Choisissez source automatique ou lecteur préféré dans Réglages, puis vérifiez les contrôles de lecture.",
+          "Choisissez source automatique ou lecteur préféré dans Réglages, réglez l’intervalle de saut (5, 10, 15, 30, 60 s ou désactivé ; 15 s par défaut), puis vérifiez les boutons de lecture et de saut.",
           "Sous macOS 14.4+, ouvrez le mélangeur, autorisez l’audio système et réglez ou coupez une app en lecture."
         ],
         "shortcuts": "Boutons de lecture et curseurs ; aucun raccourci fixe.",

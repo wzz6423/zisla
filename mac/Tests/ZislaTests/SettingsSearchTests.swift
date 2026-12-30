@@ -376,6 +376,7 @@ struct SettingsSearchTests {
             ("歌词与歌曲信息", .workflow, .row("歌词与歌曲信息")),
             ("收起态音乐样式", .workflow, .row("收起态音乐样式")),
             ("音乐动效", .workflow, .row("音乐动效")),
+            ("快进快退步长", .workflow, .row("快进快退步长")),
             ("机器监控状态显示位置", .workflow, .row("机器监控状态显示位置")),
             ("常驻监控图标", .workflow, .row("常驻监控图标")),
             ("监控样式", .workflow, .row("监控样式")),
@@ -401,6 +402,9 @@ struct SettingsSearchTests {
             #expect(!input.isSearching)
             #expect(input.weatherQuery == "synthetic location")
         }
+        let stepMatches = results(AppLocalization.string("15 秒", language: language), settings: settings, locale: language.locale)
+        #expect(stepMatches.contains { $0.section == .workflow && $0.anchor == .row("快进快退步长") },
+                "Localized 15 s keyword must reach skip interval in \(language.rawValue)")
     }
 
     @Test(arguments: AppLanguage.allCases, [0, 1, 2])

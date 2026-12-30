@@ -132,6 +132,46 @@ public enum MediaCompactStyle: String, Codable, CaseIterable, Sendable, Equatabl
     }
 }
 
+/// Skip interval for the media header's backward and forward buttons.
+public enum MediaSeekStep: String, Codable, CaseIterable, Sendable, Equatable, Hashable {
+    case off
+    case fiveSeconds
+    case tenSeconds
+    case fifteenSeconds
+    case thirtySeconds
+    case sixtySeconds
+
+    public var seconds: Int? {
+        switch self {
+        case .off: nil
+        case .fiveSeconds: 5
+        case .tenSeconds: 10
+        case .fifteenSeconds: 15
+        case .thirtySeconds: 30
+        case .sixtySeconds: 60
+        }
+    }
+
+    public var backwardSymbol: String? {
+        seconds.map { "gobackward.\($0)" }
+    }
+
+    public var forwardSymbol: String? {
+        seconds.map { "goforward.\($0)" }
+    }
+
+    public var title: String {
+        switch self {
+        case .off: "已关闭"
+        case .fiveSeconds: "5 秒"
+        case .tenSeconds: "10 秒"
+        case .fifteenSeconds: "15 秒"
+        case .thirtySeconds: "30 秒"
+        case .sixtySeconds: "60 秒"
+        }
+    }
+}
+
 /// macOS Accessibility Background Sounds names used by the system asset catalog.
 public enum SystemBackgroundSound: String, Codable, CaseIterable, Sendable, Equatable, Hashable {
     case pinkNoise = "PinkNoise"
@@ -973,6 +1013,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Display style for the collapsed Dynamic Island when music is playing.
     public var mediaCompactStyle: MediaCompactStyle
     public var mediaVisualizationStyle: MediaVisualizationStyle
+    /// Skip step for the media header's backward/forward buttons.
+    public var mediaSeekStep: MediaSeekStep
     public var islandShowMoreInformation: Bool
     public var islandLayoutStyle: IslandLayoutStyle
     public var islandDisplaySettings: [String: IslandDisplaySettings]
@@ -1221,6 +1263,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         mediaShowLyricsAndInfo: Bool = true,
         mediaCompactStyle: MediaCompactStyle = .compact,
         mediaVisualizationStyle: MediaVisualizationStyle = .waveform,
+        mediaSeekStep: MediaSeekStep = .fifteenSeconds,
         islandShowMoreInformation: Bool = true,
         islandLayoutStyle: IslandLayoutStyle = .notch,
         islandDisplaySettings: [String: IslandDisplaySettings] = [:],
@@ -1418,6 +1461,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.mediaShowLyricsAndInfo = mediaShowLyricsAndInfo
         self.mediaCompactStyle = mediaCompactStyle
         self.mediaVisualizationStyle = mediaVisualizationStyle
+        self.mediaSeekStep = mediaSeekStep
         self.islandShowMoreInformation = islandShowMoreInformation
         self.islandLayoutStyle = islandLayoutStyle
         self.islandDisplaySettings = islandDisplaySettings
@@ -1636,6 +1680,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case mediaShowLyricsAndInfo
         case mediaCompactStyle
         case mediaVisualizationStyle
+        case mediaSeekStep
         case islandShowMoreInformation
         case islandLayoutStyle
         case islandDisplaySettings
@@ -2095,6 +2140,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         ) ?? defaults.mediaCompactStyle
         mediaVisualizationStyle = try container.decodeIfPresent(MediaVisualizationStyle.self, forKey: .mediaVisualizationStyle)
             ?? defaults.mediaVisualizationStyle
+        mediaSeekStep = (try? container.decode(MediaSeekStep.self, forKey: .mediaSeekStep))
+            ?? defaults.mediaSeekStep
         islandShowMoreInformation = (try? container.decode(Bool.self, forKey: .islandShowMoreInformation))
             ?? defaults.islandShowMoreInformation
         islandLayoutStyle = try container.decodeIfPresent(IslandLayoutStyle.self, forKey: .islandLayoutStyle)
