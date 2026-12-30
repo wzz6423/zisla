@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (로컬 실시간 활동 SDK)
+
+실시간 활동은 버전 지정 JSON 스키마 `schemaVersion: 1`(요청당 최대 16 KiB, 활성 레코드 최대 32개)을 사용하며 아일랜드 홈 탭에 표시됩니다. `--show-in-collapsed` 옵션으로 접힌 플로팅 아일랜드에도 표시할 수 있습니다.
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl`은 먼저 `~/Library/Application Support/zisla/live-activity.sock`(`0600` 권한, 심볼릭 링크 차단)에 연결하며 Zisla가 실행 중이 아니면 SQLite로 안전하게 대체합니다.
+- `push`는 생성 또는 교체, `update`는 기존 ID 교체(없으면 종료 코드 `65`), `remove`는 삭제(없으면 종료 코드 `65`), `list`는 우선순위 및 최신순 JSON Lines를 출력합니다.
+- `actionURL`은 자격 증명, 백슬래시, 공백, 경로 탐색, 제어 문자가 없는 `https`, `http` 또는 허용된 `zisla://` 경로(`home`, `dashboard`, `settings`, `plugins`, `module`, `open`)만 허용합니다.
+- 선택적 루프백 전용(`127.0.0.1`) HTTP JSON API는 **기본적으로 꺼져 있으며** 설정 → 플러그인에서 켤 수 있습니다. 모든 경로(`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`)는 `~/Library/Application Support/zisla/live-activity.token`(`0600`, 교체 가능)과 상수 시간 비교하는 `Authorization: Bearer <token>` 인증, 루프백 `Host` 검증, 16 KiB 본문 제한(청크/초과 시 `413`), 동시성 및 요청 제한을 적용합니다.
+
 ## 종료 코드
 
 | 코드 | 의미 |

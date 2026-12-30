@@ -197,6 +197,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (SDK local d’activités en direct)
+
+Les activités en direct utilisent le schéma JSON versionné `schemaVersion: 1` (16 KiB max. par requête, 32 entrées actives max.) et s’affichent dans l’onglet Accueil de l’île, avec projection optionnelle sur l’île repliée (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` se connecte d’abord à `~/Library/Application Support/zisla/live-activity.sock` (`0600`, protégé contre les liens symboliques) et se replie proprement sur SQLite lorsque Zisla est arrêté.
+- `push` crée ou remplace l’activité ; `update` remplace un ID existant (code `65` s’il est absent) ; `remove` supprime un ID existant (code `65` s’il est absent) ; `list` affiche des JSON Lines triées par priorité et récence.
+- `actionURL` autorise uniquement `https`, `http` ou les routes `zisla://` approuvées (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) sans identifiants, barres obliques inverses, espaces, traversée de chemin ni caractères de contrôle.
+- Une API HTTP JSON optionnelle en boucle locale (`127.0.0.1`) est **désactivée par défaut** et s’active dans Réglages → Extensions. Toutes les routes (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) exigent `Authorization: Bearer <token>` vérifié en temps constant avec le jeton renouvelable `0600` situé dans `~/Library/Application Support/zisla/live-activity.token`, valident l’en-tête `Host`, limitent le corps à 16 KiB (`413` si chunked ou trop grand) et appliquent des limites de concurrence et de débit.
+
 ## Codes de sortie
 
 | Code | Signification |

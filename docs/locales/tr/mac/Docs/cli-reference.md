@@ -197,6 +197,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (Yerel Canlı Etkinlik SDK)
+
+Canlı etkinlikler sürümlü `schemaVersion: 1` JSON şemasını kullanır (istek başına en fazla 16 KiB, en fazla 32 etkin kayıt) ve adanın Ana sayfa sekmesinde görünür; isteğe bağlı olarak daraltılmış adaya da yansıtılabilir (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` önce `~/Library/Application Support/zisla/live-activity.sock` (`0600`, sembolik bağlantı korumalı) soketine bağlanır ve Zisla çalışmıyorsa SQLite’a geri döner.
+- `push` etkinliği oluşturur veya değiştirir; `update` mevcut bir kimliği günceller (yoksa çıkış kodu `65`); `remove` mevcut bir kimliği siler (yoksa çıkış kodu `65`); `list` öncelik ve zamana göre sıralı JSON Lines çıktısı verir.
+- `actionURL` yalnızca kimlik bilgisi, ters eğik çizgi, boşluk, dizin geçişi veya kontrol karakteri içermeyen `https`, `http` ve izinli `zisla://` rotalarına (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) izin verir.
+- Yalnızca loopback (`127.0.0.1`) HTTP JSON API isteğe bağlıdır, **varsayılan olarak kapalıdır** ve Ayarlar → Eklentiler’den açılabilir. Tüm rotalar (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) `~/Library/Application Support/zisla/live-activity.token` (`0600`, yenilenebilir) ile sabit zamanlı karşılaştırılan `Authorization: Bearer <token>` gerektirir, `Host` başlığını doğrular, yükü 16 KiB ile sınırlar (chunked/aşım → `413`) ve eşzamanlılık ile hız sınırları uygular.
+
 ## Çıkış kodları
 
 | Kod | Anlam |

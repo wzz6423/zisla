@@ -197,6 +197,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (SDK local de actividades en vivo)
+
+Las actividades en vivo usan el esquema JSON versionado `schemaVersion: 1` (máximo 16 KiB por solicitud, máximo 32 registros activos) y se muestran en la pestaña Inicio de la isla, con proyección opcional en la isla contraída (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` se conecta primero a `~/Library/Application Support/zisla/live-activity.sock` (`0600`, protegido contra enlaces simbólicos) y recurre limpiamente a SQLite cuando Zisla no está en ejecución.
+- `push` crea o reemplaza la actividad; `update` actualiza un ID existente (código `65` si falta); `remove` elimina un ID existente (código `65` si falta); `list` imprime JSON Lines ordenado por prioridad y fecha.
+- `actionURL` permite solo `https`, `http` o rutas `zisla://` autorizadas (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) sin credenciales, barras invertidas, espacios, traversal ni caracteres de control.
+- Una API HTTP JSON opcional solo en loopback (`127.0.0.1`) está **desactivada por defecto** y puede activarse en Ajustes → Complementos. Todas las rutas (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) requieren `Authorization: Bearer <token>` comparado en tiempo constante con el token rotable `0600` de `~/Library/Application Support/zisla/live-activity.token`, validan el encabezado `Host`, limitan el cuerpo a 16 KiB (`413` para chunked o exceso) y aplican límites de concurrencia y frecuencia.
+
 ## Códigos de salida
 
 | Código | Significado |

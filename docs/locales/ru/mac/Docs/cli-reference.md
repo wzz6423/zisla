@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (Локальный SDK живых активностей)
+
+Живые активности используют версионированную схему JSON `schemaVersion: 1` (до 16 KiB на запрос, до 32 активных записей) и отображаются на вкладке «Главная» островка, с необязательным показом в свёрнутом островке (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` сначала подключается к `~/Library/Application Support/zisla/live-activity.sock` (`0600`, защита от символических ссылок) и переходит к SQLite, если Zisla не запущен.
+- `push` создаёт или заменяет активность; `update` обновляет существующий ID (код `65`, если отсутствует); `remove` удаляет существующий ID (код `65`, если отсутствует); `list` выводит JSON Lines по приоритету и времени.
+- `actionURL` допускает только `https`, `http` и разрешённые маршруты `zisla://` (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) без учётных данных, обратных слешей, пробелов, обхода путей и управляющих символов.
+- Необязательный HTTP JSON API только на `127.0.0.1` **выключен по умолчанию** и включается в «Настройки → Плагины». Все маршруты (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) требуют `Authorization: Bearer <token>` с постоянным по времени сравнением против сменного токена `0600` в `~/Library/Application Support/zisla/live-activity.token`, проверяют заголовок `Host`, ограничивают тело 16 KiB (`413` для chunked/превышения) и применяют лимиты параллельности и частоты.
+
 ## Коды завершения
 
 | Код | Значение |
