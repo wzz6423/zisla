@@ -30,7 +30,9 @@ final class DevPortsPlugin: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
     private var scanTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
+    private var statusDismissTask: Task<Void, Never>?
     private var scanGeneration: UInt64 = 0
+    private var lifecycleGeneration: UInt64 = 0
     private var isModuleVisible = false
 
     init(
@@ -146,7 +148,7 @@ final class DevPortsPlugin: ObservableObject {
     func copyURL(_ entry: DevPortEntry) {
         guard let url = entry.localURL else { return }
         copyString(url.absoluteString)
-        statusMessage = AppLocalization.format("已复制 %@", locale: AppLocalization.currentLanguage.locale, [url.absoluteString])
+        setStatusMessage(AppLocalization.format("已复制 %@", locale: AppLocalization.currentLanguage.locale, [url.absoluteString]))
     }
 
     func revealProjectFolder(_ entry: DevPortEntry) {
@@ -155,23 +157,51 @@ final class DevPortsPlugin: ObservableObject {
     }
 
     @discardableResult
-    func stopProcess(_ entry: DevPortEntry) -> DevPortTerminationResult {
-        let result = terminationGuard.terminate(port: entry.port, pid: entry.pid, commandName: entry.commandName)
+    func stopProcess(_ entry: DevPortEntry) async -> DevPortTerminationResult {
+        let generation = lifecycleGeneration
+        let guardService = terminationGuard
+        let activeSleeper = sleeper
+        let port = entry.port
+        let pid = entry.pid
+        let commandName = entry.commandName
+
+        let result = await Task.detached(priority: .userInitiated) {
+            guardService.terminate(port: port, pid: pid, commandName: commandName)
+        }.value
+
+        guard !Task.isCancelled, isEnabled, lifecycleGeneration == generation else {
+            return result
+        }
+
         switch result {
         case .terminated:
-            statusMessage = AppLocalization.format(
+            setStatusMessage(AppLocalization.format(
                 "已发送停止信号给 %@ (PID %ld)",
                 locale: AppLocalization.currentLanguage.locale,
-                [entry.commandName, Int(entry.pid)]
-            )
+                [commandName, Int(pid)]
+            ))
             entries.removeAll { $0.id == entry.id }
             updateCollapsedBadge()
+            for _ in 0..<8 {
+                let stillListening = await Task.detached(priority: .utility) {
+                    guard !Task.isCancelled else { return false }
+                    return guardService.isListening(port: port, pid: pid)
+                }.value
+                guard !Task.isCancelled, isEnabled, lifecycleGeneration == generation else { return result }
+                if !stillListening { break }
+                do {
+                    try await activeSleeper(.milliseconds(100))
+                } catch {
+                    return result
+                }
+                guard !Task.isCancelled, isEnabled, lifecycleGeneration == generation else { return result }
+            }
             refresh()
         case let .rejected(reason):
-            statusMessage = AppLocalization.string(
+            setStatusMessage(AppLocalization.string(
                 Self.rejectionMessageKey(for: reason),
                 locale: AppLocalization.currentLanguage.locale
-            )
+            ))
         }
         return result
     }
@@ -250,11 +280,31 @@ final class DevPortsPlugin: ObservableObject {
         }
     }
 
+    private func setStatusMessage(_ message: String) {
+        statusDismissTask?.cancel()
+        statusMessage = message
+        let generation = lifecycleGeneration
+        let activeSleeper = sleeper
+        statusDismissTask = Task { [weak self] in
+            do {
+                try await activeSleeper(.seconds(3))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self, self.lifecycleGeneration == generation, self.isEnabled else { return }
+            self.statusMessage = nil
+            self.statusDismissTask = nil
+        }
+    }
+
     private func resetStateAndClearBadge() {
+        lifecycleGeneration &+= 1
         refreshTask?.cancel()
         refreshTask = nil
         scanTask?.cancel()
         scanTask = nil
+        statusDismissTask?.cancel()
+        statusDismissTask = nil
         scanGeneration &+= 1
         isScanning = false
         entries = []

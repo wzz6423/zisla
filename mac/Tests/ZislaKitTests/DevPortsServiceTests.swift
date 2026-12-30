@@ -254,6 +254,74 @@ struct DevPortsServiceTests {
     }
 
     @Test
+    func localURLUsesExactLoopbackHostOrFallsBackToLocalhost() {
+        func makeEntry(bindAddress: String, port: UInt16 = 3000) -> DevPortEntry {
+            DevPortEntry(
+                pid: 4242,
+                uid: 501,
+                commandName: "node",
+                port: port,
+                bindAddress: bindAddress,
+                endpoints: [bindAddress],
+                runtimeHint: .node,
+                isSystemPort: false
+            )
+        }
+
+        #expect(makeEntry(bindAddress: "127.0.0.1").localURL == URL(string: "http://127.0.0.1:3000"))
+        #expect(makeEntry(bindAddress: "::1", port: 5173).localURL == URL(string: "http://[::1]:5173"))
+        #expect(makeEntry(bindAddress: "[::1]", port: 5173).localURL == URL(string: "http://[::1]:5173"))
+        #expect(makeEntry(bindAddress: "*").localURL == URL(string: "http://localhost:3000"))
+        #expect(makeEntry(bindAddress: "0.0.0.0").localURL == URL(string: "http://localhost:3000"))
+        #expect(makeEntry(bindAddress: "[::]").localURL == URL(string: "http://localhost:3000"))
+        #expect(!makeEntry(bindAddress: "127.0.0.1").hasValidWorkingDirectory)
+    }
+
+    @Test
+    func liveLibprocDetectsAndStopsDetectingLoopbackIPv4AndIPv6Sockets() throws {
+        let ipv4 = try bindLoopbackListener(family: AF_INET, address: "127.0.0.1")
+        var ipv4Open = true
+        defer { if ipv4Open { close(ipv4.fd) } }
+
+        let ipv6 = try bindLoopbackListener(family: AF_INET6, address: "::1")
+        var ipv6Open = true
+        defer { if ipv6Open { close(ipv6.fd) } }
+
+        let ownPID = getpid()
+        let openSockets = try #require(DevPortsScanner.listListeningSockets())
+        let detectedV4 = try #require(openSockets.first { $0.pid == ownPID && $0.port == ipv4.port })
+        #expect(detectedV4.endpoints == ["127.0.0.1"])
+        #expect(detectedV4.uid == getuid())
+        #expect(!detectedV4.commandName.isEmpty)
+        #expect(DevPortsScanner.listListeningPIDs(on: ipv4.port).contains(ownPID))
+
+        let detectedV6 = try #require(openSockets.first { $0.pid == ownPID && $0.port == ipv6.port })
+        #expect(detectedV6.endpoints == ["[::1]"])
+        #expect(DevPortsScanner.listListeningPIDs(on: ipv6.port).contains(ownPID))
+
+        close(ipv4.fd)
+        ipv4Open = false
+        close(ipv6.fd)
+        ipv6Open = false
+
+        #expect(!DevPortsScanner.listListeningPIDs(on: ipv4.port).contains(ownPID))
+        #expect(!DevPortsScanner.listListeningPIDs(on: ipv6.port).contains(ownPID))
+        let closedSockets = try #require(DevPortsScanner.listListeningSockets())
+        #expect(!closedSockets.contains { $0.pid == ownPID && ($0.port == ipv4.port || $0.port == ipv6.port) })
+    }
+
+    @Test
+    func liveLibprocLabelsDualStackWildcardAsIPv6() throws {
+        let dualStack = try bindLoopbackListener(family: AF_INET6, address: "::")
+        defer { close(dualStack.fd) }
+
+        let ownPID = getpid()
+        let sockets = try #require(DevPortsScanner.listListeningSockets())
+        let detected = try #require(sockets.first { $0.pid == ownPID && $0.port == dualStack.port })
+        #expect(detected.endpoints == ["[::]"])
+    }
+
+    @Test
     func scannerEnrichesOnlySameUserAndFiltersEntries() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-dev-ports-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -266,21 +334,28 @@ struct DevPortsServiceTests {
         #expect(DevPortsScanner.validatedDirectoryURL(for: root.appendingPathComponent("missing").path) == nil)
         #expect(DevPortsScanner.validatedDirectoryURL(for: "relative/path") == nil)
 
-        let raw = [
-            "p100", "cnode", "u501", "n127.0.0.1:3000",
-            "p200", "cpython3", "u501", "n*:8000",
-            "p300", "cControlCenter", "u501", "n*:7000",
-            "p400", "cnginx", "u0", "n0.0.0.0:80",
-        ].joined(separator: "\n")
+        let sockets = [
+            RawListeningSocket(pid: 100, uid: 501, commandName: "node", port: 3000, endpoints: ["127.0.0.1"]),
+            RawListeningSocket(pid: 200, uid: 501, commandName: "python3", port: 8000, endpoints: ["*"]),
+            RawListeningSocket(pid: 300, uid: 501, commandName: "ControlCenter", port: 7000, endpoints: ["*"]),
+            RawListeningSocket(pid: 400, uid: 0, commandName: "nginx", port: 80, endpoints: ["0.0.0.0"]),
+        ]
         let inspectedOtherUID = OSAllocatedUnfairLock(initialState: false)
         let scanner = DevPortsScanner(
             currentUID: 501,
-            runLsof: { Data(raw.utf8) },
+            listSockets: { sockets },
             resolveExecutablePath: { pid in
                 if pid == 400 { inspectedOtherUID.withLock { $0 = true } }
                 return pid == 100 ? "/opt/homebrew/bin/node" : nil
             },
-            resolveWorkingDirectory: { pid in pid == 100 ? root.path : nil },
+            resolveWorkingDirectory: { pid in
+                switch pid {
+                case 100: root.path
+                case 200: dummyFile.path
+                case 400: root.path
+                default: nil
+                }
+            },
             resolveCommandLine: { pid in pid == 100 ? "node /app/node_modules/.bin/vite" : nil }
         )
         let entries = try #require(scanner.scan())
@@ -291,6 +366,11 @@ struct DevPortsServiceTests {
         #expect(defaults.map(\.port) == [3000, 8000])
         #expect(defaults[0].runtimeHint == .vite)
         #expect(defaults[0].workingDirectory == root.standardizedFileURL.path)
+        #expect(defaults[0].hasValidWorkingDirectory)
+        #expect(defaults[1].workingDirectory == nil)
+        #expect(!defaults[1].hasValidWorkingDirectory)
+        let otherUser = try #require(entries.first { $0.pid == 400 })
+        #expect(!otherUser.hasValidWorkingDirectory)
 
         let narrowed = DevPortsScanner.filter(entries, settings: DevPortsSettings(minPort: 3000, maxPort: 5000))
         #expect(narrowed.map(\.port) == [3000])
@@ -304,7 +384,7 @@ struct DevPortsServiceTests {
         let searched = DevPortsScanner.filter(entries, settings: .default, query: "vite")
         #expect(searched.map(\.port) == [3000])
 
-        let failedScanner = DevPortsScanner(currentUID: 501, runLsof: { nil })
+        let failedScanner = DevPortsScanner(currentUID: 501, listSockets: { nil })
         #expect(failedScanner.scan() == nil)
     }
 
@@ -333,6 +413,100 @@ struct DevPortsServiceTests {
 
         let media = IslandNotice(id: "media-active-left", title: "Song", side: .left)
         #expect(SideNoticeLayoutEngine.devPortsBadgeNotice(for: [badge, media], settings: enabled) == nil)
+
+        enabled.islandLayoutStyle = .pill
+        enabled.islandPlacement = IslandPlacement(mode: .custom, edge: .top)
+        enabled.systemMonitorEnabled = true
+        enabled.statusIconDestination = .island
+        let screen = ScreenSnapshot(
+            displayID: 1,
+            frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 944),
+            safeAreaInsets: ScreenInsets(top: 32, left: 0, bottom: 0, right: 0),
+            auxiliaryTopLeftArea: CGRect(x: 0, y: 944, width: 656, height: 38),
+            auxiliaryTopRightArea: CGRect(x: 856, y: 944, width: 656, height: 38)
+        )
+        #expect(SideNoticeLayoutEngine.selectedCompactStatusPriority(
+            for: [badge], settings: enabled, systemMonitorAvailable: true
+        ) == .systemMonitor)
+        #expect(SideNoticeLayoutEngine.devPortsBadgeNotice(
+            for: [badge], settings: enabled, systemMonitorAvailable: true
+        ) == nil)
+        #expect(SideNoticeLayoutEngine().compactBarSizing(
+            for: [badge], settings: enabled, systemMonitorAvailable: true
+        ) == nil)
+        #expect(SideNoticeLayoutEngine().compactBarFrame(
+            for: screen, notices: [badge], settings: enabled, systemMonitorAvailable: true
+        ) == nil)
+        #expect(SideNoticeLayoutEngine().compactBarSizing(
+            for: [badge], settings: enabled, systemMonitorAvailable: false
+        ) != nil)
+    }
+
+    private func bindLoopbackListener(family: Int32, address: String) throws -> (fd: Int32, port: UInt16) {
+        let fd = socket(family, SOCK_STREAM, 0)
+        try #require(fd >= 0)
+        var reuse: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
+
+        let port: UInt16
+        if family == AF_INET {
+            var addr = sockaddr_in()
+            addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            addr.sin_family = sa_family_t(AF_INET)
+            addr.sin_port = 0
+            try #require(inet_pton(AF_INET, address, &addr.sin_addr) == 1)
+            let bindResult = withUnsafePointer(to: &addr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
+            guard bindResult == 0, listen(fd, 1) == 0 else {
+                close(fd)
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            }
+            var bound = sockaddr_in()
+            var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let nameResult = withUnsafeMutablePointer(to: &bound) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    getsockname(fd, $0, &length)
+                }
+            }
+            guard nameResult == 0 else {
+                close(fd)
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            }
+            port = UInt16(bigEndian: bound.sin_port)
+        } else {
+            var addr = sockaddr_in6()
+            addr.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+            addr.sin6_family = sa_family_t(AF_INET6)
+            addr.sin6_port = 0
+            try #require(inet_pton(AF_INET6, address, &addr.sin6_addr) == 1)
+            let bindResult = withUnsafePointer(to: &addr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
+                }
+            }
+            guard bindResult == 0, listen(fd, 1) == 0 else {
+                close(fd)
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            }
+            var bound = sockaddr_in6()
+            var length = socklen_t(MemoryLayout<sockaddr_in6>.size)
+            let nameResult = withUnsafeMutablePointer(to: &bound) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    getsockname(fd, $0, &length)
+                }
+            }
+            guard nameResult == 0 else {
+                close(fd)
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+            }
+            port = UInt16(bigEndian: bound.sin6_port)
+        }
+        try #require(port > 0)
+        return (fd, port)
     }
 
     private func makeIdentity(

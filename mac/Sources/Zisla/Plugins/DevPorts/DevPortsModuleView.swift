@@ -37,7 +37,7 @@ struct DevPortsModuleView: View {
         ) { entry in
             Button(AppLocalization.text("取消"), role: .cancel) {}
             Button(AppLocalization.text("停止进程"), role: .destructive) {
-                plugin.stopProcess(entry)
+                Task { await plugin.stopProcess(entry) }
             }
         } message: { entry in
             Text(AppLocalization.format(
@@ -167,7 +167,7 @@ struct DevPortsModuleView: View {
 
     private func portRow(_ entry: DevPortEntry) -> some View {
         let isHovered = hoveredEntryID == entry.id
-        let verifiedFolder = DevPortsScanner.validatedDirectoryURL(for: entry.workingDirectory)
+        let verifiedFolder = entry.hasValidWorkingDirectory ? entry.workingDirectory.map(URL.init(fileURLWithPath:)) : nil
         return HStack(spacing: 10) {
             Image(systemName: entry.runtimeHint.symbolName)
                 .font(.system(size: 13, weight: .medium))

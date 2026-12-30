@@ -89,13 +89,19 @@ public struct DevPortEntry: Identifiable, Equatable, Sendable {
     public let endpoints: [String]
     public let runtimeHint: DevPortRuntimeHint
     public let workingDirectory: String?
+    public let hasValidWorkingDirectory: Bool
     public let executablePath: String?
     public let isSystemPort: Bool
 
     public var id: String { "\(pid):\(port)" }
 
     public var localURL: URL? {
-        URL(string: "http://localhost:\(port)")
+        let host = switch bindAddress {
+        case "127.0.0.1": "127.0.0.1"
+        case "::1", "[::1]": "[::1]"
+        default: "localhost"
+        }
+        return URL(string: "http://\(host):\(port)")
     }
 
     public init(
@@ -107,6 +113,7 @@ public struct DevPortEntry: Identifiable, Equatable, Sendable {
         endpoints: [String],
         runtimeHint: DevPortRuntimeHint,
         workingDirectory: String? = nil,
+        hasValidWorkingDirectory: Bool = false,
         executablePath: String? = nil,
         isSystemPort: Bool
     ) {
@@ -118,6 +125,7 @@ public struct DevPortEntry: Identifiable, Equatable, Sendable {
         self.endpoints = endpoints
         self.runtimeHint = runtimeHint
         self.workingDirectory = workingDirectory
+        self.hasValidWorkingDirectory = hasValidWorkingDirectory
         self.executablePath = executablePath
         self.isSystemPort = isSystemPort
     }
@@ -397,16 +405,7 @@ public struct DevPortTerminationGuard: Sendable {
         currentUID: getuid(),
         ownPID: getpid(),
         listeningPIDs: { port in
-            guard let data = CodexSessionActivityDetector.runProcessOutput(
-                executableURL: URL(fileURLWithPath: DevPortsScanner.lsofExecutablePath),
-                arguments: ["-nP", "-a", "-iTCP:\(port)", "-sTCP:LISTEN", "-F", "pcun"],
-                timeout: 2,
-                maximumOutputBytes: 64 * 1024,
-                requireSuccessfulExit: false
-            ), let sockets = DevPortsParser.parseListeningPorts(from: data, maxBytes: 64 * 1024) else {
-                return []
-            }
-            return Set(sockets.filter { $0.port == port }.map(\.pid))
+            DevPortsScanner.listListeningPIDs(on: port)
         },
         processIdentity: { pid in
             guard let info = CodexSessionActivityDetector.processInfo(for: pid) else { return nil }
@@ -425,6 +424,10 @@ public struct DevPortTerminationGuard: Sendable {
             getuid() == geteuid() && kill(pid, SIGTERM) == 0
         }
     )
+
+    public func isListening(port: UInt16, pid: pid_t) -> Bool {
+        listeningPIDs(port).contains(pid)
+    }
 
     public func validate(pid: pid_t, port: UInt16, commandName: String) -> Result<DevPortProcessIdentity, DevPortTerminationRejection> {
         guard port > 0 else { return .failure(.invalidPort) }
@@ -464,25 +467,22 @@ public struct DevPortTerminationGuard: Sendable {
 
 public struct DevPortsScanner: Sendable {
     public static let noticeIDPrefix = "plugin-dev-ports-"
-    public static let lsofExecutablePath = "/usr/sbin/lsof"
-    public static let lsofArguments = ["-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcun"]
-    public static let defaultTimeoutSeconds: TimeInterval = 3
 
     let currentUID: uid_t
-    let runLsof: @Sendable () -> Data?
+    let listSockets: @Sendable () -> [RawListeningSocket]?
     let resolveExecutablePath: @Sendable (pid_t) -> String?
     let resolveWorkingDirectory: @Sendable (pid_t) -> String?
     let resolveCommandLine: @Sendable (pid_t) -> String?
 
     public init(
         currentUID: uid_t = getuid(),
-        runLsof: @escaping @Sendable () -> Data?,
+        listSockets: @escaping @Sendable () -> [RawListeningSocket]?,
         resolveExecutablePath: @escaping @Sendable (pid_t) -> String? = { _ in nil },
         resolveWorkingDirectory: @escaping @Sendable (pid_t) -> String? = { _ in nil },
         resolveCommandLine: @escaping @Sendable (pid_t) -> String? = { _ in nil }
     ) {
         self.currentUID = currentUID
-        self.runLsof = runLsof
+        self.listSockets = listSockets
         self.resolveExecutablePath = resolveExecutablePath
         self.resolveWorkingDirectory = resolveWorkingDirectory
         self.resolveCommandLine = resolveCommandLine
@@ -490,15 +490,8 @@ public struct DevPortsScanner: Sendable {
 
     public static let live = Self(
         currentUID: getuid(),
-        runLsof: {
-            // lsof exits with status 1 when no TCP sockets are listening, so do not require exit 0 here.
-            CodexSessionActivityDetector.runProcessOutput(
-                executableURL: URL(fileURLWithPath: lsofExecutablePath),
-                arguments: lsofArguments,
-                timeout: defaultTimeoutSeconds,
-                maximumOutputBytes: DevPortsParser.defaultMaxOutputBytes,
-                requireSuccessfulExit: false
-            )
+        listSockets: {
+            listListeningSockets()
         },
         resolveExecutablePath: executablePath(for:),
         resolveWorkingDirectory: currentWorkingDirectory(for:),
@@ -506,9 +499,7 @@ public struct DevPortsScanner: Sendable {
     )
 
     public func scan() -> [DevPortEntry]? {
-        guard let data = runLsof(),
-              let sockets = DevPortsParser.parseListeningPorts(from: data)
-        else { return nil }
+        guard let sockets = listSockets() else { return nil }
 
         return sockets.map { socket in
             let isSameUser = socket.uid == currentUID
@@ -534,9 +525,166 @@ public struct DevPortsScanner: Sendable {
                 endpoints: socket.endpoints,
                 runtimeHint: hint,
                 workingDirectory: cwd,
+                hasValidWorkingDirectory: cwd != nil,
                 executablePath: execPath,
                 isSystemPort: isSystem
             )
+        }
+    }
+
+    static func listListeningPIDs(on port: UInt16) -> Set<pid_t> {
+        guard port > 0, let sockets = listListeningSockets(portFilter: port) else { return [] }
+        return Set(sockets.map(\.pid))
+    }
+
+    static func listListeningSockets(portFilter: UInt16? = nil) -> [RawListeningSocket]? {
+        guard let pids = allPIDs() else { return nil }
+
+        struct RecordKey: Hashable {
+            let pid: pid_t
+            let port: UInt16
+        }
+        struct RecordValue {
+            let uid: uid_t?
+            let commandName: String
+            var endpoints: Set<String>
+        }
+
+        let socketInfoSize = Int32(MemoryLayout<socket_fdinfo>.size)
+        var merged: [RecordKey: RecordValue] = [:]
+
+        for pid in pids where pid > 0 {
+            let descriptors = listFileDescriptors(for: pid)
+            guard !descriptors.isEmpty else { continue }
+
+            var cachedUID: uid_t?
+            var cachedCommandName: String?
+
+            for descriptor in descriptors where descriptor.proc_fdtype == UInt32(PROX_FDTYPE_SOCKET) {
+                var socketInfo = socket_fdinfo()
+                let got = proc_pidfdinfo(pid, descriptor.proc_fd, PROC_PIDFDSOCKETINFO, &socketInfo, socketInfoSize)
+                guard got == socketInfoSize,
+                      socketInfo.psi.soi_kind == SOCKINFO_TCP,
+                      socketInfo.psi.soi_proto.pri_tcp.tcpsi_state == TSI_S_LISTEN
+                else { continue }
+
+                let tcpInfo = socketInfo.psi.soi_proto.pri_tcp.tcpsi_ini
+                let port = UInt16(bigEndian: UInt16(truncatingIfNeeded: tcpInfo.insi_lport))
+                guard port > 0 else { continue }
+                if let portFilter, port != portFilter { continue }
+
+                guard let endpoint = formatBindAddress(for: tcpInfo) else { continue }
+                let key = RecordKey(pid: pid, port: port)
+                if var existing = merged[key] {
+                    existing.endpoints.insert(endpoint)
+                    merged[key] = existing
+                    continue
+                }
+
+                let commandName: String
+                let uid: uid_t?
+                if portFilter != nil {
+                    uid = nil
+                    commandName = ""
+                } else {
+                    if let cachedCommandName {
+                        uid = cachedUID
+                        commandName = cachedCommandName
+                    } else {
+                        let bsdInfo = CodexSessionActivityDetector.processInfo(for: pid)
+                        let resolvedUID = bsdInfo?.pbi_uid
+                        let resolvedName = processName(for: pid, bsdInfo: bsdInfo)
+                        cachedUID = resolvedUID
+                        cachedCommandName = resolvedName
+                        uid = resolvedUID
+                        commandName = resolvedName
+                    }
+                }
+                merged[key] = RecordValue(uid: uid, commandName: commandName, endpoints: [endpoint])
+            }
+        }
+
+        return merged.map { key, value in
+            RawListeningSocket(
+                pid: key.pid,
+                uid: value.uid,
+                commandName: value.commandName,
+                port: key.port,
+                endpoints: value.endpoints.sorted()
+            )
+        }
+        .sorted {
+            if $0.port != $1.port { return $0.port < $1.port }
+            return $0.pid < $1.pid
+        }
+    }
+
+    private static func allPIDs() -> [pid_t]? {
+        let maxCapacity = 65_536
+        let estimated = Int(proc_listallpids(nil, 0))
+        guard estimated > 0 else { return nil }
+        var capacity = min(max(estimated + 64, 256), maxCapacity)
+        while true {
+            var pids = [pid_t](repeating: 0, count: capacity)
+            let byteCapacity = Int32(capacity * MemoryLayout<pid_t>.stride)
+            let written = pids.withUnsafeMutableBytes { raw in
+                proc_listallpids(raw.baseAddress, byteCapacity)
+            }
+            guard written > 0 else { return nil }
+            let count = Int(written)
+            if count < capacity || capacity == maxCapacity {
+                return Array(pids.prefix(count))
+            }
+            capacity = min(capacity * 2, maxCapacity)
+        }
+    }
+
+    private static func listFileDescriptors(for pid: pid_t) -> [proc_fdinfo] {
+        let entrySize = MemoryLayout<proc_fdinfo>.stride
+        let maxCapacity = 65_536
+        let initialBytes = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+        guard initialBytes > 0 else { return [] }
+        var capacity = min(max(Int(initialBytes) / entrySize + 32, 64), maxCapacity)
+        while true {
+            var descriptors = [proc_fdinfo](repeating: proc_fdinfo(), count: capacity)
+            let byteCapacity = Int32(capacity * entrySize)
+            let bytesWritten = descriptors.withUnsafeMutableBytes { raw in
+                proc_pidinfo(pid, PROC_PIDLISTFDS, 0, raw.baseAddress, byteCapacity)
+            }
+            guard bytesWritten > 0 else { return [] }
+            let count = Int(bytesWritten) / entrySize
+            if count < capacity || capacity == maxCapacity {
+                return Array(descriptors.prefix(count))
+            }
+            capacity = min(capacity * 2, maxCapacity)
+        }
+    }
+
+    private static func formatBindAddress(for info: in_sockinfo) -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+        // Check IPv6 first because dual-stack sockets set both INI_IPV4 and INI_IPV6 flags.
+        if (info.insi_vflag & UInt8(INI_IPV6)) != 0 {
+            var address = info.insi_laddr.ina_6
+            guard inet_ntop(AF_INET6, &address, &buffer, socklen_t(buffer.count)) != nil else { return nil }
+            let text = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            return "[\(text)]"
+        }
+        if (info.insi_vflag & UInt8(INI_IPV4)) != 0 {
+            var address = info.insi_laddr.ina_46.i46a_addr4
+            guard inet_ntop(AF_INET, &address, &buffer, socklen_t(buffer.count)) != nil else { return nil }
+            return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        }
+        return nil
+    }
+
+    private static func processName(for pid: pid_t, bsdInfo: proc_bsdinfo?) -> String {
+        if let path = executablePath(for: pid) {
+            let name = (path as NSString).lastPathComponent
+            if !name.isEmpty { return name }
+        }
+        guard let bsdInfo else { return "" }
+        return withUnsafeBytes(of: bsdInfo.pbi_comm) { raw in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
         }
     }
 

@@ -92,12 +92,15 @@ struct DevPortsPluginTests {
         defer { try? FileManager.default.removeItem(at: folder) }
 
         let scanCount = OSAllocatedUnfairLock(initialState: 0)
-        let raw = "p4242\ncnode\nu501\nn127.0.0.1:3000\np4243\ncpython3\nu501\nn*:8000\n"
+        let activeSockets = OSAllocatedUnfairLock(initialState: [
+            RawListeningSocket(pid: 4242, uid: 501, commandName: "node", port: 3000, endpoints: ["127.0.0.1"]),
+            RawListeningSocket(pid: 4243, uid: 501, commandName: "python3", port: 8000, endpoints: ["*"]),
+        ])
         let scanner = DevPortsScanner(
             currentUID: 501,
-            runLsof: {
+            listSockets: {
                 scanCount.withLock { $0 += 1 }
-                return Data(raw.utf8)
+                return activeSockets.withLock { $0 }
             },
             resolveWorkingDirectory: { pid in pid == 4242 ? folder.path : nil },
             resolveCommandLine: { pid in pid == 4242 ? "node /.bin/vite" : nil }
@@ -107,10 +110,19 @@ struct DevPortsPluginTests {
         var copied: [String] = []
         var revealed: [URL] = []
         let terminated = OSAllocatedUnfairLock(initialState: [pid_t]())
+        let listeningChecks = OSAllocatedUnfairLock(initialState: 0)
+        let pollSleeps = OSAllocatedUnfairLock(initialState: 0)
         let guardService = DevPortTerminationGuard(
             currentUID: 501,
             ownPID: 9999,
-            listeningPIDs: { _ in [4242] },
+            listeningPIDs: { _ in
+                let attempt = listeningChecks.withLock { value -> Int in
+                    value += 1
+                    return value
+                }
+                // Keep PID 4242 listening for the initial guard check and first two post-SIGTERM polls.
+                return attempt <= 3 ? [4242] : []
+            },
             processIdentity: { pid in
                 DevPortProcessIdentity(
                     pid: pid,
@@ -122,7 +134,11 @@ struct DevPortsPluginTests {
                     executablePath: "/opt/homebrew/bin/node"
                 )
             },
-            sendTermination: { pid in terminated.withLock { $0.append(pid) }; return true }
+            sendTermination: { pid in
+                terminated.withLock { $0.append(pid) }
+                activeSockets.withLock { $0.removeAll { $0.pid == pid } }
+                return true
+            }
         )
 
         let plugin = DevPortsPlugin(
@@ -133,7 +149,13 @@ struct DevPortsPluginTests {
             openURL: { opened.append($0) },
             copyString: { copied.append($0) },
             revealURL: { revealed.append($0) },
-            sleeper: { _ in try await Task.sleep(for: .seconds(60)) }
+            sleeper: { duration in
+                if duration == .milliseconds(100) {
+                    pollSleeps.withLock { $0 += 1 }
+                    return
+                }
+                try await Task.sleep(for: .seconds(60))
+            }
         )
 
         plugin.refresh()
@@ -148,15 +170,20 @@ struct DevPortsPluginTests {
         #expect(notices.left.first?.detail == "2")
 
         let viteEntry = try #require(plugin.filteredEntries.first { $0.port == 3000 })
+        #expect(viteEntry.hasValidWorkingDirectory)
         plugin.openInBrowser(viteEntry)
         plugin.copyURL(viteEntry)
         plugin.revealProjectFolder(viteEntry)
-        #expect(opened == [URL(string: "http://localhost:3000")!])
-        #expect(copied == ["http://localhost:3000"])
+        #expect(opened == [URL(string: "http://127.0.0.1:3000")!])
+        #expect(copied == ["http://127.0.0.1:3000"])
         #expect(revealed == [folder.standardizedFileURL])
 
-        #expect(plugin.stopProcess(viteEntry) == .terminated)
+        let scansBeforeStop = scanCount.withLock { $0 }
+        let stopResult = await plugin.stopProcess(viteEntry)
+        #expect(stopResult == .terminated)
         #expect(terminated.withLock { $0 } == [4242])
+        #expect(pollSleeps.withLock { $0 } == 2)
+        await waitUntil { scanCount.withLock { $0 } > scansBeforeStop }
 
         plugin.ignorePort(8000)
         #expect(plugin.filteredEntries.isEmpty)
@@ -170,6 +197,127 @@ struct DevPortsPluginTests {
         #expect(plugin.statusMessage == nil)
         #expect(notices.left.isEmpty)
         #expect(notices.right.isEmpty)
+    }
+
+    @Test
+    @MainActor
+    func statusMessageAutoDismissesAndNewerMessageCancelsPreviousTimer() async throws {
+        let suiteName = "dev.zisla.tests.dev-ports-banner.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.devPortsEnabled = true
+        let notices = SideNoticeQueue()
+        defer { notices.removeAll() }
+
+        let dismissGates = OSAllocatedUnfairLock(initialState: [CheckedContinuation<Void, Never>]())
+        let plugin = DevPortsPlugin(
+            settingsStore: store,
+            notices: notices,
+            scanner: DevPortsScanner(currentUID: 501, listSockets: { [] }),
+            sleeper: { duration in
+                if duration == .seconds(3) {
+                    await withCheckedContinuation { continuation in
+                        dismissGates.withLock { $0.append(continuation) }
+                    }
+                    return
+                }
+                try await Task.sleep(for: .seconds(60))
+            }
+        )
+
+        let first = DevPortEntry(
+            pid: 100, uid: 501, commandName: "node", port: 3000,
+            bindAddress: "127.0.0.1", endpoints: ["127.0.0.1"], runtimeHint: .node, isSystemPort: false
+        )
+        let second = DevPortEntry(
+            pid: 101, uid: 501, commandName: "node", port: 5173,
+            bindAddress: "::1", endpoints: ["[::1]"], runtimeHint: .vite, isSystemPort: false
+        )
+
+        plugin.copyURL(first)
+        await waitUntil { dismissGates.withLock { $0.count } == 1 }
+        #expect(plugin.statusMessage?.contains("http://127.0.0.1:3000") == true)
+
+        plugin.copyURL(second)
+        await waitUntil { dismissGates.withLock { $0.count } == 2 }
+        #expect(plugin.statusMessage?.contains("http://[::1]:5173") == true)
+
+        let firstGate = dismissGates.withLock { $0[0] }
+        firstGate.resume()
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(20))
+        #expect(plugin.statusMessage?.contains("http://[::1]:5173") == true)
+
+        let secondGate = dismissGates.withLock { $0[1] }
+        secondGate.resume()
+        await waitUntil { plugin.statusMessage == nil }
+        #expect(plugin.statusMessage == nil)
+    }
+
+    @Test
+    @MainActor
+    func stopProcessAbortsPollingWhenPluginIsDisabled() async throws {
+        let suiteName = "dev.zisla.tests.dev-ports-stop-cancel.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.devPortsEnabled = true
+        let notices = SideNoticeQueue()
+        defer { notices.removeAll() }
+
+        let scanCount = OSAllocatedUnfairLock(initialState: 0)
+        let pollStarted = OSAllocatedUnfairLock(initialState: [CheckedContinuation<Void, Never>]())
+        let guardService = DevPortTerminationGuard(
+            currentUID: 501,
+            ownPID: 9999,
+            listeningPIDs: { _ in [4242] },
+            processIdentity: { pid in
+                DevPortProcessIdentity(
+                    pid: pid, realUID: 501, effectiveUID: 501, savedUID: 501,
+                    startedAtSeconds: 1_800_000_000, startedAtMicroseconds: 1,
+                    executablePath: "/opt/homebrew/bin/node"
+                )
+            },
+            sendTermination: { _ in true }
+        )
+
+        let plugin = DevPortsPlugin(
+            settingsStore: store,
+            notices: notices,
+            scanner: DevPortsScanner(
+                currentUID: 501,
+                listSockets: {
+                    scanCount.withLock { $0 += 1 }
+                    return []
+                }
+            ),
+            terminationGuard: guardService,
+            sleeper: { duration in
+                if duration == .milliseconds(100) {
+                    await withCheckedContinuation { continuation in
+                        pollStarted.withLock { $0.append(continuation) }
+                    }
+                    return
+                }
+                try await Task.sleep(for: .seconds(60))
+            }
+        )
+
+        let entry = DevPortEntry(
+            pid: 4242, uid: 501, commandName: "node", port: 3000,
+            bindAddress: "127.0.0.1", endpoints: ["127.0.0.1"], runtimeHint: .node, isSystemPort: false
+        )
+        let stopTask = Task { await plugin.stopProcess(entry) }
+        await waitUntil { pollStarted.withLock { $0.count } == 1 }
+        plugin.isEnabled = false
+        pollStarted.withLock { $0.removeFirst() }.resume()
+        let result = await stopTask.value
+        #expect(result == .terminated)
+        #expect(scanCount.withLock { $0 } == 0)
+        #expect(plugin.statusMessage == nil)
     }
 
     @Test

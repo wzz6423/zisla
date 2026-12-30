@@ -346,7 +346,8 @@ struct CompactStatusBarView: View {
             for: presentationNotices,
             settings: settings,
             browserDownloadCount: settingsStore.settings.showsBrowserDownloadProgress
-                ? browserDownloads.snapshots.count : 0
+                ? browserDownloads.snapshots.count : 0,
+            systemMonitorAvailable: displayState.systemMonitorAvailable
         )
         if let notice = recordingOperationNotice {
             let layout = displayState.islandEdge.isVertical
@@ -449,7 +450,11 @@ struct CompactStatusBarView: View {
     }
 
     private var devPortsBadgeNotice: IslandNotice? {
-        SideNoticeLayoutEngine.devPortsBadgeNotice(for: presentationNotices, settings: settings)
+        SideNoticeLayoutEngine.devPortsBadgeNotice(
+            for: presentationNotices,
+            settings: settings,
+            systemMonitorAvailable: displayState.systemMonitorAvailable
+        )
     }
 
     private var focusCountdownNotice: IslandNotice? {

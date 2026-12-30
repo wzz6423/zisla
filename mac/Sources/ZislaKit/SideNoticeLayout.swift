@@ -217,12 +217,18 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
     }
 
     public static func devPortsBadgeNotice(
-        for notices: [IslandNotice], settings: FeatureSettings
+        for notices: [IslandNotice],
+        settings: FeatureSettings,
+        systemMonitorAvailable: Bool = false
     ) -> IslandNotice? {
         guard settings.sideNoticesEnabled,
               settings.devPortsEnabled,
               settings.devPortsSettings.showCollapsedBadge,
-              selectedCompactStatusPriority(for: notices, settings: settings) == nil else { return nil }
+              selectedCompactStatusPriority(
+                  for: notices,
+                  settings: settings,
+                  systemMonitorAvailable: systemMonitorAvailable
+              ) == nil else { return nil }
         return notices.first { $0.id.hasPrefix(DevPortsScanner.noticeIDPrefix) }
     }
 
@@ -277,12 +283,14 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         for screen: ScreenSnapshot,
         notices: [IslandNotice],
         settings: FeatureSettings,
-        browserDownloadCount: Int = 0
+        browserDownloadCount: Int = 0,
+        systemMonitorAvailable: Bool = false
     ) -> CGRect? {
         guard let sizing = compactBarSizing(
             for: notices,
             settings: settings,
-            browserDownloadCount: browserDownloadCount
+            browserDownloadCount: browserDownloadCount,
+            systemMonitorAvailable: systemMonitorAvailable
         ) else { return nil }
         if settings.islandLayoutStyle == .pill {
             var configuration = settings.islandScreenConfiguration
@@ -444,7 +452,8 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
     public func compactBarSizing(
         for notices: [IslandNotice],
         settings: FeatureSettings,
-        browserDownloadCount: Int = 0
+        browserDownloadCount: Int = 0,
+        systemMonitorAvailable: Bool = false
     ) -> (
         sideExtension: CGFloat,
         expandsForDetailedStatus: Bool,
@@ -468,14 +477,23 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             return (0, false, settings.collapsedProgressGlowEnabled, Layout.compactWingWidth, 0,
                     thickness * 2 + 6 + CompactPillStatusPresentation.trailingInset * 2, nil, nil)
         }
-        let selectedPriority = Self.selectedCompactStatusPriority(for: notices, settings: settings)
+        let selectedPriority = Self.selectedCompactStatusPriority(
+            for: notices,
+            settings: settings,
+            systemMonitorAvailable: systemMonitorAvailable
+        )
         guard let selectedPriority else {
-            guard let badge = Self.devPortsBadgeNotice(for: notices, settings: settings) else { return nil }
+            guard let badge = Self.devPortsBadgeNotice(
+                for: notices,
+                settings: settings,
+                systemMonitorAvailable: systemMonitorAvailable
+            ) else { return nil }
             let count = Int(badge.detail ?? "") ?? 0
             let presentation = CompactPillStatusPresentation(priority: nil, notice: badge, text: badge.detail ?? "")
             return (0, false, false, Self.compactStatusWingWidth(forCount: count), 0,
                     presentation.length(thickness: thickness, edge: settings.islandPlacement.edge), nil, presentation)
         }
+        if selectedPriority == .systemMonitor { return nil }
         let selectedPresentation = compactPillPresentation(for: selectedPriority, notices: notices, settings: settings)
         let expandsForDetailedStatus = switch selectedPriority {
         case .media:
