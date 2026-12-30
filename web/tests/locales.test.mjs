@@ -2037,7 +2037,15 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.extensions.features.recording.description, /HDR on compatible devices.*media imports from the shelf/);
   assert.match(english.extensions.features.permissions.description, /status refreshes after access is granted/);
   assert.match(english.extensions.features.capture.description, /Window snapping includes the settings window/);
-  assert.match(english.extensions.features.windowPreviews.description, /duplicate windows.*context menus/);
+  assert.match(english.extensions.features.windowPreviews.description, /oldest on the left to newest on the right.*peeks that window on screen.*duplicate windows.*context menus/);
+  for (const locale of siteLocales) {
+    const description = authoredCatalogs.get(locale)?.extensions?.features?.windowPreviews?.description;
+    assert.ok(description, `missing windowPreviews.description override for ${locale}`);
+    if (locale !== 'en') {
+      assert.notEqual(description, english.extensions.features.windowPreviews.description, `untranslated windowPreviews.description for ${locale}`);
+    }
+    assert.ok(description.length > 80, `windowPreviews.description looks incomplete for ${locale}`);
+  }
   assert.match(english.extensions.features.copyAssistant.description, /here-documents/);
   assert.match(english.extensions.features.copyAssistant.description, /Quick Notes and clipboard history.*Match Priority.*Quick Notes First or Clipboard First/);
   assert.match(english.extensions.features.copyAssistant.detail, /Quick Notes & clipboard match/);

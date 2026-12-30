@@ -207,7 +207,7 @@ export const es = createCatalog({
       windowPreviews: {
         title: 'Mira la ventana y cambia con un clic',
         description:
-          'Previsualiza ventanas desde el Dock o con Command-Tab y pulsa una tarjeta para activar su ventana. Las configuraciones nuevas activan esta función; gestiona la función y sus permisos en Ajustes. Se filtran las ventanas cerradas o duplicadas y las vistas previas del Dock se ocultan mientras hay un menú contextual abierto.',
+          'Previsualiza ventanas desde el Dock o con Command-Tab y pulsa una tarjeta para activar su ventana. Se ordenan de la más antigua (izquierda) a la más reciente (derecha), y pasar el cursor sobre una tarjeta del Dock muestra una vista rápida temporal de la ventana antes de hacer clic. Las configuraciones nuevas activan esta función; gestiona la función y sus permisos en Ajustes. Se filtran las ventanas cerradas o duplicadas y las vistas previas del Dock se ocultan mientras hay un menú contextual abierto.',
         detail: 'Dock y Command-Tab · Cambiar de ventana con un clic · Configurable',
       },
       capture: {

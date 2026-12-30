@@ -205,7 +205,7 @@ export const en: SiteContent = {
       windowPreviews: {
         title: 'Preview a window. Click to switch.',
         description:
-          'Preview windows from the Dock or while switching with Command-Tab, then click a card to activate its window. New configurations enable this feature; manage it and its permissions in Settings. Closed and duplicate windows are filtered out, and Dock previews stay hidden while context menus are open.',
+          'Preview windows from the Dock or while switching with Command-Tab, then click a card to activate its window. Windows stay ordered from oldest on the left to newest on the right, and hovering a Dock preview card temporarily peeks that window on screen before you click. New configurations enable this feature; manage it and its permissions in Settings. Closed and duplicate windows are filtered out, and Dock previews stay hidden while context menus are open.',
         detail: 'Dock and Command-Tab · Click to switch windows · Configurable in Settings',
       },
       capture: {

@@ -207,7 +207,7 @@ export const ptBR = createCatalog({
       windowPreviews: {
         title: 'Veja a janela e clique para alternar',
         description:
-          'Veja janelas pelo Dock ou com Command-Tab e clique no cartão para ativar a janela. Novas configurações ativam esse recurso; gerencie-o e suas permissões nos Ajustes. Janelas fechadas ou duplicadas são filtradas; as prévias do Dock ficam ocultas enquanto um menu de contexto está aberto.',
+          'Veja janelas pelo Dock ou com Command-Tab e clique no cartão para ativar a janela. As janelas ficam ordenadas da mais antiga (esquerda) para a mais recente (direita), e passar o ponteiro sobre um cartão do Dock mostra temporariamente a janela na tela antes do clique. Novas configurações ativam esse recurso; gerencie-o e suas permissões nos Ajustes. Janelas fechadas ou duplicadas são filtradas; as prévias do Dock ficam ocultas enquanto um menu de contexto está aberto.',
         detail: 'Dock e Command-Tab · Trocar de janela com um clique · Configurável',
       },
       capture: {

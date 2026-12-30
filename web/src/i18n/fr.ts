@@ -225,7 +225,7 @@ export const fr: SiteContent = {
       windowPreviews: {
         title: 'Voir une fenêtre, cliquer pour y passer',
         description:
-          'Prévisualisez les fenêtres depuis le Dock ou avec Command-Tab, puis cliquez sur une carte pour activer la fenêtre. Les nouvelles configurations activent cette fonction ; gérez-la et ses autorisations dans les réglages. Les fenêtres fermées ou en double sont filtrées ; les aperçus du Dock restent masqués quand un menu contextuel est ouvert.',
+          'Prévisualisez les fenêtres depuis le Dock ou avec Command-Tab, puis cliquez sur une carte pour activer la fenêtre. Elles restent classées de la plus ancienne (à gauche) à la plus récente (à droite), et survoler une carte du Dock affiche brièvement la fenêtre en surimpression avant le clic. Les nouvelles configurations activent cette fonction ; gérez-la et ses autorisations dans les réglages. Les fenêtres fermées ou en double sont filtrées ; les aperçus du Dock restent masqués quand un menu contextuel est ouvert.',
         detail: 'Dock et Command-Tab · Changer de fenêtre en un clic · Réglable',
       },
       capture: {

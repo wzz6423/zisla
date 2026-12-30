@@ -24,7 +24,51 @@ enum WindowPreviewSource {
     case switcher
 }
 
+struct WindowPreviewPeekLayout: Equatable {
+    let frame: CGRect
+    let cornerRadius: CGFloat
+}
+
 struct WindowPreviewLayout {
+    static let peekWindowLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
+
+    static func peekLayout(
+        for windowFrame: CGRect,
+        screens: [(frame: CGRect, visibleFrame: CGRect)]
+    ) -> WindowPreviewPeekLayout? {
+        guard !screens.isEmpty,
+              windowFrame.origin.x.isFinite, windowFrame.origin.y.isFinite,
+              windowFrame.size.width.isFinite, windowFrame.size.height.isFinite,
+              windowFrame.width >= 80, windowFrame.height >= 50 else { return nil }
+        let matchingScreen = screens.max { lhs, rhs in
+            let left = lhs.frame.intersection(windowFrame)
+            let right = rhs.frame.intersection(windowFrame)
+            let leftArea = left.isNull || left.isEmpty ? 0 : left.width * left.height
+            let rightArea = right.isNull || right.isEmpty ? 0 : right.width * right.height
+            return leftArea < rightArea
+        }
+        if let matched = matchingScreen {
+            let intersection = matched.frame.intersection(windowFrame)
+            if !intersection.isNull, !intersection.isEmpty {
+                let isFullScreen = abs(matched.frame.minX - windowFrame.minX) <= 8
+                    && abs(matched.frame.maxX - windowFrame.maxX) <= 8
+                    && abs(matched.frame.minY - windowFrame.minY) <= 48
+                    && abs(matched.frame.maxY - windowFrame.maxY) <= 48
+                return WindowPreviewPeekLayout(frame: windowFrame, cornerRadius: isFullScreen ? 0 : 12)
+            }
+        }
+        let fallback = screens[0].visibleFrame
+        let inset = fallback.insetBy(dx: 24, dy: 24)
+        let available = inset.width > 0 && inset.height > 0 ? inset : fallback
+        let scale = min(1, available.width / windowFrame.width, available.height / windowFrame.height)
+        let size = CGSize(width: windowFrame.width * scale, height: windowFrame.height * scale)
+        let origin = CGPoint(
+            x: fallback.midX - size.width / 2,
+            y: fallback.midY - size.height / 2
+        )
+        return WindowPreviewPeekLayout(frame: CGRect(origin: origin, size: size), cornerRadius: 12)
+    }
+
     static func switcherAnchor(icon: CGRect, list: CGRect?) -> CGRect {
         guard let list, list.intersects(icon),
               list.height <= icon.height * 6 else { return icon }
@@ -95,6 +139,21 @@ enum WindowPreviewCapture {
         let scale = min(840 / frame.width, 520 / frame.height, 2)
         configuration.width = max(1, Int(frame.width * scale))
         configuration.height = max(1, Int(frame.height * scale))
+        configuration.captureResolution = .best
+        configuration.pixelFormat = kCVPixelFormatType_32BGRA
+        configuration.ignoreShadowsSingleWindow = true
+        configuration.showsCursor = false
+        return configuration
+    }
+
+    static func peekConfiguration(for frame: CGRect, backingScaleFactor: CGFloat = 2) -> SCStreamConfiguration {
+        let configuration = SCStreamConfiguration()
+        let clampedScale = max(1, min(backingScaleFactor, 2))
+        let width = max(frame.width, 1)
+        let height = max(frame.height, 1)
+        let scale = min(1680 / width, 1040 / height, clampedScale)
+        configuration.width = max(1, Int(width * scale))
+        configuration.height = max(1, Int(height * scale))
         configuration.captureResolution = .best
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
         configuration.ignoreShadowsSingleWindow = true
@@ -202,12 +261,14 @@ struct WindowPreviewImageCache {
                 id: snapshot.id, title: snapshot.title, frame: snapshot.frame, image: cachedSnapshots[key]?.image
             )
         }
-        // ScreenCaptureKit can omit windows in inactive full-screen Spaces.
-        return current + order.compactMap { key in
+        // ScreenCaptureKit can omit windows in inactive full-screen Spaces; sort by creation-assigned
+        // window ID so older windows stay on the left and newly opened windows appear on the right.
+        let cached = order.compactMap { key -> WindowPreviewSnapshot? in
             guard key.processIdentifier == processIdentifier, !currentIDs.contains(key.windowID),
                   liveIDs?.contains(key.windowID) == true else { return nil }
             return cachedSnapshots[key]
         }
+        return (current + cached).sorted { $0.id < $1.id }
     }
 
     mutating func remove(processIdentifier: pid_t) {
@@ -242,6 +303,14 @@ struct WindowPreviewSnapshot: Identifiable {
         let caption = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return caption.isEmpty || caption == appName ? appName : caption
     }
+}
+
+struct WindowPreviewPeekState {
+    let processIdentifier: pid_t
+    let windowID: CGWindowID
+    let frame: CGRect
+    let image: NSImage
+    let isHighResolution: Bool
 }
 
 struct WindowPreviewAccessibleWindow {
@@ -490,6 +559,11 @@ final class WindowPreviewPanel: NSPanel {
     private func previewHasActiveAppearance() -> Bool { true }
 }
 
+final class WindowPreviewPeekPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
 final class WindowPreviewHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -572,6 +646,12 @@ final class WindowPreviewController: ObservableObject {
         var captureWindows: (pid_t) async throws -> [WindowPreviewSnapshot] = {
             try await WindowPreviewController.captureWindows(processIdentifier: $0)
         }
+        var capturePeekImage: (pid_t, CGWindowID) async throws -> NSImage? = {
+            try await WindowPreviewController.capturePeekImage(processIdentifier: $0, windowID: $1)
+        }
+        var isPointerInPanel: (WindowPreviewController) -> Bool = {
+            $0.panel?.frame.contains(NSEvent.mouseLocation) == true
+        }
         var dockSelection: () -> WindowPreviewSelection? = { WindowPreviewController.dockSelectionAtPointer() }
         var dockMenuIsOpen: () -> Bool = {
             WindowPreviewController.dockMenuIsOpen(processIdentifier:
@@ -582,7 +662,11 @@ final class WindowPreviewController: ObservableObject {
         var present: (WindowPreviewController, WindowPreviewSelection?) -> Void = { controller, selection in
             if let selection { controller.updatePanel(for: selection) } else { controller.panel?.orderOut(nil) }
         }
+        var presentPeek: (WindowPreviewController, WindowPreviewPeekState?) -> Void = { controller, state in
+            controller.updatePeekPanel(for: state)
+        }
         var orderPanelFront: (NSPanel) -> Void = { $0.orderFrontRegardless() }
+        var orderPeekPanelFront: (NSPanel) -> Void = { $0.orderFrontRegardless() }
         var activate: (pid_t, WindowPreviewSnapshot, Bool) -> Void = {
             WindowPreviewController.activate($1, processIdentifier: $0, isOnlyPreview: $2)
         }
@@ -593,6 +677,9 @@ final class WindowPreviewController: ObservableObject {
     @Published private(set) var appIcon: NSImage?
     @Published private(set) var windows: [WindowPreviewSnapshot] = []
     @Published private(set) var visualStyle: IslandVisualStyle = .transparent
+    @Published private(set) var hoveredWindowID: CGWindowID?
+    @Published private(set) var peekState: WindowPreviewPeekState?
+    @Published private(set) var peekCornerRadius: CGFloat = 12
 
     private var enabled = false
     private var globalMonitor: Any?
@@ -604,18 +691,23 @@ final class WindowPreviewController: ObservableObject {
     private var switcherTimer: Timer?
     private var hoverTimer: Timer?
     private var dismissTimer: Timer?
+    private var peekTimer: Timer?
+    private var peekDismissTimer: Timer?
     private var captureTimer: Timer?
     private var prefetchTimer: Timer?
     private var transitionTimers: [pid_t: Timer] = [:]
     private(set) var captureTask: Task<Void, Never>?
+    private(set) var peekCaptureTask: Task<Void, Never>?
     private(set) var prefetchTask: Task<Void, Never>?
     private var generation = 0
+    private var peekGeneration = 0
     private var prefetchGeneration = 0
     private var prefetchProcessIdentifier: pid_t?
     private var imageCache = WindowPreviewImageCache()
     private var lastPointerProbe: TimeInterval = 0
     private var selection: WindowPreviewSelection?
     private var panel: NSPanel?
+    private var peekPanel: NSPanel?
     private let dependencies: Dependencies
 
     var showsAppHeader: Bool { selection?.source == .dock }
@@ -668,6 +760,7 @@ final class WindowPreviewController: ObservableObject {
             return
         }
         spaceChangeObserver = dependencies.addSpaceChangeObserver { [weak self] in
+            self?.clearPeek()
             self?.needsSpaceRefront = true
             self?.scheduleForegroundCapture(afterTransition: true)
         }
@@ -747,7 +840,7 @@ final class WindowPreviewController: ObservableObject {
                let clicked = dependencies.dockSelection() {
                 deferCaptures(for: clicked.processIdentifier)
             }
-            if switcherTimer == nil && panel?.frame.contains(NSEvent.mouseLocation) != true {
+            if switcherTimer == nil && !dependencies.isPointerInPanel(self) {
                 scheduleDismiss()
             }
         default:
@@ -761,11 +854,12 @@ final class WindowPreviewController: ObservableObject {
             clearSelection()
             return
         }
-        if panel?.frame.contains(NSEvent.mouseLocation) == true {
+        if dependencies.isPointerInPanel(self) {
             dismissTimer?.invalidate()
             dismissTimer = nil
             return
         }
+        clearPeek()
         guard let hovered = dependencies.dockSelection() else {
             hoverTimer?.invalidate()
             hoverTimer = nil
@@ -850,6 +944,7 @@ final class WindowPreviewController: ObservableObject {
     }
 
     private func clearSelection() {
+        clearPeek()
         dismissTimer?.invalidate()
         dismissTimer = nil
         generation &+= 1
@@ -862,6 +957,142 @@ final class WindowPreviewController: ObservableObject {
         appName = ""
         appIcon = nil
         dependencies.present(self, nil)
+    }
+
+    func hoverPreview(_ snapshot: WindowPreviewSnapshot) {
+        guard enabled, dependencies.hasPermissions(),
+              selection?.source == .dock,
+              let current = windows.first(where: { $0.id == snapshot.id }) else { return }
+        peekDismissTimer?.invalidate()
+        peekDismissTimer = nil
+        if let active = peekState {
+            hoveredWindowID = current.id
+            if active.windowID == current.id && active.processIdentifier == selection?.processIdentifier {
+                return
+            }
+            peekTimer?.invalidate()
+            peekTimer = nil
+            beginPeek(for: current)
+            return
+        }
+        if hoveredWindowID == current.id && (peekTimer != nil || peekCaptureTask != nil) {
+            return
+        }
+        hoveredWindowID = current.id
+        peekGeneration &+= 1
+        peekCaptureTask?.cancel()
+        peekCaptureTask = nil
+        peekTimer?.invalidate()
+        let targetID = current.id
+        peekTimer = dependencies.timer(0.15, false) { [weak self] in
+            guard let self else { return }
+            self.peekTimer = nil
+            guard self.selection?.source == .dock,
+                  self.hoveredWindowID == targetID,
+                  let latest = self.windows.first(where: { $0.id == targetID }) else { return }
+            self.beginPeek(for: latest)
+        }
+    }
+
+    func unhoverPreview(windowID: CGWindowID) {
+        guard hoveredWindowID == windowID else { return }
+        hoveredWindowID = nil
+        peekTimer?.invalidate()
+        peekTimer = nil
+        guard peekState != nil || peekCaptureTask != nil else { return }
+        peekDismissTimer?.invalidate()
+        peekDismissTimer = dependencies.timer(0.1, false) { [weak self] in
+            guard let self else { return }
+            self.peekDismissTimer = nil
+            guard self.hoveredWindowID == nil else { return }
+            self.clearPeek()
+        }
+    }
+
+    private func beginPeek(for snapshot: WindowPreviewSnapshot) {
+        guard enabled, dependencies.hasPermissions(),
+              let selection, selection.source == .dock else { return }
+        peekGeneration &+= 1
+        let currentGeneration = peekGeneration
+        peekCaptureTask?.cancel()
+        peekCaptureTask = nil
+        let processIdentifier = selection.processIdentifier
+        let windowID = snapshot.id
+        if let image = snapshot.image {
+            let state = WindowPreviewPeekState(
+                processIdentifier: processIdentifier,
+                windowID: windowID,
+                frame: snapshot.frame,
+                image: image,
+                isHighResolution: false
+            )
+            peekState = state
+            dependencies.presentPeek(self, state)
+        } else if peekState != nil {
+            peekState = nil
+            dependencies.presentPeek(self, nil)
+        }
+        let capturePeekImage = dependencies.capturePeekImage
+        peekCaptureTask = Task { [weak self] in
+            defer {
+                if self?.peekGeneration == currentGeneration { self?.peekCaptureTask = nil }
+            }
+            let image = try? await capturePeekImage(processIdentifier, windowID)
+            guard !Task.isCancelled, let self, self.peekGeneration == currentGeneration else { return }
+            guard self.enabled, self.dependencies.hasPermissions() else {
+                self.stopMonitoring()
+                return
+            }
+            guard let image,
+                  self.selection?.source == .dock,
+                  self.selection?.processIdentifier == processIdentifier,
+                  self.hoveredWindowID == windowID,
+                  let latest = self.windows.first(where: { $0.id == windowID }) else { return }
+            let upgraded = WindowPreviewPeekState(
+                processIdentifier: processIdentifier,
+                windowID: windowID,
+                frame: latest.frame,
+                image: image,
+                isHighResolution: true
+            )
+            self.peekState = upgraded
+            self.dependencies.presentPeek(self, upgraded)
+        }
+    }
+
+    func clearPeek() {
+        hoveredWindowID = nil
+        peekTimer?.invalidate()
+        peekTimer = nil
+        peekDismissTimer?.invalidate()
+        peekDismissTimer = nil
+        peekGeneration &+= 1
+        peekCaptureTask?.cancel()
+        peekCaptureTask = nil
+        guard peekState != nil else { return }
+        peekState = nil
+        dependencies.presentPeek(self, nil)
+    }
+
+    private func reconcilePeekAfterRefresh() {
+        guard let currentPeek = peekState else { return }
+        guard selection?.source == .dock,
+              currentPeek.processIdentifier == selection?.processIdentifier,
+              let latest = windows.first(where: { $0.id == currentPeek.windowID }) else {
+            clearPeek()
+            return
+        }
+        let updatedImage = currentPeek.isHighResolution ? currentPeek.image : (latest.image ?? currentPeek.image)
+        guard latest.frame != currentPeek.frame || updatedImage !== currentPeek.image else { return }
+        let updated = WindowPreviewPeekState(
+            processIdentifier: currentPeek.processIdentifier,
+            windowID: currentPeek.windowID,
+            frame: latest.frame,
+            image: updatedImage,
+            isHighResolution: currentPeek.isHighResolution
+        )
+        peekState = updated
+        dependencies.presentPeek(self, updated)
     }
 
     private func scheduleForegroundCapture(afterTransition: Bool = false) {
@@ -881,6 +1112,7 @@ final class WindowPreviewController: ObservableObject {
         cancelForegroundCapture()
         transitionTimers[processIdentifier]?.invalidate()
         if selection?.processIdentifier == processIdentifier {
+            clearPeek()
             generation &+= 1
             captureTask?.cancel()
             captureTask = nil
@@ -974,6 +1206,7 @@ final class WindowPreviewController: ObservableObject {
                     snapshots, processIdentifier: selection.processIdentifier,
                     presentWindowIDs: self.dependencies.presentWindowIDs
                 )
+                self.reconcilePeekAfterRefresh()
                 self.dependencies.present(self, self.selection)
             } catch {
                 guard !Task.isCancelled, let self, self.generation == currentGeneration else { return }
@@ -984,6 +1217,7 @@ final class WindowPreviewController: ObservableObject {
                         [], processIdentifier: selection.processIdentifier,
                         presentWindowIDs: self.dependencies.presentWindowIDs
                     )
+                    self.reconcilePeekAfterRefresh()
                     self.dependencies.present(self, self.selection)
                 }
             }
@@ -1049,6 +1283,34 @@ final class WindowPreviewController: ObservableObject {
         return snapshots
     }
 
+    private static func capturePeekImage(processIdentifier: pid_t, windowID: CGWindowID) async throws -> NSImage? {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        try Task.checkCancellation()
+        let applicationWindows = content.windows.filter { $0.owningApplication?.processID == processIdentifier }
+        guard let window = applicationWindows.first(where: { $0.windowID == windowID }) else { return nil }
+        let screenFrames = NSScreen.screens.map(\.frame)
+        let mainScreenTop = screenFrames.first?.maxY ?? 0
+        let companionFrames = applicationWindows.filter { $0.windowLayer == 0 }.map {
+            WindowPreviewLayout.appKitFrame(for: $0.frame, mainScreenTop: mainScreenTop)
+        }
+        let frame = WindowPreviewLayout.appKitFrame(for: window.frame, mainScreenTop: mainScreenTop)
+        let screen = NSScreen.screens.first { $0.frame.intersects(frame) } ?? NSScreen.screens.first
+        let configuration = WindowPreviewCapture.peekConfiguration(
+            for: window.frame,
+            backingScaleFactor: screen?.backingScaleFactor ?? 2
+        )
+        let filter = SCContentFilter(desktopIndependentWindow: window)
+        return try await WindowPreviewCapture.image(
+            for: frame, screenFrames: screenFrames, companionFrames: companionFrames,
+            captureImage: {
+                try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+            },
+            captureSampleBuffer: {
+                try await SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: configuration)
+            }
+        )
+    }
+
     private func updatePanel(for selection: WindowPreviewSelection) {
         guard !windows.isEmpty else {
             panel?.orderOut(nil)
@@ -1088,6 +1350,57 @@ final class WindowPreviewController: ObservableObject {
         panel.hidesOnDeactivate = false
         panel.contentView = WindowPreviewHostingView(rootView: WindowPreviewView(controller: self))
         self.panel = panel
+        return panel
+    }
+
+    private func updatePeekPanel(for state: WindowPreviewPeekState?) {
+        guard let state else {
+            peekPanel?.orderOut(nil)
+            return
+        }
+        let screens = NSScreen.screens.map { (frame: $0.frame, visibleFrame: $0.visibleFrame) }
+        guard let layout = WindowPreviewLayout.peekLayout(for: state.frame, screens: screens) else {
+            peekPanel?.orderOut(nil)
+            return
+        }
+        if peekCornerRadius != layout.cornerRadius {
+            peekCornerRadius = layout.cornerRadius
+        }
+        let panel = peekPanel ?? makePeekPanel()
+        let wasVisible = panel.isVisible
+        panel.setFrame(layout.frame, display: true)
+        if !wasVisible {
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                panel.alphaValue = 1
+                dependencies.orderPeekPanelFront(panel)
+            } else {
+                panel.alphaValue = 0
+                dependencies.orderPeekPanelFront(panel)
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.12
+                    panel.animator().alphaValue = 1
+                }
+            }
+        }
+    }
+
+    func makePeekPanel() -> NSPanel {
+        let panel = WindowPreviewPeekPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.level = WindowPreviewLayout.peekWindowLevel
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications, .stationary, .ignoresCycle]
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        panel.ignoresMouseEvents = true
+        panel.animationBehavior = .none
+        panel.contentView = NSHostingView(rootView: WindowPreviewPeekView(controller: self))
+        peekPanel = panel
         return panel
     }
 
@@ -1262,6 +1575,76 @@ final class WindowPreviewController: ObservableObject {
     }
 }
 
+struct WindowPreviewHoverTracker: NSViewRepresentable {
+    let onHover: (Bool) -> Void
+
+    final class TrackingView: NSView {
+        var onHover: ((Bool) -> Void)?
+        private var trackingArea: NSTrackingArea?
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let trackingArea { removeTrackingArea(trackingArea) }
+            // Keep hover tracking active while another application owns focus.
+            let area = NSTrackingArea(
+                rect: .zero,
+                options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                owner: self,
+                userInfo: nil
+            )
+            addTrackingArea(area)
+            trackingArea = area
+        }
+
+        override func mouseEntered(with event: NSEvent) {
+            onHover?(true)
+        }
+
+        override func mouseExited(with event: NSEvent) {
+            onHover?(false)
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    func makeNSView(context: Context) -> TrackingView {
+        let view = TrackingView()
+        view.onHover = onHover
+        return view
+    }
+
+    func updateNSView(_ view: TrackingView, context: Context) {
+        view.onHover = onHover
+    }
+}
+
+struct WindowPreviewPeekView: View {
+    @ObservedObject var controller: WindowPreviewController
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    static func overlayOpacity(reduceTransparency: Bool) -> Double {
+        reduceTransparency ? 1.0 : 0.96
+    }
+
+    var body: some View {
+        if let peek = controller.peekState {
+            let radius = controller.peekCornerRadius
+            Image(nsImage: peek.image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .overlay {
+                    if radius > 0 {
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+                    }
+                }
+                .opacity(Self.overlayOpacity(reduceTransparency: reduceTransparency))
+        }
+    }
+}
+
 struct WindowPreviewView: View {
     @ObservedObject var controller: WindowPreviewController
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -1289,6 +1672,7 @@ struct WindowPreviewView: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(controller.windows) { snapshot in
+                        let isHovered = controller.hoveredWindowID == snapshot.id
                         Button {
                             controller.activate(snapshot)
                         } label: {
@@ -1304,7 +1688,25 @@ struct WindowPreviewView: View {
                                 }
                             }
                             .frame(width: 190, height: 114)
-                            .background(Color.black.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
+                            .background(
+                                isHovered ? Color.accentColor.opacity(0.14) : Color.black.opacity(0.1),
+                                in: RoundedRectangle(cornerRadius: 7)
+                            )
+                            .overlay {
+                                if isHovered {
+                                    RoundedRectangle(cornerRadius: 7)
+                                        .strokeBorder(Color.accentColor.opacity(0.85), lineWidth: 2)
+                                }
+                            }
+                            .background {
+                                WindowPreviewHoverTracker { hovering in
+                                    if hovering {
+                                        controller.hoverPreview(snapshot)
+                                    } else {
+                                        controller.unhoverPreview(windowID: snapshot.id)
+                                    }
+                                }
+                            }
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(snapshot.accessibilityTitle(for: controller.appName))
