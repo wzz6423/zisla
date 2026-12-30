@@ -241,7 +241,7 @@ final class GlidePlugin: ObservableObject {
     private var secureInputTask: Task<Void, Never>?
     private var lastPhase = GlideSession.Phase.idle
     private var display: CGDirectDisplayID?
-    private var targetApplication: NSRunningApplication?
+    var targetApplication: NSRunningApplication?
     private var targetWindow: GlideWindow?
     private var assistantRunToken: UUID?
     private var computerUseModel: AgentChatModel?
@@ -254,6 +254,7 @@ final class GlidePlugin: ObservableObject {
     private var lastPredictionBundleID = ""
     private var localModelPrediction: String?
     private var predictionGeneration: UInt64 = 0
+    private var predictionTask: Task<Void, Never>?
     let voice = VoiceInputController(transcriptOnly: true)
     var presentationPoint: CGPoint?
     var hostWindow: () -> NSWindow? = { nil }
@@ -495,10 +496,14 @@ final class GlidePlugin: ObservableObject {
                 ? Self.progressTask(for: phase, startedAt: monitor.inAppTasks[Self.id]?.startedAt)
                 : nil
             if phase == .idle || phase == .paused { accessibility.clear() }
+            var completedApplication: NSRunningApplication?
+            var completedWindow: GlideWindow?
             if phase == .idle {
                 secureInputTask?.cancel()
                 secureInputTask = nil
                 if previous != .idle {
+                    completedApplication = targetApplication
+                    completedWindow = targetWindow
                     targetApplication = nil
                     targetWindow = nil
                 }
@@ -512,7 +517,12 @@ final class GlidePlugin: ObservableObject {
                     localModelPrediction = nil
                 }
                 if isPresented {
-                    refreshPrediction(allowLocalModel: true)
+                    refreshPrediction(
+                        allowLocalModel: true,
+                        application: completedApplication,
+                        window: completedWindow,
+                        phase: phase
+                    )
                 }
                 completeVoiceTurn(hasMessage: !session.message.isEmpty)
             } else if phase != .idle {
@@ -1193,39 +1203,46 @@ final class GlidePlugin: ObservableObject {
         return true
     }
 
-    func refreshPrediction(allowLocalModel: Bool) {
+    func refreshPrediction(
+        allowLocalModel: Bool,
+        application: NSRunningApplication? = nil,
+        window: GlideWindow? = nil,
+        phase: GlideSession.Phase? = nil
+    ) {
+        let currentPhase = phase ?? session.phase
         guard let lastCompleted = lastCompletedCommand, !lastCompleted.isEmpty else {
             clearPrediction()
             return
         }
-        if let target = resolvedPredictionTarget(), !target.bundleID.isEmpty {
+        if let target = resolvedPredictionTarget(overrideApplication: application), !target.bundleID.isEmpty {
             if options.isAppBlocked(target.bundleID) {
                 clearPrediction()
                 return
             }
             lastPredictionBundleID = target.bundleID
         }
-        refreshInstantPrediction()
+        refreshInstantPrediction(phase: currentPhase)
         guard allowLocalModel,
               isPresented,
-              session.phase == .idle,
+              currentPhase == .idle,
               !listening,
               voice.errorDescription == nil,
               draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !secureInputEnabled(),
               executionChoice?.isGemma == true,
               isGemmaInstalled(),
-              let target = resolvedPredictionTarget(),
+              let target = resolvedPredictionTarget(overrideApplication: application),
               !options.isAppBlocked(target.bundleID),
               !GlideInput.requiresReview(bundleIdentifier: target.bundleID.isEmpty ? nil : target.bundleID) else {
             return
         }
+        predictionTask?.cancel()
         predictionGeneration &+= 1
         let generation = predictionGeneration
         let recent = predictionHistory.recentCommands(for: target.bundleID)
         let languageCode = language.language.rawValue
         let customPredictor = localModelPredictor
-        Task { [weak self] in
+        predictionTask = Task { [weak self] in
             guard let self else { return }
             let rawPrediction: String?
             if let customPredictor {
@@ -1235,11 +1252,16 @@ final class GlidePlugin: ObservableObject {
                     appName: target.appName,
                     bundleID: target.bundleID,
                     recentCommands: recent,
-                    languageCode: languageCode
+                    languageCode: languageCode,
+                    application: application,
+                    window: window
                 )
             }
-            guard generation == self.predictionGeneration,
-                  self.isPresented,
+            guard !Task.isCancelled, generation == self.predictionGeneration else {
+                return
+            }
+            self.predictionTask = nil
+            guard self.isPresented,
                   self.session.phase == .idle,
                   !self.listening,
                   self.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -1251,11 +1273,14 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
-    private func refreshInstantPrediction(draft currentDraft: String? = nil) {
+    private func refreshInstantPrediction(
+        draft currentDraft: String? = nil,
+        phase: GlideSession.Phase? = nil
+    ) {
         guard let lastCompleted = lastCompletedCommand,
               !lastCompleted.isEmpty,
               isPresented,
-              session.phase == .idle,
+              (phase ?? session.phase) == .idle,
               !listening,
               voice.errorDescription == nil else {
             if !predictedAction.isEmpty { predictedAction = "" }
@@ -1279,6 +1304,8 @@ final class GlidePlugin: ObservableObject {
     }
 
     private func clearPrediction(resetContext: Bool = false) {
+        predictionTask?.cancel()
+        predictionTask = nil
         predictionGeneration &+= 1
         localModelPrediction = nil
         if !predictedAction.isEmpty { predictedAction = "" }
@@ -1288,9 +1315,11 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
-    private func resolvedPredictionTarget() -> (appName: String, bundleID: String)? {
+    private func resolvedPredictionTarget(
+        overrideApplication: NSRunningApplication? = nil
+    ) -> (appName: String, bundleID: String)? {
         if let injected = predictionTarget?() { return injected }
-        guard let application = targetApplication, !application.isTerminated else { return nil }
+        guard let application = overrideApplication ?? targetApplication, !application.isTerminated else { return nil }
         return (application.localizedName ?? "", application.bundleIdentifier ?? "")
     }
 
@@ -1298,12 +1327,19 @@ final class GlidePlugin: ObservableObject {
         appName: String,
         bundleID: String,
         recentCommands: [String],
-        languageCode: String
+        languageCode: String,
+        application: NSRunningApplication? = nil,
+        window: GlideWindow? = nil
     ) async -> String? {
+        let resolvedApplication = application ?? targetApplication
+        let resolvedWindowID = application != nil ? window?.id : (window?.id ?? targetWindow?.id)
         guard !secureInputEnabled(),
-              let application = targetApplication,
-              !application.isTerminated,
-              let resolved = try? GlideWindow.resolve(pid: application.processIdentifier, windowID: targetWindow?.id).window,
+              let resolvedApplication,
+              !resolvedApplication.isTerminated,
+              let resolved = try? GlideWindow.resolve(
+                  pid: resolvedApplication.processIdentifier,
+                  windowID: resolvedWindowID
+              ).window,
               let snapshot = try? await GlideAccessibility().capture(in: resolved, name: appName),
               !secureInputEnabled() else {
             return nil

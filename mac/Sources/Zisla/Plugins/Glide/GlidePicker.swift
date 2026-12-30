@@ -136,6 +136,28 @@ final class GlidePicker {
         keyCode == 53
     }
 
+    nonisolated static func directLabel(
+        role: String?,
+        subrole: String?,
+        readAttribute: (String) -> String?
+    ) -> String? {
+        let attributes: [String]
+        if role == "AXSecureTextField" || subrole == kAXSecureTextFieldSubrole {
+            attributes = [kAXTitleAttribute, kAXDescriptionAttribute]
+        } else if let role, [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSearchField"].contains(role) {
+            attributes = [kAXTitleAttribute, kAXDescriptionAttribute, "AXPlaceholderValue"]
+        } else {
+            attributes = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute]
+        }
+        for attribute in attributes {
+            if let value = readAttribute(attribute),
+               !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return value
+            }
+        }
+        return nil
+    }
+
     var isActive: Bool { !panels.isEmpty }
 
     func begin(
@@ -278,38 +300,42 @@ final class GlidePicker {
 
         let ownerName = (window[kCGWindowOwnerName as String] as? String) ?? ""
         let appElement = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(appElement, 0.08)
         var hit: AXUIElement?
         if AXUIElementCopyElementAtPosition(appElement, Float(quartzPoint.x), Float(quartzPoint.y), &hit) == .success,
-           let element = hit,
-           let rect = elementRect(element),
-           rect.width >= 6, rect.height >= 6 {
-            let directLabel = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute]
-                .compactMap { stringAttribute($0, of: element) }
-                .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            let resolvedLabel: String
-            if let directLabel {
-                resolvedLabel = directLabel
-            } else {
-                let descendant = GlideAccessibility.descendantText(of: element)
-                if !descendant.isEmpty {
-                    resolvedLabel = descendant
+           let element = hit {
+            AXUIElementSetMessagingTimeout(element, 0.08)
+            if let rect = elementRect(element),
+               rect.width >= 6, rect.height >= 6 {
+                let directLabel = Self.directLabel(
+                    role: stringAttribute(kAXRoleAttribute, of: element),
+                    subrole: stringAttribute(kAXSubroleAttribute, of: element)
+                ) { stringAttribute($0, of: element) }
+                let resolvedLabel: String
+                if let directLabel {
+                    resolvedLabel = directLabel
                 } else {
-                    let ancestor = GlideInput.ancestorLabel(
-                        of: element,
-                        maxHops: 3,
-                        parentOf: { GlideAccessibility.elementAttribute(kAXParentAttribute, of: $0) },
-                        labelOf: { node in
-                            let own = [kAXTitleAttribute, kAXDescriptionAttribute]
-                                .compactMap { stringAttribute($0, of: node) }
-                                .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                            if let own { return own }
-                            return GlideAccessibility.descendantText(of: node)
-                        }
-                    )
-                    resolvedLabel = ancestor.isEmpty ? ownerName : ancestor
+                    let descendant = GlideAccessibility.descendantText(of: element)
+                    if !descendant.isEmpty {
+                        resolvedLabel = descendant
+                    } else {
+                        let ancestor = GlideInput.ancestorLabel(
+                            of: element,
+                            maxHops: 3,
+                            parentOf: { GlideAccessibility.elementAttribute(kAXParentAttribute, of: $0) },
+                            labelOf: { node in
+                                let own = [kAXTitleAttribute, kAXDescriptionAttribute]
+                                    .compactMap { stringAttribute($0, of: node) }
+                                    .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                                if let own { return own }
+                                return GlideAccessibility.descendantText(of: node)
+                            }
+                        )
+                        resolvedLabel = ancestor.isEmpty ? ownerName : ancestor
+                    }
                 }
+                return (rect, resolvedLabel, targetWindow)
             }
-            return (rect, resolvedLabel, targetWindow)
         }
         return (windowBounds, ownerName, targetWindow)
     }
