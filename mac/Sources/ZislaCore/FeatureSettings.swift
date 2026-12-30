@@ -743,6 +743,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
     case volumeMixer
     case agentChat = "plugin:dev.zisla.agent-chat"
     case orbit = "plugin:dev.zisla.orbit"
+    case devPorts = "plugin:dev.zisla.dev-ports"
 
     public static let defaultOrder: [Self] = [
         .dashboard, .shelf, .clipboard, .download, .agenda, .toolbox,
@@ -783,6 +784,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
         case .volumeMixer: "应用音量混音器"
         case .agentChat: "Luma"
         case .orbit: "Orbit"
+        case .devPorts: "本地端口"
         }
     }
 }
@@ -798,6 +800,67 @@ public enum BatteryPowerMode: Int, Codable, CaseIterable, Sendable {
         case .lowPower: "省电"
         case .highPower: "高性能"
         }
+    }
+}
+
+public struct DevPortsSettings: Codable, Equatable, Sendable {
+    public static let defaultMinPort = 1024
+    public static let defaultMaxPort = 65535
+    public static let defaultRefreshIntervalSeconds = 15
+    public static let supportedRefreshIntervals = [0, 5, 10, 15, 30, 60]
+
+    public var minPort: Int
+    public var maxPort: Int
+    public var ignoredPorts: [Int]
+    public var showSystemPorts: Bool
+    public var showCollapsedBadge: Bool
+    public var refreshIntervalSeconds: Int
+
+    public static let `default` = Self()
+
+    public init(
+        minPort: Int = defaultMinPort,
+        maxPort: Int = defaultMaxPort,
+        ignoredPorts: [Int] = [],
+        showSystemPorts: Bool = false,
+        showCollapsedBadge: Bool = false,
+        refreshIntervalSeconds: Int = defaultRefreshIntervalSeconds
+    ) {
+        self.minPort = minPort
+        self.maxPort = maxPort
+        self.ignoredPorts = ignoredPorts
+        self.showSystemPorts = showSystemPorts
+        self.showCollapsedBadge = showCollapsedBadge
+        self.refreshIntervalSeconds = refreshIntervalSeconds
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = Self.default
+        minPort = try container.decodeIfPresent(Int.self, forKey: .minPort) ?? defaults.minPort
+        maxPort = try container.decodeIfPresent(Int.self, forKey: .maxPort) ?? defaults.maxPort
+        ignoredPorts = try container.decodeIfPresent([Int].self, forKey: .ignoredPorts) ?? defaults.ignoredPorts
+        showSystemPorts = try container.decodeIfPresent(Bool.self, forKey: .showSystemPorts) ?? defaults.showSystemPorts
+        showCollapsedBadge = try container.decodeIfPresent(Bool.self, forKey: .showCollapsedBadge) ?? defaults.showCollapsedBadge
+        refreshIntervalSeconds = try container.decodeIfPresent(Int.self, forKey: .refreshIntervalSeconds)
+            ?? defaults.refreshIntervalSeconds
+    }
+
+    public func normalized() -> Self {
+        let clampedMin = min(max(minPort, 1), 65535)
+        let clampedMax = min(max(maxPort, 1), 65535)
+        let low = min(clampedMin, clampedMax)
+        let high = max(clampedMin, clampedMax)
+        let cleanedIgnored = Array(Set(ignoredPorts.filter { (1...65535).contains($0) })).sorted()
+        let cleanedInterval = refreshIntervalSeconds <= 0 ? 0 : min(max(refreshIntervalSeconds, 5), 300)
+        return Self(
+            minPort: low,
+            maxPort: high,
+            ignoredPorts: cleanedIgnored,
+            showSystemPorts: showSystemPorts,
+            showCollapsedBadge: showCollapsedBadge,
+            refreshIntervalSeconds: cleanedInterval
+        )
     }
 }
 
@@ -1147,6 +1210,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var keyboardTypingStatsEnabled: Bool
     /// Whether closing a compatible MacBook lid plays the screen depth animation.
     public var lidCloseAnimationEnabled: Bool
+    public var devPortsEnabled: Bool
+    public var devPortsSettings: DevPortsSettings
 
     /// Marks migrations complete for new settings so supplied preferences are not treated as legacy defaults.
     /// Quota monitoring and display remain independent; dimensions and priorities follow placement constraints.
@@ -1333,7 +1398,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         keyboardPlaysReleaseSound: Bool = true,
         keyboardUsesPitchVariation: Bool = true,
         keyboardTypingStatsEnabled: Bool = true,
-        lidCloseAnimationEnabled: Bool = true
+        lidCloseAnimationEnabled: Bool = true,
+        devPortsEnabled: Bool = false,
+        devPortsSettings: DevPortsSettings = .default
     ) {
         self.mediaEnabled = mediaEnabled
         self.mediaSource = mediaSource
@@ -1539,6 +1606,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.keyboardUsesPitchVariation = keyboardUsesPitchVariation
         self.keyboardTypingStatsEnabled = keyboardTypingStatsEnabled
         self.lidCloseAnimationEnabled = lidCloseAnimationEnabled
+        self.devPortsEnabled = devPortsEnabled
+        self.devPortsSettings = devPortsSettings.normalized()
     }
 
     /// Falls back to all current displays when all selected displays are disconnected, so activity notices remain visible.
@@ -1764,6 +1833,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case keyboardUsesPitchVariation
         case keyboardTypingStatsEnabled
         case lidCloseAnimationEnabled
+        case devPortsEnabled
+        case devPortsSettings
     }
 
     private enum LegacyCodingKeys: String, CodingKey {
@@ -2405,6 +2476,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         keyboardUsesPitchVariation = try container.decodeIfPresent(Bool.self, forKey: .keyboardUsesPitchVariation) ?? defaults.keyboardUsesPitchVariation
         keyboardTypingStatsEnabled = try container.decodeIfPresent(Bool.self, forKey: .keyboardTypingStatsEnabled) ?? defaults.keyboardTypingStatsEnabled
         lidCloseAnimationEnabled = try container.decodeIfPresent(Bool.self, forKey: .lidCloseAnimationEnabled) ?? defaults.lidCloseAnimationEnabled
+        devPortsEnabled = try container.decodeIfPresent(Bool.self, forKey: .devPortsEnabled) ?? defaults.devPortsEnabled
+        devPortsSettings = (try? container.decode(DevPortsSettings.self, forKey: .devPortsSettings))?.normalized()
+            ?? defaults.devPortsSettings
     }
 
     private static func islandDimension(_ value: Double, range: ClosedRange<Double>, fallback: Double) -> Double {

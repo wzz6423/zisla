@@ -264,6 +264,7 @@ struct LocalPluginTests {
                 settingsStore: settingsStore,
                 modelDirectory: fixture.root.appendingPathComponent("lip-models")
             )
+            let devPorts = DevPortsPlugin(settingsStore: settingsStore, notices: SideNoticeQueue())
             let glide = GlidePlugin(store: store, language: languageStore, defaults: defaults)
             let agentChat = AgentChatPlugin(defaults: defaults, isOrbit: false)
             let orbit = AgentChatPlugin(defaults: defaults, isOrbit: true)
@@ -327,6 +328,7 @@ struct LocalPluginTests {
                         agentChat: agentChat,
                         orbit: orbit,
                         lipReading: lipReading,
+                        devPorts: devPorts,
                         query: .constant(""),
                         environment: environment,
                         openURL: opened
@@ -383,7 +385,7 @@ struct LocalPluginTests {
 
                 // Non-Git website preview plugin and official plugins never show a Star button.
                 #expect(!debugLabels.contains { $0.contains("Website Preview Plugin") && $0.contains("Star") })
-                for officialName in [GlidePlugin.name, AgentChatPlugin.titleKey, IslandModuleOrder.orbit.title, LipReadingPlugin.titleKey] {
+                for officialName in [GlidePlugin.name, AgentChatPlugin.titleKey, IslandModuleOrder.orbit.title, LipReadingPlugin.titleKey, DevPortsPlugin.titleKey] {
                     #expect(!debugLabels.contains { $0.contains(officialName) && $0.contains("Star") })
                 }
 
