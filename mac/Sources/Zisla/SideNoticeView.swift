@@ -1145,29 +1145,66 @@ private struct CompactVoiceProcessingWing: View {
     var side: NoticeSide
     var height: CGFloat
     var usesTransparentBackground = false
+    @Environment(\.locale) private var locale
 
     private var orbState: ThinkingOrbState {
         ThinkingOrbState(rawValue: notice.metadata?["orbState"] ?? "") ?? .working
     }
 
+    private var translationTargetLanguage: VoiceTranslationTargetLanguage? {
+        notice.metadata?["translationTarget"].flatMap(VoiceTranslationTargetLanguage.init(rawValue:))
+    }
+
+    private var statusLabel: String {
+        if let translationTargetLanguage {
+            return AppLocalization.format("正在直译为 %@", locale: locale, [translationTargetLanguage.nativeDisplayName])
+        }
+        return AppLocalization.string("正在整理语音", locale: locale)
+    }
+
+    private var statusHelp: String {
+        if let translationTargetLanguage {
+            return AppLocalization.format("正在直译为 %@…", locale: locale, [translationTargetLanguage.nativeDisplayName])
+        }
+        return AppLocalization.string("正在整理语音…", locale: locale)
+    }
+
     var body: some View {
         Group {
             if side == .left {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: min(13, height * 0.44), weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.leading, CompactStatusMetrics.horizontalContentInset + 2)
+                if let translationTargetLanguage {
+                    VStack(spacing: 1) {
+                        Image(systemName: "globe")
+                            .font(.system(size: min(11, height * 0.34), weight: .semibold))
+                        Text(translationTargetLanguage.shortCode)
+                            .font(.system(size: min(7.5, height * 0.24), weight: .bold, design: .rounded))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .foregroundStyle(Color.zislaInfo)
+                    .padding(.leading, CompactStatusMetrics.horizontalContentInset)
                     .frame(
                         width: CompactStatusMetrics.wingWidth,
                         height: height,
                         alignment: .leading
                     )
+                } else {
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: min(13, height * 0.44), weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.leading, CompactStatusMetrics.horizontalContentInset + 2)
+                        .frame(
+                            width: CompactStatusMetrics.wingWidth,
+                            height: height,
+                            alignment: .leading
+                        )
+                }
             } else {
                 ThinkingOrbView(
                     state: orbState,
                     size: min(22, height * 0.72),
-                    tint: .white,
-                    accessibilityLabel: "正在整理语音"
+                    tint: translationTargetLanguage == nil ? .white : Color.zislaInfo,
+                    accessibilityLabel: statusLabel
                 )
                 .padding(.trailing, CompactStatusMetrics.horizontalContentInset + 2)
                 .frame(
@@ -1180,8 +1217,8 @@ private struct CompactVoiceProcessingWing: View {
         .background(usesTransparentBackground ? Color.clear : Color.black, in: CompactAIWingShape(side: side))
         .contentShape(CompactAIWingShape(side: side))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(AppLocalization.text("正在整理语音")))
-        .help(AppLocalization.text("正在整理语音…"))
+        .accessibilityLabel(Text(statusLabel))
+        .help(statusHelp)
     }
 }
 

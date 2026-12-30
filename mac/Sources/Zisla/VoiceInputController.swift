@@ -18,6 +18,7 @@ final class VoiceInputController: ObservableObject {
     @Published private(set) var transcript = ""
     @Published private(set) var errorDescription: String?
     @Published private(set) var activeRecognitionMode: VoiceInputRecognitionMode = .voiceOnly
+    @Published private(set) var translationTargetLanguage: VoiceTranslationTargetLanguage?
     @Published private(set) var audioLevel: Float = 0
     /// Whether the recognition service is still processing a final result after recording has stopped.
     private var isFinalizingTranscript = false
@@ -75,22 +76,23 @@ final class VoiceInputController: ObservableObject {
         contextualStrings = strings.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
-    func toggle(mode: VoiceInputRecognitionMode? = nil) {
+    func toggle(mode: VoiceInputRecognitionMode? = nil, translationTarget: VoiceTranslationTargetLanguage? = nil) {
         if isRecording || isPreparing || isFinalizingTranscript {
             stop()
         } else {
-            start(mode: mode)
+            start(mode: mode, translationTarget: translationTarget)
         }
     }
 
     /// Push-to-talk mode: recording starts when the shortcut key is pressed.
-    func start(mode: VoiceInputRecognitionMode? = nil) {
+    func start(mode: VoiceInputRecognitionMode? = nil, translationTarget: VoiceTranslationTargetLanguage? = nil) {
         guard !isRecording, !isPreparing else { return }
         // The previous take may still be waiting for its final result; deliver it now instead of
         // swallowing this keypress for the whole finalization window.
         if let recordingID { finishRecording(recordingID: recordingID) }
         let mode = mode ?? lipReading?.defaultRecognitionMode ?? .voiceOnly
         activeRecognitionMode = mode
+        translationTargetLanguage = translationTarget
         let startID = UUID()
         pendingStartID = startID
         isPreparing = true
@@ -741,6 +743,7 @@ final class VoiceInputController: ObservableObject {
         let completedTranscript = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         let createdAt = recordingStartedAt ?? Date()
         let fallbackDuration = max(0, Date().timeIntervalSince(createdAt))
+        let completedTranslationTarget = translationTargetLanguage
         if activeRecognitionMode == .lipOnly {
             clearRecordingResources(deleteAudioFile: false)
             onTranscriptCompleted?(VoiceRecordingResult(
@@ -748,7 +751,8 @@ final class VoiceInputController: ObservableObject {
                 audioFileURL: nil,
                 transcript: completedTranscript,
                 duration: fallbackDuration,
-                createdAt: createdAt
+                createdAt: createdAt,
+                translationTargetLanguage: completedTranslationTarget
             ))
             return
         }
@@ -767,7 +771,8 @@ final class VoiceInputController: ObservableObject {
             audioFileURL: recordingFileURL,
             transcript: completedTranscript,
             duration: recordedDuration,
-            createdAt: createdAt
+            createdAt: createdAt,
+            translationTargetLanguage: completedTranslationTarget
         ))
     }
 
@@ -802,6 +807,7 @@ final class VoiceInputController: ObservableObject {
         recordingID = nil
         isRecording = false
         isFinalizingTranscript = false
+        translationTargetLanguage = nil
         audioLevel = 0
         lastAudioLevelTimestamp = nil
         systemDictationSegments = []

@@ -2522,6 +2522,13 @@ struct SettingsView: View {
                 }
             }
 
+            VoiceTranslationAndStyleSettingsView(
+                model: model,
+                conflictMessage: { hotkey, excluded, actionName in
+                    voiceHotkeyConflictMessage(for: hotkey, excluding: excluded, actionName: actionName)
+                }
+            )
+
             settingsGroup("本地记录") {
                 settingRow(
                     symbol: "externaldrive.fill",
@@ -2750,9 +2757,13 @@ struct SettingsView: View {
                         .foregroundStyle(.tertiary)
                 }
                 if let processed = entry.processedTranscript {
-                    Text(AppLocalization.text("AI 整理：%@", processed))
-                        .font(.system(size: 11, weight: .medium))
-                        .lineLimit(2)
+                    Text(
+                        entry.translationTargetLanguage.map { target in
+                            AppLocalization.text("直译（%@）：%@", target.nativeDisplayName, processed)
+                        } ?? AppLocalization.text("AI 整理：%@", processed)
+                    )
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(2)
                     Text(AppLocalization.text("原始识别：%@", entry.rawTranscript.isEmpty ? "未识别到文字" : entry.rawTranscript))
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
@@ -5116,7 +5127,7 @@ struct SettingsView: View {
             }
     }
 
-    private static func appDisplayName(forBundleIdentifier bundleIdentifier: String) -> String {
+    static func appDisplayName(forBundleIdentifier bundleIdentifier: String) -> String {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier),
            let bundle = Bundle(url: url),
            let name = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
@@ -5127,7 +5138,7 @@ struct SettingsView: View {
         return bundleIdentifier
     }
 
-    private static func appIcon(forBundleIdentifier bundleIdentifier: String) -> NSImage? {
+    static func appIcon(forBundleIdentifier bundleIdentifier: String) -> NSImage? {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
             return nil
         }

@@ -1,0 +1,167 @@
+import Foundation
+import Testing
+@testable import ZislaCore
+
+struct VoiceTranslationAndAppStyleTests {
+    @Test
+    func targetLanguagesExposeDistinctCodesAndMetadata() {
+        let languages = VoiceTranslationTargetLanguage.allCases
+        #expect(languages.count >= 8)
+        #expect(Set(languages.map(\.rawValue)).count == languages.count)
+        #expect(Set(languages.map(\.shortCode)).count == languages.count)
+        #expect(Set(languages.map(\.promptLanguageName)).count == languages.count)
+        #expect(languages.contains(.english))
+        #expect(languages.contains(.simplifiedChinese))
+        #expect(languages.contains(.traditionalChinese))
+        #expect(languages.contains(.japanese))
+        #expect(languages.contains(.korean))
+        #expect(languages.contains(.french))
+        #expect(languages.contains(.german))
+        #expect(languages.contains(.spanish))
+    }
+
+    @Test
+    func legacySettingsDecodeSafelyWithTranslationAndAppStyleDisabled() throws {
+        let payloads = [
+            "{}",
+            #"{"voiceInputEnabled":true,"voiceTranslationTargetLanguage":"unknown-lang"}"#,
+            #"{"voiceTranslationEnabled":false,"voiceTranslationHotkey":null}"#,
+        ]
+        for json in payloads {
+            let settings = try JSONDecoder().decode(FeatureSettings.self, from: Data(json.utf8))
+            #expect(!settings.voiceTranslationEnabled)
+            #expect(settings.voiceTranslationTargetLanguage == .english)
+            #expect(settings.voiceTranslationHotkey == nil)
+            #expect(!settings.voiceAppStyleEnabled)
+            #expect(settings.voiceAppStyleRules.isEmpty)
+        }
+    }
+
+    @Test
+    func translationAndAppStyleSettingsRoundTrip() throws {
+        let hotkey = VoiceInputHotkeyPreset(keyCode: 17, carbonModifiers: 0x1000 | 0x0800, keyDisplayName: "T")
+        let rule = VoiceAppStyleRule(
+            bundleIdentifier: "com.apple.mail",
+            appName: "Mail",
+            preset: .formalEmail,
+            customInstruction: "  Keep sentences crisp.  ",
+            isEnabled: true
+        )
+        var settings = FeatureSettings.default
+        settings.voiceTranslationEnabled = true
+        settings.voiceTranslationTargetLanguage = .japanese
+        settings.voiceTranslationHotkey = hotkey
+        settings.voiceAppStyleEnabled = true
+        settings.voiceAppStyleRules = [rule]
+
+        let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
+        #expect(restored.voiceTranslationEnabled)
+        #expect(restored.voiceTranslationTargetLanguage == .japanese)
+        #expect(restored.voiceTranslationHotkey == hotkey)
+        #expect(restored.voiceAppStyleEnabled)
+        #expect(restored.voiceAppStyleRules == [rule])
+    }
+
+    @Test
+    func customInstructionIsTrimmedAndCappedAt300CharactersOnInitAndDecode() throws {
+        let oversized = "  " + String(repeating: "a", count: 450) + "  "
+        let constructed = VoiceAppStyleRule(
+            bundleIdentifier: " com.example.Editor ",
+            appName: " Editor ",
+            preset: .custom,
+            customInstruction: oversized
+        )
+        #expect(constructed.bundleIdentifier == "com.example.Editor")
+        #expect(constructed.appName == "Editor")
+        #expect(constructed.customInstruction?.count == VoiceAppStyleRule.maxCustomInstructionLength)
+
+        let rawJSON = """
+        {
+          "bundleIdentifier": " com.example.Chat ",
+          "appName": " Chat ",
+          "preset": "custom",
+          "customInstruction": "\(String(repeating: "x", count: 500))"
+        }
+        """
+        let decoded = try JSONDecoder().decode(VoiceAppStyleRule.self, from: Data(rawJSON.utf8))
+        #expect(decoded.bundleIdentifier == "com.example.Chat")
+        #expect(decoded.appName == "Chat")
+        #expect(decoded.customInstruction?.count == 300)
+        #expect(decoded.isEnabled)
+
+        let blank = VoiceAppStyleRule(
+            bundleIdentifier: "com.example.Blank",
+            appName: "Blank",
+            preset: .custom,
+            customInstruction: "  \n\t  "
+        )
+        #expect(blank.customInstruction == nil)
+    }
+
+    @Test
+    func appStyleRuleMatchingIsCaseInsensitiveSkipsDisabledAndDefaultsToNil() {
+        let disabledRule = VoiceAppStyleRule(
+            bundleIdentifier: "com.apple.mail",
+            appName: "Mail",
+            preset: .formalEmail,
+            isEnabled: false
+        )
+        let activeRule = VoiceAppStyleRule(
+            bundleIdentifier: "com.apple.Terminal",
+            appName: "Terminal",
+            preset: .technicalCode,
+            isEnabled: true
+        )
+        var settings = FeatureSettings.default
+        settings.voiceAppStyleRules = [disabledRule, activeRule]
+
+        #expect(settings.matchingVoiceAppStyleRule(forBundleIdentifier: "com.apple.terminal") == nil)
+
+        settings.voiceAppStyleEnabled = true
+        #expect(settings.matchingVoiceAppStyleRule(forBundleIdentifier: "COM.APPLE.TERMINAL") == activeRule)
+        #expect(settings.matchingVoiceAppStyleRule(forBundleIdentifier: "com.apple.mail") == nil)
+        #expect(settings.matchingVoiceAppStyleRule(forBundleIdentifier: "com.unknown.app") == nil)
+        #expect(settings.matchingVoiceAppStyleRule(forBundleIdentifier: "   ") == nil)
+        #expect(settings.matchingVoiceAppStyleRule(forBundleIdentifier: nil) == nil)
+    }
+
+    @Test
+    func translationHotkeyParticipatesInBindingsAndConflictChecks() {
+        let translationHotkey = VoiceInputHotkeyPreset(keyCode: 17, carbonModifiers: 0x1000 | 0x0200, keyDisplayName: "T")
+        var settings = FeatureSettings.default
+        settings.voiceTranslationEnabled = false
+        settings.voiceTranslationHotkey = translationHotkey
+        #expect(settings.activeVoiceInputBindings.count == 1)
+        #expect(settings.recordingShortcutConflict(for: translationHotkey) == nil)
+
+        settings.voiceTranslationEnabled = true
+        #expect(settings.activeVoiceInputBindings.count == 2)
+        let translationBinding = settings.activeVoiceInputBindings.last
+        #expect(translationBinding?.label == "语音直译快捷键")
+        #expect(translationBinding?.translates == true)
+        #expect(translationBinding?.hotkey == translationHotkey)
+        #expect(settings.recordingShortcutConflict(for: translationHotkey) == "语音直译快捷键")
+
+        // Duplicate hotkey against the primary voice shortcut is not registered twice.
+        settings.voiceTranslationHotkey = settings.voiceInputHotkeyPreset
+        #expect(settings.activeVoiceInputBindings.count == 1)
+    }
+
+    @Test
+    func screenshotHotkeyMigrationReservesEnabledTranslationHotkey() throws {
+        // Control+B is the default editor long-capture shortcut.
+        let occupied = ScreenshotHotkeyDefaults.editorLongCapture
+        let payload: [String: Any] = [
+            "voiceInputEnabled": true,
+            "voiceTranslationEnabled": true,
+            "voiceTranslationHotkey": [
+                "keyCode": occupied.keyCode,
+                "carbonModifiers": occupied.carbonModifiers,
+                "keyDisplayName": occupied.keyDisplayName,
+            ],
+        ]
+        let data = try JSONSerialization.data(withJSONObject: payload)
+        let settings = try JSONDecoder().decode(FeatureSettings.self, from: data)
+        #expect(!settings.screenshotEditorLongHotkey.conflicts(with: occupied))
+    }
+}

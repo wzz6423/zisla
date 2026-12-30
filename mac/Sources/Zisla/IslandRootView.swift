@@ -253,7 +253,8 @@ struct IslandRootView: View {
                                             keepsIconsAdjacent: islandLayoutStyle == .pill
                                                 && islandPlacementMode == .custom,
                                             isLipOnly: voiceInput.activeRecognitionMode == .lipOnly,
-                                            audioLevel: CGFloat(voiceInput.audioLevel)
+                                            audioLevel: CGFloat(voiceInput.audioLevel),
+                                            translationTargetLanguage: voiceInput.translationTargetLanguage
                                         )
                                         .frame(height: layout.islandSize.height, alignment: .top)
                                     } else if showsCompactTransientNotice, let notice = model.transientMessage {
@@ -1121,6 +1122,7 @@ struct VoiceTranscriptionView: View {
     let keepsIconsAdjacent: Bool
     var isLipOnly: Bool = false
     var audioLevel: CGFloat = 0
+    var translationTargetLanguage: VoiceTranslationTargetLanguage? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
@@ -1137,14 +1139,31 @@ struct VoiceTranscriptionView: View {
             )
 
             iconLayout {
-                Image(systemName: isLipOnly ? "mouth.fill" : "mic.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isRecording ? Color.zislaError : .white.opacity(0.45))
+                if let translationTargetLanguage {
+                    HStack(spacing: 3) {
+                        Image(systemName: "globe")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(translationTargetLanguage.shortCode)
+                            .font(.system(size: 9, weight: .bold, design: .rounded))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(isRecording ? Color.zislaInfo : .white.opacity(0.55))
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(
-                        isLipOnly
-                            ? (isRecording ? AppLocalization.text("正在唇读识别") : AppLocalization.text("正在准备唇读识别"))
-                            : (isRecording ? AppLocalization.text("正在录音") : AppLocalization.text("正在准备录音"))
+                        isRecording
+                            ? AppLocalization.format("正在录音并直译为 %@", locale: locale, [translationTargetLanguage.nativeDisplayName])
+                            : AppLocalization.format("正在准备直译为 %@", locale: locale, [translationTargetLanguage.nativeDisplayName])
                     )
+                } else {
+                    Image(systemName: isLipOnly ? "mouth.fill" : "mic.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(isRecording ? Color.zislaError : .white.opacity(0.45))
+                        .accessibilityLabel(
+                            isLipOnly
+                                ? (isRecording ? AppLocalization.text("正在唇读识别") : AppLocalization.text("正在准备唇读识别"))
+                                : (isRecording ? AppLocalization.text("正在录音") : AppLocalization.text("正在准备录音"))
+                        )
+                }
 
                 if !keepsIconsAdjacent { Spacer(minLength: 12) }
 
@@ -1201,9 +1220,13 @@ struct VoiceTranscriptionView: View {
         // spins up the row stays a bare ellipsis rather than claiming to listen.
         guard isRecording else { return "…" }
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty
-            ? AppLocalization.string(isLipOnly ? "正在唇读识别…" : "正在聆听…", locale: locale)
-            : text
+        if text.isEmpty {
+            if let translationTargetLanguage {
+                return AppLocalization.format("正在直译为 %@…", locale: locale, [translationTargetLanguage.nativeDisplayName])
+            }
+            return AppLocalization.string(isLipOnly ? "正在唇读识别…" : "正在聆听…", locale: locale)
+        }
+        return text
     }
 }
 

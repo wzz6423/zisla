@@ -576,7 +576,7 @@ final class AppModel: ObservableObject {
         return controller
     }()
     private let downloadService = DownloadService()
-    private let voiceHotkeyManagers = VoiceInputRecognitionMode.allCases.map { _ in GlobalHotkeyManager() }
+    private let voiceHotkeyManagers = (0...VoiceInputRecognitionMode.allCases.count).map { _ in GlobalHotkeyManager() }
     private let clipboardPasteQueueHotkeyManagers: [ClipboardPasteQueueShortcutAction: GlobalHotkeyManager] =
         Dictionary(uniqueKeysWithValues: ClipboardPasteQueueShortcutAction.allCases.map { ($0, GlobalHotkeyManager()) })
     private var registeredClipboardPasteQueueHotkeys: [ClipboardPasteQueueShortcutAction: VoiceInputHotkeyPreset] = [:]
@@ -665,6 +665,7 @@ final class AppModel: ObservableObject {
     private var sharingPickerLifecycle = SharingPickerLifecycle()
     private var voiceInputTarget: VoiceTranscriptDeliveryTarget?
     private var voiceInputTargetProcessIdentifier: pid_t?
+    private var voiceInputTargetBundleIdentifier: String?
     private var voiceInputTargetMouseLocation: CGPoint?
     /// Snapshot of locally installed applications used to resolve copied names.
     private var installedApplications: [InstalledApplication] = []
@@ -796,8 +797,10 @@ final class AppModel: ObservableObject {
         voiceInput.onRecordingWillStart = { [weak self] in
             guard let self else { return }
             self.clearUserCareMessage()
-            let processIdentifier = Self.frontmostVoiceInputTargetProcessIdentifier()
+            let application = Self.frontmostVoiceInputTargetApplication()
+            let processIdentifier = application?.processIdentifier
             voiceInputTargetProcessIdentifier = processIdentifier
+            voiceInputTargetBundleIdentifier = application?.bundleIdentifier
             voiceInputTarget = processIdentifier.flatMap(VoiceTranscriptDelivery.captureTarget(for:))
             voiceInputTargetMouseLocation = CGEvent(source: nil)?.location
             self.updateSpectrumMonitoring()
@@ -1318,6 +1321,7 @@ final class AppModel: ObservableObject {
         voiceModelDiscoveryGeneration &+= 1
         voiceInputTarget = nil
         voiceInputTargetProcessIdentifier = nil
+        voiceInputTargetBundleIdentifier = nil
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         lipReading.shutdown()
@@ -4484,10 +4488,11 @@ final class AppModel: ObservableObject {
         unregisterAllVoiceInputHotkeys()
         let bindings = settings.activeVoiceInputBindings
         let inputMode = settings.voiceInputMode
-        let press: (VoiceInputRecognitionMode) -> Void = { [weak self] mode in
+        let press: (VoiceInputRecognitionMode, Bool) -> Void = { [weak self] mode, translates in
+            let target = translates ? self?.settingsStore.settings.voiceTranslationTargetLanguage : nil
             switch inputMode {
-            case .toggle: self?.voiceInput.toggle(mode: mode)
-            case .pushToTalk: self?.voiceInput.start(mode: mode)
+            case .toggle: self?.voiceInput.toggle(mode: mode, translationTarget: target)
+            case .pushToTalk: self?.voiceInput.start(mode: mode, translationTarget: target)
             }
         }
         let release: () -> Void = { [weak self] in
@@ -4495,13 +4500,22 @@ final class AppModel: ObservableObject {
         }
         var managers = voiceHotkeyManagers.makeIterator()
         var results: [GlobalHotkeyRegistrationResult] = []
-        let options = bindings.filter { $0.hotkey.voiceOptionKeys != nil }
+        let options = bindings.filter { $0.hotkey.voiceOptionKeys != nil && !$0.translates }
         if !options.isEmpty, let manager = managers.next() {
-            results.append(manager.registerVoiceOptions(options, inputMode: inputMode, onPress: press, onRelease: release))
+            results.append(manager.registerVoiceOptions(
+                options,
+                inputMode: inputMode,
+                onPress: { mode in press(mode, false) },
+                onRelease: release
+            ))
         }
-        for binding in bindings where binding.hotkey.voiceOptionKeys == nil {
+        for binding in bindings where binding.hotkey.voiceOptionKeys == nil || binding.translates {
             guard let manager = managers.next() else { break }
-            results.append(manager.register(hotkey: binding.hotkey, onKeyDown: { press(binding.mode) }, onKeyUp: release))
+            results.append(manager.register(
+                hotkey: binding.hotkey,
+                onKeyDown: { press(binding.mode, binding.translates) },
+                onKeyUp: release
+            ))
         }
         if results.contains(.registrationFailed) {
             transientMessage = AppLocalization.text("无法注册语音输入快捷键")
@@ -4519,15 +4533,21 @@ final class AppModel: ObservableObject {
     private func deliverVoiceRecording(_ recording: VoiceRecordingResult) {
         let inputTarget = voiceInputTarget
         let targetProcessIdentifier = voiceInputTargetProcessIdentifier
+        let targetBundleIdentifier = voiceInputTargetBundleIdentifier
         let targetMouseLocation = voiceInputTargetMouseLocation
         voiceInputTarget = nil
         voiceInputTargetProcessIdentifier = nil
+        voiceInputTargetBundleIdentifier = nil
         voiceInputTargetMouseLocation = nil
         let rawTranscript = recording.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         let retainsAudio = recording.audioFileURL != nil && settingsStore.settings.voiceRecordingRetentionEnabled
         let enabledVoiceLexicons = settingsStore.settings.voiceEnabledLexicons
         let customVoiceHotwords = settingsStore.settings.voiceCustomHotwords
         let structuredFormattingEnabled = settingsStore.settings.voiceStructuredFormattingEnabled
+        let translationTarget = recording.translationTargetLanguage
+        let appStyle = translationTarget == nil
+            ? settingsStore.settings.matchingVoiceAppStyleRule(forBundleIdentifier: targetBundleIdentifier)
+            : nil
         let historySaved = voiceHistory.record(recording, retainAudio: retainsAudio)
         guard !rawTranscript.isEmpty else {
             transientMessage = historySaved
@@ -4560,18 +4580,69 @@ final class AppModel: ObservableObject {
                 to: targetProcessIdentifier,
                 at: targetMouseLocation,
                 target: inputTarget,
-                message: AppLocalization.text("语音转写完成；整理失败")
+                message: translationTarget == nil
+                    ? AppLocalization.text("语音转写完成；整理失败")
+                    : AppLocalization.text("语音转写完成；直译失败")
             )
             return
         }
         guard let target = processingTarget else {
+            let message = translationTarget != nil
+                ? AppLocalization.text("语音转写完成；请先配置语音整理模型以启用直译")
+                : (historySaved && localTranscriptSaved ? AppLocalization.text("语音转写已保存") : AppLocalization.text("语音转写完成；记录保存失败"))
             deliverVoiceTranscript(
                 lexiconNormalizedTranscript,
                 to: targetProcessIdentifier,
                 at: targetMouseLocation,
                 target: inputTarget,
-                message: historySaved && localTranscriptSaved ? AppLocalization.text("语音转写已保存") : AppLocalization.text("语音转写完成；记录保存失败")
+                message: message
             )
+            return
+        }
+        if let translationTarget {
+            transientMessage = AppLocalization.text("正在直译为 %@…", translationTarget.nativeDisplayName)
+            beginVoiceProcessingIndicator(translationTarget: translationTarget)
+            voicePostProcessingQueue.enqueue { [weak self] in
+                guard let self else { return }
+                defer { self.endVoiceProcessingIndicator() }
+                do {
+                    let translated = try await VoiceTranscriptPostProcessor.processTranslation(
+                        rawTranscript: rawTranscript,
+                        lexiconNormalizedTranscript: lexiconNormalizedTranscript,
+                        targetLanguage: translationTarget,
+                        enabledLexicons: enabledVoiceLexicons,
+                        customHotwords: customVoiceHotwords
+                    ) { systemPrompt, messages in
+                        try await self.complete(using: target, systemPrompt: systemPrompt, messages: messages)
+                    }
+                    guard !Task.isCancelled else { return }
+                    let saved = self.voiceHistory.updateProcessedTranscript(
+                        id: recording.id,
+                        transcript: translated,
+                        translationTargetLanguage: translationTarget
+                    )
+                    self.deliverVoiceTranscript(
+                        translated,
+                        to: targetProcessIdentifier,
+                        at: targetMouseLocation,
+                        target: inputTarget,
+                        message: historySaved && saved
+                            ? AppLocalization.text("语音直译结果已保存")
+                            : AppLocalization.text("语音直译完成；记录保存失败")
+                    )
+                } catch is CancellationError {
+                    return
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self.deliverVoiceTranscript(
+                        lexiconNormalizedTranscript,
+                        to: targetProcessIdentifier,
+                        at: targetMouseLocation,
+                        target: inputTarget,
+                        message: AppLocalization.text("语音转写完成；直译失败")
+                    )
+                }
+            }
             return
         }
         // Recording already ended and the island HUD is gone, so without this the cleanup round-trip
@@ -4588,7 +4659,8 @@ final class AppModel: ObservableObject {
                     enabledLexicons: enabledVoiceLexicons,
                     customHotwords: customVoiceHotwords,
                     structuredFormattingEnabled: structuredFormattingEnabled,
-                    proofreadingEnabled: target.requiresVoiceProofreading
+                    proofreadingEnabled: target.requiresVoiceProofreading,
+                    appStyle: appStyle
                 ) { systemPrompt, messages in
                     try await self.complete(using: target, systemPrompt: systemPrompt, messages: messages)
                 }
@@ -4629,27 +4701,32 @@ final class AppModel: ObservableObject {
 
     /// Shows the collapsed-island "voice processing" wings (left: mic, right: a random thinking orb)
     /// for the duration of AI transcript cleanup. Each run picks a fresh random orb animation.
-    private func beginVoiceProcessingIndicator() {
+    private func beginVoiceProcessingIndicator(translationTarget: VoiceTranslationTargetLanguage? = nil) {
         voiceProcessingOperationCount += 1
-        guard !isProcessingVoiceTranscript else { return }
+        guard !isProcessingVoiceTranscript || translationTarget != nil else { return }
         isProcessingVoiceTranscript = true
         let orbState = ThinkingOrbState.taskStates.randomElement() ?? .working
+        let title = translationTarget.map { AppLocalization.text("正在直译为 %@", $0.nativeDisplayName) } ?? "正在整理语音"
+        var metadata = ["orbState": orbState.rawValue]
+        if let translationTarget {
+            metadata["translationTarget"] = translationTarget.rawValue
+        }
         let left = IslandNotice(
             id: "voice-processing-left",
-            title: "正在整理语音",
+            title: title,
             kind: .info,
             side: .left,
             style: .status,
-            symbolName: "mic.fill",
-            metadata: ["orbState": orbState.rawValue]
+            symbolName: translationTarget == nil ? "mic.fill" : "globe",
+            metadata: metadata
         )
         let right = IslandNotice(
             id: "voice-processing-right",
-            title: "正在整理语音",
+            title: title,
             kind: .info,
             side: .right,
             style: .status,
-            metadata: ["orbState": orbState.rawValue]
+            metadata: metadata
         )
         for notice in [left, right] {
             if !notices.updateIfPresent(notice) {
@@ -4824,12 +4901,12 @@ final class AppModel: ObservableObject {
         voiceHistory.removeAll()
     }
 
-    private static func frontmostVoiceInputTargetProcessIdentifier() -> pid_t? {
+    private static func frontmostVoiceInputTargetApplication() -> NSRunningApplication? {
         guard let application = NSWorkspace.shared.frontmostApplication,
               application.processIdentifier != NSRunningApplication.current.processIdentifier else {
             return nil
         }
-        return application.processIdentifier
+        return application
     }
 
     /// Tests the current model endpoint and discovers available models.
