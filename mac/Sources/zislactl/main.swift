@@ -1,9 +1,14 @@
 import Foundation
 import ZislaCore
 
-/// State directory: prefers Application Support/zisla, and migrates data directories from earlier versions.
+/// State directory: prefers Application Support/zisla, and uses zisla-debug when the debug preview flag is set.
 func defaultStateDirectory() -> URL {
-    LegacyAppDataMigration.applicationSupportDirectory()
+    #if DEBUG
+        let usesDebugDirectory = ProcessInfo.processInfo.environment["ZISLA_DEBUG_AI_INLINE_APPROVAL"] == "1"
+    #else
+        let usesDebugDirectory = false
+    #endif
+    return LegacyAppDataMigration.applicationSupportDirectory(isDebugBuild: usesDebugDirectory)
 }
 
 let helpText = """
