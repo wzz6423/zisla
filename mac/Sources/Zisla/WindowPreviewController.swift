@@ -32,9 +32,30 @@ struct WindowPreviewPeekLayout: Equatable {
 struct WindowPreviewLayout {
     static let peekWindowLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
 
+    static func backingScaleFactor(
+        for windowFrame: CGRect,
+        screens: [(frame: CGRect, scale: CGFloat)]
+    ) -> CGFloat {
+        guard !screens.isEmpty else { return 2 }
+        if let matched = screens.max(by: { lhs, rhs in
+            let left = lhs.frame.intersection(windowFrame)
+            let right = rhs.frame.intersection(windowFrame)
+            let leftArea = left.isNull || left.isEmpty ? 0 : left.width * left.height
+            let rightArea = right.isNull || right.isEmpty ? 0 : right.width * right.height
+            return leftArea < rightArea
+        }) {
+            let intersection = matched.frame.intersection(windowFrame)
+            if !intersection.isNull, !intersection.isEmpty {
+                return matched.scale
+            }
+        }
+        return screens[0].scale
+    }
+
     static func peekLayout(
         for windowFrame: CGRect,
-        screens: [(frame: CGRect, visibleFrame: CGRect)]
+        screens: [(frame: CGRect, visibleFrame: CGRect)],
+        fallbackVisibleFrame: CGRect? = nil
     ) -> WindowPreviewPeekLayout? {
         guard !screens.isEmpty,
               windowFrame.origin.x.isFinite, windowFrame.origin.y.isFinite,
@@ -57,7 +78,7 @@ struct WindowPreviewLayout {
                 return WindowPreviewPeekLayout(frame: windowFrame, cornerRadius: isFullScreen ? 0 : 12)
             }
         }
-        let fallback = screens[0].visibleFrame
+        let fallback = fallbackVisibleFrame ?? screens[0].visibleFrame
         let inset = fallback.insetBy(dx: 24, dy: 24)
         let available = inset.width > 0 && inset.height > 0 ? inset : fallback
         let scale = min(1, available.width / windowFrame.width, available.height / windowFrame.height)
@@ -148,12 +169,12 @@ enum WindowPreviewCapture {
 
     static func peekConfiguration(for frame: CGRect, backingScaleFactor: CGFloat = 2) -> SCStreamConfiguration {
         let configuration = SCStreamConfiguration()
-        let clampedScale = max(1, min(backingScaleFactor, 2))
+        let clampedScale = max(1, min(backingScaleFactor, 3))
         let width = max(frame.width, 1)
         let height = max(frame.height, 1)
-        let scale = min(1680 / width, 1040 / height, clampedScale)
-        configuration.width = max(1, Int(width * scale))
-        configuration.height = max(1, Int(height * scale))
+        let scale = min(6144 / width, 6144 / height, clampedScale)
+        configuration.width = max(1, Int((width * scale).rounded()))
+        configuration.height = max(1, Int((height * scale).rounded()))
         configuration.captureResolution = .best
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
         configuration.ignoreShadowsSingleWindow = true
@@ -183,35 +204,62 @@ enum WindowPreviewCapture {
     }
 
     static func image(from capture: CGImage) -> NSImage? {
-        let bytesPerRow = capture.width * 4
-        var pixels = [UInt8](repeating: 0, count: bytesPerRow * capture.height)
-        guard let context = CGContext(
-            data: &pixels,
-            width: capture.width,
-            height: capture.height,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return nil }
-        context.draw(capture, in: CGRect(x: 0, y: 0, width: capture.width, height: capture.height))
-        var minX = capture.width
-        var minY = capture.height
-        var maxX = -1
-        var maxY = -1
-        for y in 0..<capture.height {
-            for x in 0..<capture.width where pixels[y * bytesPerRow + x * 4 + 3] != 0 {
-                minX = min(minX, x)
-                minY = min(minY, y)
-                maxX = max(maxX, x)
-                maxY = max(maxY, y)
+        let width = capture.width
+        let height = capture.height
+        let bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)
+        guard width > 0, height > 0,
+              let context = CGContext(
+                  data: &pixels,
+                  width: width,
+                  height: height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: bytesPerRow,
+                  space: CGColorSpaceCreateDeviceRGB(),
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return nil }
+        context.draw(capture, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var minY: Int?
+        var maxY = 0
+        var minX = 0
+        var maxX = width - 1
+        // Scan inward from each edge so opaque Retina captures stop on the first perimeter rows.
+        pixels.withUnsafeBufferPointer { buffer in
+            topScan: for y in 0..<height {
+                let row = y * bytesPerRow
+                for x in 0..<width where buffer[row + x * 4 + 3] != 0 {
+                    minY = y
+                    break topScan
+                }
+            }
+            guard let top = minY else { return }
+            bottomScan: for y in stride(from: height - 1, through: top, by: -1) {
+                let row = y * bytesPerRow
+                for x in 0..<width where buffer[row + x * 4 + 3] != 0 {
+                    maxY = y
+                    break bottomScan
+                }
+            }
+            leftScan: for x in 0..<width {
+                for y in top...maxY where buffer[y * bytesPerRow + x * 4 + 3] != 0 {
+                    minX = x
+                    break leftScan
+                }
+            }
+            rightScan: for x in stride(from: width - 1, through: minX, by: -1) {
+                for y in top...maxY where buffer[y * bytesPerRow + x * 4 + 3] != 0 {
+                    maxX = x
+                    break rightScan
+                }
             }
         }
-        guard maxX >= minX, maxY >= minY,
-              let rendered = context.makeImage(),
-              let cropped = rendered.cropping(to: CGRect(
-                  x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1
-              )) else { return nil }
+        guard let top = minY else { return nil }
+        if minX == 0 && top == 0 && maxX == width - 1 && maxY == height - 1 {
+            return NSImage(cgImage: capture, size: .zero)
+        }
+        guard let cropped = capture.cropping(to: CGRect(
+            x: minX, y: top, width: maxX - minX + 1, height: maxY - top + 1
+        )) else { return nil }
         return NSImage(cgImage: cropped, size: .zero)
     }
 }
@@ -1294,10 +1342,13 @@ final class WindowPreviewController: ObservableObject {
             WindowPreviewLayout.appKitFrame(for: $0.frame, mainScreenTop: mainScreenTop)
         }
         let frame = WindowPreviewLayout.appKitFrame(for: window.frame, mainScreenTop: mainScreenTop)
-        let screen = NSScreen.screens.first { $0.frame.intersects(frame) } ?? NSScreen.screens.first
+        let backingScaleFactor = WindowPreviewLayout.backingScaleFactor(
+            for: frame,
+            screens: NSScreen.screens.map { (frame: $0.frame, scale: $0.backingScaleFactor) }
+        )
         let configuration = WindowPreviewCapture.peekConfiguration(
             for: window.frame,
-            backingScaleFactor: screen?.backingScaleFactor ?? 2
+            backingScaleFactor: backingScaleFactor
         )
         let filter = SCContentFilter(desktopIndependentWindow: window)
         return try await WindowPreviewCapture.image(
@@ -1359,7 +1410,14 @@ final class WindowPreviewController: ObservableObject {
             return
         }
         let screens = NSScreen.screens.map { (frame: $0.frame, visibleFrame: $0.visibleFrame) }
-        guard let layout = WindowPreviewLayout.peekLayout(for: state.frame, screens: screens) else {
+        let activeScreen = selection.flatMap { anchorSelection in
+            NSScreen.screens.first { $0.frame.intersects(anchorSelection.anchor) }
+        } ?? WindowPlacement.screenUnderMouse()
+        guard let layout = WindowPreviewLayout.peekLayout(
+            for: state.frame,
+            screens: screens,
+            fallbackVisibleFrame: activeScreen?.visibleFrame
+        ) else {
             peekPanel?.orderOut(nil)
             return
         }
@@ -1368,6 +1426,7 @@ final class WindowPreviewController: ObservableObject {
         }
         let panel = peekPanel ?? makePeekPanel()
         let wasVisible = panel.isVisible
+        let previousScreen = panel.screen
         panel.setFrame(layout.frame, display: true)
         if !wasVisible {
             if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -1381,6 +1440,8 @@ final class WindowPreviewController: ObservableObject {
                     panel.animator().alphaValue = 1
                 }
             }
+        } else if panel.screen != previousScreen {
+            dependencies.orderPeekPanelFront(panel)
         }
     }
 
@@ -1620,27 +1681,25 @@ struct WindowPreviewHoverTracker: NSViewRepresentable {
 
 struct WindowPreviewPeekView: View {
     @ObservedObject var controller: WindowPreviewController
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    static func overlayOpacity(reduceTransparency: Bool) -> Double {
-        reduceTransparency ? 1.0 : 0.96
-    }
 
     var body: some View {
-        if let peek = controller.peekState {
+        if let peek = controller.peekState,
+           let cgImage = peek.image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
             let radius = controller.peekCornerRadius
-            Image(nsImage: peek.image)
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            Image(decorative: cgImage, scale: 1)
                 .resizable()
+                .interpolation(.high)
                 .scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                // Back translucent vibrancy captures with an opaque window surface to prevent bleed-through.
+                .background(Color(nsColor: .windowBackgroundColor))
+                .clipShape(shape)
                 .overlay {
                     if radius > 0 {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+                        shape.strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
                     }
                 }
-                .opacity(Self.overlayOpacity(reduceTransparency: reduceTransparency))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
