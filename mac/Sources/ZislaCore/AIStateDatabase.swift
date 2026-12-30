@@ -331,9 +331,14 @@ final class AIStateDatabase {
         return try queryTaskResponses(taskID: taskID, provider: provider, since: since).map(\.response)
     }
 
-    func takeNextTaskResponse(taskID: String, since: Date? = nil) throws -> AITaskResponse? {
-        try transaction {
-            guard let match = try queryTaskResponses(taskID: taskID, provider: nil, since: since, limit: 1).first else {
+    func takeNextTaskResponse(
+        taskID: String? = nil,
+        provider: AIProvider? = nil,
+        since: Date? = nil
+    ) throws -> AITaskResponse? {
+        guard taskID != nil || provider != nil else { throw AIStateRepositoryError.corruptedState }
+        return try transaction {
+            guard let match = try queryTaskResponses(taskID: taskID, provider: provider, since: since, limit: 1).first else {
                 return nil
             }
             let delete = try prepare("DELETE FROM task_responses WHERE position = ?")
@@ -345,15 +350,25 @@ final class AIStateDatabase {
     }
 
     @discardableResult
-    func clearTaskResponses(taskID: String? = nil) throws -> Int {
-        if let taskID {
-            let statement = try prepare("DELETE FROM task_responses WHERE task_id = ?")
-            defer { sqlite3_finalize(statement) }
-            try bind(taskID, to: 1, in: statement)
-            try stepDone(statement)
+    func clearTaskResponses(taskID: String? = nil, provider: AIProvider? = nil) throws -> Int {
+        var clauses: [String] = []
+        if taskID != nil { clauses.append("task_id = ?") }
+        if provider != nil { clauses.append("provider = ?") }
+        if clauses.isEmpty {
+            try execute("DELETE FROM task_responses")
             return Int(sqlite3_changes(connection))
         }
-        try execute("DELETE FROM task_responses")
+        let statement = try prepare("DELETE FROM task_responses WHERE \(clauses.joined(separator: " AND "))")
+        defer { sqlite3_finalize(statement) }
+        var bindIndex: Int32 = 1
+        if let taskID {
+            try bind(taskID, to: bindIndex, in: statement)
+            bindIndex += 1
+        }
+        if let provider {
+            try bind(provider.rawValue, to: bindIndex, in: statement)
+        }
+        try stepDone(statement)
         return Int(sqlite3_changes(connection))
     }
 

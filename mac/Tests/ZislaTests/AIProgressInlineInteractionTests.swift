@@ -23,7 +23,19 @@ struct AIProgressInlineInteractionTests {
         #expect(!AIProgressModuleView.supportsInlineInteraction(for: queued, enabled: true))
         #expect(!AIProgressModuleView.supportsInlineInteraction(for: errored, enabled: true))
 
-        for pluginID in [GlidePlugin.id, AgentChatPlugin.id, AgentChatPlugin.orbitID] {
+        for provider in AIProvider.allCases {
+            let task = AIProgressTask(
+                id: "\(provider.rawValue)-session-1",
+                provider: provider,
+                title: provider.rawValue,
+                progress: nil,
+                status: .blocked,
+                updatedAt: now
+            )
+            #expect(AIProgressModuleView.supportsInlineInteraction(for: task, enabled: true))
+        }
+
+        for pluginID in [GlidePlugin.id, AgentChatPlugin.id, AgentChatPlugin.orbitID, LipReadingPlugin.id] {
             let owned = AIProgressTask(id: pluginID, provider: .harness, title: "Plugin", progress: nil, status: .blocked, updatedAt: now)
             #expect(!AIProgressModuleView.supportsInlineInteraction(for: owned, enabled: true))
         }
@@ -259,6 +271,15 @@ struct AIProgressInlineInteractionTests {
         #expect(findObject(in: onHost, label: secondAllowLabel, role: .button) == nil)
         #expect(findObject(in: onHost, label: secondDenyLabel, role: .button) == nil)
         #expect(findObject(in: onHost, label: sendLabel, role: .button) == nil)
+
+        // Once a task resumes running, any unconsumed allow/deny badge clears immediately.
+        var resumedTask = blockedTask
+        resumedTask.status = .running
+        try repository.upsert(resumedTask)
+        monitor.reload(includeUsageSamples: false)
+        await waitUntil { monitor.state.tasks.first(where: { $0.id == blockedTask.id })?.status == .running }
+        await settle(onHost)
+        #expect(!hasAccessibleText(in: onHost, text: allowedBadge))
     }
 
     @Test

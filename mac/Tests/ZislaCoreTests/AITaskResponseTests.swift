@@ -83,29 +83,37 @@ struct AITaskResponseTests {
             return
         }
 
-        guard case .responseWait(taskID: "task-1", timeoutSeconds: AITaskResponse.defaultWaitTimeoutSeconds, since: nil)
+        guard case .responseWait(taskID: "task-1", provider: nil, timeoutSeconds: AITaskResponse.defaultWaitTimeoutSeconds, since: nil)
             = try CLIParser.parse(arguments: ["response-wait", "--id", "task-1"])
         else {
             Issue.record("Expected default timeout for response-wait")
             return
         }
 
-        guard case .responseWait(taskID: "task-1", timeoutSeconds: 1, since: _)
-            = try CLIParser.parse(arguments: ["response-wait", "--id=task-1", "--timeout=1", "--since=10"])
+        guard case .responseWait(taskID: nil, provider: .cursor, timeoutSeconds: 90, since: nil)
+            = try CLIParser.parse(arguments: ["response-wait", "--provider", "cursor", "--timeout", "90"])
         else {
-            Issue.record("Expected lower timeout boundary")
+            Issue.record("Expected provider-only response-wait for hashed IDE task IDs")
             return
         }
 
-        guard case .responseWait(taskID: "task-1", timeoutSeconds: 3_600, since: nil)
+        guard case .responseWait(taskID: "task-1", provider: .orca, timeoutSeconds: 1, since: _)
+            = try CLIParser.parse(arguments: ["response-wait", "--id=task-1", "--provider=orca", "--timeout=1", "--since=10"])
+        else {
+            Issue.record("Expected lower timeout boundary with id and provider")
+            return
+        }
+
+        guard case .responseWait(taskID: "task-1", provider: nil, timeoutSeconds: 3_600, since: nil)
             = try CLIParser.parse(arguments: ["response-wait", "--id=task-1", "--timeout=3600"])
         else {
             Issue.record("Expected upper timeout boundary")
             return
         }
 
-        guard case .responseClear(taskID: nil) = try CLIParser.parse(arguments: ["response-clear"]),
-              case .responseClear(taskID: "task-1") = try CLIParser.parse(arguments: ["response-clear", "--id", "task-1"])
+        guard case .responseClear(taskID: nil, provider: nil) = try CLIParser.parse(arguments: ["response-clear"]),
+              case .responseClear(taskID: "task-1", provider: nil) = try CLIParser.parse(arguments: ["response-clear", "--id", "task-1"]),
+              case .responseClear(taskID: nil, provider: .cursor) = try CLIParser.parse(arguments: ["response-clear", "--provider", "cursor"])
         else {
             Issue.record("Expected response-clear variants")
             return
@@ -123,6 +131,8 @@ struct AITaskResponseTests {
 
     @Test(arguments: [
         ["response-wait"],
+        ["response-wait", "--timeout", "10"],
+        ["response-wait", "--provider", "unknown-ai"],
         ["response-wait", "--id", "t", "--timeout", "0"],
         ["response-wait", "--id", "t", "--timeout", "3601"],
         ["response-wait", "--id", "t", "--timeout", "abc"],
@@ -134,6 +144,7 @@ struct AITaskResponseTests {
         ["response-poll", "--since", "-5"],
         ["response-poll", "--consume=maybe"],
         ["response-clear", "--id", "bidi\u{202E}"],
+        ["response-clear", "--provider", "unknown-ai"],
     ])
     func rejectsInvalidResponseCLIArguments(_ arguments: [String]) {
         #expect(throws: CLIParseError.self) {
@@ -304,6 +315,62 @@ struct AITaskResponseTests {
         #expect(throws: AIStateRepositoryError.corruptedState) {
             try repo.waitForTaskResponse(taskID: "bad\nid", timeout: 1)
         }
+        #expect(throws: AIStateRepositoryError.corruptedState) {
+            try repo.waitForTaskResponse(timeout: 1)
+        }
+    }
+
+    @Test
+    func everySupportedProviderWorksThroughWaitAndClearHooks() throws {
+        let repo = repository()
+        defer { try? FileManager.default.removeItem(at: repo.directoryURL) }
+        for (index, provider) in AIProvider.allCases.enumerated() {
+            guard case let .responsePoll(nil, pollProvider, nil, false) = try CLIParser.parse(arguments: [
+                "response-poll", "--provider", provider.rawValue,
+            ]),
+                case let .responseWait(nil, waitProvider, _, nil) = try CLIParser.parse(arguments: [
+                    "response-wait", "--provider", provider.rawValue,
+                ]),
+                case let .responseClear(nil, clearProvider) = try CLIParser.parse(arguments: [
+                    "response-clear", "--provider", provider.rawValue,
+                ])
+            else {
+                Issue.record("Provider \(provider.rawValue) failed CLI response hook parsing")
+                return
+            }
+            #expect(pollProvider == provider)
+            #expect(waitProvider == provider)
+            #expect(clearProvider == provider)
+
+            let first = AITaskResponse(
+                id: "wait-\(index)",
+                taskID: "\(provider.rawValue)-session-\(index)",
+                provider: provider,
+                decision: .allow,
+                createdAt: start.addingTimeInterval(TimeInterval(index))
+            )
+            let second = AITaskResponse(
+                id: "clear-\(index)",
+                taskID: "\(provider.rawValue)-session-\(index)",
+                provider: provider,
+                decision: .deny,
+                createdAt: start.addingTimeInterval(TimeInterval(index + 1))
+            )
+            try repo.enqueueTaskResponse(first)
+            try repo.enqueueTaskResponse(second)
+        }
+
+        let cursorResult = try repo.waitForTaskResponse(
+            provider: .cursor,
+            timeout: 1,
+            sleep: { _ in },
+            now: { start }
+        )
+        #expect(cursorResult?.provider == .cursor)
+        #expect(cursorResult?.decision == .allow)
+        #expect(try repo.clearTaskResponses(provider: .cursor) == 1)
+        #expect(try repo.loadTaskResponses(provider: .cursor).isEmpty)
+        #expect(try repo.loadTaskResponses(provider: .orca).count == 2)
     }
 
     @Test

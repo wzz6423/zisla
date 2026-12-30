@@ -35,8 +35,8 @@ zislactl — 向灵动岛推送 AI 进度、用量、通知与状态卡片
   card-list
   card-remove --id <id>
   response-poll  [--id <id>] [--provider <名>] [--since <Unix 秒>] [--consume]
-  response-wait  --id <id> [--timeout <1-3600 秒>] [--since <Unix 秒>]
-  response-clear [--id <id>]
+  response-wait  (--id <id> | --provider <名>) [--timeout <1-3600 秒>] [--since <Unix 秒>]
+  response-clear [--id <id>] [--provider <名>]
   help
 
 参数写法：
@@ -160,22 +160,25 @@ func run(arguments: [String]) -> Int32 {
                 print(String(decoding: try encoder.encode(response), as: UTF8.self))
             }
 
-        case let .responseWait(taskID, timeoutSeconds, since):
+        case let .responseWait(taskID, provider, timeoutSeconds, since):
             let encoder = makeJSONLinesEncoder()
             guard let response = try repository.waitForTaskResponse(
                 taskID: taskID,
+                provider: provider,
                 since: since,
                 timeout: TimeInterval(timeoutSeconds)
             ) else {
-                printError("错误：等待任务 \(taskID) 响应超时")
+                let target = [taskID, provider?.rawValue].compactMap { $0 }.joined(separator: " / ")
+                printError("错误：等待任务 \(target) 响应超时")
                 return 75 // EX_TEMPFAIL
             }
             print(String(decoding: try encoder.encode(response), as: UTF8.self))
 
-        case let .responseClear(taskID):
-            let count = try repository.clearTaskResponses(taskID: taskID)
-            if let taskID {
-                print("已清空任务 \(taskID) 的 \(count) 条响应")
+        case let .responseClear(taskID, provider):
+            let count = try repository.clearTaskResponses(taskID: taskID, provider: provider)
+            let target = [taskID, provider?.rawValue].compactMap { $0 }.joined(separator: " / ")
+            if !target.isEmpty {
+                print("已清空任务 \(target) 的 \(count) 条响应")
             } else {
                 print("已清空 \(count) 条任务响应")
             }

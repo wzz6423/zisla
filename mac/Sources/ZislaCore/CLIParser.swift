@@ -13,8 +13,8 @@ public enum CLICommand: Sendable {
     case cardList
     case cardRemove(id: String)
     case responsePoll(taskID: String?, provider: AIProvider?, since: Date?, consume: Bool)
-    case responseWait(taskID: String, timeoutSeconds: Int, since: Date?)
-    case responseClear(taskID: String?)
+    case responseWait(taskID: String?, provider: AIProvider?, timeoutSeconds: Int, since: Date?)
+    case responseClear(taskID: String?, provider: AIProvider?)
     case help
 }
 
@@ -111,9 +111,9 @@ public enum CLIParser {
         case "response-poll":
             return try parseResponsePoll(parseOptions(tokens, allowed: ["--id", "--provider", "--since", "--consume"]))
         case "response-wait":
-            return try parseResponseWait(parseOptions(tokens, allowed: ["--id", "--timeout", "--since"]))
+            return try parseResponseWait(parseOptions(tokens, allowed: ["--id", "--provider", "--timeout", "--since"]))
         case "response-clear":
-            return try parseResponseClear(parseOptions(tokens, allowed: ["--id"]))
+            return try parseResponseClear(parseOptions(tokens, allowed: ["--id", "--provider"]))
         case "help", "--help", "-h":
             _ = try parseOptions(tokens, allowed: [])
             return .help
@@ -351,21 +351,17 @@ public enum CLIParser {
 
     private static func parseResponsePoll(_ options: [String: String]) throws -> CLICommand {
         let taskID = try optionalTaskID(options["--id"])
-        let provider = try options["--provider"].map { raw -> AIProvider in
-            guard let parsed = AIProvider(token: raw) else {
-                throw CLIParseError.unknownProvider(raw)
-            }
-            return parsed
-        }
+        let provider = try optionalProvider(options["--provider"])
         let since = try optionalUnixTimestamp(options["--since"], option: "--since")
         let consume = try flag(options, "--consume")
         return .responsePoll(taskID: taskID, provider: provider, since: since, consume: consume)
     }
 
     private static func parseResponseWait(_ options: [String: String]) throws -> CLICommand {
-        let id = try require(options, "--id")
-        guard AITaskResponse.isValidTaskID(id) else {
-            throw CLIParseError.invalidValue(option: "--id", value: id)
+        let taskID = try optionalTaskID(options["--id"])
+        let provider = try optionalProvider(options["--provider"])
+        guard taskID != nil || provider != nil else {
+            throw CLIParseError.missingOption("--id / --provider")
         }
         let timeoutSeconds: Int
         if let raw = options["--timeout"] {
@@ -377,11 +373,22 @@ public enum CLIParser {
             timeoutSeconds = AITaskResponse.defaultWaitTimeoutSeconds
         }
         let since = try optionalUnixTimestamp(options["--since"], option: "--since")
-        return .responseWait(taskID: id, timeoutSeconds: timeoutSeconds, since: since)
+        return .responseWait(taskID: taskID, provider: provider, timeoutSeconds: timeoutSeconds, since: since)
     }
 
     private static func parseResponseClear(_ options: [String: String]) throws -> CLICommand {
-        .responseClear(taskID: try optionalTaskID(options["--id"]))
+        .responseClear(
+            taskID: try optionalTaskID(options["--id"]),
+            provider: try optionalProvider(options["--provider"])
+        )
+    }
+
+    private static func optionalProvider(_ raw: String?) throws -> AIProvider? {
+        guard let raw else { return nil }
+        guard let parsed = AIProvider(token: raw) else {
+            throw CLIParseError.unknownProvider(raw)
+        }
+        return parsed
     }
 
     private static func optionalTaskID(_ raw: String?) throws -> String? {

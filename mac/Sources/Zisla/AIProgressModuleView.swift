@@ -140,7 +140,9 @@ struct AIProgressModuleView: View {
                 EmptyState(symbol: "checkmark.circle", title: AppLocalization.text("暂无活动任务"))
             } else {
                 List(activeTasks) { task in
-                    let pendingResponse = inlineInteractionEnabled ? monitor.pendingTaskResponses[task.id] : nil
+                    let pendingResponse = (inlineInteractionEnabled && task.status == .blocked && !BuiltInOfficialPlugin.ownsTask(task))
+                        ? monitor.pendingTaskResponses[task.id]
+                        : nil
                     let interactive = Self.supportsInlineInteraction(
                         for: task,
                         enabled: inlineInteractionEnabled,

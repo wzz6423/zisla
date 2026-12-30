@@ -203,15 +203,16 @@ Optional “Inline AI Approval and Quick Reply” (Settings → AI) is off by de
 
 ```text
 zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
-zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
-zislactl response-clear [--id <id>]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
 ```
 
-Responses are stored in SQLite (`task_responses`, capped at the newest 256 rows) and printed as JSON Lines with `createdAt` in Unix seconds, `decision` in `allow|deny|reply`, and optional `message` up to 4096 bytes. `--consume` removes returned rows atomically; `response-wait` polls until a response matches and exits with `75` on timeout.
+Responses are stored in SQLite (`task_responses`, capped at the newest 256 rows) and printed as JSON Lines with `createdAt` in Unix seconds, `decision` in `allow|deny|reply`, and optional `message` up to 4096 bytes. `--consume` removes returned rows atomically; `response-wait` polls until a response matches by `--id`, `--provider`, or both and exits with `75` on timeout.
 
 ```bash
 zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
 zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
 ```
 
 ## Exit codes

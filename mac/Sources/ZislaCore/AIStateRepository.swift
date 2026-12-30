@@ -117,29 +117,43 @@ public struct AIStateRepository: Sendable {
         try openDatabase().loadTaskResponses(taskID: taskID, provider: provider, since: since, consume: consume)
     }
 
-    public func takeNextTaskResponse(taskID: String, since: Date? = nil) throws -> AITaskResponse? {
-        try openDatabase().takeNextTaskResponse(taskID: taskID, since: since)
+    public func takeNextTaskResponse(
+        taskID: String? = nil,
+        provider: AIProvider? = nil,
+        since: Date? = nil
+    ) throws -> AITaskResponse? {
+        if let taskID, !AITaskResponse.isValidTaskID(taskID) {
+            throw AIStateRepositoryError.corruptedState
+        }
+        guard taskID != nil || provider != nil else {
+            throw AIStateRepositoryError.corruptedState
+        }
+        return try openDatabase().takeNextTaskResponse(taskID: taskID, provider: provider, since: since)
     }
 
     @discardableResult
-    public func clearTaskResponses(taskID: String? = nil) throws -> Int {
-        try openDatabase().clearTaskResponses(taskID: taskID)
+    public func clearTaskResponses(taskID: String? = nil, provider: AIProvider? = nil) throws -> Int {
+        try openDatabase().clearTaskResponses(taskID: taskID, provider: provider)
     }
 
     public func waitForTaskResponse(
-        taskID: String,
+        taskID: String? = nil,
+        provider: AIProvider? = nil,
         since: Date? = nil,
         timeout: TimeInterval = TimeInterval(AITaskResponse.defaultWaitTimeoutSeconds),
         pollInterval: TimeInterval = 0.1,
         sleep: (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) },
         now: () -> Date = Date.init
     ) throws -> AITaskResponse? {
-        guard AITaskResponse.isValidTaskID(taskID) else {
+        guard taskID != nil || provider != nil else {
+            throw AIStateRepositoryError.corruptedState
+        }
+        if let taskID, !AITaskResponse.isValidTaskID(taskID) {
             throw AIStateRepositoryError.corruptedState
         }
         let deadline = now().addingTimeInterval(max(0, timeout))
         while true {
-            if let response = try takeNextTaskResponse(taskID: taskID, since: since) {
+            if let response = try takeNextTaskResponse(taskID: taskID, provider: provider, since: since) {
                 return response
             }
             let remaining = deadline.timeIntervalSince(now())
