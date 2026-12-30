@@ -737,16 +737,25 @@ struct SettingsWeatherInputDecoration: View {
             )
 
             ForEach(Array(crystals.enumerated()), id: \.offset) { _, crystal in
-                miniSnowflake(center: crystal.center, radius: crystal.radius, color: frostTint.opacity(dark ? 0.84 : 0.86))
-                    .rotationEffect(.radians(crystal.rotationRadians))
+                miniSnowflake(
+                    center: crystal.center,
+                    radius: crystal.radius,
+                    rotationRadians: crystal.rotationRadians,
+                    color: frostTint.opacity(dark ? 0.84 : 0.86)
+                )
             }
         }
     }
 
-    private func miniSnowflake(center: CGPoint, radius: CGFloat, color: Color) -> some View {
+    private func miniSnowflake(
+        center: CGPoint,
+        radius: CGFloat,
+        rotationRadians: Double = 0,
+        color: Color
+    ) -> some View {
         ZStack {
             ForEach(0..<3, id: \.self) { spoke in
-                let angle = Double(spoke) * (.pi / 3.0)
+                let angle = Double(spoke) * (.pi / 3.0) + rotationRadians
                 let dx = CGFloat(cos(angle)) * radius
                 let dy = CGFloat(sin(angle)) * radius
                 Path { path in
