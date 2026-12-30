@@ -3792,6 +3792,7 @@ struct SettingsView: View {
             if !activityNoticeDisplays.isEmpty {
                 islandDisplaySettingsContent
             }
+            IslandGestureSettingsSection(settingsStore: settingsStore, section: input.selection)
         }
     }
 

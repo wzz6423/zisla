@@ -4561,3 +4561,13 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Istanbul Tulip Festival";
 "土耳其共和国日" = "Republic Day of Turkey";
+
+/* Island trackpad gestures */
+"展开与收起" = "Expand & Collapse";
+"在收起态双指下滑展开，在展开态顶部双指上滑收起" = "Swipe down with two fingers when collapsed to expand, or up on the expanded header to collapse";
+"切换功能页" = "Switch Modules";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Swipe left or right with two fingers on the expanded header to switch modules";
+"控制媒体播放" = "Control Media Playback";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Swipe left or right with two fingers on the collapsed media pill to skip tracks";
+"关闭临时提示" = "Dismiss Transient Notices";
+"在收起态临时提示上双指左右滑动立即关闭" = "Swipe left or right with two fingers on a collapsed transient notice to dismiss it immediately";

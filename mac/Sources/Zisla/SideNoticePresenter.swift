@@ -849,6 +849,107 @@ final class SideNoticePresenter {
         }
     }
 
+    func containsCompactPanel(_ window: NSWindow) -> Bool {
+        panelsByDisplayID.values.contains { $0.compactBar === window }
+    }
+
+    func compactGestureTarget(at point: CGPoint) -> IslandGestureHitContext? {
+        guard let (displayID, panels) = panelsByDisplayID.first(where: { _, panels in
+            guard let panel = panels.compactBar, panel.isVisible else { return false }
+            return (panels.occupiedFrame ?? panel.frame).contains(point)
+        }), let panel = panels.compactBar else {
+            return nil
+        }
+        let snapshots = screenSnapshotProvider()
+        let displayState = panels.displayState
+        let mainFrame = displayState.compactLayout?.frame ?? panel.frame
+
+        for bubble in displayState.bubbles {
+            let originX = bubble.side == .left
+                ? mainFrame.minX - CollapsedIslandBubbles.gap - bubble.width
+                : mainFrame.maxX + CollapsedIslandBubbles.gap
+            let bubbleFrame = CGRect(x: originX, y: mainFrame.minY, width: bubble.width, height: mainFrame.height)
+            guard bubbleFrame.contains(point) else { continue }
+            let dismissalIDs = bubble.presentation.dismissalIDs
+            return IslandGestureHitContext(
+                target: IslandGestureTarget(
+                    zone: .collapsed,
+                    hasDismissibleNotice: !dismissalIDs.isEmpty
+                ),
+                dismissalIDs: dismissalIDs,
+                dismissesAppTransientMessage: false,
+                pointerLocation: point
+            )
+        }
+
+        let resolvedSettings: FeatureSettings
+        if let snapshot = snapshots.first(where: { $0.displayID == displayID }),
+           let resolved = settingsStore.settings.islandSettings(for: snapshot, displayCount: snapshots.count) {
+            resolvedSettings = CollapsedIslandBubbleDebug.settings(resolved)
+        } else {
+            resolvedSettings = CollapsedIslandBubbleDebug.settings(settingsStore.settings)
+        }
+        let notices: [IslandNotice]
+        if displayState.noticesEnabled && !displayState.compactStatusHidden {
+            let raw = CollapsedIslandBubbleDebug.notices(
+                resultSweep.presentationNotices(from: queue.left + queue.right),
+                settings: resolvedSettings,
+                showBubbles: debugBubblesVisible
+            ).filter {
+                $0.id != AIAccountBalanceNoticeController.pinnedID || resolvedSettings.supportsStatusIconsInIsland
+                    || resolvedSettings.collapsedIslandBubblesEnabled
+            }
+            let scoped = displayState.hidesVoiceProcessingIndicator ? Self.noticesWithoutVoiceProcessing(raw) : raw
+            notices = CollapsedIslandBubbles.mainNotices(from: scoped, settings: resolvedSettings)
+        } else {
+            notices = []
+        }
+        let selectedPriority = SideNoticeLayoutEngine.selectedCompactStatusPriority(
+            for: notices,
+            settings: resolvedSettings,
+            systemMonitorAvailable: displayState.systemMonitorAvailable
+        )
+        let info = FloatingIslandInformationLayout(
+            notices: notices,
+            icons: displayState.statusIcons,
+            settings: resolvedSettings,
+            item: media.snapshot,
+            at: now()
+        )
+        let dismissalIDs: [String] = if let info {
+            (info.primary + [info.secondary].compactMap { $0 })
+                .first(where: { !$0.presentation.dismissalIDs.isEmpty })?.presentation.dismissalIDs ?? []
+        } else if selectedPriority == .transient {
+            SideNoticeLayoutEngine.transientCompactPresentation(for: notices)?.dismissalIDs ?? []
+        } else {
+            []
+        }
+        let infoShowsMedia = info.map {
+            $0.secondary?.presentation.isMedia == true || $0.primary.contains(where: { $0.presentation.isMedia })
+        } == true
+        let hasMediaNotice = notices.contains { $0.id.hasPrefix("media-active-") }
+        let hasMediaControls = (selectedPriority == .media || infoShowsMedia)
+            && hasMediaNotice
+            && media.snapshot?.supportsControls == true
+
+        return IslandGestureHitContext(
+            target: IslandGestureTarget(
+                zone: .collapsed,
+                hasDismissibleNotice: !dismissalIDs.isEmpty,
+                hasMediaControls: hasMediaControls
+            ),
+            dismissalIDs: dismissalIDs,
+            dismissesAppTransientMessage: false,
+            pointerLocation: point
+        )
+    }
+
+    func dismissNotices(ids: [String]) {
+        guard !ids.isEmpty else { return }
+        for id in ids { queue.remove(id: id) }
+        updatePanels()
+    }
+
     private func panels(for displayID: CGDirectDisplayID) -> DisplayPanels {
         if let panels = panelsByDisplayID[displayID] { return panels }
         let panels = DisplayPanels()

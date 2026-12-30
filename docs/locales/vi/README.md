@@ -146,6 +146,7 @@ Pin phụ kiện, danh mục ứng dụng và lịch được làm mới mỗi 1
 - Dùng một vật liệu hệ thống; chuyển nền đục khi Reduce Transparency bật.
 - Đảo mở rộng và các bề mặt kính dùng chung (như Bảng lệnh và Tác vụ nhanh) tuân theo Cài đặt → Chung → Giao diện ở cả chế độ Liquid Glass và Kính Mờ: chế độ Sáng chuyển dần xuống phần đáy trong mờ hơi trắng sáng hơn, còn chế độ Tối chuyển dần xuống màu xám khói (giữ dải chuyển màu đục tương ứng khi bật Giảm độ trong suốt).
 - Trong Cài đặt → Cài đặt chung → Kiểu Dynamic Island, mục “Cảnh sắc bốn mùa, lễ hội & thành phố” (tắt theo mặc định) thêm điểm nhấn nhỏ gọn ở hai góc tự động theo mùa hiện tại, lễ hội và ngôn ngữ ứng dụng (cùng hiệu ứng thời tiết trực tiếp nhẹ nhàng ở ô nhập và phần đầu Cài đặt khi bật thời tiết), đứng yên khi bật Giảm chuyển động.
+- Trong Cài đặt → Cài đặt chung → Cử chỉ bàn di chuột, cả bốn cử chỉ hai ngón đều bật mặc định và có thể bật/tắt riêng: vuốt xuống khi thu gọn để mở rộng, vuốt lên ở thanh đầu hoặc vùng không cuộn để thu gọn, vuốt ngang ở thanh đầu để chuyển mô-đun đã bật (hỗ trợ RTL), vuốt ngang trên thanh phương tiện thu gọn để chuyển bài và vuốt ngang trên thông báo tạm thời thu gọn để đóng ngay. Không bao giờ chiếm quyền cuộn danh sách, thanh trượt hay vòng xoay cơ học và tôn trọng Giảm chuyển động.
 - Phát hiện phần khuyết thật từ vùng an toàn hệ thống; màn hình ngoài không có dùng lớp phủ cùng đường viền.
 
 Xem [thiết kế kiến trúc và hiệu năng](mac/Docs/architecture.md) về lựa chọn triển khai.

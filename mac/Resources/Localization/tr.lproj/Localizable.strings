@@ -4561,3 +4561,13 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "İstanbul Lale Festivali";
 "土耳其共和国日" = "Cumhuriyet Bayramı";
+
+/* Island trackpad gestures */
+"展开与收起" = "Genişlet ve Daralt";
+"在收起态双指下滑展开，在展开态顶部双指上滑收起" = "Daraltılmışken genişletmek için iki parmakla aşağı, genişletilmiş başlıkta daraltmak için yukarı kaydırın";
+"切换功能页" = "Modülleri Değiştir";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Modüller arasında geçmek için genişletilmiş başlıkta iki parmakla sola veya sağa kaydırın";
+"控制媒体播放" = "Medya Oynatmayı Kontrol Et";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Parça atlamak için daraltılmış medya kapsülünde iki parmakla yatay kaydırın";
+"关闭临时提示" = "Geçici Bildirimleri Kapat";
+"在收起态临时提示上双指左右滑动立即关闭" = "Anında kapatmak için daraltılmış geçici bildirimde iki parmakla yatay kaydırın";

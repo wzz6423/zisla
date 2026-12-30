@@ -488,7 +488,11 @@ struct SettingsSearchTests {
         #expect(results("界面语言", locale: .init(identifier: "en")).map(\.title) == ["界面语言"])
         #expect(results("general", locale: .init(identifier: "fr")).allSatisfy { $0.section == .general })
         #expect(Set(results("general", locale: .init(identifier: "fr")).map(\.title))
-            == ["界面语言", "界面外观", "显示器模式", "灵动岛展开材质", "灵动岛收起材质", "zisla风格", "登录时启动"])
+            == [
+                "界面语言", "界面外观", "显示器模式", "灵动岛展开材质", "灵动岛收起材质",
+                "zisla风格", "四季节日城市", "登录时启动",
+                "触控板手势", "展开与收起", "切换功能页", "控制媒体播放", "关闭临时提示",
+            ])
     }
 
     @Test(arguments: AppLanguage.allCases)
