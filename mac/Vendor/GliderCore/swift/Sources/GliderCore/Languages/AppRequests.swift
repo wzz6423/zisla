@@ -17,6 +17,12 @@ struct AppRequestWords: Sendable {
     /// an app: "블루투스 켜줘" is not about Bluetooth File Exchange.
     var turnOn: [String] = []
     var turnOff: [String] = []
+    /// Verb-first open/quit/turnOn words (e.g. "打开", "退出" in Chinese; "włącz" in Polish).
+    var openFirst: [String] = []
+    var quitFirst: [String] = []
+    var turnOnFirst: [String] = []
+    /// Polite openings stripped before a verb-first app request.
+    var openings: [String] = []
     /// After the verb: "please", "could you".
     var endings: [String] = []
     /// Words between the name and the verb that say nothing about it.
@@ -43,8 +49,29 @@ extension Language {
     }
 
     private func appRequest(in task: String) -> AppRequest? {
-        let edges = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,!?~"))
+        let edges = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,!?~。！？"))
         var rest = task.precomposedStringWithCanonicalMapping.trimmingCharacters(in: edges)
+        var head = rest
+        while let opening = apps.openings.filter({
+            attachesEndings ? head.lowercased().hasPrefix($0) : head.lowercased().hasPrefix($0 + " ")
+        }).max(by: { $0.count < $1.count }) {
+            head = String(head.dropFirst(opening.count)).trimmingCharacters(in: edges)
+        }
+        func matchFirst(_ verb: String, in text: String) -> Bool {
+            let lowered = text.lowercased()
+            return attachesEndings ? lowered.hasPrefix(verb) : lowered.hasPrefix(verb + " ")
+        }
+        if let verb = apps.turnOnFirst.first(where: { matchFirst($0, in: head) }) {
+            let name = withoutPoliteEnding(String(head.dropFirst(verb.count))).trimmingCharacters(in: edges)
+            return name.isEmpty ? nil : AppRequest(verb: .turnOn, name: name.lowercased())
+        }
+        let firstVerbs: [(AppRequest.Verb, [String])] = [(.open, apps.openFirst), (.quit, apps.quitFirst)]
+        for (verb, prefixes) in firstVerbs {
+            if let prefix = prefixes.filter({ matchFirst($0, in: head) }).max(by: { $0.count < $1.count }) {
+                let name = withoutPoliteEnding(String(head.dropFirst(prefix.count))).trimmingCharacters(in: edges)
+                return name.isEmpty ? nil : AppRequest(verb: verb, name: name.lowercased())
+            }
+        }
         /// Take one of the words off the end.
         func cut(_ words: [String]) -> Bool {
             guard let word = words.filter({ rest.hasSuffix($0) }).max(by: { $0.count < $1.count }) else { return false }

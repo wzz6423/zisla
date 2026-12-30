@@ -26,11 +26,20 @@ func givesPermission(_ element: Element) -> Bool {
 
 /// True when an agent's step needs the person's click.
 public func agentStepNeedsConfirmation(
-    _ action: PlannedAction, frontAppName: String?, focused: FocusedField?, dialog: @autoclosure () -> String? = nil
+    _ action: PlannedAction, frontAppName: String?, bundleId: String? = nil, focused: FocusedField?,
+    dialog: @autoclosure () -> String? = nil
 ) -> Bool {
+    if runsCode(name: frontAppName, bundleId: bundleId) {
+        // Any of these can start a build or reach the editor's own terminal,
+        // and nothing on the screen says for certain which do.
+        switch action {
+        case .click, .clickPoint, .press, .type, .drag: return true
+        default: break
+        }
+    }
     func risky(_ action: PlannedAction, focused: FocusedField?) -> Bool {
         needsConfirmationAction(
-            task: "", action: action, frontAppName: frontAppName, focused: focused, dialog: dialog()
+            task: "", action: action, frontAppName: frontAppName, bundleId: bundleId, focused: focused, dialog: dialog()
         )
     }
     if risky(action, focused: focused) { return true }
@@ -48,7 +57,7 @@ public func agentStepNeedsConfirmation(
         let button = Element(
             id: "", role: focused.role, label: focused.label, x: 0, y: 0, width: 0, height: 0, enabled: true
         )
-        return needsConfirmation(task: "", label: button.label) || isUnaskedChange(task: "", element: button)
+        return needsConfirmation(task: "", label: button.label) || isRiskyControl(button) || isUnaskedChange(task: "", element: button)
             || givesPermission(button)
     case .type(let text, let into) where text.contains(where: { $0.isNewline || $0 == "\t" }):
         // A line break can send what is in the field.

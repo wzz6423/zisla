@@ -23,6 +23,8 @@ private let validTLDs: Set<String> = [
 private let wellKnownSites: [String: String] = [
     "github": "https://github.com",
     "my github": "https://github.com",
+    "google": "https://www.google.com",
+    "谷歌": "https://www.google.com",
     "youtube": "https://www.youtube.com",
     "twitter": "https://x.com",
     "x": "https://x.com",
@@ -65,7 +67,9 @@ private func isValidHost(_ host: String) -> Bool {
     if host.contains("..") || host.hasPrefix(".") || host.hasSuffix(".") { return false }
     let labels = host.split(separator: ".")
     guard labels.count >= 2 else { return false }
+    if labels.count == 4, labels.allSatisfy({ UInt8($0) != nil }) { return true }
     let tld = labels.last!.lowercased()
+    guard Int(tld) == nil else { return false }
     guard validTLDs.contains(tld) || tld.count >= 2 else { return false }
     return labels.allSatisfy { label in
         !label.isEmpty && label.count <= 63
@@ -127,7 +131,7 @@ public func parseOpenURL(_ text: String) -> OpenURLRequest? {
     var browser: String?
     if let range = lowered.range(of: " in ") ?? lowered.range(of: " on ") ?? lowered.range(of: " using ") {
         let tail = String(lowered[range.upperBound...]).trimmingCharacters(in: .whitespaces)
-        if ["safari", "chrome", "google chrome", "firefox", "brave", "edge", "arc"].contains(tail) {
+        if ["safari", "chrome", "google chrome", "firefox", "brave", "edge", "arc", "ardia"].contains(tail) {
             browser = tail == "google chrome" ? "chrome" : tail
             lowered = String(lowered[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
         }
@@ -137,7 +141,11 @@ public func parseOpenURL(_ text: String) -> OpenURLRequest? {
         return OpenURLRequest(url: search, browser: browser)
     }
 
-    let verbs = ["open ", "go to ", "navigate to ", "visit ", "browse to ", "launch ", "pull up ", "take me to "]
+    let verbs = [
+        "open ", "go to ", "navigate to ", "visit ", "browse to ", "launch ",
+        "pull up ", "take me to ",
+        "打开", "打開", "访问", "訪問", "进入", "進入", "前往", "浏览", "瀏覽",
+    ]
     var rest = lowered
     var hadVerb = false
     for verb in verbs where rest.hasPrefix(verb) {
@@ -148,7 +156,10 @@ public func parseOpenURL(_ text: String) -> OpenURLRequest? {
     for prefix in ["the ", "my "] where rest.hasPrefix(prefix) {
         rest = String(rest.dropFirst(prefix.count))
     }
-    for suffix in [" website", " site", " homepage", " page"] where rest.hasSuffix(suffix) {
+    for suffix in [
+        " website", " site", " homepage", " page",
+        "官方网站", "官方網站", "官网", "官網", "网站", "網站", "主页", "主頁", "首页", "首頁",
+    ] where rest.hasSuffix(suffix) {
         rest = String(rest.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
     }
     guard hadVerb || rest.contains(".") else { return nil }

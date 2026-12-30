@@ -7,7 +7,7 @@ relocations:
   - { offset: 0x90C85, size: 0x8, addend: 0x0, symName: _valueOrNSNull, symObjAddr: 0xFA8, symBinAddr: 0x1000011AF, symSize: 0x57 }
   - { offset: 0x90CF9, size: 0x8, addend: 0x0, symName: _SUTeamIdentifierFromCode, symObjAddr: 0x112D, symBinAddr: 0x100001206, symSize: 0x82 }
   - { offset: 0x90DB2, size: 0x8, addend: 0x0, symName: '+[SUCodeSigningVerifier teamIdentifierFromMainExecutable]', symObjAddr: 0x11AF, symBinAddr: 0x100001288, symSize: 0x65 }
-  - { offset: 0x90E98, size: 0x8, addend: 0x0, symName: '+[SUCodeSigningVerifier validateConnection:error:]', symObjAddr: 0x1AEA, symBinAddr: 0x1000012ED, symSize: 0x617 }
+  - { offset: 0x90E98, size: 0x8, addend: 0x0, symName: '+[SUCodeSigningVerifier validateConnection:error:]', symObjAddr: 0x1BE1, symBinAddr: 0x1000012ED, symSize: 0x617 }
   - { offset: 0x9131C, size: 0x8, addend: 0x0, symName: '-[ServiceDelegate listener:shouldAcceptNewConnection:]', symObjAddr: 0x0, symBinAddr: 0x100001904, symSize: 0x1AE }
   - { offset: 0x91392, size: 0x8, addend: 0x0, symName: '-[ServiceDelegate listener:shouldAcceptNewConnection:]', symObjAddr: 0x0, symBinAddr: 0x100001904, symSize: 0x1AE }
   - { offset: 0x9159C, size: 0x8, addend: 0x0, symName: _main, symObjAddr: 0x1AE, symBinAddr: 0x100001AB2, symSize: 0x79 }
@@ -65,11 +65,11 @@ relocations:
   - { offset: 0x94269, size: 0x8, addend: 0x0, symName: '+[SPULocalCacheDirectory cachePathForBundleIdentifier:].cold.1', symObjAddr: 0x977, symBinAddr: 0x1000049BA, symSize: 0x21 }
   - { offset: 0x94281, size: 0x8, addend: 0x0, symName: '+[SPULocalCacheDirectory removeOldItemsInDirectory:]', symObjAddr: 0x31F, symBinAddr: 0x1000038CB, symSize: 0x482 }
   - { offset: 0x945B7, size: 0x8, addend: 0x0, symName: '+[SPULocalCacheDirectory createUniqueDirectoryInDirectory:]', symObjAddr: 0x7A1, symBinAddr: 0x100003D4D, symSize: 0x1B5 }
-  - { offset: 0x9486D, size: 0x8, addend: 0x0, symName: _SUSparkleErrorDomain, symObjAddr: 0x10E8, symBinAddr: 0x100007178, symSize: 0x0 }
+  - { offset: 0x9486D, size: 0x8, addend: 0x0, symName: _SUSparkleErrorDomain, symObjAddr: 0x11F0, symBinAddr: 0x100008178, symSize: 0x0 }
   - { offset: 0x948A5, size: 0x8, addend: 0x0, symName: _SULog, symObjAddr: 0x0, symBinAddr: 0x100003F02, symSize: 0x18A }
   - { offset: 0x948B3, size: 0x8, addend: 0x0, symName: _SULog, symObjAddr: 0x0, symBinAddr: 0x100003F02, symSize: 0x18A }
-  - { offset: 0x948D5, size: 0x8, addend: 0x0, symName: _SULog.onceToken, symObjAddr: 0x2B80, symBinAddr: 0x100009930, symSize: 0x0 }
-  - { offset: 0x948EB, size: 0x8, addend: 0x0, symName: _SULog.logger, symObjAddr: 0x2B88, symBinAddr: 0x100009938, symSize: 0x0 }
+  - { offset: 0x948D5, size: 0x8, addend: 0x0, symName: _SULog.onceToken, symObjAddr: 0x2B80, symBinAddr: 0x10000A938, symSize: 0x0 }
+  - { offset: 0x948EB, size: 0x8, addend: 0x0, symName: _SULog.logger, symObjAddr: 0x2B88, symBinAddr: 0x10000A940, symSize: 0x0 }
   - { offset: 0x94BEA, size: 0x8, addend: 0x0, symName: _SULog.cold.2, symObjAddr: 0x1CE, symBinAddr: 0x1000049F3, symSize: 0x5A }
   - { offset: 0x94C4A, size: 0x8, addend: 0x0, symName: _SULog.cold.1, symObjAddr: 0x1B6, symBinAddr: 0x1000049DB, symSize: 0x18 }
   - { offset: 0x94C78, size: 0x8, addend: 0x0, symName: ___SULog_block_invoke, symObjAddr: 0x18A, symBinAddr: 0x10000408C, symSize: 0x2C }

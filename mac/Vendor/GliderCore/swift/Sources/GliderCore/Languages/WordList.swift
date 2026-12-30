@@ -12,6 +12,8 @@ struct WordList: Sendable {
     var exact: [String] = []
     /// The first word of the text.
     var first: [String] = []
+    /// Whole words or phrases the text begins with.
+    var openings: [String] = []
     /// Whole words or phrases, anywhere.
     var words: [String] = []
     /// Anywhere, also inside a longer word.
@@ -19,8 +21,8 @@ struct WordList: Sendable {
     /// Taken out of the text before `parts` are looked for.
     var except: [String] = []
 
-    var entries: [String] { exact + first + words + parts + except }
-    var isEmpty: Bool { exact.isEmpty && first.isEmpty && words.isEmpty && parts.isEmpty }
+    var entries: [String] { exact + first + openings + words + parts + except }
+    var isEmpty: Bool { exact.isEmpty && first.isEmpty && openings.isEmpty && words.isEmpty && parts.isEmpty }
 
     /// Every entry is lowercase, with a space for anything but letters and
     /// digits: "don t save".
@@ -28,6 +30,7 @@ struct WordList: Sendable {
         let text = text.value
         if exact.contains(text) { return true }
         if !first.isEmpty, let word = text.split(separator: " ").first, first.contains(String(word)) { return true }
+        if openings.contains(where: { "\(text) ".hasPrefix("\($0) ") }) { return true }
         if !words.isEmpty {
             let padded = " \(text) "
             if words.contains(where: { padded.contains(" \($0) ") }) { return true }

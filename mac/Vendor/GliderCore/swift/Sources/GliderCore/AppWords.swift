@@ -226,8 +226,23 @@ func asksForWords(_ task: String) -> Bool {
     guard let first = tokens.first else { return false }
     let second = tokens.dropFirst().first
     if first == "tell" { return second == "me" || second == "us" }
+    if first == "there" { return second == "is" || second == "s" }
     if ["what", "how"].contains(first), second == "about" { return false }
     return QUESTION_WORDS.contains(first) || EXPLAIN_VERBS.contains(first)
+}
+
+/// `asksForWords`, plus the wordings that ask to be told about one's own things:
+/// "do I have any messages", "read me my notes", "list my reminders". "Do that
+/// one", "read more" and "list view" name something to click instead.
+func asksToBeTold(_ task: String) -> Bool {
+    if asksForWords(task) || listQuestion(task) != nil { return true }
+    let tokens = Array(appTokens(task).drop { LEAD_IN_WORDS.contains($0) })
+    guard tokens.count >= 3 else { return false }
+    switch tokens[0] {
+    case "do", "am": return ["i", "we"].contains(tokens[1])
+    case "read", "list": return ["me", "us", "my", "our"].contains(tokens[1])
+    default: return false
+    }
 }
 
 /// True when the request points back at something already decided. "That" in
@@ -305,6 +320,7 @@ func followUpCandidates(
 /// Edit distance between two words with adjacent transpositions, capped at 3
 /// so long words stop counting early.
 func editDistance(_ a: String, _ b: String) -> Int {
+    guard abs(a.count - b.count) < 3 else { return 3 }
     let left = Array(a), right = Array(b)
     guard !left.isEmpty, !right.isEmpty else { return min(max(left.count, right.count), 3) }
     var row2 = Array(0...right.count)  // row i-2: the transposition reaches back two
@@ -312,6 +328,7 @@ func editDistance(_ a: String, _ b: String) -> Int {
     var row = [Int](repeating: 0, count: right.count + 1)
     for i in 1...left.count {
         row[0] = i
+        var rowMinimum = i
         for j in 1...right.count {
             let cost = left[i - 1] == right[j - 1] ? 0 : 1
             var best = min(row1[j] + 1, row[j - 1] + 1, row1[j - 1] + cost)
@@ -319,7 +336,12 @@ func editDistance(_ a: String, _ b: String) -> Int {
                 best = min(best, row2[j - 2] + 1)
             }
             row[j] = best
+            rowMinimum = min(rowMinimum, best)
         }
+        // Once every prefix costs three edits, even a swap that skips
+        // this row cannot help. It costs one and the previous row cost
+        // at least two, since a deletion could have extended it here.
+        if rowMinimum >= 3 { return 3 }
         (row2, row1, row) = (row1, row, row2)
     }
     return min(row1[right.count], 3)
@@ -520,7 +542,9 @@ func impliedAppPlan(
     {
         return nil
     }
-    guard case .found(let app) = AppIndex.shared.resolve(implied) else { return nil }
+    // The front app may be showing a different name for the same bundle.
+    guard case .found(let app) = AppIndex.shared.resolve(implied), app.bundleId != frontApp?.bundleId
+    else { return nil }
     return InstantPlan(
         steps: [.open(app: app)], continues: false,
         note: "app implication: \(implied) implies \(app.name)"
