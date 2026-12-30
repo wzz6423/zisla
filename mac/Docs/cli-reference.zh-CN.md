@@ -190,6 +190,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity`（本机实时活动 SDK）
+
+实时活动使用版本化 JSON 协议 `schemaVersion: 1`（单次请求上限 16 KiB，最多保存 32 条有效活动），会显示在灵动岛「首页」，并可通过 `--show-in-collapsed` 可选投影到收起态浮岛。
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` 优先通过 `~/Library/Application Support/zisla/live-activity.sock`（`0600` 权限、拒绝符号链接）投递，应用未运行时自动回退到本地 SQLite 数据库。
+- `push` 创建或替换活动；`update` 仅更新已有 ID（不存在时返回退出码 `65`）；`remove` 删除已有 ID（不存在时返回 `65`）；`list` 按优先级和时间倒序输出 JSON Lines。
+- `actionURL` 仅允许 `https`、`http` 或白名单 `zisla://` 路由（`home`、`dashboard`、`settings`、`plugins`、`module`、`open`），拒绝凭据、反斜杠、空白、路径穿越及控制字符。
+- 可选的本机回环（`127.0.0.1`）HTTP JSON API **默认关闭**，可在「设置 → 插件」按需开启。全部接口（`GET /v1/live-activities`、`POST /v1/live-activities`、`PUT /v1/live-activities/<id>`、`DELETE /v1/live-activities/<id>`）均要求 `Authorization: Bearer <token>` 并使用常量时间比对 `0600` 权限的可轮换令牌（`~/Library/Application Support/zisla/live-activity.token`），校验回环 `Host` 头，限制请求体不超过 16 KiB（分块/超限返回 `413`），并施加并发与频率限制。
+
 ## 退出码
 
 | 退出码 | 含义 |

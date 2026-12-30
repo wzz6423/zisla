@@ -197,6 +197,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (Local Live Activity SDK)
+
+Live activities use versioned JSON schema `schemaVersion: 1` (max 16 KiB per request, max 32 active records) and render on the island's Home tab, with optional collapsed floating-island display (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` connects first to `~/Library/Application Support/zisla/live-activity.sock` (`0600`, symlink-protected) and falls back cleanly to SQLite when Zisla is not running.
+- `push` creates or replaces the activity; `update` replaces an existing ID (exit code `65` when missing); `remove` deletes an existing ID (exit code `65` when missing); `list` prints JSON Lines ordered by priority and recency.
+- `actionURL` allows only `https`, `http`, or allowlisted `zisla://` routes (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) without userinfo, backslashes, whitespace, traversal, or control characters.
+- An optional loopback-only (`127.0.0.1`) HTTP JSON API is **off by default** and can be toggled in Settings → Plugins. All routes (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) require `Authorization: Bearer <token>` matching the rotatable `0600` token at `~/Library/Application Support/zisla/live-activity.token` using constant-time comparison, enforce loopback `Host` headers, cap payloads at 16 KiB (rejecting chunked/oversized requests with `413`), and apply concurrency/rate limits.
+
 ## Exit codes
 
 | Code | Meaning |

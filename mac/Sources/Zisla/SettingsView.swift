@@ -520,6 +520,7 @@ struct SettingsView: View {
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
                                        lipReading: lipReading,
                                        filter: pluginFilter, query: $pluginQuery,
+                                       liveActivityServer: model.liveActivityServer,
                                        onOpenSettings: { selectSettingsSection($0) }))
         case .agentChat:
             AnyView(LumaSettingsView(plugin: agentChat))

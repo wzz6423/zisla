@@ -81,6 +81,13 @@ final class AIStateDatabase {
             )
             """)
             try execute("""
+            CREATE TABLE IF NOT EXISTS live_activities (
+                id TEXT PRIMARY KEY NOT NULL,
+                expires_at REAL,
+                payload BLOB NOT NULL
+            )
+            """)
+            try execute("""
             CREATE TABLE IF NOT EXISTS usage_samples (
                 position INTEGER PRIMARY KEY AUTOINCREMENT,
                 source_id TEXT UNIQUE,
@@ -262,6 +269,81 @@ final class AIStateDatabase {
 
     func removeScriptStatusCard(id: String) throws -> Bool {
         let statement = try prepare("DELETE FROM script_status_cards WHERE id = ?")
+        defer { sqlite3_finalize(statement) }
+        try bind(id, to: 1, in: statement)
+        try stepDone(statement)
+        return sqlite3_changes(connection) > 0
+    }
+
+    func loadLiveActivities(at date: Date) throws -> [LiveActivityRecord] {
+        let statement = try prepare("""
+        SELECT id, payload FROM live_activities
+        WHERE (expires_at IS NULL OR expires_at > ?) AND typeof(payload) = 'blob'
+          AND length(id) <= 64 AND length(payload) <= \(LiveActivityPayload.maximumPayloadBytes)
+        ORDER BY id LIMIT \(LiveActivityPayload.maximumActivities)
+        """)
+        defer { sqlite3_finalize(statement) }
+        try bind(date.timeIntervalSince1970, to: 1, in: statement)
+        var records: [LiveActivityRecord] = []
+        let decoder = LiveActivityResponse.makeDecoder()
+        while try stepHasRow(statement, fallback: "failed to load live activities") {
+            let expectedID = optionalText(at: 0, in: statement)
+            guard let record = try? decoder.decode(LiveActivityRecord.self, from: blob(at: 1, in: statement)),
+                  record.isValid(expectedID: expectedID),
+                  !record.isExpired(at: date)
+            else { continue }
+            records.append(record)
+        }
+        return LiveActivityRecord.sorted(records)
+    }
+
+    func upsertLiveActivity(
+        _ payload: LiveActivityPayload,
+        at date: Date,
+        replaceExistingOnly: Bool
+    ) throws -> LiveActivityRecord? {
+        try payload.validate()
+        let record = LiveActivityRecord(payload: payload, now: date)
+        let encoded = try LiveActivityResponse.makeEncoder().encode(record)
+        guard encoded.count <= LiveActivityPayload.maximumPayloadBytes else {
+            throw AIStateRepositoryError.storageFailure("live activity payload exceeds limit")
+        }
+        return try transaction {
+            let prune = try prepare("DELETE FROM live_activities WHERE expires_at <= ?")
+            defer { sqlite3_finalize(prune) }
+            try bind(date.timeIntervalSince1970, to: 1, in: prune)
+            try stepDone(prune)
+
+            if replaceExistingOnly {
+                let update = try prepare("UPDATE live_activities SET expires_at = ?2, payload = ?3 WHERE id = ?1")
+                defer { sqlite3_finalize(update) }
+                try bind(record.id, to: 1, in: update)
+                try bind(record.expiresAt?.timeIntervalSince1970, to: 2, in: update)
+                try bind(encoded, to: 3, in: update)
+                try stepDone(update)
+                return sqlite3_changes(connection) > 0 ? record : nil
+            }
+
+            let upsert = try prepare("""
+            INSERT INTO live_activities(id, expires_at, payload)
+            SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM live_activities) < \(LiveActivityPayload.maximumActivities)
+                OR EXISTS (SELECT 1 FROM live_activities WHERE id = ?1)
+            ON CONFLICT(id) DO UPDATE SET expires_at = excluded.expires_at, payload = excluded.payload
+            """)
+            defer { sqlite3_finalize(upsert) }
+            try bind(record.id, to: 1, in: upsert)
+            try bind(record.expiresAt?.timeIntervalSince1970, to: 2, in: upsert)
+            try bind(encoded, to: 3, in: upsert)
+            try stepDone(upsert)
+            guard sqlite3_changes(connection) > 0 else {
+                throw AIStateRepositoryError.storageFailure("live activity limit reached")
+            }
+            return record
+        }
+    }
+
+    func removeLiveActivity(id: String) throws -> Bool {
+        let statement = try prepare("DELETE FROM live_activities WHERE id = ?")
         defer { sqlite3_finalize(statement) }
         try bind(id, to: 1, in: statement)
         try stepDone(statement)

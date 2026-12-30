@@ -1,5 +1,12 @@
 import Foundation
 
+public enum LiveActivityCLICommand: Equatable, Sendable {
+    case push(LiveActivityPayload)
+    case update(LiveActivityPayload)
+    case remove(id: String)
+    case list
+}
+
 public enum CLICommand: Sendable {
     case update(AIProgressTask)
     case finish(id: String, failed: Bool, detail: String?)
@@ -12,6 +19,7 @@ public enum CLICommand: Sendable {
     case cardUpdate(ScriptStatusCard)
     case cardList
     case cardRemove(id: String)
+    case liveActivity(LiveActivityCLICommand)
     case help
 }
 
@@ -33,7 +41,7 @@ public enum CLIParseError: Error, Equatable, Sendable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .missingSubcommand:
-            return "缺少子命令。可用：update/finish/remove/clear/list/usage/notify/message/card-update/card-list/card-remove/help"
+            return "缺少子命令。可用：update/finish/remove/clear/list/usage/notify/message/card-update/card-list/card-remove/live-activity/help"
         case let .unknownSubcommand(name):
             return "未知子命令 '\(name)'。运行 `zislactl help` 查看用法。"
         case let .unexpectedArgument(value):
@@ -105,6 +113,8 @@ public enum CLIParser {
             return .cardList
         case "card-remove":
             return .cardRemove(id: try cardID(parseOptions(tokens, allowed: ["--id"])))
+        case "live-activity":
+            return .liveActivity(try parseLiveActivity(tokens))
         case "help", "--help", "-h":
             _ = try parseOptions(tokens, allowed: [])
             return .help
@@ -115,7 +125,7 @@ public enum CLIParser {
     /// `--failed` and `--queued` stay flags. Every other option consumes the next token, even when it
     /// starts with `--`, unless that token is a flag of the same subcommand: an empty unquoted shell
     /// variable must not turn `--detail $EMPTY --failed` into a successful finish.
-    private static let flagOptions: Set<String> = ["--failed", "--queued"]
+    private static let flagOptions: Set<String> = ["--failed", "--queued", "--show-in-collapsed"]
 
     /// Repeated options are rejected so a later copy cannot silently replace an earlier one.
     private static func parseOptions(
@@ -338,6 +348,103 @@ public enum CLIParser {
         let id = try require(options, "--id")
         guard ScriptStatusCard.isValidID(id) else { throw CLIParseError.invalidCardField("--id") }
         return id
+    }
+
+    private static func parseLiveActivity(_ tokens: [String]) throws -> LiveActivityCLICommand {
+        guard let action = tokens.first else {
+            throw CLIParseError.missingSubcommand
+        }
+        let rest = Array(tokens.dropFirst())
+        switch action {
+        case "list":
+            _ = try parseOptions(rest, allowed: [])
+            return .list
+        case "remove":
+            let options = try parseOptions(rest, allowed: ["--id"])
+            return .remove(id: try cardID(options))
+        case "push", "update":
+            let options = try parseOptions(rest, allowed: [
+                "--id", "--source", "--title", "--subtitle", "--value",
+                "--symbol", "--progress", "--tone", "--ttl", "--priority",
+                "--show-in-collapsed", "--action-url",
+            ])
+            let payload = try buildLiveActivityPayload(options)
+            return action == "push" ? .push(payload) : .update(payload)
+        default:
+            throw CLIParseError.unknownSubcommand("live-activity \(action)")
+        }
+    }
+
+    private static func buildLiveActivityPayload(_ options: [String: String]) throws -> LiveActivityPayload {
+        let id = try cardID(options)
+        let source = try require(options, "--source")
+        let title = try require(options, "--title")
+        let value = try require(options, "--value")
+        let subtitle = options["--subtitle"]
+        let symbol = options["--symbol"]
+
+        let progress: Double?
+        if let raw = options["--progress"] {
+            guard let parsed = Double(raw), parsed.isFinite, (0...1).contains(parsed) else {
+                throw CLIParseError.invalidValue(option: "--progress", value: raw)
+            }
+            progress = parsed
+        } else {
+            progress = nil
+        }
+
+        let tone: LiveActivityTone
+        if let raw = options["--tone"] {
+            guard let parsed = LiveActivityTone(token: raw) else {
+                throw CLIParseError.invalidValue(option: "--tone", value: raw)
+            }
+            tone = parsed
+        } else {
+            tone = .info
+        }
+
+        let ttlSeconds: Int?
+        if let raw = options["--ttl"] {
+            guard let parsed = Int(raw), (1...LiveActivityPayload.maximumTTLSeconds).contains(parsed) else {
+                throw CLIParseError.invalidValue(option: "--ttl", value: raw)
+            }
+            ttlSeconds = parsed
+        } else {
+            ttlSeconds = nil
+        }
+
+        let priority: Int
+        if let raw = options["--priority"] {
+            guard let parsed = Int(raw),
+                  (LiveActivityPayload.minimumPriority...LiveActivityPayload.maximumPriority).contains(parsed)
+            else {
+                throw CLIParseError.invalidValue(option: "--priority", value: raw)
+            }
+            priority = parsed
+        } else {
+            priority = 0
+        }
+
+        let showInCollapsed = try flag(options, "--show-in-collapsed")
+        let actionURL = options["--action-url"]
+        let payload = LiveActivityPayload(
+            id: id, source: source, title: title, subtitle: subtitle, value: value,
+            symbol: symbol, progress: progress, tone: tone, ttlSeconds: ttlSeconds,
+            priority: priority, showInCollapsed: showInCollapsed, actionURL: actionURL
+        )
+        do {
+            try payload.validate()
+        } catch let error as LiveActivityValidationError {
+            switch error {
+            case let .invalidField(field):
+                throw CLIParseError.invalidValue(option: "--\(field)", value: options["--\(field)"] ?? "")
+            case .invalidActionURL:
+                throw CLIParseError.invalidValue(option: "--action-url", value: actionURL ?? "")
+            default:
+                throw CLIParseError.invalidValue(option: "--payload", value: error.description)
+            }
+        }
+        return payload
     }
 
     // MARK: - Value helpers

@@ -29,6 +29,12 @@ zislactl — 向灵动岛推送 AI 进度、用量、通知与状态卡片
                --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
   card-list
   card-remove --id <id>
+  live-activity push|update --id <id> --source <来源> --title <标题> --value <值>
+              [--subtitle <副标题>] [--symbol <SF Symbol>] [--progress <0-1>]
+              [--tone <neutral|info|success|warning|error>] [--ttl <1-604800 秒>]
+              [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+  live-activity remove --id <id>
+  live-activity list
   help
 
 参数写法：
@@ -135,6 +141,9 @@ func run(arguments: [String]) -> Int32 {
             }
             print("已移除状态卡片 \(id)")
 
+        case let .liveActivity(liveCommand):
+            return try runLiveActivity(liveCommand, repository: repository)
+
         case .help:
             print(helpText)
         }
@@ -152,6 +161,65 @@ func run(arguments: [String]) -> Int32 {
     } catch {
         printError("错误：\(error.localizedDescription)")
         return 70 // EX_SOFTWARE
+    }
+}
+
+func runLiveActivity(_ command: LiveActivityCLICommand, repository: AIStateRepository) throws -> Int32 {
+    let request: LiveActivityRequest = switch command {
+    case let .push(payload): LiveActivityRequest(command: .push, payload: payload)
+    case let .update(payload): LiveActivityRequest(command: .update, payload: payload)
+    case let .remove(id): LiveActivityRequest(command: .remove, id: id)
+    case .list: LiveActivityRequest(command: .list)
+    }
+    let socketURL = LiveActivityPaths.socketURL(in: repository.directoryURL)
+    let encoder = LiveActivityResponse.makeEncoder()
+
+    switch LiveActivitySocketClient.send(request, socketURL: socketURL) {
+    case let .response(response):
+        guard response.ok else {
+            printError("错误：\(response.error ?? "实时活动请求被拒绝")")
+            return 65
+        }
+        switch command {
+        case .list:
+            for record in response.activities ?? [] {
+                print(String(decoding: try encoder.encode(record), as: UTF8.self))
+            }
+        case let .push(payload):
+            print("已推送实时活动 \(payload.id)")
+        case let .update(payload):
+            print("已更新实时活动 \(payload.id)")
+        case let .remove(id):
+            print("已移除实时活动 \(id)")
+        }
+        return 0
+    case let .failed(reason):
+        printError("错误：实时活动本地套接字通信失败：\(reason)")
+        return 70
+    case .unavailable:
+        // App is not running; fall back cleanly to the local SQLite store.
+        switch command {
+        case let .push(payload):
+            _ = try repository.pushLiveActivity(payload)
+            print("已推送实时活动 \(payload.id)")
+        case let .update(payload):
+            guard try repository.updateLiveActivity(payload) != nil else {
+                printError("错误：未找到实时活动 \(payload.id)")
+                return 65
+            }
+            print("已更新实时活动 \(payload.id)")
+        case let .remove(id):
+            guard try repository.removeLiveActivity(id: id) else {
+                printError("错误：未找到实时活动 \(id)")
+                return 65
+            }
+            print("已移除实时活动 \(id)")
+        case .list:
+            for record in try repository.loadLiveActivities() {
+                print(String(decoding: try encoder.encode(record), as: UTF8.self))
+            }
+        }
+        return 0
     }
 }
 

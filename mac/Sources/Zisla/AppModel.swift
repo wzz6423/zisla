@@ -338,6 +338,7 @@ final class AppModel: ObservableObject {
     let updateHistory = UpdateHistoryStore()
     let aiMonitor = AIStateMonitor()
     let scriptStatusMonitor = ScriptStatusMonitor()
+    let liveActivityServer = LiveActivityServer(directoryURL: AppPaths.applicationSupport)
     let aiAccountBalanceCookieInputs = AppModel.makeAccountBalanceCookieInputs()
 
     static func makeAccountBalanceCookieInputs(
@@ -1107,6 +1108,7 @@ final class AppModel: ObservableObject {
             glide.$gemmaDownloadProgress.map { _ in () }.eraseToAnyPublisher(),
             lipReading.$downloadStates.map { _ in () }.eraseToAnyPublisher(),
             scriptStatusMonitor.$cards.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            scriptStatusMonitor.$liveActivities.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
             browserDownloads.$snapshots.map { _ in () }.eraseToAnyPublisher(),
@@ -1122,7 +1124,27 @@ final class AppModel: ObservableObject {
         }
         .store(in: &cancellables)
 
+        scriptStatusMonitor.$liveActivities
+            .sink { [weak self] records in
+                guard let self else { return }
+                LiveActivityNoticeBridge.reconcile(records: records, into: notices)
+            }
+            .store(in: &cancellables)
+        liveActivityServer.setOnActivitiesChanged { [weak self] records in
+            self?.scriptStatusMonitor.applyLiveActivities(records)
+        }
+
         refreshDashboardPresentation()
+    }
+
+    func openLiveActivityURL(_ url: URL) {
+        switch url.host(percentEncoded: false)?.lowercased() {
+        case "home", "dashboard":
+            selectedModule = .dashboard
+            islandExpansionRequested = true
+        default:
+            break
+        }
     }
 
     var dashboardMediaItem: NowPlayingSnapshot? {
@@ -1146,6 +1168,7 @@ final class AppModel: ObservableObject {
             + modelDownloadCount
             + aiCardCount + browserDownloadCount + notices.screenRecordingOperations.count
             + scriptStatusMonitor.cards.count
+            + scriptStatusMonitor.liveActivities.count
     }
 
     private func refreshDashboardPresentation() {
@@ -1336,6 +1359,7 @@ final class AppModel: ObservableObject {
         clipboardAssistant.dismiss()
         Task { [downloadService] in await downloadService.cancelAll() }
         aiMonitor.stop()
+        liveActivityServer.stop()
         scriptStatusMonitor.setEnabled(false)
         aiAgent.stop()
         InstalledApplicationCatalog.shared.stop()
@@ -4181,6 +4205,7 @@ final class AppModel: ObservableObject {
         configureVoiceRecordingCleanup(policy: settings.voiceRecordingCleanupPolicy)
         clipboardHistory.configureCleanup(policy: settings.clipboardHistoryCleanupPolicy)
         scriptStatusMonitor.setEnabled(true)
+        _ = liveActivityServer.start()
         if settings.aiProgressEnabled {
             aiMonitor.configureMonitoredProviders(settings.aiMonitoredProviders)
             aiMonitor.configureAccountBalanceProviders(settings.aiAccountBalanceMonitoredProviders.intersection(aiMonitor.availableProviders),
