@@ -126,8 +126,350 @@ struct IslandGestureIntegrationTests {
             isInteractiveControl: true,
             pointerLocation: CGPoint(x: 500, y: 800)
         )
+        #expect(IslandGestureRouter.resolve(direction: .up, target: headerContext.target, settings: .default) == nil)
+        #expect(IslandGestureRouter.resolve(direction: .next, target: headerContext.target, settings: .default) == .switchModule(.next))
         #expect(IslandGestureRouter.resolve(direction: .up, target: controlContext.target, settings: .default) == nil)
         #expect(IslandGestureRouter.resolve(direction: .next, target: controlContext.target, settings: .default) == nil)
+    }
+
+    @Test
+    func collapsedTransientMessageFrameExpandsAlongActiveEdge() {
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let extra = VoiceRecordingIslandGeometry.transcriptRowHeight
+        let expectedWidth = ScreenLayoutConfiguration.quickActionRowWidth
+
+        let topLayout = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: screen,
+            topBarHeight: 34,
+            topology: .simulated(frame: CGRect(x: 600, y: 866, width: 240, height: 34)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: CGRect(x: 332, y: 556, width: 776, height: 344),
+            style: .pill,
+            edge: .top,
+            physicalOcclusionFrame: nil,
+            placementMode: .custom
+        )
+        let topRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: topLayout)
+        #expect(topRect.width == expectedWidth)
+        #expect(topRect.midX == topLayout.collapsedFrame.midX)
+        #expect(topRect.minY == topLayout.collapsedFrame.minY - extra)
+        #expect(topRect.maxY == topLayout.collapsedFrame.maxY)
+
+        let bottomLayout = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: screen,
+            topBarHeight: 25,
+            topology: .simulated(frame: CGRect(x: 680, y: 8, width: 80, height: 24)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: .zero,
+            style: .pill,
+            edge: .bottom,
+            physicalOcclusionFrame: nil,
+            placementMode: .custom
+        )
+        let bottomRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: bottomLayout)
+        #expect(bottomRect.width == expectedWidth)
+        #expect(bottomRect.midX == bottomLayout.collapsedFrame.midX)
+        #expect(bottomRect.minY == bottomLayout.collapsedFrame.minY)
+        #expect(bottomRect.maxY == bottomLayout.collapsedFrame.maxY + extra)
+
+        let leftLayout = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: screen,
+            topBarHeight: 25,
+            topology: .simulated(frame: CGRect(x: 8, y: 400, width: 24, height: 120)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: .zero,
+            style: .pill,
+            edge: .left,
+            physicalOcclusionFrame: nil,
+            placementMode: .custom
+        )
+        let leftRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: leftLayout)
+        #expect(leftRect.minX == leftLayout.collapsedFrame.minX)
+        #expect(leftRect.maxX == leftLayout.collapsedFrame.maxX + extra)
+        #expect(leftRect.height == leftLayout.collapsedFrame.height)
+
+        let rightLayout = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: screen,
+            topBarHeight: 25,
+            topology: .simulated(frame: CGRect(x: 1408, y: 400, width: 24, height: 120)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: .zero,
+            style: .pill,
+            edge: .right,
+            physicalOcclusionFrame: nil,
+            placementMode: .custom
+        )
+        let rightRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: rightLayout)
+        #expect(rightRect.minX == rightLayout.collapsedFrame.minX - extra)
+        #expect(rightRect.maxX == rightLayout.collapsedFrame.maxX)
+        #expect(rightRect.height == rightLayout.collapsedFrame.height)
+    }
+
+    @Test @MainActor
+    func handleLocalFallsBackToCollapsedContextForNilAndUnrelatedWindowAndRespectsExpandedState() throws {
+        let unrelatedWindow = NSWindow(
+            contentRect: CGRect(x: 100, y: 100, width: 400, height: 300),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        unrelatedWindow.orderBack(nil)
+        defer { unrelatedWindow.orderOut(nil) }
+
+        var isExpanded = false
+        var pointer = CGPoint(x: 700, y: 880)
+        let noticeFrame = CGRect(x: 600, y: 860, width: 200, height: 40)
+        var actions: [(IslandGestureAction, IslandGestureHitContext)] = []
+
+        let monitor = IslandGestureMonitor(
+            settingsProvider: { .default },
+            isRightToLeftProvider: { false },
+            canHandleGesture: { true },
+            expandedWindowProvider: { nil },
+            expandedHeaderHeightProvider: { 129 },
+            isExpandedProvider: { isExpanded },
+            compactWindowProvider: { _ in false },
+            collapsedContextProvider: { point in
+                guard noticeFrame.contains(point) else { return nil }
+                return IslandGestureHitContext(
+                    target: IslandGestureTarget(zone: .collapsed, hasDismissibleNotice: true),
+                    dismissalIDs: [],
+                    dismissesAppTransientMessage: false,
+                    dismissesSystemAVHUD: true,
+                    pointerLocation: point
+                )
+            },
+            onAction: { action, context in
+                actions.append((action, context))
+            }
+        )
+        monitor.mouseLocationProvider = { pointer }
+
+        // .changed without .began with window == nil still hits collapsed notice and consumes the event.
+        monitor.eventWindowProvider = { _ in nil }
+        let nilWindowSwipe = try makeScrollEvent(deltaX: -40, deltaY: 0, phase: .changed, timestamp: 1.0)
+        #expect(monitor.handleLocal(nilWindowSwipe))
+        let firstAction = try #require(actions.first)
+        #expect(actions.count == 1)
+        #expect(firstAction.0 == .dismissNotice)
+        #expect(firstAction.1.dismissesSystemAVHUD)
+        #expect(monitor.handleLocal(try makeScrollEvent(deltaX: 0, deltaY: 0, phase: .ended, timestamp: 1.05)) == false)
+
+        // When window is an unrelated Zisla window (e.g. Settings), handleLocal still falls back.
+        monitor.eventWindowProvider = { _ in unrelatedWindow }
+        let otherWindowSwipe = try makeScrollEvent(deltaX: -40, deltaY: 0, phase: .changed, timestamp: 2.0)
+        #expect(monitor.handleLocal(otherWindowSwipe))
+        #expect(actions.count == 2)
+        if actions.count == 2 {
+            #expect(actions[1].0 == .dismissNotice)
+        }
+        _ = monitor.handleLocal(try makeScrollEvent(deltaX: 0, deltaY: 0, phase: .ended, timestamp: 2.05))
+
+        // Pointer outside collapsed notice does not trigger or consume.
+        pointer = CGPoint(x: 200, y: 200)
+        #expect(!monitor.handleLocal(try makeScrollEvent(deltaX: -40, deltaY: 0, phase: .changed, timestamp: 3.0)))
+        #expect(actions.count == 2)
+        _ = monitor.handleLocal(try makeScrollEvent(deltaX: 0, deltaY: 0, phase: .ended, timestamp: 3.05))
+
+        // While expanded, unrelated windows never fall back to collapsed context.
+        pointer = CGPoint(x: 700, y: 880)
+        isExpanded = true
+        #expect(!monitor.handleLocal(try makeScrollEvent(deltaX: -40, deltaY: 0, phase: .changed, timestamp: 4.0)))
+        #expect(actions.count == 2)
+    }
+
+    @Test @MainActor
+    func systemAVHUDPresenterVisibleFrameTracksVisibility() throws {
+        let suiteName = "IslandGestureIntegrationTests.HUD.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let presenter = SystemAVHUDPresenter()
+        defer { presenter.hide() }
+        #expect(presenter.visibleFrame == nil)
+
+        let layout = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            topBarHeight: 34,
+            topology: .simulated(frame: CGRect(x: 600, y: 866, width: 240, height: 34)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: CGRect(x: 332, y: 556, width: 776, height: 344),
+            style: .pill,
+            edge: .top,
+            physicalOcclusionFrame: nil,
+            placementMode: .custom
+        )
+        let hud = SystemAVHUD(value: .outputVolume(0.5, muted: false), style: .collapsed, displayID: 1, createdAt: .now)
+        presenter.show(hud, layout: layout, settings: .default, languageStore: AppLanguageStore(defaults: defaults))
+        let visibleFrame = try #require(presenter.visibleFrame)
+        #expect(visibleFrame.contains(CGPoint(x: visibleFrame.midX, y: visibleFrame.midY)))
+
+        presenter.hide()
+        #expect(presenter.visibleFrame == nil)
+    }
+
+    @Test @MainActor
+    func gestureDismissalIDsCoversAllTransientAndPairedNoticeTypesAndPreservesPrivacyIndicator() throws {
+        let now = Date(timeIntervalSince1970: 1_000)
+
+        let ordinary = IslandNotice(id: "toast-1", title: "Saved", side: .left, createdAt: now)
+        let ordinaryPresentation = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: [ordinary]))
+        #expect(SideNoticePresenter.gestureDismissalIDs(for: ordinaryPresentation, in: [ordinary]) == ["toast-1"])
+
+        let msgLeft = IslandNotice(id: "msg-1-left", title: "Alice", side: .left, createdAt: now, style: .message)
+        let msgRight = IslandNotice(id: "msg-1-right", title: "Hi", side: .right, createdAt: now, style: .message)
+        let msgPresentation = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: [msgLeft, msgRight]))
+        #expect(Set(SideNoticePresenter.gestureDismissalIDs(for: msgPresentation, in: [msgLeft, msgRight]))
+            == ["msg-1-left", "msg-1-right"])
+
+        let headphone = IslandNotice(id: "headphone-connection-1", title: "AirPods", side: .right, createdAt: now, style: .headphone)
+        let headphonePresentation = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: [headphone]))
+        #expect(SideNoticePresenter.gestureDismissalIDs(for: headphonePresentation, in: [headphone]) == ["headphone-connection-1"])
+
+        let focus = IslandNotice(id: "focus-transition", title: "Do Not Disturb", side: .left, createdAt: now)
+        let focusPresentation = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: [focus]))
+        #expect(SideNoticePresenter.gestureDismissalIDs(for: focusPresentation, in: [focus]) == ["focus-transition"])
+
+        for batteryID in [LowBatteryNoticeController.noticeID, "\(LowBatteryNoticeController.noticeID):bt-device"] {
+            let battery = IslandNotice(id: batteryID, title: "Low Battery", side: .left, createdAt: now)
+            let batteryPresentation = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: [battery]))
+            #expect(SideNoticePresenter.gestureDismissalIDs(for: batteryPresentation, in: [battery]) == [batteryID])
+        }
+
+        let mailA1 = IslandNotice(id: "mail-notification-a-left", title: "A", side: .left, createdAt: now)
+        let mailA2 = IslandNotice(id: "mail-notification-a-right", title: "1", side: .right, createdAt: now)
+        let mailB1 = IslandNotice(id: "mail-notification-b-left", title: "B", side: .left, createdAt: now.addingTimeInterval(-10))
+        let mailPresentation = CompactPillStatusPresentation(priority: .mail, notice: mailA1, text: "A")
+        #expect(Set(SideNoticePresenter.gestureDismissalIDs(for: mailPresentation, in: [mailA1, mailA2, mailB1]))
+            == ["mail-notification-a-left", "mail-notification-a-right"])
+
+        let toolboxLeft = IslandNotice(id: "toolbox-reminder-left", title: "Break", side: .left, createdAt: now)
+        let toolboxRight = IslandNotice(id: "toolbox-reminder-right", title: "Now", side: .right, createdAt: now)
+        let toolboxPresentation = CompactPillStatusPresentation(priority: .toolboxReminder, notice: toolboxLeft, text: "Break")
+        #expect(Set(SideNoticePresenter.gestureDismissalIDs(for: toolboxPresentation, in: [toolboxLeft, toolboxRight]))
+            == ["toolbox-reminder-left", "toolbox-reminder-right"])
+
+        let updateLeft = IslandNotice(id: "update-available-app-1.2-left", title: "Update", side: .left, createdAt: now)
+        let updateRight = IslandNotice(id: "update-available-app-1.2-right", title: "1.2", side: .right, createdAt: now)
+        let updatePresentation = CompactPillStatusPresentation(priority: .updateAvailable, notice: updateLeft, text: "1.2")
+        #expect(Set(SideNoticePresenter.gestureDismissalIDs(for: updatePresentation, in: [updateLeft, updateRight]))
+            == ["update-available-app-1.2-left", "update-available-app-1.2-right"])
+
+        let mic = IslandNotice(id: "system-av-microphone-in-use", title: "Mic", side: .right, createdAt: now)
+        let micPresentation = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: [mic]))
+        #expect(SideNoticePresenter.gestureDismissalIDs(for: micPresentation, in: [mic]).isEmpty)
+    }
+
+    @Test @MainActor
+    func compactGestureTargetDismissesTransientAndPairedNoticesOnLivePanel() throws {
+        let suiteName = "IslandGestureIntegrationTests.Live.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let queue = SideNoticeQueue()
+        let sweep = AIResultSweepController()
+        let media = NowPlayingService(loadLyrics: { _, _, _ in .init(lyrics: nil, artistName: nil) })
+        let downloads = BrowserDownloadMonitor(directories: [], eventPaths: [])
+        let settings = FeatureSettingsStore(defaults: defaults)
+        let snapshot = ScreenSnapshot(
+            displayID: 7,
+            frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 866),
+            safeAreaInsets: ScreenInsets(top: 34)
+        )
+        let presenter = SideNoticePresenter(
+            queue: queue,
+            resultSweep: sweep,
+            media: media,
+            pomodoro: PomodoroService(notificationRequestHandler: { _ in }, defaults: defaults),
+            browserDownloads: downloads,
+            settingsStore: settings,
+            languageStore: AppLanguageStore(defaults: defaults),
+            displayIDs: [snapshot.displayID],
+            isScreenLocked: true,
+            reduceMotion: { true },
+            screenSnapshotProvider: { [snapshot] }
+        )
+        defer {
+            presenter.stop()
+            queue.removeAll()
+            sweep.cancel()
+            media.stop()
+            downloads.stop()
+            settings.flushPendingChanges()
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let cases: [([IslandNotice], Set<String>)] = [
+            ([IslandNotice(id: "headphone-connection-1", title: "AirPods", detail: "Connected", side: .right, style: .headphone)],
+             ["headphone-connection-1"]),
+            ([IslandNotice(id: "focus-transition", title: "Focus", detail: "On", side: .left)],
+             ["focus-transition"]),
+            ([IslandNotice(id: "\(LowBatteryNoticeController.noticeID):bt-1", title: "Mouse", detail: "10%", side: .left)],
+             ["\(LowBatteryNoticeController.noticeID):bt-1"]),
+            ([IslandNotice(id: "mail-notification-p1-left", title: "Hi", side: .left),
+              IslandNotice(id: "mail-notification-p1-right", title: "1", side: .right)],
+             ["mail-notification-p1-left", "mail-notification-p1-right"]),
+            ([IslandNotice(id: "toolbox-reminder-left", title: "Rest", side: .left),
+              IslandNotice(id: "toolbox-reminder-right", title: "Now", side: .right)],
+             ["toolbox-reminder-left", "toolbox-reminder-right"]),
+            ([IslandNotice(id: "update-available-app-1-left", title: "Update", side: .left),
+              IslandNotice(id: "update-available-app-1-right", title: "1.0", side: .right)],
+             ["update-available-app-1-left", "update-available-app-1-right"]),
+        ]
+
+        for (notices, expectedIDs) in cases {
+            queue.removeAll()
+            for notice in notices {
+                queue.enqueue(notice, expiresAfter: nil)
+            }
+            presenter.setScreenLocked(true)
+            presenter.setScreenLocked(false)
+            let frame = try #require(presenter.occupiedCompactFrame(on: snapshot.displayID))
+            let hit = try #require(presenter.compactGestureTarget(at: CGPoint(x: frame.midX, y: frame.midY)))
+            #expect(hit.target.hasDismissibleNotice)
+            #expect(Set(hit.dismissalIDs) == expectedIDs)
+            presenter.dismissNotices(ids: hit.dismissalIDs)
+            #expect(queue.left.isEmpty && queue.right.isEmpty)
+        }
+    }
+
+    private func makeScrollEvent(
+        deltaX: Int32,
+        deltaY: Int32,
+        phase: NSEvent.Phase,
+        timestamp: TimeInterval
+    ) throws -> NSEvent {
+        let cgEvent = try #require(CGEvent(
+            scrollWheelEvent2Source: nil,
+            units: .pixel,
+            wheelCount: 2,
+            wheel1: deltaY,
+            wheel2: deltaX,
+            wheel3: 0
+        ))
+        cgEvent.timestamp = CGEventTimestamp(timestamp * 1_000_000_000)
+        cgEvent.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        let cgPhase: Int64 = switch phase {
+        case .began: 1
+        case .changed: 2
+        case .ended: 4
+        case .cancelled: 8
+        default: 0
+        }
+        // CoreGraphics kCGScrollWheelEventScrollPhase (99) uses CGScrollPhase bitmask values.
+        cgEvent.setIntegerValueField(CGEventField(rawValue: 99)!, value: cgPhase)
+        let event = try #require(NSEvent(cgEvent: cgEvent))
+        #expect(event.phase == phase)
+        return event
     }
 
     @Test @MainActor

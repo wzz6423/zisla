@@ -4563,8 +4563,6 @@
 "土耳其共和国日" = "Festa della Repubblica di Turchia";
 
 /* Island trackpad gestures */
-"展开与收起" = "Espandi e comprimi";
-"在收起态双指下滑展开，在展开态顶部双指上滑收起" = "Scorri verso il basso con due dita quando è compressa per espandere, o verso l’alto sull’intestazione per comprimere";
 "切换功能页" = "Cambia modulo";
 "在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Scorri a sinistra o a destra con due dita sull’intestazione espansa per cambiare modulo";
 "控制媒体播放" = "Controlla riproduzione multimediale";

@@ -82,7 +82,14 @@ public struct IslandGestureRecognizer: Sendable {
             accumulatedX = 0
             accumulatedY = 0
         case .changed:
-            guard isTracking, !hasTriggered else { return nil }
+            guard !hasTriggered else { return nil }
+            if !isTracking {
+                // Cross-window or .mayBegin delivery can omit .began; start on first non-zero delta.
+                guard deltaX != 0 || deltaY != 0 else { return nil }
+                isTracking = true
+                accumulatedX = 0
+                accumulatedY = 0
+            }
         }
 
         // Convert raw scroll deltas into physical finger movement direction.
@@ -160,8 +167,6 @@ public enum IslandGestureHorizontalStep: Equatable, Sendable {
 }
 
 public enum IslandGestureAction: Equatable, Sendable {
-    case expand
-    case collapse
     case switchModule(IslandGestureHorizontalStep)
     case mediaTrack(IslandGestureHorizontalStep)
     case dismissNotice
@@ -178,9 +183,7 @@ public enum IslandGestureRouter {
         switch target.zone {
         case .collapsed:
             switch direction {
-            case .down:
-                return settings.islandGestureExpandCollapseEnabled ? .expand : nil
-            case .up:
+            case .up, .down:
                 return nil
             case .previous, .next:
                 if target.hasDismissibleNotice && settings.islandGestureNoticeDismissEnabled {
@@ -194,9 +197,7 @@ public enum IslandGestureRouter {
 
         case .expandedHeader:
             switch direction {
-            case .up:
-                return settings.islandGestureExpandCollapseEnabled ? .collapse : nil
-            case .down:
+            case .up, .down:
                 return nil
             case .previous, .next:
                 guard settings.islandGestureModuleSwipeEnabled, !target.canScrollHorizontally else {
@@ -206,13 +207,6 @@ public enum IslandGestureRouter {
             }
 
         case .expandedBody:
-            // Never hijack vertical scrolling inside scrollable module content — under natural
-            // scrolling, swiping fingers up at minY == 0 scrolls further down into the list.
-            if direction == .up,
-               settings.islandGestureExpandCollapseEnabled,
-               !target.canScrollVertically {
-                return .collapse
-            }
             return nil
         }
     }

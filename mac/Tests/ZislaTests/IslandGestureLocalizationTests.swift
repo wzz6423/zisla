@@ -7,14 +7,16 @@ import ZislaCore
 struct IslandGestureLocalizationTests {
     static let keys: Set<String> = [
         "触控板手势",
+        "切换功能页",
+        "控制媒体播放",
+        "关闭临时提示",
+        "在展开态顶部区域双指左右滑动切换上一个或下一个功能",
+        "在收起态媒体胶囊上双指左右滑动切换上一首或下一首",
+        "在收起态临时提示上双指左右滑动立即关闭",
+    ]
+    static let removedKeys: Set<String> = [
         "展开与收起",
         "在收起态双指下滑展开，在展开态顶部双指上滑收起",
-        "切换功能页",
-        "在展开态顶部区域双指左右滑动切换上一个或下一个功能",
-        "控制媒体播放",
-        "在收起态媒体胶囊上双指左右滑动切换上一首或下一首",
-        "关闭临时提示",
-        "在收起态临时提示上双指左右滑动立即关闭",
     ]
 
     @Test(arguments: AppLanguage.allCases)
@@ -41,14 +43,18 @@ struct IslandGestureLocalizationTests {
                 #expect(value != english[key], "Copied English in \(language.rawValue): \(key)")
             }
         }
+        for removedKey in Self.removedKeys {
+            #expect(localized[removedKey] == nil, "Removed key still present in \(language.rawValue): \(removedKey)")
+        }
     }
 
     @Test
     func settingsSearchIndexesGestureControlsInEnglishAndArabic() {
         let items = SettingsSearchIndex.items(settings: .default, displayCount: 1)
-        for title in ["触控板手势", "展开与收起", "切换功能页", "控制媒体播放", "关闭临时提示"] {
+        for title in ["触控板手势", "切换功能页", "控制媒体播放", "关闭临时提示"] {
             #expect(items.contains { $0.section == .general && $0.title == title })
         }
+        #expect(!items.contains { $0.title == "展开与收起" })
         #expect(
             !SettingsSearchIndex.results(
                 for: "Trackpad Gestures",

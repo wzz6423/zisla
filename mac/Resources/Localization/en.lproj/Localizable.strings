@@ -4563,8 +4563,6 @@
 "土耳其共和国日" = "Republic Day of Turkey";
 
 /* Island trackpad gestures */
-"展开与收起" = "Expand & Collapse";
-"在收起态双指下滑展开，在展开态顶部双指上滑收起" = "Swipe down with two fingers when collapsed to expand, or up on the expanded header to collapse";
 "切换功能页" = "Switch Modules";
 "在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Swipe left or right with two fingers on the expanded header to switch modules";
 "控制媒体播放" = "Control Media Playback";

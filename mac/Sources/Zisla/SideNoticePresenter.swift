@@ -863,6 +863,30 @@ final class SideNoticePresenter {
         let snapshots = screenSnapshotProvider()
         let displayState = panels.displayState
         let mainFrame = displayState.compactLayout?.frame ?? panel.frame
+        let resolvedSettings: FeatureSettings
+        if let snapshot = snapshots.first(where: { $0.displayID == displayID }),
+           let resolved = settingsStore.settings.islandSettings(for: snapshot, displayCount: snapshots.count) {
+            resolvedSettings = CollapsedIslandBubbleDebug.settings(resolved)
+        } else {
+            resolvedSettings = CollapsedIslandBubbleDebug.settings(settingsStore.settings)
+        }
+        let scopedNotices: [IslandNotice]
+        let notices: [IslandNotice]
+        if displayState.noticesEnabled && !displayState.compactStatusHidden {
+            let raw = CollapsedIslandBubbleDebug.notices(
+                resultSweep.presentationNotices(from: queue.left + queue.right),
+                settings: resolvedSettings,
+                showBubbles: debugBubblesVisible
+            ).filter {
+                $0.id != AIAccountBalanceNoticeController.pinnedID || resolvedSettings.supportsStatusIconsInIsland
+                    || resolvedSettings.collapsedIslandBubblesEnabled
+            }
+            scopedNotices = displayState.hidesVoiceProcessingIndicator ? Self.noticesWithoutVoiceProcessing(raw) : raw
+            notices = CollapsedIslandBubbles.mainNotices(from: scopedNotices, settings: resolvedSettings)
+        } else {
+            scopedNotices = []
+            notices = []
+        }
 
         for bubble in displayState.bubbles {
             let originX = bubble.side == .left
@@ -870,7 +894,7 @@ final class SideNoticePresenter {
                 : mainFrame.maxX + CollapsedIslandBubbles.gap
             let bubbleFrame = CGRect(x: originX, y: mainFrame.minY, width: bubble.width, height: mainFrame.height)
             guard bubbleFrame.contains(point) else { continue }
-            let dismissalIDs = bubble.presentation.dismissalIDs
+            let dismissalIDs = Self.gestureDismissalIDs(for: bubble.presentation, in: scopedNotices)
             return IslandGestureHitContext(
                 target: IslandGestureTarget(
                     zone: .collapsed,
@@ -882,28 +906,6 @@ final class SideNoticePresenter {
             )
         }
 
-        let resolvedSettings: FeatureSettings
-        if let snapshot = snapshots.first(where: { $0.displayID == displayID }),
-           let resolved = settingsStore.settings.islandSettings(for: snapshot, displayCount: snapshots.count) {
-            resolvedSettings = CollapsedIslandBubbleDebug.settings(resolved)
-        } else {
-            resolvedSettings = CollapsedIslandBubbleDebug.settings(settingsStore.settings)
-        }
-        let notices: [IslandNotice]
-        if displayState.noticesEnabled && !displayState.compactStatusHidden {
-            let raw = CollapsedIslandBubbleDebug.notices(
-                resultSweep.presentationNotices(from: queue.left + queue.right),
-                settings: resolvedSettings,
-                showBubbles: debugBubblesVisible
-            ).filter {
-                $0.id != AIAccountBalanceNoticeController.pinnedID || resolvedSettings.supportsStatusIconsInIsland
-                    || resolvedSettings.collapsedIslandBubblesEnabled
-            }
-            let scoped = displayState.hidesVoiceProcessingIndicator ? Self.noticesWithoutVoiceProcessing(raw) : raw
-            notices = CollapsedIslandBubbles.mainNotices(from: scoped, settings: resolvedSettings)
-        } else {
-            notices = []
-        }
         let selectedPriority = SideNoticeLayoutEngine.selectedCompactStatusPriority(
             for: notices,
             settings: resolvedSettings,
@@ -918,9 +920,16 @@ final class SideNoticePresenter {
         )
         let dismissalIDs: [String] = if let info {
             (info.primary + [info.secondary].compactMap { $0 })
-                .first(where: { !$0.presentation.dismissalIDs.isEmpty })?.presentation.dismissalIDs ?? []
-        } else if selectedPriority == .transient {
-            SideNoticeLayoutEngine.transientCompactPresentation(for: notices)?.dismissalIDs ?? []
+                .lazy
+                .map { Self.gestureDismissalIDs(for: $0.presentation, in: notices) }
+                .first(where: { !$0.isEmpty }) ?? []
+        } else if selectedPriority == .transient,
+                  let presentation = SideNoticeLayoutEngine.transientCompactPresentation(for: notices) {
+            Self.gestureDismissalIDs(for: presentation, in: notices)
+        } else if let selectedPriority,
+                  let presentation = SideNoticeLayoutEngine().compactPillPresentations(for: notices, settings: resolvedSettings)
+                      .first(where: { $0.priority == selectedPriority }) {
+            Self.gestureDismissalIDs(for: presentation, in: notices)
         } else {
             []
         }
@@ -942,6 +951,40 @@ final class SideNoticePresenter {
             dismissesAppTransientMessage: false,
             pointerLocation: point
         )
+    }
+
+    static func gestureDismissalIDs(
+        for presentation: CompactPillStatusPresentation,
+        in notices: [IslandNotice]
+    ) -> [String] {
+        if !presentation.dismissalIDs.isEmpty {
+            return presentation.dismissalIDs
+        }
+        let notice = presentation.notice
+        if notice.style == .headphone
+            || notice.id.hasPrefix("focus-transition")
+            || LowBatteryNoticeController.isLowBatteryNotice(notice) {
+            return [notice.id]
+        }
+        if notice.id.hasPrefix("toolbox-reminder-") {
+            let ids = notices.filter { $0.id.hasPrefix("toolbox-reminder-") }.map(\.id)
+            return ids.isEmpty ? [notice.id] : ids
+        }
+        if notice.id.hasPrefix("mail-notification-") || notice.id.hasPrefix("update-available-") {
+            if let pairPrefix = pairedNoticePrefix(for: notice.id) {
+                let ids = notices.filter { $0.id.hasPrefix(pairPrefix) }.map(\.id)
+                if !ids.isEmpty { return ids }
+            }
+            return [notice.id]
+        }
+        return []
+    }
+
+    private static func pairedNoticePrefix(for id: String) -> String? {
+        for suffix in ["-left", "-right"] where id.hasSuffix(suffix) {
+            return String(id.dropLast(suffix.count)) + "-"
+        }
+        return nil
     }
 
     func dismissNotices(ids: [String]) {

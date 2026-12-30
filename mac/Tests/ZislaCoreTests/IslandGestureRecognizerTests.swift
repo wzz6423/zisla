@@ -55,16 +55,28 @@ struct IslandGestureRecognizerTests {
     }
 
     @Test
-    func ignoresMomentumDiscreteWheelOrphanedChangedAndDiagonalDrift() {
+    func changedWithoutBeganStartsTrackingWhileRespectingZeroDeltaMomentumRepeatAndAxisDominance() {
         var recognizer = IslandGestureRecognizer()
 
         // Discrete non-phase mouse wheel.
         #expect(recognizer.consume(deltaX: 0, deltaY: 60, phase: .none, isMomentum: false, timestamp: 1.0) == nil)
-        // Orphaned .changed without preceding .began.
-        #expect(recognizer.consume(deltaX: 0, deltaY: 60, phase: .changed, isMomentum: false, timestamp: 1.02) == nil)
-        // Momentum events never trigger before or after a swipe.
-        #expect(recognizer.consume(deltaX: 0, deltaY: 60, phase: .began, isMomentum: true, timestamp: 1.05) == nil)
-        #expect(recognizer.consume(deltaX: 0, deltaY: 60, phase: .changed, isMomentum: true, timestamp: 1.06) == nil)
+        // Zero-delta .changed before .began does not start tracking.
+        #expect(recognizer.consume(deltaX: 0, deltaY: 0, phase: .changed, isMomentum: false, timestamp: 1.01) == nil)
+        // Momentum events never trigger even without .began.
+        #expect(recognizer.consume(deltaX: -60, deltaY: 0, phase: .began, isMomentum: true, timestamp: 1.05) == nil)
+        #expect(recognizer.consume(deltaX: -60, deltaY: 0, phase: .changed, isMomentum: true, timestamp: 1.06) == nil)
+
+        // First non-zero .changed without .began tracks and triggers a horizontal swipe.
+        #expect(recognizer.consume(deltaX: -16, deltaY: 0, phase: .changed, isMomentum: false, timestamp: 1.10) == nil)
+        #expect(recognizer.consume(deltaX: -20, deltaY: 0, phase: .changed, isMomentum: false, timestamp: 1.12) == .next)
+        // Further .changed events stay latched until .ended/.cancelled.
+        #expect(recognizer.consume(deltaX: -40, deltaY: 0, phase: .changed, isMomentum: false, timestamp: 1.14) == nil)
+        #expect(recognizer.consume(deltaX: 0, deltaY: 0, phase: .ended, isMomentum: false, timestamp: 1.16) == nil)
+
+        // Vertical .changed without .began never triggers horizontal direction.
+        #expect(recognizer.consume(deltaX: 8, deltaY: -40, phase: .changed, isMomentum: false, timestamp: 1.60) == .up)
+        #expect(recognizer.consume(deltaX: -50, deltaY: 0, phase: .changed, isMomentum: false, timestamp: 1.62) == nil)
+        #expect(recognizer.consume(deltaX: 0, deltaY: 0, phase: .cancelled, isMomentum: false, timestamp: 1.64) == nil)
 
         // Diagonal scroll fails dominance ratio (1.35).
         #expect(recognizer.consume(deltaX: 25, deltaY: 20, phase: .began, isMomentum: false, timestamp: 2.0) == nil)
@@ -114,27 +126,29 @@ struct IslandGestureRecognizerTests {
         let bodyScrollable = IslandGestureTarget(zone: .expandedBody, canScrollVertically: true)
         let slider = IslandGestureTarget(zone: .expandedHeader, isInteractiveControl: true)
 
-        #expect(IslandGestureRouter.resolve(direction: .down, target: collapsedIdle, settings: allOn) == .expand)
+        #expect(IslandGestureRouter.resolve(direction: .down, target: collapsedIdle, settings: allOn) == nil)
         #expect(IslandGestureRouter.resolve(direction: .up, target: collapsedIdle, settings: allOn) == nil)
         #expect(IslandGestureRouter.resolve(direction: .next, target: collapsedIdle, settings: allOn) == nil)
         #expect(IslandGestureRouter.resolve(direction: .next, target: collapsedMedia, settings: allOn) == .mediaTrack(.next))
         #expect(IslandGestureRouter.resolve(direction: .previous, target: collapsedMedia, settings: allOn) == .mediaTrack(.previous))
         #expect(IslandGestureRouter.resolve(direction: .next, target: collapsedNoticeAndMedia, settings: allOn) == .dismissNotice)
+        #expect(IslandGestureRouter.resolve(direction: .up, target: collapsedNoticeAndMedia, settings: allOn) == nil)
+        #expect(IslandGestureRouter.resolve(direction: .down, target: collapsedNoticeAndMedia, settings: allOn) == nil)
 
-        #expect(IslandGestureRouter.resolve(direction: .up, target: header, settings: allOn) == .collapse)
+        #expect(IslandGestureRouter.resolve(direction: .up, target: header, settings: allOn) == nil)
         #expect(IslandGestureRouter.resolve(direction: .down, target: header, settings: allOn) == nil)
         #expect(IslandGestureRouter.resolve(direction: .next, target: header, settings: allOn) == .switchModule(.next))
         #expect(IslandGestureRouter.resolve(direction: .previous, target: header, settings: allOn) == .switchModule(.previous))
         #expect(IslandGestureRouter.resolve(direction: .next, target: headerScrollable, settings: allOn) == nil)
 
-        #expect(IslandGestureRouter.resolve(direction: .up, target: bodyNonScrollable, settings: allOn) == .collapse)
+        #expect(IslandGestureRouter.resolve(direction: .up, target: bodyNonScrollable, settings: allOn) == nil)
+        #expect(IslandGestureRouter.resolve(direction: .down, target: bodyNonScrollable, settings: allOn) == nil)
         #expect(IslandGestureRouter.resolve(direction: .up, target: bodyScrollable, settings: allOn) == nil)
         #expect(IslandGestureRouter.resolve(direction: .next, target: bodyNonScrollable, settings: allOn) == nil)
         #expect(IslandGestureRouter.resolve(direction: .up, target: slider, settings: allOn) == nil)
         #expect(IslandGestureRouter.resolve(direction: .next, target: slider, settings: allOn) == nil)
 
         var allOff = allOn
-        allOff.islandGestureExpandCollapseEnabled = false
         allOff.islandGestureModuleSwipeEnabled = false
         allOff.islandGestureMediaSwipeEnabled = false
         allOff.islandGestureNoticeDismissEnabled = false
@@ -153,26 +167,34 @@ struct IslandGestureRecognizerTests {
     @Test
     func settingsDefaultOnForLegacyPayloadsRoundTripAndRejectInvalidTypes() throws {
         let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))
-        #expect(legacy.islandGestureExpandCollapseEnabled)
         #expect(legacy.islandGestureModuleSwipeEnabled)
         #expect(legacy.islandGestureMediaSwipeEnabled)
         #expect(legacy.islandGestureNoticeDismissEnabled)
         #expect(legacy.hasAnyIslandGestureEnabled)
 
+        // Legacy JSON containing the removed expand/collapse key still decodes cleanly.
+        for legacyValue in ["true", "false", "\"invalid\""] {
+            let decoded = try JSONDecoder().decode(
+                FeatureSettings.self,
+                from: Data("{\"islandGestureExpandCollapseEnabled\":\(legacyValue)}".utf8)
+            )
+            #expect(decoded.hasAnyIslandGestureEnabled)
+        }
+
         var configured = legacy
-        configured.islandGestureExpandCollapseEnabled = false
         configured.islandGestureModuleSwipeEnabled = false
         configured.islandGestureMediaSwipeEnabled = true
         configured.islandGestureNoticeDismissEnabled = false
-        let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(configured))
-        #expect(!restored.islandGestureExpandCollapseEnabled)
+        let encoded = try JSONEncoder().encode(configured)
+        let encodedObject = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(encodedObject["islandGestureExpandCollapseEnabled"] == nil)
+        let restored = try JSONDecoder().decode(FeatureSettings.self, from: encoded)
         #expect(!restored.islandGestureModuleSwipeEnabled)
         #expect(restored.islandGestureMediaSwipeEnabled)
         #expect(!restored.islandGestureNoticeDismissEnabled)
         #expect(restored.hasAnyIslandGestureEnabled)
 
         for key in [
-            "islandGestureExpandCollapseEnabled",
             "islandGestureModuleSwipeEnabled",
             "islandGestureMediaSwipeEnabled",
             "islandGestureNoticeDismissEnabled",

@@ -20,13 +20,6 @@ struct IslandGestureSettingsSection: View {
 
             VStack(spacing: 0) {
                 gestureRow(
-                    symbol: "arrow.up.and.down",
-                    title: "展开与收起",
-                    detail: "在收起态双指下滑展开，在展开态顶部双指上滑收起",
-                    keyPath: \.islandGestureExpandCollapseEnabled
-                )
-                Divider().padding(.leading, 46)
-                gestureRow(
                     symbol: "rectangle.split.2x1",
                     title: "切换功能页",
                     detail: "在展开态顶部区域双指左右滑动切换上一个或下一个功能",

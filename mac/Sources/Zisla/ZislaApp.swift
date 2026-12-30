@@ -1193,44 +1193,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self?.noticePresenter?.containsCompactPanel(window) == true
             },
             collapsedContextProvider: { [weak self, weak coordinator, weak model] point in
+                guard let model else { return nil }
+                if !model.isIslandVisible,
+                   self?.systemAVHUDPresenter.visibleFrame?.contains(point) == true {
+                    return IslandGestureHitContext(
+                        target: IslandGestureTarget(
+                            zone: .collapsed,
+                            hasDismissibleNotice: true
+                        ),
+                        dismissalIDs: [],
+                        dismissesAppTransientMessage: false,
+                        dismissesSystemAVHUD: true,
+                        pointerLocation: point
+                    )
+                }
                 if let hit = self?.noticePresenter?.compactGestureTarget(at: point) {
                     return hit
                 }
-                guard let model, let coordinator else { return nil }
-                guard coordinator.layouts.contains(where: { layout in
-                    var frame = layout.collapsedFrame
-                    if model.transientMessage != nil && !model.isIslandVisible && !layout.edge.isVertical {
-                        let extra = VoiceRecordingIslandGeometry.transcriptRowHeight
-                        frame = CGRect(x: frame.minX, y: frame.minY - extra, width: frame.width, height: frame.height + extra)
-                    }
-                    return frame.contains(point)
-                }) else { return nil }
-                let hasAppNotice = model.transientMessage != nil && !model.isIslandVisible
+                guard let coordinator,
+                      model.transientMessage != nil,
+                      !model.isIslandVisible,
+                      coordinator.layouts.contains(where: {
+                          IslandGestureHitContext.collapsedTransientMessageFrame(for: $0).contains(point)
+                      }) else { return nil }
                 return IslandGestureHitContext(
                     target: IslandGestureTarget(
                         zone: .collapsed,
-                        hasDismissibleNotice: hasAppNotice
+                        hasDismissibleNotice: true
                     ),
                     dismissalIDs: [],
-                    dismissesAppTransientMessage: hasAppNotice,
+                    dismissesAppTransientMessage: true,
                     pointerLocation: point
                 )
             },
-            onAction: { [weak self, weak coordinator, weak model] action, context in
-                guard let self, let coordinator, let model else { return }
+            onAction: { [weak self, weak model] action, context in
+                guard let self, let model else { return }
                 switch action {
-                case .expand:
-                    coordinator.showExpanded(at: context.pointerLocation)
-                    model.refreshForExpansion()
-                case .collapse:
-                    coordinator.collapseImmediately()
-                    model.isPinned = false
                 case let .switchModule(step):
                     model.selectAdjacentModule(in: step == .next ? .next : .previous, isRightToLeft: false)
                 case let .mediaTrack(step):
                     _ = model.media.send(step == .next ? .next : .previous)
                 case .dismissNotice:
-                    if !context.dismissalIDs.isEmpty {
+                    if context.dismissesSystemAVHUD {
+                        model.systemAVControls.clearHUD()
+                    } else if !context.dismissalIDs.isEmpty {
                         self.noticePresenter?.dismissNotices(ids: context.dismissalIDs)
                     } else if context.dismissesAppTransientMessage {
                         model.transientMessage = nil

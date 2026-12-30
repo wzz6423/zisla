@@ -1021,8 +1021,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var islandNotchBackground: IslandNotchBackground
     /// Whether the collapsed Dynamic Island floats above other windows; when off, it is covered by other windows and menu bar icons.
     public var islandCollapsedOnTop: Bool
-    /// Trackpad two-finger swipe down/up to expand or collapse the Dynamic Island.
-    public var islandGestureExpandCollapseEnabled: Bool
     /// Trackpad two-finger horizontal swipe on the expanded header to switch enabled modules.
     public var islandGestureModuleSwipeEnabled: Bool
     /// Trackpad two-finger horizontal swipe on a collapsed media capsule to skip tracks.
@@ -1030,8 +1028,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Trackpad two-finger horizontal swipe on a collapsed transient notice to dismiss it.
     public var islandGestureNoticeDismissEnabled: Bool
     public var hasAnyIslandGestureEnabled: Bool {
-        islandGestureExpandCollapseEnabled
-            || islandGestureModuleSwipeEnabled
+        islandGestureModuleSwipeEnabled
             || islandGestureMediaSwipeEnabled
             || islandGestureNoticeDismissEnabled
     }
@@ -1249,7 +1246,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         islandSceneryMode: IslandSceneryMode = .automatic,
         islandNotchBackground: IslandNotchBackground = .black,
         islandCollapsedOnTop: Bool = true,
-        islandGestureExpandCollapseEnabled: Bool = true,
         islandGestureModuleSwipeEnabled: Bool = true,
         islandGestureMediaSwipeEnabled: Bool = true,
         islandGestureNoticeDismissEnabled: Bool = true,
@@ -1451,7 +1447,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.islandSceneryMode = islandSceneryMode
         self.islandNotchBackground = islandNotchBackground
         self.islandCollapsedOnTop = islandCollapsedOnTop
-        self.islandGestureExpandCollapseEnabled = islandGestureExpandCollapseEnabled
         self.islandGestureModuleSwipeEnabled = islandGestureModuleSwipeEnabled
         self.islandGestureMediaSwipeEnabled = islandGestureMediaSwipeEnabled
         self.islandGestureNoticeDismissEnabled = islandGestureNoticeDismissEnabled
@@ -1673,7 +1668,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case islandSceneryMode
         case islandNotchBackground
         case islandCollapsedOnTop
-        case islandGestureExpandCollapseEnabled
         case islandGestureModuleSwipeEnabled
         case islandGestureMediaSwipeEnabled
         case islandGestureNoticeDismissEnabled
@@ -2168,10 +2162,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .islandCollapsedOnTop
         ) ?? defaults.islandCollapsedOnTop
-        islandGestureExpandCollapseEnabled = try container.decodeIfPresent(
-            Bool.self,
-            forKey: .islandGestureExpandCollapseEnabled
-        ) ?? defaults.islandGestureExpandCollapseEnabled
         islandGestureModuleSwipeEnabled = try container.decodeIfPresent(
             Bool.self,
             forKey: .islandGestureModuleSwipeEnabled

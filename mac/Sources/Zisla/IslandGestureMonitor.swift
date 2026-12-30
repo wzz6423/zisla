@@ -6,7 +6,34 @@ struct IslandGestureHitContext: Equatable {
     let target: IslandGestureTarget
     let dismissalIDs: [String]
     let dismissesAppTransientMessage: Bool
+    let dismissesSystemAVHUD: Bool
     let pointerLocation: CGPoint
+
+    init(
+        target: IslandGestureTarget,
+        dismissalIDs: [String],
+        dismissesAppTransientMessage: Bool,
+        dismissesSystemAVHUD: Bool = false,
+        pointerLocation: CGPoint
+    ) {
+        self.target = target
+        self.dismissalIDs = dismissalIDs
+        self.dismissesAppTransientMessage = dismissesAppTransientMessage
+        self.dismissesSystemAVHUD = dismissesSystemAVHUD
+        self.pointerLocation = pointerLocation
+    }
+
+    static func collapsedTransientMessageFrame(for layout: ScreenOverlayLayout) -> CGRect {
+        let frame = layout.collapsedFrame
+        let extra = VoiceRecordingIslandGeometry.transcriptRowHeight
+        if layout.edge.isVertical {
+            let x = layout.edge == .right ? frame.minX - extra : frame.minX
+            return CGRect(x: x, y: frame.minY, width: frame.width + extra, height: frame.height)
+        }
+        let width = max(frame.width, ScreenLayoutConfiguration.quickActionRowWidth)
+        let y = layout.edge == .bottom ? frame.minY : frame.minY - extra
+        return CGRect(x: frame.midX - width / 2, y: y, width: width, height: frame.height + extra)
+    }
 
     static func expandedContext(
         locationInWindow: CGPoint,
@@ -45,6 +72,8 @@ final class IslandGestureMonitor {
     var collapsedContextProvider: (CGPoint) -> IslandGestureHitContext?
     var onAction: (IslandGestureAction, IslandGestureHitContext) -> Void
     var pressedMouseButtonsProvider: () -> Int = { NSEvent.pressedMouseButtons }
+    var mouseLocationProvider: () -> CGPoint = { NSEvent.mouseLocation }
+    var eventWindowProvider: (NSEvent) -> NSWindow? = { $0.window }
 
     private var recognizer = IslandGestureRecognizer()
     private nonisolated(unsafe) var localMonitor: Any?
@@ -124,19 +153,23 @@ final class IslandGestureMonitor {
     /// Returns `true` when the event triggered an island gesture and should be consumed.
     func handleLocal(_ event: NSEvent) -> Bool {
         guard event.type == .scrollWheel,
-              let window = event.window,
               canHandleGesture(),
               pressedMouseButtonsProvider() == 0
         else { return false }
 
         let context: IslandGestureHitContext?
-        if isExpandedProvider(), window === expandedWindowProvider() {
+        let eventWindow = eventWindowProvider(event)
+        if isExpandedProvider() {
+            guard let window = eventWindow, window === expandedWindowProvider() else { return false }
             context = expandedContext(in: window, locationInWindow: event.locationInWindow)
-        } else if compactWindowProvider(window) || (!isExpandedProvider() && window === expandedWindowProvider()) {
+        } else if let window = eventWindow,
+                  compactWindowProvider(window) || window === expandedWindowProvider() {
             let screenPoint = window.convertPoint(toScreen: event.locationInWindow)
             context = collapsedContextProvider(screenPoint)
         } else {
-            return false
+            // Collapsed notices/HUD panels ignore mouse events, so while Zisla is active
+            // scroll events land on another app window (e.g. Settings) or nil.
+            context = collapsedContextProvider(mouseLocationProvider())
         }
 
         return process(event, context: context)
@@ -149,7 +182,7 @@ final class IslandGestureMonitor {
               !isExpandedProvider()
         else { return }
 
-        let context = collapsedContextProvider(NSEvent.mouseLocation)
+        let context = collapsedContextProvider(mouseLocationProvider())
         _ = process(event, context: context)
     }
 

@@ -4563,8 +4563,6 @@
 "土耳其共和国日" = "Cumhuriyet Bayramı";
 
 /* Island trackpad gestures */
-"展开与收起" = "Genişlet ve Daralt";
-"在收起态双指下滑展开，在展开态顶部双指上滑收起" = "Daraltılmışken genişletmek için iki parmakla aşağı, genişletilmiş başlıkta daraltmak için yukarı kaydırın";
 "切换功能页" = "Modülleri Değiştir";
 "在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Modüller arasında geçmek için genişletilmiş başlıkta iki parmakla sola veya sağa kaydırın";
 "控制媒体播放" = "Medya Oynatmayı Kontrol Et";

@@ -4564,8 +4564,6 @@
 "土耳其共和国日" = "Tag der Republik Türkei";
 
 /* Island trackpad gestures */
-"展开与收起" = "Ein- und Ausklappen";
-"在收起态双指下滑展开，在展开态顶部双指上滑收起" = "Eingeklappt mit zwei Fingern nach unten wischen zum Öffnen, in der Kopfzeile nach oben zum Schließen";
 "切换功能页" = "Module wechseln";
 "在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "In der erweiterten Kopfzeile mit zwei Fingern horizontal wischen, um Module zu wechseln";
 "控制媒体播放" = "Medienwiedergabe steuern";
