@@ -2809,7 +2809,7 @@
 "onboarding.permissions.title" = "为需要的功能开启权限";
 "onboarding.permissions.body" = "选择授权，或稍后在设置中完成。未授权的功能暂时无法使用。";
 "onboarding.permission.accessibility.title" = "辅助功能";
-"onboarding.permission.accessibility.body" = "用于全局快捷操作、文字写入和窗口交互。";
+"onboarding.permission.accessibility.body" = "用于全局快捷操作、文字写入、窗口交互和系统通知镜像。";
 "onboarding.permission.input_monitoring.title" = "输入监控";
 "onboarding.permission.input_monitoring.body" = "用于识别全局快捷键和输入操作。";
 "onboarding.permission.screen_recording.title" = "屏幕录制";
@@ -4520,3 +4520,7 @@
 "允许 %@" = "允许 %@";
 "拒绝 %@" = "拒绝 %@";
 "无法读取 AI 任务响应" = "无法读取 AI 任务响应";
+"系统通知镜像" = "系统通知镜像";
+"将其他应用的系统通知横幅镜像到灵动岛" = "将其他应用的系统通知横幅镜像到灵动岛";
+"打开 %@" = "打开 %@";
+"清除全部通知" = "清除全部通知";

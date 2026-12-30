@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "Geef toestemming voor de functies die u nodig hebt";
 "onboarding.permissions.body" = "Sta toegang nu toe of voltooi de configuratie later in de instellingen. Functies zonder toestemming zijn tot die tijd niet beschikbaar.";
 "onboarding.permission.accessibility.title" = "Toegankelijkheid";
-"onboarding.permission.accessibility.body" = "Voor algemene sneltoetsacties, tekstinvoer en interactie met vensters.";
+"onboarding.permission.accessibility.body" = "Voor algemene sneltoetsacties, tekstinvoer, interactie met vensters en het spiegelen van systeemmeldingen.";
 "onboarding.permission.input_monitoring.title" = "Invoercontrole";
 "onboarding.permission.input_monitoring.body" = "Voor het herkennen van algemene toetsenbordsneltoetsen en invoeracties.";
 "onboarding.permission.screen_recording.title" = "Schermopname";
@@ -4581,3 +4581,7 @@
 "允许 %@" = "%@ toestaan";
 "拒绝 %@" = "%@ weigeren";
 "无法读取 AI 任务响应" = "Kan AI-taakantwoorden niet lezen";
+"系统通知镜像" = "Systeemmeldingen spiegelen";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Spiegel macOS-meldingsbanners van andere apps in het Dynamic Island";
+"打开 %@" = "%@ openen";
+"清除全部通知" = "Alle meldingen wissen";

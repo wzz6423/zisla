@@ -2868,7 +2868,7 @@
 "onboarding.permissions.title" = "為需要的功能開啟權限";
 "onboarding.permissions.body" = "選擇授權，或稍後在設定中完成。未授權的功能暫時無法使用。";
 "onboarding.permission.accessibility.title" = "輔助使用";
-"onboarding.permission.accessibility.body" = "用於全域快捷操作、文字輸入和視窗互動。";
+"onboarding.permission.accessibility.body" = "用於全域快捷操作、文字輸入、視窗互動和系統通知鏡像。";
 "onboarding.permission.input_monitoring.title" = "輸入監控";
 "onboarding.permission.input_monitoring.body" = "用於辨識全域快捷鍵和輸入操作。";
 "onboarding.permission.screen_recording.title" = "螢幕錄製";
@@ -4579,3 +4579,7 @@
 "允许 %@" = "允許 %@";
 "拒绝 %@" = "拒絕 %@";
 "无法读取 AI 任务响应" = "無法讀取 AI 任務回應";
+"系统通知镜像" = "系統通知鏡像";
+"将其他应用的系统通知横幅镜像到灵动岛" = "將其他 App 的系統通知橫幅鏡像到動態島";
+"打开 %@" = "打開 %@";
+"清除全部通知" = "清除所有通知";

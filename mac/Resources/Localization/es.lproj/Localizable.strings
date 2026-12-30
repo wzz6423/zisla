@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "Activa los permisos para las funciones que necesitas";
 "onboarding.permissions.body" = "Permite el acceso ahora o completa la configuración más tarde en los ajustes. Las funciones sin permiso no estarán disponibles mientras tanto.";
 "onboarding.permission.accessibility.title" = "Accesibilidad";
-"onboarding.permission.accessibility.body" = "Para acciones rápidas globales, entrada de texto e interacción con ventanas.";
+"onboarding.permission.accessibility.body" = "Para acciones rápidas globales, entrada de texto, interacción con ventanas y para duplicar notificaciones del sistema.";
 "onboarding.permission.input_monitoring.title" = "Monitorización de entrada";
 "onboarding.permission.input_monitoring.body" = "Para detectar atajos de teclado globales y acciones de entrada.";
 "onboarding.permission.screen_recording.title" = "Grabación de pantalla";
@@ -4581,3 +4581,7 @@
 "允许 %@" = "Permitir %@";
 "拒绝 %@" = "Rechazar %@";
 "无法读取 AI 任务响应" = "No se pudieron leer las respuestas de tareas de IA";
+"系统通知镜像" = "Duplicar notificaciones del sistema";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Muestra los banners de notificación de macOS de otras apps en la isla dinámica";
+"打开 %@" = "Abrir %@";
+"清除全部通知" = "Borrar todas las notificaciones";

@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "필요한 기능의 권한 활성화";
 "onboarding.permissions.body" = "지금 허용하거나 나중에 설정에서 완료하세요. 권한이 없는 기능은 그동안 사용할 수 없습니다.";
 "onboarding.permission.accessibility.title" = "손쉬운 사용";
-"onboarding.permission.accessibility.body" = "전역 단축 작업, 텍스트 입력 및 윈도우 상호작용에 사용합니다.";
+"onboarding.permission.accessibility.body" = "전역 단축 작업, 텍스트 입력, 윈도우 상호작용 및 시스템 알림 미러링에 사용합니다.";
 "onboarding.permission.input_monitoring.title" = "입력 모니터링";
 "onboarding.permission.input_monitoring.body" = "전역 키보드 단축키와 입력 동작을 감지하는 데 사용합니다.";
 "onboarding.permission.screen_recording.title" = "화면 기록";
@@ -4581,3 +4581,7 @@
 "允许 %@" = "%@ 허용";
 "拒绝 %@" = "%@ 거부";
 "无法读取 AI 任务响应" = "AI 작업 응답을 읽을 수 없습니다";
+"系统通知镜像" = "시스템 알림 미러링";
+"将其他应用的系统通知横幅镜像到灵动岛" = "다른 앱의 macOS 알림 배너를 다이내믹 아일랜드에 미러링합니다";
+"打开 %@" = "%@ 열기";
+"清除全部通知" = "모든 알림 지우기";

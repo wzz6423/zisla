@@ -12,6 +12,7 @@ struct IslandRootView: View {
     @ObservedObject private var resultSweep: AIResultSweepController
     @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
     @ObservedObject private var glide: GlidePlugin
+    @ObservedObject private var mirroredNotifications: MirroredNotificationInbox
     var onPointerEntered: () -> Void
     var onPointerExited: () -> Void
     var onPinChanged: (Bool) -> Void
@@ -59,6 +60,7 @@ struct IslandRootView: View {
         _backgroundSounds = ObservedObject(wrappedValue: model.backgroundSounds)
         _resultSweep = ObservedObject(wrappedValue: model.aiResultSweep)
         _glide = ObservedObject(wrappedValue: model.glide)
+        _mirroredNotifications = ObservedObject(wrappedValue: model.mirroredNotificationInbox)
         self.onPointerEntered = onPointerEntered
         self.onPointerExited = onPointerExited
         self.onPinChanged = onPinChanged
@@ -619,6 +621,13 @@ struct IslandRootView: View {
         systemMonitorEnabled && activeModule != .system && activeModule != .battery
     }
 
+    nonisolated static func showsClearMirroredNotificationsButton(
+        activeModule: IslandModule?,
+        hasMirroredNotifications: Bool
+    ) -> Bool {
+        activeModule == .dashboard && hasMirroredNotifications
+    }
+
     nonisolated static func shouldResolveScenery(
         sceneryEnabled: Bool,
         hasDebugOverride: Bool,
@@ -704,6 +713,18 @@ struct IslandRootView: View {
             )
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
+                if Self.showsClearMirroredNotificationsButton(
+                    activeModule: activeModule,
+                    hasMirroredNotifications: !mirroredNotifications.isEmpty
+                ) {
+                    IconButton(
+                        symbol: "trash",
+                        help: AppLocalization.text("清除全部通知")
+                    ) {
+                        model.clearMirroredSystemNotifications()
+                    }
+                    .accessibilityIdentifier("dashboard.notifications.clear-all")
+                }
                 if Self.showsNavMonitorStrip(systemMonitorEnabled: settingsStore.settings.systemMonitorEnabled, activeModule: activeModule) {
                     NavMonitorStrip(monitor: model.systemMonitor) {
                         model.selectModule(.system)

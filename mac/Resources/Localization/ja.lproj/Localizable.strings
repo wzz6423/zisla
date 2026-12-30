@@ -2869,7 +2869,7 @@
 "onboarding.permissions.title" = "必要な機能のアクセス権を有効にする";
 "onboarding.permissions.body" = "今すぐ許可するか、あとで設定から許可できます。許可されていない機能は、それまで利用できません。";
 "onboarding.permission.accessibility.title" = "アクセシビリティ";
-"onboarding.permission.accessibility.body" = "グローバルなショートカット操作、テキスト入力、ウインドウ操作に使用します。";
+"onboarding.permission.accessibility.body" = "グローバルなショートカット操作、テキスト入力、ウインドウ操作、システム通知ミラーリングに使用します。";
 "onboarding.permission.input_monitoring.title" = "入力監視";
 "onboarding.permission.input_monitoring.body" = "グローバルなキーボードショートカットや入力操作の検出に使用します。";
 "onboarding.permission.screen_recording.title" = "画面収録";
@@ -4580,3 +4580,7 @@
 "允许 %@" = "%@ を許可";
 "拒绝 %@" = "%@ を拒否";
 "无法读取 AI 任务响应" = "AI タスク応答を読み取れません";
+"系统通知镜像" = "システム通知ミラーリング";
+"将其他应用的系统通知横幅镜像到灵动岛" = "他アプリの macOS 通知バナーをダイナミックアイランドに表示します";
+"打开 %@" = "%@ を開く";
+"清除全部通知" = "すべての通知を消去";

@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "Ative as permissões para os recursos de que precisa";
 "onboarding.permissions.body" = "Permita o acesso agora ou conclua a configuração depois nos ajustes. Os recursos sem permissão ficarão indisponíveis até lá.";
 "onboarding.permission.accessibility.title" = "Acessibilidade";
-"onboarding.permission.accessibility.body" = "Para ações rápidas globais, inserção de texto e interação com janelas.";
+"onboarding.permission.accessibility.body" = "Para ações rápidas globais, inserção de texto, interação com janelas e para espelhar notificações do sistema.";
 "onboarding.permission.input_monitoring.title" = "Monitoramento de Entrada";
 "onboarding.permission.input_monitoring.body" = "Para detectar atalhos de teclado globais e ações de entrada.";
 "onboarding.permission.screen_recording.title" = "Gravação de Tela";
@@ -4581,3 +4581,7 @@
 "允许 %@" = "Permitir %@";
 "拒绝 %@" = "Recusar %@";
 "无法读取 AI 任务响应" = "Não foi possível ler as respostas das tarefas de IA";
+"系统通知镜像" = "Espelhar notificações do sistema";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Espelha banners de notificação do macOS de outros apps na Ilha Dinâmica";
+"打开 %@" = "Abrir %@";
+"清除全部通知" = "Limpar todas as notificações";

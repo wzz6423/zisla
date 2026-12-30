@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "Aktifkan izin untuk fitur yang Anda perlukan";
 "onboarding.permissions.body" = "Izinkan akses sekarang atau selesaikan nanti di pengaturan. Fitur tanpa izin belum dapat digunakan untuk sementara.";
 "onboarding.permission.accessibility.title" = "Aksesibilitas";
-"onboarding.permission.accessibility.body" = "Untuk tindakan cepat global, input teks, dan interaksi dengan jendela.";
+"onboarding.permission.accessibility.body" = "Untuk tindakan cepat global, input teks, interaksi dengan jendela, dan mencerminkan notifikasi sistem.";
 "onboarding.permission.input_monitoring.title" = "Pemantauan Input";
 "onboarding.permission.input_monitoring.body" = "Untuk mendeteksi pintasan keyboard global dan tindakan input.";
 "onboarding.permission.screen_recording.title" = "Perekaman Layar";
@@ -4581,3 +4581,7 @@
 "允许 %@" = "Izinkan %@";
 "拒绝 %@" = "Tolak %@";
 "无法读取 AI 任务响应" = "Gagal membaca respons tugas AI";
+"系统通知镜像" = "Cerminkan Notifikasi Sistem";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Cerminkan spanduk notifikasi macOS dari aplikasi lain ke Dynamic Island";
+"打开 %@" = "Buka %@";
+"清除全部通知" = "Hapus Semua Notifikasi";

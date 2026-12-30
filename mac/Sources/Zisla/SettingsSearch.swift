@@ -148,6 +148,8 @@ enum SettingsSearchIndex {
             let keywords = action == .toggleCollection ? ["开始收集", "完成收集", "停止收集"] : []
             entry(.informationOthers, action.title, anchor: .row(action.title), keywords: keywords)
         }
+        entry(.informationOthers, "系统通知镜像", anchor: .row("系统通知镜像"),
+              keywords: ["侧翼通知", OnboardingPermissionID.accessibility.titleKey])
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
         if settings.systemMonitorEnabled {

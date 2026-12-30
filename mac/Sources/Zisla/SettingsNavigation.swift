@@ -198,7 +198,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case "power", "power.circle.fill", "battery.100percent", "arrow.down.circle", "arrow.down.square.fill",
              "square.and.arrow.down", "arrow.triangle.2.circlepath", "arrow.triangle.branch", "checkmark.seal.fill":
             return Self.download.iconColor
-        case "calendar", "calendar.badge.clock", "bell.fill", "bell.badge.fill", "bell.slash.fill":
+        case "calendar", "calendar.badge.clock", "bell.fill", "bell.badge.fill", "bell.slash.fill",
+             SystemNotificationMirror.fallbackSymbolName:
             return Self.recording.iconColor
         case "heart.fill", "music.note", "music.note.list", "play.square.fill",
              "text.quote", "waveform", "speaker.wave.2":

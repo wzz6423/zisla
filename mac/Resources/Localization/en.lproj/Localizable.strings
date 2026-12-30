@@ -2875,7 +2875,7 @@
 "onboarding.permissions.title" = "Enable permissions for the features you need";
 "onboarding.permissions.body" = "Allow access now or finish setup later in Settings. Features without permission will be unavailable for now.";
 "onboarding.permission.accessibility.title" = "Accessibility";
-"onboarding.permission.accessibility.body" = "For global shortcuts, entering text, and interacting with windows.";
+"onboarding.permission.accessibility.body" = "For global shortcuts, entering text, interacting with windows, and mirroring system notifications.";
 "onboarding.permission.input_monitoring.title" = "Input Monitoring";
 "onboarding.permission.input_monitoring.body" = "For detecting global keyboard shortcuts and input actions.";
 "onboarding.permission.screen_recording.title" = "Screen Recording";
@@ -4581,3 +4581,7 @@
 "允许 %@" = "Allow %@";
 "拒绝 %@" = "Deny %@";
 "无法读取 AI 任务响应" = "Failed to read AI task responses";
+"系统通知镜像" = "Mirror System Notifications";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Mirror macOS notification banners from other apps into the Dynamic Island";
+"打开 %@" = "Open %@";
+"清除全部通知" = "Clear All Notifications";

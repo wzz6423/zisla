@@ -37,6 +37,8 @@ Kartlar, uygulamayı etkinleştirmeyen paneller kullanır. Varsayılan olarak ma
 
 Komut Paleti, uygulamayı etkinleştirmeyen ayrı bir panel kullanır. Kullanıcı paneli açtığında klavye odağını alır. Entegrasyon açıkken seçilen UUID, `/usr/bin/shortcuts` komutuna ayrı bir argüman olarak aktarılır. Zisla paleti ekran görüntülerine alır ve alan seçimini göstermeden önce açık paneli kapatır.
 
+`SystemNotificationMirror` (varsayılan olarak kapalı), yalnızca Erişilebilirlik izni zaten verilmişken `com.apple.notificationcenterui` sürecine olay tabanlı ve birleştirilmiş bir `AXObserver` bağlar; kenar çubuğu geçmişini ve araç takımı pencerelerini atlar, metni temizler, Zisla’nın kendi uyarılarını hariç tutar ve canlı şeritleri `SideNoticePresenter` ile `CompactStatusBarView` üzerinden gösterilmek üzere `SideNoticeQueue` kuyruğuna iletir (kaynak uygulamayı açmak için tıklayın, kapatmak için `×`). Ayrıca `MirroredNotificationInbox`, bildirimleri genişletilmiş Ana Sayfa görünümünde 30 dakika boyunca tutar (açıkken duraklatılır), kaynağa göre yığınlama/genişletme ve Ana Sayfa araç çubuğunda tümünü temizleme düğmesi sunar.
+
 ## Yerel Ağ Aktarımı
 
 Raf, kullanıcı paylaşımı başlatınca HTTP dinleyicisini açar. Dinleyici Wi-Fi veya Ethernet IPv4 adresine bağlanır ve alıcının alt ağını kontrol eder. Rastgele URL, seçili öğelerin süre dolana kadar birden çok kez indirilmesini sağlar. Her indirme kendi bağlantısını kapatır. Süre dolduğunda, paylaşım iptal edildiğinde, dinleyici veya dosya okuma hatasında ya da uygulamadan çıkıldığında dinleyici ve dosya tanıtıcısı serbest bırakılır. Geçici ZIP dosyalarının dizin girdileri açıldıktan sonra kaldırılır.

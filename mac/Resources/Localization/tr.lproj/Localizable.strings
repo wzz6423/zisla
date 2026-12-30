@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "İhtiyacınız olan özellikler için izinleri etkinleştirin";
 "onboarding.permissions.body" = "Şimdi erişime izin verin veya kurulumu daha sonra ayarlardan tamamlayın. İzin verilmeyen özellikler o zamana kadar kullanılamaz.";
 "onboarding.permission.accessibility.title" = "Erişilebilirlik";
-"onboarding.permission.accessibility.body" = "Sistem genelindeki hızlı işlemler, metin girişi ve pencerelerle etkileşim için kullanılır.";
+"onboarding.permission.accessibility.body" = "Sistem genelindeki hızlı işlemler, metin girişi, pencerelerle etkileşim ve sistem bildirimlerini yansıtmak için kullanılır.";
 "onboarding.permission.input_monitoring.title" = "Giriş İzleme";
 "onboarding.permission.input_monitoring.body" = "Sistem genelindeki klavye kısayollarını ve giriş işlemlerini algılamak için kullanılır.";
 "onboarding.permission.screen_recording.title" = "Ekran Kaydı";
@@ -4581,3 +4581,7 @@
 "允许 %@" = "%@ için izin ver";
 "拒绝 %@" = "%@ reddet";
 "无法读取 AI 任务响应" = "AI görev yanıtları okunamadı";
+"系统通知镜像" = "Sistem Bildirimlerini Yansıt";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Diğer uygulamalardan gelen macOS bildirim şeritlerini Dynamic Island’a yansıtır";
+"打开 %@" = "%@ uygulamasını aç";
+"清除全部通知" = "Tüm Bildirimleri Temizle";
