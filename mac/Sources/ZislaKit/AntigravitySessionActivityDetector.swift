@@ -18,7 +18,7 @@ public final class AntigravitySessionActivityDetector: AIActivityDetecting {
         let parentConversationID: String
         let notFullyIdle: Int64
         let killed: Int64
-        let lastUserInputTime: Date?
+        let lastUserInputTimeRaw: String?
         let appDataDir: String
         let sourceClient: String
     }
@@ -202,7 +202,7 @@ public final class AntigravitySessionActivityDetector: AIActivityDetecting {
                         .trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
                     notFullyIdle: sqlite3_column_int64(statement, 6),
                     killed: sqlite3_column_int64(statement, 7),
-                    lastUserInputTime: SQLiteTextColumn.string(from: statement, at: 8).flatMap(Self.parseTimestamp),
+                    lastUserInputTimeRaw: SQLiteTextColumn.string(from: statement, at: 8),
                     appDataDir: SQLiteTextColumn.string(from: statement, at: 9) ?? "",
                     sourceClient: sourceClient
                 )
@@ -258,7 +258,7 @@ public final class AntigravitySessionActivityDetector: AIActivityDetecting {
             } else {
                 clientLabel
             }
-            let startedAt = root.lastUserInputTime ?? entry.latestUpdate
+            let startedAt = root.lastUserInputTimeRaw.flatMap(Self.parseTimestamp) ?? entry.latestUpdate
             return AIProgressTask(
                 id: Self.taskID(forConversationID: root.conversationID),
                 provider: .antigravity,
@@ -278,11 +278,7 @@ public final class AntigravitySessionActivityDetector: AIActivityDetecting {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         let normalized = Self.normalizeTimestamp(trimmed)
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let standard = ISO8601DateFormatter()
-        standard.formatOptions = [.withInternetDateTime]
-        guard let date = fractional.date(from: normalized) ?? standard.date(from: normalized),
+        guard let date = ISO8601TimestampParser.parse(normalized),
               date.timeIntervalSince1970 > 0 else {
             return nil
         }
@@ -297,7 +293,7 @@ public final class AntigravitySessionActivityDetector: AIActivityDetecting {
                 text.replaceSubrange(index...index, with: "T")
             }
         }
-        // Normalize timezone offsets and cap fractional digits at milliseconds for ISO8601DateFormatter.
+        // Normalize timezone offsets and cap fractional digits at milliseconds for ISO8601TimestampParser.
         guard let dotIndex = text.firstIndex(of: ".") else { return text }
         let fracStart = text.index(after: dotIndex)
         var fracEnd = fracStart
