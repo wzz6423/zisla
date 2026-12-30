@@ -24,7 +24,12 @@ public enum LipReadingError: LocalizedError, Equatable, Sendable {
 
 public protocol LipReadingInferenceSession: Sendable {
     func recognize(crops: [UInt8]) throws -> String
+    func cancelCurrentInference()
     func unload()
+}
+
+public extension LipReadingInferenceSession {
+    func cancelCurrentInference() {}
 }
 
 public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked Sendable {
@@ -32,12 +37,35 @@ public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked
     public static let minimumFrames = 10
     public static let maximumFrames = 500
 
-    private let lock = NSLock()
+    private let stateLock = NSLock()
+    private let runLock = NSLock()
     private var handle: UnsafeMutableRawPointer?
+    private var isUnloading = false
     private let tokens: Tokens
 
+    public static func recommendedIntraThreads() -> Int32 {
+        var perfCores: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        if sysctlbyname("hw.perflevel0.physicalcpu", &perfCores, &size, nil, 0) == 0, perfCores > 0 {
+            return min(max(perfCores, 2), 6)
+        }
+        return Int32(min(max(ProcessInfo.processInfo.activeProcessorCount / 2, 2), 6))
+    }
+
+    public static func decodeTokenIDs(_ ids: [Int32], tokens: Tokens) -> String {
+        let collapsed = CTCGreedy.collapse(ids.map(Int.init), blank: tokens.blank)
+        let filtered = collapsed.filter { id in
+            id != tokens.eos && id >= 0 && id < tokens.count && tokens.list[id] != "<unk>"
+        }
+        return tokens.text(for: filtered)
+    }
+
     public init(
-        dylibURL: URL, modelURL: URL, tokensURL: URL, language: LipReadingLanguage = .english, intraThreads: Int32 = 4
+        dylibURL: URL,
+        modelURL: URL,
+        tokensURL: URL,
+        language: LipReadingLanguage = .english,
+        intraThreads: Int32 = LipReadingONNXSession.recommendedIntraThreads()
     ) throws {
         switch language {
         case .english:
@@ -68,6 +96,13 @@ public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked
         unload()
     }
 
+    public func cancelCurrentInference() {
+        stateLock.withLock {
+            guard let handle else { return }
+            zisla_lip_ort_cancel(handle)
+        }
+    }
+
     public func recognize(crops: [UInt8]) throws -> String {
         let frameStride = MouthCrops.crop * MouthCrops.crop
         let frameCount = crops.count / frameStride
@@ -79,12 +114,15 @@ public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked
         var tokenIDs = [Int32](repeating: 0, count: frameCount)
         var errorBuffer = [CChar](repeating: 0, count: 512)
 
-        let status: Int32 = lock.withLock {
-            guard let handle else { return -100 }
+        let status: Int32 = runLock.withLock {
+            let activeHandle: UnsafeMutableRawPointer? = stateLock.withLock {
+                isUnloading ? nil : handle
+            }
+            guard let activeHandle else { return -100 }
             return video.withUnsafeBufferPointer { videoPointer in
                 tokenIDs.withUnsafeMutableBufferPointer { idsPointer in
                     zisla_lip_ort_run(
-                        handle,
+                        activeHandle,
                         videoPointer.baseAddress,
                         Int64(frameCount),
                         idsPointer.baseAddress,
@@ -100,15 +138,25 @@ public final class LipReadingONNXSession: LipReadingInferenceSession, @unchecked
             let message = String(decoding: bytes, as: UTF8.self)
             throw LipReadingError.inferenceFailed(message.isEmpty ? "status \(status)" : message)
         }
-        let collapsed = CTCGreedy.collapse(tokenIDs.map(Int.init), blank: tokens.blank)
-        return tokens.text(for: collapsed.filter { $0 != tokens.eos })
+        return Self.decodeTokenIDs(tokenIDs, tokens: tokens)
     }
 
     public func unload() {
-        lock.withLock {
-            guard let handle else { return }
-            zisla_lip_ort_unload(handle)
-            self.handle = nil
+        stateLock.withLock {
+            isUnloading = true
+            if let handle {
+                zisla_lip_ort_cancel(handle)
+            }
+        }
+        let takenHandle: UnsafeMutableRawPointer? = runLock.withLock {
+            stateLock.withLock {
+                let current = handle
+                handle = nil
+                return current
+            }
+        }
+        if let takenHandle {
+            zisla_lip_ort_unload(takenHandle)
         }
     }
 }
@@ -139,6 +187,11 @@ public actor LipReadingModelLifecycle {
     private var lastReleasedAt: Date?
     private var loadGeneration: UInt64 = 0
     private var unloadGeneration: UInt64 = 0
+
+    deinit {
+        unloadTask?.cancel()
+        loadingTask?.task.cancel()
+    }
 
     public init(
         initialDelay: TimeInterval = LipReadingModelLifecycle.initialIdleUnloadDelay,
@@ -179,19 +232,32 @@ public actor LipReadingModelLifecycle {
 
     public func recognize(crops: [UInt8]) async throws -> String {
         cancelScheduledUnload()
-        updateDelayForUse(at: now())
+        let startedAt = now()
+        let wasLoaded = session != nil
         activeOperations += 1
+        var acquiredSession = false
         defer {
             activeOperations = max(0, activeOperations - 1)
-            lastReleasedAt = now()
+            if acquiredSession {
+                lastReleasedAt = now()
+            }
             if activeOperations == 0, session != nil {
                 scheduleIdleUnload()
             }
         }
         let activeSession = try await ensureSession()
-        return try await Task.detached(priority: .userInitiated) {
+        acquiredSession = true
+        try Task.checkCancellation()
+        updateDelayForUse(at: startedAt, wasLoaded: wasLoaded)
+        let recognitionTask = Task.detached(priority: .userInitiated) {
             try activeSession.recognize(crops: crops)
-        }.value
+        }
+        return try await withTaskCancellationHandler {
+            try await recognitionTask.value
+        } onCancel: {
+            recognitionTask.cancel()
+            activeSession.cancelCurrentInference()
+        }
     }
 
     public func unloadNow() async {
@@ -209,14 +275,14 @@ public actor LipReadingModelLifecycle {
         }
     }
 
-    private func updateDelayForUse(at timestamp: Date) {
+    private func updateDelayForUse(at timestamp: Date, wasLoaded: Bool) {
         guard let previousRelease = lastReleasedAt else {
             currentIdleUnloadDelay = initialDelay
             return
         }
         let elapsed = timestamp.timeIntervalSince(previousRelease)
         // Double retention only when reused before unloading or within the reuse window.
-        if session != nil || (elapsed >= 0 && elapsed <= reuseWindow) {
+        if wasLoaded || (elapsed >= 0 && elapsed <= reuseWindow) {
             currentIdleUnloadDelay = min(maximumDelay, currentIdleUnloadDelay * 2)
         } else {
             currentIdleUnloadDelay = initialDelay

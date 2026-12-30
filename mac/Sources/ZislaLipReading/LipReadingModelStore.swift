@@ -223,6 +223,36 @@ public enum LipReadingModelStore {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
+    static func sha256HexAsync(of fileURL: URL) async throws -> String {
+        let flag = CancellationFlag()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let handle = try FileHandle(forReadingFrom: fileURL)
+                        defer { try? handle.close() }
+                        var hasher = SHA256()
+                        while true {
+                            if flag.isCancelled {
+                                continuation.resume(throwing: CancellationError())
+                                return
+                            }
+                            let chunk = try handle.read(upToCount: 1_048_576) ?? Data()
+                            if chunk.isEmpty { break }
+                            hasher.update(data: chunk)
+                        }
+                        let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+                        continuation.resume(returning: digest)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+        } onCancel: {
+            flag.cancel()
+        }
+    }
+
     public static func install(
         into root: URL,
         manifest: LipReadingModelManifest = .resolved(),
@@ -304,7 +334,7 @@ public enum LipReadingModelStore {
         }
 
         try Task.checkCancellation()
-        try extractMember(
+        try await extractMemberAsync(
             manifest.runtimeArchiveMember,
             fromArchive: runtimeArchiveStage,
             to: runtimeLibraryStage
@@ -352,6 +382,23 @@ public enum LipReadingModelStore {
         }
     }
 
+    private static func extractMemberAsync(
+        _ member: String,
+        fromArchive archiveURL: URL,
+        to destinationURL: URL
+    ) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try extractMember(member, fromArchive: archiveURL, to: destinationURL)
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
     private static func extractMember(_ member: String, fromArchive archiveURL: URL, to destinationURL: URL) throws {
         let fileManager = FileManager.default
         fileManager.createFile(atPath: destinationURL.path, contents: nil)
@@ -363,8 +410,11 @@ public enum LipReadingModelStore {
         process.arguments = ["-xOzf", archiveURL.path, member]
         process.standardOutput = outputHandle
         process.standardError = errorPipe
+        let errorData: Data
         do {
             try process.run()
+            // Drain stderr before waiting so large error output cannot fill the pipe and deadlock tar.
+            errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             try outputHandle.close()
         } catch {
@@ -372,7 +422,6 @@ public enum LipReadingModelStore {
             throw LipReadingDownloadError.extractionFailed(error.localizedDescription)
         }
         guard process.terminationStatus == 0 else {
-            let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
             let message = String(decoding: errorData, as: UTF8.self)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             throw LipReadingDownloadError.extractionFailed(
@@ -432,7 +481,7 @@ public enum LipReadingModelStore {
             )
             try Task.checkCancellation()
             if let expectedSHA256 {
-                let actual = try sha256Hex(of: destinationURL)
+                let actual = try await sha256HexAsync(of: destinationURL)
                 guard actual.caseInsensitiveCompare(expectedSHA256) == .orderedSame else {
                     try? FileManager.default.removeItem(at: destinationURL)
                     throw LipReadingDownloadError.checksumMismatch(file: fileLabel)
@@ -479,6 +528,19 @@ public enum LipReadingModelStore {
     }
 }
 
+private final class CancellationFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    var isCancelled: Bool {
+        lock.withLock { cancelled }
+    }
+
+    func cancel() {
+        lock.withLock { cancelled = true }
+    }
+}
+
 private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let destinationURL: URL
     private let onProgress: @Sendable (Double) -> Void
@@ -488,6 +550,7 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
     private var session: URLSession?
     private var pendingResult: Result<Void, Error>?
     private var finished = false
+    private var lastReportedProgress: Double = -1
 
     init(destinationURL: URL, onProgress: @escaping @Sendable (Double) -> Void) {
         self.destinationURL = destinationURL
@@ -552,7 +615,7 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
     ) {
         guard totalBytesExpectedToWrite > 0 else { return }
         let progress = min(1, max(0, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
-        onProgress(progress)
+        reportProgress(progress)
     }
 
     func urlSession(
@@ -561,8 +624,8 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         didFinishDownloadingTo location: URL
     ) {
         defer { session.finishTasksAndInvalidate() }
-        if let httpResponse = downloadTask.response as? HTTPURLResponse,
-           !(200...299).contains(httpResponse.statusCode) {
+        let httpResponse = downloadTask.response as? HTTPURLResponse
+        if let httpResponse, !(200...299).contains(httpResponse.statusCode) {
             finish(with: .failure(LipReadingDownloadError.httpError(httpResponse.statusCode)))
             return
         }
@@ -570,7 +633,11 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
             let fileManager = FileManager.default
             let writtenSize = (try? location.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             let expectedLength = downloadTask.response?.expectedContentLength ?? -1
-            guard writtenSize > 0, expectedLength <= 0 || Int64(writtenSize) == expectedLength else {
+            let contentEncoding = httpResponse?.value(forHTTPHeaderField: "Content-Encoding")?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+            let enforcesContentLength = contentEncoding == nil || contentEncoding == "" || contentEncoding == "identity"
+            guard writtenSize > 0, !enforcesContentLength || expectedLength <= 0 || Int64(writtenSize) == expectedLength else {
                 finish(with: .failure(LipReadingDownloadError.checksumMismatch(file: destinationURL.lastPathComponent)))
                 return
             }
@@ -578,7 +645,7 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
                 try fileManager.removeItem(at: destinationURL)
             }
             try fileManager.moveItem(at: location, to: destinationURL)
-            onProgress(1)
+            reportProgress(1)
             finish(with: .success(()))
         } catch {
             finish(with: .failure(error))
@@ -592,6 +659,19 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
             finish(with: .failure(LipReadingDownloadError.cancelled))
         } else {
             finish(with: .failure(error))
+        }
+    }
+
+    private func reportProgress(_ progress: Double) {
+        let shouldReport: Bool = lock.withLock {
+            guard progress == 1 || progress - lastReportedProgress >= 0.005 else {
+                return false
+            }
+            lastReportedProgress = progress
+            return true
+        }
+        if shouldReport {
+            onProgress(progress)
         }
     }
 
