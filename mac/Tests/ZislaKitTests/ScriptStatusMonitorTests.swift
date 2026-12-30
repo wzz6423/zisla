@@ -66,4 +66,87 @@ struct ScriptStatusMonitorTests {
         monitor.setEnabled(true)
         #expect(await states.next() == [server])
     }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func pushSupersedesInFlightPollWithoutTransientOverwriteAndReloadsOnNextTick() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-script-monitor-race-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let repository = AIStateRepository(directoryURL: directory)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let time = OSAllocatedUnfairLock(initialState: start)
+
+        let oldRecord = LiveActivityRecord(
+            payload: LiveActivityPayload(id: "job", source: "ci", title: "Build", value: "10%", ttlSeconds: 10),
+            now: start
+        )
+        let newRecord = LiveActivityRecord(
+            payload: LiveActivityPayload(id: "job", source: "ci", title: "Build", value: "100%", ttlSeconds: 10),
+            now: start.addingTimeInterval(1)
+        )
+        _ = try repository.pushLiveActivity(oldRecord.payload, at: start)
+
+        let (pollEnteredStream, pollEnteredContinuation) = AsyncStream<Void>.makeStream()
+        let releaseFirstPoll = DispatchSemaphore(value: 0)
+        let pollAttempts = OSAllocatedUnfairLock(initialState: 0)
+        let (ticks, pulse) = AsyncStream<Void>.makeStream()
+        let monitor = ScriptStatusMonitor(
+            repository: repository,
+            now: { time.withLock { $0 } },
+            waitForRefresh: {
+                var tick = ticks.makeAsyncIterator()
+                _ = await tick.next()
+                try Task.checkCancellation()
+            },
+            loadLiveActivities: { date in
+                let attempt = pollAttempts.withLock { count -> Int in
+                    count += 1
+                    return count
+                }
+                if attempt == 1 {
+                    pollEnteredContinuation.yield()
+                    _ = releaseFirstPoll.wait(timeout: .now() + 5)
+                    return [oldRecord]
+                }
+                return try repository.loadLiveActivities(at: date)
+            }
+        )
+
+        var observed: [[LiveActivityRecord]] = []
+        let subscription = monitor.$liveActivities.sink { observed.append($0) }
+        defer {
+            releaseFirstPoll.signal()
+            monitor.setEnabled(false)
+            subscription.cancel()
+            pollEnteredContinuation.finish()
+            pulse.finish()
+        }
+
+        monitor.setEnabled(true)
+        var enteredIterator = pollEnteredStream.makeAsyncIterator()
+        #expect(await enteredIterator.next() != nil)
+
+        // Socket push writes the newer record and applies it directly on the main actor.
+        _ = try repository.pushLiveActivity(newRecord.payload, at: newRecord.updatedAt)
+        monitor.applyLiveActivities([newRecord])
+        #expect(monitor.liveActivities == [newRecord])
+
+        // Release the older in-flight poll; it must not revert liveActivities to oldRecord.
+        releaseFirstPoll.signal()
+        for _ in 0..<10 {
+            await Task.yield()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!observed.contains([oldRecord]))
+        #expect(monitor.liveActivities == [newRecord])
+
+        // Next poll reloads because storageToken was invalidated, so expiry still takes effect.
+        time.withLock { $0 = start.addingTimeInterval(20) }
+        pulse.yield()
+        for _ in 0..<20 where !monitor.liveActivities.isEmpty {
+            await Task.yield()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(monitor.liveActivities.isEmpty)
+    }
 }

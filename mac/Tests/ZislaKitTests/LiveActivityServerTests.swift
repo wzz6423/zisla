@@ -38,10 +38,10 @@ struct LiveActivityServerTests {
 
         let files = FileManager.default
         let socketAttrs = try files.attributesOfItem(atPath: server.socketURL.path)
-        let tokenAttrs = try files.attributesOfItem(atPath: server.tokenURL.path)
         #expect((socketAttrs[.posixPermissions] as? NSNumber)?.intValue == 0o600)
-        #expect((tokenAttrs[.posixPermissions] as? NSNumber)?.intValue == 0o600)
-        #expect(server.bearerToken.count == 64)
+        // Token file creation is deferred until HTTP API is enabled or explicitly rotated.
+        #expect(!files.fileExists(atPath: server.tokenURL.path))
+        #expect(server.bearerToken.isEmpty)
 
         let payload = LiveActivityPayload(
             id: "build-1",
@@ -176,6 +176,9 @@ struct LiveActivityServerTests {
         defer { server.stop() }
         #expect(server.start())
         try server.setHTTPEnabled(true)
+        let tokenAttrs = try FileManager.default.attributesOfItem(atPath: server.tokenURL.path)
+        #expect((tokenAttrs[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        #expect(server.bearerToken.count == 64)
         let port = try #require(server.boundHTTPPort)
         let initialToken = server.bearerToken
 
@@ -263,6 +266,130 @@ struct LiveActivityServerTests {
         #expect(!server.httpEnabled)
     }
 
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func httpHandlesExpect100ContinuePromptlyForLargePayloadsAndRejectsUnauthorizedBeforeContinue() async throws {
+        let dir = try makeShortTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let server = LiveActivityServer(directoryURL: dir, defaultHTTPPort: 0)
+        defer { server.stop() }
+        #expect(server.start())
+        try server.setHTTPEnabled(true)
+        let port = try #require(server.boundHTTPPort)
+        let token = server.bearerToken
+
+        let padding = String(repeating: " ", count: 1_200)
+        let body = #"{"schemaVersion":1,"id":"large-1","source":"curl","title":"Large","subtitle":"padded payload","value":"99%"}"# + padding
+        #expect(body.utf8.count > 1_024)
+
+        let fd = try connectLoopback(port: port)
+        defer { close(fd) }
+        let head = "POST /v1/live-activities HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nAuthorization: Bearer \(token)\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nExpect: 100-continue\r\n\r\n"
+        try writeAll(Data(head.utf8), to: fd)
+
+        // Wait for `100 Continue` before sending the body so a missing handler stalls until timeout.
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        let start = Date()
+        let interimCount = Darwin.read(fd, &buffer, buffer.count)
+        let elapsed = Date().timeIntervalSince(start)
+        let interim = interimCount > 0 ? String(decoding: buffer[0..<interimCount], as: UTF8.self) : ""
+        #expect(interim == "HTTP/1.1 100 Continue\r\n\r\n")
+        #expect(elapsed < 0.5)
+
+        try writeAll(Data(body.utf8), to: fd)
+        let finalResponse = readToEOF(from: fd)
+        #expect(finalResponse.hasPrefix("HTTP/1.1 200"))
+        #expect(finalResponse.contains(#""id":"large-1""#))
+
+        // Unauthorized requests with Expect: 100-continue must fail immediately with 401 and no 100 interim.
+        let unauth = sendRawHTTP(
+            "POST /v1/live-activities HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nAuthorization: Bearer wrong\r\nContent-Length: \(body.utf8.count)\r\nExpect: 100-continue\r\n\r\n",
+            port: port
+        )
+        #expect(unauth.hasPrefix("HTTP/1.1 401"))
+        #expect(!unauth.contains("100 Continue"))
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func setHTTPEnabledRevertsCleanlyOnBindAndConfigFailuresAndReusesPortAfterToggle() async throws {
+        // 1. Bind failure keeps httpEnabled false and records lastError.
+        let bindDir = try makeShortTempDir()
+        defer { try? FileManager.default.removeItem(at: bindDir) }
+        let (occupiedFD, occupiedPort) = try bindOccupiedLoopbackPort()
+        defer { close(occupiedFD) }
+
+        let bindServer = LiveActivityServer(directoryURL: bindDir, defaultHTTPPort: occupiedPort)
+        defer { bindServer.stop() }
+        #expect(throws: LiveActivityServerError.self) {
+            try bindServer.setHTTPEnabled(true)
+        }
+        #expect(!bindServer.httpEnabled)
+        #expect(!bindServer.isHTTPRunning)
+        #expect(bindServer.boundHTTPPort == nil)
+        #expect(bindServer.lastError != nil)
+        #expect(!FileManager.default.fileExists(atPath: bindServer.configURL.path))
+
+        // 2. Config save failure while enabling rolls back the bound HTTP listener.
+        let saveFailDir = try makeShortTempDir()
+        defer { try? FileManager.default.removeItem(at: saveFailDir) }
+        try FileManager.default.createDirectory(at: LiveActivityPaths.configURL(in: saveFailDir), withIntermediateDirectories: true)
+
+        let saveFailServer = LiveActivityServer(directoryURL: saveFailDir, defaultHTTPPort: 0)
+        defer { saveFailServer.stop() }
+        #expect(throws: LiveActivityServerError.configurationFailure) {
+            try saveFailServer.setHTTPEnabled(true)
+        }
+        #expect(!saveFailServer.httpEnabled)
+        #expect(!saveFailServer.isHTTPRunning)
+        #expect(saveFailServer.boundHTTPPort == nil)
+        #expect(saveFailServer.lastError != nil)
+
+        // 3. Config save failure while disabling leaves HTTP running and httpEnabled true.
+        let disableDir = try makeShortTempDir()
+        defer { try? FileManager.default.removeItem(at: disableDir) }
+        let disableServer = LiveActivityServer(directoryURL: disableDir, defaultHTTPPort: 0)
+        defer { disableServer.stop() }
+        try disableServer.setHTTPEnabled(true)
+        let activePort = try #require(disableServer.boundHTTPPort)
+        let token = disableServer.bearerToken
+
+        try FileManager.default.removeItem(at: disableServer.configURL)
+        try FileManager.default.createDirectory(at: disableServer.configURL, withIntermediateDirectories: true)
+        #expect(throws: LiveActivityServerError.configurationFailure) {
+            try disableServer.setHTTPEnabled(false)
+        }
+        #expect(disableServer.httpEnabled)
+        #expect(disableServer.isHTTPRunning)
+        #expect(disableServer.boundHTTPPort == activePort)
+        #expect(disableServer.lastError != nil)
+        let stillAlive = sendRawHTTP(
+            "GET /v1/live-activities HTTP/1.1\r\nHost: 127.0.0.1:\(activePort)\r\nAuthorization: Bearer \(token)\r\n\r\n",
+            port: activePort
+        )
+        #expect(stillAlive.hasPrefix("HTTP/1.1 200"))
+
+        // 4. Rapid off->on toggle on the same port succeeds without stalling.
+        try FileManager.default.removeItem(at: disableServer.configURL)
+        try disableServer.setHTTPEnabled(false)
+        #expect(!disableServer.isHTTPRunning)
+        let toggleDir = try makeShortTempDir()
+        defer { try? FileManager.default.removeItem(at: toggleDir) }
+        let (probeFD, freePort) = try bindOccupiedLoopbackPort()
+        close(probeFD)
+        let toggleServer = LiveActivityServer(directoryURL: toggleDir, defaultHTTPPort: freePort)
+        defer { toggleServer.stop() }
+        try toggleServer.setHTTPEnabled(true)
+        #expect(toggleServer.boundHTTPPort == freePort)
+        try toggleServer.setHTTPEnabled(false)
+        try toggleServer.setHTTPEnabled(true)
+        #expect(toggleServer.boundHTTPPort == freePort)
+        let reused = sendRawHTTP(
+            "GET /v1/live-activities HTTP/1.1\r\nHost: 127.0.0.1:\(freePort)\r\nAuthorization: Bearer \(toggleServer.bearerToken)\r\n\r\n",
+            port: freePort
+        )
+        #expect(reused.hasPrefix("HTTP/1.1 200"))
+    }
+
     @Test @MainActor
     func noticeBridgeMapsCollapsedActivitiesAndCleansUpRemovedOnes() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -343,13 +470,12 @@ struct LiveActivityServerTests {
         return count > 0 ? String(decoding: buffer[0..<count], as: UTF8.self) : ""
     }
 
-    private func sendRawHTTP(_ raw: String, port: UInt16) -> String {
+    private func connectLoopback(port: UInt16) throws -> Int32 {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
-        guard fd >= 0 else { return "" }
-        defer { close(fd) }
+        try #require(fd >= 0)
         var noSigPipe: Int32 = 1
         _ = setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
-        var timeout = timeval(tv_sec: 2, tv_usec: 0)
+        var timeout = timeval(tv_sec: 1, tv_usec: 0)
         _ = setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         var address = sockaddr_in()
         address.sin_family = sa_family_t(AF_INET)
@@ -360,11 +486,59 @@ struct LiveActivityServerTests {
                 connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
             }
         }
-        guard ok else { return "" }
-        let bytes = Data(raw.utf8)
-        bytes.withUnsafeBytes { ptr in
-            if let base = ptr.baseAddress { _ = Darwin.write(fd, base, ptr.count) }
+        guard ok else {
+            close(fd)
+            throw LiveActivityServerError.bindFailed(errno)
         }
+        return fd
+    }
+
+    private func bindOccupiedLoopbackPort() throws -> (fd: Int32, port: UInt16) {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        try #require(fd >= 0)
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = 0
+        address.sin_addr.s_addr = INADDR_LOOPBACK.bigEndian
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+            }
+        }
+        guard bound, listen(fd, 1) == 0 else {
+            let code = errno
+            close(fd)
+            throw LiveActivityServerError.bindFailed(code)
+        }
+        var actual = sockaddr_in()
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        guard withUnsafeMutablePointer(to: &actual, {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                getsockname(fd, $0, &length) == 0
+            }
+        }) else {
+            let code = errno
+            close(fd)
+            throw LiveActivityServerError.bindFailed(code)
+        }
+        return (fd, UInt16(bigEndian: actual.sin_port))
+    }
+
+    private func writeAll(_ data: Data, to fd: Int32) throws {
+        let ok = data.withUnsafeBytes { ptr in
+            guard let base = ptr.baseAddress else { return true }
+            var offset = 0
+            while offset < ptr.count {
+                let wrote = Darwin.write(fd, base.advanced(by: offset), ptr.count - offset)
+                if wrote <= 0 { return false }
+                offset += wrote
+            }
+            return true
+        }
+        try #require(ok)
+    }
+
+    private func readToEOF(from fd: Int32) -> String {
         var collected = Data()
         var buffer = [UInt8](repeating: 0, count: 4096)
         while true {
@@ -373,5 +547,12 @@ struct LiveActivityServerTests {
             collected.append(contentsOf: buffer[0..<count])
         }
         return String(decoding: collected, as: UTF8.self)
+    }
+
+    private func sendRawHTTP(_ raw: String, port: UInt16) -> String {
+        guard let fd = try? connectLoopback(port: port) else { return "" }
+        defer { close(fd) }
+        guard (try? writeAll(Data(raw.utf8), to: fd)) != nil else { return "" }
+        return readToEOF(from: fd)
     }
 }

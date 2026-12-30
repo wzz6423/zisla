@@ -173,6 +173,58 @@ struct IslandClipboardHandoff {
     }
 }
 
+enum LiveActivityURLRoute: Equatable {
+    case expand
+    case module(IslandModule)
+    case settings(SettingsSection?)
+
+    static func resolve(
+        _ url: URL,
+        settings: FeatureSettings,
+        enabledPlugins: Set<SettingsSection>
+    ) -> Self? {
+        guard let validated = LiveActivityPayload.validatedActionURL(url.absoluteString),
+              validated.scheme?.lowercased() == "zisla",
+              let host = validated.host(percentEncoded: false)?.lowercased()
+        else { return nil }
+        let pathSegment = validated.path(percentEncoded: false)
+            .split(separator: "/", omittingEmptySubsequences: true)
+            .first
+            .map(String.init)
+        switch host {
+        case "home", "dashboard":
+            return .module(.dashboard)
+        case "open":
+            return .expand
+        case "plugins":
+            return .settings(.plugins)
+        case "settings":
+            guard let pathSegment,
+                  let section = SettingsSection.allCases.first(where: {
+                      $0.rawValue.caseInsensitiveCompare(pathSegment) == .orderedSame
+                  }),
+                  section.isVisible(settings: settings, enabledPlugins: enabledPlugins)
+            else { return .settings(nil) }
+            return .settings(section)
+        case "module":
+            let queryValue = URLComponents(url: validated, resolvingAgainstBaseURL: false)?
+                .queryItems?
+                .first(where: { $0.name == "id" })?
+                .value
+            guard let token = (pathSegment ?? queryValue)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !token.isEmpty,
+                  let module = IslandModule.allCases.first(where: {
+                      $0.rawValue.caseInsensitiveCompare(token) == .orderedSame
+                  }),
+                  module.isEnabled(in: settings, enabledPlugins: enabledPlugins)
+            else { return nil }
+            return .module(module.navigationTarget)
+        default:
+            return nil
+        }
+    }
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     enum AIProcessingTarget {
@@ -531,6 +583,7 @@ final class AppModel: ObservableObject {
     /// recording-start cleanup can reorder windows.
     var onVoiceInputWillStart: (() -> Void)?
     var onScreenRecordingRequested: (() -> Void)?
+    var onSettingsRequested: ((SettingsSection?) -> Void)?
     var onShelfVideosRequested: (([URL], Bool) async throws -> Void)?
     var onShelfImagesRequested: (([URL], ImageToolOperation) throws -> Void)?
 
@@ -1138,12 +1191,22 @@ final class AppModel: ObservableObject {
     }
 
     func openLiveActivityURL(_ url: URL) {
-        switch url.host(percentEncoded: false)?.lowercased() {
-        case "home", "dashboard":
-            selectedModule = .dashboard
+        guard let route = LiveActivityURLRoute.resolve(
+            url,
+            settings: settingsStore.settings,
+            enabledPlugins: enabledPluginSections
+        ) else { return }
+        switch route {
+        case .expand:
             islandExpansionRequested = true
-        default:
-            break
+        case let .module(module):
+            selectedModule = module
+            if module == .system {
+                Task { await systemMonitor.sampleOnce() }
+            }
+            islandExpansionRequested = true
+        case let .settings(section):
+            onSettingsRequested?(section)
         }
     }
 

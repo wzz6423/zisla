@@ -1168,6 +1168,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         configureMainMenu()
         registerScreenshotHotkeys()
         model.onScreenRecordingRequested = { [weak self] in self?.showScreenRecording() }
+        model.onSettingsRequested = { [weak self] section in
+            guard let self else { return }
+            if let section {
+                let input = self.settingsInput ?? SettingsInput()
+                input.select(section)
+                self.settingsInput = input
+            }
+            self.showSettings()
+        }
         model.onShelfVideosRequested = { [weak self] urls, libraryOnly in
             guard let self else { throw ShelfContextActionError.studioUnavailable }
             try await recordingStudio().importShelfVideos(urls, libraryOnly: libraryOnly)
@@ -1574,6 +1583,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         screenRecordingController?.shutdown()
         screenRecordingController = nil
         runningModel.onScreenRecordingRequested = nil
+        runningModel.onSettingsRequested = nil
         runningModel.onShelfVideosRequested = nil
         runningModel.onShelfImagesRequested = nil
         setScreenshotSessionActive(false)

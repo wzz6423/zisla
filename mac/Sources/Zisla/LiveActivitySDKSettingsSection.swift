@@ -9,6 +9,7 @@ struct LiveActivitySDKSettingsSection: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var showsToken = false
     @State private var copiedTarget: String?
+    @State private var copiedResetTask: Task<Void, Never>?
     @State private var errorMessage: String?
 
     var body: some View {
@@ -44,12 +45,22 @@ struct LiveActivitySDKSettingsSection: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Color.zislaError)
                 }
+                if let lastError = server.lastError {
+                    Text(verbatim: lastError)
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(Color.zislaError)
+                        .textSelection(.enabled)
+                }
             }
             .padding(16)
             .background(
                 Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
                 in: RoundedRectangle(cornerRadius: 14)
             )
+        }
+        .onDisappear {
+            copiedResetTask?.cancel()
+            copiedResetTask = nil
         }
     }
 
@@ -174,6 +185,17 @@ struct LiveActivitySDKSettingsSection: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(value, forType: .string)
             copiedTarget = id
+            copiedResetTask?.cancel()
+            copiedResetTask = Task { @MainActor in
+                do {
+                    try await Task.sleep(for: .seconds(2))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, copiedTarget == id else { return }
+                copiedTarget = nil
+                copiedResetTask = nil
+            }
         }
         .disabled(value.isEmpty)
     }

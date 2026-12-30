@@ -79,7 +79,9 @@ public final class LiveActivityServer: ObservableObject {
         configuration = loadedConfig
         httpEnabled = loadedConfig.httpEnabled
 
-        let initialToken = (try? LiveActivitySecureFiles.loadOrCreateToken(at: tokenURL)) ?? ""
+        let initialToken = loadedConfig.httpEnabled
+            ? ((try? LiveActivitySecureFiles.loadOrCreateToken(at: tokenURL)) ?? "")
+            : (LiveActivitySecureFiles.loadExistingToken(at: tokenURL) ?? "")
         bearerToken = initialToken
 
         transport = LiveActivityTransport(
@@ -129,16 +131,16 @@ public final class LiveActivityServer: ObservableObject {
     public func start() -> Bool {
         lastError = nil
         do {
-            if bearerToken.isEmpty {
-                let token = try LiveActivitySecureFiles.loadOrCreateToken(at: tokenURL)
-                bearerToken = token
-                transport.updateBearerToken(token)
-            }
             if !isSocketRunning {
                 try transport.startUnixSocket()
                 isSocketRunning = true
             }
             if configuration.httpEnabled, !isHTTPRunning {
+                if bearerToken.isEmpty {
+                    let token = try LiveActivitySecureFiles.loadOrCreateToken(at: tokenURL)
+                    bearerToken = token
+                    transport.updateBearerToken(token)
+                }
                 let port = try transport.startHTTP(port: configuration.httpPort)
                 boundHTTPPort = port
                 isHTTPRunning = true
@@ -159,29 +161,53 @@ public final class LiveActivityServer: ObservableObject {
 
     public func setHTTPEnabled(_ enabled: Bool) throws {
         lastError = nil
+        var nextConfig = configuration
+        nextConfig.httpEnabled = enabled
         if enabled {
-            guard Self.isLoopbackHost(httpHost) else {
-                lastError = "\(LiveActivityServerError.nonLoopbackHostRejected)"
-                throw LiveActivityServerError.nonLoopbackHostRejected
-            }
-            if bearerToken.isEmpty {
-                let token = try LiveActivitySecureFiles.loadOrCreateToken(at: tokenURL)
-                bearerToken = token
-                transport.updateBearerToken(token)
-            }
-            if !isHTTPRunning {
-                let port = try transport.startHTTP(port: configuration.httpPort)
-                boundHTTPPort = port
-                isHTTPRunning = true
+            do {
+                guard Self.isLoopbackHost(httpHost) else {
+                    throw LiveActivityServerError.nonLoopbackHostRejected
+                }
+                if bearerToken.isEmpty {
+                    let token = try LiveActivitySecureFiles.loadOrCreateToken(at: tokenURL)
+                    bearerToken = token
+                    transport.updateBearerToken(token)
+                }
+                var startedPort: UInt16?
+                if !isHTTPRunning {
+                    startedPort = try transport.startHTTP(port: configuration.httpPort)
+                }
+                do {
+                    try LiveActivitySecureFiles.saveConfiguration(nextConfig, to: configURL)
+                } catch {
+                    if startedPort != nil {
+                        transport.stopHTTP()
+                    }
+                    throw error
+                }
+                if let startedPort {
+                    boundHTTPPort = startedPort
+                    isHTTPRunning = true
+                }
+                configuration = nextConfig
+                httpEnabled = true
+            } catch {
+                lastError = "\(error)"
+                throw error
             }
         } else {
-            transport.stopHTTP()
-            isHTTPRunning = false
-            boundHTTPPort = nil
+            do {
+                try LiveActivitySecureFiles.saveConfiguration(nextConfig, to: configURL)
+                transport.stopHTTP()
+                isHTTPRunning = false
+                boundHTTPPort = nil
+                configuration = nextConfig
+                httpEnabled = false
+            } catch {
+                lastError = "\(error)"
+                throw error
+            }
         }
-        configuration.httpEnabled = enabled
-        httpEnabled = enabled
-        try LiveActivitySecureFiles.saveConfiguration(configuration, to: configURL)
     }
 
     @discardableResult
@@ -217,13 +243,19 @@ private enum LiveActivitySecureFiles {
         }
     }
 
+    static func loadExistingToken(at url: URL) -> String? {
+        guard let existing = readRegularPrivateFile(at: url, maximumBytes: 256) else { return nil }
+        let token = String(decoding: existing, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard token.count >= 32, token.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else {
+            return nil
+        }
+        return token
+    }
+
     static func loadOrCreateToken(at url: URL) throws -> String {
         try ensurePrivateDirectory(url.deletingLastPathComponent())
-        if let existing = readRegularPrivateFile(at: url, maximumBytes: 256) {
-            let token = String(decoding: existing, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            if token.count >= 32, token.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) {
-                return token
-            }
+        if let token = loadExistingToken(at: url) {
+            return token
         }
         return try rotateToken(at: url)
     }
@@ -334,7 +366,6 @@ private final class LiveActivityTransport: @unchecked Sendable {
     private let clientQueue = DispatchQueue(label: "dev.zisla.live-activity.client", attributes: .concurrent)
 
     private var unixSource: DispatchSourceRead?
-    private var unixCancelDone: DispatchSemaphore?
     private var httpSource: DispatchSourceRead?
     private var httpCancelDone: DispatchSemaphore?
 
@@ -410,19 +441,15 @@ private final class LiveActivityTransport: @unchecked Sendable {
             throw LiveActivityServerError.listenFailed(code)
         }
 
-        let done = DispatchSemaphore(value: 0)
         stateLock.withLock {
             boundSocketIdentity = (info.st_dev, info.st_ino)
-            unixCancelDone = done
         }
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: acceptQueue)
         source.setEventHandler { [weak self] in
             self?.acceptLoop(listenFD: fd, isHTTP: false)
         }
-        source.setCancelHandler { [weak self] in
+        source.setCancelHandler {
             close(fd)
-            self?.unlinkOwnedSocketIfMatching()
-            done.signal()
         }
         stateLock.withLock { unixSource = source }
         source.resume()
@@ -431,6 +458,15 @@ private final class LiveActivityTransport: @unchecked Sendable {
     func startHTTP(port: UInt16) throws -> UInt16 {
         guard LiveActivityServer.isLoopbackHost(httpHost) else {
             throw LiveActivityServerError.nonLoopbackHostRejected
+        }
+        // Wait only on restart after an asynchronous stopHTTP() so rapid off->on toggles reuse the port cleanly.
+        if let previousDone = stateLock.withLock({ () -> DispatchSemaphore? in
+            guard httpSource == nil else { return nil }
+            let done = httpCancelDone
+            httpCancelDone = nil
+            return done
+        }) {
+            _ = previousDone.wait(timeout: .now() + 1)
         }
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { throw LiveActivityServerError.bindFailed(errno) }
@@ -482,9 +518,8 @@ private final class LiveActivityTransport: @unchecked Sendable {
         source.setEventHandler { [weak self] in
             self?.acceptLoop(listenFD: fd, isHTTP: true)
         }
-        source.setCancelHandler { [weak self] in
+        source.setCancelHandler {
             close(fd)
-            self?.stateLock.withLock { self?.boundHTTPPort = nil }
             done.signal()
         }
         stateLock.withLock { httpSource = source }
@@ -493,30 +528,30 @@ private final class LiveActivityTransport: @unchecked Sendable {
     }
 
     func stopHTTP() {
-        let (source, done) = stateLock.withLock { () -> (DispatchSourceRead?, DispatchSemaphore?) in
-            let current = (httpSource, httpCancelDone)
+        let source = stateLock.withLock { () -> DispatchSourceRead? in
+            let current = httpSource
             httpSource = nil
-            httpCancelDone = nil
+            boundHTTPPort = nil
             return current
         }
         source?.cancel()
-        if let done { _ = done.wait(timeout: .now() + 1) }
     }
 
     func stopAll() {
-        let (unix, unixDone, http, httpDone) = stateLock.withLock {
-            () -> (DispatchSourceRead?, DispatchSemaphore?, DispatchSourceRead?, DispatchSemaphore?) in
-            let tuple = (unixSource, unixCancelDone, httpSource, httpCancelDone)
+        let (unix, http, identity) = stateLock.withLock {
+            () -> (DispatchSourceRead?, DispatchSourceRead?, (dev: dev_t, ino: ino_t)?) in
+            let tuple = (unixSource, httpSource, boundSocketIdentity)
             unixSource = nil
-            unixCancelDone = nil
             httpSource = nil
-            httpCancelDone = nil
+            boundSocketIdentity = nil
+            boundHTTPPort = nil
             return tuple
         }
         http?.cancel()
         unix?.cancel()
-        if let httpDone { _ = httpDone.wait(timeout: .now() + 1) }
-        if let unixDone { _ = unixDone.wait(timeout: .now() + 1) }
+        if let identity {
+            unlinkSocketIfMatching(path: socketURL.path, identity: identity)
+        }
     }
 
     private func prepareSocketPath(address: sockaddr_un) throws {
@@ -548,20 +583,14 @@ private final class LiveActivityTransport: @unchecked Sendable {
         }
     }
 
-    private func unlinkOwnedSocketIfMatching() {
-        let identity = stateLock.withLock { () -> (dev: dev_t, ino: ino_t)? in
-            let value = boundSocketIdentity
-            boundSocketIdentity = nil
-            return value
-        }
-        guard let identity else { return }
+    private func unlinkSocketIfMatching(path: String, identity: (dev: dev_t, ino: ino_t)) {
         var info = stat()
-        guard lstat(socketURL.path, &info) == 0,
+        guard lstat(path, &info) == 0,
               (info.st_mode & S_IFMT) == S_IFSOCK,
               info.st_dev == identity.dev,
               info.st_ino == identity.ino
         else { return }
-        unlink(socketURL.path)
+        unlink(path)
     }
 
     private func configureListeningSocket(_ fd: Int32) {
@@ -730,6 +759,13 @@ private final class LiveActivityTransport: @unchecked Sendable {
             contentLength = parsed
         } else {
             contentLength = 0
+        }
+
+        if let expect = headers["expect"],
+           expect.lowercased() == "100-continue",
+           contentLength > 0,
+           initialBody.count < contentLength {
+            writeAll(Data("HTTP/1.1 100 Continue\r\n\r\n".utf8), to: fd)
         }
 
         guard let body = readExactBody(from: fd, prefix: initialBody, totalLength: contentLength) else {
