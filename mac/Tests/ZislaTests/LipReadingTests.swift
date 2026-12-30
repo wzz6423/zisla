@@ -204,7 +204,7 @@ struct LipReadingTests {
         let extraPayload = Data("should-not-be-extracted".utf8)
         try Data("fake-onnx-model".utf8).write(to: modelSource)
         try Data("[\"<blank>\",\"<eos>\"]".utf8).write(to: tokensSource)
-        try dylibPayload.write(to: archiveRoot.appendingPathComponent("onnxruntime/lib/libonnxruntime.1.23.2.dylib"))
+        try dylibPayload.write(to: archiveRoot.appendingPathComponent("onnxruntime/lib/\(LipReadingModelManifest.runtimeLibraryFileName)"))
         try extraPayload.write(to: archiveRoot.appendingPathComponent("onnxruntime/EXTRA.txt"))
 
         let archiveURL = sourceDir.appendingPathComponent("onnxruntime.tgz")
@@ -227,7 +227,7 @@ struct LipReadingTests {
             tokensSHA256: tokensHash,
             runtimeArchiveURL: archiveURL,
             runtimeArchiveSHA256: archiveHash,
-            runtimeArchiveMember: "onnxruntime/lib/libonnxruntime.1.23.2.dylib"
+            runtimeArchiveMember: "onnxruntime/lib/\(LipReadingModelManifest.runtimeLibraryFileName)"
         )
     }
 
@@ -429,7 +429,7 @@ struct LipReadingTests {
             override func startLoading() {
                 let url = request.url!
                 #if arch(arm64)
-                    let asset = "308474683"
+                    let asset = "743056151"
                 #else
                     let asset = "308474652"
                 #endif

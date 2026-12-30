@@ -26,7 +26,6 @@ public enum LipReadingLanguage: String, CaseIterable, Sendable {
 public struct LipReadingModelManifest: Sendable, Equatable {
     public static let modelFileName = "lipread_ctc.int8.onnx"
     public static let tokensFileName = "tokens.json"
-    public static let runtimeLibraryFileName = "libonnxruntime.1.23.2.dylib"
     public static let modelSHA256 = "da02d72ee472eb3d7d50f7dd309bfe81973acb4cac8bb770dd86aa97872f195b"
     public static let tokensSHA256 = "97f0f20cfebadaf51f7cdb9e7a26835fa0fbd6a956701434e899a4f9934d979c"
     public static let defaultModelBaseURL = URL(
@@ -37,15 +36,18 @@ public struct LipReadingModelManifest: Sendable, Equatable {
     )!
 
     #if arch(arm64)
-        private static let runtimeAssetID = "308474683"
+        public static let runtimeLibraryFileName = "libonnxruntime.1.32.0.dylib"
+        private static let runtimeAssetID = "743056151"
         public static let defaultRuntimeArchiveURL = URL(
-            string: "https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-osx-arm64-1.23.2.tgz"
+            string: "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-osx-arm64-1.32.0.tgz"
         )!
         public static let defaultRuntimeArchiveSHA256 =
-            "b4d513ab2b26f088c66891dbbc1408166708773d7cc4163de7bdca0e9bbb7856"
+            "8ddca23f532b9d4fbb279ba9b08dab6c0ac94fdc9aec2eb44a1db7049216c043"
         public static let defaultRuntimeArchiveMember =
-            "onnxruntime-osx-arm64-1.23.2/lib/libonnxruntime.1.23.2.dylib"
+            "onnxruntime-osx-arm64-1.32.0/lib/libonnxruntime.1.32.0.dylib"
     #else
+        // Upstream stopped publishing macOS x86_64 prebuilt archives after v1.23.2.
+        public static let runtimeLibraryFileName = "libonnxruntime.1.23.2.dylib"
         private static let runtimeAssetID = "308474652"
         public static let defaultRuntimeArchiveURL = URL(
             string: "https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-osx-x86_64-1.23.2.tgz"

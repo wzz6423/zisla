@@ -64,6 +64,11 @@ public final class LitertLib: @unchecked Sendable {
     public let engineSettingsSetLitertDispatchLibDir: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>?) -> LitertStatus
     public let engineSettingsSetCacheDir: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>?) -> LitertStatus
 
+    public let engineSettingsSetSpeculativeDecodingConfig: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> LitertStatus
+    public let speculativeDecodingConfigCreate: @convention(c) (UnsafeMutablePointer<UnsafeMutableRawPointer?>?) -> LitertStatus
+    public let speculativeDecodingConfigDelete: @convention(c) (UnsafeMutableRawPointer?) -> Void
+    public let speculativeDecodingConfigSetMode: @convention(c) (UnsafeMutableRawPointer?, Int32) -> LitertStatus
+
     // -- engine --
     public let engineCreate: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutablePointer<UnsafeMutableRawPointer?>?) -> LitertStatus
     public let engineDelete: @convention(c) (UnsafeMutableRawPointer?) -> LitertStatus
@@ -130,6 +135,10 @@ public final class LitertLib: @unchecked Sendable {
         self.engineSettingsSetMaxNumTokens = try Self.symbol(handle, "litert_lm_engine_settings_set_max_num_tokens", path: path)
         self.engineSettingsSetLitertDispatchLibDir = try Self.symbol(handle, "litert_lm_engine_settings_set_litert_dispatch_lib_dir", path: path)
         self.engineSettingsSetCacheDir = try Self.symbol(handle, "litert_lm_engine_settings_set_cache_dir", path: path)
+        self.engineSettingsSetSpeculativeDecodingConfig = try Self.symbol(handle, "litert_lm_engine_settings_set_speculative_decoding_config", path: path)
+        self.speculativeDecodingConfigCreate = try Self.symbol(handle, "litert_lm_speculative_decoding_config_create", path: path)
+        self.speculativeDecodingConfigDelete = try Self.symbol(handle, "litert_lm_speculative_decoding_config_delete", path: path)
+        self.speculativeDecodingConfigSetMode = try Self.symbol(handle, "litert_lm_speculative_decoding_config_set_mode", path: path)
         self.engineCreate = try Self.symbol(handle, "litert_lm_engine_create", path: path)
         self.engineDelete = try Self.symbol(handle, "litert_lm_engine_delete", path: path)
         self.engineCreateSession = try Self.symbol(handle, "litert_lm_engine_create_session", path: path)

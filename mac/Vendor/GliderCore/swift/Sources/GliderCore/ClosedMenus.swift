@@ -211,5 +211,5 @@ public func menuDecision(
         timings: timings, note: "rule: menu command \(command.shownName)"
     )
     decision.actions = [.click(element: command, x: x, y: y)]
-    return finish(decision, totalStarted: totalStarted, frontAppName: frontApp?.name)
+    return finish(decision, totalStarted: totalStarted, frontApp: frontApp)
 }
