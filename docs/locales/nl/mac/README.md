@@ -302,6 +302,8 @@ AI-lijst en compacte status gebruiken officiële bronlogo's. Zie de [CLI-referen
 
 Statuskaarten die via zislactl worden verstuurd, verschijnen direct onder Home op het eiland, met optioneel een snelle actie.
 
+De optionele instelling “AI-goedkeuring en snel antwoord in het eiland” (Instellingen → AI) staat standaard uit. Indien ingeschakeld tonen wachtende (`blocked`) AI-taakrijen knoppen voor Toestaan, Weigeren en snel antwoord die gestructureerde antwoorden lokaal voor `zislactl`-hooks in de wachtrij plaatsen, zonder prompts of antwoordtekst te lezen.
+
 ## Browserdownloadvoortgang
 
 zisla volgt openbare macOS-bestandsvoortgang in Downloads en combineert tijdelijke extensies, uitgebreide bronattributen en draaiende browsers. Geen browsergeschiedenis of netwerkopvragen om voortgang te bepalen. De afronding blijft ongeveer drie seconden. Snelle acties gebruiken dezelfde bron en bieden Map openen nadat overdracht de eindlocatie bereikt. De meldingduur volgt Instellingen; de laatste kopie of overdracht vervangt de vorige.

@@ -2271,6 +2271,14 @@ struct SettingsView: View {
             featureToggle("AI 任务结果扫光", detail: "任务成功时绿色、失败时红色渐变光带从左向右扫过一次", symbol: "arrow.right", keyPath: \.aiTaskResultSweepEnabled)
                 .disabled(!model.settingsStore.settings.aiProgressEnabled)
             rowDivider
+            featureToggle(
+                "AI 岛内审批与快捷回复",
+                detail: "在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文",
+                symbol: "checkmark.message",
+                keyPath: \.aiTaskInlineInteractionEnabled
+            )
+            .disabled(!model.settingsStore.settings.aiProgressEnabled)
+            rowDivider
             VStack(alignment: .leading, spacing: 0) {
                 settingRow(symbol: "chart.xyaxis.line", title: "用量历史", detail: "") {
                     EmptyView()

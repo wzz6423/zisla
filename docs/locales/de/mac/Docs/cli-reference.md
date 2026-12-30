@@ -197,6 +197,23 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+Die optionale Funktion „KI-Freigabe und Schnellantwort in der Island“ (Einstellungen → KI) ist standardmäßig deaktiviert. Nach dem Aktivieren zeigen wartende (`blocked`) KI-Aufgabenzeilen Erlauben-, Ablehnen- und Schnellantwort-Steuerelemente, die strukturierte Antworten lokal für `zislactl`-Hooks einreihen, ohne Prompts oder Antworttexte zu lesen.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>]
+```
+
+Antworten werden in SQLite (`task_responses`, maximal die neuesten 256 Einträge) gespeichert und als JSON Lines mit `createdAt` in Unix-Sekunden, `decision` (`allow|deny|reply`) und optionaler `message` bis 4096 Byte ausgegeben. `--consume` entfernt gelesene Einträge atomar; `response-wait` beendet sich bei Zeitüberschreitung mit Code `75`.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+```
+
 ## Exit-Codes
 
 | Code | Bedeutung |
@@ -205,3 +222,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | Ungültiges Argument oder Unterbefehl |
 | `65` | Datenfehler, fehlende Aufgabe oder beschädigte Datenbank |
 | `70` | Dateisystem- oder anderer Laufzeitfehler |
+| `75` | Zeitüberschreitung beim Warten auf eine Aufgabenantwort |

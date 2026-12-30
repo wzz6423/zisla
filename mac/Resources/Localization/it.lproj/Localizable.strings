@@ -4561,3 +4561,17 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Festival dei Tulipani di Istanbul";
 "土耳其共和国日" = "Festa della Repubblica di Turchia";
+"AI 岛内审批与快捷回复" = "Approvazione e risposta rapida IA nell’isola";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Consenti, rifiuta o rispondi alle attività IA in attesa direttamente nell’isola inviando l’esito in locale tramite hook zislactl; disattivato per impostazione predefinita e senza leggere i testi delle conversazioni";
+"允许" = "Consenti";
+"拒绝" = "Rifiuta";
+"回复或补充说明…" = "Rispondi o aggiungi una nota…";
+"发送快捷回复" = "Invia risposta rapida";
+"已允许" = "Consentito";
+"已拒绝" = "Rifiutato";
+"已回复" = "Risposto";
+"已写入本机 zislactl hook 队列，等待工具读取" = "In coda locale in attesa di lettura da parte dello strumento tramite hook zislactl";
+"发送失败" = "Invio non riuscito";
+"允许 %@" = "Consenti %@";
+"拒绝 %@" = "Rifiuta %@";
+"无法读取 AI 任务响应" = "Impossibile leggere le risposte delle attività IA";

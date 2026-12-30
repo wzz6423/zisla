@@ -12,6 +12,7 @@ struct AIProgressModuleView: View {
     var displayedAntigravityGroups: Set<AIAccountBalanceAntigravityGroup>
     var monitoredGeminiSources: Set<AIAccountBalanceGeminiSource>
     var displayedGeminiSources: Set<AIAccountBalanceGeminiSource>
+    var inlineInteractionEnabled: Bool
     var language: AppLanguage
     @State private var selectedUsageDate: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,6 +27,7 @@ struct AIProgressModuleView: View {
          displayedAntigravityGroups: Set<AIAccountBalanceAntigravityGroup> = Set(AIAccountBalanceAntigravityGroup.allCases),
          monitoredGeminiSources: Set<AIAccountBalanceGeminiSource> = Set(AIAccountBalanceGeminiSource.allCases),
          displayedGeminiSources: Set<AIAccountBalanceGeminiSource> = Set(AIAccountBalanceGeminiSource.allCases),
+         inlineInteractionEnabled: Bool = false,
          language: AppLanguage = AppLocalization.currentLanguage) {
         _monitor = ObservedObject(wrappedValue: monitor)
         self.displayedBalanceProviders = displayedBalanceProviders
@@ -34,7 +36,12 @@ struct AIProgressModuleView: View {
         self.displayedAntigravityGroups = displayedAntigravityGroups
         self.monitoredGeminiSources = monitoredGeminiSources
         self.displayedGeminiSources = displayedGeminiSources
+        self.inlineInteractionEnabled = inlineInteractionEnabled
         self.language = language
+    }
+
+    static func supportsInlineInteraction(for task: AIProgressTask, enabled: Bool) -> Bool {
+        enabled && task.status == .blocked && !BuiltInOfficialPlugin.ownsTask(task)
     }
 
     var body: some View {
@@ -121,18 +128,35 @@ struct AIProgressModuleView: View {
                 EmptyState(symbol: "checkmark.circle", title: AppLocalization.text("暂无活动任务"))
             } else {
                 List(activeTasks) { task in
-                    TaskProgressRow(task: task)
-                        .listRowInsets(EdgeInsets())
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
+                    let interactive = Self.supportsInlineInteraction(for: task, enabled: inlineInteractionEnabled)
+                    TaskProgressRow(
+                        task: task,
+                        showsInlineInteraction: interactive,
+                        pendingResponse: interactive ? monitor.pendingTaskResponses[task.id] : nil,
+                        locale: language.locale,
+                        onSubmitResponse: { decision, message in
+                            try await monitor.submitTaskResponse(for: task, decision: decision, message: message)
+                        }
+                    )
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .scrollIndicators(.visible)
                 .thinScrollChrome(visibleWhenScrollable: false, softensEdges: true)
                 .environment(\.defaultMinListRowHeight, 38)
-                .frame(idealHeight: CGFloat(activeTasks.count) * TaskProgressRow.height)
+                .frame(idealHeight: idealTaskListHeight)
             }
+        }
+    }
+
+    private var idealTaskListHeight: CGFloat {
+        activeTasks.reduce(0) { total, task in
+            total + (Self.supportsInlineInteraction(for: task, enabled: inlineInteractionEnabled)
+                ? TaskProgressRow.interactiveHeight
+                : TaskProgressRow.height)
         }
     }
 
@@ -433,11 +457,34 @@ private extension AIUsageAnalytics.TokenAxisScale {
     }
 }
 
-private struct TaskProgressRow: View {
+struct TaskProgressRow: View {
     static let height: CGFloat = 54
+    static let interactiveHeight: CGFloat = 114
+
     var task: AIProgressTask
+    var showsInlineInteraction = false
+    var pendingResponse: AITaskResponse?
+    var locale: Locale = AppLocalization.currentLanguage.locale
+    var onSubmitResponse: (@MainActor (AITaskResponseDecision, String?) async throws -> AITaskResponse)?
+
+    @State private var replyDraft = ""
+    @State private var isSubmitting = false
+    @State private var submissionFailed = false
 
     var body: some View {
+        if showsInlineInteraction {
+            VStack(alignment: .leading, spacing: 6) {
+                headerRow
+                inlineInteractionBar
+            }
+            .frame(maxWidth: .infinity, minHeight: Self.interactiveHeight, maxHeight: Self.interactiveHeight, alignment: .topLeading)
+        } else {
+            headerRow
+        }
+    }
+
+    @ViewBuilder
+    private var headerRow: some View {
         if let sessionURL = task.sessionURL {
             Button {
                 NSWorkspace.shared.open(sessionURL)
@@ -446,9 +493,136 @@ private struct TaskProgressRow: View {
             }
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .help(AppLocalization.text("在 %@ 中打开会话", task.title))
+            .help(AppLocalization.format("在 %@ 中打开会话", locale: locale, [task.title]))
         } else {
             content
+        }
+    }
+
+    private var inlineInteractionBar: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Button {
+                    submit(.allow)
+                } label: {
+                    Label(AppLocalization.string("允许", locale: locale), systemImage: "checkmark")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.green)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.green.opacity(0.16), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(isSubmitting)
+                .accessibilityLabel(AppLocalization.format("允许 %@", locale: locale, [task.title]))
+
+                Button {
+                    submit(.deny)
+                } label: {
+                    Label(AppLocalization.string("拒绝", locale: locale), systemImage: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.red)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.red.opacity(0.16), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(isSubmitting)
+                .accessibilityLabel(AppLocalization.format("拒绝 %@", locale: locale, [task.title]))
+
+                Spacer(minLength: 4)
+                responseStatusBadge
+            }
+
+            HStack(spacing: 5) {
+                TextField(
+                    AppLocalization.string("回复或补充说明…", locale: locale),
+                    text: $replyDraft
+                )
+                .textFieldStyle(.plain)
+                .font(.system(size: 10))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .disabled(isSubmitting)
+                .onSubmit {
+                    submit(.reply)
+                }
+                .accessibilityLabel(AppLocalization.string("回复或补充说明…", locale: locale))
+
+                Button {
+                    submit(.reply)
+                } label: {
+                    Image(systemName: "paperplane.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(canSendReply ? Color.accentColor : Color.secondary)
+                        .frame(width: 20, height: 20)
+                        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(isSubmitting || !canSendReply)
+                .help(AppLocalization.string("发送快捷回复", locale: locale))
+                .accessibilityLabel(AppLocalization.string("发送快捷回复", locale: locale))
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.horizontal, 2)
+    }
+
+    @ViewBuilder
+    private var responseStatusBadge: some View {
+        if submissionFailed {
+            HStack(spacing: 3) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                Text(AppLocalization.string("发送失败", locale: locale))
+                    .fitsSingleLine()
+            }
+            .font(.system(size: 9, weight: .medium))
+            .foregroundStyle(.red)
+        } else if let pendingResponse {
+            let status = responseStatusLabel(for: pendingResponse.decision)
+            Text(status.title)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(status.color)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(status.color.opacity(0.16), in: Capsule())
+                .fitsSingleLine()
+                .help(AppLocalization.string("已写入本机 zislactl hook 队列，等待工具读取", locale: locale))
+        }
+    }
+
+    private func responseStatusLabel(for decision: AITaskResponseDecision) -> (title: String, color: Color) {
+        switch decision {
+        case .allow:
+            (AppLocalization.string("已允许", locale: locale), .green)
+        case .deny:
+            (AppLocalization.string("已拒绝", locale: locale), .red)
+        case .reply:
+            (AppLocalization.string("已回复", locale: locale), .blue)
+        }
+    }
+
+    private var canSendReply: Bool {
+        AITaskResponse.normalizedMessage(replyDraft) != nil
+    }
+
+    private func submit(_ decision: AITaskResponseDecision) {
+        guard !isSubmitting, let onSubmitResponse else { return }
+        let message = AITaskResponse.normalizedMessage(replyDraft)
+        if decision == .reply, message == nil { return }
+        isSubmitting = true
+        submissionFailed = false
+        Task { @MainActor in
+            defer { isSubmitting = false }
+            do {
+                _ = try await onSubmitResponse(decision, message)
+                replyDraft = ""
+            } catch {
+                submissionFailed = true
+            }
         }
     }
 

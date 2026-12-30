@@ -929,6 +929,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var collapsedProgressGlowEnabled: Bool
     public var collapsedIslandBubblesEnabled: Bool
     public var aiTaskResultSweepEnabled: Bool
+    public var aiTaskInlineInteractionEnabled: Bool
     public var aiAccountBalanceNoticeEnabled: Bool
     public var aiAccountBalanceCompactStyle: MediaCompactStyle
     public var aiAccountBalancePinnedInCustomIsland: Bool
@@ -1189,6 +1190,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         collapsedProgressGlowEnabled: Bool = true,
         collapsedIslandBubblesEnabled: Bool = false,
         aiTaskResultSweepEnabled: Bool = true,
+        aiTaskInlineInteractionEnabled: Bool = false,
         aiAccountBalanceNoticeEnabled: Bool = true,
         aiAccountBalanceCompactStyle: MediaCompactStyle = .compact,
         aiAccountBalancePinnedInCustomIsland: Bool = false,
@@ -1386,6 +1388,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.collapsedProgressGlowEnabled = collapsedProgressGlowEnabled
         self.collapsedIslandBubblesEnabled = collapsedIslandBubblesEnabled
         self.aiTaskResultSweepEnabled = aiTaskResultSweepEnabled
+        self.aiTaskInlineInteractionEnabled = aiTaskInlineInteractionEnabled
         self.aiAccountBalanceNoticeEnabled = aiAccountBalanceNoticeEnabled
         self.aiAccountBalanceCompactStyle = aiAccountBalanceCompactStyle
         self.aiAccountBalancePinnedInCustomIsland = aiAccountBalancePinnedInCustomIsland
@@ -1609,6 +1612,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case collapsedProgressGlowEnabled
         case collapsedIslandBubblesEnabled
         case aiTaskResultSweepEnabled
+        case aiTaskInlineInteractionEnabled
         case aiAccountBalanceNoticeEnabled, aiAccountBalanceCompactStyle, aiAccountBalancePinnedInCustomIsland
         case aiAccountBalanceMonitoredProviders, aiAccountBalanceDisplayedProviders
         case aiAccountBalanceQoderRegions
@@ -2020,6 +2024,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         collapsedIslandBubblesEnabled = try container.decodeIfPresent(Bool.self, forKey: .collapsedIslandBubblesEnabled)
             ?? defaults.collapsedIslandBubblesEnabled
         aiTaskResultSweepEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiTaskResultSweepEnabled) ?? defaults.aiTaskResultSweepEnabled
+        aiTaskInlineInteractionEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiTaskInlineInteractionEnabled) ?? defaults.aiTaskInlineInteractionEnabled
         aiAccountBalanceNoticeEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiAccountBalanceNoticeEnabled) ?? defaults.aiAccountBalanceNoticeEnabled
         aiAccountBalanceCompactStyle = try container.decodeIfPresent(MediaCompactStyle.self, forKey: .aiAccountBalanceCompactStyle) ?? defaults.aiAccountBalanceCompactStyle
         aiAccountBalancePinnedInCustomIsland = try container.decodeIfPresent(Bool.self, forKey: .aiAccountBalancePinnedInCustomIsland) ?? defaults.aiAccountBalancePinnedInCustomIsland

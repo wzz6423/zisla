@@ -304,6 +304,8 @@ Consulta la [referencia de integración CLI](Docs/cli-reference.md) para el prot
 
 Las tarjetas de estado enviadas con zislactl aparecen directamente en Inicio de la isla, con una acción rápida opcional.
 
+La opción «Aprobación y respuesta rápida de IA en la isla» (Ajustes → IA) está desactivada por defecto. Al activarla, las tareas de IA en espera (`blocked`) muestran controles de Permitir, Rechazar y respuesta rápida que encolan respuestas estructuradas en local para hooks de `zislactl`, sin leer prompts ni respuestas.
+
 ## Progreso de descargas del navegador
 
 zisla escucha progreso público de archivos macOS en Descargas y combina extensiones temporales, atributos extendidos de origen y navegadores activos para identificar la fuente. No lee historial ni solicita red para conocer progreso; el indicador final permanece unos tres segundos. Acciones rápidas usa el mismo origen y ofrece Abrir carpeta cuando una transferencia correcta llega al destino final. La duración sigue sus ajustes y el aviso de copia o transferencia más reciente sustituye al anterior.

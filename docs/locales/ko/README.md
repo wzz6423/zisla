@@ -46,6 +46,8 @@ Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Co
 
 zislactl로 보낸 상태 카드는 아일랜드의 홈에 바로 표시되며, 선택적 빠른 동작을 함께 붙일 수 있습니다.
 
+선택 기능인 '아일랜드 내 AI 승인 및 빠른 답장'(설정 → AI)은 기본값이 꺼짐입니다. 켜면 대기 중(`blocked`)인 AI 작업 행에 허용·거부·빠른 답장 컨트롤이 표시되며, 프롬프트나 응답 본문을 읽지 않고 `zislactl` hook용 구조화 응답을 로컬에 대기시킵니다.
+
 ### 작은 작업 처리하기
 
 | 분야 | 도구 |

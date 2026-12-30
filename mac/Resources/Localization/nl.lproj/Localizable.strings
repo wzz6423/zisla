@@ -4561,3 +4561,17 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Tulpenfestival van Istanbul";
 "土耳其共和国日" = "Dag van de Republiek Turkije";
+"AI 岛内审批与快捷回复" = "AI-goedkeuring en snel antwoord in het eiland";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Sta wachtende AI-taken toe, weiger ze of antwoord direct in het eiland via lokale zislactl-hooks; standaard uit en leest nooit gesprekstekst";
+"允许" = "Toestaan";
+"拒绝" = "Weigeren";
+"回复或补充说明…" = "Antwoord of voeg een notitie toe…";
+"发送快捷回复" = "Snel antwoord verzenden";
+"已允许" = "Toegestaan";
+"已拒绝" = "Geweigerd";
+"已回复" = "Beantwoord";
+"已写入本机 zislactl hook 队列，等待工具读取" = "Lokaal in de zislactl-hookwachtrij geplaatst, wachtend tot de tool het leest";
+"发送失败" = "Verzenden mislukt";
+"允许 %@" = "%@ toestaan";
+"拒绝 %@" = "%@ weigeren";
+"无法读取 AI 任务响应" = "Kan AI-taakantwoorden niet lezen";

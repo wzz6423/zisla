@@ -174,6 +174,23 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+De optionele instelling “AI-goedkeuring en snel antwoord in het eiland” (Instellingen → AI) staat standaard uit. Indien ingeschakeld tonen wachtende (`blocked`) AI-taakrijen knoppen voor Toestaan, Weigeren en snel antwoord die gestructureerde antwoorden lokaal voor `zislactl`-hooks in de wachtrij plaatsen, zonder prompts of antwoordtekst te lezen.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>]
+```
+
+Antwoorden worden opgeslagen in SQLite (`task_responses`, maximaal de nieuwste 256 rijen) en als JSON Lines uitgevoerd met `createdAt` in Unix-seconden, `decision` (`allow|deny|reply`) en een optioneel `message` tot 4096 bytes. `--consume` verwijdert gelezen rijen atomair; `response-wait` sluit af met code `75` bij een time-out.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+```
+
 ## Afsluitcodes
 
 | Code | Betekenis |
@@ -182,3 +199,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | Ongeldig argument of subopdracht |
 | `65` | Gegevensfout, ontbrekende taak of beschadigde database |
 | `70` | Bestandssysteem- of andere runtimefout |
+| `75` | Time-out bij het wachten op een taakantwoord |

@@ -174,6 +174,23 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+Необязательная настройка «Одобрение и быстрый ответ ИИ в островке» (Настройки → ИИ) выключена по умолчанию. При включении строки ожидающих (`blocked`) задач ИИ показывают кнопки «Разрешить», «Отклонить» и быстрый ответ, ставя структурированный ответ в локальную очередь hook `zislactl` без чтения промптов и ответов.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>]
+```
+
+Ответы сохраняются в SQLite (`task_responses`, хранятся последние 256 записей) и выводятся как JSON Lines с `createdAt` в секундах Unix, `decision` (`allow|deny|reply`) и необязательным `message` до 4096 байт. `--consume` атомарно удаляет выданные строки; `response-wait` завершается с кодом `75` по таймауту.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+```
+
 ## Коды завершения
 
 | Код | Значение |
@@ -182,3 +199,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | Неверный аргумент или подкоманда |
 | `65` | Ошибка данных, отсутствующая задача или повреждённая база |
 | `70` | Ошибка файловой системы или другая ошибка выполнения |
+| `75` | Истекло время ожидания ответа на задачу |

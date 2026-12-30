@@ -12,6 +12,9 @@ public enum CLICommand: Sendable {
     case cardUpdate(ScriptStatusCard)
     case cardList
     case cardRemove(id: String)
+    case responsePoll(taskID: String?, provider: AIProvider?, since: Date?, consume: Bool)
+    case responseWait(taskID: String, timeoutSeconds: Int, since: Date?)
+    case responseClear(taskID: String?)
     case help
 }
 
@@ -33,7 +36,7 @@ public enum CLIParseError: Error, Equatable, Sendable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .missingSubcommand:
-            return "缺少子命令。可用：update/finish/remove/clear/list/usage/notify/message/card-update/card-list/card-remove/help"
+            return "缺少子命令。可用：update/finish/remove/clear/list/usage/notify/message/card-update/card-list/card-remove/response-poll/response-wait/response-clear/help"
         case let .unknownSubcommand(name):
             return "未知子命令 '\(name)'。运行 `zislactl help` 查看用法。"
         case let .unexpectedArgument(value):
@@ -105,6 +108,12 @@ public enum CLIParser {
             return .cardList
         case "card-remove":
             return .cardRemove(id: try cardID(parseOptions(tokens, allowed: ["--id"])))
+        case "response-poll":
+            return try parseResponsePoll(parseOptions(tokens, allowed: ["--id", "--provider", "--since", "--consume"]))
+        case "response-wait":
+            return try parseResponseWait(parseOptions(tokens, allowed: ["--id", "--timeout", "--since"]))
+        case "response-clear":
+            return try parseResponseClear(parseOptions(tokens, allowed: ["--id"]))
         case "help", "--help", "-h":
             _ = try parseOptions(tokens, allowed: [])
             return .help
@@ -115,7 +124,7 @@ public enum CLIParser {
     /// `--failed` and `--queued` stay flags. Every other option consumes the next token, even when it
     /// starts with `--`, unless that token is a flag of the same subcommand: an empty unquoted shell
     /// variable must not turn `--detail $EMPTY --failed` into a successful finish.
-    private static let flagOptions: Set<String> = ["--failed", "--queued"]
+    private static let flagOptions: Set<String> = ["--failed", "--queued", "--consume"]
 
     /// Repeated options are rejected so a later copy cannot silently replace an earlier one.
     private static func parseOptions(
@@ -338,6 +347,57 @@ public enum CLIParser {
         let id = try require(options, "--id")
         guard ScriptStatusCard.isValidID(id) else { throw CLIParseError.invalidCardField("--id") }
         return id
+    }
+
+    private static func parseResponsePoll(_ options: [String: String]) throws -> CLICommand {
+        let taskID = try optionalTaskID(options["--id"])
+        let provider = try options["--provider"].map { raw -> AIProvider in
+            guard let parsed = AIProvider(token: raw) else {
+                throw CLIParseError.unknownProvider(raw)
+            }
+            return parsed
+        }
+        let since = try optionalUnixTimestamp(options["--since"], option: "--since")
+        let consume = try flag(options, "--consume")
+        return .responsePoll(taskID: taskID, provider: provider, since: since, consume: consume)
+    }
+
+    private static func parseResponseWait(_ options: [String: String]) throws -> CLICommand {
+        let id = try require(options, "--id")
+        guard AITaskResponse.isValidTaskID(id) else {
+            throw CLIParseError.invalidValue(option: "--id", value: id)
+        }
+        let timeoutSeconds: Int
+        if let raw = options["--timeout"] {
+            guard let parsed = Int(raw), (1...AITaskResponse.maximumWaitTimeoutSeconds).contains(parsed) else {
+                throw CLIParseError.invalidValue(option: "--timeout", value: raw)
+            }
+            timeoutSeconds = parsed
+        } else {
+            timeoutSeconds = AITaskResponse.defaultWaitTimeoutSeconds
+        }
+        let since = try optionalUnixTimestamp(options["--since"], option: "--since")
+        return .responseWait(taskID: id, timeoutSeconds: timeoutSeconds, since: since)
+    }
+
+    private static func parseResponseClear(_ options: [String: String]) throws -> CLICommand {
+        .responseClear(taskID: try optionalTaskID(options["--id"]))
+    }
+
+    private static func optionalTaskID(_ raw: String?) throws -> String? {
+        guard let raw else { return nil }
+        guard AITaskResponse.isValidTaskID(raw) else {
+            throw CLIParseError.invalidValue(option: "--id", value: raw)
+        }
+        return raw
+    }
+
+    private static func optionalUnixTimestamp(_ raw: String?, option: String) throws -> Date? {
+        guard let raw else { return nil }
+        guard let value = Double(raw), value.isFinite, value >= 0 else {
+            throw CLIParseError.invalidValue(option: option, value: raw)
+        }
+        return Date(timeIntervalSince1970: value)
     }
 
     // MARK: - Value helpers

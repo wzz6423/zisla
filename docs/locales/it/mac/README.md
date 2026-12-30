@@ -302,6 +302,8 @@ Elenco AI e stato compatto usano i loghi ufficiali per identificare la fonte. Ve
 
 Le schede di stato inviate con zislactl compaiono direttamente nella schermata Home dell’isola, con un’azione rapida facoltativa.
 
+L’opzione «Approvazione e risposta rapida IA nell’isola» (Impostazioni → IA) è disattivata per impostazione predefinita. Se abilitata, le attività IA in attesa (`blocked`) mostrano Consenti, Rifiuta e risposta rapida per accodare risposte strutturate in locale per gli hook di `zislactl`, senza leggere prompt né testi delle risposte.
+
 ## Avanzamento download del browser
 
 zisla ascolta l'avanzamento pubblico dei file nella directory Download e combina estensioni temporanee, attributi di origine e browser in esecuzione. Non legge cronologia né fa richieste per rilevare avanzamento. Il completamento resta circa tre secondi. Le azioni rapide usano gli stessi eventi e offrono Apri cartella quando il trasferimento riuscito raggiunge il percorso finale; la durata segue le impostazioni e l'ultima copia o trasferimento sostituisce il messaggio precedente.

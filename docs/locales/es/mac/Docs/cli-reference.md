@@ -197,6 +197,23 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+La opción «Aprobación y respuesta rápida de IA en la isla» (Ajustes → IA) está desactivada por defecto. Al activarla, las tareas de IA en espera (`blocked`) muestran controles de Permitir, Rechazar y respuesta rápida que encolan respuestas estructuradas en local para hooks de `zislactl`, sin leer prompts ni respuestas.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait --id <id> [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>]
+```
+
+Las respuestas se guardan en SQLite (`task_responses`, límite de las 256 más recientes) y se imprimen como JSON Lines con `createdAt` en segundos Unix, `decision` (`allow|deny|reply`) y un `message` opcional de hasta 4096 bytes. `--consume` elimina las filas leídas de forma atómica; `response-wait` sale con código `75` si se agota el tiempo.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+```
+
 ## Códigos de salida
 
 | Código | Significado |
@@ -205,3 +222,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | Argumento o subcomando inválido |
 | `65` | Error de datos, tarea ausente o base corrupta |
 | `70` | Error del sistema de archivos u otro error de ejecución |
+| `75` | Tiempo agotado esperando la respuesta de una tarea |

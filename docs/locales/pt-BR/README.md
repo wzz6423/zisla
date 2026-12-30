@@ -46,6 +46,8 @@ Para ferramentas sem fonte local estável, `zislactl` permite que scripts, CI e 
 
 Os cartões de status enviados pelo zislactl aparecem diretamente na aba Início da ilha, com uma ação rápida opcional.
 
+A opção “Aprovação e resposta rápida de IA na ilha” (Ajustes → IA) fica desativada por padrão. Ao ativá-la, tarefas de IA em espera (`blocked`) exibem controles de Permitir, Recusar e resposta rápida que enfileiram respostas estruturadas localmente para hooks do `zislactl`, sem ler prompts nem corpos de resposta.
+
 ### Resolver as pequenas tarefas úteis
 
 | Área | Ferramentas incluídas |
