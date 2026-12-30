@@ -562,7 +562,7 @@ export const es = createCatalog({
         "entry": "Zona multimedia → Salida; Ajustes → Fuente multimedia; isla → Mezclador.",
         "steps": [
           "Reproduce audio de ejemplo y elige una salida disponible.",
-          "Selecciona fuente automática o reproductor preferido y prueba los controles.",
+          "Selecciona fuente automática o reproductor preferido, ajusta el intervalo de salto (5, 10, 15, 30, 60 s o desactivado; 15 s por defecto) y prueba los botones de reproducción y salto.",
           "En macOS 14.4+, abre el mezclador, concede Grabación de audio del sistema y ajusta o silencia una app."
         ],
         "shortcuts": "Botones y deslizadores; sin atajo fijo.",

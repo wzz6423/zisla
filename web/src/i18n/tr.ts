@@ -453,7 +453,7 @@ voice: { title: 'Sesli giriş ve temizleme', description: 'Sistemin konuşma tan
         "entry": "Medya alanı → Çıkış; Ayarlar → Medya kaynağı; ada → Mikser.",
         "steps": [
           "Örnek ses oynatıp mevcut çıkışı seçin.",
-          "Otomatik kaynak veya tercih edilen oynatıcı seçip kontrolleri deneyin.",
+          "Otomatik kaynak veya tercih edilen oynatıcı seçin, atlama aralığını ayarlayın (5, 10, 15, 30, 60 sn veya kapalı; varsayılan 15 sn) ve oynatma ile atlama düğmelerini deneyin.",
           "macOS 14.4+ üzerinde mikseri açın, Sistem Sesi Kaydı izni verip uygulamayı ayarlayın veya susturun."
         ],
         "shortcuts": "Düğmeler ve kaydırıcılar; sabit kısayol yok.",

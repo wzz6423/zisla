@@ -549,7 +549,7 @@ export const nl = createCatalog({
         "entry": "Mediagebied → Uitvoer; Instellingen → Mediabron; eiland → Appmixer.",
         "steps": [
           "Speel voorbeeldaudio en kies beschikbare uitvoer.",
-          "Kies automatische bron of favoriete speler en test de knoppen.",
+          "Kies automatische bron of favoriete speler, stel het spronginterval in (5, 10, 15, 30, 60 s of uit; standaard 15 s) en test de afspeel- en sprongknoppen.",
           "Open op macOS 14.4+ de mixer, sta systeemaudio-opname toe en regel of demp een app."
         ],
         "shortcuts": "Knoppen en schuifregelaars; geen vaste toets.",

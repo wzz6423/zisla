@@ -562,7 +562,7 @@ export const ptBR = createCatalog({
         "entry": "Área de mídia → Saída; Ajustes → Fonte de mídia; ilha → Mixer.",
         "steps": [
           "Reproduza áudio de exemplo e escolha uma saída disponível.",
-          "Escolha fonte automática ou player preferido e teste os controles.",
+          "Escolha fonte automática ou player preferido, defina o intervalo de avanço e retrocesso (5, 10, 15, 30, 60 s ou desativado; padrão 15 s) e teste os botões de reprodução e salto.",
           "No macOS 14.4+, abra o mixer, permita Gravação de Áudio do Sistema e ajuste ou silencie uma app."
         ],
         "shortcuts": "Botões e controles deslizantes; sem atalho fixo.",

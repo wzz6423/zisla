@@ -3050,3 +3050,20 @@ test('seasonal, festival, and city Dynamic Island scenery is documented across a
     }
   }
 });
+
+test('configurable media skip interval is documented across all 17 locales and docs', () => {
+  const englishStep = authoredCatalogs.get('en')?.help?.guides?.playback?.steps?.[1];
+  assert.equal(typeof englishStep, 'string');
+  assert.ok(englishStep.includes('15'), 'en playback guide step mentions default 15 s skip interval');
+
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.playback?.steps?.[1];
+    assert.equal(typeof step, 'string', `${locale} authors playback guide step[1]`);
+    assert.ok(step.trim().length > 0, `${locale} playback guide step[1] is non-empty`);
+    assert.ok(step.includes('15'), `${locale} playback guide step[1] mentions 15 s default`);
+    if (locale !== 'en') {
+      assert.notEqual(step, englishStep, `${locale} web catalog must not copy English playback guide step[1]`);
+    }
+  }
+});

@@ -4561,3 +4561,9 @@
 "越南中秋灯笼节" = "Tết Trung Thu đèn lồng";
 "伊斯坦布尔郁金香节" = "Lễ hội hoa tulip Istanbul";
 "土耳其共和国日" = "Ngày Cộng hòa Thổ Nhĩ Kỳ";
+"15 秒" = "15 giây";
+"60 秒" = "60 giây";
+"快进快退步长" = "Khoảng tua";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Hiển thị nút tua lại và tua tới trong điều khiển phương tiện và đặt số giây mỗi lần nhảy";
+"快退 %ld 秒" = "Tua lại %ld giây";
+"快进 %ld 秒" = "Tua tới %ld giây";
