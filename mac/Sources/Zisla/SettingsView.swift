@@ -4450,7 +4450,6 @@ struct SettingsView: View {
             .padding(.horizontal, 11)
             .frame(height: 28)
             .background { ControlGlassBackground(isCapsule: true) }
-            .overlay { SettingsWeatherInputDecoration(isCapsule: true) }
             .overlay(
                 Capsule()
                     .strokeBorder(

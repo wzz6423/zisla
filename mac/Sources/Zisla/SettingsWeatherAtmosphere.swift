@@ -2,7 +2,7 @@ import SwiftUI
 import ZislaCore
 import ZislaKit
 
-/// Live weather and seasonal atmospheric accent applied to Settings inputs and bottom ambient band.
+/// Live weather and seasonal atmospheric accent applied to the Settings search field and bottom ambient band.
 enum SettingsWeatherEffectKind: Equatable, Sendable {
     case none
     case snow
@@ -68,7 +68,7 @@ enum SettingsWeatherEffectKind: Equatable, Sendable {
         }
     }
 
-    /// Resolves Settings input rim/corner trims as part of Seasons & Festivals (`islandSceneryEnabled`).
+    /// Resolves Settings search-field rim/corner trims as part of Seasons & Festivals (`islandSceneryEnabled`).
     static func resolveInputDecoration(
         from snapshot: WeatherSnapshot?,
         weatherEnabled: Bool,
@@ -545,7 +545,7 @@ enum SettingsWeatherGeometry {
     }
 }
 
-/// Pure SwiftUI vector weather and seasonal rim/corner overlay for Settings inputs.
+/// Pure SwiftUI vector weather and seasonal rim/corner overlay for the Settings search field.
 /// Avoids `.drawingGroup()` / offscreen Metal backing so macOS 26 `.glassEffect()` stays stable.
 struct SettingsWeatherInputDecoration: View {
     var cornerRadius: CGFloat = 6

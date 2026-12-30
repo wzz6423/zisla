@@ -931,6 +931,101 @@ struct LeiBoxMotionTests {
         )
     }
 
+    @Test
+    func settingsWeatherInputDecorationAppliesOnlyToSettingsSearchField() throws {
+        func renderStyledField(effect: SettingsWeatherEffectKind) throws -> Data {
+            let renderer = ImageRenderer(
+                content: TextField("Placeholder", text: .constant(""))
+                    .textFieldStyle(SettingsGlassTextFieldStyle())
+                    .frame(width: 220, height: 28)
+                    .padding(8)
+                    .background(Color.white)
+                    .environment(\.colorScheme, .light)
+                    .environment(\._accessibilityReduceTransparency, true)
+                    .environment(\.settingsInputDecoration, effect)
+            )
+            renderer.scale = 1
+            return try imageBytes(try #require(renderer.cgImage))
+        }
+
+        let plainField = try renderStyledField(effect: .none)
+        for effect in [SettingsWeatherEffectKind.sunny, .frost, .rain, .spring, .festivalLanterns] {
+            let rendered = try renderStyledField(effect: effect)
+            #expect(
+                maximumPixelDifference(plainField, rendered) == 0,
+                "SettingsGlassTextFieldStyle must not render weather decoration for \(effect)"
+            )
+        }
+
+        struct SidebarProbe: View {
+            let effect: SettingsWeatherEffectKind
+            @FocusState private var searchFocused: Bool
+
+            var body: some View {
+                SettingsSidebar(
+                    input: SettingsInput(),
+                    settings: .default,
+                    appVersion: "1.0",
+                    settingsSearchFieldFocused: $searchFocused,
+                    onSelect: { _ in },
+                    onSubmitSearch: {}
+                )
+                .frame(width: 240, height: 80, alignment: .top)
+                .clipped()
+                .background(Color.white)
+                .environment(\.colorScheme, .light)
+                .environment(\._accessibilityReduceTransparency, true)
+                .environment(\.settingsWeatherEffect, .none)
+                .environment(\.settingsInputDecoration, effect)
+            }
+        }
+
+        func renderSidebarSearch(effect: SettingsWeatherEffectKind) throws -> CGImage {
+            let renderer = ImageRenderer(content: SidebarProbe(effect: effect))
+            renderer.scale = 1
+            return try #require(renderer.cgImage)
+        }
+
+        let plainSidebar = try renderSidebarSearch(effect: .none)
+        let plainSidebarBytes = try imageBytes(plainSidebar)
+        for effect in [SettingsWeatherEffectKind.sunny, .frost] {
+            let decoratedSidebar = try renderSidebarSearch(effect: effect)
+            let decoratedSidebarBytes = try imageBytes(decoratedSidebar)
+            let searchBandDiff = maxRegionPixelDifference(
+                plainSidebarBytes,
+                decoratedSidebarBytes,
+                bytesPerRow: decoratedSidebar.bytesPerRow,
+                xRange: 0..<decoratedSidebar.width,
+                yRange: 0..<40
+            )
+            #expect(
+                searchBandDiff > 15,
+                "SettingsSidebar search field must keep rendering \(effect) decoration, got diff \(searchBandDiff)"
+            )
+        }
+
+        // Only SettingsNavigation.swift (settingsSearchField) may mount SettingsWeatherInputDecoration.
+        let zislaSourcesDir = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/Zisla", isDirectory: true)
+        let enumerator = try #require(FileManager.default.enumerator(at: zislaSourcesDir, includingPropertiesForKeys: nil))
+        var mountSites: [String] = []
+        for case let fileURL as URL in enumerator where fileURL.pathExtension == "swift" {
+            let name = fileURL.lastPathComponent
+            if name == "SettingsWeatherAtmosphere.swift" { continue }
+            let contents = try String(contentsOf: fileURL, encoding: .utf8)
+            if contents.contains("SettingsWeatherInputDecoration(") {
+                mountSites.append(name)
+            }
+        }
+        #expect(
+            mountSites.sorted() == ["SettingsNavigation.swift"],
+            "SettingsWeatherInputDecoration must only be mounted on SettingsSidebar's search field, found: \(mountSites)"
+        )
+    }
+
     private func maxRegionPixelDifference(
         _ first: Data,
         _ second: Data,
