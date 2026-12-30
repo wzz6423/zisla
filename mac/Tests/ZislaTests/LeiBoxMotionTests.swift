@@ -449,6 +449,24 @@ struct LeiBoxMotionTests {
         #expect(capsuleRidge.boundingBoxOfPath.minX > 4.0 && capsuleRidge.boundingBoxOfPath.maxX < capsuleRect.maxX - 4.0,
                 "Capsule top ridge must inset horizontally to hug the curved search pill")
 
+        #expect(SettingsWeatherGeometry.trailingRimSheenRadius(for: .zero) == 0)
+        #expect(SettingsWeatherGeometry.trailingRimSheenRadius(for: CGRect(x: 0, y: 0, width: 20, height: 14)) == 0)
+        #expect(SettingsWeatherGeometry.trailingRimSheenRadius(for: CGRect(x: CGFloat.nan, y: 0, width: 220, height: 34)) == 0)
+        #expect(SettingsWeatherGeometry.trailingRimSheenRadius(for: CGRect(x: 0, y: 0, width: 68, height: 24)) <= 68 * 0.36 + 0.001)
+        #expect(SettingsWeatherGeometry.trailingRimSheenRadius(for: CGRect(x: 0, y: 0, width: 650, height: 26)) == 76)
+
+        #expect(SettingsWeatherGeometry.sunbeamPaths(in: .zero).isEmpty)
+        #expect(SettingsWeatherGeometry.sunbeamPaths(in: CGRect(x: 0, y: 0, width: 20, height: 14)).isEmpty)
+        #expect(SettingsWeatherGeometry.sunbeamPaths(in: CGRect(x: CGFloat.nan, y: 0, width: 220, height: 34)).isEmpty)
+        let wideRect = CGRect(x: 0, y: 0, width: 650, height: 26)
+        let beams = SettingsWeatherGeometry.sunbeamPaths(in: wideRect, isCapsule: true)
+        #expect(beams.count == 2)
+        for beam in beams {
+            let bounds = beam.boundingBoxOfPath
+            #expect(bounds.minX >= wideRect.maxX - 90 && bounds.maxX <= wideRect.maxX)
+            #expect(bounds.minY >= wideRect.minY && bounds.maxY <= wideRect.maxY)
+        }
+
         #expect(SettingsWeatherGeometry.frostCornerCrystals(in: CGRect(x: 0, y: 0, width: 20, height: 14)).isEmpty)
         #expect(SettingsWeatherGeometry.frostCornerCrystals(in: CGRect(x: CGFloat.nan, y: 0, width: 120, height: 30)).isEmpty)
 
@@ -754,7 +772,13 @@ struct LeiBoxMotionTests {
         try imageBytes(try renderWeatherInputImage(effect: effect, colorScheme: colorScheme, isCapsule: isCapsule))
     }
 
-    private func renderWeatherInputImage(effect: SettingsWeatherEffectKind, colorScheme: ColorScheme, isCapsule: Bool = false) throws -> CGImage {
+    private func renderWeatherInputImage(
+        effect: SettingsWeatherEffectKind,
+        colorScheme: ColorScheme,
+        isCapsule: Bool = false,
+        width: CGFloat = 220,
+        height: CGFloat = 34
+    ) throws -> CGImage {
         let background: Color = colorScheme == .dark ? Color(white: 0.14) : .white
         let shape = isCapsule
             ? AnyShape(Capsule())
@@ -764,18 +788,168 @@ struct LeiBoxMotionTests {
                 .fill(background)
                 .overlay {
                     SettingsWeatherInputDecoration(
-                        cornerRadius: isCapsule ? 17 : 6,
+                        cornerRadius: isCapsule ? height * 0.5 : 6,
                         isCapsule: isCapsule,
                         effectOverride: effect
                     )
                 }
-                .frame(width: 220, height: 34)
+                .frame(width: width, height: height)
                 .padding(.vertical, 8)
                 .background(background)
                 .environment(\.colorScheme, colorScheme)
         )
         renderer.scale = 1
         return try #require(renderer.cgImage)
+    }
+
+    @Test
+    func settingsWeatherInputDecorationAvoidsFlatTopLineAndPreservesTrailingGlow() throws {
+        let rimOnlyEffects: [SettingsWeatherEffectKind] = [.sunny, .clearNight, .mist]
+        let roofAccentEffects: [SettingsWeatherEffectKind] = [
+            .rain, .storm,
+            .spring, .summer, .autumn,
+            .festivalLanterns, .festivalSparks, .festivalConfetti,
+        ]
+        let allNonSnowEffects = rimOnlyEffects + roofAccentEffects
+
+        let sizes: [(width: CGFloat, height: CGFloat, fullCleanX: Range<Int>, betweenRoofAccentGaps: [Range<Int>])] = [
+            (220, 34, 34..<114, [74..<83, 94..<102]),
+            (650, 26, 65..<455, [205..<240, 270..<310, 350..<375]),
+        ]
+
+        for spec in sizes {
+            let plainImage = try renderWeatherInputImage(
+                effect: .none,
+                colorScheme: .light,
+                isCapsule: true,
+                width: spec.width,
+                height: spec.height
+            )
+            let plainBytes = try imageBytes(plainImage)
+            let totalWidth = Int(spec.width)
+            let totalHeight = Int(spec.height)
+
+            for effect in allNonSnowEffects {
+                let image = try renderWeatherInputImage(
+                    effect: effect,
+                    colorScheme: .light,
+                    isCapsule: true,
+                    width: spec.width,
+                    height: spec.height
+                )
+                let bytes = try imageBytes(image)
+                let sampleRanges = rimOnlyEffects.contains(effect) ? [spec.fullCleanX] : spec.betweenRoofAccentGaps
+                for sampleX in sampleRanges {
+                    let topLeadingMidDiff = maxRegionPixelDifference(
+                        plainBytes,
+                        bytes,
+                        bytesPerRow: image.bytesPerRow,
+                        xRange: sampleX,
+                        yRange: 8..<12
+                    )
+                    #expect(
+                        topLeadingMidDiff <= 2,
+                        "Effect \(effect) at \(totalWidth)x\(totalHeight) must not draw a flat top bar across \(sampleX), got diff \(topLeadingMidDiff)"
+                    )
+                }
+
+                let trailingDiff = maxRegionPixelDifference(
+                    plainBytes,
+                    bytes,
+                    bytesPerRow: image.bytesPerRow,
+                    xRange: (totalWidth - 90)..<totalWidth,
+                    yRange: 8..<(8 + totalHeight)
+                )
+                #expect(
+                    trailingDiff > 15,
+                    "Effect \(effect) at \(totalWidth)x\(totalHeight) must retain visible trailing decoration, got diff \(trailingDiff)"
+                )
+            }
+        }
+
+        // Sunny wide input should show curved trailing rim sheen and subtle diagonal sunbeam tint without a flat bar in dark mode too.
+        let widePlainDark = try renderWeatherInputImage(effect: .none, colorScheme: .dark, isCapsule: true, width: 650, height: 26)
+        let wideSunnyDark = try renderWeatherInputImage(effect: .sunny, colorScheme: .dark, isCapsule: true, width: 650, height: 26)
+        let widePlainDarkBytes = try imageBytes(widePlainDark)
+        let wideSunnyDarkBytes = try imageBytes(wideSunnyDark)
+        #expect(
+            maxRegionPixelDifference(widePlainDarkBytes, wideSunnyDarkBytes, bytesPerRow: wideSunnyDark.bytesPerRow, xRange: 65..<455, yRange: 8..<12) <= 2,
+            "Dark-mode sunny wide input must not draw a flat top bar"
+        )
+        // Sample the curved top rim strictly outside cornerGlow (radius 40) and sunbeam tops (x >= 599) so ablating Capsule strokeBorder fails.
+        #expect(
+            maxRegionPixelDifference(widePlainDarkBytes, wideSunnyDarkBytes, bytesPerRow: wideSunnyDark.bytesPerRow, xRange: 582..<592, yRange: 8..<9) >= 8,
+            "Dark-mode sunny wide input must show curved trailing rim sheen beyond cornerGlow"
+        )
+        // Sample the second diagonal sunbeam shaft strictly beyond cornerGlow's reach (x < 592) so ablating sunbeams fails.
+        #expect(
+            maxRegionPixelDifference(widePlainDarkBytes, wideSunnyDarkBytes, bytesPerRow: wideSunnyDark.bytesPerRow, xRange: 572..<588, yRange: 24..<32) >= 4,
+            "Sunny wide input must render subtle diagonal sunlit beam glow extending from the trailing sun"
+        )
+
+        // Rounded-rectangle inputs also follow their continuous corner rim cleanly without a leading flat bar.
+        let roundedPlain = try renderWeatherInputImage(effect: .none, colorScheme: .dark, isCapsule: false, width: 220, height: 34)
+        let roundedSunny = try renderWeatherInputImage(effect: .sunny, colorScheme: .dark, isCapsule: false, width: 220, height: 34)
+        let roundedPlainBytes = try imageBytes(roundedPlain)
+        let roundedSunnyBytes = try imageBytes(roundedSunny)
+        #expect(
+            maxRegionPixelDifference(roundedPlainBytes, roundedSunnyBytes, bytesPerRow: roundedSunny.bytesPerRow, xRange: 10..<110, yRange: 8..<12) <= 2,
+            "Rounded-rect sunny input must not draw a flat top bar over the leading half"
+        )
+        // Sample strictly outside cornerGlow (x < 176) and sunbeam tops (x < 166) so ablating RoundedRectangle strokeBorder fails.
+        #expect(
+            maxRegionPixelDifference(roundedPlainBytes, roundedSunnyBytes, bytesPerRow: roundedSunny.bytesPerRow, xRange: 152..<164, yRange: 8..<9) >= 6,
+            "Rounded-rect sunny input must illuminate its trailing top border with curved sheen"
+        )
+
+        // Rain and storm outer roof caps must not bridge splash points with a flat horizontal bar.
+        let plainRainBase = try renderWeatherInputImage(effect: .none, colorScheme: .light, isCapsule: true, width: 220, height: 34)
+        let plainRainBytes = try imageBytes(plainRainBase)
+        for rainEffect in [SettingsWeatherEffectKind.rain, .storm] {
+            let rainImage = try renderWeatherInputImage(effect: rainEffect, colorScheme: .light, isCapsule: true, width: 220, height: 34)
+            let rainBytes = try imageBytes(rainImage)
+            for gap in [74..<92, 128..<146] {
+                let gapDiff = maxRegionPixelDifference(plainRainBytes, rainBytes, bytesPerRow: rainImage.bytesPerRow, xRange: gap, yRange: 6..<8)
+                #expect(gapDiff <= 2, "\(rainEffect) outer roof cap must not draw a flat horizontal line between splash points (\(gap)), got diff \(gapDiff)")
+            }
+            let splashDiff = maxRegionPixelDifference(plainRainBytes, rainBytes, bytesPerRow: rainImage.bytesPerRow, xRange: 104..<116, yRange: 4..<9)
+            #expect(splashDiff > 20, "\(rainEffect) outer roof cap must preserve visible bouncing droplet splashes")
+        }
+
+        // Narrow 68pt port field keeps leading text area clean while preserving trailing sun accent.
+        let narrowPlain = try renderWeatherInputImage(effect: .none, colorScheme: .light, isCapsule: true, width: 68, height: 24)
+        let narrowSunny = try renderWeatherInputImage(effect: .sunny, colorScheme: .light, isCapsule: true, width: 68, height: 24)
+        let narrowPlainBytes = try imageBytes(narrowPlain)
+        let narrowSunnyBytes = try imageBytes(narrowSunny)
+        #expect(
+            maxRegionPixelDifference(narrowPlainBytes, narrowSunnyBytes, bytesPerRow: narrowSunny.bytesPerRow, xRange: 10..<24, yRange: 8..<12) <= 2,
+            "Narrow 68pt capsule input must not draw a top bar over the leading edge"
+        )
+        #expect(
+            maxRegionPixelDifference(narrowPlainBytes, narrowSunnyBytes, bytesPerRow: narrowSunny.bytesPerRow, xRange: 36..<68, yRange: 8..<32) > 15,
+            "Narrow 68pt capsule input must keep trailing decoration visible"
+        )
+    }
+
+    private func maxRegionPixelDifference(
+        _ first: Data,
+        _ second: Data,
+        bytesPerRow: Int,
+        xRange: Range<Int>,
+        yRange: Range<Int>
+    ) -> Int {
+        var maxDiff = 0
+        for y in yRange {
+            let rowBase = y * bytesPerRow
+            for x in xRange {
+                let idx = rowBase + x * 4
+                for channel in 0..<3 {
+                    let d = abs(Int(first[idx + channel]) - Int(second[idx + channel]))
+                    if d > maxDiff { maxDiff = d }
+                }
+            }
+        }
+        return maxDiff
     }
 
     @Test
