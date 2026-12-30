@@ -74,6 +74,17 @@ enum CommandPaletteCatalog {
             command(.toggle(keyPath), title, settings[keyPath: keyPath] ? "已开启" : "已关闭", symbol,
                     aliases: ["开关", "toggle", "switch"])
         }
+        if enabledPlugins.contains(.scrollReverser) {
+            items.append(
+                command(
+                    .toggle(\.scrollReverserEnabled),
+                    ScrollReverserPlugin.titleKey,
+                    settings.scrollReverserEnabled ? "已开启" : "已关闭",
+                    ScrollReverserPlugin.symbol,
+                    aliases: ["scroll reverser", "scroll", "mouse", "trackpad", "开关", "toggle", "switch"]
+                )
+            )
+        }
 
         if settings.screenshotEnabled {
             items.append(command(.screenshot, "截图", "工具", "camera.viewfinder", aliases: ["capture", "screenshot"]))

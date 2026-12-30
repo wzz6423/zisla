@@ -4593,3 +4593,23 @@
 "在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Deslize na horizontal com dois dedos na cápsula de mídia recolhida para pular faixas";
 "关闭临时提示" = "Dispensar avisos temporários";
 "在收起态临时提示上双指左右滑动立即关闭" = "Deslize na horizontal com dois dedos em um aviso temporário recolhido para fechá-lo na hora";
+
+"滚轮反转" = "Inverter rolagem";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Inverte de forma independente a rolagem vertical e horizontal do mouse e do trackpad, com exclusões por app.";
+"滚轮反转运行中" = "Inversão de rolagem ativa";
+"需要辅助功能权限才能反转滚动方向。" = "A permissão de Acessibilidade é necessária para inverter a rolagem.";
+"无法启动滚动事件监听，请检查辅助功能和输入监控权限。" = "Não foi possível iniciar o monitoramento de rolagem. Verifique Acessibilidade e Monitoramento de Entrada.";
+"暂停滚轮反转" = "Pausar inversão de rolagem";
+"开启后临时停止拦截滚动事件，不会清除当前设置。" = "Interrompe temporariamente a interceptação da rolagem sem apagar suas configurações.";
+"所需权限" = "Permissões necessárias";
+"滚动方向" = "Direção da rolagem";
+"反转鼠标垂直滚动" = "Inverter rolagem vertical do mouse";
+"反转鼠标水平滚动" = "Inverter rolagem horizontal do mouse";
+"反转触控板垂直滚动" = "Inverter rolagem vertical do trackpad";
+"反转触控板水平滚动" = "Inverter rolagem horizontal do trackpad";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "Mouse e trackpad são configurados separadamente. As alterações entram em vigor imediatamente.";
+"排除的应用" = "Apps excluídos";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Mantém a direção de rolagem do sistema nestes apps (correspondência por ID do pacote sem diferenciar maiúsculas).";
+"从运行中应用添加" = "Adicionar dos apps abertos";
+"暂无排除的应用" = "Nenhum app excluído";
+"没有可添加的运行中应用" = "Nenhum app aberto disponível para adicionar";

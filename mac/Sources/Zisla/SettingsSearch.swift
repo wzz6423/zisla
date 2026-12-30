@@ -110,6 +110,12 @@ enum SettingsSearchIndex {
                   anchor: .row(plugin.titleKey),
                   keywords: ["官方插件", "plugin:\(plugin.id)"] + plugin.keywords)
         }
+        if enabledPlugins.contains(.scrollReverser) {
+            rows(.scrollReverser, [
+                "暂停滚轮反转", "所需权限", "反转鼠标垂直滚动", "反转鼠标水平滚动",
+                "反转触控板垂直滚动", "反转触控板水平滚动", "排除的应用",
+            ])
+        }
         if settings.voiceInputEnabled {
             rows(.voice, ["组合识别"])
             if enabledPlugins.contains(.lipReading) {

@@ -4593,3 +4593,23 @@
 "在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Veeg op de ingeklapte mediacapsule met twee vingers horizontaal om nummers over te slaan";
 "关闭临时提示" = "Tijdelijke meldingen sluiten";
 "在收起态临时提示上双指左右滑动立即关闭" = "Veeg op een ingeklapte tijdelijke melding met twee vingers horizontaal om direct te sluiten";
+
+"滚轮反转" = "Scrollrichting omkeren";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Keert verticaal en horizontaal scrollen afzonderlijk om voor muis en trackpad, met uitzonderingen per app.";
+"滚轮反转运行中" = "Scrollomkering actief";
+"需要辅助功能权限才能反转滚动方向。" = "Toegankelijkheidsmachtiging is vereist om scrollen om te keren.";
+"无法启动滚动事件监听，请检查辅助功能和输入监控权限。" = "Kan scrollgebeurtenissen niet bewaken. Controleer Toegankelijkheid en Invoermonitoring.";
+"暂停滚轮反转" = "Scrollomkering pauzeren";
+"开启后临时停止拦截滚动事件，不会清除当前设置。" = "Stopt tijdelijk met het onderscheppen van scrollgebeurtenissen zonder je instellingen te wissen.";
+"所需权限" = "Vereiste machtigingen";
+"滚动方向" = "Scrollrichting";
+"反转鼠标垂直滚动" = "Verticaal scrollen van muis omkeren";
+"反转鼠标水平滚动" = "Horizontaal scrollen van muis omkeren";
+"反转触控板垂直滚动" = "Verticaal scrollen van trackpad omkeren";
+"反转触控板水平滚动" = "Horizontaal scrollen van trackpad omkeren";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "Muis en trackpad worden apart ingesteld. Wijzigingen worden direct toegepast.";
+"排除的应用" = "Uitgesloten apps";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Behoud de systeemscrollrichting in deze apps (hoofdletterongevoelige bundel-ID).";
+"从运行中应用添加" = "Toevoegen uit actieve apps";
+"暂无排除的应用" = "Geen uitgesloten apps";
+"没有可添加的运行中应用" = "Geen actieve apps beschikbaar om toe te voegen";

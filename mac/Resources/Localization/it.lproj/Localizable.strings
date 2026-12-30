@@ -4593,3 +4593,23 @@
 "在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Scorri orizzontalmente con due dita sulla capsula multimediale compressa per cambiare brano";
 "关闭临时提示" = "Chiudi avvisi temporanei";
 "在收起态临时提示上双指左右滑动立即关闭" = "Scorri orizzontalmente con due dita su un avviso temporaneo compresso per chiuderlo subito";
+
+"滚轮反转" = "Inverti scorrimento";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Inverte in modo indipendente lo scorrimento verticale e orizzontale di mouse e trackpad, con esclusioni per app.";
+"滚轮反转运行中" = "Inversione scorrimento attiva";
+"需要辅助功能权限才能反转滚动方向。" = "È richiesta l’autorizzazione Accessibilità per invertire lo scorrimento.";
+"无法启动滚动事件监听，请检查辅助功能和输入监控权限。" = "Impossibile avviare il monitoraggio dello scorrimento. Controlla Accessibilità e Monitoraggio input.";
+"暂停滚轮反转" = "Metti in pausa l’inversione";
+"开启后临时停止拦截滚动事件，不会清除当前设置。" = "Interrompe temporaneamente l’intercettazione dello scorrimento senza cancellare le impostazioni.";
+"所需权限" = "Autorizzazioni richieste";
+"滚动方向" = "Direzione di scorrimento";
+"反转鼠标垂直滚动" = "Inverti scorrimento verticale del mouse";
+"反转鼠标水平滚动" = "Inverti scorrimento orizzontale del mouse";
+"反转触控板垂直滚动" = "Inverti scorrimento verticale del trackpad";
+"反转触控板水平滚动" = "Inverti scorrimento orizzontale del trackpad";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "Mouse e trackpad sono configurati separatamente. Le modifiche si applicano subito.";
+"排除的应用" = "App escluse";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Mantiene la direzione di scorrimento di sistema in queste app (ID bundle senza distinzione tra maiuscole e minuscole).";
+"从运行中应用添加" = "Aggiungi dalle app attive";
+"暂无排除的应用" = "Nessuna app esclusa";
+"没有可添加的运行中应用" = "Nessuna app attiva disponibile da aggiungere";

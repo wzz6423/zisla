@@ -4593,3 +4593,23 @@
 "在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Parça atlamak için daraltılmış medya kapsülünde iki parmakla yatay kaydırın";
 "关闭临时提示" = "Geçici Bildirimleri Kapat";
 "在收起态临时提示上双指左右滑动立即关闭" = "Anında kapatmak için daraltılmış geçici bildirimde iki parmakla yatay kaydırın";
+
+"滚轮反转" = "Kaydırma Yönünü Ters Çevir";
+"独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Fare ve izleme dörtgeni için dikey ve yatay kaydırmayı ayrı ayrı ters çevirir, uygulama bazlı hariç tutmayı destekler.";
+"滚轮反转运行中" = "Kaydırma ters çevirme etkin";
+"需要辅助功能权限才能反转滚动方向。" = "Kaydırma yönünü ters çevirmek için Erişilebilirlik izni gerekir.";
+"无法启动滚动事件监听，请检查辅助功能和输入监控权限。" = "Kaydırma olayı izleme başlatılamadı. Erişilebilirlik ve Giriş İzleme izinlerini kontrol edin.";
+"暂停滚轮反转" = "Kaydırma ters çevirmeyi duraklat";
+"开启后临时停止拦截滚动事件，不会清除当前设置。" = "Ayarlarınızı silmeden kaydırma olaylarını yakalamayı geçici olarak durdurur.";
+"所需权限" = "Gerekli izinler";
+"滚动方向" = "Kaydırma yönü";
+"反转鼠标垂直滚动" = "Fare dikey kaydırmayı ters çevir";
+"反转鼠标水平滚动" = "Fare yatay kaydırmayı ters çevir";
+"反转触控板垂直滚动" = "İzleme dörtgeni dikey kaydırmayı ters çevir";
+"反转触控板水平滚动" = "İzleme dörtgeni yatay kaydırmayı ters çevir";
+"鼠标与触控板独立设置。开启对应选项后，滚动方向将立即反转。" = "Fare ve izleme dörtgeni ayrı yapılandırılır. Değişiklikler hemen uygulanır.";
+"排除的应用" = "Hariç tutulan uygulamalar";
+"在以下应用中保持系统原始滚动方向（按 Bundle ID 匹配，忽略大小写）。" = "Bu uygulamalarda sistem kaydırma yönünü korur (büyük/küçük harfe duyarsız paket kimliğiyle eşleştirilir).";
+"从运行中应用添加" = "Çalışan uygulamalardan ekle";
+"暂无排除的应用" = "Hariç tutulan uygulama yok";
+"没有可添加的运行中应用" = "Eklenecek çalışan uygulama yok";

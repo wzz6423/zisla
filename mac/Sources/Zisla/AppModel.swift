@@ -493,6 +493,7 @@ final class AppModel: ObservableObject {
         if agentChat.options.enabled { sections.insert(.agentChat) }
         if orbit.options.enabled { sections.insert(.orbit) }
         if lipReading.isEnabled { sections.insert(.lipReading) }
+        if scrollReverser.isEnabled { sections.insert(.scrollReverser) }
         return sections
     }
 
@@ -500,6 +501,7 @@ final class AppModel: ObservableObject {
         store: aiAgent.store, language: languageStore, lipReading: lipReading, settingsStore: settingsStore
     )
     private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
+    private(set) lazy var scrollReverser = ScrollReverserPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -1332,6 +1334,7 @@ final class AppModel: ObservableObject {
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         lipReading.shutdown()
+        scrollReverser.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         backgroundSounds.cancelAllDownloads()
@@ -4269,6 +4272,9 @@ final class AppModel: ObservableObject {
             calendar.start()
         } else {
             calendar.stop()
+        }
+        if settings.scrollReverserEnabled {
+            scrollReverser.syncIfEnabled(requestPermissions: false)
         }
         desktopPins.configure(settings)
         meetingCountdown.configure()
