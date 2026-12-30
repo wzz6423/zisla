@@ -207,7 +207,7 @@ export const nl = createCatalog({
       windowPreviews: {
         title: 'Bekijk een venster, wissel met een klik',
         description:
-          'Bekijk vensters vanuit het Dock of met Command-Tab en klik op een kaart om dat venster te activeren. Nieuwe configuraties schakelen dit in; beheer de functie en toestemming in Instellingen. Gesloten en dubbele vensters worden weggefilterd; Dock-voorbeelden blijven verborgen zolang contextmenu’s open zijn.',
+          'Bekijk vensters vanuit het Dock of met Command-Tab en klik op een kaart om dat venster te activeren. Vensters blijven van oud (links) naar nieuw (rechts) gerangschikt, en aanwijzen van een Dock-voorbeeldkaart toont het venster tijdelijk op het scherm voordat je klikt. Nieuwe configuraties schakelen dit in; beheer de functie en toestemming in Instellingen. Gesloten en dubbele vensters worden weggefilterd; Dock-voorbeelden blijven verborgen zolang contextmenu’s open zijn.',
         detail: 'Dock en Command-Tab · Klik om te wisselen · Instelbaar',
       },
       capture: {

@@ -95,6 +95,99 @@ struct WindowPreviewLayoutTests {
         #expect(result.minY >= external.minY)
         #expect(result.maxY <= external.maxY)
     }
+
+    @Test
+    func peekLayoutMatchesWindowFrameOnMainAndExternalDisplays() {
+        let main = (frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                    visibleFrame: CGRect(x: 0, y: 60, width: 1512, height: 889))
+        let external = (frame: CGRect(x: -1920, y: 0, width: 1920, height: 1080),
+                        visibleFrame: CGRect(x: -1920, y: 0, width: 1920, height: 1055))
+        let mainWindow = CGRect(x: 200, y: 150, width: 900, height: 600)
+        let externalWindow = CGRect(x: -1600, y: 120, width: 1100, height: 700)
+
+        #expect(WindowPreviewLayout.peekLayout(for: mainWindow, screens: [main, external])
+            == WindowPreviewPeekLayout(frame: mainWindow, cornerRadius: 12))
+        #expect(WindowPreviewLayout.peekLayout(for: externalWindow, screens: [main, external])
+            == WindowPreviewPeekLayout(frame: externalWindow, cornerRadius: 12))
+    }
+
+    @Test
+    func peekLayoutUsesZeroCornerRadiusForFullScreenWindows() {
+        let screen = (frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                      visibleFrame: CGRect(x: 0, y: 60, width: 1512, height: 889))
+        let fullScreen = CGRect(x: 0, y: 0, width: 1512, height: 949)
+
+        #expect(WindowPreviewLayout.peekLayout(for: fullScreen, screens: [screen])
+            == WindowPreviewPeekLayout(frame: fullScreen, cornerRadius: 0))
+    }
+
+    @Test
+    func peekLayoutFitsOffScreenWindowIntoFallbackDisplay() throws {
+        let screen = (frame: CGRect(x: 0, y: 0, width: 1200, height: 800),
+                      visibleFrame: CGRect(x: 0, y: 40, width: 1200, height: 730))
+        let disconnected = CGRect(x: 3000, y: 100, width: 2000, height: 1000)
+        let layout = try #require(WindowPreviewLayout.peekLayout(for: disconnected, screens: [screen]))
+
+        #expect(layout.cornerRadius == 12)
+        #expect(layout.frame.minX >= screen.visibleFrame.minX)
+        #expect(layout.frame.maxX <= screen.visibleFrame.maxX)
+        #expect(layout.frame.minY >= screen.visibleFrame.minY)
+        #expect(layout.frame.maxY <= screen.visibleFrame.maxY)
+        #expect(abs(layout.frame.width / layout.frame.height - 2) < 0.01)
+        #expect(abs(layout.frame.midX - screen.visibleFrame.midX) < 0.5)
+        #expect(abs(layout.frame.midY - screen.visibleFrame.midY) < 0.5)
+
+        let externalVisible = CGRect(x: -1920, y: 0, width: 1920, height: 1055)
+        let externalLayout = try #require(WindowPreviewLayout.peekLayout(
+            for: disconnected,
+            screens: [screen],
+            fallbackVisibleFrame: externalVisible
+        ))
+        #expect(externalLayout.frame.minX >= externalVisible.minX)
+        #expect(externalLayout.frame.maxX <= externalVisible.maxX)
+        #expect(abs(externalLayout.frame.midX - externalVisible.midX) < 0.5)
+        #expect(abs(externalLayout.frame.midY - externalVisible.midY) < 0.5)
+    }
+
+    @Test
+    func peekLayoutRejectsInvalidOrUndersizedFramesAndEmptyScreens() {
+        let screen = (frame: CGRect(x: 0, y: 0, width: 1200, height: 800),
+                      visibleFrame: CGRect(x: 0, y: 40, width: 1200, height: 730))
+        let valid = CGRect(x: 100, y: 100, width: 400, height: 300)
+
+        #expect(WindowPreviewLayout.peekLayout(for: valid, screens: []) == nil)
+        #expect(WindowPreviewLayout.peekLayout(for: CGRect(x: 0, y: 0, width: 79, height: 300), screens: [screen]) == nil)
+        #expect(WindowPreviewLayout.peekLayout(for: CGRect(x: 0, y: 0, width: 400, height: 49), screens: [screen]) == nil)
+        #expect(WindowPreviewLayout.peekLayout(for: CGRect(x: CGFloat.nan, y: 0, width: 400, height: 300), screens: [screen]) == nil)
+        #expect(WindowPreviewLayout.peekLayout(for: CGRect(x: 0, y: 0, width: CGFloat.infinity, height: 300), screens: [screen]) == nil)
+    }
+
+    @Test
+    func peekWindowLevelStaysAboveNormalWindowsAndBelowDockAndPreviewPanel() {
+        let peekLevel = WindowPreviewLayout.peekWindowLevel.rawValue
+        #expect(peekLevel > NSWindow.Level.normal.rawValue)
+        #expect(peekLevel > NSWindow.Level.floating.rawValue)
+        #expect(peekLevel > NSWindow.Level.modalPanel.rawValue)
+        #expect(peekLevel < Int(CGWindowLevelForKey(.dockWindow)))
+        #expect(peekLevel < NSWindow.Level.popUpMenu.rawValue)
+    }
+
+    @Test
+    func backingScaleFactorPicksScreenWithLargestWindowOverlap() {
+        let external = (frame: CGRect(x: -1920, y: 0, width: 1920, height: 1080), scale: CGFloat(1))
+        let retina = (frame: CGRect(x: 0, y: 0, width: 1512, height: 982), scale: CGFloat(2))
+        let mostlyRetina = CGRect(x: -100, y: 100, width: 1000, height: 600)
+
+        #expect(WindowPreviewLayout.backingScaleFactor(for: mostlyRetina, screens: [external, retina]) == 2)
+        #expect(WindowPreviewLayout.backingScaleFactor(
+            for: CGRect(x: 5000, y: 0, width: 400, height: 300),
+            screens: [external, retina]
+        ) == 1)
+        #expect(WindowPreviewLayout.backingScaleFactor(
+            for: CGRect(x: 0, y: 0, width: 400, height: 300),
+            screens: []
+        ) == 2)
+    }
 }
 
 struct WindowPreviewTitleTests {
@@ -125,6 +218,91 @@ struct WindowPreviewCaptureTests {
         let large = WindowPreviewCapture.configuration(for: CGRect(x: 0, y: 0, width: 1600, height: 900))
         #expect(large.width == 840)
         #expect(large.height == 472)
+    }
+
+    @Test
+    func peekCaptureRequestsHigherResolutionWithoutDistortingAspectRatio() {
+        let macBookRetina = WindowPreviewCapture.peekConfiguration(for: CGRect(x: 0, y: 0, width: 1512, height: 982))
+        #expect(macBookRetina.width == 3024)
+        #expect(macBookRetina.height == 1964)
+        #expect(macBookRetina.captureResolution == .best)
+        #expect(macBookRetina.ignoreShadowsSingleWindow)
+
+        let fullHDHiDPI = WindowPreviewCapture.peekConfiguration(for: CGRect(x: 0, y: 0, width: 1920, height: 1080))
+        #expect(fullHDHiDPI.width == 3840)
+        #expect(fullHDHiDPI.height == 2160)
+
+        let large5K = WindowPreviewCapture.peekConfiguration(for: CGRect(x: 0, y: 0, width: 2560, height: 1440))
+        #expect(large5K.width == 5120)
+        #expect(large5K.height == 2880)
+
+        let proXDR6K = WindowPreviewCapture.peekConfiguration(for: CGRect(x: 0, y: 0, width: 3008, height: 1692))
+        #expect(proXDR6K.width == 6016)
+        #expect(proXDR6K.height == 3384)
+
+        let overCap = WindowPreviewCapture.peekConfiguration(for: CGRect(x: 0, y: 0, width: 3840, height: 2160))
+        #expect(overCap.width == 6144)
+        #expect(overCap.height == 3456)
+
+        let externalQHD = WindowPreviewCapture.peekConfiguration(
+            for: CGRect(x: 0, y: 0, width: 2560, height: 1440),
+            backingScaleFactor: 1
+        )
+        #expect(externalQHD.width == 2560)
+        #expect(externalQHD.height == 1440)
+
+        let clampedLow = WindowPreviewCapture.peekConfiguration(
+            for: CGRect(x: 0, y: 0, width: 200, height: 100),
+            backingScaleFactor: 0.5
+        )
+        #expect(clampedLow.width == 200)
+        #expect(clampedLow.height == 100)
+
+        let clampedHigh = WindowPreviewCapture.peekConfiguration(
+            for: CGRect(x: 0, y: 0, width: 200, height: 100),
+            backingScaleFactor: 4
+        )
+        #expect(clampedHigh.width == 600)
+        #expect(clampedHigh.height == 300)
+
+        let zero = WindowPreviewCapture.peekConfiguration(for: .zero)
+        #expect(zero.width == 2)
+        #expect(zero.height == 2)
+    }
+
+    @Test
+    func edgeScanCroppingHandlesOpaqueAndAsymmetricCapturesAccurately() throws {
+        let opaqueContext = try #require(CGContext(
+            data: nil, width: 40, height: 24, bitsPerComponent: 8, bytesPerRow: 160,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        opaqueContext.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 1))
+        opaqueContext.fill(CGRect(x: 0, y: 0, width: 40, height: 24))
+        let opaque = try #require(opaqueContext.makeImage())
+        let opaqueResult = try #require(WindowPreviewCapture.image(from: opaque))
+        #expect(opaqueResult.cgImage(forProposedRect: nil, context: nil, hints: nil) === opaque)
+
+        // CGContext origin is bottom-left while CGImage cropping origin is top-left.
+        let context = try #require(CGContext(
+            data: nil, width: 100, height: 60, bitsPerComponent: 8, bytesPerRow: 400,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 3, y: 57, width: 1, height: 1)) // top-left pixel at (3, 2)
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 94, y: 8, width: 1, height: 1)) // bottom-right pixel at (94, 51)
+        let asymmetric = try #require(context.makeImage())
+        let cropped = try #require(WindowPreviewCapture.image(from: asymmetric))
+        #expect(cropped.size == CGSize(width: 92, height: 50))
+        let bitmap = NSBitmapImageRep(cgImage: try #require(cropped.cgImage(
+            forProposedRect: nil, context: nil, hints: nil
+        )))
+        let topLeft = try #require(bitmap.colorAt(x: 0, y: 0)?.usingColorSpace(.deviceRGB))
+        let bottomRight = try #require(bitmap.colorAt(x: 91, y: 49)?.usingColorSpace(.deviceRGB))
+        #expect(topLeft.redComponent > 0.95 && topLeft.blueComponent < 0.05)
+        #expect(bottomRight.blueComponent > 0.95 && bottomRight.redComponent < 0.05)
     }
 
     @Test
@@ -886,5 +1064,106 @@ struct WindowPreviewPanelTests {
         let view = WindowPreviewHostingView(rootView: Button("Preview") {})
 
         #expect(view.acceptsFirstMouse(for: event))
+    }
+
+    @Test
+    func peekPanelIsNonActivatingClickThroughAndBelowPreviewPanel() {
+        let controller = WindowPreviewController()
+        let previewPanel = controller.makePanel()
+        let peekPanel = controller.makePeekPanel()
+        defer {
+            previewPanel.close()
+            peekPanel.close()
+        }
+
+        #expect(!peekPanel.canBecomeKey)
+        #expect(!peekPanel.canBecomeMain)
+        #expect(peekPanel.ignoresMouseEvents)
+        #expect(peekPanel.level.rawValue < previewPanel.level.rawValue)
+        #expect(peekPanel.level == WindowPreviewLayout.peekWindowLevel)
+        #expect(peekPanel.collectionBehavior.contains(.canJoinAllSpaces))
+        #expect(peekPanel.collectionBehavior.contains(.fullScreenAuxiliary))
+        #expect(peekPanel.collectionBehavior.contains(.canJoinAllApplications))
+        #expect(peekPanel.collectionBehavior.contains(.ignoresCycle))
+    }
+
+    @Test
+    func peekViewRendersOpaqueBackingForTranslucentWindowCapture() async throws {
+        let context = try #require(CGContext(
+            data: nil, width: 120, height: 80, bitsPerComponent: 8, bytesPerRow: 480,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(red: 0.2, green: 0.2, blue: 0.2, alpha: 0.5))
+        context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+        let translucent = NSImage(cgImage: try #require(context.makeImage()), size: CGSize(width: 120, height: 80))
+        let snapshot = WindowPreviewSnapshot(
+            id: 42, title: "Markdown", frame: CGRect(x: 0, y: 0, width: 120, height: 80), image: translucent
+        )
+
+        var pendingTimer: Timer?
+        var dependencies = WindowPreviewController.Dependencies()
+        dependencies.hasPermissions = { true }
+        dependencies.addGlobalMonitor = { _ in NSObject() }
+        dependencies.addLocalMonitor = { _ in NSObject() }
+        dependencies.removeMonitor = { _ in }
+        dependencies.timer = { interval, repeats, action in
+            let timer = Timer(timeInterval: interval, repeats: repeats) { _ in
+                MainActor.assumeIsolated { action() }
+            }
+            pendingTimer = timer
+            return timer
+        }
+        dependencies.captureWindows = { _ in [snapshot] }
+        dependencies.capturePeekImage = { _, _ in nil }
+        dependencies.present = { _, _ in }
+        dependencies.presentPeek = { _, _ in }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(WindowPreviewSelection(
+            processIdentifier: 42, appName: "App", icon: nil,
+            anchor: CGRect(x: 0, y: 0, width: 48, height: 48), source: .dock
+        ))
+        await controller.captureTask?.value
+        controller.hoverPreview(snapshot)
+        pendingTimer?.fire()
+        await controller.peekCaptureTask?.value
+
+        let host = NSHostingView(rootView: WindowPreviewPeekView(controller: controller))
+        host.frame = CGRect(x: 0, y: 0, width: 120, height: 80)
+        host.layoutSubtreeIfNeeded()
+        host.displayIfNeeded()
+
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let pixel = try #require(bitmap.colorAt(x: 60, y: 40))
+        #expect(pixel.alphaComponent > 0.99)
+    }
+
+    @Test
+    func hoverTrackerUsesActiveAlwaysWithoutInterceptingClicks() throws {
+        let view = WindowPreviewHoverTracker.TrackingView(frame: CGRect(x: 0, y: 0, width: 190, height: 114))
+        var events: [Bool] = []
+        view.onHover = { events.append($0) }
+        view.updateTrackingAreas()
+
+        let area = try #require(view.trackingAreas.first)
+        #expect(area.options.contains(.activeAlways))
+        #expect(area.options.contains(.mouseEnteredAndExited))
+        #expect(area.options.contains(.inVisibleRect))
+        #expect(view.hitTest(CGPoint(x: 20, y: 20)) == nil)
+
+        let enter = try #require(NSEvent.enterExitEvent(
+            with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 1,
+            windowNumber: 0, context: nil, eventNumber: 1, trackingNumber: 1, userData: nil
+        ))
+        let exit = try #require(NSEvent.enterExitEvent(
+            with: .mouseExited, location: .zero, modifierFlags: [], timestamp: 2,
+            windowNumber: 0, context: nil, eventNumber: 2, trackingNumber: 1, userData: nil
+        ))
+        view.mouseEntered(with: enter)
+        view.mouseExited(with: exit)
+        #expect(events == [true, false])
     }
 }

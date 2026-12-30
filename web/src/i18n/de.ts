@@ -220,7 +220,7 @@ export const de: SiteContent = {
       windowPreviews: {
         title: 'Fenster ansehen, per Klick wechseln',
         description:
-          'Sehen Sie Fenster vom Dock oder über Command-Tab in der Vorschau und aktivieren Sie ein Fenster per Klick auf seine Karte. Neue Konfigurationen aktivieren die Funktion; verwalten Sie sie und ihre Berechtigungen in den Einstellungen. Geschlossene und doppelte Fenster werden herausgefiltert; bei geöffneten Dock-Kontextmenüs bleiben die Vorschauen ausgeblendet.',
+          'Sehen Sie Fenster vom Dock oder über Command-Tab in der Vorschau und aktivieren Sie ein Fenster per Klick auf seine Karte. Fenster bleiben von älter (links) nach neuer (rechts) sortiert, und beim Zeigen auf eine Dock-Vorschaukarte wird das Fenster vorübergehend eingeblendet. Neue Konfigurationen aktivieren die Funktion; verwalten Sie sie und ihre Berechtigungen in den Einstellungen. Geschlossene und doppelte Fenster werden herausgefiltert; bei geöffneten Dock-Kontextmenüs bleiben die Vorschauen ausgeblendet.',
         detail: 'Dock und Command-Tab · Fenster per Klick wechseln · In Einstellungen regelbar',
       },
       capture: {

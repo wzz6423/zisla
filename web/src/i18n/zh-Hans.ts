@@ -202,7 +202,7 @@ export const zhHans: SiteContent = {
       windowPreviews: {
         title: '窗口预览，点击即切换',
         description:
-          '从 Dock 或 Command-Tab 切换时预览窗口，点击卡片即可激活对应窗口。新配置默认启用，可在设置中调整功能和相关权限。过滤已关闭和重复的窗口；打开 Dock 右键菜单时隐藏窗口预览。',
+          '从 Dock 或 Command-Tab 切换时预览窗口，点击卡片即可激活对应窗口。窗口按打开顺序从左（较早）到右（较新）排列，悬停 Dock 预览卡片可临时在原位半打开预览对应窗口。新配置默认启用，可在设置中调整功能和相关权限。过滤已关闭和重复的窗口；打开 Dock 右键菜单时隐藏窗口预览。',
         detail: 'Dock 与 Command-Tab · 点击切换窗口 · 设置中可调整',
       },
       capture: {

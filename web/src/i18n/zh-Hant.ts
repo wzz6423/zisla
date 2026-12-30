@@ -202,7 +202,7 @@ export const zhHant: SiteContent = {
       windowPreviews: {
         title: '視窗預覽，點按即切換',
         description:
-          '從 Dock 或 Command-Tab 切換時預覽視窗，點擊卡片即可啟用對應視窗。新設定預設啟用，可在設定中調整功能與相關權限。過濾已關閉和重複的視窗；開啟 Dock 快顯選單時隱藏視窗預覽。',
+          '從 Dock 或 Command-Tab 切換時預覽視窗，點擊卡片即可啟用對應視窗。視窗依開啟順序從左（較早）到右（較新）排列，懸停 Dock 預覽卡片可暫時在原位顯示對應視窗預覽。新設定預設啟用，可在設定中調整功能與相關權限。過濾已關閉和重複的視窗；開啟 Dock 快顯選單時隱藏視窗預覽。',
         detail: 'Dock 與 Command-Tab · 點擊切換視窗 · 可在設定中調整',
       },
       capture: {

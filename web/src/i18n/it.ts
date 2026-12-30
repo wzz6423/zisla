@@ -207,7 +207,7 @@ export const it = createCatalog({
       windowPreviews: {
         title: 'Guarda la finestra, passa con un clic',
         description:
-          'Visualizza le finestre dal Dock o con Command-Tab e fai clic sulla scheda per attivare la finestra. Le nuove configurazioni attivano questa funzione; gestiscila e controlla i permessi nelle Impostazioni. Le finestre chiuse e duplicate vengono escluse e le anteprime del Dock restano nascoste mentre i menu contestuali sono aperti.',
+          'Visualizza le finestre dal Dock o con Command-Tab e fai clic sulla scheda per attivare la finestra. Le finestre restano ordinate dalla più vecchia a sinistra alla più recente a destra e passando su una scheda del Dock viene mostrata temporaneamente la finestra sullo schermo prima del clic. Le nuove configurazioni attivano questa funzione; gestiscila e controlla i permessi nelle Impostazioni. Le finestre chiuse e duplicate vengono escluse e le anteprime del Dock restano nascoste mentre i menu contestuali sono aperti.',
         detail: 'Dock e Command-Tab · Cambia finestra con un clic · Configurabile',
       },
       capture: {
