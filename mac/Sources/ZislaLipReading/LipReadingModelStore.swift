@@ -458,7 +458,7 @@ public enum LipReadingModelStore {
         }
     }
 
-    private static func downloadFile(
+    static func downloadFile(
         from request: URLRequest,
         to destinationURL: URL,
         sessionConfiguration: URLSessionConfiguration,
@@ -469,12 +469,10 @@ public enum LipReadingModelStore {
         let task = session.downloadTask(with: request)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                delegate.start(continuation: continuation)
-                task.resume()
+                delegate.start(continuation: continuation, task: task, session: session)
             }
         } onCancel: {
-            task.cancel()
-            session.invalidateAndCancel()
+            delegate.cancel()
         }
     }
 }
@@ -484,6 +482,9 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
     private let onProgress: @Sendable (Double) -> Void
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Void, Error>?
+    private var task: URLSessionDownloadTask?
+    private var session: URLSession?
+    private var pendingResult: Result<Void, Error>?
     private var finished = false
 
     init(destinationURL: URL, onProgress: @escaping @Sendable (Double) -> Void) {
@@ -491,10 +492,53 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         self.onProgress = onProgress
     }
 
-    func start(continuation: CheckedContinuation<Void, Error>) {
-        lock.withLock {
+    func start(
+        continuation: CheckedContinuation<Void, Error>,
+        task: URLSessionDownloadTask,
+        session: URLSession
+    ) {
+        let immediateResult: Result<Void, Error>? = lock.withLock {
+            if let pendingResult {
+                finished = true
+                return pendingResult
+            }
+            if Task.isCancelled {
+                finished = true
+                return .failure(LipReadingDownloadError.cancelled)
+            }
             self.continuation = continuation
+            self.task = task
+            self.session = session
+            return nil
         }
+        if let immediateResult {
+            session.invalidateAndCancel()
+            continuation.resume(with: immediateResult)
+            return
+        }
+        task.resume()
+    }
+
+    func cancel() {
+        let state: (CheckedContinuation<Void, Error>?, URLSessionDownloadTask?, URLSession?) = lock.withLock {
+            guard !finished else { return (nil, nil, nil) }
+            if pendingResult == nil {
+                pendingResult = .failure(LipReadingDownloadError.cancelled)
+            }
+            guard let activeContinuation = continuation else {
+                return (nil, nil, nil)
+            }
+            finished = true
+            continuation = nil
+            let activeTask = task
+            task = nil
+            let activeSession = session
+            session = nil
+            return (activeContinuation, activeTask, activeSession)
+        }
+        state.1?.cancel()
+        state.2?.invalidateAndCancel()
+        state.0?.resume(with: .failure(LipReadingDownloadError.cancelled))
     }
 
     func urlSession(
@@ -552,9 +596,16 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
     private func finish(with result: Result<Void, Error>) {
         let activeContinuation: CheckedContinuation<Void, Error>? = lock.withLock {
             guard !finished else { return nil }
+            guard let current = continuation else {
+                if pendingResult == nil {
+                    pendingResult = result
+                }
+                return nil
+            }
             finished = true
-            let current = continuation
             continuation = nil
+            task = nil
+            session = nil
             return current
         }
         activeContinuation?.resume(with: result)
