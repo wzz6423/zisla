@@ -304,6 +304,15 @@ struct ShelfModuleView: View {
         return result
     }
 
+    static func cloudShareMenuActions(
+        pluginEnabled: Bool,
+        isEnabled: Bool,
+        share: @escaping () -> Void
+    ) -> [ShelfMenuAction] {
+        guard pluginEnabled else { return [] }
+        return [ShelfMenuAction(title: CloudSharePlugin.titleKey, isEnabled: isEnabled, action: share)]
+    }
+
     static func presetSelectionAction(for selection: FileShelfSelection, items: [FileShelfItem],
                                       run: @escaping (ShelfDropPreset.ID, [FileShelfItem]) -> Void) -> ((ShelfDropPreset.ID) -> Void)? {
         guard !selection.ids.isEmpty else { return nil }
@@ -349,6 +358,11 @@ struct ShelfModuleView: View {
                 model.shelfLANTransfer.present(items, language: model.languageStore.language)
             }))
         }
+        actions.append(contentsOf: Self.cloudShareMenuActions(
+            pluginEnabled: model.cloudShare.isEnabled,
+            isEnabled: canAct,
+            share: { model.cloudShare.presentShareWindow(items, language: model.languageStore.language) }
+        ))
         for action in ShelfContextAction.allCases {
             let featureEnabled: Bool
             switch action {
