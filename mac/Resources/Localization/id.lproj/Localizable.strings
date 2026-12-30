@@ -4566,7 +4566,7 @@
 "开启随机播放" = "Aktifkan Acak";
 "关闭重复播放" = "Matikan Ulangi";
 "列表循环" = "Ulangi Semua";
-"允许脚本控制倍速" = "Izinkan Kontrol Kecepatan AppleScript";
+"当前播放器不支持倍速控制" = "Pemutar ini tidak mendukung kontrol kecepatan";
 "播放倍速：%@" = "Kecepatan Pemutaran: %@";
 "通透模式" = "Transparansi";
 "降噪" = "Peredam Kebisingan";

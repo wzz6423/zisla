@@ -4566,7 +4566,7 @@
 "开启随机播放" = "Turn On Shuffle";
 "关闭重复播放" = "Turn Off Repeat";
 "列表循环" = "Repeat All";
-"允许脚本控制倍速" = "Allow AppleScript Speed Control";
+"当前播放器不支持倍速控制" = "This player does not support playback speed control";
 "播放倍速：%@" = "Playback Speed: %@";
 "通透模式" = "Transparency";
 "降噪" = "Noise Cancellation";

@@ -4566,7 +4566,7 @@
 "开启随机播放" = "Shuffle inschakelen";
 "关闭重复播放" = "Herhalen uitschakelen";
 "列表循环" = "Alles herhalen";
-"允许脚本控制倍速" = "Snelheidsregeling via AppleScript toestaan";
+"当前播放器不支持倍速控制" = "Deze speler ondersteunt geen snelheidsregeling";
 "播放倍速：%@" = "Afspeelsnelheid: %@";
 "通透模式" = "Transparantie";
 "降噪" = "Ruisonderdrukking";

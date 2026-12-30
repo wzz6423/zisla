@@ -145,15 +145,53 @@ struct BluetoothAudioControlTests {
         #expect(NetworkBatteryMonitor.refreshInterval == .seconds(180))
     }
 
-    private static func airPodsDevice() -> NetworkBatteryDevice {
+    @Test @MainActor
+    func disconnectedDeviceDefaultsToDisconnectedStateBeforeAndAfterRefresh() async {
+        let transport = NilStatusBluetoothTransport()
+        let service = BluetoothAudioControlService(
+            transport: transport,
+            authorizationStatus: { .authorized }
+        )
+        let disconnected = Self.airPodsDevice(isConnected: false)
+
+        #expect(service.state(for: disconnected)?.isConnected == false)
+        service.refreshDevice(disconnected)
+        #expect(service.state(for: disconnected)?.isConnected == false)
+
+        await service.setListeningMode(.noiseCancellation, for: disconnected)
+        #expect(service.state(for: disconnected)?.isConnected == false)
+        #expect(service.state(for: disconnected)?.error == .listeningModeUnavailable)
+
+        let unauthorizedService = BluetoothAudioControlService(
+            transport: transport,
+            authorizationStatus: { .denied }
+        )
+        await unauthorizedService.toggleConnection(for: disconnected)
+        #expect(unauthorizedService.state(for: disconnected)?.isConnected == false)
+        #expect(unauthorizedService.state(for: disconnected)?.error == .permissionRequired)
+    }
+
+    private static func airPodsDevice(isConnected: Bool = true) -> NetworkBatteryDevice {
         NetworkBatteryDevice(
             identifier: "bluetooth:aabbccddeeff",
             name: "AirPods Pro",
             deviceType: .airPods,
             batteryLevel: 0.8,
             isCharging: false,
-            source: .bluetooth
+            source: .bluetooth,
+            isConnected: isConnected
         )
+    }
+}
+
+private struct NilStatusBluetoothTransport: BluetoothAudioTransport {
+    func isConnected(address _: String) -> Bool? { nil }
+    func connect(address _: String) async -> Result<Void, BluetoothControlError> { .failure(.unavailable) }
+    func disconnect(address _: String) async -> Result<Void, BluetoothControlError> { .failure(.unavailable) }
+    func listeningMode(address _: String) -> AirPodsListeningMode? { nil }
+    func availableListeningModes(address _: String) -> [AirPodsListeningMode] { [] }
+    func setListeningMode(_: AirPodsListeningMode, address _: String) async -> Result<Void, BluetoothControlError> {
+        .failure(.listeningModeUnavailable)
     }
 }
 

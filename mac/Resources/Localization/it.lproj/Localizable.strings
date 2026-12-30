@@ -4566,7 +4566,7 @@
 "开启随机播放" = "Attiva casuale";
 "关闭重复播放" = "Disattiva ripetizione";
 "列表循环" = "Ripeti tutto";
-"允许脚本控制倍速" = "Consenti controllo velocità con AppleScript";
+"当前播放器不支持倍速控制" = "Questo lettore non supporta il controllo della velocità";
 "播放倍速：%@" = "Velocità di riproduzione: %@";
 "通透模式" = "Trasparenza";
 "降噪" = "Cancellazione rumore";

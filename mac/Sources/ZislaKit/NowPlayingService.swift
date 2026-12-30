@@ -280,10 +280,12 @@ public final class NowPlayingService: ObservableObject {
 
     typealias PrepareQQMusicPlaybackCommand = @MainActor (Command, pid_t?, String?) -> (@Sendable () -> Bool)?
 
+    /// MediaRemote command ID for changing playback rate (`kMRChangePlaybackRate`).
+    private static let changePlaybackRateCommandID = 19
+    private static let playbackRateOptionKey = "kMRMediaRemoteOptionPlaybackRate"
+
     @Published public private(set) var snapshot: NowPlayingSnapshot?
     @Published public private(set) var isAvailable = false
-    /// Opt-in gate for browser playback-rate AppleScript fallback when MediaRemoteAdapter cannot apply speed.
-    @Published public var browserAppleScriptFallbackEnabled = false
     public var isCyclingPlaybackMode: Bool { specialistPlaybackModeCycleTask != nil }
 
     private typealias InfoCallback = @convention(block) (NSDictionary?) -> Void
@@ -301,7 +303,6 @@ public final class NowPlayingService: ObservableObject {
     private let iconCache: ApplicationIconDataCache
     private let loadLyrics: @Sendable (String, String, Double?, String?) async -> LyricsSearchResult
     private let adapterClient: MediaRemoteAdapterControlling
-    private let appleScriptRunner: @Sendable (String) async -> Bool
     private let specialist = MediaAppSpecialist.shared
     private let prepareQQMusicPlaybackCommand: PrepareQQMusicPlaybackCommand
     private(set) var qqMusicPlaybackTask: Task<Void, Never>?
@@ -388,7 +389,6 @@ public final class NowPlayingService: ObservableObject {
         setShuffleMode: SetModeFunction? = nil,
         adapterClient: MediaRemoteAdapterControlling = MediaRemoteAdapterClient(),
         usesAdapter: Bool = false,
-        appleScriptRunner: @escaping @Sendable (String) async -> Bool = { await MediaAppSpecialist.executeStaticAppleScriptAsync($0) },
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand
     ) {
         self.init(
@@ -404,7 +404,6 @@ public final class NowPlayingService: ObservableObject {
             setShuffleMode: setShuffleMode,
             adapterClient: adapterClient,
             usesAdapter: usesAdapter,
-            appleScriptRunner: appleScriptRunner,
             prepareQQMusicPlaybackCommand: prepareQQMusicPlaybackCommand
         )
     }
@@ -420,14 +419,12 @@ public final class NowPlayingService: ObservableObject {
         setShuffleMode: SetModeFunction? = nil,
         adapterClient: MediaRemoteAdapterControlling = MediaRemoteAdapterClient(),
         usesAdapter: Bool = false,
-        appleScriptRunner: @escaping @Sendable (String) async -> Bool = { await MediaAppSpecialist.executeStaticAppleScriptAsync($0) },
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand
     ) {
         loadLyrics = loadLyricsWithSource
         self.iconCache = iconCache
         self.adapterClient = adapterClient
         self.usesAdapter = usesAdapter
-        self.appleScriptRunner = appleScriptRunner
         sendCommandFunction = sendCommand
         setRepeatModeFunction = setRepeatMode
         setShuffleModeFunction = setShuffleMode
@@ -1053,18 +1050,19 @@ public final class NowPlayingService: ObservableObject {
     }
 
     @discardableResult
-    public func setPlaybackRate(_ rate: Double, allowAppleScriptFallback: Bool? = nil) async -> Bool {
+    public func setPlaybackRate(_ rate: Double) async -> Bool {
         guard let current = snapshot,
               current.supportsControls,
-              BrowserPlaybackRateSupport.isSupportedBrowser(bundleIdentifier: current.sourceBundleIdentifier),
+              BrowserPlaybackRateSupport.supportsPlaybackRateControl(
+                  for: current.sourceBundleIdentifier,
+                  isVideo: current.isVideo,
+                  reportedRate: current.playbackRate
+              ),
               let validated = BrowserPlaybackRateSupport.validatedRate(rate)
         else { return false }
 
         let expectedIdentity = ControlIdentity(current)
-        let bundleIdentifier = current.sourceBundleIdentifier
-        let allowsFallback = allowAppleScriptFallback ?? browserAppleScriptFallbackEnabled
-
-        var applied = false
+        let applied: Bool
         if usesAdapter {
             let commandSucceeded = await runAdapterSequence([["speed", validated.adapterArgument]])
             guard let latest = snapshot, ControlIdentity(latest) == expectedIdentity else {
@@ -1075,22 +1073,13 @@ public final class NowPlayingService: ObservableObject {
                 guard let afterFetch = snapshot, ControlIdentity(afterFetch) == expectedIdentity else {
                     return false
                 }
-                if let reportedRate = reportedPayload?.playbackRate,
-                   BrowserPlaybackRateSupport.validatedRate(reportedRate) == validated {
-                    applied = true
-                }
+                applied = reportedPayload?.playbackRate.flatMap(BrowserPlaybackRateSupport.validatedRate) == validated
+            } else {
+                applied = false
             }
-        }
-
-        if !applied, allowsFallback,
-           let script = BrowserPlaybackRateSupport.appleScript(
-               for: bundleIdentifier,
-               rate: validated.rawValue
-           ) {
-            guard let latest = snapshot, ControlIdentity(latest) == expectedIdentity else {
-                return false
-            }
-            applied = await appleScriptRunner(script)
+        } else {
+            let options: NSDictionary = [Self.playbackRateOptionKey: validated.rawValue]
+            applied = sendCommandFunction?(Self.changePlaybackRateCommandID, options) == true
         }
 
         guard applied,

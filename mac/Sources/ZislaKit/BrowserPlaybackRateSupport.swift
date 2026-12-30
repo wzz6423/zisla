@@ -31,7 +31,7 @@ public enum BrowserPlaybackRate: Double, CaseIterable, Equatable, Sendable, Iden
     }
 }
 
-/// Supported browsers for the quick video playback rate selector and opt-in AppleScript fallback.
+/// Supported browsers for the quick video playback rate selector via native MediaRemote controls.
 public enum SupportedMediaBrowser: String, CaseIterable, Equatable, Sendable {
     case safari = "com.apple.Safari"
     case chrome = "com.google.Chrome"
@@ -45,6 +45,11 @@ public enum SupportedMediaBrowser: String, CaseIterable, Equatable, Sendable {
 
 public enum BrowserPlaybackRateSupport {
     private static let matchTolerance = 0.001
+    private static let knownRateBundleIdentifiers: Set<String> = [
+        "com.apple.podcasts",
+        "com.apple.QuickTimePlayerX",
+        "com.colliderli.iina",
+    ]
 
     public static func browser(for bundleIdentifier: String?) -> SupportedMediaBrowser? {
         guard let bundleIdentifier else { return nil }
@@ -53,6 +58,27 @@ public enum BrowserPlaybackRateSupport {
 
     public static func isSupportedBrowser(bundleIdentifier: String?) -> Bool {
         browser(for: bundleIdentifier) != nil
+    }
+
+    /// Returns true for browsers, video players, known rate-capable apps, or sources reporting a non-1x rate.
+    public static func supportsPlaybackRateControl(
+        for bundleIdentifier: String?,
+        isVideo: Bool = false,
+        reportedRate: Double? = nil
+    ) -> Bool {
+        if isVideo || isSupportedBrowser(bundleIdentifier: bundleIdentifier) {
+            return true
+        }
+        if let bundleIdentifier, knownRateBundleIdentifiers.contains(bundleIdentifier) {
+            return true
+        }
+        if let reportedRate,
+           reportedRate.isFinite,
+           reportedRate > 0,
+           abs(reportedRate - 1.0) > matchTolerance {
+            return true
+        }
+        return false
     }
 
     /// Accepts only finite rates matching the discrete whitelist; never passes arbitrary floats downstream.
@@ -78,79 +104,5 @@ public enum BrowserPlaybackRateSupport {
     public static func adapterArguments(for rate: Double) -> [String]? {
         guard let validated = validatedRate(rate) else { return nil }
         return ["speed", validated.adapterArgument]
-    }
-
-    /// Returns a static, non-interpolated AppleScript targeting only a whitelisted browser and rate.
-    /// Scans all tabs for active playing `<video>` elements and returns `false` without mutating any tab
-    /// when zero or multiple playing targets are found (ambiguous).
-    public static func appleScript(for bundleIdentifier: String?, rate: Double) -> String? {
-        guard let browser = browser(for: bundleIdentifier),
-              let validated = validatedRate(rate)
-        else { return nil }
-        let jsRate = validated.adapterArgument
-        let jsProbe = "(function(){return Array.prototype.slice.call(document.querySelectorAll('video')).filter(function(v){return !v.paused&&!v.ended&&v.readyState>0;}).length;})()"
-        let jsApply = "(function(){var vs=Array.prototype.slice.call(document.querySelectorAll('video')).filter(function(v){return !v.paused&&!v.ended&&v.readyState>0;});if(vs.length!==1){return false;}vs[0].playbackRate=\(jsRate);return true;})()"
-        switch browser {
-        case .safari:
-            return """
-            if application id "com.apple.Safari" is running then
-                tell application id "com.apple.Safari"
-                    set totalPlaying to 0
-                    set targetTab to missing value
-                    repeat with w in windows
-                        repeat with t in tabs of w
-                            try
-                                set cnt to do JavaScript "\(jsProbe)" in t
-                                if cnt is greater than 0 then
-                                    set totalPlaying to totalPlaying + cnt
-                                    set targetTab to t
-                                end if
-                            end try
-                        end repeat
-                    end repeat
-                    if totalPlaying is 1 and targetTab is not missing value then
-                        return do JavaScript "\(jsApply)" in targetTab
-                    end if
-                end tell
-            end if
-            return false
-            """
-        case .chrome:
-            return chromiumScript(bundleID: "com.google.Chrome", jsProbe: jsProbe, jsApply: jsApply)
-        case .edge:
-            return chromiumScript(bundleID: "com.microsoft.edgemac", jsProbe: jsProbe, jsApply: jsApply)
-        case .brave:
-            return chromiumScript(bundleID: "com.brave.Browser", jsProbe: jsProbe, jsApply: jsApply)
-        case .arc:
-            return chromiumScript(bundleID: "company.thebrowser.Browser", jsProbe: jsProbe, jsApply: jsApply)
-        case .vivaldi:
-            return chromiumScript(bundleID: "com.vivaldi.Vivaldi", jsProbe: jsProbe, jsApply: jsApply)
-        }
-    }
-
-    private static func chromiumScript(bundleID: String, jsProbe: String, jsApply: String) -> String {
-        """
-        if application id "\(bundleID)" is running then
-            tell application id "\(bundleID)"
-                set totalPlaying to 0
-                set targetTab to missing value
-                repeat with w in windows
-                    repeat with t in tabs of w
-                        try
-                            set cnt to execute t javascript "\(jsProbe)"
-                            if cnt is greater than 0 then
-                                set totalPlaying to totalPlaying + cnt
-                                set targetTab to t
-                            end if
-                        end try
-                    end repeat
-                end repeat
-                if totalPlaying is 1 and targetTab is not missing value then
-                    return execute targetTab javascript "\(jsApply)"
-                end if
-            end tell
-        end if
-        return false
-        """
     }
 }

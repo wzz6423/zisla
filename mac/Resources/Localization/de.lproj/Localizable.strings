@@ -4567,7 +4567,7 @@
 "开启随机播放" = "Zufallswiedergabe aktivieren";
 "关闭重复播放" = "Wiederholen deaktivieren";
 "列表循环" = "Alle wiederholen";
-"允许脚本控制倍速" = "AppleScript-Temposteuerung erlauben";
+"当前播放器不支持倍速控制" = "Dieser Player unterstützt keine Temposteuerung";
 "播放倍速：%@" = "Wiedergabetempo: %@";
 "通透模式" = "Transparenz";
 "降噪" = "Geräuschunterdrückung";

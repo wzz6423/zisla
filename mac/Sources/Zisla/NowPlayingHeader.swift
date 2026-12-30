@@ -299,15 +299,20 @@ struct NowPlayingHeader: View {
                     }
                 }
             }
-            if BrowserPlaybackRateSupport.isSupportedBrowser(bundleIdentifier: item.sourceBundleIdentifier) {
+            if BrowserPlaybackRateSupport.supportsPlaybackRateControl(
+                for: item.sourceBundleIdentifier,
+                isVideo: item.isVideo,
+                reportedRate: item.playbackRate
+            ) {
                 PlaybackRateMenu(
                     currentRate: item.playbackRate,
-                    appleScriptFallbackEnabled: Binding(
-                        get: { media.browserAppleScriptFallbackEnabled },
-                        set: { media.browserAppleScriptFallbackEnabled = $0 }
-                    ),
                     onSelect: { rate in
-                        Task { _ = await media.setPlaybackRate(rate.rawValue) }
+                        Task {
+                            let applied = await media.setPlaybackRate(rate.rawValue)
+                            if !applied {
+                                model.transientMessage = AppLocalization.text("当前播放器不支持倍速控制")
+                            }
+                        }
                     }
                 )
             }
@@ -670,7 +675,6 @@ extension NowPlayingRepeatMode {
 
 struct PlaybackRateMenu: View {
     var currentRate: Double?
-    @Binding var appleScriptFallbackEnabled: Bool
     var onSelect: (BrowserPlaybackRate) -> Void
     @Environment(\.locale) private var locale
 
@@ -703,10 +707,6 @@ struct PlaybackRateMenu: View {
                         systemImage: selectedOption == rate ? "checkmark" : "gauge.medium"
                     )
                 }
-            }
-            Divider()
-            Toggle(isOn: $appleScriptFallbackEnabled) {
-                Text(AppLocalization.string("允许脚本控制倍速", locale: locale))
             }
         } label: {
             Text(displayLabel)

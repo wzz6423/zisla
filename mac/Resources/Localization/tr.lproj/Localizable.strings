@@ -4566,7 +4566,7 @@
 "开启随机播放" = "Karıştırmayı Aç";
 "关闭重复播放" = "Tekrarlamayı Kapat";
 "列表循环" = "Tümünü Tekrarla";
-"允许脚本控制倍速" = "AppleScript Hız Kontrolüne İzin Ver";
+"当前播放器不支持倍速控制" = "Bu oynatıcı hız kontrolünü desteklemiyor";
 "播放倍速：%@" = "Oynatma Hızı: %@";
 "通透模式" = "Şeffaf Mod";
 "降噪" = "Gürültü Engelleme";

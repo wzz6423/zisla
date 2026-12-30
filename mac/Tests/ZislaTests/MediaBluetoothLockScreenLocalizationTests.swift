@@ -8,7 +8,7 @@ struct MediaBluetoothLockScreenLocalizationTests {
     private static let keys: [String] = [
         // Media polish
         "关闭随机播放", "开启随机播放", "关闭重复播放", "列表循环", "单曲循环",
-        "允许脚本控制倍速", "播放倍速：%@",
+        "当前播放器不支持倍速控制", "播放倍速：%@",
         // Bluetooth controls
         "关闭", "通透模式", "降噪", "自适应", "聆听模式",
         "需要蓝牙权限", "无法访问蓝牙设备", "蓝牙操作超时",
@@ -46,6 +46,7 @@ struct MediaBluetoothLockScreenLocalizationTests {
             }
             #expect(AppLocalization.string(key, locale: language.locale) == value)
         }
+        #expect(table["允许脚本控制倍速"] == nil, "Removed key leaked in \(language.rawValue)")
     }
 
     @Test

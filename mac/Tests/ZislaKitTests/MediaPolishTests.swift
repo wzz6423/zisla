@@ -15,7 +15,21 @@ struct MediaPolishTests {
         ]
         for bundleID in supported {
             #expect(BrowserPlaybackRateSupport.isSupportedBrowser(bundleIdentifier: bundleID))
+            #expect(BrowserPlaybackRateSupport.supportsPlaybackRateControl(for: bundleID))
         }
+        let knownApps = [
+            "com.apple.podcasts",
+            "com.apple.QuickTimePlayerX",
+            "com.colliderli.iina",
+        ]
+        for bundleID in knownApps {
+            #expect(!BrowserPlaybackRateSupport.isSupportedBrowser(bundleIdentifier: bundleID))
+            #expect(BrowserPlaybackRateSupport.supportsPlaybackRateControl(for: bundleID))
+        }
+        #expect(BrowserPlaybackRateSupport.supportsPlaybackRateControl(for: "com.example.player", isVideo: true))
+        #expect(BrowserPlaybackRateSupport.supportsPlaybackRateControl(for: "com.example.player", reportedRate: 1.5))
+        #expect(!BrowserPlaybackRateSupport.supportsPlaybackRateControl(for: "com.example.player", reportedRate: 1.0))
+
         let unsupported: [String?] = [
             nil,
             "",
@@ -26,7 +40,7 @@ struct MediaPolishTests {
         ]
         for bundleID in unsupported {
             #expect(!BrowserPlaybackRateSupport.isSupportedBrowser(bundleIdentifier: bundleID))
-            #expect(BrowserPlaybackRateSupport.appleScript(for: bundleID, rate: 1.5) == nil)
+            #expect(!BrowserPlaybackRateSupport.supportsPlaybackRateControl(for: bundleID))
         }
     }
 
@@ -46,27 +60,7 @@ struct MediaPolishTests {
         for value in invalid {
             #expect(BrowserPlaybackRateSupport.validatedRate(value) == nil)
             #expect(BrowserPlaybackRateSupport.adapterArguments(for: value) == nil)
-            #expect(BrowserPlaybackRateSupport.appleScript(for: "com.google.Chrome", rate: value) == nil)
         }
-    }
-
-    @Test
-    func staticAppleScriptTargetsUniquePlayingTabWithoutMutatingFrontTabBlindly() throws {
-        let safari = try #require(BrowserPlaybackRateSupport.appleScript(for: "com.apple.Safari", rate: 1.5))
-        #expect(safari.contains("application id \"com.apple.Safari\""))
-        #expect(safari.contains("repeat with w in windows"))
-        #expect(safari.contains("repeat with t in tabs of w"))
-        #expect(safari.contains("if totalPlaying is 1 and targetTab is not missing value then"))
-        #expect(safari.contains("vs[0].playbackRate=1.5"))
-        #expect(!safari.contains("current tab of front window"))
-
-        let chrome = try #require(BrowserPlaybackRateSupport.appleScript(for: "com.google.Chrome", rate: 2.0))
-        #expect(chrome.contains("application id \"com.google.Chrome\""))
-        #expect(chrome.contains("repeat with w in windows"))
-        #expect(chrome.contains("repeat with t in tabs of w"))
-        #expect(chrome.contains("if totalPlaying is 1 and targetTab is not missing value then"))
-        #expect(chrome.contains("vs[0].playbackRate=2"))
-        #expect(!chrome.contains("active tab of front window"))
     }
 
     @Test
@@ -170,7 +164,7 @@ struct MediaPolishTests {
     }
 
     @Test @MainActor
-    func browserPlaybackRateVerifiesAdapterExitAndReportedRateBeforeFallback() async {
+    func browserPlaybackRateVerifiesAdapterExitAndReportedRate() async {
         let snapshot = NowPlayingSnapshot(
             title: "Video",
             artist: "Channel",
@@ -187,47 +181,72 @@ struct MediaPolishTests {
         )
 
         let adapter = MockMediaRemoteAdapter()
-        let scriptBox = RecordedScriptsBox()
         let service = NowPlayingService(
             loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
             initialRemoteSnapshot: snapshot,
             adapterClient: adapter,
-            usesAdapter: true,
-            appleScriptRunner: { script in
-                scriptBox.append(script)
-                return true
-            }
+            usesAdapter: true
         )
         defer { service.stop() }
         service.resolveSnapshot(from: [])
 
         #expect(await !service.setPlaybackRate(1.33))
         #expect(adapter.recordedSequences.isEmpty)
-        #expect(scriptBox.scripts.isEmpty)
 
         adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: 1.5)
         #expect(await service.setPlaybackRate(1.5))
         #expect(adapter.recordedSequences == [[["speed", "1.5"]]])
         #expect(service.snapshot?.playbackRate == 1.5)
-        #expect(scriptBox.scripts.isEmpty)
 
         // Exit 0 without the browser actually reporting the new rate must not be treated as success.
         adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: 1.0)
         #expect(await !service.setPlaybackRate(2.0))
-        #expect(scriptBox.scripts.isEmpty)
-
-        // With explicit fallback enabled, an unapplied adapter command falls back to static AppleScript.
-        #expect(await service.setPlaybackRate(2.0, allowAppleScriptFallback: true))
-        #expect(scriptBox.scripts.count == 1)
-        #expect(scriptBox.scripts[0].contains("vs[0].playbackRate=2"))
-        #expect(service.snapshot?.playbackRate == 2.0)
+        #expect(service.snapshot?.playbackRate == 1.5)
 
         adapter.nextSequenceResult = false
-        service.browserAppleScriptFallbackEnabled = true
-        #expect(await service.setPlaybackRate(0.75))
-        #expect(scriptBox.scripts.count == 2)
-        #expect(scriptBox.scripts[1].contains("vs[0].playbackRate=0.75"))
-        #expect(service.snapshot?.playbackRate == 0.75)
+        #expect(await !service.setPlaybackRate(0.75))
+        #expect(service.snapshot?.playbackRate == 1.5)
+    }
+
+    @Test @MainActor
+    func directMediaRemotePlaybackRateSendsCommand19WithOptionKey() async {
+        RecordedDirectCommand.reset()
+        RecordedDirectCommand.nextResult = true
+        let podcast = NowPlayingSnapshot(
+            title: "Episode 1",
+            artist: "Show",
+            album: nil,
+            artworkData: nil,
+            duration: 1_800,
+            elapsedTime: 120,
+            timestamp: .now,
+            isPlaying: true,
+            isVideo: false,
+            sourceBundleIdentifier: "com.apple.podcasts",
+            supportsControls: true,
+            playbackRate: 1.0
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            initialRemoteSnapshot: podcast,
+            sendCommand: { command, options in
+                RecordedDirectCommand.record(command: command, options: options)
+            },
+            usesAdapter: false
+        )
+        defer { service.stop() }
+        service.resolveSnapshot(from: [])
+
+        #expect(await service.setPlaybackRate(1.25))
+        #expect(RecordedDirectCommand.calls.count == 1)
+        #expect(RecordedDirectCommand.calls[0].command == 19)
+        #expect(RecordedDirectCommand.calls[0].rate == 1.25)
+        #expect(service.snapshot?.playbackRate == 1.25)
+
+        RecordedDirectCommand.nextResult = false
+        #expect(await !service.setPlaybackRate(2.0))
+        #expect(RecordedDirectCommand.calls.count == 2)
+        #expect(service.snapshot?.playbackRate == 1.25)
     }
 
     @Test @MainActor
@@ -246,16 +265,11 @@ struct MediaPolishTests {
             playbackRate: 1.0
         )
         let adapter = MockMediaRemoteAdapter()
-        let scriptBox = RecordedScriptsBox()
         let service = NowPlayingService(
             loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
             initialRemoteSnapshot: initial,
             adapterClient: adapter,
-            usesAdapter: true,
-            appleScriptRunner: { script in
-                scriptBox.append(script)
-                return true
-            }
+            usesAdapter: true
         )
         defer { service.stop() }
         service.resolveSnapshot(from: [])
@@ -275,16 +289,15 @@ struct MediaPolishTests {
                 playbackRate: 1.0
             ))
         }
-        adapter.nextSequenceResult = false
+        adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: 1.5)
 
-        #expect(await !service.setPlaybackRate(1.5, allowAppleScriptFallback: true))
-        #expect(scriptBox.scripts.isEmpty)
+        #expect(await !service.setPlaybackRate(1.5))
         #expect(service.snapshot?.title == "Video 2")
         #expect(service.snapshot?.playbackRate == 1.0)
     }
 
     @Test @MainActor
-    func browserPlaybackRateRejectsNonBrowserSourcesEvenWithAppleScriptFallback() async {
+    func playbackRateRejectsUnsupportedSources() async {
         let music = NowPlayingSnapshot(
             title: "Song",
             artist: "Singer",
@@ -294,26 +307,21 @@ struct MediaPolishTests {
             elapsedTime: 5,
             isPlaying: true,
             sourceBundleIdentifier: "com.apple.Music",
-            supportsControls: true
+            supportsControls: true,
+            playbackRate: 1.0
         )
         let adapter = MockMediaRemoteAdapter()
-        let scriptBox = RecordedScriptsBox()
         let service = NowPlayingService(
             loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
             initialRemoteSnapshot: music,
             adapterClient: adapter,
-            usesAdapter: true,
-            appleScriptRunner: { script in
-                scriptBox.append(script)
-                return true
-            }
+            usesAdapter: true
         )
         defer { service.stop() }
         service.resolveSnapshot(from: [])
 
-        #expect(await !service.setPlaybackRate(1.25, allowAppleScriptFallback: true))
+        #expect(await !service.setPlaybackRate(1.25))
         #expect(adapter.recordedSequences.isEmpty)
-        #expect(scriptBox.scripts.isEmpty)
     }
 }
 
@@ -360,19 +368,23 @@ private final class MockMediaRemoteAdapter: MediaRemoteAdapterControlling {
     }
 }
 
-private final class RecordedScriptsBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage: [String] = []
-
-    var scripts: [String] {
-        lock.lock()
-        defer { lock.unlock() }
-        return storage
+private enum RecordedDirectCommand {
+    struct Entry: Equatable {
+        let command: Int
+        let rate: Double?
     }
 
-    func append(_ script: String) {
-        lock.lock()
-        storage.append(script)
-        lock.unlock()
+    nonisolated(unsafe) static var nextResult = true
+    nonisolated(unsafe) static var calls: [Entry] = []
+
+    static func reset() {
+        nextResult = true
+        calls.removeAll()
+    }
+
+    static func record(command: Int, options: NSDictionary?) -> Bool {
+        let rate = options?["kMRMediaRemoteOptionPlaybackRate"] as? Double
+        calls.append(Entry(command: command, rate: rate))
+        return nextResult
     }
 }

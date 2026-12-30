@@ -269,7 +269,7 @@ public final class BluetoothAudioControlService: ObservableObject {
         else {
             return nil
         }
-        return statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: true)
+        return statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: device.isConnected)
     }
 
     /// Reads connection and listening-mode state only when Bluetooth permission is already granted.
@@ -280,7 +280,7 @@ public final class BluetoothAudioControlService: ObservableObject {
         else {
             return
         }
-        var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: true)
+        var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: device.isConnected)
         if let connected = transport.isConnected(address: address) {
             current.isConnected = connected
         }
@@ -303,7 +303,7 @@ public final class BluetoothAudioControlService: ObservableObject {
             return
         }
         guard authorizationStatus() == .authorized else {
-            recordPermissionRequired(for: address)
+            recordPermissionRequired(for: address, defaultConnected: device.isConnected)
             return
         }
         let connected = transport.isConnected(address: address)
@@ -335,10 +335,10 @@ public final class BluetoothAudioControlService: ObservableObject {
 
     public func setListeningMode(_ mode: AirPodsListeningMode, address: String) async {
         guard authorizationStatus() == .authorized else {
-            recordPermissionRequired(for: address)
+            recordPermissionRequired(for: address, defaultConnected: false)
             return
         }
-        var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: true)
+        var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: false)
         guard current.isConnected, current.availableListeningModes.contains(mode) else {
             current.error = .listeningModeUnavailable
             statesByAddress[address] = current
@@ -363,7 +363,7 @@ public final class BluetoothAudioControlService: ObservableObject {
 
     private func runConnectionOperation(address: String, targetConnected: Bool) async {
         guard authorizationStatus() == .authorized else {
-            recordPermissionRequired(for: address)
+            recordPermissionRequired(for: address, defaultConnected: !targetConnected)
             return
         }
         var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: !targetConnected)
@@ -442,8 +442,8 @@ public final class BluetoothAudioControlService: ObservableObject {
         }
     }
 
-    private func recordPermissionRequired(for address: String) {
-        var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: true)
+    private func recordPermissionRequired(for address: String, defaultConnected: Bool) {
+        var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: defaultConnected)
         current.isBusy = false
         current.error = .permissionRequired
         statesByAddress[address] = current

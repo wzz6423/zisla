@@ -4566,7 +4566,7 @@
 "开启随机播放" = "Bật phát ngẫu nhiên";
 "关闭重复播放" = "Tắt lặp lại";
 "列表循环" = "Lặp lại tất cả";
-"允许脚本控制倍速" = "Cho phép AppleScript điều chỉnh tốc độ";
+"当前播放器不支持倍速控制" = "Trình phát này không hỗ trợ điều chỉnh tốc độ";
 "播放倍速：%@" = "Tốc độ phát: %@";
 "通透模式" = "Xuyên âm";
 "降噪" = "Chống ồn";

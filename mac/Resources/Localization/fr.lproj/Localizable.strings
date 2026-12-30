@@ -4562,7 +4562,7 @@
 "开启随机播放" = "Activer la lecture aléatoire";
 "关闭重复播放" = "Désactiver la répétition";
 "列表循环" = "Tout répéter";
-"允许脚本控制倍速" = "Autoriser le contrôle de vitesse via AppleScript";
+"当前播放器不支持倍速控制" = "Ce lecteur ne prend pas en charge le réglage de la vitesse";
 "播放倍速：%@" = "Vitesse de lecture : %@";
 "通透模式" = "Transparence";
 "降噪" = "Réduction du bruit";

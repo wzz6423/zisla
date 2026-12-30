@@ -463,22 +463,6 @@ final class MediaAppSpecialist {
         """
     }
 
-    /// Runs static AppleScript off the main actor with a bounded timeout via `osascript` on stdin.
-    nonisolated static func executeStaticAppleScriptAsync(_ source: String) async -> Bool {
-        guard let input = source.data(using: .utf8) else { return false }
-        let output = try? await AIAgentProcessRunner.run(
-            executableURL: URL(fileURLWithPath: "/usr/bin/osascript"),
-            arguments: ["-"],
-            standardInput: input,
-            timeout: 5
-        )
-        guard let output, !output.didTimeout, output.status == 0 else { return false }
-        let result = String(data: output.standardOutput, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-        return result == "true"
-    }
-
     private static func runAppleScript(_ source: String) -> Bool {
         runAppleScriptResult(source)?.lowercased() == "true"
     }
