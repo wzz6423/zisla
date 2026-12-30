@@ -34,13 +34,14 @@ struct ScreenshotBeautifierLocalizationTests {
         #expect(AppLocalization.string("边距", language: .german) == "Innenabstand")
         #expect(AppLocalization.string("内描边", language: .french) == "Bordure interne")
         #expect(AppLocalization.string("素瓷", language: .traditionalChinese) == "素瓷")
+        #expect(AppLocalization.string("动态或航拍壁纸暂不支持直接读取，请选择静态图片", language: .english) == "Dynamic or aerial wallpapers cannot be read directly. Choose a static image.")
         #expect(AppLocalization.format("输出尺寸 %ld × %ld", locale: AppLanguage.english.locale, [1200, 800]) == "Output 1,200 × 800")
         #expect(ScreenshotToolbarLayout.showsControlTitles(for: .simplifiedChinese))
     }
 
     private static let indirectKeys = ScreenshotBeautifierGradientPreset.allCases.map(\.titleKey)
         + ScreenshotBeautifierWindowChromeStyle.allCases.map(\.titleKey)
-        + ["自动", "背景图片无效或不受支持，已回退默认背景", "无法读取桌面壁纸", "已开启", "已关闭"]
+        + ["自动", "背景图片无效或不受支持，已回退默认背景", "无法读取桌面壁纸", "动态或航拍壁纸暂不支持直接读取，请选择静态图片", "已开启", "已关闭"]
 
     private static func beautifierLocalizationKeys() throws -> [String] {
         let pattern = try NSRegularExpression(

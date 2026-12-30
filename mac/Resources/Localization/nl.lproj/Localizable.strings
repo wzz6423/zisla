@@ -4578,3 +4578,4 @@
 "背景图片无效或不受支持，已回退默认背景" = "Ongeldige of niet-ondersteunde achtergrondafbeelding; teruggezet naar standaard";
 "输出尺寸 %ld × %ld" = "Uitvoer %ld × %ld";
 "选择背景图片" = "Achtergrondafbeelding kiezen";
+"动态或航拍壁纸暂不支持直接读取，请选择静态图片" = "Dynamische of luchtachtergronden kunnen niet direct worden gelezen. Kies een statische afbeelding.";

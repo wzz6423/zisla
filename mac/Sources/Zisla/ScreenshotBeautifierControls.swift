@@ -14,19 +14,47 @@ enum ScreenshotBeautifierCanvasMath {
         let imageRect: CGRect
     }
 
+    struct ShadowParameters: Equatable {
+        let colorOpacity: Double
+        let radius: CGFloat
+        let offsetY: CGFloat
+    }
+
+    static func shadowParameters(
+        for style: ScreenshotBeautifierStyle,
+        scale: CGFloat
+    ) -> ShadowParameters? {
+        let intensity = style.sanitized().shadowIntensity
+        guard intensity > 0 else { return nil }
+        let amount = CGFloat(intensity)
+        return ShadowParameters(
+            colorOpacity: 0.12 + 0.42 * intensity,
+            radius: (12 + 48 * amount) * scale / 2,
+            offsetY: (6 + 18 * amount) * scale
+        )
+    }
+
+    static func desktopWallpaperURL(
+        for screen: NSScreen?,
+        fallbackScreen: NSScreen? = NSScreen.main,
+        lookup: (NSScreen) -> URL? = { NSWorkspace.shared.desktopImageURL(for: $0) }
+    ) -> URL? {
+        guard let target = screen ?? fallbackScreen else { return nil }
+        return lookup(target)
+    }
+
     static func previewFrame(
-        for image: NSImage,
+        imageSize: CGSize,
+        pixelWidth: Int,
+        pixelHeight: Int,
         style: ScreenshotBeautifierStyle,
         in canvasBounds: CGRect,
         frozenAt resizeStartRect: CGRect?,
         zoom: CGFloat,
         offset: CGSize
     ) -> PreviewFrame? {
-        let pixels = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        let pixelWidth = pixels?.width ?? max(1, Int(image.size.width.rounded()))
-        let pixelHeight = pixels?.height ?? max(1, Int(image.size.height.rounded()))
         guard let layout = ScreenshotBeautifierRenderer.layout(
-            imageSize: image.size,
+            imageSize: imageSize,
             pixelWidth: pixelWidth,
             pixelHeight: pixelHeight,
             style: style
@@ -58,14 +86,14 @@ enum ScreenshotBeautifierCanvasMath {
         )
         let imageGeometry = ScreenshotCanvasGeometry(
             canvasSize: canvasBounds.size,
-            imageSize: image.size,
+            imageSize: imageSize,
             scale: scale,
             origin: imageOrigin,
             offset: frameGeometry.offset
         )
         let imageRect = CGRect(
             origin: imageOrigin,
-            size: CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            size: CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
         )
         return PreviewFrame(
             layout: layout,
@@ -75,6 +103,22 @@ enum ScreenshotBeautifierCanvasMath {
             cardRect: cardRect,
             imageRect: imageRect
         )
+    }
+}
+
+private struct ScreenshotBeautifierCardCutoutShape: Shape {
+    let cardRect: CGRect
+    let cornerRadius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addRect(rect)
+        path.addRoundedRect(
+            in: cardRect,
+            cornerSize: CGSize(width: cornerRadius, height: cornerRadius),
+            style: .continuous
+        )
+        return path
     }
 }
 
@@ -90,7 +134,6 @@ struct ScreenshotBeautifierBackdropPreview: View {
             sanitized.cornerRadius,
             min(preview.layout.cardRect.width, preview.layout.cardRect.height) / 2
         ) * scale
-        let intensity = CGFloat(sanitized.shadowIntensity)
 
         ZStack(alignment: .topLeading) {
             backdropFill(sanitized.backdrop)
@@ -98,19 +141,36 @@ struct ScreenshotBeautifierBackdropPreview: View {
                 .clipped()
                 .position(x: preview.frameRect.midX, y: preview.frameRect.midY)
 
-            if intensity > 0 {
-                let shadowBlur = (12 + 48 * intensity) * scale
-                let shadowOffsetY = (6 + 18 * intensity) * scale
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Color.black.opacity(0.001))
-                    .frame(width: preview.cardRect.width, height: preview.cardRect.height)
-                    .shadow(
-                        color: .black.opacity(Double(0.12 + 0.42 * intensity)),
-                        radius: shadowBlur / 2,
-                        x: 0,
-                        y: shadowOffsetY
+            if let shadow = ScreenshotBeautifierCanvasMath.shadowParameters(for: sanitized, scale: scale) {
+                let localCardRect = CGRect(
+                    x: preview.cardRect.minX - preview.frameRect.minX,
+                    y: preview.cardRect.minY - preview.frameRect.minY,
+                    width: preview.cardRect.width,
+                    height: preview.cardRect.height
+                )
+                // Cast the shadow from an opaque card and knock out its interior so SwiftUI keeps full shadow alpha without darkening translucent screenshots.
+                ZStack(alignment: .topLeading) {
+                    Color.clear
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(Color.black)
+                        .frame(width: preview.cardRect.width, height: preview.cardRect.height)
+                        .shadow(
+                            color: .black.opacity(shadow.colorOpacity),
+                            radius: shadow.radius,
+                            x: 0,
+                            y: shadow.offsetY
+                        )
+                        .position(x: localCardRect.midX, y: localCardRect.midY)
+                }
+                .frame(width: preview.frameRect.width, height: preview.frameRect.height)
+                .mask {
+                    ScreenshotBeautifierCardCutoutShape(
+                        cardRect: localCardRect,
+                        cornerRadius: cornerRadius
                     )
-                    .position(x: preview.cardRect.midX, y: preview.cardRect.midY)
+                    .fill(style: FillStyle(eoFill: true))
+                }
+                .position(x: preview.frameRect.midX, y: preview.frameRect.midY)
             }
 
             if sanitized.showsWindowChrome {
@@ -212,9 +272,43 @@ struct ScreenshotBeautifierInsetBorderOverlay: View {
     }
 }
 
+@MainActor
+private final class WindowScreenAnchor {
+    weak var window: NSWindow?
+
+    var screen: NSScreen? {
+        window?.parent?.screen ?? window?.screen
+    }
+}
+
+private struct WindowScreenAnchorView: NSViewRepresentable {
+    let anchor: WindowScreenAnchor
+
+    func makeNSView(context: Context) -> AnchorNSView {
+        let view = AnchorNSView()
+        view.anchor = anchor
+        return view
+    }
+
+    func updateNSView(_ nsView: AnchorNSView, context: Context) {
+        nsView.anchor = anchor
+        anchor.window = nsView.window
+    }
+
+    final class AnchorNSView: NSView {
+        weak var anchor: WindowScreenAnchor?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            anchor?.window = window
+        }
+    }
+}
+
 struct ScreenshotBeautifierPopoverView: View {
     @ObservedObject var model: ScreenshotEditorModel
 
+    @State private var windowAnchor = WindowScreenAnchor()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -228,11 +322,11 @@ struct ScreenshotBeautifierPopoverView: View {
 
     var body: some View {
         let style = model.beautifierStyle
-        let pixels = model.image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        let pixelSize = model.imagePixelSize
         let layout = ScreenshotBeautifierRenderer.layout(
             imageSize: model.image.size,
-            pixelWidth: pixels?.width ?? max(1, Int(model.image.size.width.rounded())),
-            pixelHeight: pixels?.height ?? max(1, Int(model.image.size.height.rounded())),
+            pixelWidth: pixelSize.width,
+            pixelHeight: pixelSize.height,
             style: style
         )
 
@@ -294,7 +388,7 @@ struct ScreenshotBeautifierPopoverView: View {
                                     green: Double(sRGB.greenComponent),
                                     blue: Double(sRGB.blueComponent)
                                 ))
-                                model.setBeautifierStyle(next)
+                                model.setBeautifierStyleDebounced(next)
                             }
                         ),
                         supportsOpacity: false
@@ -493,6 +587,7 @@ struct ScreenshotBeautifierPopoverView: View {
         .padding(14)
         .frame(width: 304)
         .background(reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial))
+        .background(WindowScreenAnchorView(anchor: windowAnchor).frame(width: 0, height: 0))
         .onDisappear { model.endBeautifierAdjustment() }
     }
 
@@ -582,6 +677,7 @@ struct ScreenshotBeautifierPopoverView: View {
     }
 
     private func updateStyle(_ style: ScreenshotBeautifierStyle, preloadedBackdrop: CGImage? = nil) {
+        model.endBeautifierAdjustment()
         if reduceMotion {
             model.setBeautifierStyle(style, preloadedBackdrop: preloadedBackdrop)
         } else {
@@ -598,7 +694,7 @@ struct ScreenshotBeautifierPopoverView: View {
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
-        panel.resolvesAliases = false
+        panel.resolvesAliases = true
         ScreenshotDialogPresentation.present(panel) { response in
             guard response == .OK, let url = panel.url else { return }
             Task { @MainActor in
@@ -608,7 +704,7 @@ struct ScreenshotBeautifierPopoverView: View {
     }
 
     private func applyDesktopWallpaper() {
-        guard let url = NSScreen.main.flatMap({ NSWorkspace.shared.desktopImageURL(for: $0) }) else {
+        guard let url = ScreenshotBeautifierCanvasMath.desktopWallpaperURL(for: windowAnchor.screen) else {
             model.statusMessage = AppLocalization.text("无法读取桌面壁纸")
             return
         }
@@ -616,13 +712,8 @@ struct ScreenshotBeautifierPopoverView: View {
     }
 
     private func applyBackdropURL(_ url: URL, failureKey: String) {
-        guard case .success(let image) = ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: url.path) else {
-            model.statusMessage = AppLocalization.text(failureKey)
-            return
+        model.applyBeautifierBackdrop(at: url.path, failureKey: failureKey) { next, image in
+            updateStyle(next, preloadedBackdrop: image)
         }
-        var next = model.beautifierStyle
-        next.isEnabled = true
-        next.backdrop = .image(path: url.path)
-        updateStyle(next, preloadedBackdrop: image)
     }
 }

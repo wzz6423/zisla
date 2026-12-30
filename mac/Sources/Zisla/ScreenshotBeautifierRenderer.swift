@@ -5,7 +5,8 @@ import ImageIO
 import ZislaCore
 
 enum ScreenshotBeautifierRenderer {
-    static let maxBackdropFileBytes: UInt64 = 25 * 1024 * 1024
+    static let maxBackdropFileBytes: UInt64 = 64 * 1024 * 1024
+    static let maxMADesktopPlistBytes: UInt64 = 1024 * 1024
     static let maxBackdropPixelDimension = 4_096
     static let maxOutputDimension = 8_192
     static let maxOutputPixels = 33_554_432
@@ -17,6 +18,7 @@ enum ScreenshotBeautifierRenderer {
         case fileTooLarge
         case unreadable
         case invalidImage
+        case unsupportedDynamicWallpaper
     }
 
     struct Layout: Equatable {
@@ -130,6 +132,71 @@ enum ScreenshotBeautifierRenderer {
     ) -> Result<CGImage, BackdropValidationError> {
         guard !path.isEmpty, path.hasPrefix("/") else { return .failure(.invalidPath) }
 
+        if URL(fileURLWithPath: path).pathExtension.lowercased() == "madesktop" {
+            switch resolveMADesktopAssetPath(at: path, maxBytes: min(maxBytes, maxMADesktopPlistBytes)) {
+            case .failure(let error):
+                return .failure(error)
+            case .success(let assetPath):
+                switch loadRegularImage(at: assetPath, maxBytes: maxBytes, maxPixelDimension: maxPixelDimension) {
+                case .success(let image):
+                    return .success(image)
+                case .failure(.symlinkRejected):
+                    return .failure(.symlinkRejected)
+                case .failure(.fileTooLarge):
+                    return .failure(.fileTooLarge)
+                case .failure:
+                    return .failure(.unsupportedDynamicWallpaper)
+                }
+            }
+        }
+
+        return loadRegularImage(at: path, maxBytes: maxBytes, maxPixelDimension: maxPixelDimension)
+    }
+
+    private static func resolveMADesktopAssetPath(
+        at path: String,
+        maxBytes: UInt64
+    ) -> Result<String, BackdropValidationError> {
+        // O_NOFOLLOW rejects symlink leaf files while permitting system parent links like /var -> /private/var.
+        let descriptor = path.withCString { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK) }
+        guard descriptor >= 0 else {
+            return .failure(errno == ELOOP ? .symlinkRejected : .unreadable)
+        }
+        defer { close(descriptor) }
+
+        var info = stat()
+        guard fstat(descriptor, &info) == 0 else { return .failure(.unreadable) }
+        let fileType = info.st_mode & S_IFMT
+        if fileType == S_IFDIR {
+            return .failure(.unsupportedDynamicWallpaper)
+        }
+        guard fileType == S_IFREG else { return .failure(.notRegularFile) }
+        guard info.st_size > 0 else { return .failure(.unsupportedDynamicWallpaper) }
+        guard UInt64(info.st_size) <= maxBytes else { return .failure(.fileTooLarge) }
+
+        let data: Data
+        switch readFileData(descriptor: descriptor, expectedSize: Int(info.st_size), maxBytes: maxBytes) {
+        case .success(let bytes):
+            data = bytes
+        case .failure(let error):
+            return .failure(error)
+        }
+
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
+              let assetPath = plist["thumbnailPath"] as? String,
+              !assetPath.isEmpty,
+              assetPath.hasPrefix("/"),
+              URL(fileURLWithPath: assetPath).pathExtension.lowercased() != "madesktop"
+        else { return .failure(.unsupportedDynamicWallpaper) }
+
+        return .success(assetPath)
+    }
+
+    private static func loadRegularImage(
+        at path: String,
+        maxBytes: UInt64,
+        maxPixelDimension: Int
+    ) -> Result<CGImage, BackdropValidationError> {
         // O_NOFOLLOW rejects symlink leaf files while permitting system parent links like /var -> /private/var.
         let descriptor = path.withCString { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK) }
         guard descriptor >= 0 else {
@@ -143,23 +210,12 @@ enum ScreenshotBeautifierRenderer {
         guard info.st_size > 0 else { return .failure(.invalidImage) }
         guard UInt64(info.st_size) <= maxBytes else { return .failure(.fileTooLarge) }
 
-        var data = Data()
-        data.reserveCapacity(Int(info.st_size))
-        var buffer = [UInt8](repeating: 0, count: 64 * 1024)
-        while true {
-            let count = buffer.withUnsafeMutableBytes { rawBuffer in
-                read(descriptor, rawBuffer.baseAddress, rawBuffer.count)
-            }
-            if count > 0 {
-                if UInt64(data.count) + UInt64(count) > maxBytes {
-                    return .failure(.fileTooLarge)
-                }
-                data.append(contentsOf: buffer[..<count])
-            } else if count == 0 {
-                break
-            } else if errno != EINTR {
-                return .failure(.unreadable)
-            }
+        let data: Data
+        switch readFileData(descriptor: descriptor, expectedSize: Int(info.st_size), maxBytes: maxBytes) {
+        case .success(let bytes):
+            data = bytes
+        case .failure(let error):
+            return .failure(error)
         }
 
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
@@ -175,6 +231,31 @@ enum ScreenshotBeautifierRenderer {
         else { return .failure(.invalidImage) }
 
         return .success(decoded)
+    }
+
+    private static func readFileData(
+        descriptor: Int32,
+        expectedSize: Int,
+        maxBytes: UInt64
+    ) -> Result<Data, BackdropValidationError> {
+        var data = Data()
+        data.reserveCapacity(expectedSize)
+        var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+        while true {
+            let count = buffer.withUnsafeMutableBytes { rawBuffer in
+                read(descriptor, rawBuffer.baseAddress, rawBuffer.count)
+            }
+            if count > 0 {
+                if UInt64(data.count) + UInt64(count) > maxBytes {
+                    return .failure(.fileTooLarge)
+                }
+                data.append(contentsOf: buffer[..<count])
+            } else if count == 0 {
+                return .success(data)
+            } else if errno != EINTR {
+                return .failure(.unreadable)
+            }
+        }
     }
 
     static func render(

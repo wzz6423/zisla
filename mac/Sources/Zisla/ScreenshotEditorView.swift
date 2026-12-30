@@ -1090,6 +1090,7 @@ final class ScreenshotEditorModel: ObservableObject {
 
     @Published var image: NSImage {
         didSet {
+            cachedImageCGImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
             let refreshSmartRegion = isSmartRegionEnabled
             cancelRecognition()
             redaction = RedactionState()
@@ -1102,9 +1103,16 @@ final class ScreenshotEditorModel: ObservableObject {
             sdrImage = nil
             cornerRadius = ScreenshotRoundedCornerGeometry.clampedRadius(cornerRadius, in: image.size)
             cornerRadiusAdjustmentHasUndoPoint = nil
-            beautifierAdjustmentHasUndoPoint = nil
+            endBeautifierAdjustment()
             if refreshSmartRegion { recognizeRegions() }
         }
+    }
+    private(set) var cachedImageCGImage: CGImage?
+    var imagePixelSize: (width: Int, height: Int) {
+        (
+            cachedImageCGImage?.width ?? max(1, Int(image.size.width.rounded())),
+            cachedImageCGImage?.height ?? max(1, Int(image.size.height.rounded()))
+        )
     }
     private(set) var sdrImage: NSImage?
     @Published var preservesHDR = false {
@@ -1150,6 +1158,11 @@ final class ScreenshotEditorModel: ObservableObject {
     @Published private(set) var beautifierBackdropImage: NSImage?
     private var beautifierBackdropPath: String?
     private var beautifierBackdropCGImage: CGImage?
+    private var beautifierBackdropLoadGeneration: UInt64 = 0
+    private var beautifierBackdropLoadTask: Task<Void, Never>?
+    var beautifierBackdropLoader: @Sendable (String) -> Result<CGImage, ScreenshotBeautifierRenderer.BackdropValidationError> = {
+        ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: $0)
+    }
     @Published var arrowStyle: ScreenshotArrowStyle = .tapered
     @Published var fontSize: CGFloat = ScreenshotTextRendering.defaultFontSize
     @Published var obscureShape: ScreenshotObscureShape = .rectangle
@@ -1227,6 +1240,7 @@ final class ScreenshotEditorModel: ObservableObject {
     private var cornerRadiusAdjustmentHasUndoPoint: Bool?
     private var annotationCornerRadiusAdjustmentHasUndoPoint: Bool?
     private var beautifierAdjustmentHasUndoPoint: Bool?
+    private var beautifierDebouncedEndTask: Task<Void, Never>?
 
     struct PendingTextDraft: Equatable {
         let id: UUID
@@ -1267,6 +1281,7 @@ final class ScreenshotEditorModel: ObservableObject {
 
     init(image: NSImage, sdrImage: NSImage? = nil) {
         self.image = image
+        cachedImageCGImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
         self.sdrImage = sdrImage
         mosaicPreviewImage = sdrImage ?? image
     }
@@ -1358,6 +1373,8 @@ final class ScreenshotEditorModel: ObservableObject {
     }
 
     func beginBeautifierAdjustment() {
+        beautifierDebouncedEndTask?.cancel()
+        beautifierDebouncedEndTask = nil
         beautifierAdjustmentHasUndoPoint = false
     }
 
@@ -1375,8 +1392,67 @@ final class ScreenshotEditorModel: ObservableObject {
         syncBeautifierBackdrop(for: next, preloadedBackdrop: preloadedBackdrop)
     }
 
+    func setBeautifierStyleDebounced(
+        _ style: ScreenshotBeautifierStyle,
+        debounce: Duration = .milliseconds(450),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        if beautifierAdjustmentHasUndoPoint == nil {
+            beginBeautifierAdjustment()
+        }
+        setBeautifierStyle(style)
+        beautifierDebouncedEndTask?.cancel()
+        beautifierDebouncedEndTask = Task { [weak self] in
+            do {
+                try await sleep(debounce)
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.endBeautifierAdjustment()
+        }
+    }
+
     func endBeautifierAdjustment() {
+        beautifierDebouncedEndTask?.cancel()
+        beautifierDebouncedEndTask = nil
         beautifierAdjustmentHasUndoPoint = nil
+    }
+
+    @discardableResult
+    func applyBeautifierBackdrop(
+        at path: String,
+        failureKey: String,
+        onApplied: (@MainActor (ScreenshotBeautifierStyle, CGImage) -> Void)? = nil
+    ) -> Task<Void, Never> {
+        beautifierBackdropLoadGeneration &+= 1
+        let generation = beautifierBackdropLoadGeneration
+        beautifierBackdropLoadTask?.cancel()
+        let loader = beautifierBackdropLoader
+        let task = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                loader(path)
+            }.value
+            guard let self, !Task.isCancelled, self.beautifierBackdropLoadGeneration == generation else { return }
+            self.beautifierBackdropLoadTask = nil
+            switch result {
+            case .success(let loaded):
+                var next = self.beautifierStyle
+                next.isEnabled = true
+                next.backdrop = .image(path: path)
+                if let onApplied {
+                    onApplied(next, loaded)
+                } else {
+                    self.setBeautifierStyle(next, preloadedBackdrop: loaded)
+                }
+            case .failure(.unsupportedDynamicWallpaper):
+                self.statusMessage = AppLocalization.text("动态或航拍壁纸暂不支持直接读取，请选择静态图片")
+            case .failure:
+                self.statusMessage = AppLocalization.text(failureKey)
+            }
+        }
+        beautifierBackdropLoadTask = task
+        return task
     }
 
     private func syncBeautifierBackdrop(
@@ -1384,12 +1460,18 @@ final class ScreenshotEditorModel: ObservableObject {
         preloadedBackdrop: CGImage? = nil
     ) {
         guard case .image(let path) = style.backdrop else {
+            beautifierBackdropLoadGeneration &+= 1
+            beautifierBackdropLoadTask?.cancel()
+            beautifierBackdropLoadTask = nil
             beautifierBackdropPath = nil
             beautifierBackdropCGImage = nil
             beautifierBackdropImage = nil
             return
         }
         if let preloadedBackdrop {
+            beautifierBackdropLoadGeneration &+= 1
+            beautifierBackdropLoadTask?.cancel()
+            beautifierBackdropLoadTask = nil
             beautifierBackdropPath = path
             beautifierBackdropCGImage = preloadedBackdrop
             beautifierBackdropImage = NSImage(
@@ -1399,16 +1481,33 @@ final class ScreenshotEditorModel: ObservableObject {
             return
         }
         guard path != beautifierBackdropPath else { return }
+        beautifierBackdropLoadGeneration &+= 1
+        let generation = beautifierBackdropLoadGeneration
+        beautifierBackdropLoadTask?.cancel()
         beautifierBackdropPath = path
-        if case .success(let loaded) = ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: path) {
-            beautifierBackdropCGImage = loaded
-            beautifierBackdropImage = NSImage(
-                cgImage: loaded,
-                size: CGSize(width: loaded.width, height: loaded.height)
-            )
-        } else {
-            beautifierBackdropCGImage = nil
-            beautifierBackdropImage = nil
+        beautifierBackdropCGImage = nil
+        beautifierBackdropImage = nil
+        let loader = beautifierBackdropLoader
+        beautifierBackdropLoadTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                loader(path)
+            }.value
+            guard let self,
+                  !Task.isCancelled,
+                  self.beautifierBackdropLoadGeneration == generation,
+                  self.beautifierBackdropPath == path
+            else { return }
+            self.beautifierBackdropLoadTask = nil
+            if case .success(let loaded) = result {
+                self.beautifierBackdropCGImage = loaded
+                self.beautifierBackdropImage = NSImage(
+                    cgImage: loaded,
+                    size: CGSize(width: loaded.width, height: loaded.height)
+                )
+            } else {
+                self.beautifierBackdropCGImage = nil
+                self.beautifierBackdropImage = nil
+            }
         }
     }
 
@@ -1530,7 +1629,8 @@ final class ScreenshotEditorModel: ObservableObject {
                         extractionMode: previous.extractionMode,
                         extractionSource: previous.extractionSource,
                         extractionRegions: previous.extractionRegions,
-                        sdrImage: previous.sdrImage, redaction: previous.redaction
+                        sdrImage: previous.sdrImage, redaction: previous.redaction,
+                        beautifierStyle: beautifierStyle
                     ))
                     pendingTextDraft = nil
                     pendingAnnotationDraft = nil
@@ -2347,11 +2447,13 @@ final class ScreenshotEditorModel: ObservableObject {
         for annotation in annotations where annotation.kind != .mosaic {
             draw(annotation, in: image.size)
         }
-        let bounds = CGRect(origin: .zero, size: image.size)
-        context.addRect(bounds)
-        context.addPath(CGPath(roundedRect: bounds, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil))
-        context.clip(using: .evenOdd)
-        context.clear(bounds)
+        if !(beautifierStyle.isEnabled && beautifierStyle.showsWindowChrome) {
+            let bounds = CGRect(origin: .zero, size: image.size)
+            context.addRect(bounds)
+            context.addPath(CGPath(roundedRect: bounds, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil))
+            context.clip(using: .evenOdd)
+            context.clear(bounds)
+        }
         graphicsContext.flushGraphics()
         NSGraphicsContext.restoreGraphicsState()
 
@@ -2661,6 +2763,7 @@ final class ScreenshotEditorModel: ObservableObject {
         nextNumber = snapshot.nextNumber
         hasExtractedImage = snapshot.hasExtractedImage
         cornerRadius = snapshot.cornerRadius
+        endBeautifierAdjustment()
         beautifierStyle = snapshot.beautifierStyle
         syncBeautifierBackdrop(for: snapshot.beautifierStyle)
         extractionMode = snapshot.extractionMode
@@ -4319,7 +4422,9 @@ struct ScreenshotEditorView: View {
         GeometryReader { proxy in
             let beautifierPreview = model.beautifierStyle.isEnabled
                 ? ScreenshotBeautifierCanvasMath.previewFrame(
-                    for: model.image,
+                    imageSize: model.image.size,
+                    pixelWidth: model.imagePixelSize.width,
+                    pixelHeight: model.imagePixelSize.height,
                     style: model.beautifierStyle,
                     in: CGRect(origin: selectionRect.standardized.origin, size: proxy.size),
                     frozenAt: resizeStartRect,
@@ -4393,7 +4498,8 @@ struct ScreenshotEditorView: View {
                             model.beautifierStyle.cornerRadius,
                             min(beautifierPreview.layout.cardRect.width, beautifierPreview.layout.cardRect.height) / 2
                         ) * scale
-                        RoundedRectangle(cornerRadius: model.cornerRadius * geometry.scale, style: .circular)
+                        let innerRadius = model.beautifierStyle.showsWindowChrome ? 0 : model.cornerRadius * geometry.scale
+                        RoundedRectangle(cornerRadius: innerRadius, style: .circular)
                             .frame(width: geometry.renderedSize.width, height: geometry.renderedSize.height)
                             .position(
                                 x: geometry.origin.x + geometry.renderedSize.width / 2,

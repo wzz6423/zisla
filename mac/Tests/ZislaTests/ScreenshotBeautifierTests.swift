@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
+import SwiftUI
 import Testing
 import UniformTypeIdentifiers
 import ZislaCore
@@ -445,11 +446,11 @@ struct ScreenshotBeautifierTests {
 
     @Test
     func previewFrameMapsImageCoordinatesConsistentlyWithRendererLayout() throws {
-        let image = NSImage(cgImage: try solidCGImage(width: 200, height: 100, r: 1, g: 1, b: 1, a: 1),
-                            size: CGSize(width: 200, height: 100))
         let style = ScreenshotBeautifierStyle(isEnabled: true, padding: 50, showsWindowChrome: true, aspectRatio: .ratio16x9)
         let preview = try #require(ScreenshotBeautifierCanvasMath.previewFrame(
-            for: image,
+            imageSize: CGSize(width: 200, height: 100),
+            pixelWidth: 200,
+            pixelHeight: 100,
             style: style,
             in: CGRect(x: 0, y: 0, width: 600, height: 400),
             frozenAt: nil,
@@ -462,6 +463,340 @@ struct ScreenshotBeautifierTests {
         #expect(abs(preview.imageRect.height - expectedHeight) < 0.001)
         #expect(preview.cardRect.minY < preview.imageRect.minY)
         #expect(abs(preview.imageGeometry.scale - preview.frameGeometry.scale) < 0.001)
+    }
+
+    @Test
+    func shadowParametersAndBackdropPreviewRenderVisibleExteriorShadowWithoutDarkeningCard() throws {
+        #expect(ScreenshotBeautifierCanvasMath.shadowParameters(
+            for: ScreenshotBeautifierStyle(isEnabled: true, shadowIntensity: 0),
+            scale: 1
+        ) == nil)
+        #expect(ScreenshotBeautifierCanvasMath.shadowParameters(
+            for: ScreenshotBeautifierStyle(isEnabled: true, shadowIntensity: -0.5),
+            scale: 1
+        ) == nil)
+        let params = try #require(ScreenshotBeautifierCanvasMath.shadowParameters(
+            for: ScreenshotBeautifierStyle(isEnabled: true, shadowIntensity: 1.0),
+            scale: 0.5
+        ))
+        #expect(abs(params.colorOpacity - 0.54) < 0.0001)
+        #expect(abs(params.radius - 15) < 0.0001)
+        #expect(abs(params.offsetY - 12) < 0.0001)
+
+        let style = ScreenshotBeautifierStyle(
+            isEnabled: true,
+            backdrop: .solid(ScreenshotBeautifierRGB(red: 0.9, green: 0.9, blue: 0.9)),
+            padding: 40,
+            cornerRadius: 12,
+            shadowIntensity: 1.0,
+            showsWindowChrome: false,
+            aspectRatio: .auto,
+            insetBorder: false
+        )
+        let preview = try #require(ScreenshotBeautifierCanvasMath.previewFrame(
+            imageSize: CGSize(width: 120, height: 80),
+            pixelWidth: 120,
+            pixelHeight: 80,
+            style: style,
+            in: CGRect(x: 0, y: 0, width: 200, height: 160),
+            frozenAt: nil,
+            zoom: 1,
+            offset: .zero
+        ))
+        let renderer = ImageRenderer(
+            content: ScreenshotBeautifierBackdropPreview(preview: preview, style: style, backdropImage: nil)
+                .frame(width: 200, height: 160, alignment: .topLeading)
+        )
+        renderer.scale = 1
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let corner = try rgb(bitmap, x: 2, y: 2)
+        let beneathCard = try rgb(bitmap, x: 100, y: 132)
+        let cardCenter = try rgb(bitmap, x: 100, y: 80)
+        #expect(corner.r > 0.85)
+        #expect(beneathCard.r < corner.r - 0.15, "Preview shadow must cast visibly instead of fading out")
+        #expect(abs(cardCenter.r - corner.r) < 0.05, "Card interior must remain clear for translucent screenshots")
+    }
+
+    @Test
+    func windowChromeWithRoundedScreenshotCornersExportsWithoutTopSeamHoles() throws {
+        let source = NSImage(
+            cgImage: try solidCGImage(width: 120, height: 80, r: 0.0, g: 0.3, b: 1.0, a: 1.0),
+            size: CGSize(width: 120, height: 80)
+        )
+        let model = ScreenshotEditorModel(image: source)
+        model.setCornerRadius(24)
+
+        let roundedChrome = ScreenshotBeautifierStyle(
+            isEnabled: true,
+            backdrop: .solid(ScreenshotBeautifierRGB(red: 1, green: 0, blue: 0)),
+            padding: 30,
+            cornerRadius: 12,
+            shadowIntensity: 0,
+            showsWindowChrome: true,
+            windowChromeStyle: .light,
+            aspectRatio: .auto,
+            insetBorder: false
+        )
+        model.setBeautifierStyle(roundedChrome)
+        let roundedData = try #require(model.pngData(requireCompleteRendering: true))
+        let roundedBitmap = try #require(NSBitmapImageRep(data: roundedData))
+        // Outer card corner shows the red backdrop because the outer card is rounded.
+        let outerCorner = try rgb(roundedBitmap, x: 30, y: 30)
+        #expect(outerCorner.r > 0.8 && outerCorner.b < 0.2)
+        // Screenshot top corners directly under the 28pt chrome bar stay solid blue with no seam holes.
+        let underChromeLeft = try rgb(roundedBitmap, x: 30, y: 58)
+        let underChromeRight = try rgb(roundedBitmap, x: 149, y: 58)
+        #expect(underChromeLeft.b > 0.8 && underChromeLeft.r < 0.2)
+        #expect(underChromeRight.b > 0.8 && underChromeRight.r < 0.2)
+
+        var squareChrome = roundedChrome
+        squareChrome.cornerRadius = 0
+        model.setBeautifierStyle(squareChrome)
+        let squareData = try #require(model.pngData(requireCompleteRendering: true))
+        let squareBitmap = try #require(NSBitmapImageRep(data: squareData))
+        let bottomLeft = try rgb(squareBitmap, x: 30, y: 137)
+        let topRightUnderChrome = try rgb(squareBitmap, x: 149, y: 58)
+        #expect(bottomLeft.b > 0.8 && bottomLeft.r < 0.2)
+        #expect(topRightUnderChrome.b > 0.8 && topRightUnderChrome.r < 0.2)
+    }
+
+    @Test
+    func smartExtractionUndoPreservesBeautifierStyle() async throws {
+        let source = NSImage(
+            cgImage: try solidCGImage(width: 80, height: 60, r: 0.2, g: 0.6, b: 0.8, a: 1),
+            size: CGSize(width: 80, height: 60)
+        )
+        let model = ScreenshotEditorModel(image: source)
+        let style = ScreenshotBeautifierStyle(
+            isEnabled: true,
+            backdrop: .gradient(.sunset),
+            padding: 32,
+            showsWindowChrome: true
+        )
+        model.setBeautifierStyle(style)
+
+        let task = model.selectExtractionMode(.foreground) { image, _ in image }
+        await task?.value
+        #expect(model.hasExtractedImage)
+        #expect(model.beautifierStyle == style)
+
+        model.undo()
+        #expect(!model.hasExtractedImage)
+        #expect(model.beautifierStyle == style)
+    }
+
+    @Test
+    func backdropLimitIs64MiBAndHandlesMADesktopPlistsAndWallpaperFallback() throws {
+        #expect(ScreenshotBeautifierRenderer.maxBackdropFileBytes == 64 * 1024 * 1024)
+        #expect(ScreenshotBeautifierRenderer.maxBackdropFileBytes > 26_284_797)
+
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-beautifier-madesktop-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let assetURL = dir.appendingPathComponent("asset.png")
+        try writePNG(solidCGImage(width: 16, height: 12, r: 0.2, g: 0.7, b: 0.9, a: 1), to: assetURL)
+
+        let symlinkURL = dir.appendingPathComponent("asset-link.png")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: assetURL)
+
+        func writePlist(_ dict: [String: Any], named name: String) throws -> URL {
+            let url = dir.appendingPathComponent(name)
+            let data = try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
+            try data.write(to: url, options: .atomic)
+            return url
+        }
+
+        let validMA = try writePlist(["thumbnailPath": assetURL.path], named: "valid.madesktop")
+        guard case .success(let loaded) = ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: validMA.path) else {
+            Issue.record("Expected valid .madesktop thumbnailPath to load")
+            return
+        }
+        #expect(loaded.width == 16 && loaded.height == 12)
+
+        let symlinkTargetMA = try writePlist(["thumbnailPath": symlinkURL.path], named: "symlink-target.madesktop")
+        #expect(ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: symlinkTargetMA.path) == .failure(.symlinkRejected))
+
+        let missingKeyMA = try writePlist(["mobileAssetID": "Aerial"], named: "missing-key.madesktop")
+        #expect(ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: missingKeyMA.path) == .failure(.unsupportedDynamicWallpaper))
+
+        let relativeMA = try writePlist(["thumbnailPath": "relative.png"], named: "relative.madesktop")
+        #expect(ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: relativeMA.path) == .failure(.unsupportedDynamicWallpaper))
+
+        let nestedMA = try writePlist(["thumbnailPath": validMA.path], named: "nested.madesktop")
+        #expect(ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: nestedMA.path) == .failure(.unsupportedDynamicWallpaper))
+
+        let missingAssetMA = try writePlist(["thumbnailPath": dir.appendingPathComponent("absent.png").path], named: "absent.madesktop")
+        #expect(ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: missingAssetMA.path) == .failure(.unsupportedDynamicWallpaper))
+
+        let maDir = dir.appendingPathComponent("folder.madesktop", isDirectory: true)
+        try FileManager.default.createDirectory(at: maDir, withIntermediateDirectories: true)
+        #expect(ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: maDir.path) == .failure(.unsupportedDynamicWallpaper))
+
+        let maSymlink = dir.appendingPathComponent("link.madesktop")
+        try FileManager.default.createSymbolicLink(at: maSymlink, withDestinationURL: validMA)
+        #expect(ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: maSymlink.path) == .failure(.symlinkRejected))
+
+        let oversizedMA = dir.appendingPathComponent("huge.madesktop")
+        try Data(repeating: 0x20, count: Int(ScreenshotBeautifierRenderer.maxMADesktopPlistBytes) + 1).write(to: oversizedMA)
+        #expect(ScreenshotBeautifierRenderer.validateAndLoadBackdrop(at: oversizedMA.path) == .failure(.fileTooLarge))
+
+        let preferredScreen = NSScreen.screens.first
+        let expectedURL = URL(fileURLWithPath: "/tmp/preferred.png")
+        let fallbackURL = URL(fileURLWithPath: "/tmp/fallback.png")
+        var queried: [ObjectIdentifier] = []
+        let resolvedPreferred = ScreenshotBeautifierCanvasMath.desktopWallpaperURL(
+            for: preferredScreen,
+            fallbackScreen: nil,
+            lookup: {
+                queried.append(ObjectIdentifier($0))
+                return expectedURL
+            }
+        )
+        #expect(resolvedPreferred == expectedURL)
+        #expect(queried == (preferredScreen.map { [ObjectIdentifier($0)] } ?? []))
+
+        let resolvedFallback = ScreenshotBeautifierCanvasMath.desktopWallpaperURL(
+            for: nil,
+            fallbackScreen: preferredScreen,
+            lookup: { _ in fallbackURL }
+        )
+        #expect(resolvedFallback == (preferredScreen == nil ? nil : fallbackURL))
+    }
+
+    @Test
+    func debouncedAdjustmentGroupsColorPickerAndCancelsStaleBackdropLoads() async throws {
+        let source = NSImage(
+            cgImage: try solidCGImage(width: 80, height: 60, r: 0.4, g: 0.4, b: 0.4, a: 1),
+            size: CGSize(width: 80, height: 60)
+        )
+        let model = ScreenshotEditorModel(image: source)
+        final class SleepGateQueue: @unchecked Sendable {
+            private let lock = NSLock()
+            private var continuations: [CheckedContinuation<Void, Error>] = []
+
+            func append(_ continuation: CheckedContinuation<Void, Error>) {
+                lock.withLock { continuations.append(continuation) }
+            }
+
+            func waitForCount(_ count: Int) async {
+                while !lock.withLock({ continuations.count >= count }) {
+                    await Task.yield()
+                }
+            }
+
+            func resume(at index: Int, throwing error: Error? = nil) {
+                let continuation = lock.withLock { continuations[index] }
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            }
+        }
+
+        let gates = SleepGateQueue()
+        let fakeSleep: @Sendable (Duration) async throws -> Void = { _ in
+            try await withCheckedThrowingContinuation { continuation in
+                gates.append(continuation)
+            }
+        }
+
+        let red = ScreenshotBeautifierStyle(isEnabled: true, backdrop: .solid(ScreenshotBeautifierRGB(red: 1, green: 0, blue: 0)))
+        let green = ScreenshotBeautifierStyle(isEnabled: true, backdrop: .solid(ScreenshotBeautifierRGB(red: 0, green: 1, blue: 0)))
+        let blue = ScreenshotBeautifierStyle(isEnabled: true, backdrop: .solid(ScreenshotBeautifierRGB(red: 0, green: 0, blue: 1)))
+        let yellow = ScreenshotBeautifierStyle(isEnabled: true, backdrop: .solid(ScreenshotBeautifierRGB(red: 1, green: 1, blue: 0)))
+
+        model.setBeautifierStyleDebounced(red, sleep: fakeSleep)
+        await gates.waitForCount(1)
+        model.setBeautifierStyleDebounced(green, sleep: fakeSleep)
+        await gates.waitForCount(2)
+        model.setBeautifierStyleDebounced(blue, sleep: fakeSleep)
+        await gates.waitForCount(3)
+
+        gates.resume(at: 0, throwing: CancellationError())
+        gates.resume(at: 1, throwing: CancellationError())
+        await Task.yield()
+
+        // While debounce has not elapsed, all 3 ticks remain in one undo group.
+        model.undo()
+        #expect(model.beautifierStyle == .default)
+        model.redo()
+        #expect(model.beautifierStyle == blue)
+
+        // Start a new debounced drag and let its sleep finish so the next discrete edit gets its own undo entry.
+        model.setBeautifierStyleDebounced(green, sleep: fakeSleep)
+        await gates.waitForCount(4)
+        gates.resume(at: 2)
+        gates.resume(at: 3)
+        for _ in 0..<10 { await Task.yield() }
+        model.setBeautifierStyle(yellow)
+        model.undo()
+        #expect(model.beautifierStyle == green)
+
+        // Verify generation cancellation drops a stale backdrop decode that completes after a newer selection.
+        let gateA = DispatchSemaphore(value: 0)
+        let gateB = DispatchSemaphore(value: 0)
+        let enteredA = DispatchSemaphore(value: 0)
+        let imgA = try solidCGImage(width: 10, height: 10, r: 1, g: 0, b: 0, a: 1)
+        let imgB = try solidCGImage(width: 10, height: 10, r: 0, g: 1, b: 0, a: 1)
+        model.beautifierBackdropLoader = { path in
+            if path.hasSuffix("a.png") {
+                enteredA.signal()
+                gateA.wait()
+                return .success(imgA)
+            }
+            if path.hasSuffix("b.png") {
+                gateB.wait()
+                return .success(imgB)
+            }
+            return .failure(.unsupportedDynamicWallpaper)
+        }
+        let taskA = model.applyBeautifierBackdrop(at: "/tmp/a.png", failureKey: "无法读取桌面壁纸")
+        // Ensure A is actively blocked off the main actor before starting B.
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                enteredA.wait()
+                continuation.resume()
+            }
+        }
+        let taskB = model.applyBeautifierBackdrop(at: "/tmp/b.png", failureKey: "无法读取桌面壁纸")
+        gateB.signal()
+        await taskB.value
+        #expect(model.beautifierStyle.backdrop == .image(path: "/tmp/b.png"))
+
+        gateA.signal()
+        await taskA.value
+        #expect(model.beautifierStyle.backdrop == .image(path: "/tmp/b.png"))
+        let loadedRep = NSBitmapImageRep(cgImage: try #require(model.beautifierBackdropImage?.cgImage(forProposedRect: nil, context: nil, hints: nil)))
+        let loadedPixel = try rgb(loadedRep, x: 5, y: 5)
+        #expect(loadedPixel.g > 0.9 && loadedPixel.r < 0.1)
+
+        // Verify dynamic wallpaper error sets the specific localized status message without clobbering the current backdrop.
+        let taskDynamic = model.applyBeautifierBackdrop(at: "/tmp/aerial.madesktop", failureKey: "无法读取桌面壁纸")
+        await taskDynamic.value
+        #expect(model.statusMessage == AppLocalization.text("动态或航拍壁纸暂不支持直接读取，请选择静态图片"))
+        #expect(model.beautifierStyle.backdrop == .image(path: "/tmp/b.png"))
+    }
+
+    @Test
+    func cachedImageCGImageUpdatesWhenImageChanges() throws {
+        let first = NSImage(
+            cgImage: try solidCGImage(width: 100, height: 60, r: 0.2, g: 0.3, b: 0.4, a: 1),
+            size: CGSize(width: 100, height: 60)
+        )
+        let model = ScreenshotEditorModel(image: first)
+        #expect(model.imagePixelSize == (100, 60))
+        #expect(model.cachedImageCGImage?.width == 100)
+
+        let second = NSImage(
+            cgImage: try solidCGImage(width: 200, height: 120, r: 0.8, g: 0.2, b: 0.1, a: 1),
+            size: CGSize(width: 100, height: 60)
+        )
+        model.image = second
+        #expect(model.imagePixelSize == (200, 120))
+        #expect(model.cachedImageCGImage?.width == 200)
     }
 
     private func solidCGImage(width: Int, height: Int, r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) throws -> CGImage {

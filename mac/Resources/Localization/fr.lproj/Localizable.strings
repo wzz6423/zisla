@@ -4574,3 +4574,4 @@
 "背景图片无效或不受支持，已回退默认背景" = "Image d’arrière-plan invalide ou non prise en charge ; retour au fond par défaut";
 "输出尺寸 %ld × %ld" = "Sortie %ld × %ld";
 "选择背景图片" = "Choisir une image de fond";
+"动态或航拍壁纸暂不支持直接读取，请选择静态图片" = "Les fonds d’écran dynamiques ou aériens ne peuvent pas être lus directement. Choisissez une image fixe.";
