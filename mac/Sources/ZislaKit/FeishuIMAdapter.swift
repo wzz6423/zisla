@@ -6,14 +6,19 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
 
     private static let allowedExactHosts: Set<String> = ["open.feishu.cn", "open.larksuite.com"]
     private static let allowedHostSuffixes = [".feishu.cn", ".larksuite.com"]
-    private static let tokenEndpoint = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
-    private static let messagesEndpoint = "https://open.feishu.cn/open-apis/im/v1/messages"
+    private static let feishuOrigin = "https://open.feishu.cn"
+    private static let larkOrigin = "https://open.larksuite.com"
+    private static let tokenPath = "/open-apis/auth/v3/tenant_access_token/internal"
+    private static let messagesPath = "/open-apis/im/v1/messages"
+    private static let tokenExpiryMarginSeconds = 60
+    private static let tokenExpiredCodes: Set<Int> = [99991661, 99991663, 99991668]
 
     private let secretStore: any IMSecretStoring
     private let transport: any IMHTTPTransport
     private let chatIDs: @Sendable () -> [String]
     private let isEnabled: @Sendable () -> Bool
     private let now: @Sendable () -> Date
+    private let tokenCache = TokenCache()
 
     public init(
         secretStore: any IMSecretStoring = KeychainIMSecretStore(),
@@ -41,6 +46,17 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
         return url
     }
 
+    static func apiOrigin(forWebhookURL rawWebhook: String?) -> String {
+        guard let rawWebhook,
+              let url = validateWebhookURL(rawWebhook),
+              let host = url.host?.lowercased(),
+              host == "larksuite.com" || host == "open.larksuite.com" || host.hasSuffix(".larksuite.com")
+        else {
+            return feishuOrigin
+        }
+        return larkOrigin
+    }
+
     public func fetchMessages(limit: Int) async throws -> [IMNotificationMessage] {
         guard isEnabled() else {
             throw IMNotificationAdapterError.disabled
@@ -52,33 +68,19 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
         if let appID, let appSecret, !appID.isEmpty, !appSecret.isEmpty {
             let chats = FeatureSettings.normalizedIMIdentifiers(chatIDs())
             guard !chats.isEmpty else { return [] }
-            let token = try await fetchTenantAccessToken(appID: appID, appSecret: appSecret)
+            let origin = Self.apiOrigin(forWebhookURL: webhook)
             let pageSize = min(max(limit, 1), 25)
             var results: [IMNotificationMessage] = []
             for chatID in chats {
-                guard var components = URLComponents(string: Self.messagesEndpoint) else {
-                    throw IMNotificationAdapterError.invalidEndpoint
-                }
-                components.queryItems = [
-                    URLQueryItem(name: "container_id_type", value: "chat"),
-                    URLQueryItem(name: "container_id", value: chatID),
-                    URLQueryItem(name: "page_size", value: String(pageSize)),
-                ]
-                guard let rawURL = components.url?.absoluteString,
-                      let url = IMHTTPSClient.validateHTTPSURL(
-                          rawURL,
-                          allowedExactHosts: Self.allowedExactHosts,
-                          allowedHostSuffixes: Self.allowedHostSuffixes
-                      )
-                else {
-                    throw IMNotificationAdapterError.invalidEndpoint
-                }
-                var request = URLRequest(url: url)
-                request.httpMethod = "GET"
-                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-                let response = try await transport.send(request, maxBytes: IMHTTPSClient.defaultMaxResponseBytes)
-                try IMHTTPSClient.validateStatus(response, now: now())
-                results.append(contentsOf: try Self.parseMessages(data: response.data, chatID: chatID))
+                let items = try await fetchChatMessages(
+                    origin: origin,
+                    appID: appID,
+                    appSecret: appSecret,
+                    chatID: chatID,
+                    pageSize: pageSize,
+                    allowTokenRetry: true
+                )
+                results.append(contentsOf: items)
             }
             return results
         }
@@ -98,41 +100,27 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
         guard isEnabled() else {
             throw IMNotificationAdapterError.disabled
         }
+        let webhook = try secretStore.secret(for: .feishuWebhookURL)
         let appID = try secretStore.secret(for: .feishuAppID)
         let appSecret = try secretStore.secret(for: .feishuAppSecret)
 
         if let appID, let appSecret, !appID.isEmpty, !appSecret.isEmpty, !message.messageID.isEmpty {
-            guard message.messageID.wholeMatch(of: /[A-Za-z0-9_-]{1,128}/) != nil,
-                  let url = IMHTTPSClient.validateHTTPSURL(
-                      "\(Self.messagesEndpoint)/\(message.messageID)/reply",
-                      allowedExactHosts: Self.allowedExactHosts,
-                      allowedHostSuffixes: Self.allowedHostSuffixes
-                  )
-            else {
+            guard message.messageID.wholeMatch(of: /[A-Za-z0-9_-]{1,128}/) != nil else {
                 throw IMNotificationAdapterError.invalidEndpoint
             }
-            let token = try await fetchTenantAccessToken(appID: appID, appSecret: appSecret)
-            let contentData = try JSONSerialization.data(withJSONObject: ["text": text])
-            let contentJSON = String(data: contentData, encoding: .utf8) ?? "{}"
-            var request = URLRequest(url: url)
-            request.httpMethod = "POST"
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: [
-                "msg_type": "text",
-                "content": contentJSON,
-            ])
-            let response = try await transport.send(request, maxBytes: IMHTTPSClient.defaultMaxResponseBytes)
-            try IMHTTPSClient.validateStatus(response, now: now())
-            guard let root = try? JSONSerialization.jsonObject(with: response.data) as? [String: Any],
-                  (root["code"] as? Int) == 0
-            else {
-                throw IMNotificationAdapterError.replyFailed("feishu reply rejected")
-            }
+            let origin = Self.apiOrigin(forWebhookURL: webhook)
+            try await sendAppReply(
+                origin: origin,
+                appID: appID,
+                appSecret: appSecret,
+                messageID: message.messageID,
+                text: text,
+                allowTokenRetry: true
+            )
             return
         }
 
-        guard let rawWebhook = try secretStore.secret(for: .feishuWebhookURL), !rawWebhook.isEmpty else {
+        guard let rawWebhook = webhook, !rawWebhook.isEmpty else {
             throw IMNotificationAdapterError.missingCredentials
         }
         guard let webhookURL = Self.validateWebhookURL(rawWebhook) else {
@@ -154,9 +142,133 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
         }
     }
 
-    private func fetchTenantAccessToken(appID: String, appSecret: String) async throws -> String {
+    private func fetchChatMessages(
+        origin: String,
+        appID: String,
+        appSecret: String,
+        chatID: String,
+        pageSize: Int,
+        allowTokenRetry: Bool
+    ) async throws -> [IMNotificationMessage] {
+        let token = try await fetchTenantAccessToken(
+            origin: origin,
+            appID: appID,
+            appSecret: appSecret,
+            forceRefresh: !allowTokenRetry
+        )
+        guard var components = URLComponents(string: origin + Self.messagesPath) else {
+            throw IMNotificationAdapterError.invalidEndpoint
+        }
+        components.queryItems = [
+            URLQueryItem(name: "container_id_type", value: "chat"),
+            URLQueryItem(name: "container_id", value: chatID),
+            URLQueryItem(name: "sort_type", value: "ByCreateTimeDesc"),
+            URLQueryItem(name: "page_size", value: String(pageSize)),
+        ]
+        guard let rawURL = components.url?.absoluteString,
+              let url = IMHTTPSClient.validateHTTPSURL(
+                  rawURL,
+                  allowedExactHosts: Self.allowedExactHosts,
+                  allowedHostSuffixes: Self.allowedHostSuffixes
+              )
+        else {
+            throw IMNotificationAdapterError.invalidEndpoint
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let response = try await transport.send(request, maxBytes: IMHTTPSClient.defaultMaxResponseBytes)
+        try IMHTTPSClient.validateStatus(response, now: now())
+        if let root = try? JSONSerialization.jsonObject(with: response.data) as? [String: Any],
+           let code = root["code"] as? Int,
+           Self.tokenExpiredCodes.contains(code) {
+            await tokenCache.invalidate()
+            if allowTokenRetry {
+                return try await fetchChatMessages(
+                    origin: origin,
+                    appID: appID,
+                    appSecret: appSecret,
+                    chatID: chatID,
+                    pageSize: pageSize,
+                    allowTokenRetry: false
+                )
+            }
+            throw IMNotificationAdapterError.apiError("token_expired")
+        }
+        return try Self.parseMessages(data: response.data, chatID: chatID)
+    }
+
+    private func sendAppReply(
+        origin: String,
+        appID: String,
+        appSecret: String,
+        messageID: String,
+        text: String,
+        allowTokenRetry: Bool
+    ) async throws {
         guard let url = IMHTTPSClient.validateHTTPSURL(
-            Self.tokenEndpoint,
+            "\(origin)\(Self.messagesPath)/\(messageID)/reply",
+            allowedExactHosts: Self.allowedExactHosts,
+            allowedHostSuffixes: Self.allowedHostSuffixes
+        ) else {
+            throw IMNotificationAdapterError.invalidEndpoint
+        }
+        let token = try await fetchTenantAccessToken(
+            origin: origin,
+            appID: appID,
+            appSecret: appSecret,
+            forceRefresh: !allowTokenRetry
+        )
+        let contentData = try JSONSerialization.data(withJSONObject: ["text": text])
+        let contentJSON = String(data: contentData, encoding: .utf8) ?? "{}"
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "msg_type": "text",
+            "content": contentJSON,
+        ])
+        let response = try await transport.send(request, maxBytes: IMHTTPSClient.defaultMaxResponseBytes)
+        try IMHTTPSClient.validateStatus(response, now: now())
+        if let root = try? JSONSerialization.jsonObject(with: response.data) as? [String: Any],
+           let code = root["code"] as? Int {
+            if code == 0 {
+                return
+            }
+            if Self.tokenExpiredCodes.contains(code) {
+                await tokenCache.invalidate()
+                if allowTokenRetry {
+                    try await sendAppReply(
+                        origin: origin,
+                        appID: appID,
+                        appSecret: appSecret,
+                        messageID: messageID,
+                        text: text,
+                        allowTokenRetry: false
+                    )
+                    return
+                }
+            }
+            let message = (root["msg"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "code \(code)"
+            throw IMNotificationAdapterError.replyFailed(message)
+        }
+        throw IMNotificationAdapterError.replyFailed("feishu reply rejected")
+    }
+
+    private func fetchTenantAccessToken(
+        origin: String,
+        appID: String,
+        appSecret: String,
+        forceRefresh: Bool
+    ) async throws -> String {
+        let currentTime = now()
+        if !forceRefresh,
+           let cached = await tokenCache.token(origin: origin, appID: appID, appSecret: appSecret, now: currentTime) {
+            return cached
+        }
+        guard let url = IMHTTPSClient.validateHTTPSURL(
+            origin + Self.tokenPath,
             allowedExactHosts: Self.allowedExactHosts,
             allowedHostSuffixes: Self.allowedHostSuffixes
         ) else {
@@ -170,7 +282,7 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
             "app_secret": appSecret,
         ])
         let response = try await transport.send(request, maxBytes: IMHTTPSClient.defaultMaxResponseBytes)
-        try IMHTTPSClient.validateStatus(response, now: now())
+        try IMHTTPSClient.validateStatus(response, now: currentTime)
         guard let root = try? JSONSerialization.jsonObject(with: response.data) as? [String: Any],
               (root["code"] as? Int) == 0,
               let token = root["tenant_access_token"] as? String,
@@ -178,7 +290,52 @@ public struct FeishuIMAdapter: IMNotificationAdapter, Sendable {
         else {
             throw IMNotificationAdapterError.missingCredentials
         }
+        let expireSeconds = (root["expire"] as? Int) ?? (root["expire"] as? Double).map(Int.init) ?? 0
+        let ttl = max(0, expireSeconds - Self.tokenExpiryMarginSeconds)
+        if ttl > 0 {
+            await tokenCache.store(
+                origin: origin,
+                appID: appID,
+                appSecret: appSecret,
+                token: token,
+                expiresAt: currentTime.addingTimeInterval(TimeInterval(ttl))
+            )
+        } else {
+            await tokenCache.invalidate()
+        }
         return token
+    }
+
+    private actor TokenCache {
+        struct Entry {
+            let origin: String
+            let appID: String
+            let appSecret: String
+            let token: String
+            let expiresAt: Date
+        }
+
+        private var entry: Entry?
+
+        func token(origin: String, appID: String, appSecret: String, now: Date) -> String? {
+            guard let entry,
+                  entry.origin == origin,
+                  entry.appID == appID,
+                  entry.appSecret == appSecret,
+                  now < entry.expiresAt
+            else {
+                return nil
+            }
+            return entry.token
+        }
+
+        func store(origin: String, appID: String, appSecret: String, token: String, expiresAt: Date) {
+            entry = Entry(origin: origin, appID: appID, appSecret: appSecret, token: token, expiresAt: expiresAt)
+        }
+
+        func invalidate() {
+            entry = nil
+        }
     }
 
     static func parseMessages(data: Data, chatID: String) throws -> [IMNotificationMessage] {

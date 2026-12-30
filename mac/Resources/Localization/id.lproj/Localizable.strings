@@ -4574,7 +4574,7 @@
 "需要完全磁盘访问权限" = "Akses Disk Penuh diperlukan";
 "刷新权限" = "Muat ulang status";
 "启用信息（iMessage）" = "Aktifkan Pesan (iMessage)";
-"仅在开关开启且已授权时只读访问本地 chat.db；快捷回复通过参数化 AppleScript 发送。" = "Membaca chat.db lokal secara baca-saja hanya saat aktif dan diizinkan; balasan memakai AppleScript berparameter.";
+"仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "Membaca chat.db lokal secara baca-saja hanya saat aktif dan diizinkan; balasan membuka lembar tulis Pesan bawaan.";
 "启用 Slack" = "Aktifkan Slack";
 "Slack Token（钥匙串）" = "Token Slack (Keychain)";
 "输入 Bot 或 User Token" = "Masukkan token Bot atau User";
@@ -4609,3 +4609,6 @@
 "凭据已保存至 macOS 钥匙串" = "Kredensial disimpan ke Keychain macOS";
 "无法写入 macOS 钥匙串" = "Gagal menyimpan ke Keychain macOS";
 "IM 通知默认关闭。开启后，各平台仍需单独启用。" = "Notifikasi IM nonaktif secara bawaan. Setiap platform harus diaktifkan terpisah.";
+"通过飞书 Webhook 发送消息…" = "Kirim pesan lewat Webhook Feishu…";
+"飞书 Webhook 快捷发送" = "Kirim cepat Webhook Feishu";
+"请求失败（%@）" = "Permintaan gagal (%@)";

@@ -7,8 +7,18 @@ import ZislaKit
 private final class InMemoryIMSecretStore: IMSecretStoring, @unchecked Sendable {
     var storage: [IMSecretKey: String] = [:]
     var failKey: IMSecretKey?
+    private(set) var secretReadCount = 0
+    private(set) var hasSecretCallCount = 0
 
-    func secret(for key: IMSecretKey) throws -> String? { storage[key] }
+    func secret(for key: IMSecretKey) throws -> String? {
+        secretReadCount += 1
+        return storage[key]
+    }
+
+    func hasSecret(for key: IMSecretKey) -> Bool {
+        hasSecretCallCount += 1
+        return storage[key]?.isEmpty == false
+    }
 
     func setSecret(_ secret: String, for key: IMSecretKey) throws {
         if key == failKey { throw IMSecretStoreError.keychainStatus(-25299) }
@@ -16,6 +26,15 @@ private final class InMemoryIMSecretStore: IMSecretStoring, @unchecked Sendable 
     }
 
     func removeSecret(for key: IMSecretKey) throws { storage.removeValue(forKey: key) }
+}
+
+private final class RecordingWebhookTransport: IMHTTPTransport, @unchecked Sendable {
+    private(set) var requests: [URLRequest] = []
+
+    func send(_ request: URLRequest, maxBytes: Int) async throws -> IMHTTPResponse {
+        requests.append(request)
+        return IMHTTPResponse(statusCode: 200, data: Data(#"{"code":0}"#.utf8))
+    }
 }
 
 struct IMNotificationsPluginTests {
@@ -79,6 +98,54 @@ struct IMNotificationsPluginTests {
         #expect(!plugin.hasFeishuWebhook)
         #expect(plugin.saveSecret("https://open.feishu.cn/open-apis/bot/v2/hook/abc", for: .feishuWebhookURL))
         #expect(plugin.hasFeishuWebhook)
+    }
+
+    @Test @MainActor
+    func disabledPluginPerformsZeroKeychainReadsOnInitAndUsesNoPromptPresenceChecks() async throws {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        let secrets = InMemoryIMSecretStore()
+        secrets.storage[.slackBotToken] = "xoxb-test"
+        secrets.storage[.feishuWebhookURL] = "https://open.feishu.cn/open-apis/bot/v2/hook/test"
+        let transport = RecordingWebhookTransport()
+
+        let plugin = IMNotificationsPlugin(
+            settingsStore: settingsStore,
+            secretStore: secrets,
+            transport: transport,
+            permissionReader: { .denied }
+        )
+        #expect(secrets.secretReadCount == 0)
+        #expect(secrets.hasSecretCallCount == 0)
+
+        plugin.refreshSecretPresence()
+        #expect(secrets.secretReadCount == 0)
+        // Short-circuits feishuAppSecret when feishuAppID is absent.
+        #expect(secrets.hasSecretCallCount == 3)
+        #expect(plugin.hasSlackToken)
+        #expect(plugin.hasFeishuWebhook)
+
+        settingsStore.settings.imNotificationsEnabled = true
+        settingsStore.settings.imNotificationsFeishuEnabled = true
+        try await plugin.sendFeishuWebhookMessage("Hello webhook")
+        #expect(transport.requests.count == 1)
+        #expect(transport.requests[0].url?.absoluteString == "https://open.feishu.cn/open-apis/bot/v2/hook/test")
+        plugin.shutdown()
+    }
+
+    @Test @MainActor
+    func identifierListDraftParsingHandlesTrailingCommasAndLocalizedAPIErrors() {
+        #expect(IMNotificationsPlugin.parseIdentifierList("C123, ") == ["C123"])
+        #expect(IMNotificationsPlugin.parseIdentifierList("C123, C456") == ["C123", "C456"])
+        #expect(IMNotificationsPlugin.parseIdentifierList("  C123; C456\nC123 , bad\u{07}id ") == ["C123", "C456"])
+        #expect(IMNotificationsPlugin.parseIdentifierList("") == [])
+        let overCap = (1...25).map { "C\($0)" }.joined(separator: ", ")
+        #expect(IMNotificationsPlugin.parseIdentifierList(overCap).count == 20)
+
+        #expect(IMNotificationsPlugin.localizedError(.apiError("not_in_channel"), locale: Locale(identifier: "en")) == "Request failed (not_in_channel)")
+        #expect(IMNotificationsPlugin.localizedError(.apiError("invalid_auth"), locale: Locale(identifier: "zh-Hans")) == "请求失败（invalid_auth）")
     }
 
     @Test

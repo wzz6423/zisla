@@ -4574,7 +4574,7 @@
 "需要完全磁盘访问权限" = "Cần quyền truy cập ổ đĩa đầy đủ";
 "刷新权限" = "Làm mới quyền";
 "启用信息（iMessage）" = "Bật Tin nhắn (iMessage)";
-"仅在开关开启且已授权时只读访问本地 chat.db；快捷回复通过参数化 AppleScript 发送。" = "Chỉ đọc chat.db cục bộ ở chế độ chỉ đọc khi bật và được cấp quyền; trả lời nhanh dùng AppleScript tham số hóa.";
+"仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "Chỉ đọc chat.db cục bộ ở chế độ chỉ đọc khi bật và được cấp quyền; trả lời nhanh mở khung soạn thảo Tin nhắn gốc.";
 "启用 Slack" = "Bật Slack";
 "Slack Token（钥匙串）" = "Token Slack (Chuỗi khóa)";
 "输入 Bot 或 User Token" = "Nhập token Bot hoặc User";
@@ -4609,3 +4609,6 @@
 "凭据已保存至 macOS 钥匙串" = "Đã lưu thông tin xác thực vào Chuỗi khóa macOS";
 "无法写入 macOS 钥匙串" = "Không thể lưu vào Chuỗi khóa macOS";
 "IM 通知默认关闭。开启后，各平台仍需单独启用。" = "Tin nhắn IM mặc định tắt. Cần bật riêng từng nền tảng.";
+"通过飞书 Webhook 发送消息…" = "Gửi tin nhắn qua Feishu Webhook…";
+"飞书 Webhook 快捷发送" = "Gửi nhanh Feishu Webhook";
+"请求失败（%@）" = "Yêu cầu thất bại (%@)";

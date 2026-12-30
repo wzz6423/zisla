@@ -13,21 +13,36 @@ struct IMNotificationsModuleView: View {
     @State private var replyDraft = ""
     @State private var isSendingReply = false
     @State private var replyError: String?
+    @State private var webhookDraft = ""
+    @State private var isSendingWebhook = false
+    @State private var webhookError: String?
 
     private var filteredMessages: [IMNotificationMessage] {
         guard let selectedPlatform else { return plugin.service.messages }
         return plugin.service.messages.filter { $0.platform == selectedPlatform }
     }
 
+    private var showsFeishuWebhookBar: Bool {
+        plugin.feishuEnabled
+            && plugin.hasFeishuWebhook
+            && (selectedPlatform == nil || selectedPlatform == .feishu)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             headerBar
+            if showsFeishuWebhookBar {
+                feishuWebhookQuickSendBar
+            }
             contentBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .onAppear {
+            if plugin.isEnabled {
+                plugin.refreshSecretPresence()
+            }
             if plugin.messagesEnabled {
                 plugin.refreshPermissionStatus()
             }
@@ -341,6 +356,54 @@ struct IMNotificationsModuleView: View {
                 replyError = IMNotificationsPlugin.localizedError(error, locale: locale)
             } catch {
                 replyError = AppLocalization.string("发送失败", locale: locale)
+            }
+        }
+    }
+
+    private var feishuWebhookQuickSendBar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: IMPlatform.feishu.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                TextField(AppLocalization.string("通过飞书 Webhook 发送消息…", locale: locale), text: $webhookDraft)
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.small)
+                    .disabled(isSendingWebhook)
+                    .accessibilityLabel(AppLocalization.string("飞书 Webhook 快捷发送", locale: locale))
+                    .onSubmit {
+                        submitFeishuWebhook()
+                    }
+                Button(AppLocalization.string("发送", locale: locale)) {
+                    submitFeishuWebhook()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(isSendingWebhook || webhookDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            if let webhookError {
+                Text(verbatim: webhookError)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.red)
+                    .lineLimit(2)
+            }
+        }
+    }
+
+    private func submitFeishuWebhook() {
+        let draft = webhookDraft
+        guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !isSendingWebhook else { return }
+        isSendingWebhook = true
+        webhookError = nil
+        Task {
+            defer { isSendingWebhook = false }
+            do {
+                try await plugin.sendFeishuWebhookMessage(draft)
+                webhookDraft = ""
+            } catch let error as IMNotificationAdapterError {
+                webhookError = IMNotificationsPlugin.localizedError(error, locale: locale)
+            } catch {
+                webhookError = AppLocalization.string("发送失败", locale: locale)
             }
         }
     }

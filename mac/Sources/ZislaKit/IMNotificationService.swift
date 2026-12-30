@@ -97,6 +97,7 @@ public enum IMNotificationAdapterError: Error, Equatable, Sendable {
     case responseTooLarge
     case rateLimited(retryAfterSeconds: TimeInterval)
     case httpStatus(Int)
+    case apiError(String)
     case databaseUnavailable
     case replyUnsupported
     case replyFailed(String)
@@ -123,14 +124,28 @@ public enum IMSecretStoreError: Error, Equatable, Sendable {
 
 public protocol IMSecretStoring: Sendable {
     func secret(for key: IMSecretKey) throws -> String?
+    func hasSecret(for key: IMSecretKey) -> Bool
     func setSecret(_ secret: String, for key: IMSecretKey) throws
     func removeSecret(for key: IMSecretKey) throws
+}
+
+public extension IMSecretStoring {
+    func hasSecret(for key: IMSecretKey) -> Bool {
+        (try? secret(for: key)).flatMap { $0 }?.isEmpty == false
+    }
 }
 
 public final class KeychainIMSecretStore: IMSecretStoring, Sendable {
     public static let serviceName = "dev.zisla.im-notifications"
 
     public init() {}
+
+    public func hasSecret(for key: IMSecretKey) -> Bool {
+        AISubscriptionCredentials.keychainGenericPasswordExistsWithoutPrompt(
+            service: Self.serviceName,
+            account: key.rawValue
+        )
+    }
 
     public func secret(for key: IMSecretKey) throws -> String? {
         var query = baseQuery(for: key)
@@ -348,7 +363,13 @@ public final class IMNotificationService: ObservableObject {
     public var pollIntervalSeconds: Int {
         didSet {
             let clamped = min(max(pollIntervalSeconds, 10), 300)
-            if pollIntervalSeconds != clamped { pollIntervalSeconds = clamped }
+            if pollIntervalSeconds != clamped {
+                pollIntervalSeconds = clamped
+                return
+            }
+            if let activePollIntervalSeconds, activePollIntervalSeconds != clamped, pollingTask != nil {
+                restartPolling()
+            }
         }
     }
 
@@ -366,6 +387,7 @@ public final class IMNotificationService: ObservableObject {
     private var seenNoticeKeys: Set<IMDeduplicationKey> = []
     private var nextAllowedPollAt: [IMPlatform: Date] = [:]
     private var pollingTask: Task<Void, Never>?
+    private var activePollIntervalSeconds: Int?
     private var generation = 0
 
     public init(
@@ -400,6 +422,7 @@ public final class IMNotificationService: ObservableObject {
     public func startPolling() {
         guard !enabledPlatforms.isEmpty, pollingTask == nil else { return }
         let currentGeneration = generation
+        activePollIntervalSeconds = pollIntervalSeconds
         pollingTask = Task { [weak self] in
             while let self, !Task.isCancelled, self.generation == currentGeneration, !self.enabledPlatforms.isEmpty {
                 await self.refreshNow()
@@ -414,13 +437,21 @@ public final class IMNotificationService: ObservableObject {
             }
             if let self, self.generation == currentGeneration {
                 self.pollingTask = nil
+                self.activePollIntervalSeconds = nil
             }
         }
+    }
+
+    public func restartPolling() {
+        generation &+= 1
+        stopPolling()
+        startPolling()
     }
 
     public func stopPolling() {
         pollingTask?.cancel()
         pollingTask = nil
+        activePollIntervalSeconds = nil
         isRefreshing = false
     }
 

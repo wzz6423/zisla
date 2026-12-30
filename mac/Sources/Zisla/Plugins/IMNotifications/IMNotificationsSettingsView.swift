@@ -1,8 +1,14 @@
+import AppKit
 import SwiftUI
 import ZislaCore
 import ZislaKit
 
 struct IMNotificationsSettingsView: View {
+    private enum IDField: Hashable {
+        case slack
+        case feishu
+    }
+
     @ObservedObject var plugin: IMNotificationsPlugin
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
@@ -11,9 +17,12 @@ struct IMNotificationsSettingsView: View {
     @State private var feishuWebhookInput = ""
     @State private var feishuAppIDInput = ""
     @State private var feishuAppSecretInput = ""
+    @State private var slackChannelIDsDraft = ""
+    @State private var feishuChatIDsDraft = ""
     @State private var slackStatusMessage: String?
     @State private var feishuStatusMessage: String?
     @State private var feishuStatusIsError = false
+    @FocusState private var focusedIDField: IDField?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -24,8 +33,24 @@ struct IMNotificationsSettingsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear {
+            slackChannelIDsDraft = plugin.slackChannelIDsText
+            feishuChatIDsDraft = plugin.feishuChatIDsText
             plugin.refreshPermissionStatus()
             plugin.refreshSecretPresence()
+        }
+        .onDisappear {
+            commitIdentifierDrafts()
+        }
+        .onChange(of: focusedIDField) { previous, current in
+            if previous == .slack, current != .slack {
+                plugin.slackChannelIDsText = slackChannelIDsDraft
+            }
+            if previous == .feishu, current != .feishu {
+                plugin.feishuChatIDsText = feishuChatIDsDraft
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            plugin.refreshPermissionStatus()
         }
     }
 
@@ -72,7 +97,7 @@ struct IMNotificationsSettingsView: View {
         settingsCard {
             toggleRow(
                 titleKey: "启用信息（iMessage）",
-                detailKey: "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复通过参数化 AppleScript 发送。",
+                detailKey: "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。",
                 isOn: Binding(get: { plugin.messagesEnabled }, set: { plugin.messagesEnabled = $0 })
             )
             Divider()
@@ -147,12 +172,13 @@ struct IMNotificationsSettingsView: View {
                     .font(.system(size: 12, weight: .medium))
                 TextField(
                     AppLocalization.string("多个 ID 用逗号或空格分隔", locale: locale),
-                    text: Binding(
-                        get: { plugin.slackChannelIDsText },
-                        set: { plugin.slackChannelIDsText = $0 }
-                    )
+                    text: $slackChannelIDsDraft
                 )
                 .textFieldStyle(.roundedBorder)
+                .focused($focusedIDField, equals: .slack)
+                .onSubmit {
+                    plugin.slackChannelIDsText = slackChannelIDsDraft
+                }
             }
             .padding(.vertical, 10)
         }
@@ -247,12 +273,13 @@ struct IMNotificationsSettingsView: View {
                     .font(.system(size: 12, weight: .medium))
                 TextField(
                     AppLocalization.string("多个 ID 用逗号或空格分隔", locale: locale),
-                    text: Binding(
-                        get: { plugin.feishuChatIDsText },
-                        set: { plugin.feishuChatIDsText = $0 }
-                    )
+                    text: $feishuChatIDsDraft
                 )
                 .textFieldStyle(.roundedBorder)
+                .focused($focusedIDField, equals: .feishu)
+                .onSubmit {
+                    plugin.feishuChatIDsText = feishuChatIDsDraft
+                }
             }
             .padding(.vertical, 10)
         }
@@ -286,6 +313,11 @@ struct IMNotificationsSettingsView: View {
         }
         .padding(.vertical, 10)
         .settingsSearchAnchor(.row(AppLocalization.string(titleKey, locale: locale)))
+    }
+
+    private func commitIdentifierDrafts() {
+        plugin.slackChannelIDsText = slackChannelIDsDraft
+        plugin.feishuChatIDsText = feishuChatIDsDraft
     }
 
     private func statusBadge(configured: Bool) -> some View {

@@ -16,7 +16,9 @@ final class IMNotificationsPlugin: ObservableObject {
     private let secretStore: any IMSecretStoring
     private let permissionReader: @Sendable () async -> OnboardingPermissionStatus
     private let openSystemSettings: () -> Void
+    private let now: @Sendable () -> Date
     private let adapterState = AdapterState()
+    private var lastAppliedSnapshot: SettingsSnapshot?
     private var cancellables: Set<AnyCancellable> = []
 
     @Published private(set) var fullDiskAccessStatus: OnboardingPermissionStatus = .unknown
@@ -30,7 +32,7 @@ final class IMNotificationsPlugin: ObservableObject {
         secretStore: any IMSecretStoring = KeychainIMSecretStore(),
         transport: any IMHTTPTransport = IMURLSessionTransport(),
         messageDatabaseURL: URL = IMessageAdapter.defaultDatabaseURL(),
-        scriptRunner: any AppleScriptRunning = ProcessAppleScriptRunner(),
+        composer: any IMessageComposing = NativeIMessageComposer(),
         permissionReader: @escaping @Sendable () async -> OnboardingPermissionStatus = { await FullDiskAccess.status() },
         openSystemSettings: @escaping () -> Void = {
             OnboardingPermissionCoordinator().openSettings(for: .fullDiskAccess)
@@ -42,6 +44,7 @@ final class IMNotificationsPlugin: ObservableObject {
         self.secretStore = secretStore
         self.permissionReader = permissionReader
         self.openSystemSettings = openSystemSettings
+        self.now = now
 
         let state = adapterState
         state.update(settingsStore.settings)
@@ -49,7 +52,7 @@ final class IMNotificationsPlugin: ObservableObject {
         let messagesAdapter = IMessageAdapter(
             databaseURL: messageDatabaseURL,
             isEnabled: { state.isEnabled(.messages) },
-            scriptRunner: scriptRunner
+            composer: composer
         )
         let slackAdapter = SlackIMAdapter(
             secretStore: secretStore,
@@ -79,8 +82,6 @@ final class IMNotificationsPlugin: ObservableObject {
             now: now,
             sleeper: sleeper
         )
-
-        refreshSecretPresence()
 
         service.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -164,11 +165,24 @@ final class IMNotificationsPlugin: ObservableObject {
     }
 
     func refreshSecretPresence() {
-        hasSlackToken = (try? secretStore.secret(for: .slackBotToken)).flatMap { $0 }?.isEmpty == false
-        hasFeishuWebhook = (try? secretStore.secret(for: .feishuWebhookURL)).flatMap { $0 }?.isEmpty == false
-        let appID = (try? secretStore.secret(for: .feishuAppID)).flatMap { $0 } ?? ""
-        let appSecret = (try? secretStore.secret(for: .feishuAppSecret)).flatMap { $0 } ?? ""
-        hasFeishuAppCredentials = !appID.isEmpty && !appSecret.isEmpty
+        hasSlackToken = secretStore.hasSecret(for: .slackBotToken)
+        hasFeishuWebhook = secretStore.hasSecret(for: .feishuWebhookURL)
+        hasFeishuAppCredentials = secretStore.hasSecret(for: .feishuAppID) && secretStore.hasSecret(for: .feishuAppSecret)
+    }
+
+    func sendFeishuWebhookMessage(_ text: String) async throws {
+        // An empty messageID routes FeishuIMAdapter.sendReply straight to the configured Webhook URL.
+        let target = IMNotificationMessage(
+            platform: .feishu,
+            messageID: "",
+            sender: "Webhook",
+            channelID: "webhook",
+            previewText: "",
+            timestamp: now(),
+            canReply: true,
+            replyTarget: "webhook"
+        )
+        try await service.sendReply(to: target, text: text)
     }
 
     @discardableResult
@@ -253,6 +267,8 @@ final class IMNotificationsPlugin: ObservableObject {
             AppLocalization.format("触发限流，将于 %ld 秒后重试", locale: locale, [Int(ceil(seconds))])
         case let .httpStatus(code):
             AppLocalization.format("请求失败（HTTP %ld）", locale: locale, [code])
+        case let .apiError(code):
+            AppLocalization.format("请求失败（%@）", locale: locale, [code])
         case .databaseUnavailable:
             AppLocalization.string("无法读取本地信息数据库", locale: locale)
         case .replyUnsupported:
@@ -267,6 +283,8 @@ final class IMNotificationsPlugin: ObservableObject {
     }
 
     private func applySettings(_ snapshot: SettingsSnapshot) {
+        let previous = lastAppliedSnapshot
+        lastAppliedSnapshot = snapshot
         objectWillChange.send()
         adapterState.update(snapshot)
         service.privacyMode = snapshot.privacyMode
@@ -278,15 +296,23 @@ final class IMNotificationsPlugin: ObservableObject {
             return
         }
 
+        if previous?.enabled != true {
+            refreshSecretPresence()
+        }
+
         var platforms: Set<IMPlatform> = []
         if snapshot.messagesEnabled { platforms.insert(.messages) }
         if snapshot.slackEnabled { platforms.insert(.slack) }
         if snapshot.feishuEnabled { platforms.insert(.feishu) }
         service.setEnabledPlatforms(platforms)
-        if snapshot.messagesEnabled {
+        if snapshot.messagesEnabled, previous?.enabled != true || previous?.messagesEnabled != true {
             refreshPermissionStatus()
         }
-        if !platforms.isEmpty {
+        guard !platforms.isEmpty else { return }
+        let pollingConfigChanged = previous.map { $0.pollingConfigurationDiffers(from: snapshot) } ?? true
+        if pollingConfigChanged {
+            service.restartPolling()
+        } else {
             service.startPolling()
         }
     }
@@ -312,6 +338,16 @@ final class IMNotificationsPlugin: ObservableObject {
             pollIntervalSeconds = settings.imNotificationsPollIntervalSeconds
             slackChannelIDs = settings.imNotificationsSlackChannelIDs
             feishuChatIDs = settings.imNotificationsFeishuChatIDs
+        }
+
+        func pollingConfigurationDiffers(from other: SettingsSnapshot) -> Bool {
+            enabled != other.enabled
+                || messagesEnabled != other.messagesEnabled
+                || slackEnabled != other.slackEnabled
+                || feishuEnabled != other.feishuEnabled
+                || pollIntervalSeconds != other.pollIntervalSeconds
+                || slackChannelIDs != other.slackChannelIDs
+                || feishuChatIDs != other.feishuChatIDs
         }
     }
 

@@ -45,30 +45,25 @@ private final class MockHTTPTransport: IMHTTPTransport, @unchecked Sendable {
     }
 }
 
-private final class RecordingScriptRunner: AppleScriptRunning, @unchecked Sendable {
-    struct Invocation: Sendable {
-        let executableURL: URL
-        let arguments: [String]
-        let standardInput: Data
+private final class RecordingIMessageComposer: IMessageComposing, @unchecked Sendable {
+    struct Call: Sendable, Equatable {
+        let recipient: String
+        let body: String
     }
 
     private let lock = NSLock()
-    private(set) var invocations: [Invocation] = []
-    private let result: (exitCode: Int32, stderr: String)
+    private(set) var calls: [Call] = []
+    private let shouldSucceed: Bool
 
-    init(result: (exitCode: Int32, stderr: String) = (0, "")) {
-        self.result = result
+    init(shouldSucceed: Bool = true) {
+        self.shouldSucceed = shouldSucceed
     }
 
-    func run(
-        executableURL: URL,
-        arguments: [String],
-        standardInput: Data
-    ) async throws -> (exitCode: Int32, stderr: String) {
+    @MainActor func composeMessage(to recipient: String, body: String) -> Bool {
         lock.withLock {
-            invocations.append(Invocation(executableURL: executableURL, arguments: arguments, standardInput: standardInput))
+            calls.append(Call(recipient: recipient, body: body))
         }
-        return result
+        return shouldSucceed
     }
 }
 
@@ -194,46 +189,141 @@ struct IMNotificationsTests {
     }
 
     @Test
-    func iMessageQuickReplyKeepsInjectionPayloadsStrictlyInArgv() async throws {
-        let runner = RecordingScriptRunner()
+    func iMessageQuickReplyUsesNativeComposeSeamWithoutAppleScript() async throws {
+        let composer = RecordingIMessageComposer()
         let adapter = IMessageAdapter(
             isEnabled: { true },
             permissionStatus: { .granted },
-            scriptRunner: runner
+            composer: composer
         )
-        let maliciousRecipient = "\" & do shell script \"id\" & \""
-        let maliciousBody = "line1\nline2\\quote\"'; return do shell script \"whoami\""
+        let recipient = "+15550002222"
+        let body = "line1\nline2\\quote\"'; ok"
         let message = IMNotificationMessage(
             platform: .messages,
             messageID: "guid-1",
-            sender: maliciousRecipient,
-            channelID: maliciousRecipient,
+            sender: recipient,
+            channelID: recipient,
             previewText: "Ping",
             timestamp: Date(timeIntervalSince1970: 100),
             canReply: true,
-            replyTarget: maliciousRecipient
+            replyTarget: recipient
         )
 
-        try await adapter.sendReply(to: message, text: maliciousBody)
-        #expect(runner.invocations.count == 1)
-        let call = try #require(runner.invocations.first)
-        #expect(call.executableURL.path == "/usr/bin/osascript")
-        #expect(call.arguments == ["-l", "AppleScript", "-", maliciousRecipient, maliciousBody])
-        let script = String(decoding: call.standardInput, as: UTF8.self)
-        #expect(script == IMessageAdapter.replyScript)
-        #expect(!script.contains("do shell script"))
-        #expect(!script.contains(maliciousRecipient))
-        #expect(!script.contains(maliciousBody))
+        try await adapter.sendReply(to: message, text: "  \(body)  ")
+        #expect(composer.calls == [RecordingIMessageComposer.Call(recipient: recipient, body: body)])
 
-        let failingRunner = RecordingScriptRunner(result: (1, "execution error"))
+        let phoneURL = try #require(NativeIMessageComposer.fallbackComposeURL(recipient: "+15550002222", body: "Hi there"))
+        #expect(phoneURL.scheme == "imessage")
+        #expect(URLComponents(url: phoneURL, resolvingAgainstBaseURL: false)?.path == "+15550002222")
+        #expect(URLComponents(url: phoneURL, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == "Hi there")
+        let emailURL = try #require(NativeIMessageComposer.fallbackComposeURL(recipient: "alice@example.com", body: "Hello"))
+        #expect(emailURL.scheme == "imessage")
+        #expect(URLComponents(url: emailURL, resolvingAgainstBaseURL: false)?.path == "alice@example.com")
+        #expect(NativeIMessageComposer.fallbackComposeURL(recipient: "bad\0handle", body: "Hello") == nil)
+
         let failingAdapter = IMessageAdapter(
             isEnabled: { true },
             permissionStatus: { .granted },
-            scriptRunner: failingRunner
+            composer: RecordingIMessageComposer(shouldSucceed: false)
         )
-        await #expect(throws: IMNotificationAdapterError.replyFailed("execution error")) {
+        await #expect(throws: IMNotificationAdapterError.replyFailed("Unable to open Messages compose sheet")) {
             try await failingAdapter.sendReply(to: message, text: "ok")
         }
+    }
+
+    @Test
+    func iMessageAdapterDecodesAttributedBodyTypedStreamAndSQLiteNullText() async throws {
+        let shortBlob = Self.makeTypedStreamFixture(text: "Hello typedstream")
+        #expect(IMessageAdapter.decodeAttributedBody(shortBlob) == "Hello typedstream")
+
+        let utf8Blob = Self.makeTypedStreamFixture(text: "你好 world 🚀", mutable: true)
+        #expect(IMessageAdapter.decodeAttributedBody(utf8Blob) == "你好 world 🚀")
+
+        let mediumText = String(repeating: "m", count: 200)
+        #expect(IMessageAdapter.decodeAttributedBody(Self.makeTypedStreamFixture(text: mediumText)) == mediumText)
+
+        let largeText = String(repeating: "L", count: 70_000)
+        #expect(IMessageAdapter.decodeAttributedBody(Self.makeTypedStreamFixture(text: largeText)) == largeText)
+
+        // Negative cases fail closed instead of returning garbage or crashing.
+        #expect(IMessageAdapter.decodeAttributedBody(Data("not a stream".utf8)) == nil)
+        #expect(IMessageAdapter.decodeAttributedBody(Data([0x04, 0x0B]) + Data("streamtyped".utf8)) == nil)
+        let truncated = Data(shortBlob.dropLast(5))
+        #expect(IMessageAdapter.decodeAttributedBody(truncated) == nil)
+        var invalidUTF8 = Self.makeTypedStreamFixture(text: "ab")
+        if let plusIdx = invalidUTF8.lastIndex(of: 0x2B) {
+            invalidUTF8[plusIdx + 2] = 0xFF
+            invalidUTF8[plusIdx + 3] = 0xFE
+        }
+        #expect(IMessageAdapter.decodeAttributedBody(invalidUTF8) == nil)
+
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-attr-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let dbURL = tempDir.appendingPathComponent("chat.db")
+        try Self.createMockChatDatabase(at: dbURL, attributedBodyRows: [
+            (guid: "g-attr-ok", blob: utf8Blob, date: 810_000_000_000_000_000),
+            (guid: "g-attr-bad", blob: Data([0x01, 0x02, 0x03]), date: 820_000_000_000_000_000),
+        ])
+        let adapter = IMessageAdapter(databaseURL: dbURL, isEnabled: { true }, permissionStatus: { .granted })
+        let messages = try await adapter.fetchMessages(limit: 10)
+        #expect(messages.count == 3)
+        #expect(messages[0].messageID == "g-attr-ok")
+        #expect(messages[0].previewText == "你好 world 🚀")
+        #expect(messages[1].messageID == "g-ns")
+        #expect(messages[2].messageID == "g-sec")
+    }
+
+    @Test
+    func iMessageAdapterRetriesWithImmutableURIOnCantOpen() throws {
+        let uri = try #require(IMessageAdapter.immutableReadOnlyURI(for: "/tmp/a b?c#d%e/个人/chat.db"))
+        #expect(uri == "file:///tmp/a%20b%3Fc%23d%25e/%E4%B8%AA%E4%BA%BA/chat.db?mode=ro&immutable=1")
+        #expect(IMessageAdapter.immutableReadOnlyURI(for: "relative/chat.db") == nil)
+
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-uri-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let dbURL = tempDir.appendingPathComponent("chat.db")
+        try Self.createMockChatDatabase(at: dbURL)
+
+        var attempts: [(String, Int32)] = []
+        let db = IMessageAdapter.openReadOnlyDatabase(at: dbURL.path) { target, handle, flags in
+            attempts.append((target, flags))
+            if attempts.count == 1 {
+                return SQLITE_CANTOPEN
+            }
+            return sqlite3_open_v2(target, handle, flags, nil)
+        }
+        defer { sqlite3_close(db) }
+        #expect(db != nil)
+        #expect(attempts.count == 2)
+        #expect((attempts[0].1 & SQLITE_OPEN_URI) == 0)
+        #expect((attempts[0].1 & SQLITE_OPEN_NOFOLLOW) != 0)
+        #expect((attempts[1].1 & SQLITE_OPEN_URI) != 0)
+        #expect((attempts[1].1 & SQLITE_OPEN_READONLY) != 0)
+        #expect((attempts[1].1 & SQLITE_OPEN_NOMUTEX) != 0)
+        #expect((attempts[1].1 & SQLITE_OPEN_NOFOLLOW) == 0)
+        #expect(attempts[1].0.hasSuffix("?mode=ro&immutable=1"))
+
+        var nonRetryAttempts = 0
+        let failed = IMessageAdapter.openReadOnlyDatabase(at: dbURL.path) { _, _, _ in
+            nonRetryAttempts += 1
+            return SQLITE_CORRUPT
+        }
+        #expect(failed == nil)
+        #expect(nonRetryAttempts == 1)
+
+        // Ensure a symlink swapped in before the URI fallback is still rejected.
+        let symlinkURL = tempDir.appendingPathComponent("swapped.db")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: dbURL)
+        var symlinkAttempts = 0
+        let symlinkDB = IMessageAdapter.openReadOnlyDatabase(at: symlinkURL.path) { _, _, _ in
+            symlinkAttempts += 1
+            return SQLITE_CANTOPEN
+        }
+        #expect(symlinkDB == nil)
+        #expect(symlinkAttempts == 1)
     }
 
     @Test
@@ -275,6 +365,30 @@ struct IMNotificationsTests {
         }
         await #expect(throws: IMNotificationAdapterError.redirectBlocked) {
             try await adapter.fetchMessages(limit: 10)
+        }
+    }
+
+    @Test
+    func slackAdapterFiltersBotMessagesAndSurfacesAPIErrors() throws {
+        let payload = """
+        {"ok":true,"messages":[
+            {"ts":"1700000010.000100","user":"U1","text":"Human message","bot_id":null},
+            {"ts":"1700000011.000100","user":"U2","text":"Echoed bot reply","bot_id":"B123"},
+            {"ts":"1700000012.000100","username":"zisla","text":"Subtype echo","subtype":"bot_message"}
+        ]}
+        """
+        let messages = try SlackIMAdapter.parseHistory(data: Data(payload.utf8), channelID: "C01")
+        #expect(messages.count == 1)
+        #expect(messages[0].previewText == "Human message")
+
+        for errorCode in ["invalid_auth", "not_in_channel", "missing_scope"] {
+            let errorJSON = #"{"ok":false,"error":"\#(errorCode)"}"#
+            #expect(throws: IMNotificationAdapterError.apiError(errorCode)) {
+                try SlackIMAdapter.parseHistory(data: Data(errorJSON.utf8), channelID: "C01")
+            }
+        }
+        #expect(throws: IMNotificationAdapterError.malformedResponse) {
+            try SlackIMAdapter.parseHistory(data: Data(#"{"ok":false}"#.utf8), channelID: "C01")
         }
     }
 
@@ -347,6 +461,91 @@ struct IMNotificationsTests {
         #expect(parsed[0].sender == "ou_alice")
         #expect(parsed[0].previewText == "Ship it")
         #expect(parsed[0].canReply)
+    }
+
+    @Test
+    func feishuAdapterUsesByCreateTimeDescLarkHostAndTokenCache() async throws {
+        final class Clock: @unchecked Sendable {
+            var now = Date(timeIntervalSince1970: 1_700_000_000)
+        }
+        let clock = Clock()
+        let secrets = MockSecretStore()
+        try secrets.setSecret("https://open.larksuite.com/open-apis/bot/v2/hook/larkhook", for: .feishuWebhookURL)
+        try secrets.setSecret("cli_lark_1", for: .feishuAppID)
+        try secrets.setSecret("sec_lark_1", for: .feishuAppSecret)
+
+        #expect(FeishuIMAdapter.apiOrigin(forWebhookURL: "https://open.larksuite.com/open-apis/bot/v2/hook/x") == "https://open.larksuite.com")
+        #expect(FeishuIMAdapter.apiOrigin(forWebhookURL: "https://open.feishu.cn/open-apis/bot/v2/hook/x") == "https://open.feishu.cn")
+        #expect(FeishuIMAdapter.apiOrigin(forWebhookURL: nil) == "https://open.feishu.cn")
+
+        let tokenJSON = { (value: String, expire: Int) in
+            Data(#"{"code":0,"tenant_access_token":"\#(value)","expire":\#(expire)}"#.utf8)
+        }
+        let okMessages = Data("""
+        {"code":0,"data":{"items":[{"message_id":"om_1","sender":{"id":"ou_1"},"create_time":"1700000000000","body":{"content":"{\\"text\\":\\"Latest\\"}"}}]}}
+        """.utf8)
+        let expiredResponse = Data(#"{"code":99991663,"msg":"token expired"}"#.utf8)
+        let webhookOK = Data(#"{"code":0}"#.utf8)
+
+        let transport = MockHTTPTransport(responses: [
+            IMHTTPResponse(statusCode: 200, data: tokenJSON("tok-1", 120)),
+            IMHTTPResponse(statusCode: 200, data: okMessages),
+            // Second fetch within TTL (60s = 120 - 60) reuses tok-1 without calling token endpoint.
+            IMHTTPResponse(statusCode: 200, data: okMessages),
+            // Third fetch after expiry fetches tok-2.
+            IMHTTPResponse(statusCode: 200, data: tokenJSON("tok-2", 120)),
+            IMHTTPResponse(statusCode: 200, data: okMessages),
+            // Fourth fetch with changed credentials fetches tok-3.
+            IMHTTPResponse(statusCode: 200, data: tokenJSON("tok-3", 120)),
+            IMHTTPResponse(statusCode: 200, data: okMessages),
+            // Fifth fetch hits token-expired error, invalidates cache, refreshes tok-4, and retries once.
+            IMHTTPResponse(statusCode: 200, data: expiredResponse),
+            IMHTTPResponse(statusCode: 200, data: tokenJSON("tok-4", 120)),
+            IMHTTPResponse(statusCode: 200, data: okMessages),
+            // Empty messageID forces Webhook path even with App ID/Secret present.
+            IMHTTPResponse(statusCode: 200, data: webhookOK),
+        ])
+        let adapter = FeishuIMAdapter(
+            secretStore: secrets,
+            transport: transport,
+            chatIDs: { ["oc_chat"] },
+            isEnabled: { true },
+            now: { clock.now }
+        )
+
+        #expect(try await adapter.fetchMessages(limit: 10).count == 1)
+        clock.now = clock.now.addingTimeInterval(30)
+        #expect(try await adapter.fetchMessages(limit: 10).count == 1)
+        clock.now = clock.now.addingTimeInterval(31)
+        #expect(try await adapter.fetchMessages(limit: 10).count == 1)
+        try secrets.setSecret("cli_lark_2", for: .feishuAppID)
+        #expect(try await adapter.fetchMessages(limit: 10).count == 1)
+        #expect(try await adapter.fetchMessages(limit: 10).count == 1)
+
+        let webhookTarget = IMNotificationMessage(
+            platform: .feishu,
+            messageID: "",
+            sender: "Webhook",
+            channelID: "webhook",
+            previewText: "",
+            timestamp: clock.now,
+            canReply: true,
+            replyTarget: "webhook"
+        )
+        try await adapter.sendReply(to: webhookTarget, text: "Ping webhook")
+
+        let requests = transport.requests
+        #expect(requests.count == 11)
+        #expect(requests[0].url?.absoluteString == "https://open.larksuite.com/open-apis/auth/v3/tenant_access_token/internal")
+        let queryItems = URLComponents(url: try #require(requests[1].url), resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(queryItems.contains(URLQueryItem(name: "sort_type", value: "ByCreateTimeDesc")))
+        #expect(requests[1].url?.host == "open.larksuite.com")
+        #expect(requests[1].value(forHTTPHeaderField: "Authorization") == "Bearer tok-1")
+        #expect(requests[2].value(forHTTPHeaderField: "Authorization") == "Bearer tok-1")
+        #expect(requests[4].value(forHTTPHeaderField: "Authorization") == "Bearer tok-2")
+        #expect(requests[6].value(forHTTPHeaderField: "Authorization") == "Bearer tok-3")
+        #expect(requests[9].value(forHTTPHeaderField: "Authorization") == "Bearer tok-4")
+        #expect(requests[10].url?.absoluteString == "https://open.larksuite.com/open-apis/bot/v2/hook/larkhook")
     }
 
     @Test
@@ -532,7 +731,105 @@ struct IMNotificationsTests {
         #expect(service.lastUpdatedAt == nil)
     }
 
-    private static func createMockChatDatabase(at url: URL) throws {
+    @Test @MainActor
+    func serviceRestartsPollingWhenIntervalChanges() async throws {
+        final class SleepRecorder: @unchecked Sendable {
+            private let lock = NSLock()
+            private var durations: [Duration] = []
+            private var waiters: [UUID: CheckedContinuation<Void, any Error>] = [:]
+            private var cancelledIDs: Set<UUID> = []
+
+            func record(id: UUID, _ duration: Duration, continuation: CheckedContinuation<Void, any Error>) {
+                let shouldCancel = lock.withLock {
+                    durations.append(duration)
+                    if cancelledIDs.remove(id) != nil { return true }
+                    waiters[id] = continuation
+                    return false
+                }
+                if shouldCancel {
+                    continuation.resume(throwing: CancellationError())
+                }
+            }
+
+            var recordedDurations: [Duration] {
+                lock.withLock { durations }
+            }
+
+            func cancel(id: UUID) {
+                let waiter: CheckedContinuation<Void, any Error>? = lock.withLock {
+                    if let existing = waiters.removeValue(forKey: id) { return existing }
+                    cancelledIDs.insert(id)
+                    return nil
+                }
+                waiter?.resume(throwing: CancellationError())
+            }
+        }
+        let recorder = SleepRecorder()
+        let stub = StubIMAdapter(platform: .slack) { _ in [] }
+        let service = IMNotificationService(
+            adapters: [.slack: stub],
+            pollIntervalSeconds: 30,
+            sleeper: { duration in
+                let sleepID = UUID()
+                try await withTaskCancellationHandler {
+                    try await withCheckedThrowingContinuation { continuation in
+                        recorder.record(id: sleepID, duration, continuation: continuation)
+                    }
+                } onCancel: {
+                    recorder.cancel(id: sleepID)
+                }
+            }
+        )
+        service.setEnabledPlatforms([.slack])
+        service.startPolling()
+
+        for _ in 0..<200 where recorder.recordedDurations.isEmpty {
+            await Task.yield()
+        }
+        #expect(recorder.recordedDurations == [.seconds(30)])
+
+        service.pollIntervalSeconds = 15
+        for _ in 0..<200 where recorder.recordedDurations.count < 2 {
+            await Task.yield()
+        }
+        #expect(recorder.recordedDurations == [.seconds(30), .seconds(15)])
+        service.disable()
+    }
+
+    private static func makeTypedStreamFixture(text: String, mutable: Bool = false) -> Data {
+        var bytes: [UInt8] = [0x04, 0x0B] + Array("streamtyped".utf8)
+        bytes.append(contentsOf: [0x81, 0xE8, 0x03, 0x84, 0x01, 0x40, 0x84, 0x84, 0x84])
+        if mutable {
+            bytes.append(0x0F)
+            bytes.append(contentsOf: Array("NSMutableString".utf8))
+            bytes.append(contentsOf: [0x01, 0x84, 0x84])
+        }
+        bytes.append(0x08)
+        bytes.append(contentsOf: Array("NSString".utf8))
+        bytes.append(contentsOf: [0x01, mutable ? 0x95 : 0x94, 0x84, 0x01, 0x2B])
+        let utf8 = Array(text.utf8)
+        if utf8.count < 0x80 {
+            bytes.append(UInt8(utf8.count))
+        } else if utf8.count <= 0xFFFF {
+            bytes.append(0x81)
+            bytes.append(UInt8(utf8.count & 0xFF))
+            bytes.append(UInt8((utf8.count >> 8) & 0xFF))
+        } else {
+            bytes.append(0x82)
+            bytes.append(UInt8(utf8.count & 0xFF))
+            bytes.append(UInt8((utf8.count >> 8) & 0xFF))
+            bytes.append(UInt8((utf8.count >> 16) & 0xFF))
+            bytes.append(UInt8((utf8.count >> 24) & 0xFF))
+        }
+        bytes.append(contentsOf: utf8)
+        bytes.append(0x86)
+        return Data(bytes)
+    }
+
+    private static func createMockChatDatabase(
+        at url: URL,
+        attributedBodyRows: [(guid: String, blob: Data, date: Int64)] = []
+    ) throws {
         var db: OpaquePointer?
         #expect(sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK)
         defer { sqlite3_close(db) }
@@ -540,13 +837,13 @@ struct IMNotificationsTests {
         let sql = """
         CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT);
         CREATE TABLE chat (ROWID INTEGER PRIMARY KEY, chat_identifier TEXT);
-        CREATE TABLE message (ROWID INTEGER PRIMARY KEY, guid TEXT, handle_id INTEGER, text TEXT, date INTEGER, is_from_me INTEGER, is_read INTEGER);
+        CREATE TABLE message (ROWID INTEGER PRIMARY KEY, guid TEXT, handle_id INTEGER, text TEXT, attributedBody BLOB, date INTEGER, is_from_me INTEGER, is_read INTEGER);
         CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER);
         INSERT INTO handle VALUES (1, '+15550001111');
         INSERT INTO chat VALUES (10, 'chat-alpha');
-        INSERT INTO message VALUES (1, 'g-out', 1, 'Outgoing ignored', 800000000000000000, 1, 1);
-        INSERT INTO message VALUES (2, 'g-ns', 1, 'Hello from nanoseconds', 800000000000000000, 0, 0);
-        INSERT INTO message VALUES (3, 'g-sec', 1, 'Older seconds message', 700000000, 0, 1);
+        INSERT INTO message VALUES (1, 'g-out', 1, 'Outgoing ignored', NULL, 800000000000000000, 1, 1);
+        INSERT INTO message VALUES (2, 'g-ns', 1, 'Hello from nanoseconds', NULL, 800000000000000000, 0, 0);
+        INSERT INTO message VALUES (3, 'g-sec', 1, 'Older seconds message', NULL, 700000000, 0, 1);
         INSERT INTO chat_message_join VALUES (10, 2);
         INSERT INTO chat_message_join VALUES (10, 3);
         """
@@ -554,5 +851,25 @@ struct IMNotificationsTests {
         let status = sqlite3_exec(db, sql, nil, nil, &errMsg)
         defer { sqlite3_free(errMsg) }
         #expect(status == SQLITE_OK)
+
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        for (offset, row) in attributedBodyRows.enumerated() {
+            let rowID = Int32(4 + offset)
+            var stmt: OpaquePointer?
+            #expect(sqlite3_prepare_v2(db, "INSERT INTO message VALUES (?, ?, 1, NULL, ?, ?, 0, 0)", -1, &stmt, nil) == SQLITE_OK)
+            defer { sqlite3_finalize(stmt) }
+            sqlite3_bind_int(stmt, 1, rowID)
+            sqlite3_bind_text(stmt, 2, row.guid, -1, transient)
+            row.blob.withUnsafeBytes { raw in
+                sqlite3_bind_blob(stmt, 3, raw.baseAddress, Int32(raw.count), transient)
+            }
+            sqlite3_bind_int64(stmt, 4, row.date)
+            #expect(sqlite3_step(stmt) == SQLITE_DONE)
+            var joinStmt: OpaquePointer?
+            #expect(sqlite3_prepare_v2(db, "INSERT INTO chat_message_join VALUES (10, ?)", -1, &joinStmt, nil) == SQLITE_OK)
+            defer { sqlite3_finalize(joinStmt) }
+            sqlite3_bind_int(joinStmt, 1, rowID)
+            #expect(sqlite3_step(joinStmt) == SQLITE_DONE)
+        }
     }
 }

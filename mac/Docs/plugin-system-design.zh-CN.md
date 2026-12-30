@@ -137,9 +137,9 @@ CI 比较远程索引和提交的副本，逐项检查访问页、源码及许�
 
 在「设置 → 插件」启用 IM 通知（`dev.zisla.im-notifications`，默认关闭，本机清单不可覆盖）。启用后，侧栏「插件」分组出现「IM 通知」设置页，灵动岛新增 `plugin:dev.zisla.im-notifications` 模块。信息（iMessage）、Slack 与飞书三个适配器均默认关闭，需分别显式启用：
 
-- **信息（iMessage）：** 仅在总开关与信息开关同时开启且已授予完全磁盘访问权限时，以只读方式（`SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW`）读取本地 `~/Library/Messages/chat.db`。快捷回复通过参数化 AppleScript（`osascript -l AppleScript - <recipient> <message>`，`on run argv`）发送，不把接收方或正文拼接进脚本源码。
+- **信息（iMessage）：** 仅在总开关与信息开关同时开启且已授予完全磁盘访问权限时，以只读方式（`SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW`，遇到 `SQLITE_CANTOPEN` 时回退至 `?mode=ro&immutable=1` URI）读取本地 `~/Library/Messages/chat.db`，并在 `m.text` 为空时安全解析 `m.attributedBody` typedstream 文本。快捷回复通过原生 AppKit `NSSharingService(named: .composeMessage)`（不可用时回退 `imessage://` URL）打开系统「信息」撰写界面，不调用 `osascript` / AppleScript。
 - **Slack：** Bot/User Token 仅保存于 macOS 钥匙串（`dev.zisla.im-notifications`），不写入 `FeatureSettings`、`UserDefaults` 或日志。所有请求仅允许 HTTPS、禁用 HTTP 重定向、限制响应体大小（512 KiB），并在收到 HTTP 429 时遵守 `Retry-After` 退避。
-- **飞书 / Lark：** Webhook 地址（仅限不含凭据的 `open.feishu.cn` / `open.larksuite.com` 及子域 HTTPS 链接）与可选的 App ID / App Secret 均仅保存于 macOS 钥匙串，禁用 HTTP 重定向并限制响应体大小。仅配置 Webhook 时只支持快捷回复；补充 App ID、Secret 与群聊 ID 后可拉取群消息。
+- **飞书 / Lark：** Webhook 地址（仅限不含凭据的 `open.feishu.cn` / `open.larksuite.com` 及子域 HTTPS 链接）与可选的 App ID / App Secret 均仅保存于 macOS 钥匙串，禁用 HTTP 重定向并限制响应体大小。仅配置 Webhook 时也可在灵动岛模块顶部的快捷发送栏发送消息；配置 App ID、Secret 与群聊 ID 后按 `sort_type=ByCreateTimeDesc` 拉取最新群消息，并根据 Webhook 域名自动切换 `open.feishu.cn` / `open.larksuite.com` 及缓存 `tenant_access_token`。
 - **隐私模式与内存缓冲：** 「隐私模式」默认开启，收起态预览仅显示平台与发件人，隐藏消息正文。消息仅保留在最多 100 条的内存缓冲区中，停用插件时立即取消轮询、清空缓冲并移除 `im-notification-` 收起态提示。
 
 ## 扩展接口设计

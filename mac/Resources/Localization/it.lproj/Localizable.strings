@@ -4574,7 +4574,7 @@
 "需要完全磁盘访问权限" = "Accesso completo al disco richiesto";
 "刷新权限" = "Aggiorna stato";
 "启用信息（iMessage）" = "Attiva Messaggi (iMessage)";
-"仅在开关开启且已授权时只读访问本地 chat.db；快捷回复通过参数化 AppleScript 发送。" = "Legge chat.db locale in sola lettura solo se attivo e autorizzato; le risposte usano AppleScript parametrizzato.";
+"仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "Legge chat.db locale in sola lettura solo se attivo e autorizzato; le risposte aprono la scheda di composizione di Messaggi.";
 "启用 Slack" = "Attiva Slack";
 "Slack Token（钥匙串）" = "Token Slack (Portachiavi)";
 "输入 Bot 或 User Token" = "Inserisci token Bot o User";
@@ -4609,3 +4609,6 @@
 "凭据已保存至 macOS 钥匙串" = "Credenziali salvate nel Portachiavi di macOS";
 "无法写入 macOS 钥匙串" = "Impossibile salvare nel Portachiavi di macOS";
 "IM 通知默认关闭。开启后，各平台仍需单独启用。" = "Avvisi IM è disattivato per impostazione predefinita. Attiva ogni piattaforma separatamente.";
+"通过飞书 Webhook 发送消息…" = "Invia messaggio tramite Webhook Feishu…";
+"飞书 Webhook 快捷发送" = "Invio rapido Webhook Feishu";
+"请求失败（%@）" = "Richiesta non riuscita (%@)";

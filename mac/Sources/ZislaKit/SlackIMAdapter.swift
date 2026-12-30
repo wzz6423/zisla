@@ -115,8 +115,11 @@ public struct SlackIMAdapter: IMNotificationAdapter, Sendable {
             throw IMNotificationAdapterError.malformedResponse
         }
         guard ok else {
-            if (root["error"] as? String) == "ratelimited" {
-                throw IMNotificationAdapterError.rateLimited(retryAfterSeconds: 30)
+            if let errorCode = (root["error"] as? String), !errorCode.isEmpty {
+                if errorCode == "ratelimited" {
+                    throw IMNotificationAdapterError.rateLimited(retryAfterSeconds: 30)
+                }
+                throw IMNotificationAdapterError.apiError(errorCode)
             }
             throw IMNotificationAdapterError.malformedResponse
         }
@@ -124,6 +127,12 @@ public struct SlackIMAdapter: IMNotificationAdapter, Sendable {
             throw IMNotificationAdapterError.malformedResponse
         }
         return items.compactMap { item in
+            if let botID = item["bot_id"], !(botID is NSNull) {
+                return nil
+            }
+            if (item["subtype"] as? String) == "bot_message" {
+                return nil
+            }
             guard let ts = item["ts"] as? String, !ts.isEmpty,
                   let text = item["text"] as? String, !text.isEmpty
             else { return nil }
