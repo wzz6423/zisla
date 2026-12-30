@@ -15,7 +15,7 @@ struct MarkdownVaultSettingsView: View {
             newNoteDefaultsCard
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .settingsSearchAnchor(.row(MarkdownVaultPlugin.titleKey))
+        .settingsSearchAnchor(.row(AppLocalization.string(MarkdownVaultPlugin.titleKey, locale: locale)))
     }
 
     private var vaultsCard: some View {
@@ -77,7 +77,13 @@ struct MarkdownVaultSettingsView: View {
                 Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
                 in: RoundedRectangle(cornerRadius: 14)
             )
+            if let error = store.errorMessage {
+                Text(AppLocalization.string(error, locale: locale))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.zislaWarning)
+            }
         }
+        .settingsSearchAnchor(.group(AppLocalization.string("笔记库文件夹", locale: locale)))
     }
 
     private var newNoteDefaultsCard: some View {
@@ -102,6 +108,7 @@ struct MarkdownVaultSettingsView: View {
                             .foregroundStyle(Color.zislaWarning)
                     }
                 }
+                .settingsSearchAnchor(.row(AppLocalization.string("默认子文件夹", locale: locale)))
                 Divider()
                 VStack(alignment: .leading, spacing: 6) {
                     AppLocalizedText("Frontmatter 模板")
@@ -123,12 +130,19 @@ struct MarkdownVaultSettingsView: View {
                         in: RoundedRectangle(cornerRadius: 8)
                     )
                 }
+                .settingsSearchAnchor(.row(AppLocalization.string("Frontmatter 模板", locale: locale)))
             }
             .padding(16)
             .background(
                 Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
                 in: RoundedRectangle(cornerRadius: 14)
             )
+            if let error = store.errorMessage {
+                Text(AppLocalization.string(error, locale: locale))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.zislaWarning)
+            }
         }
+        .settingsSearchAnchor(.group(AppLocalization.string("笔记库文件夹", locale: locale)))
     }
 }

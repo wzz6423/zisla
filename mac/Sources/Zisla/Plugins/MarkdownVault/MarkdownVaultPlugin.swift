@@ -29,6 +29,7 @@ final class MarkdownVaultPlugin: ObservableObject {
         settingsCancellable = settingsStore.$settings
             .map(\.markdownVaultEnabled)
             .removeDuplicates()
+            .dropFirst()
             .sink { [weak self] enabled in
                 guard let self else { return }
                 self.objectWillChange.send()
@@ -64,12 +65,29 @@ final class MarkdownVaultPlugin: ObservableObject {
         addVault(from: url)
     }
 
-    func addVault(from url: URL) {
-        let bookmarkData = try? url.bookmarkData(
-            options: [.withSecurityScope],
+    static func makeBookmarkData(
+        for url: URL,
+        scopedBookmark: (URL) throws -> Data = {
+            try $0.bookmarkData(
+                options: .withSecurityScope,
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil
+            )
+        }
+    ) -> Data? {
+        if let scoped = try? scopedBookmark(url) {
+            return scoped
+        }
+        // Ad-hoc binaries and headless runners can fail to fetch an app-scope key from scopedbookmarksagent.
+        return try? url.bookmarkData(
+            options: .minimalBookmark,
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )
+    }
+
+    func addVault(from url: URL) {
+        let bookmarkData = Self.makeBookmarkData(for: url)
         _ = try? store.addVault(url: url, bookmarkData: bookmarkData)
     }
 

@@ -1,4 +1,5 @@
 import Combine
+import Darwin
 import Foundation
 import ZislaCore
 
@@ -40,10 +41,16 @@ public final class MarkdownVaultStore: ObservableObject {
     }
 
     @Published public private(set) var notes: [MarkdownVaultNoteSummary] = []
+    @Published public private(set) var filteredNotes: [MarkdownVaultNoteSummary] = []
     @Published public var selectedNoteID: String?
     @Published public private(set) var loadedDocument: MarkdownVaultDocument?
     @Published public var draftText = ""
-    @Published public var searchQuery = ""
+    @Published public var searchQuery = "" {
+        didSet {
+            guard searchQuery != oldValue else { return }
+            recomputeFilteredNotes()
+        }
+    }
     @Published public private(set) var isDirty = false
     @Published public private(set) var isSaving = false
     @Published public private(set) var isScanning = false
@@ -58,10 +65,8 @@ public final class MarkdownVaultStore: ObservableObject {
     private var searchBodies: [String: String] = [:]
     private var activeScopedAccess: [UUID: (url: URL, stop: (() -> Void)?)] = [:]
     private var pendingSaveTask: Task<Void, Never>?
-
-    public var filteredNotes: [MarkdownVaultNoteSummary] {
-        service.search(query: searchQuery, notes: notes, searchBodies: searchBodies)
-    }
+    private var refreshTask: Task<Void, Never>?
+    private var refreshGeneration: UInt64 = 0
 
     public var subfolderValidationError: String? {
         guard !defaultSubfolder.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -102,21 +107,49 @@ public final class MarkdownVaultStore: ObservableObject {
     public static func defaultResolveVaultURL(_ entry: MarkdownVaultEntry) -> (url: URL, stopAccessing: (() -> Void)?)? {
         if let bookmarkData = entry.bookmarkData {
             var isStale = false
-            guard let resolved = try? URL(
+            if let resolved = try? URL(
                 resolvingBookmarkData: bookmarkData,
-                options: [.withSecurityScope],
+                options: [.withSecurityScope, .withoutUI],
                 relativeTo: nil,
                 bookmarkDataIsStale: &isStale
-            ) else {
-                return nil
+            ) {
+                let accessed = resolved.startAccessingSecurityScopedResource()
+                if isAccessibleDirectory(resolved) {
+                    return (resolved, accessed ? { resolved.stopAccessingSecurityScopedResource() } : nil)
+                }
+                if accessed {
+                    resolved.stopAccessingSecurityScopedResource()
+                }
             }
-            guard resolved.startAccessingSecurityScopedResource() else {
-                return nil
+            isStale = false
+            if let resolved = try? URL(
+                resolvingBookmarkData: bookmarkData,
+                options: [.withoutUI],
+                relativeTo: nil,
+                bookmarkDataIsStale: &isStale
+            ), isAccessibleDirectory(resolved) {
+                let accessed = resolved.startAccessingSecurityScopedResource()
+                return (resolved, accessed ? { resolved.stopAccessingSecurityScopedResource() } : nil)
             }
-            return (resolved, { resolved.stopAccessingSecurityScopedResource() })
         }
         let fallback = URL(fileURLWithPath: entry.path, isDirectory: true)
+        guard isAccessibleDirectory(fallback) else { return nil }
         return (fallback, nil)
+    }
+
+    private static func isAccessibleDirectory(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
+        var path = url.path(percentEncoded: false)
+        // POSIX lstat follows a final symlink when the path ends with '/'.
+        while path.count > 1, path.hasSuffix("/") {
+            path.removeLast()
+        }
+        guard !path.isEmpty, !path.contains("\0") else { return false }
+        var info = stat()
+        guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else {
+            return false
+        }
+        return access(path, R_OK | X_OK) == 0
     }
 
     // MARK: - Vault Management
@@ -127,9 +160,16 @@ public final class MarkdownVaultStore: ObservableObject {
         bookmarkData: Data? = nil,
         displayName: String? = nil
     ) throws -> MarkdownVaultEntry {
-        let canonical = try service.validateVaultRoot(url)
+        let canonical: URL
+        do {
+            canonical = try service.validateVaultRoot(url)
+        } catch {
+            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
+            throw error
+        }
         let canonicalPath = canonical.path(percentEncoded: false)
         if let existing = vaults.first(where: { $0.path == canonicalPath }) {
+            errorMessage = nil
             return existing
         }
         let name = displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -140,12 +180,14 @@ public final class MarkdownVaultStore: ObservableObject {
             isObsidianVault: service.detectObsidianVault(at: canonical)
         )
         vaults.append(entry)
+        errorMessage = nil
         persistConfiguration()
         refreshAll()
         return entry
     }
 
     public func removeVault(id: UUID) {
+        cancelRefresh()
         if loadedDocument?.summary.vaultID == id {
             cancelPendingSave()
             loadedDocument = nil
@@ -158,6 +200,7 @@ public final class MarkdownVaultStore: ObservableObject {
         vaults.removeAll { $0.id == id }
         notes.removeAll { $0.vaultID == id }
         searchBodies = searchBodies.filter { !$0.key.hasPrefix("\(id.uuidString):") }
+        recomputeFilteredNotes()
         persistConfiguration()
         if selectedNoteID == nil, let first = notes.first {
             selectNote(id: first.id)
@@ -166,50 +209,123 @@ public final class MarkdownVaultStore: ObservableObject {
 
     // MARK: - Scanning & Selection
 
-    public func refreshAll() {
+    private struct ResolvedVault: Sendable {
+        let entry: MarkdownVaultEntry
+        let rootURL: URL
+    }
+
+    private struct ScanOutcome: Sendable {
+        var obsidianFlags: [(UUID, Bool)] = []
+        var notes: [MarkdownVaultNoteSummary] = []
+        var searchBodies: [String: String] = [:]
+        var errorMessage: String?
+    }
+
+    @discardableResult
+    public func refreshAll() -> Task<Void, Never> {
+        refreshGeneration &+= 1
+        let generation = refreshGeneration
+        refreshTask?.cancel()
         isScanning = true
-        defer { isScanning = false }
         errorMessage = nil
 
-        var scannedNotes: [MarkdownVaultNoteSummary] = []
-        var updatedBodies: [String: String] = [:]
-        var updatedVaults = vaults
-
-        for index in updatedVaults.indices {
-            let entry = updatedVaults[index]
+        var resolved: [ResolvedVault] = []
+        var initialError: String?
+        for entry in vaults {
             guard let rootURL = acquireRootURL(for: entry) else {
-                errorMessage = MarkdownVaultError.invalidVaultRoot.localizationKey
+                initialError = MarkdownVaultError.invalidVaultRoot.localizationKey
                 continue
             }
-            updatedVaults[index].isObsidianVault = service.detectObsidianVault(at: rootURL)
-            do {
-                let items = try service.scanVault(updatedVaults[index], rootURL: rootURL)
-                for item in items {
-                    scannedNotes.append(item.summary)
-                    updatedBodies[item.summary.id] = item.searchBody
-                }
-            } catch {
-                errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
-            }
+            resolved.append(ResolvedVault(entry: entry, rootURL: rootURL))
         }
 
-        scannedNotes.sort { lhs, rhs in
+        let resolvedVaults = resolved
+        let errorFromAcquire = initialError
+        let service = self.service
+        let scanTask = Task.detached(priority: .userInitiated) {
+            Self.scanResolvedVaults(resolvedVaults, service: service)
+        }
+        let task = Task { [weak self] in
+            let outcome = await withTaskCancellationHandler {
+                await scanTask.value
+            } onCancel: {
+                scanTask.cancel()
+            }
+            guard !Task.isCancelled else { return }
+            guard let self, self.refreshGeneration == generation else { return }
+            self.applyScanOutcome(outcome, initialError: errorFromAcquire)
+        }
+        refreshTask = task
+        return task
+    }
+
+    nonisolated private static func scanResolvedVaults(
+        _ resolvedVaults: [ResolvedVault],
+        service: MarkdownVaultService
+    ) -> ScanOutcome {
+        var outcome = ScanOutcome()
+        for item in resolvedVaults {
+            if Task.isCancelled { return outcome }
+            let isObsidian = service.detectObsidianVault(at: item.rootURL)
+            var vaultEntry = item.entry
+            vaultEntry.isObsidianVault = isObsidian
+            outcome.obsidianFlags.append((vaultEntry.id, isObsidian))
+            do {
+                let scanned = try service.scanVault(vaultEntry, rootURL: item.rootURL)
+                for note in scanned {
+                    outcome.notes.append(note.summary)
+                    outcome.searchBodies[note.summary.id] = note.searchBody
+                }
+            } catch {
+                outcome.errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
+            }
+        }
+        outcome.notes.sort { lhs, rhs in
             if lhs.modifiedAt != rhs.modifiedAt { return lhs.modifiedAt > rhs.modifiedAt }
             return lhs.relativePath.localizedStandardCompare(rhs.relativePath) == .orderedAscending
         }
+        return outcome
+    }
 
-        if updatedVaults != vaults {
+    private func applyScanOutcome(_ outcome: ScanOutcome, initialError: String?) {
+        isScanning = false
+        refreshTask = nil
+
+        var updatedVaults = vaults
+        var vaultsChanged = false
+        for (vaultID, isObsidian) in outcome.obsidianFlags {
+            if let index = updatedVaults.firstIndex(where: { $0.id == vaultID }),
+               updatedVaults[index].isObsidianVault != isObsidian {
+                updatedVaults[index].isObsidianVault = isObsidian
+                vaultsChanged = true
+            }
+        }
+        if vaultsChanged {
             vaults = updatedVaults
             persistConfiguration()
         }
-        notes = scannedNotes
-        searchBodies = updatedBodies
+
+        notes = outcome.notes
+        searchBodies = outcome.searchBodies
+        recomputeFilteredNotes()
+
+        let scanError = outcome.errorMessage ?? initialError
+        errorMessage = scanError
 
         if let currentID = selectedNoteID, notes.contains(where: { $0.id == currentID }) {
+            if !isDirty {
+                selectNote(id: currentID)
+                if errorMessage == nil {
+                    errorMessage = scanError
+                }
+            }
             return
         }
         if let first = notes.first {
             selectNote(id: first.id)
+            if errorMessage == nil {
+                errorMessage = scanError
+            }
         } else {
             selectedNoteID = nil
             loadedDocument = nil
@@ -219,9 +335,18 @@ public final class MarkdownVaultStore: ObservableObject {
         }
     }
 
+    private func cancelRefresh() {
+        refreshGeneration &+= 1
+        refreshTask?.cancel()
+        refreshTask = nil
+        isScanning = false
+    }
+
     public func selectNote(id: String) {
-        if id != selectedNoteID, isDirty, !hasConflict {
-            flushPendingSave()
+        if id != selectedNoteID, isDirty {
+            if hasConflict || !flushPendingSave() {
+                return
+            }
         }
         cancelPendingSave()
         guard let summary = notes.first(where: { $0.id == id }),
@@ -347,12 +472,23 @@ public final class MarkdownVaultStore: ObservableObject {
             notes.insert(document.summary, at: 0)
         }
         searchBodies[document.summary.id] = String(document.body.unicodeScalars.prefix(MarkdownVaultService.maxSearchBodyScalars))
+        recomputeFilteredNotes()
+    }
+
+    private func recomputeFilteredNotes() {
+        filteredNotes = service.search(query: searchQuery, notes: notes, searchBodies: searchBodies)
     }
 
     // MARK: - Create & Wikilinks
 
     @discardableResult
     public func createNote(title: String, in vaultID: UUID? = nil) -> MarkdownVaultDocument? {
+        if isDirty {
+            if hasConflict || !flushPendingSave() {
+                return nil
+            }
+        }
+        cancelPendingSave()
         guard let entry = vaultID.flatMap({ id in vaults.first(where: { $0.id == id }) }) ?? vaults.first,
               let rootURL = acquireRootURL(for: entry)
         else {
@@ -399,7 +535,7 @@ public final class MarkdownVaultStore: ObservableObject {
         if let match = notes.first(where: { $0.vaultID == currentVaultID && matches($0) })
             ?? notes.first(where: matches) {
             selectNote(id: match.id)
-            return true
+            return selectedNoteID == match.id
         }
         errorMessage = MarkdownVaultError.noteNotFound.localizationKey
         return false
@@ -408,10 +544,12 @@ public final class MarkdownVaultStore: ObservableObject {
     // MARK: - Lifecycle
 
     public func deactivate() {
+        cancelRefresh()
         _ = flushPendingSave()
         cancelPendingSave()
         releaseAllAccess()
         notes = []
+        filteredNotes = []
         searchBodies = [:]
         loadedDocument = nil
         selectedNoteID = nil

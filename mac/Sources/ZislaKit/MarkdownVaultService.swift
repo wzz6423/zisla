@@ -452,7 +452,7 @@ public struct MarkdownVaultService: Sendable {
             throw MarkdownVaultError.fileTooLarge
         }
 
-        let fileFD = openat(parentFD, fileName, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        let fileFD = openat(parentFD, fileName, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o644)
         guard fileFD >= 0 else {
             let code = errno
             if code == EEXIST { throw MarkdownVaultError.noteAlreadyExists }
@@ -514,12 +514,14 @@ public struct MarkdownVaultService: Sendable {
             throw MarkdownVaultError.conflict(current: currentVersion)
         }
 
+        let preservedMode = mode_t(currentInfo.st_mode & 0o777)
         let tempName = ".zisla-tmp-\(UUID().uuidString)"
         let tempFD = openat(parentFD, tempName, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard tempFD >= 0 else { throw mapErrno(errno) }
 
         do {
             try writeAll(data: data, to: tempFD)
+            guard fchmod(tempFD, preservedMode) == 0 else { throw mapErrno(errno) }
             guard fsync(tempFD) == 0 else { throw mapErrno(errno) }
             close(tempFD)
         } catch {
@@ -611,24 +613,26 @@ public struct MarkdownVaultService: Sendable {
         var title: String?
         var tags: [String] = []
         var malformed = false
-        var inTagsList = false
+        var activeListKey: String?
 
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.isEmpty || trimmed.hasPrefix("#") {
                 continue
             }
-            if inTagsList {
+            if let listKey = activeListKey {
                 if trimmed.hasPrefix("- ") {
-                    if let parsedItem = parseScalarValue(String(trimmed.dropFirst(2))) {
-                        let tag = normalizeTag(parsedItem)
-                        if !tag.isEmpty { tags.append(tag) }
-                    } else {
-                        malformed = true
+                    if listKey == "tags" || listKey == "tag" {
+                        if let parsedItem = parseScalarValue(String(trimmed.dropFirst(2))) {
+                            let tag = normalizeTag(parsedItem)
+                            if !tag.isEmpty { tags.append(tag) }
+                        } else {
+                            malformed = true
+                        }
                     }
                     continue
                 } else {
-                    inTagsList = false
+                    activeListKey = nil
                 }
             }
 
@@ -648,7 +652,7 @@ public struct MarkdownVaultService: Sendable {
                 }
             case "tags", "tag":
                 if rawValue.isEmpty {
-                    inTagsList = true
+                    activeListKey = key
                 } else if rawValue.hasPrefix("[") {
                     if let items = parseInlineArray(rawValue) {
                         tags.append(contentsOf: items.map(normalizeTag).filter { !$0.isEmpty })
@@ -662,7 +666,9 @@ public struct MarkdownVaultService: Sendable {
                     malformed = true
                 }
             default:
-                break
+                if rawValue.isEmpty {
+                    activeListKey = key
+                }
             }
         }
         return (title, tags, body, malformed)

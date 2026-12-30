@@ -18,6 +18,7 @@ struct IslandRootView: View {
     var onPinChanged: (Bool) -> Void
     var onTransientInteractionChanged: (Bool) -> Void
     var onSettingsRequested: () -> Void
+    var onSettingsSectionRequested: (SettingsSection) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
@@ -51,7 +52,8 @@ struct IslandRootView: View {
         onPointerExited: @escaping () -> Void,
         onPinChanged: @escaping (Bool) -> Void,
         onTransientInteractionChanged: @escaping (Bool) -> Void,
-        onSettingsRequested: @escaping () -> Void
+        onSettingsRequested: @escaping () -> Void,
+        onSettingsSectionRequested: @escaping (SettingsSection) -> Void
     ) {
         _model = ObservedObject(wrappedValue: model)
         _petController = ObservedObject(wrappedValue: petController)
@@ -66,6 +68,7 @@ struct IslandRootView: View {
         self.onPinChanged = onPinChanged
         self.onTransientInteractionChanged = onTransientInteractionChanged
         self.onSettingsRequested = onSettingsRequested
+        self.onSettingsSectionRequested = onSettingsSectionRequested
     }
 
     var body: some View {
@@ -325,7 +328,7 @@ struct IslandRootView: View {
                                                         case .orbit:
                                                             AgentChatView(plugin: model.orbit, model: model)
                                                         case .markdownVault:
-                                                            MarkdownVaultModuleView(plugin: model.markdownVault, model: model, onOpenSettings: onSettingsRequested)
+                                                            MarkdownVaultModuleView(plugin: model.markdownVault, model: model, onOpenSettings: { onSettingsSectionRequested(.markdownVault) })
                                                         case .volumeMixer:
                                                             ApplicationVolumeMixerModuleView(
                                                                 service: model.applicationVolumes,

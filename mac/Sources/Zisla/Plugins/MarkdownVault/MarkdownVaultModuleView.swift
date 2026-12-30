@@ -30,6 +30,10 @@ struct MarkdownVaultModuleView: View {
     @State private var isCreatingNote = false
     @State private var newNoteTitle = ""
     @State private var hoveredNoteID: String?
+    @State private var cachedPreviewSource = ""
+    @State private var cachedMetadata: MarkdownVaultParsedMetadata?
+    @State private var cachedRenderedSource: String?
+    @State private var cachedPreview = AttributedString()
 
     private var store: MarkdownVaultStore { plugin.store }
 
@@ -42,8 +46,14 @@ struct MarkdownVaultModuleView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .task(id: model.isIslandVisible) {
-            guard model.isIslandVisible, plugin.isEnabled, store.notes.isEmpty, !store.vaults.isEmpty else { return }
+            guard model.isIslandVisible, plugin.isEnabled, store.notes.isEmpty, !store.vaults.isEmpty, !store.isScanning else { return }
             store.refreshAll()
+        }
+        .onChange(of: store.draftText, initial: true) { _, newValue in
+            refreshPreviewCache(for: newValue, mode: editorMode)
+        }
+        .onChange(of: editorMode) { _, newMode in
+            refreshPreviewCache(for: store.draftText, mode: newMode)
         }
         .onDisappear {
             _ = store.flushPendingSave()
@@ -255,8 +265,13 @@ struct MarkdownVaultModuleView: View {
             }
 
             if let doc = store.loadedDocument {
-                if !doc.summary.tags.isEmpty || !doc.summary.wikilinks.isEmpty || doc.hasMalformedFrontmatter {
-                    metadataBar(for: doc)
+                let metadata = activeMetadata(for: doc)
+                if !metadata.tags.isEmpty || !metadata.wikilinks.isEmpty || metadata.malformed {
+                    metadataBar(
+                        tags: metadata.tags,
+                        wikilinks: metadata.wikilinks,
+                        hasMalformedFrontmatter: metadata.malformed
+                    )
                 }
                 contentPane
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -333,10 +348,17 @@ struct MarkdownVaultModuleView: View {
         .background(Color.zislaWarning.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 
-    private func metadataBar(for doc: MarkdownVaultDocument) -> some View {
+    private func activeMetadata(for doc: MarkdownVaultDocument) -> (tags: [String], wikilinks: [String], malformed: Bool) {
+        if let cachedMetadata, cachedPreviewSource == store.draftText {
+            return (cachedMetadata.tags, cachedMetadata.wikilinks, cachedMetadata.hasMalformedFrontmatter)
+        }
+        return (doc.summary.tags, doc.summary.wikilinks, doc.hasMalformedFrontmatter)
+    }
+
+    private func metadataBar(tags: [String], wikilinks: [String], hasMalformedFrontmatter: Bool) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 5) {
-                if doc.hasMalformedFrontmatter {
+                if hasMalformedFrontmatter {
                     Label(
                         AppLocalization.string("Frontmatter 格式异常", locale: locale),
                         systemImage: "exclamationmark.circle"
@@ -344,7 +366,7 @@ struct MarkdownVaultModuleView: View {
                     .font(.islandMicro())
                     .foregroundStyle(Color.zislaWarning)
                 }
-                ForEach(doc.summary.tags, id: \.self) { tag in
+                ForEach(tags, id: \.self) { tag in
                     Button {
                         store.searchQuery = "#\(tag)"
                     } label: {
@@ -356,7 +378,7 @@ struct MarkdownVaultModuleView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                ForEach(doc.summary.wikilinks, id: \.self) { link in
+                ForEach(wikilinks, id: \.self) { link in
                     Button {
                         _ = store.openWikilink(link)
                     } label: {
@@ -374,9 +396,7 @@ struct MarkdownVaultModuleView: View {
     }
 
     private var contentPane: some View {
-        let previewBody = store.service.parseMetadata(from: store.draftText).body
-
-        return HStack(spacing: 0) {
+        HStack(spacing: 0) {
             if editorMode == .edit || editorMode == .split {
                 TextEditor(
                     text: Binding(
@@ -394,7 +414,7 @@ struct MarkdownVaultModuleView: View {
             }
             if editorMode == .preview || editorMode == .split {
                 ScrollView(.vertical) {
-                    Text(MarkdownRenderer.attributedString(from: previewBody))
+                    Text(cachedPreview)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
@@ -402,6 +422,23 @@ struct MarkdownVaultModuleView: View {
                 .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+        }
+    }
+
+    private func refreshPreviewCache(for text: String, mode: EditorMode) {
+        if cachedMetadata == nil || cachedPreviewSource != text {
+            let parsed = store.service.parseMetadata(from: text)
+            cachedPreviewSource = text
+            cachedMetadata = parsed
+            if mode != .edit {
+                cachedRenderedSource = text
+                cachedPreview = MarkdownRenderer.attributedString(from: parsed.body)
+            }
+            return
+        }
+        if mode != .edit, cachedRenderedSource != text, let cachedMetadata {
+            cachedRenderedSource = text
+            cachedPreview = MarkdownRenderer.attributedString(from: cachedMetadata.body)
         }
     }
 

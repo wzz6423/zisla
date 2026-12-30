@@ -35,9 +35,16 @@ struct MarkdownVaultStoreTests {
         )
 
         let entry = try store.addVault(url: fixture.root)
+        await store.refreshAll().value
         #expect(store.vaults.count == 1)
         #expect(store.hasActiveScopedAccess(for: entry.id))
         #expect(store.notes.count == 2)
+        #expect(store.filteredNotes.count == 2)
+
+        store.searchQuery = "Alpha"
+        #expect(store.filteredNotes.map(\.relativePath) == ["Alpha.md"])
+        store.searchQuery = ""
+        #expect(store.filteredNotes.count == 2)
 
         store.selectNote(id: "\(entry.id.uuidString):Alpha.md")
         #expect(store.openWikilink("Beta"))
@@ -62,7 +69,7 @@ struct MarkdownVaultStoreTests {
     }
 
     @Test
-    func externalModificationBlocksOverwriteUntilReloadOrExplicitConfirm() throws {
+    func externalModificationBlocksOverwriteUntilReloadOrExplicitConfirm() async throws {
         let fixture = try makeFixture()
         defer {
             fixture.defaults.removePersistentDomain(forName: fixture.suite)
@@ -74,6 +81,7 @@ struct MarkdownVaultStoreTests {
 
         let store = MarkdownVaultStore(defaults: fixture.defaults, configKey: "cfg")
         let entry = try store.addVault(url: fixture.root)
+        await store.refreshAll().value
         store.selectNote(id: "\(entry.id.uuidString):Note.md")
 
         store.updateDraft("# Note\nLocal draft")
@@ -117,5 +125,148 @@ struct MarkdownVaultStoreTests {
         let created = try #require(store.createNote(title: "Idea"))
         #expect(created.summary.relativePath == "Inbox/Idea.md")
         #expect(store.selectedNoteID == created.summary.id)
+        #expect(store.filteredNotes.map(\.relativePath) == ["Inbox/Idea.md"])
+    }
+
+    @Test
+    func resolvesMinimalBookmarkAndFallsBackToVerifiedDirectoryPathOnly() throws {
+        let fixture = try makeFixture()
+        let symlinkRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-md-symlink-\(UUID().uuidString)", isDirectory: true)
+        let missingRoot = fixture.root.appendingPathComponent("does-not-exist", isDirectory: true)
+        defer {
+            fixture.defaults.removePersistentDomain(forName: fixture.suite)
+            try? FileManager.default.removeItem(at: fixture.root)
+            try? FileManager.default.removeItem(at: symlinkRoot)
+        }
+
+        try FileManager.default.createSymbolicLink(at: symlinkRoot, withDestinationURL: fixture.root)
+
+        let minimalBookmark = try fixture.root.bookmarkData(
+            options: .minimalBookmark,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
+        let minimalEntry = MarkdownVaultEntry(
+            displayName: "Minimal",
+            path: fixture.root.path,
+            bookmarkData: minimalBookmark
+        )
+        let resolvedMinimal = try #require(MarkdownVaultStore.defaultResolveVaultURL(minimalEntry))
+        resolvedMinimal.stopAccessing?()
+        #expect(resolvedMinimal.url.resolvingSymlinksInPath() == fixture.root.resolvingSymlinksInPath())
+
+        let corruptEntry = MarkdownVaultEntry(
+            displayName: "Corrupt",
+            path: fixture.root.path,
+            bookmarkData: Data("not-a-bookmark".utf8)
+        )
+        let resolvedFallback = try #require(MarkdownVaultStore.defaultResolveVaultURL(corruptEntry))
+        resolvedFallback.stopAccessing?()
+        #expect(resolvedFallback.url.path == fixture.root.path)
+
+        let missingEntry = MarkdownVaultEntry(
+            displayName: "Missing",
+            path: missingRoot.path,
+            bookmarkData: Data("not-a-bookmark".utf8)
+        )
+        #expect(MarkdownVaultStore.defaultResolveVaultURL(missingEntry) == nil)
+
+        let symlinkEntry = MarkdownVaultEntry(
+            displayName: "Symlink",
+            path: symlinkRoot.path,
+            bookmarkData: Data("not-a-bookmark".utf8)
+        )
+        #expect(MarkdownVaultStore.defaultResolveVaultURL(symlinkEntry) == nil)
+    }
+
+    @Test
+    func refreshAllReloadsCleanOpenNoteAndPreservesDirtyDraft() async throws {
+        let fixture = try makeFixture()
+        defer {
+            fixture.defaults.removePersistentDomain(forName: fixture.suite)
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+
+        let noteURL = fixture.root.appendingPathComponent("Alpha.md")
+        try Data("# Alpha\nv1".utf8).write(to: noteURL)
+
+        let store = MarkdownVaultStore(defaults: fixture.defaults, configKey: "cfg")
+        let entry = try store.addVault(url: fixture.root)
+        await store.refreshAll().value
+        #expect(store.selectedNoteID == "\(entry.id.uuidString):Alpha.md")
+        #expect(store.draftText == "# Alpha\nv1")
+
+        // Clean note reloads fresh disk text when refreshing.
+        try Data("# Alpha\nv2-from-disk".utf8).write(to: noteURL)
+        await store.refreshAll().value
+        #expect(!store.isDirty)
+        #expect(store.draftText == "# Alpha\nv2-from-disk")
+
+        // Dirty note retains unsaved local draft during refresh.
+        store.updateDraft("# Alpha\nlocal-unsaved")
+        try Data("# Alpha\nv3-from-disk".utf8).write(to: noteURL)
+        await store.refreshAll().value
+        #expect(store.isDirty)
+        #expect(store.draftText == "# Alpha\nlocal-unsaved")
+    }
+
+    @Test
+    func selectNoteCreateNoteAndWikilinkAbortWhenDirtySaveHitsConflict() async throws {
+        let fixture = try makeFixture()
+        defer {
+            fixture.defaults.removePersistentDomain(forName: fixture.suite)
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+
+        let alphaURL = fixture.root.appendingPathComponent("Alpha.md")
+        let betaURL = fixture.root.appendingPathComponent("Beta.md")
+        try Data("# Alpha\nLinks to [[Beta]]".utf8).write(to: alphaURL)
+        try Data("# Beta\nTarget".utf8).write(to: betaURL)
+
+        let store = MarkdownVaultStore(defaults: fixture.defaults, configKey: "cfg")
+        let entry = try store.addVault(url: fixture.root)
+        await store.refreshAll().value
+        let alphaID = "\(entry.id.uuidString):Alpha.md"
+        let betaID = "\(entry.id.uuidString):Beta.md"
+        store.selectNote(id: alphaID)
+
+        // Dirty edit followed by external change blocks switching, wikilink navigation, and creation.
+        store.updateDraft("# Alpha\nLocal dirty draft")
+        try Data("# Alpha\nExternal edit".utf8).write(to: alphaURL)
+
+        store.selectNote(id: betaID)
+        #expect(store.hasConflict)
+        #expect(store.selectedNoteID == alphaID)
+        #expect(store.draftText == "# Alpha\nLocal dirty draft")
+
+        #expect(!store.openWikilink("Beta"))
+        #expect(store.selectedNoteID == alphaID)
+        #expect(store.draftText == "# Alpha\nLocal dirty draft")
+
+        #expect(store.createNote(title: "ShouldNotExist") == nil)
+        #expect(store.selectedNoteID == alphaID)
+        #expect(store.draftText == "# Alpha\nLocal dirty draft")
+        #expect(!FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent("ShouldNotExist.md").path))
+        #expect(try String(contentsOf: alphaURL, encoding: .utf8) == "# Alpha\nExternal edit")
+    }
+
+    @Test
+    func deactivateCancelsInFlightRefreshGeneration() async throws {
+        let fixture = try makeFixture()
+        defer {
+            fixture.defaults.removePersistentDomain(forName: fixture.suite)
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+        try Data("# Alpha\nBody".utf8).write(to: fixture.root.appendingPathComponent("Alpha.md"))
+
+        let store = MarkdownVaultStore(defaults: fixture.defaults, configKey: "cfg")
+        _ = try store.addVault(url: fixture.root)
+        let pending = store.refreshAll()
+        store.deactivate()
+        await pending.value
+        #expect(store.notes.isEmpty)
+        #expect(store.filteredNotes.isEmpty)
+        #expect(!store.isScanning)
     }
 }

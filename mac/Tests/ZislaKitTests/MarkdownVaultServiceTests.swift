@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Testing
 @testable import ZislaKit
@@ -165,6 +166,89 @@ struct MarkdownVaultServiceTests {
         let parsedOversized = service.parseMetadata(from: oversizedFrontmatter)
         #expect(parsedOversized.hasMalformedFrontmatter)
         #expect(parsedOversized.title == nil)
+    }
+
+    @Test
+    func parsesObsidianYAMLListsUnderArbitraryKeysWithoutFalseMalformedWarning() {
+        let obsidian = """
+        ---
+        title: Architecture Map
+        aliases:
+          - System Map
+          - Core: Overview
+        cssclasses:
+          - wide-page
+          - compact
+        tags:
+          - zisla
+          - #obsidian
+        related:
+          - "[[Roadmap]]"
+        ---
+        Body text
+        """
+        let parsed = service.parseMetadata(from: obsidian)
+        #expect(!parsed.hasMalformedFrontmatter)
+        #expect(parsed.title == "Architecture Map")
+        #expect(parsed.tags == ["zisla", "obsidian"])
+        #expect(parsed.body == "Body text")
+
+        let badScalarList = """
+        ---
+        title: Oops
+          - stray item
+        ---
+        Body
+        """
+        let parsedBadScalar = service.parseMetadata(from: badScalarList)
+        #expect(parsedBadScalar.hasMalformedFrontmatter)
+
+        let badTagItem = """
+        ---
+        tags:
+          - ok
+          - "unclosed
+        ---
+        Body
+        """
+        let parsedBadTag = service.parseMetadata(from: badTagItem)
+        #expect(parsedBadTag.hasMalformedFrontmatter)
+    }
+
+    @Test
+    func createsNewNotesWith0644AndPreservesExistingPosixPermissionsOnOverwrite() throws {
+        let vaultDir = try makeTempVault()
+        defer { try? FileManager.default.removeItem(at: vaultDir) }
+        let entry = MarkdownVaultEntry(displayName: "Vault", path: vaultDir.path)
+
+        let currentMask = umask(0)
+        umask(currentMask)
+        let expectedNewMode = Int(0o644 & ~currentMask)
+
+        let created = try service.createNote(
+            vault: entry,
+            rootURL: vaultDir,
+            title: "Permissions"
+        )
+        let noteURL = vaultDir.appendingPathComponent(created.summary.relativePath)
+        var info = stat()
+        #expect(lstat(noteURL.path, &info) == 0)
+        #expect(Int(info.st_mode & 0o777) == expectedNewMode)
+
+        for targetMode in [0o644, 0o664, 0o600] {
+            #expect(chmod(noteURL.path, mode_t(targetMode)) == 0)
+            let reloaded = try service.loadNote(vault: entry, rootURL: vaultDir, relativePath: created.summary.relativePath)
+            _ = try service.saveNote(
+                vault: entry,
+                rootURL: vaultDir,
+                relativePath: created.summary.relativePath,
+                content: "# Permissions \(targetMode)",
+                expectedVersion: reloaded.version
+            )
+            var updatedInfo = stat()
+            #expect(lstat(noteURL.path, &updatedInfo) == 0)
+            #expect(Int(updatedInfo.st_mode & 0o777) == targetMode)
+        }
     }
 
     @Test

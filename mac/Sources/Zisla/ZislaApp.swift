@@ -762,6 +762,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             },
             onSettingsRequested: { [weak self] in
                 self?.showSettings()
+            },
+            onSettingsSectionRequested: { [weak self] section in
+                self?.showSettingsSection(section)
             }
         )
         .environment(\.islandTransientWindowChanged) { [weak self] id, window, anchor in
@@ -3078,6 +3081,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case .shortcut, .cliProfile:
             break
         }
+    }
+
+    private func showSettingsSection(_ section: SettingsSection) {
+        let input = settingsInput ?? SettingsInput()
+        input.select(section)
+        settingsInput = input
+        showSettings()
     }
 
     @objc private func showSettings() {

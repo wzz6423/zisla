@@ -48,6 +48,72 @@ struct MarkdownVaultPluginTests {
             enabledPlugins: [.markdownVault]
         )
         #expect(enabledSearch.contains { $0.section == .markdownVault })
+
+        let disabledFrontmatterSearch = SettingsSearchIndex.results(
+            for: "Frontmatter",
+            settings: .default,
+            locale: AppLanguage.english.locale,
+            displayCount: 1,
+            enabledPlugins: []
+        )
+        #expect(!disabledFrontmatterSearch.contains { $0.section == .markdownVault })
+
+        let enabledFrontmatterSearch = SettingsSearchIndex.results(
+            for: "Frontmatter",
+            settings: .default,
+            locale: AppLanguage.english.locale,
+            displayCount: 1,
+            enabledPlugins: [.markdownVault]
+        )
+        #expect(enabledFrontmatterSearch.contains { $0.section == .markdownVault && $0.anchor == .row("Frontmatter 模板") })
+
+        let enabledSubfolderSearch = SettingsSearchIndex.results(
+            for: AppLocalization.string("默认子文件夹", locale: AppLanguage.english.locale),
+            settings: .default,
+            locale: AppLanguage.english.locale,
+            displayCount: 1,
+            enabledPlugins: [.markdownVault]
+        )
+        #expect(enabledSubfolderSearch.contains { $0.section == .markdownVault && $0.anchor == .row("默认子文件夹") })
+    }
+
+    @Test @MainActor
+    func pluginFallsBackToMinimalBookmarkSurfacesAddErrorsAndSkipsEagerInitScan() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-md-plugin-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let suite = "zisla.md-plugin.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: dir)
+        }
+
+        try Data("# Note".utf8).write(to: dir.appendingPathComponent("Note.md"))
+
+        let fallbackData = try #require(MarkdownVaultPlugin.makeBookmarkData(for: dir) { _ in
+            throw CocoaError(.fileReadUnknown)
+        })
+        let resolved = try #require(MarkdownVaultStore.defaultResolveVaultURL(
+            MarkdownVaultEntry(displayName: "V", path: dir.path, bookmarkData: fallbackData)
+        ))
+        resolved.stopAccessing?()
+        #expect(resolved.url.resolvingSymlinksInPath() == dir.resolvingSymlinksInPath())
+
+        // Pre-seed enabled state and a vault config; plugin init must not eagerly scan synchronously.
+        let store = MarkdownVaultStore(defaults: defaults, configKey: "cfg")
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.markdownVaultEnabled = true
+        _ = try store.addVault(url: dir)
+        store.deactivate()
+
+        let plugin = MarkdownVaultPlugin(settingsStore: settingsStore, store: store)
+        #expect(plugin.store.notes.isEmpty)
+        #expect(!plugin.store.isScanning)
+
+        // Adding a nonexistent path surfaces an error instead of swallowing it.
+        plugin.addVault(from: dir.appendingPathComponent("missing-vault", isDirectory: true))
+        #expect(plugin.store.errorMessage == MarkdownVaultError.invalidVaultRoot.localizationKey)
     }
 
     @Test @MainActor

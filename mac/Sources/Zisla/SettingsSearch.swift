@@ -110,6 +110,10 @@ enum SettingsSearchIndex {
                   anchor: .row(plugin.titleKey),
                   keywords: ["官方插件", "plugin:\(plugin.id)"] + plugin.keywords)
         }
+        if enabledPlugins.contains(.markdownVault) {
+            entry(.markdownVault, "笔记库文件夹", anchor: .group("笔记库文件夹"), keywords: ["添加笔记库", "Obsidian", "Markdown"])
+            rows(.markdownVault, ["默认子文件夹", "Frontmatter 模板"])
+        }
         if settings.voiceInputEnabled {
             rows(.voice, ["组合识别"])
             if enabledPlugins.contains(.lipReading) {
