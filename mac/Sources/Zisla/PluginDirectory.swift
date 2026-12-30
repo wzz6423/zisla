@@ -171,6 +171,7 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
         Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat", "智能体对话"]),
         Self(id: AgentChatPlugin.orbitID, section: .orbit, keywords: ["Grok Bot", "桌面助手"]),
         Self(id: LipReadingPlugin.id, section: .lipReading, keywords: ["唇读增强", "Lip Reading Enhancement", "Lip Reading", "唇读", "语音识别", "ONNX"]),
+        Self(id: IMNotificationsPlugin.id, section: .imNotifications, keywords: ["IM", "Messages", "iMessage", "Slack", "Feishu", "Lark", "信息", "飞书", "通知", "快捷回复"]),
     ]
 }
 

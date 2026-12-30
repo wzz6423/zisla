@@ -113,6 +113,9 @@ enum SettingsSearchIndex {
                 rows(.voice, ["LipSense（英文）", "LipSense（中文）", "默认识别方式"] + alternatives.map(\.shortcutTitle))
             }
         }
+        if enabledPlugins.contains(.imNotifications) {
+            rows(.imNotifications, ["隐私模式", "静音提醒", "轮询间隔", "启用信息（iMessage）", "启用 Slack", "启用飞书"])
+        }
 
         rows(.features, [
             "每日简报",

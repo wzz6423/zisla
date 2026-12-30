@@ -1,0 +1,176 @@
+import Foundation
+import Testing
+import ZislaCore
+import ZislaKit
+@testable import Zisla
+
+private final class InMemoryIMSecretStore: IMSecretStoring, @unchecked Sendable {
+    var storage: [IMSecretKey: String] = [:]
+    var failKey: IMSecretKey?
+
+    func secret(for key: IMSecretKey) throws -> String? { storage[key] }
+
+    func setSecret(_ secret: String, for key: IMSecretKey) throws {
+        if key == failKey { throw IMSecretStoreError.keychainStatus(-25299) }
+        storage[key] = secret
+    }
+
+    func removeSecret(for key: IMSecretKey) throws { storage.removeValue(forKey: key) }
+}
+
+struct IMNotificationsPluginTests {
+    @Test @MainActor
+    func officialRegistrationGatesSettingsIslandModuleAndLocalOverride() async throws {
+        #expect(BuiltInOfficialPlugin.all.contains { $0.id == IMNotificationsPlugin.id && $0.section == .imNotifications })
+        #expect(!SettingsSection.imNotifications.isVisible(settings: .default))
+        #expect(SettingsSection.imNotifications.isVisible(settings: .default, enabledPlugins: [.imNotifications]))
+        #expect(!IslandModule.imNotifications.isEnabled(in: .default))
+        #expect(IslandModule.imNotifications.isEnabled(in: .default, enabledPlugins: [.imNotifications]))
+        #expect(IslandModule.imNotifications.layout == .system)
+        #expect(IslandModule.imNotifications.allowsIslandKeyboardFocus)
+        #expect(!IslandModuleOrder.includingPlugins(IslandModuleOrder.defaultOrder, enabledPlugins: []).contains(.imNotifications))
+        #expect(IslandModuleOrder.includingPlugins(IslandModuleOrder.defaultOrder, enabledPlugins: [.imNotifications]).last == .imNotifications)
+
+        let disabledSearch = SettingsSearchIndex.items(settings: .default, displayCount: 1)
+        #expect(disabledSearch.contains { $0.section == .plugins && $0.title == IMNotificationsPlugin.titleKey })
+        #expect(!disabledSearch.contains { $0.section == .imNotifications })
+
+        let enabledSearch = SettingsSearchIndex.items(settings: .default, displayCount: 1, enabledPlugins: [.imNotifications])
+        #expect(enabledSearch.contains { $0.section == .imNotifications && $0.title == "隐私模式" })
+
+        // Verify local plugin manifests cannot claim dev.zisla.im-notifications.
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-plugin-\(UUID().uuidString)")
+        let packageDir = tempRoot.appendingPathComponent("pkg")
+        try FileManager.default.createDirectory(at: packageDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+        let manifest = """
+        {"schemaVersion":1,"id":"dev.zisla.im-notifications","version":"1.0.0","title":"Spoof","message":"No"}
+        """
+        try Data(manifest.utf8).write(to: packageDir.appendingPathComponent("plugin.json"))
+        let library = PluginLibrary(directory: tempRoot.appendingPathComponent("registry"))
+        await #expect(throws: LocalPluginError.duplicate) {
+            try await library.install(from: packageDir)
+        }
+    }
+
+    @Test @MainActor
+    func feishuAppCredentialSaveRollsBackOnPartialFailure() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        let secrets = InMemoryIMSecretStore()
+        secrets.failKey = .feishuAppSecret
+        let plugin = IMNotificationsPlugin(
+            settingsStore: settingsStore,
+            secretStore: secrets,
+            permissionReader: { .denied }
+        )
+
+        #expect(!plugin.saveFeishuAppCredentials(appID: "cli_123", appSecret: "sec_456"))
+        #expect(secrets.storage[.feishuAppID] == nil)
+        #expect(secrets.storage[.feishuAppSecret] == nil)
+        #expect(!plugin.hasFeishuAppCredentials)
+
+        secrets.failKey = nil
+        #expect(plugin.saveFeishuAppCredentials(appID: "cli_123", appSecret: "sec_456"))
+        #expect(plugin.hasFeishuAppCredentials)
+        #expect(!plugin.saveSecret("http://open.feishu.cn/open-apis/bot/v2/hook/abc", for: .feishuWebhookURL))
+        #expect(!plugin.hasFeishuWebhook)
+        #expect(plugin.saveSecret("https://open.feishu.cn/open-apis/bot/v2/hook/abc", for: .feishuWebhookURL))
+        #expect(plugin.hasFeishuWebhook)
+    }
+
+    @Test
+    func everyLanguageTranslatesIMNotificationKeys() throws {
+        let keys = try Self.imNotificationLocalizationKeys()
+        #expect(keys.count >= 50, "Expected >=50 scanned IM notification keys, found \(keys.count)")
+        #expect(AppLanguage.allCases.count == 17)
+
+        for language in AppLanguage.allCases {
+            let table = try #require(
+                Self.stringsTable(for: language),
+                "Failed to load Localizable.strings for \(language.rawValue)"
+            )
+            for key in keys {
+                let value = try #require(table[key], "\(language.rawValue) missing '\(key)'")
+                #expect(!value.isEmpty, "\(language.rawValue) has empty value for '\(key)'")
+                #expect(
+                    Self.placeholders(in: value) == Self.placeholders(in: key),
+                    "\(language.rawValue) placeholder mismatch for '\(key)': '\(value)'"
+                )
+            }
+        }
+
+        #expect(AppLocalization.string("IM 通知", locale: Locale(identifier: "en")) == "IM Alerts")
+        #expect(AppLocalization.string("IM 通知", locale: Locale(identifier: "ar")) == "تنبيهات IM")
+        #expect(AppLocalization.string("隐私模式", locale: Locale(identifier: "ja")) == "プライベートモード")
+    }
+
+    private static let indirectKeys = [
+        "IM 通知",
+        "汇总信息、Slack 与飞书通知，支持隐私预览与快捷回复。",
+        "信息",
+        "飞书",
+        "隐私模式",
+        "静音提醒",
+        "轮询间隔",
+        "启用信息（iMessage）",
+        "启用 Slack",
+        "启用飞书",
+    ]
+
+    private static let sourceFiles = [
+        "Plugins/IMNotifications/IMNotificationsPlugin.swift",
+        "Plugins/IMNotifications/IMNotificationsModuleView.swift",
+        "Plugins/IMNotifications/IMNotificationsSettingsView.swift",
+    ]
+
+    private static func imNotificationLocalizationKeys() throws -> [String] {
+        let call = try NSRegularExpression(
+            pattern: #"(?:AppLocalization\.(?:string|format)|AppLocalizedText|titleKey|detailKey)\s*\(\s*"((?:[^"\\]|\\.)*)""#
+        )
+        let namedArg = try NSRegularExpression(
+            pattern: #"(?:titleKey|detailKey)\s*:\s*"((?:[^"\\]|\\.)*)""#
+        )
+        var keys = Set(indirectKeys)
+
+        for name in sourceFiles {
+            let source = try String(contentsOf: sourcesURL.appendingPathComponent("Zisla/\(name)"), encoding: .utf8)
+            let range = NSRange(source.startIndex..., in: source)
+            for regex in [call, namedArg] {
+                for match in regex.matches(in: source, range: range) {
+                    guard let keyRange = Range(match.range(at: 1), in: source) else { continue }
+                    let candidate = String(source[keyRange])
+                    if !candidate.isEmpty { keys.insert(candidate) }
+                }
+            }
+        }
+        return keys.sorted()
+    }
+
+    private static func stringsTable(for language: AppLanguage) -> [String: String]? {
+        let url = packageRootURL
+            .appendingPathComponent("Resources/Localization/\(language.rawValue).lproj/Localizable.strings")
+        return NSDictionary(contentsOf: url) as? [String: String]
+    }
+
+    private static func placeholders(in text: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: #"%(?:ld|@|\d*\.?\d*[fd])"#) else { return [] }
+        return regex
+            .matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+            .sorted()
+    }
+
+    private static var sourcesURL: URL {
+        packageRootURL.appendingPathComponent("Sources", isDirectory: true)
+    }
+
+    private static var packageRootURL: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+}

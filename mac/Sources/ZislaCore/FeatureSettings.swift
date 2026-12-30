@@ -703,6 +703,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
     case volumeMixer
     case agentChat = "plugin:dev.zisla.agent-chat"
     case orbit = "plugin:dev.zisla.orbit"
+    case imNotifications = "plugin:dev.zisla.im-notifications"
 
     public static let defaultOrder: [Self] = [
         .dashboard, .shelf, .clipboard, .download, .agenda, .toolbox,
@@ -743,6 +744,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
         case .volumeMixer: "应用音量混音器"
         case .agentChat: "Luma"
         case .orbit: "Orbit"
+        case .imNotifications: "IM 通知"
         }
     }
 }
@@ -1041,6 +1043,15 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var voiceCombinedHotkey: VoiceInputHotkeyPreset?
     public var voiceAudioOnlyHotkey: VoiceInputHotkeyPreset?
     public var voiceLipOnlyHotkey: VoiceInputHotkeyPreset?
+    public var imNotificationsEnabled: Bool
+    public var imNotificationsMessagesEnabled: Bool
+    public var imNotificationsSlackEnabled: Bool
+    public var imNotificationsFeishuEnabled: Bool
+    public var imNotificationsPrivacyMode: Bool
+    public var imNotificationsMuted: Bool
+    public var imNotificationsPollIntervalSeconds: Int
+    public var imNotificationsSlackChannelIDs: [String]
+    public var imNotificationsFeishuChatIDs: [String]
 
     public var activeVoiceInputBindings: [VoiceInputBinding] {
         guard voiceInputEnabled else { return [] }
@@ -1250,6 +1261,15 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceCombinedHotkey: VoiceInputHotkeyPreset? = .rightOptionLM,
         voiceAudioOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionM,
         voiceLipOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionL,
+        imNotificationsEnabled: Bool = false,
+        imNotificationsMessagesEnabled: Bool = false,
+        imNotificationsSlackEnabled: Bool = false,
+        imNotificationsFeishuEnabled: Bool = false,
+        imNotificationsPrivacyMode: Bool = true,
+        imNotificationsMuted: Bool = false,
+        imNotificationsPollIntervalSeconds: Int = 30,
+        imNotificationsSlackChannelIDs: [String] = [],
+        imNotificationsFeishuChatIDs: [String] = [],
         screenshotEnabled: Bool = true,
         screenshotHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.capture,
         screenshotPinHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.pin,
@@ -1448,6 +1468,15 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.voiceCombinedHotkey = voiceCombinedHotkey
         self.voiceAudioOnlyHotkey = voiceAudioOnlyHotkey
         self.voiceLipOnlyHotkey = voiceLipOnlyHotkey
+        self.imNotificationsEnabled = imNotificationsEnabled
+        self.imNotificationsMessagesEnabled = imNotificationsMessagesEnabled
+        self.imNotificationsSlackEnabled = imNotificationsSlackEnabled
+        self.imNotificationsFeishuEnabled = imNotificationsFeishuEnabled
+        self.imNotificationsPrivacyMode = imNotificationsPrivacyMode
+        self.imNotificationsMuted = imNotificationsMuted
+        self.imNotificationsPollIntervalSeconds = min(max(imNotificationsPollIntervalSeconds, 10), 300)
+        self.imNotificationsSlackChannelIDs = Self.normalizedIMIdentifiers(imNotificationsSlackChannelIDs)
+        self.imNotificationsFeishuChatIDs = Self.normalizedIMIdentifiers(imNotificationsFeishuChatIDs)
         self.screenshotEnabled = screenshotEnabled
         self.screenshotHotkey = screenshotHotkey
         self.screenshotPinHotkey = screenshotPinHotkey
@@ -1667,6 +1696,15 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case voiceCombinedHotkey
         case voiceAudioOnlyHotkey
         case voiceLipOnlyHotkey
+        case imNotificationsEnabled
+        case imNotificationsMessagesEnabled
+        case imNotificationsSlackEnabled
+        case imNotificationsFeishuEnabled
+        case imNotificationsPrivacyMode
+        case imNotificationsMuted
+        case imNotificationsPollIntervalSeconds
+        case imNotificationsSlackChannelIDs
+        case imNotificationsFeishuChatIDs
         case screenshotEnabled
         case screenshotHotkey
         case screenshotPinHotkey
@@ -2309,6 +2347,37 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         keyboardUsesPitchVariation = try container.decodeIfPresent(Bool.self, forKey: .keyboardUsesPitchVariation) ?? defaults.keyboardUsesPitchVariation
         keyboardTypingStatsEnabled = try container.decodeIfPresent(Bool.self, forKey: .keyboardTypingStatsEnabled) ?? defaults.keyboardTypingStatsEnabled
         lidCloseAnimationEnabled = try container.decodeIfPresent(Bool.self, forKey: .lidCloseAnimationEnabled) ?? defaults.lidCloseAnimationEnabled
+        imNotificationsEnabled = try container.decodeIfPresent(Bool.self, forKey: .imNotificationsEnabled) ?? defaults.imNotificationsEnabled
+        imNotificationsMessagesEnabled = try container.decodeIfPresent(Bool.self, forKey: .imNotificationsMessagesEnabled) ?? defaults.imNotificationsMessagesEnabled
+        imNotificationsSlackEnabled = try container.decodeIfPresent(Bool.self, forKey: .imNotificationsSlackEnabled) ?? defaults.imNotificationsSlackEnabled
+        imNotificationsFeishuEnabled = try container.decodeIfPresent(Bool.self, forKey: .imNotificationsFeishuEnabled) ?? defaults.imNotificationsFeishuEnabled
+        imNotificationsPrivacyMode = try container.decodeIfPresent(Bool.self, forKey: .imNotificationsPrivacyMode) ?? defaults.imNotificationsPrivacyMode
+        imNotificationsMuted = try container.decodeIfPresent(Bool.self, forKey: .imNotificationsMuted) ?? defaults.imNotificationsMuted
+        let decodedPollInterval = try container.decodeIfPresent(Int.self, forKey: .imNotificationsPollIntervalSeconds)
+            ?? defaults.imNotificationsPollIntervalSeconds
+        imNotificationsPollIntervalSeconds = min(max(decodedPollInterval, 10), 300)
+        imNotificationsSlackChannelIDs = Self.normalizedIMIdentifiers(
+            try container.decodeIfPresent([String].self, forKey: .imNotificationsSlackChannelIDs) ?? []
+        )
+        imNotificationsFeishuChatIDs = Self.normalizedIMIdentifiers(
+            try container.decodeIfPresent([String].self, forKey: .imNotificationsFeishuChatIDs) ?? []
+        )
+    }
+
+    public static func normalizedIMIdentifiers(_ raw: [String]) -> [String] {
+        var seen: Set<String> = []
+        var result: [String] = []
+        for item in raw {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty,
+                  trimmed.count <= 128,
+                  !trimmed.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
+                  seen.insert(trimmed).inserted
+            else { continue }
+            result.append(trimmed)
+            if result.count == 20 { break }
+        }
+        return result
     }
 
     private static func islandDimension(_ value: Double, range: ClosedRange<Double>, fallback: Double) -> Double {

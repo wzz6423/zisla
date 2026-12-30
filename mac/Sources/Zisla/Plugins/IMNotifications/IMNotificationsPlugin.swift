@@ -1,0 +1,354 @@
+import Combine
+import Foundation
+import ZislaCore
+import ZislaKit
+
+@MainActor
+final class IMNotificationsPlugin: ObservableObject {
+    nonisolated static let id = "dev.zisla.im-notifications"
+    nonisolated static let titleKey = IslandModuleOrder.imNotifications.title
+    nonisolated static let subtitleKey = "汇总信息、Slack 与飞书通知，支持隐私预览与快捷回复。"
+    nonisolated static let symbol = "message.badge.fill"
+    nonisolated static let pollIntervalChoices = [10, 15, 30, 60, 120, 300]
+
+    private let settingsStore: FeatureSettingsStore
+    let service: IMNotificationService
+    private let secretStore: any IMSecretStoring
+    private let permissionReader: @Sendable () async -> OnboardingPermissionStatus
+    private let openSystemSettings: () -> Void
+    private let adapterState = AdapterState()
+    private var cancellables: Set<AnyCancellable> = []
+
+    @Published private(set) var fullDiskAccessStatus: OnboardingPermissionStatus = .unknown
+    @Published private(set) var hasSlackToken = false
+    @Published private(set) var hasFeishuWebhook = false
+    @Published private(set) var hasFeishuAppCredentials = false
+
+    init(
+        settingsStore: FeatureSettingsStore,
+        noticeQueue: SideNoticeQueue? = nil,
+        secretStore: any IMSecretStoring = KeychainIMSecretStore(),
+        transport: any IMHTTPTransport = IMURLSessionTransport(),
+        messageDatabaseURL: URL = IMessageAdapter.defaultDatabaseURL(),
+        scriptRunner: any AppleScriptRunning = ProcessAppleScriptRunner(),
+        permissionReader: @escaping @Sendable () async -> OnboardingPermissionStatus = { await FullDiskAccess.status() },
+        openSystemSettings: @escaping () -> Void = {
+            OnboardingPermissionCoordinator().openSettings(for: .fullDiskAccess)
+        },
+        now: @escaping @Sendable () -> Date = { Date() },
+        sleeper: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.settingsStore = settingsStore
+        self.secretStore = secretStore
+        self.permissionReader = permissionReader
+        self.openSystemSettings = openSystemSettings
+
+        let state = adapterState
+        state.update(settingsStore.settings)
+
+        let messagesAdapter = IMessageAdapter(
+            databaseURL: messageDatabaseURL,
+            isEnabled: { state.isEnabled(.messages) },
+            scriptRunner: scriptRunner
+        )
+        let slackAdapter = SlackIMAdapter(
+            secretStore: secretStore,
+            transport: transport,
+            channelIDs: { state.slackChannelIDs },
+            isEnabled: { state.isEnabled(.slack) },
+            now: now
+        )
+        let feishuAdapter = FeishuIMAdapter(
+            secretStore: secretStore,
+            transport: transport,
+            chatIDs: { state.feishuChatIDs },
+            isEnabled: { state.isEnabled(.feishu) },
+            now: now
+        )
+
+        service = IMNotificationService(
+            adapters: [
+                .messages: messagesAdapter,
+                .slack: slackAdapter,
+                .feishu: feishuAdapter,
+            ],
+            noticeQueue: noticeQueue,
+            privacyMode: settingsStore.settings.imNotificationsPrivacyMode,
+            isMuted: settingsStore.settings.imNotificationsMuted,
+            pollIntervalSeconds: settingsStore.settings.imNotificationsPollIntervalSeconds,
+            now: now,
+            sleeper: sleeper
+        )
+
+        refreshSecretPresence()
+
+        service.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+
+        settingsStore.$settings
+            .map(SettingsSnapshot.init)
+            .removeDuplicates()
+            .sink { [weak self] snapshot in
+                self?.applySettings(snapshot)
+            }
+            .store(in: &cancellables)
+    }
+
+    var isEnabled: Bool {
+        get { settingsStore.settings.imNotificationsEnabled }
+        set { settingsStore.settings.imNotificationsEnabled = newValue }
+    }
+
+    var messagesEnabled: Bool {
+        get { settingsStore.settings.imNotificationsMessagesEnabled }
+        set { settingsStore.settings.imNotificationsMessagesEnabled = newValue }
+    }
+
+    var slackEnabled: Bool {
+        get { settingsStore.settings.imNotificationsSlackEnabled }
+        set { settingsStore.settings.imNotificationsSlackEnabled = newValue }
+    }
+
+    var feishuEnabled: Bool {
+        get { settingsStore.settings.imNotificationsFeishuEnabled }
+        set { settingsStore.settings.imNotificationsFeishuEnabled = newValue }
+    }
+
+    var privacyMode: Bool {
+        get { settingsStore.settings.imNotificationsPrivacyMode }
+        set { settingsStore.settings.imNotificationsPrivacyMode = newValue }
+    }
+
+    var isMuted: Bool {
+        get { settingsStore.settings.imNotificationsMuted }
+        set { settingsStore.settings.imNotificationsMuted = newValue }
+    }
+
+    var pollIntervalSeconds: Int {
+        get { settingsStore.settings.imNotificationsPollIntervalSeconds }
+        set { settingsStore.settings.imNotificationsPollIntervalSeconds = min(max(newValue, 10), 300) }
+    }
+
+    var slackChannelIDsText: String {
+        get { settingsStore.settings.imNotificationsSlackChannelIDs.joined(separator: ", ") }
+        set { settingsStore.settings.imNotificationsSlackChannelIDs = Self.parseIdentifierList(newValue) }
+    }
+
+    var feishuChatIDsText: String {
+        get { settingsStore.settings.imNotificationsFeishuChatIDs.joined(separator: ", ") }
+        set { settingsStore.settings.imNotificationsFeishuChatIDs = Self.parseIdentifierList(newValue) }
+    }
+
+    var enabledPlatforms: Set<IMPlatform> {
+        let settings = settingsStore.settings
+        guard settings.imNotificationsEnabled else { return [] }
+        var result: Set<IMPlatform> = []
+        if settings.imNotificationsMessagesEnabled { result.insert(.messages) }
+        if settings.imNotificationsSlackEnabled { result.insert(.slack) }
+        if settings.imNotificationsFeishuEnabled { result.insert(.feishu) }
+        return result
+    }
+
+    func refreshPermissionStatus() {
+        let reader = permissionReader
+        Task { [weak self] in
+            let status = await reader()
+            guard let self else { return }
+            self.fullDiskAccessStatus = status
+        }
+    }
+
+    func openFullDiskAccessSettings() {
+        openSystemSettings()
+    }
+
+    func refreshSecretPresence() {
+        hasSlackToken = (try? secretStore.secret(for: .slackBotToken)).flatMap { $0 }?.isEmpty == false
+        hasFeishuWebhook = (try? secretStore.secret(for: .feishuWebhookURL)).flatMap { $0 }?.isEmpty == false
+        let appID = (try? secretStore.secret(for: .feishuAppID)).flatMap { $0 } ?? ""
+        let appSecret = (try? secretStore.secret(for: .feishuAppSecret)).flatMap { $0 } ?? ""
+        hasFeishuAppCredentials = !appID.isEmpty && !appSecret.isEmpty
+    }
+
+    @discardableResult
+    func saveSecret(_ value: String, for key: IMSecretKey) -> Bool {
+        if key == .feishuWebhookURL, FeishuIMAdapter.validateWebhookURL(value) == nil {
+            return false
+        }
+        do {
+            try secretStore.setSecret(value, for: key)
+            refreshSecretPresence()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func clearSecret(for key: IMSecretKey) {
+        try? secretStore.removeSecret(for: key)
+        refreshSecretPresence()
+    }
+
+    func saveFeishuAppCredentials(appID: String, appSecret: String) -> Bool {
+        let trimmedID = appID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSecret = appSecret.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedID.isEmpty, !trimmedSecret.isEmpty else { return false }
+        let previousID = try? secretStore.secret(for: .feishuAppID)
+        do {
+            try secretStore.setSecret(trimmedID, for: .feishuAppID)
+            do {
+                try secretStore.setSecret(trimmedSecret, for: .feishuAppSecret)
+            } catch {
+                if let previousID {
+                    try? secretStore.setSecret(previousID, for: .feishuAppID)
+                } else {
+                    try? secretStore.removeSecret(for: .feishuAppID)
+                }
+                refreshSecretPresence()
+                return false
+            }
+            refreshSecretPresence()
+            return true
+        } catch {
+            refreshSecretPresence()
+            return false
+        }
+    }
+
+    func clearFeishuAppCredentials() {
+        try? secretStore.removeSecret(for: .feishuAppID)
+        try? secretStore.removeSecret(for: .feishuAppSecret)
+        refreshSecretPresence()
+    }
+
+    func refreshNow() async {
+        await service.refreshNow(force: true)
+    }
+
+    func shutdown() {
+        service.disable()
+    }
+
+    static func parseIdentifierList(_ raw: String) -> [String] {
+        let parts = raw.split { $0 == "," || $0.isWhitespace || $0 == ";" || $0 == "\n" }.map(String.init)
+        return FeatureSettings.normalizedIMIdentifiers(parts)
+    }
+
+    static func localizedError(_ error: IMNotificationAdapterError, locale: Locale) -> String {
+        switch error {
+        case .disabled:
+            AppLocalization.string("尚未启用任何消息平台", locale: locale)
+        case .permissionRequired:
+            AppLocalization.string("需要完全磁盘访问权限才能读取本地信息。", locale: locale)
+        case .missingCredentials:
+            AppLocalization.string("需要凭据", locale: locale)
+        case .invalidEndpoint:
+            AppLocalization.string("无效的 HTTPS 地址", locale: locale)
+        case .redirectBlocked:
+            AppLocalization.string("已阻止重定向", locale: locale)
+        case .responseTooLarge:
+            AppLocalization.string("响应超出大小上限", locale: locale)
+        case let .rateLimited(seconds):
+            AppLocalization.format("触发限流，将于 %ld 秒后重试", locale: locale, [Int(ceil(seconds))])
+        case let .httpStatus(code):
+            AppLocalization.format("请求失败（HTTP %ld）", locale: locale, [code])
+        case .databaseUnavailable:
+            AppLocalization.string("无法读取本地信息数据库", locale: locale)
+        case .replyUnsupported:
+            AppLocalization.string("此消息暂不支持快捷回复", locale: locale)
+        case let .replyFailed(detail):
+            detail.isEmpty
+                ? AppLocalization.string("发送失败", locale: locale)
+                : AppLocalization.string("发送失败", locale: locale) + ": " + detail
+        case .malformedResponse:
+            AppLocalization.string("数据格式异常", locale: locale)
+        }
+    }
+
+    private func applySettings(_ snapshot: SettingsSnapshot) {
+        objectWillChange.send()
+        adapterState.update(snapshot)
+        service.privacyMode = snapshot.privacyMode
+        service.isMuted = snapshot.isMuted
+        service.pollIntervalSeconds = snapshot.pollIntervalSeconds
+
+        guard snapshot.enabled else {
+            service.disable()
+            return
+        }
+
+        var platforms: Set<IMPlatform> = []
+        if snapshot.messagesEnabled { platforms.insert(.messages) }
+        if snapshot.slackEnabled { platforms.insert(.slack) }
+        if snapshot.feishuEnabled { platforms.insert(.feishu) }
+        service.setEnabledPlatforms(platforms)
+        if snapshot.messagesEnabled {
+            refreshPermissionStatus()
+        }
+        if !platforms.isEmpty {
+            service.startPolling()
+        }
+    }
+
+    private struct SettingsSnapshot: Equatable {
+        let enabled: Bool
+        let messagesEnabled: Bool
+        let slackEnabled: Bool
+        let feishuEnabled: Bool
+        let privacyMode: Bool
+        let isMuted: Bool
+        let pollIntervalSeconds: Int
+        let slackChannelIDs: [String]
+        let feishuChatIDs: [String]
+
+        init(_ settings: FeatureSettings) {
+            enabled = settings.imNotificationsEnabled
+            messagesEnabled = settings.imNotificationsMessagesEnabled
+            slackEnabled = settings.imNotificationsSlackEnabled
+            feishuEnabled = settings.imNotificationsFeishuEnabled
+            privacyMode = settings.imNotificationsPrivacyMode
+            isMuted = settings.imNotificationsMuted
+            pollIntervalSeconds = settings.imNotificationsPollIntervalSeconds
+            slackChannelIDs = settings.imNotificationsSlackChannelIDs
+            feishuChatIDs = settings.imNotificationsFeishuChatIDs
+        }
+    }
+
+    private final class AdapterState: @unchecked Sendable {
+        private let lock = NSLock()
+        private var enabledPlatforms: Set<IMPlatform> = []
+        private var storedSlackChannelIDs: [String] = []
+        private var storedFeishuChatIDs: [String] = []
+
+        func update(_ settings: FeatureSettings) {
+            update(SettingsSnapshot(settings))
+        }
+
+        func update(_ snapshot: SettingsSnapshot) {
+            var platforms: Set<IMPlatform> = []
+            if snapshot.enabled {
+                if snapshot.messagesEnabled { platforms.insert(.messages) }
+                if snapshot.slackEnabled { platforms.insert(.slack) }
+                if snapshot.feishuEnabled { platforms.insert(.feishu) }
+            }
+            lock.withLock {
+                enabledPlatforms = platforms
+                storedSlackChannelIDs = snapshot.slackChannelIDs
+                storedFeishuChatIDs = snapshot.feishuChatIDs
+            }
+        }
+
+        func isEnabled(_ platform: IMPlatform) -> Bool {
+            lock.withLock { enabledPlatforms.contains(platform) }
+        }
+
+        var slackChannelIDs: [String] {
+            lock.withLock { storedSlackChannelIDs }
+        }
+
+        var feishuChatIDs: [String] {
+            lock.withLock { storedFeishuChatIDs }
+        }
+    }
+}

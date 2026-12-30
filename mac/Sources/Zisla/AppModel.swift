@@ -491,6 +491,7 @@ final class AppModel: ObservableObject {
         if agentChat.options.enabled { sections.insert(.agentChat) }
         if orbit.options.enabled { sections.insert(.orbit) }
         if lipReading.isEnabled { sections.insert(.lipReading) }
+        if imNotifications.isEnabled { sections.insert(.imNotifications) }
         return sections
     }
 
@@ -498,6 +499,10 @@ final class AppModel: ObservableObject {
         store: aiAgent.store, language: languageStore, lipReading: lipReading, settingsStore: settingsStore
     )
     private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
+    private(set) lazy var imNotifications = IMNotificationsPlugin(
+        settingsStore: settingsStore,
+        noticeQueue: notices
+    )
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -869,6 +874,7 @@ final class AppModel: ObservableObject {
             quickNotes.objectWillChange,
             agentChat.objectWillChange,
             orbit.objectWillChange,
+            imNotifications.objectWillChange,
             mail.objectWillChange,
             voiceHistory.objectWillChange,
             aiAgent.objectWillChange,
@@ -1321,6 +1327,7 @@ final class AppModel: ObservableObject {
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         lipReading.shutdown()
+        imNotifications.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         backgroundSounds.cancelAllDownloads()

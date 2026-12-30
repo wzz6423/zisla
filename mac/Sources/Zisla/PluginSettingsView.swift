@@ -41,6 +41,7 @@ struct PluginSettingsView: View {
     @ObservedObject var agentChat: AgentChatPlugin
     @ObservedObject var orbit: AgentChatPlugin
     @ObservedObject var lipReading: LipReadingPlugin
+    @ObservedObject var imNotifications: IMNotificationsPlugin
     var filter: PluginDirectoryFilter = .all
     @Binding var query: String
     var onOpenSettings: (SettingsSection) -> Void = { _ in }
@@ -127,6 +128,7 @@ struct PluginSettingsView: View {
         case .glide: $glide.options.enabled
         case .orbit: $orbit.options.enabled
         case .lipReading: Binding(get: { lipReading.isEnabled }, set: { lipReading.isEnabled = $0 })
+        case .imNotifications: Binding(get: { imNotifications.isEnabled }, set: { imNotifications.isEnabled = $0 })
         default: $agentChat.options.enabled
         }
         return HStack(spacing: 12) {
@@ -143,7 +145,7 @@ struct PluginSettingsView: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            if enabled.wrappedValue, plugin.section == .glide || plugin.section == .agentChat || plugin.section == .orbit {
+            if enabled.wrappedValue, plugin.section == .glide || plugin.section == .agentChat || plugin.section == .orbit || plugin.section == .imNotifications {
                 Button(AppLocalization.text("打开设置")) {
                     onOpenSettings(plugin.section)
                 }
