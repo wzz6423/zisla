@@ -83,7 +83,13 @@ void *zisla_lip_ort_load(
         zisla_lip_ort_unload(handle);
         return NULL;
     }
-    handle->api = get_base()->GetApi(ORT_API_VERSION);
+    const OrtApiBase *base = get_base();
+    if (!base || !base->GetApi) {
+        write_error(error_buffer, error_capacity, "invalid OrtApiBase");
+        zisla_lip_ort_unload(handle);
+        return NULL;
+    }
+    handle->api = base->GetApi(ORT_API_VERSION);
     if (!handle->api) {
         if (error_buffer && error_capacity > 0) {
             snprintf(error_buffer, error_capacity, "unsupported ORT API version %d", ORT_API_VERSION);
@@ -135,7 +141,9 @@ int32_t zisla_lip_ort_run(
     size_t error_capacity
 ) {
     ZislaLipOrt *handle = (ZislaLipOrt *)raw_handle;
-    if (!handle || !handle->api || !handle->session || !video || !out_token_ids || frames <= 0 || vocab_size <= 0) {
+    if (!handle || !handle->api || !handle->session || !video || !out_token_ids ||
+        frames <= 0 || frames > (int64_t)(SIZE_MAX / (88 * 88 * sizeof(float))) ||
+        vocab_size <= 0 || vocab_size > INT32_MAX) {
         write_error(error_buffer, error_capacity, "invalid inference arguments");
         return -1;
     }
@@ -176,12 +184,36 @@ int32_t zisla_lip_ort_run(
         return -3;
     }
 
+    int is_tensor = 0;
+    status = handle->api->IsTensor(output_tensor, &is_tensor);
+    if (status || !is_tensor) {
+        if (status) {
+            release_status(handle->api, status, error_buffer, error_capacity);
+        } else {
+            write_error(error_buffer, error_capacity, "output value is not a tensor");
+        }
+        handle->api->ReleaseValue(output_tensor);
+        return -4;
+    }
+
     OrtTensorTypeAndShapeInfo *shape_info = NULL;
     status = handle->api->GetTensorTypeAndShape(output_tensor, &shape_info);
     if (status) {
         release_status(handle->api, status, error_buffer, error_capacity);
         handle->api->ReleaseValue(output_tensor);
         return -4;
+    }
+    ONNXTensorElementDataType elem_type = ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED;
+    status = handle->api->GetTensorElementType(shape_info, &elem_type);
+    if (status || elem_type != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
+        if (status) {
+            release_status(handle->api, status, error_buffer, error_capacity);
+        } else {
+            write_error(error_buffer, error_capacity, "unexpected log_probs element type");
+        }
+        handle->api->ReleaseTensorTypeAndShapeInfo(shape_info);
+        handle->api->ReleaseValue(output_tensor);
+        return -5;
     }
     size_t dim_count = 0;
     status = handle->api->GetDimensionsCount(shape_info, &dim_count);

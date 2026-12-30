@@ -132,11 +132,12 @@ public actor LipReadingModelLifecycle {
     private let onStateChange: StateObserver?
 
     private var session: (any LipReadingInferenceSession)?
-    private var loadingTask: Task<any LipReadingInferenceSession, Error>?
+    private var loadingTask: (generation: UInt64, task: Task<any LipReadingInferenceSession, Error>)?
     private var unloadTask: Task<Void, Never>?
     private var activeOperations = 0
     private var currentIdleUnloadDelay: TimeInterval
     private var lastReleasedAt: Date?
+    private var loadGeneration: UInt64 = 0
     private var unloadGeneration: UInt64 = 0
 
     public init(
@@ -193,17 +194,19 @@ public actor LipReadingModelLifecycle {
         }.value
     }
 
-    public func unloadNow() {
+    public func unloadNow() async {
         cancelScheduledUnload()
-        loadingTask?.cancel()
+        loadGeneration &+= 1
+        loadingTask?.task.cancel()
         loadingTask = nil
-        if let session {
-            session.unload()
-            self.session = nil
-        }
+        let oldSession = session
+        session = nil
         currentIdleUnloadDelay = initialDelay
         lastReleasedAt = nil
         notifyState()
+        if let oldSession {
+            await Self.unloadOffActor(oldSession)
+        }
     }
 
     private func updateDelayForUse(at timestamp: Date) {
@@ -226,26 +229,78 @@ public actor LipReadingModelLifecycle {
             return session
         }
         if let loadingTask {
-            return try await loadingTask.value
+            return try await Self.awaitLoad(loadingTask.task)
         }
+        try Task.checkCancellation()
+        let generation = loadGeneration
         let factory = sessionFactory
-        let task = Task.detached(priority: .userInitiated) {
-            try factory()
-        }
-        loadingTask = task
-        do {
-            let created = try await task.value
-            loadingTask = nil
-            if Task.isCancelled {
-                created.unload()
+        let task = Task.detached(priority: .userInitiated) { [weak self] () throws -> any LipReadingInferenceSession in
+            let created: any LipReadingInferenceSession
+            do {
+                created = try factory()
+            } catch {
+                await self?.failLoad(generation: generation)
+                throw error
+            }
+            guard let self else {
+                await Self.unloadOffActor(created)
                 throw CancellationError()
             }
-            session = created
-            notifyState()
-            return created
-        } catch {
+            return try await self.finishLoad(created, generation: generation)
+        }
+        loadingTask = (generation, task)
+        return try await Self.awaitLoad(task)
+    }
+
+    private func finishLoad(
+        _ created: any LipReadingInferenceSession,
+        generation: UInt64
+    ) async throws -> any LipReadingInferenceSession {
+        if loadingTask?.generation == generation {
             loadingTask = nil
-            throw error
+        }
+        guard generation == loadGeneration else {
+            await Self.unloadOffActor(created)
+            throw CancellationError()
+        }
+        session = created
+        notifyState()
+        return created
+    }
+
+    private static func unloadOffActor(_ session: any LipReadingInferenceSession) async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                session.unload()
+                continuation.resume()
+            }
+        }
+    }
+
+    private func failLoad(generation: UInt64) {
+        if loadingTask?.generation == generation {
+            loadingTask = nil
+        }
+    }
+
+    private static func awaitLoad(
+        _ task: Task<any LipReadingInferenceSession, Error>
+    ) async throws -> any LipReadingInferenceSession {
+        let waiter = LoadWaiter()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                guard waiter.attach(continuation) else { return }
+                Task {
+                    do {
+                        let value = try await task.value
+                        waiter.finish(.success(value))
+                    } catch {
+                        waiter.finish(.failure(error))
+                    }
+                }
+            }
+        } onCancel: {
+            waiter.finish(.failure(CancellationError()))
         }
     }
 
@@ -282,6 +337,38 @@ public actor LipReadingModelLifecycle {
 
     private func notifyState() {
         onStateChange?(session != nil, currentIdleUnloadDelay)
+    }
+}
+
+private final class LoadWaiter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<any LipReadingInferenceSession, Error>?
+    private var result: Result<any LipReadingInferenceSession, Error>?
+
+    func attach(_ continuation: CheckedContinuation<any LipReadingInferenceSession, Error>) -> Bool {
+        let pending: Result<any LipReadingInferenceSession, Error>? = lock.withLock {
+            if let result {
+                return result
+            }
+            self.continuation = continuation
+            return nil
+        }
+        if let pending {
+            continuation.resume(with: pending)
+            return false
+        }
+        return true
+    }
+
+    func finish(_ result: Result<any LipReadingInferenceSession, Error>) {
+        let active: CheckedContinuation<any LipReadingInferenceSession, Error>? = lock.withLock {
+            guard self.result == nil else { return nil }
+            self.result = result
+            let current = continuation
+            continuation = nil
+            return current
+        }
+        active?.resume(with: result)
     }
 }
 
