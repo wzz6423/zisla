@@ -102,7 +102,8 @@ public struct CloudShareConfiguration: Codable, Equatable, Sendable {
     }
 }
 
-/// Share history record persisted on disk. Never contains credentials or secret headers.
+/// Share history record persisted on disk. Never contains secret keys or secret headers.
+/// Note: S3/R2 presigned GET URLs include the non-secret Access Key ID when no custom CDN is configured.
 public struct CloudShareHistoryEntry: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public let fileName: String
@@ -113,6 +114,9 @@ public struct CloudShareHistoryEntry: Codable, Equatable, Identifiable, Sendable
     public let expiresAt: Date?
     public let objectKey: String?
     public let bucket: String?
+    public let endpointURL: String?
+    public let region: String?
+    public let addressingStyle: S3AddressingStyle?
 
     public init(
         id: UUID = UUID(),
@@ -123,7 +127,10 @@ public struct CloudShareHistoryEntry: Codable, Equatable, Identifiable, Sendable
         createdAt: Date = Date(),
         expiresAt: Date? = nil,
         objectKey: String? = nil,
-        bucket: String? = nil
+        bucket: String? = nil,
+        endpointURL: String? = nil,
+        region: String? = nil,
+        addressingStyle: S3AddressingStyle? = nil
     ) {
         self.id = id
         self.fileName = fileName
@@ -134,6 +141,9 @@ public struct CloudShareHistoryEntry: Codable, Equatable, Identifiable, Sendable
         self.expiresAt = expiresAt
         self.objectKey = objectKey
         self.bucket = bucket
+        self.endpointURL = endpointURL
+        self.region = region
+        self.addressingStyle = addressingStyle
     }
 }
 
@@ -152,7 +162,9 @@ public enum CloudShareError: LocalizedError, Equatable, Sendable {
     case iCloudUnavailable
     case iCloudFolderMissing
     case iCloudFolderNotSynced
+    case iCloudUploadTimedOut
     case iCloudPublishFailed(String)
+    case remoteDestinationMismatch
 
     public var errorDescription: String? {
         switch self {
@@ -170,7 +182,9 @@ public enum CloudShareError: LocalizedError, Equatable, Sendable {
         case .iCloudUnavailable: AppLocalization.text("iCloud Drive 未启用或不可用")
         case .iCloudFolderMissing: AppLocalization.text("请先选择 iCloud Drive 目标文件夹")
         case .iCloudFolderNotSynced: AppLocalization.text("所选文件夹不在已同步的 iCloud Drive 中")
+        case .iCloudUploadTimedOut: AppLocalization.text("等待 iCloud Drive 上传完成超时")
         case let .iCloudPublishFailed(detail): AppLocalization.text("无法生成 iCloud 分享链接：%@", detail)
+        case .remoteDestinationMismatch: AppLocalization.text("原存储端点与当前配置不一致，无法删除远端文件")
         }
     }
 }
@@ -305,7 +319,8 @@ public protocol CloudShareCredentialStoring: Sendable {
     func delete() throws
 }
 
-/// Stores S3 / Cloudflare R2 credentials strictly in macOS Keychain.
+/// Stores S3 / Cloudflare R2 credentials in macOS Keychain.
+/// Presigned GET URLs include the non-secret Access Key ID when no custom public CDN URL is set.
 public final class KeychainCloudShareCredentialStore: CloudShareCredentialStoring, Sendable {
     public static let defaultService = "dev.zisla.cloud-share.s3"
     private static let accessKeyAccount = "access-key-id"
@@ -456,16 +471,16 @@ public final class URLSessionCloudShareHTTPTransport: CloudShareHTTPTransport, S
         }
     }
 
-    private final class TaskDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    final class TaskDelegate: NSObject, URLSessionTaskDelegate, Sendable {
         private let onProgress: (@Sendable (Double) -> Void)?
-        private let continuation = OSAllocatedUnfairLock<CheckedContinuation<HTTPURLResponse, Error>?>(initialState: nil)
+        private let bridge = CloudShareContinuationBridge()
 
         init(onProgress: (@Sendable (Double) -> Void)?) {
             self.onProgress = onProgress
         }
 
         func attach(continuation: CheckedContinuation<HTTPURLResponse, Error>) {
-            self.continuation.withLock { $0 = continuation }
+            bridge.attach(continuation)
         }
 
         func urlSession(
@@ -491,19 +506,62 @@ public final class URLSessionCloudShareHTTPTransport: CloudShareHTTPTransport, S
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-            let pending = continuation.withLock { current -> CheckedContinuation<HTTPURLResponse, Error>? in
-                defer { current = nil }
-                return current
-            }
-            guard let pending else { return }
+            let result: Result<HTTPURLResponse, Error>
             if let error {
-                pending.resume(throwing: error)
+                result = .failure(error)
             } else if let response = task.response as? HTTPURLResponse {
-                pending.resume(returning: response)
+                result = .success(response)
             } else {
-                pending.resume(throwing: URLError(.badServerResponse))
+                result = .failure(URLError(.badServerResponse))
+            }
+            bridge.complete(result)
+        }
+    }
+}
+
+/// Ensures early completion during cancellation resumes the continuation exactly once.
+final class CloudShareContinuationBridge: Sendable {
+    private enum State {
+        case pending
+        case attached(CheckedContinuation<HTTPURLResponse, Error>)
+        case completed(Result<HTTPURLResponse, Error>)
+        case consumed
+    }
+
+    private let state = OSAllocatedUnfairLock<State>(initialState: .pending)
+
+    func attach(_ continuation: CheckedContinuation<HTTPURLResponse, Error>) {
+        let immediateResult = state.withLock { current -> Result<HTTPURLResponse, Error>? in
+            switch current {
+            case .pending:
+                current = .attached(continuation)
+                return nil
+            case let .completed(result):
+                current = .consumed
+                return result
+            case .attached, .consumed:
+                return nil
             }
         }
+        if let immediateResult {
+            continuation.resume(with: immediateResult)
+        }
+    }
+
+    func complete(_ result: Result<HTTPURLResponse, Error>) {
+        let continuation = state.withLock { current -> CheckedContinuation<HTTPURLResponse, Error>? in
+            switch current {
+            case .pending:
+                current = .completed(result)
+                return nil
+            case let .attached(pending):
+                current = .consumed
+                return pending
+            case .completed, .consumed:
+                return nil
+            }
+        }
+        continuation?.resume(with: result)
     }
 }
 
@@ -567,13 +625,16 @@ public final class CloudSharePersistence: Sendable {
 public struct S3CloudShareProvider: Sendable {
     private let transport: CloudShareHTTPTransport
     private let signer: AWSSigV4Signer
+    private let now: @Sendable () -> Date
 
     public init(
         transport: CloudShareHTTPTransport = URLSessionCloudShareHTTPTransport(),
-        signer: AWSSigV4Signer = AWSSigV4Signer()
+        signer: AWSSigV4Signer = AWSSigV4Signer(),
+        now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.transport = transport
         self.signer = signer
+        self.now = now
     }
 
     public func bucketURL(configuration: CloudShareConfiguration) throws -> URL {
@@ -689,13 +750,15 @@ public struct S3CloudShareProvider: Sendable {
         credentials: AWSSigV4Signer.Credentials,
         expiry: CloudShareExpiry? = nil,
         uniqueToken: String = UUID().uuidString.prefix(8).lowercased(),
-        date: Date = Date(),
+        date: Date? = nil,
         onProgress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> CloudShareHistoryEntry {
         let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
         guard values.isRegularFile == true, FileManager.default.isReadableFile(atPath: fileURL.path) else {
             throw CloudShareError.fileUnavailable
         }
+        let endpoint = try CloudShareURLValidator.validateEndpointURL(configuration.s3EndpointURL)
+        _ = try CloudShareURLValidator.validatePublicCDNURL(configuration.s3PublicCDNURL)
         let region = try CloudShareURLValidator.validateRegion(configuration.s3Region)
         let bucket = try CloudShareURLValidator.validateBucketName(configuration.s3Bucket)
         let objectKey = try CloudShareURLValidator.buildObjectKey(
@@ -706,6 +769,7 @@ public struct S3CloudShareProvider: Sendable {
         let targetURL = try objectURL(configuration: configuration, key: objectKey)
         let payloadHash = try AWSSigV4Signer.sha256Hex(fileURL: fileURL)
         let contentType = UTType(filenameExtension: fileURL.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        let uploadDate = date ?? now()
 
         var request = URLRequest(url: targetURL)
         request.httpMethod = "PUT"
@@ -715,28 +779,33 @@ public struct S3CloudShareProvider: Sendable {
             credentials: credentials,
             region: region,
             payloadHash: payloadHash,
-            date: date
+            date: uploadDate
         )
 
         let response = try await transport.upload(for: signed, fromFile: fileURL, onProgress: onProgress)
         try validateHTTPResponse(response)
 
+        // Sign the download URL after upload completion so slow uploads do not eat into its TTL.
+        let completionDate = date ?? now()
         let link = try shareURL(
             configuration: configuration,
             credentials: credentials,
             objectKey: objectKey,
             expiry: expiry ?? configuration.defaultExpiry,
-            date: date
+            date: completionDate
         )
         return CloudShareHistoryEntry(
             fileName: CloudShareURLValidator.sanitizeFileName(displayName),
             byteSize: Int64(values.fileSize ?? 0),
             provider: .s3,
             shareURL: link.url,
-            createdAt: date,
+            createdAt: completionDate,
             expiresAt: link.expiresAt,
             objectKey: objectKey,
-            bucket: bucket
+            bucket: bucket,
+            endpointURL: endpoint.absoluteString,
+            region: region,
+            addressingStyle: configuration.s3AddressingStyle
         )
     }
 

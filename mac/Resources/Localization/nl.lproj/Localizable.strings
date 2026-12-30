@@ -4593,7 +4593,7 @@
 "已取消上传" = "Upload geannuleerd";
 "所选文件夹不在已同步的 iCloud Drive 中" = "De geselecteerde map staat niet in een gesynchroniseerde iCloud Drive";
 "文件不可用或无法读取" = "Bestand is niet beschikbaar of onleesbaar";
-"无中心服务器：文件仅上传至你自己的存储，S3 / R2 密钥仅保存在 macOS 钥匙串中。" = "Geen centrale server: bestanden worden alleen naar je eigen opslag geüpload en S3-/R2-sleutels blijven strikt in de macOS-sleutelhanger.";
+"无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Geen centrale server: bestanden worden alleen naar je eigen opslag geüpload en de S3-/R2-Secret Access Key blijft strikt in de macOS-sleutelhanger; zonder aangepaste CDN bevatten vooraf ondertekende GET-links de niet-geheime Access Key ID en worden ze lokaal in de geschiedenis opgeslagen.";
 "无效的端点 URL" = "Ongeldige endpoint-URL";
 "无法生成 iCloud 分享链接：%@" = "Kan iCloud-deellink niet maken: %@";
 "无法访问钥匙串（状态 %ld）" = "Geen toegang tot Sleutelhanger (status %ld)";
@@ -4616,3 +4616,6 @@
 "选择" = "Kiezen";
 "链接有效期超出范围" = "Geldigheidsduur van link valt buiten bereik";
 "默认有效期" = "Standaardgeldigheid";
+
+"原存储端点与当前配置不一致，无法删除远端文件" = "Het oorspronkelijke opslageindpunt komt niet overeen met de huidige configuratie; kan extern bestand niet verwijderen";
+"等待 iCloud Drive 上传完成超时" = "Time-out tijdens wachten op het voltooien van de iCloud Drive-upload";

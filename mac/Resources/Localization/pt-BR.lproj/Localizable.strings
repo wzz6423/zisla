@@ -4593,7 +4593,7 @@
 "已取消上传" = "Envio cancelado";
 "所选文件夹不在已同步的 iCloud Drive 中" = "A pasta selecionada não está em um iCloud Drive sincronizado";
 "文件不可用或无法读取" = "O arquivo está indisponível ou ilegível";
-"无中心服务器：文件仅上传至你自己的存储，S3 / R2 密钥仅保存在 macOS 钥匙串中。" = "Sem servidor central: os arquivos vão apenas para seu próprio armazenamento e as chaves S3 / R2 ficam somente nas Chaves do macOS.";
+"无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Sem servidor central: os arquivos vão apenas para seu próprio armazenamento e a Secret Access Key S3 / R2 fica somente nas Chaves do macOS; sem CDN personalizado, os links GET pré-assinados incluem o Access Key ID não secreto e são salvos no histórico local.";
 "无效的端点 URL" = "URL de endpoint inválida";
 "无法生成 iCloud 分享链接：%@" = "Não foi possível gerar o link do iCloud: %@";
 "无法访问钥匙串（状态 %ld）" = "Não foi possível acessar as Chaves (status %ld)";
@@ -4616,3 +4616,6 @@
 "选择" = "Escolher";
 "链接有效期超出范围" = "A validade do link está fora do intervalo";
 "默认有效期" = "Validade padrão";
+
+"原存储端点与当前配置不一致，无法删除远端文件" = "O endpoint de armazenamento original não corresponde à configuração atual; não é possível excluir o objeto remoto";
+"等待 iCloud Drive 上传完成超时" = "Tempo esgotado aguardando a conclusão do envio ao iCloud Drive";

@@ -274,7 +274,124 @@ struct CloudShareKitTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: tempDir.path).isEmpty)
     }
 
-    @Test func iCloudProviderHandlesCollisionsAndUnavailableFallbacks() throws {
+    @Test func s3UploadValidatesCDNBeforePUTAndStoresDestinationIdentity() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-cdn-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let fileURL = tempDir.appendingPathComponent("item.txt")
+        try Data("payload".utf8).write(to: fileURL)
+
+        let badTransport = MockHTTPTransport(statusCodes: [200])
+        let badProvider = S3CloudShareProvider(transport: badTransport)
+        let badConfig = CloudShareConfiguration(
+            provider: .s3,
+            s3EndpointURL: "https://acct.r2.cloudflarestorage.com",
+            s3Bucket: "my-bucket",
+            s3Region: "auto",
+            s3PublicCDNURL: "http://insecure.example.com"
+        )
+        await #expect(throws: CloudShareError.invalidPublicCDNURL) {
+            _ = try await badProvider.upload(
+                fileURL: fileURL,
+                displayName: "item.txt",
+                configuration: badConfig,
+                credentials: Self.awsCredentials,
+                uniqueToken: "abcd1234"
+            )
+        }
+        #expect(badTransport.recordedRequests.isEmpty)
+
+        let okTransport = MockHTTPTransport(statusCodes: [200])
+        let okProvider = S3CloudShareProvider(transport: okTransport)
+        let okConfig = CloudShareConfiguration(
+            provider: .s3,
+            s3EndpointURL: "https://acct.r2.cloudflarestorage.com",
+            s3Bucket: "my-bucket",
+            s3Region: "auto",
+            s3AddressingStyle: .virtualHostedStyle
+        )
+        let entry = try await okProvider.upload(
+            fileURL: fileURL,
+            displayName: "item.txt",
+            configuration: okConfig,
+            credentials: Self.awsCredentials,
+            uniqueToken: "abcd1234",
+            date: Self.awsDate
+        )
+        #expect(entry.endpointURL == "https://acct.r2.cloudflarestorage.com")
+        #expect(entry.region == "auto")
+        #expect(entry.addressingStyle == .virtualHostedStyle)
+        #expect(entry.bucket == "my-bucket")
+    }
+
+    @Test func s3UploadUsesCompletionClockForPresignedExpiry() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-clock-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let fileURL = tempDir.appendingPathComponent("video.mp4")
+        try Data("video".utf8).write(to: fileURL)
+
+        let start = Self.awsDate // 2013-05-24T00:00:00Z
+        let completion = start.addingTimeInterval(120) // 2013-05-24T00:02:00Z
+        let ticks = OSAllocatedUnfairLock(initialState: [start, completion])
+        let transport = MockHTTPTransport(statusCodes: [200])
+        let provider = S3CloudShareProvider(
+            transport: transport,
+            now: { ticks.withLock { $0.isEmpty ? completion : $0.removeFirst() } }
+        )
+        let config = CloudShareConfiguration(
+            provider: .s3,
+            s3EndpointURL: "https://acct.r2.cloudflarestorage.com",
+            s3Bucket: "my-bucket",
+            s3Region: "auto"
+        )
+
+        let entry = try await provider.upload(
+            fileURL: fileURL,
+            displayName: "video.mp4",
+            configuration: config,
+            credentials: Self.awsCredentials,
+            expiry: .fifteenMinutes,
+            uniqueToken: "beef1234"
+        )
+        let putDate = transport.recordedRequests.first?.value(forHTTPHeaderField: "x-amz-date")
+        #expect(putDate == "20130524T000000Z")
+        #expect(entry.shareURL.absoluteString.contains("X-Amz-Date=20130524T000200Z"))
+        #expect(entry.createdAt == completion)
+        #expect(entry.expiresAt == completion.addingTimeInterval(900))
+    }
+
+    @Test func continuationBridgeHandlesEarlyAndDuplicateCompletionOnce() async throws {
+        let okResponse = HTTPURLResponse(
+            url: try #require(URL(string: "https://example.com")),
+            statusCode: 200,
+            httpVersion: "HTTP/1.1",
+            headerFields: nil
+        )!
+
+        // Early completion before attach must still resume immediately and ignore duplicates.
+        let earlyBridge = CloudShareContinuationBridge()
+        earlyBridge.complete(.success(okResponse))
+        earlyBridge.complete(.failure(URLError(.cancelled)))
+        let earlyResult = try await withCheckedThrowingContinuation { continuation in
+            earlyBridge.attach(continuation)
+        }
+        #expect(earlyResult.statusCode == 200)
+
+        // Normal attach-then-complete also ignores subsequent duplicate completions.
+        let normalBridge = CloudShareContinuationBridge()
+        await #expect(throws: URLError.self) {
+            _ = try await withCheckedThrowingContinuation { continuation in
+                normalBridge.attach(continuation)
+                normalBridge.complete(.failure(URLError(.timedOut)))
+                normalBridge.complete(.success(okResponse))
+            }
+        }
+    }
+
+    @Test func iCloudProviderHandlesCollisionsAndUnavailableFallbacks() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-icloud-\(UUID().uuidString)", isDirectory: true)
         let folder = root.appendingPathComponent("iCloudFolder", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -286,29 +403,70 @@ struct CloudShareKitTests {
         try Data("old".utf8).write(to: existing)
 
         let unavailable = ICloudDriveShareProvider(files: MockICloudFileOperations(available: false, ubiquitous: true))
-        #expect(throws: CloudShareError.iCloudUnavailable) {
-            _ = try unavailable.share(fileURL: source, displayName: "notes.txt", targetFolderURL: folder)
+        await #expect(throws: CloudShareError.iCloudUnavailable) {
+            _ = try await unavailable.share(fileURL: source, displayName: "notes.txt", targetFolderURL: folder)
         }
 
         let notSynced = ICloudDriveShareProvider(files: MockICloudFileOperations(available: true, ubiquitous: false))
-        #expect(throws: CloudShareError.iCloudFolderNotSynced) {
-            _ = try notSynced.share(fileURL: source, displayName: "notes.txt", targetFolderURL: folder)
+        await #expect(throws: CloudShareError.iCloudFolderNotSynced) {
+            _ = try await notSynced.share(fileURL: source, displayName: "notes.txt", targetFolderURL: folder)
         }
 
         let expiry = Self.awsDate.addingTimeInterval(3600)
         let expectedURL = try #require(URL(string: "https://www.icloud.com/share/test-token"))
+        let pollSequence = OSAllocatedUnfairLock(initialState: [false, false, true])
+        let polls = OSAllocatedUnfairLock(initialState: 0)
         let ops = MockICloudFileOperations(
             available: true,
             ubiquitous: true,
+            uploadedHandler: { pollSequence.withLock { $0.isEmpty ? true : $0.removeFirst() } },
             publishResult: .success((expectedURL, expiry))
         )
-        let provider = ICloudDriveShareProvider(files: ops)
-        let entry = try provider.share(fileURL: source, displayName: "notes.txt", targetFolderURL: folder, date: Self.awsDate)
+        let provider = ICloudDriveShareProvider(
+            files: ops,
+            uploadPollInterval: .zero,
+            uploadTimeout: .seconds(5),
+            waitForPoll: { _ in polls.withLock { $0 += 1 } }
+        )
+        let entry = try await provider.share(fileURL: source, displayName: "notes.txt", targetFolderURL: folder, date: Self.awsDate)
+        #expect(polls.withLock { $0 } == 2)
         #expect(entry.fileName == "notes-2.txt")
         #expect(entry.provider == .iCloudDrive)
         #expect(entry.shareURL == expectedURL)
         #expect(entry.expiresAt == expiry)
         #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("notes-2.txt").path))
+
+        // Failure to publish removes the newly copied file (notes-3.txt).
+        let failingOps = MockICloudFileOperations(
+            available: true,
+            ubiquitous: true,
+            uploadedHandler: { true },
+            publishResult: .failure(CocoaError(.featureUnsupported))
+        )
+        let failingProvider = ICloudDriveShareProvider(files: failingOps, waitForPoll: { _ in })
+        do {
+            _ = try await failingProvider.share(fileURL: source, displayName: "notes.txt", targetFolderURL: folder, date: Self.awsDate)
+            Issue.record("Expected publish failure")
+        } catch let error as CloudShareError {
+            if case .iCloudPublishFailed = error {
+                #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("notes-3.txt").path))
+            } else {
+                Issue.record("Unexpected CloudShareError: \(error)")
+            }
+        }
+
+        // Timeout waiting for upload also removes the newly copied file.
+        let neverUploaded = MockICloudFileOperations(available: true, ubiquitous: true, uploadedHandler: { false })
+        let timeoutProvider = ICloudDriveShareProvider(
+            files: neverUploaded,
+            uploadPollInterval: .zero,
+            uploadTimeout: .zero,
+            waitForPoll: { _ in }
+        )
+        await #expect(throws: CloudShareError.iCloudUploadTimedOut) {
+            _ = try await timeoutProvider.share(fileURL: source, displayName: "notes.txt", targetFolderURL: folder, date: Self.awsDate)
+        }
+        #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("notes-3.txt").path))
     }
 }
 
@@ -353,11 +511,14 @@ private final class MockHTTPTransport: CloudShareHTTPTransport, Sendable {
 private struct MockICloudFileOperations: ICloudDriveFileOperations, Sendable {
     let available: Bool
     let ubiquitous: Bool
+    var uploadedHandler: @Sendable () -> Bool = { true }
     var publishResult: Result<(URL, Date?), Error> = .failure(CocoaError(.featureUnsupported))
 
     var isICloudAvailable: Bool { available }
 
     func isUbiquitousItem(at url: URL) -> Bool { ubiquitous }
+
+    func isItemUploaded(at url: URL) -> Bool { uploadedHandler() }
 
     func fileExists(atPath path: String) -> Bool {
         FileManager.default.fileExists(atPath: path)
@@ -365,6 +526,10 @@ private struct MockICloudFileOperations: ICloudDriveFileOperations, Sendable {
 
     func copyItem(at srcURL: URL, to dstURL: URL) throws {
         try FileManager.default.copyItem(at: srcURL, to: dstURL)
+    }
+
+    func removeItem(at url: URL) throws {
+        try FileManager.default.removeItem(at: url)
     }
 
     func urlForPublishingUbiquitousItem(

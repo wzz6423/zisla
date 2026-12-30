@@ -31,6 +31,13 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
     @Published var configuration: CloudShareConfiguration {
         didSet {
             guard !isLoading, configuration != oldValue else { return }
+            if configuration.provider != oldValue.provider
+                || configuration.s3EndpointURL != oldValue.s3EndpointURL
+                || configuration.s3Bucket != oldValue.s3Bucket
+                || configuration.s3Region != oldValue.s3Region
+                || configuration.s3AddressingStyle != oldValue.s3AddressingStyle {
+                invalidateConnectionTest()
+            }
             persistConfiguration()
         }
     }
@@ -52,6 +59,7 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
     private var uploadTask: Task<Void, Never>?
     private var uploadID: UUID?
     private var connectionTestTask: Task<Void, Never>?
+    private var connectionTestGeneration = 0
     private var activeICloudFolderURL: URL?
     private var window: NSWindow?
     private var windowItemIDs: [UUID] = []
@@ -130,7 +138,7 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
                 secretAccessKey: secretAccessKey
             ))
             hasStoredCredentials = true
-            connectionTestState = .idle
+            invalidateConnectionTest()
             statusMessage = nil
             return true
         } catch {
@@ -143,7 +151,7 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
         do {
             try credentialStore.delete()
             hasStoredCredentials = false
-            connectionTestState = .idle
+            invalidateConnectionTest()
             statusMessage = nil
         } catch {
             statusMessage = error.localizedDescription
@@ -152,7 +160,8 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
 
     func testConnection() {
         guard isEnabled else { return }
-        connectionTestTask?.cancel()
+        invalidateConnectionTest()
+        let generation = connectionTestGeneration
         connectionTestState = .testing
         let currentConfig = configuration
         let credentials: AWSSigV4Signer.Credentials
@@ -167,16 +176,27 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
             return
         }
         connectionTestTask = Task { [weak self, s3Provider] in
-            defer { self?.connectionTestTask = nil }
+            defer {
+                if self?.connectionTestGeneration == generation {
+                    self?.connectionTestTask = nil
+                }
+            }
             do {
                 try await s3Provider.testConnection(configuration: currentConfig, credentials: credentials)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self?.connectionTestGeneration == generation else { return }
                 self?.connectionTestState = .succeeded
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self?.connectionTestGeneration == generation else { return }
                 self?.connectionTestState = .failed(error.localizedDescription)
             }
         }
+    }
+
+    private func invalidateConnectionTest() {
+        connectionTestGeneration += 1
+        connectionTestTask?.cancel()
+        connectionTestTask = nil
+        connectionTestState = .idle
     }
 
     func chooseICloudFolder(
@@ -221,6 +241,8 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
             closeWindowAndCancel()
         }
         if window == nil {
+            uploadState = .idle
+            statusMessage = nil
             let window = CloudShareWindow(
                 contentRect: .zero,
                 styleMask: [.titled, .closable],
@@ -254,6 +276,7 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
         let id = UUID()
         uploadID = id
         uploadState = .preparing
+        statusMessage = nil
         let currentConfig = configuration
         let chosenExpiry = expiry ?? currentConfig.defaultExpiry
         let shelf = self.shelf
@@ -309,15 +332,29 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
                         )
                     case .iCloudDrive:
                         guard let iCloudFolderURL else { throw CloudShareError.iCloudFolderMissing }
-                        return try iCloudProvider.share(
+                        return try await iCloudProvider.share(
                             fileURL: preparedURL,
                             displayName: displayName,
                             targetFolderURL: iCloudFolderURL
                         )
                     }
                 }
-                try Task.checkCancellation()
-                guard let self, self.uploadID == id else { return }
+                if Task.isCancelled || self?.uploadID != id {
+                    await Self.handleCancelledCompletedUpload(
+                        entry,
+                        configuration: currentConfig,
+                        credentialStore: credentialStore,
+                        s3Provider: s3Provider,
+                        recordFallback: { [weak self] leaked in
+                            self?.recordHistory(leaked)
+                        }
+                    )
+                    if let self, self.uploadID == id {
+                        self.uploadState = .cancelled
+                    }
+                    return
+                }
+                guard let self else { return }
                 self.recordHistory(entry)
                 self.uploadState = .ready(entry)
             } catch {
@@ -346,10 +383,7 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
                 guard let credentials = try credentialStore.credentials() else {
                     throw CloudShareError.missingCredentials
                 }
-                var targetConfig = configuration
-                if let bucket = entry.bucket, !bucket.isEmpty {
-                    targetConfig.s3Bucket = bucket
-                }
+                let targetConfig = try Self.deletionConfiguration(for: entry, current: configuration)
                 try await s3Provider.deleteObject(key: objectKey, configuration: targetConfig, credentials: credentials)
                 statusMessage = nil
             } catch {
@@ -364,12 +398,60 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
+    static func deletionConfiguration(
+        for entry: CloudShareHistoryEntry,
+        current: CloudShareConfiguration
+    ) throws -> CloudShareConfiguration {
+        guard let storedEndpoint = entry.endpointURL,
+              let originalURL = try? CloudShareURLValidator.validateEndpointURL(storedEndpoint),
+              let currentURL = try? CloudShareURLValidator.validateEndpointURL(current.s3EndpointURL),
+              originalURL.absoluteString == currentURL.absoluteString
+        else {
+            throw CloudShareError.remoteDestinationMismatch
+        }
+        var target = current
+        target.s3EndpointURL = storedEndpoint
+        if let bucket = entry.bucket, !bucket.isEmpty {
+            target.s3Bucket = bucket
+        }
+        if let region = entry.region, !region.isEmpty {
+            target.s3Region = region
+        }
+        if let addressingStyle = entry.addressingStyle {
+            target.s3AddressingStyle = addressingStyle
+        }
+        return target
+    }
+
+    private static func handleCancelledCompletedUpload(
+        _ entry: CloudShareHistoryEntry,
+        configuration: CloudShareConfiguration,
+        credentialStore: CloudShareCredentialStoring,
+        s3Provider: S3CloudShareProvider,
+        recordFallback: @MainActor (CloudShareHistoryEntry) -> Void
+    ) async {
+        if entry.provider == .s3, let objectKey = entry.objectKey {
+            do {
+                guard let credentials = try credentialStore.credentials() else {
+                    throw CloudShareError.missingCredentials
+                }
+                let targetConfig = try deletionConfiguration(for: entry, current: configuration)
+                try await s3Provider.deleteObject(key: objectKey, configuration: targetConfig, credentials: credentials)
+                return
+            } catch {
+                // Keep the completed entry in history so the user can inspect or delete it manually.
+            }
+        }
+        await MainActor.run {
+            recordFallback(entry)
+        }
+    }
+
     func shutdown() {
-        connectionTestTask?.cancel()
-        connectionTestTask = nil
-        connectionTestState = .idle
+        invalidateConnectionTest()
         closeWindowAndCancel()
         uploadState = .idle
+        statusMessage = nil
     }
 
     func windowDidResize(_ notification: Notification) {
@@ -380,10 +462,14 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
         window = nil
         windowItemIDs = []
         cancelUpload()
+        uploadState = .idle
+        statusMessage = nil
     }
 
     private func closeWindowAndCancel() {
         cancelUpload()
+        uploadState = .idle
+        statusMessage = nil
         let activeWindow = window
         window = nil
         windowItemIDs = []

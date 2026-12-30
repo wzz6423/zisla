@@ -32,6 +32,13 @@ struct CloudShareWindowView: View {
                 Divider()
                 historySection
             }
+            if let statusMessage = plugin.statusMessage {
+                Text(verbatim: statusMessage)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(20)
         .frame(width: 440)

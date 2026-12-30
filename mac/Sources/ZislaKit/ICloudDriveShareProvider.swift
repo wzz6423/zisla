@@ -3,8 +3,10 @@ import Foundation
 public protocol ICloudDriveFileOperations: Sendable {
     var isICloudAvailable: Bool { get }
     func isUbiquitousItem(at url: URL) -> Bool
+    func isItemUploaded(at url: URL) -> Bool
     func fileExists(atPath path: String) -> Bool
     func copyItem(at srcURL: URL, to dstURL: URL) throws
+    func removeItem(at url: URL) throws
     func urlForPublishingUbiquitousItem(at url: URL, expiration outDate: AutoreleasingUnsafeMutablePointer<NSDate?>?) throws -> URL
 }
 
@@ -19,12 +21,20 @@ public struct DefaultICloudDriveFileOperations: ICloudDriveFileOperations, Senda
         FileManager.default.isUbiquitousItem(at: url)
     }
 
+    public func isItemUploaded(at url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.ubiquitousItemIsUploadedKey]).ubiquitousItemIsUploaded) == true
+    }
+
     public func fileExists(atPath path: String) -> Bool {
         FileManager.default.fileExists(atPath: path)
     }
 
     public func copyItem(at srcURL: URL, to dstURL: URL) throws {
         try FileManager.default.copyItem(at: srcURL, to: dstURL)
+    }
+
+    public func removeItem(at url: URL) throws {
+        try FileManager.default.removeItem(at: url)
     }
 
     public func urlForPublishingUbiquitousItem(
@@ -37,9 +47,20 @@ public struct DefaultICloudDriveFileOperations: ICloudDriveFileOperations, Senda
 
 public struct ICloudDriveShareProvider: Sendable {
     private let files: ICloudDriveFileOperations
+    private let uploadPollInterval: Duration
+    private let uploadTimeout: Duration
+    private let waitForPoll: @Sendable (Duration) async throws -> Void
 
-    public init(files: ICloudDriveFileOperations = DefaultICloudDriveFileOperations()) {
+    public init(
+        files: ICloudDriveFileOperations = DefaultICloudDriveFileOperations(),
+        uploadPollInterval: Duration = .milliseconds(250),
+        uploadTimeout: Duration = .seconds(60),
+        waitForPoll: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
         self.files = files
+        self.uploadPollInterval = uploadPollInterval
+        self.uploadTimeout = uploadTimeout
+        self.waitForPoll = waitForPoll
     }
 
     public func uniqueDestinationURL(for fileName: String, in folderURL: URL) -> URL {
@@ -66,7 +87,7 @@ public struct ICloudDriveShareProvider: Sendable {
         displayName: String,
         targetFolderURL: URL,
         date: Date = Date()
-    ) throws -> CloudShareHistoryEntry {
+    ) async throws -> CloudShareHistoryEntry {
         guard files.isICloudAvailable else {
             throw CloudShareError.iCloudUnavailable
         }
@@ -83,6 +104,15 @@ public struct ICloudDriveShareProvider: Sendable {
 
         let destination = uniqueDestinationURL(for: displayName, in: targetFolderURL)
         try files.copyItem(at: fileURL, to: destination)
+        var shouldRemoveCopy = true
+        defer {
+            if shouldRemoveCopy {
+                try? files.removeItem(at: destination)
+            }
+        }
+
+        try await waitUntilUploaded(at: destination)
+        try Task.checkCancellation()
 
         var expiration: NSDate?
         let shareURL: URL
@@ -91,6 +121,8 @@ public struct ICloudDriveShareProvider: Sendable {
         } catch {
             throw CloudShareError.iCloudPublishFailed(error.localizedDescription)
         }
+        try Task.checkCancellation()
+        shouldRemoveCopy = false
         return CloudShareHistoryEntry(
             fileName: destination.lastPathComponent,
             byteSize: Int64(values.fileSize ?? 0),
@@ -99,5 +131,17 @@ public struct ICloudDriveShareProvider: Sendable {
             createdAt: date,
             expiresAt: expiration as Date?
         )
+    }
+
+    private func waitUntilUploaded(at destination: URL) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: uploadTimeout)
+        while !files.isItemUploaded(at: destination) {
+            try Task.checkCancellation()
+            guard clock.now < deadline else {
+                throw CloudShareError.iCloudUploadTimedOut
+            }
+            try await waitForPoll(uploadPollInterval)
+        }
     }
 }

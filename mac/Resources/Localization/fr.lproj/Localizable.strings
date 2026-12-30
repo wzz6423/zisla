@@ -4589,7 +4589,7 @@
 "已取消上传" = "Téléversement annulé";
 "所选文件夹不在已同步的 iCloud Drive 中" = "Le dossier sélectionné n’est pas dans un iCloud Drive synchronisé";
 "文件不可用或无法读取" = "Le fichier est indisponible ou illisible";
-"无中心服务器：文件仅上传至你自己的存储，S3 / R2 密钥仅保存在 macOS 钥匙串中。" = "Aucun serveur central : les fichiers sont envoyés uniquement vers votre propre stockage et les clés S3 / R2 restent dans le trousseau macOS.";
+"无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Aucun serveur central : les fichiers sont envoyés uniquement vers votre propre stockage et la Secret Access Key S3 / R2 reste strictement dans le trousseau macOS ; sans CDN personnalisé, les liens GET présignés incluent l’Access Key ID non secret et sont enregistrés dans l’historique local.";
 "无效的端点 URL" = "URL de point de terminaison invalide";
 "无法生成 iCloud 分享链接：%@" = "Impossible de créer le lien de partage iCloud : %@";
 "无法访问钥匙串（状态 %ld）" = "Impossible d’accéder au trousseau (état %ld)";
@@ -4612,3 +4612,6 @@
 "选择" = "Choisir";
 "链接有效期超出范围" = "La durée de validité du lien est hors limites";
 "默认有效期" = "Expiration par défaut";
+
+"原存储端点与当前配置不一致，无法删除远端文件" = "Le point de terminaison d’origine ne correspond pas à la configuration actuelle ; impossible de supprimer l’objet distant";
+"等待 iCloud Drive 上传完成超时" = "Délai dépassé en attendant la fin du téléversement iCloud Drive";

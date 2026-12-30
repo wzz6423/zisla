@@ -4593,7 +4593,7 @@
 "已取消上传" = "Yükleme iptal edildi";
 "所选文件夹不在已同步的 iCloud Drive 中" = "Seçilen klasör eşitlenmiş bir iCloud Drive içinde değil";
 "文件不可用或无法读取" = "Dosya kullanılamıyor veya okunamıyor";
-"无中心服务器：文件仅上传至你自己的存储，S3 / R2 密钥仅保存在 macOS 钥匙串中。" = "Merkezi sunucu yok: dosyalar yalnızca kendi deponuza yüklenir ve S3 / R2 anahtarları yalnızca macOS Anahtar Zinciri’nde saklanır.";
+"无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Merkezi sunucu yok: dosyalar yalnızca kendi deponuza yüklenir ve S3 / R2 Secret Access Key yalnızca macOS Anahtar Zinciri’nde saklanır; özel CDN ayarlanmadığında imzalı GET bağlantıları gizli olmayan Access Key ID’yi içerir ve yerel geçmişe kaydedilir.";
 "无效的端点 URL" = "Geçersiz uç nokta URL’si";
 "无法生成 iCloud 分享链接：%@" = "iCloud paylaşım bağlantısı oluşturulamadı: %@";
 "无法访问钥匙串（状态 %ld）" = "Anahtar Zinciri’ne erişilemiyor (durum %ld)";
@@ -4616,3 +4616,6 @@
 "选择" = "Seç";
 "链接有效期超出范围" = "Bağlantı geçerlilik süresi aralık dışında";
 "默认有效期" = "Varsayılan süre";
+
+"原存储端点与当前配置不一致，无法删除远端文件" = "Orijinal depolama uç noktası geçerli yapılandırmayla eşleşmiyor; uzak nesne silinemiyor";
+"等待 iCloud Drive 上传完成超时" = "iCloud Drive yüklemesinin tamamlanması beklenirken zaman aşımı oluştu";

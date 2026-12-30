@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 import ZislaCore
 import ZislaKit
@@ -47,7 +48,7 @@ struct CloudSharePluginTests {
 
     @Test func everyLanguageTranslatesCloudShareKeysWithMatchingPlaceholders() throws {
         let keys = try Self.cloudShareLocalizationKeys()
-        #expect(keys.count >= 50, "Expected at least 50 CloudShare keys, found \(keys.count)")
+        #expect(keys.count >= 52, "Expected at least 52 CloudShare keys, found \(keys.count)")
         #expect(AppLanguage.allCases.count == 17)
 
         for language in AppLanguage.allCases {
@@ -63,6 +64,36 @@ struct CloudSharePluginTests {
         }
         #expect(AppLocalization.string("云端分享", locale: AppLanguage.english.locale) == "Cloud Share")
         #expect(AppLocalization.string("云端分享", locale: AppLanguage.arabic.locale) == "المشاركة السحابية")
+    }
+
+    @Test @MainActor
+    func settingsViewRegistersAnchorsForAllIndexedCloudShareRows() throws {
+        let indexedRows = SettingsSearchIndex.items(
+            settings: .default,
+            displayCount: 1,
+            enabledPlugins: [.cloudShare]
+        )
+        .filter { $0.section == .cloudShare && $0.title != CloudSharePlugin.titleKey }
+        .compactMap { item -> String? in
+            if case let .row(title) = item.anchor { return title }
+            return nil
+        }
+        #expect(indexedRows.count == 11)
+
+        let source = try String(
+            contentsOf: Self.sourcesURL.appendingPathComponent("Zisla/Plugins/CloudShare/CloudShareSettingsView.swift"),
+            encoding: .utf8
+        )
+        for title in indexedRows {
+            #expect(
+                source.contains("\"\(title)\""),
+                "CloudShareSettingsView missing indexed row label: \(title)"
+            )
+        }
+        #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(titleKey, locale: locale)))"))
+        #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(\"访问凭据（钥匙串）\", locale: locale)))"))
+        #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(\"iCloud Drive 目标文件夹\", locale: locale)))"))
+        #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(\"分享历史\", locale: locale)))"))
     }
 
     @Test @MainActor
@@ -102,6 +133,275 @@ struct CloudSharePluginTests {
         plugin.isEnabled = false
         #expect(plugin.uploadState == .idle)
         #expect(plugin.connectionTestState == .idle)
+    }
+
+    @Test @MainActor
+    func remoteDeletionEnforcesEndpointMatchAndUsesStoredDestination() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-del-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let transport = RecordingHTTPTransport(statusCodes: [204])
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.cloudShareEnabled = true
+        let credentials = InMemoryCredentialStore()
+        try credentials.save(.init(accessKeyID: "AKIA_TEST", secretAccessKey: "SECRET_TEST"))
+        let persistence = CloudSharePersistence(directory: root.appendingPathComponent("state"))
+        let plugin = CloudSharePlugin(
+            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
+            settingsStore: settingsStore,
+            persistence: persistence,
+            credentialStore: credentials,
+            s3Provider: S3CloudShareProvider(transport: transport),
+            temporaryDirectory: root.appendingPathComponent("tmp")
+        )
+        defer { plugin.shutdown() }
+
+        let entry = CloudShareHistoryEntry(
+            fileName: "a.txt",
+            byteSize: 4,
+            provider: .s3,
+            shareURL: try #require(URL(string: "https://cdn.example.com/a.txt")),
+            objectKey: "prefix/a.txt",
+            bucket: "bucket-a",
+            endpointURL: "https://acct-a.r2.cloudflarestorage.com",
+            region: "auto",
+            addressingStyle: .pathStyle
+        )
+
+        // Different endpoint must be rejected with zero HTTP requests.
+        plugin.configuration.s3EndpointURL = "https://acct-b.r2.cloudflarestorage.com"
+        plugin.configuration.s3Bucket = "bucket-b"
+        await plugin.deleteHistoryEntry(entry, deleteRemote: true)
+        #expect(transport.recordedRequests.isEmpty)
+        #expect(plugin.statusMessage == CloudShareError.remoteDestinationMismatch.localizedDescription)
+
+        // Legacy entry without endpointURL must also be rejected.
+        let legacy = CloudShareHistoryEntry(
+            fileName: "legacy.txt",
+            byteSize: 4,
+            provider: .s3,
+            shareURL: try #require(URL(string: "https://cdn.example.com/legacy.txt")),
+            objectKey: "legacy.txt",
+            bucket: "bucket-a"
+        )
+        plugin.configuration.s3EndpointURL = "https://acct-a.r2.cloudflarestorage.com"
+        await plugin.deleteHistoryEntry(legacy, deleteRemote: true)
+        #expect(transport.recordedRequests.isEmpty)
+        #expect(plugin.statusMessage == CloudShareError.remoteDestinationMismatch.localizedDescription)
+
+        // Matching endpoint uses stored bucket/region/style even if bucket was edited.
+        await plugin.deleteHistoryEntry(entry, deleteRemote: true)
+        #expect(transport.recordedRequests.count == 1)
+        #expect(transport.recordedRequests[0].httpMethod == "DELETE")
+        #expect(transport.recordedRequests[0].url?.absoluteString == "https://acct-a.r2.cloudflarestorage.com/bucket-a/prefix/a.txt")
+        #expect(plugin.statusMessage == nil)
+    }
+
+    @Test @MainActor
+    func connectionTestIgnoresStaleCompletionAfterConfigOrCredentialChange() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-conn-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let gate = AsyncStream<Void>.makeStream()
+        let started = AsyncStream<Void>.makeStream()
+        let transport = GatedHTTPTransport(started: started.continuation, gate: gate.stream)
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.cloudShareEnabled = true
+        let credentials = InMemoryCredentialStore()
+        try credentials.save(.init(accessKeyID: "AKIA_TEST", secretAccessKey: "SECRET_TEST"))
+        let plugin = CloudSharePlugin(
+            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
+            settingsStore: settingsStore,
+            persistence: CloudSharePersistence(directory: root.appendingPathComponent("state")),
+            credentialStore: credentials,
+            s3Provider: S3CloudShareProvider(transport: transport),
+            temporaryDirectory: root.appendingPathComponent("tmp")
+        )
+        defer { plugin.shutdown() }
+
+        plugin.configuration.s3EndpointURL = "https://acct-a.r2.cloudflarestorage.com"
+        plugin.configuration.s3Bucket = "bucket-a"
+        plugin.testConnection()
+        #expect(plugin.connectionTestState == .testing)
+        for await _ in started.stream { break }
+
+        // Changing endpoint invalidates the in-flight test.
+        plugin.configuration.s3EndpointURL = "https://acct-b.r2.cloudflarestorage.com"
+        #expect(plugin.connectionTestState == .idle)
+
+        // Even after the old request completes, stale result must not overwrite .idle.
+        gate.continuation.yield()
+        gate.continuation.finish()
+        await Task.yield()
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(plugin.connectionTestState == .idle)
+    }
+
+    @Test @MainActor
+    func cancelledUploadAfterCompletionDeletesRemoteObjectOrRecordsHistory() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-cancel-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let fileURL = root.appendingPathComponent("sample.txt")
+        try Data("sample".utf8).write(to: fileURL)
+        let item = FileShelfItem(
+            id: UUID(),
+            url: fileURL,
+            addedAt: Date(),
+            bookmarkData: try ShelfDropPreset.Destination.makeBookmark(for: fileURL)
+        )
+
+        // Case 1: upload finishes as cancellation fires -> DELETE cleans remote object.
+        do {
+            let suite = UUID().uuidString
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+
+            let uploadStarted = AsyncStream<Void>.makeStream()
+            let uploadGate = AsyncStream<Void>.makeStream()
+            let transport = GatedUploadTransport(
+                statusCodes: [200, 204],
+                uploadStarted: uploadStarted.continuation,
+                uploadGate: uploadGate.stream
+            )
+            let settingsStore = FeatureSettingsStore(defaults: defaults)
+            settingsStore.settings.cloudShareEnabled = true
+            let credentials = InMemoryCredentialStore()
+            try credentials.save(.init(accessKeyID: "AKIA_TEST", secretAccessKey: "SECRET_TEST"))
+            let plugin = CloudSharePlugin(
+                shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf-1.json")),
+                settingsStore: settingsStore,
+                persistence: CloudSharePersistence(directory: root.appendingPathComponent("state-1")),
+                credentialStore: credentials,
+                s3Provider: S3CloudShareProvider(transport: transport),
+                temporaryDirectory: root.appendingPathComponent("tmp-1")
+            )
+            defer { plugin.shutdown() }
+            plugin.configuration.s3EndpointURL = "https://acct.r2.cloudflarestorage.com"
+            plugin.configuration.s3Bucket = "bucket"
+
+            plugin.startUpload(items: [item])
+            for await _ in uploadStarted.stream { break }
+            plugin.cancelUpload()
+            uploadGate.continuation.yield()
+            uploadGate.continuation.finish()
+            for _ in 0..<50 {
+                if transport.recordedRequests.count >= 2 { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(transport.recordedRequests.map(\.httpMethod) == ["PUT", "DELETE"])
+            #expect(plugin.history.isEmpty)
+        }
+
+        // Case 2: cleanup DELETE fails -> completed entry is preserved in history.
+        do {
+            let suite = UUID().uuidString
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+
+            let uploadStarted = AsyncStream<Void>.makeStream()
+            let uploadGate = AsyncStream<Void>.makeStream()
+            let transport = GatedUploadTransport(
+                statusCodes: [200, 500],
+                uploadStarted: uploadStarted.continuation,
+                uploadGate: uploadGate.stream
+            )
+            let settingsStore = FeatureSettingsStore(defaults: defaults)
+            settingsStore.settings.cloudShareEnabled = true
+            let credentials = InMemoryCredentialStore()
+            try credentials.save(.init(accessKeyID: "AKIA_TEST", secretAccessKey: "SECRET_TEST"))
+            let plugin = CloudSharePlugin(
+                shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf-2.json")),
+                settingsStore: settingsStore,
+                persistence: CloudSharePersistence(directory: root.appendingPathComponent("state-2")),
+                credentialStore: credentials,
+                s3Provider: S3CloudShareProvider(transport: transport),
+                temporaryDirectory: root.appendingPathComponent("tmp-2")
+            )
+            defer { plugin.shutdown() }
+            plugin.configuration.s3EndpointURL = "https://acct.r2.cloudflarestorage.com"
+            plugin.configuration.s3Bucket = "bucket"
+
+            plugin.startUpload(items: [item])
+            for await _ in uploadStarted.stream { break }
+            plugin.cancelUpload()
+            uploadGate.continuation.yield()
+            uploadGate.continuation.finish()
+            for _ in 0..<50 {
+                if !plugin.history.isEmpty { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(transport.recordedRequests.map(\.httpMethod) == ["PUT", "DELETE"])
+            #expect(plugin.history.count == 1)
+        }
+    }
+
+    @Test @MainActor
+    func switchingSelectionResetsUploadStateAndReopeningSameWindowPreservesReady() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-sel-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let fileA = root.appendingPathComponent("a.txt")
+        let fileB = root.appendingPathComponent("b.txt")
+        try Data("a".utf8).write(to: fileA)
+        try Data("b".utf8).write(to: fileB)
+        let itemA = FileShelfItem(id: UUID(), url: fileA, addedAt: Date(), bookmarkData: try ShelfDropPreset.Destination.makeBookmark(for: fileA))
+        let itemB = FileShelfItem(id: UUID(), url: fileB, addedAt: Date(), bookmarkData: try ShelfDropPreset.Destination.makeBookmark(for: fileB))
+
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let transport = RecordingHTTPTransport(statusCodes: [200])
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.cloudShareEnabled = true
+        let credentials = InMemoryCredentialStore()
+        try credentials.save(.init(accessKeyID: "AKIA_TEST", secretAccessKey: "SECRET_TEST"))
+        let plugin = CloudSharePlugin(
+            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
+            settingsStore: settingsStore,
+            persistence: CloudSharePersistence(directory: root.appendingPathComponent("state")),
+            credentialStore: credentials,
+            s3Provider: S3CloudShareProvider(transport: transport),
+            temporaryDirectory: root.appendingPathComponent("tmp")
+        )
+        defer { plugin.shutdown() }
+        plugin.configuration.s3EndpointURL = "https://acct.r2.cloudflarestorage.com"
+        plugin.configuration.s3Bucket = "bucket"
+
+        plugin.presentShareWindow([itemA], language: .english)
+        plugin.startUpload(items: [itemA])
+        for _ in 0..<50 {
+            if case .ready = plugin.uploadState { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        guard case .ready = plugin.uploadState else {
+            Issue.record("Expected ready state after upload")
+            return
+        }
+
+        // Re-presenting the same open window keeps .ready.
+        plugin.presentShareWindow([itemA], language: .english)
+        guard case .ready = plugin.uploadState else {
+            Issue.record("Expected ready state preserved for same open selection")
+            return
+        }
+
+        // Opening a different selection resets uploadState back to .idle.
+        plugin.presentShareWindow([itemB], language: .english)
+        #expect(plugin.uploadState == .idle)
     }
 
     private static let indirectKeys = [
@@ -171,4 +471,121 @@ private final class InMemoryCredentialStore: CloudShareCredentialStoring, @unche
     func credentials() throws -> AWSSigV4Signer.Credentials? { stored }
     func save(_ credentials: AWSSigV4Signer.Credentials) throws { stored = credentials }
     func delete() throws { stored = nil }
+}
+
+private final class RecordingHTTPTransport: CloudShareHTTPTransport, Sendable {
+    private let state: OSAllocatedUnfairLock<(statusCodes: [Int], requests: [URLRequest])>
+
+    init(statusCodes: [Int]) {
+        state = OSAllocatedUnfairLock(initialState: (statusCodes, []))
+    }
+
+    var recordedRequests: [URLRequest] {
+        state.withLock { $0.requests }
+    }
+
+    func data(for request: URLRequest) async throws -> HTTPURLResponse {
+        nextResponse(for: request)
+    }
+
+    func upload(
+        for request: URLRequest,
+        fromFile fileURL: URL,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws -> HTTPURLResponse {
+        onProgress(1.0)
+        return nextResponse(for: request)
+    }
+
+    private func nextResponse(for request: URLRequest) -> HTTPURLResponse {
+        let code = state.withLock { state -> Int in
+            state.requests.append(request)
+            return state.statusCodes.isEmpty ? 200 : state.statusCodes.removeFirst()
+        }
+        return HTTPURLResponse(
+            url: request.url ?? URL(string: "https://example.com")!,
+            statusCode: code,
+            httpVersion: "HTTP/1.1",
+            headerFields: nil
+        )!
+    }
+}
+
+private final class GatedHTTPTransport: CloudShareHTTPTransport, Sendable {
+    private let started: AsyncStream<Void>.Continuation
+    private let gate: AsyncStream<Void>
+
+    init(started: AsyncStream<Void>.Continuation, gate: AsyncStream<Void>) {
+        self.started = started
+        self.gate = gate
+    }
+
+    func data(for request: URLRequest) async throws -> HTTPURLResponse {
+        started.yield()
+        started.finish()
+        for await _ in gate { break }
+        return HTTPURLResponse(
+            url: request.url ?? URL(string: "https://example.com")!,
+            statusCode: 200,
+            httpVersion: "HTTP/1.1",
+            headerFields: nil
+        )!
+    }
+
+    func upload(
+        for request: URLRequest,
+        fromFile fileURL: URL,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws -> HTTPURLResponse {
+        try await data(for: request)
+    }
+}
+
+private final class GatedUploadTransport: CloudShareHTTPTransport, Sendable {
+    private let state: OSAllocatedUnfairLock<(statusCodes: [Int], requests: [URLRequest])>
+    private let uploadStarted: AsyncStream<Void>.Continuation
+    private let uploadGate: AsyncStream<Void>
+
+    init(
+        statusCodes: [Int],
+        uploadStarted: AsyncStream<Void>.Continuation,
+        uploadGate: AsyncStream<Void>
+    ) {
+        state = OSAllocatedUnfairLock(initialState: (statusCodes, []))
+        self.uploadStarted = uploadStarted
+        self.uploadGate = uploadGate
+    }
+
+    var recordedRequests: [URLRequest] {
+        state.withLock { $0.requests }
+    }
+
+    func data(for request: URLRequest) async throws -> HTTPURLResponse {
+        nextResponse(for: request)
+    }
+
+    func upload(
+        for request: URLRequest,
+        fromFile fileURL: URL,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws -> HTTPURLResponse {
+        uploadStarted.yield()
+        uploadStarted.finish()
+        for await _ in uploadGate { break }
+        onProgress(1.0)
+        return nextResponse(for: request)
+    }
+
+    private func nextResponse(for request: URLRequest) -> HTTPURLResponse {
+        let code = state.withLock { state -> Int in
+            state.requests.append(request)
+            return state.statusCodes.isEmpty ? 200 : state.statusCodes.removeFirst()
+        }
+        return HTTPURLResponse(
+            url: request.url ?? URL(string: "https://example.com")!,
+            statusCode: code,
+            httpVersion: "HTTP/1.1",
+            headerFields: nil
+        )!
+    }
 }

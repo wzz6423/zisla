@@ -4593,7 +4593,7 @@
 "已取消上传" = "Đã hủy tải lên";
 "所选文件夹不在已同步的 iCloud Drive 中" = "Thư mục đã chọn không nằm trong iCloud Drive đã đồng bộ";
 "文件不可用或无法读取" = "Tệp không khả dụng hoặc không thể đọc";
-"无中心服务器：文件仅上传至你自己的存储，S3 / R2 密钥仅保存在 macOS 钥匙串中。" = "Không có máy chủ trung tâm: tệp chỉ tải lên bộ nhớ của riêng bạn và khóa S3 / R2 chỉ được lưu trong Chuỗi khóa macOS.";
+"无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Không có máy chủ trung tâm: tệp chỉ tải lên bộ nhớ của riêng bạn và Secret Access Key S3 / R2 chỉ được lưu trong Chuỗi khóa macOS; khi không đặt CDN tùy chỉnh, liên kết GET ký sẵn chứa Access Key ID không bí mật và được lưu trong lịch sử cục bộ.";
 "无效的端点 URL" = "URL điểm cuối không hợp lệ";
 "无法生成 iCloud 分享链接：%@" = "Không thể tạo liên kết chia sẻ iCloud: %@";
 "无法访问钥匙串（状态 %ld）" = "Không thể truy cập Chuỗi khóa (trạng thái %ld)";
@@ -4616,3 +4616,6 @@
 "选择" = "Chọn";
 "链接有效期超出范围" = "Thời hạn liên kết nằm ngoài phạm vi";
 "默认有效期" = "Thời hạn mặc định";
+
+"原存储端点与当前配置不一致，无法删除远端文件" = "Điểm cuối lưu trữ ban đầu không khớp với cấu hình hiện tại; không thể xóa tệp từ xa";
+"等待 iCloud Drive 上传完成超时" = "Hết thời gian chờ tải lên iCloud Drive hoàn tất";

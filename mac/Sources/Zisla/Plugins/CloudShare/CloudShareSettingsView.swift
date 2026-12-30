@@ -58,14 +58,14 @@ struct CloudShareSettingsView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .settingsSearchAnchor(.row(CloudSharePlugin.titleKey))
+        .settingsSearchAnchor(.row(AppLocalization.string(CloudSharePlugin.titleKey, locale: locale)))
     }
 
     private var privacyBanner: some View {
         HStack(spacing: 10) {
             Image(systemName: "lock.shield")
                 .foregroundStyle(Color(nsColor: .systemBlue))
-            AppLocalizedText("无中心服务器：文件仅上传至你自己的存储，S3 / R2 密钥仅保存在 macOS 钥匙串中。")
+            AppLocalizedText("无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -155,6 +155,7 @@ struct CloudShareSettingsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
+                .settingsSearchAnchor(.row(AppLocalization.string("访问凭据（钥匙串）", locale: locale)))
                 Divider()
                 textFieldRow("Access Key ID", placeholder: "AKIA...", text: $accessKeyInput)
                 Divider()
@@ -213,6 +214,7 @@ struct CloudShareSettingsView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .settingsSearchAnchor(.row(AppLocalization.string("iCloud Drive 目标文件夹", locale: locale)))
     }
 
     private var historyCard: some View {
@@ -222,6 +224,7 @@ struct CloudShareSettingsView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
+                    .settingsSearchAnchor(.row(AppLocalization.string("分享历史", locale: locale)))
                 ForEach(plugin.history) { entry in
                     Divider()
                     historyRow(entry)
@@ -287,6 +290,7 @@ struct CloudShareSettingsView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        .settingsSearchAnchor(.row(AppLocalization.string(titleKey, locale: locale)))
     }
 
     private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -317,5 +321,6 @@ struct CloudShareSettingsView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .settingsSearchAnchor(.row(AppLocalization.string(titleKey, locale: locale)))
     }
 }
