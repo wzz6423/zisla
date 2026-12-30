@@ -305,6 +305,8 @@ Das Protokoll steht in der [CLI-Integrationsreferenz](Docs/cli-reference.md).
 
 Über zislactl gesendete Statuskarten erscheinen direkt unter „Start“ auf der Insel, optional mit einer Schnellaktion.
 
+Die optionale Funktion „KI-Freigabe und Schnellantwort in der Island“ (Einstellungen → KI) ist standardmäßig deaktiviert. Nach dem Aktivieren zeigen wartende (`blocked`) KI-Aufgabenzeilen Erlauben-, Ablehnen- und Schnellantwort-Steuerelemente, die strukturierte Antworten lokal für `zislactl`-Hooks einreihen, ohne Prompts oder Antworttexte zu lesen.
+
 ## Browserdownloadfortschritt
 
 zisla hört auf öffentliche macOS-Dateifortschrittsinformationen im Downloadordner und kombiniert temporäre Endungen, erweiterte Downloadquellenattribute und laufende Browser zur Quellenerkennung. Es liest keine Browser-Verlaufsdatenbanken und sendet keine Netzwerkabfragen für den Fortschritt; die Abschlussmarke bleibt etwa drei Sekunden sichtbar. Schnellaktionen verwenden dieselbe Ereignisquelle und bieten Ordner öffnen, sobald ein erfolgreicher Transfer sein endgültiges Ziel erreicht. Die Anzeigedauer folgt den Schnellaktionseinstellungen; die neueste Kopier- oder Transfermitteilung ersetzt die vorherige.

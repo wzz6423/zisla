@@ -305,6 +305,8 @@ Lihat [referensi integrasi CLI](Docs/cli-reference.md) untuk protokol.
 
 Kartu status yang dikirim melalui zislactl langsung tampil di Beranda pulau, dengan tindakan cepat opsional.
 
+Opsi “Persetujuan & Balasan Cepat AI di Island” (Pengaturan → AI) nonaktif secara default. Saat diaktifkan, baris tugas AI yang menunggu (`blocked`) menampilkan kontrol Izinkan, Tolak, dan balasan cepat yang mengantrekan respons terstruktur secara lokal untuk hook `zislactl` tanpa membaca prompt atau isi jawaban.
+
 ## Progres unduhan peramban
 
 zisla mendengarkan progres berkas publik macOS di Downloads dan menggabungkan ekstensi sementara, atribut tambahan sumber unduhan, serta peramban yang berjalan untuk mengenali sumber. Riwayat peramban tidak dibaca dan jaringan tidak dihubungi untuk mengenali progres; tanda selesai terlihat sekitar tiga detik. Tindakan Cepat memakai sumber yang sama dan menawarkan Open Folder setelah transfer berhasil sampai ke lokasi akhir. Durasi mengikuti pengaturan Tindakan Cepat; pemberitahuan salin/transfer terbaru mengganti sebelumnya.

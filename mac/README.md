@@ -302,6 +302,8 @@ See the [CLI integration reference](Docs/cli-reference.md) for the protocol.
 
 Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action.
 
+Optional “Inline AI Approval and Quick Reply” (Settings → AI) is off by default. When enabled, waiting (`blocked`) AI task rows show Allow, Deny, and quick-reply controls that queue structured responses locally for `zislactl` hooks without reading prompts or answer bodies.
+
 ## Browser download progress
 
 zisla listens to macOS public file-progress information in the Downloads directory and combines temporary-file extensions, download-source extended attributes, and running browser information to identify the source. It does not read browser history databases or make network requests to identify progress; the progress completion mark remains visible for about three seconds. Quick Actions uses the same event source and offers Open Folder after a successful transfer reaches its final location. Its prompt duration follows the Quick Actions setting, and the latest copy or transfer prompt replaces the previous one.

@@ -460,7 +460,8 @@ export const zhHant: SiteContent = {
           "透過 zislactl 推送的狀態卡片會直接顯示在動態島的「首頁」，並可附帶快捷動作。使用 card-update 更新相同 ID 的卡片、card-list 列出有效卡片，或使用 card-remove 移除卡片。卡片會持續顯示，直到到期或移除。",
           "在「設定 → AI → CLI 與 Skills」為支援版本檢查的已安裝 CLI 依需要開啟自動更新。在 Skills 中選擇同步目標與「符號連結」或「檔案複製」，使用「立即同步 Skills」更新副本。新設定預設關閉 CLI 自動更新和同步目標。同步目標和已發現 Skills 的開關位於每行右側。",
           "Skills 同步目標涵蓋所有受管 Agent 的預設使用者目錄，各目標預設關閉。GLM Coding 共用 Claude Code（~/.claude/skills）。Grok 使用 ~/.grok/skills，OpenCode 使用 ~/.config/opencode/skills，Pi 使用 ~/.pi/agent/skills。",
-          "「低額度提醒」是暫時提示，到期自動收回。在「設定 → AI」主動開啟「常駐額度資訊」後，額度才會持續顯示。此選項支援自訂位置的靈動島，也支援開啟「收合狀態浮島」的瀏海模式和攝影機位置。AI 工作結束後，常駐額度仍然啟用。"
+          "「低額度提醒」是暫時提示，到期自動收回。在「設定 → AI」主動開啟「常駐額度資訊」後，額度才會持續顯示。此選項支援自訂位置的靈動島，也支援開啟「收合狀態浮島」的瀏海模式和攝影機位置。AI 工作結束後，常駐額度仍然啟用。",
+          "可選的「AI 島內審批與快捷回覆」（設定 → AI）預設關閉。開啟後，等待中（`blocked`）的 AI 任務列會顯示允許、拒絕與快捷回覆控制項，透過本機 `zislactl` hook 佇列回傳結構化回應，不讀取提示詞或回答正文。 使用 response-poll 搭配 --consume 讀取佇列中的決策，使用 response-wait --id <id> --timeout <1-3600> 在 hook 中等待，使用 response-clear 清除舊記錄。"
         ],
         "shortcuts": "使用 AI 監控或設定，沒有固定全域快捷鍵。zislactl 使用文件中的命令列參數。",
         "permissions": "本機活動偵測讀取結構化狀態。額度檢查連接供應商；可選文字/錄影 AI 編輯使用所選模型或 CLI。",

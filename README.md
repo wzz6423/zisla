@@ -46,6 +46,8 @@ For tools without a stable local activity source, `zislactl` lets scripts, CI, a
 
 Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action.
 
+Optional “Inline AI Approval and Quick Reply” (Settings → AI) is off by default. When enabled, waiting (`blocked`) AI task rows show Allow, Deny, and quick-reply controls that queue structured responses locally for `zislactl` hooks without reading prompts or answer bodies.
+
 ### Handle the useful small things
 
 | Area | Included tools |

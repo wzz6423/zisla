@@ -46,6 +46,8 @@ Pour les outils sans source d'activité locale stable, `zislactl` permet aux scr
 
 Les cartes d’état envoyées via zislactl apparaissent directement dans l’onglet Accueil de l’îlot, avec une action rapide facultative.
 
+L’option « Approbation et réponse rapide IA dans l’îlot » (Réglages → IA) est désactivée par défaut. Une fois activée, les tâches IA en attente (`blocked`) affichent Autoriser, Refuser et une réponse rapide qui placent une réponse structurée en file locale pour les hooks `zislactl`, sans lire les invites ni les réponses.
+
 ### Gérer les petites tâches utiles
 
 | Domaine | Outils inclus |

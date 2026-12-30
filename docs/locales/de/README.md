@@ -46,6 +46,8 @@ Bei Werkzeugen ohne stabile lokale Aktivitätsquelle können Skripte, CI und Wer
 
 Über zislactl gesendete Statuskarten erscheinen direkt unter „Start“ auf der Insel, optional mit einer Schnellaktion.
 
+Die optionale Funktion „KI-Freigabe und Schnellantwort in der Island“ (Einstellungen → KI) ist standardmäßig deaktiviert. Nach dem Aktivieren zeigen wartende (`blocked`) KI-Aufgabenzeilen Erlauben-, Ablehnen- und Schnellantwort-Steuerelemente, die strukturierte Antworten lokal für `zislactl`-Hooks einreihen, ohne Prompts oder Antworttexte zu lesen.
+
 ### Nützliche kleine Aufgaben erledigen
 
 | Bereich | Enthaltene Werkzeuge |

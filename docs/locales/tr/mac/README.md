@@ -305,6 +305,8 @@ Protokol için [CLI entegrasyon başvurusuna](Docs/cli-reference.md) bakın.
 
 zislactl ile gönderilen durum kartları, isteğe bağlı bir hızlı eylemle birlikte doğrudan adanın Ana sayfa sekmesinde görünür.
 
+İsteğe bağlı “Ada içinde AI onayı ve hızlı yanıt” (Ayarlar → AI) varsayılan olarak kapalıdır. Etkinleştirildiğinde bekleyen (`blocked`) AI görev satırları İzin ver, Reddet ve hızlı yanıt denetimlerini gösterir ve istemleri ya da yanıt gövdelerini okumadan `zislactl` hook için yapılandırılmış yanıtları yerel kuyruğa yazar.
+
 ## Tarayıcı indirme ilerlemesi
 
 zisla İndirilenler'de genel macOS dosya ilerlemesini dinler; geçici uzantı, kaynak özniteliği ve çalışan tarayıcı bilgisini birleştirir. Geçmiş veritabanı okumaz veya ilerleme için ağ isteği yapmaz; tamamlanma işareti yaklaşık üç saniye kalır. Hızlı İşlemler aynı kaynaktan başarılı aktarım son konuma varınca Klasörü Aç sunar. Süre Hızlı İşlemler ayarını izler; en yeni kopya/aktarım bildirimi eskisini değiştirir.

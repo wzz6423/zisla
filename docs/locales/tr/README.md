@@ -46,6 +46,8 @@ Kararlı bir yerel etkinlik kaynağı olmayan araçlarda `zislactl`, betiklerin,
 
 zislactl ile gönderilen durum kartları, isteğe bağlı bir hızlı eylemle birlikte doğrudan adanın Ana sayfa sekmesinde görünür.
 
+İsteğe bağlı “Ada içinde AI onayı ve hızlı yanıt” (Ayarlar → AI) varsayılan olarak kapalıdır. Etkinleştirildiğinde bekleyen (`blocked`) AI görev satırları İzin ver, Reddet ve hızlı yanıt denetimlerini gösterir ve istemleri ya da yanıt gövdelerini okumadan `zislactl` hook için yapılandırılmış yanıtları yerel kuyruğa yazar.
+
 ### Yararlı küçük işleri halledin
 
 | Alan | Dahil edilen araçlar |

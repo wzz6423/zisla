@@ -46,6 +46,8 @@ zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Gr
 
 通过 zislactl 推送的状态卡片会直接显示在灵动岛的「首页」，并可附带快捷操作。
 
+可选的「AI 岛内审批与快捷回复」（设置 → AI）默认关闭。开启后，等待中（`blocked`）的 AI 任务行会显示允许、拒绝与快捷回复控件，通过本机 `zislactl` hook 队列回传结构化响应，不读取提示词或回答正文。
+
 ### 处理桌面上的细碎工作
 
 | 范围 | 已包含工具 |
