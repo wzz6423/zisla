@@ -230,7 +230,7 @@ final class GlidePlugin: ObservableObject {
     private var reopenOnPickerCancel = false
     private var marker: GlideMarker?
     #if DEBUG
-    private var isShutDown = false
+        private var isShutDown = false
     #endif
     private lazy var picker = GlidePicker()
     private let accessibility = GlideAccessibility()
@@ -324,16 +324,16 @@ final class GlidePlugin: ObservableObject {
             guard let self else { return }
             guard let action, action != .done else {
                 #if DEBUG
-                if session.phase == .idle, Self.shouldShowDebugCursorPreview(
-                    isShutDown: isShutDown,
-                    computerUseActive: computerUseModel != nil,
-                    enabled: options.enabled,
-                    locked: locked,
-                    phase: .idle
-                ) {
-                    syncDebugCursorPreview(phase: .idle)
-                    return
-                }
+                    if session.phase == .idle, Self.shouldShowDebugCursorPreview(
+                        isShutDown: isShutDown,
+                        computerUseActive: computerUseModel != nil,
+                        enabled: options.enabled,
+                        locked: locked,
+                        phase: .idle
+                    ) {
+                        syncDebugCursorPreview(phase: .idle)
+                        return
+                    }
                 #endif
                 marker?.orderOut(nil)
                 return
@@ -374,7 +374,7 @@ final class GlidePlugin: ObservableObject {
             }
             if !options.showCursor { marker?.reset() }
             #if DEBUG
-            syncDebugCursorPreview()
+                syncDebugCursorPreview()
             #endif
             session.speed = options.speed
             session.approvalMode = options.approvalMode
@@ -534,7 +534,7 @@ final class GlidePlugin: ObservableObject {
                 startSecureInputMonitorIfNeeded()
             }
             #if DEBUG
-            syncDebugCursorPreview(phase: phase)
+                syncDebugCursorPreview(phase: phase)
             #endif
         }.store(in: &observers)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)
@@ -542,44 +542,44 @@ final class GlidePlugin: ObservableObject {
             .sink { [weak self] _ in self?.close() }
             .store(in: &observers)
         #if DEBUG
-        syncDebugCursorPreview()
+            syncDebugCursorPreview()
         #endif
     }
 
     #if DEBUG
-    static func shouldShowDebugCursorPreview(
-        isShutDown: Bool,
-        computerUseActive: Bool,
-        enabled: Bool,
-        locked: Bool,
-        phase: GlideSession.Phase,
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> Bool {
-        !isShutDown
-            && !computerUseActive
-            && enabled
-            && !locked
-            && phase == .idle
-            && GlideMarker.debugCenterPreviewEnabled(environment: environment)
-    }
-
-    private func syncDebugCursorPreview(phase: GlideSession.Phase? = nil) {
-        let shouldPreview = Self.shouldShowDebugCursorPreview(
-            isShutDown: isShutDown,
-            computerUseActive: computerUseModel != nil,
-            enabled: options.enabled,
-            locked: locked,
-            phase: phase ?? session.phase
-        )
-        if shouldPreview {
-            if marker == nil { marker = GlideMarker() }
-            let targetScreen = NSScreen.main ?? NSScreen.screens.first
-            marker?.showDebugCenterPreview(showCursor: options.showCursor, on: targetScreen)
-            Self.logger.debug("debugCursorPreview active=true screen=\(targetScreen != nil, privacy: .public)")
-        } else {
-            marker?.reset()
+        static func shouldShowDebugCursorPreview(
+            isShutDown: Bool,
+            computerUseActive: Bool,
+            enabled: Bool,
+            locked: Bool,
+            phase: GlideSession.Phase,
+            environment: [String: String] = ProcessInfo.processInfo.environment
+        ) -> Bool {
+            !isShutDown
+                && !computerUseActive
+                && enabled
+                && !locked
+                && phase == .idle
+                && GlideMarker.debugCenterPreviewEnabled(environment: environment)
         }
-    }
+
+        private func syncDebugCursorPreview(phase: GlideSession.Phase? = nil) {
+            let shouldPreview = Self.shouldShowDebugCursorPreview(
+                isShutDown: isShutDown,
+                computerUseActive: computerUseModel != nil,
+                enabled: options.enabled,
+                locked: locked,
+                phase: phase ?? session.phase
+            )
+            if shouldPreview {
+                if marker == nil { marker = GlideMarker() }
+                let targetScreen = NSScreen.main ?? NSScreen.screens.first
+                marker?.showDebugCenterPreview(showCursor: options.showCursor, on: targetScreen)
+                Self.logger.debug("debugCursorPreview active=true screen=\(targetScreen != nil, privacy: .public)")
+            } else {
+                marker?.reset()
+            }
+        }
     #endif
 
     private static func progressTask(for phase: GlideSession.Phase, startedAt: Date?) -> AIProgressTask? {
@@ -666,7 +666,7 @@ final class GlidePlugin: ObservableObject {
 
     func shutdown() {
         #if DEBUG
-        isShutDown = true
+            isShutDown = true
         #endif
         gemmaDownloadTask?.cancel()
         secureInputTask?.cancel()
@@ -710,7 +710,7 @@ final class GlidePlugin: ObservableObject {
         marker?.reset()
         session.stopForSecureInput()
         #if DEBUG
-        syncDebugCursorPreview()
+            syncDebugCursorPreview()
         #endif
         reveal(autoListen: false)
         return true
@@ -720,7 +720,7 @@ final class GlidePlugin: ObservableObject {
         locked = value
         if value { close() }
         #if DEBUG
-        syncDebugCursorPreview()
+            syncDebugCursorPreview()
         #endif
     }
 
@@ -1030,7 +1030,7 @@ final class GlidePlugin: ObservableObject {
         marker?.reset()
         session.stop()
         #if DEBUG
-        syncDebugCursorPreview()
+            syncDebugCursorPreview()
         #endif
     }
 

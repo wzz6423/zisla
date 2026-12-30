@@ -658,9 +658,9 @@ enum AgentChatAppshot {
     @MainActor
     static func frontmostTarget(pid: pid_t) -> AgentChatAppshotTarget? {
         guard let list = CGWindowListCopyWindowInfo(
-            [.optionOnScreenOnly, .excludeDesktopElements],
-            kCGNullWindowID
-        ) as? [[String: Any]],
+                  [.optionOnScreenOnly, .excludeDesktopElements],
+                  kCGNullWindowID
+              ) as? [[String: Any]],
               let match = frontWindow(in: list, pid: pid, ownPID: getpid()) else {
             return nil
         }
@@ -718,12 +718,12 @@ enum AgentChatAppshot {
         let displayBounds = CGDisplayBounds(target.displayID)
         let localRect = target.rect.offsetBy(dx: -displayBounds.minX, dy: -displayBounds.minY)
         guard let cropped = ScreenshotCaptureService.image(
-            from: captured.cgImage,
-            cropInScreenPoints: localRect,
-            screenSize: displayBounds.size
-        ),
-        let croppedCG = cropped.cgImage(forProposedRect: nil, context: nil, hints: nil),
-        let jpeg = jpegData(from: croppedCG) else {
+                  from: captured.cgImage,
+                  cropInScreenPoints: localRect,
+                  screenSize: displayBounds.size
+              ),
+              let croppedCG = cropped.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let jpeg = jpegData(from: croppedCG) else {
             throw ScreenshotCaptureError.windowUnavailable
         }
         let lines: [String]
