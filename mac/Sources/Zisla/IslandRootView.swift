@@ -309,7 +309,8 @@ struct IslandRootView: View {
                                                                                  displayedAntigravityGroups: model.settingsStore.settings.aiAccountBalanceDisplayedAntigravityGroups,
                                                                                  monitoredGeminiSources: model.settingsStore.settings.aiAccountBalanceMonitoredGeminiSources,
                                                                                  displayedGeminiSources: model.settingsStore.settings.aiAccountBalanceDisplayedGeminiSources,
-                                                                                 inlineInteractionEnabled: model.settingsStore.settings.aiTaskInlineInteractionEnabled,
+                                                                                 inlineInteractionEnabled: model.settingsStore.settings.aiTaskInlineInteractionEnabled
+                                                                                     || AITaskInlineApprovalDebug.isEnabled,
                                                                                  language: model.languageStore.language)
                                                         case .download:
                                                             DownloadModuleView(model: model)

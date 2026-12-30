@@ -63,4 +63,40 @@ struct AIStateMonitorTaskResponseTests {
         monitor.reload(includeUsageSamples: false)
         #expect(monitor.pendingTaskResponses[task.id] == nil)
     }
+
+    @Test @MainActor
+    func debugEnvironmentInjectsBlockedPreviewTasksWithoutPersistingThem() async throws {
+        let now = Date(timeIntervalSince1970: 1_900_000_000)
+        for env in [[:], [AITaskInlineApprovalDebug.environmentKey: ""], [AITaskInlineApprovalDebug.environmentKey: "0"]] {
+            #expect(!AITaskInlineApprovalDebug.isEnabled(environment: env, isDebugBuild: true))
+            #expect(AITaskInlineApprovalDebug.previewTasks(environment: env, isDebugBuild: true, now: now).isEmpty)
+        }
+        let enabledEnv = [AITaskInlineApprovalDebug.environmentKey: "1"]
+        #expect(!AITaskInlineApprovalDebug.isEnabled(environment: enabledEnv, isDebugBuild: false))
+        #expect(AITaskInlineApprovalDebug.previewTasks(environment: enabledEnv, isDebugBuild: false, now: now).isEmpty)
+        #expect(AITaskInlineApprovalDebug.isEnabled(environment: enabledEnv, isDebugBuild: true))
+
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-debug-inline-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let repository = AIStateRepository(directoryURL: directory)
+        let monitor = AIStateMonitor(
+            directoryURL: directory,
+            activityDetectors: [],
+            availableProviders: [],
+            environment: enabledEnv,
+            now: { now }
+        )
+        defer { monitor.stop() }
+        monitor.reload(includeUsageSamples: false)
+
+        let gemini = try #require(monitor.state.tasks.first { $0.id == AITaskInlineApprovalDebug.geminiTaskID })
+        let claude = try #require(monitor.state.tasks.first { $0.id == AITaskInlineApprovalDebug.claudeTaskID })
+        #expect(gemini.status == .blocked && gemini.provider == .gemini)
+        #expect(claude.status == .blocked && claude.provider == .claude && claude.sessionURL != nil)
+        #expect(try repository.load().tasks.isEmpty)
+
+        let response = try await monitor.submitTaskResponse(for: gemini, decision: .allow, message: "ok")
+        #expect(try repository.takeNextTaskResponse(taskID: gemini.id) == response)
+    }
 }

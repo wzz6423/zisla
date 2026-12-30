@@ -1487,6 +1487,18 @@ public final class AIStateMonitor: ObservableObject {
             tasks.append(contentsOf: inAppTasks.values.sorted { $0.id < $1.id })
         }
         tasks.removeAll { $0.provider == .harness && Self.modelDownloadTaskIDs.contains($0.id) }
+        #if DEBUG
+            let debugTasks = AITaskInlineApprovalDebug.previewTasks(
+                environment: debugEnvironment,
+                isDebugBuild: true,
+                now: currentTime
+            )
+            if !debugTasks.isEmpty {
+                let debugIDs = Set(debugTasks.map(\.id))
+                tasks.removeAll { debugIDs.contains($0.id) }
+                tasks.append(contentsOf: debugTasks)
+            }
+        #endif
         return tasks
     }
 
