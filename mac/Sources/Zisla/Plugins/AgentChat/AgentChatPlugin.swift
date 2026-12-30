@@ -736,6 +736,20 @@ final class AgentChatPlugin: ObservableObject {
         let copyName = Self.uniqueBotName(from: chat.name, existing: existingNames)
         let copy = AgentChatSession(model: chat.model)
         copy.name = copyName
+        let clonedMemoryEntries = originalBot.memoryEntries.map { entry in
+            OrbitMemoryEntry(
+                id: UUID(),
+                scope: entry.scope,
+                category: entry.category,
+                content: entry.content,
+                tags: entry.tags,
+                source: entry.source,
+                createdAt: entry.createdAt,
+                updatedAt: entry.updatedAt,
+                lastRecalledAt: entry.lastRecalledAt,
+                dayKey: entry.dayKey
+            )
+        }
         copy.bot = OrbitBot(
             avatar: originalBot.avatar,
             instructions: originalBot.instructions,
@@ -745,7 +759,7 @@ final class AgentChatPlugin: ObservableObject {
             group: originalBot.group,
             isHidden: false,
             skillNames: originalBot.skillNames,
-            memoryEntries: originalBot.memoryEntries,
+            memoryEntries: clonedMemoryEntries,
             autoMemoryEnabled: originalBot.autoMemoryEnabled,
             usesSharedMemory: originalBot.usesSharedMemory,
             isPrivateMode: false
