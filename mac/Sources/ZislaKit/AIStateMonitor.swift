@@ -44,7 +44,7 @@ public final class AIStateMonitor: ObservableObject {
     }
 
     private enum PersistedRefreshResult: Sendable {
-        case success(AIState, AIStateStorageChangeToken)
+        case success(AIState, [String: AITaskResponse], AIStateStorageChangeToken)
         case unchanged
         case corruptedState
         case failure(String)
@@ -86,6 +86,7 @@ public final class AIStateMonitor: ObservableObject {
     ]
 
     @Published public private(set) var state: AIState = .empty
+    @Published public private(set) var pendingTaskResponses: [String: AITaskResponse] = [:]
     public var inAppTasks: [String: AIProgressTask] = [:] {
         didSet {
             guard oldValue != inAppTasks else { return }
@@ -586,6 +587,7 @@ public final class AIStateMonitor: ObservableObject {
         detectorRefreshPendingAllowsUsageScan = false
         lastUsageRefreshAt = .distantPast
         persistedTasks.removeAll()
+        pendingTaskResponses.removeAll()
         persistedStorageChangeToken = nil
         usageHistoryGeneration &+= 1
         usageHistoryLoadInFlight = false
@@ -1005,6 +1007,35 @@ public final class AIStateMonitor: ObservableObject {
         scheduleDetectorRefresh(allowUsageScan: false)
     }
 
+    @discardableResult
+    public func submitTaskResponse(
+        for task: AIProgressTask,
+        decision: AITaskResponseDecision,
+        message: String? = nil
+    ) async throws -> AITaskResponse {
+        let response = AITaskResponse(
+            taskID: task.id,
+            provider: task.provider,
+            decision: decision,
+            message: message,
+            createdAt: now()
+        )
+        let repository = repository
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            refreshQueue.async {
+                do {
+                    try repository.enqueueTaskResponse(response)
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+        pendingTaskResponses[task.id] = response
+        errorDescription = nil
+        return response
+    }
+
     /// Coalesces forced reads and loads both ledgers off the main thread without reviving an unloaded panel.
     private func requestUsageHistoryLoad(force: Bool = false) {
         guard usageHistoryRequested, !isClearingUsageHistory else { return }
@@ -1378,6 +1409,14 @@ public final class AIStateMonitor: ObservableObject {
         return gridStart
     }
 
+    private nonisolated static func latestTaskResponses(from responses: [AITaskResponse]) -> [String: AITaskResponse] {
+        var latest: [String: AITaskResponse] = [:]
+        for response in responses {
+            latest[response.taskID] = response
+        }
+        return latest
+    }
+
     private nonisolated static func loadPersistedState(
         using dependencies: RefreshDependencies,
         after storageChangeToken: AIStateStorageChangeToken?,
@@ -1389,7 +1428,8 @@ public final class AIStateMonitor: ObservableObject {
             let state = try dependencies.repository.load(
                 includeUsageSamples: includeUsageSamples
             )
-            return .success(state, dependencies.repository.storageChangeToken())
+            let pendingResponses = latestTaskResponses(from: try dependencies.repository.loadTaskResponses())
+            return .success(state, pendingResponses, dependencies.repository.storageChangeToken())
         } catch AIStateRepositoryError.corruptedState {
             return .corruptedState
         } catch {
@@ -1475,6 +1515,18 @@ public final class AIStateMonitor: ObservableObject {
             tasks.append(contentsOf: inAppTasks.values.sorted { $0.id < $1.id })
         }
         tasks.removeAll { $0.provider == .harness && Self.modelDownloadTaskIDs.contains($0.id) }
+        #if DEBUG
+            let debugTasks = AITaskInlineApprovalDebug.previewTasks(
+                environment: debugEnvironment,
+                isDebugBuild: true,
+                now: currentTime
+            )
+            if !debugTasks.isEmpty {
+                let debugIDs = Set(debugTasks.map(\.id))
+                tasks.removeAll { debugIDs.contains($0.id) }
+                tasks.append(contentsOf: debugTasks)
+            }
+        #endif
         return tasks
     }
 
@@ -1485,9 +1537,10 @@ public final class AIStateMonitor: ObservableObject {
         updatesPersistedTasks: Bool = true
     ) {
         switch result {
-        case let .success(nextState, storageChangeToken):
+        case let .success(nextState, pendingResponses, storageChangeToken):
             var next = nextState
             if updatesPersistedTasks { persistedTasks = nextState.tasks }
+            if pendingTaskResponses != pendingResponses { pendingTaskResponses = pendingResponses }
             next.tasks = mergedTasks()
             let keepsExistingUsageSamples = !includesUsageSamples && usageHistoryRequested
             let keepsLoadedUsageSamples = keepsExistingUsageSamples || (includesUsageSamples && usageHistoryRequested)
@@ -1536,7 +1589,7 @@ public final class AIStateMonitor: ObservableObject {
         case let .state(next, activities):
             applyActivityDetections(activities)
             applyPersisted(
-                .success(next, repository.storageChangeToken()),
+                .success(next, pendingTaskResponses, repository.storageChangeToken()),
                 includesUsageSamples: true,
                 updatesPersistedTasks: false
             )

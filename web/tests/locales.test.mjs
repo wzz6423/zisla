@@ -1892,6 +1892,31 @@ test('pushed status cards are documented and rendered on Home and Help in every 
   }
 });
 
+test('inline AI approval and quick reply hooks are documented across all 17 locales', () => {
+  const commands = ['response-poll', 'response-wait', 'response-clear'];
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.[8];
+    assert.equal(typeof step, 'string', `${locale} must author the inline approval guide`);
+    for (const command of commands) assert.ok(step.includes(command), `${locale}: ${command}`);
+    if (locale !== 'en') assert.notEqual(step, english.help.guides.ai.steps[8]);
+    assert.equal(site.getSiteContent(locale).help.guides.ai.steps[8], step);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} must render the inline approval guide`);
+
+    const base = locale === 'en' || locale === 'zh-Hans' ? '../../' : `../../docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    const reference = readFileSync(new URL(base + 'mac/Docs/cli-reference' + suffix, import.meta.url), 'utf8');
+    const summary = reference.split('## `response-poll` / `response-wait` / `response-clear`\n\n')[1]?.split('\n\n')[0];
+    assert.ok(summary && step.startsWith(summary), `${locale}: CLI reference inline approval introduction`);
+    for (const file of ['README', 'mac/README']) {
+      const text = readFileSync(new URL(base + file + suffix, import.meta.url), 'utf8');
+      assert.ok(text.includes(summary), `${locale}: ${file} must document inline AI approval`);
+    }
+    for (const term of [...commands, '--consume', '--timeout', '--since', '75']) {
+      assert.ok(reference.includes(term), `${locale}: CLI reference ${term}`);
+    }
+  }
+});
+
 test('AI quota sources and shared Zed and Delta billing are documented in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);

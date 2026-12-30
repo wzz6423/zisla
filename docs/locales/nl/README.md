@@ -46,6 +46,8 @@ Voor gereedschap zonder stabiele lokale activiteitsbron kunnen scripts, CI en ho
 
 Statuskaarten die via zislactl worden verstuurd, verschijnen direct onder Home op het eiland, met optioneel een snelle actie.
 
+De optionele instelling “AI-goedkeuring en snel antwoord in het eiland” (Instellingen → AI) staat standaard uit. Indien ingeschakeld tonen wachtende (`blocked`) AI-taakrijen knoppen voor Toestaan, Weigeren en snel antwoord die gestructureerde antwoorden lokaal voor `zislactl`-hooks in de wachtrij plaatsen, zonder prompts of antwoordtekst te lezen.
+
 ### Handige kleine taken uitvoeren
 
 | Gebied | Inbegrepen gereedschap |

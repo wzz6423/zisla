@@ -304,6 +304,8 @@ Consultez la [référence d'intégration CLI](Docs/cli-reference.md) pour le pro
 
 Les cartes d’état envoyées via zislactl apparaissent directement dans l’onglet Accueil de l’îlot, avec une action rapide facultative.
 
+L’option « Approbation et réponse rapide IA dans l’îlot » (Réglages → IA) est désactivée par défaut. Une fois activée, les tâches IA en attente (`blocked`) affichent Autoriser, Refuser et une réponse rapide qui placent une réponse structurée en file locale pour les hooks `zislactl`, sans lire les invites ni les réponses.
+
 ## Progression des téléchargements des navigateurs
 
 zisla écoute les informations publiques de progression de fichiers de macOS dans le dossier Téléchargements et combine les extensions temporaires, les attributs étendus de source et les navigateurs en cours d'exécution pour identifier la source. Il ne lit pas les bases d'historique et ne fait aucune requête réseau pour déterminer la progression ; le marqueur de fin reste visible environ trois secondes. Les actions rapides utilisent la même source et proposent Ouvrir le dossier après l'arrivée d'un transfert réussi à sa destination finale. Leur durée suit le réglage des actions rapides et la dernière notification de copie ou transfert remplace la précédente.

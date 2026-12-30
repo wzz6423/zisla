@@ -4567,3 +4567,17 @@
 "在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Show skip backward and forward buttons in media controls and set the jump interval";
 "快退 %ld 秒" = "Skip back %ld seconds";
 "快进 %ld 秒" = "Skip forward %ld seconds";
+"AI 岛内审批与快捷回复" = "Inline AI Approval and Quick Reply";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Allow, deny, or reply to waiting AI tasks right inside the island and return responses locally through zislactl hooks; off by default and never reads conversation bodies";
+"允许" = "Allow";
+"拒绝" = "Deny";
+"回复或补充说明…" = "Reply or add a note…";
+"发送快捷回复" = "Send quick reply";
+"已允许" = "Allowed";
+"已拒绝" = "Denied";
+"已回复" = "Replied";
+"已写入本机 zislactl hook 队列，等待工具读取" = "Queued locally for the tool to read via zislactl hook";
+"发送失败" = "Send failed";
+"允许 %@" = "Allow %@";
+"拒绝 %@" = "Deny %@";
+"无法读取 AI 任务响应" = "Failed to read AI task responses";

@@ -46,6 +46,8 @@ Untuk alat tanpa sumber aktivitas lokal yang stabil, `zislactl` memungkinkan skr
 
 Kartu status yang dikirim melalui zislactl langsung tampil di Beranda pulau, dengan tindakan cepat opsional.
 
+Opsi “Persetujuan & Balasan Cepat AI di Island” (Pengaturan → AI) nonaktif secara default. Saat diaktifkan, baris tugas AI yang menunggu (`blocked`) menampilkan kontrol Izinkan, Tolak, dan balasan cepat yang mengantrekan respons terstruktur secara lokal untuk hook `zislactl` tanpa membaca prompt atau isi jawaban.
+
 ### Menangani hal kecil yang berguna
 
 | Bidang | Alat yang tersedia |

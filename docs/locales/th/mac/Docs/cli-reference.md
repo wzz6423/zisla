@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+ตัวเลือก “อนุมัติและตอบกลับด่วน AI ในไอแลนด์” (การตั้งค่า → AI) ปิดเป็นค่าเริ่มต้น เมื่อเปิดใช้ แถวงาน AI ที่รออยู่ (`blocked`) จะแสดงปุ่มอนุญาต ปฏิเสธ และตอบกลับด่วนเพื่อจัดคิวคำตอบแบบมีโครงสร้างในเครื่องสำหรับ `zislactl` hook โดยไม่อ่านพรอมต์หรือเนื้อหาคำตอบ
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+คำตอบถูกเก็บใน SQLite (`task_responses` สูงสุด 256 รายการล่าสุด) และพิมพ์เป็น JSON Lines โดยมี `createdAt` เป็นวินาที Unix, `decision` เป็น `allow|deny|reply` และ `message` ทางเลือกไม่เกิน 4096 ไบต์ `--consume` จะลบรายการที่อ่านแบบอะตอมิก ส่วน `response-wait` จะคืนรหัสออก `75` เมื่อหมดเวลา
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## รหัสออก
 
 | รหัส | ความหมาย |
@@ -182,3 +200,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | อาร์กิวเมนต์/คำสั่งย่อยผิด |
 | `65` | ข้อมูลผิด งานไม่มี หรือฐานเสีย |
 | `70` | ระบบไฟล์หรือการรันผิด |
+| `75` | หมดเวลารอคำตอบของงานในไอแลนด์ |

@@ -4568,3 +4568,17 @@
 "在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Tasten zum Zurück- und Vorspringen in der Mediensteuerung anzeigen und das Sprungintervall festlegen";
 "快退 %ld 秒" = "%ld Sekunden zurückspringen";
 "快进 %ld 秒" = "%ld Sekunden vorspringen";
+"AI 岛内审批与快捷回复" = "KI-Freigabe und Schnellantwort in der Island";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Wartende KI-Aufgaben direkt in der Island erlauben, ablehnen oder beantworten und lokal über zislactl-Hooks zurückmelden; standardmäßig aus und ohne Lesen von Gesprächsinhalten";
+"允许" = "Erlauben";
+"拒绝" = "Ablehnen";
+"回复或补充说明…" = "Antworten oder Notiz hinzufügen…";
+"发送快捷回复" = "Schnellantwort senden";
+"已允许" = "Erlaubt";
+"已拒绝" = "Abgelehnt";
+"已回复" = "Beantwortet";
+"已写入本机 zislactl hook 队列，等待工具读取" = "Lokal in der zislactl-Hook-Warteschlange gespeichert und wartet auf Abruf durch das Tool";
+"发送失败" = "Senden fehlgeschlagen";
+"允许 %@" = "%@ erlauben";
+"拒绝 %@" = "%@ ablehnen";
+"无法读取 AI 任务响应" = "KI-Aufgabenantworten konnten nicht gelesen werden";

@@ -46,6 +46,8 @@ Với công cụ không có nguồn hoạt động cục bộ ổn định, `zis
 
 Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang chủ của đảo, kèm thao tác nhanh tùy chọn.
 
+Tùy chọn “Phê duyệt và trả lời nhanh AI trong đảo” (Cài đặt → AI) tắt theo mặc định. Khi bật, dòng tác vụ AI đang chờ (`blocked`) hiển thị nút Cho phép, Từ chối và trả lời nhanh để xếp phản hồi có cấu trúc cục bộ cho hook `zislactl` mà không đọc prompt hay nội dung trả lời.
+
 ### Những công cụ nhỏ hữu ích
 
 | Nhóm | Công cụ có sẵn |

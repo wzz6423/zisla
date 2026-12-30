@@ -190,6 +190,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+可选的「AI 岛内审批与快捷回复」（设置 → AI）默认关闭。开启后，等待中（`blocked`）的 AI 任务行会显示允许、拒绝与快捷回复控件，通过本机 `zislactl` hook 队列回传结构化响应，不读取提示词或回答正文。
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+响应写入 SQLite 的 `task_responses` 表（最多保留最新 256 条），并以 JSON Lines 输出：`createdAt` 使用 Unix 秒，`decision` 为 `allow|deny|reply`，可选 `message` 最多 4096 字节。`--consume` 会在事务内原子读取并删除；`response-wait` 可按 `--id`、`--provider` 或两者组合持续等待匹配响应，超时返回退出码 `75`。
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## 退出码
 
 | 退出码 | 含义 |
@@ -198,3 +216,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | 参数或子命令错误 |
 | `65` | 数据错误、任务不存在或数据库损坏 |
 | `70` | 文件系统等运行时错误 |
+| `75` | 等待岛内任务响应超时 |

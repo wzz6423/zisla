@@ -46,6 +46,8 @@ Per gli strumenti senza una fonte locale stabile, `zislactl` consente a script, 
 
 Le schede di stato inviate con zislactl compaiono direttamente nella schermata Home dell’isola, con un’azione rapida facoltativa.
 
+L’opzione «Approvazione e risposta rapida IA nell’isola» (Impostazioni → IA) è disattivata per impostazione predefinita. Se abilitata, le attività IA in attesa (`blocked`) mostrano Consenti, Rifiuta e risposta rapida per accodare risposte strutturate in locale per gli hook di `zislactl`, senza leggere prompt né testi delle risposte.
+
 ### Svolgere le piccole attività utili
 
 | Area | Strumenti inclusi |

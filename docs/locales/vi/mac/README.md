@@ -304,6 +304,8 @@ Xem [tham chiếu CLI](Docs/cli-reference.md).
 
 Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang chủ của đảo, kèm thao tác nhanh tùy chọn.
 
+Tùy chọn “Phê duyệt và trả lời nhanh AI trong đảo” (Cài đặt → AI) tắt theo mặc định. Khi bật, dòng tác vụ AI đang chờ (`blocked`) hiển thị nút Cho phép, Từ chối và trả lời nhanh để xếp phản hồi có cấu trúc cục bộ cho hook `zislactl` mà không đọc prompt hay nội dung trả lời.
+
 ## Tiến độ tải trình duyệt
 
 zisla theo dõi thông tin tiến độ tệp công khai của macOS trong Downloads và kết hợp đuôi tệp tạm, thuộc tính mở rộng của nguồn tải cùng trình duyệt đang chạy để nhận diện nguồn. Không đọc cơ sở dữ liệu lịch sử hoặc gửi yêu cầu mạng để xác định tiến độ; dấu hoàn thành còn khoảng ba giây. Thao tác Nhanh dùng cùng nguồn sự kiện, cung cấp Open Folder khi chuyển thành công đến vị trí cuối. Thời gian thông báo theo cài đặt Thao tác Nhanh; thông báo sao chép hoặc chuyển mới nhất thay thông báo trước.
