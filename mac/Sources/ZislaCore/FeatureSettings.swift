@@ -744,6 +744,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
     case agentChat = "plugin:dev.zisla.agent-chat"
     case orbit = "plugin:dev.zisla.orbit"
     case devPorts = "plugin:dev.zisla.dev-ports"
+    case shortcutsPanel = "plugin:dev.zisla.shortcuts-panel"
 
     public static let defaultOrder: [Self] = [
         .dashboard, .shelf, .clipboard, .download, .agenda, .toolbox,
@@ -785,6 +786,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
         case .agentChat: "Luma"
         case .orbit: "Orbit"
         case .devPorts: "Harbor"
+        case .shortcutsPanel: "快捷指令面板"
         }
     }
 }
@@ -1156,6 +1158,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var voiceCombinedHotkey: VoiceInputHotkeyPreset?
     public var voiceAudioOnlyHotkey: VoiceInputHotkeyPreset?
     public var voiceLipOnlyHotkey: VoiceInputHotkeyPreset?
+    public var shortcutsPanelEnabled: Bool
 
     public var activeVoiceInputBindings: [VoiceInputBinding] {
         guard voiceInputEnabled else { return [] }
@@ -1374,6 +1377,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceCombinedHotkey: VoiceInputHotkeyPreset? = .rightOptionLM,
         voiceAudioOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionM,
         voiceLipOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionL,
+        shortcutsPanelEnabled: Bool = false,
         screenshotEnabled: Bool = true,
         screenshotHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.capture,
         screenshotPinHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.pin,
@@ -1581,6 +1585,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.voiceCombinedHotkey = voiceCombinedHotkey
         self.voiceAudioOnlyHotkey = voiceAudioOnlyHotkey
         self.voiceLipOnlyHotkey = voiceLipOnlyHotkey
+        self.shortcutsPanelEnabled = shortcutsPanelEnabled
         self.screenshotEnabled = screenshotEnabled
         self.screenshotHotkey = screenshotHotkey
         self.screenshotPinHotkey = screenshotPinHotkey
@@ -1809,6 +1814,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case voiceCombinedHotkey
         case voiceAudioOnlyHotkey
         case voiceLipOnlyHotkey
+        case shortcutsPanelEnabled
         case screenshotEnabled
         case screenshotHotkey
         case screenshotPinHotkey
@@ -2357,6 +2363,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             VoiceInputHotkeyPreset.self,
             forKey: .voiceLipOnlyHotkey
         )
+        shortcutsPanelEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .shortcutsPanelEnabled
+        ) ?? defaults.shortcutsPanelEnabled
         // After migration, absent optional bindings mean the user deliberately cleared them.
         if !container.contains(.voiceHotkeyDefaultsVersion) {
             if voiceInputHotkeyPreset == .optionSpace, voiceCombinedHotkey == nil,

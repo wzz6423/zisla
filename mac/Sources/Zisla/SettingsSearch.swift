@@ -110,6 +110,9 @@ enum SettingsSearchIndex {
                   anchor: .row(plugin.titleKey),
                   keywords: ["官方插件", "plugin:\(plugin.id)"] + plugin.keywords)
         }
+        if enabledPlugins.contains(.shortcutsPanel) {
+            rows(.shortcutsPanel, ["布局", "已固定快捷指令", "可用快捷指令"])
+        }
         if settings.voiceInputEnabled {
             rows(.voice, ["组合识别"])
             if enabledPlugins.contains(.lipReading) {
