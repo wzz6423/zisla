@@ -173,6 +173,7 @@ final class AgentChatAppshotTriggerMonitor {
     private let isOwnAppFrontmost: () -> Bool
     private let registerHotkey: (VoiceInputHotkeyPreset, @escaping () -> Void)
         -> (GlobalHotkeyRegistrationResult, () -> Void)
+    private let setEventTapEnabled: (CFMachPort, Bool) -> Void
     private var unregisterHotkey: (() -> Void)?
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -193,13 +194,19 @@ final class AgentChatAppshotTriggerMonitor {
                 let manager = GlobalHotkeyManager()
                 let result = manager.register(hotkey: hotkey, onKeyDown: fire, onKeyUp: {})
                 return (result, { manager.unregister() })
-            }
+            },
+        setEventTapEnabled: @escaping (CFMachPort, Bool) -> Void = {
+            CGEvent.tapEnable(tap: $0, enable: $1)
+        }
     ) {
         self.hasInputMonitoringAccess = hasInputMonitoringAccess
         self.isSystemShortcut = isSystemShortcut
         self.isOwnAppFrontmost = isOwnAppFrontmost
         self.registerHotkey = registerHotkey
+        self.setEventTapEnabled = setEventTapEnabled
     }
+
+    isolated deinit { stop() }
 
     @discardableResult
     func start(hotkey: VoiceInputHotkeyPreset, onTrigger: @escaping () -> Void) -> GlobalHotkeyRegistrationResult {
@@ -254,7 +261,8 @@ final class AgentChatAppshotTriggerMonitor {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
         }
         if let eventTap {
-            CGEvent.tapEnable(tap: eventTap, enable: false)
+            setEventTapEnabled(eventTap, false)
+            CFMachPortInvalidate(eventTap)
         }
         eventTap = nil
         runLoopSource = nil
@@ -270,25 +278,41 @@ final class AgentChatAppshotTriggerMonitor {
             | (CGEventMask(1) << CGEventType.keyDown.rawValue)
             | (CGEventMask(1) << CGEventType.leftMouseDown.rawValue)
             | (CGEventMask(1) << CGEventType.rightMouseDown.rawValue)
-        guard let tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .listenOnly,
-            eventsOfInterest: mask,
-            callback: { _, type, event, userInfo in
-                guard let userInfo else { return Unmanaged.passUnretained(event) }
-                let monitor = Unmanaged<AgentChatAppshotTriggerMonitor>
-                    .fromOpaque(userInfo).takeUnretainedValue()
-                MainActor.assumeIsolated {
-                    monitor.handle(type: type, event: event)
-                }
-                return Unmanaged.passUnretained(event)
-            },
-            userInfo: Unmanaged.passUnretained(self).toOpaque()
-        ) else { return false }
-        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        return installEventTap {
+            CGEvent.tapCreate(
+                tap: .cgSessionEventTap,
+                place: .headInsertEventTap,
+                options: .listenOnly,
+                eventsOfInterest: mask,
+                callback: { _, type, event, userInfo in
+                    guard let userInfo else { return Unmanaged.passUnretained(event) }
+                    let monitor = Unmanaged<AgentChatAppshotTriggerMonitor>
+                        .fromOpaque(userInfo).takeUnretainedValue()
+                    MainActor.assumeIsolated {
+                        monitor.handle(type: type, event: event)
+                    }
+                    return Unmanaged.passUnretained(event)
+                },
+                userInfo: Unmanaged.passUnretained(self).toOpaque()
+            )
+        }
+    }
+
+    @discardableResult
+    func installEventTap(
+        makeTap: () -> CFMachPort?,
+        makeRunLoopSource: (CFMachPort) -> CFRunLoopSource? = {
+            CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0)
+        }
+    ) -> Bool {
+        guard let tap = makeTap() else { return false }
+        guard let source = makeRunLoopSource(tap) else {
+            setEventTapEnabled(tap, false)
+            CFMachPortInvalidate(tap)
+            return false
+        }
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
+        setEventTapEnabled(tap, true)
         eventTap = tap
         runLoopSource = source
         return true
