@@ -4606,3 +4606,6 @@
 "直译（%@）：%@" = "Çeviri (%@): %@";
 "直译" = "Doğrudan Çeviri";
 "应用风格" = "Uygulama Stili";
+"将自动使用内置与系统翻译" = "Yerleşik ve sistem çevirisi otomatik olarak kullanılır";
+"配置上方「语音整理模型」可提升直译质量并保留个人热词" = "Daha yüksek çeviri kalitesi ve özel terimleri korumak için yukarıda bir “Ses Düzenleme Modeli” ayarlayın";
+"语音转写完成；直译失败（%@）" = "Yazıya aktarıldı; doğrudan çeviri başarısız (%@)";

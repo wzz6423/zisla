@@ -4606,3 +4606,6 @@
 "直译（%@）：%@" = "Tradotto (%@): %@";
 "直译" = "Traduzione diretta";
 "应用风格" = "Stile app";
+"将自动使用内置与系统翻译" = "La traduzione integrata e di sistema viene usata automaticamente";
+"配置上方「语音整理模型」可提升直译质量并保留个人热词" = "Configura un “Modello di pulizia vocale” sopra per migliorare la traduzione e mantenere i termini personalizzati";
+"语音转写完成；直译失败（%@）" = "Trascrizione completata; traduzione diretta non riuscita (%@)";

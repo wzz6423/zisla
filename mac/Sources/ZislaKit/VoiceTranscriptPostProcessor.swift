@@ -334,28 +334,24 @@ public enum VoiceTranscriptPostProcessor {
         _ response: String,
         fallback: String,
         customHotwords: [String] = [],
-        enabledLexicons: Set<VoiceLexicon> = []
+        enabledLexicons _: Set<VoiceLexicon> = []
     ) -> String {
-        let normalized = response.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalized.isEmpty else { return fallback }
+        let strippedThinking = AIChatClient.splitInlineThinking(content: response).content
         let normalizedFallback = fallback.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = unwrapTranslationResponse(strippedThinking, fallback: normalizedFallback)
+        guard !normalized.isEmpty else { return fallback }
 
-        if isWrappedInMarkdownFence(normalized), !isWrappedInMarkdownFence(normalizedFallback) {
-            return fallback
-        }
         if isWrappedInTranscriptTag(normalized), !isWrappedInTranscriptTag(normalizedFallback) {
             return fallback
         }
         if isTranscriptPayload(normalized), !isTranscriptPayload(normalizedFallback) {
             return fallback
         }
-        if hasCommonTranslationPrefix(normalized), !hasCommonTranslationPrefix(normalizedFallback) {
-            return fallback
-        }
 
-        // Skip Chinese model-numeral guards so translating "Gemma 四系列" to "Gemma 4 series" stays valid.
+        // Skip Chinese model-numeral guards and everyday VoiceLexicon words so valid translations survive;
+        // enforce strict preservation only on numeric/version tokens, structured identifiers, literals, handles, and custom hotwords.
         let protectedTokens = tokenCounts(in: normalizedFallback, includesModelNumerals: false).filter { token, _ in
-            technicalTerms.contains(token) || token.unicodeScalars.contains { $0.properties.numericType != nil }
+            token.unicodeScalars.contains { $0.properties.numericType != nil }
                 || token.contains(where: { "._/@:+-".contains($0) })
         }
         let responseTokens = tokenCounts(in: normalized, includesModelNumerals: false)
@@ -378,16 +374,28 @@ public enum VoiceTranscriptPostProcessor {
         return normalized
     }
 
+    private static let mentionHandleExpression = try! NSRegularExpression(
+        pattern: #"(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*"#
+    )
+
     private static func translationLiteralCounts(in text: String) -> [Data: Int] {
-        // Strip trailing ASCII sentence punctuation attached to URLs/paths in translated prose (e.g., `/tmp/report.txt.`).
+        // Strip trailing ASCII sentence punctuation attached to URLs/paths/handles in translated prose (e.g., `/tmp/report.txt.`).
         let sentencePunctuation = Set(".,;:!?)".utf8)
         var counts: [Data: Int] = [:]
-        for (key, value) in VoiceLexicon.literalTextCounts(in: text) {
+        func record(_ key: Data, count: Int) {
             var trimmed = key
             while let last = trimmed.last, sentencePunctuation.contains(last) {
                 trimmed.removeLast()
             }
-            counts[trimmed, default: 0] += value
+            guard !trimmed.isEmpty else { return }
+            counts[trimmed, default: 0] += count
+        }
+        for (key, value) in VoiceLexicon.literalTextCounts(in: text) {
+            record(key, count: value)
+        }
+        let source = text as NSString
+        for match in mentionHandleExpression.matches(in: text, range: NSRange(location: 0, length: source.length)) {
+            record(Data(source.substring(with: match.range).utf8), count: 1)
         }
         return counts
     }
@@ -500,7 +508,51 @@ public enum VoiceTranscriptPostProcessor {
         return prefixes.contains { text.hasPrefix($0) }
     }
 
-    private static func hasCommonTranslationPrefix(_ text: String) -> Bool {
+    private static func unwrapTranslationResponse(_ text: String, fallback: String) -> String {
+        let allowFenceStrip = !isWrappedInMarkdownFence(fallback)
+        let allowPrefixStrip = stripCommonTranslationPrefix(fallback) == nil
+        var current = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        while !current.isEmpty {
+            var changed = false
+            if allowFenceStrip, let unwrapped = stripOuterMarkdownFence(current) {
+                current = unwrapped.trimmingCharacters(in: .whitespacesAndNewlines)
+                changed = true
+            }
+            if allowPrefixStrip, let stripped = stripCommonTranslationPrefix(current) {
+                current = stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+                changed = true
+            }
+            if !changed { break }
+        }
+        return current
+    }
+
+    private static func stripOuterMarkdownFence(_ text: String) -> String? {
+        for marker in ["```", "~~~"] {
+            guard text.hasPrefix(marker), text.hasSuffix(marker), text.count > marker.count * 2 else {
+                continue
+            }
+            let bodyStart = text.index(text.startIndex, offsetBy: marker.count)
+            let bodyEnd = text.index(text.endIndex, offsetBy: -marker.count)
+            let body = text[bodyStart..<bodyEnd]
+            let content: Substring
+            if let newlineIndex = body.firstIndex(of: "\n") {
+                let openingTag = body[..<newlineIndex].trimmingCharacters(in: .whitespaces)
+                // Only strip an opening fence line carrying at most a simple language identifier.
+                guard openingTag.allSatisfy({ $0.isLetter || $0.isNumber || "-_+#.".contains($0) }) else {
+                    continue
+                }
+                content = body[body.index(after: newlineIndex)...]
+            } else {
+                content = body
+            }
+            guard !content.contains(marker) else { continue }
+            return String(content)
+        }
+        return nil
+    }
+
+    private static func stripCommonTranslationPrefix(_ text: String) -> String? {
         let prefixes = [
             "当然，翻译如下：",
             "翻译如下：",
@@ -508,6 +560,11 @@ public enum VoiceTranscriptPostProcessor {
             "Translation:",
             "Translated text:",
         ]
-        return prefixes.contains { text.hasPrefix($0) }
+        for prefix in prefixes {
+            if let range = text.range(of: prefix, options: [.anchored, .caseInsensitive]) {
+                return String(text[range.upperBound...])
+            }
+        }
+        return nil
     }
 }

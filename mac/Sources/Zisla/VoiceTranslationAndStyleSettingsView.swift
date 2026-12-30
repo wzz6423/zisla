@@ -128,8 +128,8 @@ struct VoiceTranslationAndStyleSettingsView: View {
                     rowDivider
                     settingRow(
                         symbol: "sparkles",
-                        title: "语音直译需要配置模型",
-                        detail: "请先在上方「语音整理模型」中选择可用模型",
+                        title: "将自动使用内置与系统翻译",
+                        detail: "配置上方「语音整理模型」可提升直译质量并保留个人热词",
                         isNested: true
                     ) {
                         EmptyView()

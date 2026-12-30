@@ -18,6 +18,29 @@ struct VoiceTranslationAndAppStyleTests {
         #expect(languages.contains(.french))
         #expect(languages.contains(.german))
         #expect(languages.contains(.spanish))
+        #expect(VoiceTranslationTargetLanguage.simplifiedChinese.translationServiceCode == "zh-CN")
+        #expect(VoiceTranslationTargetLanguage.traditionalChinese.translationServiceCode == "zh-TW")
+        for language in languages where language != .simplifiedChinese && language != .traditionalChinese {
+            #expect(language.translationServiceCode == language.rawValue)
+        }
+    }
+
+    @Test
+    func allSixAppStylePresetsRoundTripWithDistinctMetadata() throws {
+        let presets = VoiceAppStylePreset.allCases
+        #expect(presets == [.defaultFaithful, .casualChat, .formalEmail, .technicalCode, .conciseNote, .custom])
+        #expect(Set(presets.map(\.titleKey)).count == presets.count)
+        #expect(Set(presets.map(\.detailKey)).count == presets.count)
+        for preset in presets {
+            let rule = VoiceAppStyleRule(
+                bundleIdentifier: "com.example.\(preset.rawValue)",
+                appName: preset.rawValue,
+                preset: preset,
+                customInstruction: preset == .custom ? "Keep concise." : nil
+            )
+            let decoded = try JSONDecoder().decode(VoiceAppStyleRule.self, from: JSONEncoder().encode(rule))
+            #expect(decoded == rule)
+        }
     }
 
     @Test
@@ -145,6 +168,27 @@ struct VoiceTranslationAndAppStyleTests {
         // Duplicate hotkey against the primary voice shortcut is not registered twice.
         settings.voiceTranslationHotkey = settings.voiceInputHotkeyPreset
         #expect(settings.activeVoiceInputBindings.count == 1)
+
+        // Right-Option + key (and compound chord) translation shortcuts carry voiceOptionKeys.
+        let rightOptionT = VoiceInputHotkeyPreset(
+            keyCode: 17,
+            carbonModifiers: 0,
+            keyDisplayName: "T",
+            modifierSides: [.rightOption]
+        )
+        let rightOptionLT = VoiceInputHotkeyPreset(
+            keyCode: 37,
+            carbonModifiers: 0,
+            keyDisplayName: "L + T",
+            modifierSides: [.rightOption],
+            additionalKeyCode: 17
+        )
+        #expect(rightOptionT.voiceOptionKeys == [17])
+        #expect(rightOptionLT.voiceOptionKeys == [37, 17])
+        settings.voiceTranslationHotkey = rightOptionLT
+        let compoundBinding = settings.activeVoiceInputBindings.last
+        #expect(compoundBinding?.translates == true)
+        #expect(compoundBinding?.hotkey.voiceOptionKeys == [37, 17])
     }
 
     @Test

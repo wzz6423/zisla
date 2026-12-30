@@ -525,12 +525,15 @@ struct IslandRootView: View {
                 sceneryTransit = nil
             }
         }
-        .background(
+        .background {
             SystemCleanupPanelPresenter(
                 presentationState: cleanupPanelPresentation,
                 service: model.systemMonitor
             )
-        )
+            if #available(macOS 15.0, *) {
+                ClipboardSystemTranslationView(bridge: model.voiceSystemTranslation)
+            }
+        }
         .clipped()
         .ignoresSafeArea(edges: .top)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)

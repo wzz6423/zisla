@@ -4606,3 +4606,6 @@
 "直译（%@）：%@" = "Vertaald (%@): %@";
 "直译" = "Directe vertaling";
 "应用风格" = "App-stijl";
+"将自动使用内置与系统翻译" = "Ingebouwde en systeemvertaling worden automatisch gebruikt";
+"配置上方「语音整理模型」可提升直译质量并保留个人热词" = "Stel hierboven een ‘Spraakopschoonmodel’ in voor betere vertalingen en behoud van eigen termen";
+"语音转写完成；直译失败（%@）" = "Transcriptie voltooid; directe vertaling mislukt (%@)";

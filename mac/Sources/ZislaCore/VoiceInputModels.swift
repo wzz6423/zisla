@@ -134,6 +134,15 @@ public enum VoiceTranslationTargetLanguage: String, Codable, CaseIterable, Ident
         case .arabic: "Arabic"
         }
     }
+
+    /// Language code accepted by `ClipboardTranslationService` and Apple's Translation framework.
+    public var translationServiceCode: String {
+        switch self {
+        case .simplifiedChinese: "zh-CN"
+        case .traditionalChinese: "zh-TW"
+        default: rawValue
+        }
+    }
 }
 
 /// Post-processing tone and formatting preset applied to a matched frontmost app.

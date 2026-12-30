@@ -4606,3 +4606,6 @@
 "直译（%@）：%@" = "Terjemahan (%@): %@";
 "直译" = "Terjemahan Langsung";
 "应用风格" = "Gaya Aplikasi";
+"将自动使用内置与系统翻译" = "Terjemahan bawaan dan sistem digunakan secara otomatis";
+"配置上方「语音整理模型」可提升直译质量并保留个人热词" = "Atur “Model Perapian Suara” di atas untuk kualitas terjemahan lebih baik dan pelestarian istilah khusus";
+"语音转写完成；直译失败（%@）" = "Transkripsi selesai; terjemahan langsung gagal (%@)";

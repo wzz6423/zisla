@@ -160,19 +160,71 @@ struct VoiceTranslationAndAppStylePostProcessorTests {
     }
 
     @Test(arguments: [
-        " \n\t ",
+        ("Open a new app", "打开一个新应用"),
+        (
+            "Use one visual studio card to pull or push a draft code change and continue agent model context tool function calling work on the apple web app",
+            "使用一张卡片来拉取或推送草稿代码更改，并继续在苹果网页应用上完成智能体模型的上下文工具函数调用工作"
+        ),
+    ])
+    func translationAcceptsEverydayEnglishWordsPresentInVoiceLexicon(source: String, translated: String) {
+        #expect(
+            VoiceTranscriptPostProcessor.deliveredTranslationText(
+                translated,
+                fallback: source,
+                enabledLexicons: [.computerTerms, .brandsAndProducts]
+            ) == translated
+        )
+    }
+
+    @Test(arguments: [
+        "<think>translating carefully</think>\nHello world",
         "```\nHello world\n```",
-        "<raw_transcript>Hello</raw_transcript>",
-        #"{"target_language":"English","raw_transcript":"你好"}"#,
+        "```text\nHello world\n```",
+        "~~~markdown\nHello world\n~~~",
         "Translation: Hello world",
+        "Translated text: Hello world",
         "翻译如下：Hello world",
-        "Visit https://evil.example/v3.5 with NovaDesk and /tmp/report.txt",
-        "Visit https://example.com/v3.5 with NovaDisk and /tmp/report.txt",
-        "Visit https://example.com/v3.5 with NovaDesk and /tmp/other.txt",
-        "Visit https://example.com/v3.5 with NovaDesk and /tmp/report.txt.bak",
+        "翻译结果：Hello world",
+        "当然，翻译如下：Hello world",
+        "<think>draft</think>\nTranslation:\n```text\nHello world\n```",
+    ])
+    func translationUnwrapsThinkingFencesAndWrapperPrefixes(_ response: String) {
+        #expect(
+            VoiceTranscriptPostProcessor.deliveredTranslationText(
+                response,
+                fallback: "你好世界"
+            ) == "Hello world"
+        )
+    }
+
+    @Test
+    func translationUnwrappingPreservesFallbackFencesAndMultipleCodeBlocks() {
+        let fencedFallback = "```\nprint(1)\n```"
+        #expect(VoiceTranscriptPostProcessor.deliveredTranslationText(fencedFallback, fallback: fencedFallback) == fencedFallback)
+
+        let multiFence = "```\nfoo\n```\n\n```\nbar\n```"
+        #expect(VoiceTranscriptPostProcessor.deliveredTranslationText(multiFence, fallback: "代码段") == multiFence)
+    }
+
+    @Test(arguments: [
+        " \n\t ",
+        "<think>only thinking</think>",
+        "<think>unclosed thinking",
+        "<raw_transcript>Hello</raw_transcript>",
+        "```\n<raw_transcript>Hello</raw_transcript>\n```",
+        #"{"target_language":"English","raw_transcript":"你好"}"#,
+        #"<think>x</think>{"target_language":"English","raw_transcript":"你好"}"#,
+        "Visit https://evil.example/v3.5 with NovaDesk, @alice, alice@example.com, 42 and /tmp/report.txt",
+        "Visit https://example.com/v3.5 with NovaDisk, @alice, alice@example.com, 42 and /tmp/report.txt",
+        "Visit https://example.com/v3.5 with NovaDesk, @bob, alice@example.com, 42 and /tmp/report.txt",
+        "Visit https://example.com/v3.5 with NovaDesk, @alice, bob@example.com, 42 and /tmp/report.txt",
+        "Visit https://example.com/v3.5 with NovaDesk, @alice, alice@example.com, 99 and /tmp/report.txt",
+        "Visit https://example.com/v3.5 with NovaDesk, @alice, alice@example.com, 42 and /tmp/other.txt",
+        "Visit https://example.com/v3.5 with NovaDesk, @alice, alice@example.com, 42 and /tmp/report.txt.bak",
+        "Translation: Hello world",
     ])
     func translationFallsBackWhenOutputViolatesFormatOrDropsProtectedTokens(_ badResponse: String) {
-        let source = "访问 https://example.com/v3.5，保留 NovaDesk 和 /tmp/report.txt"
+        let source = "访问 https://example.com/v3.5，联系 @alice 或 alice@example.com，保留 42、NovaDesk 和 /tmp/report.txt"
         #expect(
             VoiceTranscriptPostProcessor.deliveredTranslationText(
                 badResponse,
@@ -180,6 +232,20 @@ struct VoiceTranslationAndAppStylePostProcessorTests {
                 customHotwords: ["NovaDesk"],
                 enabledLexicons: [.computerTerms]
             ) == source
+        )
+    }
+
+    @Test
+    func translationAcceptsValidOutputKeepingURLPathHandleEmailNumberAndCustomHotword() {
+        let source = "访问 https://example.com/v3.5，联系 @alice 或 alice@example.com，保留 42、NovaDesk 和 /tmp/report.txt"
+        let translated = "Visit https://example.com/v3.5, contact @alice or alice@example.com, keep 42, NovaDesk, and /tmp/report.txt."
+        #expect(
+            VoiceTranscriptPostProcessor.deliveredTranslationText(
+                translated,
+                fallback: source,
+                customHotwords: ["NovaDesk"],
+                enabledLexicons: [.computerTerms]
+            ) == translated
         )
     }
 

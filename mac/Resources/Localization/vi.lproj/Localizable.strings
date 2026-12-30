@@ -4606,3 +4606,6 @@
 "直译（%@）：%@" = "Bản dịch (%@): %@";
 "直译" = "Dịch trực tiếp";
 "应用风格" = "Phong cách ứng dụng";
+"将自动使用内置与系统翻译" = "Tự động dùng bản dịch tích hợp và hệ thống";
+"配置上方「语音整理模型」可提升直译质量并保留个人热词" = "Cấu hình “Mô hình xử lý giọng nói” ở trên để nâng cao chất lượng dịch và giữ từ khóa riêng";
+"语音转写完成；直译失败（%@）" = "Đã chép lời; dịch trực tiếp thất bại (%@)";
