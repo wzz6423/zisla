@@ -37,7 +37,7 @@
 
 명령 팔레트는 앱을 활성화하지 않는 별도의 패널을 사용하고 사용자가 열 때 키보드 포커스를 받습니다. Apple 단축어 연동을 켠 상태에서 항목을 선택하면 해당 UUID를 별도 인자로 `/usr/bin/shortcuts`에 전달합니다. Zisla는 디스플레이 이미지에 팔레트를 캡처한 뒤 실제 패널을 닫고 스크린샷 영역 선택 화면을 표시합니다.
 
-`SystemNotificationMirror`(기본 꺼짐)는 손쉬운 사용 권한이 이미 허용된 동안에만 `com.apple.notificationcenterui`에 이벤트 기반 `AXObserver`(디바운스 병합)를 연결하고, 사이드바 기록 표시와 위젯 창을 건너뛰며 텍스트를 정제하고 Zisla 자체 알림을 제외한 뒤 `SideNoticeQueue`를 통해 `SideNoticePresenter` 및 `CompactStatusBarView`에 표시합니다(클릭으로 원본 앱 열기, `×`로 닫기).
+`SystemNotificationMirror`(기본 꺼짐)는 손쉬운 사용 권한이 이미 허용된 동안에만 `com.apple.notificationcenterui`에 이벤트 기반 `AXObserver`(디바운스 병합)를 연결하고, 사이드바 기록 표시와 위젯 창을 건너뛰며 텍스트를 정제하고 Zisla 자체 알림을 제외한 뒤 `SideNoticeQueue`를 통해 `SideNoticePresenter` 및 `CompactStatusBarView`에 표시합니다(클릭으로 원본 앱 열기, `×`로 닫기). 또한 `MirroredNotificationInbox`가 확장된 홈 화면에 알림을 30분간 보관하며(확장 중에는 일시 중지), 출처별 스택·펼치기와 홈 도구 막대의 전체 지우기 버튼을 제공합니다.
 
 ## 로컬 네트워크 전송
 

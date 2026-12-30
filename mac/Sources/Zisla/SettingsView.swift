@@ -604,11 +604,14 @@ struct SettingsView: View {
                 weatherContent
             })
         case .informationOthers:
-            AnyView(LiveObservedSection(clipboardAssistant) {
-                VStack(alignment: .leading, spacing: 20) {
-                    otherSettingsContent
-                    commandPaletteSettings
-                    clipboardPasteQueueControls
+            AnyView(LiveObservedSection(model) {
+                LiveObservedSection(clipboardAssistant) {
+                    VStack(alignment: .leading, spacing: 20) {
+                        systemNotificationMirrorSettings
+                        otherSettingsContent
+                        commandPaletteSettings
+                        clipboardPasteQueueControls
+                    }
                 }
             })
         case .permissions:
@@ -650,6 +653,35 @@ struct SettingsView: View {
             featureToggle("局域网快传", detail: "在中转站为所选文件生成限时下载链接",
                           symbol: "qrcode", keyPath: \.shelfLANTransferEnabled)
                 .disabled(!settingsStore.settings.fileShelfEnabled)
+        }
+    }
+
+    private var systemNotificationMirrorSettings: some View {
+        settingsGroup("侧翼通知") {
+            settingRow(
+                symbol: SystemNotificationMirror.fallbackSymbolName,
+                title: "系统通知镜像",
+                detail: "将其他应用的系统通知横幅镜像到灵动岛",
+                detailLineLimit: 2
+            ) {
+                Self.systemNotificationMirroringToggle(settings: Binding(
+                    get: { model.settingsStore.settings },
+                    set: { model.settingsStore.settings = $0 }
+                )) {
+                    model.refreshAssistantAccessibility()
+                    if !model.assistantAccessibilityGranted {
+                        selectSettingsSection(.permissions, searchTarget: .row(OnboardingPermissionID.accessibility.titleKey))
+                    }
+                }
+            }
+            if model.settingsStore.settings.systemNotificationMirroringActive, !model.assistantAccessibilityGranted {
+                rowDivider
+                settingRow(symbol: "hand.raised", title: "辅助功能", detail: "", isNested: true) {
+                    Button {
+                        selectSettingsSection(.permissions, searchTarget: .row(OnboardingPermissionID.accessibility.titleKey))
+                    } label: { AppLocalizedText("权限") }
+                }
+            }
         }
     }
 
@@ -1519,32 +1551,6 @@ struct SettingsView: View {
                     featureToggle("邮件", detail: "读取已配置的 Mail.app 账户并提醒新邮件", symbol: "envelope.fill", keyPath: \.mailEnabled)
                     rowDivider
                     featureToggle("侧翼通知", detail: "", symbol: "bell.badge.fill", keyPath: \.sideNoticesEnabled)
-                    rowDivider
-                    settingRow(
-                        symbol: SystemNotificationMirror.fallbackSymbolName,
-                        title: "系统通知镜像",
-                        detail: "将其他应用的系统通知横幅镜像到灵动岛；需要辅助功能权限",
-                        detailLineLimit: 2,
-                        isNested: true
-                    ) {
-                        Self.systemNotificationMirroringToggle(settings: Binding(
-                            get: { model.settingsStore.settings },
-                            set: { model.settingsStore.settings = $0 }
-                        )) {
-                            model.refreshAssistantAccessibility()
-                            if !model.assistantAccessibilityGranted {
-                                selectSettingsSection(.permissions, searchTarget: .row(OnboardingPermissionID.accessibility.titleKey))
-                            }
-                        }
-                    }
-                    if model.settingsStore.settings.systemNotificationMirroringActive, !model.assistantAccessibilityGranted {
-                        rowDivider
-                        settingRow(symbol: "hand.raised", title: "辅助功能", detail: "", isNested: true) {
-                            Button {
-                                selectSettingsSection(.permissions, searchTarget: .row(OnboardingPermissionID.accessibility.titleKey))
-                            } label: { AppLocalizedText("权限") }
-                        }
-                    }
                     rowDivider
                     featureToggle("锁屏信息", detail: "", symbol: "lock.display", keyPath: \.lockScreenInfoEnabled)
                     rowDivider

@@ -140,7 +140,7 @@ struct CompactPillStatusContent: View {
 
     private var dismissButton: some View {
         Button {
-            for id in presentation.dismissalIDs { queue?.remove(id: id) }
+            for id in presentation.dismissalIDs { queue?.dismiss(id: id) }
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 9, weight: .semibold))
@@ -276,7 +276,7 @@ struct CompactPillStatusContent: View {
             if let bundleID = openableAppBundleID, let onOpenNoticeApp {
                 Button {
                     onOpenNoticeApp(bundleID)
-                    for id in presentation.dismissalIDs { queue?.remove(id: id) }
+                    for id in presentation.dismissalIDs { queue?.dismiss(id: id) }
                 } label: {
                     mainTarget.contentShape(Rectangle())
                 }

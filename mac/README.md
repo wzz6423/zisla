@@ -46,7 +46,7 @@ Press Control–Option–Command–X to toggle microphone mute. Record a new sho
 When another app uses the microphone while it is muted, the island briefly shows the muted microphone status. Requires macOS 14.4+.
 
 Keyboard backlight changes show its brightness in the island. Requires a keyboard with a readable backlight level. Toggling Caps Lock shows its on or off state in the island.
-- “Mirror System Notifications” (off by default, under Settings → Features → Info and Notifications) mirrors macOS notification banners from other apps into the Dynamic Island using event-driven Accessibility access without polling. Click the notice to open its source app, or press × to dismiss it; Zisla’s own alerts are excluded.
+- “Mirror System Notifications” (off by default, under Settings → Info → Other) mirrors macOS notification banners from other apps into the Dynamic Island using event-driven Accessibility access without polling. Click the notice to open its source app, or press × to dismiss it; Zisla’s own alerts are excluded. Expanded Home keeps recent notifications for 30 minutes (paused while expanded), stacks and expands same-source alerts, and adds a one-click Clear All button to the Home toolbar.
 
 ### LAN Transfer
 

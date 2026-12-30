@@ -126,7 +126,8 @@ struct SystemNotificationMirrorPresentationTests {
             locale: language.locale,
             displayCount: 1
         )
-        #expect(matches.contains { $0.section == .features && $0.anchor == .row("系统通知镜像") })
+        #expect(matches.contains { $0.section == .informationOthers && $0.anchor == .row("系统通知镜像") })
+        #expect(!matches.contains { $0.section == .features && $0.anchor == .row("系统通知镜像") })
 
         let accessibilityQuery = AppLocalization.string(OnboardingPermissionID.accessibility.titleKey, language: language)
         let keywordMatches = SettingsSearchIndex.results(
@@ -135,7 +136,8 @@ struct SystemNotificationMirrorPresentationTests {
             locale: language.locale,
             displayCount: 1
         )
-        #expect(keywordMatches.contains { $0.section == .features && $0.anchor == .row("系统通知镜像") })
+        #expect(keywordMatches.contains { $0.section == .informationOthers && $0.anchor == .row("系统通知镜像") })
+        #expect(!keywordMatches.contains { $0.section == .features && $0.anchor == .row("系统通知镜像") })
     }
 
     @Test
@@ -145,8 +147,10 @@ struct SystemNotificationMirrorPresentationTests {
 
         let keys = [
             "系统通知镜像",
-            "将其他应用的系统通知横幅镜像到灵动岛；需要辅助功能权限",
+            "将其他应用的系统通知横幅镜像到灵动岛",
             "打开 %@",
+            "清除全部通知",
+            OnboardingPermissionID.accessibility.bodyKey,
         ]
         #expect(AppLanguage.allCases.count == 17)
         for language in AppLanguage.allCases {
@@ -166,6 +170,136 @@ struct SystemNotificationMirrorPresentationTests {
         #expect(AppLocalization.string("系统通知镜像", language: .arabic) == "عكس إشعارات النظام")
         #expect(AppLocalization.string("系统通知镜像", language: .japanese) == "システム通知ミラーリング")
         #expect(AppLocalization.string("系统通知镜像", language: .traditionalChinese) == "系統通知鏡像")
+    }
+
+    @Test
+    func dashboardCardHandlesSingleStackExpandCollapseAndToolbarClearVisibility() async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        #expect(IslandRootView.showsClearMirroredNotificationsButton(activeModule: .dashboard, hasMirroredNotifications: true))
+        #expect(!IslandRootView.showsClearMirroredNotificationsButton(activeModule: .dashboard, hasMirroredNotifications: false))
+        #expect(!IslandRootView.showsClearMirroredNotificationsButton(activeModule: .clipboard, hasMirroredNotifications: true))
+        #expect(!IslandRootView.showsClearMirroredNotificationsButton(activeModule: nil, hasMirroredNotifications: true))
+
+        let inbox = MirroredNotificationInbox()
+        let first = SystemNotificationMirror.MirroredNotification(
+            id: "201-1",
+            appName: "Slack",
+            appBundleIdentifier: "com.tinyspeck.slackmacgap",
+            title: "Alice",
+            body: "First message"
+        ).makeNotice()
+        let second = SystemNotificationMirror.MirroredNotification(
+            id: "201-2",
+            appName: "Slack",
+            appBundleIdentifier: "com.tinyspeck.slackmacgap",
+            title: "Bob",
+            body: "Second message"
+        ).makeNotice()
+        inbox.append(first)
+        inbox.append(second)
+        #expect(inbox.displayedCardCount == 1)
+        let stackCard = try #require(inbox.displayedCards.first)
+        guard case .stack(let group) = stackCard else {
+            Issue.record("Expected same-source notifications to stack")
+            return
+        }
+        #expect(group.count == 2)
+        #expect(group.latest.id == second.id)
+
+        var openedBundles: [String] = []
+        var dismissedNotices: [String] = []
+        var dismissedGroups: [String] = []
+        var toggledStacks: [String] = []
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 260, height: IslandDashboardLayout.cardHeight),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let press = NSSelectorFromString("accessibilityPerformPress")
+
+        func mount(_ card: MirroredNotificationInbox.DisplayedCard) async -> NSHostingView<DashboardMirroredNotificationCard> {
+            let host = NSHostingView(rootView: DashboardMirroredNotificationCard(
+                card: card,
+                onOpenApp: { bundleID, noticeID in
+                    openedBundles.append(bundleID)
+                    dismissedNotices.append(noticeID)
+                    inbox.remove(id: noticeID)
+                },
+                onDismissNotice: { noticeID in
+                    dismissedNotices.append(noticeID)
+                    inbox.remove(id: noticeID)
+                },
+                onDismissGroup: { sourceKey in
+                    dismissedGroups.append(sourceKey)
+                    _ = inbox.removeGroup(sourceKey: sourceKey)
+                },
+                onToggleStack: { sourceKey in
+                    toggledStacks.append(sourceKey)
+                    inbox.toggleExpanded(forSourceKey: sourceKey)
+                }
+            ))
+            host.sizingOptions = []
+            window.contentView = host
+            for _ in 0..<3 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+            return host
+        }
+
+        // Pressing a stacked card expands it without opening the app.
+        let stackHost = await mount(stackCard)
+        let expandButton = try #require(accessibleDescendant(in: stackHost, identifier: "dashboard.notice.expand-stack"))
+        try #require(expandButton.responds(to: press))
+        _ = expandButton.perform(press)
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        #expect(toggledStacks == [group.id])
+        #expect(openedBundles.isEmpty)
+        #expect(inbox.displayedCardCount == 2)
+        #expect(IslandDashboardLayout.cardRowCount(forCardCount: inbox.displayedCardCount) == 1)
+
+        // Pressing collapse on the expanded group's first card re-stacks the group.
+        let expandedHeaderCard = try #require(inbox.displayedCards.first)
+        let expandedHost = await mount(expandedHeaderCard)
+        let collapseButton = try #require(accessibleDescendant(in: expandedHost, identifier: "dashboard.notice.collapse-stack"))
+        try #require(collapseButton.responds(to: press))
+        _ = collapseButton.perform(press)
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        #expect(inbox.displayedCardCount == 1)
+
+        // Re-expand and verify clicking an expanded item opens the app and removes just that item.
+        inbox.setExpanded(true, forSourceKey: group.id)
+        let openHost = await mount(try #require(inbox.displayedCards.first))
+        let openButton = try #require(accessibleDescendant(in: openHost, identifier: "dashboard.notice.open-app"))
+        try #require(openButton.responds(to: press))
+        _ = openButton.perform(press)
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        #expect(openedBundles == ["com.tinyspeck.slackmacgap"])
+        #expect(dismissedNotices == [second.id])
+        #expect(inbox.notifications.map(\.id) == [first.id])
+        #expect(inbox.expandedSourceKeys.isEmpty)
+
+        // Dismissing a remaining single card removes it without opening the app.
+        openedBundles.removeAll()
+        let singleHost = await mount(try #require(inbox.displayedCards.first))
+        let dismissButton = try #require(accessibleDescendant(in: singleHost, identifier: "dashboard.notice.dismiss"))
+        try #require(dismissButton.responds(to: press))
+        _ = dismissButton.perform(press)
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        #expect(openedBundles.isEmpty)
+        #expect(inbox.isEmpty)
+
+        // Dismissing a collapsed stack clears the entire source group.
+        inbox.append(first)
+        inbox.append(second)
+        let dismissStackHost = await mount(try #require(inbox.displayedCards.first))
+        let stackDismissButton = try #require(accessibleDescendant(in: dismissStackHost, identifier: "dashboard.notice.dismiss"))
+        try #require(stackDismissButton.responds(to: press))
+        _ = stackDismissButton.perform(press)
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        #expect(dismissedGroups == [group.id])
+        #expect(inbox.isEmpty)
     }
 
     private func accessibleDescendant(in root: NSObject, identifier: String) -> NSObject? {

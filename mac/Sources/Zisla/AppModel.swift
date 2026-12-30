@@ -320,6 +320,7 @@ final class AppModel: ObservableObject {
             }
             updateSpectrumMonitoring()
             applicationOpenRepairPresenter.flush()
+            mirroredNotificationInbox.setExpiryPaused(isIslandVisible)
         }
     }
     @Published var isExternalDragging = false
@@ -347,6 +348,7 @@ final class AppModel: ObservableObject {
     }
 
     let notices = SideNoticeQueue()
+    let mirroredNotificationInbox = MirroredNotificationInbox()
     let aiResultSweep = AIResultSweepController()
     let media = NowPlayingService()
     let audioOutput = AudioOutputDeviceService()
@@ -1098,6 +1100,10 @@ final class AppModel: ObservableObject {
             }
             .store(in: &cancellables)
 
+        notices.onDismiss = { [weak self] id in
+            self?.mirroredNotificationInbox.remove(id: id)
+        }
+
         // Any source affecting the dashboard height. Pomodoro exposes `phase` as a computed property over
         // its engine, so it can only be observed via `objectWillChange`, which fires before the value lands.
         // Deferring to the next run-loop turn ensures the panel size matches the cards SwiftUI can render.
@@ -1110,6 +1116,7 @@ final class AppModel: ObservableObject {
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
             browserDownloads.$snapshots.map { _ in () }.eraseToAnyPublisher(),
+            mirroredNotificationInbox.objectWillChange.eraseToAnyPublisher(),
             notices.$left.combineLatest(notices.$right)
                 .map { ($0 + $1).filter { $0.id.hasPrefix(ScreenRecordingOperationNotice.prefix) }.count }
                 .removeDuplicates()
@@ -1144,7 +1151,9 @@ final class AppModel: ObservableObject {
         ).count
         return [pomodoro.phase != .idle, dashboardMediaItem != nil, hasActiveDownloads].filter { $0 }.count
             + modelDownloadCount
-            + aiCardCount + browserDownloadCount + notices.screenRecordingOperations.count
+            + aiCardCount + browserDownloadCount
+            + notices.screenRecordingOperations.count
+            + mirroredNotificationInbox.displayedCardCount
             + scriptStatusMonitor.cards.count
     }
 
@@ -5032,7 +5041,7 @@ final class AppModel: ObservableObject {
     private func syncSystemNotificationMirror(settings: FeatureSettings) {
         guard settings.systemNotificationMirroringActive else {
             systemNotificationMirror.stop()
-            notices.removeAll(withIDPrefix: SystemNotificationMirror.noticePrefix)
+            clearMirroredSystemNotifications()
             return
         }
         systemNotificationMirror.setEnabled(true) { [weak self] notification in
@@ -5044,6 +5053,23 @@ final class AppModel: ObservableObject {
         guard settingsStore.settings.systemNotificationMirroringActive else { return }
         let notice = notification.makeNotice()
         notices.enqueue(notice, expiresAfter: SystemNotificationMirror.displayDuration(for: notice))
+        mirroredNotificationInbox.append(notice)
+    }
+
+    func dismissMirroredSystemNotification(id: String) {
+        notices.remove(id: id)
+        mirroredNotificationInbox.remove(id: id)
+    }
+
+    func dismissMirroredSystemNotificationGroup(sourceKey: String) {
+        for id in mirroredNotificationInbox.removeGroup(sourceKey: sourceKey) {
+            notices.remove(id: id)
+        }
+    }
+
+    func clearMirroredSystemNotifications() {
+        notices.removeAll(withIDPrefix: SystemNotificationMirror.noticePrefix)
+        _ = mirroredNotificationInbox.removeAll()
     }
 
     func openMirroredNotificationApplication(bundleIdentifier: String) {

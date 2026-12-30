@@ -37,7 +37,7 @@ De kaarten gebruiken panelen die de app niet activeren. Ze staan standaard boven
 
 Het opdrachtenpalet gebruikt een eigen paneel dat de app niet activeert. Bij het openen krijgt het toetsenbordfocus. Met de integratie aan geeft de selectie haar UUID als afzonderlijk argument door aan `/usr/bin/shortcuts`. Zisla legt het palet vast in de beelden van de schermen en sluit het venster voordat de selectie verschijnt.
 
-`SystemNotificationMirror` (standaard uit) koppelt alleen wanneer toegankelijkheidsmachtiging al is verleend een gebeurtenisgestuurde, gebundelde `AXObserver` aan `com.apple.notificationcenterui`, slaat zijbalkgeschiedenis en widgets over, schoont tekst op, sluit eigen meldingen van Zisla uit en stuurt live banners via `SideNoticeQueue` naar `SideNoticePresenter` en `CompactStatusBarView` (klik opent bron-app, `×` sluit).
+`SystemNotificationMirror` (standaard uit) koppelt alleen wanneer toegankelijkheidsmachtiging al is verleend een gebeurtenisgestuurde, gebundelde `AXObserver` aan `com.apple.notificationcenterui`, slaat zijbalkgeschiedenis en widgets over, schoont tekst op, sluit eigen meldingen van Zisla uit en stuurt live banners via `SideNoticeQueue` naar `SideNoticePresenter` en `CompactStatusBarView` (klik opent bron-app, `×` sluit). Daarnaast bewaart `MirroredNotificationInbox` meldingen 30 minuten op de uitgeklapte Startpagina (gepauzeerd zolang uitgeklapt), met stapelen/uitklappen per bron en een knop om alles te wissen in de Start-werkbalk.
 
 ## Overdracht via lokaal netwerk
 

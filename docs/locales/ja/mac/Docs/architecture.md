@@ -37,7 +37,7 @@
 
 コマンドパレットは独立した非アクティブ化パネルを使い、ユーザーが開いた時にキーボードフォーカスを取得します。Apple ショートカットとの連携がオンの場合、選択した UUID を個別の引数として `/usr/bin/shortcuts` に渡します。 Zisla は各ディスプレイの画像にパレットを撮影し、実際のパネルを閉じてからスクリーンショットの範囲選択画面を表示します。
 
-`SystemNotificationMirror`（既定オフ）はアクセシビリティ権限がすでに付与されている間のみ `com.apple.notificationcenterui` にイベント駆動の `AXObserver`（デバウンス結合）を登録し、サイドバー履歴やウィジェットウィンドウを除外、テキストをサニタイズし、Zisla 自身の通知を除外した上で `SideNoticeQueue` を経由して `SideNoticePresenter` と `CompactStatusBarView` に表示します（クリックで送信元アプリを開き、`×` で閉じます）。
+`SystemNotificationMirror`（既定オフ）はアクセシビリティ権限がすでに付与されている間のみ `com.apple.notificationcenterui` にイベント駆動の `AXObserver`（デバウンス結合）を登録し、サイドバー履歴やウィジェットウィンドウを除外、テキストをサニタイズし、Zisla 自身の通知を除外した上で `SideNoticeQueue` を経由して `SideNoticePresenter` と `CompactStatusBarView` に表示します（クリックで送信元アプリを開き、`×` で閉じます）。 さらに `MirroredNotificationInbox` が展開時のホーム画面に通知を 30 分間保持し（展開中は一時停止）、送信元ごとのスタック・展開およびホームツールバーの一括消去ボタンを提供します。
 
 ## LAN 転送
 

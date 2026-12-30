@@ -37,7 +37,7 @@ Thẻ dùng bảng điều khiển không kích hoạt ứng dụng. Theo mặc 
 
 Bảng lệnh dùng một bảng riêng, không kích hoạt ứng dụng. Khi người dùng mở bảng, bảng nhận điều khiển từ bàn phím. Khi bật tích hợp, bảng truyền UUID đã chọn đến `/usr/bin/shortcuts` dưới dạng một đối số riêng. Zisla ghi lại bảng lệnh trong ảnh của các màn hình và đóng cửa sổ bảng lệnh trước khi hiện giao diện chọn vùng chụp.
 
-`SystemNotificationMirror` (tắt theo mặc định) gắn `AXObserver` theo sự kiện đã gộp vào `com.apple.notificationcenterui` chỉ khi quyền Trợ năng đã được cấp, bỏ qua lịch sử thanh bên và cửa sổ tiện ích, làm sạch văn bản, loại trừ thông báo của Zisla và đưa biểu ngữ trực tiếp vào `SideNoticeQueue` để hiển thị qua `SideNoticePresenter` và `CompactStatusBarView` (nhấn để mở ứng dụng nguồn, `×` để đóng).
+`SystemNotificationMirror` (tắt theo mặc định) gắn `AXObserver` theo sự kiện đã gộp vào `com.apple.notificationcenterui` chỉ khi quyền Trợ năng đã được cấp, bỏ qua lịch sử thanh bên và cửa sổ tiện ích, làm sạch văn bản, loại trừ thông báo của Zisla và đưa biểu ngữ trực tiếp vào `SideNoticeQueue` để hiển thị qua `SideNoticePresenter` và `CompactStatusBarView` (nhấn để mở ứng dụng nguồn, `×` để đóng). Ngoài ra, `MirroredNotificationInbox` giữ thông báo trên trang Trang chủ khi mở rộng trong 30 phút (tạm dừng khi đang mở), hỗ trợ xếp chồng/mở rộng theo nguồn và nút xóa tất cả trên thanh công cụ Trang chủ.
 
 ## Chuyển qua mạng nội bộ
 

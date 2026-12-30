@@ -37,7 +37,7 @@ Kartlar, uygulamayı etkinleştirmeyen paneller kullanır. Varsayılan olarak ma
 
 Komut Paleti, uygulamayı etkinleştirmeyen ayrı bir panel kullanır. Kullanıcı paneli açtığında klavye odağını alır. Entegrasyon açıkken seçilen UUID, `/usr/bin/shortcuts` komutuna ayrı bir argüman olarak aktarılır. Zisla paleti ekran görüntülerine alır ve alan seçimini göstermeden önce açık paneli kapatır.
 
-`SystemNotificationMirror` (varsayılan olarak kapalı), yalnızca Erişilebilirlik izni zaten verilmişken `com.apple.notificationcenterui` sürecine olay tabanlı ve birleştirilmiş bir `AXObserver` bağlar; kenar çubuğu geçmişini ve araç takımı pencerelerini atlar, metni temizler, Zisla’nın kendi uyarılarını hariç tutar ve canlı şeritleri `SideNoticePresenter` ile `CompactStatusBarView` üzerinden gösterilmek üzere `SideNoticeQueue` kuyruğuna iletir (kaynak uygulamayı açmak için tıklayın, kapatmak için `×`).
+`SystemNotificationMirror` (varsayılan olarak kapalı), yalnızca Erişilebilirlik izni zaten verilmişken `com.apple.notificationcenterui` sürecine olay tabanlı ve birleştirilmiş bir `AXObserver` bağlar; kenar çubuğu geçmişini ve araç takımı pencerelerini atlar, metni temizler, Zisla’nın kendi uyarılarını hariç tutar ve canlı şeritleri `SideNoticePresenter` ile `CompactStatusBarView` üzerinden gösterilmek üzere `SideNoticeQueue` kuyruğuna iletir (kaynak uygulamayı açmak için tıklayın, kapatmak için `×`). Ayrıca `MirroredNotificationInbox`, bildirimleri genişletilmiş Ana Sayfa görünümünde 30 dakika boyunca tutar (açıkken duraklatılır), kaynağa göre yığınlama/genişletme ve Ana Sayfa araç çubuğunda tümünü temizleme düğmesi sunar.
 
 ## Yerel Ağ Aktarımı
 

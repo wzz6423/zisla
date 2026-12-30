@@ -37,7 +37,7 @@ Le schede usano pannelli senza attivazione. Per impostazione predefinita, si tro
 
 La tavolozza usa un pannello indipendente che non attiva l’app. Riceve il focus della tastiera quando lo apri. Se l’integrazione è attiva, la selezione passa il relativo UUID a `/usr/bin/shortcuts` come argomento separato. Zisla include la tavolozza nelle immagini degli schermi e chiude il pannello prima di mostrare la selezione dell’area da acquisire.
 
-`SystemNotificationMirror` (disattivato di default) collega un `AXObserver` basato su eventi e accorpato a `com.apple.notificationcenterui` solo quando l’autorizzazione Accessibilità è già concessa, ignora la cronologia laterale e i widget, sanifica il testo, esclude gli avvisi di Zisla e invia i banner attivi a `SideNoticeQueue` per `SideNoticePresenter` e `CompactStatusBarView` (clic per aprire l’app di origine, `×` per chiudere).
+`SystemNotificationMirror` (disattivato di default) collega un `AXObserver` basato su eventi e accorpato a `com.apple.notificationcenterui` solo quando l’autorizzazione Accessibilità è già concessa, ignora la cronologia laterale e i widget, sanifica il testo, esclude gli avvisi di Zisla e invia i banner attivi a `SideNoticeQueue` per `SideNoticePresenter` e `CompactStatusBarView` (clic per aprire l’app di origine, `×` per chiudere). Inoltre, `MirroredNotificationInbox` conserva le notifiche nella pagina Home espansa per 30 minuti (in pausa finché è aperta), le impila ed espande per sorgente e offre un pulsante di cancellazione rapida nella barra Home.
 
 ## Trasferimento sulla rete locale
 

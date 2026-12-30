@@ -37,7 +37,7 @@ Desktop-Karten verwenden nicht aktivierende Panels. Standardmäßig liegen sie �
 
 Die Befehlspalette verwendet ein eigenes Panel ohne App-Aktivierung. Beim gezielten Öffnen erhält es den Tastaturfokus. Ist die Integration aktiv, übergibt die Auswahl die UUID als separates Argument an `/usr/bin/shortcuts`. Zisla erfasst die Palette in den Bildschirmaufnahmen und schließt das Panel, bevor es die Bereichsauswahl anzeigt.
 
-`SystemNotificationMirror` (standardmäßig aus) hängt nur bei bereits erteilter Bedienungshilfen-Berechtigung einen ereignisgesteuerten, gebündelten `AXObserver` an `com.apple.notificationcenterui`, überspringt Seitenleisten-Verlauf und Widget-Fenster, bereinigt Text, schließt eigene Zisla-Hinweise aus und leitet Live-Banner über `SideNoticeQueue` an `SideNoticePresenter` und `CompactStatusBarView` weiter (Klick öffnet Quell-App, `×` schließt).
+`SystemNotificationMirror` (standardmäßig aus) hängt nur bei bereits erteilter Bedienungshilfen-Berechtigung einen ereignisgesteuerten, gebündelten `AXObserver` an `com.apple.notificationcenterui`, überspringt Seitenleisten-Verlauf und Widget-Fenster, bereinigt Text, schließt eigene Zisla-Hinweise aus und leitet Live-Banner über `SideNoticeQueue` an `SideNoticePresenter` und `CompactStatusBarView` weiter (Klick öffnet Quell-App, `×` schließt). Zusätzlich hält `MirroredNotificationInbox` Mitteilungen auf der erweiterten Startseite 30 Minuten lang bereit (beim Erweitern pausiert), stapelt und erweitert sie nach Quelle und bietet im Startseiten-Werkzeugbalken einen Alle-löschen-Button.
 
 ## LAN-Übertragung
 

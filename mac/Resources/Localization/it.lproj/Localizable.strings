@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "Abilita i permessi per le funzioni che ti servono";
 "onboarding.permissions.body" = "Consenti l’accesso ora o completa la configurazione più tardi nelle impostazioni. Le funzioni senza permesso resteranno indisponibili nel frattempo.";
 "onboarding.permission.accessibility.title" = "Accessibilità";
-"onboarding.permission.accessibility.body" = "Per azioni rapide globali, inserimento di testo e interazione con le finestre.";
+"onboarding.permission.accessibility.body" = "Per azioni rapide globali, inserimento di testo, interazione con le finestre e per specchiare le notifiche di sistema.";
 "onboarding.permission.input_monitoring.title" = "Monitoraggio input";
 "onboarding.permission.input_monitoring.body" = "Per rilevare scorciatoie da tastiera globali e azioni di input.";
 "onboarding.permission.screen_recording.title" = "Registrazione schermo";
@@ -4562,5 +4562,6 @@
 "伊斯坦布尔郁金香节" = "Festival dei Tulipani di Istanbul";
 "土耳其共和国日" = "Festa della Repubblica di Turchia";
 "系统通知镜像" = "Specchia notifiche di sistema";
-"将其他应用的系统通知横幅镜像到灵动岛；需要辅助功能权限" = "Mostra i banner di notifica macOS di altre app nella Dynamic Island; richiede l’autorizzazione Accessibilità";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Mostra i banner di notifica macOS di altre app nella Dynamic Island";
 "打开 %@" = "Apri %@";
+"清除全部通知" = "Cancella tutte le notifiche";

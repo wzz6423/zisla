@@ -22,7 +22,7 @@ struct SystemNotificationMirrorTests {
         let fixture = Fixture()
         var received: [SystemNotificationMirror.MirroredNotification] = []
         var mirror: SystemNotificationMirror? = SystemNotificationMirror(dependencies: fixture.dependencies)
-        weak var weakMirror = mirror
+        weak let weakMirror = mirror
         mirror?.setEnabled(true) { received.append($0) }
 
         let fireEvent = try #require(fixture.eventCallbacks[101])
@@ -272,6 +272,60 @@ struct SystemNotificationMirrorTests {
         #expect(described.appName == "Slack")
         #expect(described.title == "Bob")
         #expect(described.body == "Deploy ready")
+
+        // macOS 27 live banner layout: no AXImage/AXTitle; AXDescription prefixes "<appName> <firstText>, ...".
+        let macOS27 = try #require(SystemNotificationMirror.parse(
+            .init(
+                subrole: "AXNotificationCenterBanner",
+                title: nil,
+                description: "脚本编辑器 Alice (#1), zisla-dev, Build is green",
+                appIconDescription: nil,
+                staticTexts: ["Alice (#1)", "zisla-dev", "Build is green"]
+            ),
+            resolveApplication: fixture.resolveApp,
+            ownBundleIdentifiers: fixture.ownBundles,
+            ownApplicationNames: fixture.ownNames
+        ))
+        #expect(macOS27.appName == "脚本编辑器")
+        #expect(macOS27.appBundleIdentifier == "com.apple.ScriptEditor2")
+        #expect(macOS27.title == "Alice (#1)")
+        #expect(macOS27.body == "zisla-dev · Build is green")
+
+        // Commas inside the title still resolve the space-separated app prefix, and unknown prefixes stay intact.
+        let commaTitle = try #require(SystemNotificationMirror.parse(
+            .init(
+                subrole: "AXNotificationCenterBanner",
+                title: nil,
+                description: "UnknownApp Hello, world, body",
+                appIconDescription: nil,
+                staticTexts: ["Hello, world", "body"]
+            ),
+            resolveApplication: fixture.resolveApp,
+            ownBundleIdentifiers: fixture.ownBundles,
+            ownApplicationNames: fixture.ownNames
+        ))
+        #expect(commaTitle.appName == "UnknownApp")
+        #expect(commaTitle.appBundleIdentifier == nil)
+        #expect(commaTitle.title == "Hello, world")
+        #expect(commaTitle.body == "body")
+
+        // A banner titled after another app must resolve from the AXDescription app prefix, not the title.
+        let spoofedTitle = try #require(SystemNotificationMirror.parse(
+            .init(
+                subrole: "AXNotificationCenterBanner",
+                title: nil,
+                description: "脚本编辑器 Mail, Not really Mail",
+                appIconDescription: nil,
+                staticTexts: ["Mail", "Not really Mail"]
+            ),
+            resolveApplication: fixture.resolveApp,
+            ownBundleIdentifiers: fixture.ownBundles,
+            ownApplicationNames: fixture.ownNames
+        ))
+        #expect(spoofedTitle.appName == "脚本编辑器")
+        #expect(spoofedTitle.appBundleIdentifier == "com.apple.ScriptEditor2")
+        #expect(spoofedTitle.title == "Mail")
+        #expect(spoofedTitle.body == "Not really Mail")
     }
 
     @Test
@@ -404,6 +458,137 @@ struct SystemNotificationMirrorTests {
         #expect(longDuration <= SystemNotificationMirror.maximumDisplaySeconds)
     }
 
+    @Test
+    func inboxStacksBySourceExpandsCollapsesEvictsAndAutoExpires() async throws {
+        final class SleepGate: @unchecked Sendable {
+            private let lock = NSLock()
+            private var continuations: [CheckedContinuation<Void, Error>] = []
+
+            func wait() async throws {
+                try Task.checkCancellation()
+                try await withCheckedThrowingContinuation { continuation in
+                    lock.withLock { continuations.append(continuation) }
+                }
+            }
+
+            func resumeAll() {
+                let pending = lock.withLock {
+                    let current = continuations
+                    continuations.removeAll()
+                    return current
+                }
+                for continuation in pending {
+                    continuation.resume(returning: ())
+                }
+            }
+        }
+
+        var currentTime = Date(timeIntervalSince1970: 1_000)
+        let sleepGate = SleepGate()
+        defer { sleepGate.resumeAll() }
+        let inbox = MirroredNotificationInbox(
+            retentionSeconds: 60,
+            maxPerSource: 3,
+            maxTotal: 5,
+            now: { currentTime },
+            sleeper: { _ in try await sleepGate.wait() }
+        )
+
+        func makeNotice(_ id: String, app: String, bundle: String?) -> IslandNotice {
+            SystemNotificationMirror.MirroredNotification(
+                id: id,
+                appName: app,
+                appBundleIdentifier: bundle,
+                title: "Title \(id)",
+                body: "Body \(id)",
+                createdAt: currentTime
+            ).makeNotice()
+        }
+
+        // Same-source notifications stack newest-first; distinct sources stay separate.
+        inbox.append(makeNotice("1", app: "Slack", bundle: "com.tinyspeck.slackmacgap"))
+        currentTime.addTimeInterval(10)
+        inbox.append(makeNotice("2", app: "Mail", bundle: "com.apple.mail"))
+        currentTime.addTimeInterval(10)
+        inbox.append(makeNotice("3", app: "Slack", bundle: "com.tinyspeck.slackmacgap"))
+
+        #expect(inbox.groups.map(\.id) == ["bundle:com.tinyspeck.slackmacgap", "bundle:com.apple.mail"])
+        #expect(inbox.displayedCardCount == 2)
+        guard case .stack(let slackStack) = inbox.displayedCards.first else {
+            Issue.record("Expected Slack notifications to be stacked")
+            return
+        }
+        #expect(slackStack.notices.map(\.id) == ["system-notification-3", "system-notification-1"])
+
+        // Expanding reveals individual items with a collapse header only on the first card.
+        inbox.toggleExpanded(forSourceKey: slackStack.id)
+        #expect(inbox.displayedCardCount == 3)
+        if case .expandedItem(let head, let sourceKey, let isHeader, let count) = inbox.displayedCards[0],
+           case .expandedItem(let tail, _, let tailHeader, _) = inbox.displayedCards[1] {
+            #expect(head.id == "system-notification-3" && sourceKey == slackStack.id && isHeader && count == 2)
+            #expect(tail.id == "system-notification-1" && !tailHeader)
+        } else {
+            Issue.record("Expected expanded items for Slack")
+        }
+
+        // Per-source capacity (3) evicts oldest Slack entry; total capacity (5) evicts globally oldest.
+        currentTime.addTimeInterval(5)
+        inbox.append(makeNotice("4", app: "Slack", bundle: "com.tinyspeck.slackmacgap"))
+        currentTime.addTimeInterval(5)
+        inbox.append(makeNotice("5", app: "Slack", bundle: "com.tinyspeck.slackmacgap"))
+        #expect(inbox.groups.first?.notices.map(\.id) == [
+            "system-notification-5",
+            "system-notification-4",
+            "system-notification-3",
+        ])
+
+        // Pausing expiry while expanded holds expired items until resumed.
+        inbox.setExpiryPaused(true)
+        currentTime.addTimeInterval(100)
+        #expect(inbox.notifications.count == 4)
+        inbox.setExpiryPaused(false)
+        #expect(inbox.isEmpty)
+
+        // Single-timer automatic expiry removes only items whose deadline has passed.
+        inbox.append(makeNotice("a", app: "Notes", bundle: nil))
+        currentTime.addTimeInterval(30)
+        inbox.append(makeNotice("b", app: "Calendar", bundle: nil))
+        currentTime.addTimeInterval(35)
+        for _ in 0..<4 { await Task.yield() }
+        sleepGate.resumeAll()
+        for _ in 0..<4 { await Task.yield() }
+        #expect(inbox.notifications.map(\.id) == ["system-notification-b"])
+
+        // Clear all empties both entries and expanded keys.
+        inbox.append(makeNotice("c", app: "Calendar", bundle: nil))
+        inbox.toggleExpanded(forSourceKey: "app:calendar")
+        let cleared = inbox.removeAll()
+        #expect(cleared.count == 2)
+        #expect(inbox.isEmpty && inbox.expandedSourceKeys.isEmpty)
+    }
+
+    @Test
+    func sideNoticeQueueDismissNotifiesCallbackWhileRemoveDoesNot() {
+        let queue = SideNoticeQueue()
+        defer { queue.removeAll() }
+        var dismissed: [String] = []
+        queue.onDismiss = { dismissed.append($0) }
+
+        let expired = SystemNotificationMirror.MirroredNotification(
+            id: "10", appName: "Slack", title: "Expired"
+        ).makeNotice()
+        let userClosed = SystemNotificationMirror.MirroredNotification(
+            id: "11", appName: "Slack", title: "Dismissed"
+        ).makeNotice()
+        queue.enqueue(expired, expiresAfter: nil)
+        queue.enqueue(userClosed, expiresAfter: nil)
+
+        queue.remove(id: expired.id)
+        #expect(dismissed.isEmpty)
+        queue.dismiss(id: userClosed.id)
+        #expect(dismissed == [userClosed.id])
+    }
+
     private struct SeededGenerator {
         var state: UInt64
         mutating func next() -> UInt64 {
@@ -492,6 +677,7 @@ struct SystemNotificationMirrorTests {
             case "slack": .init(displayName: "Slack", bundleIdentifier: "com.tinyspeck.slackmacgap")
             case "mail": .init(displayName: "Mail", bundleIdentifier: "com.apple.mail")
             case "calendar": .init(displayName: "Calendar", bundleIdentifier: "com.apple.iCal")
+            case "脚本编辑器": .init(displayName: "脚本编辑器", bundleIdentifier: "com.apple.ScriptEditor2")
             case "zisla": .init(displayName: "Zisla", bundleIdentifier: "dev.wzz.zisla")
             case "selfalias": .init(displayName: "SelfAlias", bundleIdentifier: "dev.wzz.zisla")
             default: nil

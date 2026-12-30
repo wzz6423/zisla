@@ -288,6 +288,7 @@ public final class SystemNotificationMirror {
             .map { sanitize($0, maxLength: bodyMaxLength) }
             .filter { !$0.isEmpty }
         let descriptionSegments = descriptionParts(from: bannerDesc)
+        let descriptionAppPrefix = appNamePrefix(from: bannerDesc, firstContent: cleanedStaticTexts.first)
 
         var resolvedApp: ResolvedApplication?
         var consumedFirstStaticText = false
@@ -297,18 +298,21 @@ public final class SystemNotificationMirror {
         if resolvedApp == nil, !bannerTitle.isEmpty {
             resolvedApp = resolveApplication(bannerTitle)
         }
-        if resolvedApp == nil, let firstText = cleanedStaticTexts.first {
+        if resolvedApp == nil, !descriptionAppPrefix.isEmpty {
+            resolvedApp = resolveApplication(descriptionAppPrefix)
+        }
+        if resolvedApp == nil, descriptionAppPrefix.isEmpty, let firstText = cleanedStaticTexts.first {
             if let match = resolveApplication(firstText) {
                 resolvedApp = match
                 consumedFirstStaticText = true
             }
         }
-        if resolvedApp == nil, let firstSegment = descriptionSegments.first {
+        if resolvedApp == nil, descriptionAppPrefix.isEmpty, let firstSegment = descriptionSegments.first {
             resolvedApp = resolveApplication(firstSegment)
         }
 
         let rawAppName = resolvedApp?.displayName
-            ?? (!iconDesc.isEmpty ? iconDesc : bannerTitle)
+            ?? (!iconDesc.isEmpty ? iconDesc : (!bannerTitle.isEmpty ? bannerTitle : descriptionAppPrefix))
         let appName = sanitize(rawAppName, maxLength: appNameMaxLength)
         let appMatchKey = InstalledApplicationCatalog.matchKey(for: appName)
 
@@ -377,6 +381,18 @@ public final class SystemNotificationMirror {
         raw.split { $0 == "," || $0 == "，" }
             .map { sanitize(String($0), maxLength: bodyMaxLength) }
             .filter { !$0.isEmpty }
+    }
+
+    /// macOS 27 banners omit AXImage/AXTitle and prepend "<appName> <firstText>, ..." inside AXDescription.
+    private static func appNamePrefix(from description: String, firstContent: String?) -> String {
+        guard let firstContent, !firstContent.isEmpty else { return "" }
+        let normalized = sanitize(description, maxLength: bodyMaxLength * 2)
+        guard !normalized.isEmpty,
+              let range = normalized.range(of: " " + firstContent)
+        else { return "" }
+        let prefix = normalized[..<range.lowerBound]
+        guard !prefix.contains(","), !prefix.contains("，") else { return "" }
+        return sanitize(String(prefix), maxLength: appNameMaxLength)
     }
 
     static func walk<Node>(
@@ -469,7 +485,68 @@ public final class SystemNotificationMirror {
         ) {
             return ResolvedApplication(displayName: installed.displayName, bundleIdentifier: installed.bundleIdentifier)
         }
-        return nil
+        return localizedInstalledApplication(matching: key)
+    }
+
+    private static var localizedAppIndex: [String: ResolvedApplication]?
+
+    private static func localizedInstalledApplication(matching key: String) -> ResolvedApplication? {
+        if localizedAppIndex == nil {
+            localizedAppIndex = buildLocalizedAppIndex()
+        }
+        return localizedAppIndex?[key]
+    }
+
+    private static func buildLocalizedAppIndex() -> [String: ResolvedApplication] {
+        let preferredTables = preferredLoctableKeys()
+        var index: [String: ResolvedApplication] = [:]
+        for directory in InstalledApplicationCatalog.defaultScanDirectories {
+            let entries = (try? FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
+            )) ?? []
+            for url in entries where url.pathExtension == "app" {
+                guard let bundle = Bundle(url: url),
+                      let bundleID = bundle.bundleIdentifier, !bundleID.isEmpty,
+                      let loctableURL = bundle.url(forResource: "InfoPlist", withExtension: "loctable"),
+                      let table = NSDictionary(contentsOf: loctableURL) as? [String: Any]
+                else { continue }
+                var names: [String] = []
+                for locKey in preferredTables {
+                    guard let dict = table[locKey] as? [String: String] else { continue }
+                    if let display = dict["CFBundleDisplayName"], !display.isEmpty { names.append(display) }
+                    if let name = dict["CFBundleName"], !name.isEmpty { names.append(name) }
+                }
+                guard let preferredName = names.first else { continue }
+                let resolved = ResolvedApplication(displayName: preferredName, bundleIdentifier: bundleID)
+                for name in names {
+                    let matchKey = InstalledApplicationCatalog.matchKey(for: name)
+                    if !matchKey.isEmpty, index[matchKey] == nil {
+                        index[matchKey] = resolved
+                    }
+                }
+            }
+        }
+        return index
+    }
+
+    private static func preferredLoctableKeys() -> [String] {
+        var keys: [String] = []
+        for lang in Locale.preferredLanguages {
+            let underscored = lang.replacingOccurrences(of: "-", with: "_")
+            keys.append(lang)
+            if underscored != lang { keys.append(underscored) }
+            if lang.hasPrefix("zh-Hans") || lang == "zh-CN" {
+                keys.append(contentsOf: ["zh_CN", "zh-Hans", "zh"])
+            } else if lang.hasPrefix("zh-Hant") || lang == "zh-TW" || lang == "zh-HK" {
+                keys.append(contentsOf: ["zh_TW", "zh_HK", "zh-Hant"])
+            } else if let base = lang.split(separator: "-").first {
+                keys.append(String(base))
+            }
+        }
+        var seen = Set<String>()
+        return keys.filter { seen.insert($0).inserted }
     }
 
     private static func attribute(_ name: String, from element: AXUIElement) -> CFTypeRef? {

@@ -794,8 +794,8 @@ private final class ThinScrollerBackingLayer: CALayer {
         for (index, sub) in subs.enumerated() {
             let isTrack = subs.count >= 2 && index == 0
             applyMask(to: sub, isTrack: isTrack)
-            nonisolated(unsafe) weak var weakSelf = self
-            nonisolated(unsafe) weak var weakSub = sub
+            nonisolated(unsafe) weak let weakSelf = self
+            nonisolated(unsafe) weak let weakSub = sub
             sublayerObservations.append(
                 sub.observe(\.bounds, options: [.new]) { _, _ in
                     guard let owner = weakSelf, let layer = weakSub else { return }

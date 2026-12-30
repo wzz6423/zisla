@@ -37,7 +37,7 @@ Las tarjetas usan paneles que no activan la app. De forma predeterminada, aparec
 
 La paleta usa un panel independiente que conserva la aplicación activa. Recibe el foco al abrirlo de forma explícita. Si la integración está activa, envía el UUID seleccionado a `/usr/bin/shortcuts` como argumento independiente. Zisla captura la paleta en las imágenes de las pantallas y cierra el panel antes de mostrar la selección de captura.
 
-`SystemNotificationMirror` (desactivado por defecto) vincula un `AXObserver` basado en eventos y agrupado a `com.apple.notificationcenterui` solo mientras el permiso de Accesibilidad ya está concedido, omite el historial lateral y los widgets, sanea el texto, excluye las alertas de Zisla y envía los banners activos a `SideNoticeQueue` para `SideNoticePresenter` y `CompactStatusBarView` (clic para abrir la app de origen, `×` para cerrar).
+`SystemNotificationMirror` (desactivado por defecto) vincula un `AXObserver` basado en eventos y agrupado a `com.apple.notificationcenterui` solo mientras el permiso de Accesibilidad ya está concedido, omite el historial lateral y los widgets, sanea el texto, excluye las alertas de Zisla y envía los banners activos a `SideNoticeQueue` para `SideNoticePresenter` y `CompactStatusBarView` (clic para abrir la app de origen, `×` para cerrar). Además, `MirroredNotificationInbox` conserva las notificaciones en la página Inicio expandida durante 30 minutos (en pausa mientras está expandida), permite apilarlas y desplegarlas por origen y añade un botón de borrado total en la barra de Inicio.
 
 ## Transferencia por red local
 
