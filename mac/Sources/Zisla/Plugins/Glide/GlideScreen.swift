@@ -719,6 +719,46 @@ final class GlideScreen {
         return gate.hasChanged(afterGrid, minChangedCells: minChangedCells)
     }
 
+    /// Detects visible change beyond an input's own area, such as live results, ignoring the typed text, caret and focus ring.
+    nonisolated static func hasFrameChange(
+        before: CGImage,
+        after: CGImage,
+        outside field: CGRect,
+        threshold: Int = 24,
+        minChangedCells: Int = 48
+    ) -> Bool {
+        guard let beforeGrid = GlideFrameGate.grid(of: before),
+              let afterGrid = GlideFrameGate.grid(of: after) else { return false }
+        let cellWidth = 1000 / CGFloat(GlideFrameGate.cols)
+        let cellHeight = 1000 / CGFloat(GlideFrameGate.rows)
+        let excluded = field.insetBy(dx: -2 * cellWidth, dy: -2 * cellHeight)
+        var changedCount = 0
+        for row in 0..<GlideFrameGate.rows {
+            let y = CGFloat(row) * cellHeight
+            for col in 0..<GlideFrameGate.cols {
+                let cellRect = CGRect(x: CGFloat(col) * cellWidth, y: y, width: cellWidth, height: cellHeight)
+                if excluded.intersects(cellRect) { continue }
+                let index = row * GlideFrameGate.cols + col
+                if abs(Int(afterGrid[index]) - Int(beforeGrid[index])) > threshold {
+                    changedCount += 1
+                    if changedCount >= minChangedCells { return true }
+                }
+            }
+        }
+        return false
+    }
+
+    private func waitForChange(outside field: CGRect, from before: CGImage) async throws -> Bool {
+        for _ in 0..<8 {
+            try await Task.sleep(for: .milliseconds(60))
+            if let latest = try? frames.latest(),
+               Self.hasFrameChange(before: before, after: latest, outside: field) {
+                return true
+            }
+        }
+        return false
+    }
+
     nonisolated static func didBackgroundClickTakeEffect(
         observation: CGImage?,
         before: CGImage?,
@@ -865,7 +905,32 @@ final class GlideScreen {
             }
         case .fill(let id, let text):
             loggedPoint = accessibility.latest?.element(id: id)?.info.center
+            let liveField = accessibility.liveResultsFrame(id: id)
+            let beforeFrame = try? frames.latest()
             try await accessibility.fill(id: id, text: text, in: window)
+            if let liveField, let beforeFrame {
+                let reacted = try await waitForChange(outside: liveField, from: beforeFrame)
+                if !reacted {
+                    bgCheck = "retype"
+                    let typed = try await accessibility.retype(
+                        id: id,
+                        text: text,
+                        in: window,
+                        foreground: false,
+                        windowElement: windowElement
+                    )
+                    if !typed {
+                        didForegroundFallback = true
+                        _ = try await accessibility.retype(
+                            id: id,
+                            text: text,
+                            in: window,
+                            foreground: true,
+                            windowElement: windowElement
+                        )
+                    }
+                }
+            }
         case .click(let point, let count):
             if requiresForegroundDelivery {
                 didForegroundFallback = true
