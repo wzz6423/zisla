@@ -6,6 +6,7 @@
 "menu.settings" = "Settings…";
 "menu.checkUpdates" = "Check for Updates…";
 "menu.updateTo" = "Update to %@…";
+"menu.newModel" = "Update Model to %@…";
 "menu.working" = "Working for %@";
 "menu.quit" = "Quit";
 
@@ -22,9 +23,10 @@
 "policy.allButton" = "Allow in All Apps";
 
 // Voice
-"voice.preview" = "Hi, I'm Glider. This is how I sound.";
 "voice.runtime" = "speech runtime";
 "voice.parakeet" = "Parakeet speech model";
+"voice.qwen3ASR" = "Qwen3-ASR speech model";
+"voice.peelListen" = "Peel Listen speech model";
 "voice.detector" = "voice detector";
 "voice.missing" = "Voice off: %@ not installed. Download in Settings › Models";
 "voice.microphone" = "the microphone";

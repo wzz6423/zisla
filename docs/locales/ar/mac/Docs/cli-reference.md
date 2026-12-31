@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+خيار «الموافقة والرد السريع للذكاء الاصطناعي داخل الجزيرة» (الإعدادات ← الذكاء الاصطناعي) معطّل افتراضيًا. عند تفعيله، تعرض صفوف المهام المنتظرة (`blocked`) أزرار سماح ورفض وردّ سريع لوضع ردود منظّمة محليًا لخطافات `zislactl` دون قراءة الأوامر أو نص الإجابات.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+تُحفظ الردود في SQLite (`task_responses`، بحد أقصى أحدث 256 سجلًا) وتُطبع بصيغة JSON Lines مع `createdAt` بثواني Unix و`decision` بالقيمة `allow|deny|reply` و`message` اختيارية حتى 4096 بايت. يحذف `--consume` السجلات المقروءة ذريًا؛ ويعود `response-wait` بالرمز `75` عند انتهاء المهلة.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## رموز الخروج
 
 | الرمز | المعنى |
@@ -182,3 +200,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | معامل أو أمر فرعي غير صالح |
 | `65` | خطأ بيانات أو مهمة غائبة أو قاعدة تالفة |
 | `70` | خطأ ملفات أو خطأ تشغيل آخر |
+| `75` | انتهت مهلة انتظار رد المهمة داخل الجزيرة |

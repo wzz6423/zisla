@@ -10,7 +10,7 @@
 		</data>
 		<key>Resources/Info.plist</key>
 		<data>
-		EWLXrYgphNzA1R4C6EXAGY0/sFI=
+		82BDupAlp592n38tGowpsoDxKVU=
 		</data>
 		<key>Resources/ReleaseNotesColorStyle.css</key>
 		<data>
@@ -22,7 +22,7 @@
 		</data>
 		<key>Resources/SUUpdatePermissionPrompt.nib</key>
 		<data>
-		G8eOjQUTFIOj7ExP2MX2PoUb1rE=
+		n8qGRQ/94o0kcJ7ztQVGZFAXQxs=
 		</data>
 		<key>Resources/ar.lproj/Sparkle.strings</key>
 		<dict>
@@ -55,7 +55,7 @@
 		<dict>
 			<key>hash</key>
 			<data>
-			W+QsOXYRxKh4cMvK6JkwZvN+IVI=
+			Z3uCEbfkxlUt2m+XcWFzPpYFrq0=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -82,7 +82,7 @@
 		<dict>
 			<key>hash</key>
 			<data>
-			NhYVADtqCsYuGl2xBrjWTPJJPAc=
+			Naz1mbFXwU+GyVSafbGMnYNv4sA=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -109,7 +109,7 @@
 		<dict>
 			<key>hash</key>
 			<data>
-			rYSw5ov8cR5YOqzXnWRZZAXrsHg=
+			QB1R9MeHLefOR4HWndHgwBolalQ=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -163,7 +163,7 @@
 		<dict>
 			<key>hash</key>
 			<data>
-			myJp0ElupCpG4phEI8Q8ALK1czc=
+			8TmZnOIVcEpeHZb5WyzRaxsUMpY=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -217,7 +217,7 @@
 		<dict>
 			<key>hash</key>
 			<data>
-			VopPIMLshPYiYuKljquuZzNGJVY=
+			HxL4iC0H4oUrW0/BgpSOUCHU7/k=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -226,7 +226,7 @@
 		<dict>
 			<key>hash</key>
 			<data>
-			VFiwxJJ6QfAWWM/3RZYFswhOjfc=
+			gQbZ0Xj/T1jWy9xhWjRvcd4Xt9U=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -244,7 +244,7 @@
 		<dict>
 			<key>hash</key>
 			<data>
-			8OsJ6WTQeMTV06mnU6nIp1Wyilc=
+			c6/2Tt2jO86AizC/FDWH+sMUfQY=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -298,7 +298,7 @@
 		<dict>
 			<key>hash</key>
 			<data>
-			JGzTZrZVOFEmdPUU2nGug8+1Egg=
+			SVLHxboaMCYVjlvqXydi7NY/MA4=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -325,7 +325,7 @@
 		<dict>
 			<key>hash</key>
 			<data>
-			twyTX9DzpgoJDvTFdkPXfvuGo6Q=
+			f5t4jj2ryyRoEEM1kqD02y2sK8Y=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -346,10 +346,10 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			gpVLvr76+A8j/u4ODQ2UbIamWBI=
+			j5uR//S7Q7vGU+0yGOGrpLTtH6Y=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"82954bbebefaf80f23feee0e0d0d946c86a65812" or cdhash H"5a78fd2f9410a6ac624bffea9d37aca888f33c8b"</string>
+			<string>cdhash H"8f9b91fff4bb43bbc653ed3218e1aba4b4ed1fa6" or cdhash H"4155b594c4a3e51b0e9bbe522f09141e657d2de3"</string>
 		</dict>
 		<key>Headers/SPUAppcastSigningValidationStatus.h</key>
 		<dict>
@@ -586,7 +586,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			X6AkqkFsE2FPtViNN4qmwWNxc32ZgMV/yz4y+CCPG4Y=
+			2YLnJCd5/CnISoznZDiJ33Jz5XfS3YPOw0oSd9Y3q70=
 			</data>
 		</dict>
 		<key>Resources/ReleaseNotesColorStyle.css</key>
@@ -607,7 +607,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			LmK51ac21TseryF0MsTQrQUhfol3h88b3xBx/yIwjUY=
+			jYG53rCQvIJkK3ltvcVxUa+iMpeNw7sW7PgQ8prCHEw=
 			</data>
 		</dict>
 		<key>Resources/ar.lproj/Sparkle.strings</key>
@@ -641,7 +641,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			jQ/2m3lGAYX5QTcmVUM7rTk09J5jvvC0FxvWbaceVfA=
+			ZOHzC3Xrw8QV9oTcxaeYcZP58nj9Q3UyqOtBa6qQiV8=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -668,7 +668,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			BHua/9DplQOQcsJLjXqoMGJNA8icUk5PWNfW8T7Kg1I=
+			PSORuENCKA6ZnN+jms4viWdbyZ/l++jXWvKBZ7g+PtY=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -695,7 +695,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			PVVNzRZ7CF4lp1JIUz8h84lZOurOkSq5lSyCX/4UHOE=
+			OGOiDmACmwAf5lSnBHZHC5XdpGHvseNnhclbQVY6THQ=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -749,7 +749,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			5ASRACivcFec+iCLtPrdnjWSUF/ImvII9AcfIwlVP7I=
+			fJvcwhuDfzs+AEb23PFY3X3fDDMj281IqrJn3r+Flps=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -803,7 +803,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			ApLK3CrPw0h1weC1Ti1Q3jgzzV4gyGYMjv/iuFmqyEw=
+			k6bRfxi4snGOZN5jJcoB1OhIKxUHDl50otSpQwU1puE=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -812,7 +812,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			MbKPPltfn+PXq/cad5dR1R/2MvMZAVXvPNl9J5GkD7E=
+			8et8l2eCh9ApJIBqlNwg5YcZ8v3+BZw5IT3x31V14d0=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -830,7 +830,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			cZOvKOsqCbn+cRnPYGWiFQxlkJcbIvmMVvNWzZCFGSM=
+			I3+B9lyomuz/W5q/u3lzsOyBdSZjdDQcV3DPGa5DxnQ=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -884,7 +884,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			/0TVhjWz6ECdVLQrcsh2pD4X+pj26pazJYO56Ix0erY=
+			dn0zrwRgL9n+V/IaDTpihusJIEl47EFIZ61p02MQTeY=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -911,7 +911,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			P8IQEy8z2Jrz0l0nx+oZQmz20wS+UCVFOEVuDsT7eFg=
+			hmmyL66rPHOGy1MxMuyPj0oBkT9Pw4sZtFe0TyRFsJ4=
 			</data>
 			<key>optional</key>
 			<true/>
@@ -929,28 +929,28 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			1bEYrc8QrG72DAaS4F+rs9AJGHc=
+			VjQwwQvCSjQa8bncem8xS2qRGco=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"d5b118adcf10ac6ef60c0692e05fabb3d0091877" or cdhash H"fe2284ac69beb602cc21cfa670e0ed9fdd70c620"</string>
+			<string>cdhash H"563430c10bc24a341af1b9dc7a6f314b6a9119ca" or cdhash H"da55a2b6a0d762f0bc7e76a18e610b4224c538b4"</string>
 		</dict>
 		<key>XPCServices/Downloader.xpc</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			pNRwMSYwV/xZCMI0b9PvcqxGgGU=
+			MGGreG4ytEcpviP3IaSp11OD4V8=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"a4d47031263057fc5908c2346fd3ef72ac468065" or cdhash H"14df89377f3ba623f9c08d0b74b407960b454442"</string>
+			<string>cdhash H"3061ab786e32b44729be23f721a4a9d75383e15f" or cdhash H"cf22293a92d59ddf14f0ce74f51f91e9d7c8a6ef"</string>
 		</dict>
 		<key>XPCServices/Installer.xpc</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			/tymB5kW7bAKSFCwImNbKMX9k7I=
+			GdWfx5F8QHoP9SdsqdIVF9VQIiw=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"fedca6079916edb00a4850b022635b28c5fd93b2" or cdhash H"dc1154fdfff4c1e9e87862f1a60528808d2e4361"</string>
+			<string>cdhash H"19d59fc7917c407a0ff5276ca9d21517d550222c" or cdhash H"fd555301869c84ed08ec308ec47e286c09096e07"</string>
 		</dict>
 	</dict>
 	<key>rules</key>

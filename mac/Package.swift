@@ -195,7 +195,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ZislaTests",
-            dependencies: ["Zisla", "ZislaCore", "ZislaLipReading", "KeyboardKit", "Sparkle"],
+            dependencies: ["Zisla", "ZislaCore", "ZislaLipReading", "CLipReadingORT", "KeyboardKit", "Sparkle"],
             linkerSettings: [
                 .unsafeFlags([
                     "-Xlinker", "-rpath",

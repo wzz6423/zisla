@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root="${0:A:h:h}"
-revision=0a81ba1096de849c6325734f5a9dd451b71a54a7
+revision=6b0f18736158554b985393be26b8305365fb3d2c
 cache="$1/$revision"
 contents="$2"
 package="$cache/Glider"

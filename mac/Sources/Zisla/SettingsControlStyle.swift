@@ -51,7 +51,6 @@ struct SettingsGlassTextFieldStyle: TextFieldStyle {
             .padding(.horizontal, 11)
             .padding(.vertical, 4)
             .background { ControlGlassBackground(isCapsule: true) }
-            .overlay { SettingsWeatherInputDecoration(isCapsule: true) }
             .opacity(isEnabled ? 1 : 0.5)
     }
 }

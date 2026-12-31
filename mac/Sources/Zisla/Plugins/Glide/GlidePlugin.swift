@@ -230,7 +230,7 @@ final class GlidePlugin: ObservableObject {
     private var reopenOnPickerCancel = false
     private var marker: GlideMarker?
     #if DEBUG
-    private var isShutDown = false
+        private var isShutDown = false
     #endif
     private lazy var picker = GlidePicker()
     private let accessibility = GlideAccessibility()
@@ -241,7 +241,7 @@ final class GlidePlugin: ObservableObject {
     private var secureInputTask: Task<Void, Never>?
     private var lastPhase = GlideSession.Phase.idle
     private var display: CGDirectDisplayID?
-    private var targetApplication: NSRunningApplication?
+    var targetApplication: NSRunningApplication?
     private var targetWindow: GlideWindow?
     private var assistantRunToken: UUID?
     private var computerUseModel: AgentChatModel?
@@ -254,6 +254,7 @@ final class GlidePlugin: ObservableObject {
     private var lastPredictionBundleID = ""
     private var localModelPrediction: String?
     private var predictionGeneration: UInt64 = 0
+    private var predictionTask: Task<Void, Never>?
     let voice = VoiceInputController(transcriptOnly: true)
     var presentationPoint: CGPoint?
     var hostWindow: () -> NSWindow? = { nil }
@@ -323,16 +324,16 @@ final class GlidePlugin: ObservableObject {
             guard let self else { return }
             guard let action, action != .done else {
                 #if DEBUG
-                if session.phase == .idle, Self.shouldShowDebugCursorPreview(
-                    isShutDown: isShutDown,
-                    computerUseActive: computerUseModel != nil,
-                    enabled: options.enabled,
-                    locked: locked,
-                    phase: .idle
-                ) {
-                    syncDebugCursorPreview(phase: .idle)
-                    return
-                }
+                    if session.phase == .idle, Self.shouldShowDebugCursorPreview(
+                        isShutDown: isShutDown,
+                        computerUseActive: computerUseModel != nil,
+                        enabled: options.enabled,
+                        locked: locked,
+                        phase: .idle
+                    ) {
+                        syncDebugCursorPreview(phase: .idle)
+                        return
+                    }
                 #endif
                 marker?.orderOut(nil)
                 return
@@ -373,7 +374,7 @@ final class GlidePlugin: ObservableObject {
             }
             if !options.showCursor { marker?.reset() }
             #if DEBUG
-            syncDebugCursorPreview()
+                syncDebugCursorPreview()
             #endif
             session.speed = options.speed
             session.approvalMode = options.approvalMode
@@ -495,10 +496,14 @@ final class GlidePlugin: ObservableObject {
                 ? Self.progressTask(for: phase, startedAt: monitor.inAppTasks[Self.id]?.startedAt)
                 : nil
             if phase == .idle || phase == .paused { accessibility.clear() }
+            var completedApplication: NSRunningApplication?
+            var completedWindow: GlideWindow?
             if phase == .idle {
                 secureInputTask?.cancel()
                 secureInputTask = nil
                 if previous != .idle {
+                    completedApplication = targetApplication
+                    completedWindow = targetWindow
                     targetApplication = nil
                     targetWindow = nil
                 }
@@ -512,7 +517,12 @@ final class GlidePlugin: ObservableObject {
                     localModelPrediction = nil
                 }
                 if isPresented {
-                    refreshPrediction(allowLocalModel: true)
+                    refreshPrediction(
+                        allowLocalModel: true,
+                        application: completedApplication,
+                        window: completedWindow,
+                        phase: phase
+                    )
                 }
                 completeVoiceTurn(hasMessage: !session.message.isEmpty)
             } else if phase != .idle {
@@ -524,7 +534,7 @@ final class GlidePlugin: ObservableObject {
                 startSecureInputMonitorIfNeeded()
             }
             #if DEBUG
-            syncDebugCursorPreview(phase: phase)
+                syncDebugCursorPreview(phase: phase)
             #endif
         }.store(in: &observers)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)
@@ -532,44 +542,44 @@ final class GlidePlugin: ObservableObject {
             .sink { [weak self] _ in self?.close() }
             .store(in: &observers)
         #if DEBUG
-        syncDebugCursorPreview()
+            syncDebugCursorPreview()
         #endif
     }
 
     #if DEBUG
-    static func shouldShowDebugCursorPreview(
-        isShutDown: Bool,
-        computerUseActive: Bool,
-        enabled: Bool,
-        locked: Bool,
-        phase: GlideSession.Phase,
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> Bool {
-        !isShutDown
-            && !computerUseActive
-            && enabled
-            && !locked
-            && phase == .idle
-            && GlideMarker.debugCenterPreviewEnabled(environment: environment)
-    }
-
-    private func syncDebugCursorPreview(phase: GlideSession.Phase? = nil) {
-        let shouldPreview = Self.shouldShowDebugCursorPreview(
-            isShutDown: isShutDown,
-            computerUseActive: computerUseModel != nil,
-            enabled: options.enabled,
-            locked: locked,
-            phase: phase ?? session.phase
-        )
-        if shouldPreview {
-            if marker == nil { marker = GlideMarker() }
-            let targetScreen = NSScreen.main ?? NSScreen.screens.first
-            marker?.showDebugCenterPreview(showCursor: options.showCursor, on: targetScreen)
-            Self.logger.debug("debugCursorPreview active=true screen=\(targetScreen != nil, privacy: .public)")
-        } else {
-            marker?.reset()
+        static func shouldShowDebugCursorPreview(
+            isShutDown: Bool,
+            computerUseActive: Bool,
+            enabled: Bool,
+            locked: Bool,
+            phase: GlideSession.Phase,
+            environment: [String: String] = ProcessInfo.processInfo.environment
+        ) -> Bool {
+            !isShutDown
+                && !computerUseActive
+                && enabled
+                && !locked
+                && phase == .idle
+                && GlideMarker.debugCenterPreviewEnabled(environment: environment)
         }
-    }
+
+        private func syncDebugCursorPreview(phase: GlideSession.Phase? = nil) {
+            let shouldPreview = Self.shouldShowDebugCursorPreview(
+                isShutDown: isShutDown,
+                computerUseActive: computerUseModel != nil,
+                enabled: options.enabled,
+                locked: locked,
+                phase: phase ?? session.phase
+            )
+            if shouldPreview {
+                if marker == nil { marker = GlideMarker() }
+                let targetScreen = NSScreen.main ?? NSScreen.screens.first
+                marker?.showDebugCenterPreview(showCursor: options.showCursor, on: targetScreen)
+                Self.logger.debug("debugCursorPreview active=true screen=\(targetScreen != nil, privacy: .public)")
+            } else {
+                marker?.reset()
+            }
+        }
     #endif
 
     private static func progressTask(for phase: GlideSession.Phase, startedAt: Date?) -> AIProgressTask? {
@@ -656,7 +666,7 @@ final class GlidePlugin: ObservableObject {
 
     func shutdown() {
         #if DEBUG
-        isShutDown = true
+            isShutDown = true
         #endif
         gemmaDownloadTask?.cancel()
         secureInputTask?.cancel()
@@ -700,7 +710,7 @@ final class GlidePlugin: ObservableObject {
         marker?.reset()
         session.stopForSecureInput()
         #if DEBUG
-        syncDebugCursorPreview()
+            syncDebugCursorPreview()
         #endif
         reveal(autoListen: false)
         return true
@@ -710,7 +720,7 @@ final class GlidePlugin: ObservableObject {
         locked = value
         if value { close() }
         #if DEBUG
-        syncDebugCursorPreview()
+            syncDebugCursorPreview()
         #endif
     }
 
@@ -1020,7 +1030,7 @@ final class GlidePlugin: ObservableObject {
         marker?.reset()
         session.stop()
         #if DEBUG
-        syncDebugCursorPreview()
+            syncDebugCursorPreview()
         #endif
     }
 
@@ -1047,17 +1057,8 @@ final class GlidePlugin: ObservableObject {
             targetWindow = window
             targetApplication = NSRunningApplication(processIdentifier: window.pid)
             display = window.displayID ?? display
-        } else if let front = frontApp,
-                  front.processIdentifier != getpid(),
-                  !front.isTerminated,
-                  front.activationPolicy == .regular {
-            targetApplication = front
-            targetWindow = nil
-        } else if let existing = targetApplication, !existing.isTerminated {
-            // Preserve the app captured when Glider opened instead of jumping to an unrelated window.
-            targetWindow = nil
         } else {
-            targetApplication = Self.userFacingApplication()
+            targetApplication = Self.userFacingApplication(previous: targetApplication)
             targetWindow = nil
         }
         let targetBundleID = predictionTarget?()?.bundleID ?? targetApplication?.bundleIdentifier ?? ""
@@ -1193,39 +1194,46 @@ final class GlidePlugin: ObservableObject {
         return true
     }
 
-    func refreshPrediction(allowLocalModel: Bool) {
+    func refreshPrediction(
+        allowLocalModel: Bool,
+        application: NSRunningApplication? = nil,
+        window: GlideWindow? = nil,
+        phase: GlideSession.Phase? = nil
+    ) {
+        let currentPhase = phase ?? session.phase
         guard let lastCompleted = lastCompletedCommand, !lastCompleted.isEmpty else {
             clearPrediction()
             return
         }
-        if let target = resolvedPredictionTarget(), !target.bundleID.isEmpty {
+        if let target = resolvedPredictionTarget(overrideApplication: application), !target.bundleID.isEmpty {
             if options.isAppBlocked(target.bundleID) {
                 clearPrediction()
                 return
             }
             lastPredictionBundleID = target.bundleID
         }
-        refreshInstantPrediction()
+        refreshInstantPrediction(phase: currentPhase)
         guard allowLocalModel,
               isPresented,
-              session.phase == .idle,
+              currentPhase == .idle,
               !listening,
               voice.errorDescription == nil,
               draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !secureInputEnabled(),
               executionChoice?.isGemma == true,
               isGemmaInstalled(),
-              let target = resolvedPredictionTarget(),
+              let target = resolvedPredictionTarget(overrideApplication: application),
               !options.isAppBlocked(target.bundleID),
               !GlideInput.requiresReview(bundleIdentifier: target.bundleID.isEmpty ? nil : target.bundleID) else {
             return
         }
+        predictionTask?.cancel()
         predictionGeneration &+= 1
         let generation = predictionGeneration
         let recent = predictionHistory.recentCommands(for: target.bundleID)
         let languageCode = language.language.rawValue
         let customPredictor = localModelPredictor
-        Task { [weak self] in
+        predictionTask = Task { [weak self] in
             guard let self else { return }
             let rawPrediction: String?
             if let customPredictor {
@@ -1235,11 +1243,16 @@ final class GlidePlugin: ObservableObject {
                     appName: target.appName,
                     bundleID: target.bundleID,
                     recentCommands: recent,
-                    languageCode: languageCode
+                    languageCode: languageCode,
+                    application: application,
+                    window: window
                 )
             }
-            guard generation == self.predictionGeneration,
-                  self.isPresented,
+            guard !Task.isCancelled, generation == self.predictionGeneration else {
+                return
+            }
+            self.predictionTask = nil
+            guard self.isPresented,
                   self.session.phase == .idle,
                   !self.listening,
                   self.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -1251,11 +1264,14 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
-    private func refreshInstantPrediction(draft currentDraft: String? = nil) {
+    private func refreshInstantPrediction(
+        draft currentDraft: String? = nil,
+        phase: GlideSession.Phase? = nil
+    ) {
         guard let lastCompleted = lastCompletedCommand,
               !lastCompleted.isEmpty,
               isPresented,
-              session.phase == .idle,
+              (phase ?? session.phase) == .idle,
               !listening,
               voice.errorDescription == nil else {
             if !predictedAction.isEmpty { predictedAction = "" }
@@ -1279,6 +1295,8 @@ final class GlidePlugin: ObservableObject {
     }
 
     private func clearPrediction(resetContext: Bool = false) {
+        predictionTask?.cancel()
+        predictionTask = nil
         predictionGeneration &+= 1
         localModelPrediction = nil
         if !predictedAction.isEmpty { predictedAction = "" }
@@ -1288,9 +1306,11 @@ final class GlidePlugin: ObservableObject {
         }
     }
 
-    private func resolvedPredictionTarget() -> (appName: String, bundleID: String)? {
+    private func resolvedPredictionTarget(
+        overrideApplication: NSRunningApplication? = nil
+    ) -> (appName: String, bundleID: String)? {
         if let injected = predictionTarget?() { return injected }
-        guard let application = targetApplication, !application.isTerminated else { return nil }
+        guard let application = overrideApplication ?? targetApplication, !application.isTerminated else { return nil }
         return (application.localizedName ?? "", application.bundleIdentifier ?? "")
     }
 
@@ -1298,12 +1318,19 @@ final class GlidePlugin: ObservableObject {
         appName: String,
         bundleID: String,
         recentCommands: [String],
-        languageCode: String
+        languageCode: String,
+        application: NSRunningApplication? = nil,
+        window: GlideWindow? = nil
     ) async -> String? {
+        let resolvedApplication = application ?? targetApplication
+        let resolvedWindowID = application != nil ? window?.id : (window?.id ?? targetWindow?.id)
         guard !secureInputEnabled(),
-              let application = targetApplication,
-              !application.isTerminated,
-              let resolved = try? GlideWindow.resolve(pid: application.processIdentifier, windowID: targetWindow?.id).window,
+              let resolvedApplication,
+              !resolvedApplication.isTerminated,
+              let resolved = try? GlideWindow.resolve(
+                  pid: resolvedApplication.processIdentifier,
+                  windowID: resolvedWindowID
+              ).window,
               let snapshot = try? await GlideAccessibility().capture(in: resolved, name: appName),
               !secureInputEnabled() else {
             return nil
@@ -1410,14 +1437,42 @@ final class GlidePlugin: ObservableObject {
         return nil
     }
 
-    private static func userFacingApplication() -> NSRunningApplication? {
+    static func selectTargetPID(
+        frontmostPID: pid_t?,
+        frontmostIsRegularAndAlive: Bool,
+        previousPID: pid_t?,
+        previousIsAlive: Bool,
+        ownPID: pid_t,
+        onScreenWindows: [[String: Any]]?,
+        isRegularAlive: (pid_t) -> Bool
+    ) -> pid_t? {
+        // Prefer the frontmost app, then the previous target, but only while it still shows a window.
+        let preferred: pid_t? = if let frontmostPID, frontmostPID != ownPID, frontmostIsRegularAndAlive {
+            frontmostPID
+        } else if let previousPID, previousIsAlive {
+            previousPID
+        } else {
+            nil
+        }
+        return selectUserFacingPID(
+            frontmostPID: preferred,
+            frontmostIsRegularAndAlive: preferred != nil,
+            ownPID: ownPID,
+            onScreenWindows: onScreenWindows,
+            isRegularAlive: isRegularAlive
+        )
+    }
+
+    private static func userFacingApplication(previous: NSRunningApplication? = nil) -> NSRunningApplication? {
         let ownPID = getpid()
         let frontmost = NSWorkspace.shared.frontmostApplication
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]]
-        let pid = selectUserFacingPID(
+        let pid = selectTargetPID(
             frontmostPID: frontmost?.processIdentifier,
             frontmostIsRegularAndAlive: frontmost.map { !$0.isTerminated && $0.activationPolicy == .regular } ?? false,
+            previousPID: previous?.processIdentifier,
+            previousIsAlive: previous.map { !$0.isTerminated } ?? false,
             ownPID: ownPID,
             onScreenWindows: windows,
             isRegularAlive: { candidatePID in

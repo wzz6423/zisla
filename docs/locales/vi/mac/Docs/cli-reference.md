@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+Tùy chọn “Phê duyệt và trả lời nhanh AI trong đảo” (Cài đặt → AI) tắt theo mặc định. Khi bật, dòng tác vụ AI đang chờ (`blocked`) hiển thị nút Cho phép, Từ chối và trả lời nhanh để xếp phản hồi có cấu trúc cục bộ cho hook `zislactl` mà không đọc prompt hay nội dung trả lời.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Phản hồi được lưu trong SQLite (`task_responses`, giữ tối đa 256 dòng mới nhất) và in ra dạng JSON Lines với `createdAt` tính bằng giây Unix, `decision` là `allow|deny|reply`, và `message` tùy chọn tối đa 4096 byte. `--consume` xóa nguyên tử các dòng đã trả về; `response-wait` thoát với mã `75` khi hết thời gian chờ.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Mã thoát
 
 | Mã | Ý nghĩa |
@@ -182,3 +200,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | Tham số hoặc lệnh con không hợp lệ |
 | `65` | Lỗi dữ liệu, tác vụ thiếu hoặc cơ sở dữ liệu hỏng |
 | `70` | Lỗi hệ thống tệp hoặc lỗi thực thi khác |
+| `75` | Hết thời gian chờ phản hồi tác vụ trong đảo |

@@ -148,6 +148,8 @@ enum SettingsSearchIndex {
             let keywords = action == .toggleCollection ? ["开始收集", "完成收集", "停止收集"] : []
             entry(.informationOthers, action.title, anchor: .row(action.title), keywords: keywords)
         }
+        entry(.informationOthers, "系统通知镜像", anchor: .row("系统通知镜像"),
+              keywords: ["侧翼通知", OnboardingPermissionID.accessibility.titleKey])
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
         if settings.systemMonitorEnabled {
@@ -200,6 +202,7 @@ enum SettingsSearchIndex {
         entry(.dailyBriefing, "简报内容", anchor: .row("简报内容"), keywords: DailyBriefingContent.allCases.map(\.title))
         rows(.dailyBriefing, ["简报模板", "导出时间"])
         rows(.workflow, ["播放来源", "歌词与歌曲信息", "收起态音乐样式", "音乐动效"])
+        entry(.workflow, "快进快退步长", anchor: .row("快进快退步长"), keywords: MediaSeekStep.allCases.map(\.title))
         rows(.notifications, ["活动展示"])
         let multiDisplayIDs = displayCount > 1 ? displayIDs : nil
         let supportsIdleIslandVisibility = multiDisplayIDs?.contains(where: settings.supportsHidingIdleIsland(on:))
@@ -270,7 +273,7 @@ enum SettingsSearchIndex {
         rows(.recording, ["恢复默认快捷键"])
 
         if settings.aiProgressEnabled {
-            rows(.ai, ["低额度提醒", "收起态额度样式", "AI 任务结果扫光"])
+            rows(.ai, ["低额度提醒", "收起态额度样式", "AI 任务结果扫光", "AI 岛内审批与快捷回复"])
             entry(.ai, "活动与用量监控", anchor: .group("活动与用量监控"))
             if supportsPersistentAIAccountBalance {
                 entry(.ai, "常驻额度信息", anchor: .row("常驻额度信息"), keywords: ["其他位置常驻额度"])

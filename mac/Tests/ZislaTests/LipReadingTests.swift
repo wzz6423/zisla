@@ -1,13 +1,14 @@
 import AppKit
 import AVFoundation
 import Combine
+import CoreVideo
 import Foundation
 import LipflowKit
 import SwiftUI
 import Testing
 import ZislaCore
 import ZislaKit
-import ZislaLipReading
+@testable import ZislaLipReading
 
 @testable import Zisla
 
@@ -204,7 +205,7 @@ struct LipReadingTests {
         let extraPayload = Data("should-not-be-extracted".utf8)
         try Data("fake-onnx-model".utf8).write(to: modelSource)
         try Data("[\"<blank>\",\"<eos>\"]".utf8).write(to: tokensSource)
-        try dylibPayload.write(to: archiveRoot.appendingPathComponent("onnxruntime/lib/libonnxruntime.1.23.2.dylib"))
+        try dylibPayload.write(to: archiveRoot.appendingPathComponent("onnxruntime/lib/\(LipReadingModelManifest.runtimeLibraryFileName)"))
         try extraPayload.write(to: archiveRoot.appendingPathComponent("onnxruntime/EXTRA.txt"))
 
         let archiveURL = sourceDir.appendingPathComponent("onnxruntime.tgz")
@@ -227,7 +228,7 @@ struct LipReadingTests {
             tokensSHA256: tokensHash,
             runtimeArchiveURL: archiveURL,
             runtimeArchiveSHA256: archiveHash,
-            runtimeArchiveMember: "onnxruntime/lib/libonnxruntime.1.23.2.dylib"
+            runtimeArchiveMember: "onnxruntime/lib/\(LipReadingModelManifest.runtimeLibraryFileName)"
         )
     }
 
@@ -429,7 +430,7 @@ struct LipReadingTests {
             override func startLoading() {
                 let url = request.url!
                 #if arch(arm64)
-                    let asset = "308474683"
+                    let asset = "743056151"
                 #else
                     let asset = "308474652"
                 #endif
@@ -1115,6 +1116,543 @@ struct LipReadingTests {
         #expect(!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
+    @Test
+    func entitlementsEnableCameraUnderHardenedRuntime() throws {
+        let packageURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let url = packageURL.appendingPathComponent("Resources/Zisla.entitlements")
+        let plist = try #require(
+            PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any]
+        )
+        #expect(plist["com.apple.security.device.camera"] as? Bool == true)
+        #expect(plist["com.apple.security.cs.disable-library-validation"] as? Bool == true)
+    }
+
+    @Test
+    func lipflowKitOptimizedKernelsMatchScalarReferenceBitExactly() throws {
+        let width = 64
+        let height = 48
+        let box = FaceBox(x0: 7, y0: 5, x1: 55, y1: 41)
+
+        // 420f full-range (full frame and sub-box)
+        var pb420f: CVPixelBuffer?
+        #expect(CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, nil, &pb420f) == kCVReturnSuccess)
+        let fullBuffer = try #require(pb420f)
+        CVPixelBufferLockBaseAddress(fullBuffer, [])
+        if let base = CVPixelBufferGetBaseAddressOfPlane(fullBuffer, 0) {
+            let rowBytes = CVPixelBufferGetBytesPerRowOfPlane(fullBuffer, 0)
+            let p = base.assumingMemoryBound(to: UInt8.self)
+            for y in 0..<height {
+                for x in 0..<width {
+                    p[y * rowBytes + x] = UInt8((x * 7 + y * 13) & 0xFF)
+                }
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(fullBuffer, [])
+
+        let fullGray = try #require(GrayFrame(pixelBuffer: fullBuffer))
+        for y in 0..<height {
+            for x in 0..<width {
+                #expect(fullGray.pixels[y * width + x] == UInt8((x * 7 + y * 13) & 0xFF))
+            }
+        }
+        let subGray = try #require(GrayFrame(pixelBuffer: fullBuffer, box: box))
+        #expect(subGray.width == box.width && subGray.height == box.height)
+        for y in 0..<box.height {
+            for x in 0..<box.width {
+                #expect(subGray.pixels[y * box.width + x] == UInt8(((box.x0 + x) * 7 + (box.y0 + y) * 13) & 0xFF))
+            }
+        }
+
+        // 420v video-range
+        var pb420v: CVPixelBuffer?
+        #expect(CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, nil, &pb420v) == kCVReturnSuccess)
+        let videoBuffer = try #require(pb420v)
+        CVPixelBufferLockBaseAddress(videoBuffer, [])
+        if let base = CVPixelBufferGetBaseAddressOfPlane(videoBuffer, 0) {
+            let rowBytes = CVPixelBufferGetBytesPerRowOfPlane(videoBuffer, 0)
+            let p = base.assumingMemoryBound(to: UInt8.self)
+            for y in 0..<height {
+                for x in 0..<width {
+                    p[y * rowBytes + x] = UInt8((x * 4 + y * 17) & 0xFF)
+                }
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(videoBuffer, [])
+        let videoGray = try #require(GrayFrame(pixelBuffer: videoBuffer, box: box))
+        for y in 0..<box.height {
+            for x in 0..<box.width {
+                let raw = Int(UInt8(((box.x0 + x) * 4 + (box.y0 + y) * 17) & 0xFF))
+                let expected = UInt8(min(max(((raw - 16) * 255 + 109) / 219, 0), 255))
+                #expect(videoGray.pixels[y * box.width + x] == expected)
+            }
+        }
+
+        // 32BGRA
+        var pbBGRA: CVPixelBuffer?
+        #expect(CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, nil, &pbBGRA) == kCVReturnSuccess)
+        let bgraBuffer = try #require(pbBGRA)
+        CVPixelBufferLockBaseAddress(bgraBuffer, [])
+        if let base = CVPixelBufferGetBaseAddress(bgraBuffer) {
+            let rowBytes = CVPixelBufferGetBytesPerRow(bgraBuffer)
+            let p = base.assumingMemoryBound(to: UInt8.self)
+            for y in 0..<height {
+                let row = p + y * rowBytes
+                for x in 0..<width {
+                    row[4 * x] = UInt8((x * 3 + y) & 0xFF)
+                    row[4 * x + 1] = UInt8((x * 5 + y * 2) & 0xFF)
+                    row[4 * x + 2] = UInt8((x + y * 9) & 0xFF)
+                    row[4 * x + 3] = 255
+                }
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(bgraBuffer, [])
+        let bgraGray = try #require(GrayFrame(pixelBuffer: bgraBuffer, box: box))
+        for y in 0..<box.height {
+            for x in 0..<box.width {
+                let gx = box.x0 + x
+                let gy = box.y0 + y
+                let expected = Gray.fromBGR(
+                    b: UInt8((gx * 3 + gy) & 0xFF),
+                    g: UInt8((gx * 5 + gy * 2) & 0xFF),
+                    r: UInt8((gx + gy * 9) & 0xFF)
+                )
+                #expect(bgraGray.pixels[y * box.width + x] == expected)
+            }
+        }
+
+        // Warp interior, border, and out-of-bounds pixels vs scalar reference
+        let srcW = 32
+        let srcH = 24
+        let srcPixels = (0..<(srcW * srcH)).map { UInt8(($0 * 29 + 11) & 0xFF) }
+        let src = GrayFrame(width: srcW, height: srcH, pixels: srcPixels)
+        let tf = Affine2D(a: 0.93, b: 0.14, tx: 3.5, ty: -2.25)
+        let warped = Warp.affineLinear(src, tf, x0: -4, y0: -4, width: 42, height: 32)
+        // Re-check against a fresh buffer prefilled with 255 to confirm out-of-bounds writes 0.
+        var nonZeroDst = [UInt8](repeating: 255, count: 42 * 32)
+        nonZeroDst.withUnsafeMutableBufferPointer { dst in
+            Warp.affineLinear(src, tf, x0: -4, y0: -4, width: 42, height: 32, into: dst.baseAddress!)
+        }
+        #expect(nonZeroDst == warped)
+        #expect(nonZeroDst[0] == 0)
+
+        // Compare every pixel of Warp against the scalar reference formula.
+        let det = tf.m[0] * tf.m[4] - tf.m[1] * tf.m[3]
+        let invD = 1.0 / det
+        let inv0 = tf.m[4] * invD
+        let inv1 = -tf.m[1] * invD
+        let inv3 = -tf.m[3] * invD
+        let inv4 = tf.m[0] * invD
+        let inv2 = -inv0 * tf.m[2] - inv1 * tf.m[5]
+        let inv5 = -inv3 * tf.m[2] - inv4 * tf.m[5]
+        func cvRound(_ v: Double) -> Int { Int(v.rounded(.toNearestOrEven)) }
+        for j in 0..<32 {
+            let y = Double(-4 + j)
+            let X0 = cvRound((inv1 * y + inv2) * 1024.0) + 16
+            let Y0 = cvRound((inv4 * y + inv5) * 1024.0) + 16
+            for i in 0..<42 {
+                let x = Double(-4 + i)
+                let X = (X0 + cvRound(inv0 * x * 1024.0)) >> 5
+                let Y = (Y0 + cvRound(inv3 * x * 1024.0)) >> 5
+                let sx = min(max(X >> 5, Int(Int16.min)), Int(Int16.max))
+                let sy = min(max(Y >> 5, Int(Int16.min)), Int(Int16.max))
+                let expected: UInt8
+                if sx >= srcW || sx + 1 < 0 || sy >= srcH || sy + 1 < 0 {
+                    expected = 0
+                } else {
+                    let fx = X & 31
+                    let fy = Y & 31
+                    let w0 = (32 - fy) * (32 - fx) * 32
+                    let w1 = (32 - fy) * fx * 32
+                    let w2 = fy * (32 - fx) * 32
+                    let w3 = fy * fx * 32
+                    func at(_ xx: Int, _ yy: Int) -> Int {
+                        (xx >= 0 && xx < srcW && yy >= 0 && yy < srcH) ? Int(srcPixels[yy * srcW + xx]) : 0
+                    }
+                    let sum = at(sx, sy) * w0 + at(sx + 1, sy) * w1 + at(sx, sy + 1) * w2 + at(sx + 1, sy + 1) * w3
+                    expected = UInt8(min(max((sum + (1 << 14)) >> 15, 0), 255))
+                }
+                #expect(warped[j * 42 + i] == expected)
+            }
+        }
+
+        // Parallel MouthCrops.rois (>= 16 frames) matches sequential MouthCrops.patch
+        let cropFrames = (0..<24).map { idx in
+            let px = (0..<(80 * 80)).map { UInt8(($0 + idx * 17) & 0xFF) }
+            return GrayFrame(width: 80, height: 80, pixels: px, originX: 100, originY: 80)
+        }
+        let cropAnchors: [Anchors?] = (0..<24).map { idx in
+            Anchors(
+                rightEye: SIMD2(120 + Double(idx % 3), 100),
+                leftEye: SIMD2(160 + Double(idx % 3), 100),
+                noseBase: SIMD2(140, 125),
+                mouth: SIMD2(140, 142)
+            )
+        }
+        let batch = try #require(MouthCrops.rois(frames: cropFrames, anchors: cropAnchors))
+        let lms = try #require(MouthCrops.interpolate(cropAnchors.map { $0.map { $0.points.map { SIMD2<Float>(Float($0.x), Float($0.y)) } } }))
+        let stride = MouthCrops.crop * MouthCrops.crop
+        for idx in 0..<24 {
+            let single = MouthCrops.patch(cropFrames[idx], lms: lms, i: idx)
+            #expect(Array(batch[(idx * stride)..<((idx + 1) * stride)]) == single)
+        }
+
+        // Normalize.frames matches Normalize.fill bit-for-bit
+        let normFrames = Normalize.frames(batch, count: 24)
+        var normFill = [Float](repeating: -999, count: normFrames.count)
+        Normalize.fill(batch, count: 24) { idx, val in normFill[idx] = val }
+        #expect(normFrames == normFill)
+    }
+
+    @Test
+    func captureSessionThrottlingBoundsAndDeadlockFreeLifecycle() async {
+        // Frame acceptance throttling and monotonicity
+        #expect(LipReadingCaptureSession.shouldAcceptFrame(relativeTime: 0, lastAcceptedTime: nil))
+        #expect(!LipReadingCaptureSession.shouldAcceptFrame(relativeTime: -0.01, lastAcceptedTime: nil))
+        #expect(!LipReadingCaptureSession.shouldAcceptFrame(relativeTime: .nan, lastAcceptedTime: nil))
+        #expect(!LipReadingCaptureSession.shouldAcceptFrame(relativeTime: 1.0 / 60.0, lastAcceptedTime: 0))
+        #expect(LipReadingCaptureSession.shouldAcceptFrame(relativeTime: 1.0 / 30.0, lastAcceptedTime: 0))
+        #expect(!LipReadingCaptureSession.shouldAcceptFrame(relativeTime: 0.02, lastAcceptedTime: 0.05))
+        #expect(!LipReadingCaptureSession.shouldAcceptFrame(relativeTime: 0.05, lastAcceptedTime: 0.05))
+
+        // Build crops boundary checks
+        let dummyFrame = GrayFrame(width: 8, height: 8, pixels: [UInt8](repeating: 128, count: 64))
+        let dummyAnchor = Anchors(
+            rightEye: SIMD2(2, 2), leftEye: SIMD2(6, 2), noseBase: SIMD2(4, 4), mouth: SIMD2(4, 6)
+        )
+        let shortTimes = (0..<5).map { Double($0) / 30.0 }
+        #expect(LipReadingCaptureSession.buildCrops(
+            times: shortTimes,
+            frames: Array(repeating: dummyFrame, count: shortTimes.count),
+            anchors: Array(repeating: dummyAnchor, count: shortTimes.count)
+        ) == nil)
+
+        // 19.96s max duration produces <= 500 frames and succeeds; 20.04s exceeds 500 and is rejected.
+        let maxTimes = stride(from: 0.0, through: LipReadingCaptureSession.maximumCaptureDuration, by: 0.04).map { $0 }
+        #expect(Resample.indices(times: maxTimes).count <= LipReadingONNXSession.maximumFrames)
+        let maxCrops = LipReadingCaptureSession.buildCrops(
+            times: maxTimes,
+            frames: Array(repeating: dummyFrame, count: maxTimes.count),
+            anchors: Array(repeating: dummyAnchor, count: maxTimes.count)
+        )
+        #expect(maxCrops?.count == Resample.indices(times: maxTimes).count * MouthCrops.crop * MouthCrops.crop)
+
+        #expect(LipReadingCaptureSession.buildCrops(
+            times: maxTimes,
+            frames: Array(repeating: dummyFrame, count: maxTimes.count),
+            anchors: Array(repeating: dummyAnchor, count: maxTimes.count),
+            expired: true
+        ) == nil)
+
+        let overMaxTimes = (0..<502).map { Double($0) * 0.04 }
+        #expect(LipReadingCaptureSession.buildCrops(
+            times: overMaxTimes,
+            frames: Array(repeating: dummyFrame, count: overMaxTimes.count),
+            anchors: Array(repeating: dummyAnchor, count: overMaxTimes.count)
+        ) == nil)
+
+        // Low effective FPS (< 15 fps) rejected.
+        let sparseTimes = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+        #expect(LipReadingCaptureSession.buildCrops(
+            times: sparseTimes,
+            frames: Array(repeating: dummyFrame, count: sparseTimes.count),
+            anchors: Array(repeating: dummyAnchor, count: sparseTimes.count)
+        ) == nil)
+
+        // Rapid start/stop/cancel stress check for deadlock-free termination.
+        for _ in 0..<5 {
+            let capture = LipReadingCaptureSession(deviceProvider: { nil })
+            capture.start()
+            async let first = capture.stopAndExtractCrops()
+            async let second = capture.stopAndExtractCrops()
+            let (a, b) = await (first, second)
+            #expect(a == nil && b == nil)
+        }
+        let cancelled = LipReadingCaptureSession(deviceProvider: { nil })
+        cancelled.start()
+        cancelled.cancel()
+        #expect(await cancelled.extractCrops() == nil)
+    }
+
+    @Test
+    func engineStripsUnknownTokensAndBoundsThreadRecommendation() {
+        let threads = LipReadingONNXSession.recommendedIntraThreads()
+        #expect((2...6).contains(threads))
+
+        let tokens = Tokens(["<blank>", "<unk>", "▁HELLO", "▁WORLD", "<eos>"])
+        // CTC greedy decoding drops blank, <unk>, and <eos> while continuing past an interior <eos>.
+        #expect(LipReadingONNXSession.decodeTokenIDs([0, 1, 2, 2, 0, 1, 3, 4, 2], tokens: tokens) == "HELLO WORLD HELLO")
+        #expect(LipReadingONNXSession.decodeTokenIDs([1, 0, 1], tokens: tokens).isEmpty)
+    }
+
+    @Test
+    func lifecycleUnloadsLateLoadKeepsSharedLoadForActiveWaiterAndCancelsInference() async throws {
+        // 1) unloadNow() during an in-flight load unloads the late-arriving session.
+        let lateGate = DispatchSemaphore(value: 0)
+        let loadStarted = AsyncSignal()
+        let lateCounter = SessionCounter()
+        let lateLifecycle = LipReadingModelLifecycle(
+            sleep: { _ in try await Task.sleep(for: .seconds(60)) },
+            sessionFactory: {
+                lateCounter.recordLoad()
+                loadStarted.signal()
+                lateGate.wait()
+                return StubLipReadingSession(counter: lateCounter, response: "LATE")
+            }
+        )
+        let warmTask = Task { try await lateLifecycle.warmUp() }
+        await loadStarted.wait()
+        await lateLifecycle.unloadNow()
+        lateGate.signal()
+        await #expect(throws: CancellationError.self) { try await warmTask.value }
+        #expect(!(await lateLifecycle.isLoaded))
+        #expect(lateCounter.loads == 1 && lateCounter.unloads == 1)
+
+        // 2) Cancelling one concurrent waiter must not unload the session for another waiter.
+        let sharedCounter = SessionCounter()
+        let sharedGate = DispatchSemaphore(value: 0)
+        let sharedStarted = AsyncSignal()
+        let sharedLifecycle = LipReadingModelLifecycle(
+            sleep: { _ in try await Task.sleep(for: .seconds(60)) },
+            sessionFactory: {
+                sharedCounter.recordLoad()
+                sharedStarted.signal()
+                sharedGate.wait()
+                return StubLipReadingSession(counter: sharedCounter, response: "SHARED")
+            }
+        )
+        let waiter1 = Task { try await sharedLifecycle.warmUp() }
+        await sharedStarted.wait()
+        let waiter2 = Task { try await sharedLifecycle.warmUp() }
+        waiter1.cancel()
+        await Task.yield()
+        sharedGate.signal()
+        _ = try await waiter2.value
+        #expect(await sharedLifecycle.isLoaded)
+        #expect(sharedCounter.loads == 1 && sharedCounter.unloads == 0)
+        await sharedLifecycle.unloadNow()
+        #expect(sharedCounter.unloads == 1)
+
+        // 3) Failed load does not double idleUnloadDelay.
+        let clock = ControlledClock(Date(timeIntervalSince1970: 2_000))
+        let failCounter = SessionCounter()
+        let failLifecycle = LipReadingModelLifecycle(
+            initialDelay: 30,
+            reuseWindow: 30,
+            maximumDelay: 300,
+            now: { clock.current },
+            sleep: { _ in try await Task.sleep(for: .seconds(60)) },
+            sessionFactory: {
+                failCounter.recordLoad()
+                if failCounter.loads == 2 { throw LipReadingError.loadFailed("boom") }
+                return StubLipReadingSession(counter: failCounter, response: "OK")
+            }
+        )
+        let crops = [UInt8](repeating: 0, count: MouthCrops.crop * MouthCrops.crop * 10)
+        _ = try await failLifecycle.recognize(crops: crops)
+        await failLifecycle.unloadNow()
+        clock.advance(by: 5)
+        await #expect(throws: LipReadingError.loadFailed("boom")) {
+            _ = try await failLifecycle.recognize(crops: crops)
+        }
+        #expect(await failLifecycle.idleUnloadDelay == 30)
+
+        // 4) Cancelling recognize() invokes cancelCurrentInference().
+        let cancelProbe = CancellationProbeSession()
+        let cancelLifecycle = LipReadingModelLifecycle(
+            sleep: { _ in try await Task.sleep(for: .seconds(60)) },
+            sessionFactory: { cancelProbe }
+        )
+        try await cancelLifecycle.warmUp()
+        let inferTask = Task { try await cancelLifecycle.recognize(crops: crops) }
+        await cancelProbe.waitUntilStarted()
+        inferTask.cancel()
+        await #expect(throws: CancellationError.self) { _ = try await inferTask.value }
+        #expect(cancelProbe.cancelCount >= 1)
+        await cancelLifecycle.unloadNow()
+    }
+
+    @Test
+    func modelStoreHandlesGzipContentEncodingPreCancelAndThrottlesProgress() async throws {
+        final class GzipProtocol: URLProtocol, @unchecked Sendable {
+            override class func canInit(with request: URLRequest) -> Bool {
+                request.url?.host == "gzip.invalid"
+            }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+            override func startLoading() {
+                let url = request.url!
+                let body = Data(url.lastPathComponent.utf8)
+                let headers = [
+                    "Content-Encoding": "gzip",
+                    "Content-Length": String(max(1, body.count / 2)),
+                ]
+                let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: headers)!
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: body)
+                client?.urlProtocolDidFinishLoading(self)
+            }
+
+            override func stopLoading() {}
+        }
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-lip-gzip-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let manifestFixture = try Self.modelFixture(in: root)
+        let modelURL = URL(string: "https://gzip.invalid/\(LipReadingModelManifest.modelFileName)")!
+        let tokensURL = URL(string: "https://gzip.invalid/\(LipReadingModelManifest.tokensFileName)")!
+        let gzipConfig = URLSessionConfiguration.ephemeral
+        gzipConfig.protocolClasses = [GzipProtocol.self]
+        let gzipManifest = LipReadingModelManifest(
+            modelURL: modelURL,
+            modelSHA256: try LipReadingModelStore.sha256Hex(of: {
+                let p = root.appendingPathComponent("expected-model")
+                try Data(LipReadingModelManifest.modelFileName.utf8).write(to: p)
+                return p
+            }()),
+            tokensURL: tokensURL,
+            tokensSHA256: try LipReadingModelStore.sha256Hex(of: {
+                let p = root.appendingPathComponent("expected-tokens")
+                try Data(LipReadingModelManifest.tokensFileName.utf8).write(to: p)
+                return p
+            }()),
+            runtimeArchiveURL: manifestFixture.runtimeArchiveURL,
+            runtimeArchiveSHA256: manifestFixture.runtimeArchiveSHA256,
+            runtimeArchiveMember: manifestFixture.runtimeArchiveMember
+        )
+        let recorder = ProgressRecorder()
+        let installed = try await LipReadingModelStore.install(
+            into: root.appendingPathComponent("installed"),
+            manifest: gzipManifest,
+            sessionConfiguration: gzipConfig
+        ) { value in
+            recorder.record(value)
+        }
+        let updates = recorder.values
+        #expect(try Data(contentsOf: installed.modelURL) == Data(LipReadingModelManifest.modelFileName.utf8))
+        #expect(updates.last == 1)
+        #expect(updates.count <= 250)
+
+        // Pre-cancelled sha256HexAsync exits with CancellationError promptly.
+        let cancelTask = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await LipReadingModelStore.sha256HexAsync(of: manifestFixture.runtimeArchiveURL)
+        }
+        await #expect(throws: CancellationError.self) { _ = try await cancelTask.value }
+    }
+
+    @Test @MainActor
+    func voiceControllerHandlesLipOnlyStartupFailureAndSkipsSingleCandidateInference() async throws {
+        let name = "zisla-lip-voice-ctrl-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.voiceInputLanguage = .english
+        let plugin = LipReadingPlugin(settingsStore: store, modelDirectory: root.appendingPathComponent("models"))
+        defer {
+            plugin.shutdown()
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        plugin.isEnabled = true
+        let english = try Self.modelFixture(in: root.appendingPathComponent("en"))
+        try await #require(plugin.startDownload(manifest: english)).value
+
+        // 1) .lipOnly stays isPreparing until camera starts and reports localized error on failure.
+        let failingCapture = StubCaptureController(startResult: false)
+        let controller = VoiceInputController(transcriptOnly: true)
+        controller.lipReading = plugin
+        controller.cameraAuthorizationStatus = { .authorized }
+        controller.makeLipReadingCapture = { failingCapture }
+        controller.start(mode: .lipOnly)
+        #expect(controller.isPreparing && !controller.isRecording)
+        await failingCapture.waitForStartAttempt()
+        for _ in 0..<50 where controller.isPreparing {
+            await Task.yield()
+        }
+        #expect(!controller.isRecording && !controller.isPreparing)
+        #expect(controller.errorDescription == AppLocalization.text("无法开启摄像头"))
+        #expect(failingCapture.cancelCount >= 1)
+
+        // 2) Cancel during .lipOnly preparation cancels the camera cleanly.
+        let gatedCapture = StubCaptureController(startResult: true, gatesStart: true)
+        controller.makeLipReadingCapture = { gatedCapture }
+        controller.start(mode: .lipOnly)
+        #expect(controller.isPreparing)
+        controller.stop()
+        gatedCapture.releaseStart()
+        for _ in 0..<50 where controller.isPreparing {
+            await Task.yield()
+        }
+        #expect(!controller.isRecording && !controller.isPreparing)
+        #expect(gatedCapture.cancelCount >= 1)
+
+        // 3) .audioAndLip with a single candidate calls stopCapture() and skips extractCrops().
+        let singleCapture = StubCaptureController(startResult: true, crops: [UInt8](repeating: 0, count: 96 * 96 * 10))
+        let singleID = UUID()
+        controller.installActiveAudioTakeForTesting(
+            id: singleID,
+            transcript: "Call Matt.",
+            alternatives: ["Call Matt."],
+            capture: singleCapture,
+            language: .english
+        )
+        controller.stopActiveAudioInputForTesting(id: singleID)
+        #expect(singleCapture.stopCaptureCount == 1)
+        #expect(singleCapture.extractCropsCount == 0)
+        controller.finishActiveTakeForTesting(id: singleID)
+        #expect(singleCapture.extractCropsCount == 0)
+        #expect(singleCapture.cancelCount == 1)
+        #expect(controller.transcript == "Call Matt.")
+
+        // 4) .audioAndLip with >=2 candidates extracts crops once and waits for fusion.
+        let multiCapture = StubCaptureController(startResult: true, crops: [UInt8](repeating: 0, count: 96 * 96 * 10))
+        let multiID = UUID()
+        controller.installActiveAudioTakeForTesting(
+            id: multiID,
+            transcript: "Call Matt.",
+            alternatives: ["Call Matt.", "Call Pat!"],
+            capture: multiCapture,
+            language: .english
+        )
+        controller.stopActiveAudioInputForTesting(id: multiID)
+        #expect(multiCapture.stopCaptureCount == 1)
+        controller.finishActiveTakeForTesting(id: multiID)
+        for _ in 0..<100 where controller.isFinalizingForTesting {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(multiCapture.extractCropsCount == 1)
+
+        // 5) toggle() during finalization completes previous take and begins the next take.
+        let toggleCapture = StubCaptureController(startResult: true, crops: nil)
+        let toggleID = UUID()
+        controller.installActiveAudioTakeForTesting(
+            id: toggleID,
+            transcript: "First take",
+            alternatives: ["First take"],
+            capture: toggleCapture,
+            language: .english
+        )
+        controller.stopActiveAudioInputForTesting(id: toggleID)
+        #expect(controller.isFinalizingForTesting)
+        controller.makeLipReadingCapture = { StubCaptureController(startResult: true, gatesStart: true) }
+        controller.toggle(mode: .lipOnly)
+        #expect(controller.isPreparing)
+        #expect(toggleCapture.cancelCount == 1)
+        controller.cancel()
+    }
+
+    @Test(arguments: AppLanguage.allCases)
+    func cameraFailureAndEmptyTranscriptStringsAreLocalized(language: AppLanguage) throws {
+        let table = try Self.localizationTable(language: language)
+        for key in ["无法开启摄像头", "未识别到文字"] {
+            let value = try #require(table[key], "\(language.rawValue) is missing \(key)")
+            #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+
     private static func localizationTable(language: AppLanguage, name: String = "Localizable") throws -> [String: String] {
         let packageURL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -1236,5 +1774,176 @@ private actor ControlledSleeper {
             }
         }
         scheduleWaiters = remaining
+    }
+}
+
+private final class AsyncSignal: @unchecked Sendable {
+    private let lock = NSLock()
+    private var signaled = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func signal() {
+        let toResume = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            signaled = true
+            let current = waiters
+            waiters.removeAll()
+            return current
+        }
+        for waiter in toResume { waiter.resume() }
+    }
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let ready = lock.withLock { () -> Bool in
+                if signaled { return true }
+                waiters.append(continuation)
+                return false
+            }
+            if ready { continuation.resume() }
+        }
+    }
+}
+
+private final class ProgressRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [Double] = []
+
+    var values: [Double] { lock.withLock { entries } }
+
+    func record(_ value: Double) {
+        lock.withLock { entries.append(value) }
+    }
+}
+
+private final class CancellationProbeSession: LipReadingInferenceSession, @unchecked Sendable {
+    private let lock = NSLock()
+    private var started = false
+    private var startWaiters: [CheckedContinuation<Void, Never>] = []
+    private var cancelled = false
+    private var cancellations = 0
+    private let gate = DispatchSemaphore(value: 0)
+
+    var cancelCount: Int { lock.withLock { cancellations } }
+
+    func waitUntilStarted() async {
+        await withCheckedContinuation { continuation in
+            let resumeNow = lock.withLock { () -> Bool in
+                if started { return true }
+                startWaiters.append(continuation)
+                return false
+            }
+            if resumeNow { continuation.resume() }
+        }
+    }
+
+    func recognize(crops _: [UInt8]) throws -> String {
+        let waiters: [CheckedContinuation<Void, Never>] = lock.withLock {
+            started = true
+            let current = startWaiters
+            startWaiters.removeAll()
+            return current
+        }
+        for waiter in waiters { waiter.resume() }
+        gate.wait()
+        let wasCancelled = lock.withLock { cancelled }
+        if wasCancelled { throw CancellationError() }
+        return "DONE"
+    }
+
+    func cancelCurrentInference() {
+        lock.withLock {
+            cancelled = true
+            cancellations += 1
+        }
+        gate.signal()
+    }
+
+    func unload() {
+        gate.signal()
+    }
+}
+
+private final class StubCaptureController: VoiceInputLipReadingCapturing, @unchecked Sendable {
+    private let lock = NSLock()
+    private let startResult: Bool
+    private let crops: [UInt8]?
+    private let gatesStart: Bool
+    private var startAttempted = false
+    private var startReleased = false
+    private var startAttemptWaiters: [CheckedContinuation<Void, Never>] = []
+    private var startReleaseWaiters: [CheckedContinuation<Void, Never>] = []
+    private var _stopCaptureCount = 0
+    private var _extractCropsCount = 0
+    private var _cancelCount = 0
+
+    init(startResult: Bool, crops: [UInt8]? = nil, gatesStart: Bool = false) {
+        self.startResult = startResult
+        self.crops = crops
+        self.gatesStart = gatesStart
+    }
+
+    var stopCaptureCount: Int { lock.withLock { _stopCaptureCount } }
+    var extractCropsCount: Int { lock.withLock { _extractCropsCount } }
+    var cancelCount: Int { lock.withLock { _cancelCount } }
+
+    func start() {}
+
+    func waitForStartAttempt() async {
+        await withCheckedContinuation { continuation in
+            let ready = lock.withLock { () -> Bool in
+                if startAttempted { return true }
+                startAttemptWaiters.append(continuation)
+                return false
+            }
+            if ready { continuation.resume() }
+        }
+    }
+
+    func releaseStart() {
+        let waiters = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            startReleased = true
+            let current = startReleaseWaiters
+            startReleaseWaiters.removeAll()
+            return current
+        }
+        for waiter in waiters { waiter.resume() }
+    }
+
+    func startAndWaitUntilRunning() async -> Bool {
+        let waiters = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            startAttempted = true
+            let current = startAttemptWaiters
+            startAttemptWaiters.removeAll()
+            return current
+        }
+        for waiter in waiters { waiter.resume() }
+        if gatesStart {
+            await withCheckedContinuation { continuation in
+                let ready = lock.withLock { () -> Bool in
+                    if startReleased { return true }
+                    startReleaseWaiters.append(continuation)
+                    return false
+                }
+                if ready { continuation.resume() }
+            }
+        }
+        return startResult
+    }
+
+    func stopCapture() {
+        lock.withLock { _stopCaptureCount += 1 }
+    }
+
+    func extractCrops() async -> [UInt8]? {
+        lock.withLock { _extractCropsCount += 1 }
+        return crops
+    }
+
+    func stopAndExtractCrops() async -> [UInt8]? {
+        await extractCrops()
+    }
+
+    func cancel() {
+        lock.withLock { _cancelCount += 1 }
     }
 }

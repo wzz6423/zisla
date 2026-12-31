@@ -26,6 +26,8 @@ int32_t zisla_lip_ort_run(
     size_t error_capacity
 );
 
+void zisla_lip_ort_cancel(void *handle);
+
 void zisla_lip_ort_unload(void *handle);
 
 #ifdef __cplusplus

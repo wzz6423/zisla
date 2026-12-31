@@ -293,6 +293,40 @@ struct ScriptStatusCardTests {
         #expect(throws: AIStateRepositoryError.self) { try repo.loadScriptStatusCards(at: start) }
     }
 
+    @Test
+    func toleratesConcurrentlyUnlinkedSidecarWhileRejectingHardlinksAndUnlinkedPrimaryDatabase() throws {
+        let repo = repository()
+        let files = FileManager.default
+        defer { try? files.removeItem(at: repo.directoryURL) }
+        try files.createDirectory(at: repo.directoryURL, withIntermediateDirectories: true,
+                                  attributes: [.posixPermissions: 0o700])
+
+        let journalURL = URL(fileURLWithPath: repo.databaseURL.path + "-journal")
+        try Data("journal".utf8).write(to: journalURL)
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: journalURL.path)
+        try AIStateDatabase.protectStoragePath(journalURL.path, beforeFstat: {
+            try? files.removeItem(at: journalURL)
+        })
+
+        try Data("shared".utf8).write(to: journalURL)
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: journalURL.path)
+        let hardLink = repo.directoryURL.appendingPathComponent("journal-hard-link")
+        try files.linkItem(at: journalURL, to: hardLink)
+        #expect(throws: CocoaError.self) {
+            try AIStateDatabase.protectStoragePath(journalURL.path)
+        }
+        try files.removeItem(at: hardLink)
+        try files.removeItem(at: journalURL)
+
+        try Data("db".utf8).write(to: repo.databaseURL)
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: repo.databaseURL.path)
+        #expect(throws: CocoaError.self) {
+            try AIStateDatabase.protectStoragePath(repo.databaseURL.path, create: true, beforeFstat: {
+                try? files.removeItem(at: repo.databaseURL)
+            })
+        }
+    }
+
     private func repository() -> AIStateRepository {
         AIStateRepository(directoryURL: FileManager.default.temporaryDirectory
             .appendingPathComponent("zisla-script-status-\(UUID().uuidString)", isDirectory: true))

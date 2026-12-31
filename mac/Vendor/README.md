@@ -2,19 +2,19 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-`Sparkle.xcframework` is extracted without modification from the official Sparkle 2.10.0 binary artifact:
+`Sparkle.xcframework` is extracted without modification from the official Sparkle 2.11.1 binary artifact:
 
-- Source: `https://github.com/sparkle-project/Sparkle/releases/tag/2.10.0`
+- Source: `https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1`
 - Asset: `Sparkle-for-Swift-Package-Manager.zip`
-- SHA-256: `17e28312b8e18ab7cdbbe09a6fb28cc55a5479ec6c371dbc07cdecd2a14fd959`
+- SHA-256: `a2117a9371eae8058cee212525e16c0613b553ab068e66e70642e3b0a3ef9628`
 - License: MIT
 
 The XCFramework is vendored because SwiftPM Git and artifact downloads are not reliable behind every macOS proxy configuration. Update it only after verifying the source archive checksum published in Sparkle's tagged `Package.swift`.
 
-`MediaRemoteAdapter.framework` is built without modification from MediaRemote Adapter 0.7.6:
+`MediaRemoteAdapter.framework` is built without modification from MediaRemote Adapter 0.9.1 (universal `x86_64`/`arm64`, deployment target macOS 14.0):
 
-- Source: `https://github.com/ungive/mediaremote-adapter/releases/tag/v0.7.6`
-- Commit: `3ac3d4bdf862c7b5399b4fba4df5689f5c38609a`
+- Source: `https://github.com/ungive/mediaremote-adapter/releases/tag/v0.9.1`
+- Commit: `ca788dc4375c50433e64c7891a8002eda2018a3d`
 - License: BSD-3-Clause, copied to `Resources/MediaRemoteAdapter/LICENSE`
 
 The helper is vendored so packaged builds can read the system Now Playing session on macOS 15.4 and newer without a network-time dependency.
@@ -50,18 +50,18 @@ The DDC/CI wire format and macOS transport in `Sources/ZislaKit/ExternalDisplayD
 - License: MIT, copied to `Resources/ThirdPartyLicenses/LipflowKit-LICENSE.txt`
 - Retained scope: `Apple/FaceTracker.swift` and `Core/{Types,Alignment,Warp,Resample,MouthCrops,Normalize,CTCGreedy,Tokens,WordErrorRate}.swift` for Vision face/mouth tracking, affine mouth alignment, tensor normalization, CTC greedy decoding, and word-error matching. Upstream Core ML models, beam search, and Python app code are omitted.
 
-The C API headers `onnxruntime_c_api.h` and `onnxruntime_ep_c_api.h` under `Sources/CLipReadingORT` are vendored unmodified from ONNX Runtime 1.23.2:
+The C API headers `onnxruntime_c_api.h` and `onnxruntime_ep_c_api.h` under `Sources/CLipReadingORT` are vendored unmodified from ONNX Runtime 1.23.2 (`ORT_API_VERSION` 23):
 
 - Source: `https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2`
 - Version: `1.23.2`
 - License: MIT, copied to `Resources/ThirdPartyLicenses/ONNXRuntime-LICENSE.txt`
-- Runtime library: `libonnxruntime.1.23.2.dylib` is downloaded on demand with SHA-256 verification when the user installs the optional Lip Reading Enhancement model.
+- Runtime library: downloaded on demand with SHA-256 verification when the user installs the optional Lip Reading Enhancement model — `libonnxruntime.1.32.0.dylib` (ONNX Runtime `1.32.0`, ABI-compatible with `ORT_API_VERSION` 23) on Apple silicon, and `libonnxruntime.1.23.2.dylib` on Intel (upstream dropped macOS `x86_64` prebuilts after `1.23.2`).
 
 `llama.cpp` runtime libraries and C headers used by `GliderInference` for the optional Qwen3-VL 2B Metal model:
 
-- Source: `https://github.com/ggml-org/llama.cpp/releases/tag/b13743`
-- Version: `b13743`
-- Asset: `llama-b13743-bin-macos-arm64.tar.gz`
-- SHA-256: `fb427cec41ab9f33b0be11c321cf532b4e469b486a2db37fcaff3ae5c09f313d`
+- Source: `https://github.com/ggml-org/llama.cpp/releases/tag/b13801`
+- Version: `b13801`
+- Asset: `llama-b13801-bin-macos-arm64.tar.gz`
+- SHA-256: `b528a0c51f007101cc419bc9141da0a6e1149ad2e063e29138359c977c344183`
 - License: MIT, copied to `Resources/ThirdPartyLicenses/LlamaCpp-LICENSE.txt`
 - Vendored headers: `ggml.h`, `ggml-alloc.h`, `ggml-backend.h`, `ggml-cpu.h`, `ggml-opt.h`, `gguf.h`, `llama.h`, `mtmd.h`, and `mtmd-helper.h` under `Helpers/Glider/CGliderLlama/include/`

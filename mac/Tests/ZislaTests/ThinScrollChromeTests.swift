@@ -1015,6 +1015,55 @@ struct ThinScrollChromeTests {
         #expect(visibleRows.count >= 10)
     }
 
+    @Test @MainActor
+    func nestedScrollChromeWaitsForBoundsInsteadOfBindingToOuterScrollView() async throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: -10_000, y: -10_000, width: 320, height: 220),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.contentView = nil; window.close() }
+
+        let outer = NSScrollView(frame: NSRect(x: 0, y: 0, width: 320, height: 220))
+        outer.scrollerStyle = .overlay
+        outer.verticalScroller = NSScroller()
+        let outerDocument = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 500))
+        outer.documentView = outerDocument
+
+        let innerHost = NSHostingView(rootView: EmptyView())
+        innerHost.frame = NSRect(x: 0, y: 0, width: 200, height: 180)
+        let inner = NSScrollView(frame: NSRect(x: 0, y: 0, width: 200, height: 180))
+        inner.scrollerStyle = .legacy
+        inner.verticalScroller = NSScroller()
+        inner.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 600))
+        innerHost.addSubview(inner)
+
+        let host = ThinScrollChromeHost(visibleWhenScrollable: true, scrollerStyle: .legacy)
+        host.frame = .zero
+        innerHost.addSubview(host)
+        outerDocument.addSubview(innerHost)
+        window.contentView = outer
+
+        // Mounting at zero bounds inside a hosting container must not escape to the outer scroll view.
+        host.applyIfNeeded()
+        #expect(!(outer.verticalScroller is ThinScroller))
+        #expect(outer.scrollerStyle == .overlay)
+
+        host.setFrameSize(NSSize(width: 200, height: 180))
+        #expect(inner.verticalScroller is ThinScroller)
+        #expect(!(outer.verticalScroller is ThinScroller))
+        #expect(outer.scrollerStyle == .overlay)
+
+        inner.scrollerStyle = .overlay
+        let deadline = ContinuousClock.now + .seconds(2)
+        while inner.scrollerStyle != .legacy, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(inner.scrollerStyle == .legacy)
+        #expect(inner.verticalScroller is ThinScroller)
+    }
+
     @MainActor
     private func descendants(in view: NSView) -> [NSView] {
         view.subviews.flatMap { [$0] + descendants(in: $0) }

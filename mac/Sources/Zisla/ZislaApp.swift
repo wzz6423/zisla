@@ -1140,6 +1140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         )
         if model.isIslandVisible { noticePresenter?.setExpandedIslandDisplayID(coordinator.activeDisplayID) }
         noticePresenter?.onJoinMeeting = { model.joinMeetingNotice($0) }
+        noticePresenter?.onOpenNoticeApp = { model.openMirroredNotificationApplication(bundleIdentifier: $0) }
         noticePresenter?.onBubbleLayoutChanged = { [weak coordinator] in coordinator?.refreshPersistentPanels() }
         coordinator.collapsedControlContainsPoint = { [weak self] point in
             self?.noticePresenter?.containsCompactControl(at: point) == true

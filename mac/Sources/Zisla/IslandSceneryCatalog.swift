@@ -50,26 +50,74 @@ struct IslandSceneryTransitArtwork: Equatable {
 
 /// Discovers seasonal tree artwork, festival artwork, regional landmark artwork, and animation sprites from bundled or drop-in resources.
 enum IslandSceneryAssetCatalog {
+    private struct ArtworkCacheKey: Hashable {
+        let snapshot: IslandScenerySnapshot
+        let searchRoots: [String]
+    }
+
+    private final class DirectoryVariantCache {
+        private var entries: [String: [LanguageSwitchArtworkVariant]] = [:]
+
+        func variants(
+            in directory: URL,
+            fileManager: FileManager,
+            loader: (URL, FileManager) -> [LanguageSwitchArtworkVariant]
+        ) -> [LanguageSwitchArtworkVariant] {
+            let key = directory.standardizedFileURL.path
+            if let cached = entries[key] {
+                return cached
+            }
+            let loaded = loader(directory, fileManager)
+            entries[key] = loaded
+            return loaded
+        }
+    }
+
     private static let supportedExtensions: Set<String> = ["webp", "png", "jpg", "jpeg"]
+    private static let artworkCacheLimit = 32
+    private static let artworkCacheLock = NSLock()
+    private nonisolated(unsafe) static var artworkCache: [ArtworkCacheKey: IslandSceneryResolvedArtwork] = [:]
+    private nonisolated(unsafe) static var artworkCacheOrder: [ArtworkCacheKey] = []
     private nonisolated(unsafe) static let imageCache: NSCache<NSURL, NSImage> = {
         let cache = NSCache<NSURL, NSImage>()
         cache.countLimit = 96
         return cache
     }()
 
+    static func clearArtworkCache() {
+        artworkCacheLock.withLock {
+            artworkCache.removeAll()
+            artworkCacheOrder.removeAll()
+        }
+    }
+
     static func seasonalLeftVariants(
         for season: IslandSeason,
         searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
         fileManager: FileManager = .default
+    ) -> [LanguageSwitchArtworkVariant] {
+        seasonalLeftVariants(for: season, searchRoots: searchRoots, fileManager: fileManager, directoryCache: nil)
+    }
+
+    private static func seasonalLeftVariants(
+        for season: IslandSeason,
+        searchRoots: [URL],
+        fileManager: FileManager,
+        directoryCache: DirectoryVariantCache?
     ) -> [LanguageSwitchArtworkVariant] {
         for root in searchRoots {
             let seasonsDir = root
                 .appendingPathComponent("IslandScenes", isDirectory: true)
                 .appendingPathComponent("Seasons", isDirectory: true)
             let nestedDir = seasonsDir.appendingPathComponent(season.rawValue, isDirectory: true)
-            let nested = imageVariants(in: nestedDir, fileManager: fileManager)
+            let nested = cachedImageVariants(in: nestedDir, fileManager: fileManager, directoryCache: directoryCache)
             if !nested.isEmpty { return nested }
-            let flat = matchingFiles(in: seasonsDir, matchingBaseName: season.rawValue, fileManager: fileManager)
+            let flat = matchingFiles(
+                in: seasonsDir,
+                matchingBaseName: season.rawValue,
+                fileManager: fileManager,
+                directoryCache: directoryCache
+            )
             if !flat.isEmpty { return flat }
         }
         return []
@@ -81,13 +129,23 @@ enum IslandSceneryAssetCatalog {
         searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
         fileManager: FileManager = .default
     ) -> [LanguageSwitchArtworkVariant] {
+        festivalLeftVariants(for: festival, region: region, searchRoots: searchRoots, fileManager: fileManager, directoryCache: nil)
+    }
+
+    private static func festivalLeftVariants(
+        for festival: IslandFestival,
+        region: AppLanguage,
+        searchRoots: [URL],
+        fileManager: FileManager,
+        directoryCache: DirectoryVariantCache?
+    ) -> [LanguageSwitchArtworkVariant] {
         for root in searchRoots {
             let festivalsDir = root
                 .appendingPathComponent("IslandScenes", isDirectory: true)
                 .appendingPathComponent("Festivals", isDirectory: true)
             for folderName in ["\(festival.rawValue)-\(region.rawValue)", festival.rawValue] {
                 let dir = festivalsDir.appendingPathComponent(folderName, isDirectory: true)
-                let matched = imageVariants(in: dir, fileManager: fileManager)
+                let matched = cachedImageVariants(in: dir, fileManager: fileManager, directoryCache: directoryCache)
                     .filter { $0.id.lowercased().hasPrefix("left") }
                 if !matched.isEmpty { return matched }
             }
@@ -101,13 +159,23 @@ enum IslandSceneryAssetCatalog {
         searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
         fileManager: FileManager = .default
     ) -> [LanguageSwitchArtworkVariant] {
+        festivalRightVariants(for: festival, region: region, searchRoots: searchRoots, fileManager: fileManager, directoryCache: nil)
+    }
+
+    private static func festivalRightVariants(
+        for festival: IslandFestival,
+        region: AppLanguage,
+        searchRoots: [URL],
+        fileManager: FileManager,
+        directoryCache: DirectoryVariantCache?
+    ) -> [LanguageSwitchArtworkVariant] {
         for root in searchRoots {
             let festivalsDir = root
                 .appendingPathComponent("IslandScenes", isDirectory: true)
                 .appendingPathComponent("Festivals", isDirectory: true)
             for folderName in ["\(festival.rawValue)-\(region.rawValue)", festival.rawValue] {
                 let dir = festivalsDir.appendingPathComponent(folderName, isDirectory: true)
-                let matched = imageVariants(in: dir, fileManager: fileManager)
+                let matched = cachedImageVariants(in: dir, fileManager: fileManager, directoryCache: directoryCache)
                     .filter { !$0.id.lowercased().hasPrefix("left") }
                 if !matched.isEmpty { return matched }
             }
@@ -144,6 +212,15 @@ enum IslandSceneryAssetCatalog {
         searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
         fileManager: FileManager = .default
     ) -> IslandSceneryResolvedArtwork {
+        let cacheKey = ArtworkCacheKey(
+            snapshot: snapshot,
+            searchRoots: searchRoots.map { $0.standardizedFileURL.path }
+        )
+        if let cached = cachedArtwork(for: cacheKey) {
+            return cached
+        }
+
+        let directoryCache = DirectoryVariantCache()
         let leftPool: [LanguageSwitchArtworkVariant]
         let rightPool: [LanguageSwitchArtworkVariant]
 
@@ -152,19 +229,31 @@ enum IslandSceneryAssetCatalog {
                 for: festival,
                 region: snapshot.region,
                 searchRoots: searchRoots,
-                fileManager: fileManager
+                fileManager: fileManager,
+                directoryCache: directoryCache
             )
             leftPool = festivalLeft.isEmpty
-                ? seasonalLeftVariants(for: snapshot.season, searchRoots: searchRoots, fileManager: fileManager)
+                ? seasonalLeftVariants(
+                    for: snapshot.season,
+                    searchRoots: searchRoots,
+                    fileManager: fileManager,
+                    directoryCache: directoryCache
+                )
                 : festivalLeft
             rightPool = festivalRightVariants(
                 for: festival,
                 region: snapshot.region,
                 searchRoots: searchRoots,
-                fileManager: fileManager
+                fileManager: fileManager,
+                directoryCache: directoryCache
             )
         } else {
-            leftPool = seasonalLeftVariants(for: snapshot.season, searchRoots: searchRoots, fileManager: fileManager)
+            leftPool = seasonalLeftVariants(
+                for: snapshot.season,
+                searchRoots: searchRoots,
+                fileManager: fileManager,
+                directoryCache: directoryCache
+            )
             rightPool = regionRightVariants(for: snapshot.region, searchRoots: searchRoots, fileManager: fileManager)
         }
 
@@ -177,33 +266,40 @@ enum IslandSceneryAssetCatalog {
             seed: "\(snapshot.dayKey)|\(snapshot.region.rawValue)|\(snapshot.festival?.rawValue ?? "none")|right"
         )
 
-        let topGarlandVariant = snapshot.festival.flatMap {
-            topGarlandVariant(for: $0, searchRoots: searchRoots, fileManager: fileManager)
+        let topGarland = snapshot.festival.flatMap {
+            topGarlandVariant(for: $0, searchRoots: searchRoots, fileManager: fileManager, directoryCache: directoryCache)
         }
         let fireworkImages = snapshot.festival.map { festival in
-            fireworkVariants(for: festival, searchRoots: searchRoots, fileManager: fileManager)
+            fireworkVariants(for: festival, searchRoots: searchRoots, fileManager: fileManager, directoryCache: directoryCache)
                 .compactMap { loadImage(at: $0.url) }
         } ?? []
-        let particleSprites = particleVariants(for: snapshot, searchRoots: searchRoots, fileManager: fileManager)
-            .compactMap { variant -> IslandSceneryParticleSprite? in
-                guard let image = loadImage(at: variant.url) else { return nil }
-                return IslandSceneryParticleSprite(
-                    id: variant.id,
-                    image: image,
-                    motion: particleMotion(forSpriteID: variant.id)
-                )
-            }
+        let particleSprites = particleVariants(
+            for: snapshot,
+            searchRoots: searchRoots,
+            fileManager: fileManager,
+            directoryCache: directoryCache
+        )
+        .compactMap { variant -> IslandSceneryParticleSprite? in
+            guard let image = loadImage(at: variant.url) else { return nil }
+            return IslandSceneryParticleSprite(
+                id: variant.id,
+                image: image,
+                motion: particleMotion(forSpriteID: variant.id)
+            )
+        }
 
-        return IslandSceneryResolvedArtwork(
+        let resolved = IslandSceneryResolvedArtwork(
             leftURL: leftVariant?.url,
             rightURL: rightVariant?.url,
             leftImage: leftVariant.flatMap { loadImage(at: $0.url) },
             rightImage: rightVariant.flatMap { loadImage(at: $0.url) },
-            topGarlandURL: topGarlandVariant?.url,
-            topGarlandImage: topGarlandVariant.flatMap { loadImage(at: $0.url) },
+            topGarlandURL: topGarland?.url,
+            topGarlandImage: topGarland.flatMap { loadImage(at: $0.url) },
             fireworkImages: fireworkImages,
             particleSprites: particleSprites
         )
+        storeCachedArtwork(resolved, for: cacheKey)
+        return resolved
     }
 
     static func particleMotion(forSpriteID id: String) -> IslandSceneryParticleMotion {
@@ -246,6 +342,15 @@ enum IslandSceneryAssetCatalog {
         searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
         fileManager: FileManager = .default
     ) -> LanguageSwitchArtworkVariant? {
+        topGarlandVariant(for: festival, searchRoots: searchRoots, fileManager: fileManager, directoryCache: nil)
+    }
+
+    private static func topGarlandVariant(
+        for festival: IslandFestival,
+        searchRoots: [URL],
+        fileManager: FileManager,
+        directoryCache: DirectoryVariantCache?
+    ) -> LanguageSwitchArtworkVariant? {
         let spriteID: String? = switch festival {
         case .springFestival, .lanternFestival, .midAutumnFestival, .tet, .tetTrungThu,
              .chinaNationalDay, .seollal, .chuseok, .dragonBoatFestival, .loyKrathong, .obon:
@@ -265,13 +370,33 @@ enum IslandSceneryAssetCatalog {
             nil
         }
         guard let spriteID else { return nil }
-        return animationVariant(in: "TopEffects", named: spriteID, searchRoots: searchRoots, fileManager: fileManager)
+        return animationVariant(
+            in: "TopEffects",
+            named: spriteID,
+            searchRoots: searchRoots,
+            fileManager: fileManager,
+            directoryCache: directoryCache
+        )
     }
 
     static func fireworkVariants(
         for festival: IslandFestival,
         searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
         fileManager: FileManager = .default
+    ) -> [LanguageSwitchArtworkVariant] {
+        fireworkVariants(
+            for: festival,
+            searchRoots: searchRoots,
+            fileManager: fileManager,
+            directoryCache: DirectoryVariantCache()
+        )
+    }
+
+    private static func fireworkVariants(
+        for festival: IslandFestival,
+        searchRoots: [URL],
+        fileManager: FileManager,
+        directoryCache: DirectoryVariantCache?
     ) -> [LanguageSwitchArtworkVariant] {
         let spriteIDs: [String] = switch festival {
         case .springFestival, .lanternFestival, .tet, .seollal, .shogatsu,
@@ -285,7 +410,13 @@ enum IslandSceneryAssetCatalog {
             []
         }
         return spriteIDs.compactMap {
-            animationVariant(in: "TopEffects", named: $0, searchRoots: searchRoots, fileManager: fileManager)
+            animationVariant(
+                in: "TopEffects",
+                named: $0,
+                searchRoots: searchRoots,
+                fileManager: fileManager,
+                directoryCache: directoryCache
+            )
         }
     }
 
@@ -293,6 +424,20 @@ enum IslandSceneryAssetCatalog {
         for snapshot: IslandScenerySnapshot,
         searchRoots: [URL] = LanguageSwitchLandmarkCatalog.defaultSearchRoots(),
         fileManager: FileManager = .default
+    ) -> [LanguageSwitchArtworkVariant] {
+        particleVariants(
+            for: snapshot,
+            searchRoots: searchRoots,
+            fileManager: fileManager,
+            directoryCache: DirectoryVariantCache()
+        )
+    }
+
+    private static func particleVariants(
+        for snapshot: IslandScenerySnapshot,
+        searchRoots: [URL],
+        fileManager: FileManager,
+        directoryCache: DirectoryVariantCache?
     ) -> [LanguageSwitchArtworkVariant] {
         let spriteIDs: [String]
         if let festival = snapshot.festival {
@@ -333,7 +478,13 @@ enum IslandSceneryAssetCatalog {
             }
         }
         return spriteIDs.compactMap {
-            animationVariant(in: "Particles", named: $0, searchRoots: searchRoots, fileManager: fileManager)
+            animationVariant(
+                in: "Particles",
+                named: $0,
+                searchRoots: searchRoots,
+                fileManager: fileManager,
+                directoryCache: directoryCache
+            )
         }
     }
 
@@ -406,7 +557,8 @@ enum IslandSceneryAssetCatalog {
         in subfolder: String,
         named targetID: String,
         searchRoots: [URL],
-        fileManager: FileManager
+        fileManager: FileManager,
+        directoryCache: DirectoryVariantCache? = nil
     ) -> LanguageSwitchArtworkVariant? {
         let lowerTarget = targetID.lowercased()
         for root in searchRoots {
@@ -414,13 +566,60 @@ enum IslandSceneryAssetCatalog {
                 .appendingPathComponent("IslandScenes", isDirectory: true)
                 .appendingPathComponent("Animations", isDirectory: true)
                 .appendingPathComponent(subfolder, isDirectory: true)
-            let matches = imageVariants(in: dir, fileManager: fileManager)
+            let matches = cachedImageVariants(in: dir, fileManager: fileManager, directoryCache: directoryCache)
                 .filter { $0.id.lowercased() == lowerTarget }
             if let first = matches.first {
                 return first
             }
         }
         return nil
+    }
+
+    private static func cachedArtwork(for key: ArtworkCacheKey) -> IslandSceneryResolvedArtwork? {
+        artworkCacheLock.withLock {
+            guard let cached = artworkCache[key] else { return nil }
+            if let index = artworkCacheOrder.firstIndex(of: key) {
+                artworkCacheOrder.remove(at: index)
+                artworkCacheOrder.append(key)
+            }
+            return cached
+        }
+    }
+
+    private static func storeCachedArtwork(_ artwork: IslandSceneryResolvedArtwork, for key: ArtworkCacheKey) {
+        artworkCacheLock.withLock {
+            if let index = artworkCacheOrder.firstIndex(of: key) {
+                artworkCacheOrder.remove(at: index)
+            }
+            artworkCache[key] = artwork
+            artworkCacheOrder.append(key)
+            while artworkCacheOrder.count > artworkCacheLimit {
+                let evicted = artworkCacheOrder.removeFirst()
+                artworkCache.removeValue(forKey: evicted)
+            }
+        }
+    }
+
+    private static func cachedImageVariants(
+        in directory: URL,
+        fileManager: FileManager,
+        directoryCache: DirectoryVariantCache?
+    ) -> [LanguageSwitchArtworkVariant] {
+        guard let directoryCache else {
+            return imageVariants(in: directory, fileManager: fileManager)
+        }
+        return directoryCache.variants(in: directory, fileManager: fileManager, loader: imageVariants)
+    }
+
+    private static func matchingFiles(
+        in directory: URL,
+        matchingBaseName target: String,
+        fileManager: FileManager,
+        directoryCache: DirectoryVariantCache?
+    ) -> [LanguageSwitchArtworkVariant] {
+        let lowerTarget = target.lowercased()
+        return cachedImageVariants(in: directory, fileManager: fileManager, directoryCache: directoryCache)
+            .filter { $0.id.lowercased() == lowerTarget }
     }
 
     private static func pickVariant(
@@ -468,15 +667,5 @@ enum IslandSceneryAssetCatalog {
             }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
             .map { LanguageSwitchArtworkVariant(id: $0.deletingPathExtension().lastPathComponent, url: $0) }
-    }
-
-    private static func matchingFiles(
-        in directory: URL,
-        matchingBaseName target: String,
-        fileManager: FileManager
-    ) -> [LanguageSwitchArtworkVariant] {
-        let lowerTarget = target.lowercased()
-        return imageVariants(in: directory, fileManager: fileManager)
-            .filter { $0.id.lowercased() == lowerTarget }
     }
 }
