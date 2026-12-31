@@ -4605,3 +4605,4 @@
 "将自动使用内置与系统翻译" = "La traduction intégrée et du système est utilisée automatiquement";
 "配置上方「语音整理模型」可提升直译质量并保留个人热词" = "Configurez un « Modèle de nettoyage vocal » ci-dessus pour améliorer la traduction et conserver vos termes personnalisés";
 "语音转写完成；直译失败（%@）" = "Transcription terminée ; échec de la traduction directe (%@)";
+"语音转写完成；整理失败（%@）" = "Transcription terminée ; échec de la mise en forme (%@)";

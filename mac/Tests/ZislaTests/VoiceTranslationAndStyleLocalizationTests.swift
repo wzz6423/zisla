@@ -207,6 +207,11 @@ struct VoiceTranslationAndStyleLocalizationTests {
     @Test
     @MainActor
     func voiceTranslationErrorSummaryRedactsSensitiveDetails() {
+        #expect(AppModel.voicePostProcessingErrorSummary(AIChatClientError.http(statusCode: 500)) == "HTTP 500")
+        #expect(AppModel.voicePostProcessingErrorSummary(AIChatClientError.invalidEndpoint("https://api-key@secret.example")) == "invalidEndpoint")
+        #expect(AppModel.voicePostProcessingErrorSummary(AIChatClientError.invalidResponse) == "invalidResponse")
+        #expect(AppModel.voicePostProcessingErrorSummary(AIAgentSecretStoreError.storageFailed("secret-token")) == "credentialStorageFailed")
+        #expect(AppModel.voicePostProcessingErrorSummary(URLError(.timedOut)) == "\(URLError.errorDomain) (\(URLError.timedOut.rawValue))")
         #expect(AppModel.voiceTranslationErrorSummary(AIChatClientError.http(statusCode: 503)) == "HTTP 503")
         #expect(AppModel.voiceTranslationErrorSummary(AIChatClientError.invalidEndpoint("https://api-key@secret.example")) == "invalidEndpoint")
         #expect(AppModel.voiceTranslationErrorSummary(AIChatClientError.invalidResponse) == "invalidResponse")
@@ -218,17 +223,23 @@ struct VoiceTranslationAndStyleLocalizationTests {
     @Test
     @MainActor
     func searchFindsTranslationAndAppStyleInEnglishAndArabic() {
+        var configured = FeatureSettings.default
+        configured.voiceModelConfiguration = .local(UUID())
         for language in [AppLanguage.english, .arabic, .simplifiedChinese] {
             let translationQuery = AppLocalization.string("语音直译", language: language)
             let styleQuery = AppLocalization.string("按应用切换风格", language: language)
             let translationResults = SettingsSearchIndex.results(
                 for: translationQuery, settings: .default, locale: language.locale
             )
-            let styleResults = SettingsSearchIndex.results(
+            let unconfiguredStyleResults = SettingsSearchIndex.results(
                 for: styleQuery, settings: .default, locale: language.locale
             )
+            let configuredStyleResults = SettingsSearchIndex.results(
+                for: styleQuery, settings: configured, locale: language.locale
+            )
             #expect(translationResults.contains { $0.section == .voice && $0.anchor == .group("语音直译") })
-            #expect(styleResults.contains { $0.section == .voice && $0.anchor == .group("按应用切换风格") })
+            #expect(!unconfiguredStyleResults.contains { $0.section == .voice && $0.title == "按应用切换风格" })
+            #expect(configuredStyleResults.contains { $0.section == .voice && $0.anchor == .row("按应用切换风格") })
         }
     }
 
@@ -254,6 +265,7 @@ struct VoiceTranslationAndStyleLocalizationTests {
         "语音直译完成；记录保存失败",
         "语音转写完成；直译失败",
         "语音转写完成；直译失败（%@）",
+        "语音转写完成；整理失败（%@）",
         "直译（%@）：%@",
         "翻译",
         "直译",

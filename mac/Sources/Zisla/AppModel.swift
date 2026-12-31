@@ -446,6 +446,7 @@ final class AppModel: ObservableObject {
     let voiceHistory = VoiceHistoryStore()
     let voiceSystemTranslation = ClipboardSystemTranslationBridge()
     private static let voiceTranslationLogger = Logger(subsystem: "dev.wzz.zisla", category: "VoiceTranslation")
+    private static let voicePostProcessingLogger = Logger(subsystem: "dev.wzz.zisla", category: "VoicePostProcessing")
     let aiAgent = AIAgentWorkspace()
     private(set) lazy var agentChat: AgentChatPlugin = {
         let plugin = AgentChatPlugin(
@@ -4644,12 +4645,14 @@ final class AppModel: ObservableObject {
                 store: aiAgent.store
             )
         } catch {
+            let reason = Self.voicePostProcessingErrorSummary(error)
+            Self.voicePostProcessingLogger.error("Voice post-processing target resolution failed (\(reason, privacy: .public))")
             deliverVoiceTranscript(
                 lexiconNormalizedTranscript,
                 to: targetProcessIdentifier,
                 at: targetMouseLocation,
                 target: inputTarget,
-                message: AppLocalization.text("语音转写完成；整理失败")
+                message: AppLocalization.text("语音转写完成；整理失败（%@）", reason)
             )
             return
         }
@@ -4709,12 +4712,14 @@ final class AppModel: ObservableObject {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
+                let reason = Self.voicePostProcessingErrorSummary(error)
+                Self.voicePostProcessingLogger.error("Voice post-processing failed (\(reason, privacy: .public))")
                 self.deliverVoiceTranscript(
                     lexiconNormalizedTranscript,
                     to: targetProcessIdentifier,
                     at: targetMouseLocation,
                     target: inputTarget,
-                    message: "语音转写完成；整理失败"
+                    message: AppLocalization.text("语音转写完成；整理失败（%@）", reason)
                 )
             }
         }
@@ -4895,7 +4900,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    static func voiceTranslationErrorSummary(_ error: any Error) -> String {
+    static func voicePostProcessingErrorSummary(_ error: any Error) -> String {
         if let chatError = error as? AIChatClientError {
             switch chatError {
             case let .http(statusCode): return "HTTP \(statusCode)"
@@ -4903,6 +4908,14 @@ final class AppModel: ObservableObject {
             case .invalidResponse: return "invalidResponse"
             }
         }
+        if error is AIAgentSecretStoreError {
+            return "credentialStorageFailed"
+        }
+        let nsError = error as NSError
+        return "\(nsError.domain) (\(nsError.code))"
+    }
+
+    static func voiceTranslationErrorSummary(_ error: any Error) -> String {
         if let translationError = error as? ClipboardTranslationError {
             switch translationError {
             case .invalidInput: return "invalidInput"
@@ -4910,8 +4923,7 @@ final class AppModel: ObservableObject {
             case .invalidResponse: return "invalidResponse"
             }
         }
-        let nsError = error as NSError
-        return "\(nsError.domain) (\(nsError.code))"
+        return voicePostProcessingErrorSummary(error)
     }
 
     static func translateWithBuiltInService(
@@ -5091,7 +5103,11 @@ final class AppModel: ObservableObject {
         case .local:
             aiAgent.store.localModel(id: reference.id)?.isEnabled == true
         case .channel:
-            aiAgent.store.channel(id: reference.id)?.isEnabled == true
+            if let channel = aiAgent.store.channel(id: reference.id) {
+                channel.isEnabled && channel.officialCLI == nil
+            } else {
+                false
+            }
         }
     }
 

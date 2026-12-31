@@ -4610,3 +4610,4 @@
 "将自动使用内置与系统翻译" = "Integrierte und Systemübersetzung werden automatisch genutzt";
 "配置上方「语音整理模型」可提升直译质量并保留个人热词" = "Wähle oben ein „Sprachbereinigungsmodell“, um die Übersetzungsqualität zu verbessern und eigene Fachbegriffe zu erhalten";
 "语音转写完成；直译失败（%@）" = "Transkription abgeschlossen; direkte Übersetzung fehlgeschlagen (%@)";
+"语音转写完成；整理失败（%@）" = "Transkription fertig; Aufbereitung fehlgeschlagen (%@)";

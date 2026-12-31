@@ -112,6 +112,8 @@ struct VoiceTranslationAndAppStylePostProcessorTests {
 
         #expect(result == "明天用 PR 同步一下。")
         #expect(captured.count == 2)
+        #expect(captured[1].0.contains("保持当前应用风格"))
+        #expect(!captured[1].0.contains("不改写语气"))
         for (prompt, messages) in captured {
             #expect(prompt.contains("style_hint"))
             #expect(!prompt.contains("口语自然，保留英文缩写"))
@@ -119,6 +121,26 @@ struct VoiceTranslationAndAppStylePostProcessorTests {
             #expect(data["target_app_name"] as? String == "ChatApp")
             #expect(data["style_hint"] as? String == "口语自然，保留英文缩写")
         }
+
+        // Default faithful style keeps the original proofreading clause verbatim.
+        var faithfulCaptured: [String] = []
+        let faithfulRule = VoiceAppStyleRule(
+            bundleIdentifier: "com.example.Notes",
+            appName: "Notes",
+            preset: .defaultFaithful
+        )
+        _ = try await VoiceTranscriptPostProcessor.process(
+            rawTranscript: "明天开会",
+            lexiconNormalizedTranscript: "明天开会",
+            proofreadingEnabled: true,
+            appStyle: faithfulRule
+        ) { systemPrompt, _ in
+            faithfulCaptured.append(systemPrompt)
+            return "明天开会。"
+        }
+        #expect(faithfulCaptured.count == 2)
+        #expect(faithfulCaptured[1].contains("不改写语气"))
+        #expect(!faithfulCaptured[1].contains("保持当前应用风格"))
     }
 
     @Test

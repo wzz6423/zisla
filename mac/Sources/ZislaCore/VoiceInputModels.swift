@@ -346,6 +346,13 @@ public struct VoiceInputHotkeyPreset: Codable, Equatable, Sendable {
         keyDisplayName: "Space"
     )
 
+    /// ⌥ T
+    public static let optionT = VoiceInputHotkeyPreset(
+        keyCode: 17, // kVK_ANSI_T
+        carbonModifiers: 0x0800, // optionKey
+        keyDisplayName: "T"
+    )
+
     /// ⌃ Space
     public static let controlSpace = VoiceInputHotkeyPreset(
         keyCode: 49, // kVK_Space

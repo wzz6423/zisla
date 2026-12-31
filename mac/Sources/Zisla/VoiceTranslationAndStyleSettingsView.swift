@@ -3,7 +3,7 @@ import SwiftUI
 import ZislaCore
 import ZislaKit
 
-struct VoiceTranslationAndStyleSettingsView: View {
+struct VoiceTranslationSettingsView: View {
     @ObservedObject var model: AppModel
     @ObservedObject private var settingsStore: FeatureSettingsStore
     let conflictMessage: (VoiceInputHotkeyPreset, String, String) -> String?
@@ -25,28 +25,8 @@ struct VoiceTranslationAndStyleSettingsView: View {
         model.selectedVoiceModelConfiguration != nil
     }
 
-    private var runningCandidateApps: [NSRunningApplication] {
-        let existing = Set(settingsStore.settings.voiceAppStyleRules.map { $0.bundleIdentifier.lowercased() })
-        let currentBundleID = Bundle.main.bundleIdentifier?.lowercased()
-        var seen = Set<String>()
-        return NSWorkspace.shared.runningApplications
-            .filter { app in
-                guard app.activationPolicy == .regular,
-                      let bundleID = app.bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines),
-                      !bundleID.isEmpty else { return false }
-                let normalized = bundleID.lowercased()
-                return normalized != currentBundleID
-                    && !existing.contains(normalized)
-                    && seen.insert(normalized).inserted
-            }
-            .sorted { ($0.localizedName ?? $0.bundleIdentifier ?? "") < ($1.localizedName ?? $1.bundleIdentifier ?? "") }
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            translationGroup
-            appStyleGroup
-        }
+        translationGroup
     }
 
     private var translationGroup: some View {
@@ -139,19 +119,86 @@ struct VoiceTranslationAndStyleSettingsView: View {
         }
     }
 
-    private var appStyleGroup: some View {
-        groupCard("按应用切换风格") {
-            settingRow(
+    private func groupCard<Content: View>(
+        _ title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                AppLocalizedText(title)
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer()
+            }
+            .settingsScrollTopRecede()
+            VStack(spacing: 0) {
+                content()
+            }
+        }
+        .padding(16)
+        .background(
+            Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
+        .settingsSearchAnchor(.group(AppLocalization.string(title, locale: locale)))
+    }
+
+    private func settingRow<Trailing: View>(
+        symbol: String? = nil,
+        title: String,
+        detail: String,
+        isNested: Bool = false,
+        @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        voiceSettingRow(symbol: symbol, title: title, detail: detail, isNested: isNested, locale: locale, trailing: trailing)
+    }
+
+    private var rowDivider: some View {
+        voiceRowDivider
+    }
+}
+
+/// Embedded inside the Voice Cleanup Model settings group and shown only when an AI cleanup model is selected.
+struct VoiceAppStyleSettingsRows: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject private var settingsStore: FeatureSettingsStore
+    @Environment(\.locale) private var locale
+
+    init(model: AppModel) {
+        self.model = model
+        settingsStore = model.settingsStore
+    }
+
+    private var runningCandidateApps: [NSRunningApplication] {
+        let existing = Set(settingsStore.settings.voiceAppStyleRules.map { $0.bundleIdentifier.lowercased() })
+        let currentBundleID = Bundle.main.bundleIdentifier?.lowercased()
+        var seen = Set<String>()
+        return NSWorkspace.shared.runningApplications
+            .filter { app in
+                guard app.activationPolicy == .regular,
+                      let bundleID = app.bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !bundleID.isEmpty else { return false }
+                let normalized = bundleID.lowercased()
+                return normalized != currentBundleID
+                    && !existing.contains(normalized)
+                    && seen.insert(normalized).inserted
+            }
+            .sorted { ($0.localizedName ?? $0.bundleIdentifier ?? "") < ($1.localizedName ?? $1.bundleIdentifier ?? "") }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            voiceSettingRow(
                 symbol: "app.badge.checkmark",
                 title: "按应用切换风格",
-                detail: "根据开始录音时的前台应用自动切换整理风格"
+                detail: "根据开始录音时的前台应用自动切换整理风格",
+                locale: locale
             ) {
                 Toggle("", isOn: $settingsStore.settings.voiceAppStyleEnabled)
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
             if settingsStore.settings.voiceAppStyleEnabled {
-                rowDivider
+                voiceRowDivider
                 HStack(spacing: 8) {
                     Button {
                         addApplicationFromPanel()
@@ -179,8 +226,8 @@ struct VoiceTranslationAndStyleSettingsView: View {
                     } label: {
                         Label(AppLocalization.string("从运行中应用添加", locale: locale), systemImage: "app.dashed")
                     }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
+                    .settingsTintedMenuButton()
+                    .controlSize(.small)
 
                     Spacer(minLength: 8)
                 }
@@ -189,7 +236,7 @@ struct VoiceTranslationAndStyleSettingsView: View {
                 .frame(maxWidth: .infinity, minHeight: 42)
 
                 if settingsStore.settings.voiceAppStyleRules.isEmpty {
-                    rowDivider
+                    voiceRowDivider
                     HStack(spacing: 8) {
                         Image(systemName: "square.stack.3d.up")
                             .foregroundStyle(.secondary)
@@ -206,7 +253,7 @@ struct VoiceTranslationAndStyleSettingsView: View {
                     .padding(.vertical, 10)
                 } else {
                     ForEach($settingsStore.settings.voiceAppStyleRules) { $rule in
-                        rowDivider
+                        voiceRowDivider
                         ruleRow($rule)
                     }
                 }
@@ -345,70 +392,50 @@ struct VoiceTranslationAndStyleSettingsView: View {
             VoiceAppStyleRule(bundleIdentifier: bundleIdentifier, appName: appName, preset: .defaultFaithful)
         )
     }
+}
 
-    private func groupCard<Content: View>(
-        _ title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                AppLocalizedText(title)
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer()
-            }
-            .settingsScrollTopRecede()
-            VStack(spacing: 0) {
-                content()
+@MainActor
+private var voiceRowDivider: some View {
+    Divider().padding(.leading, 46)
+}
+
+@MainActor
+private func voiceSettingRow<Trailing: View>(
+    symbol: String? = nil,
+    title: String,
+    detail: String,
+    isNested: Bool = false,
+    locale: Locale,
+    @ViewBuilder trailing: () -> Trailing
+) -> some View {
+    HStack(spacing: 10) {
+        if !isNested, let symbol {
+            Image(systemName: symbol)
+                .font(.system(size: SettingsSection.badgeSymbolFontSize(for: symbol, base: 15, maxExtent: 24), weight: .medium))
+                .foregroundStyle(.white)
+                .skeuomorphicSymbolMotion(symbol)
+                .frame(width: 32, height: 32)
+                .background(SettingsSection.voice.iconColor(for: symbol), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(AppLocalization.string(title, locale: locale))
+                .font(.system(size: 13, weight: .medium))
+                .fitsLines(2)
+                .truncationMode(.tail)
+            if !detail.isEmpty {
+                AppLocalizedText(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
             }
         }
-        .padding(16)
-        .background(
-            Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
-        .settingsSearchAnchor(.group(AppLocalization.string(title, locale: locale)))
+        .layoutPriority(1)
+        Spacer(minLength: 8)
+        trailing()
     }
-
-    private func settingRow<Trailing: View>(
-        symbol: String? = nil,
-        title: String,
-        detail: String,
-        isNested: Bool = false,
-        @ViewBuilder trailing: () -> Trailing
-    ) -> some View {
-        HStack(spacing: 10) {
-            if !isNested, let symbol {
-                Image(systemName: symbol)
-                    .font(.system(size: SettingsSection.badgeSymbolFontSize(for: symbol, base: 15, maxExtent: 24), weight: .medium))
-                    .foregroundStyle(.white)
-                    .skeuomorphicSymbolMotion(symbol)
-                    .frame(width: 32, height: 32)
-                    .background(SettingsSection.voice.iconColor(for: symbol), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(AppLocalization.string(title, locale: locale))
-                    .font(.system(size: 13, weight: .medium))
-                    .fitsLines(2)
-                    .truncationMode(.tail)
-                if !detail.isEmpty {
-                    AppLocalizedText(detail)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .layoutPriority(1)
-            Spacer(minLength: 8)
-            trailing()
-        }
-        .padding(.leading, isNested || symbol == nil ? 46 : 4)
-        .padding(.trailing, 4)
-        .frame(maxWidth: .infinity, minHeight: 56)
-        .skeuomorphicHoverGroup()
-        .settingsScrollTopRecede()
-        .settingsSearchAnchor(.row(AppLocalization.string(title, locale: locale)))
-    }
-
-    private var rowDivider: some View {
-        Divider().padding(.leading, 46)
-    }
+    .padding(.leading, isNested || symbol == nil ? 46 : 4)
+    .padding(.trailing, 4)
+    .frame(maxWidth: .infinity, minHeight: 56)
+    .skeuomorphicHoverGroup()
+    .settingsScrollTopRecede()
+    .settingsSearchAnchor(.row(AppLocalization.string(title, locale: locale)))
 }

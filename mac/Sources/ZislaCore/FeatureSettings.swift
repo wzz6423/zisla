@@ -1037,7 +1037,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var voiceStructuredFormattingEnabled: Bool
     public var voiceLipReadingEnabled: Bool
     public var voiceLipReadingDefaultMode: VoiceInputRecognitionMode
-    private var voiceHotkeyDefaultsVersion = 1
+    private var voiceHotkeyDefaultsVersion = 2
     public var voiceCombinedHotkey: VoiceInputHotkeyPreset?
     public var voiceAudioOnlyHotkey: VoiceInputHotkeyPreset?
     public var voiceLipOnlyHotkey: VoiceInputHotkeyPreset?
@@ -1272,7 +1272,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceLipOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionL,
         voiceTranslationEnabled: Bool = false,
         voiceTranslationTargetLanguage: VoiceTranslationTargetLanguage = .english,
-        voiceTranslationHotkey: VoiceInputHotkeyPreset? = nil,
+        voiceTranslationHotkey: VoiceInputHotkeyPreset? = .optionT,
         voiceAppStyleEnabled: Bool = false,
         voiceAppStyleRules: [VoiceAppStyleRule] = [],
         screenshotEnabled: Bool = true,
@@ -2246,7 +2246,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             forKey: .voiceAppStyleRules
         ) ?? defaults.voiceAppStyleRules
         // After migration, absent optional bindings mean the user deliberately cleared them.
-        if !container.contains(.voiceHotkeyDefaultsVersion) {
+        let decodedVoiceHotkeyVersion = try container.decodeIfPresent(Int.self, forKey: .voiceHotkeyDefaultsVersion) ?? 0
+        if decodedVoiceHotkeyVersion < 1 {
             if voiceInputHotkeyPreset == .optionSpace, voiceCombinedHotkey == nil,
                voiceAudioOnlyHotkey == nil, voiceLipOnlyHotkey == nil {
                 voiceInputHotkeyPreset = defaults.voiceInputHotkeyPreset
@@ -2256,6 +2257,15 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             voiceAudioOnlyHotkey = voiceAudioOnlyHotkey ?? defaults.voiceAudioOnlyHotkey
             voiceLipOnlyHotkey = voiceLipOnlyHotkey ?? defaults.voiceLipOnlyHotkey
         }
+        if decodedVoiceHotkeyVersion < 2, voiceTranslationHotkey == nil,
+           let defaultTranslationHotkey = defaults.voiceTranslationHotkey {
+            let occupiedVoiceHotkeys = [voiceInputHotkeyPreset]
+                + [voiceCombinedHotkey, voiceAudioOnlyHotkey, voiceLipOnlyHotkey].compactMap { $0 }
+            if !occupiedVoiceHotkeys.contains(where: { defaultTranslationHotkey.conflicts(with: $0) }) {
+                voiceTranslationHotkey = defaultTranslationHotkey
+            }
+        }
+        voiceHotkeyDefaultsVersion = 2
         screenshotEnabled = try container.decodeIfPresent(
             Bool.self,
             forKey: .screenshotEnabled

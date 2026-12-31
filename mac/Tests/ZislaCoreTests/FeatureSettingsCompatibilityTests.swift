@@ -27,6 +27,7 @@ struct FeatureSettingsCompatibilityTests {
         #expect(restored.voiceLipOnlyHotkey == nil)
         #expect(restored.voiceAudioOnlyHotkey == .commandShiftV)
         #expect(restored.voiceCombinedHotkey == settings.voiceCombinedHotkey)
+        #expect(restored.voiceTranslationHotkey == .optionT)
     }
 
     @Test func voiceRecognitionLanguageFollowsSystemUntilExplicitlySelected() throws {

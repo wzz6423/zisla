@@ -45,19 +45,49 @@ struct VoiceTranslationAndAppStyleTests {
 
     @Test
     func legacySettingsDecodeSafelyWithTranslationAndAppStyleDisabled() throws {
-        let payloads = [
+        #expect(FeatureSettings.default.voiceTranslationHotkey == .optionT)
+        #expect(VoiceInputHotkeyPreset.optionT == VoiceInputHotkeyPreset(keyCode: 17, carbonModifiers: 0x0800, keyDisplayName: "T"))
+
+        let legacyPayloads = [
             "{}",
             #"{"voiceInputEnabled":true,"voiceTranslationTargetLanguage":"unknown-lang"}"#,
             #"{"voiceTranslationEnabled":false,"voiceTranslationHotkey":null}"#,
+            #"{"voiceHotkeyDefaultsVersion":1,"voiceTranslationEnabled":false,"voiceTranslationHotkey":null}"#,
         ]
-        for json in payloads {
+        for json in legacyPayloads {
             let settings = try JSONDecoder().decode(FeatureSettings.self, from: Data(json.utf8))
             #expect(!settings.voiceTranslationEnabled)
             #expect(settings.voiceTranslationTargetLanguage == .english)
-            #expect(settings.voiceTranslationHotkey == nil)
+            #expect(settings.voiceTranslationHotkey == .optionT)
             #expect(!settings.voiceAppStyleEnabled)
             #expect(settings.voiceAppStyleRules.isEmpty)
         }
+
+        // Version 2 respects an explicit clear (nil) across reloads.
+        let clearedV2 = #"{"voiceHotkeyDefaultsVersion":2,"voiceTranslationEnabled":false,"voiceTranslationHotkey":null}"#
+        let decodedClearedV2 = try JSONDecoder().decode(FeatureSettings.self, from: Data(clearedV2.utf8))
+        #expect(decodedClearedV2.voiceTranslationHotkey == nil)
+
+        var migratedThenCleared = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))
+        #expect(migratedThenCleared.voiceTranslationHotkey == .optionT)
+        migratedThenCleared.voiceTranslationHotkey = nil
+        let reloaded = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(migratedThenCleared))
+        #expect(reloaded.voiceTranslationHotkey == nil)
+
+        // Migration skips Option+T when it conflicts with an existing voice shortcut.
+        let conflictingPayload: [String: Any] = [
+            "voiceHotkeyDefaultsVersion": 1,
+            "voiceCombinedHotkey": [
+                "keyCode": VoiceInputHotkeyPreset.optionT.keyCode,
+                "carbonModifiers": VoiceInputHotkeyPreset.optionT.carbonModifiers,
+                "keyDisplayName": VoiceInputHotkeyPreset.optionT.keyDisplayName,
+            ],
+        ]
+        let conflicting = try JSONDecoder().decode(
+            FeatureSettings.self,
+            from: JSONSerialization.data(withJSONObject: conflictingPayload)
+        )
+        #expect(conflicting.voiceTranslationHotkey == nil)
     }
 
     @Test

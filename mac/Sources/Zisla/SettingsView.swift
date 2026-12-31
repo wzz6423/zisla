@@ -2507,6 +2507,8 @@ struct SettingsView: View {
                         rowDivider
                         voiceLocalModelRecommendation(localModel.endpoint.kind)
                     }
+                    rowDivider
+                    VoiceAppStyleSettingsRows(model: model)
                 } else {
                     rowDivider
                     settingRow(
@@ -2522,7 +2524,7 @@ struct SettingsView: View {
                 }
             }
 
-            VoiceTranslationAndStyleSettingsView(
+            VoiceTranslationSettingsView(
                 model: model,
                 conflictMessage: { hotkey, excluded, actionName in
                     voiceHotkeyConflictMessage(for: hotkey, excluding: excluded, actionName: actionName)
