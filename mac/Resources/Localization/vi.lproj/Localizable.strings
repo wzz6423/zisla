@@ -4585,3 +4585,11 @@
 "将其他应用的系统通知横幅镜像到灵动岛" = "Phản chiếu biểu ngữ thông báo macOS từ ứng dụng khác lên Dynamic Island";
 "打开 %@" = "Mở %@";
 "清除全部通知" = "Xóa tất cả thông báo";
+
+/* Island trackpad gestures */
+"切换功能页" = "Chuyển mô-đun";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Vuốt trái hoặc phải bằng hai ngón ở thanh đầu khi mở rộng để chuyển mô-đun";
+"控制媒体播放" = "Điều khiển phát phương tiện";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Vuốt trái hoặc phải bằng hai ngón trên thanh phương tiện thu gọn để chuyển bài";
+"关闭临时提示" = "Đóng thông báo tạm thời";
+"在收起态临时提示上双指左右滑动立即关闭" = "Vuốt trái hoặc phải bằng hai ngón trên thông báo tạm thời thu gọn để đóng ngay";

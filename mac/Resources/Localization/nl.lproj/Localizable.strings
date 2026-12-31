@@ -4585,3 +4585,11 @@
 "将其他应用的系统通知横幅镜像到灵动岛" = "Spiegel macOS-meldingsbanners van andere apps in het Dynamic Island";
 "打开 %@" = "%@ openen";
 "清除全部通知" = "Alle meldingen wissen";
+
+/* Island trackpad gestures */
+"切换功能页" = "Modules wisselen";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Veeg op de uitgeklapte koptekst met twee vingers horizontaal om tussen modules te wisselen";
+"控制媒体播放" = "Mediabediening";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Veeg op de ingeklapte mediacapsule met twee vingers horizontaal om nummers over te slaan";
+"关闭临时提示" = "Tijdelijke meldingen sluiten";
+"在收起态临时提示上双指左右滑动立即关闭" = "Veeg op een ingeklapte tijdelijke melding met twee vingers horizontaal om direct te sluiten";

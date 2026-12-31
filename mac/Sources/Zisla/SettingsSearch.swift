@@ -93,6 +93,10 @@ enum SettingsSearchIndex {
             if settings.islandLayoutStyle == .pill { rows(.general, ["灵动岛位置"]) }
         }
         entry(.general, "登录时启动", anchor: .row("登录时启动"), keywords: ["开机或登录后自动在后台运行", "需要系统批准"])
+        entry(.general, "触控板手势", anchor: .group("触控板手势"), keywords: ["灵动岛样式"])
+        for title in ["切换功能页", "控制媒体播放", "关闭临时提示"] {
+            entry(.general, title, anchor: .row(title), keywords: ["触控板手势", "灵动岛样式"])
+        }
         entry(.plugins, "插件", anchor: .group("插件"),
               keywords: ["官方插件", "第三方插件", "插件来源", "插件目录", "网址"])
         entry(.plugins, "添加插件", anchor: .row("添加插件"),
