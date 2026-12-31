@@ -2008,6 +2008,421 @@ struct WindowPreviewLifecycleTests {
         #expect(system.activations.isEmpty)
         #expect(controller.windows.map(\.id) == [2])
     }
+
+    @Test(arguments: [WindowPreviewSource.dock, .switcher])
+    func previewsOrderOldestWindowsLeftAndNewestRight(source: WindowPreviewSource) async {
+        let system = PreviewSystem()
+        var unsorted = true
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in
+            let order: [pid_t] = unsorted ? [30, 10, 20] : [10, 30, 20]
+            return order.map { PreviewSystem.snapshot($0) }
+        }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: source))
+        await controller.captureTask?.value
+        #expect(controller.windows.map(\.id) == [10, 20, 30])
+
+        unsorted = false
+        system.timers.first { $0.timeInterval == 1 }?.fire()
+        await controller.captureTask?.value
+        #expect(controller.windows.map(\.id) == [10, 20, 30])
+    }
+
+    @Test
+    func cachedOffSpaceOlderWindowMergesToTheLeftOfNewerLiveWindows() async {
+        let system = PreviewSystem()
+        system.existingWindowIDs = [10, 20, 30]
+        var firstCapture = true
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in
+            if firstCapture {
+                firstCapture = false
+                return [PreviewSystem.snapshot(10), PreviewSystem.snapshot(30), PreviewSystem.snapshot(20)]
+            }
+            return [PreviewSystem.snapshot(30), PreviewSystem.snapshot(20)]
+        }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+        #expect(controller.windows.map(\.id) == [10, 20, 30])
+
+        system.timers.first { $0.timeInterval == 1 }?.fire()
+        await controller.captureTask?.value
+        #expect(controller.windows.map(\.id) == [10, 20, 30])
+    }
+
+    @Test
+    func hoveringDockCardShowsImmediatePeekThenUpgradesToHighResolution() async throws {
+        let system = PreviewSystem()
+        let lowRes = PreviewSystem.snapshot(11)
+        let highRes = try #require(PreviewSystem.snapshot(11, alpha: 0.4).image)
+        let gate = PeekCaptureGate()
+        system.peekCapture = { pid, id in try await gate.capture(pid, id) }
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [lowRes] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(lowRes)
+        #expect(controller.hoveredWindowID == 11)
+        #expect(controller.peekState == nil)
+        let delayTimer = try #require(system.timers.last)
+        #expect(system.timerDelays.last == 0.15)
+        delayTimer.fire()
+
+        #expect(controller.peekState?.windowID == 11)
+        #expect(controller.peekState?.image === lowRes.image)
+        #expect(controller.peekState?.isHighResolution == false)
+        await gate.waitForRequests(1)
+
+        gate.finish(0, image: highRes)
+        await controller.peekCaptureTask?.value
+        #expect(controller.peekState?.image === highRes)
+        #expect(controller.peekState?.isHighResolution == true)
+        #expect(system.peekPresentations == [11, 11])
+    }
+
+    @Test
+    func slidingAcrossPreviewCardsSwitchesPeekWithoutFlickeringOrRedelaying() async throws {
+        let system = PreviewSystem()
+        let first = PreviewSystem.snapshot(11)
+        let second = PreviewSystem.snapshot(12)
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [first, second] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(first)
+        try #require(system.timers.last).fire()
+        await controller.peekCaptureTask?.value
+        #expect(controller.peekState?.windowID == 11)
+
+        controller.unhoverPreview(windowID: 11)
+        let dismiss = try #require(system.timers.last)
+        #expect(system.timerDelays.last == 0.1)
+        let timerCountBeforeSlide = system.timers.count
+        controller.hoverPreview(second)
+        await controller.peekCaptureTask?.value
+
+        #expect(!dismiss.isValid)
+        #expect(system.timers.count == timerCountBeforeSlide)
+        #expect(controller.peekState?.windowID == 12)
+        #expect(system.peekPresentations == [11, 12])
+    }
+
+    @Test
+    func leavingCardInsidePanelClearsPeekAfterGracePeriod() async throws {
+        let system = PreviewSystem()
+        let snapshot = PreviewSystem.snapshot(11)
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [snapshot] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(snapshot)
+        try #require(system.timers.last).fire()
+        await controller.peekCaptureTask?.value
+        #expect(controller.peekState?.windowID == 11)
+
+        controller.unhoverPreview(windowID: 11)
+        let dismiss = try #require(system.timers.last)
+        #expect(controller.peekState?.windowID == 11)
+        dismiss.fire()
+        #expect(controller.peekState == nil)
+        #expect(system.peekPresentations.last == .some(nil))
+    }
+
+    @Test
+    func unhoveringBeforePeekDelayCancelsPeekWithoutShowingIt() async throws {
+        let system = PreviewSystem()
+        let snapshot = PreviewSystem.snapshot(11)
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [snapshot] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(snapshot)
+        let delay = try #require(system.timers.last)
+        controller.unhoverPreview(windowID: 11)
+        delay.fire()
+
+        #expect(!delay.isValid)
+        #expect(controller.hoveredWindowID == nil)
+        #expect(controller.peekState == nil)
+        #expect(system.peekPresentations.isEmpty)
+    }
+
+    @Test
+    func movingPointerOutsidePreviewPanelImmediatelyDismissesPeek() async throws {
+        let system = PreviewSystem()
+        let snapshot = PreviewSystem.snapshot(11)
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [snapshot] }
+        dependencies.dockSelection = { PreviewSystem.selection(1, source: .dock) }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        system.pointerInPanel = true
+        controller.hoverPreview(snapshot)
+        try #require(system.timers.last).fire()
+        await controller.peekCaptureTask?.value
+        #expect(controller.peekState?.windowID == 11)
+
+        system.globalHandler?(try PreviewSystem.mouseEvent(.mouseMoved, timestamp: 1))
+        #expect(controller.peekState?.windowID == 11)
+
+        system.pointerInPanel = false
+        system.globalHandler?(try PreviewSystem.mouseEvent(.mouseMoved, timestamp: 2))
+        #expect(controller.peekState == nil)
+        #expect(controller.hoveredWindowID == nil)
+        #expect(system.peekPresentations.last == .some(nil))
+    }
+
+    @Test
+    func clickingPreviewCardDismissesPeekBeforeActivatingWindow() async throws {
+        let system = PreviewSystem()
+        let snapshot = PreviewSystem.snapshot(11)
+        var peekDismissedBeforeActivate = false
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [snapshot] }
+        dependencies.activate = { identifier, activated, isOnlyPreview in
+            peekDismissedBeforeActivate = system.peekPresentations.last == .some(nil)
+            system.activations.append(identifier)
+            system.activatedWindowIDs.append(activated.id)
+            system.solePreviewActivations.append(isOnlyPreview)
+        }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(snapshot)
+        try #require(system.timers.last).fire()
+        await controller.peekCaptureTask?.value
+        #expect(controller.peekState?.windowID == 11)
+
+        controller.activate(snapshot)
+        #expect(peekDismissedBeforeActivate)
+        #expect(controller.peekState == nil)
+        #expect(system.activations == [1])
+    }
+
+    @Test
+    func switcherPreviewHoverDoesNotTriggerAeroPeek() async {
+        let system = PreviewSystem()
+        let snapshot = PreviewSystem.snapshot(11)
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [snapshot] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .switcher))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(snapshot)
+        system.timers.forEach { $0.fire() }
+        #expect(controller.hoveredWindowID == nil)
+        #expect(controller.peekState == nil)
+        #expect(system.peekPresentations.isEmpty)
+    }
+
+    @Test(arguments: [true, false])
+    func failedOrNilHighResCaptureKeepsFallbackThumbnailPeek(throwsError: Bool) async throws {
+        let system = PreviewSystem()
+        let snapshot = PreviewSystem.snapshot(11)
+        system.peekCapture = { _, _ in
+            if throwsError { throw PreviewCaptureGate.Failure.unavailable }
+            return nil
+        }
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [snapshot] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(snapshot)
+        try #require(system.timers.last).fire()
+        await controller.peekCaptureTask?.value
+
+        #expect(controller.peekState?.image === snapshot.image)
+        #expect(controller.peekState?.isHighResolution == false)
+    }
+
+    @Test(arguments: ["switch", "stop"])
+    func staleHighResPeekCaptureIsRejectedAfterSwitchingCardsOrStopping(reason: String) async throws {
+        let system = PreviewSystem()
+        let first = PreviewSystem.snapshot(11)
+        let second = PreviewSystem.snapshot(12)
+        let staleImage = try #require(PreviewSystem.snapshot(11, alpha: 0.3).image)
+        let gate = PeekCaptureGate()
+        system.peekCapture = { pid, id in try await gate.capture(pid, id) }
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [first, second] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(first)
+        try #require(system.timers.last).fire()
+        let firstTask = try #require(controller.peekCaptureTask)
+        await gate.waitForRequests(1)
+
+        if reason == "switch" {
+            controller.hoverPreview(second)
+            let secondTask = try #require(controller.peekCaptureTask)
+            await gate.waitForRequests(2)
+            gate.finish(0, image: staleImage)
+            await firstTask.value
+            #expect(firstTask.isCancelled)
+            #expect(controller.peekState?.windowID == 12)
+            #expect(controller.peekState?.image === second.image)
+            gate.finish(1, image: nil)
+            await secondTask.value
+        } else {
+            controller.stop()
+            gate.finish(0, image: staleImage)
+            await firstTask.value
+            #expect(firstTask.isCancelled)
+            #expect(controller.peekState == nil)
+        }
+    }
+
+    @Test
+    func peekWithUnavailableThumbnailAppearsOnlyWhenHighResCaptureSucceeds() async throws {
+        let system = PreviewSystem()
+        let placeholder = PreviewSystem.snapshot(11, alpha: nil)
+        let highRes = try #require(PreviewSystem.snapshot(11, alpha: 0.6).image)
+        let gate = PeekCaptureGate()
+        system.peekCapture = { pid, id in try await gate.capture(pid, id) }
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [placeholder] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(placeholder)
+        try #require(system.timers.last).fire()
+        await gate.waitForRequests(1)
+        #expect(controller.peekState == nil)
+        #expect(system.peekPresentations.isEmpty)
+
+        gate.finish(0, image: highRes)
+        await controller.peekCaptureTask?.value
+        #expect(controller.peekState?.windowID == 11)
+        #expect(controller.peekState?.image === highRes)
+        #expect(controller.peekState?.isHighResolution == true)
+    }
+
+    @Test
+    func periodicRefreshTracksMovedPeekWindowWithoutDowngradingHighResAndClearsClosedWindow() async throws {
+        let system = PreviewSystem()
+        let initialFrame = CGRect(x: 20, y: 20, width: 300, height: 200)
+        let movedFrame = CGRect(x: 120, y: 80, width: 400, height: 300)
+        let lowRes = PreviewSystem.snapshot(11)
+        let highRes = try #require(PreviewSystem.snapshot(11, alpha: 0.4).image)
+        let refreshedLowRes = try #require(PreviewSystem.snapshot(11, alpha: 0.8).image)
+        var phase = 0
+        system.peekCapture = { _, _ in highRes }
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in
+            switch phase {
+            case 0: [lowRes]
+            case 1: [WindowPreviewSnapshot(id: 11, title: "Moved", frame: movedFrame, image: refreshedLowRes)]
+            default: []
+            }
+        }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(lowRes)
+        try #require(system.timers.last).fire()
+        await controller.peekCaptureTask?.value
+        #expect(controller.peekState?.frame == initialFrame)
+        #expect(controller.peekState?.image === highRes)
+
+        phase = 1
+        let refresh = try #require(system.timers.first { $0.timeInterval == 1 })
+        refresh.fire()
+        await controller.captureTask?.value
+        #expect(controller.peekState?.frame == movedFrame)
+        #expect(controller.peekState?.image === highRes)
+        #expect(system.peekFrames.last == .some(movedFrame))
+
+        phase = 2
+        refresh.fire()
+        await controller.captureTask?.value
+        #expect(controller.peekState == nil)
+        #expect(controller.hoveredWindowID == nil)
+    }
+
+    @Test(arguments: ["context-click", "space-change", "activation-transition", "termination", "stop", "permission-revoked"])
+    func lifecycleInterruptionsClearActivePeek(reason: String) async throws {
+        let system = PreviewSystem()
+        let snapshot = PreviewSystem.snapshot(11)
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [snapshot] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(snapshot)
+        try #require(system.timers.last).fire()
+        await controller.peekCaptureTask?.value
+        #expect(controller.peekState?.windowID == 11)
+
+        switch reason {
+        case "context-click":
+            system.globalHandler?(try PreviewSystem.mouseEvent(.rightMouseDown))
+        case "space-change":
+            system.spaceChanged?()
+        case "activation-transition":
+            system.foregroundPID = 1
+            system.applicationActivated?()
+        case "termination":
+            system.applicationTerminated?(1)
+        case "permission-revoked":
+            system.authorized = false
+            controller.refreshPermissions()
+        default:
+            controller.stop()
+        }
+
+        #expect(controller.peekState == nil)
+        #expect(controller.hoveredWindowID == nil)
+        #expect(system.peekPresentations.last == .some(nil))
+    }
 }
 
 @MainActor
@@ -2031,6 +2446,11 @@ private final class PreviewSystem {
     var commandPressed = true
     var presentations: [[CGWindowID]] = []
     var presentationAnchors: [CGRect?] = []
+    var pointerInPanel = false
+    var peekPresentations: [CGWindowID?] = []
+    var peekImages: [NSImage?] = []
+    var peekFrames: [CGRect?] = []
+    var peekCapture: (pid_t, CGWindowID) async throws -> NSImage? = { _, _ in nil }
     var activations: [pid_t] = []
     var activatedWindowIDs: [CGWindowID] = []
     var solePreviewActivations: [Bool] = []
@@ -2085,6 +2505,8 @@ private final class PreviewSystem {
             return timer
         }
         value.captureWindows = { [Self.snapshot($0)] }
+        value.capturePeekImage = { pid, id in try await self.peekCapture(pid, id) }
+        value.isPointerInPanel = { _ in self.pointerInPanel }
         value.dockSelection = { nil }
         value.dockMenuIsOpen = { self.dockMenuIsOpen }
         value.switcherSelection = { self.switcher }
@@ -2092,6 +2514,11 @@ private final class PreviewSystem {
         value.present = { controller, selection in
             self.presentations.append(controller.windows.map(\.id))
             self.presentationAnchors.append(selection?.anchor)
+        }
+        value.presentPeek = { _, state in
+            self.peekPresentations.append(state?.windowID)
+            self.peekImages.append(state?.image)
+            self.peekFrames.append(state?.frame)
         }
         value.activate = { identifier, snapshot, isOnlyPreview in
             self.activations.append(identifier)
@@ -2225,6 +2652,35 @@ private final class PreviewSystem {
         context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: alpha))
         context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
         return NSImage(cgImage: context.makeImage()!, size: CGSize(width: 2, height: 2))
+    }
+}
+
+@MainActor
+private final class PeekCaptureGate {
+    var requests: [(pid_t, CGWindowID, CheckedContinuation<NSImage?, any Error>)] = []
+    private var waiter: (count: Int, continuation: CheckedContinuation<Void, Never>)?
+
+    func capture(_ identifier: pid_t, _ windowID: CGWindowID) async throws -> NSImage? {
+        try await withCheckedThrowingContinuation { continuation in
+            requests.append((identifier, windowID, continuation))
+            if let waiter, requests.count >= waiter.count {
+                self.waiter = nil
+                waiter.continuation.resume()
+            }
+        }
+    }
+
+    func waitForRequests(_ count: Int) async {
+        if requests.count >= count { return }
+        await withCheckedContinuation { waiter = (count, $0) }
+    }
+
+    func finish(_ index: Int, fails: Bool = false, image: NSImage? = nil) {
+        if fails {
+            requests[index].2.resume(throwing: PreviewCaptureGate.Failure.unavailable)
+        } else {
+            requests[index].2.resume(returning: image)
+        }
     }
 }
 

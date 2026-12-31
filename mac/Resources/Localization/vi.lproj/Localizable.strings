@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "Bật quyền cho những tính năng bạn cần";
 "onboarding.permissions.body" = "Cho phép truy cập ngay hoặc hoàn tất sau trong phần cài đặt. Các tính năng chưa được cấp quyền sẽ tạm thời không dùng được.";
 "onboarding.permission.accessibility.title" = "Trợ năng";
-"onboarding.permission.accessibility.body" = "Để thực hiện thao tác nhanh toàn hệ thống, nhập văn bản và tương tác với cửa sổ.";
+"onboarding.permission.accessibility.body" = "Để thực hiện thao tác nhanh toàn hệ thống, nhập văn bản, tương tác với cửa sổ và phản chiếu thông báo hệ thống.";
 "onboarding.permission.input_monitoring.title" = "Giám sát đầu vào";
 "onboarding.permission.input_monitoring.body" = "Để phát hiện phím tắt và thao tác nhập liệu toàn hệ thống.";
 "onboarding.permission.screen_recording.title" = "Ghi màn hình";
@@ -4561,6 +4561,30 @@
 "越南中秋灯笼节" = "Tết Trung Thu đèn lồng";
 "伊斯坦布尔郁金香节" = "Lễ hội hoa tulip Istanbul";
 "土耳其共和国日" = "Ngày Cộng hòa Thổ Nhĩ Kỳ";
+"15 秒" = "15 giây";
+"60 秒" = "60 giây";
+"快进快退步长" = "Khoảng tua";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Hiển thị nút tua lại và tua tới trong điều khiển phương tiện và đặt số giây mỗi lần nhảy";
+"快退 %ld 秒" = "Tua lại %ld giây";
+"快进 %ld 秒" = "Tua tới %ld giây";
+"AI 岛内审批与快捷回复" = "Phê duyệt và trả lời nhanh AI trong đảo";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Cho phép, từ chối hoặc trả lời các tác vụ AI đang chờ ngay trong đảo và phản hồi cục bộ qua zislactl hook; tắt theo mặc định và không đọc nội dung hội thoại";
+"允许" = "Cho phép";
+"拒绝" = "Từ chối";
+"回复或补充说明…" = "Trả lời hoặc thêm ghi chú…";
+"发送快捷回复" = "Gửi trả lời nhanh";
+"已允许" = "Đã cho phép";
+"已拒绝" = "Đã từ chối";
+"已回复" = "Đã trả lời";
+"已写入本机 zislactl hook 队列，等待工具读取" = "Đã xếp vào hàng đợi zislactl hook cục bộ, đang chờ công cụ đọc";
+"发送失败" = "Gửi thất bại";
+"允许 %@" = "Cho phép %@";
+"拒绝 %@" = "Từ chối %@";
+"无法读取 AI 任务响应" = "Không thể đọc phản hồi tác vụ AI";
+"系统通知镜像" = "Phản chiếu thông báo hệ thống";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Phản chiếu biểu ngữ thông báo macOS từ ứng dụng khác lên Dynamic Island";
+"打开 %@" = "Mở %@";
+"清除全部通知" = "Xóa tất cả thông báo";
 
 /* Island trackpad gestures */
 "切换功能页" = "Chuyển mô-đun";

@@ -196,8 +196,8 @@ struct LocalModelDiscoveryStateTests {
                 "Short model names must let the API Key field expand well beyond its 100pt minimum")
         #expect(mediumFrames.apiKey.width > 120 && mediumFrames.apiKey.width < shortFrames.apiKey.width,
                 "API Key width must adapt tightly to the selected model name's width")
-        #expect(longFrames.apiKey.width >= 85,
-                "Long model names must never crush the API Key field below its 100pt outer minimum (minus 7pt horizontal glass padding)")
+        #expect(longFrames.apiKey.width >= 78,
+                "Long model names must never crush the API Key field below its 100pt outer minimum (minus 11pt horizontal capsule glass padding)")
         #expect(longFrames.modelPicker.width > shortFrames.modelPicker.width,
                 "Longer model names must receive more picker width than short model names")
         #expect(shortFrames.modelPicker.minX - shortFrames.apiKey.maxX <= 26,

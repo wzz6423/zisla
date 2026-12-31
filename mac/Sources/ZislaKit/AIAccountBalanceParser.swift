@@ -61,7 +61,9 @@ enum AIAccountBalanceParser {
                 seconds = timestamp.flatMap { day.string(from: $0) == text ? $0.timeIntervalSince1970 : nil }
             } else { seconds = nil }
         } else { seconds = nil }
-        guard let seconds, seconds > 0, seconds < 253_402_300_800 else { throw AIAccountBalanceError.invalidResponse }
+        guard let seconds else { throw AIAccountBalanceError.invalidResponse }
+        if ignoreNonPositive, seconds <= 0 { return nil }
+        guard seconds > 0, seconds < 253_402_300_800 else { throw AIAccountBalanceError.invalidResponse }
         return Date(timeIntervalSince1970: seconds)
     }
 

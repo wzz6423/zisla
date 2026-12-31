@@ -165,6 +165,12 @@ public final class PowerAssertionController: ObservableObject {
             if timedIdleSleepRequest == nil {
                 lidClosedSession?.session.cancel()
                 lidClosedSession = nil
+            } else if let override = lidClosedSession, override.mode == .manual {
+                do {
+                    try setLidClosedSessionMode(.timed, for: override.session)
+                } catch {
+                    lidClosedSession?.mode = .timed
+                }
             }
             releaseDisplay()
         }

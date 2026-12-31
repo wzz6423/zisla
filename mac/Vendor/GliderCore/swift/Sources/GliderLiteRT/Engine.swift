@@ -93,6 +93,24 @@ public func packCStrings(_ targets: [String]) -> (buffer: [CChar], offsets: [Int
     return (buffer, offsets)
 }
 
+/// `kLiteRtLmSpeculativeDecodingModeOn` in LiteRT-LM's `c/engine.h`.
+private let SPECULATIVE_DECODING_MODE_ON: Int32 = 1
+
+/// The drafter only saves time, and not every chip may run it: when `create`
+/// fails with it, try once more without. Returns whether it is in use.
+public func withDrafterFallback<T>(
+    speculativeDecoding: Bool, create: (_ speculativeDecoding: Bool) throws -> T
+) throws -> (created: T, speculativeDecoding: Bool) {
+    if speculativeDecoding {
+        do {
+            return (try create(true), true)
+        } catch {
+            FileHandle.standardError.write(Data("faster answers are off, the drafter failed: \(error)\n".utf8))
+        }
+    }
+    return (try create(false), false)
+}
+
 /// A loaded engine: one `.litertlm` model, NPU text, GPU vision, CPU audio.
 public final class Engine {
     public let lib: LitertLib
@@ -103,7 +121,7 @@ public final class Engine {
     /// The cache directory is a stable per-model `litert-cache/` next to the
     /// model file: without it the runtime compiles the decode graph into a
     /// fresh `$TMPDIR/litert_coreai_*` folder per process.
-    public init(model: String, dispatchDir: String, libPath: String) throws {
+    public init(model: String, dispatchDir: String, libPath: String, speculativeDecoding: Bool = true) throws {
         let lib = try LitertLib.open(path: libPath)
         self.lib = lib
 
@@ -111,7 +129,17 @@ public final class Engine {
         try FileManager.default.createDirectory(
             atPath: cacheDir, withIntermediateDirectories: true
         )
+        engine = try withDrafterFallback(speculativeDecoding: speculativeDecoding) {
+            try Engine.create(
+                lib, model: model, dispatchDir: dispatchDir, cacheDir: cacheDir, speculativeDecoding: $0
+            )
+        }.created
+    }
 
+    /// Settings of its own for each try: what a failed one left behind is gone.
+    private static func create(
+        _ lib: LitertLib, model: String, dispatchDir: String, cacheDir: String, speculativeDecoding: Bool
+    ) throws -> UnsafeMutableRawPointer {
         var settings: UnsafeMutableRawPointer?
         defer {
             if let settings { _ = lib.engineSettingsDelete(settings) }
@@ -142,9 +170,29 @@ public final class Engine {
         }
         try Engine.check(lib.engineSettingsSetMaxNumTokens(settings!, 4096), lib,
                          "litert_lm_engine_settings_set_max_num_tokens")
+        if speculativeDecoding { try Engine.turnOnSpeculativeDecoding(settings!, lib) }
         var created: UnsafeMutableRawPointer?
         try Engine.check(lib.engineCreate(settings!, &created), lib, "litert_lm_engine_create")
-        engine = created!
+        return created!
+    }
+
+    /// Let the small drafter in the model file guess the next tokens, which the
+    /// model then checks together. Its own choice still counts, so this makes
+    /// longer texts faster; scoring decodes nothing.
+    private static func turnOnSpeculativeDecoding(_ settings: UnsafeMutableRawPointer, _ lib: LitertLib) throws {
+        var config: UnsafeMutableRawPointer?
+        try check(
+            lib.speculativeDecodingConfigCreate(&config), lib, "litert_lm_speculative_decoding_config_create"
+        )
+        defer { lib.speculativeDecodingConfigDelete(config) }
+        try check(
+            lib.speculativeDecodingConfigSetMode(config, SPECULATIVE_DECODING_MODE_ON), lib,
+            "litert_lm_speculative_decoding_config_set_mode"
+        )
+        try check(
+            lib.engineSettingsSetSpeculativeDecodingConfig(settings, config), lib,
+            "litert_lm_engine_settings_set_speculative_decoding_config"
+        )
     }
 
     /// A session with the given config (sampler params are created when

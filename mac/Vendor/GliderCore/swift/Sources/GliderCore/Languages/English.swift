@@ -8,6 +8,10 @@ extension Language {
         ),
         // The verbs come first: Grammar.swift. The other names: AppIndex.aliases.
         apps: AppRequestWords(kinds: ["app", "application", "browser"]),
+        clicks: ClickWords(
+            before: ["click on the", "click the", "click on", "click", "tap on the", "tap the", "tap on", "tap"],
+            kinds: ["button", "link", "tab"]
+        ),
         safety: SafetyWords(
             acts: [
                 .delete: WordList(words: ["delete", "remove", "erase", "empty trash", "discard", "overwrite"]),
@@ -20,6 +24,27 @@ extension Language {
                 .quit: WordList(words: ["quit"]),
                 .signOut: WordList(words: ["sign out", "log out"]),
             ],
+            // Many go on harmlessly: "Check out our blog", "Block quote",
+            // "Merge cells". Names that often only open a sheet or an editor
+            // ("Reply All", "Share", "Archive") are left out.
+            controls: WordList(
+                exact: [
+                    "check out", "merge", "block", "restart", "shut down", "revoke", "terminate", "deactivate",
+                    "subscribe", "unsubscribe", "donate", "deploy", "wipe", "book", "reserve",
+                ],
+                openings: [
+                    "merge pull request", "squash and merge", "rebase and merge", "merge when ready", "force push",
+                    "deploy to", "deploy now", "redeploy", "roll back", "promote to production",
+                    "move to bin", "empty bin", "clear history", "clear all", "clear data", "wipe",
+                    "close account", "close my account", "deactivate account", "terminate",
+                    "cancel subscription", "cancel my subscription", "cancel membership", "cancel plan",
+                    "cancel booking", "cancel reservation", "end subscription",
+                    "shut down", "restart now", "restart computer", "revoke",
+                    "subscribe now", "subscribe and", "unsubscribe", "donate", "upgrade plan", "upgrade now",
+                    "book now", "reserve now", "rent now", "place bid", "start free trial", "start trial",
+                    "block user", "block contact", "block caller", "block sender", "block this", "block and report",
+                ]
+            ),
             trash: WordList(parts: ["trash"]),
             changes: [
                 .defaultApp: WordList(words: ["default"]),
@@ -52,7 +77,10 @@ extension Language {
             chatOrMailApps: WordList(parts: [
                 "mail", "outlook", "messages", "teams", "slack", "discord", "telegram", "whatsapp", "signal",
             ]),
-            terminalApps: WordList(parts: ["terminal", "iterm", "warp", "kitty", "alacritty"])
+            terminalApps: WordList(
+                exact: ["ghostty", "wezterm", "hyper", "tabby", "rio"],
+                parts: ["terminal", "iterm", "warp", "kitty", "alacritty"]
+            )
         )
     )
 }

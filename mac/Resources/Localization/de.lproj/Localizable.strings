@@ -2871,7 +2871,7 @@
 "onboarding.permissions.title" = "Berechtigungen für benötigte Funktionen aktivieren";
 "onboarding.permissions.body" = "Erlauben Sie den Zugriff jetzt oder schließen Sie die Einrichtung später in den Einstellungen ab. Funktionen ohne Berechtigung sind bis dahin nicht verfügbar.";
 "onboarding.permission.accessibility.title" = "Bedienungshilfen";
-"onboarding.permission.accessibility.body" = "Für globale Schnellaktionen, Texteingabe und die Interaktion mit Fenstern.";
+"onboarding.permission.accessibility.body" = "Für globale Schnellaktionen, Texteingabe, die Interaktion mit Fenstern und das Spiegeln von Systemmitteilungen.";
 "onboarding.permission.input_monitoring.title" = "Eingabeüberwachung";
 "onboarding.permission.input_monitoring.body" = "Zum Erkennen globaler Tastaturkurzbefehle und Eingabeaktionen.";
 "onboarding.permission.screen_recording.title" = "Bildschirmaufnahme";
@@ -4562,6 +4562,30 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Istanbuler Tulpenfestival";
 "土耳其共和国日" = "Tag der Republik Türkei";
+"15 秒" = "15 Sekunden";
+"60 秒" = "60 Sekunden";
+"快进快退步长" = "Sprungintervall";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Tasten zum Zurück- und Vorspringen in der Mediensteuerung anzeigen und das Sprungintervall festlegen";
+"快退 %ld 秒" = "%ld Sekunden zurückspringen";
+"快进 %ld 秒" = "%ld Sekunden vorspringen";
+"AI 岛内审批与快捷回复" = "KI-Freigabe und Schnellantwort in der Island";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Wartende KI-Aufgaben direkt in der Island erlauben, ablehnen oder beantworten und lokal über zislactl-Hooks zurückmelden; standardmäßig aus und ohne Lesen von Gesprächsinhalten";
+"允许" = "Erlauben";
+"拒绝" = "Ablehnen";
+"回复或补充说明…" = "Antworten oder Notiz hinzufügen…";
+"发送快捷回复" = "Schnellantwort senden";
+"已允许" = "Erlaubt";
+"已拒绝" = "Abgelehnt";
+"已回复" = "Beantwortet";
+"已写入本机 zislactl hook 队列，等待工具读取" = "Lokal in der zislactl-Hook-Warteschlange gespeichert und wartet auf Abruf durch das Tool";
+"发送失败" = "Senden fehlgeschlagen";
+"允许 %@" = "%@ erlauben";
+"拒绝 %@" = "%@ ablehnen";
+"无法读取 AI 任务响应" = "KI-Aufgabenantworten konnten nicht gelesen werden";
+"系统通知镜像" = "Systemmitteilungen spiegeln";
+"将其他应用的系统通知横幅镜像到灵动岛" = "macOS-Mitteilungsbanner anderer Apps in der Dynamic Island spiegeln";
+"打开 %@" = "%@ öffnen";
+"清除全部通知" = "Alle Mitteilungen löschen";
 
 /* Island trackpad gestures */
 "切换功能页" = "Module wechseln";

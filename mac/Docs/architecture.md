@@ -39,6 +39,8 @@ Desktop pins use nonactivating panels. By default, they sit above desktop icons 
 
 The command palette uses its own nonactivating panel. It takes keyboard focus on explicit opening. With the Apple Shortcuts integration on, selection invokes `/usr/bin/shortcuts` with the selected UUID as a separate argument. Zisla captures the palette in the display frames and closes the live panel before showing the screenshot selection overlays.
 
+`SystemNotificationMirror` (off by default) attaches a coalesced, event-driven `AXObserver` to `com.apple.notificationcenterui` only while Accessibility permission is already granted, skips sidebar/history markers and widget windows, sanitizes untrusted text, excludes Zisla’s own alerts, and feeds live banners into `SideNoticeQueue` (collapsed capsules via `SideNoticePresenter` and `CompactStatusBarView`) and `MirroredNotificationInbox` (expanded Home cards in `IslandDashboardView` with 30-minute single-timer expiry paused while expanded, same-source stacking/expanding, per-item/group dismiss, and a one-click clear-all button on the Home toolbar).
+
 ## LAN Transfer
 
 The shelf opens an incoming HTTP listener only when the user starts sharing. It binds a Wi-Fi or Ethernet IPv4 address and checks the peer subnet. The random URL authorizes repeat downloads until it expires. Each download closes its own connection. Expiry, cancellation, a listener or file read failure, or app exit releases the listener and file handle. Temporary ZIP files are unlinked after opening.

@@ -160,6 +160,7 @@ struct FloatingIslandInformationView: View {
     let date: Date
     var animatesLogo = false
     var onJoinMeeting: (String) -> Void = { _ in }
+    var onOpenNoticeApp: (String) -> Void = { _ in }
     var queue: SideNoticeQueue?
 
     var body: some View {
@@ -209,7 +210,8 @@ struct FloatingIslandInformationView: View {
                 CompactPillStatusContent(presentation: status.presentation, text: status.text, edge: layout.edge,
                                          visualizationStyle: visualizationStyle, item: status.presentation.isMedia ? item : nil,
                                          date: date, leadingInset: status.leadingInset,
-                                         controlRegionThickness: layout.primaryThickness, onJoinMeeting: onJoinMeeting, queue: queue)
+                                         controlRegionThickness: layout.primaryThickness, onJoinMeeting: onJoinMeeting,
+                                         queue: queue, onOpenNoticeApp: onOpenNoticeApp)
                     .frame(width: layout.edge.isVertical ? layout.statusThickness : status.length,
                            height: layout.edge.isVertical ? status.length : layout.statusThickness)
             }

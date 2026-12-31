@@ -1,0 +1,16 @@
+"appName" = "Glider";
+"ok" = "확인";
+"cancel" = "취소";
+"confirm" = "확인";
+"close" = "닫기";
+"stop" = "중지";
+"resume" = "계속";
+"undo" = "실행 취소";
+"yes" = "네";
+"no" = "아니요";
+"allow" = "허용";
+"mute" = "마이크 끄기";
+"unmute" = "마이크 켜기";
+"request" = "요청";
+"typeRequest" = "요청 입력…";
+"voiceInput" = "음성 입력";

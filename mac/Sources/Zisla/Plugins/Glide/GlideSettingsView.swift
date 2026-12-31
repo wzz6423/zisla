@@ -408,9 +408,9 @@ struct GlideSettingsView: View {
         guard let url else { return bundleID }
         if let bundle = Bundle(url: url),
            let name = bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String
-               ?? bundle.infoDictionary?["CFBundleDisplayName"] as? String
-               ?? bundle.localizedInfoDictionary?["CFBundleName"] as? String
-               ?? bundle.infoDictionary?["CFBundleName"] as? String,
+           ?? bundle.infoDictionary?["CFBundleDisplayName"] as? String
+           ?? bundle.localizedInfoDictionary?["CFBundleName"] as? String
+           ?? bundle.infoDictionary?["CFBundleName"] as? String,
            !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return name
         }
