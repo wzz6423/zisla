@@ -14,7 +14,6 @@ struct LockScreenOverlayView: View {
     @StateObject private var scrubState = MediaScrubState()
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let kind: LockScreenOverlayKind
 
     init(model: AppModel, kind: LockScreenOverlayKind) {
@@ -110,22 +109,19 @@ struct LockScreenOverlayView: View {
     }
 
     private func bluetoothBatteryRow(_ badges: [LockScreenBluetoothBatteryBadge]) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 14) {
             ForEach(badges) { badge in
                 HStack(spacing: 4) {
                     Image(systemName: badge.symbolName)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                     Text("\(badge.batteryPercentInt)%")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
                         .monospacedDigit()
                     if badge.isCharging {
                         Image(systemName: "bolt.fill")
                             .font(.system(size: 9, weight: .semibold))
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(pillBackground)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(badge.name) \(badge.batteryPercentInt)%")
             }
@@ -153,30 +149,15 @@ struct LockScreenOverlayView: View {
     }
 
     private func pomodoroCardContent(_ summary: LockScreenPomodoroSummary) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: summary.symbolName)
-                    .font(.system(size: 12, weight: .semibold))
-                Text(AppLocalization.string(summary.mode.title, locale: locale))
-                    .font(.system(size: 11, weight: .medium))
-                Text(summary.clockText)
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .monospacedDigit()
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.2))
-                    Capsule()
-                        .fill(.white.opacity(0.9))
-                        .frame(width: max(0, geo.size.width * summary.progress))
-                        .animation(reduceMotion ? nil : .linear(duration: 0.2), value: summary.progress)
-                }
-            }
-            .frame(width: 116, height: 3)
+        HStack(spacing: 6) {
+            Image(systemName: summary.symbolName)
+                .font(.system(size: 12, weight: .semibold))
+            Text(AppLocalization.string(summary.mode.title, locale: locale))
+                .font(.system(size: 12, weight: .medium))
+            Text(summary.clockText)
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(cardBackground)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary.accessibilityText(locale: locale))
     }
@@ -269,15 +250,6 @@ struct LockScreenOverlayView: View {
             .fill(Color.black.opacity(reduceTransparency ? 0.8 : 0.34))
             .overlay {
                 Capsule(style: .continuous)
-                    .strokeBorder(.white.opacity(0.18), lineWidth: 0.75)
-            }
-    }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(Color.black.opacity(reduceTransparency ? 0.8 : 0.34))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(.white.opacity(0.18), lineWidth: 0.75)
             }
     }

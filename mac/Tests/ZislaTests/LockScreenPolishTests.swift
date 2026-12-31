@@ -133,6 +133,9 @@ struct LockScreenPolishTests {
 
     @Test
     func overlayMetricsExpandHeightOnlyForVisibleSections() {
+        #expect(LockScreenOverlayMetrics.bluetoothRowHeight == 26)
+        #expect(LockScreenOverlayMetrics.activityRowHeight == 40)
+
         #expect(LockScreenOverlayMetrics.statusOverlayHeight(
             hasBluetoothBadges: false,
             hasPomodoroCard: false,
@@ -143,15 +146,19 @@ struct LockScreenPolishTests {
             hasBluetoothBadges: true,
             hasPomodoroCard: false,
             hasAIStatusPill: false
-        ) == LockScreenOverlayMetrics.baseStatusHeight + LockScreenOverlayMetrics.bluetoothRowHeight)
+        ) == 72)
+
+        #expect(LockScreenOverlayMetrics.statusOverlayHeight(
+            hasBluetoothBadges: false,
+            hasPomodoroCard: true,
+            hasAIStatusPill: false
+        ) == 86)
 
         #expect(LockScreenOverlayMetrics.statusOverlayHeight(
             hasBluetoothBadges: true,
             hasPomodoroCard: true,
             hasAIStatusPill: true
-        ) == LockScreenOverlayMetrics.baseStatusHeight
-            + LockScreenOverlayMetrics.bluetoothRowHeight
-            + LockScreenOverlayMetrics.activityRowHeight)
+        ) == 112)
     }
 
     @Test

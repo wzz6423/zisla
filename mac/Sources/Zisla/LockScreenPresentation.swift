@@ -129,8 +129,8 @@ struct LockScreenBluetoothBatteryBadge: Identifiable, Equatable, Sendable {
 
 enum LockScreenOverlayMetrics {
     static let baseStatusHeight: CGFloat = 46
-    static let bluetoothRowHeight: CGFloat = 32
-    static let activityRowHeight: CGFloat = 48
+    static let bluetoothRowHeight: CGFloat = 26
+    static let activityRowHeight: CGFloat = 40
 
     static func statusOverlayHeight(
         hasBluetoothBadges: Bool,
