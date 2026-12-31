@@ -4594,6 +4594,7 @@
 "关闭临时提示" = "Descartar avisos temporales";
 "在收起态临时提示上双指左右滑动立即关闭" = "Desliza horizontalmente con dos dedos en un aviso temporal contraído para cerrarlo al instante";
 
+"Harbor" = "Harbor";
 "本地端口" = "Puertos locales";
 "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。" = "Consulta los puertos en escucha de servidores de desarrollo locales para abrirlos en el navegador, mostrar la carpeta del proyecto o detener procesos de forma segura.";
 "无法扫描监听端口" = "No se pudieron escanear los puertos en escucha";
@@ -4631,4 +4632,4 @@
 "每 %ld 秒" = "Cada %ld s";
 "请输入 1 到 65535 之间的有效端口范围" = "Introduce un rango de puertos válido entre 1 y 65535";
 "请输入 1 到 65535 之间的端口号" = "Introduce un número de puerto entre 1 y 65535";
-"本地端口 %ld" = "Puertos locales %ld";
+"Harbor %ld" = "Harbor %ld";

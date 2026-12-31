@@ -4594,6 +4594,7 @@
 "关闭临时提示" = "Đóng thông báo tạm thời";
 "在收起态临时提示上双指左右滑动立即关闭" = "Vuốt trái hoặc phải bằng hai ngón trên thông báo tạm thời thu gọn để đóng ngay";
 
+"Harbor" = "Harbor";
 "本地端口" = "Cổng cục bộ";
 "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。" = "Xem các cổng mà máy chủ phát triển cục bộ đang lắng nghe để mở trong trình duyệt, hiển thị thư mục dự án hoặc dừng tiến trình an toàn.";
 "无法扫描监听端口" = "Không thể quét các cổng đang lắng nghe";
@@ -4631,4 +4632,4 @@
 "每 %ld 秒" = "Mỗi %ld giây";
 "请输入 1 到 65535 之间的有效端口范围" = "Nhập dải cổng hợp lệ từ 1 đến 65535";
 "请输入 1 到 65535 之间的端口号" = "Nhập số cổng từ 1 đến 65535";
-"本地端口 %ld" = "Cổng cục bộ %ld";
+"Harbor %ld" = "Harbor %ld";

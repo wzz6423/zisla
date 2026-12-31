@@ -356,14 +356,46 @@ struct DevPortsPluginTests {
             }
         }
 
-        #expect(AppLocalization.string("本地端口", locale: Locale(identifier: "en")) == "Dev Ports")
-        #expect(AppLocalization.string("本地端口", locale: Locale(identifier: "ar")) == "المنافذ المحلية")
-        #expect(AppLocalization.string("本地端口", locale: Locale(identifier: "ja")) == "ローカルポート")
-        #expect(AppLocalization.string("本地端口", locale: Locale(identifier: "zh-Hant")) == "本機連接埠")
+        #expect(DevPortsPlugin.titleKey == "Harbor")
+        #expect(IslandModuleOrder.devPorts.title == "Harbor")
+        #expect(AppLocalization.string("Harbor", locale: Locale(identifier: "en")) == "Harbor")
+        #expect(AppLocalization.string("Harbor", locale: Locale(identifier: "ar")) == "Harbor")
+        #expect(AppLocalization.string("Harbor", locale: Locale(identifier: "ja")) == "Harbor")
+        #expect(AppLocalization.string("Harbor", locale: Locale(identifier: "zh-Hans")) == "Harbor")
+        #expect(AppLocalization.string("Harbor", locale: Locale(identifier: "zh-Hant")) == "Harbor")
+        #expect(AppLocalization.format("Harbor %ld", locale: Locale(identifier: "en"), [3]) == "Harbor 3")
+        #expect(AppLocalization.format("Harbor %ld", locale: Locale(identifier: "zh-Hans"), [3]) == "Harbor 3")
+    }
+
+    @Test
+    func searchKeywordsAndCommandPaletteAliasesFindHarbor() throws {
+        let entry = try #require(BuiltInOfficialPlugin.all.first { $0.id == DevPortsPlugin.id })
+        for query in ["Harbor", "Dev Ports", "本地端口", "端口", "localhost", "server"] {
+            let results = PluginDirectoryResults(
+                catalog: nil,
+                installed: [],
+                builtInOfficial: BuiltInOfficialPlugin.all,
+                filter: .official,
+                query: query,
+                locale: AppLanguage.english.locale
+            )
+            #expect(results.builtInOfficial == [entry], "PluginDirectory missed '\(query)'")
+        }
+
+        let commands = CommandPaletteCatalog.commands(
+            settings: .default,
+            locale: AppLanguage.english.locale,
+            enabledPlugins: [.devPorts]
+        )
+        let command = try #require(commands.first { $0.action == .module(.devPorts) })
+        #expect(command.title == "Harbor")
+        for alias in ["harbor", "dev ports", "localhost", "server", "端口", "本地端口"] {
+            #expect(command.aliases.contains(alias), "CommandPalette missing alias '\(alias)'")
+        }
     }
 
     private static let indirectKeys = [
-        "本地端口",
+        "Harbor",
         "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。",
         "无法扫描监听端口",
         "未检测到监听端口",
@@ -377,7 +409,7 @@ struct DevPortsPluginTests {
         "未找到目标进程",
         "无效的端口号",
         "停止进程失败",
-        "本地端口 %ld",
+        "Harbor %ld",
     ]
 
     private static let sourceFiles = [

@@ -7,7 +7,7 @@ import ZislaKit
 @MainActor
 final class DevPortsPlugin: ObservableObject {
     nonisolated static let id = "dev.zisla.dev-ports"
-    nonisolated static let titleKey = "本地端口"
+    nonisolated static let titleKey = "Harbor"
     nonisolated static let subtitleKey = "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。"
     nonisolated static let symbol = "network"
 

@@ -73,6 +73,7 @@ struct DevPortsSettingsView: View {
                         .multilineTextAlignment(.trailing)
                         .onSubmit(applyPortRange)
                     Button(AppLocalization.text("应用"), action: applyPortRange)
+                        .buttonStyle(SettingsTintedButtonStyle())
                         .controlSize(.small)
                 }
                 if let rangeError {
@@ -176,6 +177,7 @@ struct DevPortsSettingsView: View {
                         .multilineTextAlignment(.trailing)
                         .onSubmit(addIgnoredPort)
                     Button(AppLocalization.text("添加"), action: addIgnoredPort)
+                        .buttonStyle(SettingsTintedButtonStyle())
                         .controlSize(.small)
                 }
             }

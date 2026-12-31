@@ -133,9 +133,9 @@ CI 比较远程索引和提交的副本，逐项检查访问页、源码及许�
 - **头像、三层记忆与定时任务：** 头像支持内置样式与自定义图片／动态 GIF（最大 8 MB、尺寸不超过 8192×8192），GIF 在展示时实时播放，并遵循「减少动态效果」。记忆系统按 Grok Bot 模式分为「Bot 记忆」「共享记忆」「每日日志」三层，支持自动去重、30 天日志保留与上限压缩、中英文分词相关性召回、回复下方可折叠「引用了 N 条记忆」一键「忘记」，以及「自动记忆」「共享记忆」「隐私模式」开关（开启隐私模式后不读取共享记忆和日志，也不写入新记忆；顶部工具栏可随时一键切换），并保留旧版核心备注与 `update_memory` 工具兼容。在编辑页「定时任务」标签页中可开启定时任务，支持「单次」「每隔」「每天」「每周」四种周期、任务提示词、下次执行预览与「立即运行」；保存后需保持 Zisla 运行。
 - **语音、附件与桌面操作：** 输入栏 `+` 菜单支持添加任意路径的附件（图片、PDF 或 UTF-8 文本，最大 8 MB / 文本 65,536 字节，也支持直接 `⌘V` 粘贴或从中转站发送），「语音对话」（停顿后自动发送，回复以完整 Markdown 渲染呈现，不提供朗读）、「会议便签」（转写保留在草稿供审校）。需要桌面操作时自动调用 `operate_mac`：Glider 启用并配置时交由 Glider 执行，Glider 关闭时自动回退至内置 Computer Use（使用当前 Bot 所选模型，并在原 Bot 中审核敏感步骤）；桌面操作遵循当前 Bot 权限模式。在输入框下方选择模型。点发送按钮左侧的麦克风（`⌘D`）可以听写。
 
-## 本地端口（Dev Ports）
+## Harbor
 
-在「设置 → 插件」启用「本地端口」（ID 为 `dev.zisla.dev-ports`，默认关闭，本机清单不可覆盖）。启用后，侧栏「插件」分组出现独立设置页，灵动岛新增 `plugin:dev.zisla.dev-ports` 模块页（默认排在内置功能之后，可在「灵动岛功能顺序」中调整顺序）。
+在「设置 → 插件」启用「Harbor」（ID 为 `dev.zisla.dev-ports`，默认关闭，本机清单不可覆盖）。启用后，侧栏「插件」分组出现独立设置页，灵动岛新增 `plugin:dev.zisla.dev-ports` 模块页（默认排在内置功能之后，可在「灵动岛功能顺序」中调整顺序）。
 
 - **扫描与解析：** 通过原生 Darwin `libproc`（`proc_listallpids`、`PROC_PIDLISTFDS`、`PROC_PIDFDSOCKETINFO`）直接枚举监听中的 TCP socket，无子进程、不经由 Shell，并按 `(pid, port)` 去重 IPv4/IPv6/双栈监听记录（优先按 `INI_IPV6` 识别 `[::]`/`[::1]`）；进程名优先取 `proc_pidpath` 文件名并回退到 `PROC_PIDTBSDINFO` 的 `pbi_comm`（避免转义空格问题），同时在扫描阶段预计算 `hasValidWorkingDirectory`。仅在启用插件时且按需打开模块、开启收起态角标或手动刷新时扫描。同用户进程通过 Darwin API 读取可执行路径、启动参数与当前工作目录，用于识别 Next.js、Vite、Node.js、Bun、Deno、Uvicorn、Django、Flask、Python、Rails、Ruby、Go、Rust、Swift、Docker、Java、PHP、PostgreSQL、Redis 等运行环境提示。
 - **操作与安全边界：** 模块页提供搜索过滤、手动刷新、浏览器打开对应回环地址（绑定 `127.0.0.1` 打开 `http://127.0.0.1:<port>`，绑定 `::1`/`[::1]` 打开 `http://[::1]:<port>`，其他情况打开 `http://localhost:<port>`）、复制地址、在访达中显示已验证存在的项目目录，以及带确认弹窗的异步「停止进程」（`SIGTERM`，在后台线程完成校验、发信号并最多轮询 8 次 × 100ms 等待端口释放后再刷新列表；状态横幅约 3 秒后自动消失）。停止前校验当前用户非 `root`、端口有效、`pid > 1`、非 zisla 自身 PID、UID（实/有效/保存）全匹配当前用户、非受保护系统进程（`launchd`、`WindowServer`、`Finder`、`Dock`、`loginwindow`、`SystemUIServer`、`ControlCenter`、`kernel_task`），并在发信号前通过原生 `libproc` 重新核对端口占用与进程身份。

@@ -53,7 +53,7 @@ enum CommandPaletteCatalog {
             .aiMonitor: ["AI", "token"],
             .agentChat: ["agent chat", "智能体对话"],
             .orbit: ["Grok Bot", "桌面助手"],
-            .devPorts: ["dev ports", "local ports", "ports", "localhost", "端口", "本地端口"],
+            .devPorts: ["harbor", "dev ports", "local ports", "ports", "localhost", "server", "端口", "本地端口"],
             .agenda: ["天气", "日历", "weather", "calendar"],
             .volumeMixer: ["音量", "亮度", "屏幕亮度", "应用音量", "麦克风", "volume", "brightness", "app volume", "microphone"],
             .toolbox: ["工具箱", "timer", "pomodoro"],

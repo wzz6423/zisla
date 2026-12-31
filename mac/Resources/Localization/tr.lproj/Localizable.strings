@@ -4594,6 +4594,7 @@
 "关闭临时提示" = "Geçici Bildirimleri Kapat";
 "在收起态临时提示上双指左右滑动立即关闭" = "Anında kapatmak için daraltılmış geçici bildirimde iki parmakla yatay kaydırın";
 
+"Harbor" = "Harbor";
 "本地端口" = "Yerel Portlar";
 "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。" = "Yerel geliştirme sunucularının dinlediği portları görüntüleyip tarayıcıda açın, proje klasörünü gösterin veya işlemleri güvenle durdurun.";
 "无法扫描监听端口" = "Dinlenen portlar taranamadı";
@@ -4631,4 +4632,4 @@
 "每 %ld 秒" = "Her %ld sn";
 "请输入 1 到 65535 之间的有效端口范围" = "1 ile 65535 arasında geçerli bir port aralığı girin";
 "请输入 1 到 65535 之间的端口号" = "1 ile 65535 arasında bir port numarası girin";
-"本地端口 %ld" = "Yerel Portlar %ld";
+"Harbor %ld" = "Harbor %ld";

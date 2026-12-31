@@ -4594,6 +4594,7 @@
 "关闭临时提示" = "Dismiss Transient Notices";
 "在收起态临时提示上双指左右滑动立即关闭" = "Swipe left or right with two fingers on a collapsed transient notice to dismiss it immediately";
 
+"Harbor" = "Harbor";
 "本地端口" = "Dev Ports";
 "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。" = "Inspect local dev server listening ports to open in browser, reveal project folders, or safely stop processes.";
 "无法扫描监听端口" = "Unable to scan listening ports";
@@ -4631,4 +4632,4 @@
 "每 %ld 秒" = "Every %ld s";
 "请输入 1 到 65535 之间的有效端口范围" = "Enter a valid port range between 1 and 65535";
 "请输入 1 到 65535 之间的端口号" = "Enter a port number between 1 and 65535";
-"本地端口 %ld" = "Dev Ports %ld";
+"Harbor %ld" = "Harbor %ld";

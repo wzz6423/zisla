@@ -135,7 +135,7 @@ struct DevPortsModuleView: View {
                 Button(AppLocalization.text("重试")) {
                     plugin.refresh()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SettingsTintedButtonStyle())
                 .controlSize(.small)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

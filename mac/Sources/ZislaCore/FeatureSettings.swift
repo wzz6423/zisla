@@ -784,7 +784,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
         case .volumeMixer: "应用音量混音器"
         case .agentChat: "Luma"
         case .orbit: "Orbit"
-        case .devPorts: "本地端口"
+        case .devPorts: "Harbor"
         }
     }
 }

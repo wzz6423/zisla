@@ -2004,7 +2004,7 @@ private struct CompactDevPortsWing: View {
         )
         .background(usesTransparentBackground ? Color.clear : Color.black, in: CompactAIWingShape(side: side))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(AppLocalization.format("本地端口 %ld", locale: locale, [Int(notice.detail ?? "") ?? 0]))
+        .accessibilityLabel(AppLocalization.format("Harbor %ld", locale: locale, [Int(notice.detail ?? "") ?? 0]))
     }
 }
 

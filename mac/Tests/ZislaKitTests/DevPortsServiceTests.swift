@@ -392,7 +392,7 @@ struct DevPortsServiceTests {
     func collapsedBadgeNoticeStaysNonTransientAndOnlyAppearsWhenIdle() {
         let badge = IslandNotice(
             id: "\(DevPortsScanner.noticeIDPrefix)left",
-            title: "本地端口",
+            title: "Harbor",
             detail: "2",
             kind: .info,
             side: .left,

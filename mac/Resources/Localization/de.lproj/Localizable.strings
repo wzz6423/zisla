@@ -4595,6 +4595,7 @@
 "关闭临时提示" = "Kurzmeldungen schließen";
 "在收起态临时提示上双指左右滑动立即关闭" = "Auf einer eingeklappten Kurzmeldung mit zwei Fingern horizontal wischen, um sie sofort zu schließen";
 
+"Harbor" = "Harbor";
 "本地端口" = "Lokale Ports";
 "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。" = "Zeigt lauschende Ports lokaler Entwicklungsserver an, öffnet sie im Browser, zeigt Projektordner im Finder oder beendet Prozesse sicher.";
 "无法扫描监听端口" = "Lauschende Ports konnten nicht gescannt werden";
@@ -4632,4 +4633,4 @@
 "每 %ld 秒" = "Alle %ld s";
 "请输入 1 到 65535 之间的有效端口范围" = "Gültigen Portbereich zwischen 1 und 65535 eingeben";
 "请输入 1 到 65535 之间的端口号" = "Portnummer zwischen 1 und 65535 eingeben";
-"本地端口 %ld" = "Lokale Ports %ld";
+"Harbor %ld" = "Harbor %ld";
