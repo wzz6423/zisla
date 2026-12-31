@@ -4561,7 +4561,7 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Istanbul Tulip Festival";
 "土耳其共和国日" = "Republic Day of Turkey";
-"IM 通知" = "IM Alerts";
+"Echo" = "Echo";
 "汇总信息、Slack 与飞书通知，支持隐私预览与快捷回复。" = "Summarizes Messages, Slack, and Feishu alerts with privacy previews and quick replies.";
 "飞书" = "Feishu";
 "未读 %ld" = "%ld unread";
@@ -4591,7 +4591,7 @@
 "仅配置 Webhook 时只支持快捷回复；配置 App ID 与 Secret 后可拉取群消息。" = "Webhook alone supports quick replies only; add App ID and Secret to fetch chat messages.";
 "全部已读" = "Mark all read";
 "尚未启用任何消息平台" = "No messaging platforms enabled";
-"请在「设置 → 插件 → IM 通知」中开启信息、Slack 或飞书。" = "Enable Messages, Slack, or Feishu in Settings → Plugins → IM Alerts.";
+"请在「设置 → 插件 → Echo」中开启信息、Slack 或飞书。" = "Enable Messages, Slack, or Feishu in Settings → Plugins → Echo.";
 "需要完全磁盘访问权限才能读取本地信息。" = "Full Disk Access is required to read local Messages.";
 "暂无消息" = "No messages";
 "输入回复内容…" = "Write a reply…";
@@ -4608,7 +4608,7 @@
 "数据格式异常" = "Malformed response data";
 "凭据已保存至 macOS 钥匙串" = "Credentials saved to macOS Keychain";
 "无法写入 macOS 钥匙串" = "Failed to save to macOS Keychain";
-"IM 通知默认关闭。开启后，各平台仍需单独启用。" = "IM Alerts is off by default. Each platform must be enabled separately.";
+"Echo 默认关闭。开启后，各平台仍需单独启用。" = "Echo is off by default. Each platform must be enabled separately.";
 "通过飞书 Webhook 发送消息…" = "Send via Feishu Webhook…";
 "飞书 Webhook 快捷发送" = "Feishu Webhook quick send";
 "请求失败（%@）" = "Request failed (%@)";

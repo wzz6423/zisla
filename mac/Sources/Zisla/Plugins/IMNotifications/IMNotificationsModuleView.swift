@@ -143,7 +143,7 @@ struct IMNotificationsModuleView: View {
             emptyStateCard(
                 symbol: "message.badge.fill",
                 titleKey: "尚未启用任何消息平台",
-                detailKey: "请在「设置 → 插件 → IM 通知」中开启信息、Slack 或飞书。"
+                detailKey: "请在「设置 → 插件 → Echo」中开启信息、Slack 或飞书。"
             )
         } else if showsMessagesPermissionBanner {
             VStack(spacing: 10) {
@@ -212,6 +212,7 @@ struct IMNotificationsModuleView: View {
             Text(title ?? AppLocalization.string(titleKey ?? "", locale: locale))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
             if let detailKey {
                 Text(AppLocalization.string(detailKey, locale: locale))
                     .font(.system(size: 11))

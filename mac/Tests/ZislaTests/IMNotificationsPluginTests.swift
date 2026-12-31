@@ -50,9 +50,38 @@ struct IMNotificationsPluginTests {
         #expect(!IslandModuleOrder.includingPlugins(IslandModuleOrder.defaultOrder, enabledPlugins: []).contains(.imNotifications))
         #expect(IslandModuleOrder.includingPlugins(IslandModuleOrder.defaultOrder, enabledPlugins: [.imNotifications]).last == .imNotifications)
 
+        #expect(IMNotificationsPlugin.titleKey == "Echo")
+        #expect(IslandModule.imNotifications.title == "Echo")
+        #expect(SettingsSection.imNotifications.title == "Echo")
+
         let disabledSearch = SettingsSearchIndex.items(settings: .default, displayCount: 1)
-        #expect(disabledSearch.contains { $0.section == .plugins && $0.title == IMNotificationsPlugin.titleKey })
+        #expect(disabledSearch.contains { $0.section == .plugins && $0.title == "Echo" })
         #expect(!disabledSearch.contains { $0.section == .imNotifications })
+
+        let expectedKeywords = ["Echo", "IM", "IM 通知", "IM Notifications", "iMessage", "Slack", "Feishu", "飞书", "通知"]
+        let directoryEntry = try #require(BuiltInOfficialPlugin.all.first { $0.id == IMNotificationsPlugin.id })
+        for keyword in expectedKeywords {
+            #expect(directoryEntry.keywords.contains(keyword), "PluginDirectory missing keyword '\(keyword)'")
+            let results = PluginDirectoryResults(
+                catalog: nil,
+                installed: [],
+                builtInOfficial: [directoryEntry],
+                filter: .official,
+                query: keyword,
+                locale: Locale(identifier: "en")
+            )
+            #expect(results.builtInOfficial.contains(directoryEntry), "PluginDirectory search failed for '\(keyword)'")
+        }
+
+        let paletteCommands = CommandPaletteCatalog.commands(
+            settings: .default,
+            locale: Locale(identifier: "en"),
+            enabledPlugins: [.imNotifications]
+        )
+        let moduleCommand = try #require(paletteCommands.first { $0.action == .module(.imNotifications) })
+        for keyword in expectedKeywords {
+            #expect(moduleCommand.aliases.contains(keyword), "CommandPalette missing alias '\(keyword)'")
+        }
 
         let enabledSearch = SettingsSearchIndex.items(settings: .default, displayCount: 1, enabledPlugins: [.imNotifications])
         #expect(enabledSearch.contains { $0.section == .imNotifications && $0.title == "隐私模式" })
@@ -154,6 +183,10 @@ struct IMNotificationsPluginTests {
         #expect(keys.count >= 50, "Expected >=50 scanned IM notification keys, found \(keys.count)")
         #expect(AppLanguage.allCases.count == 17)
 
+        let echoScopedKeys = [
+            "请在「设置 → 插件 → Echo」中开启信息、Slack 或飞书。",
+            "Echo 默认关闭。开启后，各平台仍需单独启用。",
+        ]
         for language in AppLanguage.allCases {
             let table = try #require(
                 Self.stringsTable(for: language),
@@ -167,15 +200,20 @@ struct IMNotificationsPluginTests {
                     "\(language.rawValue) placeholder mismatch for '\(key)': '\(value)'"
                 )
             }
+            for key in echoScopedKeys {
+                let value = try #require(table[key], "\(language.rawValue) missing '\(key)'")
+                #expect(value.contains("Echo"), "\(language.rawValue) does not mention Echo in '\(key)': '\(value)'")
+            }
         }
 
-        #expect(AppLocalization.string("IM 通知", locale: Locale(identifier: "en")) == "IM Alerts")
-        #expect(AppLocalization.string("IM 通知", locale: Locale(identifier: "ar")) == "تنبيهات IM")
+        #expect(AppLocalization.string("Echo", locale: Locale(identifier: "en")) == "Echo")
+        #expect(AppLocalization.string("Echo", locale: Locale(identifier: "ar")) == "Echo")
+        #expect(AppLocalization.string("Echo", locale: Locale(identifier: "zh-Hans")) == "Echo")
         #expect(AppLocalization.string("隐私模式", locale: Locale(identifier: "ja")) == "プライベートモード")
     }
 
     private static let indirectKeys = [
-        "IM 通知",
+        "Echo",
         "汇总信息、Slack 与飞书通知，支持隐私预览与快捷回复。",
         "信息",
         "飞书",

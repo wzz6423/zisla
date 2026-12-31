@@ -4557,7 +4557,7 @@
 "越南中秋灯笼节" = "Têt Trung Thu";
 "伊斯坦布尔郁金香节" = "Festival des tulipes d’Istanbul";
 "土耳其共和国日" = "Fête de la République de Turquie";
-"IM 通知" = "Alertes IM";
+"Echo" = "Echo";
 "汇总信息、Slack 与飞书通知，支持隐私预览与快捷回复。" = "Regroupe les alertes Messages, Slack et Feishu avec aperçu privé et réponse rapide.";
 "飞书" = "Feishu";
 "未读 %ld" = "%ld non lus";
@@ -4587,7 +4587,7 @@
 "仅配置 Webhook 时只支持快捷回复；配置 App ID 与 Secret 后可拉取群消息。" = "Avec Webhook seul, seule la réponse rapide est disponible ; ajoutez App ID et Secret pour lire les messages.";
 "全部已读" = "Tout marquer lu";
 "尚未启用任何消息平台" = "Aucune plateforme activée";
-"请在「设置 → 插件 → IM 通知」中开启信息、Slack 或飞书。" = "Activez Messages, Slack ou Feishu dans Réglages → Extensions → Alertes IM.";
+"请在「设置 → 插件 → Echo」中开启信息、Slack 或飞书。" = "Activez Messages, Slack ou Feishu dans Réglages → Extensions → Echo.";
 "需要完全磁盘访问权限才能读取本地信息。" = "L'accès complet au disque est requis pour lire les messages locaux.";
 "暂无消息" = "Aucun message";
 "输入回复内容…" = "Écrire une réponse…";
@@ -4604,7 +4604,7 @@
 "数据格式异常" = "Format de données invalide";
 "凭据已保存至 macOS 钥匙串" = "Identifiants enregistrés dans le Trousseau macOS";
 "无法写入 macOS 钥匙串" = "Impossible d'enregistrer dans le Trousseau macOS";
-"IM 通知默认关闭。开启后，各平台仍需单独启用。" = "Alertes IM est désactivé par défaut. Chaque plateforme doit être activée séparément.";
+"Echo 默认关闭。开启后，各平台仍需单独启用。" = "Echo est désactivé par défaut. Chaque plateforme doit être activée séparément.";
 "通过飞书 Webhook 发送消息…" = "Envoyer via le Webhook Feishu…";
 "飞书 Webhook 快捷发送" = "Envoi rapide via Webhook Feishu";
 "请求失败（%@）" = "Échec de la requête (%@)";

@@ -4561,7 +4561,7 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "İstanbul Lale Festivali";
 "土耳其共和国日" = "Cumhuriyet Bayramı";
-"IM 通知" = "IM Uyarı";
+"Echo" = "Echo";
 "汇总信息、Slack 与飞书通知，支持隐私预览与快捷回复。" = "Mesajlar, Slack ve Feishu uyarılarını gizlilik önizlemesi ve hızlı yanıtla özetler.";
 "飞书" = "Feishu";
 "未读 %ld" = "%ld okunmamış";
@@ -4591,7 +4591,7 @@
 "仅配置 Webhook 时只支持快捷回复；配置 App ID 与 Secret 后可拉取群消息。" = "Yalnızca Webhook hızlı yanıtı destekler; mesajları almak için App ID ve Secret ekleyin.";
 "全部已读" = "Tümünü okundu yap";
 "尚未启用任何消息平台" = "Etkin mesajlaşma platformu yok";
-"请在「设置 → 插件 → IM 通知」中开启信息、Slack 或飞书。" = "Ayarlar → Eklentiler → IM Uyarı bölümünden Mesajlar, Slack veya Feishu'yu etkinleştirin.";
+"请在「设置 → 插件 → Echo」中开启信息、Slack 或飞书。" = "Ayarlar → Eklentiler → Echo bölümünden Mesajlar, Slack veya Feishu'yu etkinleştirin.";
 "需要完全磁盘访问权限才能读取本地信息。" = "Yerel Mesajlar'ı okumak için Tam Disk Erişimi gerekir.";
 "暂无消息" = "Mesaj yok";
 "输入回复内容…" = "Bir yanıt yazın…";
@@ -4608,7 +4608,7 @@
 "数据格式异常" = "Hatalı veri biçimi";
 "凭据已保存至 macOS 钥匙串" = "Kimlik bilgileri macOS Anahtar Zinciri'ne kaydedildi";
 "无法写入 macOS 钥匙串" = "macOS Anahtar Zinciri'ne kaydedilemedi";
-"IM 通知默认关闭。开启后，各平台仍需单独启用。" = "IM Uyarı varsayılan olarak kapalıdır. Her platform ayrı ayrı etkinleştirilmelidir.";
+"Echo 默认关闭。开启后，各平台仍需单独启用。" = "Echo varsayılan olarak kapalıdır. Her platform ayrı ayrı etkinleştirilmelidir.";
 "通过飞书 Webhook 发送消息…" = "Feishu Webhook ile mesaj gönder…";
 "飞书 Webhook 快捷发送" = "Feishu Webhook hızlı gönder";
 "请求失败（%@）" = "İstek başarısız (%@)";

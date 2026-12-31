@@ -129,7 +129,7 @@ struct IMNotificationsSettingsView: View {
         settingsCard {
             toggleRow(
                 titleKey: "启用 Slack",
-                detailKey: "IM 通知默认关闭。开启后，各平台仍需单独启用。",
+                detailKey: "Echo 默认关闭。开启后，各平台仍需单独启用。",
                 isOn: Binding(get: { plugin.slackEnabled }, set: { plugin.slackEnabled = $0 })
             )
             Divider()

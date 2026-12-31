@@ -324,7 +324,7 @@ struct SettingsNavigationTests {
             "Luma",
             "Orbit",
             "LipSense",
-            "IM 通知",
+            "Echo",
             "权限",
             "反馈与更新",
         ])
