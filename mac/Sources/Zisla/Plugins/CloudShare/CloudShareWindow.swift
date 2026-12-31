@@ -17,6 +17,7 @@ struct CloudShareWindowView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var selectedExpiry: CloudShareExpiry
     @State private var copiedURL: URL?
+    @State private var pendingRemoteDeleteEntry: CloudShareHistoryEntry?
 
     init(plugin: CloudSharePlugin, items: [FileShelfItem], language: AppLanguage) {
         self.plugin = plugin
@@ -44,6 +45,25 @@ struct CloudShareWindowView: View {
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: plugin.uploadState)
+        .confirmationDialog(
+            AppLocalization.string("删除远端文件", language: language),
+            isPresented: Binding(
+                get: { pendingRemoteDeleteEntry != nil },
+                set: { if !$0 { pendingRemoteDeleteEntry = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingRemoteDeleteEntry
+        ) { entry in
+            Button(AppLocalization.string("删除远端文件", language: language), role: .destructive) {
+                pendingRemoteDeleteEntry = nil
+                Task { await plugin.deleteHistoryEntry(entry, deleteRemote: true) }
+            }
+            Button(AppLocalization.string("取消", language: language), role: .cancel) {
+                pendingRemoteDeleteEntry = nil
+            }
+        } message: { entry in
+            Text(verbatim: AppLocalization.format("确定删除远端文件“%@”？此操作无法撤销。", locale: language.locale, [entry.fileName]))
+        }
     }
 
     @ViewBuilder
@@ -63,11 +83,18 @@ struct CloudShareWindowView: View {
             cancelButton
         case let .uploading(progress):
             selectionSummary
-            ProgressView(value: progress)
-                .frame(maxWidth: .infinity)
-            AppLocalizedFormatText("正在上传… %ld%%", Int((progress * 100).rounded()))
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+            if let progress {
+                ProgressView(value: progress)
+                    .frame(maxWidth: .infinity)
+                AppLocalizedFormatText("正在上传… %ld%%", Int((progress * 100).rounded()))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            } else {
+                ProgressView()
+                AppLocalizedText("正在上传至 iCloud Drive…")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             cancelButton
         case let .ready(entry):
             selectionSummary
@@ -170,11 +197,12 @@ struct CloudShareWindowView: View {
                             copyButton(entry.shareURL, compact: true)
                             if entry.provider == .s3, entry.objectKey != nil {
                                 Button(role: .destructive) {
-                                    Task { await plugin.deleteHistoryEntry(entry, deleteRemote: true) }
+                                    pendingRemoteDeleteEntry = entry
                                 } label: {
                                     Image(systemName: "trash")
                                 }
                                 .buttonStyle(.borderless)
+                                .disabled(plugin.deletingEntryIDs.contains(entry.id))
                                 .help(AppLocalization.string("删除远端文件", language: language))
                                 .accessibilityLabel(AppLocalization.string("删除远端文件", language: language))
                             }

@@ -526,6 +526,7 @@ private struct EmptySecretStore: AIAgentSecretStoring {
 }
 
 private struct EmptyCloudShareCredentialStore: CloudShareCredentialStoring {
+    func hasCredentials() -> Bool { false }
     func credentials() throws -> AWSSigV4Signer.Credentials? { nil }
     func save(_ credentials: AWSSigV4Signer.Credentials) throws {}
     func delete() throws {}

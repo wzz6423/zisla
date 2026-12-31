@@ -62,11 +62,49 @@ struct CloudShareKitTests {
         #expect(presigned.absoluteString == expected)
     }
 
+    @Test func awsSigV4LowercasesMixedCaseHostForSignedAndPresignedRequests() throws {
+        let signer = AWSSigV4Signer()
+        let mixedURL = try #require(URL(string: "https://ExampleBucket.S3.AmazonAWS.COM/test.txt"))
+        var request = URLRequest(url: mixedURL)
+        request.httpMethod = "GET"
+        request.setValue("bytes=0-9", forHTTPHeaderField: "Range")
+
+        let signed = try signer.signedRequest(
+            for: request,
+            credentials: Self.awsCredentials,
+            region: "us-east-1",
+            service: "s3",
+            payloadHash: AWSSigV4Signer.emptyPayloadHash,
+            date: Self.awsDate
+        )
+        #expect(signed.value(forHTTPHeaderField: "Host") == "examplebucket.s3.amazonaws.com")
+        #expect(signed.value(forHTTPHeaderField: "Authorization")?.hasSuffix(
+            "Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"
+        ) == true)
+
+        let presigned = try signer.presignedURL(
+            url: mixedURL,
+            method: "GET",
+            credentials: Self.awsCredentials,
+            region: "us-east-1",
+            service: "s3",
+            expiresInSeconds: 86_400,
+            payloadHash: AWSSigV4Signer.unsignedPayload,
+            date: Self.awsDate
+        )
+        #expect(presigned.query?.contains(
+            "X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"
+        ) == true)
+    }
+
     @Test func endpointAndCDNValidationEnforcesStrictHTTPS() throws {
         let valid = try CloudShareURLValidator.validateEndpointURL("https://account.r2.cloudflarestorage.com")
         #expect(valid.scheme == "https")
+        let trimmedEndpoint = try CloudShareURLValidator.validateEndpointURL("  https://account.r2.cloudflarestorage.com\n")
+        #expect(trimmedEndpoint.absoluteString == "https://account.r2.cloudflarestorage.com")
         #expect(try CloudShareURLValidator.validatePublicCDNURL("   ") == nil)
-        #expect(try CloudShareURLValidator.validatePublicCDNURL("https://files.example.com/static") != nil)
+        let trimmedCDN = try CloudShareURLValidator.validatePublicCDNURL("\t https://files.example.com/static \n")
+        #expect(trimmedCDN?.absoluteString == "https://files.example.com/static")
 
         let invalidURLs = [
             "http://example.com",
@@ -403,9 +441,16 @@ struct CloudShareKitTests {
         try Data("old".utf8).write(to: existing)
 
         let unavailable = ICloudDriveShareProvider(files: MockICloudFileOperations(available: false, ubiquitous: true))
+        let unavailableStarted = OSAllocatedUnfairLock(initialState: false)
         await #expect(throws: CloudShareError.iCloudUnavailable) {
-            _ = try await unavailable.share(fileURL: source, displayName: "notes.txt", targetFolderURL: folder)
+            _ = try await unavailable.share(
+                fileURL: source,
+                displayName: "notes.txt",
+                targetFolderURL: folder,
+                onUploadStarted: { unavailableStarted.withLock { $0 = true } }
+            )
         }
+        #expect(!unavailableStarted.withLock { $0 })
 
         let notSynced = ICloudDriveShareProvider(files: MockICloudFileOperations(available: true, ubiquitous: false))
         await #expect(throws: CloudShareError.iCloudFolderNotSynced) {
@@ -416,6 +461,7 @@ struct CloudShareKitTests {
         let expectedURL = try #require(URL(string: "https://www.icloud.com/share/test-token"))
         let pollSequence = OSAllocatedUnfairLock(initialState: [false, false, true])
         let polls = OSAllocatedUnfairLock(initialState: 0)
+        let uploadStartedCalls = OSAllocatedUnfairLock(initialState: 0)
         let ops = MockICloudFileOperations(
             available: true,
             ubiquitous: true,
@@ -428,7 +474,14 @@ struct CloudShareKitTests {
             uploadTimeout: .seconds(5),
             waitForPoll: { _ in polls.withLock { $0 += 1 } }
         )
-        let entry = try await provider.share(fileURL: source, displayName: "notes.txt", targetFolderURL: folder, date: Self.awsDate)
+        let entry = try await provider.share(
+            fileURL: source,
+            displayName: "notes.txt",
+            targetFolderURL: folder,
+            date: Self.awsDate,
+            onUploadStarted: { uploadStartedCalls.withLock { $0 += 1 } }
+        )
+        #expect(uploadStartedCalls.withLock { $0 } == 1)
         #expect(polls.withLock { $0 } == 2)
         #expect(entry.fileName == "notes-2.txt")
         #expect(entry.provider == .iCloudDrive)

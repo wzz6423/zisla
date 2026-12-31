@@ -179,7 +179,7 @@ public enum CloudShareError: LocalizedError, Equatable, Sendable {
         case let .httpError(status): AppLocalization.text("对象存储返回错误（HTTP %ld）", status)
         case .fileUnavailable: AppLocalization.text("文件不可用或无法读取")
         case let .archiveFailed(detail): AppLocalization.text("创建临时压缩包失败：%@", detail)
-        case .iCloudUnavailable: AppLocalization.text("iCloud Drive 未启用或不可用")
+        case .iCloudUnavailable: AppLocalization.text("iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。")
         case .iCloudFolderMissing: AppLocalization.text("请先选择 iCloud Drive 目标文件夹")
         case .iCloudFolderNotSynced: AppLocalization.text("所选文件夹不在已同步的 iCloud Drive 中")
         case .iCloudUploadTimedOut: AppLocalization.text("等待 iCloud Drive 上传完成超时")
@@ -191,13 +191,14 @@ public enum CloudShareError: LocalizedError, Equatable, Sendable {
 
 public enum CloudShareURLValidator {
     public static func validateEndpointURL(_ raw: String) throws -> URL {
-        try validateHTTPSBaseURL(raw, failure: .invalidEndpointURL)
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try validateHTTPSBaseURL(trimmed, failure: .invalidEndpointURL)
     }
 
     public static func validatePublicCDNURL(_ raw: String) throws -> URL? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        return try validateHTTPSBaseURL(raw, failure: .invalidPublicCDNURL)
+        return try validateHTTPSBaseURL(trimmed, failure: .invalidPublicCDNURL)
     }
 
     private static func validateHTTPSBaseURL(_ raw: String, failure: CloudShareError) throws -> URL {
@@ -314,6 +315,7 @@ public enum CloudShareURLValidator {
 }
 
 public protocol CloudShareCredentialStoring: Sendable {
+    func hasCredentials() -> Bool
     func credentials() throws -> AWSSigV4Signer.Credentials?
     func save(_ credentials: AWSSigV4Signer.Credentials) throws
     func delete() throws
@@ -330,6 +332,11 @@ public final class KeychainCloudShareCredentialStore: CloudShareCredentialStorin
 
     public init(service: String = KeychainCloudShareCredentialStore.defaultService) {
         self.service = service
+    }
+
+    public func hasCredentials() -> Bool {
+        AISubscriptionCredentials.keychainGenericPasswordExistsWithoutPrompt(service: service, account: Self.accessKeyAccount)
+            && AISubscriptionCredentials.keychainGenericPasswordExistsWithoutPrompt(service: service, account: Self.secretKeyAccount)
     }
 
     public func credentials() throws -> AWSSigV4Signer.Credentials? {

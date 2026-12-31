@@ -119,10 +119,14 @@ struct CloudSharePluginTests {
         defer { plugin.shutdown() }
 
         #expect(!plugin.isEnabled)
+        // Disabled launch must not touch the credential store at all.
+        #expect(credentials.hasCredentialsCalls == 0)
+        #expect(credentials.credentialsCalls == 0)
         #expect(plugin.saveCredentials(accessKeyID: "AKIA_TEST_KEY", secretAccessKey: "SECRET_TEST_VALUE"))
         #expect(plugin.hasStoredCredentials)
 
         plugin.configuration.s3Bucket = "team-bucket"
+        plugin.flushConfiguration()
         let configJSON = try String(contentsOf: persistence.configurationURL, encoding: .utf8)
         #expect(!configJSON.contains("AKIA_TEST_KEY"))
         #expect(!configJSON.contains("SECRET_TEST_VALUE"))
@@ -130,6 +134,9 @@ struct CloudSharePluginTests {
 
         plugin.isEnabled = true
         #expect(settingsStore.settings.cloudShareEnabled)
+        // Enabling refreshes presence via hasCredentials() without reading secret data.
+        #expect(credentials.hasCredentialsCalls == 1)
+        #expect(credentials.credentialsCalls == 0)
         plugin.isEnabled = false
         #expect(plugin.uploadState == .idle)
         #expect(plugin.connectionTestState == .idle)
@@ -404,6 +411,225 @@ struct CloudSharePluginTests {
         #expect(plugin.uploadState == .idle)
     }
 
+    @Test @MainActor
+    func bookmarkCreationFallbackAndFolderResolutionRejectsSymlinks() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-bm-\(UUID().uuidString)", isDirectory: true)
+        let targetDir = root.appendingPathComponent("iCloudTarget", isDirectory: true)
+        let symlinkDir = root.appendingPathComponent("symlinkTarget", isDirectory: true)
+        let regularFile = root.appendingPathComponent("plain.txt")
+        try FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: symlinkDir, withDestinationURL: targetDir)
+        try Data("x".utf8).write(to: regularFile)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        // Scoped bookmark failure falls back to minimal bookmark.
+        let minimal = try ShelfDropPreset.Destination.makeBookmark(for: targetDir) { _ in
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        #expect(!minimal.isEmpty)
+
+        // Resolution falls back from scoped to minimal bookmark.
+        var usedMinimal = false
+        let resolvedMinimal = try CloudSharePlugin.resolveICloudFolderURL(
+            bookmarkData: minimal,
+            fallbackPath: nil,
+            resolveScoped: { _, _ in throw CocoaError(.fileReadNoPermission) },
+            resolveMinimal: { data, stale in
+                usedMinimal = true
+                return try URL(resolvingBookmarkData: data, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &stale)
+            }
+        )
+        #expect(usedMinimal)
+        #expect(resolvedMinimal.url.standardizedFileURL == targetDir.standardizedFileURL)
+
+        // When both bookmark resolvers fail, a non-symlink directory fallback path succeeds.
+        let resolvedFallback = try CloudSharePlugin.resolveICloudFolderURL(
+            bookmarkData: Data("broken".utf8),
+            fallbackPath: targetDir.path,
+            resolveScoped: { _, _ in throw CocoaError(.fileReadCorruptFile) },
+            resolveMinimal: { _, _ in throw CocoaError(.fileReadCorruptFile) }
+        )
+        #expect(resolvedFallback.url.standardizedFileURL == targetDir.standardizedFileURL)
+        #expect(!resolvedFallback.isStale)
+
+        // Symlink, regular file, relative path, and missing path fallbacks are rejected.
+        for badPath in [symlinkDir.path, regularFile.path, "relative/dir", root.appendingPathComponent("missing").path] {
+            #expect(throws: CloudShareError.iCloudFolderMissing) {
+                _ = try CloudSharePlugin.resolveICloudFolderURL(
+                    bookmarkData: Data("broken".utf8),
+                    fallbackPath: badPath,
+                    resolveScoped: { _, _ in throw CocoaError(.fileReadCorruptFile) },
+                    resolveMinimal: { _, _ in throw CocoaError(.fileReadCorruptFile) }
+                )
+            }
+        }
+    }
+
+    @Test @MainActor
+    func deletingEntryIDsBlocksDuplicateRemoteDeletes() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-dupdel-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let started = AsyncStream<Void>.makeStream()
+        let gate = AsyncStream<Void>.makeStream()
+        let transport = GatedCountingHTTPTransport(started: started.continuation, gate: gate.stream)
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.cloudShareEnabled = true
+        let credentials = InMemoryCredentialStore()
+        try credentials.save(.init(accessKeyID: "AKIA_TEST", secretAccessKey: "SECRET_TEST"))
+        let plugin = CloudSharePlugin(
+            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
+            settingsStore: settingsStore,
+            persistence: CloudSharePersistence(directory: root.appendingPathComponent("state")),
+            credentialStore: credentials,
+            s3Provider: S3CloudShareProvider(transport: transport),
+            temporaryDirectory: root.appendingPathComponent("tmp")
+        )
+        defer { plugin.shutdown() }
+        plugin.configuration.s3EndpointURL = "https://acct.r2.cloudflarestorage.com"
+
+        let entry = CloudShareHistoryEntry(
+            fileName: "dup.txt",
+            byteSize: 4,
+            provider: .s3,
+            shareURL: try #require(URL(string: "https://cdn.example.com/dup.txt")),
+            objectKey: "dup.txt",
+            bucket: "bucket-a",
+            endpointURL: "https://acct.r2.cloudflarestorage.com",
+            region: "auto",
+            addressingStyle: .pathStyle
+        )
+
+        let first = Task { await plugin.deleteHistoryEntry(entry, deleteRemote: true) }
+        for await _ in started.stream { break }
+        #expect(plugin.deletingEntryIDs.contains(entry.id))
+
+        await plugin.deleteHistoryEntry(entry, deleteRemote: true)
+        gate.continuation.yield()
+        gate.continuation.finish()
+        await first.value
+
+        #expect(transport.recordedRequests.count == 1)
+        #expect(plugin.deletingEntryIDs.isEmpty)
+    }
+
+    @Test @MainActor
+    func configurationPersistenceDebouncesAndFlushesBeforeActions() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-debounce-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.cloudShareEnabled = true
+        let persistence = CloudSharePersistence(directory: root.appendingPathComponent("state"))
+        let plugin = CloudSharePlugin(
+            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
+            settingsStore: settingsStore,
+            persistence: persistence,
+            credentialStore: InMemoryCredentialStore(),
+            temporaryDirectory: root.appendingPathComponent("tmp"),
+            configPersistDebounce: .milliseconds(80)
+        )
+        defer { plugin.shutdown() }
+
+        plugin.configuration.s3Bucket = "b"
+        plugin.configuration.s3Bucket = "bucket-debounced"
+        #expect(!FileManager.default.fileExists(atPath: persistence.configurationURL.path))
+
+        for _ in 0..<50 {
+            if FileManager.default.fileExists(atPath: persistence.configurationURL.path) { break }
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        #expect(try persistence.loadConfiguration().s3Bucket == "bucket-debounced")
+
+        plugin.configuration.s3Bucket = "bucket-flushed"
+        plugin.testConnection()
+        #expect(try persistence.loadConfiguration().s3Bucket == "bucket-flushed")
+    }
+
+    @Test @MainActor
+    func iCloudUploadTransitionsToIndeterminateUploadingState() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-icstate-\(UUID().uuidString)", isDirectory: true)
+        let folder = root.appendingPathComponent("iCloudFolder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let fileURL = root.appendingPathComponent("report.pdf")
+        try Data("pdf".utf8).write(to: fileURL)
+        let item = FileShelfItem(
+            id: UUID(),
+            url: fileURL,
+            addedAt: Date(),
+            bookmarkData: try ShelfDropPreset.Destination.makeBookmark(for: fileURL)
+        )
+
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let pollEntered = AsyncStream<Void>.makeStream()
+        let pollGate = AsyncStream<Void>.makeStream()
+        let uploaded = OSAllocatedUnfairLock(initialState: false)
+        let expectedURL = try #require(URL(string: "https://www.icloud.com/share/indeterminate"))
+        let iCloudProvider = ICloudDriveShareProvider(
+            files: StubICloudFileOperations(
+                uploaded: { uploaded.withLock { $0 } },
+                shareURL: expectedURL
+            ),
+            uploadPollInterval: .zero,
+            uploadTimeout: .seconds(5),
+            waitForPoll: { _ in
+                pollEntered.continuation.yield()
+                pollEntered.continuation.finish()
+                for await _ in pollGate.stream { break }
+                uploaded.withLock { $0 = true }
+            }
+        )
+
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.cloudShareEnabled = true
+        let plugin = CloudSharePlugin(
+            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
+            settingsStore: settingsStore,
+            persistence: CloudSharePersistence(directory: root.appendingPathComponent("state")),
+            credentialStore: InMemoryCredentialStore(),
+            iCloudProvider: iCloudProvider,
+            temporaryDirectory: root.appendingPathComponent("tmp")
+        )
+        defer { plugin.shutdown() }
+        plugin.configuration.provider = .iCloudDrive
+        plugin.configuration.iCloudFolderDisplayPath = folder.path
+
+        plugin.startUpload(items: [item])
+        for await _ in pollEntered.stream { break }
+        for _ in 0..<20 {
+            if plugin.uploadState == .uploading(nil) { break }
+            await Task.yield()
+        }
+        #expect(plugin.uploadState == .uploading(nil))
+
+        pollGate.continuation.yield()
+        pollGate.continuation.finish()
+        for _ in 0..<50 {
+            if case .ready = plugin.uploadState { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        guard case let .ready(entry) = plugin.uploadState else {
+            Issue.record("Expected ready state after iCloud upload finished")
+            return
+        }
+        #expect(entry.shareURL == expectedURL)
+    }
+
     private static let indirectKeys = [
         "S3 / R2", "iCloud Drive",
         "路径样式", "虚拟主机样式",
@@ -468,9 +694,75 @@ struct CloudSharePluginTests {
 
 private final class InMemoryCredentialStore: CloudShareCredentialStoring, @unchecked Sendable {
     private var stored: AWSSigV4Signer.Credentials?
-    func credentials() throws -> AWSSigV4Signer.Credentials? { stored }
+    var hasCredentialsCalls = 0
+    var credentialsCalls = 0
+    func hasCredentials() -> Bool {
+        hasCredentialsCalls += 1
+        return stored != nil
+    }
+    func credentials() throws -> AWSSigV4Signer.Credentials? {
+        credentialsCalls += 1
+        return stored
+    }
     func save(_ credentials: AWSSigV4Signer.Credentials) throws { stored = credentials }
     func delete() throws { stored = nil }
+}
+
+private final class GatedCountingHTTPTransport: CloudShareHTTPTransport, Sendable {
+    private let state = OSAllocatedUnfairLock<[URLRequest]>(initialState: [])
+    private let started: AsyncStream<Void>.Continuation
+    private let gate: AsyncStream<Void>
+
+    init(started: AsyncStream<Void>.Continuation, gate: AsyncStream<Void>) {
+        self.started = started
+        self.gate = gate
+    }
+
+    var recordedRequests: [URLRequest] { state.withLock { $0 } }
+
+    func data(for request: URLRequest) async throws -> HTTPURLResponse {
+        let shouldGate = state.withLock { requests -> Bool in
+            requests.append(request)
+            return requests.count == 1
+        }
+        if shouldGate {
+            started.yield()
+            started.finish()
+            for await _ in gate { break }
+        }
+        return HTTPURLResponse(
+            url: request.url ?? URL(string: "https://example.com")!,
+            statusCode: 204,
+            httpVersion: "HTTP/1.1",
+            headerFields: nil
+        )!
+    }
+
+    func upload(
+        for request: URLRequest,
+        fromFile fileURL: URL,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws -> HTTPURLResponse {
+        try await data(for: request)
+    }
+}
+
+private struct StubICloudFileOperations: ICloudDriveFileOperations, Sendable {
+    let uploaded: @Sendable () -> Bool
+    let shareURL: URL
+
+    var isICloudAvailable: Bool { true }
+    func isUbiquitousItem(at url: URL) -> Bool { true }
+    func isItemUploaded(at url: URL) -> Bool { uploaded() }
+    func fileExists(atPath path: String) -> Bool { FileManager.default.fileExists(atPath: path) }
+    func copyItem(at srcURL: URL, to dstURL: URL) throws { try FileManager.default.copyItem(at: srcURL, to: dstURL) }
+    func removeItem(at url: URL) throws { try FileManager.default.removeItem(at: url) }
+    func urlForPublishingUbiquitousItem(
+        at url: URL,
+        expiration outDate: AutoreleasingUnsafeMutablePointer<NSDate?>?
+    ) throws -> URL {
+        shareURL
+    }
 }
 
 private final class RecordingHTTPTransport: CloudShareHTTPTransport, Sendable {

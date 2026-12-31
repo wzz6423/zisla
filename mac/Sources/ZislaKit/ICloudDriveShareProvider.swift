@@ -86,7 +86,8 @@ public struct ICloudDriveShareProvider: Sendable {
         fileURL: URL,
         displayName: String,
         targetFolderURL: URL,
-        date: Date = Date()
+        date: Date = Date(),
+        onUploadStarted: @Sendable () -> Void = {}
     ) async throws -> CloudShareHistoryEntry {
         guard files.isICloudAvailable else {
             throw CloudShareError.iCloudUnavailable
@@ -103,6 +104,7 @@ public struct ICloudDriveShareProvider: Sendable {
         }
 
         let destination = uniqueDestinationURL(for: displayName, in: targetFolderURL)
+        onUploadStarted()
         try files.copyItem(at: fileURL, to: destination)
         var shouldRemoveCopy = true
         defer {

@@ -13,6 +13,7 @@ struct CloudShareSettingsView: View {
     @State private var accessKeyInput = ""
     @State private var secretKeyInput = ""
     @State private var copiedEntryID: UUID?
+    @State private var pendingRemoteDeleteEntry: CloudShareHistoryEntry?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -59,6 +60,26 @@ struct CloudShareSettingsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .settingsSearchAnchor(.row(AppLocalization.string(CloudSharePlugin.titleKey, locale: locale)))
+        .onAppear { plugin.refreshCredentialStatus() }
+        .confirmationDialog(
+            AppLocalization.string("删除远端文件", locale: locale),
+            isPresented: Binding(
+                get: { pendingRemoteDeleteEntry != nil },
+                set: { if !$0 { pendingRemoteDeleteEntry = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingRemoteDeleteEntry
+        ) { entry in
+            Button(AppLocalization.string("删除远端文件", locale: locale), role: .destructive) {
+                pendingRemoteDeleteEntry = nil
+                Task { await plugin.deleteHistoryEntry(entry, deleteRemote: true) }
+            }
+            Button(AppLocalization.string("取消", locale: locale), role: .cancel) {
+                pendingRemoteDeleteEntry = nil
+            }
+        } message: { entry in
+            Text(verbatim: AppLocalization.format("确定删除远端文件“%@”？此操作无法撤销。", locale: locale, [entry.fileName]))
+        }
     }
 
     private var privacyBanner: some View {
@@ -252,10 +273,12 @@ struct CloudShareSettingsView: View {
                     copiedEntryID = entry.id
                 }
             }
+            let isDeleting = plugin.deletingEntryIDs.contains(entry.id)
             if entry.provider == .s3, entry.objectKey != nil {
                 Button(AppLocalization.string("删除远端文件", locale: locale), role: .destructive) {
-                    Task { await plugin.deleteHistoryEntry(entry, deleteRemote: true) }
+                    pendingRemoteDeleteEntry = entry
                 }
+                .disabled(isDeleting)
             }
             Button(role: .destructive) {
                 Task { await plugin.deleteHistoryEntry(entry, deleteRemote: false) }
@@ -264,6 +287,7 @@ struct CloudShareSettingsView: View {
                     .frame(width: 24, height: 24)
             }
             .buttonStyle(.borderless)
+            .disabled(isDeleting)
             .help(AppLocalization.string("从历史移除", locale: locale))
             .accessibilityLabel(AppLocalization.string("从历史移除", locale: locale))
         }

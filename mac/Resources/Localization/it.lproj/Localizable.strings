@@ -4568,7 +4568,7 @@
 "S3 / R2" = "S3 / R2";
 "Secret Access Key" = "Chiave di accesso segreta";
 "iCloud Drive" = "iCloud Drive";
-"iCloud Drive 未启用或不可用" = "iCloud Drive è disattivato o non disponibile";
+"iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。" = "iCloud Drive non è disponibile: verifica di aver effettuato l’accesso a un account iCloud e che l’app disponga dei diritti iCloud firmati.";
 "iCloud Drive 目标文件夹" = "Cartella di destinazione iCloud Drive";
 "上传并生成链接" = "Carica e crea link";
 "上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。" = "Carica file sul tuo storage S3 / R2 o su iCloud Drive per generare link di condivisione e codici QR.";
@@ -4619,3 +4619,5 @@
 
 "原存储端点与当前配置不一致，无法删除远端文件" = "L’endpoint di archiviazione originale non corrisponde alla configurazione attuale; impossibile eliminare l’oggetto remoto";
 "等待 iCloud Drive 上传完成超时" = "Tempo scaduto in attesa del completamento del caricamento su iCloud Drive";
+"确定删除远端文件“%@”？此操作无法撤销。" = "Eliminare il file remoto “%@”? L’operazione non può essere annullata.";
+"正在上传至 iCloud Drive…" = "Caricamento su iCloud Drive…";

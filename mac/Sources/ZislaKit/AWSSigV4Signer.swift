@@ -205,7 +205,7 @@ public struct AWSSigV4Signer: Sendable {
     }
 
     private func hostHeaderValue(from components: URLComponents, scheme: String) -> String {
-        let host = components.percentEncodedHost ?? ""
+        let host = (components.percentEncodedHost ?? "").lowercased()
         guard let port = components.port else { return host }
         let isDefault = (scheme == "https" && port == 443) || (scheme == "http" && port == 80)
         return isDefault ? host : "\(host):\(port)"

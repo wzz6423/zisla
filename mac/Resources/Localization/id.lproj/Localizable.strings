@@ -4568,7 +4568,7 @@
 "S3 / R2" = "S3 / R2";
 "Secret Access Key" = "Kunci Akses Rahasia";
 "iCloud Drive" = "iCloud Drive";
-"iCloud Drive 未启用或不可用" = "iCloud Drive tidak aktif atau tidak tersedia";
+"iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。" = "iCloud Drive tidak tersedia: pastikan Anda sudah masuk ke akun iCloud dan aplikasi memiliki hak akses iCloud yang ditandatangani.";
 "iCloud Drive 目标文件夹" = "Folder tujuan iCloud Drive";
 "上传并生成链接" = "Unggah dan buat tautan";
 "上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。" = "Unggah file ke penyimpanan S3 / R2 milik sendiri atau iCloud Drive untuk membuat tautan berbagi dan kode QR.";
@@ -4619,3 +4619,5 @@
 
 "原存储端点与当前配置不一致，无法删除远端文件" = "Endpoint penyimpanan asal tidak cocok dengan konfigurasi saat ini; tidak dapat menghapus file jarak jauh";
 "等待 iCloud Drive 上传完成超时" = "Waktu tunggu habis saat menunggu unggahan iCloud Drive selesai";
+"确定删除远端文件“%@”？此操作无法撤销。" = "Hapus file jarak jauh “%@”? Tindakan ini tidak dapat dibatalkan.";
+"正在上传至 iCloud Drive…" = "Mengunggah ke iCloud Drive…";
