@@ -133,12 +133,12 @@ struct IslandGestureIntegrationTests {
     }
 
     @Test
-    func collapsedTransientMessageFrameExpandsAlongActiveEdge() {
+    func collapsedTransientMessageFrameExpandsOnlyForNotchAndCameraPillLayouts() {
         let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
         let extra = VoiceRecordingIslandGeometry.transcriptRowHeight
         let expectedWidth = ScreenLayoutConfiguration.quickActionRowWidth
 
-        let topLayout = ScreenOverlayLayout(
+        let customTop = ScreenOverlayLayout(
             displayID: 1,
             screenFrame: screen,
             topBarHeight: 34,
@@ -151,32 +151,11 @@ struct IslandGestureIntegrationTests {
             physicalOcclusionFrame: nil,
             placementMode: .custom
         )
-        let topRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: topLayout)
-        #expect(topRect.width == expectedWidth)
-        #expect(topRect.midX == topLayout.collapsedFrame.midX)
-        #expect(topRect.minY == topLayout.collapsedFrame.minY - extra)
-        #expect(topRect.maxY == topLayout.collapsedFrame.maxY)
+        let customTopRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: customTop)
+        #expect(customTopRect == customTop.collapsedFrame)
+        #expect(!customTopRect.contains(CGPoint(x: 500, y: 880)))
 
-        let bottomLayout = ScreenOverlayLayout(
-            displayID: 1,
-            screenFrame: screen,
-            topBarHeight: 25,
-            topology: .simulated(frame: CGRect(x: 680, y: 8, width: 80, height: 24)),
-            triggerFrame: .zero,
-            transferDragTriggerFrame: .zero,
-            expandedFrame: .zero,
-            style: .pill,
-            edge: .bottom,
-            physicalOcclusionFrame: nil,
-            placementMode: .custom
-        )
-        let bottomRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: bottomLayout)
-        #expect(bottomRect.width == expectedWidth)
-        #expect(bottomRect.midX == bottomLayout.collapsedFrame.midX)
-        #expect(bottomRect.minY == bottomLayout.collapsedFrame.minY)
-        #expect(bottomRect.maxY == bottomLayout.collapsedFrame.maxY + extra)
-
-        let leftLayout = ScreenOverlayLayout(
+        let customVertical = ScreenOverlayLayout(
             displayID: 1,
             screenFrame: screen,
             topBarHeight: 25,
@@ -189,28 +168,94 @@ struct IslandGestureIntegrationTests {
             physicalOcclusionFrame: nil,
             placementMode: .custom
         )
-        let leftRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: leftLayout)
-        #expect(leftRect.minX == leftLayout.collapsedFrame.minX)
-        #expect(leftRect.maxX == leftLayout.collapsedFrame.maxX + extra)
-        #expect(leftRect.height == leftLayout.collapsedFrame.height)
+        #expect(IslandGestureHitContext.collapsedTransientMessageFrame(for: customVertical) == customVertical.collapsedFrame)
 
-        let rightLayout = ScreenOverlayLayout(
+        let notchTop = ScreenOverlayLayout(
             displayID: 1,
             screenFrame: screen,
-            topBarHeight: 25,
-            topology: .simulated(frame: CGRect(x: 1408, y: 400, width: 24, height: 120)),
+            topBarHeight: 34,
+            topology: .physicalNotch(frame: CGRect(x: 620, y: 866, width: 200, height: 34)),
             triggerFrame: .zero,
             transferDragTriggerFrame: .zero,
-            expandedFrame: .zero,
-            style: .pill,
-            edge: .right,
-            physicalOcclusionFrame: nil,
-            placementMode: .custom
+            expandedFrame: CGRect(x: 332, y: 556, width: 776, height: 344),
+            style: .notch,
+            edge: .top
         )
-        let rightRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: rightLayout)
-        #expect(rightRect.minX == rightLayout.collapsedFrame.minX - extra)
-        #expect(rightRect.maxX == rightLayout.collapsedFrame.maxX)
-        #expect(rightRect.height == rightLayout.collapsedFrame.height)
+        let notchTopRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: notchTop)
+        #expect(notchTopRect.width == expectedWidth)
+        #expect(notchTopRect.midX == notchTop.collapsedFrame.midX)
+        #expect(notchTopRect.minY == notchTop.collapsedFrame.minY - extra)
+        #expect(notchTopRect.maxY == notchTop.collapsedFrame.maxY)
+
+        let cameraPillTop = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: screen,
+            topBarHeight: 34,
+            topology: .simulated(frame: CGRect(x: 600, y: 866, width: 240, height: 34)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: CGRect(x: 332, y: 556, width: 776, height: 344),
+            style: .pill,
+            edge: .top,
+            physicalOcclusionFrame: nil,
+            placementMode: .camera
+        )
+        let cameraTopRect = IslandGestureHitContext.collapsedTransientMessageFrame(for: cameraPillTop)
+        #expect(cameraTopRect.width == expectedWidth)
+        #expect(cameraTopRect.midX == cameraPillTop.collapsedFrame.midX)
+        #expect(cameraTopRect.minY == cameraPillTop.collapsedFrame.minY - extra)
+        #expect(cameraTopRect.maxY == cameraPillTop.collapsedFrame.maxY)
+    }
+
+    @Test
+    func collapsedTransientMessageContextTargetsOnlyActiveDisplayLayout() {
+        let layoutA = ScreenOverlayLayout(
+            displayID: 1,
+            screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            topBarHeight: 34,
+            topology: .physicalNotch(frame: CGRect(x: 620, y: 866, width: 200, height: 34)),
+            triggerFrame: .zero,
+            transferDragTriggerFrame: .zero,
+            expandedFrame: CGRect(x: 332, y: 556, width: 776, height: 344),
+            style: .notch,
+            edge: .top
+        )
+        let displayBPoint = CGPoint(x: 2160, y: 856)
+        let displayAPoint = CGPoint(x: 720, y: 856)
+
+        #expect(IslandGestureHitContext.collapsedTransientMessageContext(
+            at: displayBPoint,
+            activeLayout: layoutA,
+            hasTransientMessage: true,
+            isIslandVisible: false
+        ) == nil)
+
+        let activeHit = IslandGestureHitContext.collapsedTransientMessageContext(
+            at: displayAPoint,
+            activeLayout: layoutA,
+            hasTransientMessage: true,
+            isIslandVisible: false
+        )
+        #expect(activeHit?.target.hasDismissibleNotice == true)
+        #expect(activeHit?.dismissesAppTransientMessage == true)
+        #expect(IslandGestureHitContext.collapsedTransientMessageContext(
+            at: displayAPoint,
+            activeLayout: nil,
+            hasTransientMessage: true,
+            isIslandVisible: false
+        ) == nil)
+        #expect(IslandGestureHitContext.collapsedTransientMessageContext(
+            at: displayAPoint,
+            activeLayout: layoutA,
+            hasTransientMessage: false,
+            isIslandVisible: false
+        ) == nil)
+        #expect(IslandGestureHitContext.collapsedTransientMessageContext(
+            at: displayAPoint,
+            activeLayout: layoutA,
+            hasTransientMessage: true,
+            isIslandVisible: true
+        ) == nil)
     }
 
     @Test @MainActor
@@ -368,6 +413,229 @@ struct IslandGestureIntegrationTests {
         let mic = IslandNotice(id: "system-av-microphone-in-use", title: "Mic", side: .right, createdAt: now)
         let micPresentation = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: [mic]))
         #expect(SideNoticePresenter.gestureDismissalIDs(for: micPresentation, in: [mic]).isEmpty)
+
+        let lowBalance = IslandNotice(id: "ai-balance-low-codex", title: "Codex", detail: "$0.50", side: .left, createdAt: now)
+        let lowBalancePresentation = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: [lowBalance]))
+        #expect(SideNoticePresenter.gestureDismissalIDs(for: lowBalancePresentation, in: [lowBalance]) == ["ai-balance-low-codex"])
+
+        let pinnedBalance = IslandNotice(id: AIAccountBalanceNoticeController.pinnedID, title: "Codex", detail: "$9.00", side: .left, createdAt: now)
+        let pinnedPresentation = CompactPillStatusPresentation(priority: .aiAccountBalance, notice: pinnedBalance, text: "$9.00")
+        #expect(SideNoticePresenter.gestureDismissalIDs(for: pinnedPresentation, in: [pinnedBalance]).isEmpty)
+    }
+
+    @Test @MainActor
+    func compactGestureTargetExcludesOccludedNonOnTopPanelsAndPreservesOnTopPanels() throws {
+        let coveringBounds = CGRect(x: 600, y: 0, width: 200, height: 60).dictionaryRepresentation as? [String: Any]
+        let nonCoveringBounds = CGRect(x: 0, y: 0, width: 200, height: 60).dictionaryRepresentation as? [String: Any]
+        let point = CGPoint(x: 700, y: 880)
+        #expect(SideNoticePresenter.isWindowOccluded(windowNumber: 42, at: point, mainScreenMaxY: 900) { _ in
+            [[
+                kCGWindowAlpha as String: 1.0,
+                kCGWindowLayer as String: 0,
+                kCGWindowBounds as String: coveringBounds ?? [:],
+            ]]
+        })
+        #expect(!SideNoticePresenter.isWindowOccluded(windowNumber: 42, at: point, mainScreenMaxY: 900) { _ in
+            [
+                [
+                    kCGWindowAlpha as String: 0.0,
+                    kCGWindowLayer as String: 0,
+                    kCGWindowBounds as String: coveringBounds ?? [:],
+                ],
+                [
+                    kCGWindowAlpha as String: 1.0,
+                    kCGWindowLayer as String: -1,
+                    kCGWindowBounds as String: coveringBounds ?? [:],
+                ],
+                [
+                    kCGWindowAlpha as String: 1.0,
+                    kCGWindowLayer as String: 0,
+                    kCGWindowBounds as String: nonCoveringBounds ?? [:],
+                ],
+            ]
+        })
+        #expect(!SideNoticePresenter.isWindowOccluded(windowNumber: 0, at: point, mainScreenMaxY: 900) { _ in
+            [[
+                kCGWindowAlpha as String: 1.0,
+                kCGWindowLayer as String: 0,
+                kCGWindowBounds as String: coveringBounds ?? [:],
+            ]]
+        })
+
+        let suiteName = "IslandGestureIntegrationTests.Occlusion.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let queue = SideNoticeQueue()
+        let sweep = AIResultSweepController()
+        let media = NowPlayingService(loadLyrics: { _, _, _ in .init(lyrics: nil, artistName: nil) })
+        let downloads = BrowserDownloadMonitor(directories: [], eventPaths: [])
+        let settings = FeatureSettingsStore(defaults: defaults)
+        settings.settings.islandLayoutStyle = .pill
+        settings.settings.islandPlacement = IslandPlacement(mode: .custom, edge: .top, offset: 0.5)
+        settings.settings.islandCollapsedOnTop = false
+        let snapshot = ScreenSnapshot(
+            displayID: 7,
+            frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 866),
+            safeAreaInsets: ScreenInsets(top: 34)
+        )
+        let presenter = SideNoticePresenter(
+            queue: queue,
+            resultSweep: sweep,
+            media: media,
+            pomodoro: PomodoroService(notificationRequestHandler: { _ in }, defaults: defaults),
+            browserDownloads: downloads,
+            settingsStore: settings,
+            languageStore: AppLanguageStore(defaults: defaults),
+            displayIDs: [snapshot.displayID],
+            isScreenLocked: true,
+            reduceMotion: { true },
+            screenSnapshotProvider: { [snapshot] }
+        )
+        defer {
+            presenter.stop()
+            queue.removeAll()
+            sweep.cancel()
+            media.stop()
+            downloads.stop()
+            settings.flushPendingChanges()
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        queue.enqueue(IslandNotice(id: "focus-transition", title: "Focus", detail: "On", side: .left), expiresAfter: nil)
+        presenter.setScreenLocked(false)
+        let frame = try #require(presenter.occupiedCompactFrame(on: snapshot.displayID))
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+
+        var occlusionChecks = 0
+        var occluded = true
+        presenter.isCompactPanelOccluded = { _, _ in
+            occlusionChecks += 1
+            return occluded
+        }
+
+        #expect(presenter.compactGestureTarget(at: center) == nil)
+        #expect(occlusionChecks == 1)
+
+        occluded = false
+        let unobstructed = try #require(presenter.compactGestureTarget(at: center))
+        #expect(unobstructed.dismissalIDs == ["focus-transition"])
+        #expect(occlusionChecks == 2)
+
+        settings.settings.islandCollapsedOnTop = true
+        presenter.setScreenLocked(true)
+        presenter.setScreenLocked(false)
+        occluded = true
+        let onTopHit = try #require(presenter.compactGestureTarget(at: center))
+        #expect(onTopHit.dismissalIDs == ["focus-transition"])
+        #expect(occlusionChecks == 2)
+    }
+
+    @Test @MainActor
+    func floatingIslandInformationHitTestingSeparatesMailAndMediaRegions() throws {
+        let suiteName = "IslandGestureIntegrationTests.Info.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let queue = SideNoticeQueue()
+        let sweep = AIResultSweepController()
+        let media = NowPlayingService(loadLyrics: { _, _, _ in .init(lyrics: nil, artistName: nil) })
+        let downloads = BrowserDownloadMonitor(directories: [], eventPaths: [])
+        let settings = FeatureSettingsStore(defaults: defaults)
+        settings.settings.islandLayoutStyle = .pill
+        settings.settings.islandPlacement = IslandPlacement(mode: .custom, edge: .top, offset: 0.5)
+        settings.settings.islandShowMoreInformation = true
+        settings.settings.mediaCompactStyle = .detailed
+        settings.settings.mediaShowLyricsAndInfo = true
+        settings.settings.mailCompactStyle = .detailed
+
+        let now = Date(timeIntervalSince1970: 1_000)
+        media.publishSnapshot(NowPlayingSnapshot(
+            title: "Song",
+            artist: "Artist",
+            album: nil,
+            artworkData: nil,
+            duration: 60,
+            elapsedTime: 10,
+            timestamp: now,
+            isPlaying: true
+        ))
+        let mailLeft = IslandNotice(id: "mail-notification-p1-left", title: "Subject", detail: "Alice", side: .left, createdAt: now)
+        let mailRight = IslandNotice(id: "mail-notification-p1-right", title: "1", side: .right, createdAt: now)
+        let mediaNotice = IslandNotice(id: "media-active-1", title: "Song", side: .left, createdAt: now)
+
+        let snapshot = ScreenSnapshot(
+            displayID: 7,
+            frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 866),
+            safeAreaInsets: ScreenInsets(top: 34)
+        )
+        let presenter = SideNoticePresenter(
+            queue: queue,
+            resultSweep: sweep,
+            media: media,
+            pomodoro: PomodoroService(notificationRequestHandler: { _ in }, defaults: defaults),
+            browserDownloads: downloads,
+            settingsStore: settings,
+            languageStore: AppLanguageStore(defaults: defaults),
+            displayIDs: [snapshot.displayID],
+            isScreenLocked: true,
+            now: { now },
+            reduceMotion: { true },
+            screenSnapshotProvider: { [snapshot] }
+        )
+        defer {
+            presenter.stop()
+            queue.removeAll()
+            sweep.cancel()
+            media.stop()
+            downloads.stop()
+            settings.flushPendingChanges()
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        queue.enqueue(mailLeft, expiresAfter: nil)
+        queue.enqueue(mailRight, expiresAfter: nil)
+        queue.enqueue(mediaNotice, expiresAfter: nil)
+        presenter.setScreenLocked(false)
+
+        let frame = try #require(presenter.occupiedCompactFrame(on: snapshot.displayID))
+        let info = try #require(FloatingIslandInformationLayout(
+            notices: [mailLeft, mailRight, mediaNotice],
+            icons: [],
+            settings: settings.settings,
+            item: media.snapshot,
+            at: now
+        ))
+        let mailStatus = try #require(info.primary.first { $0.presentation.priority == .mail })
+        let mediaStatus = try #require(info.secondary)
+        #expect(mediaStatus.presentation.isMedia)
+
+        let mailPoint = CGPoint(x: frame.minX + mailStatus.length / 2, y: frame.maxY - info.primaryThickness / 2)
+        let mediaPoint = CGPoint(
+            x: frame.minX + min(frame.width, mediaStatus.length) / 2,
+            y: frame.maxY - info.primaryThickness - CompactPillStatusPresentation.minimumThickness / 2
+        )
+
+        let mailHit = try #require(presenter.compactGestureTarget(at: mailPoint))
+        #expect(mailHit.target.hasDismissibleNotice)
+        #expect(!mailHit.target.hasMediaControls)
+        #expect(Set(mailHit.dismissalIDs) == ["mail-notification-p1-left", "mail-notification-p1-right"])
+        #expect(IslandGestureRouter.resolve(direction: .next, target: mailHit.target, settings: settings.settings) == .dismissNotice)
+
+        let mediaHit = try #require(presenter.compactGestureTarget(at: mediaPoint))
+        #expect(!mediaHit.target.hasDismissibleNotice)
+        #expect(mediaHit.dismissalIDs.isEmpty)
+        #expect(mediaHit.target.hasMediaControls)
+        #expect(IslandGestureRouter.resolve(direction: .next, target: mediaHit.target, settings: settings.settings) == .mediaTrack(.next))
+
+        if frame.width > info.primaryLength + 4 {
+            let emptyPrimaryPoint = CGPoint(
+                x: frame.minX + info.primaryLength + 2,
+                y: frame.maxY - info.primaryThickness / 2
+            )
+            let emptyHit = try #require(presenter.compactGestureTarget(at: emptyPrimaryPoint))
+            #expect(!emptyHit.target.hasDismissibleNotice)
+            #expect(!emptyHit.target.hasMediaControls)
+            #expect(emptyHit.dismissalIDs.isEmpty)
+        }
     }
 
     @Test @MainActor
@@ -424,6 +692,8 @@ struct IslandGestureIntegrationTests {
             ([IslandNotice(id: "update-available-app-1-left", title: "Update", side: .left),
               IslandNotice(id: "update-available-app-1-right", title: "1.0", side: .right)],
              ["update-available-app-1-left", "update-available-app-1-right"]),
+            ([IslandNotice(id: "ai-balance-low-codex", title: "Codex", detail: "$0.50", side: .left)],
+             ["ai-balance-low-codex"]),
         ]
 
         for (notices, expectedIDs) in cases {

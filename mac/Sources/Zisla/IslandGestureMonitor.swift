@@ -25,6 +25,9 @@ struct IslandGestureHitContext: Equatable {
 
     static func collapsedTransientMessageFrame(for layout: ScreenOverlayLayout) -> CGRect {
         let frame = layout.collapsedFrame
+        if layout.style == .pill && layout.placementMode == .custom {
+            return frame
+        }
         let extra = VoiceRecordingIslandGeometry.transcriptRowHeight
         if layout.edge.isVertical {
             let x = layout.edge == .right ? frame.minX - extra : frame.minX
@@ -33,6 +36,28 @@ struct IslandGestureHitContext: Equatable {
         let width = max(frame.width, ScreenLayoutConfiguration.quickActionRowWidth)
         let y = layout.edge == .bottom ? frame.minY : frame.minY - extra
         return CGRect(x: frame.midX - width / 2, y: y, width: width, height: frame.height + extra)
+    }
+
+    static func collapsedTransientMessageContext(
+        at point: CGPoint,
+        activeLayout: ScreenOverlayLayout?,
+        hasTransientMessage: Bool,
+        isIslandVisible: Bool
+    ) -> Self? {
+        guard hasTransientMessage,
+              !isIslandVisible,
+              let activeLayout,
+              collapsedTransientMessageFrame(for: activeLayout).contains(point)
+        else { return nil }
+        return Self(
+            target: IslandGestureTarget(
+                zone: .collapsed,
+                hasDismissibleNotice: true
+            ),
+            dismissalIDs: [],
+            dismissesAppTransientMessage: true,
+            pointerLocation: point
+        )
     }
 
     static func expandedContext(

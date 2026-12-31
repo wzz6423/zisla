@@ -1210,20 +1210,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 if let hit = self?.noticePresenter?.compactGestureTarget(at: point) {
                     return hit
                 }
-                guard let coordinator,
-                      model.transientMessage != nil,
-                      !model.isIslandVisible,
-                      coordinator.layouts.contains(where: {
-                          IslandGestureHitContext.collapsedTransientMessageFrame(for: $0).contains(point)
-                      }) else { return nil }
-                return IslandGestureHitContext(
-                    target: IslandGestureTarget(
-                        zone: .collapsed,
-                        hasDismissibleNotice: true
-                    ),
-                    dismissalIDs: [],
-                    dismissesAppTransientMessage: true,
-                    pointerLocation: point
+                return IslandGestureHitContext.collapsedTransientMessageContext(
+                    at: point,
+                    activeLayout: coordinator?.activeLayout,
+                    hasTransientMessage: model.transientMessage != nil,
+                    isIslandVisible: model.isIslandVisible
                 )
             },
             onAction: { [weak self, weak model] action, context in
