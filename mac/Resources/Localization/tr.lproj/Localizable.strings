@@ -4572,6 +4572,7 @@
 "iCloud Drive 目标文件夹" = "iCloud Drive hedef klasörü";
 "上传并生成链接" = "Yükle ve bağlantı oluştur";
 "上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。" = "Paylaşım bağlantıları ve QR kodları oluşturmak için dosyaları kendi S3 / R2 deponuza veya iCloud Drive’a yükleyin.";
+"Beam" = "Beam";
 "云端分享" = "Bulut Paylaşımı";
 "从历史移除" = "Geçmişten kaldır";
 "保存凭据" = "Kimlik bilgilerini kaydet";

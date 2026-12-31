@@ -4572,6 +4572,7 @@
 "iCloud Drive 目标文件夹" = "iCloud Drive destination folder";
 "上传并生成链接" = "Upload and create link";
 "上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。" = "Upload files to self-hosted S3 / R2 or iCloud Drive to generate share links and QR codes.";
+"Beam" = "Beam";
 "云端分享" = "Cloud Share";
 "从历史移除" = "Remove from history";
 "保存凭据" = "Save credentials";

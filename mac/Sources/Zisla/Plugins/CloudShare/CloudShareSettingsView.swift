@@ -136,6 +136,7 @@ struct CloudShareSettingsView: View {
             Button(AppLocalization.string("测试连接", locale: locale)) {
                 plugin.testConnection()
             }
+            .keepsIntrinsicWidth()
             .disabled(plugin.connectionTestState == .testing)
             connectionStatusView
             Spacer()
@@ -184,6 +185,7 @@ struct CloudShareSettingsView: View {
                     AppLocalizedText("Secret Access Key")
                         .font(.system(size: 13))
                         .frame(width: 170, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     SecureField(AppLocalization.string("输入新的密钥", locale: locale), text: $secretKeyInput)
                         .environment(\.layoutDirection, .leftToRight)
                 }
@@ -197,12 +199,14 @@ struct CloudShareSettingsView: View {
                             secretKeyInput = ""
                         }
                     }
+                    .keepsIntrinsicWidth()
                     .disabled(accessKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         || secretKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if plugin.hasStoredCredentials {
                         Button(AppLocalization.string("清除凭据", locale: locale), role: .destructive) {
                             plugin.clearCredentials()
                         }
+                        .keepsIntrinsicWidth()
                     }
                     Spacer()
                 }
@@ -228,10 +232,12 @@ struct CloudShareSettingsView: View {
                 Button(AppLocalization.string("清除", locale: locale)) {
                     plugin.clearICloudFolder()
                 }
+                .keepsIntrinsicWidth()
             }
             Button(AppLocalization.string("选择文件夹", locale: locale)) {
                 plugin.chooseICloudFolder()
             }
+            .keepsIntrinsicWidth()
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -260,6 +266,7 @@ struct CloudShareSettingsView: View {
                 Text(verbatim: entry.fileName)
                     .font(.system(size: 12.5, weight: .medium))
                     .lineLimit(1)
+                    .truncationMode(.middle)
                 Text(verbatim: historySubtitle(for: entry))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -273,11 +280,15 @@ struct CloudShareSettingsView: View {
                     copiedEntryID = entry.id
                 }
             }
+            .controlSize(.small)
+            .keepsIntrinsicWidth()
             let isDeleting = plugin.deletingEntryIDs.contains(entry.id)
             if entry.provider == .s3, entry.objectKey != nil {
                 Button(AppLocalization.string("删除远端文件", locale: locale), role: .destructive) {
                     pendingRemoteDeleteEntry = entry
                 }
+                .controlSize(.small)
+                .keepsIntrinsicWidth()
                 .disabled(isDeleting)
             }
             Button(role: .destructive) {
@@ -309,6 +320,7 @@ struct CloudShareSettingsView: View {
             AppLocalizedText(titleKey)
                 .font(.system(size: 13))
                 .frame(width: 170, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
             TextField(placeholder, text: text)
                 .environment(\.layoutDirection, .leftToRight)
         }

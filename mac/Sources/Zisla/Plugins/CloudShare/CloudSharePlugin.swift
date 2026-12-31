@@ -9,7 +9,7 @@ import ZislaKit
 @MainActor
 final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
     nonisolated static let id = "dev.zisla.cloud-share"
-    nonisolated static let titleKey = "云端分享"
+    nonisolated static let titleKey = "Beam"
     nonisolated static let subtitleKey = "上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。"
     nonisolated static let symbol = "icloud.and.arrow.up"
 

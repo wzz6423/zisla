@@ -23,7 +23,7 @@ struct CloudSharePluginTests {
         #expect(disabledDirectory.builtInOfficial.map(\.id) == [CloudSharePlugin.id])
 
         let disabledSearch = SettingsSearchIndex.results(
-            for: "Cloud Share",
+            for: "Beam",
             settings: .default,
             locale: AppLanguage.english.locale,
             displayCount: 1,
@@ -41,9 +41,24 @@ struct CloudSharePluginTests {
         )
         #expect(enabledSearch.contains { $0.section == .cloudShare && $0.title == CloudSharePlugin.titleKey })
 
+        let commandIndex = CommandPaletteSearchIndex(
+            CommandPaletteCatalog.commands(
+                settings: .default,
+                locale: AppLanguage.english.locale,
+                enabledPlugins: [.cloudShare]
+            ),
+            locale: AppLanguage.english.locale
+        )
+        for alias in ["Beam", "Cloud Share", "云端分享", "S3", "R2", "iCloud", "二维码", "QR"] {
+            #expect(
+                commandIndex.results(matching: alias).contains { $0.action == .section(.cloudShare, nil) },
+                "Missing command palette alias: \(alias)"
+            )
+        }
+
         #expect(ShelfModuleView.cloudShareMenuActions(pluginEnabled: false, isEnabled: true, share: {}).isEmpty)
         let menuActions = ShelfModuleView.cloudShareMenuActions(pluginEnabled: true, isEnabled: true, share: {})
-        #expect(menuActions.map(\.title) == [CloudSharePlugin.titleKey])
+        #expect(menuActions.map(\.title) == ["Beam"])
     }
 
     @Test func everyLanguageTranslatesCloudShareKeysWithMatchingPlaceholders() throws {
@@ -62,6 +77,8 @@ struct CloudSharePluginTests {
                 )
             }
         }
+        #expect(AppLocalization.string("Beam", locale: AppLanguage.english.locale) == "Beam")
+        #expect(AppLocalization.string("Beam", locale: AppLanguage.simplifiedChinese.locale) == "Beam")
         #expect(AppLocalization.string("云端分享", locale: AppLanguage.english.locale) == "Cloud Share")
         #expect(AppLocalization.string("云端分享", locale: AppLanguage.arabic.locale) == "المشاركة السحابية")
     }
@@ -634,7 +651,7 @@ struct CloudSharePluginTests {
         "S3 / R2", "iCloud Drive",
         "路径样式", "虚拟主机样式",
         "15 分钟", "1 小时", "24 小时", "7 天",
-        "云端分享", "上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。",
+        "Beam", "云端分享", "上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。",
         "已保存", "未保存", "已复制", "复制链接",
     ]
 

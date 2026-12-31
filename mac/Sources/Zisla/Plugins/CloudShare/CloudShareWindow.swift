@@ -194,12 +194,14 @@ struct CloudShareWindowView: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 4)
-                            copyButton(entry.shareURL, compact: true)
+                            copyButton(entry.shareURL, compact: true).fixedSize()
                             if entry.provider == .s3, entry.objectKey != nil {
                                 Button(role: .destructive) {
                                     pendingRemoteDeleteEntry = entry
                                 } label: {
                                     Image(systemName: "trash")
+                                        .frame(width: 22, height: 22)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.borderless)
                                 .disabled(plugin.deletingEntryIDs.contains(entry.id))
