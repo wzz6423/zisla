@@ -244,7 +244,7 @@ struct AISubscriptionCredentials: Sendable {
     }
 
     // Legacy ACLs can still prompt with LAContext alone; retain the explicit UI-fail policy.
-    private static var keychainUIFailPolicy: CFString? {
+    static var keychainUIFailPolicy: CFString? {
         guard let securityFramework,
               let symbol = dlsym(securityFramework, "kSecUseAuthenticationUIFail") else { return nil }
         return symbol.assumingMemoryBound(to: CFString?.self).pointee

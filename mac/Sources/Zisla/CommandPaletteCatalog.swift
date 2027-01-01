@@ -90,9 +90,12 @@ enum CommandPaletteCatalog {
             items.append(command(.keepDisplayAwake, "保持亮屏", IslandModule.toolbox.title,
                                  ToolboxReminder.displayAwakeSymbol, aliases: ["亮屏"]))
         }
+        let sectionAliases: [SettingsSection: [String]] = [
+            .cloudShare: ["Beam", "Cloud Share", "云端分享", "S3", "R2", "二维码", "QR"],
+        ]
         items += SettingsSection.allCases.filter { $0.isVisible(settings: settings, enabledPlugins: enabledPlugins) }.map { section in
             command(.section(section, nil), section.title, "设置", section.symbol,
-                    aliases: [section.rawValue, "settings", "preferences"])
+                    aliases: [section.rawValue, "settings", "preferences"] + (sectionAliases[section] ?? []))
         }
         if settings.commandPaletteAppleShortcutsEnabled {
             items += shortcuts.map { shortcut in

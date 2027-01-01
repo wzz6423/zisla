@@ -1095,6 +1095,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Whether to format explicitly enumerated items into numbered lists during voice transcript cleanup.
     public var voiceStructuredFormattingEnabled: Bool
     public var voiceLipReadingEnabled: Bool
+    public var cloudShareEnabled: Bool
     public var voiceLipReadingDefaultMode: VoiceInputRecognitionMode
     private var voiceHotkeyDefaultsVersion = 1
     public var voiceCombinedHotkey: VoiceInputHotkeyPreset?
@@ -1311,6 +1312,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceCustomHotwords: [String] = [],
         voiceStructuredFormattingEnabled: Bool = true,
         voiceLipReadingEnabled: Bool = false,
+        cloudShareEnabled: Bool = false,
         voiceLipReadingDefaultMode: VoiceInputRecognitionMode = .voiceOnly,
         voiceCombinedHotkey: VoiceInputHotkeyPreset? = .rightOptionLM,
         voiceAudioOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionM,
@@ -1515,6 +1517,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.voiceCustomHotwords = VoiceLexicon.normalizedCustomTerms(voiceCustomHotwords)
         self.voiceStructuredFormattingEnabled = voiceStructuredFormattingEnabled
         self.voiceLipReadingEnabled = voiceLipReadingEnabled
+        self.cloudShareEnabled = cloudShareEnabled
         self.voiceLipReadingDefaultMode = voiceLipReadingDefaultMode
         self.voiceCombinedHotkey = voiceCombinedHotkey
         self.voiceAudioOnlyHotkey = voiceAudioOnlyHotkey
@@ -1739,6 +1742,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case voiceCustomHotwords
         case voiceStructuredFormattingEnabled
         case voiceLipReadingEnabled
+        case cloudShareEnabled
         case voiceLipReadingDefaultMode
         case voiceHotkeyDefaultsVersion
         case voiceCombinedHotkey
@@ -2270,6 +2274,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .voiceLipReadingEnabled
         ) ?? defaults.voiceLipReadingEnabled
+        cloudShareEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .cloudShareEnabled
+        ) ?? defaults.cloudShareEnabled
         voiceLipReadingDefaultMode = try container.decodeIfPresent(
             VoiceInputRecognitionMode.self,
             forKey: .voiceLipReadingDefaultMode
