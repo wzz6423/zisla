@@ -12,6 +12,7 @@ struct AIProgressModuleView: View {
     var displayedAntigravityGroups: Set<AIAccountBalanceAntigravityGroup>
     var monitoredGeminiSources: Set<AIAccountBalanceGeminiSource>
     var displayedGeminiSources: Set<AIAccountBalanceGeminiSource>
+    var inlineInteractionEnabled: Bool
     var language: AppLanguage
     @State private var selectedUsageDate: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,6 +27,7 @@ struct AIProgressModuleView: View {
          displayedAntigravityGroups: Set<AIAccountBalanceAntigravityGroup> = Set(AIAccountBalanceAntigravityGroup.allCases),
          monitoredGeminiSources: Set<AIAccountBalanceGeminiSource> = Set(AIAccountBalanceGeminiSource.allCases),
          displayedGeminiSources: Set<AIAccountBalanceGeminiSource> = Set(AIAccountBalanceGeminiSource.allCases),
+         inlineInteractionEnabled: Bool = false,
          language: AppLanguage = AppLocalization.currentLanguage) {
         _monitor = ObservedObject(wrappedValue: monitor)
         self.displayedBalanceProviders = displayedBalanceProviders
@@ -34,7 +36,24 @@ struct AIProgressModuleView: View {
         self.displayedAntigravityGroups = displayedAntigravityGroups
         self.monitoredGeminiSources = monitoredGeminiSources
         self.displayedGeminiSources = displayedGeminiSources
+        self.inlineInteractionEnabled = inlineInteractionEnabled
         self.language = language
+    }
+
+    static func supportsInlineInteraction(
+        for task: AIProgressTask,
+        enabled: Bool,
+        pendingResponse: AITaskResponse? = nil
+    ) -> Bool {
+        guard enabled, task.status == .blocked, !BuiltInOfficialPlugin.ownsTask(task) else {
+            return false
+        }
+        switch pendingResponse?.decision {
+        case .allow, .deny:
+            return false
+        case .reply, nil:
+            return true
+        }
     }
 
     var body: some View {
@@ -121,18 +140,45 @@ struct AIProgressModuleView: View {
                 EmptyState(symbol: "checkmark.circle", title: AppLocalization.text("暂无活动任务"))
             } else {
                 List(activeTasks) { task in
-                    TaskProgressRow(task: task)
-                        .listRowInsets(EdgeInsets())
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
+                    let pendingResponse = (inlineInteractionEnabled && task.status == .blocked && !BuiltInOfficialPlugin.ownsTask(task))
+                        ? monitor.pendingTaskResponses[task.id]
+                        : nil
+                    let interactive = Self.supportsInlineInteraction(
+                        for: task,
+                        enabled: inlineInteractionEnabled,
+                        pendingResponse: pendingResponse
+                    )
+                    TaskProgressRow(
+                        task: task,
+                        showsInlineInteraction: interactive,
+                        pendingResponse: pendingResponse,
+                        locale: language.locale,
+                        onSubmitResponse: { decision, message in
+                            try await monitor.submitTaskResponse(for: task, decision: decision, message: message)
+                        }
+                    )
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .scrollIndicators(.visible)
                 .thinScrollChrome(visibleWhenScrollable: false, softensEdges: true)
                 .environment(\.defaultMinListRowHeight, 38)
-                .frame(idealHeight: CGFloat(activeTasks.count) * TaskProgressRow.height)
+                .frame(idealHeight: idealTaskListHeight)
             }
+        }
+    }
+
+    private var idealTaskListHeight: CGFloat {
+        activeTasks.reduce(0) { total, task in
+            let pendingResponse = inlineInteractionEnabled ? monitor.pendingTaskResponses[task.id] : nil
+            return total + (Self.supportsInlineInteraction(
+                for: task,
+                enabled: inlineInteractionEnabled,
+                pendingResponse: pendingResponse
+            ) ? TaskProgressRow.interactiveHeight : TaskProgressRow.height)
         }
     }
 
@@ -433,11 +479,57 @@ private extension AIUsageAnalytics.TokenAxisScale {
     }
 }
 
-private struct TaskProgressRow: View {
+struct TaskProgressRow: View {
     static let height: CGFloat = 54
+    static let interactiveHeight: CGFloat = 98
+
     var task: AIProgressTask
+    var showsInlineInteraction = false
+    var pendingResponse: AITaskResponse?
+    var locale: Locale = AppLocalization.currentLanguage.locale
+    var onSubmitResponse: (@MainActor (AITaskResponseDecision, String?) async throws -> AITaskResponse)?
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var replyDraft = ""
+    @State private var replyFocusRequestID: UInt64 = 0
+    @State private var isReplyFocused = false
+    @State private var isSubmitting = false
+    @State private var submissionFailed = false
+
+    private var usesDarkForeground: Bool {
+        colorScheme != .dark
+    }
+
+    private var showsInlineBar: Bool {
+        guard showsInlineInteraction else { return false }
+        switch pendingResponse?.decision {
+        case .allow, .deny:
+            return false
+        case .reply, nil:
+            return true
+        }
+    }
 
     var body: some View {
+        Group {
+            if showsInlineBar {
+                let rowHeight = Self.interactiveHeight + (submissionFailed ? 16 : 0)
+                VStack(alignment: .leading, spacing: 5) {
+                    headerRow
+                    inlineInteractionBar
+                }
+                .padding(.bottom, 7)
+                .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: rowHeight, alignment: .topLeading)
+            } else {
+                headerRow
+            }
+        }
+        .animation(reduceMotion ? nil : ZislaMotion.selection, value: showsInlineBar)
+    }
+
+    @ViewBuilder
+    private var headerRow: some View {
         if let sessionURL = task.sessionURL {
             Button {
                 NSWorkspace.shared.open(sessionURL)
@@ -446,9 +538,175 @@ private struct TaskProgressRow: View {
             }
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .help(AppLocalization.text("在 %@ 中打开会话", task.title))
+            .help(AppLocalization.format("在 %@ 中打开会话", locale: locale, [task.title]))
         } else {
             content
+        }
+    }
+
+    private var inlineInteractionBar: some View {
+        let sendDisabled = isSubmitting || !canSendReply
+        let composerShape = Capsule(style: .continuous)
+        let composerFill = usesDarkForeground
+            ? Color.black.opacity(isReplyFocused ? 0.08 : 0.05)
+            : Color.white.opacity(isReplyFocused ? 0.10 : 0.06)
+        let composerBorder = usesDarkForeground
+            ? (isReplyFocused ? Color.accentColor.opacity(0.60) : Color.black.opacity(0.14))
+            : (isReplyFocused ? Color.white.opacity(0.38) : Color.white.opacity(0.14))
+
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                GlideScrollableTextField(
+                    text: $replyDraft,
+                    placeholder: AppLocalization.string("回复或补充说明…", locale: locale),
+                    focusRequestID: replyFocusRequestID,
+                    usesDarkForeground: usesDarkForeground,
+                    fontSize: 11.5,
+                    showsLegibilityHalo: false,
+                    isEnabled: !isSubmitting,
+                    onFocusChanged: { focused in
+                        isReplyFocused = focused
+                    },
+                    onSubmit: {
+                        submit(.reply)
+                    }
+                )
+                .frame(maxWidth: .infinity)
+                .frame(height: 22)
+
+                IslandSendButton(
+                    usesDarkForeground: usesDarkForeground,
+                    accessibilityLabel: AppLocalization.string("发送快捷回复", locale: locale),
+                    send: { submit(.reply) }
+                )
+                .disabled(sendDisabled)
+                .opacity(sendDisabled ? (usesDarkForeground ? 0.70 : 0.58) : 1)
+
+                Rectangle()
+                    .fill(Color.primary.opacity(0.14))
+                    .frame(width: 0.75, height: 14)
+                    .padding(.horizontal, 1)
+                    .accessibilityHidden(true)
+
+                InlineDecisionIconButton(
+                    symbol: "checkmark",
+                    tint: decisionTint(for: .allow),
+                    helpText: AppLocalization.string("允许", locale: locale),
+                    accessibilityLabel: AppLocalization.format("允许 %@", locale: locale, [task.title]),
+                    action: { submit(.allow) }
+                )
+                .disabled(isSubmitting)
+
+                InlineDecisionIconButton(
+                    symbol: "xmark",
+                    tint: decisionTint(for: .deny),
+                    helpText: AppLocalization.string("拒绝", locale: locale),
+                    accessibilityLabel: AppLocalization.format("拒绝 %@", locale: locale, [task.title]),
+                    action: { submit(.deny) }
+                )
+                .disabled(isSubmitting)
+            }
+            .padding(.leading, 11)
+            .padding(.trailing, 4)
+            .padding(.vertical, 4)
+            .background {
+                composerShape
+                    .fill(composerFill)
+                    .contentShape(composerShape)
+                    .onTapGesture {
+                        guard !isSubmitting else { return }
+                        replyFocusRequestID &+= 1
+                    }
+            }
+            .overlay {
+                composerShape
+                    .strokeBorder(composerBorder, lineWidth: isReplyFocused ? 1 : 0.75)
+                    .allowsHitTesting(false)
+            }
+            .shadow(
+                color: isReplyFocused && !usesDarkForeground ? Color.white.opacity(0.08) : .clear,
+                radius: isReplyFocused ? 3 : 0
+            )
+            .animation(reduceMotion ? nil : ZislaMotion.hover, value: isReplyFocused)
+            .animation(reduceMotion ? nil : ZislaMotion.hover, value: sendDisabled)
+
+            if submissionFailed {
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 8.5, weight: .semibold))
+                    Text(AppLocalization.string("发送失败", locale: locale))
+                        .font(.system(size: 9.5, weight: .medium))
+                        .fitsSingleLine()
+                }
+                .foregroundStyle(decisionTint(for: .deny))
+                .padding(.leading, 10)
+            }
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private func responseStatusPill(for decision: AITaskResponseDecision) -> some View {
+        let status = responseStatusLabel(for: decision)
+        return Text(status.title)
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(status.color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(status.color.opacity(0.14), in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(status.color.opacity(0.28), lineWidth: 0.6)
+            }
+            .fitsSingleLine()
+            .help(AppLocalization.string("已写入本机 zislactl hook 队列，等待工具读取", locale: locale))
+    }
+
+    private func decisionTint(for decision: AITaskResponseDecision) -> Color {
+        switch decision {
+        case .allow:
+            usesDarkForeground
+                ? Color(red: 0.08, green: 0.56, blue: 0.34)
+                : Color(red: 0.38, green: 0.94, blue: 0.68)
+        case .deny:
+            usesDarkForeground
+                ? Color(red: 0.82, green: 0.14, blue: 0.20)
+                : Color(red: 1.0, green: 0.48, blue: 0.50)
+        case .reply:
+            usesDarkForeground
+                ? Color(red: 0.12, green: 0.44, blue: 0.86)
+                : Color(red: 0.48, green: 0.78, blue: 1.0)
+        }
+    }
+
+    private func responseStatusLabel(for decision: AITaskResponseDecision) -> (title: String, color: Color) {
+        switch decision {
+        case .allow:
+            (AppLocalization.string("已允许", locale: locale), decisionTint(for: .allow))
+        case .deny:
+            (AppLocalization.string("已拒绝", locale: locale), decisionTint(for: .deny))
+        case .reply:
+            (AppLocalization.string("已回复", locale: locale), decisionTint(for: .reply))
+        }
+    }
+
+    private var canSendReply: Bool {
+        AITaskResponse.normalizedMessage(replyDraft) != nil
+    }
+
+    private func submit(_ decision: AITaskResponseDecision) {
+        guard !isSubmitting, let onSubmitResponse else { return }
+        let message = AITaskResponse.normalizedMessage(replyDraft)
+        if decision == .reply, message == nil { return }
+        isSubmitting = true
+        submissionFailed = false
+        Task { @MainActor in
+            defer { isSubmitting = false }
+            do {
+                _ = try await onSubmitResponse(decision, message)
+                replyDraft = ""
+            } catch {
+                submissionFailed = true
+            }
         }
     }
 
@@ -476,6 +734,9 @@ private struct TaskProgressRow: View {
                         .help(failureReason)
                     }
                     Spacer()
+                    if let pendingResponse {
+                        responseStatusPill(for: pendingResponse.decision)
+                    }
                     if !BuiltInOfficialPlugin.ownsTask(task) {
                         Text(task.provider.rawValue.uppercased())
                             .font(.islandMicro(weight: .bold, design: .monospaced))
@@ -611,6 +872,39 @@ private struct TaskProgressRow: View {
     private var failureReason: String? {
         guard task.status == .error else { return nil }
         return task.failureReason ?? AppLocalization.text("任务失败，未提供详细原因")
+    }
+}
+
+private struct InlineDecisionIconButton: View {
+    let symbol: String
+    let tint: Color
+    let helpText: String
+    let accessibilityLabel: String
+    let action: () -> Void
+
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    var body: some View {
+        let hovered = isEnabled && isHovered
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 10.5, weight: .bold))
+                .foregroundStyle(tint)
+                .frame(width: 24, height: 24)
+                .background(tint.opacity(hovered ? 0.24 : 0.14), in: Circle())
+                .overlay {
+                    Circle()
+                        .strokeBorder(tint.opacity(hovered ? 0.58 : 0.34), lineWidth: 0.9)
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressableStyle(hoverScale: 1.06, pressedScale: 0.90))
+        .onHover { isHovered = $0 }
+        .animation(reduceMotion ? nil : ZislaMotion.hover, value: hovered)
+        .help(helpText)
+        .accessibilityLabel(accessibilityLabel)
     }
 }
 

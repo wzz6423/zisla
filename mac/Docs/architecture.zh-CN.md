@@ -39,6 +39,8 @@
 
 命令面板使用独立的非激活面板，只在用户主动打开时获取键盘焦点。开启 Apple 快捷指令集成后，面板在用户选中快捷指令时调用 `/usr/bin/shortcuts`，并以独立参数传入所选 UUID。 Zisla 将面板收入显示器的冻结画面，再关闭实时面板并显示截图选区。
 
+`SystemNotificationMirror`（默认关闭）仅在已授予辅助功能权限时向 `com.apple.notificationcenterui` 注册合并防抖的事件驱动 `AXObserver`，跳过侧栏历史标记与小组件窗口，净化不可信文本并排除 Zisla 自身通知，将实时横幅送入 `SideNoticeQueue`（收起态经由 `SideNoticePresenter` 与 `CompactStatusBarView` 展示）和 `MirroredNotificationInbox`（展开态「首页」经由 `IslandDashboardView` 展示，30 分钟单定时器自动过期且展开期间暂停、同来源自动堆叠与展开/收起、单条/整叠关闭及首页工具栏一键清除）。
+
 ## 局域网快传
 
 用户点击开始分享后，中转站才启动 HTTP 监听。监听绑定 Wi-Fi 或以太网的 IPv4 地址，并检查对端子网。随机链接授权在到期前重复下载所选项目。每次下载结束时只关闭对应连接。链接过期、取消分享、监听或文件读取失败、应用退出时，关闭监听和文件句柄。临时 ZIP 在打开后立即解除文件名链接。

@@ -168,25 +168,45 @@ struct EmojiNameCatalogTests {
 
     @Test
     func detectorRecognizesEmojiNames() {
-        let detection = ClipboardAssistantDetector.detect(text: "fire", enabledKinds: allKinds)
+        let detection = ClipboardAssistantDetector.detect(
+            text: "fire",
+            enabledKinds: allKinds,
+            locale: Locale(identifier: "en")
+        )
         #expect(detection?.kind == .emojiName)
         #expect(detection?.emoji == "🔥")
         #expect(detection?.title == "fire")
         #expect(detection?.action == .copyEmoji("🔥"))
         #expect(detection?.secondaryActions == [])
+
+        let shortcode = ClipboardAssistantDetector.detect(
+            text: ":fire:",
+            enabledKinds: allKinds,
+            locale: Locale(identifier: "zh-Hans")
+        )
+        #expect(shortcode?.kind == .emojiName)
+        #expect(shortcode?.emoji == "🔥")
     }
 
     @Test
     func detectorRecognizesChineseNamesBeforeLanguageFallback() {
         // A Chinese emoji name must resolve before the language and plain-text fallbacks.
-        let detection = ClipboardAssistantDetector.detect(text: "微笑", enabledKinds: allKinds)
+        let detection = ClipboardAssistantDetector.detect(
+            text: "微笑",
+            enabledKinds: allKinds,
+            locale: Locale(identifier: "zh-Hans")
+        )
         #expect(detection?.kind == .emojiName)
         #expect(detection?.emoji == "🙂")
     }
 
     @Test
     func detectorOffersChineseSystemEmojiCandidatesBeforeLanguageFallback() {
-        let detection = ClipboardAssistantDetector.detect(text: "得意地笑的猫脸", enabledKinds: allKinds)
+        let detection = ClipboardAssistantDetector.detect(
+            text: "得意地笑的猫脸",
+            enabledKinds: allKinds,
+            locale: Locale(identifier: "zh-Hans")
+        )
         #expect(detection?.kind == .emojiName)
         #expect(detection?.actions.contains(.copyEmoji("😺")) == true)
         let identifiers = detection?.actions.map(\.identifier) ?? []
@@ -224,7 +244,11 @@ struct EmojiNameCatalogTests {
     @Test
     func detectorHonorsDisabledEmojiKind() {
         let kinds = allKinds.subtracting([.emojiName])
-        let detection = ClipboardAssistantDetector.detect(text: "fire", enabledKinds: kinds)
+        let detection = ClipboardAssistantDetector.detect(
+            text: "fire",
+            enabledKinds: kinds,
+            locale: Locale(identifier: "en")
+        )
         #expect(detection?.kind != .emojiName)
         #expect(detection?.emoji == nil)
     }

@@ -6,11 +6,37 @@ public enum Normalize {
     public static let mean: Float = 0.421
     public static let std: Float = 0.165
 
+    private static let lut: [Float] = (0..<256).map { (v: Int) -> Float in
+        let normalized = Float(v) / 255 - mean
+        return normalized / std
+    }
+
     /// `count` 96x96 uint8 crops -> `count * 88 * 88` floats: the centre 88x88 crop of each,
     /// `(x / 255 - 0.421) / 0.165` in float32 (the layout of the (1, 1, T, 88, 88) input).
     public static func frames(_ crops: [UInt8], count: Int, side: Int = MouthCrops.crop) -> [Float] {
+        precondition(crops.count >= count * side * side, "crops holds fewer than count frames")
+        let o = (side - size) / 2
         var out = [Float](repeating: 0, count: count * size * size)
-        fill(crops, count: count, side: side) { i, v in out[i] = v }
+        Self.lut.withUnsafeBufferPointer { table in
+            crops.withUnsafeBufferPointer { src in
+                out.withUnsafeMutableBufferPointer { dst in
+                    guard let lutBase = table.baseAddress,
+                          let srcBase = src.baseAddress,
+                          let dstBase = dst.baseAddress else { return }
+                    var k = 0
+                    for t in 0..<count {
+                        let base = t * side * side
+                        for y in 0..<size {
+                            let row = srcBase + base + (y + o) * side + o
+                            for x in 0..<size {
+                                dstBase[k] = lutBase[Int(row[x])]
+                                k += 1
+                            }
+                        }
+                    }
+                }
+            }
+        }
         return out
     }
 
@@ -28,17 +54,18 @@ public enum Normalize {
     public static func fill(_ crops: [UInt8], count: Int, side: Int = MouthCrops.crop, store: (Int, Float) -> Void) {
         precondition(crops.count >= count * side * side, "crops holds fewer than count frames")
         let o = (side - size) / 2
-        var lut = [Float](repeating: 0, count: 256)
-        for v in 0..<256 { lut[v] = (Float(v) / 255 - mean) / std }
-        crops.withUnsafeBufferPointer { src in
-            var k = 0
-            for t in 0..<count {
-                let base = t * side * side
-                for y in 0..<size {
-                    let row = base + (y + o) * side + o
-                    for x in 0..<size {
-                        store(k, lut[Int(src[row + x])])
-                        k += 1
+        Self.lut.withUnsafeBufferPointer { table in
+            crops.withUnsafeBufferPointer { src in
+                guard let lutBase = table.baseAddress, let srcBase = src.baseAddress else { return }
+                var k = 0
+                for t in 0..<count {
+                    let base = t * side * side
+                    for y in 0..<size {
+                        let row = base + (y + o) * side + o
+                        for x in 0..<size {
+                            store(k, lutBase[Int(srcBase[row + x])])
+                            k += 1
+                        }
                     }
                 }
             }

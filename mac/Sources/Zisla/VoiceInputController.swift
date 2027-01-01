@@ -39,9 +39,24 @@ final class VoiceInputController: ObservableObject {
     }
 
     private let transcriptOnly: Bool
+    internal var makeLipReadingCapture: @MainActor () -> any VoiceInputLipReadingCapturing
+    private let recognizeLipReading: @MainActor (LipReadingPlugin, [UInt8], LipReadingLanguage) async -> String
+    private let warmUpLipReading: @MainActor (LipReadingPlugin, LipReadingLanguage) -> Void
 
-    init(transcriptOnly: Bool = false) {
+    init(
+        transcriptOnly: Bool = false,
+        makeLipReadingCapture: @escaping @MainActor () -> any VoiceInputLipReadingCapturing = { LipReadingCaptureSession() },
+        recognizeLipReading: @escaping @MainActor (LipReadingPlugin, [UInt8], LipReadingLanguage) async -> String = { plugin, crops, language in
+            await plugin.recognize(crops: crops, language: language)
+        },
+        warmUpLipReading: @escaping @MainActor (LipReadingPlugin, LipReadingLanguage) -> Void = { plugin, language in
+            plugin.warmUpModel(language)
+        }
+    ) {
         self.transcriptOnly = transcriptOnly
+        self.makeLipReadingCapture = makeLipReadingCapture
+        self.recognizeLipReading = recognizeLipReading
+        self.warmUpLipReading = warmUpLipReading
     }
 
     private var recognizer: SFSpeechRecognizer?
@@ -59,11 +74,11 @@ final class VoiceInputController: ObservableObject {
     private var contextualStrings: [String] = []
     private var systemDictationSegments: [DictationTranscriptSegment] = []
     private var systemDictationSession: (any DictationSession)?
-    private var lipReadingCapture: LipReadingCaptureSession?
+    private var lipReadingCapture: (any VoiceInputLipReadingCapturing)?
     private var lipReadingLanguage: LipReadingLanguage?
     private var lipReadingInferenceTask: Task<String, Never>?
-    private var transcriptAlternatives: [String] = []
-    private var waitingForLipReading = false
+    internal var transcriptAlternatives: [String] = []
+    internal var waitingForLipReading = false
 
     weak var lipReading: LipReadingPlugin?
     var cameraAuthorizationStatus: () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .video) }
@@ -76,7 +91,7 @@ final class VoiceInputController: ObservableObject {
     }
 
     func toggle(mode: VoiceInputRecognitionMode? = nil) {
-        if isRecording || isPreparing || isFinalizingTranscript {
+        if isRecording || isPreparing {
             stop()
         } else {
             start(mode: mode)
@@ -88,7 +103,7 @@ final class VoiceInputController: ObservableObject {
         guard !isRecording, !isPreparing else { return }
         // The previous take may still be waiting for its final result; deliver it now instead of
         // swallowing this keypress for the whole finalization window.
-        if let recordingID { finishRecording(recordingID: recordingID) }
+        if let recordingID { finishRecording(recordingID: recordingID, useLipReading: false) }
         let mode = mode ?? lipReading?.defaultRecognitionMode ?? .voiceOnly
         activeRecognitionMode = mode
         let startID = UUID()
@@ -103,9 +118,16 @@ final class VoiceInputController: ObservableObject {
     }
 
     func stop() {
+        let wasPreparing = isPreparing
         pendingStartID = nil
         isPreparing = false
         dismissAuthorizationPromptHost()
+        if wasPreparing, !isRecording {
+            lipReadingCapture?.cancel()
+            lipReadingCapture = nil
+            lipReadingLanguage = nil
+            return
+        }
         guard let recordingID, isRecording else { return }
         stopAudioInput(for: recordingID)
     }
@@ -228,15 +250,37 @@ final class VoiceInputController: ObservableObject {
 
     private func beginLipOnlyCapture(startID: UUID, language: LipReadingLanguage) {
         guard pendingStartID == startID, let lipReading else { return }
-        transcript = ""
-        recordingID = UUID()
-        recordingStartedAt = Date()
-        lipReadingLanguage = language
-        let capture = LipReadingCaptureSession()
+        resetTranscriptAndLipReadingWaitState()
+        let capture = makeLipReadingCapture()
         lipReadingCapture = capture
-        capture.start()
-        lipReading.warmUpModel(language)
-        finishPreparingIntoRecording()
+        lipReadingLanguage = language
+        warmUpLipReading(lipReading, language)
+        Task { [weak self] in
+            let started = await capture.startAndWaitUntilRunning()
+            guard let self, self.pendingStartID == startID else {
+                capture.cancel()
+                return
+            }
+            guard started else {
+                capture.cancel()
+                if self.lipReadingCapture === capture {
+                    self.lipReadingCapture = nil
+                    self.lipReadingLanguage = nil
+                }
+                self.finishPendingStart(with: AppLocalization.text("无法开启摄像头"))
+                return
+            }
+            self.resetTranscriptAndLipReadingWaitState()
+            self.recordingID = UUID()
+            self.recordingStartedAt = Date()
+            self.finishPreparingIntoRecording()
+        }
+    }
+
+    internal func resetTranscriptAndLipReadingWaitState() {
+        transcript = ""
+        transcriptAlternatives = []
+        waitingForLipReading = false
     }
 
     nonisolated private static func requestVideoAccess(
@@ -354,6 +398,9 @@ final class VoiceInputController: ObservableObject {
         let recordingID = UUID()
         let contextualStrings = self.contextualStrings
         let useLipReading = activeRecognitionMode == .audioAndLip && (lipReading?.canCapture(locale: locale) ?? false)
+        if useLipReading, let lipReading, let language = LipReadingLanguage(locale: locale) {
+            warmUpLipReading(lipReading, language)
+        }
         Task { [weak self] in
             do {
                 let session = try await SystemDictationSession(
@@ -492,7 +539,7 @@ final class VoiceInputController: ObservableObject {
             return
         }
 
-        transcript = ""
+        resetTranscriptAndLipReadingWaitState()
         let engine = AVAudioEngine()
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
@@ -650,7 +697,7 @@ final class VoiceInputController: ObservableObject {
             return
         }
         stopAudioCapture()
-        beginLipReadingInferenceIfCaptured()
+        lipReadingCapture?.stopCapture()
         isFinalizingTranscript = true
         finalizationTask?.cancel()
         if let session = systemDictationSession {
@@ -714,24 +761,25 @@ final class VoiceInputController: ObservableObject {
         stopAudioCapture()
         isFinalizingTranscript = false
         if useLipReading, !waitingForLipReading, lipReadingCapture != nil || lipReadingInferenceTask != nil {
-            beginLipReadingInferenceIfCaptured()
             let candidates = audioTranscriptCandidates()
-            if let inferenceTask = lipReadingInferenceTask,
-               candidates.count >= 2 || candidates.isEmpty {
-                waitingForLipReading = true
-                isFinalizingTranscript = true
-                finalizationTask?.cancel()
-                finalizationTask = Task { [weak self] in
-                    let visual = await inferenceTask.value
-                    guard let self, self.recordingID == recordingID else { return }
-                    if candidates.isEmpty {
-                        self.transcript = visual
-                    } else {
-                        self.transcript = LipReadingFusion.select(candidates, visual: visual)
+            if candidates.count >= 2 || candidates.isEmpty {
+                beginLipReadingInferenceIfCaptured()
+                if let inferenceTask = lipReadingInferenceTask {
+                    waitingForLipReading = true
+                    isFinalizingTranscript = true
+                    finalizationTask?.cancel()
+                    finalizationTask = Task { [weak self] in
+                        let visual = await inferenceTask.value
+                        guard let self, self.recordingID == recordingID else { return }
+                        if candidates.isEmpty {
+                            self.transcript = visual
+                        } else {
+                            self.transcript = LipReadingFusion.select(candidates, visual: visual)
+                        }
+                        self.finishRecording(recordingID: recordingID, useLipReading: false)
                     }
-                    self.finishRecording(recordingID: recordingID, useLipReading: false)
+                    return
                 }
-                return
             }
         }
         if transcriptOnly {
@@ -815,10 +863,10 @@ final class VoiceInputController: ObservableObject {
               let lipReading, lipReading.canCapture(locale: lipReading.recognitionLocale),
               let language = LipReadingLanguage(locale: lipReading.recognitionLocale) else { return }
         lipReadingLanguage = language
-        let capture = LipReadingCaptureSession()
+        let capture = makeLipReadingCapture()
         lipReadingCapture = capture
         capture.start()
-        lipReading.warmUpModel(language)
+        warmUpLipReading(lipReading, language)
     }
 
     private func beginLipReadingInferenceIfCaptured() {
@@ -828,11 +876,12 @@ final class VoiceInputController: ObservableObject {
             capture.cancel()
             return
         }
+        let recognize = recognizeLipReading
         lipReadingInferenceTask = Task {
-            guard let crops = await capture.stopAndExtractCrops(), !Task.isCancelled else {
+            guard let crops = await capture.extractCrops(), !Task.isCancelled else {
                 return ""
             }
-            return await lipReading.recognize(crops: crops, language: language)
+            return await recognize(lipReading, crops, language)
         }
     }
 
@@ -859,7 +908,62 @@ final class VoiceInputController: ObservableObject {
         }
         return candidates
     }
+
+    #if DEBUG
+        func installActiveAudioTakeForTesting(
+            id: UUID,
+            transcript: String,
+            alternatives: [String],
+            capture: any VoiceInputLipReadingCapturing,
+            language: LipReadingLanguage
+        ) {
+            recordingID = id
+            activeRecognitionMode = .audioAndLip
+            isRecording = true
+            isPreparing = false
+            isFinalizingTranscript = false
+            self.transcript = transcript
+            transcriptAlternatives = alternatives
+            lipReadingCapture = capture
+            lipReadingLanguage = language
+            waitingForLipReading = false
+        }
+
+        func finishActiveTakeForTesting(id: UUID, useLipReading: Bool = true) {
+            finishRecording(recordingID: id, useLipReading: useLipReading)
+        }
+
+        func stopActiveAudioInputForTesting(id: UUID) {
+            stopAudioInput(for: id)
+        }
+
+        var isFinalizingForTesting: Bool { isFinalizingTranscript }
+    #endif
 }
+
+internal protocol VoiceInputLipReadingCapturing: AnyObject, Sendable {
+    func start()
+    func startAndWaitUntilRunning() async -> Bool
+    func stopCapture()
+    func extractCrops() async -> [UInt8]?
+    func stopAndExtractCrops() async -> [UInt8]?
+    func cancel()
+}
+
+extension VoiceInputLipReadingCapturing {
+    func startAndWaitUntilRunning() async -> Bool {
+        start()
+        return true
+    }
+
+    func stopCapture() {}
+
+    func extractCrops() async -> [UInt8]? {
+        await stopAndExtractCrops()
+    }
+}
+
+extension LipReadingCaptureSession: VoiceInputLipReadingCapturing {}
 
 private struct DictationTranscriptSegment {
     let range: CMTimeRange

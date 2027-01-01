@@ -133,7 +133,8 @@ enum AgentChatMarkdown {
     static func attributedString(
         from source: String,
         colorScheme: ColorScheme,
-        baseFontSize: CGFloat = NSFont.systemFontSize
+        baseFontSize: CGFloat = NSFont.systemFontSize,
+        cacheResult: Bool = true
     ) -> NSAttributedString {
         let key = "\(colorScheme == .dark ? "d" : "l"):\(Int(baseFontSize * 2)):\(source.utf8.count):\(source)" as NSString
         if let cached = renderCache.object(forKey: key) {
@@ -159,7 +160,9 @@ enum AgentChatMarkdown {
             ))
         }
         let immutable = NSAttributedString(attributedString: output)
-        renderCache.setObject(immutable, forKey: key, cost: source.utf8.count * 4)
+        if cacheResult {
+            renderCache.setObject(immutable, forKey: key, cost: source.utf8.count * 4)
+        }
         return immutable
     }
 

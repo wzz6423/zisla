@@ -7,6 +7,7 @@ public final class SideNoticeQueue: ObservableObject {
     public nonisolated static let defaultCapacityPerSide = 3
     @Published public private(set) var left: [IslandNotice] = []
     @Published public private(set) var right: [IslandNotice] = []
+    public var onDismiss: ((String) -> Void)?
 
     private var expiryTasks: [String: Task<Void, Never>] = [:]
     private var persistentIDs: Set<String> = []
@@ -66,6 +67,11 @@ public final class SideNoticeQueue: ObservableObject {
         if !hovered {
             scheduleExpiry(for: id, after: 3)
         }
+    }
+
+    public func dismiss(id: String) {
+        remove(id: id)
+        onDismiss?(id)
     }
 
     public func remove(id: String) {

@@ -72,26 +72,55 @@ public func mainDisplayGeometry() -> DisplayGeometry {
     )
 }
 
-/// The display that owns the front window of `pid`, else the display under
-/// the pointer, else the main display.
-public func targetDisplay(pid: pid_t? = nil) -> DisplayGeometry {
-    let displays = activeDisplays()
-    guard !displays.isEmpty else { return mainDisplayGeometry() }
-    if let pid, let window = frontWindowFrame(pid: pid) {
+/// Pick the display that owns `window` (in Quartz top-left points), else the
+/// display under `mouse` (AppKit global points, bottom-left of `displays[0]`),
+/// else `displays[0]`.
+func resolveTargetDisplay(
+    displays: [DisplayGeometry], window: CGRect?, mouse: CGPoint
+) -> DisplayGeometry? {
+    guard let main = displays.first else { return nil }
+    if let window {
         let cx = window.midX
         let cy = window.midY
         if let match = displays.first(where: { $0.contains(x: cx, y: cy) }) {
             return match
         }
     }
-    let mouse = NSEvent.mouseLocation
-    // NSEvent uses bottom-left origin; CGDisplayBounds uses top-left.
-    let screenHeight = displays.map { $0.y + $0.height }.max() ?? mouse.y
-    let cgY = screenHeight - mouse.y
+    // NSEvent.mouseLocation origin is the bottom-left of the main display;
+    // CGDisplayBounds origin is the top-left of the main display.
+    let cgY = main.height - mouse.y
     if let match = displays.first(where: { $0.contains(x: mouse.x, y: cgY) }) {
         return match
     }
-    return displays[0]
+    return main
+}
+
+/// The display that owns the front window of `pid`, else the display under
+/// the pointer, else the main display.
+public func targetDisplay(pid: pid_t? = nil) -> DisplayGeometry {
+    let displays = activeDisplays()
+    guard !displays.isEmpty else { return mainDisplayGeometry() }
+    let window = pid.flatMap { frontWindowFrame(pid: $0) }
+    return resolveTargetDisplay(displays: displays, window: window, mouse: NSEvent.mouseLocation) ?? displays[0]
+}
+
+/// True when `frame` is large enough to be a real app window rather than a
+/// tooltip or tiny overlay.
+func isUsableWindowFrame(_ frame: CGRect) -> Bool {
+    frame.width >= 100 && frame.height >= 60
+}
+
+/// The window to treat as front, out of those on the screen, front to back.
+/// The first can be a helper window (a title-bar overlay, a small panel), so
+/// with several the focused one is taken. It must be in the list: a focused
+/// window can also be minimized, hidden or on another Space.
+func pickFrontWindowFrame(listed: [CGRect], focused: () -> CGRect?) -> CGRect? {
+    let usable = listed.filter(isUsableWindowFrame)
+    guard usable.count > 1, let focused = focused() else { return usable.first }
+    return usable.first {
+        abs($0.minX - focused.minX) <= 2 && abs($0.minY - focused.minY) <= 2
+            && abs($0.width - focused.width) <= 2 && abs($0.height - focused.height) <= 2
+    } ?? usable.first
 }
 
 /// Frontmost on-screen window of `pid` in Quartz global points.
@@ -99,15 +128,12 @@ public func frontWindowFrame(pid: pid_t) -> CGRect? {
     let info = CGWindowListCopyWindowInfo(
         [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
     ) as? [[String: Any]] ?? []
-    for window in info {
-        guard let owner = window[kCGWindowOwnerPID as String] as? pid_t, owner == pid else { continue }
-        let layer = window[kCGWindowLayer as String] as? Int ?? 0
-        guard layer == 0 else { continue }
-        guard let bounds = window[kCGWindowBounds as String] as? NSDictionary,
-            let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary),
-            frame.width > 1, frame.height > 1
-        else { continue }
-        return frame
+    let listed = info.compactMap { window -> CGRect? in
+        guard let owner = window[kCGWindowOwnerPID as String] as? pid_t, owner == pid,
+            window[kCGWindowLayer as String] as? Int ?? 0 == 0,
+            let bounds = window[kCGWindowBounds as String] as? NSDictionary
+        else { return nil }
+        return CGRect(dictionaryRepresentation: bounds as CFDictionary)
     }
-    return nil
+    return pickFrontWindowFrame(listed: listed) { focusedWindowFrame(pid: pid) }
 }

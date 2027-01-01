@@ -604,11 +604,14 @@ struct SettingsView: View {
                 weatherContent
             })
         case .informationOthers:
-            AnyView(LiveObservedSection(clipboardAssistant) {
-                VStack(alignment: .leading, spacing: 20) {
-                    otherSettingsContent
-                    commandPaletteSettings
-                    clipboardPasteQueueControls
+            AnyView(LiveObservedSection(model) {
+                LiveObservedSection(clipboardAssistant) {
+                    VStack(alignment: .leading, spacing: 20) {
+                        systemNotificationMirrorSettings
+                        otherSettingsContent
+                        commandPaletteSettings
+                        clipboardPasteQueueControls
+                    }
                 }
             })
         case .permissions:
@@ -650,6 +653,35 @@ struct SettingsView: View {
             featureToggle("局域网快传", detail: "在中转站为所选文件生成限时下载链接",
                           symbol: "qrcode", keyPath: \.shelfLANTransferEnabled)
                 .disabled(!settingsStore.settings.fileShelfEnabled)
+        }
+    }
+
+    private var systemNotificationMirrorSettings: some View {
+        settingsGroup("侧翼通知") {
+            settingRow(
+                symbol: SystemNotificationMirror.fallbackSymbolName,
+                title: "系统通知镜像",
+                detail: "将其他应用的系统通知横幅镜像到灵动岛",
+                detailLineLimit: 2
+            ) {
+                Self.systemNotificationMirroringToggle(settings: Binding(
+                    get: { model.settingsStore.settings },
+                    set: { model.settingsStore.settings = $0 }
+                )) {
+                    model.refreshAssistantAccessibility()
+                    if !model.assistantAccessibilityGranted {
+                        selectSettingsSection(.permissions, searchTarget: .row(OnboardingPermissionID.accessibility.titleKey))
+                    }
+                }
+            }
+            if model.settingsStore.settings.systemNotificationMirroringActive, !model.assistantAccessibilityGranted {
+                rowDivider
+                settingRow(symbol: "hand.raised", title: "辅助功能", detail: "", isNested: true) {
+                    Button {
+                        selectSettingsSection(.permissions, searchTarget: .row(OnboardingPermissionID.accessibility.titleKey))
+                    } label: { AppLocalizedText("权限") }
+                }
+            }
         }
     }
 
@@ -926,6 +958,28 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .settingsGlassMenuPicker()
+                    .disabled(!settingsStore.settings.mediaEnabled)
+                }
+                rowDivider
+                settingRow(
+                    symbol: "gobackward.15",
+                    title: "快进快退步长",
+                    detail: "在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数"
+                ) {
+                    Picker(
+                        "",
+                        selection: Binding(
+                            get: { settingsStore.settings.mediaSeekStep },
+                            set: { settingsStore.settings.mediaSeekStep = $0 }
+                        )
+                    ) {
+                        ForEach(MediaSeekStep.allCases, id: \.self) { step in
+                            AppLocalizedText(step.title).tag(step)
+                        }
+                    }
+                    .labelsHidden()
+                    .settingsGlassMenuPicker()
+                    .keepsIntrinsicWidth()
                     .disabled(!settingsStore.settings.mediaEnabled)
                 }
                 if supportsCustomIsland {
@@ -2270,6 +2324,14 @@ struct SettingsView: View {
             rowDivider
             featureToggle("AI 任务结果扫光", detail: "任务成功时绿色、失败时红色渐变光带从左向右扫过一次", symbol: "arrow.right", keyPath: \.aiTaskResultSweepEnabled)
                 .disabled(!model.settingsStore.settings.aiProgressEnabled)
+            rowDivider
+            featureToggle(
+                "AI 岛内审批与快捷回复",
+                detail: "在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文",
+                symbol: "checkmark.message",
+                keyPath: \.aiTaskInlineInteractionEnabled
+            )
+            .disabled(!model.settingsStore.settings.aiProgressEnabled)
             rowDivider
             VStack(alignment: .leading, spacing: 0) {
                 settingRow(symbol: "chart.xyaxis.line", title: "用量历史", detail: "") {
@@ -3792,6 +3854,7 @@ struct SettingsView: View {
             if !activityNoticeDisplays.isEmpty {
                 islandDisplaySettingsContent
             }
+            IslandGestureSettingsSection(settingsStore: settingsStore, section: input.selection)
         }
     }
 
@@ -4450,7 +4513,6 @@ struct SettingsView: View {
             .padding(.horizontal, 11)
             .frame(height: 28)
             .background { ControlGlassBackground(isCapsule: true) }
-            .overlay { SettingsWeatherInputDecoration(isCapsule: true) }
             .overlay(
                 Capsule()
                     .strokeBorder(
@@ -4864,6 +4926,21 @@ struct SettingsView: View {
         .labelsHidden()
         .toggleStyle(.switch)
         .disabled(!settings.wrappedValue.applicationOpenRepairEnabled)
+    }
+
+    static func systemNotificationMirroringToggle(
+        settings: Binding<FeatureSettings>, onEnable: @escaping () -> Void
+    ) -> some View {
+        Toggle("", isOn: Binding(
+            get: { settings.wrappedValue.systemNotificationMirroringEnabled },
+            set: { enabled in
+                settings.wrappedValue.systemNotificationMirroringEnabled = enabled
+                if enabled { onEnable() }
+            }
+        ))
+        .labelsHidden()
+        .toggleStyle(.switch)
+        .disabled(!settings.wrappedValue.sideNoticesEnabled)
     }
 
     /// Instructions keep a usage heading; other single groups inherit their recognition-row title.

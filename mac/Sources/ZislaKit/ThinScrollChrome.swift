@@ -285,7 +285,12 @@ final class ThinScrollChromeHost: NSView {
     }
 
     private func isMatchingScrollView(_ scrollView: NSScrollView) -> Bool {
-        if isDescendant(of: scrollView) { return true }
+        if isDescendant(of: scrollView) {
+            if bounds.width > 0, bounds.height > 0 {
+                return nearestScrollView() === scrollView
+            }
+            return true
+        }
         if bounds.isEmpty, scrollView.superview === superview,
            let superview, !Self.isHostingContainer(superview) {
             return true
@@ -309,6 +314,9 @@ final class ThinScrollChromeHost: NSView {
             if bounds.isEmpty, view === superview, !Self.isHostingContainer(view),
                let direct = view.subviews.first(where: { $0 is NSScrollView }) as? NSScrollView {
                 return direct
+            }
+            if bounds.isEmpty, Self.isHostingContainer(view) {
+                return nil
             }
             node = view.superview
         }
@@ -794,8 +802,8 @@ private final class ThinScrollerBackingLayer: CALayer {
         for (index, sub) in subs.enumerated() {
             let isTrack = subs.count >= 2 && index == 0
             applyMask(to: sub, isTrack: isTrack)
-            nonisolated(unsafe) weak var weakSelf = self
-            nonisolated(unsafe) weak var weakSub = sub
+            nonisolated(unsafe) weak let weakSelf = self
+            nonisolated(unsafe) weak let weakSub = sub
             sublayerObservations.append(
                 sub.observe(\.bounds, options: [.new]) { _, _ in
                     guard let owner = weakSelf, let layer = weakSub else { return }

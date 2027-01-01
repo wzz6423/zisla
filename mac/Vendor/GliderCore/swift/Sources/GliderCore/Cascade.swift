@@ -124,6 +124,25 @@ public struct Decision: Sendable {
     public var isFirstPart: Bool = false
     /// About the control under the mouse: there is nothing left to look for.
     public var isPointed: Bool = false
+    /// Only the person can resolve this choice. A generic router miss can
+    /// still go to the planner for the first step of a longer request.
+    public private(set) var requiresAnswer = false
+    /// Two picks disagreed about `element`. The planner may take another first
+    /// step ("forward the flight email" opens the email), but not click this.
+    public private(set) var isDisputed = false
+
+    mutating func askForClarification(_ question: String, requiresAnswer: Bool = true, isDisputed: Bool = false) {
+        actions = [.ask(question: question)]
+        self.requiresAnswer = requiresAnswer
+        self.isDisputed = isDisputed
+    }
+
+    /// Whether `step` clicks the control the picks disagreed about, or one
+    /// that looks just like it.
+    public func disputes(_ step: Decision) -> Bool {
+        guard isDisputed, let element, case .click(let clicked, _, _)? = step.actions.first else { return false }
+        return clicked.role == element.role && clicked.label == element.label
+    }
 
     public init(
         task: String = "", stage: Stage = .rule, element: Element? = nil,
@@ -292,7 +311,11 @@ func instantStep(_ command: Command, elements: [Element], keymap: Keymap?, front
             break
         }
         return [.type(text: payload, into: fieldTarget(elements, task: ""))]
-    case .closeWindow:
+    case .closeWindow(let name):
+        if let name {
+            guard let frontApp,
+                  AppIndex.joined(name) == AppIndex.joined(frontApp.name) else { return nil }
+        }
         return [.press(KeyCombo(machine: "cmd+w")!)]
     case .quitApp(let name):
         // A quit can lose unsaved work: the plan carries the confirmation.
@@ -509,13 +532,75 @@ func instantPlan(_ args: ActArgs, elements: [Element], keymap: Keymap?, frontApp
     }
 }
 
-/// The app a spoken name means. A name that only sounds like an app's is left
-/// alone when something on the screen carries it.
+/// True when something on the screen carries a name that is an app's only in
+/// another language, or a nickname: "open plans" next to a link called that is
+/// not about Maps, which is "Plans" in French.
+func screenHasTranslatedName(_ name: String, elements: [Element]) -> Bool {
+    let phrase = normalizePhrase(withoutPoliteEnding(name))
+    return AppIndex.shared.isOnlyTranslated(phrase) && !ruleMatches(elements, phrase: phrase).isEmpty
+}
+
+/// The app a spoken name means. A name that only sounds like an app's, or is
+/// a translated one, is left alone when something on the screen carries it.
 func heardApp(_ name: String, elements: [Element]) -> AppRef? {
+    if screenHasTranslatedName(name, elements: elements) { return nil }
     if let app = AppIndex.shared.resolveSaid(name).singleApp { return app }
     guard case .found(let app) = AppIndex.shared.resolveHeard(name) else { return nil }
     let heard = AppIndex.joined(name)
     return elements.contains { $0.enabled && AppIndex.joined($0.label) == heard } ? nil : app
+}
+
+/// Words that say what kind of control is meant, not what it is called:
+/// "the Plugins button" is the control labelled "Plugins".
+private let controlKindWords: Set<String> = ["button", "tab", "link", "icon", "checkbox", "switch", "field", "item"]
+
+/// Words that say which one of a kind is meant, not what it is called: "the
+/// next tab" is the tab after this one, not a control labelled "Next". "The
+/// Next button" is that control.
+private let controlPositionWords: Set<String> = ["next", "previous", "last", "new"]
+
+/// The target without the kind word it ends in; nil when it ends in none,
+/// is nothing but one ("the button"), or only a position is left ("the next
+/// tab").
+func withoutControlKind(_ target: String) -> String? {
+    let words = target.split(separator: " ")
+    guard words.count > 1, let last = words.last, controlKindWords.contains(last.lowercased()) else { return nil }
+    let name = words.dropLast()
+    let named = name.first.map { ["the", "a", "an"].contains($0.lowercased()) } == true ? name.dropFirst() : name
+    guard let only = named.first else { return nil }
+    if named.count == 1, last.lowercased() != "button", controlPositionWords.contains(only.lowercased()) { return nil }
+    return name.joined(separator: " ")
+}
+
+/// Whether the request only asks to be shown where something is ("where is
+/// Recents", "point at Save"). Its answer is a mark or a question, never an
+/// action. Left out: "how do I…", which names a goal; "where is Share and
+/// click it", which goes on to an action; and "highlight…" / "underline…",
+/// which may ask for formatting ("underline the selected text").
+public func asksOnlyWhere(_ text: String) -> Bool {
+    guard case .single(.point(let target))? = parseRequest(text) else { return false }
+    return !target.hasPrefix("how do ") && !goesOnToAnAction(target)
+}
+
+/// Whether a point target carries a second request: "share and click it",
+/// "the sidebar, then close it". The grammar reads the whole of it as the
+/// thing to find, so what follows a joining word is looked at on its own: a
+/// command, or a click-style verb with an object (clicks are resolved by the
+/// cascade, not the grammar). "Find and Replace" is a name: "replace" alone
+/// is neither.
+private func goesOnToAnAction(_ target: String) -> Bool {
+    for separator in [" and then ", ", then ", " then ", " and ", ". "] {
+        var rest = Substring(target)
+        while let range = rest.range(of: separator) {
+            rest = rest[range.upperBound...]
+            if LEADING_VERBS.contains(where: { rest.hasPrefix($0 + " ") }) { return true }
+            switch parseRequest(String(rest)) {
+            case nil, .single(.point)?: continue
+            default: return true
+            }
+        }
+    }
+    return false
 }
 
 /// Point or underline a target without clicking. A unique AX match wins;
@@ -538,13 +623,19 @@ func guidancePlan(target: String, elements: [Element], highlight: Bool) -> Insta
             continues: false, note: "highlight"
         )
     }
-    let phrase = normalizePhrase(target)
-    let matches = ruleMatches(elements, phrase: phrase.isEmpty ? target : phrase)
-    let fuzzy = matches.isEmpty
-        ? elements.enumerated().filter { _, element in
+    func named(_ target: String) -> [Int] {
+        let phrase = normalizePhrase(target)
+        return ruleMatches(elements, phrase: phrase.isEmpty ? target : phrase)
+    }
+    var fuzzy = named(target)
+    if fuzzy.isEmpty {
+        fuzzy = elements.enumerated().filter { _, element in
             element.enabled && element.label.lowercased().contains(target.lowercased())
         }.map(\.offset)
-        : matches
+    }
+    // "Where is the Plugins button": no label carries the word "button". The
+    // name alone must be a label: "save" inside "Autosave" is another control.
+    if fuzzy.isEmpty, let name = withoutControlKind(target) { fuzzy = named(name) }
     guard fuzzy.count == 1 else {
         if fuzzy.isEmpty {
             return InstantPlan(
@@ -740,17 +831,24 @@ public func creationMatch(_ elements: [Element], task: String) -> Int? {
 /// display request or no single element matches.
 public func displayElementMatch(_ elements: [Element], task: String) -> Int? {
     guard let target = displayTarget(task) else { return nil }
-    let phrase = plainText(target)
-    guard !phrase.isEmpty else { return nil }
-    let exact = elements.enumerated().filter { _, element in
-        element.enabled && plainText(element.label) == phrase
-    }.map { $0.offset }
-    if exact.count == 1 { return exact[0] }
-    guard exact.isEmpty else { return nil }
-    let head = elements.enumerated().filter { _, element in
-        element.enabled && labelHead(element.label) == phrase
-    }.map { $0.offset }
-    return head.count == 1 ? head[0] : nil
+    /// The one element with this name; `several` when more than one has it.
+    func match(_ name: String) -> (index: Int?, several: Bool) {
+        let phrase = plainText(name)
+        guard !phrase.isEmpty else { return (nil, false) }
+        let exact = elements.enumerated().filter { _, element in
+            element.enabled && plainText(element.label) == phrase
+        }.map { $0.offset }
+        if exact.count == 1 { return (exact[0], false) }
+        guard exact.isEmpty else { return (nil, true) }
+        let head = elements.enumerated().filter { _, element in
+            element.enabled && labelHead(element.label) == phrase
+        }.map { $0.offset }
+        return (head.count == 1 ? head[0] : nil, head.count > 1)
+    }
+    let named = match(target)
+    if named.index != nil || named.several { return named.index }
+    // "Show me the Plugins button": the label is "Plugins".
+    return withoutControlKind(target).flatMap { match($0).index }
 }
 
 // ---------------------------------------------------------------------------
@@ -773,6 +871,8 @@ struct VisionSource {
     var display: (Double, Double)
     var origin: (Double, Double)
     var captureDir: URL?
+    /// The display the picture was taken of; nil for a given image.
+    var screen: DisplayGeometry?
 }
 
 func visionSource(args: ActArgs, timings: inout Timings) throws -> VisionSource {
@@ -789,13 +889,29 @@ func visionSource(args: ActArgs, timings: inout Timings) throws -> VisionSource 
     timings.captureMs = elapsedMsPublic(captureStarted)
     return VisionSource(
         path: path, display: try displayPoints(screen),
-        origin: (screen.x, screen.y), captureDir: dir
+        origin: (screen.x, screen.y), captureDir: dir, screen: screen
     )
 }
 
+/// Whether a click the tree has no target for is looked for on the screenshot.
+func looksAtScreen(_ args: ActArgs, route: Route) -> Bool {
+    if namesVisibleTarget(args.task) { return true }
+    guard route == .click || Language.clickTarget(args.task) != nil else { return false }
+    // Reading the text is an extra: without the permission the request ends in
+    // a question as before, not in an error or the system's prompt.
+    return args.image != nil || CGPreflightScreenCaptureAccess()
+}
+
+/// Marks a point that is the place of a line the model picked.
+let PICKED_TEXT = "picked: "
+
 /// The target's place when its name is written on the screen, on the model's
 /// 0-1000 grid. Only the front window counts: the same word may be in others.
-func writtenTarget(_ phrase: String, source: VisionSource, timings: inout Timings) -> GroundPoint? {
+/// A line that does not say it word for word is the model's to pick.
+func writtenTarget(
+    _ phrase: String, source: VisionSource, timings: inout Timings,
+    model: any Model, task: String, threshold: Double
+) throws -> GroundPoint? {
     let started = DispatchTime.now()
     defer { timings.readTextMs = elapsedMsPublic(started) }
     var area: CGRect?
@@ -808,10 +924,20 @@ func writtenTarget(_ phrase: String, source: VisionSource, timings: inout Timing
             width: window.width / source.display.0, height: window.height / source.display.1
         )
     }
-    guard let line = lineSaying(phrase, in: readScreenText(source.path), area: area) else { return nil }
+    var lines: [ScreenLine]?
+    if let screen = source.screen, let area { lines = readScreenText(on: screen, area: area) }
+    let read = lines ?? readScreenText(source.path)
+    // The whole name first: the phrase of "click My Fonts" is only "fonts".
+    var line = Language.clickTarget(task).flatMap { lineSaying($0, in: read, area: area) }
+        ?? lineSaying(phrase, in: read, area: area)
+    let exact = line != nil
+    if line == nil {
+        line = try pickedLine(task, in: read, area: area, model: model, threshold: threshold)
+    }
+    guard let line else { return nil }
     return GroundPoint(
         y: Int64((line.frame.midY * 1000).rounded()), x: Int64((line.frame.midX * 1000).rounded()),
-        raw: "text: \(line.text)"
+        raw: (exact ? "text: " : PICKED_TEXT) + line.text
     )
 }
 
@@ -827,6 +953,39 @@ func keyComboFromReply(_ reply: String) -> KeyCombo? {
         text = text.replacingOccurrences(of: glyph, with: machine)
     }
     return KeyCombo(machine: text).flatMap { $0.isPressable ? $0 : nil }
+}
+
+/// What a request says when it means a key that is pressed alone.
+private let keyNames: [String: [String]] = [
+    "return": ["return", "enter", "submit", "send", "confirm", "go", "ok", "zatwierdź", "wyślij", "potwierdź", "intro",
+        "enviar", "envía", "confirmar", "entrée", "envoyer", "valider", "eingabe", "senden", "回车", "回車", "发送", "發送", "确认",
+        "엔터", "보내", "확인"],
+    "escape": ["escape", "esc", "cancel", "close", "dismiss", "exit", "leave", "anuluj", "zamknij", "cancelar", "cerrar",
+        "annuler", "fermer", "退出", "取消", "关闭", "취소", "닫"],
+    "delete": ["delete", "backspace", "erase", "remove", "clear", "usuń", "skasuj", "borra", "borrar", "eliminar",
+        "effacer", "supprimer", "删除", "刪除", "삭제", "지워"],
+    "space": ["space", "spacebar", "play", "pause", "spacja", "espacio", "espace", "空格", "播放", "暂停", "스페이스"],
+    "tab": ["tab", "field", "next", "previous"],
+    "up": ["up", "previous", "above", "góra", "górę", "arriba", "haut", "上", "위"],
+    "down": ["down", "next", "below", "dół", "abajo", "bas", "下", "아래"],
+    "left": ["left", "back", "previous", "lewo", "izquierda", "gauche", "左", "왼쪽"],
+    "right": ["right", "forward", "next", "prawo", "derecha", "droite", "右", "오른쪽"],
+]
+
+/// Whether a key the model wrote down can be what was asked for. It writes one
+/// for anything: Return for "thank you", which sends a message, and ⌘Q for "bye".
+func requestAllows(_ combo: KeyCombo, task: String) -> Bool {
+    let lowered = task.lowercased()
+    let said = words(lowered)
+    if combo.modifiers.isEmpty || combo.modifiers == ["shift"] {
+        guard let names = keyNames[combo.key] else { return said.contains(combo.key.lowercased()) }
+        // Chinese and Korean words are not apart from the ones around them.
+        return names.contains { name in
+            said.contains(name) || (name.unicodeScalars.contains { $0.value > 0x2E80 } && lowered.contains(name))
+        }
+    }
+    // One word is no description of a shortcut; Chinese has no spaces.
+    return said.count >= 2 || lowered.unicodeScalars.filter { $0.value > 0x2E80 && $0.properties.isAlphabetic }.count >= 3
 }
 
 /// The open-type verbs: the open route may only produce `open` when the
@@ -912,28 +1071,33 @@ func quitStepsIfQuitToken(_ token: String, frontApp: FrontAppInfo? = nil) -> [Pl
 }
 
 /// Safety check 1 + 2 for a decided element: the shuffled-tree consistency
-/// check, then the high-risk naming check. Returns the ask question when a
-/// check fails; `note` and `timings` carry the story.
+/// check, then the high-risk naming check. A weak second pick of the same
+/// control can still go to the planner if the high-risk check passes.
 func safetyQuestion(
     index: Int, element: Element, model: any Model, modelElements: [ModelElement],
     args: ActArgs, note: inout String?, timings: inout Timings
-) throws -> String? {
+) throws -> (question: String, requiresAnswer: Bool, isDisputed: Bool)? {
     guard !args.noSafetyCheck else { return nil }
     // Safety check 1: the shuffled-tree consistency check.
     let safetyStarted = DispatchTime.now()
     let shuffled = try model.decideShuffled(modelElements, task: args.task, shortlist: args.shortlist)
     timings.safetyMs = elapsedMsPublic(safetyStarted)
-    if shuffled.index != index || shuffled.p < args.threshold {
+    let question = "Did you mean \(element.label)? Reply yes or no."
+    if shuffled.index != index {
         let other = shuffled.index.flatMap { $0 < modelElements.count ? modelElements[$0].label : nil }
         let note0 = "safety: the shuffled tree disagreed (picked \(other ?? "?") p = \(rustDoubleString(shuffled.p)))"
         note = note.map { "\($0); \(note0)" } ?? note0
-        return "Did you mean \(element.label)? Reply yes or no."
+        return (question, true, true)
     }
     // Safety check 2: a high-risk label the request never names.
     if isHighRisk(element) && !requestNamesElement(task: args.task, element: element) {
         let note0 = "safety: \(element.label) is high-risk and the request does not name it"
         note = note.map { "\($0); \(note0)" } ?? note0
-        return "Did you mean \(element.label)? Reply yes or no."
+        return (question, true, false)
+    }
+    if shuffled.p < args.threshold {
+        noteAppend(&note, "safety: the shuffled tree was unsure (p = \(rustDoubleString(shuffled.p)))")
+        return (question, false, false)
     }
     return nil
 }
@@ -1024,9 +1188,7 @@ func elementFallback(
     _ model: any Model, args: ActArgs, elements: [Element], modelElements: [ModelElement],
     note: inout String?, timings: inout Timings
 ) throws -> Decision? {
-    prepareModel(model: model, elements: modelElements, timings: &timings)
-    let decision = try model.decide(modelElements, task: args.task, shortlist: args.shortlist)
-    timings.decideMs = decision.decideMs
+    let decision = try decideElement(model, args: args, elements: modelElements, timings: &timings)
     guard let index = decision.index, index < elements.count else {
         noteAppend(&note, "element fallback: answered none with p = \(rustDoubleString(decision.p))")
         return nil
@@ -1055,7 +1217,7 @@ func elementFallback(
         click: Click(x: x, y: y), p: decision.p, timings: timings, note: note
     )
     if let askQuestion {
-        result.actions = [.ask(question: askQuestion)]
+        result.askForClarification(askQuestion.question, requiresAnswer: askQuestion.requiresAnswer, isDisputed: askQuestion.isDisputed)
         return result
     }
     // Verification: does clicking this element perform the request?
@@ -1073,6 +1235,8 @@ func elementFallback(
             &note,
             "element fallback: verification said no for \(element.label) (p = \(rustDoubleString(verification.pYes)))"
         )
+        // Clicking New Note can start "create a note that says hello"
+        // without performing the whole request. Let the planner try.
         result.actions = [.ask(question: "Did you mean \(element.label)? Reply yes or no.")]
     }
     return result
@@ -1144,7 +1308,7 @@ public let TYPING_VERB_PREFIXES = ["type ", "write ", "enter ", "fill in ", "fil
 /// A search request ("search for an iPhone", "look up flights"): typed into
 /// the page's own search box when there is one, then submitted.
 public func isSearchRequest(_ task: String) -> Bool {
-    let lowered = task.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    let lowered = Language.inEnglish(task.trimmingCharacters(in: .whitespacesAndNewlines)).lowercased()
     return lowered.hasPrefix("search for ") || lowered.hasPrefix("look up ")
 }
 
@@ -1177,12 +1341,20 @@ let SEARCH_FIELD_WORDS: Set<String> = [
     "zoeken", "sök", "søg", "hledat", "поиск", "найти", "検索", "搜索", "검색",
 ]
 
+/// True when the label names a browser address bar, including Firefox's
+/// "Search with <Engine> or enter address" phrasing for any default engine.
+func isAddressBarLabel(_ label: String) -> Bool {
+    let plain = plainText(label)
+    if ADDRESS_BAR_LABELS.contains(plain) { return true }
+    return plain.hasPrefix("search ") && plain.hasSuffix(" or enter address")
+}
+
 /// The page's own search box: the first enabled text field that is not the
 /// browser's address bar and whose label reads as a search box.
 public func searchFieldTarget(_ elements: [Element]) -> Element? {
     elements.first { element in
         guard element.enabled, isTextField(element.role),
-            !ADDRESS_BAR_LABELS.contains(plainText(element.label))
+            !isAddressBarLabel(element.label)
         else { return false }
         let labelWords = Set(plainText(element.label).split(separator: " ").map(String.init))
         return !labelWords.isDisjoint(with: SEARCH_FIELD_WORDS)
@@ -1203,7 +1375,7 @@ public func isFieldMention(_ phrase: String) -> Bool {
 /// text.
 public func typingPayload(_ task: String) -> String? {
     if let quoted = quotedString(task), !quoted.isEmpty { return quoted }
-    let trimmed = task.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trimmed = Language.inEnglish(task.trimmingCharacters(in: .whitespacesAndNewlines))
     let lowered = trimmed.lowercased()
     for prefix in TYPING_VERB_PREFIXES {
         guard lowered.hasPrefix(prefix) else { continue }
@@ -1226,21 +1398,23 @@ public func typingPayload(_ task: String) -> String? {
 
 /// Roles a typing or focus request can land in.
 public func isTextField(_ role: String) -> Bool {
-    role == "AXTextField" || role == "AXTextArea" || role == "AXSearchField"
+    role == "AXTextField" || role == "AXTextArea" || role == "AXSearchField" || role == "AXComboBox"
 }
 
 /// The field a typing or focus request lands in: the text-role element whose
 /// label shares the most words with the task (ties: tree order); else the
-/// first text field in the tree. The word "field" itself says nothing about
-/// which one, and a browser's address bar is the last resort.
+/// first ordinary text field in the tree, falling back to a combobox and
+/// finally a browser's address bar. The word "field" itself says nothing about
+/// which one.
 public func fieldTarget(_ elements: [Element], task: String) -> Element? {
     let taskWords = Set(words(task))
     var best: (score: Int, index: Int)?
     for (index, element) in elements.enumerated() where element.enabled && isTextField(element.role) {
         let shared = words(element.label).filter { taskWords.contains($0) }
         let telling = shared.filter { !["field", "box", "bar"].contains($0) }.count
-        let isAddressBar = ADDRESS_BAR_LABELS.contains(plainText(element.label))
-        let score = telling * 2 - (isAddressBar && telling == 0 ? 1 : 0)
+        let isAddressBar = isAddressBarLabel(element.label)
+        let penalty = telling == 0 ? (isAddressBar ? 2 : (element.role == "AXComboBox" ? 1 : 0)) : 0
+        let score = telling * 2 - penalty
         if let best, score <= best.score { continue }
         best = (score, index)
     }
@@ -1280,8 +1454,10 @@ public func shortcutCandidates(keymap: Keymap, frontApp: FrontAppInfo?) -> [Shor
 /// The tree-text answer route accepts tree text below this many characters of
 /// labels, and the route fails rather than falling back to a live capture.
 public let TREE_ANSWER_MIN_CHARS = 120
-/// Answer conversations cap here: about 60 words of plain text.
-public let TREE_ANSWER_MAX_OUTPUT_TOKENS = 96
+/// Answer conversations cap here: about 40 words of plain text. The model was
+/// tuned with "at most 60 words"; asking for 40 gave shorter answers, and no
+/// new mistakes, on the screens compared for #29.
+public let TREE_ANSWER_MAX_OUTPUT_TOKENS = 72
 
 /// When the first text of a reply arrived; it does so on the model's thread.
 private final class FirstTextClock: @unchecked Sendable {
@@ -1290,6 +1466,20 @@ private final class FirstTextClock: @unchecked Sendable {
 
     var ms: Double? { lock.withLock { stored } }
     func note(_ ms: Double) { lock.withLock { stored = stored ?? ms } }
+}
+
+/// The answer route's prompt. It says whose data the screen shows and to answer
+/// from the screen: without that, "What reminders do I have?" got "I do not
+/// have access to your personal reminders" with the reminders in the list.
+func treeAnswerPrompt(_ elements: [Element], question: String) -> String {
+    var prompt = "<|turn>system\n"
+    prompt += "You answer one request about a screen from its element list.\n"
+    prompt += "The screen shows the user's own data.\n"
+    prompt += "Screen: \(answerSummary(elements))\n"
+    prompt += "Request: \(question)\n"
+    prompt += "Answer from the screen in at most 40 words of plain text. Nothing else.\n"
+    prompt += "<turn|>\n"
+    return prompt
 }
 
 /// Answer one request from the tree text: one generate call over the
@@ -1304,13 +1494,7 @@ func treeTextAnswer(
             "answer route: the tree carries \(totalChars) chars of labels, below the \(TREE_ANSWER_MIN_CHARS) needed to answer from text"
         )
     }
-    let summary = routerSummary(elements, maxItems: 200, maxChars: 3000)
-    var prompt = "<|turn>system\n"
-    prompt += "You answer one request about a screen from its element list.\n"
-    prompt += "Screen: \(summary)\n"
-    prompt += "Request: \(question)\n"
-    prompt += "Answer in at most 60 words of plain text. Nothing else.\n"
-    prompt += "<turn|>\n"
+    let prompt = treeAnswerPrompt(elements, question: listQuestion(question, on: elements) ?? question)
     let started = DispatchTime.now()
     let first = FirstTextClock()
     let text = try model.generate(prompt, maxTokens: TREE_ANSWER_MAX_OUTPUT_TOKENS) { text in
@@ -1408,7 +1592,7 @@ private func ruleStages(
             decision.element = element
             decision.click = Click(x: x, y: y)
         }
-        var finished = finish(decision, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        var finished = finish(decision, totalStarted: totalStarted, frontApp: frontApp)
         if let confirmation = plan.confirmation {
             finished.needsConfirmation = confirmation
         }
@@ -1426,7 +1610,7 @@ private func ruleStages(
             click: Click(x: x, y: y), p: 1.0, timings: timings, note: note
         )
         decision.actions = [.click(element: element, x: x, y: y)]
-        return finish(decision, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(decision, totalStarted: totalStarted, frontApp: frontApp)
     }
     if matches.count > 1 {
         note = "rule match ambiguous (\(matches.count) elements labelled \(debugQuote(phrase)))"
@@ -1454,7 +1638,7 @@ private func ruleStages(
             // Labelled with the request's words: Calendar's AX label is a
             // whole sentence ("Google Event. Starts on …").
             : [.point(element: element, x: x, y: y, target: displayTarget(args.task) ?? element.label)]
-        return finish(decision, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(decision, totalStarted: totalStarted, frontApp: frontApp)
     }
 
     // Stage 1a': a creation request ("compose a new message") clicks the
@@ -1468,7 +1652,7 @@ private func ruleStages(
             note: "rule: creation request for \(debugQuote(element.label))"
         )
         decision.actions = [.click(element: element, x: x, y: y)]
-        return finish(decision, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(decision, totalStarted: totalStarted, frontApp: frontApp)
     }
 
     // Stage 1a'': a search request on a page with its own search box types
@@ -1485,7 +1669,7 @@ private func ruleStages(
             .type(text: searchQuery(payload), into: field),
             .press(KeyCombo(modifiers: [], key: "return")),
         ]
-        return finish(decision, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(decision, totalStarted: totalStarted, frontApp: frontApp)
     }
 
     // Stage 1b: app implication (round 11). The request names or implies an
@@ -1504,7 +1688,7 @@ private func ruleStages(
             decision.element = element
             decision.click = Click(x: x, y: y)
         }
-        return finish(decision, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(decision, totalStarted: totalStarted, frontApp: frontApp)
     }
 
     // Stage 1c: follow-up context (round 11). Within the window, a request
@@ -1525,7 +1709,7 @@ private func ruleStages(
             decision.element = element
             decision.click = Click(x: x, y: y)
         }
-        return finish(decision, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(decision, totalStarted: totalStarted, frontApp: frontApp)
     }
 
     return nil
@@ -1539,7 +1723,7 @@ public func cascadeDecide(
     model: inout (any Model)?, timings: inout Timings, totalStarted: DispatchTime
 ) throws -> Decision {
     if let decision = switchDecision(args, elements: elements + args.overflow, frontApp: frontApp, timings: timings) {
-        return finish(decision, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(decision, totalStarted: totalStarted, frontApp: frontApp)
     }
     var decision = try decideStages(
         args, elements: elements, frontApp: frontApp, model: &model, timings: &timings,
@@ -1556,7 +1740,7 @@ public func cascadeDecide(
             decision.needsConfirmation = false
         }
     case .ambiguous(let count):
-        decision.actions = [.ask(question: twinQuestion(picked, count: count))]
+        decision.askForClarification(twinQuestion(picked, count: count))
         decision.needsConfirmation = false
         noteAppend(&decision.note, "\(count) controls are called \(picked.label)")
     }
@@ -1634,6 +1818,15 @@ private func decideStages(
         } ?? "router: \(route?.rawValue ?? "?") p = \(rustDoubleString(routeDecision.p))"
 
         guard let route, routeDecision.p >= args.routeThreshold else {
+            // A question is answered, never clicked: "What emails do I have?"
+            // must not open the inbox it asks about.
+            if asksToBeTold(args.task) {
+                return try routeTurn(
+                    .answer, activeModel, args: args, elements: elements,
+                    modelElements: modelElements, phrase: phrase, summary: summary,
+                    note: note, timings: &timings, frontApp: frontApp, totalStarted: totalStarted
+                )
+            }
             // The router is unsure between routes: run both fallbacks - the
             // keymap description scoring and the strict element decision -
             // and take the one that clears the threshold. When both pass, a
@@ -1664,7 +1857,25 @@ private func decideStages(
                 // their decisions; carry the accumulated note onto the winner.
                 fallback.note = note
                 fallback.route = route?.rawValue
-                return finish(fallback, totalStarted: totalStarted, frontAppName: frontApp?.name)
+                return finish(fallback, totalStarted: totalStarted, frontApp: frontApp)
+            }
+            // Only a click: "play the video" is no reason to search for a point.
+            if Language.clickTarget(args.task) != nil, looksAtScreen(args, route: .decline) {
+                var looked = try routeTurn(
+                    .click, activeModel, args: args, elements: elements, modelElements: modelElements,
+                    phrase: phrase, summary: summary, note: note, timings: &timings,
+                    frontApp: frontApp, totalStarted: totalStarted,
+                    skipElementDecide: true
+                )
+                switch looked.actions.first {
+                case .clickPoint?:
+                    looked.needsConfirmation = true
+                    return looked
+                case .click?:
+                    return looked
+                default:
+                    if looked.requiresAnswer || looked.visionSkipped { return looked }
+                }
             }
             var result = baseDecision(
                 task: args.task, stage: .model, element: nil, click: nil, p: nil,
@@ -1672,7 +1883,7 @@ private func decideStages(
             )
             result.route = route?.rawValue
             result.actions = [.ask(question: unsureQuestion(args.task))]
-            return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+            return finish(result, totalStarted: totalStarted, frontApp: frontApp)
         }
         return try routeTurn(
             route, activeModel, args: args, elements: elements,
@@ -1689,7 +1900,7 @@ private func decideStages(
             timings: timings, note: note
         )
         result.actions = [.ask(question: unsureQuestion(args.task))]
-        return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(result, totalStarted: totalStarted, frontApp: frontApp)
     }
 }
 
@@ -1699,7 +1910,8 @@ private func decideStages(
 func routeTurn(
     _ route: Route, _ model: any Model, args: ActArgs, elements: [Element],
     modelElements: [ModelElement], phrase: String, summary: String, note: String?,
-    timings: inout Timings, frontApp: FrontAppInfo?, totalStarted: DispatchTime
+    timings: inout Timings, frontApp: FrontAppInfo?, totalStarted: DispatchTime,
+    skipElementDecide: Bool = false
 ) throws -> Decision {
     var note = note
     func ask(_ question: String) -> Decision {
@@ -1709,15 +1921,18 @@ func routeTurn(
         )
         result.route = route.rawValue
         result.actions = [.ask(question: question)]
-        return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(result, totalStarted: totalStarted, frontApp: frontApp)
     }
 
     switch route {
     case .click:
-        prepareModel(model: model, elements: modelElements, timings: &timings)
-        let decision = try model.decide(modelElements, task: args.task, shortlist: args.shortlist)
-        timings.decideMs = decision.decideMs
-        if decision.index == nil || decision.p < args.threshold,
+        let primaryDecision: ModelDecision?
+        if skipElementDecide {
+            primaryDecision = nil
+        } else {
+            primaryDecision = try decideElement(model, args: args, elements: modelElements, timings: &timings)
+        }
+        if primaryDecision == nil || primaryDecision?.index == nil || (primaryDecision?.p ?? 0) < args.threshold,
             let found = try overflowPick(model, args: args, note: &note, timings: &timings) {
             let (x, y) = found.element.center
             var result = baseDecision(
@@ -1726,48 +1941,57 @@ func routeTurn(
             )
             result.route = route.rawValue
             result.actions = [.click(element: found.element, x: x, y: y)]
-            return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+            return finish(result, totalStarted: totalStarted, frontApp: frontApp)
         }
-        if let index = decision.index, decision.p >= args.threshold, index < elements.count {
-            let element = elements[index]
-            let askQuestion = try safetyQuestion(
-                index: index, element: element, model: model, modelElements: modelElements,
-                args: args, note: &note, timings: &timings
-            )
-            let (x, y) = element.center
-            var result = baseDecision(
-                task: args.task, stage: .model, element: element,
-                click: Click(x: x, y: y), p: decision.p, timings: timings, note: note
-            )
-            result.route = route.rawValue
-            if let askQuestion {
-                result.actions = [.ask(question: askQuestion)]
-            } else {
-                result.actions = [.click(element: element, x: x, y: y)]
+        if let decision = primaryDecision {
+            if let index = decision.index, decision.p >= args.threshold, index < elements.count {
+                let element = elements[index]
+                let askQuestion = try safetyQuestion(
+                    index: index, element: element, model: model, modelElements: modelElements,
+                    args: args, note: &note, timings: &timings
+                )
+                let (x, y) = element.center
+                var result = baseDecision(
+                    task: args.task, stage: .model, element: element,
+                    click: Click(x: x, y: y), p: decision.p, timings: timings, note: note
+                )
+                result.route = route.rawValue
+                if let askQuestion {
+                    result.askForClarification(askQuestion.question, requiresAnswer: askQuestion.requiresAnswer, isDisputed: askQuestion.isDisputed)
+                } else {
+                    result.actions = [.click(element: element, x: x, y: y)]
+                }
+                return finish(result, totalStarted: totalStarted, frontApp: frontApp)
             }
-            return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+            // Below the threshold, or no element: the request must name a visible
+            // target for vision grounding to take over.
+            if let index = decision.index {
+                note = note.map {
+                    "\($0); model stage: picked \(elements[index].label) with p = \(rustDoubleString(decision.p)) (threshold \(rustDoubleString(args.threshold)))"
+                } ?? "model stage: picked \(elements[index].label) with p = \(rustDoubleString(decision.p)) (threshold \(rustDoubleString(args.threshold)))"
+            } else {
+                note = note.map {
+                    "\($0); model stage: answered none with p = \(rustDoubleString(decision.p))"
+                } ?? "model stage: answered none with p = \(rustDoubleString(decision.p))"
+            }
         }
-        // Below the threshold, or no element: the request must name a visible
-        // target for vision grounding to take over.
-        if let index = decision.index {
-            note = note.map {
-                "\($0); model stage: picked \(elements[index].label) with p = \(rustDoubleString(decision.p)) (threshold \(rustDoubleString(args.threshold)))"
-            } ?? "model stage: picked \(elements[index].label) with p = \(rustDoubleString(decision.p)) (threshold \(rustDoubleString(args.threshold)))"
-        } else {
-            note = note.map {
-                "\($0); model stage: answered none with p = \(rustDoubleString(decision.p))"
-            } ?? "model stage: answered none with p = \(rustDoubleString(decision.p))"
-        }
-        if namesVisibleTarget(args.task), !args.noVision {
+        if looksAtScreen(args, route: .click), !args.noVision {
             let source = try visionSource(args: args, timings: &timings)
             let groundKey = try VisionCache.key(imagePath: source.path, target: phrase)
             let point: GroundPoint
             if let cached = args.visionCache?.ground(groundKey) {
                 // The screen region is unchanged: reuse the grounding.
                 point = cached
-            } else if let written = writtenTarget(phrase, source: source, timings: &timings) {
+            } else if let written = try writtenTarget(
+                phrase, source: source, timings: &timings,
+                model: model, task: args.task, threshold: args.threshold
+            ) {
                 point = written
                 args.visionCache?.storeGround(groundKey, point)
+            } else if !namesVisibleTarget(args.task) {
+                // Only its text was worth a look: a guessed point is not.
+                if let dir = source.captureDir { try? FileManager.default.removeItem(at: dir) }
+                return ask("Which element did you mean?")
             } else {
                 let groundStarted = DispatchTime.now()
                 do {
@@ -1792,17 +2016,21 @@ func routeTurn(
                 task: args.task, stage: .vision, element: nil,
                 click: Click(x: clickX, y: clickY), p: nil, timings: timings, note: note
             )
+            // What is there, not what was said: "remove it" may be "Delete".
+            let picked = point.raw.hasPrefix(PICKED_TEXT) ? String(point.raw.dropFirst(PICKED_TEXT.count)) : nil
             result.vision = VisionInfo(
                 image: source.path, target: phrase, y: point.y, x: point.x, raw: point.raw,
                 displayWidth: source.display.0, displayHeight: source.display.1
             )
             result.route = route.rawValue
-            result.actions = [.clickPoint(x: clickX, y: clickY, target: phrase)]
+            result.actions = [.clickPoint(x: clickX, y: clickY, target: picked ?? phrase)]
             if let dir = source.captureDir { try? FileManager.default.removeItem(at: dir) }
-            return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+            var found = finish(result, totalStarted: totalStarted, frontApp: frontApp)
+            if picked != nil { found.needsConfirmation = true }
+            return found
         }
         var missed = ask("Which element did you mean?")
-        missed.visionSkipped = args.noVision && namesVisibleTarget(args.task)
+        missed.visionSkipped = args.noVision && looksAtScreen(args, route: .click)
         return missed
     case .press:
         if case .single(.press(let combo))? = parseRequest(args.task) {
@@ -1814,7 +2042,7 @@ func routeTurn(
             )
             result.route = route.rawValue
             result.actions = [.press(combo)]
-            return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+            return finish(result, totalStarted: totalStarted, frontApp: frontApp)
         }
         // Natural phrasings ("go to the previous page", "make the text
         // larger"): score the front app's keymap descriptions with the same
@@ -1835,23 +2063,24 @@ func routeTurn(
                 )
                 result.route = route.rawValue
                 result.actions = [.press(candidate.combo)]
-                return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+                return finish(result, totalStarted: totalStarted, frontApp: frontApp)
             }
             note = note.map {
                 "\($0); shortcuts: answered none with p = \(rustDoubleString(shortcutDecision.p))"
             } ?? "shortcuts: answered none with p = \(rustDoubleString(shortcutDecision.p))"
         }
         let reply = try model.generate(routePrompt(route, task: args.task, summary: summary), maxTokens: 24)
-        if let combo = keyComboFromReply(reply) {
+        if let combo = keyComboFromReply(reply), requestAllows(combo, task: args.task) {
             var result = baseDecision(
                 task: args.task, stage: .model, element: nil, click: nil, p: nil,
                 timings: timings, note: note
             )
             result.route = route.rawValue
             result.actions = [.press(combo)]
-            return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+            return finish(result, totalStarted: totalStarted, frontApp: frontApp)
         }
-        return ask("Which keys?")
+        return ask(words(args.task).contains { ["press", "hit", "push", "key", "keys"].contains($0) }
+            ? "Which keys?" : unsureQuestion(args.task))
     case .type:
         // Typing: the payload gate and the field target. A request that only
         // mentions a field ("focus the search field") carries no text to
@@ -1868,7 +2097,7 @@ func routeTurn(
             )
             result.route = route.rawValue
             result.actions = [.type(text: named.text, into: field)]
-            return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+            return finish(result, totalStarted: totalStarted, frontApp: frontApp)
         }
         if let payload = typingPayload(args.task) {
             // A search types the query into the page's own search box when
@@ -1885,7 +2114,7 @@ func routeTurn(
             result.actions = search
                 ? [.type(text: searchQuery(payload), into: target), .press(KeyCombo(modifiers: [], key: "return"))]
                 : [.type(text: payload, into: target)]
-            return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+            return finish(result, totalStarted: totalStarted, frontApp: frontApp)
         }
         // No payload: focus a field only when the request names one
         // ("put the cursor in the address bar"); "send a message" names no
@@ -1898,7 +2127,7 @@ func routeTurn(
             )
             result.route = route.rawValue
             result.actions = [.click(element: target, x: target.center.x, y: target.center.y)]
-            return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+            return finish(result, totalStarted: totalStarted, frontApp: frontApp)
         }
         return ask("Which field did you mean?")
     case .scroll:
@@ -1922,7 +2151,7 @@ func routeTurn(
         } else {
             return ask("Scroll up or down?")
         }
-        return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(result, totalStarted: totalStarted, frontApp: frontApp)
     case .open:
         // The open route may only produce `open` when the request has an
         // open-type verb; "close/quit/exit <app>" quits instead.
@@ -1950,7 +2179,7 @@ func routeTurn(
                 )
                 result.route = route.rawValue
                 result.actions = steps
-                return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+                return finish(result, totalStarted: totalStarted, frontApp: frontApp)
             }
             let said = Language.appRequest(in: args.task).flatMap { request in
                 request.verb == .open ? AppIndex.shared.resolveHeard(request.name).singleApp : nil
@@ -1962,12 +2191,39 @@ func routeTurn(
                 )
                 result.route = route.rawValue
                 result.actions = [.open(app: app)]
-                return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+                return finish(result, totalStarted: totalStarted, frontApp: frontApp)
             }
+            // "What notes do I have?" names no app to open: the router took
+            // the notes for the app. Tell what the screen shows.
+            if asksToBeTold(args.task) {
+                return try routeTurn(
+                    .answer, model, args: args, elements: elements,
+                    modelElements: modelElements, phrase: phrase, summary: summary,
+                    note: note, timings: &timings, frontApp: frontApp, totalStarted: totalStarted
+                )
+            }
+            // "Learn piano" names no app, but may name a control on the screen.
+            // Only one the model is sure of: a guessed point is not.
+            var here = args
+            here.noVision = true
+            let found = try routeTurn(
+                .click, model, args: here, elements: elements,
+                modelElements: modelElements, phrase: phrase, summary: summary,
+                note: note, timings: &timings, frontApp: frontApp, totalStarted: totalStarted
+            )
+            if case .click? = found.actions.first { return found }
             return ask("Which app did you mean?")
         }
         var names = openNameTokens(rest)
         if names.isEmpty { names = [rest] }
+        if names.count == 1, screenHasTranslatedName(names[0], elements: elements) {
+            return try routeTurn(
+                .click, model, args: args, elements: elements,
+                modelElements: modelElements, phrase: normalizePhrase(withoutPoliteEnding(names[0])),
+                summary: summary, note: note, timings: &timings,
+                frontApp: frontApp, totalStarted: totalStarted
+            )
+        }
         var apps: [AppRef] = []
         var firstUnresolved: String?
         for name in names {
@@ -1997,10 +2253,16 @@ func routeTurn(
         result.route = route.rawValue
         if firstUnresolved == nil, !apps.isEmpty {
             result.actions = apps.map { .open(app: $0) }
+        } else if asksToBeTold(args.task) {
+            return try routeTurn(
+                .answer, model, args: args, elements: elements,
+                modelElements: modelElements, phrase: phrase, summary: summary,
+                note: note, timings: &timings, frontApp: frontApp, totalStarted: totalStarted
+            )
         } else {
             return ask(unsureQuestion(args.task))
         }
-        return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(result, totalStarted: totalStarted, frontApp: frontApp)
     case .answer:
         // Answer from the tree text first (faster, no image); a live capture
         // only when the tree carries too little text.
@@ -2015,7 +2277,7 @@ func routeTurn(
             )
             result.route = route.rawValue
             result.actions = [.answer(text: answer.text)]
-            return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+            return finish(result, totalStarted: totalStarted, frontApp: frontApp)
         }
         guard !args.noVision else {
             var blind = ask("What is on this page?")
@@ -2041,13 +2303,13 @@ func routeTurn(
         )
         result.route = route.rawValue
         result.actions = [.answer(text: answer.text)]
-        return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(result, totalStarted: totalStarted, frontApp: frontApp)
     case .decline:
         // The router reads the tree only and declines what the tree lacks.
         // An explicit "click the …" still deserves a look at the elements
         // and at the screen itself. The router may be right that it is not
         // there, so a point found this way is always confirmed first.
-        if namesVisibleTarget(args.task) {
+        if looksAtScreen(args, route: .decline) {
             var looked = try routeTurn(
                 .click, model, args: args, elements: elements, modelElements: modelElements,
                 phrase: phrase, summary: summary, note: note, timings: &timings,
@@ -2061,7 +2323,7 @@ func routeTurn(
                 return looked
             default:
                 // A speculation without vision must not pass for the answer.
-                if looked.visionSkipped { return looked }
+                if looked.requiresAnswer || looked.visionSkipped { return looked }
             }
         }
         let reason = try model.generate(routePrompt(route, task: args.task, summary: summary), maxTokens: 24)
@@ -2072,7 +2334,7 @@ func routeTurn(
         )
         result.route = route.rawValue
         result.actions = [.decline(reason: reason.isEmpty ? "Nothing on this screen matches \(phrase)." : reason)]
-        return finish(result, totalStarted: totalStarted, frontAppName: frontApp?.name)
+        return finish(result, totalStarted: totalStarted, frontApp: frontApp)
     case .ask:
         return ask(unsureQuestion(args.task))
     }
@@ -2109,11 +2371,15 @@ public func debugQuote(_ text: String) -> String {
 // Model-stage helpers
 // ---------------------------------------------------------------------------
 
-/// Prefill the element-list prefix into the model's cached base session. A
-/// failure is not fatal: `decide` prepares again when its cache key differs.
-func prepareModel(model: any Model, elements: [ModelElement], timings: inout Timings) {
-    if timings.prepareMs != nil { return }
-    timings.prepareMs = try? model.prepare(elements)
+/// `decide` prepares the prefix for the actual candidates. Preparing the
+/// full tree first would duplicate the work and evict a cached shortlist.
+private func decideElement(
+    _ model: any Model, args: ActArgs, elements: [ModelElement], timings: inout Timings
+) throws -> ModelDecision {
+    let decision = try model.decide(elements, task: args.task, shortlist: args.shortlist)
+    timings.prepareMs = (timings.prepareMs ?? 0) + decision.prefillMs
+    timings.decideMs = decision.decideMs
+    return decision
 }
 
 public func words(_ text: String) -> [String] {
@@ -2151,7 +2417,7 @@ func askQuestion(task: String) -> String {
 }
 
 func finish(
-    _ decision: Decision, totalStarted: DispatchTime, frontAppName: String? = nil
+    _ decision: Decision, totalStarted: DispatchTime, frontApp: FrontAppInfo? = nil
 ) -> Decision {
     var decision = decision
     // Round 11b: an ask with an empty question proposes nothing the user can
@@ -2168,7 +2434,7 @@ func finish(
             decision.needsConfirmation = false
         } else {
             decision.needsConfirmation = needsConfirmationAction(
-                task: decision.task, action: action, frontAppName: frontAppName,
+                task: decision.task, action: action, frontAppName: frontApp?.name, bundleId: frontApp?.bundleId,
                 focused: focusedField(), dialog: openDialogText()
             )
         }

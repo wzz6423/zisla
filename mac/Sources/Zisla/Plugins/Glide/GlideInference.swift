@@ -194,6 +194,11 @@ actor GlideInference {
     private var workerWarmed = false
     private var activeMode: GlideInferenceRequest.Mode?
     private var predictWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+    private let idleDurationOverride: Duration?
+
+    init(idleDuration: Duration? = nil) {
+        self.idleDurationOverride = idleDuration
+    }
 
     nonisolated static func warmUp() {
         Task.detached { await shared.prepare() }
@@ -203,10 +208,10 @@ actor GlideInference {
         Task.detached { await shared.stop(resetBackoff: resetBackoff) }
     }
 
-    func prepare() {
-        guard let executable = GlideGemma.executable else { return }
-        if worker == nil {
-            worker = try? GlideInferenceWorker(executable: executable, root: GlideGemma.root, command: "serve")
+    func prepare(executable: URL? = GlideGemma.executable, root: URL = GlideGemma.root) {
+        guard activeMode == nil, let executable else { return }
+        if worker == nil || worker?.process.isRunning != true {
+            worker = try? GlideInferenceWorker(executable: executable, root: root, command: "serve")
             unloaded = false
             workerWarmed = false
         }
@@ -257,15 +262,15 @@ actor GlideInference {
     private func scheduleUnload() {
         idle?.cancel()
         guard let worker else { return }
-        let seconds = idleBackoff.seconds
+        let delay = idleDurationOverride ?? .seconds(idleBackoff.seconds)
         idle = Task { [weak self, worker] in
-            do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+            do { try await Task.sleep(for: delay) } catch { return }
             await self?.unloadIfIdle(worker)
         }
     }
 
     private func unloadIfIdle(_ worker: GlideInferenceWorker) {
-        guard self.worker === worker else { return }
+        guard self.worker === worker, activeMode == nil else { return }
         worker.stop()
         self.worker = nil
         idle = nil
@@ -329,7 +334,7 @@ actor GlideInference {
             try Task.checkCancellation()
         }
         // Only a worker waiting for the next turn may be reused. A cancelled request can still have a reply in its pipe.
-        if idle == nil || worker?.process.isRunning != true {
+        if activeMode != nil || idle == nil || worker?.process.isRunning != true {
             let wasUnloaded = unloaded
             stop()
             if wasUnloaded { idleBackoff.didReuseAfterUnload() }
@@ -361,7 +366,12 @@ actor GlideInference {
             resumePredictWaiters()
             return reply
         } catch {
-            if self.worker === worker { stop() }
+            if self.worker === worker {
+                stop()
+            } else if self.worker == nil {
+                activeMode = nil
+                resumePredictWaiters()
+            }
             try Task.checkCancellation()
             throw GlideError.inference
         }

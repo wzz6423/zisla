@@ -37,6 +37,8 @@ Kartu memakai panel yang tidak mengaktifkan app. Secara bawaan, kartu berada di 
 
 Palet Perintah memakai panel terpisah yang tidak mengaktifkan aplikasi. Panel menerima fokus papan ketik saat dibuka oleh pengguna. Saat integrasi aktif, UUID pintasan yang dipilih dikirim sebagai argumen terpisah ke `/usr/bin/shortcuts`. Zisla menangkap palet dalam gambar layar dan menutup panel sebelum menampilkan antarmuka pemilihan area tangkapan layar.
 
+`SystemNotificationMirror` (nonaktif secara default) memasang `AXObserver` berbasis peristiwa yang digabung ke `com.apple.notificationcenterui` hanya saat izin Aksesibilitas sudah diberikan, melewati riwayat bilah samping dan jendela widget, membersihkan teks, mengecualikan notifikasi Zisla, dan mengirim spanduk aktif ke `SideNoticeQueue` untuk ditampilkan melalui `SideNoticePresenter` dan `CompactStatusBarView` (klik untuk membuka aplikasi sumber, `×` untuk menutup). Selain itu, `MirroredNotificationInbox` menyimpan notifikasi di halaman Beranda yang diperluas selama 30 menit (dijeda saat terbuka), mendukung penumpukan/perluasan per sumber, dan tombol hapus semua di bilah alat Beranda.
+
 ## Transfer Jaringan Lokal
 
 Baki membuka listener HTTP saat pengguna mulai berbagi. Listener terikat ke alamat IPv4 Wi-Fi atau Ethernet dan memeriksa subnet penerima. URL acak mengizinkan pengunduhan berulang hingga kedaluwarsa. Setiap unduhan menutup koneksinya sendiri. Listener dan deskriptor berkas dilepas saat tautan kedaluwarsa, berbagi dibatalkan, listener atau pembacaan berkas gagal, atau aplikasi ditutup. Entri ZIP sementara dihapus dari direktori setelah berkas dibuka.

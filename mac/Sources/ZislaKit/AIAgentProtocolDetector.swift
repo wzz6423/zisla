@@ -57,19 +57,20 @@ public struct AIAgentProtocolDetector: Sendable {
         }
     }
 
+    private static let defaultSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 20
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        return URLSession(configuration: configuration, delegate: SubscriptionRedirectBlocker(), delegateQueue: nil)
+    }()
+
     private let session: URLSession
+    var effectiveSession: URLSession { session }
 
     public init(session: URLSession? = nil) {
-        if let session {
-            self.session = session
-        } else {
-            let configuration = URLSessionConfiguration.ephemeral
-            configuration.timeoutIntervalForRequest = 15
-            configuration.timeoutIntervalForResource = 20
-            configuration.httpCookieStorage = nil
-            configuration.urlCredentialStorage = nil
-            self.session = URLSession(configuration: configuration, delegate: SubscriptionRedirectBlocker(), delegateQueue: nil)
-        }
+        self.session = session ?? Self.defaultSession
     }
 
     /// Normalizes a pasted endpoint URL to the base format expected by each protocol.
@@ -164,8 +165,13 @@ public struct AIAgentProtocolDetector: Sendable {
     ) async -> [ModelTestResult] {
         let clean = models.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         guard !clean.isEmpty else { return [] }
+        let concurrencyLimit = min(6, clean.count)
         return await withTaskGroup(of: (Int, ModelTestResult).self) { group in
-            for (index, model) in clean.enumerated() {
+            var nextIndex = 0
+            for _ in 0..<concurrencyLimit {
+                let index = nextIndex
+                let model = clean[index]
+                nextIndex += 1
                 group.addTask {
                     let result = await self.testModel(baseURL: baseURL, protocolKind: protocolKind, apiKey: apiKey, model: model)
                     return (index, result)
@@ -174,6 +180,15 @@ public struct AIAgentProtocolDetector: Sendable {
             var ordered = Array<ModelTestResult?>(repeating: nil, count: clean.count)
             for await (index, result) in group {
                 ordered[index] = result
+                if nextIndex < clean.count {
+                    let scheduledIndex = nextIndex
+                    let model = clean[scheduledIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        let result = await self.testModel(baseURL: baseURL, protocolKind: protocolKind, apiKey: apiKey, model: model)
+                        return (scheduledIndex, result)
+                    }
+                }
             }
             return ordered.compactMap { $0 }
         }
@@ -273,7 +288,7 @@ public struct AIAgentProtocolDetector: Sendable {
         }
     }
 
-    private func buildProbeRequest(
+    func buildProbeRequest(
         _ kind: AgentChannelProtocol,
         normalizedBaseURL: String,
         apiKey: String,
@@ -316,12 +331,16 @@ public struct AIAgentProtocolDetector: Sendable {
                 "max_tokens": 16,
             ]
         case .geminiGenerateContent:
-            let parts = url.path.split(separator: "/").map(String.init)
-            if !parts.contains("v1beta") && !parts.contains("v1alpha") {
+            guard let modelName = AIEndpointSecurity.validatedGeminiModelName(model) else {
+                return nil
+            }
+            let parts = url.path.split(separator: "/").map { $0.lowercased() }
+            if !parts.contains("v1beta"), !parts.contains("v1alpha") {
                 url.appendPathComponent("v1beta", isDirectory: true)
             }
-            url.appendPathComponent("models", isDirectory: true)
-            let modelName = model.replacingOccurrences(of: "models/", with: "")
+            if url.lastPathComponent != "models" {
+                url.appendPathComponent("models", isDirectory: true)
+            }
             url.appendPathComponent("\(modelName):generateContent")
             body = [
                 "contents": [["role": "user", "parts": [["text": "."]]]],
@@ -333,6 +352,9 @@ public struct AIAgentProtocolDetector: Sendable {
         request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if kind == .anthropicMessages {
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        }
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if !key.isEmpty {
             switch kind {
@@ -340,7 +362,6 @@ public struct AIAgentProtocolDetector: Sendable {
                 request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
             case .anthropicMessages:
                 request.setValue(key, forHTTPHeaderField: "x-api-key")
-                request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
             case .geminiGenerateContent:
                 request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
             }

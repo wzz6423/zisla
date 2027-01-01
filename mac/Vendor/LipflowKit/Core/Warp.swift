@@ -42,6 +42,20 @@ public enum Warp {
 
     public static func affineLinear(_ src: GrayFrame, _ transform: Affine2D,
                                     x0: Int, y0: Int, width: Int, height: Int) -> [UInt8] {
+        guard width > 0, height > 0 else { return [] }
+        var out = [UInt8](repeating: 0, count: width * height)
+        out.withUnsafeMutableBufferPointer { dst in
+            if let base = dst.baseAddress {
+                affineLinear(src, transform, x0: x0, y0: y0, width: width, height: height, into: base)
+            }
+        }
+        return out
+    }
+
+    public static func affineLinear(_ src: GrayFrame, _ transform: Affine2D,
+                                    x0: Int, y0: Int, width: Int, height: Int,
+                                    into destination: UnsafeMutablePointer<UInt8>) {
+        guard width > 0, height > 0 else { return }
         let M = inverse(transform)
         let sw = src.width, sh = src.height
         let shiftAB = abBits - interBits, mask = interTabSize - 1
@@ -51,32 +65,46 @@ public enum Warp {
             adelta[i] = cvRound(M[0] * x * Double(abScale))
             bdelta[i] = cvRound(M[3] * x * Double(abScale))
         }
-        var out = [UInt8](repeating: 0, count: width * height)
         src.pixels.withUnsafeBufferPointer { S in
-            out.withUnsafeMutableBufferPointer { D in
-                for j in 0..<height {
-                    let y = Double(y0 + j)
-                    let X0 = cvRound((M[1] * y + M[2]) * Double(abScale)) + roundDelta
-                    let Y0 = cvRound((M[4] * y + M[5]) * Double(abScale)) + roundDelta
-                    for i in 0..<width {
-                        let X = (X0 + adelta[i]) >> shiftAB, Y = (Y0 + bdelta[i]) >> shiftAB
-                        // remap's int16 source coordinates (saturate_cast<short>)
-                        let sx = min(max(X >> interBits, Int(Int16.min)), Int(Int16.max))
-                        let sy = min(max(Y >> interBits, Int(Int16.min)), Int(Int16.max))
-                        let fx = X & mask, fy = Y & mask
-                        if sx >= sw || sx + 1 < 0 || sy >= sh || sy + 1 < 0 { continue }  // border: 0
-                        // INTER_LINEAR's 2x2 table: (32 - f) and f, scaled to sum to 2^15
-                        let w0 = (32 - fy) * (32 - fx) * 32, w1 = (32 - fy) * fx * 32
-                        let w2 = fy * (32 - fx) * 32, w3 = fy * fx * 32
-                        @inline(__always) func at(_ xx: Int, _ yy: Int) -> Int {
-                            (xx >= 0 && xx < sw && yy >= 0 && yy < sh) ? Int(S[yy * sw + xx]) : 0
-                        }
-                        let sum = at(sx, sy) * w0 + at(sx + 1, sy) * w1 + at(sx, sy + 1) * w2 + at(sx + 1, sy + 1) * w3
-                        D[j * width + i] = UInt8(min(max((sum + (1 << 14)) >> 15, 0), 255))
+            guard let srcBase = S.baseAddress else {
+                destination.initialize(repeating: 0, count: width * height)
+                return
+            }
+            for j in 0..<height {
+                let y = Double(y0 + j)
+                let X0 = cvRound((M[1] * y + M[2]) * Double(abScale)) + roundDelta
+                let Y0 = cvRound((M[4] * y + M[5]) * Double(abScale)) + roundDelta
+                let dstRow = destination + j * width
+                for i in 0..<width {
+                    let X = (X0 + adelta[i]) >> shiftAB, Y = (Y0 + bdelta[i]) >> shiftAB
+                    // remap's int16 source coordinates (saturate_cast<short>)
+                    let sx = min(max(X >> interBits, Int(Int16.min)), Int(Int16.max))
+                    let sy = min(max(Y >> interBits, Int(Int16.min)), Int(Int16.max))
+                    if sx >= sw || sx + 1 < 0 || sy >= sh || sy + 1 < 0 {
+                        dstRow[i] = 0
+                        continue
                     }
+                    let fx = X & mask, fy = Y & mask
+                    let invFx = 32 - fx, invFy = 32 - fy
+                    // INTER_LINEAR's 2x2 table: (32 - f) and f, scaled to sum to 2^15
+                    let w0 = invFy * invFx * 32, w1 = invFy * fx * 32
+                    let w2 = fy * invFx * 32, w3 = fy * fx * 32
+                    let sum: Int
+                    if sx >= 0 && sx + 1 < sw && sy >= 0 && sy + 1 < sh {
+                        let row0 = srcBase + sy * sw + sx
+                        let row1 = row0 + sw
+                        sum = Int(row0[0]) * w0 + Int(row0[1]) * w1 + Int(row1[0]) * w2 + Int(row1[1]) * w3
+                    } else {
+                        let p00 = (sx >= 0 && sx < sw && sy >= 0 && sy < sh) ? Int(srcBase[sy * sw + sx]) : 0
+                        let p10 = (sx + 1 >= 0 && sx + 1 < sw && sy >= 0 && sy < sh) ? Int(srcBase[sy * sw + sx + 1]) : 0
+                        let p01 = (sx >= 0 && sx < sw && sy + 1 >= 0 && sy + 1 < sh) ? Int(srcBase[(sy + 1) * sw + sx]) : 0
+                        let p11 = (sx + 1 >= 0 && sx + 1 < sw && sy + 1 >= 0 && sy + 1 < sh)
+                            ? Int(srcBase[(sy + 1) * sw + sx + 1]) : 0
+                        sum = p00 * w0 + p10 * w1 + p01 * w2 + p11 * w3
+                    }
+                    dstRow[i] = UInt8(min(max((sum + (1 << 14)) >> 15, 0), 255))
                 }
             }
         }
-        return out
     }
 }
