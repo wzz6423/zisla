@@ -4585,6 +4585,15 @@
 "将其他应用的系统通知横幅镜像到灵动岛" = "Mirror macOS notification banners from other apps into the Dynamic Island";
 "打开 %@" = "Open %@";
 "清除全部通知" = "Clear All Notifications";
+
+/* Island trackpad gestures */
+"切换功能页" = "Switch Modules";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Swipe left or right with two fingers on the expanded header to switch modules";
+"控制媒体播放" = "Control Media Playback";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Swipe left or right with two fingers on the collapsed media pill to skip tracks";
+"关闭临时提示" = "Dismiss Transient Notices";
+"在收起态临时提示上双指左右滑动立即关闭" = "Swipe left or right with two fingers on a collapsed transient notice to dismiss it immediately";
+
 "开启语音跟随" = "Enable Voice Follow";
 "停止语音跟随" = "Stop Voice Follow";
 "正在准备语音跟随…" = "Preparing Voice Follow…";

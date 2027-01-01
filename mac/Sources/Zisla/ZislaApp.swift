@@ -598,6 +598,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var commandPalette: CommandPaletteController?
     private var lockScreenOverlayController: LockScreenOverlayController?
     private var noticePresenter: SideNoticePresenter?
+    private var islandGestureMonitor: IslandGestureMonitor?
     private var glideSidePanelController: GlideSidePanelController?
     private var glideInMainIsland = false
     private var wasGlidePresented = false
@@ -1165,6 +1166,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self?.syncGlidePresentation()
             }
         }
+        let gestureMonitor = IslandGestureMonitor(
+            settingsProvider: { [weak model] in model?.settingsStore.settings ?? .default },
+            isRightToLeftProvider: { [weak model] in model?.languageStore.language.isRightToLeft == true },
+            canHandleGesture: { [weak self, weak model] in
+                guard let self, let model else { return false }
+                return !self.isTerminating
+                    && !self.isScreenshotSessionActive
+                    && self.lockScreenOverlayController?.isScreenLocked != true
+                    && self.islandPlacementController?.isSelecting != true
+                    && self.onboardingLifecycle?.isPresenting != true
+                    && !model.voiceInput.isCapturingInput
+                    && !model.isMirrorPresented
+                    && !model.isTeleprompterPresented
+                    && !model.glide.isPresented
+            },
+            expandedWindowProvider: { [weak coordinator] in coordinator?.activePanelWindow },
+            expandedHeaderHeightProvider: { [weak model] in
+                let style = model?.islandScreenLayout?.style ?? model?.settingsStore.settings.islandLayoutStyle ?? .notch
+                return IslandRootView.contentTopInset(layoutStyle: style, screenLayout: model?.islandScreenLayout)
+                    + IslandDashboardLayout.mediaHeaderHeight
+                    + IslandDashboardLayout.toolbarHeight
+                    + IslandDashboardLayout.toolbarBottomInset
+            },
+            isExpandedProvider: { [weak model] in model?.isIslandVisible == true },
+            compactWindowProvider: { [weak self] window in
+                self?.noticePresenter?.containsCompactPanel(window) == true
+            },
+            collapsedContextProvider: { [weak self, weak coordinator, weak model] point in
+                guard let model else { return nil }
+                if !model.isIslandVisible,
+                   self?.systemAVHUDPresenter.visibleFrame?.contains(point) == true {
+                    return IslandGestureHitContext(
+                        target: IslandGestureTarget(
+                            zone: .collapsed,
+                            hasDismissibleNotice: true
+                        ),
+                        dismissalIDs: [],
+                        dismissesAppTransientMessage: false,
+                        dismissesSystemAVHUD: true,
+                        pointerLocation: point
+                    )
+                }
+                if let hit = self?.noticePresenter?.compactGestureTarget(at: point) {
+                    return hit
+                }
+                return IslandGestureHitContext.collapsedTransientMessageContext(
+                    at: point,
+                    activeLayout: coordinator?.activeLayout,
+                    hasTransientMessage: model.transientMessage != nil,
+                    isIslandVisible: model.isIslandVisible
+                )
+            },
+            onAction: { [weak self, weak model] action, context in
+                guard let self, let model else { return }
+                switch action {
+                case let .switchModule(step):
+                    model.selectAdjacentModule(in: step == .next ? .next : .previous, isRightToLeft: false)
+                case let .mediaTrack(step):
+                    _ = model.media.send(step == .next ? .next : .previous)
+                case .dismissNotice:
+                    if context.dismissesSystemAVHUD {
+                        model.systemAVControls.clearHUD()
+                    } else if !context.dismissalIDs.isEmpty {
+                        self.noticePresenter?.dismissNotices(ids: context.dismissalIDs)
+                    } else if context.dismissesAppTransientMessage {
+                        model.transientMessage = nil
+                    }
+                }
+            }
+        )
+        gestureMonitor.setEnabled(model.settingsStore.settings.hasAnyIslandGestureEnabled)
+        islandGestureMonitor = gestureMonitor
         observeSystemAVHUD(model)
         configureMainMenu()
         registerScreenshotHotkeys()
@@ -1267,6 +1340,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             .sink { [weak self] onTop in
                 Task { @MainActor [weak self] in
                     self?.overlayCoordinator?.setCollapsedOnTop(onTop)
+                }
+            }
+            .store(in: &cancellables)
+
+        model.settingsStore.$settings
+            .map(\.hasAnyIslandGestureEnabled)
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                Task { @MainActor [weak self] in
+                    self?.islandGestureMonitor?.setEnabled(enabled)
                 }
             }
             .store(in: &cancellables)
@@ -1585,6 +1668,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         screenshotEditorController = nil
         additionalScreenshotEditors.removeAll()
         noticePresenter?.stop()
+        islandGestureMonitor?.stop()
+        islandGestureMonitor = nil
         petController?.stop()
         overlayCoordinator?.stop()
         islandClipboardHandoffTask?.cancel()

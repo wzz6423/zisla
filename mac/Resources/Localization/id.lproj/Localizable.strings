@@ -4585,6 +4585,15 @@
 "将其他应用的系统通知横幅镜像到灵动岛" = "Cerminkan spanduk notifikasi macOS dari aplikasi lain ke Dynamic Island";
 "打开 %@" = "Buka %@";
 "清除全部通知" = "Hapus Semua Notifikasi";
+
+/* Island trackpad gestures */
+"切换功能页" = "Ganti Modul";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Geser kiri atau kanan dengan dua jari di tajuk yang diperluas untuk mengganti modul";
+"控制媒体播放" = "Kontrol Pemutaran Media";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Geser kiri atau kanan dengan dua jari di kapsul media yang diciutkan untuk melewati trek";
+"关闭临时提示" = "Tutup Notifikasi Sementara";
+"在收起态临时提示上双指左右滑动立即关闭" = "Geser kiri atau kanan dengan dua jari pada notifikasi sementara untuk langsung menutupnya";
+
 "开启语音跟随" = "Aktifkan Ikuti Suara";
 "停止语音跟随" = "Hentikan Ikuti Suara";
 "正在准备语音跟随…" = "Menyiapkan Ikuti Suara…";

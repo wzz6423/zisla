@@ -4585,6 +4585,15 @@
 "将其他应用的系统通知横幅镜像到灵动岛" = "Diğer uygulamalardan gelen macOS bildirim şeritlerini Dynamic Island’a yansıtır";
 "打开 %@" = "%@ uygulamasını aç";
 "清除全部通知" = "Tüm Bildirimleri Temizle";
+
+/* Island trackpad gestures */
+"切换功能页" = "Modülleri Değiştir";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Modüller arasında geçmek için genişletilmiş başlıkta iki parmakla sola veya sağa kaydırın";
+"控制媒体播放" = "Medya Oynatmayı Kontrol Et";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Parça atlamak için daraltılmış medya kapsülünde iki parmakla yatay kaydırın";
+"关闭临时提示" = "Geçici Bildirimleri Kapat";
+"在收起态临时提示上双指左右滑动立即关闭" = "Anında kapatmak için daraltılmış geçici bildirimde iki parmakla yatay kaydırın";
+
 "开启语音跟随" = "Sesle takibi etkinleştir";
 "停止语音跟随" = "Sesle takibi durdur";
 "正在准备语音跟随…" = "Sesle takip hazırlanıyor…";
