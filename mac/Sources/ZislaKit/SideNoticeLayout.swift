@@ -151,14 +151,21 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         guard let selected else { return nil }
         if isDismissibleCompactNotice(selected) {
             if selected.style == .message {
-                let side = selected.side == .left ? NoticeSide.right : .left
-                let prefix = selected.id.dropLast(selected.side.rawValue.count)
-                let paired = notices.first { $0.id == prefix + side.rawValue && $0.style == .message && $0.side == side }
-                let sender = selected.side == .left ? selected : paired
-                let message = selected.side == .right ? selected : paired
-                let text = [selected.appName, sender?.title, message?.title].compactMap { $0 }.joined(separator: " · ")
-                return CompactPillStatusPresentation(priority: .transient, notice: sender ?? selected, text: text,
-                                                     dismissalIDs: [sender?.id, message?.id].compactMap { $0 })
+                let suffix = "-" + selected.side.rawValue
+                if selected.id.hasSuffix(suffix) {
+                    let otherSide = selected.side == .left ? NoticeSide.right : .left
+                    let prefix = selected.id.dropLast(selected.side.rawValue.count)
+                    if let paired = notices.first(where: { $0.id == prefix + otherSide.rawValue && $0.style == .message && $0.side == otherSide }) {
+                        let sender = selected.side == .left ? selected : paired
+                        let message = selected.side == .right ? selected : paired
+                        let text = distinctNonEmptyTextParts([selected.appName, sender.title, message.title]).joined(separator: " · ")
+                        return CompactPillStatusPresentation(priority: .transient, notice: sender, text: text,
+                                                             dismissalIDs: [sender.id, message.id])
+                    }
+                }
+                let text = distinctNonEmptyTextParts([selected.appName, selected.title, selected.detail]).joined(separator: " · ")
+                return CompactPillStatusPresentation(priority: .transient, notice: selected, text: text,
+                                                     dismissalIDs: [selected.id])
             }
             let text = [selected.title, selected.detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             return CompactPillStatusPresentation(priority: .transient, notice: selected, text: text,
@@ -173,6 +180,16 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             ? [selected.title, detail].filter { !$0.isEmpty }.joined(separator: " ")
             : detail
         return CompactPillStatusPresentation(priority: .transient, notice: selected, text: text)
+    }
+
+    private static func distinctNonEmptyTextParts(_ rawParts: [String?]) -> [String] {
+        var result: [String] = []
+        for raw in rawParts {
+            guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { continue }
+            if let last = result.last, last.caseInsensitiveCompare(trimmed) == .orderedSame { continue }
+            result.append(trimmed)
+        }
+        return result
     }
 
     /// Urgent transitions take precedence over the user's normal collapsed-status ordering.

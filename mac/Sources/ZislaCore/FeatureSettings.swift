@@ -132,6 +132,46 @@ public enum MediaCompactStyle: String, Codable, CaseIterable, Sendable, Equatabl
     }
 }
 
+/// Skip interval for the media header's backward and forward buttons.
+public enum MediaSeekStep: String, Codable, CaseIterable, Sendable, Equatable, Hashable {
+    case off
+    case fiveSeconds
+    case tenSeconds
+    case fifteenSeconds
+    case thirtySeconds
+    case sixtySeconds
+
+    public var seconds: Int? {
+        switch self {
+        case .off: nil
+        case .fiveSeconds: 5
+        case .tenSeconds: 10
+        case .fifteenSeconds: 15
+        case .thirtySeconds: 30
+        case .sixtySeconds: 60
+        }
+    }
+
+    public var backwardSymbol: String? {
+        seconds.map { "gobackward.\($0)" }
+    }
+
+    public var forwardSymbol: String? {
+        seconds.map { "goforward.\($0)" }
+    }
+
+    public var title: String {
+        switch self {
+        case .off: "已关闭"
+        case .fiveSeconds: "5 秒"
+        case .tenSeconds: "10 秒"
+        case .fifteenSeconds: "15 秒"
+        case .thirtySeconds: "30 秒"
+        case .sixtySeconds: "60 秒"
+        }
+    }
+}
+
 /// macOS Accessibility Background Sounds names used by the system asset catalog.
 public enum SystemBackgroundSound: String, Codable, CaseIterable, Sendable, Equatable, Hashable {
     case pinkNoise = "PinkNoise"
@@ -921,6 +961,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var contextNotesEnabled: Bool
     public var contextNoteHoldHotkey: VoiceInputHotkeyPreset
     public var sideNoticesEnabled: Bool
+    /// Mirrors third-party macOS notification banners via event-driven Accessibility access.
+    public var systemNotificationMirroringEnabled: Bool
+    public var systemNotificationMirroringActive: Bool {
+        sideNoticesEnabled && systemNotificationMirroringEnabled
+    }
     public var userCareEnabled: Bool
     public var userCareReminderInterval: TimeInterval {
         didSet { userCareReminderInterval = UserCareInterval.normalized(userCareReminderInterval) }
@@ -929,6 +974,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var collapsedProgressGlowEnabled: Bool
     public var collapsedIslandBubblesEnabled: Bool
     public var aiTaskResultSweepEnabled: Bool
+    public var aiTaskInlineInteractionEnabled: Bool
     public var aiAccountBalanceNoticeEnabled: Bool
     public var aiAccountBalanceCompactStyle: MediaCompactStyle
     public var aiAccountBalancePinnedInCustomIsland: Bool
@@ -973,6 +1019,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Display style for the collapsed Dynamic Island when music is playing.
     public var mediaCompactStyle: MediaCompactStyle
     public var mediaVisualizationStyle: MediaVisualizationStyle
+    /// Skip step for the media header's backward/forward buttons.
+    public var mediaSeekStep: MediaSeekStep
     public var islandShowMoreInformation: Bool
     public var islandLayoutStyle: IslandLayoutStyle
     public var islandDisplaySettings: [String: IslandDisplaySettings]
@@ -1021,6 +1069,17 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var islandNotchBackground: IslandNotchBackground
     /// Whether the collapsed Dynamic Island floats above other windows; when off, it is covered by other windows and menu bar icons.
     public var islandCollapsedOnTop: Bool
+    /// Trackpad two-finger horizontal swipe on the expanded header to switch enabled modules.
+    public var islandGestureModuleSwipeEnabled: Bool
+    /// Trackpad two-finger horizontal swipe on a collapsed media capsule to skip tracks.
+    public var islandGestureMediaSwipeEnabled: Bool
+    /// Trackpad two-finger horizontal swipe on a collapsed transient notice to dismiss it.
+    public var islandGestureNoticeDismissEnabled: Bool
+    public var hasAnyIslandGestureEnabled: Bool {
+        islandGestureModuleSwipeEnabled
+            || islandGestureMediaSwipeEnabled
+            || islandGestureNoticeDismissEnabled
+    }
     public var voiceInputEnabled: Bool
     public var voiceInputMode: VoiceInputMode
     public var voiceInputLanguage: AppLanguage?
@@ -1204,11 +1263,13 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         contextNotesEnabled: Bool = true,
         contextNoteHoldHotkey: VoiceInputHotkeyPreset = VoiceInputHotkeyPreset(keyCode: 55, carbonModifiers: 0x0100, keyDisplayName: "Command"),
         sideNoticesEnabled: Bool = true,
+        systemNotificationMirroringEnabled: Bool = false,
         userCareEnabled: Bool = true,
         userCareReminderInterval: TimeInterval = UserCareInterval.defaultSeconds,
         collapsedProgressGlowEnabled: Bool = true,
         collapsedIslandBubblesEnabled: Bool = false,
         aiTaskResultSweepEnabled: Bool = true,
+        aiTaskInlineInteractionEnabled: Bool = false,
         aiAccountBalanceNoticeEnabled: Bool = true,
         aiAccountBalanceCompactStyle: MediaCompactStyle = .compact,
         aiAccountBalancePinnedInCustomIsland: Bool = false,
@@ -1241,6 +1302,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         mediaShowLyricsAndInfo: Bool = true,
         mediaCompactStyle: MediaCompactStyle = .compact,
         mediaVisualizationStyle: MediaVisualizationStyle = .waveform,
+        mediaSeekStep: MediaSeekStep = .fifteenSeconds,
         islandShowMoreInformation: Bool = true,
         islandLayoutStyle: IslandLayoutStyle = .notch,
         islandDisplaySettings: [String: IslandDisplaySettings] = [:],
@@ -1255,6 +1317,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         islandSceneryMode: IslandSceneryMode = .automatic,
         islandNotchBackground: IslandNotchBackground = .black,
         islandCollapsedOnTop: Bool = true,
+        islandGestureModuleSwipeEnabled: Bool = true,
+        islandGestureMediaSwipeEnabled: Bool = true,
+        islandGestureNoticeDismissEnabled: Bool = true,
         voiceInputEnabled: Bool = true,
         voiceInputMode: VoiceInputMode = .toggle,
         voiceInputLanguage: AppLanguage? = nil,
@@ -1406,11 +1471,13 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.contextNotesEnabled = contextNotesEnabled
         self.contextNoteHoldHotkey = contextNoteHoldHotkey
         self.sideNoticesEnabled = sideNoticesEnabled
+        self.systemNotificationMirroringEnabled = systemNotificationMirroringEnabled
         self.userCareEnabled = userCareEnabled
         self.userCareReminderInterval = UserCareInterval.normalized(userCareReminderInterval)
         self.collapsedProgressGlowEnabled = collapsedProgressGlowEnabled
         self.collapsedIslandBubblesEnabled = collapsedIslandBubblesEnabled
         self.aiTaskResultSweepEnabled = aiTaskResultSweepEnabled
+        self.aiTaskInlineInteractionEnabled = aiTaskInlineInteractionEnabled
         self.aiAccountBalanceNoticeEnabled = aiAccountBalanceNoticeEnabled
         self.aiAccountBalanceCompactStyle = aiAccountBalanceCompactStyle
         self.aiAccountBalancePinnedInCustomIsland = aiAccountBalancePinnedInCustomIsland
@@ -1443,6 +1510,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.mediaShowLyricsAndInfo = mediaShowLyricsAndInfo
         self.mediaCompactStyle = mediaCompactStyle
         self.mediaVisualizationStyle = mediaVisualizationStyle
+        self.mediaSeekStep = mediaSeekStep
         self.islandShowMoreInformation = islandShowMoreInformation
         self.islandLayoutStyle = islandLayoutStyle
         self.islandDisplaySettings = islandDisplaySettings
@@ -1458,6 +1526,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.islandSceneryMode = islandSceneryMode
         self.islandNotchBackground = islandNotchBackground
         self.islandCollapsedOnTop = islandCollapsedOnTop
+        self.islandGestureModuleSwipeEnabled = islandGestureModuleSwipeEnabled
+        self.islandGestureMediaSwipeEnabled = islandGestureMediaSwipeEnabled
+        self.islandGestureNoticeDismissEnabled = islandGestureNoticeDismissEnabled
         self.voiceInputEnabled = voiceInputEnabled
         self.voiceInputMode = voiceInputMode
         self.voiceInputLanguage = voiceInputLanguage
@@ -1634,11 +1705,13 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case contextNotesEnabled
         case contextNoteHoldHotkey
         case sideNoticesEnabled
+        case systemNotificationMirroringEnabled
         case userCareEnabled
         case userCareReminderInterval
         case collapsedProgressGlowEnabled
         case collapsedIslandBubblesEnabled
         case aiTaskResultSweepEnabled
+        case aiTaskInlineInteractionEnabled
         case aiAccountBalanceNoticeEnabled, aiAccountBalanceCompactStyle, aiAccountBalancePinnedInCustomIsland
         case aiAccountBalanceMonitoredProviders, aiAccountBalanceDisplayedProviders
         case aiAccountBalanceQoderRegions
@@ -1666,6 +1739,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case mediaShowLyricsAndInfo
         case mediaCompactStyle
         case mediaVisualizationStyle
+        case mediaSeekStep
         case islandShowMoreInformation
         case islandLayoutStyle
         case islandDisplaySettings
@@ -1681,6 +1755,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case islandSceneryMode
         case islandNotchBackground
         case islandCollapsedOnTop
+        case islandGestureModuleSwipeEnabled
+        case islandGestureMediaSwipeEnabled
+        case islandGestureNoticeDismissEnabled
         case voiceInputEnabled
         case voiceInputMode
         case voiceInputLanguage
@@ -2043,6 +2120,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         contextNotesEnabled = try container.decodeIfPresent(Bool.self, forKey: .contextNotesEnabled) ?? defaults.contextNotesEnabled
         contextNoteHoldHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .contextNoteHoldHotkey) ?? defaults.contextNoteHoldHotkey
         sideNoticesEnabled = try container.decodeIfPresent(Bool.self, forKey: .sideNoticesEnabled) ?? defaults.sideNoticesEnabled
+        systemNotificationMirroringEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .systemNotificationMirroringEnabled
+        ) ?? defaults.systemNotificationMirroringEnabled
         userCareEnabled = try container.decodeIfPresent(Bool.self, forKey: .userCareEnabled) ?? defaults.userCareEnabled
         userCareReminderInterval = UserCareInterval.normalized(
             try container.decodeIfPresent(TimeInterval.self, forKey: .userCareReminderInterval)
@@ -2055,6 +2136,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         collapsedIslandBubblesEnabled = try container.decodeIfPresent(Bool.self, forKey: .collapsedIslandBubblesEnabled)
             ?? defaults.collapsedIslandBubblesEnabled
         aiTaskResultSweepEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiTaskResultSweepEnabled) ?? defaults.aiTaskResultSweepEnabled
+        aiTaskInlineInteractionEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiTaskInlineInteractionEnabled) ?? defaults.aiTaskInlineInteractionEnabled
         aiAccountBalanceNoticeEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiAccountBalanceNoticeEnabled) ?? defaults.aiAccountBalanceNoticeEnabled
         aiAccountBalanceCompactStyle = try container.decodeIfPresent(MediaCompactStyle.self, forKey: .aiAccountBalanceCompactStyle) ?? defaults.aiAccountBalanceCompactStyle
         aiAccountBalancePinnedInCustomIsland = try container.decodeIfPresent(Bool.self, forKey: .aiAccountBalancePinnedInCustomIsland) ?? defaults.aiAccountBalancePinnedInCustomIsland
@@ -2130,6 +2212,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         ) ?? defaults.mediaCompactStyle
         mediaVisualizationStyle = try container.decodeIfPresent(MediaVisualizationStyle.self, forKey: .mediaVisualizationStyle)
             ?? defaults.mediaVisualizationStyle
+        mediaSeekStep = (try? container.decode(MediaSeekStep.self, forKey: .mediaSeekStep))
+            ?? defaults.mediaSeekStep
         islandShowMoreInformation = (try? container.decode(Bool.self, forKey: .islandShowMoreInformation))
             ?? defaults.islandShowMoreInformation
         islandLayoutStyle = try container.decodeIfPresent(IslandLayoutStyle.self, forKey: .islandLayoutStyle)
@@ -2177,6 +2261,18 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .islandCollapsedOnTop
         ) ?? defaults.islandCollapsedOnTop
+        islandGestureModuleSwipeEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .islandGestureModuleSwipeEnabled
+        ) ?? defaults.islandGestureModuleSwipeEnabled
+        islandGestureMediaSwipeEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .islandGestureMediaSwipeEnabled
+        ) ?? defaults.islandGestureMediaSwipeEnabled
+        islandGestureNoticeDismissEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .islandGestureNoticeDismissEnabled
+        ) ?? defaults.islandGestureNoticeDismissEnabled
         voiceInputEnabled = try container.decodeIfPresent(Bool.self, forKey: .voiceInputEnabled) ?? defaults.voiceInputEnabled
         voiceInputMode = try container.decodeIfPresent(VoiceInputMode.self, forKey: .voiceInputMode) ?? defaults.voiceInputMode
         voiceInputLanguage = try container.decodeIfPresent(String.self, forKey: .voiceInputLanguage).flatMap(AppLanguage.init(rawValue:))

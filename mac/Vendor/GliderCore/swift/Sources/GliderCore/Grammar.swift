@@ -36,8 +36,8 @@ public enum Command: Sendable, Equatable {
     case type(text: String)
     /// Quit, exit, or close with an optional app name ("quit calculator").
     case quitApp(name: String)
-    /// Close the front window ("close window").
-    case closeWindow
+    /// Close the front window, optionally only when its app matches the name.
+    case closeWindow(name: String?)
     /// Open another window of the front app ("open a new window").
     case newWindow
     /// App names to resolve, left to right ("open calculator and mail").
@@ -95,6 +95,7 @@ public func parseRequest(_ text: String) -> InstantParse? {
     let trimmed = withoutPoliteOpening(text)
     guard !trimmed.isEmpty else { return nil }
     let lowered = normalizeGrammarText(trimmed)
+    if let target = Language.pointTarget(lowered) { return .single(.point(target: target)) }
     if let url = parseOpenURL(trimmed) {
         return .single(.openURL(url: url.url, browser: url.browser))
     }
@@ -109,7 +110,11 @@ public func parseRequest(_ text: String) -> InstantParse? {
     // Separators: " then ", " and ", and ". " (sentence boundary).
     // ". " is safe because URLs don't contain spaces — "amazon.com" has a
     // period but no space after it, so it won't be split.
-    for separator in [" then ", " and ", ". "] {
+    for separator in [
+        " then ", " and ", ". ",
+        "，然後", "，然后", "，並且", "，并且", "，並", "，并", "，再",
+        "然后", "然後", "接着", "接著", "并且", "並且", "并", "並", "，",
+    ] {
         guard lowered.contains(separator) else { continue }
         let parts = splitCompound(trimmed, lowered: lowered, separator: separator)
         guard parts.count >= 2 else { continue }
@@ -121,9 +126,22 @@ public func parseRequest(_ text: String) -> InstantParse? {
                 commands.append(.openURL(url: url.url, browser: url.browser))
                 continue
             }
-            if let command = parseSingle(partLowered, original: partOriginal) {
+            // A language whose commands attach may have kept the compound as
+            // it was said; translate this part on its own.
+            let englishPart = Language.inEnglish(partOriginal)
+            if englishPart != partOriginal, let url = parseOpenURL(englishPart) {
+                commands.append(.openURL(url: url.url, browser: url.browser))
+                continue
+            }
+            let partToParse = englishPart
+            let partToParseLowered = englishPart == partOriginal
+                ? partLowered
+                : normalizeGrammarText(withoutPoliteEnding(englishPart))
+            if let command = parseSingle(partToParseLowered, original: partToParse) {
                 commands.append(command)
-            } else if let keys = parseKeyList(partLowered) {
+            } else if let command = verbLastCommand(partToParse) {
+                commands.append(command)
+            } else if let keys = parseKeyList(partToParseLowered) {
                 commands.append(contentsOf: keys)
             } else {
                 ok = false
@@ -133,6 +151,18 @@ public func parseRequest(_ text: String) -> InstantParse? {
         if ok { return .compound(commands) }
     }
     return parseVerbLast(trimmed)
+}
+
+/// One verb-last request as a single command, for compound parts that use a
+/// verb-last language ("打开 ego lite"). Nil when there is none or it already
+/// parses as a compound of its own.
+private func verbLastCommand(_ text: String) -> Command? {
+    guard let parsed = parseVerbLast(text) else { return nil }
+    switch parsed {
+    case .single(let command): return command
+    case .openList(let names): return .open(names: names)
+    case .compound: return nil
+    }
 }
 
 /// Open and quit requests with the name before the verb, as in Korean.
@@ -236,6 +266,21 @@ private let quitFrontPhrases = phrases(
     ["quit ", "exit ", "close "].flatMap { verb in thisOne.map { verb + $0 } }, ["app", "application"]
 ).union(["quit", "exit"])
 
+/// The app in "close this [app] window". The caller only acts when this name
+/// matches the front app; phrases about other windows stay with the planner.
+private func namedWindowApp(_ lowered: String) -> String? {
+    guard lowered.hasPrefix("close "), lowered.hasSuffix(" window") else { return nil }
+    var name = String(lowered.dropFirst("close ".count).dropLast(" window".count))
+        .trimmingCharacters(in: .whitespaces)
+    for determiner in ["the current ", "this ", "that ", "the ", "current "] {
+        if name.hasPrefix(determiner) {
+            name = String(name.dropFirst(determiner.count)).trimmingCharacters(in: .whitespaces)
+            break
+        }
+    }
+    return name.isEmpty ? nil : name
+}
+
 private func parseCommand(_ lowered: String, original: String) -> Command? {
     // Session control.
     switch lowered {
@@ -304,7 +349,8 @@ private func parseCommand(_ lowered: String, original: String) -> Command? {
 
     // Windows / quit / exit / close <app>.
     if newWindowPhrases.contains(lowered) { return .newWindow }
-    if closeWindowPhrases.contains(lowered) { return .closeWindow }
+    if closeWindowPhrases.contains(lowered) { return .closeWindow(name: nil) }
+    if let name = namedWindowApp(lowered) { return .closeWindow(name: name) }
     if quitFrontPhrases.contains(lowered) { return .quitApp(name: "") }
     for prefix in ["quit ", "exit ", "close "] {
         if lowered.hasPrefix(prefix) {

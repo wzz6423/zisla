@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+Opsi “Persetujuan & Balasan Cepat AI di Island” (Pengaturan → AI) nonaktif secara default. Saat diaktifkan, baris tugas AI yang menunggu (`blocked`) menampilkan kontrol Izinkan, Tolak, dan balasan cepat yang mengantrekan respons terstruktur secara lokal untuk hook `zislactl` tanpa membaca prompt atau isi jawaban.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Respons disimpan di SQLite (`task_responses`, maksimal 256 baris terbaru) dan dicetak sebagai JSON Lines dengan `createdAt` dalam detik Unix, `decision` bernilai `allow|deny|reply`, dan `message` opsional hingga 4096 byte. `--consume` menghapus baris yang dibaca secara atomik; `response-wait` keluar dengan kode `75` saat waktu habis.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Kode keluar
 
 | Kode | Arti |
@@ -182,3 +200,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | Argumen atau subperintah tidak valid |
 | `65` | Kesalahan data, tugas hilang, basis data rusak |
 | `70` | Kesalahan sistem berkas atau runtime lain |
+| `75` | Batas waktu habis saat menunggu respons tugas |

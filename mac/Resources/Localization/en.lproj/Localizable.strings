@@ -2875,7 +2875,7 @@
 "onboarding.permissions.title" = "Enable permissions for the features you need";
 "onboarding.permissions.body" = "Allow access now or finish setup later in Settings. Features without permission will be unavailable for now.";
 "onboarding.permission.accessibility.title" = "Accessibility";
-"onboarding.permission.accessibility.body" = "For global shortcuts, entering text, and interacting with windows.";
+"onboarding.permission.accessibility.body" = "For global shortcuts, entering text, interacting with windows, and mirroring system notifications.";
 "onboarding.permission.input_monitoring.title" = "Input Monitoring";
 "onboarding.permission.input_monitoring.body" = "For detecting global keyboard shortcuts and input actions.";
 "onboarding.permission.screen_recording.title" = "Screen Recording";
@@ -4561,6 +4561,38 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Istanbul Tulip Festival";
 "土耳其共和国日" = "Republic Day of Turkey";
+"15 秒" = "15 seconds";
+"60 秒" = "60 seconds";
+"快进快退步长" = "Skip Interval";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Show skip backward and forward buttons in media controls and set the jump interval";
+"快退 %ld 秒" = "Skip back %ld seconds";
+"快进 %ld 秒" = "Skip forward %ld seconds";
+"AI 岛内审批与快捷回复" = "Inline AI Approval and Quick Reply";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Allow, deny, or reply to waiting AI tasks right inside the island and return responses locally through zislactl hooks; off by default and never reads conversation bodies";
+"允许" = "Allow";
+"拒绝" = "Deny";
+"回复或补充说明…" = "Reply or add a note…";
+"发送快捷回复" = "Send quick reply";
+"已允许" = "Allowed";
+"已拒绝" = "Denied";
+"已回复" = "Replied";
+"已写入本机 zislactl hook 队列，等待工具读取" = "Queued locally for the tool to read via zislactl hook";
+"发送失败" = "Send failed";
+"允许 %@" = "Allow %@";
+"拒绝 %@" = "Deny %@";
+"无法读取 AI 任务响应" = "Failed to read AI task responses";
+"系统通知镜像" = "Mirror System Notifications";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Mirror macOS notification banners from other apps into the Dynamic Island";
+"打开 %@" = "Open %@";
+"清除全部通知" = "Clear All Notifications";
+
+/* Island trackpad gestures */
+"切换功能页" = "Switch Modules";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Swipe left or right with two fingers on the expanded header to switch modules";
+"控制媒体播放" = "Control Media Playback";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Swipe left or right with two fingers on the collapsed media pill to skip tracks";
+"关闭临时提示" = "Dismiss Transient Notices";
+"在收起态临时提示上双指左右滑动立即关闭" = "Swipe left or right with two fingers on a collapsed transient notice to dismiss it immediately";
 
 /* Voice direct translation & per-app style */
 "语音直译" = "Direct Voice Translation";

@@ -6,6 +6,7 @@ import ZislaCore
 
 @testable import Zisla
 
+@Suite(.serialized)
 struct BatteryChargeToFullButtonTests {
     @Test @MainActor
     func systemMonitorRoutesTheBatteryActionToItsExistingMessageOwner() throws {

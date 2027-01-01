@@ -29,6 +29,14 @@ public final class TreeFreshness: @unchecked Sendable {
     private var observedPid: pid_t = 0
     private var notificationCountValue = 0
     private var lastNotificationAtMs: Double?
+    private var windowChange: (@Sendable () -> Void)?
+
+    /// Called on the main thread when another window of the observed app gets
+    /// the focus.
+    public var onWindowChange: (@Sendable () -> Void)? {
+        get { lock.lock(); defer { lock.unlock() }; return windowChange }
+        set { lock.lock(); defer { lock.unlock() }; windowChange = newValue }
+    }
 
     public init() {
         walker = { try GliderCore.liveTree(excludePid: $1, frontPid: $0) }
@@ -223,4 +231,7 @@ private func notificationCallback(
     guard let context else { return }
     let freshness = Unmanaged<TreeFreshness>.fromOpaque(context).takeUnretainedValue()
     freshness.noteChange()
+    if ["AXFocusedWindowChanged", "AXMainWindowChanged"].contains(notification as String) {
+        freshness.onWindowChange?()
+    }
 }

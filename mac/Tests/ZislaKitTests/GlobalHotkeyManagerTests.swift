@@ -325,7 +325,12 @@ struct GlobalHotkeyManagerTests {
         let port = try makeTrackedMachPort(tracker: tracker)
         defer { CFMachPortInvalidate(port) }
 
-        let manager = makeSideSpecificManager(port: port)
+        var enableCalls: [Bool] = []
+        let manager = makeSideSpecificManager(port: port, setEventTapEnabled: { tappedPort, enabled in
+            #expect(tappedPort === port)
+            if !enabled { #expect(CFMachPortIsValid(tappedPort)) }
+            enableCalls.append(enabled)
+        })
         let hotkey = makeSideSpecificHotkey()
         #expect(hotkey.requiresInputMonitoring)
         #expect(manager.register(hotkey: hotkey, onKeyDown: {}, onKeyUp: {}) == .registered)
@@ -336,6 +341,7 @@ struct GlobalHotkeyManagerTests {
 
         #expect(!CFMachPortIsValid(port))
         #expect(tracker.invalidationCount == 1)
+        #expect(enableCalls == [true, false])
     }
 
     @Test
@@ -344,7 +350,12 @@ struct GlobalHotkeyManagerTests {
         let port = try makeTrackedMachPort(tracker: tracker)
         defer { CFMachPortInvalidate(port) }
 
-        let manager = makeSideSpecificManager(port: port)
+        var enableCalls: [Bool] = []
+        let manager = makeSideSpecificManager(port: port, setEventTapEnabled: { tappedPort, enabled in
+            #expect(tappedPort === port)
+            if !enabled { #expect(CFMachPortIsValid(tappedPort)) }
+            enableCalls.append(enabled)
+        })
         let hotkey = makeSideSpecificHotkey()
         #expect(hotkey.requiresInputMonitoring)
         #expect(manager.register(hotkey: hotkey, onKeyDown: {}, onKeyUp: {}) == .registered)
@@ -353,6 +364,7 @@ struct GlobalHotkeyManagerTests {
 
         #expect(!CFMachPortIsValid(port))
         #expect(tracker.invalidationCount == 1)
+        #expect(enableCalls == [true, false])
     }
 
     @Test
@@ -361,8 +373,13 @@ struct GlobalHotkeyManagerTests {
         let port = try makeTrackedMachPort(tracker: tracker)
         defer { CFMachPortInvalidate(port) }
 
+        var enableCalls: [Bool] = []
         do {
-            let manager = makeSideSpecificManager(port: port)
+            let manager = makeSideSpecificManager(port: port, setEventTapEnabled: { tappedPort, enabled in
+                #expect(tappedPort === port)
+                if !enabled { #expect(CFMachPortIsValid(tappedPort)) }
+                enableCalls.append(enabled)
+            })
             let hotkey = makeSideSpecificHotkey()
             #expect(hotkey.requiresInputMonitoring)
             #expect(manager.register(hotkey: hotkey, onKeyDown: {}, onKeyUp: {}) == .registered)
@@ -371,6 +388,7 @@ struct GlobalHotkeyManagerTests {
 
         #expect(!CFMachPortIsValid(port))
         #expect(tracker.invalidationCount == 1)
+        #expect(enableCalls == [true, false])
     }
 
     @Test
@@ -379,7 +397,12 @@ struct GlobalHotkeyManagerTests {
         let port = try makeTrackedMachPort(tracker: tracker)
         defer { CFMachPortInvalidate(port) }
 
-        let manager = makeSideSpecificManager(port: port, makeRunLoopSource: { _ in nil })
+        var enableCalls: [Bool] = []
+        let manager = makeSideSpecificManager(
+            port: port,
+            makeRunLoopSource: { _ in nil },
+            setEventTapEnabled: { _, enabled in enableCalls.append(enabled) }
+        )
         let hotkey = makeSideSpecificHotkey()
         #expect(hotkey.requiresInputMonitoring)
         let result = manager.register(hotkey: hotkey, onKeyDown: {}, onKeyUp: {})
@@ -388,6 +411,7 @@ struct GlobalHotkeyManagerTests {
         #expect(!manager.hasActiveRegistration)
         #expect(!CFMachPortIsValid(port))
         #expect(tracker.invalidationCount == 1)
+        #expect(enableCalls.isEmpty)
     }
 
     @Test(arguments: [VoiceInputMode.toggle, .pushToTalk])
@@ -488,12 +512,14 @@ struct GlobalHotkeyManagerTests {
         port: CFMachPort,
         makeRunLoopSource: @escaping (CFMachPort) -> CFRunLoopSource? = {
             CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0)
-        }
+        },
+        setEventTapEnabled: @escaping (CFMachPort, Bool) -> Void = { _, _ in }
     ) -> GlobalHotkeyManager {
         GlobalHotkeyManager(
             hasInputMonitoringAccess: { true },
             makeSideSpecificEventTap: { _, _ in (port, true) },
-            makeEventTapRunLoopSource: makeRunLoopSource
+            makeEventTapRunLoopSource: makeRunLoopSource,
+            setEventTapEnabled: setEventTapEnabled
         )
     }
 

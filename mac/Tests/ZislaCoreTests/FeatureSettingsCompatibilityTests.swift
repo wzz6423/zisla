@@ -74,6 +74,36 @@ struct FeatureSettingsCompatibilityTests {
         }
     }
 
+    @Test func systemNotificationMirroringDefaultsOffAndPreservesExplicitChoices() throws {
+        #expect(!FeatureSettings.default.systemNotificationMirroringEnabled)
+        #expect(!FeatureSettings.default.systemNotificationMirroringActive)
+        let decoder = JSONDecoder()
+        for json in ["{}", #"{"sideNoticesEnabled":true}"#, #"{"systemNotificationMirroringEnabled":null}"#] {
+            let legacy = try decoder.decode(FeatureSettings.self, from: Data(json.utf8))
+            #expect(!legacy.systemNotificationMirroringEnabled)
+            #expect(!legacy.systemNotificationMirroringActive)
+        }
+        for sideNotices in [false, true] {
+            for mirroring in [false, true] {
+                let explicit = FeatureSettings(
+                    sideNoticesEnabled: sideNotices,
+                    systemNotificationMirroringEnabled: mirroring
+                )
+                let restored = try decoder.decode(FeatureSettings.self, from: JSONEncoder().encode(explicit))
+                #expect(restored.systemNotificationMirroringEnabled == mirroring)
+                #expect(restored.systemNotificationMirroringActive == (sideNotices && mirroring))
+            }
+        }
+        for invalid in [#""true""#, "[]", "{}"] {
+            #expect(throws: DecodingError.self) {
+                try decoder.decode(
+                    FeatureSettings.self,
+                    from: Data("{\"systemNotificationMirroringEnabled\":\(invalid)}".utf8)
+                )
+            }
+        }
+    }
+
     @Test(arguments: [false, true], [false, true])
     func legacyBatteryChoiceDoesNotOverrideTheSystemMonitorToggle(systemEnabled: Bool, batteryEnabled: Bool) throws {
         let data = try JSONSerialization.data(withJSONObject: [

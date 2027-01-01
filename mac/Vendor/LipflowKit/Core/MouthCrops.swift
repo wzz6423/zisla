@@ -27,6 +27,10 @@ public enum MouthCrops {
         return rois(frames: idx.map { frames[$0] }, anchors: idx.map { anchors[$0] })
     }
 
+    private struct UncheckedMutableBytes: @unchecked Sendable {
+        let base: UnsafeMutablePointer<UInt8>
+    }
+
     /// `face.mouth_rois(frames, anchors)` without resampling: one 96x96 patch per frame, or nil if
     /// no frame has anchors. `start`/`stop` return only those frames' patches (exactly as the full
     /// call would).
@@ -34,10 +38,24 @@ public enum MouthCrops {
         let raw = anchors.map { $0.map { a in a.points.map { SIMD2<Float>(Float($0.x), Float($0.y)) } } }
         guard let lms = interpolate(raw) else { return nil }
         let stop = stop ?? frames.count
-        var out: [UInt8] = []
-        out.reserveCapacity(max(0, stop - start) * crop * crop)
-        for i in start..<max(start, stop) {
-            out.append(contentsOf: patch(frames[i], lms: lms, i: i))
+        let count = max(0, stop - start)
+        guard count > 0 else { return [] }
+        let stride = crop * crop
+        var out = [UInt8](repeating: 0, count: count * stride)
+        out.withUnsafeMutableBufferPointer { dst in
+            guard let base = dst.baseAddress else { return }
+            if count >= 16 {
+                let target = UncheckedMutableBytes(base: base)
+                DispatchQueue.concurrentPerform(iterations: count) { offset in
+                    let index = start + offset
+                    writePatch(frames[index], lms: lms, i: index, into: target.base + offset * stride)
+                }
+            } else {
+                for offset in 0..<count {
+                    let index = start + offset
+                    writePatch(frames[index], lms: lms, i: index, into: base + offset * stride)
+                }
+            }
         }
         return out
     }
@@ -99,6 +117,17 @@ public enum MouthCrops {
 
     /// `face._mouth_patch`: the aligned 96x96 mouth patch of frame i.
     public static func patch(_ frame: GrayFrame, lms: [[SIMD2<Float>]], i: Int) -> [UInt8] {
+        var out = [UInt8](repeating: 0, count: crop * crop)
+        out.withUnsafeMutableBufferPointer { dst in
+            if let base = dst.baseAddress {
+                writePatch(frame, lms: lms, i: i, into: base)
+            }
+        }
+        return out
+    }
+
+    static func writePatch(_ frame: GrayFrame, lms: [[SIMD2<Float>]], i: Int,
+                           into destination: UnsafeMutablePointer<UInt8>) {
         let half = crop / 2
         var (tf, mouth) = transform(lms, i: i)
         // The image is the face region: shift the translation to its pixels.
@@ -113,6 +142,6 @@ public enum MouthCrops {
             return Int(c.rounded(.toNearestOrEven))
         }
         let cx = centre(mouth.x), cy = centre(mouth.y)
-        return Warp.affineLinear(frame, tf, x0: cx - half, y0: cy - half, width: crop, height: crop)
+        Warp.affineLinear(frame, tf, x0: cx - half, y0: cy - half, width: crop, height: crop, into: destination)
     }
 }

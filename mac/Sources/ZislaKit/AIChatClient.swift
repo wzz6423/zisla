@@ -92,6 +92,25 @@ enum AIEndpointSecurity {
         }
         return true
     }
+
+    static func validatedGeminiModelName(_ raw: String) -> String? {
+        guard !raw.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
+            return nil
+        }
+        var name = raw.trimmingCharacters(in: .whitespaces)
+        if name.hasPrefix("models/") {
+            name.removeFirst("models/".count)
+        }
+        guard !name.isEmpty,
+              !name.contains("/"),
+              !name.contains("\\"),
+              !name.contains(".."),
+              !name.contains("?"),
+              !name.contains("#") else {
+            return nil
+        }
+        return name
+    }
 }
 
 /// OpenAI Chat Completions-compatible client. Ollama's /v1 endpoint speaks the same protocol, used for local small models to process voice input.
@@ -212,20 +231,24 @@ public struct AIChatClient: Sendable {
             onDelta(trimmed)
             return AIChatResponse(content: trimmed)
         }
-        var totalBytes = 0
         var accumulated = ""
-        for try await line in bytes.lines {
-            try Task.checkCancellation()
-            totalBytes += line.utf8.count
-            guard totalBytes <= limit else { throw AIChatClientError.invalidResponse }
-            guard line.hasPrefix("data:") else { continue }
-            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-            if payload == "[DONE]" { break }
-            if payload.isEmpty { continue }
-            guard let chunk = Self.streamDelta(from: Data(payload.utf8), protocolKind: protocolKind),
-                  !chunk.isEmpty else { continue }
-            accumulated += chunk
-            onDelta(chunk)
+        try await Self.forEachSSEEvent(in: bytes, limit: limit) { eventType, rawPayload in
+            if Self.isStreamErrorEventType(eventType) {
+                throw AIChatClientError.invalidResponse
+            }
+            for data in Self.expandSSEPayloads(rawPayload) {
+                let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespaces)
+                if text == "[DONE]" { return false }
+                if text.isEmpty { continue }
+                if Self.isStreamErrorPayload(data) {
+                    throw AIChatClientError.invalidResponse
+                }
+                guard let chunk = Self.streamDelta(from: data, protocolKind: protocolKind),
+                      !chunk.isEmpty else { continue }
+                accumulated += chunk
+                onDelta(chunk)
+            }
+            return true
         }
         let trimmed = accumulated.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw AIChatClientError.invalidResponse }
@@ -303,7 +326,6 @@ public struct AIChatClient: Sendable {
             var arguments = ""
         }
 
-        var totalBytes = 0
         var accumulatedContent = ""
         var accumulatedReasoning = ""
         var splitter = InlineThinkingSplitter()
@@ -321,101 +343,105 @@ public struct AIChatClient: Sendable {
             onContentDelta?(chunk)
         }
 
-        for try await line in bytes.lines {
-            try Task.checkCancellation()
-            totalBytes += line.utf8.count
-            guard totalBytes <= limit else { throw AIChatClientError.invalidResponse }
-            guard line.hasPrefix("data:") else { continue }
-            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-            if payload == "[DONE]" { break }
-            if payload.isEmpty { continue }
-            let data = Data(payload.utf8)
+        try await Self.forEachSSEEvent(in: bytes, limit: limit) { eventType, rawPayload in
+            if Self.isStreamErrorEventType(eventType) {
+                throw AIChatClientError.invalidResponse
+            }
+            for data in Self.expandSSEPayloads(rawPayload) {
+                let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespaces)
+                if text == "[DONE]" { return false }
+                if text.isEmpty { continue }
+                if Self.isStreamErrorPayload(data) {
+                    throw AIChatClientError.invalidResponse
+                }
 
-            switch protocolKind {
-            case .openAICompatible:
-                guard let chunk = try? JSONDecoder().decode(ChatCompletionStreamChunk.self, from: data),
-                      let delta = chunk.choices.first?.delta else { continue }
-                if let r = delta.reasoning_content ?? delta.reasoning, !r.isEmpty {
-                    emitReasoning(r)
-                }
-                if let c = delta.content, !c.isEmpty {
-                    let parts = splitter.feed(c)
-                    emitReasoning(parts.reasoning)
-                    emitContent(parts.content)
-                }
-                if toolsEnabled, let toolDeltas = delta.tool_calls {
-                    for item in toolDeltas {
-                        var current = partialTools[item.index] ?? PartialToolCall()
-                        if let id = item.id, !id.isEmpty { current.id = id }
-                        if let name = item.function?.name, !name.isEmpty { current.name += name }
-                        if let args = item.function?.arguments, !args.isEmpty { current.arguments += args }
-                        partialTools[item.index] = current
+                switch protocolKind {
+                case .openAICompatible:
+                    guard let chunk = try? JSONDecoder().decode(ChatCompletionStreamChunk.self, from: data),
+                          let delta = chunk.choices.first?.delta else { continue }
+                    if let r = delta.reasoning_content ?? delta.reasoning, !r.isEmpty {
+                        emitReasoning(r)
                     }
-                }
-            case .openAIResponses:
-                guard let event = try? JSONDecoder().decode(OpenAIResponsesStreamChunk.self, from: data) else { continue }
-                switch event.type {
-                case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
-                    if let d = event.delta, !d.isEmpty { emitReasoning(d) }
-                case "response.output_text.delta":
-                    if let d = event.delta, !d.isEmpty { emitContent(d) }
-                case "response.output_item.added", "response.output_item.done":
-                    guard toolsEnabled, let idx = event.output_index, let item = event.item, item.type == "function_call" else { continue }
-                    var current = partialTools[idx] ?? PartialToolCall()
-                    if let id = item.call_id ?? item.id, !id.isEmpty { current.id = id }
-                    if let name = item.name, !name.isEmpty { current.name = name }
-                    if let args = item.arguments, !args.isEmpty { current.arguments = args }
-                    partialTools[idx] = current
-                case "response.function_call_arguments.delta":
-                    guard toolsEnabled, let idx = event.output_index, let d = event.delta, !d.isEmpty else { continue }
-                    var current = partialTools[idx] ?? PartialToolCall()
-                    current.arguments += d
-                    partialTools[idx] = current
-                default:
-                    continue
-                }
-            case .anthropicMessages:
-                guard let event = try? JSONDecoder().decode(AnthropicStreamChunk.self, from: data) else { continue }
-                switch event.type {
-                case "content_block_start":
-                    guard toolsEnabled, let idx = event.index, let block = event.content_block, block.type == "tool_use" else { continue }
-                    partialTools[idx] = PartialToolCall(id: block.id ?? "", name: block.name ?? "", arguments: "")
-                case "content_block_delta":
-                    guard let delta = event.delta else { continue }
-                    if delta.type == "thinking_delta", let thinking = delta.thinking, !thinking.isEmpty {
-                        emitReasoning(thinking)
-                    } else if delta.type == "text_delta" || delta.type == nil, let text = delta.text, !text.isEmpty {
-                        emitContent(text)
-                    } else if toolsEnabled, delta.type == "input_json_delta", let idx = event.index, let part = delta.partial_json {
+                    if let c = delta.content, !c.isEmpty {
+                        let parts = splitter.feed(c)
+                        emitReasoning(parts.reasoning)
+                        emitContent(parts.content)
+                    }
+                    if toolsEnabled, let toolDeltas = delta.tool_calls {
+                        for item in toolDeltas {
+                            var current = partialTools[item.index] ?? PartialToolCall()
+                            if let id = item.id, !id.isEmpty { current.id = id }
+                            if let name = item.function?.name, !name.isEmpty { current.name += name }
+                            if let args = item.function?.arguments, !args.isEmpty { current.arguments += args }
+                            partialTools[item.index] = current
+                        }
+                    }
+                case .openAIResponses:
+                    guard let event = try? JSONDecoder().decode(OpenAIResponsesStreamChunk.self, from: data) else { continue }
+                    switch event.type {
+                    case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
+                        if let d = event.delta, !d.isEmpty { emitReasoning(d) }
+                    case "response.output_text.delta":
+                        if let d = event.delta, !d.isEmpty { emitContent(d) }
+                    case "response.output_item.added", "response.output_item.done":
+                        guard toolsEnabled, let idx = event.output_index, let item = event.item, item.type == "function_call" else { continue }
                         var current = partialTools[idx] ?? PartialToolCall()
-                        current.arguments += part
+                        if let id = item.call_id ?? item.id, !id.isEmpty { current.id = id }
+                        if let name = item.name, !name.isEmpty { current.name = name }
+                        if let args = item.arguments, !args.isEmpty { current.arguments = args }
                         partialTools[idx] = current
+                    case "response.function_call_arguments.delta":
+                        guard toolsEnabled, let idx = event.output_index, let d = event.delta, !d.isEmpty else { continue }
+                        var current = partialTools[idx] ?? PartialToolCall()
+                        current.arguments += d
+                        partialTools[idx] = current
+                    default:
+                        continue
                     }
-                default:
-                    continue
-                }
-            case .geminiGenerateContent:
-                guard let chunk = try? JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data),
-                      let parts = chunk.candidates.first?.content.parts else { continue }
-                for part in parts {
-                    if part.thought == true, let text = part.text, !text.isEmpty {
-                        emitReasoning(text)
-                    } else if let text = part.visibleText, !text.isEmpty {
-                        emitContent(text)
+                case .anthropicMessages:
+                    guard let event = try? JSONDecoder().decode(AnthropicStreamChunk.self, from: data) else { continue }
+                    switch event.type {
+                    case "content_block_start":
+                        guard toolsEnabled, let idx = event.index, let block = event.content_block, block.type == "tool_use" else { continue }
+                        partialTools[idx] = PartialToolCall(id: block.id ?? "", name: block.name ?? "", arguments: "")
+                    case "content_block_delta":
+                        guard let delta = event.delta else { continue }
+                        if delta.type == "thinking_delta", let thinking = delta.thinking, !thinking.isEmpty {
+                            emitReasoning(thinking)
+                        } else if delta.type == "text_delta" || delta.type == nil, let text = delta.text, !text.isEmpty {
+                            emitContent(text)
+                        } else if toolsEnabled, delta.type == "input_json_delta", let idx = event.index, let part = delta.partial_json {
+                            var current = partialTools[idx] ?? PartialToolCall()
+                            current.arguments += part
+                            partialTools[idx] = current
+                        }
+                    default:
+                        continue
                     }
-                    if toolsEnabled, let call = part.functionCall {
-                        let validated = try AIChatTools.Call(
-                            id: call.id ?? UUID().uuidString,
-                            name: call.name,
-                            arguments: call.args,
-                            providerID: call.id,
-                            signature: part.thoughtSignature
-                        )
-                        guard allowedTools.contains(validated.name) else { throw AIChatClientError.invalidResponse }
-                        geminiCalls.append(validated)
+                case .geminiGenerateContent:
+                    guard let chunk = try? JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data),
+                          let parts = chunk.candidates.first?.content.parts else { continue }
+                    for part in parts {
+                        if part.thought == true, let text = part.text, !text.isEmpty {
+                            emitReasoning(text)
+                        } else if let text = part.visibleText, !text.isEmpty {
+                            emitContent(text)
+                        }
+                        if toolsEnabled, let call = part.functionCall {
+                            let validated = try AIChatTools.Call(
+                                id: call.id ?? UUID().uuidString,
+                                name: call.name,
+                                arguments: call.args,
+                                providerID: call.id,
+                                signature: part.thoughtSignature
+                            )
+                            guard allowedTools.contains(validated.name) else { throw AIChatClientError.invalidResponse }
+                            geminiCalls.append(validated)
+                        }
                     }
                 }
             }
+            return true
         }
 
         let tail = splitter.finish()
@@ -426,10 +452,15 @@ public struct AIChatClient: Sendable {
         for key in partialTools.keys.sorted() {
             guard let item = partialTools[key], !item.name.isEmpty else { continue }
             let rawArgs = item.arguments.trimmingCharacters(in: .whitespacesAndNewlines)
-            let parsedArgs = try JSONDecoder().decode(
-                [String: String].self,
-                from: Data((rawArgs.isEmpty ? "{}" : rawArgs).utf8)
-            )
+            let parsedArgs: [String: String]
+            do {
+                parsedArgs = try JSONDecoder().decode(
+                    [String: String].self,
+                    from: Data((rawArgs.isEmpty ? "{}" : rawArgs).utf8)
+                )
+            } catch {
+                throw AIChatClientError.invalidResponse
+            }
             let call = try AIChatTools.Call(
                 id: item.id.isEmpty ? UUID().uuidString : item.id,
                 name: item.name,
@@ -552,6 +583,9 @@ public struct AIChatClient: Sendable {
         request.timeoutInterval = localInference ? 120 : 30
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(stream ? "text/event-stream, application/json" : "application/json", forHTTPHeaderField: "Accept")
+        if protocolKind == .anthropicMessages {
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        }
         let apiKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !apiKey.isEmpty {
             switch protocolKind {
@@ -559,7 +593,6 @@ public struct AIChatClient: Sendable {
                 request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
             case .anthropicMessages:
                 request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-                request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
             case .geminiGenerateContent:
                 request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
             }
@@ -605,6 +638,127 @@ public struct AIChatClient: Sendable {
         case .max: 24_576
         case .ultra: 32_768
         }
+    }
+
+    static func forEachSSEEvent(
+        in bytes: URLSession.AsyncBytes,
+        limit: Int,
+        handle: (_ eventType: String?, _ payload: Data) throws -> Bool
+    ) async throws {
+        let dataPrefix = Data("data:".utf8)
+        let eventPrefix = Data("event:".utf8)
+        var totalBytes = 0
+        var pendingLF = false
+        var line = Data()
+        var eventType: String?
+        var eventData = Data()
+        var hasData = false
+
+        func dispatchEvent() throws -> Bool {
+            defer {
+                eventType = nil
+                eventData.removeAll(keepingCapacity: true)
+                hasData = false
+            }
+            guard hasData || eventType != nil else { return true }
+            guard String(data: eventData, encoding: .utf8) != nil else {
+                throw AIChatClientError.invalidResponse
+            }
+            return try handle(eventType, eventData)
+        }
+
+        func finishLine() throws -> Bool {
+            defer { line.removeAll(keepingCapacity: true) }
+            if line.isEmpty {
+                return try dispatchEvent()
+            }
+            if line.first == UInt8(ascii: ":") {
+                return true
+            }
+            if line.starts(with: dataPrefix) {
+                var value = line.dropFirst(dataPrefix.count)
+                if value.first == UInt8(ascii: " ") { value = value.dropFirst() }
+                if hasData { eventData.append(UInt8(ascii: "\n")) }
+                eventData.append(contentsOf: value)
+                hasData = true
+            } else if line.starts(with: eventPrefix) {
+                var value = line.dropFirst(eventPrefix.count)
+                if value.first == UInt8(ascii: " ") { value = value.dropFirst() }
+                guard let decoded = String(data: Data(value), encoding: .utf8) else {
+                    throw AIChatClientError.invalidResponse
+                }
+                eventType = decoded.trimmingCharacters(in: .whitespaces)
+            }
+            return true
+        }
+
+        for try await byte in bytes {
+            if totalBytes & 4_095 == 0 {
+                try Task.checkCancellation()
+            }
+            totalBytes += 1
+            guard totalBytes <= limit else { throw AIChatClientError.invalidResponse }
+            if pendingLF {
+                pendingLF = false
+                if byte == UInt8(ascii: "\n") {
+                    continue
+                }
+            }
+            if byte == UInt8(ascii: "\r") {
+                if try !finishLine() { return }
+                pendingLF = true
+            } else if byte == UInt8(ascii: "\n") {
+                if try !finishLine() { return }
+            } else {
+                line.append(byte)
+            }
+        }
+        if !line.isEmpty, try !finishLine() {
+            return
+        }
+        _ = try dispatchEvent()
+    }
+
+    // Preserve compatibility with legacy single-newline-delimited JSON SSE streams
+    // when a frame is not valid as a single JSON value.
+    private static func expandSSEPayloads(_ payload: Data) -> [Data] {
+        guard payload.contains(UInt8(ascii: "\n")),
+              (try? JSONSerialization.jsonObject(with: payload)) == nil else {
+            return [payload]
+        }
+        let lines = payload
+            .split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: true)
+            .map { Data($0) }
+        guard lines.count > 1,
+              lines.allSatisfy({ line in
+                  guard let text = String(data: line, encoding: .utf8)?.trimmingCharacters(in: .whitespaces) else {
+                      return false
+                  }
+                  if text == "[DONE]" { return true }
+                  return (try? JSONSerialization.jsonObject(with: line)) is [String: Any]
+              }) else {
+            return [payload]
+        }
+        return lines
+    }
+
+    private static func isStreamErrorEventType(_ eventType: String?) -> Bool {
+        guard let normalized = eventType?.lowercased() else { return false }
+        return normalized == "error" || normalized == "response.failed" || normalized == "response.incomplete"
+    }
+
+    private static func isStreamErrorPayload(_ data: Data) -> Bool {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return false
+        }
+        if let error = object["error"], !(error is NSNull) {
+            return true
+        }
+        if let type = (object["type"] as? String)?.lowercased(),
+           type == "error" || type == "response.failed" || type == "response.incomplete" {
+            return true
+        }
+        return false
     }
 
     private static func streamDelta(from data: Data, protocolKind: AgentChannelProtocol) -> String? {
@@ -658,10 +812,14 @@ public struct AIChatClient: Sendable {
             if !parts.contains("v1") { url.appendPathComponent("v1", isDirectory: true) }
             if url.lastPathComponent != "messages" { url.appendPathComponent("messages") }
         case .geminiGenerateContent:
-            let parts = url.path.split(separator: "/").map(String.init)
-            if !parts.contains("v1beta") { url.appendPathComponent("v1beta", isDirectory: true) }
+            guard let modelName = AIEndpointSecurity.validatedGeminiModelName(model) else {
+                throw AIChatClientError.invalidEndpoint(model)
+            }
+            let parts = url.path.split(separator: "/").map { $0.lowercased() }
+            if !parts.contains("v1beta"), !parts.contains("v1alpha") {
+                url.appendPathComponent("v1beta", isDirectory: true)
+            }
             if url.lastPathComponent != "models" { url.appendPathComponent("models", isDirectory: true) }
-            let modelName = model.replacingOccurrences(of: "models/", with: "")
             url.appendPathComponent("\(modelName):\(stream ? "streamGenerateContent" : "generateContent")")
         }
         return url
