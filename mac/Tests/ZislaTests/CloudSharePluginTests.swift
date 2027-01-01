@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import os
+import SwiftUI
 import Testing
 import ZislaCore
 import ZislaKit
@@ -569,6 +571,53 @@ struct CloudSharePluginTests {
         #expect(emitDelta)
         #expect(!skipSmallDelta)
         #expect(emitDone)
+    }
+
+    @Test @MainActor
+    func settingsAndShareWindowViewsRenderCleanlyInLiquidGlassMode() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-ui-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.islandVisualStyle = .transparent
+        let credentials = InMemoryCredentialStore()
+        try credentials.save(AWSSigV4Signer.Credentials(accessKeyID: "AKIAEXAMPLE123", secretAccessKey: "secret-key"))
+        let persistence = CloudSharePersistence(directory: root.appendingPathComponent("state"))
+        let plugin = CloudSharePlugin(
+            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
+            settingsStore: settingsStore,
+            persistence: persistence,
+            credentialStore: credentials,
+            temporaryDirectory: root.appendingPathComponent("tmp")
+        )
+        plugin.isEnabled = true
+        defer { plugin.shutdown() }
+
+        let settingsHost = NSHostingView(
+            rootView: CloudShareSettingsView(plugin: plugin)
+                .environment(\.islandVisualStyle, .transparent)
+                .frame(width: 600)
+        )
+        settingsHost.layoutSubtreeIfNeeded()
+        #expect(settingsHost.fittingSize.width <= 601)
+        #expect(settingsHost.fittingSize.height > 200)
+
+        let sampleFile = root.appendingPathComponent("demo.txt")
+        try Data("beam".utf8).write(to: sampleFile)
+        let item = FileShelfItem(id: UUID(), url: sampleFile, addedAt: Date(), bookmarkData: Data())
+        let windowHost = NSHostingView(
+            rootView: CloudShareWindowView(plugin: plugin, items: [item], language: .english)
+                .environment(\.islandVisualStyle, .transparent)
+        )
+        windowHost.layoutSubtreeIfNeeded()
+        #expect(windowHost.fittingSize.width <= 441)
+        #expect(windowHost.fittingSize.height > 100)
     }
 
     private static let indirectKeys = [

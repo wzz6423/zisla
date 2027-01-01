@@ -265,6 +265,8 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
                     rootView: CloudShareWindowView(plugin: self, items: items, language: language)
                         .environment(\.locale, language.locale)
                         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+                        .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+                        .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
                 )
                 windowLanguage = language
             }
@@ -286,6 +288,8 @@ final class CloudSharePlugin: NSObject, ObservableObject, NSWindowDelegate {
                 rootView: CloudShareWindowView(plugin: self, items: items, language: language)
                     .environment(\.locale, language.locale)
                     .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+                    .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+                    .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
             )
             windowItemIDs = ids
             windowLanguage = language

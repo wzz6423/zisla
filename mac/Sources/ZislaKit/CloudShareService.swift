@@ -488,18 +488,15 @@ public final class KeychainCloudShareCredentialStore: CloudShareCredentialStorin
 
     private func upsert(_ data: Data, account: String, comment: String) throws {
         let query = baseQuery(account: account)
-        let attributes: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-            kSecAttrComment as String: comment,
-        ]
-        let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if updateStatus == errSecSuccess { return }
-        guard updateStatus == errSecItemNotFound else {
-            throw CloudShareError.credentialStorageFailed(updateStatus)
+        // Recreate the item instead of updating in place so rebuilds and Sparkle updates do not keep stale ACLs.
+        let deleteStatus = SecItemDelete(query as CFDictionary)
+        guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
+            throw CloudShareError.credentialStorageFailed(deleteStatus)
         }
         var addQuery = query
-        attributes.forEach { addQuery[$0.key] = $0.value }
+        addQuery[kSecValueData as String] = data
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        addQuery[kSecAttrComment as String] = comment
         let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
         guard addStatus == errSecSuccess else {
             throw CloudShareError.credentialStorageFailed(addStatus)

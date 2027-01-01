@@ -160,12 +160,14 @@ struct CloudShareWindowView: View {
                 }
                 .frame(maxHeight: 84)
                 HStack(spacing: 8) {
-                    copyButton(entry.shareURL).fixedSize()
+                    Spacer(minLength: 8)
                     Button(AppLocalization.string("在浏览器中打开", language: language)) {
                         NSWorkspace.shared.open(entry.shareURL)
                     }
-                    .fixedSize()
-                    Spacer()
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .controlSize(.small)
+                    .keepsIntrinsicWidth()
+                    copyButton(entry.shareURL, compact: true, selected: true)
                 }
             }
         case .cancelled:
@@ -198,19 +200,26 @@ struct CloudShareWindowView: View {
     private var startControls: some View {
         VStack(spacing: 10) {
             if plugin.configuration.s3PublicCDNURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Picker(AppLocalization.string("链接有效期", language: language), selection: $selectedExpiry) {
-                    ForEach(CloudShareExpiry.allCases) { expiry in
-                        Text(AppLocalization.string(expiry.titleKey, language: language)).tag(expiry)
+                HStack(spacing: 10) {
+                    AppLocalizedText("链接有效期")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                    Picker(AppLocalization.string("链接有效期", language: language), selection: $selectedExpiry) {
+                        ForEach(CloudShareExpiry.allCases) { expiry in
+                            Text(AppLocalization.string(expiry.titleKey, language: language)).tag(expiry)
+                        }
                     }
+                    .labelsHidden()
+                    .settingsGlassMenuPicker()
+                    .keepsIntrinsicWidth()
                 }
-                .pickerStyle(.menu)
-                .frame(maxWidth: 260)
             }
             Button(AppLocalization.string("上传并生成链接", language: language)) {
                 copiedURL = nil
                 plugin.startUpload(items: items, expiry: selectedExpiry)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(SettingsTintedButtonStyle(selected: true))
+            .keepsIntrinsicWidth()
             .keyboardShortcut(.defaultAction)
         }
     }
@@ -219,6 +228,9 @@ struct CloudShareWindowView: View {
         Button(AppLocalization.string("取消", language: language)) {
             plugin.cancelUpload()
         }
+        .buttonStyle(SettingsTintedButtonStyle())
+        .controlSize(.small)
+        .keepsIntrinsicWidth()
         .keyboardShortcut(.cancelAction)
     }
 
@@ -240,7 +252,7 @@ struct CloudShareWindowView: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 4)
-                            copyButton(entry.shareURL, compact: true).fixedSize()
+                            copyButton(entry.shareURL, compact: true)
                             if entry.provider == .s3, entry.objectKey != nil {
                                 Button(role: .destructive) {
                                     pendingRemoteDeleteEntry = entry
@@ -275,7 +287,7 @@ struct CloudShareWindowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func copyButton(_ url: URL, compact: Bool = false) -> some View {
+    private func copyButton(_ url: URL, compact: Bool = false, selected: Bool = false) -> some View {
         let label = AppLocalization.string(copiedURL == url ? "已复制" : "复制链接", language: language)
         return Button(label) {
             let pasteboard = NSPasteboard.general
@@ -292,6 +304,8 @@ struct CloudShareWindowView: View {
                 }
             }
         }
+        .buttonStyle(SettingsTintedButtonStyle(selected: selected))
         .controlSize(compact ? .small : .regular)
+        .keepsIntrinsicWidth()
     }
 }

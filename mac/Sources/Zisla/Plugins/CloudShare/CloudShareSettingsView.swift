@@ -116,6 +116,7 @@ struct CloudShareSettingsView: View {
             }
             .labelsHidden()
             .settingsGlassMenuPicker()
+            .keepsIntrinsicWidth()
         }
         Divider()
         row("默认有效期") {
@@ -126,6 +127,7 @@ struct CloudShareSettingsView: View {
             }
             .labelsHidden()
             .settingsGlassMenuPicker()
+            .keepsIntrinsicWidth()
         }
     }
 
@@ -179,9 +181,11 @@ struct CloudShareSettingsView: View {
                     HStack(spacing: 6) {
                         if isSecretVisible {
                             TextField(AppLocalization.string("输入新的密钥", locale: locale), text: $secretKeyInput)
+                                .textFieldStyle(SettingsGlassTextFieldStyle())
                                 .onSubmit(submitCredentials)
                         } else {
                             SecureField(AppLocalization.string("输入新的密钥", locale: locale), text: $secretKeyInput)
+                                .textFieldStyle(SettingsGlassTextFieldStyle())
                                 .onSubmit(submitCredentials)
                         }
                         Button {
@@ -200,32 +204,38 @@ struct CloudShareSettingsView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 Divider()
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        Button(AppLocalization.string("保存凭据", locale: locale)) {
-                            submitCredentials()
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if hasUnsavedCredentials {
+                            AppLocalizedText("请先保存凭据更改，再测试连接")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
+                        connectionStatusView
+                    }
+                    Spacer(minLength: 12)
+                    if plugin.hasStoredCredentials {
+                        Button(AppLocalization.string("清除凭据", locale: locale), role: .destructive) {
+                            Task { await plugin.clearCredentials() }
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        .controlSize(.small)
                         .keepsIntrinsicWidth()
-                        .disabled(!canSaveCredentials)
-                        if plugin.hasStoredCredentials {
-                            Button(AppLocalization.string("清除凭据", locale: locale), role: .destructive) {
-                                Task { await plugin.clearCredentials() }
-                            }
-                            .keepsIntrinsicWidth()
-                        }
-                        Button(AppLocalization.string("测试连接", locale: locale)) {
-                            plugin.testConnection()
-                        }
-                        .fixedSize()
-                        .disabled(plugin.connectionTestState == .testing || !plugin.hasStoredCredentials || hasUnsavedCredentials)
-                        Spacer()
                     }
-                    if hasUnsavedCredentials {
-                        AppLocalizedText("请先保存凭据更改，再测试连接")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    Button(AppLocalization.string("测试连接", locale: locale)) {
+                        plugin.testConnection()
                     }
-                    connectionStatusView
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .controlSize(.small)
+                    .keepsIntrinsicWidth()
+                    .disabled(plugin.connectionTestState == .testing || !plugin.hasStoredCredentials || hasUnsavedCredentials)
+                    Button(AppLocalization.string("保存凭据", locale: locale)) {
+                        submitCredentials()
+                    }
+                    .buttonStyle(SettingsTintedButtonStyle(selected: canSaveCredentials))
+                    .controlSize(.small)
+                    .keepsIntrinsicWidth()
+                    .disabled(!canSaveCredentials)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -301,8 +311,9 @@ struct CloudShareSettingsView: View {
                     }
                 }
             }
+            .buttonStyle(SettingsTintedButtonStyle())
             .controlSize(.small)
-            .fixedSize()
+            .keepsIntrinsicWidth()
             let isDeleting = plugin.deletingEntryIDs.contains(entry.id)
             if entry.provider == .s3, entry.objectKey != nil {
                 Button(role: .destructive) {
@@ -363,6 +374,7 @@ struct CloudShareSettingsView: View {
                 .frame(minWidth: 140, idealWidth: 160, maxWidth: 200, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
             TextField(placeholder, text: text)
+                .textFieldStyle(SettingsGlassTextFieldStyle())
                 .environment(\.layoutDirection, .leftToRight)
                 .onSubmit { onSubmit?() }
         }
