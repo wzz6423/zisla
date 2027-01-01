@@ -44,7 +44,7 @@ public final class AIStateMonitor: ObservableObject {
     }
 
     private enum PersistedRefreshResult: Sendable {
-        case success(AIState, AIStateStorageChangeToken)
+        case success(AIState, [String: AITaskResponse], AIStateStorageChangeToken)
         case unchanged
         case corruptedState
         case failure(String)
@@ -86,6 +86,7 @@ public final class AIStateMonitor: ObservableObject {
     ]
 
     @Published public private(set) var state: AIState = .empty
+    @Published public private(set) var pendingTaskResponses: [String: AITaskResponse] = [:]
     public var inAppTasks: [String: AIProgressTask] = [:] {
         didSet {
             guard oldValue != inAppTasks else { return }
@@ -120,6 +121,7 @@ public final class AIStateMonitor: ObservableObject {
     private var accountBalanceAntigravityGroups = Set(AIAccountBalanceAntigravityGroup.allCases)
     private var accountBalanceGeminiSources = Set(AIAccountBalanceGeminiSource.allCases)
     private var accountBalanceTask: Task<Void, Never>?
+    private var accountBalanceCredentialTask: Task<Void, Never>?
     private var accountBalanceGeneration: UInt64 = 0
     private var accountBalanceCredentialGeneration: UInt64 = 0
     private var lastAccountBalanceRefreshAt = Date.distantPast
@@ -539,6 +541,7 @@ public final class AIStateMonitor: ObservableObject {
 
     isolated deinit {
         accountBalanceTask?.cancel()
+        accountBalanceCredentialTask?.cancel()
         accountBalanceObservers.forEach { accountBalanceNotificationCenter.removeObserver($0) }
     }
 
@@ -547,6 +550,8 @@ public final class AIStateMonitor: ObservableObject {
         refreshCancellation.cancel()
         refreshCancellation = RefreshCancellation()
         cancelAccountBalanceRefresh()
+        accountBalanceCredentialTask?.cancel()
+        accountBalanceCredentialTask = nil
         accountBalanceObservers.forEach { accountBalanceNotificationCenter.removeObserver($0) }
         accountBalanceObservers.removeAll()
         accountBalanceSuspended = false
@@ -582,6 +587,7 @@ public final class AIStateMonitor: ObservableObject {
         detectorRefreshPendingAllowsUsageScan = false
         lastUsageRefreshAt = .distantPast
         persistedTasks.removeAll()
+        pendingTaskResponses.removeAll()
         persistedStorageChangeToken = nil
         usageHistoryGeneration &+= 1
         usageHistoryLoadInFlight = false
@@ -814,12 +820,36 @@ public final class AIStateMonitor: ObservableObject {
         guard let detector = accountBalanceDetector else { return }
         accountBalanceCredentialGeneration &+= 1
         let generation = accountBalanceCredentialGeneration
+        accountBalanceCredentialTask?.cancel()
         let providers = availableProviders
-        let rows = await Task.detached(priority: .utility) { await detector.credentialStatuses(for: providers) }.value
-        guard !Task.isCancelled, availableProviders == providers, accountBalanceCredentialGeneration == generation else { return }
-        let shouldRetrySelectedQueries = rows.contains { credentialDidBecomeAvailable($0) }
-        accountBalanceCredentialStatuses = rows
-        if shouldRetrySelectedQueries { refreshAccountBalancesAfterCredentialChange() }
+        let task = Task { @MainActor [weak self] in
+            defer {
+                if let self, self.accountBalanceCredentialGeneration == generation {
+                    self.accountBalanceCredentialTask = nil
+                }
+            }
+            guard !Task.isCancelled else { return }
+            let work = Task.detached(priority: .utility) {
+                await detector.credentialStatuses(for: providers)
+            }
+            let rows = await withTaskCancellationHandler {
+                await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            guard !Task.isCancelled, let self,
+                  self.availableProviders == providers,
+                  self.accountBalanceCredentialGeneration == generation else { return }
+            let shouldRetrySelectedQueries = rows.contains { self.credentialDidBecomeAvailable($0) }
+            self.accountBalanceCredentialStatuses = rows
+            if shouldRetrySelectedQueries { self.refreshAccountBalancesAfterCredentialChange() }
+        }
+        accountBalanceCredentialTask = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     private func credentialDidBecomeAvailable(_ row: AIAccountBalance) -> Bool {
@@ -975,6 +1005,35 @@ public final class AIStateMonitor: ObservableObject {
     public func refreshActiveTasks() {
         prepareDefaultDetectors()
         scheduleDetectorRefresh(allowUsageScan: false)
+    }
+
+    @discardableResult
+    public func submitTaskResponse(
+        for task: AIProgressTask,
+        decision: AITaskResponseDecision,
+        message: String? = nil
+    ) async throws -> AITaskResponse {
+        let response = AITaskResponse(
+            taskID: task.id,
+            provider: task.provider,
+            decision: decision,
+            message: message,
+            createdAt: now()
+        )
+        let repository = repository
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            refreshQueue.async {
+                do {
+                    try repository.enqueueTaskResponse(response)
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+        pendingTaskResponses[task.id] = response
+        errorDescription = nil
+        return response
     }
 
     /// Coalesces forced reads and loads both ledgers off the main thread without reviving an unloaded panel.
@@ -1350,6 +1409,14 @@ public final class AIStateMonitor: ObservableObject {
         return gridStart
     }
 
+    private nonisolated static func latestTaskResponses(from responses: [AITaskResponse]) -> [String: AITaskResponse] {
+        var latest: [String: AITaskResponse] = [:]
+        for response in responses {
+            latest[response.taskID] = response
+        }
+        return latest
+    }
+
     private nonisolated static func loadPersistedState(
         using dependencies: RefreshDependencies,
         after storageChangeToken: AIStateStorageChangeToken?,
@@ -1361,7 +1428,8 @@ public final class AIStateMonitor: ObservableObject {
             let state = try dependencies.repository.load(
                 includeUsageSamples: includeUsageSamples
             )
-            return .success(state, dependencies.repository.storageChangeToken())
+            let pendingResponses = latestTaskResponses(from: try dependencies.repository.loadTaskResponses())
+            return .success(state, pendingResponses, dependencies.repository.storageChangeToken())
         } catch AIStateRepositoryError.corruptedState {
             return .corruptedState
         } catch {
@@ -1447,6 +1515,18 @@ public final class AIStateMonitor: ObservableObject {
             tasks.append(contentsOf: inAppTasks.values.sorted { $0.id < $1.id })
         }
         tasks.removeAll { $0.provider == .harness && Self.modelDownloadTaskIDs.contains($0.id) }
+        #if DEBUG
+            let debugTasks = AITaskInlineApprovalDebug.previewTasks(
+                environment: debugEnvironment,
+                isDebugBuild: true,
+                now: currentTime
+            )
+            if !debugTasks.isEmpty {
+                let debugIDs = Set(debugTasks.map(\.id))
+                tasks.removeAll { debugIDs.contains($0.id) }
+                tasks.append(contentsOf: debugTasks)
+            }
+        #endif
         return tasks
     }
 
@@ -1457,9 +1537,10 @@ public final class AIStateMonitor: ObservableObject {
         updatesPersistedTasks: Bool = true
     ) {
         switch result {
-        case let .success(nextState, storageChangeToken):
+        case let .success(nextState, pendingResponses, storageChangeToken):
             var next = nextState
             if updatesPersistedTasks { persistedTasks = nextState.tasks }
+            if pendingTaskResponses != pendingResponses { pendingTaskResponses = pendingResponses }
             next.tasks = mergedTasks()
             let keepsExistingUsageSamples = !includesUsageSamples && usageHistoryRequested
             let keepsLoadedUsageSamples = keepsExistingUsageSamples || (includesUsageSamples && usageHistoryRequested)
@@ -1508,7 +1589,7 @@ public final class AIStateMonitor: ObservableObject {
         case let .state(next, activities):
             applyActivityDetections(activities)
             applyPersisted(
-                .success(next, repository.storageChangeToken()),
+                .success(next, pendingTaskResponses, repository.storageChangeToken()),
                 includesUsageSamples: true,
                 updatesPersistedTasks: false
             )

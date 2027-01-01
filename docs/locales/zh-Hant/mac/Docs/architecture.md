@@ -37,6 +37,8 @@
 
 命令面板使用獨立的非啟用面板，只在使用者主動開啟時取得鍵盤焦點。啟用 Apple 捷徑整合後，選取捷徑會呼叫 `/usr/bin/shortcuts`，並以獨立引數傳入所選 UUID。 Zisla 擷取顯示器上的面板畫面，關閉即時面板後再顯示截圖選取介面。
 
+`SystemNotificationMirror`（預設關閉）僅在已授予輔助使用權限時向 `com.apple.notificationcenterui` 註冊合併防抖的事件驅動 `AXObserver`，略過側欄歷史標記與小工具視窗，淨化不可信文字並排除 Zisla 自身通知，將即時橫幅送入 `SideNoticeQueue` 由 `SideNoticePresenter` 與 `CompactStatusBarView` 呈現（點擊打開來源 App，點 `×` 關閉）。 同時 `MirroredNotificationInbox` 會在展開後的「首頁」保留 30 分鐘（展開期間暫停計時），支援同來源堆疊與展開/收起，以及首頁工具列一鍵清除。
+
 ## 區域網路快傳
 
 使用者開始分享後，中轉站才開啟 HTTP 監聽。監聽綁定 Wi-Fi 或乙太網路的 IPv4 位址，並檢查對端子網路。隨機連結允許在到期前重複下載所選項目。每次下載結束時只關閉對應的連線。連結過期、取消分享、監聽或讀取檔案失敗、結束應用程式時，會釋放監聽和檔案描述元。暫存 ZIP 在開啟後立即從目錄移除。

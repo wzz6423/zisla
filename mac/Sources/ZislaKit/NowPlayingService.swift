@@ -114,6 +114,15 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
         isPlaying && !(lyrics?.lines.isEmpty ?? true)
     }
 
+    /// True when controls are active and the item has finite positive duration and elapsed position.
+    public var supportsSeek: Bool {
+        guard supportsControls,
+              let duration, duration.isFinite, duration > 0,
+              let elapsedTime, elapsedTime.isFinite
+        else { return false }
+        return true
+    }
+
     public func elapsedTime(at date: Date) -> Double? {
         guard let elapsedTime else { return nil }
         guard isPlaying, let timestamp else { return elapsedTime }
@@ -257,7 +266,7 @@ public final class NowPlayingService: ObservableObject {
     private var sendCommandFunction: SendCommandFunction?
     private var setRepeatModeFunction: SetModeFunction?
     private var setShuffleModeFunction: SetModeFunction?
-    private var setElapsedTimeFunction: SetElapsedTimeFunction?
+    private var setElapsedTimeHandler: ((Double) -> Void)?
     private var observers: [NSObjectProtocol] = []
     private var remoteSnapshot: NowPlayingSnapshot?
     private var remotePlaybackState: RemotePlaybackState = .unavailable
@@ -321,6 +330,7 @@ public final class NowPlayingService: ObservableObject {
         systemAudioIsAudible: Bool = false,
         iconCache: ApplicationIconDataCache = .shared,
         sendCommand: SendCommandFunction? = nil,
+        setElapsedTime: ((Double) -> Void)? = nil,
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand
     ) {
         self.init(
@@ -332,6 +342,7 @@ public final class NowPlayingService: ObservableObject {
             systemAudioIsAudible: systemAudioIsAudible,
             iconCache: iconCache,
             sendCommand: sendCommand,
+            setElapsedTime: setElapsedTime,
             prepareQQMusicPlaybackCommand: prepareQQMusicPlaybackCommand
         )
     }
@@ -343,11 +354,13 @@ public final class NowPlayingService: ObservableObject {
         systemAudioIsAudible: Bool = false,
         iconCache: ApplicationIconDataCache = .shared,
         sendCommand: SendCommandFunction? = nil,
+        setElapsedTime: ((Double) -> Void)? = nil,
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand
     ) {
         loadLyrics = loadLyricsWithSource
         self.iconCache = iconCache
         sendCommandFunction = sendCommand
+        setElapsedTimeHandler = setElapsedTime
         self.prepareQQMusicPlaybackCommand = prepareQQMusicPlaybackCommand
         remoteSnapshot = initialRemoteSnapshot
         remotePlaybackState = initialRemoteSnapshot.map { $0.isPlaying ? .playing : .paused } ?? .unavailable
@@ -429,7 +442,9 @@ public final class NowPlayingService: ObservableObject {
             sendCommandFunction = loadSymbol("MRMediaRemoteSendCommand", from: handle)
             setRepeatModeFunction = loadSymbol("MRMediaRemoteSetRepeatMode", from: handle)
             setShuffleModeFunction = loadSymbol("MRMediaRemoteSetShuffleMode", from: handle)
-            setElapsedTimeFunction = loadSymbol("MRMediaRemoteSetElapsedTime", from: handle)
+            if let function: SetElapsedTimeFunction = loadSymbol("MRMediaRemoteSetElapsedTime", from: handle) {
+                setElapsedTimeHandler = { function($0) }
+            }
             registerNotifications?(DispatchQueue.main)
             registerMediaRemoteObservers()
         }
@@ -542,7 +557,7 @@ public final class NowPlayingService: ObservableObject {
         sendCommandFunction = nil
         setRepeatModeFunction = nil
         setShuffleModeFunction = nil
-        setElapsedTimeFunction = nil
+        setElapsedTimeHandler = nil
         remoteSnapshot = nil
         remotePID = nil
         remotePlaybackState = .unavailable
@@ -999,6 +1014,22 @@ public final class NowPlayingService: ObservableObject {
 
     @discardableResult
     public func seek(to seconds: Double) -> Bool {
+        seek(to: seconds, at: .now)
+    }
+
+    @discardableResult
+    public func seek(by seconds: Double, at date: Date = .now) -> Bool {
+        guard let current = snapshot,
+              let target = Self.relativeSeekTarget(
+                  currentElapsed: current.elapsedTime(at: date),
+                  delta: seconds,
+                  duration: current.duration
+              )
+        else { return false }
+        return seek(to: target, at: date)
+    }
+
+    private func seek(to seconds: Double, at date: Date) -> Bool {
         guard let current = snapshot,
               current.supportsControls,
               let duration = current.duration,
@@ -1009,12 +1040,12 @@ public final class NowPlayingService: ObservableObject {
             guard let microseconds = Self.adapterSeekMicroseconds(elapsedTime),
                   adapterClient.run(["seek", "\(microseconds)"]) else { return false }
         } else {
-            guard let setElapsedTimeFunction else { return false }
-            setElapsedTimeFunction(elapsedTime)
+            guard let setElapsedTimeHandler else { return false }
+            setElapsedTimeHandler(elapsedTime)
         }
         if var remote = remoteSnapshot {
             remote.elapsedTime = elapsedTime
-            remote.timestamp = .now
+            remote.timestamp = date
             remoteSnapshot = remote
         }
         resolveSnapshot()
@@ -1267,8 +1298,19 @@ public final class NowPlayingService: ObservableObject {
     }
 
     nonisolated static func clampedSeekTime(_ seconds: Double, duration: Double) -> Double? {
-        guard seconds.isFinite else { return nil }
+        guard seconds.isFinite, duration.isFinite, duration > 0 else { return nil }
         return min(max(seconds, 0), duration)
+    }
+
+    nonisolated static func relativeSeekTarget(
+        currentElapsed: Double?,
+        delta: Double,
+        duration: Double?
+    ) -> Double? {
+        guard let currentElapsed, let duration,
+              currentElapsed.isFinite, delta.isFinite, delta != 0
+        else { return nil }
+        return clampedSeekTime(currentElapsed + delta, duration: duration)
     }
 
     nonisolated static func nextPlaybackMode(

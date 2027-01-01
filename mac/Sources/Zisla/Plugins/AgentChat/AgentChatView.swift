@@ -1366,7 +1366,7 @@ private struct AgentChatTranscriptView: View, Equatable {
                                     )
                                 }
                             } else if isLastTurn && !streamingAnswer.isEmpty {
-                                AgentChatAnswer(answer: streamingAnswer)
+                                AgentChatAnswer(answer: streamingAnswer, isStreaming: true)
                             } else if let failure = turn.failure {
                                 AppLocalizedText(failure.key).foregroundStyle(.secondary)
                             }
@@ -1830,11 +1830,16 @@ private struct AgentChatComposerView: View {
 
 struct AgentChatAnswer: View {
     let answer: String
+    var isStreaming: Bool = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         AgentChatSelectableText(
-            richText: AgentChatMarkdown.attributedString(from: answer, colorScheme: colorScheme),
+            richText: AgentChatMarkdown.attributedString(
+                from: answer,
+                colorScheme: colorScheme,
+                cacheResult: !isStreaming
+            ),
             selectedText: .constant("")
         )
     }
@@ -1992,36 +1997,65 @@ struct AgentChatSelectableText: NSViewRepresentable {
         view.minSize = .zero
         view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         view.delegate = context.coordinator
-        update(view, colorScheme: context.environment.colorScheme, coordinator: context.coordinator)
+        updateView(view, colorScheme: context.environment.colorScheme, coordinator: context.coordinator)
         return view
     }
 
     func updateNSView(_ view: NSTextView, context: Context) {
         context.coordinator.onSelectionChange = { selectedText = $0 }
-        update(view, colorScheme: context.environment.colorScheme, coordinator: context.coordinator)
+        updateView(view, colorScheme: context.environment.colorScheme, coordinator: context.coordinator)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
-        let proposedWidth = proposal.width ?? 400
+        measure(
+            proposedWidth: proposal.width ?? 400,
+            colorScheme: context.environment.colorScheme,
+            coordinator: context.coordinator
+        )
+    }
+
+    func measure(proposedWidth: CGFloat, colorScheme: ColorScheme, coordinator: Coordinator) -> CGSize {
         let quantizedWidth = proposedWidth.isFinite ? (proposedWidth * 2).rounded() / 2 : 400
-        let attributed = resolvedAttributedString(colorScheme: context.environment.colorScheme)
-        if let richText,
-           context.coordinator.lastAttributed === richText,
-           context.coordinator.cachedMeasuredWidth == quantizedWidth,
-           let cached = context.coordinator.cachedMeasuredSize {
-            return expandsToProposedWidth && proposedWidth.isFinite
-                ? CGSize(width: max(1, proposedWidth), height: cached.height)
-                : cached
+        if let richText {
+            if coordinator.lastAttributed === richText,
+               coordinator.cachedMeasuredWidth == quantizedWidth,
+               let cached = coordinator.cachedMeasuredSize {
+                return sizedResult(cached, proposedWidth: proposedWidth)
+            }
+            let measured = Self.measuredSize(for: richText, proposedWidth: proposedWidth)
+            coordinator.measureCount &+= 1
+            coordinator.cachedMeasuredWidth = quantizedWidth
+            coordinator.cachedMeasuredSize = measured
+            return sizedResult(measured, proposedWidth: proposedWidth)
+        }
+        let text = plainText ?? AttributedString()
+        let matchesInstalledText = coordinator.lastPlainText == text && coordinator.lastColorScheme == colorScheme
+        if matchesInstalledText,
+           coordinator.cachedMeasuredWidth == quantizedWidth,
+           let cached = coordinator.cachedMeasuredSize {
+            return sizedResult(cached, proposedWidth: proposedWidth)
+        }
+        let attributed: NSAttributedString
+        if matchesInstalledText, let existing = coordinator.lastAttributed {
+            attributed = existing
+        } else {
+            attributed = Self.styledAttributedString(from: text, colorScheme: colorScheme)
+            coordinator.plainStyleCount &+= 1
         }
         let measured = Self.measuredSize(for: attributed, proposedWidth: proposedWidth)
-        if richText != nil {
-            context.coordinator.cachedMeasuredWidth = quantizedWidth
-            context.coordinator.cachedMeasuredSize = measured
+        coordinator.measureCount &+= 1
+        if matchesInstalledText {
+            coordinator.cachedMeasuredWidth = quantizedWidth
+            coordinator.cachedMeasuredSize = measured
         }
+        return sizedResult(measured, proposedWidth: proposedWidth)
+    }
+
+    private func sizedResult(_ size: CGSize, proposedWidth: CGFloat) -> CGSize {
         if expandsToProposedWidth, proposedWidth.isFinite {
-            return CGSize(width: max(1, proposedWidth), height: measured.height)
+            return CGSize(width: max(1, proposedWidth), height: size.height)
         }
-        return measured
+        return size
     }
 
     static func styledAttributedString(
@@ -2062,46 +2096,68 @@ struct AgentChatSelectableText: NSViewRepresentable {
         return CGSize(width: width, height: height)
     }
 
-    private func resolvedAttributedString(colorScheme: ColorScheme) -> NSAttributedString {
-        if let richText { return richText }
-        return Self.styledAttributedString(from: plainText ?? AttributedString(), colorScheme: colorScheme)
+    private func applyColorSchemeIfNeeded(to view: NSTextView, colorScheme: ColorScheme, coordinator: Coordinator) {
+        guard coordinator.lastColorScheme != colorScheme else { return }
+        // Match the Dynamic Island's explicit color scheme instead of the host window's system appearance.
+        view.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        let linkColor: NSColor = colorScheme == .dark
+            ? NSColor(calibratedRed: 0.45, green: 0.72, blue: 1.0, alpha: 1)
+            : .linkColor
+        view.linkTextAttributes = [
+            .foregroundColor: linkColor,
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+            .cursor: NSCursor.pointingHand,
+        ]
+        coordinator.lastColorScheme = colorScheme
     }
 
-    private func update(_ view: NSTextView, colorScheme: ColorScheme, coordinator: Coordinator) {
-        let value = resolvedAttributedString(colorScheme: colorScheme)
-        if let richText,
-           coordinator.lastAttributed === richText,
-           coordinator.lastColorScheme == colorScheme {
+    func updateView(_ view: NSTextView, colorScheme: ColorScheme, coordinator: Coordinator) {
+        if let richText {
+            if coordinator.lastAttributed === richText,
+               coordinator.lastColorScheme == colorScheme {
+                return
+            }
+            applyColorSchemeIfNeeded(to: view, colorScheme: colorScheme, coordinator: coordinator)
+            if coordinator.lastAttributed !== richText && view.textStorage?.isEqual(to: richText) != true {
+                view.textStorage?.setAttributedString(richText)
+                coordinator.textUpdateCount &+= 1
+                coordinator.cachedMeasuredWidth = nil
+                coordinator.cachedMeasuredSize = nil
+            }
+            coordinator.lastAttributed = richText
+            coordinator.lastPlainText = nil
             return
         }
-        if coordinator.lastColorScheme != colorScheme {
-            // Match the Dynamic Island's explicit color scheme instead of the host window's system appearance.
-            view.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-            let linkColor: NSColor = colorScheme == .dark
-                ? NSColor(calibratedRed: 0.45, green: 0.72, blue: 1.0, alpha: 1)
-                : .linkColor
-            view.linkTextAttributes = [
-                .foregroundColor: linkColor,
-                .underlineStyle: NSUnderlineStyle.single.rawValue,
-                .cursor: NSCursor.pointingHand,
-            ]
-            coordinator.lastColorScheme = colorScheme
+        let text = plainText ?? AttributedString()
+        if coordinator.lastPlainText == text,
+           coordinator.lastColorScheme == colorScheme,
+           coordinator.lastAttributed != nil {
+            return
         }
+        let value = Self.styledAttributedString(from: text, colorScheme: colorScheme)
+        coordinator.plainStyleCount &+= 1
+        applyColorSchemeIfNeeded(to: view, colorScheme: colorScheme, coordinator: coordinator)
         if coordinator.lastAttributed !== value && view.textStorage?.isEqual(to: value) != true {
             view.textStorage?.setAttributedString(value)
+            coordinator.textUpdateCount &+= 1
             coordinator.cachedMeasuredWidth = nil
             coordinator.cachedMeasuredSize = nil
         }
-        coordinator.lastAttributed = richText ?? value
+        coordinator.lastAttributed = value
+        coordinator.lastPlainText = text
     }
 
     @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         var onSelectionChange: (String) -> Void
         var lastAttributed: NSAttributedString?
+        var lastPlainText: AttributedString?
         var lastColorScheme: ColorScheme?
         var cachedMeasuredWidth: CGFloat?
         var cachedMeasuredSize: CGSize?
+        fileprivate(set) var plainStyleCount = 0
+        fileprivate(set) var measureCount = 0
+        fileprivate(set) var textUpdateCount = 0
 
         init(onSelectionChange: @escaping (String) -> Void) {
             self.onSelectionChange = onSelectionChange

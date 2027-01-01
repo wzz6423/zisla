@@ -7,6 +7,7 @@ struct CollapsedIslandBubbleView: View {
     let settings: FeatureSettings
     let queue: SideNoticeQueue
     var onOpenIMNotifications: () -> Void = {}
+    var onOpenNoticeApp: (String) -> Void = { _ in }
     private let height = CollapsedIslandBubbles.height
 
     var body: some View {
@@ -37,7 +38,8 @@ struct CollapsedIslandBubbleView: View {
                 CompactPillStatusContent(presentation: item.presentation, text: item.presentation.text,
                                          edge: .top, visualizationStyle: settings.mediaVisualizationStyle,
                                          item: nil, date: .now, leadingInset: 8,
-                                         onOpenIMNotifications: onOpenIMNotifications, queue: queue)
+                                         onOpenIMNotifications: onOpenIMNotifications, queue: queue,
+                                         onOpenNoticeApp: onOpenNoticeApp)
             }
         }
         .frame(width: item.width, height: height)
@@ -69,6 +71,7 @@ struct CollapsedIslandBubbleSlot: View, Animatable {
     let item: CollapsedIslandBubbles.Item?
     let settings: FeatureSettings
     let queue: SideNoticeQueue
+    var onOpenNoticeApp: (String) -> Void = { _ in }
     var notchBackground: IslandNotchBackground? = nil
     var onOpenIMNotifications: () -> Void = {}
 
@@ -94,7 +97,8 @@ struct CollapsedIslandBubbleSlot: View, Animatable {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 CollapsedIslandBubbleView(item: item, settings: settings, queue: queue,
-                                          onOpenIMNotifications: onOpenIMNotifications)
+                                          onOpenIMNotifications: onOpenIMNotifications,
+                                          onOpenNoticeApp: onOpenNoticeApp)
                     .mask { Capsule().frame(width: geometry.capsule.width, height: geometry.capsule.height) }
                     .position(x: geometry.capsule.midX, y: geometry.capsule.midY)
                     .opacity(geometry.contentOpacity)

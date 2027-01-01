@@ -93,6 +93,64 @@ struct FloatingIslandInformationLayout {
         self.size = edge.isVertical ? CGSize(width: totalThickness, height: length)
             : CGSize(width: length, height: totalThickness)
     }
+
+    /// Maps a screen-space point inside `frame` back to the individual status region rendered
+    /// by `FloatingIslandInformationView`, converting AppKit bottom-left Y to top-left layout Y.
+    func status(at point: CGPoint, in frame: CGRect) -> Status? {
+        guard frame.contains(point) else { return nil }
+        let localPoint = CGPoint(x: point.x - frame.minX, y: frame.maxY - point.y)
+        let length = edge.isVertical ? frame.height : frame.width
+        if edge.isVertical {
+            var colX: CGFloat = 0
+            if primaryLength > 0 {
+                let scale = min(1, length / primaryLength)
+                var cursor = (iconSize?.height ?? 0) * scale
+                let statusX = colX + (primaryThickness - statusThickness) / 2
+                for status in primary {
+                    let itemHeight = status.length * scale
+                    let rect = CGRect(x: statusX, y: cursor, width: statusThickness, height: itemHeight)
+                    if rect.contains(localPoint) { return status }
+                    cursor += itemHeight
+                }
+                colX += primaryThickness
+            }
+            colX += CGFloat(countdowns.count) * CompactPillStatusPresentation.minimumThickness
+            if let secondary {
+                let rect = CGRect(
+                    x: colX,
+                    y: 0,
+                    width: CompactPillStatusPresentation.minimumThickness,
+                    height: min(length, secondary.length)
+                )
+                if rect.contains(localPoint) { return secondary }
+            }
+            return nil
+        }
+
+        var rowY: CGFloat = 0
+        if primaryLength > 0 {
+            let scale = min(1, length / primaryLength)
+            var cursor = (iconSize?.width ?? 0) * scale
+            for status in primary {
+                let itemWidth = status.length * scale
+                let rect = CGRect(x: cursor, y: rowY, width: itemWidth, height: primaryThickness)
+                if rect.contains(localPoint) { return status }
+                cursor += itemWidth
+            }
+            rowY += primaryThickness
+        }
+        rowY += CGFloat(countdowns.count) * CompactPillStatusPresentation.minimumThickness
+        if let secondary {
+            let rect = CGRect(
+                x: 0,
+                y: rowY,
+                width: min(length, secondary.length),
+                height: CompactPillStatusPresentation.minimumThickness
+            )
+            if rect.contains(localPoint) { return secondary }
+        }
+        return nil
+    }
 }
 
 struct FloatingIslandInformationView: View {
@@ -103,6 +161,7 @@ struct FloatingIslandInformationView: View {
     var animatesLogo = false
     var onJoinMeeting: (String) -> Void = { _ in }
     var onOpenIMNotifications: () -> Void = {}
+    var onOpenNoticeApp: (String) -> Void = { _ in }
     var queue: SideNoticeQueue?
 
     var body: some View {
@@ -153,7 +212,8 @@ struct FloatingIslandInformationView: View {
                                          visualizationStyle: visualizationStyle, item: status.presentation.isMedia ? item : nil,
                                          date: date, leadingInset: status.leadingInset,
                                          controlRegionThickness: layout.primaryThickness, onJoinMeeting: onJoinMeeting,
-                                         onOpenIMNotifications: onOpenIMNotifications, queue: queue)
+                                         onOpenIMNotifications: onOpenIMNotifications, queue: queue,
+                                         onOpenNoticeApp: onOpenNoticeApp)
                     .frame(width: layout.edge.isVertical ? layout.statusThickness : status.length,
                            height: layout.edge.isVertical ? status.length : layout.statusThickness)
             }

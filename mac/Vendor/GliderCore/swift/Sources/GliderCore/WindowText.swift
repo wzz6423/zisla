@@ -45,8 +45,7 @@ public func readWindow(pid: pid_t, elements: [Element], limit: Int = 20_000, bud
 
     let app = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(app, axMessagingTimeout)
-    let window = axCopyAttribute(app, "AXFocusedWindow").0.flatMap(axElement(of:))
-        ?? axCopyAttribute(app, "AXMainWindow").0.flatMap(axElement(of:))
+    let window = frontWindowElement(app)
     let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(budgetMs * 1_000_000)
     var length = 0
     /// With each element, the name of the control it is in.
@@ -97,16 +96,26 @@ public func readWindow(pid: pid_t, elements: [Element], limit: Int = 20_000, bud
     return WindowReading(items: items, isPartial: isPartial)
 }
 
-/// The window `readWindow` reads. The first one in the window list can be a
-/// tooltip.
+/// The window `readWindow` reads: its Accessibility frame when available,
+/// else the front window CoreGraphics lists.
 public func workingWindowFrame(pid: pid_t) -> CGRect? {
+    focusedWindowFrame(pid: pid) ?? frontWindowFrame(pid: pid)
+}
+
+/// The focused (or main) window of `app`, as Accessibility reports it.
+func frontWindowElement(_ app: AXUIElement) -> AXUIElement? {
+    let appAttrs = axCopyAttributes(app, ["AXFocusedWindow", "AXMainWindow"])
+    return appAttrs["AXFocusedWindow"].flatMap(axElement(of:))
+        ?? appAttrs["AXMainWindow"].flatMap(axElement(of:))
+}
+
+/// The frame of the focused (or main) window of `pid`, on the screen or not.
+func focusedWindowFrame(pid: pid_t) -> CGRect? {
     let app = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(app, axMessagingTimeout)
-    let window = axCopyAttribute(app, "AXFocusedWindow").0.flatMap(axElement(of:))
-        ?? axCopyAttribute(app, "AXMainWindow").0.flatMap(axElement(of:))
-    guard let attrs = window.map({ axCopyAttributes($0, ["AXPosition", "AXSize"]) }),
+    guard let attrs = frontWindowElement(app).map({ axCopyAttributes($0, ["AXPosition", "AXSize"]) }),
         let position = axPoint(attrs["AXPosition"]), let size = axSize(attrs["AXSize"])
-    else { return frontWindowFrame(pid: pid) }
+    else { return nil }
     return CGRect(x: position.0, y: position.1, width: size.0, height: size.1)
 }
 
@@ -150,22 +159,31 @@ public func currentUnnamedField(_ field: Element) -> Element? {
 
 /// Apps a coding agent must not work through Glider: a terminal or a script
 /// editor would let it run what its own sandbox forbids, and System Settings
-/// could give it permissions.
+/// could give it permissions. In a code editor it asks for each step instead:
+/// see `runsCode`.
 public func isOffLimitsForAgents(name: String?, bundleId: String?) -> Bool {
-    if isTerminalApp(name) || keepsSecrets(name: name, bundleId: bundleId)
+    if isTerminalApp(name, bundleId: bundleId) || keepsSecrets(name: name, bundleId: bundleId)
         || SystemPrompts.owns(bundleId: bundleId, name: name) { return true }
     let id = bundleId?.lowercased() ?? "", name = name?.lowercased() ?? ""
-    return ["com.apple.systempreferences", "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts",
-        "com.mitchellh.ghostty", "com.github.wez.wezterm", "co.zeit.hyper", "org.tabby"].contains(id)
-        || ["ghostty", "wezterm", "hyper", "tabby", "script editor", "automator", "shortcuts", "system settings"]
+    return [
+        "com.apple.systempreferences", "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts",
+    ].contains(id)
+        || ["script editor", "automator", "shortcuts", "system settings"]
             .contains(name)
 }
 
 /// Password managers: nothing in them is read for an agent.
 public func keepsSecrets(name: String?, bundleId: String?) -> Bool {
     let id = bundleId?.lowercased() ?? "", name = name?.lowercased() ?? ""
-    return ["com.apple.passwords", "com.apple.keychainaccess"].contains(id)
-        || ["1password", "bitwarden", "keychain", "passwords", "lastpass", "dashlane", "keepass", "enpass"]
+    return [
+        "com.apple.passwords", "com.apple.keychainaccess",
+        "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop",
+        "org.keepassxc.keepassxc", "me.proton.pass.electron",
+        "com.markmcguill.strongbox",
+    ].contains(id)
+        || id.hasPrefix("com.markmcguill.strongbox.")
+        || ["1password", "bitwarden", "keychain", "passwords", "lastpass", "dashlane", "keepass", "enpass",
+            "proton pass", "strongbox"]
             .contains { name.contains($0) }
 }
 

@@ -1,12 +1,14 @@
 @preconcurrency import AVFoundation
 import Combine
 import Foundation
+import os
 import ZislaCore
 import ZislaKit
 import ZislaLipReading
 
 @MainActor
 final class LipReadingPlugin: ObservableObject {
+    private static let logger = Logger(subsystem: "dev.wzz.zisla", category: "LipReading")
     nonisolated static let id = "dev.zisla.lip-reading"
     nonisolated static let titleKey = "LipSense"
     nonisolated static let subtitleKey = "系统语音识别支持中文和英文。启用 LipSense、下载对应语言模型并授权摄像头后，LipSense 会辅助相同语言的灵动岛和插件语音输入。没有对应模型时，系统语音识别照常工作。"
@@ -93,7 +95,10 @@ final class LipReadingPlugin: ObservableObject {
             guard downloads[item] == nil else { continue }
             let installed = LipReadingModelStore.installedFiles(in: modelDirectory, language: item) != nil
             if !installed, case .failed? = downloadStates[item] { continue }
-            downloadStates[item] = installed ? .installed : .notInstalled
+            let nextState: DownloadState = installed ? .installed : .notInstalled
+            if downloadStates[item] != nextState {
+                downloadStates[item] = nextState
+            }
         }
     }
 
@@ -241,12 +246,27 @@ final class LipReadingPlugin: ObservableObject {
 
     func warmUpModel(_ language: LipReadingLanguage) {
         guard let activeLifecycle = activeLifecycleIfInstalled(language) else { return }
-        Task { try? await activeLifecycle.warmUp() }
+        Task {
+            do {
+                try await activeLifecycle.warmUp()
+            } catch is CancellationError {
+                return
+            } catch {
+                Self.logger.error("LipSense warm-up failed (\(language.rawValue, privacy: .public)): \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     func recognize(crops: [UInt8], language: LipReadingLanguage) async -> String {
         guard isEnabled, let activeLifecycle = activeLifecycleIfInstalled(language) else { return "" }
-        return (try? await activeLifecycle.recognize(crops: crops)) ?? ""
+        do {
+            return try await activeLifecycle.recognize(crops: crops)
+        } catch is CancellationError {
+            return ""
+        } catch {
+            Self.logger.error("LipSense inference failed (\(language.rawValue, privacy: .public)): \(error.localizedDescription, privacy: .public)")
+            return ""
+        }
     }
 
     func unloadModelImmediately(_ language: LipReadingLanguage) {
@@ -265,7 +285,9 @@ final class LipReadingPlugin: ObservableObject {
 
     private func activeLifecycleIfInstalled(_ language: LipReadingLanguage) -> LipReadingModelLifecycle? {
         guard let files = LipReadingModelStore.installedFiles(in: modelDirectory, language: language) else {
-            lifecycles[language] = nil
+            if let stale = lifecycles.removeValue(forKey: language) {
+                Task { await stale.unloadNow() }
+            }
             return nil
         }
         if let lifecycle = lifecycles[language] { return lifecycle }

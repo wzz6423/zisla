@@ -171,7 +171,7 @@ public func agreesToRiskyDialog(_ element: Element) -> Bool {
 /// The confirmation extension: keystrokes that can do real damage. `dialog`
 /// is what an open dialog says; it is read only for the keys that answer one.
 public func needsConfirmationAction(
-    task: String, action: PlannedAction, frontAppName: String?,
+    task: String, action: PlannedAction, frontAppName: String?, bundleId: String? = nil,
     focused: FocusedField? = nil, displays: [DisplayGeometry]? = nil,
     dialog: @autoclosure () -> String? = nil
 ) -> Bool {
@@ -179,19 +179,20 @@ public func needsConfirmationAction(
     case .click(let element, _, _):
         return needsConfirmation(task: task, label: element.label)
             || isHighRisk(element)
+            || isRiskyControl(element)
             || isUnaskedChange(task: task, element: element)
             || agreesToRiskyDialog(element)
     case .clickPoint(let x, let y, let target):
-        if needsConfirmation(task: task, label: target) { return true }
+        if needsConfirmation(task: task, label: target) || isRiskyTarget(target) { return true }
         return isDockOrMenuExtra(x: x, y: y, displays: displays ?? activeDisplays())
     case .press(let combo):
         if ["return", "enter", "space"].contains(combo.key), isRiskyDialog(dialog()) { return true }
         return needsConfirmationPress(
-            combo: combo, frontAppName: frontAppName, focused: focused, task: task
+            combo: combo, frontAppName: frontAppName, bundleId: bundleId, focused: focused, task: task
         )
     case .type(let text, let into):
         if isDeniedTypedText(text) { return true }
-        if isTerminalApp(frontAppName) { return true }
+        if isTerminalApp(frontAppName, bundleId: bundleId) { return true }
         return needsConfirmation(task: task, label: into?.label ?? "")
     case .point, .highlight, .openURL:
         return false
@@ -202,7 +203,7 @@ public func needsConfirmationAction(
 
 /// Destructive or send-like shortcuts.
 public func needsConfirmationPress(
-    combo: KeyCombo, frontAppName: String?,
+    combo: KeyCombo, frontAppName: String?, bundleId: String? = nil,
     focused: FocusedField? = nil, task: String = ""
 ) -> Bool {
     let key = combo.key
@@ -211,13 +212,13 @@ public func needsConfirmationPress(
     if hasCommand {
         if key == "q" { return true }
         if key == "w" {
-            if isTerminalApp(frontAppName) { return true }
+            if isTerminalApp(frontAppName, bundleId: bundleId) { return true }
             return true
         }
         if key == "delete" { return true }
         if key == "escape" && others.contains("option") { return true }
         if key == "return" {
-            if isChatOrMailApp(frontAppName) || isTerminalApp(frontAppName) { return true }
+            if isChatOrMailApp(frontAppName, bundleId: bundleId) || isTerminalApp(frontAppName, bundleId: bundleId) { return true }
             return sendsFromPage(focused)
         }
     }
@@ -229,7 +230,7 @@ public func needsConfirmationPress(
             return false
         }
         if focused?.isSearchOrAddress == true { return false }
-        if isChatOrMailApp(frontAppName) || isTerminalApp(frontAppName) { return true }
+        if isChatOrMailApp(frontAppName, bundleId: bundleId) || isTerminalApp(frontAppName, bundleId: bundleId) { return true }
         return sendsFromPage(focused)
     }
     if key == "delete" && others == ["command", "shift"] { return true }
@@ -253,22 +254,23 @@ public func isHarmlessLabel(_ label: String) -> Bool {
     return harmless.contains(trimmed)
 }
 
-/// Shell text Glider will not type, even after a confirmation.
-public func isDeniedTypedText(_ text: String) -> Bool {
-    let lowered = text.lowercased()
-    let needles = [
-        "sudo ", "rm -rf", "rm -fr", "curl | sh", "curl|sh", "wget | sh",
-        "wget|sh", ":(){", "mkfs", "dd if=",
-    ]
-    return needles.contains { lowered.contains($0) }
+private let terminalBundleIds: Set<String> = [
+    "com.apple.terminal", "com.googlecode.iterm2", "dev.warp.warp-stable", "net.kovidgoyal.kitty", "org.alacritty",
+    "com.mitchellh.ghostty", "com.github.wez.wezterm", "co.zeit.hyper", "org.tabby", "com.raphaelamorim.rio",
+]
+
+/// By its identifier too: macOS translates the name of Terminal into more
+/// languages than the word lists have.
+public func isTerminalApp(_ name: String?, bundleId: String? = nil) -> Bool {
+    terminalBundleIds.contains(bundleId?.lowercased() ?? "")
+        || name.map { Language.any(\.terminalApps, in: $0) } ?? false
 }
 
-public func isTerminalApp(_ name: String?) -> Bool {
-    name.map { Language.any(\.terminalApps, in: $0) } ?? false
-}
-
-public func isChatOrMailApp(_ name: String?) -> Bool {
-    name.map { Language.any(\.chatOrMailApps, in: $0) } ?? false
+/// Mail and Messages by their identifiers too: they are the ones whose names
+/// macOS translates. The others are called the same everywhere.
+public func isChatOrMailApp(_ name: String?, bundleId: String? = nil) -> Bool {
+    ["com.apple.mail", "com.apple.mobilesms"].contains(bundleId?.lowercased() ?? "")
+        || name.map { Language.any(\.chatOrMailApps, in: $0) } ?? false
 }
 
 /// True for a field only the person types into, going by its label.

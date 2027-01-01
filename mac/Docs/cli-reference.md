@@ -197,6 +197,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+Optional “Inline AI Approval and Quick Reply” (Settings → AI) is off by default. When enabled, waiting (`blocked`) AI task rows show Allow, Deny, and quick-reply controls that queue structured responses locally for `zislactl` hooks without reading prompts or answer bodies.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Responses are stored in SQLite (`task_responses`, capped at the newest 256 rows) and printed as JSON Lines with `createdAt` in Unix seconds, `decision` in `allow|deny|reply`, and optional `message` up to 4096 bytes. `--consume` removes returned rows atomically; `response-wait` polls until a response matches by `--id`, `--provider`, or both and exits with `75` on timeout.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Exit codes
 
 | Code | Meaning |
@@ -205,3 +223,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | Invalid argument or subcommand |
 | `65` | Data error, missing task, or corrupted database |
 | `70` | Filesystem or other runtime error |
+| `75` | Timeout waiting for an inline task response |

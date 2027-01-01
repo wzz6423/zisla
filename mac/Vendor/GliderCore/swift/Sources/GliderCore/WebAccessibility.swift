@@ -23,6 +23,7 @@ public final class WebAccessibility: @unchecked Sendable {
     static let chromiumBrowsers = [
         "com.google.chrome", "org.chromium.chromium", "com.microsoft.edgemac", "com.brave.browser",
         "company.thebrowser.browser", "com.vivaldi.vivaldi", "com.operasoftware.opera",
+        "com.ardia.browser",
     ]
 
     /// One run of an app: a pid alone can come back as another app.

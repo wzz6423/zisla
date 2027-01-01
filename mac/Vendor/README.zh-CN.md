@@ -2,19 +2,19 @@
 
 [English](README.md) | **简体中文**
 
-`Sparkle.xcframework` 从官方 Sparkle 2.10.0 二进制发布包中原样提取：
+`Sparkle.xcframework` 从官方 Sparkle 2.11.1 二进制发布包中原样提取：
 
-- 来源：`https://github.com/sparkle-project/Sparkle/releases/tag/2.10.0`
+- 来源：`https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1`
 - 发布文件：`Sparkle-for-Swift-Package-Manager.zip`
-- SHA-256：`17e28312b8e18ab7cdbbe09a6fb28cc55a5479ec6c371dbc07cdecd2a14fd959`
+- SHA-256：`a2117a9371eae8058cee212525e16c0613b553ab068e66e70642e3b0a3ef9628`
 - 许可证：MIT
 
 将 XCFramework 纳入仓库，是因为部分 macOS 代理配置下，SwiftPM 的 Git 拉取和构建依赖下载不够稳定。更新前必须核对 Sparkle 对应 tag 的 `Package.swift` 中公布的源压缩包校验值。
 
-`MediaRemoteAdapter.framework` 使用 MediaRemote Adapter 0.7.6 源码构建，未作修改：
+`MediaRemoteAdapter.framework` 使用 MediaRemote Adapter 0.9.1 源码构建（Universal `x86_64`/`arm64`，最低部署目标 macOS 14.0），未作修改：
 
-- 来源：`https://github.com/ungive/mediaremote-adapter/releases/tag/v0.7.6`
-- Commit：`3ac3d4bdf862c7b5399b4fba4df5689f5c38609a`
+- 来源：`https://github.com/ungive/mediaremote-adapter/releases/tag/v0.9.1`
+- Commit：`ca788dc4375c50433e64c7891a8002eda2018a3d`
 - 许可证：BSD-3-Clause，副本位于 `Resources/MediaRemoteAdapter/LICENSE`
 
 将此辅助组件纳入仓库，使打包后的应用能在 macOS 15.4 及更新版本上读取系统“正在播放”会话，无需在使用时下载依赖。
@@ -50,18 +50,18 @@
 - 许可证：MIT，副本位于 `Resources/ThirdPartyLicenses/LipflowKit-LICENSE.txt`
 - 保留范围：`Apple/FaceTracker.swift` 与 `Core/{Types,Alignment,Warp,Resample,MouthCrops,Normalize,CTCGreedy,Tokens,WordErrorRate}.swift`，用于 Vision 人脸/唇部定位、仿射口部对齐、张量归一化、CTC 贪心解码与词错误率匹配；不包含上游 Core ML 模型、束搜索与 Python 应用代码。
 
-`Sources/CLipReadingORT` 中的 C API 头文件 `onnxruntime_c_api.h` 和 `onnxruntime_ep_c_api.h` 原样取自 ONNX Runtime 1.23.2：
+`Sources/CLipReadingORT` 中的 C API 头文件 `onnxruntime_c_api.h` 和 `onnxruntime_ep_c_api.h` 原样取自 ONNX Runtime 1.23.2（`ORT_API_VERSION` 23）：
 
 - 来源：`https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2`
 - 版本：`1.23.2`
 - 许可证：MIT，副本位于 `Resources/ThirdPartyLicenses/ONNXRuntime-LICENSE.txt`
-- 运行时动态库：用户安装可选「唇读增强」模型时按需下载 `libonnxruntime.1.23.2.dylib` 并校验 SHA-256。
+- 运行时动态库：用户安装可选「唇读增强」模型时按需下载并校验 SHA-256——Apple 芯片下载 `libonnxruntime.1.32.0.dylib`（ONNX Runtime `1.32.0`，与 `ORT_API_VERSION` 23 ABI 兼容），Intel 芯片下载 `libonnxruntime.1.23.2.dylib`（上游在 `1.23.2` 后不再提供 macOS `x86_64` 预编译包）。
 
 `GliderInference` 用于可选 Qwen3-VL 2B Metal 模型的 `llama.cpp` 运行时动态库与 C 头文件：
 
-- 来源：`https://github.com/ggml-org/llama.cpp/releases/tag/b13743`
-- 版本：`b13743`
-- 发布文件：`llama-b13743-bin-macos-arm64.tar.gz`
-- SHA-256：`fb427cec41ab9f33b0be11c321cf532b4e469b486a2db37fcaff3ae5c09f313d`
+- 来源：`https://github.com/ggml-org/llama.cpp/releases/tag/b13801`
+- 版本：`b13801`
+- 发布文件：`llama-b13801-bin-macos-arm64.tar.gz`
+- SHA-256：`b528a0c51f007101cc419bc9141da0a6e1149ad2e063e29138359c977c344183`
 - 许可证：MIT，副本位于 `Resources/ThirdPartyLicenses/LlamaCpp-LICENSE.txt`
 - 内置头文件：`Helpers/Glider/CGliderLlama/include/` 下的 `ggml.h`、`ggml-alloc.h`、`ggml-backend.h`、`ggml-cpu.h`、`ggml-opt.h`、`gguf.h`、`llama.h`、`mtmd.h`、`mtmd-helper.h`

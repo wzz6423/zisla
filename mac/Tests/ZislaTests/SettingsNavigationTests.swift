@@ -160,7 +160,10 @@ struct SettingsNavigationTests {
     func settingIconsKeepTheirCategoryColorsAcrossPages() {
         for page in SettingsSection.allCases {
             for category in SettingsSection.allCases {
-                #expect(page.iconColor(for: category.symbol) == category.iconColor,
+                let expectedColor = (page == .general && category.symbol == "sparkles")
+                    ? SettingsSection.general.iconColor
+                    : category.iconColor
+                #expect(page.iconColor(for: category.symbol) == expectedColor,
                         "The \(category.rawValue) icon must keep its identity on the \(page.rawValue) page")
             }
             #expect(page.iconColor(for: "") == page.iconColor)
@@ -261,7 +264,9 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
         #expect(!SettingsSection.agentChat.isVisible(settings: settings))
         #expect(SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
-        #expect(!SettingsSection.orbit.isVisible(settings: settings, enabledPlugins: [.orbit]))
+        #expect(!SettingsSection.orbit.isVisible(settings: settings))
+        #expect(SettingsSection.orbit.isVisible(settings: settings, enabledPlugins: [.orbit]))
+        #expect(!SettingsSection.lipReading.isVisible(settings: settings, enabledPlugins: [.lipReading]))
         #expect(!SettingsSection.glide.prefersWideLayout)
         let groups = SettingsSectionGroup.allCases
         #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })
@@ -370,7 +375,9 @@ struct SettingsNavigationTests {
         #expect(SettingsSection.glide.isVisible(settings: settings, enabledPlugins: [.glide]))
         #expect(!SettingsSection.agentChat.isVisible(settings: settings))
         #expect(SettingsSection.agentChat.isVisible(settings: settings, enabledPlugins: [.agentChat]))
-        #expect(!SettingsSection.orbit.isVisible(settings: settings, enabledPlugins: [.orbit]))
+        #expect(!SettingsSection.orbit.isVisible(settings: settings))
+        #expect(SettingsSection.orbit.isVisible(settings: settings, enabledPlugins: [.orbit]))
+        #expect(!SettingsSection.lipReading.isVisible(settings: settings, enabledPlugins: [.lipReading]))
         #expect(!SettingsSection.glide.prefersWideLayout)
         let groups = SettingsSectionGroup.allCases
         #expect(groups.firstIndex(of: .plugins) == groups.firstIndex(of: .others).map { $0 + 1 })

@@ -1,0 +1,16 @@
+"appName" = "Glider";
+"ok" = "OK";
+"cancel" = "Anuluj";
+"confirm" = "Potwierdź";
+"close" = "Zamknij";
+"stop" = "Zatrzymaj";
+"resume" = "Wznów";
+"undo" = "Cofnij";
+"yes" = "Tak";
+"no" = "Nie";
+"allow" = "Pozwól";
+"mute" = "Wycisz mikrofon";
+"unmute" = "Włącz mikrofon";
+"request" = "Polecenie";
+"typeRequest" = "Wpisz polecenie…";
+"voiceInput" = "Sterowanie głosem";

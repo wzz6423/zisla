@@ -46,6 +46,18 @@ private enum AIAgentURLBuilder {
         return url
     }
 
+    static func geminiModelsURL(baseURL: String) throws -> URL {
+        var url = try url(baseURL: baseURL, pathComponents: [])
+        let parts = url.path.split(separator: "/").map { $0.lowercased() }
+        if !parts.contains("v1beta"), !parts.contains("v1alpha") {
+            url.appendPathComponent("v1beta", isDirectory: true)
+        }
+        if url.lastPathComponent.lowercased() != "models" {
+            url.appendPathComponent("models")
+        }
+        return url
+    }
+
     static func versionedURL(baseURL: String, pathComponents: [String]) throws -> URL {
         var url = try url(baseURL: baseURL, pathComponents: [])
         let existing = url.path.split(separator: "/").map(String.init)
@@ -312,7 +324,7 @@ public struct AIAgentChannelProbeService: Sendable {
                 url = components?.url ?? url
                 request = AIAgentURLBuilder.request(url: url, apiKey: apiKey, protocolKind: route.protocolKind)
             case .geminiGenerateContent:
-                let url = try AIAgentURLBuilder.url(baseURL: route.baseURL, pathComponents: ["v1beta", "models"])
+                let url = try AIAgentURLBuilder.geminiModelsURL(baseURL: route.baseURL)
                 request = AIAgentURLBuilder.request(url: url, apiKey: apiKey, protocolKind: route.protocolKind)
             }
             let (_, response) = try await session.data(for: request)
@@ -392,7 +404,7 @@ public struct AIAgentModelCatalogService: Sendable {
                 protocolKind: route.protocolKind
             )
         case .geminiGenerateContent:
-            let url = try AIAgentURLBuilder.url(baseURL: route.baseURL, pathComponents: ["v1beta", "models"])
+            let url = try AIAgentURLBuilder.geminiModelsURL(baseURL: route.baseURL)
             return AIAgentURLBuilder.request(url: url, apiKey: apiKey, protocolKind: route.protocolKind)
         }
     }

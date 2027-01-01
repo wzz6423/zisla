@@ -2866,7 +2866,7 @@
 "onboarding.permissions.title" = "Autorisez les fonctionnalités dont vous avez besoin";
 "onboarding.permissions.body" = "Autorisez l’accès maintenant ou terminez la configuration plus tard dans les réglages. Les fonctionnalités sans autorisation resteront indisponibles entre-temps.";
 "onboarding.permission.accessibility.title" = "Accessibilité";
-"onboarding.permission.accessibility.body" = "Pour les raccourcis globaux, la saisie de texte et l’interaction avec les fenêtres.";
+"onboarding.permission.accessibility.body" = "Pour les raccourcis globaux, la saisie de texte, l’interaction avec les fenêtres et le miroir des notifications système.";
 "onboarding.permission.input_monitoring.title" = "Surveillance de l’entrée";
 "onboarding.permission.input_monitoring.body" = "Pour détecter les raccourcis clavier globaux et les actions de saisie.";
 "onboarding.permission.screen_recording.title" = "Enregistrement de l’écran";
@@ -4557,6 +4557,39 @@
 "越南中秋灯笼节" = "Têt Trung Thu";
 "伊斯坦布尔郁金香节" = "Festival des tulipes d’Istanbul";
 "土耳其共和国日" = "Fête de la République de Turquie";
+"15 秒" = "15 secondes";
+"60 秒" = "60 secondes";
+"快进快退步长" = "Intervalle de saut";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Afficher les boutons de retour et d’avance rapide dans les commandes multimédias et définir la durée du saut";
+"快退 %ld 秒" = "Reculer de %ld secondes";
+"快进 %ld 秒" = "Avancer de %ld secondes";
+"AI 岛内审批与快捷回复" = "Approbation et réponse rapide IA dans l’îlot";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Autorisez, refusez ou répondez aux tâches IA en attente directement dans l’îlot via un hook zislactl local ; désactivé par défaut, sans lire le contenu des conversations";
+"允许" = "Autoriser";
+"拒绝" = "Refuser";
+"回复或补充说明…" = "Répondre ou ajouter une note…";
+"发送快捷回复" = "Envoyer la réponse rapide";
+"已允许" = "Autorisé";
+"已拒绝" = "Refusé";
+"已回复" = "Répondu";
+"已写入本机 zislactl hook 队列，等待工具读取" = "En file d’attente locale pour lecture par l’outil via zislactl hook";
+"发送失败" = "Échec d’envoi";
+"允许 %@" = "Autoriser %@";
+"拒绝 %@" = "Refuser %@";
+"无法读取 AI 任务响应" = "Impossible de lire les réponses des tâches IA";
+"系统通知镜像" = "Miroir des notifications système";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Afficher les bannières de notification macOS des autres apps dans la Dynamic Island";
+"打开 %@" = "Ouvrir %@";
+"清除全部通知" = "Effacer toutes les notifications";
+
+/* Island trackpad gestures */
+"切换功能页" = "Changer de module";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Balayez horizontalement à deux doigts sur l’en-tête déplié pour changer de module";
+"控制媒体播放" = "Contrôler la lecture multimédia";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Balayez horizontalement à deux doigts sur la capsule média repliée pour changer de piste";
+"关闭临时提示" = "Fermer les alertes temporaires";
+"在收起态临时提示上双指左右滑动立即关闭" = "Balayez horizontalement à deux doigts sur une alerte temporaire repliée pour la fermer immédiatement";
+
 "Echo" = "Echo";
 "汇总信息、Slack 与飞书通知，支持隐私预览与快捷回复。" = "Regroupe les alertes Messages, Slack et Feishu avec aperçu privé et réponse rapide.";
 "飞书" = "Feishu";
@@ -4600,7 +4633,6 @@
 "请求失败（HTTP %ld）" = "Échec de la requête (HTTP %ld)";
 "无法读取本地信息数据库" = "Impossible de lire la base Messages locale";
 "此消息暂不支持快捷回复" = "Réponse rapide non prise en charge pour ce message";
-"发送失败" = "Échec de l'envoi";
 "数据格式异常" = "Format de données invalide";
 "凭据已保存至 macOS 钥匙串" = "Identifiants enregistrés dans le Trousseau macOS";
 "无法写入 macOS 钥匙串" = "Impossible d'enregistrer dans le Trousseau macOS";

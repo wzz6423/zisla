@@ -199,8 +199,9 @@ enum OrbitMemory {
             entries[index].tags = normalizeTags(entries[index].tags + normalizedTags)
             entries[index].source = source
             entries[index].updatedAt = now
+            let updated = entries[index]
             compact(&entries, now: now)
-            return entries.first(where: { $0.id == entries[index].id }) ?? entries[index]
+            return entries.first(where: { $0.id == updated.id }) ?? updated
         }
 
         let created = OrbitMemoryEntry(

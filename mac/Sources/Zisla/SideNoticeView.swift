@@ -105,6 +105,7 @@ struct CompactStatusBarView: View {
     var onCompactLengthChanged: (CGFloat) -> Void = { _ in }
     var onJoinMeeting: (String) -> Void = { _ in }
     var onOpenIMNotifications: () -> Void = {}
+    var onOpenNoticeApp: (String) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -157,6 +158,7 @@ struct CompactStatusBarView: View {
                         let retained = displayState.recyclingBubbles.first { $0.side == side }
                         CollapsedIslandBubbleSlot(progress: active == nil ? 0 : 1, side: side, mainSize: size,
                                                   item: active ?? retained, settings: settings, queue: queue,
+                                                  onOpenNoticeApp: onOpenNoticeApp,
                                                   notchBackground: notchBackground,
                                                   onOpenIMNotifications: onOpenIMNotifications)
                             .animation(reduceMotion || !displayState.animatesBubbles ? nil : ZislaMotion.islandBubble,
@@ -194,7 +196,8 @@ struct CompactStatusBarView: View {
                 FloatingIslandInformationView(layout: information,
                                               visualizationStyle: settingsStore.settings.mediaVisualizationStyle, item: media.snapshot, date: date,
                                               animatesLogo: animatesLogo, onJoinMeeting: onJoinMeeting,
-                                              onOpenIMNotifications: onOpenIMNotifications, queue: queue)
+                                              onOpenIMNotifications: onOpenIMNotifications,
+                                              onOpenNoticeApp: onOpenNoticeApp, queue: queue)
                     .onChange(of: information.size, initial: true) { _, size in
                         onCompactLengthChanged(displayState.islandEdge.isVertical ? size.height : size.width)
                     }
@@ -372,7 +375,8 @@ struct CompactStatusBarView: View {
                 presentation: presentation, text: text, edge: displayState.islandEdge,
                 visualizationStyle: settingsStore.settings.mediaVisualizationStyle,
                 item: presentation.isMedia ? media.snapshot : nil, date: date,
-                onJoinMeeting: onJoinMeeting, onOpenIMNotifications: onOpenIMNotifications, queue: queue
+                onJoinMeeting: onJoinMeeting, onOpenIMNotifications: onOpenIMNotifications, queue: queue,
+                onOpenNoticeApp: onOpenNoticeApp
             )
             .frame(width: displayState.islandEdge.isVertical ? thickness : nil,
                    height: displayState.islandEdge.isVertical ? nil : thickness)
@@ -537,7 +541,8 @@ struct CompactStatusBarView: View {
                     CompactPillStatusContent(
                         presentation: transientStatus, text: transientStatus.text, edge: .top,
                         visualizationStyle: settings.mediaVisualizationStyle, item: nil, date: .distantPast,
-                        onOpenIMNotifications: onOpenIMNotifications, queue: queue, centerInset: displayState.compactBarCenterInset
+                        onOpenIMNotifications: onOpenIMNotifications, queue: queue, centerInset: displayState.compactBarCenterInset,
+                        onOpenNoticeApp: onOpenNoticeApp
                     )
                 } else if LowBatteryNoticeController.isLowBatteryNotice(transientNotice) {
                     CompactLowBatteryBar(
@@ -1114,6 +1119,7 @@ private struct CompactFocusTransitionBar: View {
 struct MessageAppIcon: View {
     var bundleIdentifier: String?
     var size: CGFloat
+    var fallbackSymbolName: String = "message.fill"
 
     var body: some View {
         Group {
@@ -1123,8 +1129,8 @@ struct MessageAppIcon: View {
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fill)
             } else {
-                Image(systemName: "message.fill")
-                    .font(.system(size: 14, weight: .semibold))
+                Image(systemName: fallbackSymbolName)
+                    .font(.system(size: min(14, size * 0.64), weight: .semibold))
                     .foregroundStyle(.blue)
             }
         }
