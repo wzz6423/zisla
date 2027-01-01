@@ -159,19 +159,22 @@ enum BorderBeamGeometry {
         to layer: CAShapeLayer,
         arcFraction: Double,
         duration: TimeInterval,
-        key: String
+        key: String,
+        phaseOffsetFraction: Double = 0
     ) {
         let clampedArc = min(max(arcFraction.isFinite ? arcFraction : 0.25, 0.01), 0.99)
+        let clampedOffset = min(max(phaseOffsetFraction.isFinite ? phaseOffsetFraction : 0, 0), 1 - clampedArc)
         let safeDuration = max(0.2, duration.isFinite ? duration : 2.0)
         let halfArc = clampedArc * 0.5
+        let halfOffset = clampedOffset * 0.5
 
         let startAnim = CABasicAnimation(keyPath: "strokeStart")
-        startAnim.fromValue = 0.0
-        startAnim.toValue = 0.5
+        startAnim.fromValue = halfOffset
+        startAnim.toValue = 0.5 + halfOffset
 
         let endAnim = CABasicAnimation(keyPath: "strokeEnd")
-        endAnim.fromValue = halfArc
-        endAnim.toValue = 0.5 + halfArc
+        endAnim.fromValue = halfOffset + halfArc
+        endAnim.toValue = 0.5 + halfOffset + halfArc
 
         let group = CAAnimationGroup()
         group.animations = [startAnim, endAnim]
@@ -261,7 +264,12 @@ private final class BorderBeamHostView: NSView {
         super.viewWillMove(toWindow: newWindow)
         if newWindow == nil {
             stopAnimations()
-        } else if let lastPath, !lastPath.isEmpty {
+        }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil, let lastPath, !lastPath.isEmpty {
             installAnimationsIfNeeded()
         }
     }
@@ -279,11 +287,12 @@ private final class BorderBeamHostView: NSView {
     ) {
         let sizeChanged = lastBoundsSize != size
         let pathChanged = lastPath != cgPath
+        let transparencyChanged = lastReduceTransparency != reduceTransparency
         let strokeChanged = lastPalette != palette
             || lastLineWidth != lineWidth
             || lastShowsBase != showsBaseStroke
             || lastBaseOpacity != baseStrokeOpacity
-            || lastReduceTransparency != reduceTransparency
+            || transparencyChanged
         let timingChanged = lastArcFraction != arcFraction || lastDuration != duration
 
         guard sizeChanged || pathChanged || strokeChanged || timingChanged || !animationsInstalled else {
@@ -329,7 +338,7 @@ private final class BorderBeamHostView: NSView {
 
         CATransaction.commit()
 
-        if timingChanged || !animationsInstalled {
+        if timingChanged || transparencyChanged || !animationsInstalled {
             stopAnimations()
             installAnimationsIfNeeded()
         }
@@ -342,20 +351,23 @@ private final class BorderBeamHostView: NSView {
                 to: haloLayer,
                 arcFraction: lastArcFraction,
                 duration: lastDuration,
-                key: "borderBeamHalo"
+                key: "borderBeamHalo",
+                phaseOffsetFraction: 0
             )
         }
         BorderBeamGeometry.applyStrokeAnimation(
             to: bodyLayer,
             arcFraction: lastArcFraction * 0.72,
             duration: lastDuration,
-            key: "borderBeamBody"
+            key: "borderBeamBody",
+            phaseOffsetFraction: lastArcFraction * 0.28
         )
         BorderBeamGeometry.applyStrokeAnimation(
             to: headLayer,
             arcFraction: lastArcFraction * 0.30,
             duration: lastDuration,
-            key: "borderBeamHead"
+            key: "borderBeamHead",
+            phaseOffsetFraction: lastArcFraction * 0.70
         )
         animationsInstalled = true
     }

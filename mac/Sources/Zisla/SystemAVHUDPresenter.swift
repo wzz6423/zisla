@@ -52,6 +52,11 @@ final class SystemAVHUDPresenter {
     private var panel: IslandPanel?
     private var host: NSHostingView<AppLanguageEnvironment<SystemAVHUDView>>?
 
+    var visibleFrame: CGRect? {
+        guard let panel, panel.isVisible else { return nil }
+        return panel.frame
+    }
+
     func show(
         _ hud: SystemAVHUD, layout: ScreenOverlayLayout,
         settings: FeatureSettings, languageStore: AppLanguageStore

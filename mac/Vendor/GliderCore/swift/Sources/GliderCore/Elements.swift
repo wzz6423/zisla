@@ -58,6 +58,8 @@ public struct Element: Sendable {
     /// The menus that lead to this command of a closed menu. It has no place
     /// on screen: it is pressed, never clicked.
     public var menu: [String]?
+    /// Its place in the walk, when a large screen was ranked for a request.
+    public var walkIndex: Int?
     /// Found under the mouse and not listed by the walk of the screen: it is
     /// looked up by itself, not in the tree.
     public var isPointed = false

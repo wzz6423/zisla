@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `response-poll` / `response-wait` / `response-clear`
+
+선택 기능인 '아일랜드 내 AI 승인 및 빠른 답장'(설정 → AI)은 기본값이 꺼짐입니다. 켜면 대기 중(`blocked`)인 AI 작업 행에 허용·거부·빠른 답장 컨트롤이 표시되며, 프롬프트나 응답 본문을 읽지 않고 `zislactl` hook용 구조화 응답을 로컬에 대기시킵니다.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+응답은 SQLite `task_responses` 테이블(최신 256개 유지)에 저장되고 `createdAt`(Unix 초), `decision`(`allow|deny|reply`), 최대 4096바이트의 선택적 `message`를 포함한 JSON Lines로 출력됩니다. `--consume`은 트랜잭션에서 원자적으로 읽고 삭제하며, `response-wait`는 시간 초과 시 종료 코드 `75`를 반환합니다.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## 종료 코드
 
 | 코드 | 의미 |
@@ -182,3 +200,4 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
 | `64` | 잘못된 인수 또는 하위 명령 |
 | `65` | 데이터 오류, 없는 작업 또는 손상된 DB |
 | `70` | 파일 시스템 또는 다른 런타임 오류 |
+| `75` | 아일랜드 작업 응답 대기 시간 초과 |

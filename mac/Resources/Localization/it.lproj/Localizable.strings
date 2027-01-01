@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "Abilita i permessi per le funzioni che ti servono";
 "onboarding.permissions.body" = "Consenti l’accesso ora o completa la configurazione più tardi nelle impostazioni. Le funzioni senza permesso resteranno indisponibili nel frattempo.";
 "onboarding.permission.accessibility.title" = "Accessibilità";
-"onboarding.permission.accessibility.body" = "Per azioni rapide globali, inserimento di testo e interazione con le finestre.";
+"onboarding.permission.accessibility.body" = "Per azioni rapide globali, inserimento di testo, interazione con le finestre e per specchiare le notifiche di sistema.";
 "onboarding.permission.input_monitoring.title" = "Monitoraggio input";
 "onboarding.permission.input_monitoring.body" = "Per rilevare scorciatoie da tastiera globali e azioni di input.";
 "onboarding.permission.screen_recording.title" = "Registrazione schermo";
@@ -4561,7 +4561,6 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Festival dei Tulipani di Istanbul";
 "土耳其共和国日" = "Festa della Repubblica di Turchia";
-
 "关闭随机播放" = "Disattiva casuale";
 "开启随机播放" = "Attiva casuale";
 "关闭重复播放" = "Disattiva ripetizione";
@@ -4590,3 +4589,36 @@
 "锁屏蓝牙设备电量" = "Batteria Bluetooth sulla schermata di blocco";
 "显示已连接蓝牙配件的电量徽章" = "Mostra i badge batteria degli accessori Bluetooth connessi";
 "%@ · %ld" = "%@ · %ld";
+
+"15 秒" = "15 secondi";
+"60 秒" = "60 secondi";
+"快进快退步长" = "Intervallo di salto";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Mostra i pulsanti per saltare indietro e avanti nei controlli multimediali e imposta i secondi di salto";
+"快退 %ld 秒" = "Indietro di %ld secondi";
+"快进 %ld 秒" = "Avanti di %ld secondi";
+"AI 岛内审批与快捷回复" = "Approvazione e risposta rapida IA nell’isola";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Consenti, rifiuta o rispondi alle attività IA in attesa direttamente nell’isola inviando l’esito in locale tramite hook zislactl; disattivato per impostazione predefinita e senza leggere i testi delle conversazioni";
+"允许" = "Consenti";
+"拒绝" = "Rifiuta";
+"回复或补充说明…" = "Rispondi o aggiungi una nota…";
+"发送快捷回复" = "Invia risposta rapida";
+"已允许" = "Consentito";
+"已拒绝" = "Rifiutato";
+"已回复" = "Risposto";
+"已写入本机 zislactl hook 队列，等待工具读取" = "In coda locale in attesa di lettura da parte dello strumento tramite hook zislactl";
+"发送失败" = "Invio non riuscito";
+"允许 %@" = "Consenti %@";
+"拒绝 %@" = "Rifiuta %@";
+"无法读取 AI 任务响应" = "Impossibile leggere le risposte delle attività IA";
+"系统通知镜像" = "Specchia notifiche di sistema";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Mostra i banner di notifica macOS di altre app nella Dynamic Island";
+"打开 %@" = "Apri %@";
+"清除全部通知" = "Cancella tutte le notifiche";
+
+/* Island trackpad gestures */
+"切换功能页" = "Cambia modulo";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Scorri a sinistra o a destra con due dita sull’intestazione espansa per cambiare modulo";
+"控制媒体播放" = "Controlla riproduzione multimediale";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Scorri orizzontalmente con due dita sulla capsula multimediale compressa per cambiare brano";
+"关闭临时提示" = "Chiudi avvisi temporanei";
+"在收起态临时提示上双指左右滑动立即关闭" = "Scorri orizzontalmente con due dita su un avviso temporaneo compresso per chiuderlo subito";

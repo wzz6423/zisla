@@ -161,7 +161,7 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
         let referenceTime = now().timeIntervalSince1970
         var mergedByID: [String: AIProgressTask] = [:]
         if hasLegacy {
-            for task in try queryLegacySessions(in: db, now: referenceTime) {
+            for task in try queryLegacySessions(in: db, excludeV2Sessions: hasV2, now: referenceTime) {
                 mergedByID[task.id] = task
             }
         }
@@ -211,14 +211,16 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
         }
     }
 
-    private func queryV2Sessions(
-        in db: OpaquePointer,
-        hasSessionMessage: Bool,
-        now referenceTime: TimeInterval
-    ) throws -> [AIProgressTask] {
-        let queryLimit = Int64(max(maxSessions * 4, 20))
-        let sql: String = if hasSessionMessage {
-            """
+    static func v2SessionQuerySQL(hasSessionMessage: Bool) -> String {
+        if hasSessionMessage {
+            return """
+            WITH recent AS MATERIALIZED (
+                SELECT s.id, s.title, s.slug, s.time_created, s.time_updated, s.time_busy, s.time_idle, s.model
+                FROM session_v2 s
+                WHERE s.time_archived IS NULL AND s.time_suspended IS NULL
+                ORDER BY MAX(COALESCE(s.time_busy, 0), s.time_updated) DESC
+                LIMIT ?
+            )
             SELECT s.id, s.title, s.slug, s.time_created, s.time_updated, s.time_busy, s.time_idle,
                    COALESCE(json_extract(s.model, '$.id'), json_extract(m.data, '$.model.id'), json_extract(m.data, '$.modelID')) AS model,
                    COALESCE(json_extract(s.model, '$.variant'), json_extract(m.data, '$.model.variant'), json_extract(m.data, '$.variant')) AS variant,
@@ -226,7 +228,7 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
                    m.time_updated AS latest_updated,
                    json_extract(m.data, '$.time.completed') AS latest_completed,
                    json_extract(m.data, '$.finish') AS latest_finish
-            FROM session_v2 s
+            FROM recent s
             LEFT JOIN session_message m ON m.id = (
                 SELECT m2.id
                 FROM session_message m2
@@ -234,25 +236,132 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
                 ORDER BY m2.seq DESC, m2.time_updated DESC, m2.id DESC
                 LIMIT 1
             )
-            WHERE s.time_archived IS NULL AND s.time_suspended IS NULL
             ORDER BY MAX(COALESCE(s.time_busy, 0), s.time_updated) DESC
-            LIMIT ?
-            """
-        } else {
-            """
-            SELECT s.id, s.title, s.slug, s.time_created, s.time_updated, s.time_busy, s.time_idle,
-                   json_extract(s.model, '$.id') AS model,
-                   json_extract(s.model, '$.variant') AS variant,
-                   NULL AS latest_type,
-                   NULL AS latest_updated,
-                   NULL AS latest_completed,
-                   NULL AS latest_finish
-            FROM session_v2 s
-            WHERE s.time_archived IS NULL AND s.time_suspended IS NULL
-            ORDER BY MAX(COALESCE(s.time_busy, 0), s.time_updated) DESC
-            LIMIT ?
             """
         }
+        return """
+        SELECT s.id, s.title, s.slug, s.time_created, s.time_updated, s.time_busy, s.time_idle,
+               json_extract(s.model, '$.id') AS model,
+               json_extract(s.model, '$.variant') AS variant,
+               NULL AS latest_type,
+               NULL AS latest_updated,
+               NULL AS latest_completed,
+               NULL AS latest_finish
+        FROM session_v2 s
+        WHERE s.time_archived IS NULL AND s.time_suspended IS NULL
+        ORDER BY MAX(COALESCE(s.time_busy, 0), s.time_updated) DESC
+        LIMIT ?
+        """
+    }
+
+    static func legacySessionQuerySQL(excludeV2Sessions: Bool) -> String {
+        let v2Exclusion = excludeV2Sessions
+            ? "AND NOT EXISTS (SELECT 1 FROM session_v2 v2 WHERE v2.id = s.id)"
+            : ""
+        return """
+        WITH recent AS MATERIALIZED (
+            SELECT s.id, s.title, s.time_created, s.time_updated
+            FROM session s
+            WHERE s.time_archived IS NULL
+              \(v2Exclusion)
+            ORDER BY s.time_updated DESC
+            LIMIT ?
+        )
+        SELECT s.id, s.title, s.time_created, s.time_updated,
+               json_extract(m.data, '$.role') AS role,
+               json_extract(m.data, '$.time.completed') AS completed,
+               (
+                   SELECT MAX(CAST(json_extract(m2.data, '$.time.created') AS INTEGER))
+                   FROM message m2
+                   WHERE m2.session_id = s.id
+                     AND json_extract(m2.data, '$.role') = 'user'
+               ) AS latest_user_created,
+               (
+                   SELECT json_extract(m2.data, '$.time.created')
+                   FROM message m2
+                   WHERE m2.session_id = s.id
+                     AND json_extract(m2.data, '$.role') = 'assistant'
+                   ORDER BY CAST(json_extract(m2.data, '$.time.created') AS INTEGER) DESC,
+                            m2.time_updated DESC,
+                            m2.id DESC
+                   LIMIT 1
+               ) AS latest_assistant_created,
+               (
+                   SELECT json_extract(m2.data, '$.time.completed')
+                   FROM message m2
+                   WHERE m2.session_id = s.id
+                     AND json_extract(m2.data, '$.role') = 'assistant'
+                   ORDER BY CAST(json_extract(m2.data, '$.time.created') AS INTEGER) DESC,
+                            m2.time_updated DESC,
+                            m2.id DESC
+                   LIMIT 1
+               ) AS latest_assistant_completed,
+               (
+                   SELECT json_extract(m2.data, '$.finish')
+                   FROM message m2
+                   WHERE m2.session_id = s.id
+                     AND json_extract(m2.data, '$.role') = 'assistant'
+                   ORDER BY CAST(json_extract(m2.data, '$.time.created') AS INTEGER) DESC,
+                            m2.time_updated DESC,
+                            m2.id DESC
+                   LIMIT 1
+               ) AS latest_assistant_finish,
+               COALESCE(
+                   json_extract(m.data, '$.modelID'),
+                   json_extract(m.data, '$.model.modelID'),
+                   (
+                       SELECT COALESCE(
+                           json_extract(m2.data, '$.modelID'),
+                           json_extract(m2.data, '$.model.modelID')
+                       )
+                       FROM message m2
+                       WHERE m2.session_id = s.id
+                         AND (
+                             json_extract(m2.data, '$.modelID') IS NOT NULL
+                             OR json_extract(m2.data, '$.model.modelID') IS NOT NULL
+                         )
+                       ORDER BY m2.time_updated DESC, m2.id DESC
+                       LIMIT 1
+                   )
+               ) AS model,
+               COALESCE(
+                   json_extract(m.data, '$.variant'),
+                   json_extract(m.data, '$.model.variant'),
+                   (
+                       SELECT COALESCE(
+                           json_extract(m2.data, '$.variant'),
+                           json_extract(m2.data, '$.model.variant')
+                       )
+                       FROM message m2
+                       WHERE m2.session_id = s.id
+                         AND (
+                             json_extract(m2.data, '$.variant') IS NOT NULL
+                             OR json_extract(m2.data, '$.model.variant') IS NOT NULL
+                         )
+                       ORDER BY m2.time_updated DESC, m2.id DESC
+                       LIMIT 1
+                   )
+               ) AS variant,
+               json_extract(m.data, '$.finish') AS finish
+        FROM recent s
+        LEFT JOIN message m ON m.id = (
+            SELECT m2.id
+            FROM message m2
+            WHERE m2.session_id = s.id
+            ORDER BY m2.time_updated DESC, m2.time_created DESC, m2.id DESC
+            LIMIT 1
+        )
+        ORDER BY s.time_updated DESC
+        """
+    }
+
+    private func queryV2Sessions(
+        in db: OpaquePointer,
+        hasSessionMessage: Bool,
+        now referenceTime: TimeInterval
+    ) throws -> [AIProgressTask] {
+        let queryLimit = Int64(max(maxSessions * 4, 20))
+        let sql = Self.v2SessionQuerySQL(hasSessionMessage: hasSessionMessage)
 
         var stmt: OpaquePointer?
         let prepareResult = sqlite3_prepare_v3(db, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &stmt, nil)
@@ -338,96 +447,12 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
         }
     }
 
-    private func queryLegacySessions(in db: OpaquePointer, now referenceTime: TimeInterval) throws -> [AIProgressTask] {
-        let sql = """
-        SELECT s.id, s.title, s.time_created, s.time_updated,
-               json_extract(m.data, '$.role') AS role,
-               json_extract(m.data, '$.time.completed') AS completed,
-               (
-                   SELECT MAX(CAST(json_extract(m2.data, '$.time.created') AS INTEGER))
-                   FROM message m2
-                   WHERE m2.session_id = s.id
-                     AND json_extract(m2.data, '$.role') = 'user'
-               ) AS latest_user_created,
-               (
-                   SELECT json_extract(m2.data, '$.time.created')
-                   FROM message m2
-                   WHERE m2.session_id = s.id
-                     AND json_extract(m2.data, '$.role') = 'assistant'
-                   ORDER BY CAST(json_extract(m2.data, '$.time.created') AS INTEGER) DESC,
-                            m2.time_updated DESC,
-                            m2.id DESC
-                   LIMIT 1
-               ) AS latest_assistant_created,
-               (
-                   SELECT json_extract(m2.data, '$.time.completed')
-                   FROM message m2
-                   WHERE m2.session_id = s.id
-                     AND json_extract(m2.data, '$.role') = 'assistant'
-                   ORDER BY CAST(json_extract(m2.data, '$.time.created') AS INTEGER) DESC,
-                            m2.time_updated DESC,
-                            m2.id DESC
-                   LIMIT 1
-               ) AS latest_assistant_completed,
-               (
-                   SELECT json_extract(m2.data, '$.finish')
-                   FROM message m2
-                   WHERE m2.session_id = s.id
-                     AND json_extract(m2.data, '$.role') = 'assistant'
-                   ORDER BY CAST(json_extract(m2.data, '$.time.created') AS INTEGER) DESC,
-                            m2.time_updated DESC,
-                            m2.id DESC
-                   LIMIT 1
-               ) AS latest_assistant_finish,
-               COALESCE(
-                   json_extract(m.data, '$.modelID'),
-                   json_extract(m.data, '$.model.modelID'),
-                   (
-                       SELECT COALESCE(
-                           json_extract(m2.data, '$.modelID'),
-                           json_extract(m2.data, '$.model.modelID')
-                       )
-                       FROM message m2
-                       WHERE m2.session_id = s.id
-                         AND (
-                             json_extract(m2.data, '$.modelID') IS NOT NULL
-                             OR json_extract(m2.data, '$.model.modelID') IS NOT NULL
-                         )
-                       ORDER BY m2.time_updated DESC, m2.id DESC
-                       LIMIT 1
-                   )
-               ) AS model,
-               COALESCE(
-                   json_extract(m.data, '$.variant'),
-                   json_extract(m.data, '$.model.variant'),
-                   (
-                       SELECT COALESCE(
-                           json_extract(m2.data, '$.variant'),
-                           json_extract(m2.data, '$.model.variant')
-                       )
-                       FROM message m2
-                       WHERE m2.session_id = s.id
-                         AND (
-                             json_extract(m2.data, '$.variant') IS NOT NULL
-                             OR json_extract(m2.data, '$.model.variant') IS NOT NULL
-                         )
-                       ORDER BY m2.time_updated DESC, m2.id DESC
-                       LIMIT 1
-                   )
-               ) AS variant,
-               json_extract(m.data, '$.finish') AS finish
-        FROM session s
-        LEFT JOIN message m ON m.id = (
-            SELECT m2.id
-            FROM message m2
-            WHERE m2.session_id = s.id
-            ORDER BY m2.time_updated DESC, m2.time_created DESC, m2.id DESC
-            LIMIT 1
-        )
-        WHERE s.time_archived IS NULL
-        ORDER BY s.time_updated DESC
-        LIMIT ?
-        """
+    private func queryLegacySessions(
+        in db: OpaquePointer,
+        excludeV2Sessions: Bool,
+        now referenceTime: TimeInterval
+    ) throws -> [AIProgressTask] {
+        let sql = Self.legacySessionQuerySQL(excludeV2Sessions: excludeV2Sessions)
 
         var stmt: OpaquePointer?
         let prepareResult = sqlite3_prepare_v3(db, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &stmt, nil)

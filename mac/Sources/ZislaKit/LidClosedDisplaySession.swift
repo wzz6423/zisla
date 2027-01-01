@@ -161,8 +161,11 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
         let collected = OSAllocatedUnfairLock(initialState: Data())
         readerDone.enter()
         DispatchQueue.global(qos: .utility).async {
-            defer { readerDone.leave() }
             let handle = outputPipe.fileHandleForReading
+            defer {
+                try? handle.close()
+                readerDone.leave()
+            }
             var buffer = Data()
             while buffer.count <= limit {
                 guard let chunk = try? handle.read(upToCount: min(8_192, limit + 1 - buffer.count)),
@@ -176,12 +179,10 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
         if completed.wait(timeout: .now() + 5) == .timedOut {
             process.terminate()
             _ = completed.wait(timeout: .now() + 1)
-            try? outputPipe.fileHandleForReading.close()
             _ = readerDone.wait(timeout: .now() + 1)
             throw CocoaError(.executableRuntimeMismatch)
         }
         _ = readerDone.wait(timeout: .now() + 1)
-        try? outputPipe.fileHandleForReading.close()
         let data = collected.withLock { $0 }
         guard process.terminationReason == .exit, process.terminationStatus == 0,
               data.count <= limit,
@@ -377,7 +378,13 @@ final class LidClosedDisplaySessionProcess: @unchecked Sendable {
             self.completed = completed
             try child.close()
             ownsPipe = false
-            return try PMSetLidClosedDisplaySession(pipe: pipe)
+            do {
+                return try PMSetLidClosedDisplaySession(pipe: pipe)
+            } catch {
+                process.terminate()
+                _ = completed.wait(timeout: .now() + 1)
+                throw error
+            }
         }
     }
 }

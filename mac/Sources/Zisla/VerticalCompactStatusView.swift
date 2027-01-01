@@ -82,6 +82,7 @@ struct CompactPillStatusContent: View {
     var onJoinMeeting: (String) -> Void = { _ in }
     var queue: SideNoticeQueue?
     var centerInset: CGFloat = 0
+    var onOpenNoticeApp: ((String) -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
@@ -139,7 +140,7 @@ struct CompactPillStatusContent: View {
 
     private var dismissButton: some View {
         Button {
-            for id in presentation.dismissalIDs { queue?.remove(id: id) }
+            for id in presentation.dismissalIDs { queue?.dismiss(id: id) }
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 9, weight: .semibold))
@@ -201,6 +202,15 @@ struct CompactPillStatusContent: View {
         .id(showsDismissButton ? presentation.notice.id : nil)
     }
 
+    private var openableAppBundleID: String? {
+        guard presentation.notice.style == .message,
+              onOpenNoticeApp != nil,
+              let bundleID = presentation.notice.appBundleIdentifier,
+              !bundleID.isEmpty
+        else { return nil }
+        return bundleID
+    }
+
     private func statusRow(size: CGSize, includesDismissButton: Bool) -> some View {
         let thickness = edge.isVertical ? size.width : size.height
         let iconSize = max(0, thickness - 8)
@@ -218,7 +228,7 @@ struct CompactPillStatusContent: View {
         let layout = edge.isVertical
             ? AnyLayout(VStackLayout(spacing: 6))
             : AnyLayout(HStackLayout(spacing: 6))
-        return layout {
+        let mainTarget = layout {
             if presentation.priority == .updateAvailable {
                 ForEach([NoticeSide.left, .right], id: \.self) { side in
                     CompactUpdateWing(notice: presentation.notice, side: side, height: thickness,
@@ -258,8 +268,25 @@ struct CompactPillStatusContent: View {
                     }
                 }
                 .background {
-                    if showsDismissButton { CompactIslandControlRegion() }
+                    if showsDismissButton && openableAppBundleID == nil { CompactIslandControlRegion() }
                 }
+            }
+        }
+        return layout {
+            if let bundleID = openableAppBundleID, let onOpenNoticeApp {
+                Button {
+                    onOpenNoticeApp(bundleID)
+                    for id in presentation.dismissalIDs { queue?.dismiss(id: id) }
+                } label: {
+                    mainTarget.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .background { CompactIslandControlRegion() }
+                .accessibilityIdentifier("notice.open-app")
+                .accessibilityLabel(AppLocalization.text("打开 %@", presentation.notice.appName ?? presentation.notice.title))
+                .help(AppLocalization.text("打开 %@", presentation.notice.appName ?? presentation.notice.title))
+            } else {
+                mainTarget
             }
             if presentation.showsWaveform, identityLength == 0 {
                 waveform(size: iconSize, thickness: thickness)
@@ -336,7 +363,11 @@ struct CompactPillStatusContent: View {
             )
             .frame(width: size, height: size)
         } else if presentation.notice.style == .message {
-            MessageAppIcon(bundleIdentifier: presentation.notice.appBundleIdentifier, size: size)
+            MessageAppIcon(
+                bundleIdentifier: presentation.notice.appBundleIdentifier,
+                size: size,
+                fallbackSymbolName: presentation.notice.symbolName ?? "message.fill"
+            )
         } else if let image = MediaArtworkImageCache.image(from: presentation.notice.artworkData) {
             Image(nsImage: image).resizable().scaledToFit().frame(width: size, height: size)
         } else {

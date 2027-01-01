@@ -59,7 +59,13 @@
 "download.detail" = "模型在这台 Mac 上运行。每个文件下载后都会通过 SHA-256 校验，确认无误后才会使用。";
 "voice.title" = "语音识别";
 "voice.parakeet.title" = "Parakeet";
-"voice.parakeet.detail" = "推荐 · 在 Glider 语音测试中表现最佳 · %@";
+"voice.parakeet.detail" = "支持 25 种欧洲语言，包括英语、西班牙语、德语、法语和波兰语 · 听不懂中文 · %@";
+"voice.qwen3ASR.title" = "Qwen3-ASR 0.6B";
+"voice.qwen3ASR.detail" = "支持中英文及混说 · %@";
+"voice.qwen3ASR.included" = "Qwen3-ASR 包含以下文件";
+"voice.peelListen.title" = "Peel Listen 1";
+"voice.peelListen.detail" = "仅支持英语 · 体积小、速度快 · %@";
+"voice.peelListen.included" = "Peel Listen 包含以下文件";
 "voice.apple.title" = "Apple SpeechAnalyzer";
 "voice.apple.detail" = "Apple 设备端语音识别 · 无需下载模型";
 "voice.skip.title" = "暂不使用语音";
@@ -77,6 +83,7 @@
 "download.overall.label" = "总体下载进度";
 "download.progress" = "%.0f%%";
 "download.progress.separator" = " · ";
+"download.retrying" = "连接已断开，正在重试…";
 "download.verifying" = "正在校验";
 "download.installing" = "正在安装";
 "download.speed" = "%.1f MB/秒";
@@ -140,9 +147,11 @@
 
 "error.license" = "请先接受模型许可协议。";
 "error.busy" = "另一项下载正在进行中。";
+"model.trial.failed" = "新模型未通过这台 Mac 上的测试。";
 "error.space" = "磁盘空间不足，剩余 %@，需要 %@。";
 "error.checksum" = "下载的文件未通过校验，已移除。请重新下载。";
 "error.checksum.detail" = "校验和不匹配，预期为 %@…，实际为 %@…";
+"error.connection" = "网络连接已断开。请检查网络连接，然后重试。";
 "error.status" = "服务器返回了状态码 %@。";
 "error.extraction" = "解压失败，tar 退出码为 %@。";
 "error.keychain" = "security 命令已退出，退出码为 %@";

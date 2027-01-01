@@ -601,31 +601,31 @@ final class GlideMarker: NSPanel {
     }
 
     #if DEBUG
-    static let debugCenterPreviewKey = "ZISLA_DEBUG_GLIDE_CURSOR"
-    static let debugCenterNormalizedPoint = CGPoint(x: 500, y: 500)
+        static let debugCenterPreviewKey = "ZISLA_DEBUG_GLIDE_CURSOR"
+        static let debugCenterNormalizedPoint = CGPoint(x: 500, y: 500)
 
-    static func debugCenterPreviewEnabled(
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> Bool {
-        environment[debugCenterPreviewKey] == "1"
-    }
-
-    static func debugCenterPoint(in screenFrame: CGRect) -> CGPoint {
-        CGPoint(x: screenFrame.midX, y: screenFrame.midY)
-    }
-
-    func showDebugCenterPreview(showCursor: Bool, on screen: NSScreen?) {
-        guard let targetScreen = screen ?? NSScreen.main ?? NSScreen.screens.first else {
-            orderOut(nil)
-            return
+        static func debugCenterPreviewEnabled(
+            environment: [String: String] = ProcessInfo.processInfo.environment
+        ) -> Bool {
+            environment[debugCenterPreviewKey] == "1"
         }
-        show(
-            .point(Self.debugCenterNormalizedPoint),
-            showCursor: showCursor,
-            on: targetScreen,
-            targetBounds: nil
-        )
-    }
+
+        static func debugCenterPoint(in screenFrame: CGRect) -> CGPoint {
+            CGPoint(x: screenFrame.midX, y: screenFrame.midY)
+        }
+
+        func showDebugCenterPreview(showCursor: Bool, on screen: NSScreen?) {
+            guard let targetScreen = screen ?? NSScreen.main ?? NSScreen.screens.first else {
+                orderOut(nil)
+                return
+            }
+            show(
+                .point(Self.debugCenterNormalizedPoint),
+                showCursor: showCursor,
+                on: targetScreen,
+                targetBounds: nil
+            )
+        }
     #endif
 
     func reset() {
@@ -798,10 +798,12 @@ private struct GlidePointerShape: Shape {
 
 struct IslandSendButton: View {
     var usesDarkForeground: Bool = false
+    var accessibilityLabel: String?
     let send: () -> Void
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
+        let label = accessibilityLabel ?? AppLocalization.text("发送")
         Button(action: send) {
             Image(systemName: "arrow.up")
                 .font(.system(size: 11.5, weight: .bold))
@@ -833,8 +835,8 @@ struct IslandSendButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(AppLocalization.text("发送"))
-        .help(AppLocalization.text("发送"))
+        .accessibilityLabel(label)
+        .help(label)
     }
 }
 
@@ -1043,28 +1045,39 @@ struct GlideIslandMorph {
 }
 
 /// Single-line horizontally scrollable text field with IME safety and explicit focus requests.
-private struct GlideScrollableTextField: View {
+struct GlideScrollableTextField: View {
     @Binding var text: String
     let placeholder: String
     let focusRequestID: UInt64
     var usesDarkForeground: Bool = false
+    var fontSize: CGFloat = 12.5
+    var showsLegibilityHalo: Bool = true
+    var isEnabled: Bool = true
+    var onFocusChanged: ((Bool) -> Void)?
     let onSubmit: () -> Void
-    let onTab: () -> Bool
-    let onCancel: () -> Void
+    var onTab: (() -> Bool)?
+    var onCancel: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasMarkedText = false
 
     var body: some View {
         ZStack(alignment: .leading) {
-            if text.isEmpty {
+            if text.isEmpty && !hasMarkedText {
                 Text(verbatim: placeholder)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(usesDarkForeground ? Color.black.opacity(0.58) : Color.white.opacity(0.60))
+                    .font(.system(size: fontSize))
+                    .foregroundStyle(
+                        usesDarkForeground
+                            ? Color.black.opacity(showsLegibilityHalo ? 0.58 : 0.45)
+                            : Color.white.opacity(showsLegibilityHalo ? 0.60 : 0.48)
+                    )
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .allowsHitTesting(false)
                     .shadow(
-                        color: GlideSidePanelLayout.legibilityHaloColor(usesDarkForeground: usesDarkForeground),
-                        radius: 2,
+                        color: showsLegibilityHalo
+                            ? GlideSidePanelLayout.legibilityHaloColor(usesDarkForeground: usesDarkForeground)
+                            : .clear,
+                        radius: showsLegibilityHalo ? 2 : 0,
                         x: 0,
                         y: 0
                     )
@@ -1075,6 +1088,14 @@ private struct GlideScrollableTextField: View {
                 placeholder: placeholder,
                 focusRequestID: focusRequestID,
                 usesDarkForeground: usesDarkForeground,
+                fontSize: fontSize,
+                isEnabled: isEnabled,
+                onFocusChanged: onFocusChanged,
+                onMarkedTextChanged: { marked in
+                    if hasMarkedText != marked {
+                        hasMarkedText = marked
+                    }
+                },
                 onSubmit: onSubmit,
                 onTab: onTab,
                 onCancel: onCancel
@@ -1083,10 +1104,60 @@ private struct GlideScrollableTextField: View {
     }
 }
 
+private final class GlideHorizontalScrollView: NSScrollView {
+    override func layout() {
+        super.layout()
+        guard let textView = documentView as? NSTextView else { return }
+        let minimumWidth = max(contentView.bounds.width, 1)
+        if abs(textView.minSize.width - minimumWidth) > 0.5 {
+            textView.minSize = NSSize(width: minimumWidth, height: textView.minSize.height)
+            if textView.frame.width < minimumWidth {
+                textView.setFrameSize(NSSize(width: minimumWidth, height: textView.frame.height))
+            }
+        }
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) {
+            nextResponder?.scrollWheel(with: event)
+            return
+        }
+        super.scrollWheel(with: event)
+    }
+}
+
 private final class GlideSingleLineTextView: NSTextView {
     var placeholderText: String = ""
+    var onFocusChanged: ((Bool) -> Void)?
+    var onMarkedTextChanged: ((Bool) -> Void)?
 
-    override var acceptsFirstResponder: Bool { true }
+    override var acceptsFirstResponder: Bool { isEditable }
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted {
+            onFocusChanged?(true)
+        }
+        return accepted
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned {
+            onFocusChanged?(false)
+        }
+        return resigned
+    }
+
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        onMarkedTextChanged?(hasMarkedText())
+    }
+
+    override func unmarkText() {
+        super.unmarkText()
+        onMarkedTextChanged?(hasMarkedText())
+    }
 
     override func accessibilityRole() -> NSAccessibility.Role? {
         .textField
@@ -1102,54 +1173,76 @@ private struct GlideScrollableTextFieldRepresentable: NSViewRepresentable {
     let placeholder: String
     let focusRequestID: UInt64
     var usesDarkForeground: Bool = false
+    var fontSize: CGFloat = 12.5
+    var isEnabled: Bool = true
+    var onFocusChanged: ((Bool) -> Void)?
+    var onMarkedTextChanged: ((Bool) -> Void)?
     let onSubmit: () -> Void
-    let onTab: () -> Bool
-    let onCancel: () -> Void
+    var onTab: (() -> Bool)?
+    var onCancel: (() -> Void)?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
     }
 
+    private func verticalInset(for font: NSFont, height: CGFloat) -> CGFloat {
+        let lineHeight = ceil(font.ascender - font.descender + font.leading)
+        return max(0, ((height - lineHeight) / 2 * 2).rounded() / 2)
+    }
+
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSScrollView()
+        let scrollView = GlideHorizontalScrollView()
         scrollView.drawsBackground = false
         scrollView.hasHorizontalScroller = false
         scrollView.hasVerticalScroller = false
         scrollView.borderType = .noBorder
+        scrollView.focusRingType = .none
         scrollView.horizontalScrollElasticity = .allowed
         scrollView.verticalScrollElasticity = .none
         scrollView.autohidesScrollers = true
         scrollView.contentView.drawsBackground = false
 
-        let textView = GlideSingleLineTextView(frame: NSRect(x: 0, y: 0, width: 100, height: 22))
+        let fieldHeight: CGFloat = 22
+        let font = NSFont.systemFont(ofSize: fontSize)
+        let textView = GlideSingleLineTextView(frame: NSRect(x: 0, y: 0, width: 100, height: fieldHeight))
         textView.placeholderText = placeholder
         textView.delegate = context.coordinator
-        textView.isEditable = true
-        textView.isSelectable = true
+        textView.onFocusChanged = { [weak coordinator = context.coordinator] focused in
+            coordinator?.handleFocusChange(focused)
+        }
+        textView.onMarkedTextChanged = { [weak coordinator = context.coordinator] marked in
+            coordinator?.handleMarkedTextChange(marked)
+        }
+        textView.isEditable = isEnabled
+        textView.isSelectable = isEnabled
         textView.isRichText = false
         textView.isFieldEditor = true
+        textView.focusRingType = .none
         textView.drawsBackground = false
-        textView.font = .systemFont(ofSize: 12.5)
+        textView.backgroundColor = .clear
+        textView.font = font
         textView.wantsLayer = true
         let initialColor = usesDarkForeground
             ? NSColor.black.withAlphaComponent(0.92)
             : NSColor.white.withAlphaComponent(0.96)
         textView.textColor = initialColor
         textView.typingAttributes[.foregroundColor] = initialColor
+        textView.typingAttributes[.font] = font
         textView.insertionPointColor = .controlAccentColor
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.isHorizontallyResizable = true
         textView.isVerticallyResizable = false
-        textView.minSize = NSSize(width: 0, height: 22)
-        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: 22)
-        textView.textContainerInset = NSSize(width: 0, height: 3.5)
+        textView.minSize = NSSize(width: 0, height: fieldHeight)
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: fieldHeight)
+        textView.textContainerInset = NSSize(width: 0, height: verticalInset(for: font, height: fieldHeight))
         textView.textContainer?.widthTracksTextView = false
         textView.textContainer?.heightTracksTextView = false
-        textView.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: 22)
+        textView.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: fieldHeight)
         textView.textContainer?.maximumNumberOfLines = 1
         textView.textContainer?.lineFragmentPadding = 0
+        textView.alignment = context.environment.layoutDirection == .rightToLeft ? .right : .left
         textView.string = text
         scrollView.documentView = textView
 
@@ -1162,7 +1255,24 @@ private struct GlideScrollableTextFieldRepresentable: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
+        context.coordinator.isUpdatingNSView = true
+        defer { context.coordinator.isUpdatingNSView = false }
+
         textView.placeholderText = placeholder
+        if textView.isEditable != isEnabled {
+            textView.isEditable = isEnabled
+            textView.isSelectable = isEnabled
+        }
+        let targetFont = NSFont.systemFont(ofSize: fontSize)
+        if textView.font != targetFont {
+            textView.font = targetFont
+            textView.typingAttributes[.font] = targetFont
+            textView.textContainerInset = NSSize(width: 0, height: verticalInset(for: targetFont, height: 22))
+        }
+        let targetAlignment: NSTextAlignment = context.environment.layoutDirection == .rightToLeft ? .right : .left
+        if textView.alignment != targetAlignment {
+            textView.alignment = targetAlignment
+        }
         let targetColor = usesDarkForeground
             ? NSColor.black.withAlphaComponent(0.92)
             : NSColor.white.withAlphaComponent(0.96)
@@ -1218,18 +1328,37 @@ private struct GlideScrollableTextFieldRepresentable: NSViewRepresentable {
         var lastFocusRequestID: UInt64 = 0
         var lastUsesDarkForeground: Bool = false
         var lastText: String = ""
+        var isUpdatingNSView = false
 
         init(parent: GlideScrollableTextFieldRepresentable) {
             self.parent = parent
         }
 
+        func handleFocusChange(_ focused: Bool) {
+            guard let onFocusChanged = parent.onFocusChanged else { return }
+            if isUpdatingNSView {
+                DispatchQueue.main.async { onFocusChanged(focused) }
+            } else {
+                onFocusChanged(focused)
+            }
+        }
+
+        func handleMarkedTextChange(_ marked: Bool) {
+            guard let onMarkedTextChanged = parent.onMarkedTextChanged else { return }
+            if isUpdatingNSView {
+                DispatchQueue.main.async { onMarkedTextChanged(marked) }
+            } else {
+                onMarkedTextChanged(marked)
+            }
+        }
+
         func requestFocus() {
-            guard let textView else { return }
+            guard let textView, textView.isEditable else { return }
             if let window = textView.window {
                 applyFocus(textView, in: window)
             } else {
                 DispatchQueue.main.async { [weak self] in
-                    guard let self, let tv = self.textView, let window = tv.window else { return }
+                    guard let self, let tv = self.textView, tv.isEditable, let window = tv.window else { return }
                     self.applyFocus(tv, in: window)
                 }
             }
@@ -1245,7 +1374,9 @@ private struct GlideScrollableTextFieldRepresentable: NSViewRepresentable {
         }
 
         func textDidChange(_ notification: Notification) {
-            guard let textView = notification.object as? NSTextView, !textView.hasMarkedText() else { return }
+            guard let textView = notification.object as? NSTextView else { return }
+            handleMarkedTextChange(textView.hasMarkedText())
+            guard !textView.hasMarkedText() else { return }
             let sanitized = textView.string
                 .replacingOccurrences(of: "\r\n", with: " ")
                 .replacingOccurrences(of: "\n", with: " ")
@@ -1266,10 +1397,15 @@ private struct GlideScrollableTextFieldRepresentable: NSViewRepresentable {
                 parent.onSubmit()
                 return true
             case #selector(NSResponder.insertTab(_:)):
-                _ = parent.onTab()
+                guard let onTab = parent.onTab else { return false }
+                _ = onTab()
                 return true
             case #selector(NSResponder.cancelOperation(_:)):
-                parent.onCancel()
+                if let onCancel = parent.onCancel {
+                    onCancel()
+                } else {
+                    textView.window?.makeFirstResponder(nil)
+                }
                 return true
             default:
                 return false
@@ -1325,31 +1461,37 @@ enum GlideBackdropLuminance {
         let width = 24
         let height = 8
         let pixelCount = width * height
-        var pixels = [UInt8](repeating: 0, count: pixelCount * 4)
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
-                  data: &pixels,
+                  data: nil,
                   width: width,
                   height: height,
                   bitsPerComponent: 8,
                   bytesPerRow: width * 4,
                   space: colorSpace,
                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-              ) else { return nil }
+              ),
+              let baseAddress = context.data else { return nil }
         context.interpolationQuality = .low
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
 
+        let bytesPerRow = context.bytesPerRow
+        let buffer = baseAddress.assumingMemoryBound(to: UInt8.self)
         var luminances = [Double]()
         luminances.reserveCapacity(pixelCount)
         var minAlpha: UInt8 = 255
-        for index in stride(from: 0, to: pixels.count, by: 4) {
-            let alpha = pixels[index + 3]
-            if alpha < minAlpha { minAlpha = alpha }
-            guard alpha > 0 else { continue }
-            let r = Double(pixels[index])
-            let g = Double(pixels[index + 1])
-            let b = Double(pixels[index + 2])
-            luminances.append((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0)
+        for row in 0..<height {
+            let rowOffset = row * bytesPerRow
+            for col in 0..<width {
+                let index = rowOffset + col * 4
+                let alpha = buffer[index + 3]
+                if alpha < minAlpha { minAlpha = alpha }
+                guard alpha > 0 else { continue }
+                let r = Double(buffer[index])
+                let g = Double(buffer[index + 1])
+                let b = Double(buffer[index + 2])
+                luminances.append((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0)
+            }
         }
         guard !luminances.isEmpty else { return nil }
         luminances.sort()
@@ -1403,8 +1545,8 @@ private actor GlideBackdropSampler {
 
             let config = SCScreenshotConfiguration()
             config.sourceRect = sourceRect
-            config.width = max(1, Int(sourceRect.width.rounded()))
-            config.height = max(1, Int(sourceRect.height.rounded()))
+            config.width = 24
+            config.height = 8
             config.showsCursor = false
             config.ignoreShadows = true
             config.ignoreClipping = false
@@ -1484,10 +1626,8 @@ final class GlideSidePanelController {
         }
     }
 
-    deinit {
-        for observer in backdropObservers {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-        }
+    isolated deinit {
+        stopBackdropMonitoring()
     }
 
     static func firstEditableTextView(in root: NSView?) -> NSTextView? {
@@ -1610,7 +1750,11 @@ final class GlideSidePanelController {
             return
         }
         isSamplingBackdrop = true
-        defer { isSamplingBackdrop = false }
+        defer {
+            if backdropMonitorGeneration == generation {
+                isSamplingBackdrop = false
+            }
+        }
 
         repeat {
             needsFollowUpBackdropSample = false

@@ -1892,6 +1892,31 @@ test('pushed status cards are documented and rendered on Home and Help in every 
   }
 });
 
+test('inline AI approval and quick reply hooks are documented across all 17 locales', () => {
+  const commands = ['response-poll', 'response-wait', 'response-clear'];
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.[8];
+    assert.equal(typeof step, 'string', `${locale} must author the inline approval guide`);
+    for (const command of commands) assert.ok(step.includes(command), `${locale}: ${command}`);
+    if (locale !== 'en') assert.notEqual(step, english.help.guides.ai.steps[8]);
+    assert.equal(site.getSiteContent(locale).help.guides.ai.steps[8], step);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} must render the inline approval guide`);
+
+    const base = locale === 'en' || locale === 'zh-Hans' ? '../../' : `../../docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    const reference = readFileSync(new URL(base + 'mac/Docs/cli-reference' + suffix, import.meta.url), 'utf8');
+    const summary = reference.split('## `response-poll` / `response-wait` / `response-clear`\n\n')[1]?.split('\n\n')[0];
+    assert.ok(summary && step.startsWith(summary), `${locale}: CLI reference inline approval introduction`);
+    for (const file of ['README', 'mac/README']) {
+      const text = readFileSync(new URL(base + file + suffix, import.meta.url), 'utf8');
+      assert.ok(text.includes(summary), `${locale}: ${file} must document inline AI approval`);
+    }
+    for (const term of [...commands, '--consume', '--timeout', '--since', '75']) {
+      assert.ok(reference.includes(term), `${locale}: CLI reference ${term}`);
+    }
+  }
+});
+
 test('AI quota sources and shared Zed and Delta billing are documented in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);
@@ -2012,7 +2037,15 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.extensions.features.recording.description, /HDR on compatible devices.*media imports from the shelf/);
   assert.match(english.extensions.features.permissions.description, /status refreshes after access is granted/);
   assert.match(english.extensions.features.capture.description, /Window snapping includes the settings window/);
-  assert.match(english.extensions.features.windowPreviews.description, /duplicate windows.*context menus/);
+  assert.match(english.extensions.features.windowPreviews.description, /oldest on the left to newest on the right.*peeks that window on screen.*duplicate windows.*context menus/);
+  for (const locale of siteLocales) {
+    const description = authoredCatalogs.get(locale)?.extensions?.features?.windowPreviews?.description;
+    assert.ok(description, `missing windowPreviews.description override for ${locale}`);
+    if (locale !== 'en') {
+      assert.notEqual(description, english.extensions.features.windowPreviews.description, `untranslated windowPreviews.description for ${locale}`);
+    }
+    assert.ok(description.length > 80, `windowPreviews.description looks incomplete for ${locale}`);
+  }
   assert.match(english.extensions.features.copyAssistant.description, /here-documents/);
   assert.match(english.extensions.features.copyAssistant.description, /Quick Notes and clipboard history.*Match Priority.*Quick Notes First or Clipboard First/);
   assert.match(english.extensions.features.copyAssistant.detail, /Quick Notes & clipboard match/);
@@ -3028,14 +3061,36 @@ test('seasonal, festival, and city Dynamic Island scenery is documented across a
     ['vi', 'Cảnh sắc bốn mùa, lễ hội & thành phố'],
     ['tr', 'Mevsim, Bayram ve Şehir Manzaraları'],
   ]);
+  const searchFieldTokens = new Map([
+    ['en', 'Settings search field'],
+    ['zh-Hans', '设置页搜索框'],
+    ['zh-Hant', '設定頁搜尋框'],
+    ['ja', '設定画面の検索欄'],
+    ['ko', '설정 검색란'],
+    ['fr', 'champ de recherche'],
+    ['de', 'im Suchfeld'],
+    ['es', 'campo de búsqueda'],
+    ['pt-BR', 'campo de busca'],
+    ['it', 'campo di ricerca'],
+    ['nl', 'het zoekveld'],
+    ['ru', 'в поле поиска'],
+    ['ar', 'حقل البحث'],
+    ['th', 'ในช่องค้นหา'],
+    ['id', 'kolom pencarian'],
+    ['vi', 'ô tìm kiếm'],
+    ['tr', 'Ayarlar arama kutusu'],
+  ]);
   const englishSentence = 'In Settings → General → Dynamic Island Style, “Seasonal, Festival & City Scenery” (off by default) decorates the expanded island with seasonal foliage and drifting particles on the left and the chosen region’s artwork on the right, automatically switching to global and regional festival scenes with top garlands and fireworks on holidays, gliding a regional transit vehicle across when switching language or region, and staying still with Reduce Motion.';
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {
     const token = localizedTokens.get(locale);
+    const searchFieldToken = searchFieldTokens.get(locale);
     assert.ok(token, `${locale} has expected scenery title token`);
+    assert.ok(searchFieldToken, `${locale} has expected search-field token`);
     const authored = authoredCatalogs.get(locale)?.extensions?.features?.floatingIsland?.description;
     assert.equal(typeof authored, 'string', `${locale} authors floatingIsland description`);
     assert.ok(authored.includes(token), `${locale} web catalog documents ${token}`);
+    assert.ok(authored.includes(searchFieldToken), `${locale} web catalog scopes weather accents to ${searchFieldToken}`);
     if (locale !== 'en') {
       assert.ok(!authored.includes(englishSentence), `${locale} web catalog must not copy English scenery sentence`);
     }
@@ -3044,9 +3099,27 @@ test('seasonal, festival, and city Dynamic Island scenery is documented across a
     for (const rel of [`${root}README${suffix}`, `${root}mac/README${suffix}`]) {
       const markdown = readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
       assert.ok(markdown.includes(token), `${rel} documents ${token}`);
+      assert.ok(markdown.includes(searchFieldToken), `${rel} scopes weather accents to ${searchFieldToken}`);
       if (locale !== 'en') {
         assert.ok(!markdown.includes(englishSentence), `${rel} must not copy English scenery sentence`);
       }
+    }
+  }
+});
+
+test('configurable media skip interval is documented across all 17 locales and docs', () => {
+  const englishStep = authoredCatalogs.get('en')?.help?.guides?.playback?.steps?.[1];
+  assert.equal(typeof englishStep, 'string');
+  assert.ok(englishStep.includes('15'), 'en playback guide step mentions default 15 s skip interval');
+
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.playback?.steps?.[1];
+    assert.equal(typeof step, 'string', `${locale} authors playback guide step[1]`);
+    assert.ok(step.trim().length > 0, `${locale} playback guide step[1] is non-empty`);
+    assert.ok(step.includes('15'), `${locale} playback guide step[1] mentions 15 s default`);
+    if (locale !== 'en') {
+      assert.notEqual(step, englishStep, `${locale} web catalog must not copy English playback guide step[1]`);
     }
   }
 });

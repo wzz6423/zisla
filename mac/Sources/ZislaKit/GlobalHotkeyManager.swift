@@ -165,6 +165,7 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
     private let hasInputMonitoringAccessProvider: () -> Bool
     private let makeSideSpecificEventTap: (CGEventMask, UnsafeMutableRawPointer) -> (port: CFMachPort, canSuppress: Bool)?
     private let makeEventTapRunLoopSource: (CFMachPort) -> CFRunLoopSource?
+    private let setEventTapEnabled: (CFMachPort, Bool) -> Void
     fileprivate private(set) var registeredCarbonHotkeyID: UInt32?
     private var carbonHotkey: (keyCode: UInt32, modifiers: UInt32)?
     private var carbonHotkeyIsPressed = false
@@ -209,7 +210,8 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
             },
             makeEventTapRunLoopSource: {
                 CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0)
-            }
+            },
+            setEventTapEnabled: { CGEvent.tapEnable(tap: $0, enable: $1) }
         )
     }
 
@@ -217,12 +219,14 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
         observeModifierHold: Bool = false,
         hasInputMonitoringAccess: @escaping () -> Bool,
         makeSideSpecificEventTap: @escaping (CGEventMask, UnsafeMutableRawPointer) -> (port: CFMachPort, canSuppress: Bool)?,
-        makeEventTapRunLoopSource: @escaping (CFMachPort) -> CFRunLoopSource?
+        makeEventTapRunLoopSource: @escaping (CFMachPort) -> CFRunLoopSource?,
+        setEventTapEnabled: @escaping (CFMachPort, Bool) -> Void = { CGEvent.tapEnable(tap: $0, enable: $1) }
     ) {
         self.observeModifierHold = observeModifierHold
         hasInputMonitoringAccessProvider = hasInputMonitoringAccess
         self.makeSideSpecificEventTap = makeSideSpecificEventTap
         self.makeEventTapRunLoopSource = makeEventTapRunLoopSource
+        self.setEventTapEnabled = setEventTapEnabled
         Self.instances.add(self)
         if !Self.recordingOwners.isEmpty { suspensionReasons.insert("recording") }
     }
@@ -333,7 +337,7 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
             self.eventHandler = nil
         }
         if let eventTap {
-            CGEvent.tapEnable(tap: eventTap, enable: false)
+            setEventTapEnabled(eventTap, false)
         }
         if let eventTapRunLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), eventTapRunLoopSource, .commonModes)
@@ -521,7 +525,7 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
         self.onKeyDown = onKeyDown
         self.onKeyUp = onKeyUp
         CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-        CGEvent.tapEnable(tap: eventTap, enable: true)
+        setEventTapEnabled(eventTap, true)
         return .registered
     }
 
@@ -535,7 +539,7 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
             voiceOptions?.cancel()
             releaseSideSpecificHotkey(resamplingModifierSides: true)
             if let eventTap {
-                CGEvent.tapEnable(tap: eventTap, enable: true)
+                setEventTapEnabled(eventTap, true)
             }
             return false
         }

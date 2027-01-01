@@ -10,6 +10,7 @@ struct IslandDashboardView: View {
     @ObservedObject private var media: NowPlayingService
     @ObservedObject private var browserDownloads: BrowserDownloadMonitor
     @ObservedObject private var notices: SideNoticeQueue
+    @ObservedObject private var mirroredNotifications: MirroredNotificationInbox
     @ObservedObject private var glide: GlidePlugin
     @ObservedObject private var lipReading: LipReadingPlugin
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,6 +23,7 @@ struct IslandDashboardView: View {
         _media = ObservedObject(wrappedValue: model.media)
         _browserDownloads = ObservedObject(wrappedValue: model.browserDownloads)
         _notices = ObservedObject(wrappedValue: model.notices)
+        _mirroredNotifications = ObservedObject(wrappedValue: model.mirroredNotificationInbox)
         _glide = ObservedObject(wrappedValue: model.glide)
         _lipReading = ObservedObject(wrappedValue: model.lipReading)
     }
@@ -43,6 +45,9 @@ struct IslandDashboardView: View {
 
     private var dynamicCards: some View {
         LazyVGrid(columns: gridColumns, spacing: 8) {
+            ForEach(mirroredNotifications.displayedCards) { card in
+                mirroredNotificationCard(card).transition(cardTransition)
+            }
             if isPomodoroActive {
                 focusCard.transition(cardTransition)
             }
@@ -273,6 +278,19 @@ struct IslandDashboardView: View {
         )
     }
 
+    private func mirroredNotificationCard(_ card: MirroredNotificationInbox.DisplayedCard) -> some View {
+        DashboardMirroredNotificationCard(
+            card: card,
+            onOpenApp: { bundleID, noticeID in
+                model.openMirroredNotificationApplication(bundleIdentifier: bundleID)
+                model.dismissMirroredSystemNotification(id: noticeID)
+            },
+            onDismissNotice: { model.dismissMirroredSystemNotification(id: $0) },
+            onDismissGroup: { model.dismissMirroredSystemNotificationGroup(sourceKey: $0) },
+            onToggleStack: { mirroredNotifications.toggleExpanded(forSourceKey: $0) }
+        )
+    }
+
     private func screenRecordingOperationCard(_ notice: IslandNotice) -> some View {
         dashboardCard(symbol: notice.symbolName ?? "film", title: notice.title,
                       tint: notice.kind == .error ? Color.zislaError : Color.zislaInfo) {
@@ -439,5 +457,271 @@ struct DashboardAIWorkContent: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct DashboardMirroredNotificationCard: View {
+    let card: MirroredNotificationInbox.DisplayedCard
+    let onOpenApp: (String, String) -> Void
+    let onDismissNotice: (String) -> Void
+    let onDismissGroup: (String) -> Void
+    let onToggleStack: (String) -> Void
+
+    var body: some View {
+        switch card {
+        case .single(let notice):
+            singleCard(notice: notice, isExpandedGroupItem: false, collapseSourceKey: nil)
+        case .stack(let group):
+            stackedCard(group: group)
+        case .expandedItem(let notice, let sourceKey, let isGroupHeader, _):
+            singleCard(
+                notice: notice,
+                isExpandedGroupItem: true,
+                collapseSourceKey: isGroupHeader ? sourceKey : nil
+            )
+        }
+    }
+
+    private func singleCard(
+        notice: IslandNotice,
+        isExpandedGroupItem: Bool,
+        collapseSourceKey: String?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Label(headerTitle(for: notice), systemImage: symbolName(for: notice))
+                    .font(.islandMicro(weight: .semibold))
+                    .foregroundStyle(Color.zislaInfo)
+                    .fitsSingleLine()
+                Spacer(minLength: 4)
+                if let collapseSourceKey {
+                    Button {
+                        onToggleStack(collapseSourceKey)
+                    } label: {
+                        HStack(spacing: 2) {
+                            Text(AppLocalization.text("收起"))
+                            Image(systemName: "chevron.up")
+                                .font(.system(size: 7, weight: .bold))
+                        }
+                        .font(.system(size: 9, weight: .semibold))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.white.opacity(0.12)))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .layoutPriority(1)
+                    .accessibilityIdentifier("dashboard.notice.collapse-stack")
+                    .accessibilityLabel(AppLocalization.text("收起"))
+                    .help(AppLocalization.text("收起"))
+                }
+                dismissButton {
+                    onDismissNotice(notice.id)
+                }
+            }
+
+            openableBodyRow(for: notice, iconSize: 30)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
+        .frame(
+            maxWidth: .infinity,
+            minHeight: IslandDashboardLayout.cardHeight,
+            maxHeight: IslandDashboardLayout.cardHeight,
+            alignment: .topLeading
+        )
+        .background {
+            if isExpandedGroupItem {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.white.opacity(0.055))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Color.white.opacity(0.10), lineWidth: 0.5)
+                    )
+            }
+        }
+        .help(tooltipText(for: notice))
+    }
+
+    private func stackedCard(group: MirroredNotificationInbox.SourceGroup) -> some View {
+        let notice = group.latest
+        let plateHeight = IslandDashboardLayout.cardHeight - 6
+        return ZStack(alignment: .top) {
+            if group.count >= 3 {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.white.opacity(0.035))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 0.5)
+                    )
+                    .frame(height: plateHeight)
+                    .padding(.horizontal, 12)
+                    .offset(y: 6)
+                    .allowsHitTesting(false)
+            }
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(0.055))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(Color.white.opacity(0.11), lineWidth: 0.5)
+                )
+                .frame(height: plateHeight)
+                .padding(.horizontal, 6)
+                .offset(y: 3)
+                .allowsHitTesting(false)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
+                    Label(headerTitle(for: notice), systemImage: symbolName(for: notice))
+                        .font(.islandMicro(weight: .semibold))
+                        .foregroundStyle(Color.zislaInfo)
+                        .fitsSingleLine()
+                    Spacer(minLength: 4)
+                    Button {
+                        onToggleStack(group.id)
+                    } label: {
+                        HStack(spacing: 2) {
+                            Text("\(group.count)")
+                                .monospacedDigit()
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 7, weight: .bold))
+                        }
+                        .font(.system(size: 9, weight: .semibold))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.white.opacity(0.14)))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .layoutPriority(1)
+                    .accessibilityIdentifier("dashboard.notice.expand-stack-badge")
+                    .accessibilityLabel(AppLocalization.text("展开"))
+                    .help(AppLocalization.text("展开"))
+                    dismissButton {
+                        onDismissGroup(group.id)
+                    }
+                }
+
+                Button {
+                    onToggleStack(group.id)
+                } label: {
+                    noticeBodyContent(for: notice, iconSize: 28)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("dashboard.notice.expand-stack")
+                .accessibilityLabel(AppLocalization.text("展开"))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, minHeight: plateHeight, maxHeight: plateHeight, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.white.opacity(0.085))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Color.white.opacity(0.15), lineWidth: 0.5)
+                    )
+            )
+        }
+        .frame(
+            maxWidth: .infinity,
+            minHeight: IslandDashboardLayout.cardHeight,
+            maxHeight: IslandDashboardLayout.cardHeight,
+            alignment: .top
+        )
+        .help(tooltipText(for: notice))
+    }
+
+    private func dismissButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 9, weight: .semibold))
+                .frame(width: 14, height: 14)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("dashboard.notice.dismiss")
+        .accessibilityLabel(AppLocalization.text("关闭"))
+        .help(AppLocalization.text("关闭"))
+    }
+
+    @ViewBuilder
+    private func openableBodyRow(for notice: IslandNotice, iconSize: CGFloat) -> some View {
+        let row = noticeBodyContent(for: notice, iconSize: iconSize)
+        if let bundleID = openableAppBundleID(for: notice) {
+            Button {
+                onOpenApp(bundleID, notice.id)
+            } label: {
+                row
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("dashboard.notice.open-app")
+            .accessibilityLabel(AppLocalization.text("打开 %@", headerTitle(for: notice)))
+        } else {
+            row
+        }
+    }
+
+    private func noticeBodyContent(for notice: IslandNotice, iconSize: CGFloat) -> some View {
+        let detail = detailText(for: notice)
+        return HStack(spacing: 7) {
+            MessageAppIcon(
+                bundleIdentifier: notice.appBundleIdentifier,
+                size: iconSize,
+                fallbackSymbolName: symbolName(for: notice)
+            )
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: notice.title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(detail == nil ? 2 : 1)
+                    .truncationMode(.tail)
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(.islandMicro())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func symbolName(for notice: IslandNotice) -> String {
+        notice.symbolName ?? SystemNotificationMirror.fallbackSymbolName
+    }
+
+    private func headerTitle(for notice: IslandNotice) -> String {
+        guard let appName = notice.appName?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !appName.isEmpty
+        else { return AppLocalization.text("系统通知镜像") }
+        return appName
+    }
+
+    private func detailText(for notice: IslandNotice) -> String? {
+        guard let detail = notice.detail?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !detail.isEmpty
+        else { return nil }
+        return detail
+    }
+
+    private func openableAppBundleID(for notice: IslandNotice) -> String? {
+        guard let bundleID = notice.appBundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !bundleID.isEmpty
+        else { return nil }
+        return bundleID
+    }
+
+    private func tooltipText(for notice: IslandNotice) -> String {
+        [notice.appName, notice.title, detailText(for: notice)]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
     }
 }

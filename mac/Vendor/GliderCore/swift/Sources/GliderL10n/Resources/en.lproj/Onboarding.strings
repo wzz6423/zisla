@@ -59,7 +59,13 @@
 "download.detail" = "Models run on this Mac. Each download is verified with SHA-256 before it is used.";
 "voice.title" = "Voice recognition";
 "voice.parakeet.title" = "Parakeet";
-"voice.parakeet.detail" = "Recommended · best result in Glider’s voice benchmark · %@";
+"voice.parakeet.detail" = "Recommended · 25 European languages, including English, Spanish, German, French and Polish · %@";
+"voice.qwen3ASR.title" = "Qwen3-ASR 0.6B";
+"voice.qwen3ASR.detail" = "Mandarin, English and mixed speech · %@";
+"voice.qwen3ASR.included" = "Included with Qwen3-ASR";
+"voice.peelListen.title" = "Peel Listen 1";
+"voice.peelListen.detail" = "English only · small and fast · %@";
+"voice.peelListen.included" = "Included with Peel Listen";
 "voice.apple.title" = "Apple SpeechAnalyzer";
 "voice.apple.detail" = "On-device Apple speech recognition · no model download";
 "voice.skip.title" = "Skip voice for now";
@@ -77,6 +83,7 @@
 "download.overall.label" = "Overall download progress";
 "download.progress" = "%.0f%%";
 "download.progress.separator" = " · ";
+"download.retrying" = "Connection lost, retrying…";
 "download.verifying" = "verifying";
 "download.installing" = "installing";
 "download.speed" = "%.1f MB/s";
@@ -140,9 +147,11 @@
 
 "error.license" = "Accept the model license first.";
 "error.busy" = "Another download is running.";
+"model.trial.failed" = "The new model didn't pass its test on this Mac.";
 "error.space" = "Not enough disk space: %@ free, %@ needed.";
 "error.checksum" = "The downloaded file didn't match its checksum; it was removed. Press Download to try again.";
 "error.checksum.detail" = "checksum mismatch (expected %@…, got %@…)";
+"error.connection" = "The connection was lost. Check your internet connection, then try again.";
 "error.status" = "The server responded with status %@.";
 "error.extraction" = "Extracting the archive failed (tar exit %@).";
 "error.keychain" = "security exited %@";
