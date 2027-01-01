@@ -1,46 +1,32 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
 
 enum ScreenshotBeautifierCanvasMath {
+    static let maxPreviewPixelDimension: CGFloat = 2_400
+
     struct PreviewFrame {
         let layout: ScreenshotBeautifierRenderer.Layout
         let frameGeometry: ScreenshotCanvasGeometry
         let imageGeometry: ScreenshotCanvasGeometry
         let frameRect: CGRect
-        let cardRect: CGRect
+        let screenViewportRect: CGRect
         let imageRect: CGRect
     }
 
-    struct ShadowParameters: Equatable {
-        let colorOpacity: Double
-        let radius: CGFloat
-        let offsetY: CGFloat
-    }
-
-    static func shadowParameters(
-        for style: ScreenshotBeautifierStyle,
-        scale: CGFloat
-    ) -> ShadowParameters? {
-        let intensity = style.sanitized().shadowIntensity
-        guard intensity > 0 else { return nil }
-        let amount = CGFloat(intensity)
-        return ShadowParameters(
-            colorOpacity: 0.12 + 0.42 * intensity,
-            radius: (12 + 48 * amount) * scale / 2,
-            offsetY: (6 + 18 * amount) * scale
+    static func previewPixelSize(
+        frameRect: CGRect,
+        backingScale: CGFloat = 2
+    ) -> (width: Int, height: Int) {
+        let scale = max(1, backingScale)
+        let targetWidth = max(1, frameRect.width * scale)
+        let targetHeight = max(1, frameRect.height * scale)
+        let capScale = min(1, maxPreviewPixelDimension / max(targetWidth, targetHeight))
+        return (
+            max(1, Int((targetWidth * capScale).rounded())),
+            max(1, Int((targetHeight * capScale).rounded()))
         )
-    }
-
-    static func desktopWallpaperURL(
-        for screen: NSScreen?,
-        fallbackScreen: NSScreen? = NSScreen.main,
-        lookup: (NSScreen) -> URL? = { NSWorkspace.shared.desktopImageURL(for: $0) }
-    ) -> URL? {
-        guard let target = screen ?? fallbackScreen else { return nil }
-        return lookup(target)
     }
 
     static func previewFrame(
@@ -68,17 +54,17 @@ enum ScreenshotBeautifierCanvasMath {
             offset: offset
         )
         let scale = frameGeometry.scale
-        let swiftUICard = layout.swiftUICardRect
         let swiftUIImage = layout.swiftUIImageRect
+        let swiftUIViewport = layout.swiftUIScreenViewportRect
         let frameRect = CGRect(
             origin: frameGeometry.origin,
             size: CGSize(width: layout.canvasSize.width * scale, height: layout.canvasSize.height * scale)
         )
-        let cardRect = CGRect(
-            x: frameGeometry.origin.x + swiftUICard.minX * scale,
-            y: frameGeometry.origin.y + swiftUICard.minY * scale,
-            width: swiftUICard.width * scale,
-            height: swiftUICard.height * scale
+        let screenViewportRect = CGRect(
+            x: frameGeometry.origin.x + swiftUIViewport.minX * scale,
+            y: frameGeometry.origin.y + swiftUIViewport.minY * scale,
+            width: swiftUIViewport.width * scale,
+            height: swiftUIViewport.height * scale
         )
         let imageOrigin = CGPoint(
             x: frameGeometry.origin.x + swiftUIImage.minX * scale,
@@ -100,207 +86,80 @@ enum ScreenshotBeautifierCanvasMath {
             frameGeometry: frameGeometry,
             imageGeometry: imageGeometry,
             frameRect: frameRect,
-            cardRect: cardRect,
+            screenViewportRect: screenViewportRect,
             imageRect: imageRect
         )
     }
 }
 
-private struct ScreenshotBeautifierCardCutoutShape: Shape {
-    let cardRect: CGRect
-    let cornerRadius: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.addRect(rect)
-        path.addRoundedRect(
-            in: cardRect,
-            cornerSize: CGSize(width: cornerRadius, height: cornerRadius),
-            style: .continuous
-        )
-        return path
+struct ScreenshotBeautifierDeviceLayerView: View, Equatable {
+    enum Layer: Equatable {
+        case backdropAndChassis
+        case screenForegroundOverlay
     }
-}
 
-struct ScreenshotBeautifierBackdropPreview: View {
-    let preview: ScreenshotBeautifierCanvasMath.PreviewFrame
+    let layer: Layer
+    let layout: ScreenshotBeautifierRenderer.Layout
     let style: ScreenshotBeautifierStyle
-    let backdropImage: NSImage?
+    let frameRect: CGRect
+    let backingScale: CGFloat
 
     var body: some View {
-        let sanitized = style.sanitized()
-        let scale = preview.frameGeometry.scale
-        let cornerRadius = min(
-            sanitized.cornerRadius,
-            min(preview.layout.cardRect.width, preview.layout.cardRect.height) / 2
-        ) * scale
-
-        ZStack(alignment: .topLeading) {
-            backdropFill(sanitized.backdrop)
-                .frame(width: preview.frameRect.width, height: preview.frameRect.height)
-                .clipped()
-                .position(x: preview.frameRect.midX, y: preview.frameRect.midY)
-
-            if let shadow = ScreenshotBeautifierCanvasMath.shadowParameters(for: sanitized, scale: scale) {
-                let localCardRect = CGRect(
-                    x: preview.cardRect.minX - preview.frameRect.minX,
-                    y: preview.cardRect.minY - preview.frameRect.minY,
-                    width: preview.cardRect.width,
-                    height: preview.cardRect.height
-                )
-                // Cast the shadow from an opaque card and knock out its interior so SwiftUI keeps full shadow alpha without darkening translucent screenshots.
-                ZStack(alignment: .topLeading) {
-                    Color.clear
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(Color.black)
-                        .frame(width: preview.cardRect.width, height: preview.cardRect.height)
-                        .shadow(
-                            color: .black.opacity(shadow.colorOpacity),
-                            radius: shadow.radius,
-                            x: 0,
-                            y: shadow.offsetY
-                        )
-                        .position(x: localCardRect.midX, y: localCardRect.midY)
-                }
-                .frame(width: preview.frameRect.width, height: preview.frameRect.height)
-                .mask {
-                    ScreenshotBeautifierCardCutoutShape(
-                        cardRect: localCardRect,
-                        cornerRadius: cornerRadius
-                    )
-                    .fill(style: FillStyle(eoFill: true))
-                }
-                .position(x: preview.frameRect.midX, y: preview.frameRect.midY)
-            }
-
-            if sanitized.showsWindowChrome {
-                let chromeHeight = ScreenshotBeautifierStyle.windowChromeHeight * scale
-                chromeBar(style: sanitized.windowChromeStyle, scale: scale)
-                    .frame(width: preview.cardRect.width, height: chromeHeight)
-                    .position(x: preview.cardRect.midX, y: preview.cardRect.minY + chromeHeight / 2)
-                    .mask {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .frame(width: preview.cardRect.width, height: preview.cardRect.height)
-                            .position(x: preview.cardRect.midX, y: preview.cardRect.midY)
-                    }
-            }
+        let pixelSize = ScreenshotBeautifierCanvasMath.previewPixelSize(
+            frameRect: frameRect,
+            backingScale: backingScale
+        )
+        let cgImage: CGImage? = switch layer {
+        case .backdropAndChassis:
+            ScreenshotBeautifierRenderer.renderBackdropAndChassisImage(
+                layout: layout,
+                style: style,
+                pixelSize: pixelSize
+            )
+        case .screenForegroundOverlay:
+            ScreenshotBeautifierRenderer.renderScreenForegroundOverlayImage(
+                layout: layout,
+                style: style,
+                pixelSize: pixelSize
+            )
         }
-        .allowsHitTesting(false)
-    }
 
-    @ViewBuilder
-    private func backdropFill(_ backdrop: ScreenshotBeautifierBackdrop) -> some View {
-        switch backdrop {
-        case .gradient(let preset):
-            gradientFill(preset)
-        case .solid(let rgb):
-            let clamped = rgb.clamped()
-            Color(red: clamped.red, green: clamped.green, blue: clamped.blue)
-        case .image:
-            if let backdropImage {
-                Image(nsImage: backdropImage)
+        Group {
+            if let cgImage {
+                Image(decorative: cgImage, scale: 1)
                     .resizable()
-                    .scaledToFill()
+                    .interpolation(.high)
             } else {
-                gradientFill(.aurora)
+                Color.clear
             }
         }
+        .frame(width: frameRect.width, height: frameRect.height)
+        .position(x: frameRect.midX, y: frameRect.midY)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
+}
 
-    private func gradientFill(_ preset: ScreenshotBeautifierGradientPreset) -> LinearGradient {
-        LinearGradient(
-            stops: preset.stops.map {
-                Gradient.Stop(
-                    color: Color(red: $0.color.red, green: $0.color.green, blue: $0.color.blue),
-                    location: $0.location
-                )
-            },
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
+private enum BackdropMode: String, CaseIterable, Identifiable {
+    case transparent
+    case solid
+    case gradient
 
-    private func chromeBar(style: ScreenshotBeautifierWindowChromeStyle, scale: CGFloat) -> some View {
-        let background = style == .dark
-            ? Color(red: 0.169, green: 0.169, blue: 0.180)
-            : Color(red: 0.953, green: 0.953, blue: 0.961)
-        let divider = style == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
-        let dotSize = max(2, 12 * scale)
-        let dotSpacing = 8 * scale
-        let leadingPadding = 14 * scale
-        return ZStack(alignment: .bottom) {
-            background
-                .overlay(alignment: .leading) {
-                    HStack(spacing: dotSpacing) {
-                        trafficLight(red: 1.0, green: 0.373, blue: 0.341, size: dotSize)
-                        trafficLight(red: 0.996, green: 0.737, blue: 0.180, size: dotSize)
-                        trafficLight(red: 0.157, green: 0.784, blue: 0.251, size: dotSize)
-                    }
-                    .padding(.leading, leadingPadding)
-                }
-            divider.frame(height: max(0.5, 0.5 * scale))
+    var id: String { rawValue }
+
+    var titleKey: String {
+        switch self {
+        case .transparent: "透明"
+        case .solid: "纯色"
+        case .gradient: "渐变"
         }
     }
 
-    private func trafficLight(red: Double, green: Double, blue: Double, size: CGFloat) -> some View {
-        Circle()
-            .fill(Color(red: red, green: green, blue: blue))
-            .overlay(Circle().stroke(Color.black.opacity(0.14), lineWidth: 0.5))
-            .frame(width: size, height: size)
-    }
-}
-
-struct ScreenshotBeautifierInsetBorderOverlay: View {
-    let preview: ScreenshotBeautifierCanvasMath.PreviewFrame
-    let style: ScreenshotBeautifierStyle
-
-    var body: some View {
-        let sanitized = style.sanitized()
-        if sanitized.insetBorder {
-            let scale = preview.frameGeometry.scale
-            let cornerRadius = min(
-                sanitized.cornerRadius,
-                min(preview.layout.cardRect.width, preview.layout.cardRect.height) / 2
-            ) * scale
-            let ringAlpha: Double = sanitized.showsWindowChrome && sanitized.windowChromeStyle == .dark ? 0.20 : 0.42
-            RoundedRectangle(cornerRadius: max(0, cornerRadius - 0.5 * scale), style: .continuous)
-                .stroke(Color.white.opacity(ringAlpha), lineWidth: max(0.5, scale))
-                .frame(width: max(0, preview.cardRect.width - scale), height: max(0, preview.cardRect.height - scale))
-                .position(x: preview.cardRect.midX, y: preview.cardRect.midY)
-                .allowsHitTesting(false)
-        }
-    }
-}
-
-@MainActor
-private final class WindowScreenAnchor {
-    weak var window: NSWindow?
-
-    var screen: NSScreen? {
-        window?.parent?.screen ?? window?.screen
-    }
-}
-
-private struct WindowScreenAnchorView: NSViewRepresentable {
-    let anchor: WindowScreenAnchor
-
-    func makeNSView(context: Context) -> AnchorNSView {
-        let view = AnchorNSView()
-        view.anchor = anchor
-        return view
-    }
-
-    func updateNSView(_ nsView: AnchorNSView, context: Context) {
-        nsView.anchor = anchor
-        anchor.window = nsView.window
-    }
-
-    final class AnchorNSView: NSView {
-        weak var anchor: WindowScreenAnchor?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            anchor?.window = window
+    static func mode(for backdrop: ScreenshotBeautifierBackdrop) -> BackdropMode {
+        switch backdrop {
+        case .transparent: .transparent
+        case .solid: .solid
+        case .gradient: .gradient
         }
     }
 }
@@ -308,16 +167,15 @@ private struct WindowScreenAnchorView: NSViewRepresentable {
 struct ScreenshotBeautifierPopoverView: View {
     @ObservedObject var model: ScreenshotEditorModel
 
-    @State private var windowAnchor = WindowScreenAnchor()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    private static let solidPresets: [ScreenshotBeautifierRGB] = [
-        ScreenshotBeautifierRGB(red: 0.96, green: 0.96, blue: 0.97),
-        ScreenshotBeautifierRGB(red: 0.11, green: 0.11, blue: 0.12),
-        ScreenshotBeautifierRGB(red: 0.23, green: 0.43, blue: 0.94),
-        ScreenshotBeautifierRGB(red: 0.06, green: 0.73, blue: 0.51),
-        ScreenshotBeautifierRGB(red: 0.96, green: 0.62, blue: 0.04),
+    private static let solidPresets: [ScreenshotRGB] = [
+        ScreenshotRGB(red: 0.96, green: 0.96, blue: 0.97),
+        ScreenshotRGB(red: 0.11, green: 0.11, blue: 0.12),
+        ScreenshotRGB(red: 0.23, green: 0.43, blue: 0.94),
+        ScreenshotRGB(red: 0.06, green: 0.73, blue: 0.51),
+        ScreenshotRGB(red: 0.96, green: 0.62, blue: 0.04),
     ]
 
     var body: some View {
@@ -329,10 +187,11 @@ struct ScreenshotBeautifierPopoverView: View {
             pixelHeight: pixelSize.height,
             style: style
         )
+        let activeBackdropMode = BackdropMode.mode(for: style.backdrop)
 
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                AppLocalizedText("美化")
+                AppLocalizedText("开启 Mac 套壳")
                     .font(.system(size: 13, weight: .semibold))
                 Spacer()
                 Toggle(isOn: Binding(
@@ -348,8 +207,34 @@ struct ScreenshotBeautifierPopoverView: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .labelsHidden()
-                .accessibilityLabel(AppLocalization.text("美化"))
+                .accessibilityLabel(AppLocalization.text("开启 Mac 套壳"))
                 .accessibilityValue(AppLocalization.text(style.isEnabled ? "已开启" : "已关闭"))
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                AppLocalizedText("设备")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                    ForEach(ScreenshotMacDeviceModel.allCases) { device in
+                        deviceButton(device, isSelected: style.deviceModel == device)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                AppLocalizedText("外观")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 10) {
+                    ForEach(ScreenshotMacDeviceFinish.allCases) { finish in
+                        finishSwatch(finish, isSelected: style.finish == finish)
+                    }
+                }
             }
 
             Divider()
@@ -359,102 +244,79 @@ struct ScreenshotBeautifierPopoverView: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
 
-                HStack(spacing: 8) {
-                    ForEach(ScreenshotBeautifierGradientPreset.allCases) { preset in
-                        gradientSwatch(preset, isSelected: style.backdrop == .gradient(preset))
-                    }
-                }
-
-                HStack(spacing: 8) {
-                    ForEach(Self.solidPresets.indices, id: \.self) { index in
-                        let rgb = Self.solidPresets[index]
-                        solidSwatch(rgb, isSelected: style.backdrop == .solid(rgb))
-                    }
-                    ColorPicker(
-                        AppLocalization.text("纯色"),
-                        selection: Binding(
-                            get: {
-                                if case .solid(let rgb) = model.beautifierStyle.backdrop {
-                                    return Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
-                                }
-                                return Color(red: 0.23, green: 0.43, blue: 0.94)
-                            },
-                            set: { color in
-                                guard let sRGB = NSColor(color).usingColorSpace(.sRGB) else { return }
-                                var next = model.beautifierStyle
-                                next.isEnabled = true
-                                next.backdrop = .solid(ScreenshotBeautifierRGB(
-                                    red: Double(sRGB.redComponent),
-                                    green: Double(sRGB.greenComponent),
-                                    blue: Double(sRGB.blueComponent)
-                                ))
-                                model.setBeautifierStyleDebounced(next)
+                Picker(
+                    AppLocalization.text("背景"),
+                    selection: Binding(
+                        get: { activeBackdropMode },
+                        set: { mode in
+                            var next = model.beautifierStyle
+                            next.isEnabled = true
+                            switch mode {
+                            case .transparent:
+                                next.backdrop = .transparent
+                            case .solid:
+                                if case .solid = next.backdrop { break }
+                                next.backdrop = .solid(Self.solidPresets[0])
+                            case .gradient:
+                                if case .gradient = next.backdrop { break }
+                                next.backdrop = .gradient(.aurora)
                             }
-                        ),
-                        supportsOpacity: false
+                            updateStyle(next)
+                        }
                     )
-                    .labelsHidden()
-                    .accessibilityLabel(AppLocalization.text("纯色"))
+                ) {
+                    ForEach(BackdropMode.allCases) { mode in
+                        AppLocalizedText(mode.titleKey).tag(mode)
+                    }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
 
-                HStack(spacing: 8) {
-                    Button {
-                        chooseCustomBackdrop()
-                    } label: {
-                        Label(AppLocalization.text("选择图片"), systemImage: "photo")
-                            .font(.system(size: 11, weight: .medium))
-                            .frame(maxWidth: .infinity)
+                switch style.backdrop {
+                case .transparent:
+                    EmptyView()
+                case .solid:
+                    HStack(spacing: 8) {
+                        ForEach(Self.solidPresets.indices, id: \.self) { index in
+                            let rgb = Self.solidPresets[index]
+                            solidSwatch(rgb, isSelected: style.backdrop == .solid(rgb))
+                        }
+                        ColorPicker(
+                            AppLocalization.text("纯色"),
+                            selection: Binding(
+                                get: {
+                                    if case .solid(let rgb) = model.beautifierStyle.backdrop {
+                                        return Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
+                                    }
+                                    return Color(red: 0.23, green: 0.43, blue: 0.94)
+                                },
+                                set: { color in
+                                    guard let sRGB = NSColor(color).usingColorSpace(.sRGB) else { return }
+                                    var next = model.beautifierStyle
+                                    next.isEnabled = true
+                                    next.backdrop = .solid(ScreenshotRGB(
+                                        red: Double(sRGB.redComponent),
+                                        green: Double(sRGB.greenComponent),
+                                        blue: Double(sRGB.blueComponent)
+                                    ))
+                                    model.setBeautifierStyleDebounced(next)
+                                }
+                            ),
+                            supportsOpacity: false
+                        )
+                        .labelsHidden()
+                        .accessibilityLabel(AppLocalization.text("纯色"))
                     }
-                    .controlSize(.small)
-
-                    Button {
-                        applyDesktopWallpaper()
-                    } label: {
-                        Label(AppLocalization.text("桌面壁纸"), systemImage: "desktopcomputer")
-                            .font(.system(size: 11, weight: .medium))
-                            .frame(maxWidth: .infinity)
+                case .gradient:
+                    HStack(spacing: 8) {
+                        ForEach(ScreenshotBeautifierGradientPreset.allCases) { preset in
+                            gradientSwatch(preset, isSelected: style.backdrop == .gradient(preset))
+                        }
                     }
-                    .controlSize(.small)
                 }
             }
 
             Divider()
-
-            VStack(alignment: .leading, spacing: 6) {
-                AppLocalizedText("比例")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 4) {
-                    ForEach(ScreenshotBeautifierAspectRatio.allCases) { ratio in
-                        let isSelected = style.aspectRatio == ratio
-                        Button {
-                            var next = model.beautifierStyle
-                            next.isEnabled = true
-                            next.aspectRatio = ratio
-                            updateStyle(next)
-                        } label: {
-                            Group {
-                                if ratio == .auto {
-                                    AppLocalizedText("自动")
-                                } else {
-                                    Text(ratio.rawValue)
-                                }
-                            }
-                            .font(.system(size: 11, weight: .medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity, minHeight: 22)
-                            .background(
-                                isSelected ? Color.accentColor.opacity(reduceTransparency ? 1 : 0.20) : Color.primary.opacity(0.05),
-                                in: RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            )
-                            .foregroundStyle(isSelected && reduceTransparency ? Color.white : Color.primary)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    }
-                }
-            }
 
             VStack(spacing: 8) {
                 sliderRow(
@@ -472,20 +334,6 @@ struct ScreenshotBeautifierPopoverView: View {
                     readout: "\(Int(style.padding.rounded()))"
                 )
                 sliderRow(
-                    titleKey: "圆角",
-                    value: Binding(
-                        get: { model.beautifierStyle.cornerRadius },
-                        set: { value in
-                            var next = model.beautifierStyle
-                            next.isEnabled = true
-                            next.cornerRadius = value
-                            model.setBeautifierStyle(next)
-                        }
-                    ),
-                    range: ScreenshotBeautifierStyle.cornerRadiusRange,
-                    readout: "\(Int(style.cornerRadius.rounded()))"
-                )
-                sliderRow(
                     titleKey: "阴影",
                     value: Binding(
                         get: { CGFloat(model.beautifierStyle.shadowIntensity) },
@@ -499,73 +347,6 @@ struct ScreenshotBeautifierPopoverView: View {
                     range: CGFloat(ScreenshotBeautifierStyle.shadowRange.lowerBound)...CGFloat(ScreenshotBeautifierStyle.shadowRange.upperBound),
                     readout: "\(Int((style.shadowIntensity * 100).rounded()))%"
                 )
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    AppLocalizedText("窗口标题栏")
-                        .font(.system(size: 11, weight: .medium))
-                    Spacer()
-                    Toggle(isOn: Binding(
-                        get: { style.showsWindowChrome },
-                        set: { enabled in
-                            var next = model.beautifierStyle
-                            next.isEnabled = true
-                            next.showsWindowChrome = enabled
-                            updateStyle(next)
-                        }
-                    )) {
-                        EmptyView()
-                    }
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    .labelsHidden()
-                    .accessibilityLabel(AppLocalization.text("窗口标题栏"))
-                }
-
-                if style.showsWindowChrome {
-                    Picker(
-                        AppLocalization.text("窗口标题栏"),
-                        selection: Binding(
-                            get: { style.windowChromeStyle },
-                            set: { chromeStyle in
-                                var next = model.beautifierStyle
-                                next.isEnabled = true
-                                next.windowChromeStyle = chromeStyle
-                                updateStyle(next)
-                            }
-                        )
-                    ) {
-                        ForEach(ScreenshotBeautifierWindowChromeStyle.allCases) { chromeStyle in
-                            AppLocalizedText(chromeStyle.titleKey).tag(chromeStyle)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                }
-
-                HStack {
-                    AppLocalizedText("内描边")
-                        .font(.system(size: 11, weight: .medium))
-                    Spacer()
-                    Toggle(isOn: Binding(
-                        get: { style.insetBorder },
-                        set: { enabled in
-                            var next = model.beautifierStyle
-                            next.isEnabled = true
-                            next.insetBorder = enabled
-                            updateStyle(next)
-                        }
-                    )) {
-                        EmptyView()
-                    }
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    .labelsHidden()
-                    .accessibilityLabel(AppLocalization.text("内描边"))
-                }
             }
 
             Divider()
@@ -587,8 +368,80 @@ struct ScreenshotBeautifierPopoverView: View {
         .padding(14)
         .frame(width: 304)
         .background(reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial))
-        .background(WindowScreenAnchorView(anchor: windowAnchor).frame(width: 0, height: 0))
         .onDisappear { model.endBeautifierAdjustment() }
+    }
+
+    private func deviceButton(_ device: ScreenshotMacDeviceModel, isSelected: Bool) -> some View {
+        Button {
+            var next = model.beautifierStyle
+            next.isEnabled = true
+            next.deviceModel = device
+            updateStyle(next)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: device.symbolName)
+                    .font(.system(size: 13))
+                    .frame(width: 18)
+                Text(device.displayName)
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 30)
+            .background(
+                isSelected ? Color.accentColor.opacity(reduceTransparency ? 1 : 0.18) : Color.primary.opacity(0.05),
+                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.10), lineWidth: isSelected ? 1.5 : 0.75)
+            }
+            .foregroundStyle(isSelected && reduceTransparency ? Color.white : Color.primary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func finishSwatch(_ finish: ScreenshotMacDeviceFinish, isSelected: Bool) -> some View {
+        let palette = finish.palette
+        let color = palette.swatchColor
+        return Button {
+            var next = model.beautifierStyle
+            next.isEnabled = true
+            next.finish = finish
+            updateStyle(next)
+        } label: {
+            Circle()
+                .fill(LinearGradient(
+                    colors: [
+                        Color(red: palette.shellLight.red, green: palette.shellLight.green, blue: palette.shellLight.blue),
+                        Color(red: color.red, green: color.green, blue: color.blue),
+                        Color(red: palette.shellDark.red, green: palette.shellDark.green, blue: palette.shellDark.blue),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ))
+                .frame(width: 26, height: 26)
+                .overlay {
+                    Circle().strokeBorder(
+                        isSelected ? Color.accentColor : Color.primary.opacity(0.22),
+                        lineWidth: isSelected ? 2 : 0.75
+                    )
+                }
+                .overlay {
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(palette.isDark ? Color.white : Color.black)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .help(AppLocalization.text(finish.titleKey))
+        .accessibilityLabel(AppLocalization.text(finish.titleKey))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func gradientSwatch(_ preset: ScreenshotBeautifierGradientPreset, isSelected: Bool) -> some View {
@@ -628,7 +481,7 @@ struct ScreenshotBeautifierPopoverView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func solidSwatch(_ rgb: ScreenshotBeautifierRGB, isSelected: Bool) -> some View {
+    private func solidSwatch(_ rgb: ScreenshotRGB, isSelected: Bool) -> some View {
         Button {
             var next = model.beautifierStyle
             next.isEnabled = true
@@ -637,7 +490,7 @@ struct ScreenshotBeautifierPopoverView: View {
         } label: {
             Circle()
                 .fill(Color(red: rgb.red, green: rgb.green, blue: rgb.blue))
-                .frame(width: 20, height: 20)
+                .frame(width: 22, height: 22)
                 .overlay {
                     Circle().strokeBorder(
                         isSelected ? Color.accentColor : Color.primary.opacity(0.22),
@@ -676,44 +529,14 @@ struct ScreenshotBeautifierPopoverView: View {
         }
     }
 
-    private func updateStyle(_ style: ScreenshotBeautifierStyle, preloadedBackdrop: CGImage? = nil) {
+    private func updateStyle(_ style: ScreenshotBeautifierStyle) {
         model.endBeautifierAdjustment()
         if reduceMotion {
-            model.setBeautifierStyle(style, preloadedBackdrop: preloadedBackdrop)
+            model.setBeautifierStyle(style)
         } else {
             withAnimation(ZislaMotion.selection) {
-                model.setBeautifierStyle(style, preloadedBackdrop: preloadedBackdrop)
+                model.setBeautifierStyle(style)
             }
-        }
-    }
-
-    private func chooseCustomBackdrop() {
-        let panel = NSOpenPanel()
-        panel.title = AppLocalization.text("选择背景图片")
-        panel.allowedContentTypes = [.image]
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.canChooseFiles = true
-        panel.resolvesAliases = true
-        ScreenshotDialogPresentation.present(panel) { response in
-            guard response == .OK, let url = panel.url else { return }
-            Task { @MainActor in
-                applyBackdropURL(url, failureKey: "背景图片无效或不受支持，已回退默认背景")
-            }
-        }
-    }
-
-    private func applyDesktopWallpaper() {
-        guard let url = ScreenshotBeautifierCanvasMath.desktopWallpaperURL(for: windowAnchor.screen) else {
-            model.statusMessage = AppLocalization.text("无法读取桌面壁纸")
-            return
-        }
-        applyBackdropURL(url, failureKey: "无法读取桌面壁纸")
-    }
-
-    private func applyBackdropURL(_ url: URL, failureKey: String) {
-        model.applyBeautifierBackdrop(at: url.path, failureKey: failureKey) { next, image in
-            updateStyle(next, preloadedBackdrop: image)
         }
     }
 }

@@ -1,32 +1,30 @@
 import CoreGraphics
-import Darwin
 import Foundation
-import ImageIO
 import ZislaCore
 
 enum ScreenshotBeautifierRenderer {
-    static let maxBackdropFileBytes: UInt64 = 64 * 1024 * 1024
-    static let maxMADesktopPlistBytes: UInt64 = 1024 * 1024
-    static let maxBackdropPixelDimension = 4_096
     static let maxOutputDimension = 8_192
     static let maxOutputPixels = 33_554_432
-
-    enum BackdropValidationError: Error, Equatable {
-        case invalidPath
-        case symlinkRejected
-        case notRegularFile
-        case fileTooLarge
-        case unreadable
-        case invalidImage
-        case unsupportedDynamicWallpaper
-    }
+    static let displaySurfaceColor = ScreenshotRGB(red: 0.067, green: 0.071, blue: 0.086) // #111216
 
     struct Layout: Equatable {
         /// Canvas size in points (origin bottom-left for CoreGraphics).
         let canvasSize: CGSize
-        let cardRect: CGRect
-        let imageRect: CGRect
-        let chromeRect: CGRect?
+        let deviceBounds: CGRect
+        let lidRect: CGRect
+        let screenViewportRect: CGRect
+        let screenContentRect: CGRect
+        let notchRect: CGRect?
+        let baseRect: CGRect?
+        let chinRect: CGRect?
+        let standRect: CGRect?
+        let footRect: CGRect?
+        let shellRim: CGFloat
+        let bezelRect: CGRect
+        let lidCornerRadius: CGFloat
+        let screenCornerRadius: CGFloat
+        let cameraDotCenter: CGPoint?
+        let cameraDotRadius: CGFloat
         let outputPixelWidth: Int
         let outputPixelHeight: Int
         let pixelScale: CGFloat
@@ -34,20 +32,20 @@ enum ScreenshotBeautifierRenderer {
         /// Top-left origin rectangle matching SwiftUI layout coordinates.
         var swiftUIImageRect: CGRect {
             CGRect(
-                x: imageRect.minX,
-                y: canvasSize.height - imageRect.maxY,
-                width: imageRect.width,
-                height: imageRect.height
+                x: screenContentRect.minX,
+                y: canvasSize.height - screenContentRect.maxY,
+                width: screenContentRect.width,
+                height: screenContentRect.height
             )
         }
 
-        /// Top-left origin rectangle matching SwiftUI layout coordinates.
-        var swiftUICardRect: CGRect {
+        /// Top-left origin display viewport rectangle matching SwiftUI layout coordinates.
+        var swiftUIScreenViewportRect: CGRect {
             CGRect(
-                x: cardRect.minX,
-                y: canvasSize.height - cardRect.maxY,
-                width: cardRect.width,
-                height: cardRect.height
+                x: screenViewportRect.minX,
+                y: canvasSize.height - screenViewportRect.maxY,
+                width: screenViewportRect.width,
+                height: screenViewportRect.height
             )
         }
     }
@@ -73,29 +71,215 @@ enum ScreenshotBeautifierRenderer {
         else { return nil }
 
         let sanitized = style.sanitized()
+        let model = sanitized.deviceModel
         let baseScaleX = CGFloat(pixelWidth) / imageSize.width
         let baseScaleY = CGFloat(pixelHeight) / imageSize.height
-        let pixelScale = max(1, min(baseScaleX, baseScaleY))
+        let rawScale = max(1, min(baseScaleX, baseScaleY))
 
-        let chromeHeight = sanitized.showsWindowChrome ? ScreenshotBeautifierStyle.windowChromeHeight : 0
-        let cardSize = CGSize(width: imageSize.width, height: imageSize.height + chromeHeight)
-        let minCanvasWidth = cardSize.width + sanitized.padding * 2
-        let minCanvasHeight = cardSize.height + sanitized.padding * 2
-
-        let canvasSize: CGSize
-        if let targetRatio = sanitized.aspectRatio.numericValue {
-            let currentRatio = minCanvasWidth / minCanvasHeight
-            if currentRatio < targetRatio {
-                canvasSize = CGSize(width: minCanvasHeight * targetRatio, height: minCanvasHeight)
-            } else {
-                canvasSize = CGSize(width: minCanvasWidth, height: minCanvasWidth / targetRatio)
-            }
+        let inputRatio = imageSize.width / imageSize.height
+        let viewportRatio = min(max(inputRatio, model.screenAspectRange.lowerBound), model.screenAspectRange.upperBound)
+        let screenW: CGFloat
+        let screenH: CGFloat
+        if inputRatio < viewportRatio {
+            screenH = imageSize.height
+            screenW = screenH * viewportRatio
+        } else if inputRatio > viewportRatio {
+            screenW = imageSize.width
+            screenH = screenW / viewportRatio
         } else {
-            canvasSize = CGSize(width: minCanvasWidth, height: minCanvasHeight)
+            screenW = imageSize.width
+            screenH = imageSize.height
         }
 
-        let rawPixelWidth = canvasSize.width * pixelScale
-        let rawPixelHeight = canvasSize.height * pixelScale
+        let bezelSide: CGFloat
+        let bezelTop: CGFloat
+        let bezelBottom: CGFloat
+        let shellRim: CGFloat
+        let lidCornerRadius: CGFloat
+        let screenCornerRadius: CGFloat
+        let chinHeight: CGFloat
+        let baseOverhang: CGFloat
+        let baseHeight: CGFloat
+        let standWidth: CGFloat
+        let standHeight: CGFloat
+        let footWidth: CGFloat
+        let footHeight: CGFloat
+
+        switch model {
+        case .macBookPro:
+            bezelSide = screenW * 0.015
+            bezelTop = screenW * 0.016
+            bezelBottom = screenW * 0.030
+            shellRim = max(2, screenW * 0.0055)
+            lidCornerRadius = max(6, screenW * 0.026)
+            screenCornerRadius = max(3, screenW * 0.010)
+            chinHeight = 0
+            baseOverhang = screenW * 0.088
+            baseHeight = max(8, screenW * 0.034)
+            standWidth = 0
+            standHeight = 0
+            footWidth = 0
+            footHeight = 0
+        case .macBookAir:
+            bezelSide = screenW * 0.016
+            bezelTop = screenW * 0.019
+            bezelBottom = screenW * 0.026
+            shellRim = max(1.5, screenW * 0.0045)
+            lidCornerRadius = max(6, screenW * 0.028)
+            screenCornerRadius = max(3, screenW * 0.010)
+            chinHeight = 0
+            baseOverhang = screenW * 0.072
+            baseHeight = max(6, screenW * 0.024)
+            standWidth = 0
+            standHeight = 0
+            footWidth = 0
+            footHeight = 0
+        case .iMac:
+            bezelSide = screenW * 0.025
+            bezelTop = screenW * 0.028
+            bezelBottom = screenW * 0.022
+            shellRim = max(1.5, screenW * 0.004)
+            lidCornerRadius = max(8, screenW * 0.024)
+            screenCornerRadius = max(2, screenW * 0.004)
+            chinHeight = screenW * 0.095
+            baseOverhang = 0
+            baseHeight = 0
+            standWidth = screenW * 0.165
+            standHeight = screenW * 0.125
+            footWidth = screenW * 0.265
+            footHeight = max(4, screenW * 0.015)
+        case .studioDisplay:
+            bezelSide = screenW * 0.022
+            bezelTop = screenW * 0.022
+            bezelBottom = screenW * 0.022
+            shellRim = max(2, screenW * 0.006)
+            lidCornerRadius = max(6, screenW * 0.018)
+            screenCornerRadius = max(1, screenW * 0.003)
+            chinHeight = 0
+            baseOverhang = 0
+            baseHeight = 0
+            standWidth = screenW * 0.160
+            standHeight = screenW * 0.135
+            footWidth = screenW * 0.270
+            footHeight = max(5, screenW * 0.017)
+        }
+
+        let bezelWidth = screenW + bezelSide * 2
+        let bezelHeight = screenH + bezelTop + bezelBottom
+        let lidWidth = bezelWidth + shellRim * 2
+        let lidHeight = bezelHeight + chinHeight + shellRim * 2
+
+        let lowerAssemblyHeight: CGFloat
+        let deviceWidth: CGFloat
+        switch model {
+        case .macBookPro, .macBookAir:
+            lowerAssemblyHeight = baseHeight
+            deviceWidth = lidWidth + baseOverhang * 2
+        case .iMac, .studioDisplay:
+            lowerAssemblyHeight = standHeight + footHeight
+            deviceWidth = max(lidWidth, footWidth)
+        }
+
+        let deviceHeight = lidHeight + lowerAssemblyHeight
+        let pad = sanitized.padding
+        let canvasSize = CGSize(width: deviceWidth + pad * 2, height: deviceHeight + pad * 2)
+        let deviceBounds = CGRect(x: pad, y: pad, width: deviceWidth, height: deviceHeight)
+
+        let lidOrigin = CGPoint(
+            x: deviceBounds.midX - lidWidth / 2,
+            y: deviceBounds.minY + lowerAssemblyHeight
+        )
+        let lidRect = CGRect(origin: lidOrigin, size: CGSize(width: lidWidth, height: lidHeight))
+
+        let bezelRect = CGRect(
+            x: lidRect.minX + shellRim,
+            y: lidRect.minY + shellRim + chinHeight,
+            width: bezelWidth,
+            height: bezelHeight
+        )
+        let screenViewportRect = CGRect(
+            x: bezelRect.minX + bezelSide,
+            y: bezelRect.minY + bezelBottom,
+            width: screenW,
+            height: screenH
+        )
+        let screenContentRect = CGRect(
+            x: screenViewportRect.midX - imageSize.width / 2,
+            y: screenViewportRect.midY - imageSize.height / 2,
+            width: imageSize.width,
+            height: imageSize.height
+        )
+
+        let notchRect: CGRect?
+        let cameraDotCenter: CGPoint?
+        let cameraDotRadius: CGFloat
+        switch model {
+        case .macBookPro:
+            let notchWidth = screenW * 0.145
+            let notchHeight = min(screenH * 0.048, max(8, screenW * 0.022))
+            notchRect = CGRect(
+                x: screenViewportRect.midX - notchWidth / 2,
+                y: screenViewportRect.maxY - notchHeight,
+                width: notchWidth,
+                height: notchHeight
+            )
+            cameraDotCenter = CGPoint(x: screenViewportRect.midX, y: screenViewportRect.maxY - notchHeight * 0.48)
+            cameraDotRadius = max(1.6, min(notchHeight * 0.24, screenW * 0.0042))
+        case .macBookAir, .iMac, .studioDisplay:
+            notchRect = nil
+            cameraDotCenter = CGPoint(x: bezelRect.midX, y: screenViewportRect.maxY + bezelTop * 0.5)
+            cameraDotRadius = max(1.4, min(bezelTop * 0.24, screenW * 0.0038))
+        }
+
+        let baseRect: CGRect?
+        let chinRect: CGRect?
+        let standRect: CGRect?
+        let footRect: CGRect?
+        switch model {
+        case .macBookPro, .macBookAir:
+            baseRect = CGRect(x: deviceBounds.minX, y: deviceBounds.minY, width: deviceWidth, height: baseHeight)
+            chinRect = nil
+            standRect = nil
+            footRect = nil
+        case .iMac:
+            baseRect = nil
+            chinRect = CGRect(
+                x: lidRect.minX + shellRim,
+                y: lidRect.minY + shellRim,
+                width: bezelWidth,
+                height: chinHeight
+            )
+            standRect = CGRect(
+                x: deviceBounds.midX - standWidth / 2,
+                y: deviceBounds.minY + footHeight,
+                width: standWidth,
+                height: standHeight
+            )
+            footRect = CGRect(
+                x: deviceBounds.midX - footWidth / 2,
+                y: deviceBounds.minY,
+                width: footWidth,
+                height: footHeight
+            )
+        case .studioDisplay:
+            baseRect = nil
+            chinRect = nil
+            standRect = CGRect(
+                x: deviceBounds.midX - standWidth / 2,
+                y: deviceBounds.minY + footHeight,
+                width: standWidth,
+                height: standHeight
+            )
+            footRect = CGRect(
+                x: deviceBounds.midX - footWidth / 2,
+                y: deviceBounds.minY,
+                width: footWidth,
+                height: footHeight
+            )
+        }
+
+        let rawPixelWidth = canvasSize.width * rawScale
+        let rawPixelHeight = canvasSize.height * rawScale
         let dimensionScale = min(1, CGFloat(maxDimension) / max(rawPixelWidth, rawPixelHeight))
         let pixelCount = rawPixelWidth * rawPixelHeight
         let areaScale = pixelCount > CGFloat(maxPixels) ? sqrt(CGFloat(maxPixels) / pixelCount) : 1
@@ -104,165 +288,33 @@ enum ScreenshotBeautifierRenderer {
         let outputPixelWidth = max(1, Int((rawPixelWidth * capScale).rounded(capScale < 1 ? .down : .toNearestOrAwayFromZero)))
         let outputPixelHeight = max(1, Int((rawPixelHeight * capScale).rounded(capScale < 1 ? .down : .toNearestOrAwayFromZero)))
 
-        let cardOrigin = CGPoint(
-            x: (canvasSize.width - cardSize.width) / 2,
-            y: (canvasSize.height - cardSize.height) / 2
-        )
-        let cardRect = CGRect(origin: cardOrigin, size: cardSize)
-        let imageRect = CGRect(origin: cardOrigin, size: imageSize)
-        let chromeRect = sanitized.showsWindowChrome
-            ? CGRect(x: cardRect.minX, y: cardRect.maxY - chromeHeight, width: imageSize.width, height: chromeHeight)
-            : nil
-
         return Layout(
             canvasSize: canvasSize,
-            cardRect: cardRect,
-            imageRect: imageRect,
-            chromeRect: chromeRect,
+            deviceBounds: deviceBounds,
+            lidRect: lidRect,
+            screenViewportRect: screenViewportRect,
+            screenContentRect: screenContentRect,
+            notchRect: notchRect,
+            baseRect: baseRect,
+            chinRect: chinRect,
+            standRect: standRect,
+            footRect: footRect,
+            shellRim: shellRim,
+            bezelRect: bezelRect,
+            lidCornerRadius: lidCornerRadius,
+            screenCornerRadius: screenCornerRadius,
+            cameraDotCenter: cameraDotCenter,
+            cameraDotRadius: cameraDotRadius,
             outputPixelWidth: outputPixelWidth,
             outputPixelHeight: outputPixelHeight,
-            pixelScale: pixelScale * capScale
+            pixelScale: rawScale * capScale
         )
-    }
-
-    static func validateAndLoadBackdrop(
-        at path: String,
-        maxBytes: UInt64 = maxBackdropFileBytes,
-        maxPixelDimension: Int = maxBackdropPixelDimension
-    ) -> Result<CGImage, BackdropValidationError> {
-        guard !path.isEmpty, path.hasPrefix("/") else { return .failure(.invalidPath) }
-
-        if URL(fileURLWithPath: path).pathExtension.lowercased() == "madesktop" {
-            switch resolveMADesktopAssetPath(at: path, maxBytes: min(maxBytes, maxMADesktopPlistBytes)) {
-            case .failure(let error):
-                return .failure(error)
-            case .success(let assetPath):
-                switch loadRegularImage(at: assetPath, maxBytes: maxBytes, maxPixelDimension: maxPixelDimension) {
-                case .success(let image):
-                    return .success(image)
-                case .failure(.symlinkRejected):
-                    return .failure(.symlinkRejected)
-                case .failure(.fileTooLarge):
-                    return .failure(.fileTooLarge)
-                case .failure:
-                    return .failure(.unsupportedDynamicWallpaper)
-                }
-            }
-        }
-
-        return loadRegularImage(at: path, maxBytes: maxBytes, maxPixelDimension: maxPixelDimension)
-    }
-
-    private static func resolveMADesktopAssetPath(
-        at path: String,
-        maxBytes: UInt64
-    ) -> Result<String, BackdropValidationError> {
-        // O_NOFOLLOW rejects symlink leaf files while permitting system parent links like /var -> /private/var.
-        let descriptor = path.withCString { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK) }
-        guard descriptor >= 0 else {
-            return .failure(errno == ELOOP ? .symlinkRejected : .unreadable)
-        }
-        defer { close(descriptor) }
-
-        var info = stat()
-        guard fstat(descriptor, &info) == 0 else { return .failure(.unreadable) }
-        let fileType = info.st_mode & S_IFMT
-        if fileType == S_IFDIR {
-            return .failure(.unsupportedDynamicWallpaper)
-        }
-        guard fileType == S_IFREG else { return .failure(.notRegularFile) }
-        guard info.st_size > 0 else { return .failure(.unsupportedDynamicWallpaper) }
-        guard UInt64(info.st_size) <= maxBytes else { return .failure(.fileTooLarge) }
-
-        let data: Data
-        switch readFileData(descriptor: descriptor, expectedSize: Int(info.st_size), maxBytes: maxBytes) {
-        case .success(let bytes):
-            data = bytes
-        case .failure(let error):
-            return .failure(error)
-        }
-
-        guard let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
-              let assetPath = plist["thumbnailPath"] as? String,
-              !assetPath.isEmpty,
-              assetPath.hasPrefix("/"),
-              URL(fileURLWithPath: assetPath).pathExtension.lowercased() != "madesktop"
-        else { return .failure(.unsupportedDynamicWallpaper) }
-
-        return .success(assetPath)
-    }
-
-    private static func loadRegularImage(
-        at path: String,
-        maxBytes: UInt64,
-        maxPixelDimension: Int
-    ) -> Result<CGImage, BackdropValidationError> {
-        // O_NOFOLLOW rejects symlink leaf files while permitting system parent links like /var -> /private/var.
-        let descriptor = path.withCString { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK) }
-        guard descriptor >= 0 else {
-            return .failure(errno == ELOOP ? .symlinkRejected : .unreadable)
-        }
-        defer { close(descriptor) }
-
-        var info = stat()
-        guard fstat(descriptor, &info) == 0 else { return .failure(.unreadable) }
-        guard (info.st_mode & S_IFMT) == S_IFREG else { return .failure(.notRegularFile) }
-        guard info.st_size > 0 else { return .failure(.invalidImage) }
-        guard UInt64(info.st_size) <= maxBytes else { return .failure(.fileTooLarge) }
-
-        let data: Data
-        switch readFileData(descriptor: descriptor, expectedSize: Int(info.st_size), maxBytes: maxBytes) {
-        case .success(let bytes):
-            data = bytes
-        case .failure(let error):
-            return .failure(error)
-        }
-
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
-            return .failure(.invalidImage)
-        }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: max(1, maxPixelDimension),
-        ]
-        guard let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-              decoded.width > 0, decoded.height > 0
-        else { return .failure(.invalidImage) }
-
-        return .success(decoded)
-    }
-
-    private static func readFileData(
-        descriptor: Int32,
-        expectedSize: Int,
-        maxBytes: UInt64
-    ) -> Result<Data, BackdropValidationError> {
-        var data = Data()
-        data.reserveCapacity(expectedSize)
-        var buffer = [UInt8](repeating: 0, count: 64 * 1024)
-        while true {
-            let count = buffer.withUnsafeMutableBytes { rawBuffer in
-                read(descriptor, rawBuffer.baseAddress, rawBuffer.count)
-            }
-            if count > 0 {
-                if UInt64(data.count) + UInt64(count) > maxBytes {
-                    return .failure(.fileTooLarge)
-                }
-                data.append(contentsOf: buffer[..<count])
-            } else if count == 0 {
-                return .success(data)
-            } else if errno != EINTR {
-                return .failure(.unreadable)
-            }
-        }
     }
 
     static func render(
         image: CGImage,
         pointSize: CGSize,
         style: ScreenshotBeautifierStyle,
-        backdropImage: CGImage? = nil,
         maxDimension: Int = maxOutputDimension,
         maxPixels: Int = maxOutputPixels
     ) -> Output? {
@@ -287,68 +339,23 @@ enum ScreenshotBeautifierRenderer {
         context.scaleBy(x: scaleX, y: scaleY)
         context.interpolationQuality = .high
 
-        let canvasBounds = CGRect(origin: .zero, size: layout.canvasSize)
-        drawBackdrop(
-            sanitized.backdrop,
-            in: canvasBounds,
-            context: context,
-            preloadedImage: backdropImage
-        )
+        renderBackdropAndChassis(layout: layout, style: sanitized, context: context)
 
-        let clampedRadius = min(
-            sanitized.cornerRadius,
-            min(layout.cardRect.width, layout.cardRect.height) / 2
-        )
-        let cardPath = CGPath(
-            roundedRect: layout.cardRect,
-            cornerWidth: clampedRadius,
-            cornerHeight: clampedRadius,
+        let screenPath = CGPath(
+            roundedRect: layout.screenViewportRect,
+            cornerWidth: layout.screenCornerRadius,
+            cornerHeight: layout.screenCornerRadius,
             transform: nil
         )
-
-        if sanitized.shadowIntensity > 0 {
-            let intensity = CGFloat(sanitized.shadowIntensity)
-            let blur = 12 + 48 * intensity
-            let offset = CGSize(width: 0, height: -(6 + 18 * intensity))
-            let shadowColor = sRGBColor(red: 0, green: 0, blue: 0, alpha: 0.12 + 0.42 * intensity)
-            context.saveGState()
-            // Clip outside the card so the drop shadow never bleeds beneath translucent screenshot pixels.
-            context.addRect(canvasBounds.insetBy(dx: -blur * 2, dy: -blur * 2))
-            context.addPath(cardPath)
-            context.clip(using: .evenOdd)
-            context.setShadow(offset: offset, blur: blur, color: shadowColor)
-            context.setFillColor(sRGBColor(red: 0, green: 0, blue: 0, alpha: 1))
-            context.addPath(cardPath)
-            context.fillPath()
-            context.restoreGState()
-        }
-
         context.saveGState()
-        context.addPath(cardPath)
+        context.addPath(screenPath)
         context.clip()
-        if let chromeRect = layout.chromeRect {
-            drawWindowChrome(in: chromeRect, style: sanitized.windowChromeStyle, context: context)
-        }
-        context.draw(image, in: layout.imageRect)
+        context.setFillColor(cgColor(displaySurfaceColor))
+        context.fill(layout.screenViewportRect)
+        context.draw(image, in: layout.screenContentRect)
         context.restoreGState()
 
-        if sanitized.insetBorder {
-            let insetRect = layout.cardRect.insetBy(dx: 0.5, dy: 0.5)
-            let insetRadius = max(0, clampedRadius - 0.5)
-            let insetPath = CGPath(
-                roundedRect: insetRect,
-                cornerWidth: insetRadius,
-                cornerHeight: insetRadius,
-                transform: nil
-            )
-            let ringAlpha: CGFloat = sanitized.showsWindowChrome && sanitized.windowChromeStyle == .dark ? 0.20 : 0.42
-            context.saveGState()
-            context.addPath(insetPath)
-            context.setStrokeColor(sRGBColor(red: 1, green: 1, blue: 1, alpha: ringAlpha))
-            context.setLineWidth(1)
-            context.strokePath()
-            context.restoreGState()
-        }
+        renderScreenForegroundOverlay(layout: layout, style: sanitized, context: context)
 
         guard let rendered = context.makeImage(),
               let output = ScreenshotImageRendering.preservingHeadroom(rendered, from: image)
@@ -357,121 +364,707 @@ enum ScreenshotBeautifierRenderer {
         return Output(image: output, pointSize: layout.canvasSize, layout: layout)
     }
 
+    static func renderBackdropAndChassisImage(
+        layout: Layout,
+        style: ScreenshotBeautifierStyle,
+        pixelSize: (width: Int, height: Int)
+    ) -> CGImage? {
+        guard pixelSize.width > 0, pixelSize.height > 0,
+              let context = sRGBBitmapContext(width: pixelSize.width, height: pixelSize.height)
+        else { return nil }
+        context.scaleBy(
+            x: CGFloat(pixelSize.width) / layout.canvasSize.width,
+            y: CGFloat(pixelSize.height) / layout.canvasSize.height
+        )
+        context.interpolationQuality = .high
+        renderBackdropAndChassis(layout: layout, style: style.sanitized(), context: context)
+        return context.makeImage()
+    }
+
+    static func renderScreenForegroundOverlayImage(
+        layout: Layout,
+        style: ScreenshotBeautifierStyle,
+        pixelSize: (width: Int, height: Int)
+    ) -> CGImage? {
+        guard pixelSize.width > 0, pixelSize.height > 0,
+              let context = sRGBBitmapContext(width: pixelSize.width, height: pixelSize.height)
+        else { return nil }
+        context.scaleBy(
+            x: CGFloat(pixelSize.width) / layout.canvasSize.width,
+            y: CGFloat(pixelSize.height) / layout.canvasSize.height
+        )
+        context.interpolationQuality = .high
+        renderScreenForegroundOverlay(layout: layout, style: style.sanitized(), context: context)
+        return context.makeImage()
+    }
+
+    static func renderBackdropAndChassis(
+        layout: Layout,
+        style: ScreenshotBeautifierStyle,
+        context: CGContext
+    ) {
+        let sanitized = style.sanitized()
+        let canvasBounds = CGRect(origin: .zero, size: layout.canvasSize)
+        drawBackdrop(sanitized.backdrop, in: canvasBounds, context: context)
+
+        let palette = sanitized.finish.palette
+        if sanitized.shadowIntensity > 0 {
+            drawDeviceShadows(layout: layout, padding: sanitized.padding, intensity: sanitized.shadowIntensity, context: context)
+        }
+
+        switch sanitized.deviceModel {
+        case .macBookPro, .macBookAir:
+            drawMacBookLid(layout: layout, palette: palette, context: context)
+            if let baseRect = layout.baseRect {
+                drawMacBookBase(
+                    baseRect: baseRect,
+                    lidRect: layout.lidRect,
+                    palette: palette,
+                    isPro: sanitized.deviceModel == .macBookPro,
+                    context: context
+                )
+            }
+        case .iMac:
+            if let standRect = layout.standRect, let footRect = layout.footRect {
+                drawDisplayStand(
+                    standRect: standRect,
+                    footRect: footRect,
+                    topEdgeY: layout.lidRect.minY,
+                    palette: palette,
+                    context: context
+                )
+            }
+            drawIMacChassis(layout: layout, palette: palette, context: context)
+        case .studioDisplay:
+            if let standRect = layout.standRect, let footRect = layout.footRect {
+                drawDisplayStand(
+                    standRect: standRect,
+                    footRect: footRect,
+                    topEdgeY: layout.lidRect.minY,
+                    palette: palette,
+                    context: context
+                )
+            }
+            drawStudioDisplayChassis(layout: layout, palette: palette, context: context)
+        }
+    }
+
+    static func renderScreenForegroundOverlay(
+        layout: Layout,
+        style: ScreenshotBeautifierStyle,
+        context: CGContext
+    ) {
+        let sanitized = style.sanitized()
+        let screenPath = CGPath(
+            roundedRect: layout.screenViewportRect,
+            cornerWidth: layout.screenCornerRadius,
+            cornerHeight: layout.screenCornerRadius,
+            transform: nil
+        )
+
+        // Subtle inner bezel lip keeps light screenshots from visually bleeding into the glass surround.
+        context.saveGState()
+        context.addPath(screenPath)
+        context.setStrokeColor(sRGBColor(red: 0, green: 0, blue: 0, alpha: sanitized.deviceModel == .iMac ? 0.16 : 0.42))
+        context.setLineWidth(max(0.75, layout.screenViewportRect.width * 0.0012))
+        context.strokePath()
+        context.restoreGState()
+
+        if let notchRect = layout.notchRect {
+            drawCameraNotch(in: notchRect, context: context)
+        }
+
+        if let dotCenter = layout.cameraDotCenter {
+            drawCameraLens(center: dotCenter, radius: layout.cameraDotRadius, lightSurround: sanitized.deviceModel == .iMac, context: context)
+        }
+    }
+
     private static func drawBackdrop(
         _ backdrop: ScreenshotBeautifierBackdrop,
         in bounds: CGRect,
-        context: CGContext,
-        preloadedImage: CGImage?
+        context: CGContext
     ) {
         switch backdrop {
-        case .gradient(let preset):
-            drawGradient(preset, in: bounds, context: context)
+        case .transparent:
+            break
         case .solid(let color):
-            let clamped = color.clamped()
-            context.setFillColor(sRGBColor(red: clamped.red, green: clamped.green, blue: clamped.blue, alpha: 1))
+            context.setFillColor(cgColor(color.clamped()))
             context.fill(bounds)
-        case .image(let path):
-            let loaded: CGImage?
-            if let preloadedImage {
-                loaded = preloadedImage
-            } else if case .success(let image) = validateAndLoadBackdrop(at: path) {
-                loaded = image
-            } else {
-                loaded = nil
+        case .gradient(let preset):
+            let colors = preset.stops.map { cgColor($0.color) } as CFArray
+            let locations = preset.stops.map(\.location)
+            guard let gradient = CGGradient(colorsSpace: sRGBColorSpace, colors: colors, locations: locations) else {
+                return
             }
-            if let loaded {
-                drawAspectFill(loaded, in: bounds, context: context)
-            } else {
-                drawGradient(.aurora, in: bounds, context: context)
+            context.saveGState()
+            context.clip(to: bounds)
+            context.drawLinearGradient(
+                gradient,
+                start: CGPoint(x: bounds.minX, y: bounds.maxY),
+                end: CGPoint(x: bounds.maxX, y: bounds.minY),
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            )
+            context.restoreGState()
+        }
+    }
+
+    private static func drawDeviceShadows(
+        layout: Layout,
+        padding: CGFloat,
+        intensity: Double,
+        context: CGContext
+    ) {
+        let strength = CGFloat(intensity)
+
+        // Ambient shadow stays strictly inside the outer margin so transparent exports keep alpha == 0 corners.
+        if padding > 1 {
+            let ambientBlur = min(min(layout.deviceBounds.width, layout.deviceBounds.height) * 0.032, padding * 0.40)
+            let ambientOffsetY = -min(ambientBlur * 0.35, padding * 0.16)
+            let ambientColor = sRGBColor(red: 0, green: 0, blue: 0, alpha: Double(0.10 + 0.24 * strength))
+            context.saveGState()
+            context.setShadow(offset: CGSize(width: 0, height: ambientOffsetY), blur: ambientBlur, color: ambientColor)
+            context.setFillColor(sRGBColor(red: 0, green: 0, blue: 0, alpha: 1))
+            let lidPath = CGPath(
+                roundedRect: layout.lidRect,
+                cornerWidth: layout.lidCornerRadius,
+                cornerHeight: layout.lidCornerRadius,
+                transform: nil
+            )
+            context.addPath(lidPath)
+            if let baseRect = layout.baseRect {
+                let shadowBase = baseRect.insetBy(dx: baseRect.width * 0.01, dy: baseRect.height * 0.14)
+                let radius = min(shadowBase.height * 0.45, shadowBase.width * 0.03)
+                context.addPath(CGPath(roundedRect: shadowBase, cornerWidth: radius, cornerHeight: radius, transform: nil))
+            }
+            if let standRect = layout.standRect {
+                context.addRect(standRect)
+            }
+            if let footRect = layout.footRect {
+                context.addRect(footRect)
+            }
+            context.fillPath()
+            context.restoreGState()
+        }
+
+        // Grounded contact shadow anchors the Mac chassis directly under the base deck or stand foot.
+        if let anchor = layout.baseRect ?? layout.footRect {
+            let contactHeight = max(2, anchor.height * (layout.baseRect != nil ? 0.50 : 0.90))
+            let spread = padding > 0 ? min(padding * 0.35, anchor.width * 0.04) : 0
+            let shadowRect = CGRect(
+                x: anchor.minX - spread,
+                y: anchor.minY - contactHeight * 0.45,
+                width: anchor.width + spread * 2,
+                height: contactHeight
+            )
+            let colors = [
+                sRGBColor(red: 0, green: 0, blue: 0, alpha: Double(0.18 + 0.34 * strength)),
+                sRGBColor(red: 0, green: 0, blue: 0, alpha: 0),
+            ] as CFArray
+            if let radial = CGGradient(colorsSpace: sRGBColorSpace, colors: colors, locations: [0, 1]) {
+                context.saveGState()
+                context.translateBy(x: shadowRect.midX, y: shadowRect.midY)
+                context.scaleBy(x: shadowRect.width / 2, y: shadowRect.height / 2)
+                context.drawRadialGradient(
+                    radial,
+                    startCenter: .zero,
+                    startRadius: 0,
+                    endCenter: .zero,
+                    endRadius: 1,
+                    options: []
+                )
+                context.restoreGState()
             }
         }
     }
 
-    private static func drawGradient(
-        _ preset: ScreenshotBeautifierGradientPreset,
-        in bounds: CGRect,
+    private static func drawMacBookLid(
+        layout: Layout,
+        palette: ScreenshotMacDeviceFinish.Palette,
         context: CGContext
     ) {
-        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-        let colors = preset.stops.map {
-            sRGBColor(red: $0.color.red, green: $0.color.green, blue: $0.color.blue, alpha: 1)
-        } as CFArray
-        let locations = preset.stops.map(\.location)
-        guard let gradient = CGGradient(colorsSpace: space, colors: colors, locations: locations) else {
-            return
-        }
+        let lidPath = bottomSquareRoundedRect(layout.lidRect, topRadius: layout.lidCornerRadius, bottomRadius: max(2, layout.lidCornerRadius * 0.25))
+        drawAnodizedShell(path: lidPath, rect: layout.lidRect, palette: palette, context: context)
+
+        let bezelRadius = max(2, layout.lidCornerRadius - layout.shellRim)
+        let bezelPath = bottomSquareRoundedRect(layout.bezelRect, topRadius: bezelRadius, bottomRadius: max(1, bezelRadius * 0.2))
         context.saveGState()
-        context.clip(to: bounds)
-        context.drawLinearGradient(
-            gradient,
-            start: CGPoint(x: bounds.minX, y: bounds.maxY),
-            end: CGPoint(x: bounds.maxX, y: bounds.minY),
-            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        context.addPath(bezelPath)
+        context.setFillColor(sRGBColor(red: 0.035, green: 0.038, blue: 0.048, alpha: 1))
+        context.fillPath()
+        context.restoreGState()
+
+        // Matte black inner hinge strip across the bottom lip of the lid.
+        let hingeBandHeight = max(2, (layout.screenViewportRect.minY - layout.lidRect.minY) * 0.38)
+        let hingeBand = CGRect(
+            x: layout.lidRect.minX + layout.lidCornerRadius * 0.2,
+            y: layout.lidRect.minY,
+            width: layout.lidRect.width - layout.lidCornerRadius * 0.4,
+            height: hingeBandHeight
         )
+        context.saveGState()
+        context.addPath(lidPath)
+        context.clip()
+        context.setFillColor(sRGBColor(red: 0.03, green: 0.032, blue: 0.04, alpha: 1))
+        context.fill(hingeBand)
         context.restoreGState()
     }
 
-    private static func drawAspectFill(_ image: CGImage, in bounds: CGRect, context: CGContext) {
-        let imageWidth = CGFloat(image.width)
-        let imageHeight = CGFloat(image.height)
-        guard imageWidth > 0, imageHeight > 0 else { return }
-        let scale = max(bounds.width / imageWidth, bounds.height / imageHeight)
-        let drawWidth = imageWidth * scale
-        let drawHeight = imageHeight * scale
-        let drawRect = CGRect(
-            x: bounds.midX - drawWidth / 2,
-            y: bounds.midY - drawHeight / 2,
-            width: drawWidth,
-            height: drawHeight
+    private static func drawMacBookBase(
+        baseRect: CGRect,
+        lidRect: CGRect,
+        palette: ScreenshotMacDeviceFinish.Palette,
+        isPro: Bool,
+        context: CGContext
+    ) {
+        let feetHeight = max(1.5, baseRect.height * (isPro ? 0.14 : 0.12))
+        let bodyRect = CGRect(
+            x: baseRect.minX,
+            y: baseRect.minY + feetHeight,
+            width: baseRect.width,
+            height: max(3, baseRect.height - feetHeight)
         )
+
+        // Two subtle rubberized feet under the base deck corners.
+        let footW = bodyRect.width * 0.055
+        let footInset = bodyRect.width * 0.08
+        context.setFillColor(sRGBColor(red: 0.06, green: 0.06, blue: 0.07, alpha: 1))
+        for footX in [bodyRect.minX + footInset, bodyRect.maxX - footInset - footW] {
+            let footPath = CGPath(
+                roundedRect: CGRect(x: footX, y: baseRect.minY, width: footW, height: feetHeight + 1),
+                cornerWidth: feetHeight * 0.45,
+                cornerHeight: feetHeight * 0.45,
+                transform: nil
+            )
+            context.addPath(footPath)
+            context.fillPath()
+        }
+
+        // Tapered MacBook lower deck silhouette (flat top edge, gently rounded bottom underbelly corners).
+        let bottomCurveX = bodyRect.width * (isPro ? 0.038 : 0.032)
+        let bottomCurveY = bodyRect.height * (isPro ? 0.56 : 0.52)
+        let deckPath = CGMutablePath()
+        deckPath.move(to: CGPoint(x: bodyRect.minX + 1.5, y: bodyRect.maxY))
+        deckPath.addLine(to: CGPoint(x: bodyRect.maxX - 1.5, y: bodyRect.maxY))
+        deckPath.addQuadCurve(
+            to: CGPoint(x: bodyRect.maxX, y: bodyRect.maxY - bodyRect.height * 0.25),
+            control: CGPoint(x: bodyRect.maxX, y: bodyRect.maxY)
+        )
+        deckPath.addLine(to: CGPoint(x: bodyRect.maxX, y: bodyRect.minY + bottomCurveY))
+        deckPath.addCurve(
+            to: CGPoint(x: bodyRect.maxX - bottomCurveX, y: bodyRect.minY),
+            control1: CGPoint(x: bodyRect.maxX, y: bodyRect.minY + bottomCurveY * 0.12),
+            control2: CGPoint(x: bodyRect.maxX - bottomCurveX * 0.35, y: bodyRect.minY)
+        )
+        deckPath.addLine(to: CGPoint(x: bodyRect.minX + bottomCurveX, y: bodyRect.minY))
+        deckPath.addCurve(
+            to: CGPoint(x: bodyRect.minX, y: bodyRect.minY + bottomCurveY),
+            control1: CGPoint(x: bodyRect.minX + bottomCurveX * 0.35, y: bodyRect.minY),
+            control2: CGPoint(x: bodyRect.minX, y: bodyRect.minY + bottomCurveY * 0.12)
+        )
+        deckPath.addLine(to: CGPoint(x: bodyRect.minX, y: bodyRect.maxY - bodyRect.height * 0.25))
+        deckPath.addQuadCurve(
+            to: CGPoint(x: bodyRect.minX + 1.5, y: bodyRect.maxY),
+            control: CGPoint(x: bodyRect.minX, y: bodyRect.maxY)
+        )
+        deckPath.closeSubpath()
+
+        // Horizontal cylindrical metallic gradient creates authentic machined aluminum curvature across the deck.
         context.saveGState()
-        context.clip(to: bounds)
-        context.draw(image, in: drawRect)
+        context.addPath(deckPath)
+        context.clip()
+        let horizontalColors = [
+            cgColor(palette.shellDark),
+            cgColor(palette.shellLight),
+            cgColor(palette.shellMid),
+            cgColor(palette.shellMid),
+            cgColor(palette.shellLight),
+            cgColor(palette.shellDark),
+        ] as CFArray
+        if let hGrad = CGGradient(
+            colorsSpace: sRGBColorSpace,
+            colors: horizontalColors,
+            locations: [0, 0.10, 0.28, 0.72, 0.90, 1]
+        ) {
+            context.drawLinearGradient(
+                hGrad,
+                start: CGPoint(x: bodyRect.minX, y: bodyRect.midY),
+                end: CGPoint(x: bodyRect.maxX, y: bodyRect.midY),
+                options: []
+            )
+        }
+
+        // Vertical bevel shading darkens the lower chin underbelly.
+        let verticalColors = [
+            sRGBColor(red: 1, green: 1, blue: 1, alpha: 0.16),
+            sRGBColor(red: 0, green: 0, blue: 0, alpha: 0.0),
+            sRGBColor(red: 0, green: 0, blue: 0, alpha: 0.28),
+        ] as CFArray
+        if let vGrad = CGGradient(colorsSpace: sRGBColorSpace, colors: verticalColors, locations: [0, 0.45, 1]) {
+            context.drawLinearGradient(
+                vGrad,
+                start: CGPoint(x: bodyRect.midX, y: bodyRect.maxY),
+                end: CGPoint(x: bodyRect.midX, y: bodyRect.minY),
+                options: []
+            )
+        }
+
+        // Top chamfer highlight line catching overhead studio light.
+        context.setFillColor(cgColor(palette.edgeHighlight, alpha: 0.72))
+        context.fill(CGRect(x: bodyRect.minX, y: bodyRect.maxY - max(0.75, bodyRect.height * 0.10), width: bodyRect.width, height: max(0.75, bodyRect.height * 0.10)))
+
+        // Subtle recessed hinge groove right under the lid footprint.
+        let hingeShadowWidth = lidRect.width * 0.72
+        let hingeShadowHeight = max(1, bodyRect.height * 0.14)
+        context.setFillColor(sRGBColor(red: 0, green: 0, blue: 0, alpha: 0.36))
+        context.fill(CGRect(
+            x: lidRect.midX - hingeShadowWidth / 2,
+            y: bodyRect.maxY - hingeShadowHeight,
+            width: hingeShadowWidth,
+            height: hingeShadowHeight
+        ))
+
+        // Center thumb scoop notch cut into the top lip of the base deck.
+        let scoopWidth = lidRect.width * 0.135
+        let scoopHeight = bodyRect.height * (isPro ? 0.46 : 0.42)
+        let scoopRect = CGRect(
+            x: bodyRect.midX - scoopWidth / 2,
+            y: bodyRect.maxY - scoopHeight,
+            width: scoopWidth,
+            height: scoopHeight * 2
+        )
+        let scoopPath = CGPath(
+            roundedRect: scoopRect,
+            cornerWidth: scoopHeight * 0.65,
+            cornerHeight: scoopHeight * 0.65,
+            transform: nil
+        )
+        context.addPath(scoopPath)
+        context.setFillColor(cgColor(palette.edgeShadow, alpha: 0.70))
+        context.fillPath()
+        context.addPath(scoopPath)
+        context.setStrokeColor(cgColor(palette.edgeHighlight, alpha: 0.35))
+        context.setLineWidth(0.75)
+        context.strokePath()
+        context.restoreGState()
+
+        context.saveGState()
+        context.addPath(deckPath)
+        context.setStrokeColor(cgColor(palette.edgeShadow, alpha: 0.48))
+        context.setLineWidth(max(0.5, bodyRect.height * 0.04))
+        context.strokePath()
         context.restoreGState()
     }
 
-    private static func drawWindowChrome(
-        in rect: CGRect,
-        style: ScreenshotBeautifierWindowChromeStyle,
+    private static func drawIMacChassis(
+        layout: Layout,
+        palette: ScreenshotMacDeviceFinish.Palette,
         context: CGContext
     ) {
-        let background: CGColor
-        let divider: CGColor
-        switch style {
-        case .light:
-            background = sRGBColor(red: 0.953, green: 0.953, blue: 0.961, alpha: 1)
-            divider = sRGBColor(red: 0, green: 0, blue: 0, alpha: 0.08)
-        case .dark:
-            background = sRGBColor(red: 0.169, green: 0.169, blue: 0.180, alpha: 1)
-            divider = sRGBColor(red: 1, green: 1, blue: 1, alpha: 0.10)
-        }
-        context.setFillColor(background)
-        context.fill(rect)
+        let lidPath = CGPath(
+            roundedRect: layout.lidRect,
+            cornerWidth: layout.lidCornerRadius,
+            cornerHeight: layout.lidCornerRadius,
+            transform: nil
+        )
+        drawAnodizedShell(path: lidPath, rect: layout.lidRect, palette: palette, context: context)
 
-        context.setFillColor(divider)
-        context.fill(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: 0.5))
+        // Clip bezel and signature colored bottom chin inside the rounded aluminum rim.
+        let innerRect = layout.lidRect.insetBy(dx: layout.shellRim, dy: layout.shellRim)
+        let innerRadius = max(2, layout.lidCornerRadius - layout.shellRim)
+        let innerPath = CGPath(
+            roundedRect: innerRect,
+            cornerWidth: innerRadius,
+            cornerHeight: innerRadius,
+            transform: nil
+        )
+        context.saveGState()
+        context.addPath(innerPath)
+        context.clip()
 
-        let trafficLights: [(Double, Double, Double)] = [
-            (1.0, 0.373, 0.341),
-            (0.996, 0.737, 0.180),
-            (0.157, 0.784, 0.251),
-        ]
-        let radius: CGFloat = 6
-        let centerY = rect.midY
-        for (index, rgb) in trafficLights.enumerated() {
-            let centerX = rect.minX + 20 + CGFloat(index) * 20
-            let dotRect = CGRect(x: centerX - radius, y: centerY - radius, width: radius * 2, height: radius * 2)
-            context.setFillColor(sRGBColor(red: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1))
-            context.fillEllipse(in: dotRect)
-            context.setStrokeColor(sRGBColor(red: 0, green: 0, blue: 0, alpha: 0.14))
-            context.setLineWidth(0.5)
-            context.strokeEllipse(in: dotRect.insetBy(dx: 0.25, dy: 0.25))
+        // Crisp light off-white glass bezel characteristic of the 24-inch iMac.
+        context.setFillColor(sRGBColor(red: 0.945, green: 0.949, blue: 0.960, alpha: 1))
+        context.fill(layout.bezelRect)
+
+        if let chinRect = layout.chinRect {
+            let chinColors = [
+                cgColor(palette.chinTop),
+                cgColor(palette.chinBottom),
+            ] as CFArray
+            if let chinGradient = CGGradient(colorsSpace: sRGBColorSpace, colors: chinColors, locations: [0, 1]) {
+                context.drawLinearGradient(
+                    chinGradient,
+                    start: CGPoint(x: chinRect.midX, y: chinRect.maxY),
+                    end: CGPoint(x: chinRect.midX, y: chinRect.minY),
+                    options: []
+                )
+            }
+            // Delicate hairline separating the light glass bezel from the colored aluminum chin.
+            context.setFillColor(sRGBColor(red: 0, green: 0, blue: 0, alpha: 0.12))
+            context.fill(CGRect(x: chinRect.minX, y: chinRect.maxY - 0.75, width: chinRect.width, height: 0.75))
+            context.setFillColor(sRGBColor(red: 1, green: 1, blue: 1, alpha: 0.25))
+            context.fill(CGRect(x: chinRect.minX, y: chinRect.maxY - 1.5, width: chinRect.width, height: 0.75))
         }
+        context.restoreGState()
+    }
+
+    private static func drawStudioDisplayChassis(
+        layout: Layout,
+        palette: ScreenshotMacDeviceFinish.Palette,
+        context: CGContext
+    ) {
+        let lidPath = CGPath(
+            roundedRect: layout.lidRect,
+            cornerWidth: layout.lidCornerRadius,
+            cornerHeight: layout.lidCornerRadius,
+            transform: nil
+        )
+        drawAnodizedShell(path: lidPath, rect: layout.lidRect, palette: palette, context: context)
+
+        let bezelRadius = max(2, layout.lidCornerRadius - layout.shellRim)
+        let bezelPath = CGPath(
+            roundedRect: layout.bezelRect,
+            cornerWidth: bezelRadius,
+            cornerHeight: bezelRadius,
+            transform: nil
+        )
+        context.saveGState()
+        context.addPath(bezelPath)
+        context.setFillColor(sRGBColor(red: 0.035, green: 0.038, blue: 0.048, alpha: 1))
+        context.fillPath()
+        context.restoreGState()
+    }
+
+    private static func drawDisplayStand(
+        standRect: CGRect,
+        footRect: CGRect,
+        topEdgeY: CGFloat,
+        palette: ScreenshotMacDeviceFinish.Palette,
+        context: CGContext
+    ) {
+        // Tapered vertical neck slightly wider at the foot seam for authentic perspective.
+        let topInset = standRect.width * 0.06
+        let neckPath = CGMutablePath()
+        neckPath.move(to: CGPoint(x: standRect.minX + topInset, y: topEdgeY + 2))
+        neckPath.addLine(to: CGPoint(x: standRect.maxX - topInset, y: topEdgeY + 2))
+        neckPath.addLine(to: CGPoint(x: standRect.maxX, y: footRect.maxY - 1))
+        neckPath.addLine(to: CGPoint(x: standRect.minX, y: footRect.maxY - 1))
+        neckPath.closeSubpath()
+
+        context.saveGState()
+        context.addPath(neckPath)
+        context.clip()
+        let neckColors = [
+            cgColor(palette.standDark),
+            cgColor(palette.standLight),
+            cgColor(palette.standMid),
+            cgColor(palette.standLight),
+            cgColor(palette.standDark),
+        ] as CFArray
+        if let neckGrad = CGGradient(colorsSpace: sRGBColorSpace, colors: neckColors, locations: [0, 0.22, 0.50, 0.80, 1]) {
+            context.drawLinearGradient(
+                neckGrad,
+                start: CGPoint(x: standRect.minX, y: standRect.midY),
+                end: CGPoint(x: standRect.maxX, y: standRect.midY),
+                options: []
+            )
+        }
+        // Soft ambient drop shadow cast by the display housing onto the upper neck.
+        let neckShadowColors = [
+            sRGBColor(red: 0, green: 0, blue: 0, alpha: 0.42),
+            sRGBColor(red: 0, green: 0, blue: 0, alpha: 0),
+        ] as CFArray
+        if let shadowGrad = CGGradient(colorsSpace: sRGBColorSpace, colors: neckShadowColors, locations: [0, 1]) {
+            context.drawLinearGradient(
+                shadowGrad,
+                start: CGPoint(x: standRect.midX, y: topEdgeY),
+                end: CGPoint(x: standRect.midX, y: topEdgeY - standRect.height * 0.42),
+                options: []
+            )
+        }
+        context.restoreGState()
+
+        context.saveGState()
+        context.addPath(neckPath)
+        context.setStrokeColor(cgColor(palette.edgeShadow, alpha: 0.35))
+        context.setLineWidth(0.75)
+        context.strokePath()
+        context.restoreGState()
+
+        // Flat brushed aluminum base plate.
+        let footCorner = min(footRect.height * 0.45, 5)
+        let footPath = CGPath(roundedRect: footRect, cornerWidth: footCorner, cornerHeight: footCorner, transform: nil)
+        context.saveGState()
+        context.addPath(footPath)
+        context.clip()
+        let footColors = [
+            cgColor(palette.standLight),
+            cgColor(palette.standMid),
+            cgColor(palette.standDark),
+        ] as CFArray
+        if let footGrad = CGGradient(colorsSpace: sRGBColorSpace, colors: footColors, locations: [0, 0.45, 1]) {
+            context.drawLinearGradient(
+                footGrad,
+                start: CGPoint(x: footRect.midX, y: footRect.maxY),
+                end: CGPoint(x: footRect.midX, y: footRect.minY),
+                options: []
+            )
+        }
+        context.setFillColor(cgColor(palette.edgeHighlight, alpha: 0.72))
+        context.fill(CGRect(x: footRect.minX, y: footRect.maxY - max(0.75, footRect.height * 0.20), width: footRect.width, height: max(0.75, footRect.height * 0.20)))
+        context.restoreGState()
+
+        context.saveGState()
+        context.addPath(footPath)
+        context.setStrokeColor(cgColor(palette.edgeShadow, alpha: 0.42))
+        context.setLineWidth(max(0.5, footRect.height * 0.08))
+        context.strokePath()
+        context.restoreGState()
+    }
+
+    private static func drawAnodizedShell(
+        path: CGPath,
+        rect: CGRect,
+        palette: ScreenshotMacDeviceFinish.Palette,
+        context: CGContext
+    ) {
+        context.saveGState()
+        context.addPath(path)
+        context.clip()
+        let colors = [
+            cgColor(palette.shellLight),
+            cgColor(palette.shellMid),
+            cgColor(palette.shellDark),
+        ] as CFArray
+        if let gradient = CGGradient(colorsSpace: sRGBColorSpace, colors: colors, locations: [0, 0.45, 1]) {
+            context.drawLinearGradient(
+                gradient,
+                start: CGPoint(x: rect.minX, y: rect.maxY),
+                end: CGPoint(x: rect.maxX, y: rect.minY),
+                options: []
+            )
+        }
+        context.restoreGState()
+
+        context.saveGState()
+        context.addPath(path)
+        context.setStrokeColor(cgColor(palette.edgeHighlight, alpha: 0.65))
+        context.setLineWidth(max(0.75, rect.width * 0.0014))
+        context.strokePath()
+        context.restoreGState()
+    }
+
+    private static func drawCameraNotch(in rect: CGRect, context: CGContext) {
+        let topShoulder = min(rect.height * 0.28, rect.width * 0.08)
+        let bottomRadius = min(rect.height * 0.34, rect.width * 0.12)
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: rect.minX - topShoulder, y: rect.maxY + 0.5))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX, y: rect.maxY - topShoulder),
+            control: CGPoint(x: rect.minX, y: rect.maxY)
+        )
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + bottomRadius))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + bottomRadius, y: rect.minY),
+            control: CGPoint(x: rect.minX, y: rect.minY)
+        )
+        path.addLine(to: CGPoint(x: rect.maxX - bottomRadius, y: rect.minY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: rect.minY + bottomRadius),
+            control: CGPoint(x: rect.maxX, y: rect.minY)
+        )
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - topShoulder))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX + topShoulder, y: rect.maxY + 0.5),
+            control: CGPoint(x: rect.maxX, y: rect.maxY)
+        )
+        path.closeSubpath()
+
+        context.saveGState()
+        context.addPath(path)
+        context.setFillColor(sRGBColor(red: 0.035, green: 0.038, blue: 0.048, alpha: 1))
+        context.fillPath()
+        context.restoreGState()
+    }
+
+    private static func drawCameraLens(
+        center: CGPoint,
+        radius: CGFloat,
+        lightSurround: Bool,
+        context: CGContext
+    ) {
+        let housingRadius = radius * 1.45
+        let housingRect = CGRect(
+            x: center.x - housingRadius,
+            y: center.y - housingRadius,
+            width: housingRadius * 2,
+            height: housingRadius * 2
+        )
+        context.setFillColor(sRGBColor(red: 0.08, green: 0.09, blue: 0.12, alpha: lightSurround ? 0.92 : 1))
+        context.fillEllipse(in: housingRect)
+
+        let lensRect = CGRect(
+            x: center.x - radius,
+            y: center.y - radius,
+            width: radius * 2,
+            height: radius * 2
+        )
+        context.setFillColor(sRGBColor(red: 0.10, green: 0.16, blue: 0.28, alpha: 1))
+        context.fillEllipse(in: lensRect)
+
+        let glintRadius = max(0.45, radius * 0.34)
+        let glintRect = CGRect(
+            x: center.x - radius * 0.25 - glintRadius,
+            y: center.y + radius * 0.25 - glintRadius,
+            width: glintRadius * 2,
+            height: glintRadius * 2
+        )
+        context.setFillColor(sRGBColor(red: 0.62, green: 0.78, blue: 0.98, alpha: 0.78))
+        context.fillEllipse(in: glintRect)
+    }
+
+    private static func bottomSquareRoundedRect(
+        _ rect: CGRect,
+        topRadius: CGFloat,
+        bottomRadius: CGFloat
+    ) -> CGPath {
+        let path = CGMutablePath()
+        let tr = min(topRadius, min(rect.width, rect.height) / 2)
+        let br = min(bottomRadius, min(rect.width, rect.height) / 2)
+        path.move(to: CGPoint(x: rect.minX + br, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - br, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + br), control: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - tr))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX - tr, y: rect.maxY), control: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX + tr, y: rect.maxY))
+        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - tr), control: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + br))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + br, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
+        path.closeSubpath()
+        return path
+    }
+
+    private static var sRGBColorSpace: CGColorSpace {
+        CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    }
+
+    private static func sRGBBitmapContext(width: Int, height: Int) -> CGContext? {
+        CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: sRGBColorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+    }
+
+    private static func cgColor(_ rgb: ScreenshotRGB, alpha: Double = 1) -> CGColor {
+        sRGBColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: alpha)
     }
 
     private static func sRGBColor(red: Double, green: Double, blue: Double, alpha: Double) -> CGColor {
-        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-        return CGColor(colorSpace: space, components: [red, green, blue, alpha])
+        CGColor(colorSpace: sRGBColorSpace, components: [red, green, blue, alpha])
             ?? CGColor(gray: 0, alpha: alpha)
     }
 }
