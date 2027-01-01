@@ -269,15 +269,10 @@ struct CompactPillStatusContent: View {
                     }
                 }
                 .background {
-                    if showsDismissButton && openableAppBundleID == nil { CompactIslandControlRegion() }
+                    if showsDismissButton && openableAppBundleID == nil && !presentation.notice.id.hasPrefix(IMNotificationService.noticeIDPrefix) {
+                        CompactIslandControlRegion()
+                    }
                 }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    guard presentation.notice.id.hasPrefix(IMNotificationService.noticeIDPrefix) else { return }
-                    for id in presentation.dismissalIDs { queue?.remove(id: id) }
-                    onOpenIMNotifications()
-                }
-                .accessibilityAddTraits(presentation.notice.id.hasPrefix(IMNotificationService.noticeIDPrefix) ? .isButton : [])
             }
         }
         return layout {
@@ -293,6 +288,17 @@ struct CompactPillStatusContent: View {
                 .accessibilityIdentifier("notice.open-app")
                 .accessibilityLabel(AppLocalization.text("打开 %@", presentation.notice.appName ?? presentation.notice.title))
                 .help(AppLocalization.text("打开 %@", presentation.notice.appName ?? presentation.notice.title))
+            } else if presentation.notice.id.hasPrefix(IMNotificationService.noticeIDPrefix) {
+                Button {
+                    for id in presentation.dismissalIDs { queue?.remove(id: id) }
+                    onOpenIMNotifications()
+                } label: {
+                    mainTarget.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .background { CompactIslandControlRegion() }
+                .accessibilityIdentifier("notice.open-im")
+                .accessibilityLabel(AppLocalization.text("打开 %@", AppLocalization.text(IMNotificationsPlugin.titleKey)))
             } else {
                 mainTarget
             }

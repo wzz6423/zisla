@@ -26,7 +26,7 @@ private final class MockSecretStore: IMSecretStoring, @unchecked Sendable {
     }
 
     func removeSecret(for key: IMSecretKey) throws {
-        lock.withLock { storage.removeValue(forKey: key) }
+        _ = lock.withLock { storage.removeValue(forKey: key) }
     }
 }
 
@@ -1105,7 +1105,7 @@ struct IMNotificationsTests {
             defer { sqlite3_finalize(stmt) }
             sqlite3_bind_int(stmt, 1, rowID)
             sqlite3_bind_text(stmt, 2, row.guid, -1, transient)
-            row.blob.withUnsafeBytes { raw in
+            _ = row.blob.withUnsafeBytes { raw in
                 sqlite3_bind_blob(stmt, 3, raw.baseAddress, Int32(raw.count), transient)
             }
             sqlite3_bind_int64(stmt, 4, row.date)
