@@ -20,6 +20,14 @@ public struct ScrollEventDeltas: Equatable, Sendable {
         isContinuous && (scrollPhase != 0 || momentumPhase != 0)
     }
 
+    public var hasVerticalDelta: Bool {
+        verticalLine != 0 || verticalPoint != 0 || verticalFixedPoint != 0
+    }
+
+    public var hasHorizontalDelta: Bool {
+        horizontalLine != 0 || horizontalPoint != 0 || horizontalFixedPoint != 0
+    }
+
     public init(
         isContinuous: Bool,
         scrollPhase: Int64 = 0,
@@ -120,15 +128,17 @@ public enum ScrollReverserTransform {
     ) -> ScrollEventDeltas? {
         guard !configuration.isExcluded(bundleIdentifier: frontmostBundleIdentifier) else { return nil }
         let axes = configuration.axesToReverse(for: deltas)
-        guard axes.vertical || axes.horizontal else { return nil }
+        let reverseVertical = axes.vertical && deltas.hasVerticalDelta
+        let reverseHorizontal = axes.horizontal && deltas.hasHorizontalDelta
+        guard reverseVertical || reverseHorizontal else { return nil }
 
         var updated = deltas
-        if axes.vertical {
+        if reverseVertical {
             updated.verticalLine = negate(deltas.verticalLine)
             updated.verticalPoint = negate(deltas.verticalPoint)
             updated.verticalFixedPoint = negate(deltas.verticalFixedPoint)
         }
-        if axes.horizontal {
+        if reverseHorizontal {
             updated.horizontalLine = negate(deltas.horizontalLine)
             updated.horizontalPoint = negate(deltas.horizontalPoint)
             updated.horizontalFixedPoint = negate(deltas.horizontalFixedPoint)
@@ -136,8 +146,8 @@ public enum ScrollReverserTransform {
         return updated
     }
 
-    /// Writes line deltas before point and fixed-point deltas because CoreGraphics can recompute
-    /// derived scroll fields when the line delta is updated afterwards.
+    /// Writes line deltas, then 16.16 fixed-point deltas, then point deltas (matching Pilotmoon
+    /// Scroll Reverser) so CoreGraphics does not overwrite derived scroll fields.
     public static func apply(
         _ deltas: ScrollEventDeltas,
         to event: CGEvent,
@@ -150,16 +160,16 @@ public enum ScrollReverserTransform {
             event.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: Int64(deltas.horizontalLine))
         }
         if axes.vertical {
-            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: deltas.verticalPoint)
-        }
-        if axes.horizontal {
-            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: deltas.horizontalPoint)
-        }
-        if axes.vertical {
             event.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1, value: deltas.verticalFixedPoint)
         }
         if axes.horizontal {
             event.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis2, value: deltas.horizontalFixedPoint)
+        }
+        if axes.vertical {
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: deltas.verticalPoint)
+        }
+        if axes.horizontal {
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: deltas.horizontalPoint)
         }
     }
 }
@@ -190,7 +200,10 @@ public final class ScrollReverserService: @unchecked Sendable {
         public var enableTap: (CFMachPort, Bool) -> Void
         public var invalidatePort: (CFMachPort) -> Void
         public var frontmostBundleIdentifier: () -> String?
+        public var runningApplications: () -> [pid_t: String]
         public var observeActiveApplication: (@escaping @Sendable (String?) -> Void) -> Any?
+        public var observeApplicationLaunch: (@escaping @Sendable (pid_t, String?) -> Void) -> Any?
+        public var observeApplicationTerminate: (@escaping @Sendable (pid_t) -> Void) -> Any?
         public var removeObserver: (Any) -> Void
 
         public init(
@@ -202,7 +215,10 @@ public final class ScrollReverserService: @unchecked Sendable {
             enableTap: @escaping (CFMachPort, Bool) -> Void,
             invalidatePort: @escaping (CFMachPort) -> Void,
             frontmostBundleIdentifier: @escaping () -> String?,
+            runningApplications: @escaping () -> [pid_t: String] = { [:] },
             observeActiveApplication: @escaping (@escaping @Sendable (String?) -> Void) -> Any? = { _ in nil },
+            observeApplicationLaunch: @escaping (@escaping @Sendable (pid_t, String?) -> Void) -> Any? = { _ in nil },
+            observeApplicationTerminate: @escaping (@escaping @Sendable (pid_t) -> Void) -> Any? = { _ in nil },
             removeObserver: @escaping (Any) -> Void = { _ in }
         ) {
             self.currentPermissions = currentPermissions
@@ -213,7 +229,10 @@ public final class ScrollReverserService: @unchecked Sendable {
             self.enableTap = enableTap
             self.invalidatePort = invalidatePort
             self.frontmostBundleIdentifier = frontmostBundleIdentifier
+            self.runningApplications = runningApplications
             self.observeActiveApplication = observeActiveApplication
+            self.observeApplicationLaunch = observeApplicationLaunch
+            self.observeApplicationTerminate = observeApplicationTerminate
             self.removeObserver = removeObserver
         }
 
@@ -250,6 +269,15 @@ public final class ScrollReverserService: @unchecked Sendable {
                 frontmostBundleIdentifier: {
                     NSWorkspace.shared.frontmostApplication?.bundleIdentifier
                 },
+                runningApplications: {
+                    var map: [pid_t: String] = [:]
+                    for app in NSWorkspace.shared.runningApplications {
+                        let pid = app.processIdentifier
+                        guard pid > 0, let bundleID = app.bundleIdentifier, !bundleID.isEmpty else { continue }
+                        map[pid] = bundleID
+                    }
+                    return map
+                },
                 observeActiveApplication: { handler in
                     NSWorkspace.shared.notificationCenter.addObserver(
                         forName: NSWorkspace.didActivateApplicationNotification,
@@ -258,6 +286,26 @@ public final class ScrollReverserService: @unchecked Sendable {
                     ) { notification in
                         let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
                         handler(app?.bundleIdentifier)
+                    }
+                },
+                observeApplicationLaunch: { handler in
+                    NSWorkspace.shared.notificationCenter.addObserver(
+                        forName: NSWorkspace.didLaunchApplicationNotification,
+                        object: nil,
+                        queue: nil
+                    ) { notification in
+                        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+                        handler(app.processIdentifier, app.bundleIdentifier)
+                    }
+                },
+                observeApplicationTerminate: { handler in
+                    NSWorkspace.shared.notificationCenter.addObserver(
+                        forName: NSWorkspace.didTerminateApplicationNotification,
+                        object: nil,
+                        queue: nil
+                    ) { notification in
+                        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+                        handler(app.processIdentifier)
                     }
                 },
                 removeObserver: { observer in
@@ -273,10 +321,13 @@ public final class ScrollReverserService: @unchecked Sendable {
     private let backend: Backend
     private var _configuration: ScrollReverserConfiguration
     private var _activeBundleIdentifier: String?
+    private var _bundleIDsByPID: [pid_t: String] = [:]
     private var _status: Status = .stopped
     private var _eventTap: CFMachPort?
     private var _eventTapRunLoopSource: CFRunLoopSource?
     private var _activationObserver: Any?
+    private var _launchObserver: Any?
+    private var _terminateObserver: Any?
     private var _callbackContext: TapContext?
 
     public init(
@@ -315,6 +366,22 @@ public final class ScrollReverserService: @unchecked Sendable {
         stateLock.withLock { _activeBundleIdentifier = bundleIdentifier }
     }
 
+    func updateApplicationLaunched(pid: pid_t, bundleIdentifier: String?) {
+        guard pid > 0 else { return }
+        stateLock.withLock {
+            if let bundleIdentifier, !bundleIdentifier.isEmpty {
+                _bundleIDsByPID[pid] = bundleIdentifier
+            } else {
+                _bundleIDsByPID.removeValue(forKey: pid)
+            }
+        }
+    }
+
+    func updateApplicationTerminated(pid: pid_t) {
+        guard pid > 0 else { return }
+        stateLock.withLock { _ = _bundleIDsByPID.removeValue(forKey: pid) }
+    }
+
     @discardableResult
     public func start(configuration: ScrollReverserConfiguration? = nil) -> Status {
         lifecycleLock.lock()
@@ -349,17 +416,29 @@ public final class ScrollReverserService: @unchecked Sendable {
             return .failed
         }
 
-        // Seed before registering the observer so an immediate activation cannot be overwritten by a stale seed.
+        // Seed before registering observers so immediate workspace events are not overwritten by stale seeds.
         let initialBundleID = backend.frontmostBundleIdentifier()
-        stateLock.withLock { _activeBundleIdentifier = initialBundleID }
-        let observer = backend.observeActiveApplication { [weak self] bundleID in
+        let initialPIDMap = backend.runningApplications().filter { $0.key > 0 && !$0.value.isEmpty }
+        stateLock.withLock {
+            _activeBundleIdentifier = initialBundleID
+            _bundleIDsByPID = initialPIDMap
+        }
+        let activationObserver = backend.observeActiveApplication { [weak self] bundleID in
             self?.updateActiveBundleIdentifier(bundleID)
+        }
+        let launchObserver = backend.observeApplicationLaunch { [weak self] pid, bundleID in
+            self?.updateApplicationLaunched(pid: pid, bundleIdentifier: bundleID)
+        }
+        let terminateObserver = backend.observeApplicationTerminate { [weak self] pid in
+            self?.updateApplicationTerminated(pid: pid)
         }
 
         stateLock.withLock {
             _eventTap = port
             _eventTapRunLoopSource = source
-            _activationObserver = observer
+            _activationObserver = activationObserver
+            _launchObserver = launchObserver
+            _terminateObserver = terminateObserver
             _callbackContext = context
             _status = .running
         }
@@ -375,18 +454,22 @@ public final class ScrollReverserService: @unchecked Sendable {
     }
 
     private func stopLocked() {
-        let resources = stateLock.withLock { () -> (port: CFMachPort?, source: CFRunLoopSource?, observer: Any?, context: TapContext?) in
-            let current = (_eventTap, _eventTapRunLoopSource, _activationObserver, _callbackContext)
+        let resources = stateLock.withLock { () -> (port: CFMachPort?, source: CFRunLoopSource?, observers: [Any], context: TapContext?) in
+            let observers = [_activationObserver, _launchObserver, _terminateObserver].compactMap { $0 }
+            let current = (_eventTap, _eventTapRunLoopSource, observers, _callbackContext)
             _eventTap = nil
             _eventTapRunLoopSource = nil
             _activationObserver = nil
+            _launchObserver = nil
+            _terminateObserver = nil
             _callbackContext = nil
             _activeBundleIdentifier = nil
+            _bundleIDsByPID = [:]
             _status = .stopped
             return current
         }
         resources.context?.detach()
-        if let observer = resources.observer {
+        for observer in resources.observers {
             backend.removeObserver(observer)
         }
         if let port = resources.port {
@@ -417,18 +500,32 @@ public final class ScrollReverserService: @unchecked Sendable {
     }
 
     private func processScrollEvent(
-        deltas: ScrollEventDeltas
+        deltas: ScrollEventDeltas,
+        targetPID: pid_t = 0
     ) -> (deltas: ScrollEventDeltas, axes: (vertical: Bool, horizontal: Bool))? {
-        let snapshot = stateLock.withLock { (_configuration, _activeBundleIdentifier) }
+        let snapshot = stateLock.withLock { () -> (configuration: ScrollReverserConfiguration, bundleID: String?) in
+            let bundleID: String?
+            if targetPID > 0, let targetBundleID = _bundleIDsByPID[targetPID] {
+                bundleID = targetBundleID
+            } else {
+                bundleID = _activeBundleIdentifier
+            }
+            return (_configuration, bundleID)
+        }
         guard let transformed = ScrollReverserTransform.transform(
             deltas,
-            configuration: snapshot.0,
-            frontmostBundleIdentifier: snapshot.1
+            configuration: snapshot.configuration,
+            frontmostBundleIdentifier: snapshot.bundleID
         ) else { return nil }
-        return (transformed, snapshot.0.axesToReverse(for: deltas))
+        let configuredAxes = snapshot.configuration.axesToReverse(for: deltas)
+        let activeAxes = (
+            vertical: configuredAxes.vertical && deltas.hasVerticalDelta,
+            horizontal: configuredAxes.horizontal && deltas.hasHorizontalDelta
+        )
+        return (transformed, activeAxes)
     }
 
-    func handleTapEvent(type: CGEventType, deltas: ScrollEventDeltas) -> ScrollEventDeltas? {
+    func handleTapEvent(type: CGEventType, deltas: ScrollEventDeltas, targetPID: pid_t = 0) -> ScrollEventDeltas? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             let port = stateLock.withLock { _eventTap }
             if let port {
@@ -437,17 +534,19 @@ public final class ScrollReverserService: @unchecked Sendable {
             return nil
         }
         guard type == .scrollWheel else { return nil }
-        return processScrollEvent(deltas: deltas)?.deltas
+        return processScrollEvent(deltas: deltas, targetPID: targetPID)?.deltas
     }
 
-    fileprivate func handleLiveEvent(type: CGEventType, event: CGEvent) {
+    func handleLiveEvent(type: CGEventType, event: CGEvent) {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             _ = handleTapEvent(type: type, deltas: ScrollEventDeltas(isContinuous: false))
             return
         }
         guard type == .scrollWheel else { return }
+        let rawPID = event.getIntegerValueField(.eventTargetUnixProcessID)
+        let targetPID = rawPID > 0 ? (pid_t(exactly: rawPID) ?? 0) : 0
         let deltas = ScrollEventDeltas(event: event)
-        guard let result = processScrollEvent(deltas: deltas) else { return }
+        guard let result = processScrollEvent(deltas: deltas, targetPID: targetPID) else { return }
         ScrollReverserTransform.apply(result.deltas, to: event, axes: result.axes)
     }
 }

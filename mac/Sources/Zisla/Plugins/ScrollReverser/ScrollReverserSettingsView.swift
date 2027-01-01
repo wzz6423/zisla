@@ -12,8 +12,9 @@ struct ScrollReverserSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            statusCard
-            permissionsCard
+            if !plugin.permissions.accessibility || plugin.status == .failed {
+                warningCard
+            }
             directionsCard
             excludedAppsCard
         }
@@ -30,133 +31,41 @@ struct ScrollReverserSettingsView: View {
         }
     }
 
-    private var statusCard: some View {
-        card {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(statusColor)
-                                .frame(width: 8, height: 8)
-                            Text(statusTitle)
-                                .font(.system(size: 13, weight: .semibold))
-                        }
-                        if let detail = statusDetail {
-                            Text(detail)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+    private var warningCard: some View {
+        let missingAccessibility = !plugin.permissions.accessibility
+        let messageKey = missingAccessibility
+            ? "需要辅助功能权限才能反转滚动方向。"
+            : "无法启动滚动事件监听，请检查辅助功能权限。"
+        let actionKey = missingAccessibility ? "打开系统设置" : "重试"
+        let action: () -> Void = missingAccessibility
+            ? plugin.requestAccessibilityPermission
+            : plugin.refreshPermissions
+        return card {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(missingAccessibility ? Color.orange : Color.red)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AppLocalization.string(messageKey, locale: locale))
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if missingAccessibility, let error = plugin.openSettingsError {
+                        Text(verbatim: error)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer(minLength: 12)
-                    if plugin.status == .failed {
-                        Button(AppLocalization.string("重试", locale: locale)) {
-                            plugin.refreshPermissions()
-                        }
-                        .buttonStyle(SettingsTintedButtonStyle())
-                        .keepsIntrinsicWidth()
-                    }
-                    Toggle(
-                        AppLocalization.string("暂停滚轮反转", locale: locale),
-                        isOn: Binding(
-                            get: { plugin.isPaused },
-                            set: { plugin.setPaused($0) }
-                        )
-                    )
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .accessibilityLabel(AppLocalization.string("暂停滚轮反转", locale: locale))
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .settingsSearchAnchor(.row(AppLocalization.string("暂停滚轮反转", locale: locale)))
+                Spacer(minLength: 12)
+                Button(AppLocalization.string(actionKey, locale: locale), action: action)
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .controlSize(.small)
+                    .keepsIntrinsicWidth()
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
-    }
-
-    private var statusColor: Color {
-        if plugin.isPaused { return .orange }
-        return switch plugin.status {
-        case .running: .green
-        case .permissionRequired: .orange
-        case .failed: .red
-        case .stopped: .secondary
-        }
-    }
-
-    private var statusTitle: String {
-        if plugin.isPaused {
-            return AppLocalization.string("已暂停", locale: locale)
-        }
-        return switch plugin.status {
-        case .running: AppLocalization.string("滚轮反转运行中", locale: locale)
-        case .permissionRequired: AppLocalization.string("onboarding.not_granted", locale: locale)
-        case .failed, .stopped: AppLocalization.string("已停止", locale: locale)
-        }
-    }
-
-    private var statusDetail: String? {
-        if plugin.isPaused {
-            return AppLocalization.string("开启后临时停止拦截滚动事件，不会清除当前设置。", locale: locale)
-        }
-        return switch plugin.status {
-        case .permissionRequired:
-            AppLocalization.string("需要辅助功能权限才能反转滚动方向。", locale: locale)
-        case .failed:
-            AppLocalization.string("无法启动滚动事件监听，请检查辅助功能权限。", locale: locale)
-        case .running, .stopped:
-            nil
-        }
-    }
-
-    private var permissionsCard: some View {
-        card {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 12) {
-                    AppLocalizedText("所需权限")
-                        .font(.system(size: 13, weight: .semibold))
-                    Spacer(minLength: 8)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .settingsSearchAnchor(.row(AppLocalization.string("所需权限", locale: locale)))
-
-                Divider()
-                permissionRow(
-                    titleKey: OnboardingPermissionID.accessibility.titleKey,
-                    granted: plugin.permissions.accessibility,
-                    action: plugin.requestAccessibilityPermission
-                )
-
-                if let error = plugin.openSettingsError {
-                    Divider()
-                    Text(verbatim: error)
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                }
-            }
-        }
-    }
-
-    private func permissionRow(titleKey: String, granted: Bool, action: @escaping () -> Void) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                AppLocalizedText(titleKey)
-                    .font(.system(size: 13))
-                Text(AppLocalization.string(granted ? "onboarding.granted" : "onboarding.not_granted", locale: locale))
-                    .font(.caption)
-                    .foregroundStyle(granted ? Color.green : Color.orange)
-            }
-            Spacer(minLength: 12)
-            Button(AppLocalization.string(granted ? "打开系统设置" : "onboarding.grant", locale: locale), action: action)
-                .buttonStyle(SettingsTintedButtonStyle())
-                .keepsIntrinsicWidth()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
     }
 
     private var directionsCard: some View {
@@ -216,7 +125,7 @@ struct ScrollReverserSettingsView: View {
     private var excludedAppsCard: some View {
         card {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         AppLocalizedText("排除的应用")
                             .font(.system(size: 13, weight: .semibold))
@@ -226,29 +135,33 @@ struct ScrollReverserSettingsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 12)
-                    Menu {
-                        let candidates = runningApps
-                        if candidates.isEmpty {
-                            Text(AppLocalization.string("没有可添加的运行中应用", locale: locale))
-                        } else {
-                            ForEach(candidates) { app in
-                                Button {
-                                    plugin.addExcludedApp(bundleIdentifier: app.bundleIdentifier)
-                                } label: {
-                                    Text(verbatim: app.name)
+                    HStack(spacing: 8) {
+                        Menu {
+                            let candidates = runningApps
+                            if candidates.isEmpty {
+                                Text(AppLocalization.string("没有可添加的运行中应用", locale: locale))
+                            } else {
+                                ForEach(candidates) { app in
+                                    Button {
+                                        plugin.addExcludedApp(bundleIdentifier: app.bundleIdentifier)
+                                    } label: {
+                                        Text(verbatim: app.name)
+                                    }
                                 }
                             }
+                        } label: {
+                            Label(AppLocalization.string("从运行中应用添加", locale: locale), systemImage: "app.dashed")
                         }
-                    } label: {
-                        Text(AppLocalization.string("从运行中应用添加", locale: locale))
+                        .settingsTintedMenuButton()
+                        .controlSize(.small)
+                        Button {
+                            addExcludedApps()
+                        } label: {
+                            Label(AppLocalization.string("添加应用", locale: locale), systemImage: "plus")
+                        }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        .controlSize(.small)
                     }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
-                    Button(AppLocalization.string("添加应用", locale: locale)) {
-                        addExcludedApps()
-                    }
-                    .buttonStyle(SettingsTintedButtonStyle())
-                    .keepsIntrinsicWidth()
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)

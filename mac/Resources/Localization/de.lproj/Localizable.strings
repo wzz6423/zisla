@@ -4595,6 +4595,7 @@
 "关闭临时提示" = "Kurzmeldungen schließen";
 "在收起态临时提示上双指左右滑动立即关闭" = "Auf einer eingeklappten Kurzmeldung mit zwei Fingern horizontal wischen, um sie sofort zu schließen";
 
+"Invert" = "Invert";
 "滚轮反转" = "Scroll-Umkehr";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Kehrt vertikales und horizontales Scrollen für Maus und Trackpad unabhängig um, mit App-Ausnahmen.";
 "滚轮反转运行中" = "Scroll-Umkehr aktiv";

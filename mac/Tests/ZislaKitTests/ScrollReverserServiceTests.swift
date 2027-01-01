@@ -104,6 +104,29 @@ struct ScrollReverserServiceTests {
     }
 
     @Test
+    func transformReturnsNilForZeroDeltaEventsOnEnabledAxes() {
+        let verticalOnly = ScrollReverserConfiguration(reverseMouseVertical: true, reverseMouseHorizontal: false)
+        let bothAxes = ScrollReverserConfiguration(reverseMouseVertical: true, reverseMouseHorizontal: true)
+        let trackpadVertical = ScrollReverserConfiguration(reverseMouseVertical: false, reverseTrackpadVertical: true)
+
+        let phaseEnd = ScrollEventDeltas(isContinuous: true, scrollPhase: 4, momentumPhase: 0)
+        let momentumEnd = ScrollEventDeltas(isContinuous: true, scrollPhase: 0, momentumPhase: 3)
+        let syntheticZero = ScrollEventDeltas(isContinuous: false)
+        let horizontalOnlyDelta = ScrollEventDeltas(isContinuous: false, horizontalLine: 2, horizontalPoint: 20, horizontalFixedPoint: 131_072)
+
+        #expect(ScrollReverserTransform.transform(phaseEnd, configuration: trackpadVertical, frontmostBundleIdentifier: nil) == nil)
+        #expect(ScrollReverserTransform.transform(momentumEnd, configuration: trackpadVertical, frontmostBundleIdentifier: nil) == nil)
+        #expect(ScrollReverserTransform.transform(syntheticZero, configuration: bothAxes, frontmostBundleIdentifier: nil) == nil)
+        #expect(ScrollReverserTransform.transform(horizontalOnlyDelta, configuration: verticalOnly, frontmostBundleIdentifier: nil) == nil)
+
+        let reversedHorizontal = ScrollReverserTransform.transform(horizontalOnlyDelta, configuration: bothAxes, frontmostBundleIdentifier: nil)
+        #expect(reversedHorizontal?.horizontalLine == -2)
+        #expect(reversedHorizontal?.horizontalPoint == -20)
+        #expect(reversedHorizontal?.horizontalFixedPoint == -131_072)
+        #expect(reversedHorizontal?.verticalLine == 0)
+    }
+
+    @Test
     func transformRespectsCaseInsensitiveExcludedBundleIDs() {
         let config = ScrollReverserConfiguration(
             reverseMouseVertical: true,
@@ -216,6 +239,129 @@ struct ScrollReverserServiceTests {
     }
 
     @Test
+    func targetPIDOverridesFrontmostExclusionAndTracksLaunchTerminateLifecycle() throws {
+        let tracker = PortInvalidationTracker()
+        let port = try makeTrackedMachPort(tracker: tracker)
+        defer { CFMachPortInvalidate(port) }
+
+        var frontmostQueries = 0
+        var runningAppQueries = 0
+        var removedTokens: [ObjectIdentifier] = []
+        var notifyActive: ((String?) -> Void)?
+        var notifyLaunch: ((pid_t, String?) -> Void)?
+        var notifyTerminate: ((pid_t) -> Void)?
+        let activeToken = NSObject()
+        let launchToken = NSObject()
+        let terminateToken = NSObject()
+
+        let service = ScrollReverserService(
+            configuration: ScrollReverserConfiguration(
+                reverseMouseVertical: true,
+                excludedBundleIDs: ["com.example.excluded"]
+            ),
+            backend: .init(
+                currentPermissions: { ScrollReverserPermissions(accessibility: true) },
+                createEventTap: { _, _ in port },
+                createRunLoopSource: { CFMachPortCreateRunLoopSource(kCFAllocatorDefault, $0, 0) },
+                addRunLoopSource: { _ in },
+                removeRunLoopSource: { _ in },
+                enableTap: { _, _ in },
+                invalidatePort: { CFMachPortInvalidate($0) },
+                frontmostBundleIdentifier: {
+                    frontmostQueries += 1
+                    return "com.apple.Safari"
+                },
+                runningApplications: {
+                    runningAppQueries += 1
+                    return [
+                        101: "com.apple.Safari",
+                        202: "COM.EXAMPLE.EXCLUDED",
+                    ]
+                },
+                observeActiveApplication: { handler in
+                    notifyActive = handler
+                    return activeToken
+                },
+                observeApplicationLaunch: { handler in
+                    notifyLaunch = handler
+                    return launchToken
+                },
+                observeApplicationTerminate: { handler in
+                    notifyTerminate = handler
+                    return terminateToken
+                },
+                removeObserver: { token in
+                    removedTokens.append(ObjectIdentifier(token as AnyObject))
+                }
+            )
+        )
+
+        #expect(service.start() == .running)
+        #expect(frontmostQueries == 1)
+        #expect(runningAppQueries == 1)
+
+        let deltas = ScrollEventDeltas(isContinuous: false, verticalLine: 3, verticalPoint: 30, verticalFixedPoint: 196_608)
+
+        // Excluded unfocused target window overrides non-excluded frontmost app.
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas, targetPID: 202) == nil)
+
+        // Non-excluded unfocused target window overrides excluded frontmost app.
+        notifyActive?("com.example.excluded")
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas, targetPID: 101)?.verticalLine == -3)
+
+        // Fallback to cached frontmost app when targetPID <= 0 or unknown.
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas, targetPID: 0) == nil)
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas, targetPID: -1) == nil)
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas, targetPID: 99999) == nil)
+
+        notifyActive?("com.apple.Finder")
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas, targetPID: 99999)?.verticalLine == -3)
+
+        // Launch adds excluded PID; terminate removes it and falls back to frontmost.
+        notifyLaunch?(303, "com.example.excluded")
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas, targetPID: 303) == nil)
+        notifyTerminate?(303)
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas, targetPID: 303)?.verticalLine == -3)
+
+        // Reusing a PID with a nil bundle ID removes its stale excluded mapping.
+        notifyLaunch?(202, nil)
+        #expect(service.handleTapEvent(type: .scrollWheel, deltas: deltas, targetPID: 202)?.verticalLine == -3)
+
+        // Live CGEvent reads .eventTargetUnixProcessID directly without extra IPC.
+        let event = try #require(
+            CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 3, wheel2: 0, wheel3: 0)
+        )
+        event.setIntegerValueField(.eventTargetUnixProcessID, value: 404)
+        notifyLaunch?(404, "com.example.excluded")
+        service.handleLiveEvent(type: .scrollWheel, event: event)
+        #expect(event.getIntegerValueField(.scrollWheelEventDeltaAxis1) == 3)
+
+        notifyTerminate?(404)
+        service.handleLiveEvent(type: .scrollWheel, event: event)
+        #expect(event.getIntegerValueField(.scrollWheelEventDeltaAxis1) == -3)
+
+        // Zero-delta phase-end live event stays untouched.
+        let zeroEvent = try #require(
+            CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 0, wheel2: 0, wheel3: 0)
+        )
+        zeroEvent.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        zeroEvent.setIntegerValueField(.scrollWheelEventScrollPhase, value: 4)
+        service.handleLiveEvent(type: .scrollWheel, event: zeroEvent)
+        #expect(zeroEvent.getIntegerValueField(.scrollWheelEventDeltaAxis1) == 0)
+        #expect(zeroEvent.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == 0)
+        #expect(zeroEvent.getIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1) == 0)
+
+        #expect(frontmostQueries == 1)
+        #expect(runningAppQueries == 1)
+
+        service.stop()
+        #expect(removedTokens.count == 3)
+        #expect(removedTokens.contains(ObjectIdentifier(activeToken)))
+        #expect(removedTokens.contains(ObjectIdentifier(launchToken)))
+        #expect(removedTokens.contains(ObjectIdentifier(terminateToken)))
+    }
+
+    @Test
     func concurrentConfigurationAndActiveAppUpdatesRemainSafeDuringTapHandling() async throws {
         let tracker = PortInvalidationTracker()
         let port = try makeTrackedMachPort(tracker: tracker)
@@ -295,6 +441,49 @@ struct ScrollReverserServiceTests {
         #expect(result.horizontalLine == 2)
         #expect(result.horizontalPoint == 20)
         #expect(result.horizontalFixedPoint == 131_072)
+    }
+
+    @Test
+    func applyPreservesFractionalFixedPointPrecisionAndHandlesHorizontalShiftWheel() throws {
+        let fractionalEvent = try #require(
+            CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 0, wheel2: 0, wheel3: 0)
+        )
+        fractionalEvent.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        fractionalEvent.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: 0)
+        fractionalEvent.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1, value: -16_384)
+        fractionalEvent.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: -1)
+        let mouseVertical = ScrollReverserConfiguration(reverseMouseVertical: true, reverseMouseHorizontal: false)
+        let fractionalOriginal = ScrollEventDeltas(event: fractionalEvent)
+        let fractionalTransformed = try #require(
+            ScrollReverserTransform.transform(fractionalOriginal, configuration: mouseVertical, frontmostBundleIdentifier: nil)
+        )
+        ScrollReverserTransform.apply(fractionalTransformed, to: fractionalEvent, axes: (vertical: true, horizontal: false))
+        #expect(fractionalEvent.getIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1) == 16_384)
+        #expect(fractionalEvent.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1) == 0.25)
+        #expect(fractionalEvent.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == 1)
+
+        // Horizontal wheel / Shift+wheel carries deltas on Axis2 only.
+        let horizontalEvent = try #require(
+            CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: 4, wheel3: 0)
+        )
+        horizontalEvent.setIntegerValueField(.scrollWheelEventIsContinuous, value: 0)
+        horizontalEvent.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: 0)
+        horizontalEvent.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: 4)
+        horizontalEvent.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0)
+        horizontalEvent.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis2, value: 262_144)
+        horizontalEvent.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: 0)
+        horizontalEvent.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: 40)
+        let horizontalConfig = ScrollReverserConfiguration(reverseMouseVertical: false, reverseMouseHorizontal: true)
+        let horizontalOriginal = ScrollEventDeltas(event: horizontalEvent)
+        let horizontalTransformed = try #require(
+            ScrollReverserTransform.transform(horizontalOriginal, configuration: horizontalConfig, frontmostBundleIdentifier: nil)
+        )
+        ScrollReverserTransform.apply(horizontalTransformed, to: horizontalEvent, axes: (vertical: false, horizontal: true))
+        let horizontalResult = ScrollEventDeltas(event: horizontalEvent)
+        #expect(horizontalResult.verticalLine == 0)
+        #expect(horizontalResult.horizontalLine == -4)
+        #expect(horizontalResult.horizontalFixedPoint == -262_144)
+        #expect(horizontalResult.horizontalPoint == -40)
     }
 
     @Test

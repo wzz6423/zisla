@@ -4594,6 +4594,7 @@
 "关闭临时提示" = "Đóng thông báo tạm thời";
 "在收起态临时提示上双指左右滑动立即关闭" = "Vuốt trái hoặc phải bằng hai ngón trên thông báo tạm thời thu gọn để đóng ngay";
 
+"Invert" = "Invert";
 "滚轮反转" = "Đảo chiều cuộn";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Đảo chiều cuộn dọc và ngang độc lập cho chuột và bàn di chuột, hỗ trợ loại trừ theo ứng dụng.";
 "滚轮反转运行中" = "Đảo chiều cuộn đang hoạt động";

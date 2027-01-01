@@ -80,7 +80,7 @@ enum CommandPaletteCatalog {
                 ScrollReverserPlugin.titleKey,
                 settings.scrollReverserEnabled ? "已开启" : "已关闭",
                 ScrollReverserPlugin.symbol,
-                aliases: ["scroll reverser", "scroll", "mouse", "trackpad", "开关", "toggle", "switch"]
+                aliases: ["invert", "scroll reverser", "滚轮反转", "自然滚动", "scroll", "mouse", "trackpad", "鼠标", "触控板", "开关", "toggle", "switch"]
             )
         )
 

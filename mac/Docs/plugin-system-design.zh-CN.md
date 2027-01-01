@@ -133,14 +133,14 @@ CI 比较远程索引和提交的副本，逐项检查访问页、源码及许�
 - **头像、三层记忆与定时任务：** 头像支持内置样式与自定义图片／动态 GIF（最大 8 MB、尺寸不超过 8192×8192），GIF 在展示时实时播放，并遵循「减少动态效果」。记忆系统按 Grok Bot 模式分为「Bot 记忆」「共享记忆」「每日日志」三层，支持自动去重、30 天日志保留与上限压缩、中英文分词相关性召回、回复下方可折叠「引用了 N 条记忆」一键「忘记」，以及「自动记忆」「共享记忆」「隐私模式」开关（开启隐私模式后不读取共享记忆和日志，也不写入新记忆；顶部工具栏可随时一键切换），并保留旧版核心备注与 `update_memory` 工具兼容。在编辑页「定时任务」标签页中可开启定时任务，支持「单次」「每隔」「每天」「每周」四种周期、任务提示词、下次执行预览与「立即运行」；保存后需保持 Zisla 运行。
 - **语音、附件与桌面操作：** 输入栏 `+` 菜单支持添加任意路径的附件（图片、PDF 或 UTF-8 文本，最大 8 MB / 文本 65,536 字节，也支持直接 `⌘V` 粘贴或从中转站发送），「语音对话」（停顿后自动发送，回复以完整 Markdown 渲染呈现，不提供朗读）、「会议便签」（转写保留在草稿供审校）。需要桌面操作时自动调用 `operate_mac`：Glider 启用并配置时交由 Glider 执行，Glider 关闭时自动回退至内置 Computer Use（使用当前 Bot 所选模型，并在原 Bot 中审核敏感步骤）；桌面操作遵循当前 Bot 权限模式。在输入框下方选择模型。点发送按钮左侧的麦克风（`⌘D`）可以听写。
 
-## Scroll Reverser 滚轮反转
+## Invert（滚轮反转）
 
-在「设置 → 插件」启用滚轮反转（`dev.zisla.scroll-reverser`，默认关闭，本机插件清单不可覆盖）。启用后，侧栏「插件」分组显示「滚轮反转」独立设置页；命令面板始终保留滚轮反转开关（关闭状态下也可直接重新开启）。
+在「设置 → 插件」启用 Invert（`dev.zisla.scroll-reverser`，默认关闭，本机插件清单不可覆盖）。启用后，侧栏「插件」分组显示「Invert」独立设置页；插件目录与命令面板保留 `Invert`、`Scroll Reverser`、`滚轮反转`、`自然滚动`、`鼠标`、`触控板` 搜索词，命令面板始终保留开关（关闭状态下也可直接重新开启）。
 
 - 通过 `CGEventTap` 区分鼠标滚动（离散滚轮 `isContinuous == 0`，以及 `scrollPhase == 0 && momentumPhase == 0` 的连续平滑滚动鼠标）与触控板／妙控鼠标（`isContinuous != 0` 且 `scrollPhase != 0 || momentumPhase != 0`），提供四项独立开关：反转鼠标垂直滚动（默认开启）、反转鼠标水平滚动、反转触控板垂直滚动、反转触控板水平滚动。
-- 反转时同步取反行、点与 16.16 定点增量（按行 → 点 → 定点顺序写回），并防护 `Int32.min` / `Int64.min` 溢出、保持 `0` 不变。
-- 支持通过 `.app` 文件选择器和运行中应用列表维护排除列表，按 Bundle ID 忽略大小写匹配；命中的应用保持系统原始滚动方向。活跃应用 Bundle ID 在 `start()` 初始化并通过 `NSWorkspace.didActivateApplicationNotification` 缓存，事件回调内不发起同步 `NSWorkspace` IPC，配置、缓存与生命周期状态由锁保护并通过可安全解绑的回调上下文管理。
-- 仅需辅助功能权限（不再请求或展示输入监控权限）；仅在用户主动开启插件或点击授权按钮时请求权限，启动阶段不会弹出系统权限请求。`ScrollReverserPlugin` 监听 `NSApplication.didBecomeActiveNotification`，授权返回 Zisla 后无需进入子页面即可自动启动监听，禁用状态下也会刷新权限状态；监听启动失败时设置页提供「重试」按钮。处理 `.tapDisabledByTimeout` 与 `.tapDisabledByUserInput` 自动重新启用事件监听；停用、暂停、退出应用或对象销毁时，依次解绑回调上下文、移除活跃应用监听、禁用 tap、移除 `CFRunLoopSource` 并调用 `CFMachPortInvalidate`。
+- 反转时忽略所启用轴增量全为 `0` 的事件（如阶段结束、惯性结束或合成零增量事件），并按 Pilotmoon Scroll Reverser 顺序同步取反行 → 16.16 定点 → 点增量，防护 `Int32.min` / `Int64.min` 溢出、保持 `0` 不变。
+- 支持通过 `.app` 文件选择器和运行中应用列表维护排除列表，按 Bundle ID 忽略大小写匹配；命中的应用保持系统原始滚动方向。事件回调优先读取 `.eventTargetUnixProcessID` 并查询锁保护的 `[pid_t: String]` 映射表（在 `start()` 通过 `NSWorkspace.shared.runningApplications` 初始化，并由 `didLaunchApplicationNotification` / `didTerminateApplicationNotification` 增量维护），仅在 `targetPID <= 0` 或未命中时回退至缓存的活跃应用 Bundle ID，回调内不发起同步 IPC 或 AppKit 调用。
+- 仅需辅助功能权限（不再请求或展示输入监控权限）；仅在用户主动开启插件或点击授权按钮时请求权限，启动阶段不会弹出系统权限请求。正常运行时设置页不显示顶部状态卡片或权限卡片，仅在缺少辅助功能权限或监听启动失败时于顶部展示一条精简提示卡片（含「打开系统设置」或「重试」按钮）。`ScrollReverserPlugin` 监听 `NSApplication.didBecomeActiveNotification`，授权返回 Zisla 后无需进入子页面即可自动启动监听，禁用状态下也会刷新权限状态；处理 `.tapDisabledByTimeout` 与 `.tapDisabledByUserInput` 自动重新启用事件监听；停用、退出应用或对象销毁时，依次解绑回调上下文、移除活跃应用与进程生命周期监听、禁用 tap、移除 `CFRunLoopSource` 并调用 `CFMachPortInvalidate`。
 
 ## 扩展接口设计
 

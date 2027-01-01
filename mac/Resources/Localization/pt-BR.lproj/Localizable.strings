@@ -4594,6 +4594,7 @@
 "关闭临时提示" = "Dispensar avisos temporários";
 "在收起态临时提示上双指左右滑动立即关闭" = "Deslize na horizontal com dois dedos em um aviso temporário recolhido para fechá-lo na hora";
 
+"Invert" = "Invert";
 "滚轮反转" = "Inverter rolagem";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Inverte de forma independente a rolagem vertical e horizontal do mouse e do trackpad, com exclusões por app.";
 "滚轮反转运行中" = "Inversão de rolagem ativa";

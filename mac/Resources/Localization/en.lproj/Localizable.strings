@@ -4594,6 +4594,7 @@
 "关闭临时提示" = "Dismiss Transient Notices";
 "在收起态临时提示上双指左右滑动立即关闭" = "Swipe left or right with two fingers on a collapsed transient notice to dismiss it immediately";
 
+"Invert" = "Invert";
 "滚轮反转" = "Scroll Reverser";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Independently reverse vertical and horizontal scrolling for mouse and trackpad, with per-app exclusions.";
 "滚轮反转运行中" = "Scroll Reverser active";

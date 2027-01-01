@@ -46,6 +46,21 @@ struct ScrollReverserPluginTests {
             enabledPlugins: [.scrollReverser]
         )
         #expect(enabledSearch.contains { $0.section == .scrollReverser && $0.anchor == .row("反转鼠标垂直滚动") })
+        #expect(!SettingsSearchIndex.items(settings: settings, enabledPlugins: [.scrollReverser]).contains {
+            $0.section == .scrollReverser && ($0.title == "暂停滚轮反转" || $0.title == "所需权限")
+        })
+
+        for query in ["Invert", "Scroll Reverser", "滚轮反转", "自然滚动", "鼠标", "触控板"] {
+            let matches = PluginDirectoryResults(
+                catalog: nil,
+                installed: [],
+                builtInOfficial: BuiltInOfficialPlugin.all,
+                filter: .official,
+                query: query,
+                locale: AppLanguage.simplifiedChinese.locale
+            )
+            #expect(matches.builtInOfficial.contains { $0.id == ScrollReverserPlugin.id }, "Expected directory hit for \(query)")
+        }
 
         let disabledCommands = CommandPaletteCatalog.commands(settings: settings, locale: AppLanguage.english.locale)
         let disabledToggle = disabledCommands.first { $0.action == .toggle(\.scrollReverserEnabled) }
@@ -62,7 +77,7 @@ struct ScrollReverserPluginTests {
     }
 
     @Test
-    func pluginRequestsAccessibilityOnlyOnEnableAndStopsTapOnPauseDisableAndShutdown() throws {
+    func pluginRequestsAccessibilityOnlyOnEnableAndStopsTapOnDisableAndShutdown() throws {
         let suite = "scroll-reverser-plugin-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -130,18 +145,6 @@ struct ScrollReverserPluginTests {
         #expect(sourceHistory == ["add"])
         #expect(enableHistory == [true])
 
-        plugin.setPaused(true)
-        #expect(plugin.isPaused)
-        #expect(plugin.status == .stopped)
-        #expect(invalidateCount == 1)
-        #expect(sourceHistory == ["add", "remove"])
-        #expect(enableHistory == [true, false])
-
-        plugin.setPaused(false)
-        #expect(!plugin.isPaused)
-        #expect(plugin.status == .running)
-        #expect(accessibilityRequests == 1)
-
         plugin.addExcludedApp(bundleIdentifier: "COM.APPLE.SAFARI")
         #expect(plugin.excludedBundleIDs == ["com.apple.safari"])
         #expect(plugin.availableRunningApps().map(\.bundleIdentifier) == ["com.apple.finder"])
@@ -156,11 +159,11 @@ struct ScrollReverserPluginTests {
 
         plugin.setEnabled(false)
         #expect(plugin.status == .stopped)
-        #expect(invalidateCount == 2)
+        #expect(invalidateCount == 1)
 
         plugin.shutdown()
         #expect(plugin.status == .stopped)
-        #expect(invalidateCount == 2)
+        #expect(invalidateCount == 1)
     }
 
     @Test
@@ -244,12 +247,8 @@ struct ScrollReverserPluginTests {
         var keys: Set<String> = [
             ScrollReverserPlugin.titleKey,
             ScrollReverserPlugin.subtitleKey,
-            "滚轮反转运行中",
             "需要辅助功能权限才能反转滚动方向。",
             "无法启动滚动事件监听，请检查辅助功能权限。",
-            "暂停滚轮反转",
-            "开启后临时停止拦截滚动事件，不会清除当前设置。",
-            "所需权限",
             "滚动方向",
             "反转鼠标垂直滚动",
             "反转鼠标水平滚动",
@@ -261,16 +260,10 @@ struct ScrollReverserPluginTests {
             "从运行中应用添加",
             "暂无排除的应用",
             "没有可添加的运行中应用",
-            "已暂停",
-            "已停止",
             "添加应用",
             "删除",
             "打开系统设置",
             "重试",
-            OnboardingPermissionID.accessibility.titleKey,
-            "onboarding.granted",
-            "onboarding.not_granted",
-            "onboarding.grant",
             "无法打开系统设置的辅助功能页面",
         ]
         let callPattern = try NSRegularExpression(pattern: #"(?:AppLocalizedText|AppLocalization\.(?:string|text|format))\(\s*"((?:[^"\\]|\\.)*)""#)
@@ -283,14 +276,9 @@ struct ScrollReverserPluginTests {
         }
 
         let newKeys = [
-            ScrollReverserPlugin.titleKey,
             ScrollReverserPlugin.subtitleKey,
-            "滚轮反转运行中",
             "需要辅助功能权限才能反转滚动方向。",
             "无法启动滚动事件监听，请检查辅助功能权限。",
-            "暂停滚轮反转",
-            "开启后临时停止拦截滚动事件，不会清除当前设置。",
-            "所需权限",
             "滚动方向",
             "反转鼠标垂直滚动",
             "反转鼠标水平滚动",
@@ -321,9 +309,8 @@ struct ScrollReverserPluginTests {
                     #expect(table[key] != key, "\(language.rawValue) left \(key) untranslated")
                 }
             }
+            #expect(AppLocalization.string(ScrollReverserPlugin.titleKey, locale: language.locale) == "Invert")
         }
-        #expect(AppLocalization.string(ScrollReverserPlugin.titleKey, locale: Locale(identifier: "en")) == "Scroll Reverser")
-        #expect(AppLocalization.string(ScrollReverserPlugin.titleKey, locale: Locale(identifier: "ar")) == "عكس التمرير")
     }
 
     private static func placeholders(in text: String) -> [String] {

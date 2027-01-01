@@ -7,7 +7,7 @@ import ZislaKit
 @MainActor
 final class ScrollReverserPlugin: ObservableObject {
     nonisolated static let id = "dev.zisla.scroll-reverser"
-    nonisolated static let titleKey = "滚轮反转"
+    nonisolated static let titleKey = "Invert"
     nonisolated static let subtitleKey = "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。"
     nonisolated static let symbol = "arrow.up.arrow.down.circle"
 
@@ -18,7 +18,6 @@ final class ScrollReverserPlugin: ObservableObject {
         var id: String { bundleIdentifier }
     }
 
-    @Published private(set) var isPaused = false
     @Published private(set) var permissions = ScrollReverserPermissions(accessibility: false)
     @Published private(set) var status: ScrollReverserService.Status = .stopped
     @Published private(set) var openSettingsError: String?
@@ -58,9 +57,6 @@ final class ScrollReverserPlugin: ObservableObject {
                 guard let self else { return }
                 self.objectWillChange.send()
                 self.service.updateConfiguration(state.configuration)
-                if !state.enabled {
-                    self.isPaused = false
-                }
                 self.sync(enabled: state.enabled, configuration: state.configuration, requestPermissions: false)
             }
 
@@ -103,7 +99,6 @@ final class ScrollReverserPlugin: ObservableObject {
 
     func setEnabled(_ enabled: Bool) {
         if enabled {
-            isPaused = false
             let wasEnabled = settingsStore.settings.scrollReverserEnabled
             if !wasEnabled {
                 _ = requestAccessibilityIfNeeded()
@@ -116,21 +111,10 @@ final class ScrollReverserPlugin: ObservableObject {
                 )
             }
         } else {
-            isPaused = false
             settingsStore.settings.scrollReverserEnabled = false
             permissions = service.currentPermissions()
             service.stop()
             status = .stopped
-        }
-    }
-
-    func setPaused(_ paused: Bool) {
-        isPaused = paused
-        if paused {
-            service.stop()
-            status = .stopped
-        } else {
-            syncIfEnabled(requestPermissions: false)
         }
     }
 
@@ -158,11 +142,6 @@ final class ScrollReverserPlugin: ObservableObject {
             return
         }
         permissions = requestPermissions ? requestAccessibilityIfNeeded() : service.currentPermissions()
-        guard !isPaused else {
-            service.stop()
-            status = .stopped
-            return
-        }
         status = service.start(configuration: configuration)
     }
 
@@ -196,7 +175,6 @@ final class ScrollReverserPlugin: ObservableObject {
     }
 
     func shutdown() {
-        isPaused = false
         service.stop()
         status = .stopped
     }

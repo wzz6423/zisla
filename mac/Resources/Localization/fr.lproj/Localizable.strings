@@ -4590,6 +4590,7 @@
 "关闭临时提示" = "Fermer les alertes temporaires";
 "在收起态临时提示上双指左右滑动立即关闭" = "Balayez horizontalement à deux doigts sur une alerte temporaire repliée pour la fermer immédiatement";
 
+"Invert" = "Invert";
 "滚轮反转" = "Inversion du défilement";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Inverse indépendamment le défilement vertical et horizontal de la souris et du trackpad, avec exclusions par app.";
 "滚轮反转运行中" = "Inversion du défilement active";

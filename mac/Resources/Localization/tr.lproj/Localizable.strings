@@ -4594,6 +4594,7 @@
 "关闭临时提示" = "Geçici Bildirimleri Kapat";
 "在收起态临时提示上双指左右滑动立即关闭" = "Anında kapatmak için daraltılmış geçici bildirimde iki parmakla yatay kaydırın";
 
+"Invert" = "Invert";
 "滚轮反转" = "Kaydırma Yönünü Ters Çevir";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Fare ve izleme dörtgeni için dikey ve yatay kaydırmayı ayrı ayrı ters çevirir, uygulama bazlı hariç tutmayı destekler.";
 "滚轮反转运行中" = "Kaydırma ters çevirme etkin";

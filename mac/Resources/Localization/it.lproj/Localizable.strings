@@ -4594,6 +4594,7 @@
 "关闭临时提示" = "Chiudi avvisi temporanei";
 "在收起态临时提示上双指左右滑动立即关闭" = "Scorri orizzontalmente con due dita su un avviso temporaneo compresso per chiuderlo subito";
 
+"Invert" = "Invert";
 "滚轮反转" = "Inverti scorrimento";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Inverte in modo indipendente lo scorrimento verticale e orizzontale di mouse e trackpad, con esclusioni per app.";
 "滚轮反转运行中" = "Inversione scorrimento attiva";
