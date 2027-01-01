@@ -29,6 +29,25 @@ enum ScreenshotBeautifierCanvasMath {
         )
     }
 
+    static func activeOutputPixelSize(
+        imageSize: CGSize,
+        pixelWidth: Int,
+        pixelHeight: Int,
+        style: ScreenshotBeautifierStyle
+    ) -> (width: Int, height: Int)? {
+        guard pixelWidth > 0, pixelHeight > 0 else { return nil }
+        guard style.isEnabled else {
+            return (pixelWidth, pixelHeight)
+        }
+        guard let layout = ScreenshotBeautifierRenderer.layout(
+            imageSize: imageSize,
+            pixelWidth: pixelWidth,
+            pixelHeight: pixelHeight,
+            style: style
+        ) else { return nil }
+        return (layout.outputPixelWidth, layout.outputPixelHeight)
+    }
+
     static func previewFrame(
         imageSize: CGSize,
         pixelWidth: Int,
@@ -181,7 +200,7 @@ struct ScreenshotBeautifierPopoverView: View {
     var body: some View {
         let style = model.beautifierStyle
         let pixelSize = model.imagePixelSize
-        let layout = ScreenshotBeautifierRenderer.layout(
+        let outputSize = ScreenshotBeautifierCanvasMath.activeOutputPixelSize(
             imageSize: model.image.size,
             pixelWidth: pixelSize.width,
             pixelHeight: pixelSize.height,
@@ -352,8 +371,8 @@ struct ScreenshotBeautifierPopoverView: View {
             Divider()
 
             HStack {
-                if let layout {
-                    AppLocalizedFormatText("输出尺寸 %ld × %ld", layout.outputPixelWidth, layout.outputPixelHeight)
+                if let outputSize {
+                    AppLocalizedFormatText("输出尺寸 %ld × %ld", outputSize.width, outputSize.height)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }

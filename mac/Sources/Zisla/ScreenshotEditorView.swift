@@ -4312,7 +4312,7 @@ struct ScreenshotEditorView: View {
         .padding(.vertical, 9)
     }
 
-    private func canvas(showsImage: Bool) -> some View {
+    func canvas(showsImage: Bool) -> some View {
         GeometryReader { proxy in
             let beautifierPreview = model.beautifierStyle.isEnabled
                 ? ScreenshotBeautifierCanvasMath.previewFrame(
@@ -4342,6 +4342,9 @@ struct ScreenshotEditorView: View {
                     Color.black.opacity(0.12)
                 }
                 if let beautifierPreview {
+                    let scale = beautifierPreview.frameGeometry.scale
+                    let screenRadius = beautifierPreview.layout.screenCornerRadius * scale
+                    let surface = ScreenshotBeautifierRenderer.displaySurfaceColor
                     if model.beautifierStyle.backdrop == .transparent {
                         ScreenshotTransparencyBackground()
                             .frame(width: beautifierPreview.frameRect.width, height: beautifierPreview.frameRect.height)
@@ -4355,15 +4358,14 @@ struct ScreenshotEditorView: View {
                         backingScale: displayScale
                     )
                     .equatable()
+                    RoundedRectangle(cornerRadius: screenRadius, style: .continuous)
+                        .fill(Color(red: surface.red, green: surface.green, blue: surface.blue))
+                        .frame(width: beautifierPreview.screenViewportRect.width, height: beautifierPreview.screenViewportRect.height)
+                        .position(x: beautifierPreview.screenViewportRect.midX, y: beautifierPreview.screenViewportRect.midY)
+                        .allowsHitTesting(false)
                 }
                 ZStack(alignment: .topLeading) {
-                    if let beautifierPreview {
-                        let surface = ScreenshotBeautifierRenderer.displaySurfaceColor
-                        Color(red: surface.red, green: surface.green, blue: surface.blue)
-                            .frame(width: beautifierPreview.screenViewportRect.width, height: beautifierPreview.screenViewportRect.height)
-                            .position(x: beautifierPreview.screenViewportRect.midX, y: beautifierPreview.screenViewportRect.midY)
-                            .allowsHitTesting(false)
-                    } else if model.hasExtractedImage {
+                    if beautifierPreview == nil, model.hasExtractedImage {
                         ScreenshotTransparencyBackground()
                     }
                     if showsImage || model.annotations.contains(where: { $0.kind == .mosaic }) || mosaicDraft != nil {

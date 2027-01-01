@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
+import SwiftUI
 import Testing
 import UniformTypeIdentifiers
 import ZislaCore
@@ -150,6 +151,278 @@ struct ScreenshotBeautifierTests {
             style: ScreenshotBeautifierStyle(isEnabled: true, padding: 160)
         ))
         #expect(hugeSquare.outputPixelWidth * hugeSquare.outputPixelHeight <= ScreenshotBeautifierRenderer.maxOutputPixels)
+
+        // Borderline 1x input whose unrounded pixel area fits maxOutputPixels must still stay within cap after integer rounding.
+        let borderline = try #require(ScreenshotBeautifierRenderer.layout(
+            imageSize: CGSize(width: 5_436, height: 4_023),
+            pixelWidth: 5_436,
+            pixelHeight: 4_023,
+            style: ScreenshotBeautifierStyle(isEnabled: true, deviceModel: .macBookPro, padding: 160)
+        ))
+        #expect(borderline.outputPixelWidth <= ScreenshotBeautifierRenderer.maxOutputDimension)
+        #expect(borderline.outputPixelHeight <= ScreenshotBeautifierRenderer.maxOutputDimension)
+        #expect(borderline.outputPixelWidth * borderline.outputPixelHeight <= ScreenshotBeautifierRenderer.maxOutputPixels)
+    }
+
+    @Test
+    func activeOutputPixelSizeMatchesUnmodifiedOrFramedExport() throws {
+        let imageSize = CGSize(width: 640, height: 400)
+        let disabled = ScreenshotBeautifierStyle(isEnabled: false, deviceModel: .iMac, padding: 120)
+        let disabledOutput = try #require(ScreenshotBeautifierCanvasMath.activeOutputPixelSize(
+            imageSize: imageSize,
+            pixelWidth: 1_280,
+            pixelHeight: 800,
+            style: disabled
+        ))
+        #expect(disabledOutput.width == 1_280)
+        #expect(disabledOutput.height == 800)
+
+        let enabled = ScreenshotBeautifierStyle(isEnabled: true, deviceModel: .iMac, padding: 120)
+        let enabledLayout = try #require(ScreenshotBeautifierRenderer.layout(
+            imageSize: imageSize,
+            pixelWidth: 1_280,
+            pixelHeight: 800,
+            style: enabled
+        ))
+        let enabledOutput = try #require(ScreenshotBeautifierCanvasMath.activeOutputPixelSize(
+            imageSize: imageSize,
+            pixelWidth: 1_280,
+            pixelHeight: 800,
+            style: enabled
+        ))
+        #expect(enabledOutput.width == enabledLayout.outputPixelWidth)
+        #expect(enabledOutput.height == enabledLayout.outputPixelHeight)
+        #expect(enabledOutput.width > 1_280 && enabledOutput.height > 800)
+
+        #expect(ScreenshotBeautifierCanvasMath.activeOutputPixelSize(
+            imageSize: imageSize,
+            pixelWidth: 0,
+            pixelHeight: 800,
+            style: disabled
+        ) == nil)
+        #expect(ScreenshotBeautifierCanvasMath.activeOutputPixelSize(
+            imageSize: .zero,
+            pixelWidth: 1_280,
+            pixelHeight: 800,
+            style: enabled
+        ) == nil)
+    }
+
+    @Test
+    func ambientShadowPositionAndBlurMatchAcross1xAnd2xScales() throws {
+        let pointSize = CGSize(width: 960, height: 600)
+        let style = ScreenshotBeautifierStyle(
+            isEnabled: true,
+            deviceModel: .iMac,
+            finish: .spaceBlack,
+            backdrop: .solid(ScreenshotRGB(red: 1, green: 1, blue: 1)),
+            padding: 48,
+            shadowIntensity: 1.0
+        )
+
+        let src1x = try solidCGImage(width: 960, height: 600, r: 0.2, g: 0.5, b: 0.9, a: 1)
+        let src2x = try solidCGImage(width: 1_920, height: 1_200, r: 0.2, g: 0.5, b: 0.9, a: 1)
+        let out1x = try #require(ScreenshotBeautifierRenderer.render(image: src1x, pointSize: pointSize, style: style))
+        let out2x = try #require(ScreenshotBeautifierRenderer.render(image: src2x, pointSize: pointSize, style: style))
+        let bmp1x = NSBitmapImageRep(cgImage: out1x.image)
+        let bmp2x = NSBitmapImageRep(cgImage: out2x.image)
+
+        let layout = out1x.layout
+        // Sample under and above the iMac display wing where neither stand nor contact shadow interferes.
+        let wingX = layout.lidRect.minX + layout.lidRect.width * 0.15
+        let probes: [(name: String, canvasY: CGFloat)] = [
+            ("nearBelowLid", layout.lidRect.minY - 6),
+            ("midBelowLid", layout.lidRect.minY - 12),
+            ("outerBelowLid", layout.lidRect.minY - 16),
+            ("aboveLid", layout.lidRect.maxY + 4),
+        ]
+
+        for probe in probes {
+            let p1 = try sampleCanvasPoint(bmp1x, layout: out1x.layout, canvasX: wingX, canvasY: probe.canvasY)
+            let p2 = try sampleCanvasPoint(bmp2x, layout: out2x.layout, canvasX: wingX, canvasY: probe.canvasY)
+            #expect(
+                abs(p1.r - p2.r) < 0.025,
+                "1x vs 2x ambient shadow mismatch at \(probe.name): 1x=\(p1.r), 2x=\(p2.r)"
+            )
+            if probe.name == "nearBelowLid" {
+                #expect(p2.r < 0.90, "Expected visible ambient shadow below lid at 2x, got \(p2.r)")
+            }
+            if probe.name == "midBelowLid" {
+                #expect(p2.r < 0.95, "Expected soft ambient shadow blur tail at 2x, got \(p2.r)")
+            }
+        }
+
+        // Transparent 2x export keeps outer corners completely clear.
+        var transparentStyle = style
+        transparentStyle.backdrop = .transparent
+        let transparent2x = try #require(ScreenshotBeautifierRenderer.render(
+            image: src2x,
+            pointSize: pointSize,
+            style: transparentStyle
+        ))
+        let transparentBmp = NSBitmapImageRep(cgImage: transparent2x.image)
+        let w = transparent2x.image.width
+        let h = transparent2x.image.height
+        for (x, y) in [(2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3)] {
+            #expect((try rgb(transparentBmp, x: x, y: y)).a == 0)
+        }
+    }
+
+    @Test(arguments: [ScreenshotMacDeviceModel.iMac, ScreenshotMacDeviceModel.studioDisplay])
+    func displayStandShadowFollowsTaperedNeckAndRoundedFootSilhouette(device: ScreenshotMacDeviceModel) throws {
+        let pointSize = CGSize(width: 1_200, height: 750)
+        let source = try solidCGImage(width: 1_200, height: 750, r: 0.12, g: 0.48, b: 0.92, a: 1)
+        let whiteBackdrop = ScreenshotBeautifierBackdrop.solid(ScreenshotRGB(red: 1, green: 1, blue: 1))
+        let shadowed = try #require(ScreenshotBeautifierRenderer.render(
+            image: source,
+            pointSize: pointSize,
+            style: ScreenshotBeautifierStyle(
+                isEnabled: true,
+                deviceModel: device,
+                finish: .silver,
+                backdrop: whiteBackdrop,
+                padding: 48,
+                shadowIntensity: 0.45
+            )
+        ))
+        let unshadowed = try #require(ScreenshotBeautifierRenderer.render(
+            image: source,
+            pointSize: pointSize,
+            style: ScreenshotBeautifierStyle(
+                isEnabled: true,
+                deviceModel: device,
+                finish: .silver,
+                backdrop: whiteBackdrop,
+                padding: 48,
+                shadowIntensity: 0
+            )
+        ))
+
+        let layout = shadowed.layout
+        let standRect = try #require(layout.standRect)
+        let footRect = try #require(layout.footRect)
+        let bmpShadow = NSBitmapImageRep(cgImage: shadowed.image)
+        let bmpNoShadow = NSBitmapImageRep(cgImage: unshadowed.image)
+
+        // Upper side strips of standRect sit outside the tapered neck and must not be painted opaque black.
+        for stripX in [standRect.minX + 2, standRect.maxX - 2] {
+            let pixel = try sampleCanvasPoint(bmpShadow, layout: layout, canvasX: stripX, canvasY: standRect.maxY - 4)
+            #expect(
+                pixel.r > 0.60 && pixel.g > 0.60 && pixel.b > 0.60,
+                "Uncovered stand strip should not be opaque black for \(device.rawValue), got \(pixel)"
+            )
+        }
+
+        // Outer corners of footRect sit outside the rounded foot silhouette and must not be painted opaque black.
+        for cornerX in [footRect.minX + 0.5, footRect.maxX - 0.5] {
+            let pixel = try sampleCanvasPoint(bmpShadow, layout: layout, canvasX: cornerX, canvasY: footRect.maxY - 0.5)
+            #expect(
+                pixel.r > 0.50 && pixel.g > 0.50 && pixel.b > 0.50,
+                "Uncovered foot corner should not be opaque black for \(device.rawValue), got \(pixel)"
+            )
+        }
+
+        // The tapered neck still casts an ambient shadow directly beside its lower edge.
+        let besideStandX = standRect.minX - 5
+        let besideStandY = standRect.minY + standRect.height * 0.25
+        let onLum = try sampleCanvasPoint(bmpShadow, layout: layout, canvasX: besideStandX, canvasY: besideStandY).r
+        let offLum = try sampleCanvasPoint(bmpNoShadow, layout: layout, canvasX: besideStandX, canvasY: besideStandY).r
+        #expect(onLum < offLum - 0.03, "Expected stand neck ambient shadow for \(device.rawValue): on=\(onLum), off=\(offLum)")
+    }
+
+    @Test
+    func editorCanvasPreviewKeepsDarkDisplaySurfaceOutsideImageMask() async throws {
+        let sourceImage = NSImage(
+            cgImage: try solidCGImage(width: 120, height: 480, r: 0.1, g: 0.9, b: 0.2, a: 1),
+            size: CGSize(width: 120, height: 480)
+        )
+        let model = ScreenshotEditorModel(image: sourceImage)
+        let style = ScreenshotBeautifierStyle(
+            isEnabled: true,
+            deviceModel: .iMac,
+            finish: .silver,
+            backdrop: .transparent,
+            padding: 32,
+            shadowIntensity: 0
+        )
+        model.setBeautifierStyle(style)
+        model.setCornerRadius(24)
+
+        let suite = "zisla.tests.beautifier-preview.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        let selectionState = ScreenshotAnnotationSelectionState()
+
+        let editorView = ScreenshotEditorView(
+            model: model,
+            selectionState: selectionState,
+            settingsStore: settingsStore,
+            mode: .localImage,
+            onClose: {},
+            onCopy: {},
+            onPinToggle: { _ in },
+            onLongCapture: {}
+        )
+
+        let canvasSize = CGSize(width: 600, height: 400)
+        let host = NSHostingView(
+            rootView: editorView
+                .canvas(showsImage: true)
+                .frame(width: canvasSize.width, height: canvasSize.height)
+                .environment(\.colorScheme, .light)
+        )
+        host.sizingOptions = []
+        let window = NSWindow(
+            contentRect: CGRect(x: -100_000, y: -100_000, width: canvasSize.width, height: canvasSize.height),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        for _ in 0..<8 {
+            host.layoutSubtreeIfNeeded()
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+
+        let preview = try #require(ScreenshotBeautifierCanvasMath.previewFrame(
+            imageSize: sourceImage.size,
+            pixelWidth: 120,
+            pixelHeight: 480,
+            style: style,
+            in: CGRect(origin: .zero, size: canvasSize),
+            frozenAt: nil,
+            zoom: 1,
+            offset: .zero
+        ))
+        let scaleX = CGFloat(bitmap.pixelsWide) / canvasSize.width
+        let scaleY = CGFloat(bitmap.pixelsHigh) / canvasSize.height
+
+        // Left pillarbox band sits inside screenViewportRect but outside the tall screenshot mask.
+        let pillarX = Int((((preview.screenViewportRect.minX + preview.imageRect.minX) * 0.5) * scaleX).rounded())
+        let pillarY = Int((preview.screenViewportRect.midY * scaleY).rounded())
+        let pillar = try rgb(bitmap, x: pillarX, y: pillarY)
+        #expect(
+            pillar.r < 0.18 && pillar.g < 0.18 && pillar.b < 0.20,
+            "Expected dark #111216 display glass in live preview pillarbox, got \(pillar)"
+        )
+
+        // Bright off-white iMac bezel directly above the screen viewport (offset from center camera lens) confirms chassis rendered underneath.
+        let bezelX = Int(((preview.screenViewportRect.minX + preview.screenViewportRect.width * 0.25) * scaleX).rounded())
+        let bezelY = Int(((preview.screenViewportRect.minY - 4) * scaleY).rounded())
+        let bezel = try rgb(bitmap, x: bezelX, y: bezelY)
+        #expect(bezel.r > 0.80 && bezel.g > 0.80 && bezel.b > 0.80, "Expected light iMac bezel above screen, got \(bezel)")
+
+        // Green screenshot remains visible at center.
+        let centerX = Int((preview.imageRect.midX * scaleX).rounded())
+        let centerY = Int((preview.imageRect.midY * scaleY).rounded())
+        let center = try rgb(bitmap, x: centerX, y: centerY)
+        #expect(center.g > 0.70 && center.g > center.r + 0.30 && center.g > center.b + 0.30, "Expected green screenshot content at center, got \(center)")
     }
 
     @Test(arguments: ScreenshotMacDeviceModel.allCases)
@@ -303,11 +576,18 @@ struct ScreenshotBeautifierTests {
                 shadowIntensity: 0
             )
         ))
+        let shadowOnBmp = NSBitmapImageRep(cgImage: shadowOn.image)
+        let shadowOffBmp = NSBitmapImageRep(cgImage: shadowOff.image)
         let probeX = Int(shadowOn.layout.deviceBounds.midX.rounded())
-        let probeY = Int((shadowOn.layout.canvasSize.height - (shadowOn.layout.deviceBounds.minY - 2)).rounded())
-        let onLum = try rgb(NSBitmapImageRep(cgImage: shadowOn.image), x: probeX, y: probeY).r
-        let offLum = try rgb(NSBitmapImageRep(cgImage: shadowOff.image), x: probeX, y: probeY).r
-        #expect(onLum < offLum - 0.1)
+        let probeY = Int((shadowOn.layout.canvasSize.height - (shadowOn.layout.deviceBounds.minY - 1)).rounded())
+        let onLum = try rgb(shadowOnBmp, x: probeX, y: probeY).r
+        let offLum = try rgb(shadowOffBmp, x: probeX, y: probeY).r
+        #expect(onLum < offLum - 0.28)
+
+        let baseRect = try #require(shadowOn.layout.baseRect)
+        let overhangOnLum = try sampleCanvasPoint(shadowOnBmp, layout: shadowOn.layout, canvasX: baseRect.minX + 14, canvasY: baseRect.minY - 4).r
+        let overhangOffLum = try sampleCanvasPoint(shadowOffBmp, layout: shadowOff.layout, canvasX: baseRect.minX + 14, canvasY: baseRect.minY - 4).r
+        #expect(overhangOnLum < overhangOffLum - 0.04)
     }
 
     @Test
@@ -762,6 +1042,17 @@ struct ScreenshotBeautifierTests {
         CGImageDestinationAddImage(destination, image, nil)
         #expect(CGImageDestinationFinalize(destination))
         return data as Data
+    }
+
+    private func sampleCanvasPoint(
+        _ bitmap: NSBitmapImageRep,
+        layout: ScreenshotBeautifierRenderer.Layout,
+        canvasX: CGFloat,
+        canvasY: CGFloat
+    ) throws -> (r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) {
+        let px = Int((canvasX / layout.canvasSize.width) * CGFloat(bitmap.pixelsWide))
+        let py = Int(((layout.canvasSize.height - canvasY) / layout.canvasSize.height) * CGFloat(bitmap.pixelsHigh))
+        return try rgb(bitmap, x: min(max(px, 0), bitmap.pixelsWide - 1), y: min(max(py, 0), bitmap.pixelsHigh - 1))
     }
 
     private func rgb(_ bitmap: NSBitmapImageRep, x: Int, y: Int) throws -> (r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) {

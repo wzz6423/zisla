@@ -285,8 +285,8 @@ enum ScreenshotBeautifierRenderer {
         let areaScale = pixelCount > CGFloat(maxPixels) ? sqrt(CGFloat(maxPixels) / pixelCount) : 1
         let capScale = min(dimensionScale, areaScale)
 
-        let outputPixelWidth = max(1, Int((rawPixelWidth * capScale).rounded(capScale < 1 ? .down : .toNearestOrAwayFromZero)))
-        let outputPixelHeight = max(1, Int((rawPixelHeight * capScale).rounded(capScale < 1 ? .down : .toNearestOrAwayFromZero)))
+        let outputPixelWidth = max(1, Int((rawPixelWidth * capScale).rounded(.down)))
+        let outputPixelHeight = max(1, Int((rawPixelHeight * capScale).rounded(.down)))
 
         return Layout(
             canvasSize: canvasSize,
@@ -517,39 +517,41 @@ enum ScreenshotBeautifierRenderer {
         let strength = CGFloat(intensity)
 
         // Ambient shadow stays strictly inside the outer margin so transparent exports keep alpha == 0 corners.
-        if padding > 1 {
-            let ambientBlur = min(min(layout.deviceBounds.width, layout.deviceBounds.height) * 0.032, padding * 0.40)
-            let ambientOffsetY = -min(ambientBlur * 0.35, padding * 0.16)
-            let ambientColor = sRGBColor(red: 0, green: 0, blue: 0, alpha: Double(0.10 + 0.24 * strength))
-            context.saveGState()
-            context.setShadow(offset: CGSize(width: 0, height: ambientOffsetY), blur: ambientBlur, color: ambientColor)
-            context.setFillColor(sRGBColor(red: 0, green: 0, blue: 0, alpha: 1))
-            let lidPath = CGPath(
-                roundedRect: layout.lidRect,
-                cornerWidth: layout.lidCornerRadius,
-                cornerHeight: layout.lidCornerRadius,
-                transform: nil
-            )
-            context.addPath(lidPath)
-            if let baseRect = layout.baseRect {
-                let shadowBase = baseRect.insetBy(dx: baseRect.width * 0.01, dy: baseRect.height * 0.14)
-                let radius = min(shadowBase.height * 0.45, shadowBase.width * 0.03)
-                context.addPath(CGPath(roundedRect: shadowBase, cornerWidth: radius, cornerHeight: radius, transform: nil))
-            }
-            if let standRect = layout.standRect {
-                context.addRect(standRect)
-            }
-            if let footRect = layout.footRect {
-                context.addRect(footRect)
-            }
-            context.fillPath()
-            context.restoreGState()
+        let ambientBlur = min(min(layout.deviceBounds.width, layout.deviceBounds.height) * 0.032, padding * 0.40)
+        let ambientOffsetY = -min(ambientBlur * 0.35, padding * 0.16)
+        let ambientColor = sRGBColor(red: 0, green: 0, blue: 0, alpha: Double(0.10 + 0.24 * strength))
+        // CGContext.setShadow interprets offset and blur in base/device space rather than CTM-scaled user space.
+        let shadowScale = context.ctm.d
+        context.saveGState()
+        context.setShadow(
+            offset: CGSize(width: 0, height: ambientOffsetY * shadowScale),
+            blur: ambientBlur * shadowScale,
+            color: ambientColor
+        )
+        context.setFillColor(sRGBColor(red: 0, green: 0, blue: 0, alpha: 1))
+        let lidPath = CGPath(
+            roundedRect: layout.lidRect,
+            cornerWidth: layout.lidCornerRadius,
+            cornerHeight: layout.lidCornerRadius,
+            transform: nil
+        )
+        context.addPath(lidPath)
+        if let baseRect = layout.baseRect {
+            let shadowBase = baseRect.insetBy(dx: baseRect.width * 0.01, dy: baseRect.height * 0.14)
+            let radius = min(shadowBase.height * 0.45, shadowBase.width * 0.03)
+            context.addPath(CGPath(roundedRect: shadowBase, cornerWidth: radius, cornerHeight: radius, transform: nil))
         }
+        if let standRect = layout.standRect, let footRect = layout.footRect {
+            context.addPath(displayStandNeckPath(standRect: standRect, footRect: footRect, topEdgeY: layout.lidRect.minY))
+            context.addPath(displayStandFootPath(footRect: footRect))
+        }
+        context.fillPath()
+        context.restoreGState()
 
         // Grounded contact shadow anchors the Mac chassis directly under the base deck or stand foot.
         if let anchor = layout.baseRect ?? layout.footRect {
             let contactHeight = max(2, anchor.height * (layout.baseRect != nil ? 0.50 : 0.90))
-            let spread = padding > 0 ? min(padding * 0.35, anchor.width * 0.04) : 0
+            let spread = min(padding * 0.35, anchor.width * 0.04)
             let shadowRect = CGRect(
                 x: anchor.minX - spread,
                 y: anchor.minY - contactHeight * 0.45,
@@ -834,13 +836,11 @@ enum ScreenshotBeautifierRenderer {
         context.restoreGState()
     }
 
-    private static func drawDisplayStand(
+    private static func displayStandNeckPath(
         standRect: CGRect,
         footRect: CGRect,
-        topEdgeY: CGFloat,
-        palette: ScreenshotMacDeviceFinish.Palette,
-        context: CGContext
-    ) {
+        topEdgeY: CGFloat
+    ) -> CGPath {
         // Tapered vertical neck slightly wider at the foot seam for authentic perspective.
         let topInset = standRect.width * 0.06
         let neckPath = CGMutablePath()
@@ -849,6 +849,22 @@ enum ScreenshotBeautifierRenderer {
         neckPath.addLine(to: CGPoint(x: standRect.maxX, y: footRect.maxY - 1))
         neckPath.addLine(to: CGPoint(x: standRect.minX, y: footRect.maxY - 1))
         neckPath.closeSubpath()
+        return neckPath
+    }
+
+    private static func displayStandFootPath(footRect: CGRect) -> CGPath {
+        let footCorner = min(footRect.height * 0.45, 5)
+        return CGPath(roundedRect: footRect, cornerWidth: footCorner, cornerHeight: footCorner, transform: nil)
+    }
+
+    private static func drawDisplayStand(
+        standRect: CGRect,
+        footRect: CGRect,
+        topEdgeY: CGFloat,
+        palette: ScreenshotMacDeviceFinish.Palette,
+        context: CGContext
+    ) {
+        let neckPath = displayStandNeckPath(standRect: standRect, footRect: footRect, topEdgeY: topEdgeY)
 
         context.saveGState()
         context.addPath(neckPath)
@@ -891,8 +907,7 @@ enum ScreenshotBeautifierRenderer {
         context.restoreGState()
 
         // Flat brushed aluminum base plate.
-        let footCorner = min(footRect.height * 0.45, 5)
-        let footPath = CGPath(roundedRect: footRect, cornerWidth: footCorner, cornerHeight: footCorner, transform: nil)
+        let footPath = displayStandFootPath(footRect: footRect)
         context.saveGState()
         context.addPath(footPath)
         context.clip()
