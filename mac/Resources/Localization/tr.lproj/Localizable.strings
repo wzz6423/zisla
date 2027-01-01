@@ -4599,11 +4599,8 @@
 "Access Key ID" = "Erişim Anahtarı Kimliği";
 "S3 / R2" = "S3 / R2";
 "Secret Access Key" = "Gizli Erişim Anahtarı";
-"iCloud Drive" = "iCloud Drive";
-"iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。" = "iCloud Drive kullanılamıyor: bir iCloud hesabında oturum açtığınızdan ve uygulamanın imzalı iCloud yetkilerine sahip olduğundan emin olun.";
-"iCloud Drive 目标文件夹" = "iCloud Drive hedef klasörü";
 "上传并生成链接" = "Yükle ve bağlantı oluştur";
-"上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。" = "Paylaşım bağlantıları ve QR kodları oluşturmak için dosyaları kendi S3 / R2 deponuza veya iCloud Drive’a yükleyin.";
+"上传文件至自建 S3 / R2 存储，生成分享链接与二维码。" = "Paylaşım bağlantıları ve QR kodları oluşturmak için dosyaları kendi S3 / R2 deponuza yükleyin.";
 "Beam" = "Beam";
 "云端分享" = "Bulut Paylaşımı";
 "从历史移除" = "Geçmişten kaldır";
@@ -4614,21 +4611,17 @@
 "删除远端文件" = "Uzak nesneyi sil";
 "区域" = "Bölge";
 "区域格式无效" = "Geçersiz bölge biçimi";
-"存储服务" = "Depolama hizmeti";
 "存储桶名称" = "Bucket adı";
 "存储桶名称无效" = "Geçersiz bucket adı";
 "对象前缀（可选）" = "Nesne öneki (isteğe bağlı)";
 "对象存储返回错误（HTTP %@）" = "Nesne depolama bir hata döndürdü (HTTP %@)";
 "对象路径或前缀包含非法字符" = "Nesne yolu veya öneki geçersiz karakterler içeriyor";
 "寻址样式" = "Adresleme stili";
-"尚未选择文件夹" = "Henüz klasör seçilmedi";
 "已保存" = "Kaydedildi";
 "已取消上传" = "Yükleme iptal edildi";
-"所选文件夹不在已同步的 iCloud Drive 中" = "Seçilen klasör eşitlenmiş bir iCloud Drive içinde değil";
 "文件不可用或无法读取" = "Dosya kullanılamıyor veya okunamıyor";
 "无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Merkezi sunucu yok: dosyalar yalnızca kendi deponuza yüklenir ve S3 / R2 Secret Access Key yalnızca macOS Anahtar Zinciri’nde saklanır; özel CDN ayarlanmadığında imzalı GET bağlantıları gizli olmayan Access Key ID’yi içerir ve yerel geçmişe kaydedilir.";
 "无效的端点 URL" = "Geçersiz uç nokta URL’si";
-"无法生成 iCloud 分享链接：%@" = "iCloud paylaşım bağlantısı oluşturulamadı: %@";
 "无法访问钥匙串（状态 %@）" = "Anahtar Zinciri’ne erişilemiyor (durum %@)";
 "最近分享" = "Son paylaşımlar";
 "正在上传… %ld%%" = "Yükleniyor… %ld%%";
@@ -4642,7 +4635,6 @@
 "自定义 CDN 地址（可选）" = "Özel CDN URL (isteğe bağlı)";
 "虚拟主机样式" = "Sanal ana bilgisayar stili";
 "访问凭据（钥匙串）" = "Kimlik bilgileri (Anahtar Zinciri)";
-"请先选择 iCloud Drive 目标文件夹" = "Lütfen önce bir iCloud Drive hedef klasörü seçin";
 "路径样式" = "Yol stili";
 "输入新的密钥" = "Yeni gizli anahtarı girin";
 "连接成功" = "Bağlantı başarılı";
@@ -4651,13 +4643,10 @@
 "默认有效期" = "Varsayılan süre";
 
 "原存储端点与当前配置不一致，无法删除远端文件" = "Orijinal depolama uç noktası geçerli yapılandırmayla eşleşmiyor; uzak nesne silinemiyor";
-"等待 iCloud Drive 上传完成超时" = "iCloud Drive yüklemesinin tamamlanması beklenirken zaman aşımı oluştu";
 "确定删除远端文件“%@”？此操作无法撤销。" = "“%@” uzak dosyası silinsin mi? Bu işlem geri alınamaz.";
-"正在上传至 iCloud Drive…" = "iCloud Drive’a yükleniyor…";
 "对象存储返回错误（HTTP %@）：%@" = "Nesne depolama bir hata döndürdü (HTTP %@): %@";
 "虚拟主机样式不支持 IP 地址或包含下划线的存储桶名称，请改用路径样式" = "Sanal ana bilgisayar stili IP adreslerini veya alt çizgi içeren kova adlarını desteklemez; yol stilini kullanın";
 "单个文件超过 5 GiB，单次 PUT 上传不支持该大小，请拆分或使用分片上传工具" = "5 GiB üzerindeki tek dosyalar tekli PUT yüklemesiyle desteklenmez; dosyayı bölün veya çok parçalı yükleme aracı kullanın";
-"iCloud Drive 上传失败：%@" = "iCloud Drive yüklemesi başarısız oldu: %@";
 "存储桶所在区域为 %@，请更新“区域”设置后重试" = "Kova bölgesi %@; Bölge ayarını güncelleyip tekrar deneyin";
 "无权检查存储桶（HTTP 403）：若仅授予 PutObject 权限，请直接上传文件测试；否则请检查访问密钥、权限与区域" = "Kova kontrol etme izni yok (HTTP 403): yalnızca PutObject izni varsa doğrudan dosya yükleyerek deneyin; değilse anahtarları, izinleri ve bölgeyi kontrol edin";
 "当前正在上传，请等待完成或先取消后再切换文件" = "Bir yükleme zaten sürüyor; dosya değiştirmeden önce tamamlanmasını bekleyin veya iptal edin";
@@ -4665,6 +4654,5 @@
 "隐藏密钥" = "Gizli anahtarı gizle";
 "请先保存凭据更改，再测试连接" = "Bağlantıyı test etmeden önce kimlik bilgisi değişikliklerini kaydedin";
 "已过期：%@" = "Süresi doldu: %@";
-"iCloud 分享链接" = "iCloud paylaşım bağlantısı";
 "链接过长，无法生成二维码，请直接复制或打开链接" = "Bağlantı QR kodu için çok uzun; bağlantıyı doğrudan kopyalayın veya açın";
 "在浏览器中打开" = "Tarayıcıda aç";

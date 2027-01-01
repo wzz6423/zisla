@@ -7,8 +7,6 @@ struct CloudShareSettingsView: View {
     @ObservedObject var plugin: CloudSharePlugin
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
-    @Environment(\.islandVisualStyle) private var visualStyle
-    @Environment(\.islandHaptic) private var haptic
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var accessKeyInput = ""
     @State private var secretKeyInput = ""
@@ -35,31 +33,11 @@ struct CloudShareSettingsView: View {
 
             card {
                 VStack(alignment: .leading, spacing: 0) {
-                    row("存储服务") {
-                        DraggableGlassSelector(
-                            selection: $plugin.configuration.provider,
-                            options: Array(CloudShareProviderKind.allCases),
-                            selectionID: "cloud-share-provider-selection",
-                            usesLiquidGlass: visualStyle == .transparent && !reduceTransparency,
-                            accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
-                            onDragSelectionChange: { haptic(.alignment) }
-                        ) { provider, isActive in
-                            glassOption(provider.titleKey, isActive: isActive)
-                        }
-                    }
-                    if plugin.configuration.provider == .s3 {
-                        Divider()
-                        s3ConfigurationSection
-                    } else {
-                        Divider()
-                        iCloudConfigurationSection
-                    }
+                    s3ConfigurationSection
                 }
             }
 
-            if plugin.configuration.provider == .s3 {
-                credentialsCard
-            }
+            credentialsCard
 
             if let statusMessage = plugin.statusMessage {
                 Text(verbatim: statusMessage)
@@ -271,49 +249,6 @@ struct CloudShareSettingsView: View {
         }
     }
 
-    private var iCloudConfigurationSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if !plugin.isICloudAvailable {
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                    AppLocalizedText("iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                Divider()
-            }
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    AppLocalizedText("iCloud Drive 目标文件夹")
-                        .font(.system(size: 13))
-                    Text(verbatim: plugin.configuration.iCloudFolderDisplayPath
-                        ?? AppLocalization.string("尚未选择文件夹", locale: locale))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 12)
-                if plugin.configuration.iCloudFolderBookmarkData != nil || plugin.configuration.iCloudFolderDisplayPath != nil {
-                    Button(AppLocalization.string("清除", locale: locale)) {
-                        plugin.clearICloudFolder()
-                    }
-                    .keepsIntrinsicWidth()
-                }
-                Button(AppLocalization.string("选择文件夹", locale: locale)) {
-                    plugin.chooseICloudFolder()
-                }
-                .keepsIntrinsicWidth()
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .settingsSearchAnchor(.row(AppLocalization.string("iCloud Drive 目标文件夹", locale: locale)))
-        }
-    }
-
     private var historyCard: some View {
         card {
             VStack(alignment: .leading, spacing: 0) {
@@ -413,9 +348,6 @@ struct CloudShareSettingsView: View {
             }
             return "\(provider) · \(AppLocalization.format("到期时间：%@", locale: locale, [formatted]))"
         }
-        if entry.provider == .iCloudDrive {
-            return "\(provider) · \(AppLocalization.string("iCloud 分享链接", locale: locale))"
-        }
         return "\(provider) · \(AppLocalization.string("永久公开链接", locale: locale))"
     }
 
@@ -446,16 +378,6 @@ struct CloudShareSettingsView: View {
                 Color.primary.opacity(reduceTransparency ? 0.08 : (colorScheme == .dark ? 0.045 : 0.025)),
                 in: RoundedRectangle(cornerRadius: 14)
             )
-    }
-
-    private func glassOption(_ key: String, isActive: Bool) -> some View {
-        Text(AppLocalization.string(key, locale: locale))
-            .fitsSingleLine()
-            .font(.system(size: 11, weight: isActive ? .semibold : .medium))
-            .foregroundStyle(isActive ? Color.primary : Color.secondary)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 24)
-            .skeuomorphicHoverGroup()
     }
 
     private func row<Control: View>(_ titleKey: String, @ViewBuilder control: () -> Control) -> some View {

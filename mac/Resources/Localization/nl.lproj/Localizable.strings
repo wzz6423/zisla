@@ -4599,11 +4599,8 @@
 "Access Key ID" = "Access Key ID";
 "S3 / R2" = "S3 / R2";
 "Secret Access Key" = "Secret Access Key";
-"iCloud Drive" = "iCloud Drive";
-"iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。" = "iCloud Drive is niet beschikbaar: controleer of je bent ingelogd bij een iCloud-account en of de app ondertekende iCloud-machtigingen heeft.";
-"iCloud Drive 目标文件夹" = "Doelmap in iCloud Drive";
 "上传并生成链接" = "Uploaden en link maken";
-"上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。" = "Upload bestanden naar zelfgehost S3 / R2 of iCloud Drive om deellinks en QR-codes te genereren.";
+"上传文件至自建 S3 / R2 存储，生成分享链接与二维码。" = "Upload bestanden naar zelfgehoste S3-/R2-opslag om deellinks en QR-codes te genereren.";
 "Beam" = "Beam";
 "云端分享" = "Clouddelen";
 "从历史移除" = "Uit geschiedenis verwijderen";
@@ -4614,21 +4611,17 @@
 "删除远端文件" = "Extern bestand verwijderen";
 "区域" = "Regio";
 "区域格式无效" = "Ongeldige regio-indeling";
-"存储服务" = "Opslagservice";
 "存储桶名称" = "Bucketnaam";
 "存储桶名称无效" = "Ongeldige bucketnaam";
 "对象前缀（可选）" = "Objectprefix (optioneel)";
 "对象存储返回错误（HTTP %@）" = "Objectopslag gaf een fout terug (HTTP %@)";
 "对象路径或前缀包含非法字符" = "Objectpad of prefix bevat ongeldige tekens";
 "寻址样式" = "Adresseerstijl";
-"尚未选择文件夹" = "Geen map geselecteerd";
 "已保存" = "Opgeslagen";
 "已取消上传" = "Upload geannuleerd";
-"所选文件夹不在已同步的 iCloud Drive 中" = "De geselecteerde map staat niet in een gesynchroniseerde iCloud Drive";
 "文件不可用或无法读取" = "Bestand is niet beschikbaar of onleesbaar";
 "无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Geen centrale server: bestanden worden alleen naar je eigen opslag geüpload en de S3-/R2-Secret Access Key blijft strikt in de macOS-sleutelhanger; zonder aangepaste CDN bevatten vooraf ondertekende GET-links de niet-geheime Access Key ID en worden ze lokaal in de geschiedenis opgeslagen.";
 "无效的端点 URL" = "Ongeldige endpoint-URL";
-"无法生成 iCloud 分享链接：%@" = "Kan iCloud-deellink niet maken: %@";
 "无法访问钥匙串（状态 %@）" = "Geen toegang tot Sleutelhanger (status %@)";
 "最近分享" = "Recent gedeeld";
 "正在上传… %ld%%" = "Uploaden… %ld%%";
@@ -4642,7 +4635,6 @@
 "自定义 CDN 地址（可选）" = "Aangepaste CDN-URL (optioneel)";
 "虚拟主机样式" = "Virtual-hosted-stijl";
 "访问凭据（钥匙串）" = "Inloggegevens (Sleutelhanger)";
-"请先选择 iCloud Drive 目标文件夹" = "Selecteer eerst een doelmap in iCloud Drive";
 "路径样式" = "Padstijl";
 "输入新的密钥" = "Nieuwe geheime sleutel invoeren";
 "连接成功" = "Verbinding geslaagd";
@@ -4651,13 +4643,10 @@
 "默认有效期" = "Standaardgeldigheid";
 
 "原存储端点与当前配置不一致，无法删除远端文件" = "Het oorspronkelijke opslageindpunt komt niet overeen met de huidige configuratie; kan extern bestand niet verwijderen";
-"等待 iCloud Drive 上传完成超时" = "Time-out tijdens wachten op het voltooien van de iCloud Drive-upload";
 "确定删除远端文件“%@”？此操作无法撤销。" = "Extern bestand “%@” verwijderen? Dit kan niet ongedaan worden gemaakt.";
-"正在上传至 iCloud Drive…" = "Uploaden naar iCloud Drive…";
 "对象存储返回错误（HTTP %@）：%@" = "Objectopslag gaf een fout terug (HTTP %@): %@";
 "虚拟主机样式不支持 IP 地址或包含下划线的存储桶名称，请改用路径样式" = "Virtuele-hoststijl ondersteunt geen IP-adressen of bucketnamen met onderstrepingstekens; gebruik padstijl";
 "单个文件超过 5 GiB，单次 PUT 上传不支持该大小，请拆分或使用分片上传工具" = "Afzonderlijke bestanden groter dan 5 GiB worden niet ondersteund door één PUT-upload; splits het bestand of gebruik multipart-upload";
-"iCloud Drive 上传失败：%@" = "Uploaden naar iCloud Drive mislukt: %@";
 "存储桶所在区域为 %@，请更新“区域”设置后重试" = "De bucketregio is %@; werk de regio-instelling bij en probeer het opnieuw";
 "无权检查存储桶（HTTP 403）：若仅授予 PutObject 权限，请直接上传文件测试；否则请检查访问密钥、权限与区域" = "Geen toestemming om de bucket te controleren (HTTP 403): bij alleen PutObject-rechten direct een bestand uploaden; controleer anders sleutels, rechten en regio";
 "当前正在上传，请等待完成或先取消后再切换文件" = "Er wordt al geüpload; wacht tot dit klaar is of annuleer voordat je van bestand wisselt";
@@ -4665,6 +4654,5 @@
 "隐藏密钥" = "Geheime sleutel verbergen";
 "请先保存凭据更改，再测试连接" = "Sla de gewijzigde inloggegevens op voordat je de verbinding test";
 "已过期：%@" = "Verlopen: %@";
-"iCloud 分享链接" = "iCloud-deellink";
 "链接过长，无法生成二维码，请直接复制或打开链接" = "Link is te lang voor een QR-code; kopieer of open de link rechtstreeks";
 "在浏览器中打开" = "Openen in browser";

@@ -7,14 +7,12 @@ import ZislaCore
 
 public enum CloudShareProviderKind: String, CaseIterable, Codable, Identifiable, Sendable {
     case s3
-    case iCloudDrive
 
     public var id: Self { self }
 
     public var titleKey: String {
         switch self {
         case .s3: "S3 / R2"
-        case .iCloudDrive: "iCloud Drive"
         }
     }
 }
@@ -62,8 +60,6 @@ public struct CloudShareConfiguration: Codable, Equatable, Sendable {
     public var s3PublicCDNURL: String
     public var s3AddressingStyle: S3AddressingStyle
     public var defaultExpiry: CloudShareExpiry
-    public var iCloudFolderBookmarkData: Data?
-    public var iCloudFolderDisplayPath: String?
 
     public static let `default` = Self(
         provider: .s3,
@@ -73,9 +69,7 @@ public struct CloudShareConfiguration: Codable, Equatable, Sendable {
         s3KeyPrefix: "",
         s3PublicCDNURL: "",
         s3AddressingStyle: .pathStyle,
-        defaultExpiry: .twentyFourHours,
-        iCloudFolderBookmarkData: nil,
-        iCloudFolderDisplayPath: nil
+        defaultExpiry: .twentyFourHours
     )
 
     public init(
@@ -86,9 +80,7 @@ public struct CloudShareConfiguration: Codable, Equatable, Sendable {
         s3KeyPrefix: String = "",
         s3PublicCDNURL: String = "",
         s3AddressingStyle: S3AddressingStyle = .pathStyle,
-        defaultExpiry: CloudShareExpiry = .twentyFourHours,
-        iCloudFolderBookmarkData: Data? = nil,
-        iCloudFolderDisplayPath: String? = nil
+        defaultExpiry: CloudShareExpiry = .twentyFourHours
     ) {
         self.provider = provider
         self.s3EndpointURL = s3EndpointURL
@@ -98,14 +90,13 @@ public struct CloudShareConfiguration: Codable, Equatable, Sendable {
         self.s3PublicCDNURL = s3PublicCDNURL
         self.s3AddressingStyle = s3AddressingStyle
         self.defaultExpiry = defaultExpiry
-        self.iCloudFolderBookmarkData = iCloudFolderBookmarkData
-        self.iCloudFolderDisplayPath = iCloudFolderDisplayPath
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = Self.default
-        provider = try container.decodeIfPresent(CloudShareProviderKind.self, forKey: .provider) ?? defaults.provider
+        // Fall back to .s3 when decoding legacy configs that stored a removed provider value.
+        provider = (try? container.decodeIfPresent(CloudShareProviderKind.self, forKey: .provider)) ?? defaults.provider
         s3EndpointURL = try container.decodeIfPresent(String.self, forKey: .s3EndpointURL) ?? defaults.s3EndpointURL
         s3Bucket = try container.decodeIfPresent(String.self, forKey: .s3Bucket) ?? defaults.s3Bucket
         s3Region = try container.decodeIfPresent(String.self, forKey: .s3Region) ?? defaults.s3Region
@@ -113,8 +104,6 @@ public struct CloudShareConfiguration: Codable, Equatable, Sendable {
         s3PublicCDNURL = try container.decodeIfPresent(String.self, forKey: .s3PublicCDNURL) ?? defaults.s3PublicCDNURL
         s3AddressingStyle = try container.decodeIfPresent(S3AddressingStyle.self, forKey: .s3AddressingStyle) ?? defaults.s3AddressingStyle
         defaultExpiry = try container.decodeIfPresent(CloudShareExpiry.self, forKey: .defaultExpiry) ?? defaults.defaultExpiry
-        iCloudFolderBookmarkData = try container.decodeIfPresent(Data.self, forKey: .iCloudFolderBookmarkData)
-        iCloudFolderDisplayPath = try container.decodeIfPresent(String.self, forKey: .iCloudFolderDisplayPath)
     }
 }
 
@@ -177,12 +166,6 @@ public enum CloudShareError: LocalizedError, Equatable, Sendable {
     case fileUnavailable
     case fileTooLarge
     case archiveFailed(String)
-    case iCloudUnavailable
-    case iCloudFolderMissing
-    case iCloudFolderNotSynced
-    case iCloudUploadFailed(String)
-    case iCloudUploadTimedOut
-    case iCloudPublishFailed(String)
     case remoteDestinationMismatch
 
     public var errorDescription: String? {
@@ -205,12 +188,6 @@ public enum CloudShareError: LocalizedError, Equatable, Sendable {
         case .fileUnavailable: AppLocalization.text("文件不可用或无法读取")
         case .fileTooLarge: AppLocalization.text("单个文件超过 5 GiB，单次 PUT 上传不支持该大小，请拆分或使用分片上传工具")
         case let .archiveFailed(detail): AppLocalization.text("创建临时压缩包失败：%@", detail)
-        case .iCloudUnavailable: AppLocalization.text("iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。")
-        case .iCloudFolderMissing: AppLocalization.text("请先选择 iCloud Drive 目标文件夹")
-        case .iCloudFolderNotSynced: AppLocalization.text("所选文件夹不在已同步的 iCloud Drive 中")
-        case let .iCloudUploadFailed(detail): AppLocalization.text("iCloud Drive 上传失败：%@", detail)
-        case .iCloudUploadTimedOut: AppLocalization.text("等待 iCloud Drive 上传完成超时")
-        case let .iCloudPublishFailed(detail): AppLocalization.text("无法生成 iCloud 分享链接：%@", detail)
         case .remoteDestinationMismatch: AppLocalization.text("原存储端点与当前配置不一致，无法删除远端文件")
         }
     }
@@ -743,9 +720,27 @@ public final class CloudSharePersistence: Sendable {
             let data = try Data(contentsOf: historyURL)
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
-            return try decoder.decode([CloudShareHistoryEntry].self, from: data)
+            return try decoder.decode([CompatibleHistoryElement].self, from: data).compactMap(\.entry)
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             return []
+        }
+    }
+
+    private struct CompatibleHistoryElement: Decodable {
+        let entry: CloudShareHistoryEntry?
+
+        private enum ProviderKey: String, CodingKey {
+            case provider
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: ProviderKey.self)
+            let rawProvider = try container.decode(String.self, forKey: .provider)
+            guard CloudShareProviderKind(rawValue: rawProvider) != nil else {
+                entry = nil
+                return
+            }
+            entry = try CloudShareHistoryEntry(from: decoder)
         }
     }
 

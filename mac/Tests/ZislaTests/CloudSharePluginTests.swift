@@ -55,7 +55,7 @@ struct CloudSharePluginTests {
             ),
             locale: AppLanguage.english.locale
         )
-        for alias in ["Beam", "Cloud Share", "云端分享", "S3", "R2", "iCloud", "二维码", "QR"] {
+        for alias in ["Beam", "Cloud Share", "云端分享", "S3", "R2", "二维码", "QR"] {
             #expect(
                 commandIndex.results(matching: alias).contains { $0.action == .section(.cloudShare, nil) },
                 "Missing command palette alias: \(alias)"
@@ -82,7 +82,7 @@ struct CloudSharePluginTests {
 
     @Test func everyLanguageTranslatesCloudShareKeysWithMatchingPlaceholders() throws {
         let keys = try Self.cloudShareLocalizationKeys()
-        #expect(keys.count >= 66, "Expected at least 66 CloudShare keys, found \(keys.count)")
+        #expect(keys.count >= 55, "Expected at least 55 CloudShare keys, found \(keys.count)")
         #expect(AppLanguage.allCases.count == 17)
 
         for language in AppLanguage.allCases {
@@ -117,7 +117,7 @@ struct CloudSharePluginTests {
             if case let .row(title) = item.anchor { return title }
             return nil
         }
-        #expect(indexedRows.count == 11)
+        #expect(indexedRows.count == 9)
 
         let source = try String(
             contentsOf: Self.sourcesURL.appendingPathComponent("Zisla/Plugins/CloudShare/CloudShareSettingsView.swift"),
@@ -132,7 +132,6 @@ struct CloudSharePluginTests {
         #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(CloudSharePlugin.titleKey, locale: locale)))"))
         #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(titleKey, locale: locale)))"))
         #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(\"访问凭据（钥匙串）\", locale: locale)))"))
-        #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(\"iCloud Drive 目标文件夹\", locale: locale)))"))
         #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(\"分享历史\", locale: locale)))"))
     }
 
@@ -454,60 +453,6 @@ struct CloudSharePluginTests {
     }
 
     @Test @MainActor
-    func bookmarkCreationFallbackAndFolderResolutionRejectsSymlinks() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-bm-\(UUID().uuidString)", isDirectory: true)
-        let targetDir = root.appendingPathComponent("iCloudTarget", isDirectory: true)
-        let symlinkDir = root.appendingPathComponent("symlinkTarget", isDirectory: true)
-        let regularFile = root.appendingPathComponent("plain.txt")
-        try FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(at: symlinkDir, withDestinationURL: targetDir)
-        try Data("x".utf8).write(to: regularFile)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        // Scoped bookmark failure falls back to minimal bookmark.
-        let minimal = try ShelfDropPreset.Destination.makeBookmark(for: targetDir) { _ in
-            throw CocoaError(.fileWriteNoPermission)
-        }
-        #expect(!minimal.isEmpty)
-
-        // Resolution falls back from scoped to minimal bookmark.
-        var usedMinimal = false
-        let resolvedMinimal = try CloudSharePlugin.resolveICloudFolderURL(
-            bookmarkData: minimal,
-            fallbackPath: nil,
-            resolveScoped: { _, _ in throw CocoaError(.fileReadNoPermission) },
-            resolveMinimal: { data, stale in
-                usedMinimal = true
-                return try URL(resolvingBookmarkData: data, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &stale)
-            }
-        )
-        #expect(usedMinimal)
-        #expect(resolvedMinimal.url.standardizedFileURL == targetDir.standardizedFileURL)
-
-        // When both bookmark resolvers fail, a non-symlink directory fallback path succeeds.
-        let resolvedFallback = try CloudSharePlugin.resolveICloudFolderURL(
-            bookmarkData: Data("broken".utf8),
-            fallbackPath: targetDir.path,
-            resolveScoped: { _, _ in throw CocoaError(.fileReadCorruptFile) },
-            resolveMinimal: { _, _ in throw CocoaError(.fileReadCorruptFile) }
-        )
-        #expect(resolvedFallback.url.standardizedFileURL == targetDir.standardizedFileURL)
-        #expect(!resolvedFallback.isStale)
-
-        // Symlink, regular file, relative path, and missing path fallbacks are rejected.
-        for badPath in [symlinkDir.path, regularFile.path, "relative/dir", root.appendingPathComponent("missing").path] {
-            #expect(throws: CloudShareError.iCloudFolderMissing) {
-                _ = try CloudSharePlugin.resolveICloudFolderURL(
-                    bookmarkData: Data("broken".utf8),
-                    fallbackPath: badPath,
-                    resolveScoped: { _, _ in throw CocoaError(.fileReadCorruptFile) },
-                    resolveMinimal: { _, _ in throw CocoaError(.fileReadCorruptFile) }
-                )
-            }
-        }
-    }
-
-    @Test @MainActor
     func deletingEntryIDsBlocksDuplicateRemoteDeletes() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-dupdel-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -599,80 +544,6 @@ struct CloudSharePluginTests {
     }
 
     @Test @MainActor
-    func iCloudUploadTransitionsToIndeterminateUploadingState() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-icstate-\(UUID().uuidString)", isDirectory: true)
-        let folder = root.appendingPathComponent("iCloudFolder", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let fileURL = root.appendingPathComponent("report.pdf")
-        try Data("pdf".utf8).write(to: fileURL)
-        let item = FileShelfItem(
-            id: UUID(),
-            url: fileURL,
-            addedAt: Date(),
-            bookmarkData: try ShelfDropPreset.Destination.makeBookmark(for: fileURL)
-        )
-
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-
-        let pollEntered = AsyncStream<Void>.makeStream()
-        let pollGate = AsyncStream<Void>.makeStream()
-        let uploaded = OSAllocatedUnfairLock(initialState: false)
-        let expectedURL = try #require(URL(string: "https://www.icloud.com/share/indeterminate"))
-        let iCloudProvider = ICloudDriveShareProvider(
-            files: StubICloudFileOperations(
-                uploaded: { uploaded.withLock { $0 } },
-                shareURL: expectedURL
-            ),
-            uploadPollInterval: .zero,
-            uploadTimeout: .seconds(5),
-            waitForPoll: { _ in
-                pollEntered.continuation.yield()
-                pollEntered.continuation.finish()
-                for await _ in pollGate.stream { break }
-                uploaded.withLock { $0 = true }
-            }
-        )
-
-        let settingsStore = FeatureSettingsStore(defaults: defaults)
-        settingsStore.settings.cloudShareEnabled = true
-        let plugin = CloudSharePlugin(
-            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
-            settingsStore: settingsStore,
-            persistence: CloudSharePersistence(directory: root.appendingPathComponent("state")),
-            credentialStore: InMemoryCredentialStore(),
-            iCloudProvider: iCloudProvider,
-            temporaryDirectory: root.appendingPathComponent("tmp")
-        )
-        defer { plugin.shutdown() }
-        plugin.configuration.provider = .iCloudDrive
-        plugin.configuration.iCloudFolderDisplayPath = folder.path
-
-        plugin.startUpload(items: [item])
-        for await _ in pollEntered.stream { break }
-        for _ in 0..<20 {
-            if plugin.uploadState == .uploading(nil) { break }
-            await Task.yield()
-        }
-        #expect(plugin.uploadState == .uploading(nil))
-
-        pollGate.continuation.yield()
-        pollGate.continuation.finish()
-        for _ in 0..<50 {
-            if case .ready = plugin.uploadState { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        guard case let .ready(entry) = plugin.uploadState else {
-            Issue.record("Expected ready state after iCloud upload finished")
-            return
-        }
-        #expect(entry.shareURL == expectedURL)
-    }
-
-    @Test @MainActor
     func qrCodeHandlesLongCJKPresignedURLAndReturnsNilOverCapacity() throws {
         let longCJK = String(repeating: "报告", count: 85)
         let encoded = AWSSigV4Signer.uriEncode(longCJK)
@@ -686,45 +557,6 @@ struct CloudSharePluginTests {
     }
 
     @Test @MainActor
-    func iCloudAvailabilityGateBlocksUploadWhenUnavailable() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-icavail-\(UUID().uuidString)", isDirectory: true)
-        let folder = root.appendingPathComponent("iCloudFolder", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let fileURL = root.appendingPathComponent("doc.txt")
-        try Data("doc".utf8).write(to: fileURL)
-        let item = FileShelfItem(
-            id: UUID(),
-            url: fileURL,
-            addedAt: Date(),
-            bookmarkData: try ShelfDropPreset.Destination.makeBookmark(for: fileURL)
-        )
-
-        let suite = UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-
-        let settingsStore = FeatureSettingsStore(defaults: defaults)
-        settingsStore.settings.cloudShareEnabled = true
-        let plugin = CloudSharePlugin(
-            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
-            settingsStore: settingsStore,
-            persistence: CloudSharePersistence(directory: root.appendingPathComponent("state")),
-            credentialStore: InMemoryCredentialStore(),
-            iCloudProvider: ICloudDriveShareProvider(files: UnavailableICloudFileOperations()),
-            temporaryDirectory: root.appendingPathComponent("tmp")
-        )
-        defer { plugin.shutdown() }
-        plugin.configuration.provider = .iCloudDrive
-        plugin.configuration.iCloudFolderDisplayPath = folder.path
-
-        #expect(!plugin.isICloudAvailable)
-        plugin.startUpload(items: [item])
-        #expect(plugin.uploadState == .failed(CloudShareError.iCloudUnavailable.localizedDescription))
-    }
-
-    @Test @MainActor
     func cloudSharePluginProgressThrottleEmitsStartDeltaIntervalAndCompletion() {
         var throttle = CloudShareProgressThrottle(minInterval: .seconds(60), minDelta: 0.05)
         let emitStart = throttle.shouldEmit(0.0)
@@ -732,27 +564,24 @@ struct CloudSharePluginTests {
         let emitDelta = throttle.shouldEmit(0.06)
         let skipSmallDelta = throttle.shouldEmit(0.08)
         let emitDone = throttle.shouldEmit(1.0)
-        let emitIndeterminate = throttle.shouldEmit(nil)
         #expect(emitStart)
         #expect(!skipTinyDelta)
         #expect(emitDelta)
         #expect(!skipSmallDelta)
         #expect(emitDone)
-        #expect(emitIndeterminate)
     }
 
     private static let indirectKeys = [
-        "S3 / R2", "iCloud Drive",
+        "S3 / R2",
         "路径样式", "虚拟主机样式",
         "15 分钟", "1 小时", "24 小时", "7 天",
-        "Beam", "云端分享", "上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。",
+        "Beam", "云端分享", "上传文件至自建 S3 / R2 存储，生成分享链接与二维码。",
         "已保存", "未保存", "已复制", "复制链接",
     ]
 
     private static let sourceFiles = [
         "ZislaKit/AWSSigV4Signer.swift",
         "ZislaKit/CloudShareService.swift",
-        "ZislaKit/ICloudDriveShareProvider.swift",
         "Zisla/Plugins/CloudShare/CloudSharePlugin.swift",
         "Zisla/Plugins/CloudShare/CloudShareSettingsView.swift",
         "Zisla/Plugins/CloudShare/CloudShareWindow.swift",
@@ -857,24 +686,6 @@ private final class GatedCountingHTTPTransport: CloudShareHTTPTransport, Sendabl
         onProgress: @escaping @Sendable (Double) -> Void
     ) async throws -> CloudShareHTTPResponse {
         try await data(for: request)
-    }
-}
-
-private struct StubICloudFileOperations: ICloudDriveFileOperations, Sendable {
-    let uploaded: @Sendable () -> Bool
-    let shareURL: URL
-
-    var isICloudAvailable: Bool { true }
-    func isUbiquitousItem(at url: URL) -> Bool { true }
-    func isItemUploaded(at url: URL) -> Bool { uploaded() }
-    func fileExists(atPath path: String) -> Bool { FileManager.default.fileExists(atPath: path) }
-    func copyItem(at srcURL: URL, to dstURL: URL) throws { try FileManager.default.copyItem(at: srcURL, to: dstURL) }
-    func removeItem(at url: URL) throws { try FileManager.default.removeItem(at: url) }
-    func urlForPublishingUbiquitousItem(
-        at url: URL,
-        expiration outDate: AutoreleasingUnsafeMutablePointer<NSDate?>?
-    ) throws -> URL {
-        shareURL
     }
 }
 
@@ -999,20 +810,5 @@ private final class GatedUploadTransport: CloudShareHTTPTransport, Sendable {
                 headerFields: nil
             )!
         )
-    }
-}
-
-private struct UnavailableICloudFileOperations: ICloudDriveFileOperations, Sendable {
-    var isICloudAvailable: Bool { false }
-    func isUbiquitousItem(at url: URL) -> Bool { false }
-    func isItemUploaded(at url: URL) -> Bool { false }
-    func fileExists(atPath path: String) -> Bool { false }
-    func copyItem(at srcURL: URL, to dstURL: URL) throws {}
-    func removeItem(at url: URL) throws {}
-    func urlForPublishingUbiquitousItem(
-        at url: URL,
-        expiration outDate: AutoreleasingUnsafeMutablePointer<NSDate?>?
-    ) throws -> URL {
-        throw CloudShareError.iCloudUnavailable
     }
 }

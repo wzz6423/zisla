@@ -119,9 +119,9 @@ enum SettingsSearchIndex {
         }
         if enabledPlugins.contains(.cloudShare) {
             rows(.cloudShare, [
-                "存储服务", "端点地址（HTTPS）", "存储桶名称", "区域",
+                "端点地址（HTTPS）", "存储桶名称", "区域",
                 "对象前缀（可选）", "自定义 CDN 地址（可选）", "寻址样式", "默认有效期",
-                "访问凭据（钥匙串）", "iCloud Drive 目标文件夹", "分享历史",
+                "访问凭据（钥匙串）", "分享历史",
             ])
         }
 

@@ -4595,11 +4595,8 @@
 "Access Key ID" = "ID de clé d’accès";
 "S3 / R2" = "S3 / R2";
 "Secret Access Key" = "Clé d’accès secrète";
-"iCloud Drive" = "iCloud Drive";
-"iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。" = "iCloud Drive est indisponible : vérifiez que vous êtes connecté à un compte iCloud et que l’app dispose des droits iCloud signés.";
-"iCloud Drive 目标文件夹" = "Dossier de destination iCloud Drive";
 "上传并生成链接" = "Téléverser et créer le lien";
-"上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。" = "Téléversez des fichiers vers votre stockage S3 / R2 auto-hébergé ou iCloud Drive pour générer des liens et des codes QR.";
+"上传文件至自建 S3 / R2 存储，生成分享链接与二维码。" = "Téléversez des fichiers vers votre stockage S3 / R2 auto-hébergé pour générer des liens et des codes QR.";
 "Beam" = "Beam";
 "云端分享" = "Partage cloud";
 "从历史移除" = "Retirer de l’historique";
@@ -4610,21 +4607,17 @@
 "删除远端文件" = "Supprimer l’objet distant";
 "区域" = "Région";
 "区域格式无效" = "Format de région invalide";
-"存储服务" = "Service de stockage";
 "存储桶名称" = "Nom du bucket";
 "存储桶名称无效" = "Nom de bucket invalide";
 "对象前缀（可选）" = "Préfixe d’objet (facultatif)";
 "对象存储返回错误（HTTP %@）" = "Le stockage d’objets a renvoyé une erreur (HTTP %@)";
 "对象路径或前缀包含非法字符" = "La clé ou le préfixe contient des caractères invalides";
 "寻址样式" = "Style d’adressage";
-"尚未选择文件夹" = "Aucun dossier sélectionné";
 "已保存" = "Enregistré";
 "已取消上传" = "Téléversement annulé";
-"所选文件夹不在已同步的 iCloud Drive 中" = "Le dossier sélectionné n’est pas dans un iCloud Drive synchronisé";
 "文件不可用或无法读取" = "Le fichier est indisponible ou illisible";
 "无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Aucun serveur central : les fichiers sont envoyés uniquement vers votre propre stockage et la Secret Access Key S3 / R2 reste strictement dans le trousseau macOS ; sans CDN personnalisé, les liens GET présignés incluent l’Access Key ID non secret et sont enregistrés dans l’historique local.";
 "无效的端点 URL" = "URL de point de terminaison invalide";
-"无法生成 iCloud 分享链接：%@" = "Impossible de créer le lien de partage iCloud : %@";
 "无法访问钥匙串（状态 %@）" = "Impossible d’accéder au trousseau (état %@)";
 "最近分享" = "Partages récents";
 "正在上传… %ld%%" = "Téléversement… %ld%%";
@@ -4638,7 +4631,6 @@
 "自定义 CDN 地址（可选）" = "URL CDN personnalisée (facultatif)";
 "虚拟主机样式" = "Style hôte virtuel";
 "访问凭据（钥匙串）" = "Identifiants (trousseau)";
-"请先选择 iCloud Drive 目标文件夹" = "Veuillez d’abord sélectionner un dossier de destination iCloud Drive";
 "路径样式" = "Style de chemin";
 "输入新的密钥" = "Saisissez une nouvelle clé secrète";
 "连接成功" = "Connexion réussie";
@@ -4647,13 +4639,10 @@
 "默认有效期" = "Expiration par défaut";
 
 "原存储端点与当前配置不一致，无法删除远端文件" = "Le point de terminaison d’origine ne correspond pas à la configuration actuelle ; impossible de supprimer l’objet distant";
-"等待 iCloud Drive 上传完成超时" = "Délai dépassé en attendant la fin du téléversement iCloud Drive";
 "确定删除远端文件“%@”？此操作无法撤销。" = "Supprimer le fichier distant « %@ » ? Cette action est irréversible.";
-"正在上传至 iCloud Drive…" = "Téléversement vers iCloud Drive…";
 "对象存储返回错误（HTTP %@）：%@" = "Le stockage d’objets a renvoyé une erreur (HTTP %@) : %@";
 "虚拟主机样式不支持 IP 地址或包含下划线的存储桶名称，请改用路径样式" = "Le style hôte virtuel ne prend pas en charge les adresses IP ni les noms de compartiment contenant des traits de soulignement ; utilisez le style chemin";
 "单个文件超过 5 GiB，单次 PUT 上传不支持该大小，请拆分或使用分片上传工具" = "Les fichiers de plus de 5 GiB ne sont pas pris en charge par un envoi PUT unique ; fractionnez-le ou utilisez un envoi multipart";
-"iCloud Drive 上传失败：%@" = "Échec de l’envoi vers iCloud Drive : %@";
 "存储桶所在区域为 %@，请更新“区域”设置后重试" = "La région du compartiment est %@ ; mettez à jour le réglage Région puis réessayez";
 "无权检查存储桶（HTTP 403）：若仅授予 PutObject 权限，请直接上传文件测试；否则请检查访问密钥、权限与区域" = "Non autorisé à vérifier le compartiment (HTTP 403) : si les identifiants n’autorisent que PutObject, testez par un envoi direct ; sinon vérifiez clés, droits et région";
 "当前正在上传，请等待完成或先取消后再切换文件" = "Un envoi est déjà en cours ; attendez la fin ou annulez-le avant de changer de fichier";
@@ -4661,6 +4650,5 @@
 "隐藏密钥" = "Masquer la clé secrète";
 "请先保存凭据更改，再测试连接" = "Enregistrez les modifications d’identifiants avant de tester la connexion";
 "已过期：%@" = "Expiré : %@";
-"iCloud 分享链接" = "Lien de partage iCloud";
 "链接过长，无法生成二维码，请直接复制或打开链接" = "Le lien est trop long pour un code QR ; copiez-le ou ouvrez-le directement";
 "在浏览器中打开" = "Ouvrir dans le navigateur";

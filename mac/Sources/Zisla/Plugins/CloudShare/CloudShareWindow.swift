@@ -120,18 +120,11 @@ struct CloudShareWindowView: View {
             cancelButton
         case let .uploading(progress):
             selectionSummary
-            if let progress {
-                ProgressView(value: progress)
-                    .frame(maxWidth: .infinity)
-                AppLocalizedFormatText("正在上传… %ld%%", Int((progress * 100).rounded()))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            } else {
-                ProgressView()
-                AppLocalizedText("正在上传至 iCloud Drive…")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            ProgressView(value: progress)
+                .frame(maxWidth: .infinity)
+            AppLocalizedFormatText("正在上传… %ld%%", Int((progress * 100).rounded()))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
             cancelButton
         case let .ready(entry):
             selectionSummary
@@ -152,10 +145,6 @@ struct CloudShareWindowView: View {
             }
             if let expiresAt = entry.expiresAt {
                 AppLocalizedFormatText("到期时间：%@", expiresAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: language.locale)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else if entry.provider == .iCloudDrive {
-                AppLocalizedText("iCloud 分享链接")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
@@ -208,8 +197,7 @@ struct CloudShareWindowView: View {
 
     private var startControls: some View {
         VStack(spacing: 10) {
-            if plugin.configuration.provider == .s3,
-               plugin.configuration.s3PublicCDNURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if plugin.configuration.s3PublicCDNURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Picker(AppLocalization.string("链接有效期", language: language), selection: $selectedExpiry) {
                     ForEach(CloudShareExpiry.allCases) { expiry in
                         Text(AppLocalization.string(expiry.titleKey, language: language)).tag(expiry)
@@ -218,20 +206,12 @@ struct CloudShareWindowView: View {
                 .pickerStyle(.menu)
                 .frame(maxWidth: 260)
             }
-            if plugin.configuration.provider == .iCloudDrive, !plugin.isICloudAvailable {
-                AppLocalizedText("iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             Button(AppLocalization.string("上传并生成链接", language: language)) {
                 copiedURL = nil
                 plugin.startUpload(items: items, expiry: selectedExpiry)
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
-            .disabled(plugin.configuration.provider == .iCloudDrive && !plugin.isICloudAvailable)
         }
     }
 

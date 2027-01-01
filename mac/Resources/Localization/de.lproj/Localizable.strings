@@ -4600,11 +4600,8 @@
 "Access Key ID" = "Access Key ID";
 "S3 / R2" = "S3 / R2";
 "Secret Access Key" = "Secret Access Key";
-"iCloud Drive" = "iCloud Drive";
-"iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。" = "iCloud Drive ist nicht verfügbar: Stelle sicher, dass du bei einem iCloud-Account angemeldet bist und die App über signierte iCloud-Berechtigungen verfügt.";
-"iCloud Drive 目标文件夹" = "iCloud-Drive-Zielordner";
 "上传并生成链接" = "Hochladen und Link erstellen";
-"上传文件至自建 S3 / R2 或 iCloud Drive，生成分享链接与二维码。" = "Dateien in selbst gehostetes S3 / R2 oder iCloud Drive hochladen und Freigabelinks sowie QR-Codes erstellen.";
+"上传文件至自建 S3 / R2 存储，生成分享链接与二维码。" = "Dateien in selbst gehosteten S3-/R2-Speicher hochladen und Freigabelinks sowie QR-Codes erstellen.";
 "Beam" = "Beam";
 "云端分享" = "Cloud-Freigabe";
 "从历史移除" = "Aus Verlauf entfernen";
@@ -4615,21 +4612,17 @@
 "删除远端文件" = "Remote-Datei löschen";
 "区域" = "Region";
 "区域格式无效" = "Ungültiges Regionsformat";
-"存储服务" = "Speicherdienst";
 "存储桶名称" = "Bucket-Name";
 "存储桶名称无效" = "Ungültiger Bucket-Name";
 "对象前缀（可选）" = "Objektpräfix (optional)";
 "对象存储返回错误（HTTP %@）" = "Objektspeicher meldete einen Fehler (HTTP %@)";
 "对象路径或前缀包含非法字符" = "Objektpfad oder Präfix enthält unzulässige Zeichen";
 "寻址样式" = "Adressierungsstil";
-"尚未选择文件夹" = "Noch kein Ordner ausgewählt";
 "已保存" = "Gespeichert";
 "已取消上传" = "Upload abgebrochen";
-"所选文件夹不在已同步的 iCloud Drive 中" = "Der ausgewählte Ordner liegt nicht in einem synchronisierten iCloud Drive";
 "文件不可用或无法读取" = "Datei ist nicht verfügbar oder nicht lesbar";
 "无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Kein zentraler Server: Dateien werden nur in deinen eigenen Speicher hochgeladen, und der S3-/R2-Secret Access Key liegt ausschließlich im macOS-Schlüsselbund; ohne benutzerdefiniertes CDN enthalten vorsignierte GET-Links die nicht geheime Access Key ID und werden im lokalen Verlauf gespeichert.";
 "无效的端点 URL" = "Ungültige Endpunkt-URL";
-"无法生成 iCloud 分享链接：%@" = "iCloud-Freigabelink konnte nicht erstellt werden: %@";
 "无法访问钥匙串（状态 %@）" = "Zugriff auf den Schlüsselbund fehlgeschlagen (Status %@)";
 "最近分享" = "Zuletzt geteilt";
 "正在上传… %ld%%" = "Wird hochgeladen … %ld%%";
@@ -4643,7 +4636,6 @@
 "自定义 CDN 地址（可选）" = "Benutzerdefinierte CDN-URL (optional)";
 "虚拟主机样式" = "Virtual-Hosted-Stil";
 "访问凭据（钥匙串）" = "Zugangsdaten (Schlüsselbund)";
-"请先选择 iCloud Drive 目标文件夹" = "Bitte zuerst einen iCloud-Drive-Zielordner auswählen";
 "路径样式" = "Pfadstil";
 "输入新的密钥" = "Neuen Schlüssel eingeben";
 "连接成功" = "Verbindung erfolgreich";
@@ -4652,13 +4644,10 @@
 "默认有效期" = "Standardgültigkeit";
 
 "原存储端点与当前配置不一致，无法删除远端文件" = "Der ursprüngliche Speicherendpunkt stimmt nicht mit der aktuellen Konfiguration überein; Remote-Datei kann nicht gelöscht werden";
-"等待 iCloud Drive 上传完成超时" = "Zeitüberschreitung beim Warten auf den iCloud-Drive-Upload";
 "确定删除远端文件“%@”？此操作无法撤销。" = "Entfernte Datei „%@“ wirklich löschen? Dies kann nicht rückgängig gemacht werden.";
-"正在上传至 iCloud Drive…" = "Wird in iCloud Drive hochgeladen …";
 "对象存储返回错误（HTTP %@）：%@" = "Objektspeicher meldete einen Fehler (HTTP %@): %@";
 "虚拟主机样式不支持 IP 地址或包含下划线的存储桶名称，请改用路径样式" = "Der Virtual-Hosted-Stil unterstützt keine IP-Adressen oder Bucket-Namen mit Unterstrichen; bitte Pfad-Stil verwenden";
 "单个文件超过 5 GiB，单次 PUT 上传不支持该大小，请拆分或使用分片上传工具" = "Eine einzelne Datei überschreitet 5 GiB und wird von einem einzelnen PUT-Upload nicht unterstützt; bitte aufteilen oder Multipart-Upload nutzen";
-"iCloud Drive 上传失败：%@" = "Upload zu iCloud Drive fehlgeschlagen: %@";
 "存储桶所在区域为 %@，请更新“区域”设置后重试" = "Der Bucket befindet sich in der Region %@; aktualisiere die Regions-Einstellung und versuche es erneut";
 "无权检查存储桶（HTTP 403）：若仅授予 PutObject 权限，请直接上传文件测试；否则请检查访问密钥、权限与区域" = "Keine Berechtigung zum Prüfen des Buckets (HTTP 403): Bei reinen PutObject-Rechten direkt einen Upload testen; sonst Schlüssel, Rechte und Region prüfen";
 "当前正在上传，请等待完成或先取消后再切换文件" = "Ein Upload läuft bereits; warte bis er abgeschlossen ist oder brich ihn ab, bevor du Dateien wechselst";
@@ -4666,6 +4655,5 @@
 "隐藏密钥" = "Geheimschlüssel verbergen";
 "请先保存凭据更改，再测试连接" = "Speichere die geänderten Zugangsdaten, bevor du die Verbindung testest";
 "已过期：%@" = "Abgelaufen: %@";
-"iCloud 分享链接" = "iCloud-Freigabelink";
 "链接过长，无法生成二维码，请直接复制或打开链接" = "Der Link ist zu lang für einen QR-Code; bitte direkt kopieren oder öffnen";
 "在浏览器中打开" = "Im Browser öffnen";
