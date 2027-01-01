@@ -1177,6 +1177,7 @@ struct GlideSessionTests {
     func namedModelActionsPreserveSearchReviewAndStopAfterVerifiedCompletion() async throws {
         var actions: [GlideStep.Action] = []
         var captureCount = 0
+        #expect(try !GlideStep.parse(#"{"action":"key","key":"return","message":"Submit search","review":false}"#).needsReview(target: "Search"))
         let session = GlideSession(runtime: {
             GlideRuntime(
                 capture: { Data([UInt8(captureCount)]) },
@@ -1188,7 +1189,7 @@ struct GlideSessionTests {
                     #"""
                     [
                       {"action":"fill","id":1,"message":"Search playlist","text":"音乐缘计划","review":false},
-                      {"action":"key","key":"return","message":"Show results","review":false},
+                      {"action":"key","key":"return","message":"Show results","review":true},
                       {"action":"done","message":"Playlist verified","review":false}
                     ]
                     """#
@@ -1393,9 +1394,35 @@ struct GlideSessionTests {
             highlight: { _ in }
         )
         drifted.submit("Open")
-        try await Self.waitUntil { drifted.phase == .idle }
+        try await Self.waitUntil {
+            if case .review = drifted.phase { true } else { false }
+        }
         #expect(performed == 0)
-        #expect(drifted.message == GlideError.changed.message)
+        #expect(check == 4)
+        drifted.stop()
+        #expect(drifted.phase == .idle)
+
+        var persistentCheck = 0
+        let persistentlyDrifted = GlideSession(
+            runtime: {
+                GlideRuntime(
+                    capture: { Data([1]) },
+                    plan: { _ in #"["click","Open",false,10,10]"# },
+                    target: { _ in
+                        persistentCheck += 1
+                        return GlideTarget(pid: 1, label: "Item \(persistentCheck)", requiresReview: false, identity: CFHashCode(persistentCheck))
+                    },
+                    perform: { _ in performed += 1 },
+                    finish: {},
+                    sleep: { _ in }
+                )
+            },
+            highlight: { _ in }
+        )
+        persistentlyDrifted.submit("Open")
+        try await Self.waitUntil { persistentlyDrifted.phase == .idle }
+        #expect(performed == 0)
+        #expect(persistentlyDrifted.message == GlideError.changed.message)
 
         var lastHighlight: GlideStep.Action?
         let guidance = GlideSession(
@@ -3154,6 +3181,7 @@ struct GlideInteractionTests {
 
         let darkController = GlideSidePanelController(
             reduceMotion: { true },
+            reduceTransparency: { false },
             sampleBackdropLuminance: { _, _ in 0.08 }
         )
         defer { darkController.hideImmediately() }
@@ -3179,6 +3207,7 @@ struct GlideInteractionTests {
         settings.settings.appearanceMode = .dark
         let lightController = GlideSidePanelController(
             reduceMotion: { true },
+            reduceTransparency: { false },
             sampleBackdropLuminance: { _, _ in 0.95 }
         )
         defer { lightController.hideImmediately() }
@@ -3205,6 +3234,7 @@ struct GlideInteractionTests {
         let sampleLock = OSAllocatedUnfairLock<Double?>(initialState: 0.08)
         let nilResetController = GlideSidePanelController(
             reduceMotion: { false },
+            reduceTransparency: { false },
             sampleBackdropLuminance: { _, _ in sampleLock.withLock { $0 } }
         )
         defer { nilResetController.hideImmediately() }
@@ -3581,12 +3611,19 @@ struct GlideInteractionTests {
         }, highlight: { _ in })
         session.submit("click here 200 times", selection: selection)
         await session.task?.value
-        #expect(session.lastRunSucceeded && delivered.count == 400)
+        #expect(session.lastRunSucceeded && delivered.count == 600)
         #expect(delivered.enumerated().allSatisfy { index, pair in
             let (event, pid) = pair
+            let phase = index % 3
+            let expectedType: CGEventType = switch phase {
+            case 0: .mouseMoved
+            case 1: .leftMouseDown
+            default: .leftMouseUp
+            }
+            let expectedClickState: Int64 = phase == 0 ? 0 : 1
             return pid == window.pid && event.location == pick
-                && event.type == (index.isMultiple(of: 2) ? .leftMouseDown : .leftMouseUp)
-                && event.getIntegerValueField(.mouseEventClickState) == 1
+                && event.type == expectedType
+                && event.getIntegerValueField(.mouseEventClickState) == expectedClickState
                 && event.getIntegerValueField(CGEventField(rawValue: 51)!) == 17
         })
     }
