@@ -332,6 +332,7 @@ struct NowPlayingHeader: View {
             ) {
                 PlaybackRateMenu(
                     currentRate: item.playbackRate,
+                    availableRates: media.availablePlaybackRates,
                     onSelect: { rate in
                         Task {
                             let applied = await media.setPlaybackRate(rate.rawValue)
@@ -724,30 +725,33 @@ extension NowPlayingRepeatMode {
 
 struct PlaybackRateMenu: View {
     var currentRate: Double?
+    var availableRates: [BrowserPlaybackRate] = BrowserPlaybackRate.allCases
     var onSelect: (BrowserPlaybackRate) -> Void
     @Environment(\.locale) private var locale
 
-    private var reportedRate: Double? {
+    var reportedRate: Double? {
         currentRate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
     }
 
-    private var selectedOption: BrowserPlaybackRate? {
-        reportedRate.flatMap(BrowserPlaybackRateSupport.validatedRate)
+    var selectedOption: BrowserPlaybackRate? {
+        reportedRate.flatMap {
+            BrowserPlaybackRateSupport.validatedRate($0, allowedRates: availableRates)
+        }
     }
 
-    private var displayLabel: String {
+    var displayLabel: String {
         reportedRate.map(BrowserPlaybackRateSupport.formatDisplayLabel)
             ?? BrowserPlaybackRate.x1.displayLabel
     }
 
-    private var isNonDefaultRate: Bool {
+    var isNonDefaultRate: Bool {
         guard let reportedRate else { return false }
         return abs(reportedRate - 1.0) > 0.001
     }
 
     var body: some View {
         Menu {
-            ForEach(BrowserPlaybackRate.allCases) { rate in
+            ForEach(availableRates) { rate in
                 Button {
                     onSelect(rate)
                 } label: {

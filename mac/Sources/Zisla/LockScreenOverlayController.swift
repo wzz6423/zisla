@@ -87,11 +87,12 @@ final class LockScreenOverlayController {
                     self?.updatePlayerVisibility()
                 }
             }
-        statusLayoutCancellable = Publishers.Merge4(
-            model.pomodoro.objectWillChange.map { _ in () },
-            model.aiMonitor.$state.map { _ in () },
-            model.networkBattery.$devices.map { _ in () },
-            model.settingsStore.$settings.map { _ in () }
+        statusLayoutCancellable = Publishers.MergeMany(
+            model.pomodoro.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+            model.aiMonitor.$state.map { _ in () }.eraseToAnyPublisher(),
+            model.networkBattery.$devices.map { _ in () }.eraseToAnyPublisher(),
+            model.bluetoothAudioControl.$statesByAddress.map { _ in () }.eraseToAnyPublisher(),
+            model.settingsStore.$settings.map { _ in () }.eraseToAnyPublisher()
         )
         .sink { [weak self] in
             Task { @MainActor [weak self] in
@@ -169,6 +170,7 @@ final class LockScreenOverlayController {
         }
         model.media.refresh()
         model.battery.refresh()
+        model.bluetoothAudioControl.refreshDevices(model.networkBattery.devices)
         if model.settingsStore.settings.weatherEnabled, model.weather == nil {
             model.refreshWeather()
         }
@@ -255,7 +257,8 @@ final class LockScreenOverlayController {
             let settings = model.settingsStore.settings
             let hasBluetoothBadges = !LockScreenBluetoothBatteryBadge.make(
                 enabled: settings.lockScreenShowsBluetoothBatteries,
-                devices: model.networkBattery.devices
+                devices: model.networkBattery.devices,
+                controlStatesByAddress: model.bluetoothAudioControl.statesByAddress
             ).isEmpty
             let hasPomodoroCard = settings.lockScreenShowsPomodoro && model.pomodoro.phase != .idle
             let hasAIStatusPill = LockScreenAIStatusSummary.make(

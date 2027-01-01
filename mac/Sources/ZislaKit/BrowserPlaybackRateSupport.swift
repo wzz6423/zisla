@@ -8,6 +8,9 @@ public enum BrowserPlaybackRate: Double, CaseIterable, Equatable, Sendable, Iden
     case x1_5 = 1.5
     case x2 = 2.0
 
+    /// Integer speed presets supported by the vendored MediaRemote Adapter (`adapter_speed(int)`).
+    public static let adapterSupportedCases: [Self] = [.x1, .x2]
+
     public var id: Double { rawValue }
 
     public var adapterArgument: String {
@@ -81,9 +84,12 @@ public enum BrowserPlaybackRateSupport {
         return false
     }
 
-    /// Accepts only finite rates matching the discrete whitelist; never passes arbitrary floats downstream.
-    public static func validatedRate(_ value: Double) -> BrowserPlaybackRate? {
-        BrowserPlaybackRate.allCases.first {
+    /// Accepts only finite rates matching the allowed discrete whitelist; never passes arbitrary floats downstream.
+    public static func validatedRate(
+        _ value: Double,
+        allowedRates: [BrowserPlaybackRate] = BrowserPlaybackRate.allCases
+    ) -> BrowserPlaybackRate? {
+        allowedRates.first {
             abs($0.rawValue - value) <= matchTolerance
         }
     }
@@ -102,7 +108,10 @@ public enum BrowserPlaybackRateSupport {
     }
 
     public static func adapterArguments(for rate: Double) -> [String]? {
-        guard let validated = validatedRate(rate) else { return nil }
+        guard let validated = validatedRate(
+            rate,
+            allowedRates: BrowserPlaybackRate.adapterSupportedCases
+        ) else { return nil }
         return ["speed", validated.adapterArgument]
     }
 }

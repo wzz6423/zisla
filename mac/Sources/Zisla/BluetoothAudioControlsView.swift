@@ -52,16 +52,25 @@ struct BluetoothAudioControlsView: View {
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
                 controls.refreshDevice(device)
             }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidBecomeActiveNotification)) { _ in
+                controls.refreshDevice(device)
+            }
+        }
+    }
+
+    static func connectionButtonTitleKey(for state: BluetoothDeviceControlState) -> String {
+        switch state.activeOperation {
+        case .connecting:
+            "连接中"
+        case .disconnecting:
+            "断开中"
+        case .changingListeningMode, nil:
+            state.isConnected ? "断开" : "连接"
         }
     }
 
     private func connectionButton(_ state: BluetoothDeviceControlState) -> some View {
-        let titleKey: String
-        if state.isBusy {
-            titleKey = state.isConnected ? "断开中" : "连接中"
-        } else {
-            titleKey = state.isConnected ? "断开" : "连接"
-        }
+        let titleKey = Self.connectionButtonTitleKey(for: state)
         return Button {
             Task { await controls.toggleConnection(for: device) }
         } label: {

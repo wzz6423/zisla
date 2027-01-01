@@ -103,11 +103,19 @@ struct LockScreenBluetoothBatteryBadge: Identifiable, Equatable, Sendable {
     static func make(
         enabled: Bool,
         devices: [NetworkBatteryDevice],
+        controlStatesByAddress: [String: BluetoothDeviceControlState] = [:],
         limit: Int = maximumCount
     ) -> [Self] {
         guard enabled, limit > 0 else { return [] }
         return devices
-            .filter { $0.source == .bluetooth && $0.isConnected }
+            .filter { device in
+                guard device.source == .bluetooth else { return false }
+                if let address = BluetoothAudioControlService.bluetoothAddress(fromIdentifier: device.identifier),
+                   let controlState = controlStatesByAddress[address] {
+                    return controlState.isConnected
+                }
+                return device.isConnected
+            }
             .sorted {
                 let nameOrder = $0.name.localizedStandardCompare($1.name)
                 if nameOrder != .orderedSame { return nameOrder == .orderedAscending }
@@ -124,6 +132,20 @@ struct LockScreenBluetoothBatteryBadge: Identifiable, Equatable, Sendable {
                     isCharging: device.isCharging
                 )
             }
+    }
+}
+
+struct LockScreenBorderlessShadow: Equatable, Sendable {
+    let opacity: Double
+    let radius: CGFloat
+    let yOffset: CGFloat
+
+    static func style(reduceTransparency: Bool) -> Self {
+        Self(
+            opacity: reduceTransparency ? 0.72 : 0.45,
+            radius: reduceTransparency ? 3.5 : 2.5,
+            yOffset: 1
+        )
     }
 }
 

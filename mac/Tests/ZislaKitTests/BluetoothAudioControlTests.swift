@@ -90,17 +90,239 @@ struct BluetoothAudioControlTests {
 
     @Test @MainActor
     func toggleConnectionReadsLiveTransportStateBeforeChoosingAction() async {
-        let transport = MockBluetoothAudioTransport(connected: false)
+        let transport = MockBluetoothAudioTransport(
+            connected: true,
+            currentListeningMode: .noiseCancellation,
+            supportedModes: [.noiseCancellation, .off],
+            connectResult: .failure(.connectionFailed)
+        )
         let service = BluetoothAudioControlService(
             transport: transport,
             authorizationStatus: { .authorized }
         )
         let device = Self.airPodsDevice()
 
-        // Device was disconnected externally even though snapshot is still marked connected.
+        // Cache connected state, then disconnect externally before tapping the button.
+        service.refreshDevice(device)
+        #expect(service.state(for: device)?.isConnected == true)
+        #expect(service.state(for: device)?.availableListeningModes == [.noiseCancellation, .off])
+
+        transport.connected = false
         await service.toggleConnection(for: device)
         #expect(await transport.recordedActions == ["connect:aa-bb-cc-dd-ee-ff"])
+        #expect(service.state(for: device)?.isConnected == false)
+        #expect(service.state(for: device)?.availableListeningModes.isEmpty == true)
+        #expect(service.state(for: device)?.error == .connectionFailed)
+
+        // When external reconnect occurs, refreshDevices picks up the live state without polling.
+        transport.connected = true
+        service.refreshDevices([device])
         #expect(service.state(for: device)?.isConnected == true)
+    }
+
+    @Test @MainActor
+    func authorizedRefreshClearsPermissionRequiredWhilePreservingOperationFailures() async {
+        var permission: BluetoothPermissionState = .denied
+        let transport = MockBluetoothAudioTransport(
+            connected: true,
+            currentListeningMode: .off,
+            supportedModes: [.noiseCancellation, .off],
+            disconnectResult: .failure(.disconnectFailed)
+        )
+        let service = BluetoothAudioControlService(
+            transport: transport,
+            authorizationStatus: { permission }
+        )
+        let device = Self.airPodsDevice()
+
+        await service.toggleConnection(for: device)
+        #expect(service.state(for: device)?.error == .permissionRequired)
+
+        permission = .authorized
+        service.refreshDevice(device)
+        #expect(service.state(for: device)?.error == nil)
+        #expect(service.state(for: device)?.isConnected == true)
+
+        await service.toggleConnection(for: device)
+        #expect(service.state(for: device)?.error == .disconnectFailed)
+
+        service.refreshDevice(device)
+        #expect(service.state(for: device)?.error == .disconnectFailed)
+    }
+
+    @Test @MainActor
+    func lateListeningModeCompletionReconcilesAfterTimeoutAndIgnoresSuperseded() async {
+        let gate = BlockingBluetoothTransport(
+            connected: true,
+            listeningMode: .noiseCancellation,
+            supportedModes: [.noiseCancellation, .adaptive, .transparency, .off]
+        )
+        let service = BluetoothAudioControlService(
+            transport: gate,
+            authorizationStatus: { .authorized },
+            operationTimeout: .milliseconds(150)
+        )
+        let device = Self.airPodsDevice()
+        service.refreshDevice(device)
+
+        await service.setListeningMode(.adaptive, for: device)
+        #expect(service.state(for: device)?.error == .timedOut)
+        #expect(service.state(for: device)?.listeningMode == .noiseCancellation)
+        #expect(service.state(for: device)?.isBusy == false)
+
+        gate.setListeningMode(.adaptive)
+        await gate.releaseFirst(with: .success(()))
+        for _ in 0..<50 where service.state(for: device)?.listeningMode != .adaptive {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(service.state(for: device)?.listeningMode == .adaptive)
+        #expect(service.state(for: device)?.error == nil)
+
+        // Start a timed-out change to `.off`, supersede with `.transparency`, then finish the stale `.off` late.
+        await service.setListeningMode(.off, for: device)
+        #expect(service.state(for: device)?.error == .timedOut)
+
+        let secondTask = Task { await service.setListeningMode(.transparency, for: device) }
+        while await gate.pendingCount < 2 {
+            await Task.yield()
+        }
+        #expect(service.state(for: device)?.activeOperation == .changingListeningMode)
+        gate.setListeningMode(.transparency)
+        await gate.releaseLast(with: .success(()))
+        await secondTask.value
+        #expect(service.state(for: device)?.listeningMode == .transparency)
+        #expect(service.state(for: device)?.error == nil)
+
+        gate.setListeningMode(.off)
+        await gate.releaseFirst(with: .success(()))
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(service.state(for: device)?.listeningMode == .transparency)
+        #expect(service.state(for: device)?.error == nil)
+
+        // Late failure keeps `.timedOut` while reconciling to the live mode reported by transport.
+        gate.setListeningMode(.transparency)
+        await service.setListeningMode(.adaptive, for: device)
+        #expect(service.state(for: device)?.error == .timedOut)
+        gate.setListeningMode(.off)
+        await gate.releaseFirst(with: .failure(.listeningModeSwitchFailed))
+        for _ in 0..<50 where service.state(for: device)?.listeningMode != .off {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(service.state(for: device)?.listeningMode == .off)
+        #expect(service.state(for: device)?.error == .timedOut)
+    }
+
+    @Test @MainActor
+    func supersededLateDisconnectReconcilesPhysicalStateOnlyWhenNotBusy() async {
+        let gate = BlockingBluetoothTransport(
+            connected: true,
+            listeningMode: .noiseCancellation,
+            supportedModes: [.noiseCancellation, .off]
+        )
+        let service = BluetoothAudioControlService(
+            transport: gate,
+            authorizationStatus: { .authorized },
+            operationTimeout: .milliseconds(150)
+        )
+        let device = Self.airPodsDevice()
+        service.refreshDevice(device)
+
+        // Op 1: disconnect times out.
+        await service.toggleConnection(for: device)
+        #expect(service.state(for: device)?.error == .timedOut)
+
+        // Op 2: listening-mode change starts and fails (newer generation, now idle with an error).
+        let modeTask = Task { await service.setListeningMode(.off, for: device) }
+        while await gate.pendingCount < 2 {
+            await Task.yield()
+        }
+        await gate.releaseLast(with: .failure(.listeningModeSwitchFailed))
+        await modeTask.value
+        #expect(service.state(for: device)?.isBusy == false)
+        #expect(service.state(for: device)?.error == .listeningModeSwitchFailed)
+        #expect(service.state(for: device)?.isConnected == true)
+
+        // Op 1 finally disconnects the hardware late; state must reconcile connection while preserving Op 2's error.
+        gate.setConnected(false)
+        await gate.releaseFirst(with: .success(()))
+        for _ in 0..<50 where service.state(for: device)?.isConnected == true {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(service.state(for: device)?.isConnected == false)
+        #expect(service.state(for: device)?.availableListeningModes.isEmpty == true)
+        #expect(service.state(for: device)?.listeningMode == nil)
+        #expect(service.state(for: device)?.isBusy == false)
+        #expect(service.state(for: device)?.error == .listeningModeSwitchFailed)
+
+        // Second check: when a newer operation IS busy, a superseded late completion leaves state untouched.
+        gate.setConnected(true)
+        service.refreshDevice(device)
+        await service.toggleConnection(for: device)
+        #expect(service.state(for: device)?.error == .timedOut)
+
+        let activeConnectTask = Task { await service.connect(address: "aa-bb-cc-dd-ee-ff") }
+        while await gate.pendingCount < 2 {
+            await Task.yield()
+        }
+        #expect(service.state(for: device)?.activeOperation == .connecting)
+
+        gate.setConnected(false)
+        await gate.releaseFirst(with: .success(()))
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(service.state(for: device)?.activeOperation == .connecting)
+        #expect(service.state(for: device)?.isConnected == true)
+
+        gate.setConnected(true)
+        await gate.releaseLast(with: .success(()))
+        await activeConnectTask.value
+        #expect(service.state(for: device)?.isBusy == false)
+        #expect(service.state(for: device)?.isConnected == true)
+    }
+
+    @Test @MainActor
+    func tracksDistinctActiveOperationKindsWhileBusy() async {
+        let gate = BlockingBluetoothTransport(
+            connected: true,
+            listeningMode: .noiseCancellation,
+            supportedModes: [.noiseCancellation, .off]
+        )
+        let service = BluetoothAudioControlService(
+            transport: gate,
+            authorizationStatus: { .authorized },
+            operationTimeout: .seconds(5)
+        )
+        let device = Self.airPodsDevice()
+        service.refreshDevice(device)
+
+        let modeTask = Task { await service.setListeningMode(.off, for: device) }
+        while await gate.pendingCount < 1 {
+            await Task.yield()
+        }
+        #expect(service.state(for: device)?.activeOperation == .changingListeningMode)
+        #expect(service.state(for: device)?.isBusy == true)
+        await gate.releaseAll(with: .success(()))
+        await modeTask.value
+        #expect(service.state(for: device)?.activeOperation == nil)
+
+        let disconnectTask = Task { await service.disconnect(address: "aa-bb-cc-dd-ee-ff") }
+        while await gate.pendingCount < 1 {
+            await Task.yield()
+        }
+        #expect(service.state(for: device)?.activeOperation == .disconnecting)
+        gate.setConnected(false)
+        await gate.releaseAll(with: .success(()))
+        await disconnectTask.value
+        #expect(service.state(for: device)?.activeOperation == nil)
+
+        let connectTask = Task { await service.connect(address: "aa-bb-cc-dd-ee-ff") }
+        while await gate.pendingCount < 1 {
+            await Task.yield()
+        }
+        #expect(service.state(for: device)?.activeOperation == .connecting)
+        gate.setConnected(true)
+        await gate.releaseAll(with: .success(()))
+        await connectTask.value
+        #expect(service.state(for: device)?.activeOperation == nil)
     }
 
     @Test @MainActor
@@ -200,6 +422,7 @@ private actor MockBluetoothAudioTransport: BluetoothAudioTransport {
     nonisolated(unsafe) var currentListeningMode: AirPodsListeningMode?
     nonisolated let supportedModes: [AirPodsListeningMode]
     nonisolated let setModeResult: Result<Void, BluetoothControlError>
+    nonisolated let connectResult: Result<Void, BluetoothControlError>
     nonisolated let disconnectResult: Result<Void, BluetoothControlError>
     var recordedActions: [String] = []
 
@@ -208,12 +431,14 @@ private actor MockBluetoothAudioTransport: BluetoothAudioTransport {
         currentListeningMode: AirPodsListeningMode? = nil,
         supportedModes: [AirPodsListeningMode] = [],
         setModeResult: Result<Void, BluetoothControlError> = .success(()),
+        connectResult: Result<Void, BluetoothControlError> = .success(()),
         disconnectResult: Result<Void, BluetoothControlError> = .success(())
     ) {
         self.connected = connected
         self.currentListeningMode = currentListeningMode
         self.supportedModes = supportedModes
         self.setModeResult = setModeResult
+        self.connectResult = connectResult
         self.disconnectResult = disconnectResult
     }
 
@@ -223,8 +448,8 @@ private actor MockBluetoothAudioTransport: BluetoothAudioTransport {
 
     func connect(address: String) async -> Result<Void, BluetoothControlError> {
         recordedActions.append("connect:\(address)")
-        connected = true
-        return .success(())
+        if case .success = connectResult { connected = true }
+        return connectResult
     }
 
     func disconnect(address: String) async -> Result<Void, BluetoothControlError> {
@@ -251,18 +476,30 @@ private actor MockBluetoothAudioTransport: BluetoothAudioTransport {
 private actor BlockingBluetoothTransport: BluetoothAudioTransport {
     private var continuations: [CheckedContinuation<Result<Void, BluetoothControlError>, Never>] = []
     private nonisolated(unsafe) var connected: Bool
+    private nonisolated(unsafe) var currentListeningMode: AirPodsListeningMode?
+    private nonisolated let supportedModes: [AirPodsListeningMode]
 
-    init(connected: Bool = true) {
+    init(
+        connected: Bool = true,
+        listeningMode: AirPodsListeningMode? = nil,
+        supportedModes: [AirPodsListeningMode] = []
+    ) {
         self.connected = connected
+        currentListeningMode = listeningMode
+        self.supportedModes = supportedModes
     }
 
     nonisolated func setConnected(_ value: Bool) {
         connected = value
     }
 
+    nonisolated func setListeningMode(_ value: AirPodsListeningMode?) {
+        currentListeningMode = value
+    }
+
     nonisolated func isConnected(address _: String) -> Bool? { connected }
-    nonisolated func listeningMode(address _: String) -> AirPodsListeningMode? { nil }
-    nonisolated func availableListeningModes(address _: String) -> [AirPodsListeningMode] { [] }
+    nonisolated func listeningMode(address _: String) -> AirPodsListeningMode? { currentListeningMode }
+    nonisolated func availableListeningModes(address _: String) -> [AirPodsListeningMode] { supportedModes }
 
     func connect(address _: String) async -> Result<Void, BluetoothControlError> {
         await withCheckedContinuation { continuations.append($0) }
@@ -274,6 +511,20 @@ private actor BlockingBluetoothTransport: BluetoothAudioTransport {
 
     func setListeningMode(_: AirPodsListeningMode, address _: String) async -> Result<Void, BluetoothControlError> {
         await withCheckedContinuation { continuations.append($0) }
+    }
+
+    var pendingCount: Int {
+        continuations.count
+    }
+
+    func releaseFirst(with result: Result<Void, BluetoothControlError>) {
+        guard !continuations.isEmpty else { return }
+        continuations.removeFirst().resume(returning: result)
+    }
+
+    func releaseLast(with result: Result<Void, BluetoothControlError>) {
+        guard !continuations.isEmpty else { return }
+        continuations.removeLast().resume(returning: result)
     }
 
     func releaseAll(with result: Result<Void, BluetoothControlError>) {

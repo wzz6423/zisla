@@ -85,22 +85,32 @@ public enum BluetoothControlError: Error, Equatable, Sendable {
     }
 }
 
+public enum BluetoothControlOperation: Equatable, Sendable {
+    case connecting
+    case disconnecting
+    case changingListeningMode
+}
+
 public struct BluetoothDeviceControlState: Equatable, Sendable {
     public var isConnected: Bool
-    public var isBusy: Bool
+    public var activeOperation: BluetoothControlOperation?
     public var listeningMode: AirPodsListeningMode?
     public var availableListeningModes: [AirPodsListeningMode]
     public var error: BluetoothControlError?
 
+    public var isBusy: Bool {
+        activeOperation != nil
+    }
+
     public init(
         isConnected: Bool,
-        isBusy: Bool = false,
+        activeOperation: BluetoothControlOperation? = nil,
         listeningMode: AirPodsListeningMode? = nil,
         availableListeningModes: [AirPodsListeningMode] = [],
         error: BluetoothControlError? = nil
     ) {
         self.isConnected = isConnected
-        self.isBusy = isBusy
+        self.activeOperation = activeOperation
         self.listeningMode = listeningMode
         self.availableListeningModes = availableListeningModes
         self.error = error
@@ -281,6 +291,9 @@ public final class BluetoothAudioControlService: ObservableObject {
             return
         }
         var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: device.isConnected)
+        if current.error == .permissionRequired {
+            current.error = nil
+        }
         if let connected = transport.isConnected(address: address) {
             current.isConnected = connected
         }
@@ -296,6 +309,12 @@ public final class BluetoothAudioControlService: ObservableObject {
         statesByAddress[address] = current
     }
 
+    public func refreshDevices(_ devices: [NetworkBatteryDevice]) {
+        for device in devices {
+            refreshDevice(device)
+        }
+    }
+
     public func toggleConnection(for device: NetworkBatteryDevice) async {
         guard Self.isAudioDevice(device),
               let address = Self.bluetoothAddress(fromIdentifier: device.identifier)
@@ -309,6 +328,10 @@ public final class BluetoothAudioControlService: ObservableObject {
         let connected = transport.isConnected(address: address)
             ?? statesByAddress[address]?.isConnected
             ?? device.isConnected
+        if var existing = statesByAddress[address], existing.isConnected != connected {
+            applyConnectionState(connected, address: address, to: &existing)
+            statesByAddress[address] = existing
+        }
         if connected {
             await disconnect(address: address)
         } else {
@@ -344,13 +367,23 @@ public final class BluetoothAudioControlService: ObservableObject {
             statesByAddress[address] = current
             return
         }
-        let generation = beginOperation(for: address, state: &current)
-        let result = await runWithTimeout { [transport] in
-            await transport.setListeningMode(mode, address: address)
-        }
+        let generation = beginOperation(for: address, operation: .changingListeningMode, state: &current)
+        let result = await runWithTimeout(
+            { [transport] in
+                await transport.setListeningMode(mode, address: address)
+            },
+            onLateCompletion: { [weak self] lateResult in
+                self?.reconcileLateListeningModeCompletion(
+                    address: address,
+                    generation: generation,
+                    targetMode: mode,
+                    result: lateResult
+                )
+            }
+        )
         guard operationGenerations[address] == generation else { return }
         var updated = statesByAddress[address] ?? current
-        updated.isBusy = false
+        updated.activeOperation = nil
         switch result {
         case .success:
             updated.listeningMode = mode
@@ -367,7 +400,11 @@ public final class BluetoothAudioControlService: ObservableObject {
             return
         }
         var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: !targetConnected)
-        let generation = beginOperation(for: address, state: &current)
+        let generation = beginOperation(
+            for: address,
+            operation: targetConnected ? .connecting : .disconnecting,
+            state: &current
+        )
         let result = await runWithTimeout(
             { [transport] in
                 targetConnected
@@ -385,7 +422,7 @@ public final class BluetoothAudioControlService: ObservableObject {
         )
         guard operationGenerations[address] == generation else { return }
         var updated = statesByAddress[address] ?? current
-        updated.isBusy = false
+        updated.activeOperation = nil
         switch result {
         case .success:
             applyConnectionState(
@@ -400,15 +437,48 @@ public final class BluetoothAudioControlService: ObservableObject {
         statesByAddress[address] = updated
     }
 
+    private func reconcileLateListeningModeCompletion(
+        address: String,
+        generation: UInt64,
+        targetMode: AirPodsListeningMode,
+        result: Result<Void, BluetoothControlError>
+    ) {
+        guard operationGenerations[address] == generation else { return }
+        var updated = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: true)
+        updated.activeOperation = nil
+        let modes = transport.availableListeningModes(address: address)
+        updated.availableListeningModes = modes
+        switch result {
+        case .success:
+            updated.listeningMode = modes.isEmpty
+                ? nil
+                : (transport.listeningMode(address: address) ?? targetMode)
+            if updated.error == .timedOut {
+                updated.error = nil
+            }
+        case .failure:
+            updated.listeningMode = modes.isEmpty ? nil : transport.listeningMode(address: address)
+        }
+        statesByAddress[address] = updated
+    }
+
     private func reconcileLateConnectionCompletion(
         address: String,
         generation: UInt64,
         targetConnected: Bool,
         result: Result<Void, BluetoothControlError>
     ) {
-        guard operationGenerations[address] == generation else { return }
+        guard operationGenerations[address] == generation else {
+            if statesByAddress[address]?.isBusy != true,
+               let physicalConnected = transport.isConnected(address: address) {
+                var updated = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: physicalConnected)
+                applyConnectionState(physicalConnected, address: address, to: &updated)
+                statesByAddress[address] = updated
+            }
+            return
+        }
         var updated = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: !targetConnected)
-        updated.isBusy = false
+        updated.activeOperation = nil
         switch result {
         case .success:
             applyConnectionState(
@@ -444,15 +514,19 @@ public final class BluetoothAudioControlService: ObservableObject {
 
     private func recordPermissionRequired(for address: String, defaultConnected: Bool) {
         var current = statesByAddress[address] ?? BluetoothDeviceControlState(isConnected: defaultConnected)
-        current.isBusy = false
+        current.activeOperation = nil
         current.error = .permissionRequired
         statesByAddress[address] = current
     }
 
-    private func beginOperation(for address: String, state: inout BluetoothDeviceControlState) -> UInt64 {
+    private func beginOperation(
+        for address: String,
+        operation: BluetoothControlOperation,
+        state: inout BluetoothDeviceControlState
+    ) -> UInt64 {
         let next = (operationGenerations[address] ?? 0) &+ 1
         operationGenerations[address] = next
-        state.isBusy = true
+        state.activeOperation = operation
         state.error = nil
         statesByAddress[address] = state
         return next

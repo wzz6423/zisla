@@ -46,10 +46,15 @@ struct MediaPolishTests {
 
     @Test
     func playbackRateValidatorAndFormatterHandlePresetAndCustomRates() {
+        #expect(BrowserPlaybackRate.adapterSupportedCases == [.x1, .x2])
         for expected in BrowserPlaybackRate.allCases {
             #expect(BrowserPlaybackRateSupport.validatedRate(expected.rawValue) == expected)
-            #expect(BrowserPlaybackRateSupport.adapterArguments(for: expected.rawValue) == ["speed", expected.adapterArgument])
             #expect(BrowserPlaybackRateSupport.formatDisplayLabel(for: expected.rawValue) == expected.displayLabel)
+            if BrowserPlaybackRate.adapterSupportedCases.contains(expected) {
+                #expect(BrowserPlaybackRateSupport.adapterArguments(for: expected.rawValue) == ["speed", expected.adapterArgument])
+            } else {
+                #expect(BrowserPlaybackRateSupport.adapterArguments(for: expected.rawValue) == nil)
+            }
         }
         #expect(BrowserPlaybackRateSupport.validatedRate(1.2504) == .x1_25)
         #expect(BrowserPlaybackRateSupport.formatDisplayLabel(for: 1.75) == "1.75x")
@@ -190,22 +195,102 @@ struct MediaPolishTests {
         defer { service.stop() }
         service.resolveSnapshot(from: [])
 
-        #expect(await !service.setPlaybackRate(1.33))
+        #expect(service.availablePlaybackRates == [.x1, .x2])
+
+        // Adapter only accepts integer speeds; fractional presets and arbitrary floats are rejected before invoking the adapter.
+        for unsupported in [0.75, 1.25, 1.33, 1.5] {
+            #expect(await !service.setPlaybackRate(unsupported))
+        }
         #expect(adapter.recordedSequences.isEmpty)
 
-        adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: 1.5)
-        #expect(await service.setPlaybackRate(1.5))
-        #expect(adapter.recordedSequences == [[["speed", "1.5"]]])
-        #expect(service.snapshot?.playbackRate == 1.5)
+        // Every rate exposed on the adapter path must succeed against the integer-only adapter contract.
+        for preset in service.availablePlaybackRates.reversed() {
+            adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: preset.rawValue)
+            #expect(await service.setPlaybackRate(preset.rawValue))
+            #expect(adapter.recordedSequences.last == [["speed", preset.adapterArgument]])
+            #expect(service.snapshot?.playbackRate == preset.rawValue)
+        }
 
         // Exit 0 without the browser actually reporting the new rate must not be treated as success.
         adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: 1.0)
         #expect(await !service.setPlaybackRate(2.0))
-        #expect(service.snapshot?.playbackRate == 1.5)
+        #expect(service.snapshot?.playbackRate == 1.0)
 
         adapter.nextSequenceResult = false
-        #expect(await !service.setPlaybackRate(0.75))
-        #expect(service.snapshot?.playbackRate == 1.5)
+        #expect(await !service.setPlaybackRate(2.0))
+        #expect(service.snapshot?.playbackRate == 1.0)
+    }
+
+    @Test @MainActor
+    func overlappingPlaybackRateSelectionsDoNotFailSupersededRequestOrClobberNewerRate() async {
+        let snapshot = NowPlayingSnapshot(
+            title: "Lecture",
+            artist: "Channel",
+            album: nil,
+            artworkData: nil,
+            duration: 600,
+            elapsedTime: 30,
+            timestamp: .now,
+            isPlaying: true,
+            isVideo: true,
+            sourceBundleIdentifier: "com.google.Chrome",
+            supportsControls: true,
+            playbackRate: 1.0
+        )
+
+        let adapter = MockMediaRemoteAdapter()
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            initialRemoteSnapshot: snapshot,
+            adapterClient: adapter,
+            usesAdapter: true
+        )
+        defer { service.stop() }
+        service.resolveSnapshot(from: [])
+
+        // Case 1: first request succeeds on `speed 2` and suspends during `get` readback;
+        // second request sets `1x` before the first readback finishes.
+        adapter.deferNextFetch = true
+        let firstTask = Task { await service.setPlaybackRate(2.0) }
+        while adapter.deferredFetches.isEmpty {
+            await Task.yield()
+        }
+
+        adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: 1.0)
+        let secondApplied = await service.setPlaybackRate(1.0)
+        #expect(secondApplied)
+        #expect(service.snapshot?.playbackRate == 1.0)
+
+        // First readback now observes 1.0 (from the newer request); it must NOT report a false unsupported-player failure.
+        adapter.completeNextDeferredFetch(with: MediaRemoteAdapterPayload(playbackRate: 1.0))
+        #expect(await firstTask.value)
+        #expect(service.snapshot?.playbackRate == 1.0)
+
+        // Case 2: stale readback returning 2.0 after a newer 1.0 selection must not clobber the newer rate.
+        adapter.deferNextFetch = true
+        let staleTask = Task { await service.setPlaybackRate(2.0) }
+        while adapter.deferredFetches.isEmpty {
+            await Task.yield()
+        }
+        adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: 1.0)
+        #expect(await service.setPlaybackRate(1.0))
+        adapter.completeNextDeferredFetch(with: MediaRemoteAdapterPayload(playbackRate: 2.0))
+        #expect(await staleTask.value)
+        #expect(service.snapshot?.playbackRate == 1.0)
+
+        // Case 3: first request is still running `speed 2` when second request supersedes it.
+        adapter.deferNextSequence = true
+        let inFlightTask = Task { await service.setPlaybackRate(2.0) }
+        while adapter.deferredSequences.isEmpty {
+            await Task.yield()
+        }
+        adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: 1.0)
+        #expect(await service.setPlaybackRate(1.0))
+        let fetchCountBeforeResume = adapter.fetchCount
+        adapter.completeNextDeferredSequence(with: true)
+        #expect(await inFlightTask.value)
+        #expect(adapter.fetchCount == fetchCountBeforeResume)
+        #expect(service.snapshot?.playbackRate == 1.0)
     }
 
     @Test @MainActor
@@ -237,6 +322,7 @@ struct MediaPolishTests {
         defer { service.stop() }
         service.resolveSnapshot(from: [])
 
+        #expect(service.availablePlaybackRates == BrowserPlaybackRate.allCases)
         #expect(await service.setPlaybackRate(1.25))
         #expect(RecordedDirectCommand.calls.count == 1)
         #expect(RecordedDirectCommand.calls[0].command == 19)
@@ -289,9 +375,9 @@ struct MediaPolishTests {
                 playbackRate: 1.0
             ))
         }
-        adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: 1.5)
+        adapter.fetchedPayload = MediaRemoteAdapterPayload(playbackRate: 2.0)
 
-        #expect(await !service.setPlaybackRate(1.5))
+        #expect(await !service.setPlaybackRate(2.0))
         #expect(service.snapshot?.title == "Video 2")
         #expect(service.snapshot?.playbackRate == 1.0)
     }
@@ -332,6 +418,11 @@ private final class MockMediaRemoteAdapter: MediaRemoteAdapterControlling {
     var fetchedPayload: MediaRemoteAdapterPayload?
     var beforeSequenceCompletion: (() -> Void)?
     var recordedSequences: [[[String]]] = []
+    var deferNextFetch = false
+    var deferredFetches: [@MainActor (MediaRemoteAdapterPayload?) -> Void] = []
+    var deferNextSequence = false
+    var deferredSequences: [@MainActor (Bool) -> Void] = []
+    var fetchCount = 0
 
     func start(
         onEvent _: @escaping @MainActor (MediaRemoteAdapterEvent) -> Void,
@@ -352,8 +443,26 @@ private final class MockMediaRemoteAdapter: MediaRemoteAdapterControlling {
     func fetchNowPlayingInfo(
         completion: @escaping @MainActor (MediaRemoteAdapterPayload?) -> Void
     ) -> Bool {
+        fetchCount += 1
+        if deferNextFetch {
+            deferNextFetch = false
+            deferredFetches.append(completion)
+            return true
+        }
         completion(fetchedPayload)
         return true
+    }
+
+    func completeNextDeferredFetch(with payload: MediaRemoteAdapterPayload?) {
+        guard !deferredFetches.isEmpty else { return }
+        let completion = deferredFetches.removeFirst()
+        completion(payload)
+    }
+
+    func completeNextDeferredSequence(with succeeded: Bool) {
+        guard !deferredSequences.isEmpty else { return }
+        let completion = deferredSequences.removeFirst()
+        completion(succeeded)
     }
 
     func runSequence(
@@ -361,6 +470,21 @@ private final class MockMediaRemoteAdapter: MediaRemoteAdapterControlling {
         completion: @escaping @MainActor (Bool) -> Void
     ) -> Bool {
         recordedSequences.append(commands)
+        // Mirror MediaRemoteAdapter's `adapter_speed(int)` parser: reject any non-integer speed argument.
+        for arguments in commands where arguments.first == "speed" {
+            guard arguments.count == 2,
+                  let speed = Int(arguments[1]),
+                  speed >= 0
+            else {
+                completion(false)
+                return true
+            }
+        }
+        if deferNextSequence {
+            deferNextSequence = false
+            deferredSequences.append(completion)
+            return true
+        }
         beforeSequenceCompletion?()
         beforeSequenceCompletion = nil
         completion(nextSequenceResult)

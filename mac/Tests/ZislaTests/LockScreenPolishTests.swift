@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import ZislaCore
-import ZislaKit
+@testable import ZislaKit
 
 @testable import Zisla
 
@@ -177,5 +177,104 @@ struct LockScreenPolishTests {
             #expect(match != nil, "Missing search entry for \(title)")
             #expect(match?.anchor == .row(title))
         }
+    }
+
+    @Test
+    func bluetoothBadgesReflectLiveControlStateOverridesWithoutChangingPollCadence() {
+        let devices = [
+            NetworkBatteryDevice(
+                identifier: "bluetooth:aabbccddeeff",
+                name: "AirPods Pro",
+                deviceType: .airPods,
+                batteryLevel: 0.85,
+                isCharging: false,
+                source: .bluetooth,
+                isConnected: true
+            ),
+            NetworkBatteryDevice(
+                identifier: "bluetooth:112233445566",
+                name: "Studio Headphones",
+                deviceType: .headphones,
+                batteryLevel: 0.60,
+                isCharging: false,
+                source: .bluetooth,
+                isConnected: false
+            ),
+            NetworkBatteryDevice(
+                identifier: "bluetooth:000000000001",
+                name: "Magic Keyboard",
+                deviceType: .keyboard,
+                batteryLevel: 0.72,
+                isCharging: false,
+                source: .bluetooth,
+                isConnected: true
+            ),
+        ]
+        let overrides: [String: BluetoothDeviceControlState] = [
+            "aa-bb-cc-dd-ee-ff": BluetoothDeviceControlState(isConnected: false),
+            "11-22-33-44-55-66": BluetoothDeviceControlState(isConnected: true),
+        ]
+
+        let badges = LockScreenBluetoothBatteryBadge.make(
+            enabled: true,
+            devices: devices,
+            controlStatesByAddress: overrides
+        )
+        #expect(badges.map(\.id) == ["bluetooth:000000000001", "bluetooth:112233445566"])
+        #expect(NetworkBatteryMonitor.refreshInterval == .seconds(180))
+    }
+
+    @Test
+    func borderlessShadowPreservesContrastInNormalAndReduceTransparencyModes() {
+        let normal = LockScreenBorderlessShadow.style(reduceTransparency: false)
+        let reduced = LockScreenBorderlessShadow.style(reduceTransparency: true)
+
+        #expect(normal == LockScreenBorderlessShadow(opacity: 0.45, radius: 2.5, yOffset: 1))
+        #expect(reduced.opacity > normal.opacity)
+        #expect(reduced.radius > normal.radius)
+        #expect(reduced.yOffset == 1)
+    }
+
+    @Test @MainActor
+    func bluetoothConnectionButtonRetainsIdleLabelDuringListeningModeChanges() {
+        #expect(BluetoothAudioControlsView.connectionButtonTitleKey(
+            for: BluetoothDeviceControlState(isConnected: false, activeOperation: .connecting)
+        ) == "连接中")
+        #expect(BluetoothAudioControlsView.connectionButtonTitleKey(
+            for: BluetoothDeviceControlState(isConnected: true, activeOperation: .disconnecting)
+        ) == "断开中")
+        #expect(BluetoothAudioControlsView.connectionButtonTitleKey(
+            for: BluetoothDeviceControlState(isConnected: true, activeOperation: .changingListeningMode)
+        ) == "断开")
+        #expect(BluetoothAudioControlsView.connectionButtonTitleKey(
+            for: BluetoothDeviceControlState(isConnected: false, activeOperation: .changingListeningMode)
+        ) == "连接")
+        #expect(BluetoothAudioControlsView.connectionButtonTitleKey(
+            for: BluetoothDeviceControlState(isConnected: true, activeOperation: nil)
+        ) == "断开")
+        #expect(BluetoothAudioControlsView.connectionButtonTitleKey(
+            for: BluetoothDeviceControlState(isConnected: false, activeOperation: nil)
+        ) == "连接")
+    }
+
+    @Test @MainActor
+    func playbackRateMenuPreservesReportedNonPresetRateOnAdapterSubset() {
+        let menuWithCustom = PlaybackRateMenu(
+            currentRate: 1.5,
+            availableRates: BrowserPlaybackRate.adapterSupportedCases,
+            onSelect: { _ in }
+        )
+        #expect(menuWithCustom.displayLabel == "1.5x")
+        #expect(menuWithCustom.selectedOption == nil)
+        #expect(menuWithCustom.isNonDefaultRate)
+
+        let menuWithPreset = PlaybackRateMenu(
+            currentRate: 2.0,
+            availableRates: BrowserPlaybackRate.adapterSupportedCases,
+            onSelect: { _ in }
+        )
+        #expect(menuWithPreset.displayLabel == "2x")
+        #expect(menuWithPreset.selectedOption == .x2)
+        #expect(menuWithPreset.isNonDefaultRate)
     }
 }

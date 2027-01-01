@@ -11,6 +11,7 @@ struct LockScreenOverlayView: View {
     @ObservedObject private var pomodoro: PomodoroService
     @ObservedObject private var aiMonitor: AIStateMonitor
     @ObservedObject private var networkBattery: NetworkBatteryMonitor
+    @ObservedObject private var bluetoothAudioControl: BluetoothAudioControlService
     @StateObject private var scrubState = MediaScrubState()
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -22,6 +23,7 @@ struct LockScreenOverlayView: View {
         _pomodoro = ObservedObject(wrappedValue: model.pomodoro)
         _aiMonitor = ObservedObject(wrappedValue: model.aiMonitor)
         _networkBattery = ObservedObject(wrappedValue: model.networkBattery)
+        _bluetoothAudioControl = ObservedObject(wrappedValue: model.bluetoothAudioControl)
         self.kind = kind
     }
 
@@ -65,7 +67,8 @@ struct LockScreenOverlayView: View {
         let settings = model.settingsStore.settings
         let badges = LockScreenBluetoothBatteryBadge.make(
             enabled: settings.lockScreenShowsBluetoothBatteries,
-            devices: networkBattery.devices
+            devices: networkBattery.devices,
+            controlStatesByAddress: bluetoothAudioControl.statesByAddress
         )
         let aiSummary = LockScreenAIStatusSummary.make(
             enabled: settings.lockScreenShowsAIStatus,
@@ -109,7 +112,8 @@ struct LockScreenOverlayView: View {
     }
 
     private func bluetoothBatteryRow(_ badges: [LockScreenBluetoothBatteryBadge]) -> some View {
-        HStack(spacing: 14) {
+        let shadow = LockScreenBorderlessShadow.style(reduceTransparency: reduceTransparency)
+        return HStack(spacing: 14) {
             ForEach(badges) { badge in
                 HStack(spacing: 4) {
                     Image(systemName: badge.symbolName)
@@ -126,6 +130,7 @@ struct LockScreenOverlayView: View {
                 .accessibilityLabel("\(badge.name) \(badge.batteryPercentInt)%")
             }
         }
+        .shadow(color: .black.opacity(shadow.opacity), radius: shadow.radius, x: 0, y: shadow.yOffset)
     }
 
     @ViewBuilder
@@ -149,7 +154,8 @@ struct LockScreenOverlayView: View {
     }
 
     private func pomodoroCardContent(_ summary: LockScreenPomodoroSummary) -> some View {
-        HStack(spacing: 6) {
+        let shadow = LockScreenBorderlessShadow.style(reduceTransparency: reduceTransparency)
+        return HStack(spacing: 6) {
             Image(systemName: summary.symbolName)
                 .font(.system(size: 12, weight: .semibold))
             Text(AppLocalization.string(summary.mode.title, locale: locale))
@@ -158,6 +164,7 @@ struct LockScreenOverlayView: View {
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .monospacedDigit()
         }
+        .shadow(color: .black.opacity(shadow.opacity), radius: shadow.radius, x: 0, y: shadow.yOffset)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary.accessibilityText(locale: locale))
     }

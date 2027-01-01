@@ -371,7 +371,12 @@ public final class NowPlayingService: ObservableObject {
     private var playbackModeCommandGeneration: UInt64 = 0
     private var repeatModeCommandGeneration: UInt64 = 0
     private var shuffleModeCommandGeneration: UInt64 = 0
+    private var playbackRateCommandGeneration: UInt64 = 0
     public private(set) var preferredSource: MediaSourcePreference = .automatic
+
+    public var availablePlaybackRates: [BrowserPlaybackRate] {
+        usesAdapter ? BrowserPlaybackRate.adapterSupportedCases : BrowserPlaybackRate.allCases
+    }
 
     private let controlOverrideLifetime: TimeInterval = 2
 
@@ -1073,22 +1078,35 @@ public final class NowPlayingService: ObservableObject {
                   isVideo: current.isVideo,
                   reportedRate: current.playbackRate
               ),
-              let validated = BrowserPlaybackRateSupport.validatedRate(rate)
+              let validated = BrowserPlaybackRateSupport.validatedRate(
+                  rate,
+                  allowedRates: availablePlaybackRates
+              )
         else { return false }
 
         let expectedIdentity = ControlIdentity(current)
+        playbackRateCommandGeneration &+= 1
+        let generation = playbackRateCommandGeneration
         let applied: Bool
         if usesAdapter {
             let commandSucceeded = await runAdapterSequence([["speed", validated.adapterArgument]])
             guard let latest = snapshot, ControlIdentity(latest) == expectedIdentity else {
                 return false
             }
+            if playbackRateCommandGeneration != generation {
+                return commandSucceeded
+            }
             if commandSucceeded {
                 let reportedPayload = await fetchAdapterNowPlayingInfo()
                 guard let afterFetch = snapshot, ControlIdentity(afterFetch) == expectedIdentity else {
                     return false
                 }
-                applied = reportedPayload?.playbackRate.flatMap(BrowserPlaybackRateSupport.validatedRate) == validated
+                if playbackRateCommandGeneration != generation {
+                    return true
+                }
+                applied = reportedPayload?.playbackRate.flatMap {
+                    BrowserPlaybackRateSupport.validatedRate($0, allowedRates: availablePlaybackRates)
+                } == validated
             } else {
                 applied = false
             }

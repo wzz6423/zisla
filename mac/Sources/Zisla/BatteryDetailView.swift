@@ -656,10 +656,22 @@ struct BatteryTrendPresentation {
 struct BatteryDetailView: View {
     @ObservedObject var batteryMonitor: BatteryMonitor
     @ObservedObject var networkMonitor: NetworkBatteryMonitor
-    @StateObject private var bluetoothControls = BluetoothAudioControlService()
+    @ObservedObject var bluetoothControls: BluetoothAudioControlService
     let onTransientMessage: (String) -> Void
 
     @Environment(\.locale) private var locale
+
+    init(
+        batteryMonitor: BatteryMonitor,
+        networkMonitor: NetworkBatteryMonitor,
+        bluetoothControls: BluetoothAudioControlService = BluetoothAudioControlService(),
+        onTransientMessage: @escaping (String) -> Void
+    ) {
+        _batteryMonitor = ObservedObject(wrappedValue: batteryMonitor)
+        _networkMonitor = ObservedObject(wrappedValue: networkMonitor)
+        _bluetoothControls = ObservedObject(wrappedValue: bluetoothControls)
+        self.onTransientMessage = onTransientMessage
+    }
 
     private var deviceCardShape: UnevenRoundedRectangle {
         IslandSurfaceGeometry.moduleContentShape(
@@ -928,6 +940,7 @@ struct BatteryDetailView: View {
                 } else {
                     Button {
                         networkMonitor.refresh()
+                        bluetoothControls.refreshDevices(networkMonitor.devices)
                     } label: {
                         Image(systemName: "arrow.clockwise")
                             .font(.system(size: 11, weight: .semibold))
