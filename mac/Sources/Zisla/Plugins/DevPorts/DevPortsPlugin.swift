@@ -176,9 +176,9 @@ final class DevPortsPlugin: ObservableObject {
         switch result {
         case .terminated:
             setStatusMessage(AppLocalization.format(
-                "已发送停止信号给 %@ (PID %ld)",
+                "已发送停止信号给 %@ (PID %@)",
                 locale: AppLocalization.currentLanguage.locale,
-                [commandName, Int(pid)]
+                [commandName, String(pid)]
             ))
             entries.removeAll { $0.id == entry.id }
             updateCollapsedBadge()
@@ -266,10 +266,10 @@ final class DevPortsPlugin: ObservableObject {
         refreshTask?.cancel()
         refreshTask = nil
 
-        let interval = settings.refreshIntervalSeconds
-        let shouldPoll = isEnabled && interval > 0 && (isModuleVisible || settings.showCollapsedBadge)
+        let shouldPoll = isEnabled && (isModuleVisible || settings.showCollapsedBadge)
         guard shouldPoll else { return }
 
+        let interval = DevPortsSettings.fixedRefreshIntervalSeconds
         let activeSleeper = sleeper
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {

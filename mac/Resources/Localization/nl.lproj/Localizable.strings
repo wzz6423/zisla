@@ -4599,7 +4599,7 @@
 "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。" = "Bekijk luisterende poorten van lokale ontwikkelservers om ze in de browser te openen, projectmappen te tonen of processen veilig te stoppen.";
 "无法扫描监听端口" = "Kan luisterende poorten niet scannen";
 "已复制 %@" = "%@ gekopieerd";
-"已发送停止信号给 %@ (PID %ld)" = "Stopsignaal verzonden naar %@ (PID %ld)";
+"已发送停止信号给 %@ (PID %@)" = "Stopsignaal verzonden naar %@ (PID %@)";
 "已阻止停止受保护的系统进程" = "Stoppen van een beveiligd systeemproces geblokkeerd";
 "不能停止 zisla 自身进程" = "Kan het zisla-proces zelf niet stoppen";
 "仅允许停止当前用户拥有的进程" = "Alleen processen van de huidige gebruiker kunnen worden gestopt";
@@ -4609,7 +4609,7 @@
 "停止进程失败" = "Kan proces niet stoppen";
 "确认停止进程" = "Stoppen van proces bevestigen";
 "停止进程" = "Proces stoppen";
-"确定要向端口 %ld 上的 %@ (PID %ld) 发送停止信号吗？" = "Stopsignaal verzenden naar poort %ld met %@ (PID %ld)?";
+"确定要向端口 %@ 上的 %@ (PID %@) 发送停止信号吗？" = "Stopsignaal verzenden naar poort %@ met %@ (PID %@)?";
 "刷新端口" = "Poorten vernieuwen";
 "搜索端口、进程或目录" = "Zoek poort, proces of map";
 "未检测到监听端口" = "Geen luisterende poorten gedetecteerd";
@@ -4623,13 +4623,10 @@
 "同时显示低于 1024 的端口与系统服务进程" = "Poorten onder 1024 en systeemprocessen opnemen";
 "收起态显示端口数量" = "Poortaantal tonen wanneer ingeklapt";
 "空闲时在收起态灵动岛显示当前监听端口数" = "Toont het aantal actieve poorten op de ingeklapte Dynamic Island wanneer inactief";
-"刷新间隔" = "Vernieuwingsinterval";
 "忽略端口" = "Genegeerde poorten";
 "列表中的端口不会出现在端口面板或角标计数中" = "Vermelde poorten worden verborgen in het paneel en de teller";
 "暂无忽略的端口" = "Geen genegeerde poorten";
-"移除端口 %ld" = "Poort %ld verwijderen";
-"仅手动刷新" = "Alleen handmatig";
-"每 %ld 秒" = "Elke %ld s";
+"移除端口 %@" = "Poort %@ verwijderen";
 "请输入 1 到 65535 之间的有效端口范围" = "Voer een geldig poortbereik in tussen 1 en 65535";
 "请输入 1 到 65535 之间的端口号" = "Voer een poortnummer in tussen 1 en 65535";
 "Harbor %ld" = "Harbor %ld";

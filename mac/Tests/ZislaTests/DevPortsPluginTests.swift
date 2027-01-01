@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import os
+import SwiftUI
 import Testing
 import ZislaCore
 import ZislaKit
@@ -60,6 +62,24 @@ struct DevPortsPluginTests {
             enabledPlugins: [.devPorts]
         )
         #expect(enabledSearch.contains { $0.section == .devPorts && $0.title == "端口范围" })
+
+        let removedZhSearch = SettingsSearchIndex.results(
+            for: "刷新间隔",
+            settings: .default,
+            locale: Locale(identifier: "zh-Hans"),
+            displayCount: 1,
+            enabledPlugins: [.devPorts]
+        )
+        #expect(!removedZhSearch.contains { $0.section == .devPorts })
+
+        let removedEnSearch = SettingsSearchIndex.results(
+            for: "Refresh Interval",
+            settings: .default,
+            locale: AppLanguage.english.locale,
+            displayCount: 1,
+            enabledPlugins: [.devPorts]
+        )
+        #expect(!removedEnSearch.contains { $0.section == .devPorts })
 
         let disabledCommands = CommandPaletteCatalog.commands(
             settings: .default,
@@ -336,9 +356,198 @@ struct DevPortsPluginTests {
     }
 
     @Test
+    @MainActor
+    func fixedRefreshIntervalPollsEveryFifteenSeconds() async throws {
+        let suiteName = "dev.zisla.tests.dev-ports-refresh.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = FeatureSettingsStore(defaults: defaults)
+        let notices = SideNoticeQueue()
+        defer { notices.removeAll() }
+
+        let scanCount = OSAllocatedUnfairLock(initialState: 0)
+        let sleepDurations = OSAllocatedUnfairLock(initialState: [Duration]())
+        let sleepGates = OSAllocatedUnfairLock(initialState: [CheckedContinuation<Void, Never>]())
+        let plugin = DevPortsPlugin(
+            settingsStore: store,
+            notices: notices,
+            scanner: DevPortsScanner(
+                currentUID: 501,
+                listSockets: {
+                    scanCount.withLock { $0 += 1 }
+                    return []
+                }
+            ),
+            sleeper: { duration in
+                sleepDurations.withLock { $0.append(duration) }
+                await withCheckedContinuation { continuation in
+                    sleepGates.withLock { $0.append(continuation) }
+                }
+            }
+        )
+
+        plugin.isEnabled = true
+        plugin.moduleDidAppear()
+        await waitUntil { sleepGates.withLock { $0.count } == 1 && !plugin.isScanning }
+        #expect(sleepDurations.withLock { $0 } == [.seconds(15)])
+        let scansBeforeTick = scanCount.withLock { $0 }
+
+        sleepGates.withLock { $0.removeFirst() }.resume()
+        await waitUntil { scanCount.withLock { $0 } > scansBeforeTick && sleepGates.withLock { $0.count } == 1 }
+        #expect(sleepDurations.withLock { $0 } == [.seconds(15), .seconds(15)])
+
+        plugin.moduleDidDisappear()
+        plugin.isEnabled = false
+        for gate in sleepGates.withLock({ let copy = $0; $0.removeAll(); return copy }) {
+            gate.resume()
+        }
+    }
+
+    @Test
+    @MainActor
+    func devPortsModuleViewPreventsHorizontalScrollingWithLongEntries() async throws {
+        _ = NSApplication.shared
+        let suiteName = "dev.zisla.tests.dev-ports-layout.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-dev-ports-long-\(UUID().uuidString)")
+        let deepComponent = String(repeating: "a", count: 180)
+        let longDir = folder.appendingPathComponent(deepComponent)
+        try FileManager.default.createDirectory(at: longDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.devPortsEnabled = true
+        let notices = SideNoticeQueue()
+        defer { notices.removeAll() }
+
+        let longCommand = String(repeating: "very-long-dev-server-command-", count: 7).prefix(180)
+        let sockets = (0..<30).map { index in
+            RawListeningSocket(
+                pid: pid_t(45600 + index),
+                uid: 501,
+                commandName: index == 0 ? String(longCommand) : "node",
+                port: 14000 + index,
+                endpoints: ["127.0.0.1"]
+            )
+        }
+        let plugin = DevPortsPlugin(
+            settingsStore: store,
+            notices: notices,
+            scanner: DevPortsScanner(
+                currentUID: 501,
+                listSockets: { sockets },
+                resolveWorkingDirectory: { _ in longDir.path },
+                resolveCommandLine: { _ in "node \(longCommand)" }
+            ),
+            sleeper: { _ in try await Task.sleep(for: .seconds(60)) }
+        )
+        plugin.refresh()
+        await waitUntil { !plugin.isScanning && plugin.entries.count == 30 }
+
+        let host = NSHostingView(rootView: DevPortsModuleView(plugin: plugin)
+            .frame(width: 460, height: 300))
+        host.sizingOptions = []
+        let window = NSWindow(
+            contentRect: CGRect(x: -100_000, y: -100_000, width: 460, height: 300),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer {
+            plugin.shutdown()
+            window.contentView = nil
+            window.close()
+        }
+
+        var foundScrollView: NSScrollView?
+        for _ in 0..<20 {
+            host.layoutSubtreeIfNeeded()
+            foundScrollView = Self.descendants(in: host).compactMap { $0 as? NSScrollView }.first
+            if let foundScrollView {
+                foundScrollView.tile()
+                if foundScrollView.documentView != nil, foundScrollView.contentView.bounds.width > 0 {
+                    break
+                }
+            }
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+
+        let scrollView = try #require(foundScrollView)
+        let documentView = try #require(scrollView.documentView)
+        #expect(!scrollView.hasHorizontalScroller, "Harbor port list must never show a horizontal scrollbar")
+        #expect(
+            scrollView.horizontalScrollElasticity == .none,
+            "Harbor port list must disable horizontal scroll elasticity (actual: \(scrollView.horizontalScrollElasticity.rawValue))"
+        )
+        #expect(
+            documentView.frame.width <= scrollView.contentView.bounds.width + 1,
+            "Document width (\(documentView.frame.width)) exceeded viewport width (\(scrollView.contentView.bounds.width))"
+        )
+        #expect(documentView.frame.height > scrollView.contentView.bounds.height, "30 entries must overflow vertically")
+        #expect(!window.isVisible)
+    }
+
+    @Test
+    @MainActor
+    func devPortsSettingsViewWrapsIgnoredPortsWithoutHorizontalScrollView() async throws {
+        _ = NSApplication.shared
+        let suiteName = "dev.zisla.tests.dev-ports-settings-layout.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.devPortsEnabled = true
+        store.settings.devPortsSettings.ignoredPorts = Array(14001...14020)
+        let notices = SideNoticeQueue()
+        defer { notices.removeAll() }
+
+        let plugin = DevPortsPlugin(
+            settingsStore: store,
+            notices: notices,
+            scanner: DevPortsScanner(currentUID: 501, listSockets: { [] }),
+            sleeper: { _ in try await Task.sleep(for: .seconds(60)) }
+        )
+        let host = NSHostingView(rootView: DevPortsSettingsView(plugin: plugin, settingsStore: store)
+            .frame(width: 420))
+        host.sizingOptions = []
+        let window = NSWindow(
+            contentRect: CGRect(x: -100_000, y: -100_000, width: 420, height: 420),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer {
+            plugin.shutdown()
+            window.contentView = nil
+            window.close()
+        }
+
+        for _ in 0..<12 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+
+        let scrollViews = Self.descendants(in: host).compactMap { $0 as? NSScrollView }
+        #expect(scrollViews.isEmpty, "Ignored ports must wrap using Flow Layout instead of a horizontal ScrollView")
+        #expect(!window.isVisible)
+    }
+
+    @Test
     func everyLanguageTranslatesDevPortsKeysWithMatchingPlaceholders() throws {
         let keys = try Self.devPortsLocalizationKeys()
-        #expect(keys.count >= 35, "Key scanner returned only \(keys.count) keys")
+        #expect(keys.count == 39, "Expected 39 Harbor localization keys, got \(keys.count)")
         #expect(AppLanguage.allCases.count == 17)
 
         for language in AppLanguage.allCases {
@@ -346,6 +555,9 @@ struct DevPortsPluginTests {
                 Self.stringsTable(for: language),
                 "Unable to parse Localizable.strings for \(language.rawValue)"
             )
+            for removedKey in ["刷新间隔", "仅手动刷新", "每 %ld 秒"] {
+                #expect(table[removedKey] == nil, "\(language.rawValue) still contains removed key '\(removedKey)'")
+            }
             for key in keys {
                 let value = try #require(table[key], "\(language.rawValue) missing '\(key)'")
                 #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -365,6 +577,34 @@ struct DevPortsPluginTests {
         #expect(AppLocalization.string("Harbor", locale: Locale(identifier: "zh-Hant")) == "Harbor")
         #expect(AppLocalization.format("Harbor %ld", locale: Locale(identifier: "en"), [3]) == "Harbor 3")
         #expect(AppLocalization.format("Harbor %ld", locale: Locale(identifier: "zh-Hans"), [3]) == "Harbor 3")
+    }
+
+    @Test
+    func portAndPIDFormattingOmitsGroupingSeparatorsAcrossLocales() {
+        for identifier in ["zh-Hans", "en", "de"] {
+            let locale = Locale(identifier: identifier)
+            let confirm = AppLocalization.format(
+                "确定要向端口 %@ 上的 %@ (PID %@) 发送停止信号吗？",
+                locale: locale,
+                [String(14013), "node", String(45693)]
+            )
+            #expect(confirm.contains("14013"), "\(identifier): \(confirm)")
+            #expect(confirm.contains("45693"), "\(identifier): \(confirm)")
+            #expect(!confirm.contains("14,013") && !confirm.contains("14.013"), "\(identifier): \(confirm)")
+            #expect(!confirm.contains("45,693") && !confirm.contains("45.693"), "\(identifier): \(confirm)")
+
+            let stopped = AppLocalization.format(
+                "已发送停止信号给 %@ (PID %@)",
+                locale: locale,
+                ["node", String(45693)]
+            )
+            #expect(stopped.contains("45693"), "\(identifier): \(stopped)")
+            #expect(!stopped.contains("45,693") && !stopped.contains("45.693"), "\(identifier): \(stopped)")
+
+            let remove = AppLocalization.format("移除端口 %@", locale: locale, [String(14013)])
+            #expect(remove.contains("14013"), "\(identifier): \(remove)")
+            #expect(!remove.contains("14,013") && !remove.contains("14.013"), "\(identifier): \(remove)")
+        }
     }
 
     @Test
@@ -455,6 +695,10 @@ struct DevPortsPluginTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
+    }
+
+    private static func descendants(in view: NSView) -> [NSView] {
+        view.subviews + view.subviews.flatMap(descendants(in:))
     }
 
     @MainActor

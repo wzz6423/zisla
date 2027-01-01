@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import ZislaCore
 import ZislaKit
@@ -41,9 +42,9 @@ struct DevPortsModuleView: View {
             }
         } message: { entry in
             Text(AppLocalization.format(
-                "确定要向端口 %ld 上的 %@ (PID %ld) 发送停止信号吗？",
+                "确定要向端口 %@ 上的 %@ (PID %@) 发送停止信号吗？",
                 locale: locale,
-                [Int(entry.port), entry.commandName, Int(entry.pid)]
+                [String(entry.port), entry.commandName, String(entry.pid)]
             ))
         }
     }
@@ -55,7 +56,7 @@ struct DevPortsModuleView: View {
                 .foregroundStyle(Color.accentColor)
             AppLocalizedText(DevPortsPlugin.titleKey)
                 .font(.system(size: 13, weight: .semibold))
-            Text("\(count)")
+            Text(verbatim: "\(count)")
                 .font(.islandMicro(weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
@@ -152,16 +153,21 @@ struct DevPortsModuleView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 6) {
-                    ForEach(entries) { entry in
-                        portRow(entry)
+            GeometryReader { geometry in
+                ScrollView(.vertical) {
+                    LazyVStack(spacing: 6) {
+                        ForEach(entries) { entry in
+                            portRow(entry)
+                        }
                     }
+                    .padding(.vertical, 2)
+                    .padding(.trailing, NSScroller.scrollerWidth(for: .mini, scrollerStyle: .overlay) + 4)
+                    .frame(width: max(0, geometry.size.width), alignment: .topLeading)
                 }
-                .padding(.vertical, 2)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
             }
-            .thinScrollChrome()
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
@@ -177,27 +183,32 @@ struct DevPortsModuleView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(":\(entry.port)")
+                    Text(verbatim: ":\(entry.port)")
                         .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
+                        .fixedSize(horizontal: true, vertical: false)
                     Text(verbatim: entry.runtimeHint.displayName)
                         .font(.islandMicro(weight: .semibold))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(Color.fillControl, in: Capsule())
+                        .fixedSize(horizontal: true, vertical: false)
                     Text(verbatim: entry.commandName)
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.primary.opacity(0.9))
                         .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 HStack(spacing: 6) {
-                    Text("PID \(entry.pid)")
+                    Text(verbatim: "PID \(entry.pid)")
                         .font(.islandMicro())
                         .monospacedDigit()
+                        .fixedSize(horizontal: true, vertical: false)
                     Text(verbatim: entry.bindAddress)
                         .font(.islandMicro())
                         .lineLimit(1)
+                        .truncationMode(.middle)
                     if let folder = verifiedFolder {
                         Text(verbatim: folder.lastPathComponent)
                             .font(.islandMicro())
@@ -208,6 +219,8 @@ struct DevPortsModuleView: View {
                 }
                 .foregroundStyle(.tertiary)
             }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .clipped()
 
             Spacer(minLength: 8)
 
@@ -257,10 +270,12 @@ struct DevPortsModuleView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(isHovered ? Color.fillControl : Color.fillCard)
         )
+        .clipped()
         .onHover { hovering in
             if hovering {
                 hoveredEntryID = entry.id

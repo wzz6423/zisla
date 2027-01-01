@@ -22,8 +22,6 @@ struct DevPortsSettingsView: View {
                     showSystemPortsRow
                     Divider()
                     collapsedBadgeRow
-                    Divider()
-                    refreshIntervalRow
                 }
             }
             card {
@@ -136,28 +134,6 @@ struct DevPortsSettingsView: View {
         .settingsSearchAnchor(.row(AppLocalization.string("收起态显示端口数量", locale: locale)))
     }
 
-    private var refreshIntervalRow: some View {
-        let binding = Binding(
-            get: { settingsStore.settings.devPortsSettings.refreshIntervalSeconds },
-            set: { settingsStore.settings.devPortsSettings.refreshIntervalSeconds = $0 }
-        )
-        return HStack(spacing: 12) {
-            AppLocalizedText("刷新间隔")
-                .font(.system(size: 13))
-            Spacer(minLength: 12)
-            Picker(AppLocalization.text("刷新间隔"), selection: binding) {
-                ForEach(DevPortsSettings.supportedRefreshIntervals, id: \.self) { seconds in
-                    Text(intervalTitle(seconds)).tag(seconds)
-                }
-            }
-            .labelsHidden()
-            .settingsGlassMenuPicker()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .settingsSearchAnchor(.row(AppLocalization.string("刷新间隔", locale: locale)))
-    }
-
     private var ignoredPortsSection: some View {
         let ignoredPorts = settingsStore.settings.devPortsSettings.normalized().ignoredPorts
         return VStack(alignment: .leading, spacing: 12) {
@@ -191,42 +167,34 @@ struct DevPortsSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(ignoredPorts, id: \.self) { port in
-                            HStack(spacing: 4) {
-                                Text(":\(port)")
-                                    .font(.system(size: 12, design: .monospaced))
-                                    .monospacedDigit()
-                                Button {
-                                    plugin.unignorePort(port)
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(.secondary)
-                                }
-                                .buttonStyle(.plain)
-                                .help(AppLocalization.string("移除", locale: locale))
-                                .accessibilityLabel(AppLocalization.format("移除端口 %ld", locale: locale, [port]))
+                OnboardingTagFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                    ForEach(ignoredPorts, id: \.self) { port in
+                        HStack(spacing: 4) {
+                            Text(verbatim: ":\(port)")
+                                .font(.system(size: 12, design: .monospaced))
+                                .monospacedDigit()
+                            Button {
+                                plugin.unignorePort(port)
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.secondary)
                             }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color.primary.opacity(0.08), in: Capsule())
+                            .buttonStyle(.plain)
+                            .help(AppLocalization.string("移除", locale: locale))
+                            .accessibilityLabel(AppLocalization.format("移除端口 %@", locale: locale, [String(port)]))
                         }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.primary.opacity(0.08), in: Capsule())
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .settingsSearchAnchor(.row(AppLocalization.string("忽略端口", locale: locale)))
-    }
-
-    private func intervalTitle(_ seconds: Int) -> String {
-        if seconds == 0 {
-            return AppLocalization.string("仅手动刷新", locale: locale)
-        }
-        return AppLocalization.format("每 %ld 秒", locale: locale, [seconds])
     }
 
     private func syncPortRangeFields() {

@@ -118,7 +118,7 @@ enum SettingsSearchIndex {
             }
         }
         if enabledPlugins.contains(.devPorts) {
-            rows(.devPorts, ["端口范围", "显示系统端口", "收起态显示端口数量", "刷新间隔", "忽略端口"])
+            rows(.devPorts, ["端口范围", "显示系统端口", "收起态显示端口数量", "忽略端口"])
         }
 
         rows(.features, [

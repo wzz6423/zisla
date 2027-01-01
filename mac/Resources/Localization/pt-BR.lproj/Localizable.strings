@@ -4599,7 +4599,7 @@
 "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。" = "Veja as portas em escuta dos servidores de desenvolvimento locais para abrir no navegador, revelar a pasta do projeto ou encerrar processos com segurança.";
 "无法扫描监听端口" = "Não foi possível verificar as portas em escuta";
 "已复制 %@" = "Copiado %@";
-"已发送停止信号给 %@ (PID %ld)" = "Sinal de parada enviado para %@ (PID %ld)";
+"已发送停止信号给 %@ (PID %@)" = "Sinal de parada enviado para %@ (PID %@)";
 "已阻止停止受保护的系统进程" = "Bloqueado o encerramento de um processo protegido do sistema";
 "不能停止 zisla 自身进程" = "Não é possível encerrar o próprio processo do zisla";
 "仅允许停止当前用户拥有的进程" = "Apenas processos do usuário atual podem ser encerrados";
@@ -4609,7 +4609,7 @@
 "停止进程失败" = "Falha ao encerrar o processo";
 "确认停止进程" = "Confirmar encerramento do processo";
 "停止进程" = "Encerrar processo";
-"确定要向端口 %ld 上的 %@ (PID %ld) 发送停止信号吗？" = "Enviar um sinal de parada para a porta %ld executando %@ (PID %ld)?";
+"确定要向端口 %@ 上的 %@ (PID %@) 发送停止信号吗？" = "Enviar um sinal de parada para a porta %@ executando %@ (PID %@)?";
 "刷新端口" = "Atualizar portas";
 "搜索端口、进程或目录" = "Buscar porta, processo ou pasta";
 "未检测到监听端口" = "Nenhuma porta em escuta detectada";
@@ -4623,13 +4623,10 @@
 "同时显示低于 1024 的端口与系统服务进程" = "Incluir portas abaixo de 1024 e processos do sistema";
 "收起态显示端口数量" = "Mostrar contagem de portas recolhido";
 "空闲时在收起态灵动岛显示当前监听端口数" = "Mostra a contagem de portas ativas na Dynamic Island recolhida quando ociosa";
-"刷新间隔" = "Intervalo de atualização";
 "忽略端口" = "Portas ignoradas";
 "列表中的端口不会出现在端口面板或角标计数中" = "As portas listadas ficam ocultas no painel e no contador";
 "暂无忽略的端口" = "Nenhuma porta ignorada";
-"移除端口 %ld" = "Remover porta %ld";
-"仅手动刷新" = "Apenas manual";
-"每 %ld 秒" = "A cada %ld s";
+"移除端口 %@" = "Remover porta %@";
 "请输入 1 到 65535 之间的有效端口范围" = "Informe uma faixa de portas válida entre 1 e 65535";
 "请输入 1 到 65535 之间的端口号" = "Informe um número de porta entre 1 e 65535";
 "Harbor %ld" = "Harbor %ld";

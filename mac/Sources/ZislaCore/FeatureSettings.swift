@@ -806,15 +806,13 @@ public enum BatteryPowerMode: Int, Codable, CaseIterable, Sendable {
 public struct DevPortsSettings: Codable, Equatable, Sendable {
     public static let defaultMinPort = 1024
     public static let defaultMaxPort = 65535
-    public static let defaultRefreshIntervalSeconds = 15
-    public static let supportedRefreshIntervals = [0, 5, 10, 15, 30, 60]
+    public static let fixedRefreshIntervalSeconds = 15
 
     public var minPort: Int
     public var maxPort: Int
     public var ignoredPorts: [Int]
     public var showSystemPorts: Bool
     public var showCollapsedBadge: Bool
-    public var refreshIntervalSeconds: Int
 
     public static let `default` = Self()
 
@@ -823,15 +821,13 @@ public struct DevPortsSettings: Codable, Equatable, Sendable {
         maxPort: Int = defaultMaxPort,
         ignoredPorts: [Int] = [],
         showSystemPorts: Bool = false,
-        showCollapsedBadge: Bool = false,
-        refreshIntervalSeconds: Int = defaultRefreshIntervalSeconds
+        showCollapsedBadge: Bool = false
     ) {
         self.minPort = minPort
         self.maxPort = maxPort
         self.ignoredPorts = ignoredPorts
         self.showSystemPorts = showSystemPorts
         self.showCollapsedBadge = showCollapsedBadge
-        self.refreshIntervalSeconds = refreshIntervalSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -842,8 +838,6 @@ public struct DevPortsSettings: Codable, Equatable, Sendable {
         ignoredPorts = try container.decodeIfPresent([Int].self, forKey: .ignoredPorts) ?? defaults.ignoredPorts
         showSystemPorts = try container.decodeIfPresent(Bool.self, forKey: .showSystemPorts) ?? defaults.showSystemPorts
         showCollapsedBadge = try container.decodeIfPresent(Bool.self, forKey: .showCollapsedBadge) ?? defaults.showCollapsedBadge
-        refreshIntervalSeconds = try container.decodeIfPresent(Int.self, forKey: .refreshIntervalSeconds)
-            ?? defaults.refreshIntervalSeconds
     }
 
     public func normalized() -> Self {
@@ -852,14 +846,12 @@ public struct DevPortsSettings: Codable, Equatable, Sendable {
         let low = min(clampedMin, clampedMax)
         let high = max(clampedMin, clampedMax)
         let cleanedIgnored = Array(Set(ignoredPorts.filter { (1...65535).contains($0) })).sorted()
-        let cleanedInterval = refreshIntervalSeconds <= 0 ? 0 : min(max(refreshIntervalSeconds, 5), 300)
         return Self(
             minPort: low,
             maxPort: high,
             ignoredPorts: cleanedIgnored,
             showSystemPorts: showSystemPorts,
-            showCollapsedBadge: showCollapsedBadge,
-            refreshIntervalSeconds: cleanedInterval
+            showCollapsedBadge: showCollapsedBadge
         )
     }
 }

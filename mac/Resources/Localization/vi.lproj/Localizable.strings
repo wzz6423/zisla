@@ -4599,7 +4599,7 @@
 "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。" = "Xem các cổng mà máy chủ phát triển cục bộ đang lắng nghe để mở trong trình duyệt, hiển thị thư mục dự án hoặc dừng tiến trình an toàn.";
 "无法扫描监听端口" = "Không thể quét các cổng đang lắng nghe";
 "已复制 %@" = "Đã sao chép %@";
-"已发送停止信号给 %@ (PID %ld)" = "Đã gửi tín hiệu dừng tới %@ (PID %ld)";
+"已发送停止信号给 %@ (PID %@)" = "Đã gửi tín hiệu dừng tới %@ (PID %@)";
 "已阻止停止受保护的系统进程" = "Đã chặn dừng tiến trình hệ thống được bảo vệ";
 "不能停止 zisla 自身进程" = "Không thể dừng chính tiến trình zisla";
 "仅允许停止当前用户拥有的进程" = "Chỉ cho phép dừng tiến trình thuộc người dùng hiện tại";
@@ -4609,7 +4609,7 @@
 "停止进程失败" = "Không thể dừng tiến trình";
 "确认停止进程" = "Xác nhận dừng tiến trình";
 "停止进程" = "Dừng tiến trình";
-"确定要向端口 %ld 上的 %@ (PID %ld) 发送停止信号吗？" = "Gửi tín hiệu dừng tới cổng %ld đang chạy %@ (PID %ld)?";
+"确定要向端口 %@ 上的 %@ (PID %@) 发送停止信号吗？" = "Gửi tín hiệu dừng tới cổng %@ đang chạy %@ (PID %@)?";
 "刷新端口" = "Làm mới cổng";
 "搜索端口、进程或目录" = "Tìm cổng, tiến trình hoặc thư mục";
 "未检测到监听端口" = "Không phát hiện cổng đang lắng nghe";
@@ -4623,13 +4623,10 @@
 "同时显示低于 1024 的端口与系统服务进程" = "Bao gồm cổng dưới 1024 và tiến trình dịch vụ hệ thống";
 "收起态显示端口数量" = "Hiển thị số cổng khi thu gọn";
 "空闲时在收起态灵动岛显示当前监听端口数" = "Hiển thị số cổng đang lắng nghe trên Dynamic Island thu gọn khi rảnh";
-"刷新间隔" = "Chu kỳ làm mới";
 "忽略端口" = "Cổng bỏ qua";
 "列表中的端口不会出现在端口面板或角标计数中" = "Các cổng trong danh sách sẽ bị ẩn khỏi bảng và bộ đếm";
 "暂无忽略的端口" = "Chưa có cổng nào bị bỏ qua";
-"移除端口 %ld" = "Xóa cổng %ld";
-"仅手动刷新" = "Chỉ làm mới thủ công";
-"每 %ld 秒" = "Mỗi %ld giây";
+"移除端口 %@" = "Xóa cổng %@";
 "请输入 1 到 65535 之间的有效端口范围" = "Nhập dải cổng hợp lệ từ 1 đến 65535";
 "请输入 1 到 65535 之间的端口号" = "Nhập số cổng từ 1 đến 65535";
 "Harbor %ld" = "Harbor %ld";

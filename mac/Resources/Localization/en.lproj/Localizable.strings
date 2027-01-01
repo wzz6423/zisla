@@ -4599,7 +4599,7 @@
 "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。" = "Inspect local dev server listening ports to open in browser, reveal project folders, or safely stop processes.";
 "无法扫描监听端口" = "Unable to scan listening ports";
 "已复制 %@" = "Copied %@";
-"已发送停止信号给 %@ (PID %ld)" = "Sent stop signal to %@ (PID %ld)";
+"已发送停止信号给 %@ (PID %@)" = "Sent stop signal to %@ (PID %@)";
 "已阻止停止受保护的系统进程" = "Blocked stopping a protected system process";
 "不能停止 zisla 自身进程" = "Cannot stop the zisla process itself";
 "仅允许停止当前用户拥有的进程" = "Only processes owned by the current user can be stopped";
@@ -4609,7 +4609,7 @@
 "停止进程失败" = "Failed to stop process";
 "确认停止进程" = "Confirm Stop Process";
 "停止进程" = "Stop Process";
-"确定要向端口 %ld 上的 %@ (PID %ld) 发送停止信号吗？" = "Send a stop signal to port %ld running %@ (PID %ld)?";
+"确定要向端口 %@ 上的 %@ (PID %@) 发送停止信号吗？" = "Send a stop signal to port %@ running %@ (PID %@)?";
 "刷新端口" = "Refresh Ports";
 "搜索端口、进程或目录" = "Search port, process, or folder";
 "未检测到监听端口" = "No listening ports detected";
@@ -4623,13 +4623,10 @@
 "同时显示低于 1024 的端口与系统服务进程" = "Include ports below 1024 and system daemon processes";
 "收起态显示端口数量" = "Show Port Count When Collapsed";
 "空闲时在收起态灵动岛显示当前监听端口数" = "Show active listening port count on the idle collapsed island";
-"刷新间隔" = "Refresh Interval";
 "忽略端口" = "Ignored Ports";
 "列表中的端口不会出现在端口面板或角标计数中" = "Listed ports are hidden from the panel and badge count";
 "暂无忽略的端口" = "No ignored ports";
-"移除端口 %ld" = "Remove port %ld";
-"仅手动刷新" = "Manual only";
-"每 %ld 秒" = "Every %ld s";
+"移除端口 %@" = "Remove port %@";
 "请输入 1 到 65535 之间的有效端口范围" = "Enter a valid port range between 1 and 65535";
 "请输入 1 到 65535 之间的端口号" = "Enter a port number between 1 and 65535";
 "Harbor %ld" = "Harbor %ld";

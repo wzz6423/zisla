@@ -4599,7 +4599,7 @@
 "查看本机开发服务器监听端口，快速打开浏览器、定位项目目录或安全停止进程。" = "Lihat port server pengembangan lokal yang aktif untuk membukanya di browser, menampilkan folder proyek, atau menghentikan proses dengan aman.";
 "无法扫描监听端口" = "Tidak dapat memindai port yang aktif";
 "已复制 %@" = "Disalin %@";
-"已发送停止信号给 %@ (PID %ld)" = "Sinyal berhenti dikirim ke %@ (PID %ld)";
+"已发送停止信号给 %@ (PID %@)" = "Sinyal berhenti dikirim ke %@ (PID %@)";
 "已阻止停止受保护的系统进程" = "Penghentian proses sistem yang dilindungi diblokir";
 "不能停止 zisla 自身进程" = "Tidak dapat menghentikan proses zisla sendiri";
 "仅允许停止当前用户拥有的进程" = "Hanya proses milik pengguna saat ini yang dapat dihentikan";
@@ -4609,7 +4609,7 @@
 "停止进程失败" = "Gagal menghentikan proses";
 "确认停止进程" = "Konfirmasi Hentikan Proses";
 "停止进程" = "Hentikan Proses";
-"确定要向端口 %ld 上的 %@ (PID %ld) 发送停止信号吗？" = "Kirim sinyal berhenti ke port %ld yang menjalankan %@ (PID %ld)?";
+"确定要向端口 %@ 上的 %@ (PID %@) 发送停止信号吗？" = "Kirim sinyal berhenti ke port %@ yang menjalankan %@ (PID %@)?";
 "刷新端口" = "Segarkan Port";
 "搜索端口、进程或目录" = "Cari port, proses, atau folder";
 "未检测到监听端口" = "Tidak ada port aktif yang terdeteksi";
@@ -4623,13 +4623,10 @@
 "同时显示低于 1024 的端口与系统服务进程" = "Sertakan port di bawah 1024 dan proses layanan sistem";
 "收起态显示端口数量" = "Tampilkan Jumlah Port Saat Dilipat";
 "空闲时在收起态灵动岛显示当前监听端口数" = "Tampilkan jumlah port aktif di Dynamic Island yang dilipat saat diam";
-"刷新间隔" = "Interval Penyegaran";
 "忽略端口" = "Port yang Diabaikan";
 "列表中的端口不会出现在端口面板或角标计数中" = "Port dalam daftar disembunyikan dari panel dan hitungan lencana";
 "暂无忽略的端口" = "Belum ada port yang diabaikan";
-"移除端口 %ld" = "Hapus port %ld";
-"仅手动刷新" = "Manual saja";
-"每 %ld 秒" = "Setiap %ld dtk";
+"移除端口 %@" = "Hapus port %@";
 "请输入 1 到 65535 之间的有效端口范围" = "Masukkan rentang port yang valid antara 1 dan 65535";
 "请输入 1 到 65535 之间的端口号" = "Masukkan nomor port antara 1 dan 65535";
 "Harbor %ld" = "Harbor %ld";
