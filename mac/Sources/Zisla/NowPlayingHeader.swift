@@ -62,6 +62,31 @@ enum MediaTextFormatting {
     }
 }
 
+struct MediaSeekControlDescriptor: Equatable {
+    let stepSeconds: Int
+    let backwardSymbol: String
+    let forwardSymbol: String
+    let backwardHelp: String
+    let forwardHelp: String
+
+    init?(
+        item: NowPlayingSnapshot,
+        step: MediaSeekStep,
+        locale: Locale = AppLocalization.currentLanguage.locale
+    ) {
+        guard item.supportsSeek,
+              let seconds = step.seconds,
+              let backwardSymbol = step.backwardSymbol,
+              let forwardSymbol = step.forwardSymbol
+        else { return nil }
+        stepSeconds = seconds
+        self.backwardSymbol = backwardSymbol
+        self.forwardSymbol = forwardSymbol
+        backwardHelp = AppLocalization.format("快退 %ld 秒", locale: locale, [seconds])
+        forwardHelp = AppLocalization.format("快进 %ld 秒", locale: locale, [seconds])
+    }
+}
+
 struct NowPlayingHeader: View {
     @ObservedObject var model: AppModel
     @ObservedObject private var media: NowPlayingService
@@ -69,6 +94,7 @@ struct NowPlayingHeader: View {
     @ObservedObject private var audioOutput: AudioOutputDeviceService
     @ObservedObject private var backgroundSounds: SystemBackgroundSoundService
     @StateObject private var scrubState = MediaScrubState()
+    @Environment(\.locale) private var locale
 
     init(model: AppModel) {
         _model = ObservedObject(wrappedValue: model)
@@ -297,8 +323,22 @@ struct NowPlayingHeader: View {
                     onSelect: { audioOutput.select($0) }
                 )
             }
+            let seekControl = MediaSeekControlDescriptor(
+                item: item,
+                step: model.settingsStore.settings.mediaSeekStep,
+                locale: locale
+            )
             IconButton(symbol: "backward.fill", help: AppLocalization.text("上一首"), size: .compact) {
                 _ = media.send(.previous)
+            }
+            if let seekControl {
+                IconButton(
+                    symbol: seekControl.backwardSymbol,
+                    help: seekControl.backwardHelp,
+                    size: .compact
+                ) {
+                    _ = media.seek(by: -Double(seekControl.stepSeconds))
+                }
             }
             IconButton(
                 symbol: item.isPlaying ? "pause.fill" : "play.fill",
@@ -306,6 +346,15 @@ struct NowPlayingHeader: View {
                 size: .compact
             ) {
                 _ = media.send(.togglePlayPause)
+            }
+            if let seekControl {
+                IconButton(
+                    symbol: seekControl.forwardSymbol,
+                    help: seekControl.forwardHelp,
+                    size: .compact
+                ) {
+                    _ = media.seek(by: Double(seekControl.stepSeconds))
+                }
             }
             IconButton(symbol: "forward.fill", help: AppLocalization.text("下一首"), size: .compact) {
                 _ = media.send(.next)

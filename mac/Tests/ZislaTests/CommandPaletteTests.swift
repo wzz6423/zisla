@@ -171,6 +171,8 @@ struct CommandPaletteTests {
         let editorShortcut = VoiceInputHotkeyPreset(keyCode: 15, carbonModifiers: UInt32(optionKey), keyDisplayName: "R")
         settings.screenshotStashHotkey = editorShortcut
         #expect(CommandPaletteHotkey(settings: settings, candidate: editorShortcut) == .conflict("暂存"))
+        #expect(CommandPaletteHotkey(settings: settings, candidate: settings.voiceInputHotkeyPreset) == .invalid)
+        settings.voiceInputHotkeyPreset = .optionSpace
         #expect(CommandPaletteHotkey(settings: settings, candidate: settings.voiceInputHotkeyPreset) == .conflict("语音输入"))
         #expect(CommandPaletteHotkey(
             settings: settings, candidate: ClipboardAssistantController.numberedActionHotkeys[0]
@@ -190,6 +192,7 @@ struct CommandPaletteTests {
         #expect(CommandPaletteHotkey(
             settings: settings, candidate: settings.screenRecordingHotkey(for: .display)
         ) == .conflict("全屏录制"))
+        settings.voiceInputHotkeyPreset = .optionSpace
         #expect(CommandPaletteHotkey(settings: settings, candidate: settings.voiceInputHotkeyPreset) == .conflict("语音输入"))
         #expect(CommandPaletteHotkey(
             settings: settings, candidate: ClipboardAssistantController.numberedActionHotkeys[0]

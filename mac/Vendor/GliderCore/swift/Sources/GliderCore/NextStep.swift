@@ -285,9 +285,20 @@ private func renamed(_ goal: String) -> String? {
     return part[to.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: "\"\u{201C}\u{201D}' "))
 }
 
+/// One request's last answer to "what words should I type?". The live loop
+/// uses it under the same lock as the model. Never reuse a screen decision.
+public final class PlannerPayloadCache {
+    fileprivate weak var model: (any Model)?
+    fileprivate var last: (goal: String, asked: String, text: String?)?
+
+    public init() {}
+}
+
 /// The text the goal wants typed; nil when it names none. The model only
 /// points at it: text that is not in the request is dropped, not typed.
-func goalPayload(_ goal: String, done: [String] = [], model: any Model) throws -> String? {
+func goalPayload(
+    _ goal: String, done: [String] = [], model: any Model, cache: PlannerPayloadCache? = nil
+) throws -> String? {
     // "Click search" names a button, and "add one" was the button's label
     // when a click on it is already done: neither carries text.
     let clicked = done.filter { $0.hasPrefix("click ") }.flatMap(words)
@@ -303,13 +314,28 @@ func goalPayload(_ goal: String, done: [String] = [], model: any Model) throws -
     // Ask only from the part that types on: "open the issues and find the
     // login bug" types "login bug".
     let asked = goal.range(of: typing).map { String(goal[$0.lowerBound...]) } ?? goal
+    // Clicks can change which part carries text. Only reuse an answer
+    // after selecting that part again, for the same request and model.
+    if let last = cache?.last, cache?.model === model,
+        last.goal.utf8.elementsEqual(goal.utf8), last.asked.utf8.elementsEqual(asked.utf8) {
+        return last.text
+    }
     let reply = try model.generate(payloadPrompt(asked), maxTokens: 32)
     let line = (reply.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
         .trimmingCharacters(in: CharacterSet(charactersIn: "\"\u{201C}\u{201D}'. "))
-    guard !line.isEmpty, line.lowercased() != "none" else { return nil }
-    // The request's own spelling, when the words appear in it in a row.
-    return goal.range(of: line, options: [.caseInsensitive, .diacriticInsensitive])
-        .map { String(goal[$0]) }
+    // Keep the request's own spelling. Only an explicit "none" is a
+    // reusable negative answer. Empty or invented text can be retried.
+    let text: String?
+    if line.lowercased() == "none" {
+        text = nil
+    } else {
+        guard !line.isEmpty, let range = goal.range(of: line, options: [.caseInsensitive, .diacriticInsensitive])
+        else { return nil }
+        text = String(goal[range])
+    }
+    cache?.model = model
+    cache?.last = (goal, asked, text)
+    return text
 }
 
 /// The parts of a request, in order. A connector inside the text to type
@@ -385,7 +411,7 @@ private func phrasings(of part: String, done: [String], appName: String?) -> [St
 /// app's closed menus.
 public func planNextStep(
     goal: String, done: [String], elements: [Element], appName: String?, model: any Model,
-    threshold: Double? = nil, menus: () -> [Element] = { [] }
+    threshold: Double? = nil, payloadCache: PlannerPayloadCache? = nil, menus: () -> [Element] = { [] }
 ) throws -> PlannedStep {
     // Looking around is no progress: what it brings up has to be as clear as
     // a first step.
@@ -397,7 +423,7 @@ public func planNextStep(
     }.map(\.text)
     // Text already typed is in the history; no need to ask for it again.
     var payload = try done.compactMap(typedText).last { !fieldTexts.contains($0) }
-        ?? goalPayload(goal, done: done, model: model)
+        ?? goalPayload(goal, done: done, model: model, cache: payloadCache)
     if let text = payload, fieldTexts.contains(text) { payload = nil }
     let parts = withSharedSwitchVerb(fieldAwareParts(goal, payload: payload))
     // The same words may turn up again: "search for headphones and open the
@@ -434,6 +460,14 @@ public func planNextStep(
         if let combo = keyRequest(part) { return !hasPressed(combo, asOf: index) }
         if windowCommand(part) != nil { return !hasMoved(asOf: index) }
         guard let wanted = switchRequest(part) else {
+            // "Start Test" shares a word with "End Test". When a later
+            // request names a button on screen, look for its own click.
+            if index > 0, let target = Language.clickTarget(part) {
+                let label = normalizeLabel(target)
+                if elements.contains(where: { $0.enabled && $0.role == "AXButton" && normalizeLabel($0.label) == label }) {
+                    return !hasClicked(label, done.map(normalizeLabel))
+                }
+            }
             return !isFinished(part: part, payload: text(of: part), done: done, appName: appName)
         }
         // The switch itself says whether it is done. Out of view, the history
@@ -467,6 +501,25 @@ public func planNextStep(
         case .settled(let element): return PlannedStep(step: .click(element), p: p)
         case .ambiguous(let count): return PlannedStep(step: .ask(twinQuestion(element, count: count)), p: p)
         }
+    }
+
+    /// True for a part no step was done for yet, going by its words.
+    func isUntouched(_ part: String) -> Bool {
+        uncoveredWords(goal: part, done: done, appName: appName).count
+            == uncoveredWords(goal: part, done: [], appName: appName).count
+    }
+
+    /// "Open the issue about X" is not "New issue", and nobody asked to send
+    /// yet: such a pick has to be sure or named.
+    func isUncalledFor(_ element: Element, p: Double, for part: String) -> Bool {
+        // A title may start the same way: "Add dark mode" is a pull request
+        // when the request asks for dark mode.
+        if createsSomething(element.label), !wantsCreation(goal),
+            Set(words(element.label).dropFirst()).intersection(uncoveredWords(goal: part, done: [], appName: appName)).count < 2 {
+            return true
+        }
+        return undoesSomething(element, unasked: goal)
+            || (isHighRisk(element) && !requestNamesElement(task: goal, element: element) && p < 0.9)
     }
 
     var weakest: Double?
@@ -528,13 +581,13 @@ public func planNextStep(
             windowCommand(part) != nil || !hasClicked(command.label, done) {
             return PlannedStep(step: .click(command))
         }
-        let offered = screenCandidates(
+        let (offered, overflow) = screenCandidates(
             windowCommand(part) == nil ? usable
                 : elements.filter { element in
                     usable.contains { $0.id == element.id } || movesNextWindow(element, part)
                 },
             task: part
-        ).top
+        )
         guard !offered.isEmpty else { continue }
         for task in phrasings(of: part, done: done, appName: appName) {
             let pick = try model.decide(
@@ -543,16 +596,7 @@ public func planNextStep(
             weakest = pick.p
             guard let index = pick.index, index < offered.count, pick.p >= threshold else { continue }
             let element = offered[index]
-            // "Open the issue about X" is not "New issue", and nobody asked
-            // to send yet: such a pick has to be sure or named.
-            // A title may start the same way: "Add dark mode" is a pull
-            // request when the request asks for dark mode.
-            if createsSomething(element.label), !wantsCreation(goal),
-                Set(words(element.label).dropFirst()).intersection(uncoveredWords(goal: part, done: [], appName: appName)).count < 2 {
-                continue
-            }
-            if undoesSomething(element, unasked: goal) { continue }
-            if isHighRisk(element), !requestNamesElement(task: goal, element: element), pick.p < 0.9 { continue }
+            if isUncalledFor(element, p: pick.p, for: part) { continue }
             if let wanted, isSwitch(element) {
                 if isNegated(element, for: wanted) { continue }
                 // Already as asked: that part is done.
@@ -563,15 +607,28 @@ public func planNextStep(
             }
             return click(element, p: pick.p)
         }
+        // The rest of a large screen, with the checks a first step gets there.
+        // That one was already looked for by the cascade.
+        if !overflow.isEmpty, wanted == nil, windowCommand(part) == nil, !onlyLooked, isUntouched(part) {
+            var args = ActArgs(
+                task: part, treeFile: nil, image: nil, threshold: threshold, noVision: true, shortlist: nil,
+                model: URL(fileURLWithPath: "/"), litertLib: nil, dispatchDir: nil // loaded already
+            )
+            args.overflow = overflow
+            var note: String?
+            var timings = Timings()
+            if let found = try overflowPick(model, args: args, note: &note, timings: &timings),
+                !isUncalledFor(found.element, p: found.p, for: part) {
+                return click(found.element, p: found.p)
+            }
+        }
         // Nothing here for this part. If no step was taken yet it is still
         // ahead; otherwise the words may just differ, so try the next part.
         if onlyLooked { break }
     }
     // Look further for a part nothing was done for yet. One that is half
     // done is where it should be, and the words may just differ.
-    if let part = open.first, switchRequest(part) != nil
-        || uncoveredWords(goal: part, done: done, appName: appName).count
-            == uncoveredWords(goal: part, done: [], appName: appName).count,
+    if let part = open.first, switchRequest(part) != nil || isUntouched(part),
         let step = exploringStep(part: part, done: done, elements: usable, appName: appName) {
         return PlannedStep(step: step, p: weakest)
     }

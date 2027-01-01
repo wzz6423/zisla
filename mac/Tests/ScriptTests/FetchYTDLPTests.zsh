@@ -28,7 +28,7 @@ done
 cat > "$directory/yt-dlp_macos" <<'BINARY'
 #!/bin/sh
 if [ "$1" = --version ]; then
-  echo 2026.08.19
+  echo 2026.12.12
   exit 0
 fi
 printf '%s\n' "$*" > "$FAKE_YTDLP_PROBE_LOG"

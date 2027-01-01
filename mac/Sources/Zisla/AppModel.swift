@@ -320,6 +320,7 @@ final class AppModel: ObservableObject {
             }
             updateSpectrumMonitoring()
             applicationOpenRepairPresenter.flush()
+            mirroredNotificationInbox.setExpiryPaused(isIslandVisible)
         }
     }
     @Published var isExternalDragging = false
@@ -347,6 +348,7 @@ final class AppModel: ObservableObject {
     }
 
     let notices = SideNoticeQueue()
+    let mirroredNotificationInbox = MirroredNotificationInbox()
     let aiResultSweep = AIResultSweepController()
     let media = NowPlayingService()
     let audioOutput = AudioOutputDeviceService()
@@ -1100,6 +1102,10 @@ final class AppModel: ObservableObject {
             }
             .store(in: &cancellables)
 
+        notices.onDismiss = { [weak self] id in
+            self?.mirroredNotificationInbox.remove(id: id)
+        }
+
         // Any source affecting the dashboard height. Pomodoro exposes `phase` as a computed property over
         // its engine, so it can only be observed via `objectWillChange`, which fires before the value lands.
         // Deferring to the next run-loop turn ensures the panel size matches the cards SwiftUI can render.
@@ -1112,6 +1118,7 @@ final class AppModel: ObservableObject {
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
             browserDownloads.$snapshots.map { _ in () }.eraseToAnyPublisher(),
+            mirroredNotificationInbox.objectWillChange.eraseToAnyPublisher(),
             notices.$left.combineLatest(notices.$right)
                 .map { ($0 + $1).filter { $0.id.hasPrefix(ScreenRecordingOperationNotice.prefix) }.count }
                 .removeDuplicates()
@@ -1146,7 +1153,9 @@ final class AppModel: ObservableObject {
         ).count
         return [pomodoro.phase != .idle, dashboardMediaItem != nil, hasActiveDownloads].filter { $0 }.count
             + modelDownloadCount
-            + aiCardCount + browserDownloadCount + notices.screenRecordingOperations.count
+            + aiCardCount + browserDownloadCount
+            + notices.screenRecordingOperations.count
+            + mirroredNotificationInbox.displayedCardCount
             + scriptStatusMonitor.cards.count
     }
 
@@ -1240,6 +1249,7 @@ final class AppModel: ObservableObject {
         applicationOpenFailureMonitor.setEnabled(
             settingsStore.settings.applicationOpenFailureMonitoringActive
         ) { [weak self] url in self?.applicationOpenRepairPresenter.receive([url], fromSystemAlert: true) }
+        syncSystemNotificationMirror(settings: settingsStore.settings)
     }
 
     /// Opens System Settings at the accessibility pane (and fires the system grant prompt).
@@ -1315,6 +1325,7 @@ final class AppModel: ObservableObject {
         applicationOpenRepairTask?.cancel()
         applicationOpenRepairPresenter.cancel()
         applicationOpenFailureMonitor.stop()
+        systemNotificationMirror.stop()
         voiceModelDiscoveryTask?.cancel()
         voiceModelDiscoveryTask = nil
         voiceModelDiscoveryGeneration &+= 1
@@ -2390,6 +2401,7 @@ final class AppModel: ObservableObject {
     )
     private var applicationOpenRepairTask: Task<Void, Never>?
     private let applicationOpenFailureMonitor = ApplicationOpenFailureMonitor()
+    private let systemNotificationMirror = SystemNotificationMirror()
 
     private var canPresentApplicationRepair: Bool {
         !isIslandVisible && !voiceInput.isRecording && !voiceInput.isPreparing
@@ -4312,8 +4324,9 @@ final class AppModel: ObservableObject {
         clipboardMonitor.setEnabled(
             settings.clipboardAssistantEnabled
         )
-        let indexesApplications = settings.clipboardAssistantEnabled
-            && settings.clipboardAssistantEnabledKinds.contains(.app)
+        let indexesApplications = (settings.clipboardAssistantEnabled
+            && settings.clipboardAssistantEnabledKinds.contains(.app))
+            || settings.systemNotificationMirroringActive
         if indexesApplications {
             startInstalledApplicationCatalog()
         } else {
@@ -4346,6 +4359,7 @@ final class AppModel: ObservableObject {
         applicationOpenFailureMonitor.setEnabled(
             settings.applicationOpenFailureMonitoringActive
         ) { [weak self] url in self?.applicationOpenRepairPresenter.receive([url], fromSystemAlert: true) }
+        syncSystemNotificationMirror(settings: settings)
         if !settings.downloaderEnabled, hasActiveDownloads {
             cancelAllDownloads()
         }
@@ -4534,7 +4548,7 @@ final class AppModel: ObservableObject {
         let historySaved = voiceHistory.record(recording, retainAudio: retainsAudio)
         guard !rawTranscript.isEmpty else {
             transientMessage = historySaved
-                ? (retainsAudio ? AppLocalization.text("录音已保存，但未识别到文字") : "未识别到文字")
+                ? (retainsAudio ? AppLocalization.text("录音已保存，但未识别到文字") : AppLocalization.text("未识别到文字"))
                 : (retainsAudio ? AppLocalization.text("录音文件已保留，但记录索引保存失败") : AppLocalization.text("语音记录保存失败"))
             return
         }
@@ -5025,6 +5039,50 @@ final class AppModel: ObservableObject {
             activityNoticeShownIDs.remove(id)
         }
         activeAINoticeIDs.removeAll()
+    }
+
+    private func syncSystemNotificationMirror(settings: FeatureSettings) {
+        guard settings.systemNotificationMirroringActive else {
+            systemNotificationMirror.stop()
+            clearMirroredSystemNotifications()
+            return
+        }
+        systemNotificationMirror.setEnabled(true) { [weak self] notification in
+            self?.consumeMirroredSystemNotification(notification)
+        }
+    }
+
+    func consumeMirroredSystemNotification(_ notification: SystemNotificationMirror.MirroredNotification) {
+        guard settingsStore.settings.systemNotificationMirroringActive else { return }
+        let notice = notification.makeNotice()
+        notices.enqueue(notice, expiresAfter: SystemNotificationMirror.displayDuration(for: notice))
+        mirroredNotificationInbox.append(notice)
+    }
+
+    func dismissMirroredSystemNotification(id: String) {
+        notices.remove(id: id)
+        mirroredNotificationInbox.remove(id: id)
+    }
+
+    func dismissMirroredSystemNotificationGroup(sourceKey: String) {
+        for id in mirroredNotificationInbox.removeGroup(sourceKey: sourceKey) {
+            notices.remove(id: id)
+        }
+    }
+
+    func clearMirroredSystemNotifications() {
+        notices.removeAll(withIDPrefix: SystemNotificationMirror.noticePrefix)
+        _ = mirroredNotificationInbox.removeAll()
+    }
+
+    func openMirroredNotificationApplication(bundleIdentifier: String) {
+        guard !bundleIdentifier.isEmpty else { return }
+        if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).first {
+            running.activate()
+            return
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
     private func consumeMailMessages(_ messages: [MailMessage]) {

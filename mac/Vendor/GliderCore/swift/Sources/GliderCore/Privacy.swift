@@ -94,6 +94,18 @@ func field(of element: Element) -> FocusedField {
     )
 }
 
+/// True for a password field. Safari and Mac apps say it with the role, Chrome
+/// only with the subrole.
+public func isSecret(_ element: Element) -> Bool {
+    element.role == SECURE_TEXT_ROLE || field(of: element).secure
+}
+
+/// True when `element` lives inside an `AXWebArea` (a browser page or an
+/// embedded web view such as Electron or WKWebView).
+public func isInWebArea(_ element: Element) -> Bool {
+    element.ref.map { isInPage($0.element) } ?? false
+}
+
 /// True when a web area is among the elements around this one.
 private func isInPage(_ element: AXUIElement) -> Bool {
     var current = element

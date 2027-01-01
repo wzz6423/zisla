@@ -12,6 +12,7 @@ struct IslandRootView: View {
     @ObservedObject private var resultSweep: AIResultSweepController
     @ObservedObject private var systemAppearance = SystemAppearanceObserver.shared
     @ObservedObject private var glide: GlidePlugin
+    @ObservedObject private var mirroredNotifications: MirroredNotificationInbox
     var onPointerEntered: () -> Void
     var onPointerExited: () -> Void
     var onPinChanged: (Bool) -> Void
@@ -59,6 +60,7 @@ struct IslandRootView: View {
         _backgroundSounds = ObservedObject(wrappedValue: model.backgroundSounds)
         _resultSweep = ObservedObject(wrappedValue: model.aiResultSweep)
         _glide = ObservedObject(wrappedValue: model.glide)
+        _mirroredNotifications = ObservedObject(wrappedValue: model.mirroredNotificationInbox)
         self.onPointerEntered = onPointerEntered
         self.onPointerExited = onPointerExited
         self.onPinChanged = onPinChanged
@@ -76,12 +78,6 @@ struct IslandRootView: View {
                 contentSize: layout.panelSize,
                 availableSize: proxy.size
             )
-            let showsGlideInMainIsland = glide.isPresented && glide.islandPlacement == .inPlace
-            let usesCompactGlide = showsGlideInMainIsland
-                && !model.isMirrorPresented && !model.isTeleprompterPresented
-            let usesCompactSurface = usesCompactGlide
-                || voiceInput.isCapturingInput
-                || (showsCompactTransientNotice && customTransientPresentation == nil)
             let isRecyclingCompactSurface = isIslandCollapsed && !usesCompactSurface
                 && !reduceMotion && (wasCompactSurface || recyclingCompactSurfaceSize != nil)
             let isCompactOrRecycling = usesCompactSurface || isRecyclingCompactSurface
@@ -309,6 +305,8 @@ struct IslandRootView: View {
                                                                                  displayedAntigravityGroups: model.settingsStore.settings.aiAccountBalanceDisplayedAntigravityGroups,
                                                                                  monitoredGeminiSources: model.settingsStore.settings.aiAccountBalanceMonitoredGeminiSources,
                                                                                  displayedGeminiSources: model.settingsStore.settings.aiAccountBalanceDisplayedGeminiSources,
+                                                                                 inlineInteractionEnabled: model.settingsStore.settings.aiTaskInlineInteractionEnabled
+                                                                                     || AITaskInlineApprovalDebug.isEnabled,
                                                                                  language: model.languageStore.language)
                                                         case .download:
                                                             DownloadModuleView(model: model)
@@ -604,6 +602,17 @@ struct IslandRootView: View {
         glide.isPresented && glide.islandPlacement == .inPlace
     }
 
+    private var usesCompactGlide: Bool {
+        showsGlideInMainIsland
+            && !model.isMirrorPresented && !model.isTeleprompterPresented
+    }
+
+    private var usesCompactSurface: Bool {
+        usesCompactGlide
+            || voiceInput.isCapturingInput
+            || (showsCompactTransientNotice && customTransientPresentation == nil)
+    }
+
     private var isIslandToolPresented: Bool {
         model.isMirrorPresented || model.isTeleprompterPresented || showsGlideInMainIsland
     }
@@ -612,9 +621,34 @@ struct IslandRootView: View {
         systemMonitorEnabled && activeModule != .system && activeModule != .battery
     }
 
+    nonisolated static func showsClearMirroredNotificationsButton(
+        activeModule: IslandModule?,
+        hasMirroredNotifications: Bool
+    ) -> Bool {
+        activeModule == .dashboard && hasMirroredNotifications
+    }
+
+    nonisolated static func shouldResolveScenery(
+        sceneryEnabled: Bool,
+        hasDebugOverride: Bool,
+        isToolPresented: Bool,
+        isCollapsed: Bool,
+        usesCompactSurface: Bool
+    ) -> Bool {
+        (sceneryEnabled || hasDebugOverride)
+            && !isToolPresented
+            && !isCollapsed
+            && !usesCompactSurface
+    }
+
     private var isSceneryActive: Bool {
-        (settingsStore.settings.islandSceneryEnabled || IslandSceneryDebug.activeOverride != nil)
-            && !isIslandToolPresented
+        Self.shouldResolveScenery(
+            sceneryEnabled: settingsStore.settings.islandSceneryEnabled,
+            hasDebugOverride: IslandSceneryDebug.activeOverride != nil,
+            isToolPresented: isIslandToolPresented,
+            isCollapsed: isIslandCollapsed,
+            usesCompactSurface: usesCompactSurface
+        )
     }
 
     private var activeSceneryRegion: AppLanguage? {
@@ -679,6 +713,18 @@ struct IslandRootView: View {
             )
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
+                if Self.showsClearMirroredNotificationsButton(
+                    activeModule: activeModule,
+                    hasMirroredNotifications: !mirroredNotifications.isEmpty
+                ) {
+                    IconButton(
+                        symbol: "trash",
+                        help: AppLocalization.text("清除全部通知")
+                    ) {
+                        model.clearMirroredSystemNotifications()
+                    }
+                    .accessibilityIdentifier("dashboard.notifications.clear-all")
+                }
                 if Self.showsNavMonitorStrip(systemMonitorEnabled: settingsStore.settings.systemMonitorEnabled, activeModule: activeModule) {
                     NavMonitorStrip(monitor: model.systemMonitor) {
                         model.selectModule(.system)

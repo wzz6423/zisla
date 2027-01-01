@@ -1,0 +1,70 @@
+// Menu bar
+"menu.toggleBar" = "Pokaż/ukryj pasek";
+"menu.reset" = "Przywróć położenie paska";
+"menu.policy" = "Gdy Glider znajdzie czynność";
+"menu.history" = "Historia…";
+"menu.settings" = "Ustawienia…";
+"menu.checkUpdates" = "Sprawdź uaktualnienia…";
+"menu.updateTo" = "Uaktualnij do wersji %@…";
+"menu.newModel" = "Uaktualnij model do wersji %@…";
+"menu.working" = "Pracuje dla: %@";
+"menu.quit" = "Zakończ";
+
+// App permissions
+"policy.ask" = "Pytaj o każdą aplikację";
+"policy.showOnly" = "Tylko pokazuj";
+"policy.always" = "Pozwalaj we wszystkich aplikacjach";
+"policy.neverAsk" = "Nigdy nie pytaj, nawet przed wysłaniem lub usunięciem";
+"policy.neverTitle" = "Wyłączyć wszystkie potwierdzenia?";
+"policy.neverDetail" = "Glider będzie wysyłać, usuwać, kupować i zamykać w każdej aplikacji bez pytania. Jeśli źle Cię usłyszy lub wybierze zły przycisk, cofnięcie tego może być niemożliwe.\n\nPorusz myszą lub naciśnij klawisz, aby wstrzymać działanie. ⇧⌘Esc je zatrzymuje.";
+"policy.neverButton" = "Nigdy nie pytaj";
+"policy.allTitle" = "Pozwolić Glider działać we wszystkich aplikacjach?";
+"policy.allDetail" = "Glider będzie klikać i pisać bez pytania o każdą aplikację. Nadal zapyta przed wysłaniem, usunięciem lub zakupem.\n\nPorusz myszą lub naciśnij klawisz, aby wstrzymać działanie. ⇧⌘Esc je zatrzymuje.";
+"policy.allButton" = "Pozwalaj we wszystkich";
+
+// Voice
+"voice.runtime" = "biblioteka rozpoznawania mowy";
+"voice.parakeet" = "model mowy Parakeet";
+"voice.qwen3ASR" = "model mowy Qwen3-ASR";
+"voice.peelListen" = "model mowy Peel Listen";
+"voice.detector" = "wykrywanie głosu";
+"voice.missing" = "Głos wyłączony. Nie zainstalowano: %@. Pobierz w menu Ustawienia › Modele";
+"voice.microphone" = "mikrofon";
+"voice.lidClosed" = "Brak dźwięku: %@ nie działa przy zamkniętej pokrywie. Wybierz inne urządzenie w menu Ustawienia › Głos.";
+"voice.silence" = "Brak dźwięku. Źródło: %@. Sprawdź je w menu Ustawienia › Głos.";
+
+// Another copy
+"copy.title" = "Glider już działa";
+"copy.running" = "Glider już działa.";
+"copy.runningFrom" = "Glider już działa. Położenie: %@.";
+"copy.detail" = "Aby użyć tej kopii, najpierw zakończ drugą z paska menu.";
+"copy.detailFrom" = "Położenie działającej kopii: %@. Aby użyć tej kopii, najpierw zakończ tamtą z paska menu.";
+
+// Snapshot command and sample data
+"cli.checkFailed" = "test real-check nie powiódł się: %@";
+"cli.debugOnly" = "--onboarding-autopilot działa tylko w wersji do debugowania: użyj jej lub ustaw GLIDER_DEBUG=1";
+"cli.autopilotFailed" = "przygotowanie autopilota nie powiodło się: %@";
+"cli.noOnboarding" = "brak kontrolera pierwszego uruchomienia";
+"cli.axFailed" = "ax-dump nie powiódł się: %@";
+"snapshot.wrote" = "zapisano %@.png";
+"snapshot.wroteSize" = "zapisano %@ (%@×%@)";
+"sample.finder" = "Finder";
+"sample.pizza" = "pizza";
+"snapshot.languageUsage" = "--snapshot-language wymaga jednej z wartości: %@";
+"snapshot.failed" = "tworzenie obrazów nie powiodło się: %@";
+"sample.request" = "Przenieś paragony z trzeciego kwartału do folderu Finanse";
+"sample.desktop" = "Biurko";
+"sample.weather" = "Prognoza pogody";
+"sample.weatherLower" = "prognoza pogody";
+"sample.weatherQuoted" = "„Prognoza pogody”";
+"sample.proceed" = "„Kontynuuj”";
+"sample.clickFolder" = "Kliknij „Nowy folder”";
+"sample.readFinder" = "Odczytaj okno Findera";
+"sample.notes" = "Notatki";
+"sample.address" = "Adres";
+"sample.calculator" = "Kalkulator";
+"sample.answer" = "Strona pokazuje wyniki wyszukiwania słowa pizza.";
+"sample.decline" = "W TextEdit nie ma czego odświeżyć.";
+"sample.searchWeb" = "Szukaj w Internecie";
+"sample.newFolder" = "Nowy folder";
+"sample.share" = "Udostępnij";

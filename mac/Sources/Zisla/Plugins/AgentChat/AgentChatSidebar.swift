@@ -682,9 +682,9 @@ struct ArchivedChats: View {
                     }
                     Spacer()
                     if !isSelecting {
-                        Button(AppLocalization.text("取消归档")) { plugin.unarchive(chat) }
+                        Button(AppLocalization.string("取消归档", locale: locale)) { plugin.unarchive(chat) }
                             .buttonStyle(SettingsTintedButtonStyle())
-                        Button(AppLocalization.text("删除")) {
+                        Button(AppLocalization.string("删除", locale: locale)) {
                             pendingDeletionTargets = [chat]
                         }
                         .buttonStyle(SettingsTintedButtonStyle())
@@ -713,8 +713,8 @@ struct ArchivedChats: View {
             ),
             presenting: pendingDeletionTargets
         ) { targets in
-            Button(AppLocalization.text("取消"), role: .cancel) {}
-            Button(AppLocalization.text("删除"), role: .destructive) {
+            Button(AppLocalization.string("取消", locale: locale), role: .cancel) {}
+            Button(AppLocalization.string("删除", locale: locale), role: .destructive) {
                 plugin.removeMany(targets)
                 selectedIDs.removeAll()
                 isSelecting = false

@@ -125,6 +125,10 @@ struct AIProgressModuleViewTests {
                 }
             }
         }
+        let deadline = Date().addingTimeInterval(5)
+        while monitor.accountBalances != [balance], Date() < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         await settle()
         #expect(monitor.accountBalances == [balance], "The fixture must distinguish hidden quota data from visible cards")
         let allScrolls = descendants(in: host).compactMap { $0 as? NSScrollView }

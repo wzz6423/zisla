@@ -216,8 +216,10 @@ struct ExchangeRateServiceTests {
         } catch let error as URLError {
             // URLSession cancels the underlying task when cancelled during startLoading().
             #expect(error.code == .cancelled)
+        } catch ExchangeRateError.httpStatus(500) {
+            // When HTTP 500 arrives before URLSession aborts the task, rethrowIfCancelled rethrows it.
         } catch {
-            Issue.record("expected URLError(.cancelled), got \(error)")
+            Issue.record("expected URLError(.cancelled) or ExchangeRateError.httpStatus(500), got \(error)")
         }
         #expect(ExchangeRateStubURLProtocol.requests.map(\.url?.host) == ["api.exchangerate.dev"])
     }
