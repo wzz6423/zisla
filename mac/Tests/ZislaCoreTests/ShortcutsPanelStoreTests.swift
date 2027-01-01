@@ -32,7 +32,6 @@ struct ShortcutsPanelStoreTests {
         let firstID = UUID()
         let secondID = UUID()
         let config = ShortcutsPanelConfiguration(
-            layout: .list,
             pins: [
                 PinnedShortcut(id: firstID, name: "Focus Work", symbol: "timer", accent: .orange),
                 PinnedShortcut(id: secondID, name: "Open Notes", symbol: "doc.text.fill", accent: .green),
@@ -43,7 +42,7 @@ struct ShortcutsPanelStoreTests {
     }
 
     @Test
-    func malformedAndLegacyJSONRecoverGracefully() throws {
+    func legacyLayoutKeysAreIgnoredAndMalformedJSONRecoversGracefully() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("zisla-shortcuts-malformed-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -54,6 +53,24 @@ struct ShortcutsPanelStoreTests {
 
         try Data("not-valid-json{{{".utf8).write(to: fileURL)
         #expect(store.load() == ShortcutsPanelConfiguration())
+
+        // Legacy pins.json files containing "layout": "grid" or "list" must decode seamlessly.
+        let legacyPinID = UUID()
+        for legacyLayout in ["grid", "list"] {
+            let legacyPayload = """
+            {
+              "schemaVersion": 1,
+              "layout": "\(legacyLayout)",
+              "pins": [
+                { "id": "\(legacyPinID.uuidString)", "name": "Legacy Pin", "symbol": "bolt.fill", "accent": "teal" }
+              ]
+            }
+            """
+            try Data(legacyPayload.utf8).write(to: fileURL)
+            #expect(store.load() == ShortcutsPanelConfiguration(
+                pins: [PinnedShortcut(id: legacyPinID, name: "Legacy Pin", symbol: "bolt.fill", accent: .teal)]
+            ))
+        }
 
         let validID = UUID()
         let missingSymbolID = UUID()
@@ -73,7 +90,6 @@ struct ShortcutsPanelStoreTests {
 
         let loaded = store.load()
         #expect(loaded.schemaVersion == ShortcutsPanelConfiguration.currentSchemaVersion)
-        #expect(loaded.layout == .grid)
         #expect(loaded.pins == [
             PinnedShortcut(id: validID, name: "Deploy", symbol: "terminal.fill", accent: .purple),
             PinnedShortcut(id: missingSymbolID, name: "Legacy", symbol: ShortcutsPanelSymbols.defaultSymbol, accent: .blue),

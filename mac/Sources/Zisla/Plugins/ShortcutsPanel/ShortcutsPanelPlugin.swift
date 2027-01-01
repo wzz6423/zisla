@@ -46,7 +46,7 @@ extension ShortcutsPanelAccent {
 @MainActor
 final class ShortcutsPanelPlugin: ObservableObject {
     nonisolated static let id = "dev.zisla.shortcuts-panel"
-    nonisolated static let titleKey = "快捷指令面板"
+    nonisolated static let titleKey = "Relay"
     nonisolated static let subtitleKey = "在灵动岛中固定并一键运行常用 Apple 快捷指令。"
     nonisolated static let symbol = "square.stack.3d.up.fill"
     nonisolated static let noticeIDPrefix = "plugin.shortcuts-panel.run."
@@ -57,6 +57,7 @@ final class ShortcutsPanelPlugin: ObservableObject {
     @Published private(set) var isRefreshing = false
     @Published private(set) var refreshError: String?
     @Published private(set) var executionStates: [UUID: ShortcutsPanelExecutionState] = [:]
+    @Published private(set) var latestRunError: String?
     @Published private(set) var persistenceError: String?
     @Published var searchQuery = ""
 
@@ -74,6 +75,7 @@ final class ShortcutsPanelPlugin: ObservableObject {
     private var runningTokens: [UUID: UUID] = [:]
     private var resetTasks: [UUID: Task<Void, Never>] = [:]
     private var resetTokens: [UUID: UUID] = [:]
+    private var latestRunErrorPinID: UUID?
 
     static func defaultStorageURL() -> URL {
         AppPaths.applicationSupport
@@ -141,10 +143,9 @@ final class ShortcutsPanelPlugin: ObservableObject {
         executionStates[id] ?? .idle
     }
 
-    func setLayout(_ layout: ShortcutsPanelLayout) {
-        guard configuration.layout != layout else { return }
-        configuration.layout = layout
-        persist()
+    func dismissRunError() {
+        latestRunError = nil
+        latestRunErrorPinID = nil
     }
 
     func isPinned(id: UUID) -> Bool {
@@ -217,10 +218,13 @@ final class ShortcutsPanelPlugin: ObservableObject {
     func run(_ pin: PinnedShortcut) -> Task<Void, Never>? {
         guard isEnabled, runningTasks[pin.id] == nil else { return nil }
         cancelReset(for: pin.id)
+        dismissRunError()
 
         if isMissing(pin) {
             let message = AppLocalization.text("快捷指令不存在或已被删除")
             executionStates[pin.id] = .failed(message)
+            latestRunError = message
+            latestRunErrorPinID = pin.id
             onFeedback(.failed(id: pin.id, name: pin.name, message: message))
             scheduleReset(for: pin.id)
             return nil
@@ -252,6 +256,8 @@ final class ShortcutsPanelPlugin: ObservableObject {
                 self.runningTasks[pin.id] = nil
                 let message = error.localizedDescription
                 self.executionStates[pin.id] = .failed(message)
+                self.latestRunError = message
+                self.latestRunErrorPinID = pin.id
                 self.onFeedback(.failed(id: pin.id, name: pin.name, message: message))
                 self.scheduleReset(for: pin.id)
             }
@@ -266,6 +272,7 @@ final class ShortcutsPanelPlugin: ObservableObject {
         refreshTask = nil
         isRefreshing = false
         refreshError = nil
+        dismissRunError()
         persistenceError = nil
         searchQuery = ""
         availableShortcuts = nil
@@ -285,6 +292,9 @@ final class ShortcutsPanelPlugin: ObservableObject {
         runningTasks[id]?.cancel()
         runningTasks[id] = nil
         cancelReset(for: id)
+        if latestRunErrorPinID == id {
+            dismissRunError()
+        }
         executionStates[id] = nil
         onFeedback(.cleared(id: id))
     }
@@ -311,6 +321,9 @@ final class ShortcutsPanelPlugin: ObservableObject {
             self.resetTokens[id] = nil
             self.resetTasks[id] = nil
             self.executionStates[id] = .idle
+            if self.latestRunErrorPinID == id {
+                self.dismissRunError()
+            }
         }
     }
 

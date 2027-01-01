@@ -9,13 +9,16 @@ struct ShortcutsPanelModuleView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    private let gridColumns = Array(repeating: GridItem(.flexible(minimum: 120), spacing: 10), count: 4)
+    private let listColumns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 8), count: 2)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             toolbar
-            if let errorMessage = plugin.refreshError ?? plugin.persistenceError {
-                errorBanner(errorMessage)
+            if let errorMessage = plugin.latestRunError ?? plugin.refreshError ?? plugin.persistenceError {
+                errorBanner(
+                    errorMessage,
+                    dismissAction: plugin.latestRunError != nil ? { plugin.dismissRunError() } : nil
+                )
             }
             content
         }
@@ -58,32 +61,6 @@ struct ShortcutsPanelModuleView: View {
             .frame(height: 30)
             .background(cardFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-            HStack(spacing: 2) {
-                ForEach(ShortcutsPanelLayout.allCases, id: \.self) { layout in
-                    let isSelected = plugin.configuration.layout == layout
-                    Button {
-                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
-                            plugin.setLayout(layout)
-                        }
-                    } label: {
-                        Image(systemName: layout.symbol)
-                            .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
-                            .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                            .frame(width: 28, height: 26)
-                            .background(
-                                isSelected ? Color.primary.opacity(reduceTransparency ? 0.28 : 0.18) : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .help(AppLocalization.string(layout.titleKey, locale: locale))
-                    .accessibilityLabel(AppLocalization.string(layout.titleKey, locale: locale))
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-            .padding(2)
-            .background(cardFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-
             Button {
                 plugin.refreshShortcuts()
             } label: {
@@ -106,17 +83,29 @@ struct ShortcutsPanelModuleView: View {
         }
     }
 
-    private func errorBanner(_ message: String) -> some View {
-        HStack(spacing: 6) {
+    private func errorBanner(_ message: String, dismissAction: (() -> Void)?) -> some View {
+        HStack(alignment: .top, spacing: 6) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Color.zislaError)
+                .padding(.top, 1)
                 .accessibilityHidden(true)
             Text(verbatim: message)
                 .font(.system(size: 11))
                 .foregroundStyle(.primary)
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
+            if let dismissAction {
+                Button(action: dismissAction) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 18, height: 18)
+                }
+                .buttonStyle(.plain)
+                .help(AppLocalization.string("关闭", locale: locale))
+                .accessibilityLabel(AppLocalization.string("关闭", locale: locale))
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -136,7 +125,7 @@ struct ShortcutsPanelModuleView: View {
                     .accessibilityHidden(true)
                 AppLocalizedText("尚未固定快捷指令")
                     .font(.system(size: 14, weight: .semibold))
-                AppLocalizedText("请先在「设置 → 快捷指令面板」中固定常用指令。")
+                AppLocalizedText("请先在「设置 → Relay」中固定常用指令。")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -167,69 +156,16 @@ struct ShortcutsPanelModuleView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                switch plugin.configuration.layout {
-                case .grid:
-                    LazyVGrid(columns: gridColumns, spacing: 10) {
-                        ForEach(plugin.filteredPins) { pin in
-                            shortcutCard(pin)
-                        }
+                LazyVGrid(columns: listColumns, spacing: 8) {
+                    ForEach(plugin.filteredPins) { pin in
+                        shortcutRow(pin)
                     }
-                    .padding(.bottom, 6)
-                case .list:
-                    LazyVStack(spacing: 6) {
-                        ForEach(plugin.filteredPins) { pin in
-                            shortcutRow(pin)
-                        }
-                    }
-                    .padding(.bottom, 6)
                 }
+                .padding(.bottom, 6)
             }
             .thinScrollChrome(softensEdges: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-    }
-
-    private func shortcutCard(_ pin: PinnedShortcut) -> some View {
-        let state = plugin.executionState(for: pin.id)
-        let missing = plugin.isMissing(pin)
-        let isRunning = state == .running
-        return Button {
-            plugin.run(pin)
-        } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top) {
-                    Image(systemName: pin.symbol)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 30, height: 30)
-                        .background(
-                            (missing ? Color.secondary : pin.accent.color),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        )
-                        .accessibilityHidden(true)
-                    Spacer(minLength: 4)
-                    stateIndicator(state, missing: missing)
-                }
-                Text(verbatim: pin.name)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(missing ? .secondary : .primary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .topLeading)
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
-            .background(cardFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(borderColor(for: state, missing: missing), lineWidth: 1)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(ShortcutsPanelButtonStyle(reduceMotion: reduceMotion))
-        .disabled(isRunning)
-        .help(accessibilityText(for: pin, state: state, missing: missing))
-        .accessibilityLabel(accessibilityText(for: pin, state: state, missing: missing))
     }
 
     private func shortcutRow(_ pin: PinnedShortcut) -> some View {
@@ -239,38 +175,33 @@ struct ShortcutsPanelModuleView: View {
         return Button {
             plugin.run(pin)
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Image(systemName: pin.symbol)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 26, height: 26)
+                    .frame(width: 24, height: 24)
                     .background(
                         (missing ? Color.secondary : pin.accent.color),
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous)
                     )
                     .accessibilityHidden(true)
                 Text(verbatim: pin.name)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(missing ? .secondary : .primary)
                     .lineLimit(1)
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
                 if missing {
                     AppLocalizedText("已缺失")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 5)
                         .padding(.vertical, 2)
                         .background(Color.primary.opacity(0.10), in: Capsule())
-                } else if case let .failed(message) = state {
-                    Text(verbatim: message)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.zislaError)
-                        .lineLimit(1)
                 }
                 stateIndicator(state, missing: missing)
             }
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
             .background(cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)

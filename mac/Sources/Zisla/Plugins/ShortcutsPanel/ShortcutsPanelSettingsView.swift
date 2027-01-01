@@ -7,14 +7,11 @@ struct ShortcutsPanelSettingsView: View {
     @ObservedObject var plugin: ShortcutsPanelPlugin
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
-    @Environment(\.islandVisualStyle) private var visualStyle
-    @Environment(\.islandHaptic) private var haptic
     @State private var availableQuery = ""
     @State private var draggedPinID: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            layoutCard
             if let errorMessage = plugin.persistenceError {
                 inlineError(errorMessage)
             }
@@ -28,40 +25,6 @@ struct ShortcutsPanelSettingsView: View {
                 plugin.refreshShortcuts()
             }
         }
-    }
-
-    private var layoutCard: some View {
-        HStack(spacing: 12) {
-            AppLocalizedText("布局")
-                .font(.system(size: 13, weight: .medium))
-            Spacer(minLength: 8)
-            DraggableGlassSelector(
-                selection: Binding(
-                    get: { plugin.configuration.layout },
-                    set: { plugin.setLayout($0) }
-                ),
-                options: Array(ShortcutsPanelLayout.allCases),
-                selectionID: "shortcuts-panel-layout-selection",
-                usesLiquidGlass: visualStyle == .transparent,
-                accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
-                onDragSelectionChange: { haptic(.alignment) }
-            ) { layout, isActive in
-                HStack(spacing: 4) {
-                    Image(systemName: layout.symbol)
-                        .font(.system(size: 11, weight: .semibold))
-                    Text(AppLocalization.string(layout.titleKey, locale: locale))
-                        .fitsSingleLine()
-                }
-                .font(.system(size: 11, weight: isActive ? .semibold : .medium))
-                .foregroundStyle(isActive ? Color.primary : Color.secondary)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 24)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 14))
-        .settingsSearchAnchor(.row("布局"))
     }
 
     private var pinnedSection: some View {

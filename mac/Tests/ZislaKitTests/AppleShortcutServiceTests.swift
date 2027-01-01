@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Testing
 import ZislaCore
@@ -107,6 +108,170 @@ struct AppleShortcutServiceTests {
         let unavailable = AppleShortcutService { _, _, _ in throw CocoaError(.executableNotLoadable) }
         await #expect(throws: AppleShortcutService.Failure.run()) {
             try await unavailable.run(AppleShortcut(id: id, name: "Example"))
+        }
+    }
+
+    @Test
+    func ptyRunnerAttachesTTYToStdinAndStdoutAndClosesDescriptors() async throws {
+        let recorder = FDRecorder()
+        let output = try await AppleShortcutService.runWithPTY(
+            executableURL: URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "test -t 0 && test -t 1"],
+            timeout: 5,
+            openPTY: {
+                var master: Int32 = -1
+                var slave: Int32 = -1
+                guard openpty(&master, &slave, nil, nil, nil) == 0 else {
+                    return .failure(POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO))
+                }
+                recorder.record(master: master, slave: slave)
+                return .success((master, slave))
+            },
+            closeDescriptor: { fd in
+                recorder.recordClosed(fd)
+                return Darwin.close(fd)
+            }
+        )
+        #expect(output.status == 0)
+        #expect(!output.didTimeout)
+        let snapshot = recorder.take()
+        #expect(snapshot.master >= 0)
+        #expect(snapshot.slave >= 0)
+        // All 6 descriptors (PTY master/slave, stderr pipe, stop pipe) must be closed exactly once.
+        #expect(snapshot.closed.count == 6)
+        #expect(Set(snapshot.closed).count == 6)
+        #expect(snapshot.closed.contains(snapshot.master))
+        #expect(snapshot.closed.contains(snapshot.slave))
+    }
+
+    @Test
+    func ptyRunnerCapturesStderrAndSanitizesFailureThroughService() async throws {
+        let output = try await AppleShortcutService.runWithPTY(
+            executableURL: URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "echo '  pty boom  ' >&2; exit 17"],
+            timeout: 5
+        )
+        #expect(output.status == 17)
+        #expect(!output.didTimeout)
+        #expect(output.standardError == "pty boom")
+
+        let service = AppleShortcutService(
+            listRunner: { _, _, _ in
+                AIAgentProcessOutput(status: 0, standardOutput: Data(), standardError: "", didTimeout: false)
+            },
+            runRunner: { _, _, _ in output }
+        )
+        await #expect(throws: AppleShortcutService.Failure.run(detail: "pty boom")) {
+            try await service.run(AppleShortcut(id: id, name: "Example"))
+        }
+    }
+
+    @Test
+    func ptyRunnerDrainsLargeStdoutWithoutDeadlock() async throws {
+        let output = try await AppleShortcutService.runWithPTY(
+            executableURL: URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "yes x | head -n 5000"],
+            timeout: 5
+        )
+        #expect(output.status == 0)
+        #expect(!output.didTimeout)
+    }
+
+    @Test
+    func ptyRunnerTerminatesOnTimeout() async throws {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let output = try await AppleShortcutService.runWithPTY(
+            executableURL: URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "sleep 10"],
+            timeout: 0.25
+        )
+        let elapsed = start.duration(to: clock.now)
+        #expect(output.didTimeout)
+        #expect(elapsed < .seconds(3))
+    }
+
+    @Test
+    func ptyRunnerTerminatesOnTaskCancellation() async throws {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let task = Task {
+            try await AppleShortcutService.runWithPTY(
+                executableURL: URL(fileURLWithPath: "/bin/sh"),
+                arguments: ["-c", "sleep 10"],
+                timeout: 30
+            )
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        task.cancel()
+        await #expect(throws: CancellationError.self) {
+            try await task.value
+        }
+        #expect(start.duration(to: clock.now) < .seconds(3))
+    }
+
+    @Test
+    func ptyRunnerUnblocksWhenDescendantKeepsPTYOpen() async throws {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let output = try await AppleShortcutService.runWithPTY(
+            executableURL: URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "sleep 2 & echo started; exit 0"],
+            timeout: 5
+        )
+        #expect(output.status == 0)
+        #expect(!output.didTimeout)
+        #expect(start.duration(to: clock.now) < .milliseconds(1200))
+    }
+
+    @Test
+    func ptyRunnerSurfacesOpenPTYFailureCleanly() async {
+        let recorder = FDRecorder()
+        let expectedDetail = "openpty failed (\(String(cString: strerror(EMFILE))))"
+        let service = AppleShortcutService(
+            listRunner: { _, _, _ in
+                AIAgentProcessOutput(status: 0, standardOutput: Data(), standardError: "", didTimeout: false)
+            },
+            runRunner: { arguments, timeout, _ in
+                try await AppleShortcutService.runWithPTY(
+                    executableURL: URL(fileURLWithPath: "/bin/sh"),
+                    arguments: arguments,
+                    timeout: timeout,
+                    openPTY: { .failure(POSIXError(.EMFILE)) },
+                    closeDescriptor: { fd in
+                        recorder.recordClosed(fd)
+                        return Darwin.close(fd)
+                    }
+                )
+            }
+        )
+        await #expect(throws: AppleShortcutService.Failure.run(detail: expectedDetail)) {
+            try await service.run(AppleShortcut(id: id, name: "Example"))
+        }
+        #expect(recorder.take().closed.isEmpty)
+    }
+
+    private final class FDRecorder: @unchecked Sendable {
+        private let lock = NSLock()
+        private var master: Int32 = -1
+        private var slave: Int32 = -1
+        private var closed: [Int32] = []
+
+        func record(master: Int32, slave: Int32) {
+            lock.withLock {
+                self.master = master
+                self.slave = slave
+            }
+        }
+
+        func recordClosed(_ fd: Int32) {
+            lock.withLock {
+                closed.append(fd)
+            }
+        }
+
+        func take() -> (master: Int32, slave: Int32, closed: [Int32]) {
+            lock.withLock { (master, slave, closed) }
         }
     }
 

@@ -786,7 +786,7 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
         case .agentChat: "Luma"
         case .orbit: "Orbit"
         case .devPorts: "Harbor"
-        case .shortcutsPanel: "快捷指令面板"
+        case .shortcutsPanel: "Relay"
         }
     }
 }

@@ -4686,13 +4686,12 @@
 "请输入 1 到 65535 之间的有效端口范围" = "Saisissez une plage de ports valide entre 1 et 65535";
 "请输入 1 到 65535 之间的端口号" = "Saisissez un numéro de port entre 1 et 65535";
 "Harbor %ld" = "Harbor %ld";
-"快捷指令面板" = "Panneau Raccourcis";
+"Relay" = "Relay";
 "在灵动岛中固定并一键运行常用 Apple 快捷指令。" = "Épinglez et exécutez vos raccourcis Apple favoris en un clic depuis la Dynamic Island.";
 "搜索快捷指令" = "Rechercher des raccourcis";
 "刷新列表" = "Actualiser la liste";
-"紧凑网格" = "Grille compacte";
 "尚未固定快捷指令" = "Aucun raccourci épinglé";
-"请先在「设置 → 快捷指令面板」中固定常用指令。" = "Épinglez d’abord vos raccourcis favoris dans Réglages → Panneau Raccourcis.";
+"请先在「设置 → Relay」中固定常用指令。" = "Épinglez d’abord vos raccourcis favoris dans Réglages → Relay.";
 "没有匹配的快捷指令" = "Aucun raccourci correspondant";
 "已缺失" = "Manquant";
 "快捷指令不存在或已被删除" = "Le raccourci n’existe pas ou a été supprimé";
@@ -4704,7 +4703,6 @@
 "暂无可用快捷指令" = "Aucun raccourci disponible";
 "固定" = "Épingler";
 "已固定" = "Épinglé";
-"布局" = "Disposition";
 "无法保存快捷指令配置" = "Impossible d’enregistrer la configuration des raccourcis";
 "蓝色" = "Bleu";
 "紫色" = "Violet";

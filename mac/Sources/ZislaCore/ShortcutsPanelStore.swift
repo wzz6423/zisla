@@ -1,24 +1,5 @@
 import Foundation
 
-public enum ShortcutsPanelLayout: String, Codable, CaseIterable, Sendable {
-    case grid
-    case list
-
-    public var titleKey: String {
-        switch self {
-        case .grid: "紧凑网格"
-        case .list: "列表"
-        }
-    }
-
-    public var symbol: String {
-        switch self {
-        case .grid: "square.grid.2x2"
-        case .list: "list.bullet"
-        }
-    }
-}
-
 public enum ShortcutsPanelAccent: String, Codable, CaseIterable, Sendable {
     case blue
     case purple
@@ -121,21 +102,18 @@ public struct ShortcutsPanelConfiguration: Codable, Equatable, Sendable {
     public static let currentSchemaVersion = 1
 
     public var schemaVersion: Int
-    public var layout: ShortcutsPanelLayout
     public var pins: [PinnedShortcut]
 
     public init(
         schemaVersion: Int = currentSchemaVersion,
-        layout: ShortcutsPanelLayout = .grid,
         pins: [PinnedShortcut] = []
     ) {
         self.schemaVersion = schemaVersion
-        self.layout = layout
         self.pins = Self.deduplicated(pins)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, layout, pins
+        case schemaVersion, pins
     }
 
     private struct LossyPinnedShortcut: Decodable {
@@ -149,7 +127,6 @@ public struct ShortcutsPanelConfiguration: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = (try? container.decodeIfPresent(Int.self, forKey: .schemaVersion)) ?? Self.currentSchemaVersion
-        layout = (try? container.decodeIfPresent(ShortcutsPanelLayout.self, forKey: .layout)) ?? .grid
         let rawPins = (try? container.decodeIfPresent([LossyPinnedShortcut].self, forKey: .pins)) ?? []
         pins = Self.deduplicated(rawPins.compactMap(\.value))
     }

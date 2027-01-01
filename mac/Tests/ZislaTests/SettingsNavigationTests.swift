@@ -331,7 +331,7 @@ struct SettingsNavigationTests {
             "LipSense",
             "Harbor",
             "Beam",
-            "快捷指令面板",
+            "Relay",
             "权限",
             "反馈与更新",
         ])

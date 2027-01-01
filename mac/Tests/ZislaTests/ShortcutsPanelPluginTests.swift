@@ -159,6 +159,8 @@ struct ShortcutsPanelPluginTests {
     @Test
     func officialRegistrationGatingAndSettingsFallbackWork() async throws {
         let entry = try #require(BuiltInOfficialPlugin.all.first { $0.id == ShortcutsPanelPlugin.id })
+        #expect(ShortcutsPanelPlugin.titleKey == "Relay")
+        #expect(IslandModule.shortcutsPanel.title == "Relay")
         #expect(entry.section == .shortcutsPanel)
         #expect(entry.section.group == .plugins)
         #expect(!entry.section.isVisible(settings: .default, enabledPlugins: []))
@@ -192,11 +194,13 @@ struct ShortcutsPanelPluginTests {
         #expect(disabledSearch.contains { $0.section == .plugins && $0.title == ShortcutsPanelPlugin.titleKey })
         #expect(!disabledSearch.contains { $0.section == .shortcutsPanel })
 
-        let enabledSearch = SettingsSearchIndex.results(
-            for: "Shortcuts Panel", settings: .default,
-            locale: AppLanguage.english.locale, displayCount: 1, enabledPlugins: [.shortcutsPanel]
-        )
-        #expect(enabledSearch.contains { $0.section == .shortcutsPanel && $0.title == ShortcutsPanelPlugin.titleKey })
+        for query in ["Relay", "Shortcuts", "快捷指令面板"] {
+            let enabledSearch = SettingsSearchIndex.results(
+                for: query, settings: .default,
+                locale: AppLanguage.english.locale, displayCount: 1, enabledPlugins: [.shortcutsPanel]
+            )
+            #expect(enabledSearch.contains { $0.section == .shortcutsPanel && $0.title == "Relay" })
+        }
 
         let disabledCommands = CommandPaletteCatalog.commands(
             settings: .default, locale: AppLanguage.english.locale, enabledPlugins: []
@@ -205,7 +209,7 @@ struct ShortcutsPanelPluginTests {
         let enabledCommands = CommandPaletteCatalog.commands(
             settings: .default, locale: AppLanguage.english.locale, enabledPlugins: [.shortcutsPanel]
         )
-        #expect(enabledCommands.contains { $0.action == .module(.shortcutsPanel) })
+        #expect(enabledCommands.contains { $0.action == .module(.shortcutsPanel) && $0.aliases.contains("Shortcuts") })
 
         // Back/forward navigation skips disabled plugin section.
         let input = SettingsInput()
@@ -284,17 +288,36 @@ struct ShortcutsPanelPluginTests {
         await Task.yield()
         #expect(plugin.executionState(for: id) == .idle)
 
-        // Failure path surfaces localized/error message.
+        // Failure path surfaces localized/error message in both executionState and dismissible banner state.
         events.removeAll()
         await client.configure(runError: MockShortcutsFailure(errorDescription: "boom"), suspendRuns: false)
         await plugin.run(pin)?.value
         #expect(plugin.executionState(for: id) == .failed("boom"))
+        #expect(plugin.latestRunError == "boom")
         await resetGate.waitUntilWaiting()
         await resetGate.releaseAll()
+        await Task.yield()
+        await Task.yield()
+        #expect(plugin.executionState(for: id) == .idle)
+        #expect(plugin.latestRunError == nil)
         #expect(events == [
             .running(id: id, name: shortcut.name, symbol: pin.symbol),
             .failed(id: id, name: shortcut.name, message: "boom"),
         ])
+
+        // Manual dismiss clears the banner, and starting another run clears any previous failure banner.
+        await plugin.run(pin)?.value
+        #expect(plugin.latestRunError == "boom")
+        plugin.dismissRunError()
+        #expect(plugin.latestRunError == nil)
+        await plugin.run(pin)?.value
+        #expect(plugin.latestRunError == "boom")
+        await client.configure(runError: nil, suspendRuns: true)
+        let retryTask = try #require(plugin.run(pin))
+        #expect(plugin.latestRunError == nil)
+        await client.waitUntilRunStarted(count: 5)
+        await client.resumeAllRuns()
+        await retryTask.value
 
         // Cancellation clears without emitting failure.
         events.removeAll()
@@ -305,8 +328,9 @@ struct ShortcutsPanelPluginTests {
             .cleared(id: id),
         ])
         #expect(plugin.executionState(for: id) == .idle)
+        #expect(plugin.latestRunError == nil)
 
-        // Missing shortcut fails without invoking runner.
+        // Missing shortcut fails without invoking runner and surfaces the banner message.
         events.removeAll()
         await client.configure(listed: [], suspendRuns: false)
         await plugin.refreshShortcuts()?.value
@@ -314,13 +338,19 @@ struct ShortcutsPanelPluginTests {
         let callsBeforeMissing = await client.runCalls.count
         #expect(plugin.run(pin) == nil)
         #expect(await client.runCalls.count == callsBeforeMissing)
+        let missingMessage = AppLocalization.text("快捷指令不存在或已被删除")
+        #expect(plugin.latestRunError == missingMessage)
         #expect(events == [
             .failed(
                 id: id,
                 name: shortcut.name,
-                message: AppLocalization.text("快捷指令不存在或已被删除")
+                message: missingMessage
             ),
         ])
+
+        // Unpinning the failing shortcut clears its banner message.
+        plugin.unpin(id: id)
+        #expect(plugin.latestRunError == nil)
     }
 
     @Test
@@ -422,19 +452,18 @@ struct ShortcutsPanelLocalizationTests {
                 #expect(AppLocalization.string(key, locale: language.locale) == value)
             }
         }
-        #expect(AppLocalization.string("快捷指令面板", locale: Locale(identifier: "en")) == "Shortcuts Panel")
-        #expect(AppLocalization.string("快捷指令面板", locale: Locale(identifier: "ar")) == "لوحة الاختصارات")
+        #expect(AppLocalization.string("Relay", locale: Locale(identifier: "en")) == "Relay")
+        #expect(AppLocalization.string("Relay", locale: Locale(identifier: "ar")) == "Relay")
     }
 
     private static let requiredKeys = [
-        "快捷指令面板",
+        "Relay",
         "在灵动岛中固定并一键运行常用 Apple 快捷指令。",
         "搜索快捷指令",
         "刷新列表",
-        "紧凑网格",
         "列表",
         "尚未固定快捷指令",
-        "请先在「设置 → 快捷指令面板」中固定常用指令。",
+        "请先在「设置 → Relay」中固定常用指令。",
         "没有匹配的快捷指令",
         "已缺失",
         "快捷指令不存在或已被删除",
@@ -452,7 +481,6 @@ struct ShortcutsPanelLocalizationTests {
         "下移",
         "图标",
         "颜色",
-        "布局",
         "无法保存快捷指令配置",
         "蓝色", "紫色", "粉色", "红色", "橙色", "黄色", "绿色", "青色", "靛蓝色", "灰色",
         "运行 %@",
