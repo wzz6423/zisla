@@ -358,7 +358,9 @@ struct TeleprompterVoiceFollowerTests {
         #expect(fallbackFollower.statusText == AppLocalization.text("正在聆听（仅语音，未启用 LipSense）"))
         #expect(disabledLip.cameraRequestCount == 0)
 
-        // Active combined mode: requests alternatives, fuses lip tokens with cumulative audio tail.
+        // Active combined mode: requests alternatives and fuses recent lip tokens into audio scoring.
+        // A single lip token ("delta") cannot advance on its own, while audio alone favors closer line 0,
+        // so only audio+lip fusion selects line 2.
         let combinedSpeech = MockSpeechBackend()
         combinedSpeech.speechStatus = .authorized
         combinedSpeech.microphoneStatus = .authorized
@@ -366,9 +368,9 @@ struct TeleprompterVoiceFollowerTests {
         combinedLip.readinessResult = .ready(.english)
         combinedLip.cameraStatus = .authorized
         combinedLip.nextCapture.snapshotResult = [UInt8](repeating: 2, count: 100)
-        combinedLip.recognitionResults = ["gamma delta"]
+        combinedLip.recognitionResults = ["delta"]
         let gate = AsyncGate()
-        let combinedScript = "hello world alpha beta\nmiddle filler sentence here\nhello world gamma delta"
+        let combinedScript = "hello world alpha beta\none two three\nhello world gamma delta"
         let combinedFollower = TeleprompterVoiceFollower(
             script: combinedScript,
             backend: combinedSpeech,
@@ -385,8 +387,9 @@ struct TeleprompterVoiceFollowerTests {
 
         gate.releaseNext()
         try await waitUntil { combinedLip.recognizeCount == 1 }
-        // Wait a tick for handleVisualTranscript to record recent lip tokens.
+        // Wait a tick for handleVisualTranscript to record recent lip tokens without advancing alone.
         try await Task.sleep(for: .milliseconds(20))
+        #expect(combinedFollower.scrollTarget == nil)
 
         combinedSpeech.emitTranscript([
             "hello world alpha beta",

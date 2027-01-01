@@ -85,7 +85,7 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
     private let driver: any LipReadingCaptureSessionDriver
     private let rollingWindowDuration: Double?
     private let lifecycle = OSAllocatedUnfairLock(initialState: LifecycleState())
-    private let tracker = FaceTracker()
+    private let detectFace: (CVPixelBuffer) -> (faceBox: FaceBox?, anchors: Anchors?)
     private var frames: [GrayFrame] = []
     private var anchors: [Anchors?] = []
     private var times: [Double] = []
@@ -109,6 +109,11 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
         sampleQueue = DispatchQueue(label: "dev.wzz.zisla.lip-reading.samples", qos: .userInitiated)
         driver = AVCaptureSessionDriver(deviceProvider: deviceProvider)
         self.rollingWindowDuration = rollingWindowDuration
+        let tracker = FaceTracker()
+        detectFace = { pixelBuffer in
+            let observation = tracker.detect(pixelBuffer)
+            return (observation?.faceBox, observation?.anchors)
+        }
         super.init()
     }
 
@@ -116,12 +121,22 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
         driver: any LipReadingCaptureSessionDriver,
         sessionQueue: DispatchQueue,
         sampleQueue: DispatchQueue,
-        rollingWindowDuration: Double? = nil
+        rollingWindowDuration: Double? = nil,
+        detectFace: ((CVPixelBuffer) -> (faceBox: FaceBox?, anchors: Anchors?))? = nil
     ) {
         self.driver = driver
         self.sessionQueue = sessionQueue
         self.sampleQueue = sampleQueue
         self.rollingWindowDuration = rollingWindowDuration
+        if let detectFace {
+            self.detectFace = detectFace
+        } else {
+            let tracker = FaceTracker()
+            self.detectFace = { pixelBuffer in
+                let observation = tracker.detect(pixelBuffer)
+                return (observation?.faceBox, observation?.anchors)
+            }
+        }
         super.init()
     }
 
@@ -214,8 +229,7 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
         } else {
             startIndex = 0
         }
-        let origin = times[startIndex]
-        let slicedTimes = times[startIndex...].map { $0 - origin }
+        let slicedTimes = Array(times[startIndex...])
         let slicedFrames = Array(frames[startIndex...])
         let slicedAnchors = Array(anchors[startIndex...])
         return buildCrops(
@@ -321,15 +335,15 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
             return
         }
 
-        let observation = tracker.detect(pixelBuffer)
-        guard let gray = GrayFrame(pixelBuffer: pixelBuffer, box: observation?.faceBox) else { return }
+        let detection = detectFace(pixelBuffer)
+        guard let gray = GrayFrame(pixelBuffer: pixelBuffer, box: detection.faceBox) else { return }
         guard lifecycle.withLock({ $0.acceptingFrames }), !expired else { return }
         if firstTimestamp == nil {
             firstTimestamp = presentationTime
         }
         lastAcceptedRelativeTime = relativeTime
         frames.append(gray)
-        anchors.append(observation?.anchors)
+        anchors.append(detection.anchors)
         times.append(relativeTime)
         if let rollingWindowDuration {
             pruneRollingWindowOnSampleQueue(latestRelativeTime: relativeTime, windowDuration: rollingWindowDuration)

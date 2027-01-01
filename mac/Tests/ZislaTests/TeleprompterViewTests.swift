@@ -710,6 +710,32 @@ struct TeleprompterViewTests {
         scrollView.contentView.scroll(to: NSPoint(x: 0, y: 40))
         scrollView.reflectScrolledClipView(scrollView.contentView)
         #expect(manualScrollOffsets.count == 1, "Bounds changes after live scroll ends must not re-anchor")
+
+        // Non-live-scroll wheel events do not post live-scroll notifications, so scrollWheel must re-anchor.
+        let wheelWindow = NSWindow(
+            contentRect: NSRect(x: -100_000, y: -100_000, width: 320, height: 140),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        wheelWindow.isReleasedWhenClosed = false
+        wheelWindow.contentView = scrollView
+        defer {
+            wheelWindow.contentView = nil
+            wheelWindow.close()
+        }
+        scrollView.layoutSubtreeIfNeeded()
+        scrollView.tile()
+        wheelWindow.displayIfNeeded()
+        let wheelCGEvent = try #require(
+            CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -40, wheel2: 0, wheel3: 0)
+        )
+        let wheelEvent = try #require(NSEvent(cgEvent: wheelCGEvent))
+        let countBeforeWheel = manualScrollOffsets.count
+        scrollView.scrollWheel(with: wheelEvent)
+        #expect(manualScrollOffsets.count > countBeforeWheel, "Non-live-scroll wheel event must trigger manual re-anchor")
+        let lastWheelOffset = try #require(manualScrollOffsets.last)
+        #expect(lastWheelOffset > 0)
     }
 
     private func pressAccessibilityButton(_ button: NSObject) {

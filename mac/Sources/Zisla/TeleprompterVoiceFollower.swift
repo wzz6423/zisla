@@ -153,8 +153,6 @@ final class TeleprompterVoiceFollower: ObservableObject {
     private var lastTranscriptTokenCount = 0
     private var transcriptBaselineCount = 0
     private var lastEffectiveTokens: [String] = []
-    private var lastEffectiveAudioCandidates: [[String]] = []
-    private var recentLipText = ""
     private var recentLipTokens: [String] = []
     private var recentLipUpdatedAt: TimeInterval?
     private var lastVisualTokens: [String] = []
@@ -223,8 +221,6 @@ final class TeleprompterVoiceFollower: ObservableObject {
         matcher.reanchor(toUTF16Offset: offset)
         transcriptBaselineCount = lastTranscriptTokenCount
         lastEffectiveTokens = []
-        lastEffectiveAudioCandidates = []
-        recentLipText = ""
         recentLipTokens = []
         recentLipUpdatedAt = nil
         lastVisualTokens = []
@@ -266,8 +262,6 @@ final class TeleprompterVoiceFollower: ObservableObject {
         lastTranscriptTokenCount = 0
         transcriptBaselineCount = 0
         lastEffectiveTokens = []
-        lastEffectiveAudioCandidates = []
-        recentLipText = ""
         recentLipTokens = []
         recentLipUpdatedAt = nil
         lastVisualTokens = []
@@ -499,15 +493,11 @@ final class TeleprompterVoiceFollower: ObservableObject {
                     let slice = Array(entry.tokens[start...])
                     return slice.isEmpty ? nil : slice
                 }
-                lastEffectiveAudioCandidates = effectiveCandidates
                 state = .listening
                 armSilenceTimer(startID: startID)
 
-                let orderedAudioCandidates = orderedCandidatesWithLipFusion(
-                    tokenized: effectiveCandidates
-                )
                 let lipTokens = freshLipTokens()
-                if let match = matcher.advance(audioCandidates: orderedAudioCandidates, visualTokens: lipTokens),
+                if let match = matcher.advance(audioCandidates: effectiveCandidates, visualTokens: lipTokens),
                    match.didAdvance {
                     scrollTarget = TeleprompterVoiceScrollTarget(id: UUID(), utf16Offset: match.utf16Start)
                 }
@@ -531,7 +521,6 @@ final class TeleprompterVoiceFollower: ObservableObject {
             lastTranscriptTokenCount = 0
             transcriptBaselineCount = 0
             lastEffectiveTokens = []
-            lastEffectiveAudioCandidates = []
             sessionReceivedTranscript = false
             beginAudioStreaming(startID: startID)
         }
@@ -543,14 +532,12 @@ final class TeleprompterVoiceFollower: ObservableObject {
         let tokens = TeleprompterSpeechMatcher.normalizedTokenTexts(from: trimmed)
         guard !tokens.isEmpty, tokens != lastVisualTokens else { return }
         lastVisualTokens = tokens
-        recentLipText = trimmed
         recentLipTokens = tokens
         recentLipUpdatedAt = now()
         state = .listening
         armSilenceTimer(startID: startID)
 
-        let audioCandidates = recognitionMode == .audioAndLip ? lastEffectiveAudioCandidates : []
-        if let match = matcher.advance(audioCandidates: audioCandidates, visualTokens: tokens),
+        if let match = matcher.advance(audioCandidates: [], visualTokens: tokens),
            match.didAdvance {
             scrollTarget = TeleprompterVoiceScrollTarget(id: UUID(), utf16Offset: match.utf16Start)
         }
@@ -562,35 +549,6 @@ final class TeleprompterVoiceFollower: ObservableObject {
             return []
         }
         return recentLipTokens
-    }
-
-    private func orderedCandidatesWithLipFusion(
-        tokenized: [[String]]
-    ) -> [[String]] {
-        let lipTokens = freshLipTokens()
-        guard recognitionMode == .audioAndLip,
-              !lipTokens.isEmpty,
-              tokenized.count >= 2,
-              !recentLipText.isEmpty else {
-            return tokenized
-        }
-        // Slice each cumulative transcript candidate to the rolling lip window length so
-        // `LipReadingFusion.select` compares matching time spans instead of full histories.
-        let tailTexts = tokenized.map { tokens -> String in
-            let tail = tokens.suffix(lipTokens.count)
-            let hasCJK = tail.contains { token in
-                token.unicodeScalars.contains { $0.properties.isIdeographic }
-            }
-            return tail.joined(separator: hasCJK ? "" : " ")
-        }
-        let selected = LipReadingFusion.select(tailTexts, visual: recentLipText)
-        guard let winnerIndex = tailTexts.firstIndex(of: selected), winnerIndex > 0 else {
-            return tokenized
-        }
-        var reordered = tokenized
-        let winner = reordered.remove(at: winnerIndex)
-        reordered.insert(winner, at: 0)
-        return reordered
     }
 
     private func armSilenceTimer(startID: UUID) {

@@ -705,6 +705,9 @@ final class TeleprompterScrollContainer: NSScrollView {
         }
     }
 
+    // Overriding `scrollWheel(with:)` causes AppKit to disable responsive scrolling unless opted back in.
+    override class var isCompatibleWithResponsiveScrolling: Bool { true }
+
     override func scrollWheel(with event: NSEvent) {
         cancelProgrammaticAnimation()
         let wasWheelActive = isWheelScrollActive

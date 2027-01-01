@@ -205,6 +205,106 @@ struct TeleprompterSpeechMatcherTests {
     }
 
     @Test
+    func exactMandarinPinyinHomophonesCrossThresholdAndOutrankFuzzyMatches() throws {
+        // Two-character pure homophone with zero exact character overlap:
+        // exact Pinyin (+1.65 * 2 = 3.30 >= 2.8) matches, whereas fuzzy-only (+1.25 * 2 = 2.50 < 2.8) would not.
+        let script = "提词"
+        let spoken = "题瓷"
+        let scriptTokens = TeleprompterSpeechMatcher.tokenize(script)
+        let spokenTokens = TeleprompterSpeechMatcher.tokenize(spoken)
+        #expect(scriptTokens.count == 2)
+        #expect(spokenTokens.count == 2)
+        for (scriptToken, spokenToken) in zip(scriptTokens, spokenTokens) {
+            #expect(scriptToken.text != spokenToken.text)
+            #expect(scriptToken.pinyin != nil)
+            #expect(scriptToken.pinyin == spokenToken.pinyin)
+        }
+
+        var twoCharMatcher = TeleprompterSpeechMatcher(script: script)
+        let matchRaw = twoCharMatcher.advance(withTranscript: spoken)
+        let match = try #require(matchRaw)
+        #expect(match.didAdvance)
+        #expect(match.tokenIndex == 1)
+
+        // Exact Pinyin homophones (+1.65) must outrank an earlier fuzzy-only span (+1.25) with zero exact overlap.
+        let rankedScript = "增似南\n政事兰"
+        var rankedMatcher = TeleprompterSpeechMatcher(script: rankedScript)
+        let rankedRaw = rankedMatcher.advance(withTranscript: "正式蓝")
+        let ranked = try #require(rankedRaw)
+        #expect(ranked.didAdvance)
+        #expect(ranked.lineIndex == 1)
+    }
+
+    @Test
+    func fuzzyMandarinPinyinMatchesWithoutExactCharacterOrPinyinOverlap() throws {
+        // Pure fuzzy Mandarin pairs covering zh/z, eng/en, sh/s, l/n, and f/h with zero exact character or Pinyin overlap.
+        let script = "正式蓝湖"
+        let spoken = "增似南福"
+        let scriptTokens = TeleprompterSpeechMatcher.tokenize(script)
+        let spokenTokens = TeleprompterSpeechMatcher.tokenize(spoken)
+        #expect(scriptTokens.count == 4)
+        #expect(spokenTokens.count == 4)
+        for (scriptToken, spokenToken) in zip(scriptTokens, spokenTokens) {
+            #expect(scriptToken.text != spokenToken.text)
+            #expect(scriptToken.pinyin != nil)
+            #expect(scriptToken.pinyin != spokenToken.pinyin)
+            #expect(scriptToken.fuzzyPinyin != nil)
+            #expect(scriptToken.fuzzyPinyin == spokenToken.fuzzyPinyin)
+        }
+
+        var matcher = TeleprompterSpeechMatcher(script: script)
+        let matchRaw = matcher.advance(withTranscript: spoken)
+        let match = try #require(matchRaw)
+        #expect(match.didAdvance)
+        #expect(match.tokenIndex == 3)
+        #expect(Self.utf16Slice(of: script, start: match.utf16Start, length: match.utf16Length) == "湖")
+    }
+
+    @Test
+    func recoveryWindowVisualCorroborationDisambiguatesDistantAudioCandidates() throws {
+        // Two distant spans beyond forwardWindow (48) and within recoveryForwardWindow (240):
+        // line 15 (tokens 60..63) has slightly lower distance penalty than line 22 (tokens 88..91),
+        // so audio alone prefers line 15 while recovery-window visual corroboration shifts the winner to line 22.
+        let lines = (0..<30).map { index -> String in
+            switch index {
+            case 15:
+                return "cobalt harbor velvet compass"
+            case 22:
+                return "amber summit lantern beacon"
+            default:
+                return "pad\(index)a pad\(index)b pad\(index)c pad\(index)d"
+            }
+        }
+        let script = lines.joined(separator: "\n")
+        let audioCandidates = [
+            ["cobalt", "harbor", "velvet", "compass"],
+            ["amber", "summit", "lantern", "beacon"],
+        ]
+
+        // Control without visual tokens recovers to the closer line 15.
+        var audioOnlyMatcher = TeleprompterSpeechMatcher(script: script)
+        #expect(audioOnlyMatcher.advance(audioCandidates: audioCandidates, visualTokens: []) == nil)
+        let audioOnlyRaw = audioOnlyMatcher.advance(audioCandidates: audioCandidates, visualTokens: [])
+        let audioOnlyRecovered = try #require(audioOnlyRaw)
+        #expect(audioOnlyRecovered.didAdvance)
+        #expect(audioOnlyRecovered.lineIndex == 15)
+
+        // With distant visual lip tokens matching line 22, recovery corroboration selects line 22.
+        var corroboratedMatcher = TeleprompterSpeechMatcher(script: script)
+        let visualTokens = ["lantern", "beacon"]
+        #expect(corroboratedMatcher.advance(audioCandidates: audioCandidates, visualTokens: visualTokens) == nil)
+        #expect(corroboratedMatcher.cursor == 0)
+
+        let corroboratedRaw = corroboratedMatcher.advance(
+            audioCandidates: audioCandidates,
+            visualTokens: visualTokens
+        )
+        let corroborated = try #require(corroboratedRaw)
+        #expect(corroborated.didAdvance)
+        #expect(corroborated.lineIndex == 22)
+    }
+
+    @Test
     func matchesEnglishEditDistanceAndPrefix() throws {
         var matcher = TeleprompterSpeechMatcher(script: "Testing teleprompter recognition pipeline")
         // Exact "testing" (+2.0) + prefix "teleprom" (+1.2) = 3.2 >= 2.8.
