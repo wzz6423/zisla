@@ -4590,3 +4590,10 @@
 "正在准备语音跟随…" = "Sesle takip hazırlanıyor…";
 "静音已暂停" = "Sessizlikte duraklatıldı";
 "语音识别已停止，请重新开启" = "Konuşma tanıma durdu. Yeniden etkinleştirin.";
+"语音识别" = "Yalnızca ses";
+"语音 + 唇语" = "Ses + dudak okuma";
+"纯唇语" = "Yalnızca dudak okuma";
+"识别模式" = "Tanıma modu";
+"正在综合识别" = "Ses ve dudak takibi";
+"正在唇语跟随" = "Dudak takibi";
+"正在聆听（仅语音，未启用 LipSense）" = "Dinleniyor (yalnızca ses; LipSense kapalı)";

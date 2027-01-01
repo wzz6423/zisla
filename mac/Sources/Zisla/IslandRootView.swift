@@ -225,8 +225,12 @@ struct IslandRootView: View {
                                     }
                                 } else if model.isTeleprompterPresented {
                                     DeferredMount {
-                                        TeleprompterView(onClose: model.dismissTeleprompter)
-                                            .frame(width: surfaceSize.width, height: surfaceSize.height)
+                                        TeleprompterView(
+                                            lipReading: model.lipReading,
+                                            settingsStore: settingsStore,
+                                            onClose: model.dismissTeleprompter
+                                        )
+                                        .frame(width: surfaceSize.width, height: surfaceSize.height)
                                     }
                                 } else {
                                     DeferredMount {

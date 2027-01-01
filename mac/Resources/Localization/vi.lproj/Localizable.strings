@@ -4590,3 +4590,10 @@
 "正在准备语音跟随…" = "Đang chuẩn bị cuộn theo giọng nói…";
 "静音已暂停" = "Tạm dừng khi im lặng";
 "语音识别已停止，请重新开启" = "Nhận dạng giọng nói đã dừng. Hãy bật lại.";
+"语音识别" = "Chỉ giọng nói";
+"语音 + 唇语" = "Giọng nói + đọc khẩu hình";
+"纯唇语" = "Chỉ đọc khẩu hình";
+"识别模式" = "Chế độ nhận dạng";
+"正在综合识别" = "Theo dõi giọng nói & khẩu hình";
+"正在唇语跟随" = "Theo dõi khẩu hình";
+"正在聆听（仅语音，未启用 LipSense）" = "Đang nghe (chỉ giọng nói; LipSense tắt)";

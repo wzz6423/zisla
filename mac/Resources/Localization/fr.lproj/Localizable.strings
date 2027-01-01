@@ -4586,3 +4586,10 @@
 "正在准备语音跟随…" = "Préparation du suivi vocal…";
 "静音已暂停" = "En pause pendant le silence";
 "语音识别已停止，请重新开启" = "La reconnaissance vocale s’est arrêtée. Réactivez le suivi vocal.";
+"语音识别" = "Voix seule";
+"语音 + 唇语" = "Voix + lecture labiale";
+"纯唇语" = "Lecture labiale seule";
+"识别模式" = "Mode de reconnaissance";
+"正在综合识别" = "Suivi voix et lèvres";
+"正在唇语跟随" = "Suivi des lèvres";
+"正在聆听（仅语音，未启用 LipSense）" = "Écoute (voix seule ; LipSense désactivé)";

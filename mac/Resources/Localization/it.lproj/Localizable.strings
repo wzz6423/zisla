@@ -4590,3 +4590,10 @@
 "正在准备语音跟随…" = "Preparazione scorrimento vocale…";
 "静音已暂停" = "In pausa per silenzio";
 "语音识别已停止，请重新开启" = "Il riconoscimento vocale si è interrotto. Riattivalo.";
+"语音识别" = "Solo voce";
+"语音 + 唇语" = "Voce + lettura labiale";
+"纯唇语" = "Solo lettura labiale";
+"识别模式" = "Modalità di riconoscimento";
+"正在综合识别" = "Tracciamento voce e labbra";
+"正在唇语跟随" = "Tracciamento labiale";
+"正在聆听（仅语音，未启用 LipSense）" = "In ascolto (solo voce; LipSense disattivato)";

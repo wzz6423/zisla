@@ -182,6 +182,172 @@ struct TeleprompterSpeechMatcherTests {
     }
 
     @Test
+    func matchesTraditionalSimplifiedHomophonesAndFuzzyMandarinPinyin() throws {
+        let script = "欢迎使用提词器识别正式蓝天湖水"
+        var matcher = TeleprompterSpeechMatcher(script: script)
+
+        // Traditional Chinese + exact homophone ("題詞器" -> "题词器" vs "提词器" shares pinyin).
+        let firstRaw = matcher.advance(withTranscript: "歡迎使用題詞器")
+        let first = try #require(firstRaw)
+        #expect(first.didAdvance)
+        #expect(Self.utf16Slice(of: script, start: first.utf16Start, length: first.utf16Length) == "器")
+
+        // Fuzzy Mandarin pinyin: 增是 -> 正式, 南天 -> 蓝天, 福水 -> 湖水.
+        let secondRaw = matcher.advance(withTranscript: "十别 增是 南天 福水")
+        let second = try #require(secondRaw)
+        #expect(second.didAdvance)
+        #expect(Self.utf16Slice(of: script, start: second.utf16Start, length: second.utf16Length) == "水")
+
+        // Unrelated characters must not falsely advance.
+        var unrelatedMatcher = TeleprompterSpeechMatcher(script: "今天天气真不错")
+        #expect(unrelatedMatcher.advance(withTranscript: "电脑键盘鼠标屏幕") == nil)
+        #expect(unrelatedMatcher.cursor == 0)
+    }
+
+    @Test
+    func matchesEnglishEditDistanceAndPrefix() throws {
+        var matcher = TeleprompterSpeechMatcher(script: "Testing teleprompter recognition pipeline")
+        // Exact "testing" (+2.0) + prefix "teleprom" (+1.2) = 3.2 >= 2.8.
+        let prefixRaw = matcher.advance(withTranscript: "testing teleprom")
+        let prefixMatch = try #require(prefixRaw)
+        #expect(prefixMatch.didAdvance)
+        #expect(prefixMatch.tokenIndex == 1)
+
+        // "recognision" (distance 1, +1.4) and "pipelne" (distance 1, +1.4) = 2.8.
+        let fuzzyRaw = matcher.advance(withTranscript: "recognision pipelne")
+        let fuzzyMatch = try #require(fuzzyRaw)
+        #expect(fuzzyMatch.didAdvance)
+        #expect(fuzzyMatch.tokenIndex == 3)
+    }
+
+    @Test
+    func progressiveRecoveryEscapesStuckCursorOnlyWithStrongMultiTokenAnchor() throws {
+        let lines = (0..<30).map { index -> String in
+            if index == 20 {
+                return "quantum zephyr obsidian kaleidoscope"
+            }
+            let tag = "item\(index)"
+            return "\(tag)alpha \(tag)beta \(tag)gamma \(tag)delta"
+        }
+        let script = lines.joined(separator: "\n")
+        var matcher = TeleprompterSpeechMatcher(script: script)
+
+        // Target is line 20 (80 tokens ahead), beyond forwardWindow=48 and within recoveryForwardWindow=240.
+        let distantPhrase = "quantum zephyr obsidian kaleidoscope"
+        // First unmatched update does not jump yet.
+        #expect(matcher.advance(withTranscript: distantPhrase) == nil)
+        #expect(matcher.cursor == 0)
+
+        // Second consecutive unmatched update with 4 strong tokens recovers.
+        let recoveredRaw = matcher.advance(withTranscript: distantPhrase)
+        let recovered = try #require(recoveredRaw)
+        #expect(recovered.didAdvance)
+        #expect(recovered.lineIndex == 20)
+
+        // Short/weak off-script text after being stuck must not jump.
+        var shortMatcher = TeleprompterSpeechMatcher(script: script)
+        #expect(shortMatcher.advance(withTranscript: "quantum zephyr") == nil)
+        #expect(shortMatcher.advance(withTranscript: "quantum zephyr") == nil)
+        #expect(shortMatcher.cursor == 0)
+
+        // Low match-ratio text (4 matches mixed with 4 unrelated tokens) must not recover.
+        var weakMatcher = TeleprompterSpeechMatcher(script: script)
+        let noisyPhrase = "quantum foo zephyr bar obsidian baz kaleidoscope qux"
+        #expect(weakMatcher.advance(withTranscript: noisyPhrase) == nil)
+        #expect(weakMatcher.advance(withTranscript: noisyPhrase) == nil)
+        #expect(weakMatcher.cursor == 0)
+    }
+
+    @Test
+    func fusesAudioAlternativesAndVisualLipTokensWithStrongFallback() throws {
+        let script = "Opening remarks about cloud latency\nSecond chapter explains caching"
+        var matcher = TeleprompterSpeechMatcher(script: script)
+
+        // Alternative candidate matches script while primary is noisy.
+        let altRaw = matcher.advance(
+            audioCandidates: [
+                ["random", "noise", "phrase"],
+                ["opening", "remarks", "about", "cloud"],
+            ],
+            visualTokens: ["about", "cloud"]
+        )
+        let altMatch = try #require(altRaw)
+        #expect(altMatch.didAdvance)
+        #expect(altMatch.lineIndex == 0)
+
+        // Visual-only fallback advances when >= 2 tokens match with high precision.
+        let visualFallbackRaw = matcher.advance(
+            audioCandidates: [],
+            visualTokens: ["second", "chapter", "explains"]
+        )
+        let visualFallback = try #require(visualFallbackRaw)
+        #expect(visualFallback.didAdvance)
+        #expect(visualFallback.lineIndex == 1)
+
+        // Weak single visual token does not advance.
+        var weakVisual = TeleprompterSpeechMatcher(script: "Opening remarks about cloud latency")
+        #expect(weakVisual.advance(audioCandidates: [], visualTokens: ["cloud"]) == nil)
+        #expect(weakVisual.cursor == 0)
+
+        // Visual corroboration breaks tie toward the visually confirmed span.
+        let repeatedScript = "hello world alpha beta\nfiller words one two\nhello world gamma delta"
+        var tieMatcher = TeleprompterSpeechMatcher(script: repeatedScript)
+        let tieBreakRaw = tieMatcher.advance(
+            audioCandidates: [
+                ["hello", "world", "alpha", "beta"],
+                ["hello", "world", "gamma", "delta"],
+            ],
+            visualTokens: ["gamma", "delta"]
+        )
+        let tieBreak = try #require(tieBreakRaw)
+        #expect(tieBreak.lineIndex == 2)
+    }
+
+    @Test
+    func preferredRecognitionLocaleRespectsExplicitConfigAndScriptLanguage() {
+        let zhSystem = Locale(identifier: "zh-CN")
+        let enSystem = Locale(identifier: "en-US")
+
+        #expect(
+            TeleprompterSpeechMatcher.preferredRecognitionLocale(
+                script: "Hello world",
+                configuredLanguage: .traditionalChinese,
+                systemLocale: enSystem
+            ).identifier == "zh-TW"
+        )
+        #expect(
+            TeleprompterSpeechMatcher.preferredRecognitionLocale(
+                script: "大家好，欢迎来到今天的演示。",
+                configuredLanguage: nil,
+                systemLocale: enSystem
+            ).identifier == "zh-CN"
+        )
+        #expect(
+            TeleprompterSpeechMatcher.preferredRecognitionLocale(
+                script: "Welcome everyone to our demo.",
+                configuredLanguage: nil,
+                systemLocale: zhSystem
+            ).identifier == "en-US"
+        )
+        #expect(
+            TeleprompterSpeechMatcher.preferredRecognitionLocale(
+                script: "大家好，欢迎光临。",
+                configuredLanguage: nil,
+                systemLocale: Locale(identifier: "zh-HK")
+            ).identifier == "zh-HK"
+        )
+    }
+
+    @Test
+    func contextualStringsDeduplicateSkipNoiseAndRespectLimit() {
+        let script = "a，你好世界！你好世界。\nWelcome home, Xcode; Swift!"
+        let phrases = TeleprompterSpeechMatcher.contextualStrings(from: script, limit: 3)
+        #expect(phrases == ["你好世界", "Welcome home", "Xcode"])
+        #expect(TeleprompterSpeechMatcher.contextualStrings(from: "", limit: 10).isEmpty)
+        #expect(TeleprompterSpeechMatcher.contextualStrings(from: script, limit: 0).isEmpty)
+    }
+
+    @Test
     func boundedFuzzOnLongScriptMaintainsInvariants() {
         let script = (0..<400)
             .map { index in
@@ -211,7 +377,7 @@ struct TeleprompterSpeechMatcherTests {
                 #expect(match.utf16Start + match.utf16Length <= scriptUTF16Count)
                 #expect(matcher.cursor >= previousCursor, "Cursor must stay monotonic without explicit reanchor")
                 #expect(matcher.cursor <= matcher.tokens.count)
-                #expect(matcher.cursor - previousCursor <= TeleprompterSpeechMatcher.forwardWindow)
+                #expect(matcher.cursor - previousCursor <= TeleprompterSpeechMatcher.recoveryForwardWindow)
                 previousCursor = matcher.cursor
             }
 

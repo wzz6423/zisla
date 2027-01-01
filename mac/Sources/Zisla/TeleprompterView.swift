@@ -32,12 +32,18 @@ struct TeleprompterView: View {
     init(
         recordingHeader: ScreenRecordingTeleprompterHeader? = nil,
         pasteboard: NSPasteboard = .general,
-        voiceFollower: @autoclosure @escaping () -> TeleprompterVoiceFollower = TeleprompterVoiceFollower(),
+        lipReading: LipReadingPlugin? = nil,
+        settingsStore: FeatureSettingsStore? = nil,
+        voiceFollower: @autoclosure @escaping () -> TeleprompterVoiceFollower? = nil,
         onClose: @escaping () -> Void
     ) {
         self.recordingHeader = recordingHeader
         self.pasteboard = pasteboard
-        _voiceFollower = StateObject(wrappedValue: voiceFollower())
+        let resolvedFollower = voiceFollower() ?? TeleprompterVoiceFollower(
+            lipReading: lipReading,
+            settingsStore: settingsStore
+        )
+        _voiceFollower = StateObject(wrappedValue: resolvedFollower)
         self.onClose = onClose
         let scope = recordingHeader == nil ? "toolbox" : "screenRecording"
         _script = AppStorage(wrappedValue: "", "\(scope).teleprompterScript")
@@ -228,22 +234,47 @@ struct TeleprompterView: View {
             .disabled(script.isEmpty)
             .help(isAutoScrolling ? AppLocalization.text("暂停自动滚动") : AppLocalization.text("开始自动滚动"))
 
-            Button {
-                if voiceFollower.isActive {
-                    voiceFollower.stop()
-                } else {
-                    isAutoScrolling = false
-                    voiceFollower.start()
+            HStack(spacing: 0) {
+                Button {
+                    if voiceFollower.isActive {
+                        voiceFollower.stop()
+                    } else {
+                        isAutoScrolling = false
+                        voiceFollower.start()
+                    }
+                } label: {
+                    Image(systemName: voiceFollowIconName)
+                        .foregroundStyle(voiceFollower.isActive ? Color.accentColor : Color.white)
+                        .frame(width: 26, height: 28)
                 }
-            } label: {
-                Image(systemName: voiceFollower.isActive ? "mic.fill" : "mic")
-                    .foregroundStyle(voiceFollower.isActive ? Color.accentColor : Color.white)
-                    .frame(width: 28, height: 28)
+                .buttonStyle(.plain)
+                .disabled(script.isEmpty)
+                .help(voiceFollower.isActive ? AppLocalization.text("停止语音跟随") : AppLocalization.text("开启语音跟随"))
+                .accessibilityLabel(voiceFollower.isActive ? AppLocalization.text("停止语音跟随") : AppLocalization.text("开启语音跟随"))
+
+                Menu {
+                    Picker(AppLocalization.text("识别模式"), selection: $voiceFollower.recognitionMode) {
+                        Label(AppLocalization.text("语音识别"), systemImage: "mic")
+                            .tag(VoiceInputRecognitionMode.voiceOnly)
+                        Label(AppLocalization.text("语音 + 唇语"), systemImage: "waveform.and.person.filled")
+                            .tag(VoiceInputRecognitionMode.audioAndLip)
+                        Label(AppLocalization.text("纯唇语"), systemImage: "mouth")
+                            .tag(VoiceInputRecognitionMode.lipOnly)
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 14, height: 28)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help(AppLocalization.text("识别模式"))
+                .accessibilityLabel(AppLocalization.text("识别模式"))
+                .accessibilityIdentifier("teleprompter.recognitionMode")
             }
-            .buttonStyle(.plain)
-            .disabled(script.isEmpty)
-            .help(voiceFollower.isActive ? AppLocalization.text("停止语音跟随") : AppLocalization.text("开启语音跟随"))
-            .accessibilityLabel(voiceFollower.isActive ? AppLocalization.text("停止语音跟随") : AppLocalization.text("开启语音跟随"))
 
             Button {
                 isAutoScrolling = false
@@ -293,12 +324,24 @@ struct TeleprompterView: View {
         .background(.black.opacity(surfaceOpacity), in: Capsule())
     }
 
+    private var voiceFollowIconName: String {
+        switch voiceFollower.recognitionMode {
+        case .voiceOnly: voiceFollower.isActive ? "mic.fill" : "mic"
+        case .audioAndLip: "waveform.and.person.filled"
+        case .lipOnly: voiceFollower.isActive ? "mouth.fill" : "mouth"
+        }
+    }
+
     private func voiceStatusPill(_ text: String) -> some View {
         let iconName: String
         let iconColor: Color
         switch voiceFollower.state {
         case .listening:
-            iconName = "waveform"
+            iconName = switch voiceFollower.recognitionMode {
+            case .lipOnly: "mouth"
+            case .audioAndLip where voiceFollower.isLipCaptureActive: "waveform.and.person.filled"
+            default: "waveform"
+            }
             iconColor = .green
         case .pausedOnSilence:
             iconName = "pause.circle.fill"
@@ -573,10 +616,13 @@ final class TeleprompterScrollContainer: NSScrollView {
     private var renderedStyle: TeleprompterTextStyle?
     private var isSettingOffsetSynchronously = false
     private var isAnimatingProgrammaticScroll = false
+    private var isUserScrollInProgress = false
+    private var isWheelScrollActive = false
     private var lastObservedOriginY: CGFloat = 0
     private var programmaticAnimationGeneration = 0
     private nonisolated(unsafe) var boundsObserver: NSObjectProtocol?
     private nonisolated(unsafe) var liveScrollObserver: NSObjectProtocol?
+    private nonisolated(unsafe) var endLiveScrollObserver: NSObjectProtocol?
 
     init() {
         let storage = NSTextStorage()
@@ -629,7 +675,20 @@ final class TeleprompterScrollContainer: NSScrollView {
         ) { [weak self] _ in
             guard Thread.isMainThread else { return }
             MainActor.assumeIsolated {
+                self?.isUserScrollInProgress = true
                 self?.cancelProgrammaticAnimation()
+            }
+        }
+        endLiveScrollObserver = NotificationCenter.default.addObserver(
+            forName: NSScrollView.didEndLiveScrollNotification,
+            object: self,
+            queue: nil
+        ) { [weak self] _ in
+            guard Thread.isMainThread else { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.isUserScrollInProgress = false
+                self.lastObservedOriginY = self.contentView.bounds.origin.y
             }
         }
     }
@@ -641,6 +700,17 @@ final class TeleprompterScrollContainer: NSScrollView {
         if let liveScrollObserver {
             NotificationCenter.default.removeObserver(liveScrollObserver)
         }
+        if let endLiveScrollObserver {
+            NotificationCenter.default.removeObserver(endLiveScrollObserver)
+        }
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        cancelProgrammaticAnimation()
+        let wasWheelActive = isWheelScrollActive
+        isWheelScrollActive = true
+        defer { isWheelScrollActive = wasWheelActive }
+        super.scrollWheel(with: event)
     }
 
     @available(*, unavailable)
@@ -777,7 +847,9 @@ final class TeleprompterScrollContainer: NSScrollView {
     }
 
     private func notifyManualScrollIfNeeded() {
-        guard !isSettingOffsetSynchronously, !isAnimatingProgrammaticScroll else { return }
+        guard !isSettingOffsetSynchronously,
+              !isAnimatingProgrammaticScroll,
+              isUserScrollInProgress || isWheelScrollActive else { return }
         let currentY = contentView.bounds.origin.y
         guard abs(currentY - lastObservedOriginY) > 0.5 else { return }
         lastObservedOriginY = currentY

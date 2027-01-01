@@ -83,6 +83,7 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
     private let sessionQueue: DispatchQueue
     private let sampleQueue: DispatchQueue
     private let driver: any LipReadingCaptureSessionDriver
+    private let rollingWindowDuration: Double?
     private let lifecycle = OSAllocatedUnfairLock(initialState: LifecycleState())
     private let tracker = FaceTracker()
     private var frames: [GrayFrame] = []
@@ -100,21 +101,27 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
         self.init(deviceProvider: LipReadingCaptureSession.defaultCamera)
     }
 
-    public init(deviceProvider: @escaping @Sendable () -> AVCaptureDevice?) {
+    public init(
+        deviceProvider: @escaping @Sendable () -> AVCaptureDevice?,
+        rollingWindowDuration: Double? = nil
+    ) {
         sessionQueue = DispatchQueue(label: "dev.wzz.zisla.lip-reading.session", qos: .userInitiated)
         sampleQueue = DispatchQueue(label: "dev.wzz.zisla.lip-reading.samples", qos: .userInitiated)
         driver = AVCaptureSessionDriver(deviceProvider: deviceProvider)
+        self.rollingWindowDuration = rollingWindowDuration
         super.init()
     }
 
     init(
         driver: any LipReadingCaptureSessionDriver,
         sessionQueue: DispatchQueue,
-        sampleQueue: DispatchQueue
+        sampleQueue: DispatchQueue,
+        rollingWindowDuration: Double? = nil
     ) {
         self.driver = driver
         self.sessionQueue = sessionQueue
         self.sampleQueue = sampleQueue
+        self.rollingWindowDuration = rollingWindowDuration
         super.init()
     }
 
@@ -193,6 +200,51 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
         }
     }
 
+    static func sliceRollingWindow(
+        times: [Double],
+        frames: [GrayFrame],
+        anchors: [Anchors?],
+        windowSeconds: Double?
+    ) -> [UInt8]? {
+        guard let latestTime = times.last else { return nil }
+        let startIndex: Int
+        if let windowSeconds {
+            let cutoff = latestTime - windowSeconds
+            startIndex = times.firstIndex(where: { $0 >= cutoff }) ?? 0
+        } else {
+            startIndex = 0
+        }
+        let origin = times[startIndex]
+        let slicedTimes = times[startIndex...].map { $0 - origin }
+        let slicedFrames = Array(frames[startIndex...])
+        let slicedAnchors = Array(anchors[startIndex...])
+        return buildCrops(
+            times: slicedTimes,
+            frames: slicedFrames,
+            anchors: slicedAnchors,
+            expired: false
+        )
+    }
+
+    /// Returns mouth crops for the trailing window without stopping capture or clearing the rolling buffer.
+    public func snapshotCrops(windowSeconds: Double? = nil) async -> [UInt8]? {
+        let defaultWindow = rollingWindowDuration
+        return await withCheckedContinuation { continuation in
+            sampleQueue.async { [self] in
+                guard lifecycle.withLock({ $0.acceptingFrames }) else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                continuation.resume(returning: Self.sliceRollingWindow(
+                    times: times,
+                    frames: frames,
+                    anchors: anchors,
+                    windowSeconds: windowSeconds ?? defaultWindow
+                ))
+            }
+        }
+    }
+
     public func stopAndExtractCrops() async -> [UInt8]? {
         await extractCrops()
     }
@@ -254,7 +306,9 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
         guard presentationTime.isFinite else { return }
         guard let pixelBuffer else { return }
 
-        if let startTime = firstTimestamp, presentationTime - startTime > Self.maximumCaptureDuration {
+        if rollingWindowDuration == nil,
+           let startTime = firstTimestamp,
+           presentationTime - startTime > Self.maximumCaptureDuration {
             expired = true
             clearBuffersOnSampleQueue()
             // Must dispatch off sampleQueue because AVCaptureSession.stopRunning() drains it synchronously.
@@ -277,5 +331,21 @@ public final class LipReadingCaptureSession: NSObject, AVCaptureVideoDataOutputS
         frames.append(gray)
         anchors.append(observation?.anchors)
         times.append(relativeTime)
+        if let rollingWindowDuration {
+            pruneRollingWindowOnSampleQueue(latestRelativeTime: relativeTime, windowDuration: rollingWindowDuration)
+        }
+    }
+
+    private func pruneRollingWindowOnSampleQueue(latestRelativeTime: Double, windowDuration: Double) {
+        let cutoff = latestRelativeTime - windowDuration
+        var dropCount = 0
+        while dropCount < times.count, times[dropCount] < cutoff {
+            dropCount += 1
+        }
+        if dropCount > 0 {
+            frames.removeFirst(dropCount)
+            anchors.removeFirst(dropCount)
+            times.removeFirst(dropCount)
+        }
     }
 }

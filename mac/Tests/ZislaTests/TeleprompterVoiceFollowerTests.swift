@@ -1,7 +1,9 @@
 @preconcurrency import AVFoundation
+import CoreMedia
 import Foundation
 import Testing
 import ZislaCore
+import ZislaLipReading
 
 @testable import Zisla
 
@@ -10,9 +12,11 @@ struct TeleprompterVoiceFollowerTests {
     @Test
     func initAndScriptUpdatesNeverRequestPermissions() {
         let backend = MockSpeechBackend()
+        let lipBackend = MockLipReadingBackend()
         let follower = TeleprompterVoiceFollower(
             script: "Opening line for test",
             backend: backend,
+            lipReadingBackend: lipBackend,
             scheduleSilenceCheck: { _ in {} },
             presentAuthorizationHost: { nil }
         )
@@ -23,6 +27,8 @@ struct TeleprompterVoiceFollowerTests {
         #expect(backend.speechRequestCount == 0)
         #expect(backend.microphoneRequestCount == 0)
         #expect(backend.startStreamingCount == 0)
+        #expect(lipBackend.cameraRequestCount == 0)
+        #expect(lipBackend.makeCaptureCount == 0)
     }
 
     @Test
@@ -104,7 +110,7 @@ struct TeleprompterVoiceFollowerTests {
     }
 
     @Test
-    func streamsScrollTargetsAndPausesOnSilenceThenResumes() throws {
+    func streamsScrollTargetsPassesContextualStringsAndPausesOnSilenceThenResumes() throws {
         let script = "First line opening\nSecond line continuation\nThird line finale"
         let backend = MockSpeechBackend()
         backend.speechStatus = .authorized
@@ -119,22 +125,24 @@ struct TeleprompterVoiceFollowerTests {
         )
         follower.start()
         #expect(follower.state == .listening)
+        #expect(backend.lastContextualStrings == ["First line opening", "Second line continuation", "Third line finale"])
+        #expect(backend.lastUseAlternatives == false)
         #expect(silence.scheduledCount == 1)
 
-        backend.emitTranscript("first line opening")
+        backend.emitTranscript(["first line opening"])
         let target1 = try #require(follower.scrollTarget)
         #expect(target1.utf16Offset >= 0)
         #expect(silence.scheduledCount == 2)
         #expect(silence.cancelCount == 1)
 
         // Repeating the identical transcript must not reset the silence pause.
-        backend.emitTranscript("first line opening")
+        backend.emitTranscript(["first line opening"])
         #expect(silence.scheduledCount == 2)
 
         silence.fireLatest()
         #expect(follower.state == .pausedOnSilence)
 
-        backend.emitTranscript("first line opening second line continuation")
+        backend.emitTranscript(["first line opening second line continuation"])
         #expect(follower.state == .listening)
         let target2 = try #require(follower.scrollTarget)
         #expect(target2.id != target1.id)
@@ -155,53 +163,266 @@ struct TeleprompterVoiceFollowerTests {
             presentAuthorizationHost: { nil }
         )
         follower.start()
-        backend.emitTranscript("line zero opening line one middle line two finale")
+        backend.emitTranscript(["line zero opening line one middle line two finale"])
         let reachedEndTarget = try #require(follower.scrollTarget)
 
         // User scrolls back to line 0 while cumulative transcript still contains lines 0..2.
         follower.reanchor(toUTF16Offset: 0)
-        backend.emitTranscript("line zero opening line one middle line two finale")
+        backend.emitTranscript(["line zero opening line one middle line two finale"])
         #expect(follower.scrollTarget == reachedEndTarget)
 
         // A shorter transcript simulates a restarted recognizer and clears the stale baseline.
-        backend.emitTranscript("line zero opening")
+        backend.emitTranscript(["line zero opening"])
         let restartedTarget = try #require(follower.scrollTarget)
         #expect(restartedTarget.id != reachedEndTarget.id)
         #expect(restartedTarget.utf16Offset < reachedEndTarget.utf16Offset)
     }
 
     @Test
-    func finalResultFailureAndStopTearDownCleanly() {
+    func finalResultRestartsSeamlesslyPreservingCursorAndCapsEmptyRestartLoops() throws {
+        let script = "First line opening\nSecond line continuation\nThird line finale"
         let backend = MockSpeechBackend()
         backend.speechStatus = .authorized
         backend.microphoneStatus = .authorized
         let silence = ManualSilenceScheduler()
 
         let follower = TeleprompterVoiceFollower(
-            script: "One two three four",
+            script: script,
             backend: backend,
             scheduleSilenceCheck: silence.schedule,
             presentAuthorizationHost: { nil }
         )
         follower.start()
         let session1 = backend.sessions[0]
-        backend.emitTranscript("one two", isFinal: true)
+        backend.emitTranscript(["first line opening"], isFinal: true)
         #expect(session1.stopCount == 1)
+        #expect(backend.startStreamingCount == 2)
+        #expect(follower.state == .listening)
+        let targetAfterLine0 = try #require(follower.scrollTarget)
+
+        // Matcher cursor was preserved across the seamless restart.
+        backend.emitTranscript(["second line continuation"])
+        let targetAfterLine1 = try #require(follower.scrollTarget)
+        #expect(targetAfterLine1.utf16Offset > targetAfterLine0.utf16Offset)
+
+        // Finalizing session 2 (which received text) resets the empty-restart counter.
+        backend.emitTranscript([], isFinal: true)
+        // Empty restarts are capped after maxConsecutiveEmptyRestarts (3).
+        backend.emitTranscript([], isFinal: true) // empty restart 1
+        backend.emitTranscript([], isFinal: true) // empty restart 2
+        backend.emitTranscript([], isFinal: true) // empty restart 3
+        #expect(follower.state == .listening)
+        backend.emitTranscript([], isFinal: true) // empty restart 4 exceeds cap
         #expect(follower.state == .failed(AppLocalization.text("语音识别已停止，请重新开启")))
 
         follower.start()
-        let session2 = backend.sessions[1]
+        let sessionAfterRestart = try #require(backend.sessions.last)
         backend.emitFailure("Audio engine error")
-        #expect(session2.stopCount == 1)
+        #expect(sessionAfterRestart.stopCount == 1)
         #expect(follower.state == .failed("Audio engine error"))
 
         follower.start()
-        let session3 = backend.sessions[2]
+        let finalSession = try #require(backend.sessions.last)
         let cancelsBeforeStop = silence.cancelCount
         follower.stop()
-        #expect(session3.stopCount == 1)
+        #expect(finalSession.stopCount == 1)
         #expect(silence.cancelCount > cancelsBeforeStop)
         #expect(follower.state == .idle)
+    }
+
+    @Test
+    func lipOnlyGatesOnReadinessAndCameraAndAdvancesWithoutSpeechOrMicPermissions() async throws {
+        let script = "Opening remark\nSecond remark follows here"
+        let speechBackend = MockSpeechBackend()
+
+        // Plugin disabled
+        let disabledLip = MockLipReadingBackend()
+        disabledLip.readinessResult = .pluginDisabled
+        let disabledFollower = TeleprompterVoiceFollower(
+            script: script,
+            backend: speechBackend,
+            lipReadingBackend: disabledLip,
+            recognitionMode: .lipOnly,
+            scheduleSilenceCheck: { _ in {} },
+            presentAuthorizationHost: { nil }
+        )
+        disabledFollower.start()
+        #expect(disabledFollower.state == .unavailable(AppLocalization.text("请先在「设置 → 插件」中启用 LipSense")))
+        #expect(speechBackend.speechRequestCount == 0)
+        #expect(speechBackend.microphoneRequestCount == 0)
+
+        // Model missing
+        let missingModelLip = MockLipReadingBackend()
+        missingModelLip.readinessResult = .modelMissing
+        let missingModelFollower = TeleprompterVoiceFollower(
+            script: script,
+            backend: speechBackend,
+            lipReadingBackend: missingModelLip,
+            recognitionMode: .lipOnly,
+            scheduleSilenceCheck: { _ in {} },
+            presentAuthorizationHost: { nil }
+        )
+        missingModelFollower.start()
+        #expect(missingModelFollower.state == .unavailable(AppLocalization.text("请先在「设置 → 语音输入」中下载当前语言模型")))
+
+        // Camera denied
+        let deniedLip = MockLipReadingBackend()
+        deniedLip.readinessResult = .ready(.english)
+        deniedLip.cameraStatus = .denied
+        let deniedFollower = TeleprompterVoiceFollower(
+            script: script,
+            backend: speechBackend,
+            lipReadingBackend: deniedLip,
+            recognitionMode: .lipOnly,
+            scheduleSilenceCheck: { _ in {} },
+            presentAuthorizationHost: { nil }
+        )
+        deniedFollower.start()
+        #expect(
+            deniedFollower.state == .permissionDenied(
+                AppLocalization.text("未获得摄像头权限。请在系统设置的“隐私与安全性 > 摄像头”中允许 zisla。")
+            )
+        )
+
+        // Camera start fails
+        let failStartLip = MockLipReadingBackend()
+        failStartLip.readinessResult = .ready(.english)
+        failStartLip.cameraStatus = .authorized
+        failStartLip.nextCapture.startResult = false
+        let failStartFollower = TeleprompterVoiceFollower(
+            script: script,
+            backend: speechBackend,
+            lipReadingBackend: failStartLip,
+            recognitionMode: .lipOnly,
+            scheduleSilenceCheck: { _ in {} },
+            presentAuthorizationHost: { nil }
+        )
+        failStartFollower.start()
+        try await waitUntil { !failStartFollower.isActive }
+        #expect(failStartFollower.state == .failed(AppLocalization.text("无法开启摄像头")))
+
+        // Happy path: rolling capture advances without touching mic/speech
+        let liveLip = MockLipReadingBackend()
+        liveLip.readinessResult = .ready(.english)
+        liveLip.cameraStatus = .authorized
+        liveLip.nextCapture.snapshotResult = [UInt8](repeating: 1, count: 100)
+        liveLip.recognitionResults = ["second remark follows"]
+        let gate = AsyncGate()
+        let follower = TeleprompterVoiceFollower(
+            script: script,
+            backend: speechBackend,
+            lipReadingBackend: liveLip,
+            recognitionMode: .lipOnly,
+            scheduleSilenceCheck: { _ in {} },
+            sleepForLipInterval: { try await gate.wait() },
+            presentAuthorizationHost: { nil }
+        )
+        follower.start()
+        try await waitUntil { follower.isLipCaptureActive }
+        #expect(follower.state == .listening)
+        #expect(follower.statusText == AppLocalization.text("正在唇语跟随"))
+        #expect(liveLip.warmUpCount == 1)
+        #expect(speechBackend.speechRequestCount == 0)
+        #expect(speechBackend.microphoneRequestCount == 0)
+
+        gate.releaseNext()
+        try await waitUntil { follower.scrollTarget != nil }
+        let target = try #require(follower.scrollTarget)
+        #expect(target.utf16Offset > 0)
+
+        follower.stop()
+        #expect(liveLip.nextCapture.cancelCount >= 1)
+        #expect(!follower.isLipCaptureActive)
+        #expect(follower.state == .idle)
+    }
+
+    @Test
+    func audioAndLipFusesCandidatesAndFallsBackGracefullyWhenUnavailable() async throws {
+        // Fallback when LipSense disabled: audio keeps running and status clarifies fallback.
+        let fallbackSpeech = MockSpeechBackend()
+        fallbackSpeech.speechStatus = .authorized
+        fallbackSpeech.microphoneStatus = .authorized
+        let disabledLip = MockLipReadingBackend()
+        disabledLip.readinessResult = .pluginDisabled
+        let fallbackFollower = TeleprompterVoiceFollower(
+            script: "First line opening\nSecond line continuation",
+            backend: fallbackSpeech,
+            lipReadingBackend: disabledLip,
+            recognitionMode: .audioAndLip,
+            scheduleSilenceCheck: { _ in {} },
+            presentAuthorizationHost: { nil }
+        )
+        fallbackFollower.start()
+        #expect(fallbackFollower.state == .listening)
+        #expect(!fallbackFollower.isLipCaptureActive)
+        #expect(fallbackFollower.statusText == AppLocalization.text("正在聆听（仅语音，未启用 LipSense）"))
+        #expect(disabledLip.cameraRequestCount == 0)
+
+        // Active combined mode: requests alternatives, fuses lip tokens with cumulative audio tail.
+        let combinedSpeech = MockSpeechBackend()
+        combinedSpeech.speechStatus = .authorized
+        combinedSpeech.microphoneStatus = .authorized
+        let combinedLip = MockLipReadingBackend()
+        combinedLip.readinessResult = .ready(.english)
+        combinedLip.cameraStatus = .authorized
+        combinedLip.nextCapture.snapshotResult = [UInt8](repeating: 2, count: 100)
+        combinedLip.recognitionResults = ["gamma delta"]
+        let gate = AsyncGate()
+        let combinedScript = "hello world alpha beta\nmiddle filler sentence here\nhello world gamma delta"
+        let combinedFollower = TeleprompterVoiceFollower(
+            script: combinedScript,
+            backend: combinedSpeech,
+            lipReadingBackend: combinedLip,
+            recognitionMode: .audioAndLip,
+            scheduleSilenceCheck: { _ in {} },
+            sleepForLipInterval: { try await gate.wait() },
+            presentAuthorizationHost: { nil }
+        )
+        combinedFollower.start()
+        try await waitUntil { combinedFollower.isLipCaptureActive }
+        #expect(combinedSpeech.lastUseAlternatives == true)
+        #expect(combinedFollower.statusText == AppLocalization.text("正在综合识别"))
+
+        gate.releaseNext()
+        try await waitUntil { combinedLip.recognizeCount == 1 }
+        // Wait a tick for handleVisualTranscript to record recent lip tokens.
+        try await Task.sleep(for: .milliseconds(20))
+
+        combinedSpeech.emitTranscript([
+            "hello world alpha beta",
+            "hello world gamma delta",
+        ])
+        let fusedTarget = try #require(combinedFollower.scrollTarget)
+        let lineTwoStart = (combinedScript as NSString).range(of: "hello world gamma delta").location
+        #expect(fusedTarget.utf16Offset >= lineTwoStart)
+
+        // Switching mode while active restarts cleanly with the new mode.
+        combinedFollower.recognitionMode = .voiceOnly
+        #expect(combinedLip.nextCapture.cancelCount >= 1)
+        #expect(combinedSpeech.startStreamingCount == 2)
+        #expect(combinedFollower.state == .listening)
+        #expect(combinedFollower.statusText == AppLocalization.text("正在聆听"))
+        combinedFollower.stop()
+    }
+
+    @Test
+    func systemDictationSegmentAssemblerReplacesOverlapsSortsAndCapsAlternatives() {
+        let assembler = SystemDictationSegmentAssembler()
+        let r0 = CMTimeRange(start: CMTime(seconds: 0, preferredTimescale: 100), duration: CMTime(seconds: 1, preferredTimescale: 100))
+        let r1 = CMTimeRange(start: CMTime(seconds: 1, preferredTimescale: 100), duration: CMTime(seconds: 1, preferredTimescale: 100))
+        let r0Revised = CMTimeRange(start: CMTime(seconds: 0, preferredTimescale: 100), duration: CMTime(seconds: 1, preferredTimescale: 100))
+
+        _ = assembler.update(range: r1, text: "world", alternatives: ["word", "whirled"])
+        _ = assembler.update(range: r0, text: "helo ", alternatives: ["hello "])
+        let candidates = assembler.update(
+            range: r0Revised,
+            text: "hello ",
+            alternatives: (0..<10).map { "alt\($0) " }
+        )
+
+        #expect(candidates.first == "hello world")
+        #expect(candidates.contains("alt0 world"))
+        #expect(candidates.count == SystemDictationSegmentAssembler.maxCandidates)
     }
 
     @Test
@@ -349,20 +570,15 @@ struct TeleprompterVoiceFollowerTests {
     }
 
     @Test
-    func recognitionRequestPrefersOnDeviceWithoutHardRequiringUnavailablePack() {
-        let onDeviceRequest = LiveTeleprompterSpeechBackend.makeRecognitionRequest(
-            supportsOnDeviceRecognition: true
+    func recognitionRequestAlignsWithLegacyDictationAndPassesContextualStrings() {
+        let request = LiveTeleprompterSpeechBackend.makeRecognitionRequest(
+            contextualStrings: ["Zisla", "LipSense"]
         )
-        #expect(onDeviceRequest.requiresOnDeviceRecognition)
-        #expect(onDeviceRequest.shouldReportPartialResults)
-        #expect(onDeviceRequest.taskHint == .dictation)
-
-        let fallbackRequest = LiveTeleprompterSpeechBackend.makeRecognitionRequest(
-            supportsOnDeviceRecognition: false
-        )
-        #expect(!fallbackRequest.requiresOnDeviceRecognition)
-        #expect(fallbackRequest.shouldReportPartialResults)
-        #expect(fallbackRequest.taskHint == .dictation)
+        #expect(!request.requiresOnDeviceRecognition)
+        #expect(request.shouldReportPartialResults)
+        #expect(request.taskHint == .dictation)
+        #expect(request.addsPunctuation)
+        #expect(request.contextualStrings == ["Zisla", "LipSense"])
     }
 
     private func waitUntil(_ condition: () -> Bool) async throws {
@@ -370,6 +586,39 @@ struct TeleprompterVoiceFollowerTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(condition())
+    }
+}
+
+private final class AsyncGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var waiters: [CheckedContinuation<Void, Error>] = []
+    private var pendingPermits = 0
+
+    func wait() async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            let resumeImmediately: Bool = lock.withLock {
+                if pendingPermits > 0 {
+                    pendingPermits -= 1
+                    return true
+                }
+                waiters.append(continuation)
+                return false
+            }
+            if resumeImmediately {
+                continuation.resume()
+            }
+        }
+    }
+
+    func releaseNext() {
+        let waiter: CheckedContinuation<Void, Error>? = lock.withLock {
+            if waiters.isEmpty {
+                pendingPermits += 1
+                return nil
+            }
+            return waiters.removeFirst()
+        }
+        waiter?.resume()
     }
 }
 
@@ -411,6 +660,71 @@ private final class MockSpeechSession: TeleprompterSpeechRecognizing, @unchecked
     }
 }
 
+private final class MockLipCapture: TeleprompterLipReadingCapturing, @unchecked Sendable {
+    private let lock = NSLock()
+    var startResult = true
+    var snapshotResult: [UInt8]?
+    private var cancels = 0
+
+    var cancelCount: Int {
+        lock.withLock { cancels }
+    }
+
+    func startAndWaitUntilRunning() async -> Bool {
+        lock.withLock { startResult }
+    }
+
+    func snapshotCrops(windowSeconds _: Double?) async -> [UInt8]? {
+        lock.withLock { snapshotResult }
+    }
+
+    func cancel() {
+        lock.withLock { cancels += 1 }
+    }
+}
+
+@MainActor
+private final class MockLipReadingBackend: TeleprompterLipReadingBackend {
+    var readinessResult: TeleprompterLipReadingReadiness = .pluginDisabled
+    var cameraStatus: TeleprompterSpeechAuthorizationStatus = .authorized
+    var nextCameraGrant = true
+    let nextCapture = MockLipCapture()
+    var recognitionResults: [String] = []
+
+    private(set) var cameraRequestCount = 0
+    private(set) var warmUpCount = 0
+    private(set) var makeCaptureCount = 0
+    private(set) var recognizeCount = 0
+
+    func readiness(for _: Locale) -> TeleprompterLipReadingReadiness {
+        readinessResult
+    }
+
+    func cameraAuthorizationStatus() -> TeleprompterSpeechAuthorizationStatus {
+        cameraStatus
+    }
+
+    func requestCameraAuthorization(_ completion: @escaping @Sendable (Bool) -> Void) {
+        cameraRequestCount += 1
+        completion(nextCameraGrant)
+    }
+
+    func warmUpModel(_: LipReadingLanguage) {
+        warmUpCount += 1
+    }
+
+    func makeCapture(rollingWindowDuration _: Double) -> any TeleprompterLipReadingCapturing {
+        makeCaptureCount += 1
+        return nextCapture
+    }
+
+    func recognize(crops _: [UInt8], language _: LipReadingLanguage) async -> String {
+        let index = recognizeCount
+        recognizeCount += 1
+        return index < recognitionResults.count ? recognitionResults[index] : ""
+    }
+}
+
 @MainActor
 private final class ManualSilenceScheduler {
     private(set) var scheduledCount = 0
@@ -445,10 +759,13 @@ private final class MockSpeechBackend: TeleprompterSpeechRecognitionBackend {
     private(set) var speechRequestCount = 0
     private(set) var microphoneRequestCount = 0
     private(set) var startStreamingCount = 0
+    private(set) var lastLocale: Locale?
+    private(set) var lastContextualStrings: [String] = []
+    private(set) var lastUseAlternatives = false
     private(set) var sessions: [MockSpeechSession] = []
 
     private var deferredSpeechCompletion: (@Sendable (TeleprompterSpeechAuthorizationStatus) -> Void)?
-    private var onTranscript: (@MainActor @Sendable (String, Bool) -> Void)?
+    private var onTranscript: (@MainActor @Sendable ([String], Bool) -> Void)?
     private var onFailure: (@MainActor @Sendable (String) -> Void)?
 
     func speechAuthorizationStatus() -> TeleprompterSpeechAuthorizationStatus {
@@ -481,10 +798,15 @@ private final class MockSpeechBackend: TeleprompterSpeechRecognitionBackend {
 
     func startStreaming(
         locale: Locale,
-        onTranscript: @escaping @MainActor @Sendable (String, Bool) -> Void,
+        contextualStrings: [String],
+        useAlternatives: Bool,
+        onTranscript: @escaping @MainActor @Sendable ([String], Bool) -> Void,
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) -> Result<any TeleprompterSpeechRecognizing, TeleprompterVoiceFollowStartError> {
         startStreamingCount += 1
+        lastLocale = locale
+        lastContextualStrings = contextualStrings
+        lastUseAlternatives = useAlternatives
         if let startResult {
             return startResult
         }
@@ -495,8 +817,8 @@ private final class MockSpeechBackend: TeleprompterSpeechRecognitionBackend {
         return .success(session)
     }
 
-    func emitTranscript(_ text: String, isFinal: Bool = false) {
-        onTranscript?(text, isFinal)
+    func emitTranscript(_ candidates: [String], isFinal: Bool = false) {
+        onTranscript?(candidates, isFinal)
     }
 
     func emitFailure(_ message: String) {

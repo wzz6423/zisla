@@ -4590,3 +4590,10 @@
 "正在准备语音跟随…" = "Preparing Voice Follow…";
 "静音已暂停" = "Paused on silence";
 "语音识别已停止，请重新开启" = "Speech recognition stopped. Turn Voice Follow on again.";
+"语音识别" = "Voice Only";
+"语音 + 唇语" = "Voice + Lip Reading";
+"纯唇语" = "Lip Reading Only";
+"识别模式" = "Recognition Mode";
+"正在综合识别" = "Voice & lip tracking";
+"正在唇语跟随" = "Lip tracking";
+"正在聆听（仅语音，未启用 LipSense）" = "Listening (voice only; LipSense off)";

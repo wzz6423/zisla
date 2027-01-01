@@ -695,10 +695,21 @@ struct TeleprompterViewTests {
         #expect(roundTrippedOffset > 0)
         #expect(roundTrippedOffset < script.utf16.count)
 
-        // Simulate a real user scroll to a different position.
+        // Non-gesture bounds changes (e.g. layout or resize clamping) must not trigger manual re-anchor.
+        scrollView.contentView.scroll(to: NSPoint(x: 0, y: 20))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        #expect(manualScrollOffsets.isEmpty, "Non-gesture clip-view adjustments must not trigger manual re-anchor")
+
+        // Simulate a genuine user live-scroll gesture to a different position.
+        NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: scrollView)
         scrollView.contentView.scroll(to: NSPoint(x: 0, y: 0))
         scrollView.reflectScrolledClipView(scrollView.contentView)
         #expect(manualScrollOffsets.last == 0)
+
+        NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: scrollView)
+        scrollView.contentView.scroll(to: NSPoint(x: 0, y: 40))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        #expect(manualScrollOffsets.count == 1, "Bounds changes after live scroll ends must not re-anchor")
     }
 
     private func pressAccessibilityButton(_ button: NSObject) {
@@ -798,7 +809,9 @@ private final class HostedMockSpeechBackend: TeleprompterSpeechRecognitionBacken
     }
     func startStreaming(
         locale: Locale,
-        onTranscript: @escaping @MainActor @Sendable (String, Bool) -> Void,
+        contextualStrings: [String],
+        useAlternatives: Bool,
+        onTranscript: @escaping @MainActor @Sendable ([String], Bool) -> Void,
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) -> Result<any TeleprompterSpeechRecognizing, TeleprompterVoiceFollowStartError> {
         let counter = self.counter
