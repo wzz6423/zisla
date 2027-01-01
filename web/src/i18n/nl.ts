@@ -225,7 +225,7 @@ export const nl = createCatalog({
       media: {
         title: 'Media en omgevingsgeluiden',
         description:
-          'Bedien wat er speelt bovenaan het eiland of kies een omgevingsgeluid van macOS. Het kan stoppen wanneer het scherm vergrendelt, de schermbeveiliging start of het scherm slaapt. Kies een golfvorm of hoesgloed; de afspeelvoortgang staat ook in compacte en zwevende weergaven. Bekijk alle artiesten van het nummer en lees de songtekst mee op de maat van de muziek.',
+          'Bedien wat er speelt bovenaan het eiland of kies een omgevingsgeluid van macOS. Het kan stoppen wanneer het scherm vergrendelt, de schermbeveiliging start of het scherm slaapt. Kies een golfvorm of hoesgloed; de afspeelvoortgang staat ook in compacte en zwevende weergaven. Bekijk alle artiesten van het nummer en lees de songtekst mee op de maat van de muziek. In ingeklapte weergave valt de detailmodus automatisch terug op de compacte modus zonder gesynchroniseerde songtekst of bij video. Als globale MediaRemote-metadata ontbreken of naar een andere app verwijzen, bevraagt zisla de actieve audio-app op bundel-ID om de titel van de afgespeelde inhoud te tonen voordat naar de appnaam wordt teruggevallen.',
         detail: 'Afspeelbediening · Gesynchroniseerde songteksten · Automatisch stoppen',
       },
       browserDownloads: {
