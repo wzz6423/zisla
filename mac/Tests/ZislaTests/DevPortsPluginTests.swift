@@ -697,6 +697,7 @@ struct DevPortsPluginTests {
             .deletingLastPathComponent()
     }
 
+    @MainActor
     private static func descendants(in view: NSView) -> [NSView] {
         view.subviews + view.subviews.flatMap(descendants(in:))
     }
