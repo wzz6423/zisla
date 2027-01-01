@@ -302,7 +302,7 @@ struct QuickNoteListColumn<Row: View>: View {
                     .font(.islandMicro())
                     .foregroundStyle(.secondary)
                 if let onSwitchToMarkdownVault {
-                    IconButton(symbol: MarkdownVaultPlugin.symbol, help: AppLocalization.text("切换到本地 Markdown"), size: .compact, action: onSwitchToMarkdownVault)
+                    IconButton(symbol: MarkdownVaultPlugin.symbol, help: AppLocalization.text("切换到 Folio"), size: .compact, action: onSwitchToMarkdownVault)
                 }
                 IconButton(symbol: "arrow.clockwise", help: AppLocalization.text("刷新备忘录"), size: .compact, action: onRefresh)
                 MechanicalCircularActionButton(

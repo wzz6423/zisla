@@ -111,9 +111,85 @@ struct MarkdownVaultPluginTests {
         #expect(plugin.store.notes.isEmpty)
         #expect(!plugin.store.isScanning)
 
-        // Adding a nonexistent path surfaces an error instead of swallowing it.
-        plugin.addVault(from: dir.appendingPathComponent("missing-vault", isDirectory: true))
+        // Adding a nonexistent path returns false and surfaces an error instead of swallowing it.
+        #expect(!plugin.addVault(from: dir.appendingPathComponent("missing-vault", isDirectory: true)))
         #expect(plugin.store.errorMessage == MarkdownVaultError.invalidVaultRoot.localizationKey)
+    }
+
+    @Test @MainActor
+    func chooseVaultFolderHoldsIslandOpenConfiguresPanelAndBalancesSecurityScope() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-md-modal-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let suite = "zisla.md-modal.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: dir)
+        }
+
+        let store = MarkdownVaultStore(defaults: defaults, configKey: "cfg")
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        let plugin = MarkdownVaultPlugin(settingsStore: settingsStore, store: store)
+
+        var okEvents: [Bool] = []
+        plugin.chooseVaultFolder(onModalPresentationChanged: { okEvents.append($0) }) { panel in
+            #expect(panel.canCreateDirectories)
+            #expect(panel.resolvesAliases)
+            #expect(okEvents == [true])
+            return (.OK, dir)
+        }
+        #expect(okEvents == [true, false])
+        #expect(store.vaults.count == 1)
+
+        var cancelEvents: [Bool] = []
+        plugin.chooseVaultFolder(onModalPresentationChanged: { cancelEvents.append($0) }) { _ in
+            #expect(cancelEvents == [true])
+            return (.cancel, dir)
+        }
+        #expect(cancelEvents == [true, false])
+
+        // Verify security-scope start/stop symmetry for success, failure, and denied start.
+        var scopeLog: [String] = []
+        let added = plugin.addVault(
+            from: dir,
+            startAccessing: { _ in
+                scopeLog.append("start")
+                return true
+            },
+            stopAccessing: { _ in
+                scopeLog.append("stop")
+            }
+        )
+        #expect(added)
+        #expect(scopeLog == ["start", "stop"])
+
+        scopeLog.removeAll()
+        let failed = plugin.addVault(
+            from: dir.appendingPathComponent("missing-dir", isDirectory: true),
+            startAccessing: { _ in
+                scopeLog.append("start")
+                return true
+            },
+            stopAccessing: { _ in
+                scopeLog.append("stop")
+            }
+        )
+        #expect(!failed)
+        #expect(scopeLog == ["start", "stop"])
+
+        scopeLog.removeAll()
+        _ = plugin.addVault(
+            from: dir,
+            startAccessing: { _ in
+                scopeLog.append("start-false")
+                return false
+            },
+            stopAccessing: { _ in
+                scopeLog.append("unexpected-stop")
+            }
+        )
+        #expect(scopeLog == ["start-false"])
     }
 
     @Test @MainActor
@@ -165,12 +241,14 @@ struct MarkdownVaultPluginTests {
                 )
             }
         }
-        #expect(AppLocalization.string(MarkdownVaultPlugin.titleKey, locale: Locale(identifier: "en")) == "Local Markdown")
+        #expect(AppLocalization.string(MarkdownVaultPlugin.titleKey, locale: Locale(identifier: "en")) == "Folio")
+        #expect(AppLocalization.string(MarkdownVaultPlugin.titleKey, locale: Locale(identifier: "zh-Hans")) == "Folio")
+        #expect(AppLocalization.string("切换到 Folio", locale: Locale(identifier: "en")) == "Switch to Folio")
         #expect(AppLocalization.string("添加笔记库", locale: Locale(identifier: "ar")) == "إضافة خزنة")
     }
 
     private static let directKeys = [
-        "本地 Markdown",
+        "Folio",
         "浏览和编辑本地 Markdown 文件夹或 Obsidian 笔记库。",
         "无法访问笔记库文件夹。",
         "笔记路径无效或包含不支持的字符。",
@@ -185,7 +263,7 @@ struct MarkdownVaultPluginTests {
         "分栏",
         "预览",
         "切换到系统备忘录",
-        "切换到本地 Markdown",
+        "切换到 Folio",
         "刷新笔记库",
         "新建笔记",
         "输入笔记标题",
@@ -193,13 +271,11 @@ struct MarkdownVaultPluginTests {
         "搜索标题、标签或正文",
         "清除",
         "尚未添加笔记库",
-        "点击下方按钮添加一个本地 Markdown 或 Obsidian 文件夹。",
+        "暂无笔记",
+        "无匹配笔记",
+        "选择或新建笔记",
         "添加笔记库",
         "打开设置",
-        "没有匹配的笔记",
-        "尝试其他关键词，或新建一条笔记。",
-        "选择一条笔记",
-        "在左侧列表中选择 Markdown 笔记即可编辑和预览。",
         "未保存",
         "重新加载",
         "覆盖保存",

@@ -269,4 +269,119 @@ struct MarkdownVaultStoreTests {
         #expect(store.filteredNotes.isEmpty)
         #expect(!store.isScanning)
     }
+
+    @Test
+    func emptyVaultScanCompletesWithoutErrorAndDuplicateAddRefreshesBookmark() async throws {
+        let fixture = try makeFixture()
+        defer {
+            fixture.defaults.removePersistentDomain(forName: fixture.suite)
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+
+        let store = MarkdownVaultStore(defaults: fixture.defaults, configKey: "cfg")
+        let first = try store.addVault(url: fixture.root, bookmarkData: Data("old".utf8))
+        await store.refreshAll().value
+        #expect(store.vaults.count == 1)
+        #expect(store.notes.isEmpty)
+        #expect(!store.isScanning)
+        #expect(store.errorMessage == nil)
+
+        try Data("# Added".utf8).write(to: fixture.root.appendingPathComponent("Added.md"))
+        let refreshed = try store.addVault(url: fixture.root, bookmarkData: Data("new".utf8))
+        #expect(refreshed.id == first.id)
+        #expect(store.vaults.first?.bookmarkData == Data("new".utf8))
+        for _ in 0..<50 where store.isScanning {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.notes.map(\.relativePath) == ["Added.md"])
+        #expect(store.errorMessage == nil)
+    }
+
+    @Test
+    func seedsPickedScopeOnlyWhenBookmarkResolutionLacksScopeToken() async throws {
+        let fixture = try makeFixture()
+        defer {
+            fixture.defaults.removePersistentDomain(forName: fixture.suite)
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+        try Data("# Scoped".utf8).write(to: fixture.root.appendingPathComponent("Scoped.md"))
+
+        // 1. Bookmark resolver already provides a stop token: picked scope is not acquired.
+        var bookmarkStops = 0
+        var pickedCalls = 0
+        let bookmarkStore = MarkdownVaultStore(
+            defaults: fixture.defaults,
+            configKey: "bookmark",
+            resolveVaultURL: { entry in
+                (URL(fileURLWithPath: entry.path, isDirectory: true), { bookmarkStops += 1 })
+            },
+            acquirePickedScope: { _ in
+                pickedCalls += 1
+                return {}
+            }
+        )
+        _ = try bookmarkStore.addVault(url: fixture.root)
+        #expect(pickedCalls == 0)
+        bookmarkStore.deactivate()
+        #expect(bookmarkStops == 1)
+
+        // 2. Fallback resolver returns nil stop token: picked scope is retained until deactivate.
+        var fallbackPickedStops = 0
+        let fallbackStore = MarkdownVaultStore(
+            defaults: fixture.defaults,
+            configKey: "fallback",
+            resolveVaultURL: { entry in
+                (URL(fileURLWithPath: entry.path, isDirectory: true), nil)
+            },
+            acquirePickedScope: { _ in
+                { fallbackPickedStops += 1 }
+            }
+        )
+        let fallbackEntry = try fallbackStore.addVault(url: fixture.root)
+        #expect(fallbackStore.hasActiveScopedAccess(for: fallbackEntry.id))
+        await fallbackStore.refreshAll().value
+        #expect(fallbackStore.notes.count == 1)
+        fallbackStore.deactivate()
+        #expect(fallbackPickedStops == 1)
+
+        // 3. Resolver returns nil: picked scope rescues accessible dir and is released on deactivate.
+        var rescuePickedStops = 0
+        let rescueStore = MarkdownVaultStore(
+            defaults: fixture.defaults,
+            configKey: "rescue",
+            resolveVaultURL: { _ in nil },
+            acquirePickedScope: { _ in
+                { rescuePickedStops += 1 }
+            }
+        )
+        let rescueEntry = try rescueStore.addVault(url: fixture.root)
+        #expect(rescueStore.hasActiveScopedAccess(for: rescueEntry.id))
+        await rescueStore.refreshAll().value
+        #expect(rescueStore.notes.count == 1)
+        rescueStore.deactivate()
+        #expect(rescuePickedStops == 1)
+
+        // 4. Resolver returns nil and directory is unreadable: picked scope is released immediately.
+        if geteuid() != 0 {
+            let locked = fixture.root.appendingPathComponent("locked", isDirectory: true)
+            try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path) }
+
+            var lockedStops = 0
+            let lockedStore = MarkdownVaultStore(
+                defaults: fixture.defaults,
+                configKey: "locked",
+                resolveVaultURL: { _ in nil },
+                acquirePickedScope: { _ in
+                    { lockedStops += 1 }
+                }
+            )
+            let lockedEntry = try lockedStore.addVault(url: locked)
+            #expect(!lockedStore.hasActiveScopedAccess(for: lockedEntry.id))
+            #expect(lockedStops == 1)
+            await lockedStore.refreshAll().value
+            #expect(lockedStore.errorMessage == MarkdownVaultError.invalidVaultRoot.localizationKey)
+        }
+    }
 }

@@ -328,7 +328,12 @@ struct IslandRootView: View {
                                                         case .orbit:
                                                             AgentChatView(plugin: model.orbit, model: model)
                                                         case .markdownVault:
-                                                            MarkdownVaultModuleView(plugin: model.markdownVault, model: model, onOpenSettings: { onSettingsSectionRequested(.markdownVault) })
+                                                            MarkdownVaultModuleView(
+                                                                plugin: model.markdownVault,
+                                                                model: model,
+                                                                onOpenSettings: { onSettingsSectionRequested(.markdownVault) },
+                                                                onTransientInteractionChanged: onTransientInteractionChanged
+                                                            )
                                                         case .volumeMixer:
                                                             ApplicationVolumeMixerModuleView(
                                                                 service: model.applicationVolumes,

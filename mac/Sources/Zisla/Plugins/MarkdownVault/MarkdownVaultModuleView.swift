@@ -5,8 +5,23 @@ import ZislaKit
 
 struct MarkdownVaultModuleView: View {
     @ObservedObject var plugin: MarkdownVaultPlugin
+    @ObservedObject private var store: MarkdownVaultStore
     @ObservedObject var model: AppModel
     var onOpenSettings: () -> Void = {}
+    var onTransientInteractionChanged: (Bool) -> Void = { _ in }
+
+    init(
+        plugin: MarkdownVaultPlugin,
+        model: AppModel,
+        onOpenSettings: @escaping () -> Void = {},
+        onTransientInteractionChanged: @escaping (Bool) -> Void = { _ in }
+    ) {
+        self.plugin = plugin
+        _store = ObservedObject(wrappedValue: plugin.store)
+        self.model = model
+        self.onOpenSettings = onOpenSettings
+        self.onTransientInteractionChanged = onTransientInteractionChanged
+    }
 
     private enum EditorMode: String, CaseIterable, Identifiable {
         case edit
@@ -26,6 +41,9 @@ struct MarkdownVaultModuleView: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.islandHaptic) private var haptic
+    @FocusState private var isNewNoteTitleFocused: Bool
     @State private var editorMode: EditorMode = .split
     @State private var isCreatingNote = false
     @State private var newNoteTitle = ""
@@ -34,8 +52,6 @@ struct MarkdownVaultModuleView: View {
     @State private var cachedMetadata: MarkdownVaultParsedMetadata?
     @State private var cachedRenderedSource: String?
     @State private var cachedPreview = AttributedString()
-
-    private var store: MarkdownVaultStore { plugin.store }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -84,6 +100,13 @@ struct MarkdownVaultModuleView: View {
                     }
                 }
                 IconButton(
+                    symbol: "folder.badge.plus",
+                    help: AppLocalization.string("添加笔记库", locale: locale),
+                    size: .compact
+                ) {
+                    plugin.chooseVaultFolder(onModalPresentationChanged: onTransientInteractionChanged)
+                }
+                IconButton(
                     symbol: "arrow.clockwise",
                     help: AppLocalization.string("刷新笔记库", locale: locale),
                     size: .compact
@@ -95,8 +118,11 @@ struct MarkdownVaultModuleView: View {
                     help: AppLocalization.string("新建笔记", locale: locale),
                     size: .compact
                 ) {
-                    isCreatingNote.toggle()
-                    if !isCreatingNote { newNoteTitle = "" }
+                    if isCreatingNote {
+                        cancelNewNoteCreation()
+                    } else {
+                        beginNewNoteCreation()
+                    }
                 }
                 .disabled(store.vaults.isEmpty)
             }
@@ -111,12 +137,16 @@ struct MarkdownVaultModuleView: View {
                     )
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11))
+                    .focused($isNewNoteTitleFocused)
+                    .onAppear { isNewNoteTitleFocused = true }
                     .onSubmit(submitNewNote)
+                    .onExitCommand(perform: cancelNewNoteCreation)
                     Button(AppLocalization.string("创建", locale: locale), action: submitNewNote)
                         .buttonStyle(IslandBorderedButtonStyle())
                         .controlSize(.mini)
                         .disabled(newNoteTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+                .onExitCommand(perform: cancelNewNoteCreation)
                 .padding(.horizontal, 4)
             }
 
@@ -156,14 +186,8 @@ struct MarkdownVaultModuleView: View {
                         Image(systemName: MarkdownVaultPlugin.symbol)
                             .font(.system(size: 20))
                             .foregroundStyle(.secondary)
-                        AppLocalizedText("尚未添加笔记库")
-                            .font(.system(size: 11, weight: .semibold))
-                        AppLocalizedText("点击下方按钮添加一个本地 Markdown 或 Obsidian 文件夹。")
-                            .font(.islandMicro())
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
                         Button(AppLocalization.string("添加笔记库", locale: locale)) {
-                            plugin.chooseVaultFolder()
+                            plugin.chooseVaultFolder(onModalPresentationChanged: onTransientInteractionChanged)
                         }
                         .buttonStyle(IslandBorderedButtonStyle())
                         .controlSize(.mini)
@@ -171,15 +195,54 @@ struct MarkdownVaultModuleView: View {
                             .buttonStyle(.plain)
                             .font(.islandMicro())
                             .foregroundStyle(.secondary)
+                        if let error = store.errorMessage {
+                            Text(AppLocalization.string(error, locale: locale))
+                                .font(.islandMicro())
+                                .foregroundStyle(Color.zislaWarning)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                        }
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if store.isScanning && store.notes.isEmpty {
+                    ProgressView()
+                        .controlSize(.small)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if store.notes.isEmpty {
+                    VStack(spacing: 8) {
+                        if !connectedVaultBadgeText.isEmpty {
+                            Text(verbatim: connectedVaultBadgeText)
+                                .font(.islandMicro())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Color.fillControl, in: Capsule())
+                        }
+                        AppLocalizedText("暂无笔记")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Button(AppLocalization.string("新建笔记", locale: locale)) {
+                            beginNewNoteCreation()
+                        }
+                        .buttonStyle(IslandBorderedButtonStyle())
+                        .controlSize(.mini)
                     }
                     .padding(8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if store.filteredNotes.isEmpty {
-                    EmptyState(
-                        symbol: "doc.text",
-                        title: AppLocalization.string("没有匹配的笔记", locale: locale),
-                        detail: AppLocalization.string("尝试其他关键词，或新建一条笔记。", locale: locale)
-                    )
+                    VStack(spacing: 6) {
+                        Image(systemName: "doc.text")
+                            .font(.system(size: 16))
+                            .foregroundStyle(.tertiary)
+                        AppLocalizedText("无匹配笔记")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView(.vertical) {
                         LazyVStack(spacing: 2) {
@@ -257,7 +320,7 @@ struct MarkdownVaultModuleView: View {
 
             if store.hasConflict {
                 conflictBanner
-            } else if let error = store.errorMessage {
+            } else if !store.vaults.isEmpty, let error = store.errorMessage {
                 Text(AppLocalization.string(error, locale: locale))
                     .font(.islandMicro())
                     .foregroundStyle(Color.zislaWarning)
@@ -281,11 +344,22 @@ struct MarkdownVaultModuleView: View {
                         bottomTrailingRadius: IslandSurfaceGeometry.moduleOuterBottomCornerRadius
                     )
             } else {
-                EmptyState(
-                    symbol: MarkdownVaultPlugin.symbol,
-                    title: AppLocalization.string("选择一条笔记", locale: locale),
-                    detail: AppLocalization.string("在左侧列表中选择 Markdown 笔记即可编辑和预览。", locale: locale)
-                )
+                VStack(spacing: 10) {
+                    Image(systemName: MarkdownVaultPlugin.symbol)
+                        .font(.system(size: 20))
+                        .foregroundStyle(.tertiary)
+                    if store.vaults.isEmpty {
+                        Button(AppLocalization.string("添加笔记库", locale: locale)) {
+                            plugin.chooseVaultFolder(onModalPresentationChanged: onTransientInteractionChanged)
+                        }
+                        .buttonStyle(IslandBorderedButtonStyle())
+                        .controlSize(.mini)
+                    } else {
+                        AppLocalizedText("选择或新建笔记")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -294,30 +368,42 @@ struct MarkdownVaultModuleView: View {
 
     private var editorToolbar: some View {
         HStack(spacing: 8) {
-            Image(systemName: MarkdownVaultPlugin.symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
-            Text(store.loadedDocument?.summary.title ?? AppLocalization.string(MarkdownVaultPlugin.titleKey, locale: locale))
-                .font(.system(size: 11.5, weight: .semibold))
-                .lineLimit(1)
-                .truncationMode(.tail)
-            if store.isSaving {
-                ProgressView().controlSize(.mini)
-            } else if store.isDirty {
-                AppLocalizedText("未保存")
-                    .font(.islandMicro())
-                    .foregroundStyle(Color.zislaWarning)
-            }
-            Spacer(minLength: 6)
-            Picker("", selection: $editorMode) {
-                ForEach(EditorMode.allCases) { mode in
-                    AppLocalizedText(mode.titleKey).tag(mode)
+            if let doc = store.loadedDocument {
+                Image(systemName: MarkdownVaultPlugin.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                Text(doc.summary.title)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if store.isSaving {
+                    ProgressView().controlSize(.mini)
+                } else if store.isDirty {
+                    AppLocalizedText("未保存")
+                        .font(.islandMicro())
+                        .foregroundStyle(Color.zislaWarning)
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 156)
+            Spacer(minLength: 6)
+            DraggableGlassSelector(
+                selection: $editorMode,
+                options: Array(EditorMode.allCases),
+                selectionID: "markdown-vault-editor-mode",
+                trackStyle: .island,
+                usesLiquidGlass: visualStyle == .transparent,
+                accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
+                onDragSelectionChange: { haptic(.alignment) }
+            ) { mode, isActive in
+                AppLocalizedText(mode.titleKey)
+                    .fitsSingleLine()
+                    .font(.system(size: 10.5, weight: isActive ? .semibold : .medium))
+                    .foregroundStyle(isActive ? Color.primary : Color.secondary)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 22)
+                    .skeuomorphicHoverGroup()
+            }
             .disabled(store.loadedDocument == nil)
+            .opacity(store.loadedDocument == nil ? 0.45 : 1)
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: store.isDirty)
     }
@@ -442,12 +528,28 @@ struct MarkdownVaultModuleView: View {
         }
     }
 
+    private var connectedVaultBadgeText: String {
+        guard let first = store.vaults.first else { return "" }
+        if store.vaults.count == 1 { return first.displayName }
+        return "\(first.displayName) +\(store.vaults.count - 1)"
+    }
+
+    private func beginNewNoteCreation() {
+        isCreatingNote = true
+        isNewNoteTitleFocused = true
+    }
+
+    private func cancelNewNoteCreation() {
+        isCreatingNote = false
+        newNoteTitle = ""
+        isNewNoteTitleFocused = false
+    }
+
     private func submitNewNote() {
         let trimmed = newNoteTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         if store.createNote(title: trimmed) != nil {
-            newNoteTitle = ""
-            isCreatingNote = false
+            cancelNewNoteCreation()
         }
     }
 }

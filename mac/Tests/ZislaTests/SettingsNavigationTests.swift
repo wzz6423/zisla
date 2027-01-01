@@ -329,7 +329,7 @@ struct SettingsNavigationTests {
             "Luma",
             "Orbit",
             "LipSense",
-            "本地 Markdown",
+            "Folio",
             "权限",
             "反馈与更新",
         ])

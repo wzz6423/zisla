@@ -4,10 +4,14 @@ import ZislaKit
 
 struct MarkdownVaultSettingsView: View {
     @ObservedObject var plugin: MarkdownVaultPlugin
+    @ObservedObject private var store: MarkdownVaultStore
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
 
-    private var store: MarkdownVaultStore { plugin.store }
+    init(plugin: MarkdownVaultPlugin) {
+        self.plugin = plugin
+        _store = ObservedObject(wrappedValue: plugin.store)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -137,12 +141,7 @@ struct MarkdownVaultSettingsView: View {
                 Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
                 in: RoundedRectangle(cornerRadius: 14)
             )
-            if let error = store.errorMessage {
-                Text(AppLocalization.string(error, locale: locale))
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color.zislaWarning)
-            }
         }
-        .settingsSearchAnchor(.group(AppLocalization.string("笔记库文件夹", locale: locale)))
+        .settingsSearchAnchor(.group(AppLocalization.string("新建笔记默认值", locale: locale)))
     }
 }

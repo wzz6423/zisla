@@ -7,7 +7,7 @@ import ZislaKit
 @MainActor
 final class MarkdownVaultPlugin: ObservableObject {
     nonisolated static let id = "dev.zisla.markdown-vault"
-    nonisolated static let titleKey = "本地 Markdown"
+    nonisolated static let titleKey = "Folio"
     nonisolated static let subtitleKey = "浏览和编辑本地 Markdown 文件夹或 Obsidian 笔记库。"
     nonisolated static let symbol = "doc.text.magnifyingglass"
 
@@ -47,7 +47,9 @@ final class MarkdownVaultPlugin: ObservableObject {
     }
 
     func chooseVaultFolder(
+        onModalPresentationChanged: (Bool) -> Void = { _ in },
         present: (NSOpenPanel) -> (NSApplication.ModalResponse, URL?) = { panel in
+            NSApp.activate(ignoringOtherApps: true)
             WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
             let response = panel.runModal()
             return (response, panel.url)
@@ -56,9 +58,12 @@ final class MarkdownVaultPlugin: ObservableObject {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
+        panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.resolvesAliases = false
+        panel.resolvesAliases = true
         panel.prompt = AppLocalization.text("选择笔记库")
+        onModalPresentationChanged(true)
+        defer { onModalPresentationChanged(false) }
         let (response, url) = present(panel)
         panel.orderOut(nil)
         guard response == .OK, let url else { return }
@@ -86,9 +91,25 @@ final class MarkdownVaultPlugin: ObservableObject {
         )
     }
 
-    func addVault(from url: URL) {
+    @discardableResult
+    func addVault(
+        from url: URL,
+        startAccessing: (URL) -> Bool = { $0.startAccessingSecurityScopedResource() },
+        stopAccessing: (URL) -> Void = { $0.stopAccessingSecurityScopedResource() }
+    ) -> Bool {
+        let accessed = startAccessing(url)
+        defer {
+            if accessed {
+                stopAccessing(url)
+            }
+        }
         let bookmarkData = Self.makeBookmarkData(for: url)
-        _ = try? store.addVault(url: url, bookmarkData: bookmarkData)
+        do {
+            _ = try store.addVault(url: url, bookmarkData: bookmarkData)
+            return true
+        } catch {
+            return false
+        }
     }
 
     func refreshIfEnabled() {

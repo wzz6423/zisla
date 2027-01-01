@@ -22,6 +22,7 @@ public final class MarkdownVaultStore: ObservableObject {
     }
 
     public typealias VaultResolver = (MarkdownVaultEntry) -> (url: URL, stopAccessing: (() -> Void)?)?
+    public typealias PickedScopeAcquirer = (URL) -> (() -> Void)?
 
     public static let defaultConfigKey = "dev.zisla.markdown-vault.config"
 
@@ -61,6 +62,7 @@ public final class MarkdownVaultStore: ObservableObject {
     private let defaults: UserDefaults
     private let configKey: String
     private let resolveVaultURL: VaultResolver
+    private let acquirePickedScope: PickedScopeAcquirer
     private let saveDebounceDuration: Duration
     private var searchBodies: [String: String] = [:]
     private var activeScopedAccess: [UUID: (url: URL, stop: (() -> Void)?)] = [:]
@@ -85,13 +87,15 @@ public final class MarkdownVaultStore: ObservableObject {
         configKey: String = MarkdownVaultStore.defaultConfigKey,
         service: MarkdownVaultService = MarkdownVaultService(),
         saveDebounceDuration: Duration = .milliseconds(700),
-        resolveVaultURL: VaultResolver? = nil
+        resolveVaultURL: VaultResolver? = nil,
+        acquirePickedScope: PickedScopeAcquirer? = nil
     ) {
         self.defaults = defaults
         self.configKey = configKey
         self.service = service
         self.saveDebounceDuration = saveDebounceDuration
         self.resolveVaultURL = resolveVaultURL ?? Self.defaultResolveVaultURL
+        self.acquirePickedScope = acquirePickedScope ?? Self.defaultAcquirePickedScope
 
         let decoded: Configuration = if let data = defaults.data(forKey: configKey),
                                         let loaded = try? JSONDecoder().decode(Configuration.self, from: data) {
@@ -102,6 +106,11 @@ public final class MarkdownVaultStore: ObservableObject {
         vaults = decoded.vaults
         defaultSubfolder = decoded.defaultSubfolder
         frontmatterTemplate = decoded.frontmatterTemplate
+    }
+
+    public static func defaultAcquirePickedScope(_ url: URL) -> (() -> Void)? {
+        guard url.startAccessingSecurityScopedResource() else { return nil }
+        return { url.stopAccessingSecurityScopedResource() }
     }
 
     public static func defaultResolveVaultURL(_ entry: MarkdownVaultEntry) -> (url: URL, stopAccessing: (() -> Void)?)? {
@@ -168,22 +177,50 @@ public final class MarkdownVaultStore: ObservableObject {
             throw error
         }
         let canonicalPath = canonical.path(percentEncoded: false)
-        if let existing = vaults.first(where: { $0.path == canonicalPath }) {
-            errorMessage = nil
-            return existing
+        let entry: MarkdownVaultEntry
+        if let existingIndex = vaults.firstIndex(where: { $0.path == canonicalPath }) {
+            if let bookmarkData, vaults[existingIndex].bookmarkData != bookmarkData {
+                vaults[existingIndex].bookmarkData = bookmarkData
+                releaseAccess(for: vaults[existingIndex].id)
+                persistConfiguration()
+            }
+            entry = vaults[existingIndex]
+        } else {
+            let name = displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            entry = MarkdownVaultEntry(
+                displayName: (name?.isEmpty == false) ? name! : canonical.lastPathComponent,
+                path: canonicalPath,
+                bookmarkData: bookmarkData,
+                isObsidianVault: service.detectObsidianVault(at: canonical)
+            )
+            vaults.append(entry)
+            persistConfiguration()
         }
-        let name = displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let entry = MarkdownVaultEntry(
-            displayName: (name?.isEmpty == false) ? name! : canonical.lastPathComponent,
-            path: canonicalPath,
-            bookmarkData: bookmarkData,
-            isObsidianVault: service.detectObsidianVault(at: canonical)
-        )
-        vaults.append(entry)
         errorMessage = nil
-        persistConfiguration()
+        seedAccessForPickedVault(entry, pickedURL: url, canonicalURL: canonical)
         refreshAll()
         return entry
+    }
+
+    private func seedAccessForPickedVault(_ entry: MarkdownVaultEntry, pickedURL: URL, canonicalURL: URL) {
+        guard activeScopedAccess[entry.id] == nil else { return }
+        if let resolved = resolveVaultURL(entry) {
+            if resolved.stopAccessing != nil {
+                activeScopedAccess[entry.id] = (url: resolved.url, stop: resolved.stopAccessing)
+                return
+            }
+            // Retain the user-picked security scope when bookmark resolution fell back without a scope token.
+            let stopPicked = acquirePickedScope(pickedURL)
+            activeScopedAccess[entry.id] = (url: resolved.url, stop: stopPicked)
+            return
+        }
+        if let stopPicked = acquirePickedScope(pickedURL) {
+            if Self.isAccessibleDirectory(canonicalURL) {
+                activeScopedAccess[entry.id] = (url: canonicalURL, stop: stopPicked)
+            } else {
+                stopPicked()
+            }
+        }
     }
 
     public func removeVault(id: UUID) {
