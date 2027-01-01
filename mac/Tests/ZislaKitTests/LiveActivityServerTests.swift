@@ -549,6 +549,38 @@ struct LiveActivityServerTests {
         return String(decoding: collected, as: UTF8.self)
     }
 
+    @Test @MainActor
+    func pushLocalAndRemoveLocalPersistAndNotifyObserver() throws {
+        let dir = try makeShortTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        var observed: [[LiveActivityRecord]] = []
+        let server = LiveActivityServer(
+            directoryURL: dir,
+            defaultHTTPPort: 0,
+            onActivitiesChanged: { observed.append($0) }
+        )
+        let payload = LiveActivityPayload(
+            id: "zisla-preview",
+            source: "zisla",
+            title: "Live Activity",
+            subtitle: "Test Card",
+            value: "72%",
+            progress: 0.72,
+            tone: .info,
+            ttlSeconds: 60,
+            showInCollapsed: true
+        )
+        let pushed = try server.pushLocal(payload)
+        #expect(pushed.id == "zisla-preview")
+        #expect(observed.last?.map(\.id) == ["zisla-preview"])
+
+        let removed = try server.removeLocal(id: "zisla-preview")
+        #expect(removed)
+        #expect(observed.last == [])
+        #expect(try !server.removeLocal(id: "zisla-preview"))
+    }
+
     private func sendRawHTTP(_ raw: String, port: UInt16) -> String {
         guard let fd = try? connectLoopback(port: port) else { return "" }
         defer { close(fd) }

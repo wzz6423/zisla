@@ -4581,3 +4581,12 @@
 "无法轮换访问令牌。" = "Impossible de renouveler le jeton d’accès.";
 "命令行示例" = "Exemple CLI";
 "HTTP 示例" = "Exemple HTTP";
+"实时活动" = "Activité en direct";
+"让外部脚本和本地工具将实时进度与状态推送到灵动岛。" = "Permet aux scripts externes et aux outils locaux d’envoyer une progression en direct vers la Dynamic Island.";
+"本机 HTTP 接口" = "API HTTP locale";
+"仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Écoute uniquement sur 127.0.0.1 et exige un jeton d’accès (désactivé par défaut).";
+"接入方式" = "Connexion";
+"发送测试" = "Tester";
+"清除测试" = "Effacer le test";
+"测试卡片" = "Carte de test";
+"无法推送测试活动。" = "Impossible d’envoyer l’activité de test.";

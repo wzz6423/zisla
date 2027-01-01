@@ -184,7 +184,7 @@ struct PluginDetailSheet: View {
         HStack(spacing: 8) {
             switch item.source {
             case let .builtInOfficial(plugin, isEnabled):
-                if isEnabled, plugin.section == .glide || plugin.section == .agentChat || plugin.section == .orbit {
+                if isEnabled, plugin.hasSettingsPage {
                     Button(AppLocalization.string("打开设置", locale: locale)) {
                         dismiss()
                         onOpenSettings(plugin.section)
@@ -208,6 +208,7 @@ struct PluginDetailSheet: View {
             }
             .keyboardShortcut(.cancelAction)
         }
+        .buttonStyle(SettingsTintedButtonStyle())
     }
 
     private func badge(_ key: String, tint: Color) -> some View {

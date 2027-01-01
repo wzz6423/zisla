@@ -4585,3 +4585,12 @@
 "无法轮换访问令牌。" = "Impossibile ruotare il token di accesso.";
 "命令行示例" = "Esempio CLI";
 "HTTP 示例" = "Esempio HTTP";
+"实时活动" = "Attività live";
+"让外部脚本和本地工具将实时进度与状态推送到灵动岛。" = "Consente a script esterni e strumenti locali di inviare avanzamenti in tempo reale alla Dynamic Island.";
+"本机 HTTP 接口" = "API HTTP locale";
+"仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Ascolta solo su 127.0.0.1 e richiede un token di accesso (disattivo per impostazione predefinita).";
+"接入方式" = "Connessione";
+"发送测试" = "Invia test";
+"清除测试" = "Cancella test";
+"测试卡片" = "Scheda di test";
+"无法推送测试活动。" = "Impossibile inviare l’attività di test.";

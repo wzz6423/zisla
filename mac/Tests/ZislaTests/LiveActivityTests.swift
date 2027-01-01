@@ -43,4 +43,53 @@ struct LiveActivityTests {
             #expect(LiveActivityURLRoute.resolve(try #require(URL(string: raw)), settings: settings, enabledPlugins: []) == nil, "Expected nil for \(raw)")
         }
     }
+
+    @Test
+    func officialPluginRegistrationVisibilityRoutingAndSearchFollowEnabledState() throws {
+        let plugin = try #require(BuiltInOfficialPlugin.all.first { $0.id == BuiltInOfficialPlugin.liveActivityID })
+        #expect(plugin.section == .liveActivity)
+        #expect(plugin.category == .developer)
+        #expect(plugin.hasSettingsPage)
+
+        var settings = FeatureSettings.default
+        settings.aiProgressEnabled = false
+
+        #expect(!SettingsSection.liveActivity.isVisible(settings: settings, enabledPlugins: []))
+        #expect(SettingsSection.liveActivity.isVisible(settings: settings, enabledPlugins: [.liveActivity]))
+        // Enabling the developer Live Activity plugin must not surface the AI section.
+        #expect(!SettingsSection.ai.isVisible(settings: settings, enabledPlugins: [.liveActivity]))
+
+        let routeURL = try #require(URL(string: "zisla://settings/liveActivity"))
+        #expect(LiveActivityURLRoute.resolve(routeURL, settings: settings, enabledPlugins: []) == .settings(nil))
+        #expect(LiveActivityURLRoute.resolve(routeURL, settings: settings, enabledPlugins: [.liveActivity]) == .settings(.liveActivity))
+
+        let locale = AppLanguage.simplifiedChinese.locale
+        let disabledMatches = SettingsSearchIndex.results(
+            for: "实时活动",
+            settings: settings,
+            locale: locale,
+            enabledPlugins: []
+        )
+        #expect(disabledMatches.contains { $0.section == .plugins && $0.anchor == .row("实时活动") })
+        #expect(SettingsSearchIndex.results(
+            for: "本机 HTTP 接口",
+            settings: settings,
+            locale: locale,
+            enabledPlugins: []
+        ).isEmpty)
+
+        let enabledMatches = SettingsSearchIndex.results(
+            for: "实时活动",
+            settings: settings,
+            locale: locale,
+            enabledPlugins: [.liveActivity]
+        )
+        #expect(enabledMatches.contains { $0.section == .liveActivity && $0.anchor == .row("实时活动") })
+        #expect(SettingsSearchIndex.results(
+            for: "本机 HTTP 接口",
+            settings: settings,
+            locale: locale,
+            enabledPlugins: [.liveActivity]
+        ).contains { $0.section == .liveActivity && $0.anchor == .row("本机 HTTP 接口") })
+    }
 }

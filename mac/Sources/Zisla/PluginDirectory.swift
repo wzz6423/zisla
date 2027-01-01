@@ -268,6 +268,8 @@ enum PluginDirectoryFilter: CaseIterable {
 }
 
 struct BuiltInOfficialPlugin: Equatable, Identifiable {
+    static let liveActivityID = "dev.zisla.live-activity"
+
     let id: String
     let section: SettingsSection
     let keywords: [String]
@@ -275,6 +277,9 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
 
     var titleKey: String { section.title }
     var symbol: String { section.symbol }
+    var hasSettingsPage: Bool {
+        section == .glide || section == .agentChat || section == .orbit || section == .liveActivity
+    }
 
     static func ownsTask(_ task: AIProgressTask) -> Bool {
         all.contains { $0.id == task.id }
@@ -285,6 +290,12 @@ struct BuiltInOfficialPlugin: Equatable, Identifiable {
         Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat", "智能体对话"], category: .ai),
         Self(id: AgentChatPlugin.orbitID, section: .orbit, keywords: ["Grok Bot", "桌面助手"], category: .ai),
         Self(id: LipReadingPlugin.id, section: .lipReading, keywords: ["唇读增强", "Lip Reading Enhancement", "Lip Reading", "唇读", "语音识别", "ONNX"], category: .utilities),
+        Self(
+            id: Self.liveActivityID,
+            section: .liveActivity,
+            keywords: ["Live Activity", "Live Activity SDK", "实时活动 SDK", "zislactl", "HTTP", "Unix Socket", "Webhook", "CI"],
+            category: .developer
+        ),
     ]
 }
 

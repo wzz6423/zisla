@@ -149,4 +149,88 @@ struct ScriptStatusMonitorTests {
         }
         #expect(monitor.liveActivities.isEmpty)
     }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func disablingLiveActivitiesClearsRecordsWithoutAffectingCardsAndReenableReloads() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-monitor-toggle-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let now = Date(timeIntervalSince1970: 1_760_000_000)
+        let repository = AIStateRepository(directoryURL: directory)
+        let card = ScriptStatusCard(id: "card-1", title: "Deploy", value: "OK")
+        let payload = LiveActivityPayload(
+            id: "live-1",
+            source: "ci",
+            title: "Build",
+            value: "50%",
+            progress: 0.5,
+            tone: .info,
+            ttlSeconds: 120
+        )
+        try repository.upsertScriptStatusCard(card, at: now)
+        let record = try repository.pushLiveActivity(payload, at: now)
+
+        let (ticks, pulse) = AsyncStream<Void>.makeStream()
+        let monitor = ScriptStatusMonitor(
+            repository: repository,
+            now: { now },
+            waitForRefresh: {
+                var tick = ticks.makeAsyncIterator()
+                _ = await tick.next()
+                try Task.checkCancellation()
+            }
+        )
+        defer {
+            monitor.setEnabled(false)
+            pulse.finish()
+        }
+
+        monitor.setEnabled(true)
+        for _ in 0..<20 where monitor.cards != [card] || monitor.liveActivities != [record] {
+            await Task.yield()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(monitor.cards == [card])
+        #expect(monitor.liveActivities == [record])
+
+        monitor.setLiveActivitiesEnabled(false)
+        #expect(monitor.liveActivities.isEmpty)
+        #expect(monitor.cards == [card])
+
+        // Direct socket pushes are ignored while live activities are disabled.
+        monitor.applyLiveActivities([record])
+        #expect(monitor.liveActivities.isEmpty)
+
+        // Writing while disabled advances storageToken on the next poll; liveActivities stay empty while cards update.
+        let card2 = ScriptStatusCard(id: "card-2", title: "Release", value: "Queued")
+        let payload2 = LiveActivityPayload(
+            id: "live-2",
+            source: "ci",
+            title: "Deploy",
+            value: "10%",
+            progress: 0.1,
+            tone: .info,
+            ttlSeconds: 120
+        )
+        try repository.upsertScriptStatusCard(card2, at: now)
+        _ = try repository.pushLiveActivity(payload2, at: now)
+        pulse.yield()
+        for _ in 0..<20 where Set(monitor.cards.map(\.id)) != ["card-1", "card-2"] {
+            await Task.yield()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(monitor.liveActivities.isEmpty)
+        #expect(Set(monitor.cards.map(\.id)) == ["card-1", "card-2"])
+
+        // Re-enabling reloads persisted non-expired records even without a further storage token change.
+        monitor.setLiveActivitiesEnabled(true)
+        pulse.yield()
+        for _ in 0..<20 where Set(monitor.liveActivities.map(\.id)) != ["live-1", "live-2"] {
+            await Task.yield()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(Set(monitor.liveActivities.map(\.id)) == ["live-1", "live-2"])
+    }
 }

@@ -67,7 +67,7 @@ Skill 只提供操作提示，安全、隐私和确认规则仍然生效。
 - `url` 指向 GitHub、Gitee 或 GitLab.com 的仓库首页或包含源码的子目录。链接使用 HTTPS，不带凭据、端口、查询参数或片段。
 - `sourceURL` 和 `licenseURL` 指向同一仓库和版本下的不同文件。可以使用文件浏览页或原始文件地址。建议固定到提交号，便于复核。
 - `license` 填写开源许可的 SPDX 标识。支持清单见[校验脚本](../Scripts/validate-plugin-directory.mjs)的 `licenseEvidence`。
-- 目录条目与本机 `plugin.json` 均支持向后兼容的可选元数据：`summary`（单段摘要，最多 300 字符）、`category`（`ai`、`productivity`、`developer`、`media`、`system`、`utilities`）、`tags`（最多 12 个不重复短标签）以及 `capabilities`（最多 16 个小写能力标识）。「设置 → 插件」提供分类筛选标签、元数据搜索、插件详情弹窗（展示来源、分类、摘要、标签、能力声明、许可与安装状态）以及 **实时活动 SDK** 管理区块（`0600` Unix 套接字路径、默认关闭的 `127.0.0.1` 回环 HTTP API 开关、可轮换 Bearer 令牌与可复制示例）。
+- 目录条目与本机 `plugin.json` 均支持向后兼容的可选元数据：`summary`（单段摘要，最多 300 字符）、`category`（`ai`、`productivity`、`developer`、`media`、`system`、`utilities`）、`tags`（最多 12 个不重复短标签）以及 `capabilities`（最多 16 个小写能力标识）。「设置 → 插件」提供与顶部来源切换器一致的液态玻璃分类筛选栏、元数据搜索与简洁行列表，完整链接与元数据收纳在插件详情弹窗（展示来源、分类、摘要、标签、能力声明、许可与安装状态）。实时活动（`dev.zisla.live-activity`）作为默认关闭的官方内置「开发」分类插件提供，启用后在「设置 → 插件 → 实时活动」独立设置页展示一键测试卡片、默认关闭的 `127.0.0.1` 本机 HTTP 接口开关、可轮换 Bearer 令牌与默认折叠的接入方式卡片。
 
 ### 从一个索引导入多个插件
 

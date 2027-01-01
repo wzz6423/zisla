@@ -4585,3 +4585,12 @@
 "无法轮换访问令牌。" = "Tidak dapat memutar token akses.";
 "命令行示例" = "Contoh CLI";
 "HTTP 示例" = "Contoh HTTP";
+"实时活动" = "Aktivitas Langsung";
+"让外部脚本和本地工具将实时进度与状态推送到灵动岛。" = "Memungkinkan skrip eksternal dan alat lokal mengirim progres langsung ke Dynamic Island.";
+"本机 HTTP 接口" = "HTTP API Lokal";
+"仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Hanya mendengarkan di 127.0.0.1 dan memerlukan token akses (nonaktif secara bawaan).";
+"接入方式" = "Panduan Koneksi";
+"发送测试" = "Kirim Tes";
+"清除测试" = "Hapus Tes";
+"测试卡片" = "Kartu Tes";
+"无法推送测试活动。" = "Tidak dapat mengirim aktivitas tes.";

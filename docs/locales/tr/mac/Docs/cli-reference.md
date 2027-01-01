@@ -210,10 +210,10 @@ zislactl live-activity remove --id <id>
 zislactl live-activity list
 ```
 
-- `zislactl` önce `~/Library/Application Support/zisla/live-activity.sock` (`0600`, sembolik bağlantı korumalı) soketine bağlanır ve Zisla çalışmıyorsa SQLite’a geri döner.
+- `zislactl` önce `~/Library/Application Support/zisla/live-activity.sock` (`0600`, sembolik bağlantı korumalı) soketine bağlanır ve Zisla çalışmıyorsa SQLite’a geri döner. Hata ayıklama derlemesini (`~/Library/Application Support/zisla-debug/`) hedeflemek için `ZISLA_DEBUG=1` ayarlayın.
 - `push` etkinliği oluşturur veya değiştirir; `update` mevcut bir kimliği günceller (yoksa çıkış kodu `65`); `remove` mevcut bir kimliği siler (yoksa çıkış kodu `65`); `list` öncelik ve zamana göre sıralı JSON Lines çıktısı verir.
 - `actionURL` yalnızca kimlik bilgisi, ters eğik çizgi, boşluk, dizin geçişi veya kontrol karakteri içermeyen `https`, `http` ve izinli `zisla://` rotalarına (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) izin verir.
-- Yalnızca loopback (`127.0.0.1`) HTTP JSON API isteğe bağlıdır, **varsayılan olarak kapalıdır** ve Ayarlar → Eklentiler’den açılabilir. Tüm rotalar (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) `~/Library/Application Support/zisla/live-activity.token` (`0600`, yenilenebilir) ile sabit zamanlı karşılaştırılan `Authorization: Bearer <token>` gerektirir, `Host` başlığını doğrular, yükü 16 KiB ile sınırlar (chunked/aşım → `413`) ve eşzamanlılık ile hız sınırları uygular.
+- Resmî **Canlı Etkinlik** eklentisi (`dev.zisla.live-activity`, Geliştirici kategorisi) **varsayılan olarak kapalıdır**; soketin veya HTTP sunucusunun başlaması için Ayarlar → Eklentiler’den etkinleştirilmelidir. Yalnızca loopback (`127.0.0.1`) HTTP JSON API de **varsayılan olarak kapalıdır** ve Ayarlar → Eklentiler → Canlı Etkinlik’ten açılabilir. Tüm rotalar (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) `~/Library/Application Support/zisla/live-activity.token` (`0600`, yenilenebilir) ile sabit zamanlı karşılaştırılan `Authorization: Bearer <token>` gerektirir, `Host` başlığını doğrular, yükü 16 KiB ile sınırlar (chunked/aşım → `413`) ve eşzamanlılık ile hız sınırları uygular.
 
 ## Çıkış kodları
 

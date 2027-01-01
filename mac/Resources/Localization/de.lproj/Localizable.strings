@@ -4586,3 +4586,12 @@
 "无法轮换访问令牌。" = "Das Zugriffstoken konnte nicht rotiert werden.";
 "命令行示例" = "CLI-Beispiel";
 "HTTP 示例" = "HTTP-Beispiel";
+"实时活动" = "Live-Aktivität";
+"让外部脚本和本地工具将实时进度与状态推送到灵动岛。" = "Erlaubt externen Skripten und lokalen Tools, Live-Fortschritt an die Dynamic Island zu senden.";
+"本机 HTTP 接口" = "Lokale HTTP-API";
+"仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Lauscht nur auf 127.0.0.1 und erfordert ein Zugriffstoken (standardmäßig aus).";
+"接入方式" = "Verbindung";
+"发送测试" = "Test senden";
+"清除测试" = "Test löschen";
+"测试卡片" = "Testkarte";
+"无法推送测试活动。" = "Testaktivität konnte nicht gesendet werden.";

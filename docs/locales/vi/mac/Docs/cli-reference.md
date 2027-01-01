@@ -187,10 +187,10 @@ zislactl live-activity remove --id <id>
 zislactl live-activity list
 ```
 
-- `zislactl` kết nối trước tới `~/Library/Application Support/zisla/live-activity.sock` (quyền `0600`, chống liên kết tượng trưng) và chuyển về SQLite khi Zisla không chạy.
+- `zislactl` kết nối trước tới `~/Library/Application Support/zisla/live-activity.sock` (quyền `0600`, chống liên kết tượng trưng) và chuyển về SQLite khi Zisla không chạy. Đặt `ZISLA_DEBUG=1` để trỏ tới bản gỡ lỗi (`~/Library/Application Support/zisla-debug/`).
 - `push` tạo hoặc thay thế hoạt động; `update` cập nhật ID hiện có (mã thoát `65` nếu không tồn tại); `remove` xóa ID hiện có (mã thoát `65` nếu không tồn tại); `list` in JSON Lines theo mức độ ưu tiên và thời gian.
 - `actionURL` chỉ cho phép `https`, `http` hoặc các tuyến `zisla://` hợp lệ (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) không chứa thông tin xác thực, dấu gạch chéo ngược, khoảng trắng, traversal hay ký tự điều khiển.
-- API HTTP JSON loopback (`127.0.0.1`) tùy chọn **mặc định tắt** và có thể bật trong Cài đặt → Phần bổ trợ. Mọi tuyến (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) yêu cầu `Authorization: Bearer <token>` so sánh hằng thời gian với mã `0600` có thể đổi tại `~/Library/Application Support/zisla/live-activity.token`, kiểm tra header `Host`, giới hạn tải trọng 16 KiB (`413` cho chunked/quá cỡ) và áp dụng giới hạn đồng thời cùng tần suất.
+- Phần bổ trợ chính thức **Hoạt động trực tiếp** (`dev.zisla.live-activity`, danh mục Lập trình) **mặc định tắt** và cần bật trong Cài đặt → Phần bổ trợ trước khi socket hoặc máy chủ HTTP khởi chạy. API HTTP JSON loopback (`127.0.0.1`) tùy chọn cũng **mặc định tắt** và có thể bật trong Cài đặt → Phần bổ trợ → Hoạt động trực tiếp. Mọi tuyến (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) yêu cầu `Authorization: Bearer <token>` so sánh hằng thời gian với mã `0600` có thể đổi tại `~/Library/Application Support/zisla/live-activity.token`, kiểm tra header `Host`, giới hạn tải trọng 16 KiB (`413` cho chunked/quá cỡ) và áp dụng giới hạn đồng thời cùng tần suất.
 
 ## Mã thoát
 

@@ -210,10 +210,10 @@ zislactl live-activity remove --id <id>
 zislactl live-activity list
 ```
 
-- `zislactl` verbindet sich zuerst mit `~/Library/Application Support/zisla/live-activity.sock` (`0600`, vor Symlinks geschützt) und fällt sauber auf SQLite zurück, wenn Zisla nicht läuft.
+- `zislactl` verbindet sich zuerst mit `~/Library/Application Support/zisla/live-activity.sock` (`0600`, vor Symlinks geschützt) und fällt sauber auf SQLite zurück, wenn Zisla nicht läuft. Setzen Sie `ZISLA_DEBUG=1`, um den Debug-Build (`~/Library/Application Support/zisla-debug/`) anzusprechen.
 - `push` erstellt oder ersetzt die Aktivität; `update` ersetzt eine vorhandene ID (Exit-Code `65`, falls fehlend); `remove` löscht eine vorhandene ID (Exit-Code `65`, falls fehlend); `list` gibt JSON Lines sortiert nach Priorität und Aktualität aus.
 - `actionURL` erlaubt nur `https`, `http` oder freigegebene `zisla://`-Routen (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) ohne Zugangsdaten, Backslashes, Leerzeichen, Pfadtraversal oder Steuerzeichen.
-- Eine optionale Loopback-HTTP-JSON-API (`127.0.0.1`) ist **standardmäßig deaktiviert** und lässt sich unter Einstellungen → Plug-ins einschalten. Alle Routen (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) erfordern `Authorization: Bearer <token>` per zeitkonstantem Vergleich gegen das rotierbare `0600`-Token unter `~/Library/Application Support/zisla/live-activity.token`, prüfen den Loopback-`Host`-Header, begrenzen Payloads auf 16 KiB (Chunked/Übergröße → `413`) und setzen Parallelitäts- und Ratenlimits durch.
+- Das offizielle Plug-in **Live-Aktivität** (`dev.zisla.live-activity`, Kategorie Entwicklung) ist **standardmäßig deaktiviert** und muss unter Einstellungen → Plug-ins aktiviert werden, bevor Socket oder HTTP-Server starten. Die optionale Loopback-HTTP-JSON-API (`127.0.0.1`) ist ebenfalls **standardmäßig deaktiviert** und lässt sich unter Einstellungen → Plug-ins → Live-Aktivität einschalten. Alle Routen (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) erfordern `Authorization: Bearer <token>` per zeitkonstantem Vergleich gegen das rotierbare `0600`-Token unter `~/Library/Application Support/zisla/live-activity.token`, prüfen den Loopback-`Host`-Header, begrenzen Payloads auf 16 KiB (Chunked/Übergröße → `413`) und setzen Parallelitäts- und Ratenlimits durch.
 
 ## Exit-Codes
 

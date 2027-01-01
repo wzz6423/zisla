@@ -187,10 +187,10 @@ zislactl live-activity remove --id <id>
 zislactl live-activity list
 ```
 
-- `zislactl` เชื่อมต่อกับ `~/Library/Application Support/zisla/live-activity.sock` (สิทธิ์ `0600` ป้องกัน symlink) ก่อน และสลับไปใช้ SQLite โดยอัตโนมัติเมื่อ Zisla ไม่ได้ทำงาน
+- `zislactl` เชื่อมต่อกับ `~/Library/Application Support/zisla/live-activity.sock` (สิทธิ์ `0600` ป้องกัน symlink) ก่อน และสลับไปใช้ SQLite โดยอัตโนมัติเมื่อ Zisla ไม่ได้ทำงาน ตั้งค่า `ZISLA_DEBUG=1` เพื่อเชื่อมต่อกับบิลด์ดีบัก (`~/Library/Application Support/zisla-debug/`)
 - `push` สร้างหรือแทนที่กิจกรรม; `update` อัปเดต ID ที่มีอยู่ (รหัสออก `65` หากไม่พบ); `remove` ลบ ID ที่มีอยู่ (รหัสออก `65` หากไม่พบ); `list` พิมพ์ JSON Lines เรียงตามลำดับความสำคัญและความใหม่
 - `actionURL` อนุญาตเฉพาะ `https`, `http` หรือเส้นทาง `zisla://` ที่กำหนดไว้ (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) โดยไม่มีข้อมูลรับรอง, backslash, ช่องว่าง, path traversal หรืออักขระควบคุม
-- HTTP JSON API แบบ loopback (`127.0.0.1`) เป็นตัวเลือกที่ **ปิดเป็นค่าเริ่มต้น** และเปิดได้ใน การตั้งค่า → ปลั๊กอิน ทุกเส้นทาง (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) ต้องใช้ `Authorization: Bearer <token>` เทียบแบบ constant-time กับโทเคนสิทธิ์ `0600` ที่หมุนเวียนได้ใน `~/Library/Application Support/zisla/live-activity.token` ตรวจสอบส่วนหัว `Host` จำกัดขนาดข้อมูล 16 KiB (`413` สำหรับ chunked/เกินขนาด) และจำกัดจำนวนการเชื่อมต่อพร้อมกันและอัตราคำขอ
+- ปลั๊กอินอย่างเป็นทางการ **กิจกรรมสด** (`dev.zisla.live-activity` หมวดนักพัฒนา) **ปิดเป็นค่าเริ่มต้น** และต้องเปิดใช้ใน การตั้งค่า → ปลั๊กอิน ก่อนที่ซ็อกเก็ตหรือเซิร์ฟเวอร์ HTTP จะเริ่มทำงาน ส่วน HTTP JSON API แบบ loopback (`127.0.0.1`) ก็ **ปิดเป็นค่าเริ่มต้น** เช่นกัน และเปิดได้ใน การตั้งค่า → ปลั๊กอิน → กิจกรรมสด ทุกเส้นทาง (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) ต้องใช้ `Authorization: Bearer <token>` เทียบแบบ constant-time กับโทเคนสิทธิ์ `0600` ที่หมุนเวียนได้ใน `~/Library/Application Support/zisla/live-activity.token` ตรวจสอบส่วนหัว `Host` จำกัดขนาดข้อมูล 16 KiB (`413` สำหรับ chunked/เกินขนาด) และจำกัดจำนวนการเชื่อมต่อพร้อมกันและอัตราคำขอ
 
 ## รหัสออก
 

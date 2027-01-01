@@ -1,9 +1,11 @@
 import Foundation
 import ZislaCore
 
-/// State directory: prefers Application Support/zisla, and migrates data directories from earlier versions.
-func defaultStateDirectory() -> URL {
-    LegacyAppDataMigration.applicationSupportDirectory()
+/// State directory: prefers Application Support/zisla; set `ZISLA_DEBUG=1` to target `zisla-debug`.
+func defaultStateDirectory(
+    environment: [String: String] = ProcessInfo.processInfo.environment
+) -> URL {
+    LegacyAppDataMigration.applicationSupportDirectory(isDebugBuild: environment["ZISLA_DEBUG"] == "1")
 }
 
 let helpText = """
@@ -49,6 +51,7 @@ ID 以 ASCII 字母或数字开头，最多 64 字节，可包含 . _ -。
 card-list 以 JSON Lines 输出当前卡片，expiresAt 使用 Unix 秒。
 
 状态数据库：\(defaultStateDirectory().appendingPathComponent("ai-state.sqlite").path)
+环境变量：设置 ZISLA_DEBUG=1 可指向调试版目录（zisla-debug）。
 """
 
 func printError(_ message: String) {

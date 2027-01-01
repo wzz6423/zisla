@@ -520,7 +520,10 @@ struct SettingsView: View {
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
                                        lipReading: lipReading,
                                        filter: pluginFilter, query: $pluginQuery,
-                                       liveActivityServer: model.liveActivityServer,
+                                       liveActivityEnabled: Binding(
+                                           get: { settingsStore.settings.liveActivityEnabled },
+                                           set: { settingsStore.settings.liveActivityEnabled = $0 }
+                                       ),
                                        onOpenSettings: { selectSettingsSection($0) }))
         case .agentChat:
             AnyView(LumaSettingsView(plugin: agentChat))
@@ -530,6 +533,8 @@ struct SettingsView: View {
             AnyView(GlideSettingsView(plugin: glide, store: model.aiAgent.store))
         case .lipReading:
             AnyView(LipReadingSettingsView(plugin: lipReading))
+        case .liveActivity:
+            AnyView(LiveActivitySettingsView(server: model.liveActivityServer, monitor: model.scriptStatusMonitor))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent

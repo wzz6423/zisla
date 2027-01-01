@@ -210,10 +210,10 @@ zislactl live-activity remove --id <id>
 zislactl live-activity list
 ```
 
-- `zislactl` se conecta primero a `~/Library/Application Support/zisla/live-activity.sock` (`0600`, protegido contra enlaces simbólicos) y recurre limpiamente a SQLite cuando Zisla no está en ejecución.
+- `zislactl` se conecta primero a `~/Library/Application Support/zisla/live-activity.sock` (`0600`, protegido contra enlaces simbólicos) y recurre limpiamente a SQLite cuando Zisla no está en ejecución. Define `ZISLA_DEBUG=1` para apuntar a la compilación de depuración (`~/Library/Application Support/zisla-debug/`).
 - `push` crea o reemplaza la actividad; `update` actualiza un ID existente (código `65` si falta); `remove` elimina un ID existente (código `65` si falta); `list` imprime JSON Lines ordenado por prioridad y fecha.
 - `actionURL` permite solo `https`, `http` o rutas `zisla://` autorizadas (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) sin credenciales, barras invertidas, espacios, traversal ni caracteres de control.
-- Una API HTTP JSON opcional solo en loopback (`127.0.0.1`) está **desactivada por defecto** y puede activarse en Ajustes → Complementos. Todas las rutas (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) requieren `Authorization: Bearer <token>` comparado en tiempo constante con el token rotable `0600` de `~/Library/Application Support/zisla/live-activity.token`, validan el encabezado `Host`, limitan el cuerpo a 16 KiB (`413` para chunked o exceso) y aplican límites de concurrencia y frecuencia.
+- El complemento oficial **Actividad en vivo** (`dev.zisla.live-activity`, categoría Desarrollo) está **desactivado por defecto** y debe activarse en Ajustes → Complementos antes de iniciar el socket o el servidor HTTP. La API HTTP JSON opcional en loopback (`127.0.0.1`) también está **desactivada por defecto** y puede activarse en Ajustes → Complementos → Actividad en vivo. Todas las rutas (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) requieren `Authorization: Bearer <token>` comparado en tiempo constante con el token rotable `0600` de `~/Library/Application Support/zisla/live-activity.token`, validan el encabezado `Host`, limitan el cuerpo a 16 KiB (`413` para chunked o exceso) y aplican límites de concurrencia y frecuencia.
 
 ## Códigos de salida
 

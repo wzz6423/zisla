@@ -210,10 +210,10 @@ zislactl live-activity remove --id <id>
 zislactl live-activity list
 ```
 
-- `zislactl` se connecte d’abord à `~/Library/Application Support/zisla/live-activity.sock` (`0600`, protégé contre les liens symboliques) et se replie proprement sur SQLite lorsque Zisla est arrêté.
+- `zislactl` se connecte d’abord à `~/Library/Application Support/zisla/live-activity.sock` (`0600`, protégé contre les liens symboliques) et se replie proprement sur SQLite lorsque Zisla est arrêté. Définissez `ZISLA_DEBUG=1` pour cibler la version de débogage (`~/Library/Application Support/zisla-debug/`).
 - `push` crée ou remplace l’activité ; `update` remplace un ID existant (code `65` s’il est absent) ; `remove` supprime un ID existant (code `65` s’il est absent) ; `list` affiche des JSON Lines triées par priorité et récence.
 - `actionURL` autorise uniquement `https`, `http` ou les routes `zisla://` approuvées (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) sans identifiants, barres obliques inverses, espaces, traversée de chemin ni caractères de contrôle.
-- Une API HTTP JSON optionnelle en boucle locale (`127.0.0.1`) est **désactivée par défaut** et s’active dans Réglages → Extensions. Toutes les routes (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) exigent `Authorization: Bearer <token>` vérifié en temps constant avec le jeton renouvelable `0600` situé dans `~/Library/Application Support/zisla/live-activity.token`, valident l’en-tête `Host`, limitent le corps à 16 KiB (`413` si chunked ou trop grand) et appliquent des limites de concurrence et de débit.
+- L’extension officielle **Activité en direct** (`dev.zisla.live-activity`, catégorie Développement) est **désactivée par défaut** et doit être activée dans Réglages → Extensions avant le démarrage du socket ou du serveur HTTP. L’API HTTP JSON optionnelle sur `127.0.0.1` est également **désactivée par défaut** et s’active dans Réglages → Extensions → Activité en direct. Toutes les routes (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) exigent `Authorization: Bearer <token>` vérifié en temps constant avec le jeton renouvelable `0600` situé dans `~/Library/Application Support/zisla/live-activity.token`, valident l’en-tête `Host`, limitent le corps à 16 KiB (`413` si chunked ou trop grand) et appliquent des limites de concurrence et de débit.
 
 ## Codes de sortie
 

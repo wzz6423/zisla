@@ -544,6 +544,7 @@ final class AppModel: ObservableObject {
         if agentChat.options.enabled { sections.insert(.agentChat) }
         if orbit.options.enabled { sections.insert(.orbit) }
         if lipReading.isEnabled { sections.insert(.lipReading) }
+        if settingsStore.settings.liveActivityEnabled { sections.insert(.liveActivity) }
         return sections
     }
 
@@ -4268,7 +4269,12 @@ final class AppModel: ObservableObject {
         configureVoiceRecordingCleanup(policy: settings.voiceRecordingCleanupPolicy)
         clipboardHistory.configureCleanup(policy: settings.clipboardHistoryCleanupPolicy)
         scriptStatusMonitor.setEnabled(true)
-        _ = liveActivityServer.start()
+        scriptStatusMonitor.setLiveActivitiesEnabled(settings.liveActivityEnabled)
+        if settings.liveActivityEnabled {
+            _ = liveActivityServer.start()
+        } else {
+            liveActivityServer.stop()
+        }
         if settings.aiProgressEnabled {
             aiMonitor.configureMonitoredProviders(settings.aiMonitoredProviders)
             aiMonitor.configureAccountBalanceProviders(settings.aiAccountBalanceMonitoredProviders.intersection(aiMonitor.availableProviders),

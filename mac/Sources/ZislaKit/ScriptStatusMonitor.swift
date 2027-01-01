@@ -13,6 +13,7 @@ public final class ScriptStatusMonitor: ObservableObject {
     private let waitForRefresh: @Sendable () async throws -> Void
     private var refreshTask: Task<Void, Never>?
     private var liveActivityGeneration: UInt64 = 0
+    private var liveActivitiesEnabled = true
 
     public convenience init() {
         self.init(repository: AIStateRepository(directoryURL: AppPaths.applicationSupport))
@@ -34,6 +35,15 @@ public final class ScriptStatusMonitor: ObservableObject {
         refreshTask?.cancel()
     }
 
+    public func setLiveActivitiesEnabled(_ enabled: Bool) {
+        guard liveActivitiesEnabled != enabled else { return }
+        liveActivitiesEnabled = enabled
+        liveActivityGeneration &+= 1
+        if !enabled, !liveActivities.isEmpty {
+            liveActivities = []
+        }
+    }
+
     public func setEnabled(_ enabled: Bool) {
         if !enabled {
             liveActivityGeneration &+= 1
@@ -48,31 +58,45 @@ public final class ScriptStatusMonitor: ObservableObject {
             var storageToken: AIStateStorageChangeToken?
             var snapshot: [ScriptStatusCard] = []
             var activitySnapshot: [LiveActivityRecord] = []
+            var activitiesLoaded = false
             while !Task.isCancelled {
-                guard let generation = await self?.currentLiveActivityGeneration() else { return }
+                guard let state = await self?.currentLiveActivityPollState() else { return }
+                if !state.enabled {
+                    activitySnapshot = []
+                    activitiesLoaded = false
+                }
                 let newToken = repository.storageChangeToken()
-                if storageToken != newToken {
+                if storageToken != newToken || (state.enabled && !activitiesLoaded) {
                     do {
                         let currentDate = now()
                         snapshot = try repository.loadScriptStatusCards(at: currentDate)
-                        activitySnapshot = try loadLiveActivities(currentDate)
+                        if state.enabled {
+                            activitySnapshot = try loadLiveActivities(currentDate)
+                            activitiesLoaded = true
+                        } else {
+                            activitySnapshot = []
+                            activitiesLoaded = false
+                        }
                         storageToken = newToken
                     } catch {
                         snapshot = []
                         activitySnapshot = []
+                        activitiesLoaded = false
                         storageToken = nil
                     }
                 }
                 let date = now()
                 let activeCards = snapshot.filter { !$0.isExpired(at: date) }
-                let activeActivities = LiveActivityRecord.sorted(activitySnapshot.filter { !$0.isExpired(at: date) })
+                let activeActivities = state.enabled
+                    ? LiveActivityRecord.sorted(activitySnapshot.filter { !$0.isExpired(at: date) })
+                    : []
                 guard let appliedActivities = await self?.publish(
                     cards: activeCards,
                     activities: activeActivities,
-                    activityGeneration: generation
+                    activityGeneration: state.generation
                 ) else { return }
                 if !appliedActivities {
-                    // A socket push superseded this poll; reload on the next tick so expiry stays in sync.
+                    // A socket push or toggle superseded this poll; reload on the next tick so state stays in sync.
                     storageToken = nil
                 }
                 do {
@@ -86,6 +110,10 @@ public final class ScriptStatusMonitor: ObservableObject {
 
     public func applyLiveActivities(_ records: [LiveActivityRecord]) {
         liveActivityGeneration &+= 1
+        guard liveActivitiesEnabled else {
+            if !liveActivities.isEmpty { liveActivities = [] }
+            return
+        }
         let date = now()
         let active = LiveActivityRecord.sorted(records.filter { !$0.isExpired(at: date) })
         if liveActivities != active { liveActivities = active }
@@ -107,8 +135,8 @@ public final class ScriptStatusMonitor: ObservableObject {
         return current && !Task.isCancelled && cards.contains(card) && !card.isExpired(at: now())
     }
 
-    private func currentLiveActivityGeneration() -> UInt64 {
-        liveActivityGeneration
+    private func currentLiveActivityPollState() -> (generation: UInt64, enabled: Bool) {
+        (liveActivityGeneration, liveActivitiesEnabled)
     }
 
     private func publish(

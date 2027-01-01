@@ -4585,3 +4585,12 @@
 "无法轮换访问令牌。" = "Kan het toegangstoken niet roteren.";
 "命令行示例" = "CLI-voorbeeld";
 "HTTP 示例" = "HTTP-voorbeeld";
+"实时活动" = "Live-activiteit";
+"让外部脚本和本地工具将实时进度与状态推送到灵动岛。" = "Laat externe scripts en lokale tools live voortgang naar het Dynamic Island sturen.";
+"本机 HTTP 接口" = "Lokale HTTP-API";
+"仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Luistert alleen op 127.0.0.1 en vereist een toegangstoken (standaard uit).";
+"接入方式" = "Verbinding";
+"发送测试" = "Test sturen";
+"清除测试" = "Test wissen";
+"测试卡片" = "Testkaart";
+"无法推送测试活动。" = "Kan de testactiviteit niet verzenden.";

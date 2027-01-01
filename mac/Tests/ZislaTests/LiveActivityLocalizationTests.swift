@@ -31,16 +31,21 @@ struct LiveActivityLocalizationTests {
         "未启用",
         "已安装",
         "未安装",
+        "实时活动",
+        "让外部脚本和本地工具将实时进度与状态推送到灵动岛。",
+        "本机 HTTP 接口",
+        "仅监听 127.0.0.1，需携带访问令牌（默认关闭）。",
+        "接入方式",
+        "发送测试",
+        "清除测试",
+        "测试卡片",
+        "无法推送测试活动。",
         "实时活动 SDK",
         "本地套接字运行中",
         "本地套接字未运行",
         "Unix 套接字路径",
-        "启用本机回环 HTTP API",
-        "仅监听 127.0.0.1 并要求 Bearer 令牌认证（默认关闭）。",
         "无法切换本机 HTTP 服务状态。",
         "访问令牌",
-        "显示",
-        "隐藏",
         "轮换令牌",
         "无法轮换访问令牌。",
         "命令行示例",
@@ -86,10 +91,10 @@ struct LiveActivityLocalizationTests {
 
         // Verify concrete non-Chinese sample rendering by locale.
         if language == .english {
-            #expect(AppLocalization.string("实时活动 SDK", language: language) == "Live Activity SDK")
+            #expect(AppLocalization.string("实时活动", language: language) == "Live Activity")
             #expect(AppLocalization.string("全部分类", language: language) == "All Categories")
         } else if language == .arabic {
-            #expect(AppLocalization.string("实时活动 SDK", language: language) == "حزمة SDK للأنشطة المباشرة")
+            #expect(AppLocalization.string("实时活动", language: language) == "النشاط المباشر")
         }
     }
 }

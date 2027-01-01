@@ -187,10 +187,10 @@ zislactl live-activity remove --id <id>
 zislactl live-activity list
 ```
 
-- `zislactl` si connette prima a `~/Library/Application Support/zisla/live-activity.sock` (`0600`, protetto da symlink) e ripiega su SQLite quando Zisla non è in esecuzione.
+- `zislactl` si connette prima a `~/Library/Application Support/zisla/live-activity.sock` (`0600`, protetto da symlink) e ripiega su SQLite quando Zisla non è in esecuzione. Imposta `ZISLA_DEBUG=1` per puntare alla build di debug (`~/Library/Application Support/zisla-debug/`).
 - `push` crea o sostituisce l’attività; `update` aggiorna un ID esistente (codice `65` se assente); `remove` elimina un ID esistente (codice `65` se assente); `list` stampa JSON Lines ordinate per priorità e data.
 - `actionURL` consente solo `https`, `http` o route `zisla://` autorizzate (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) senza credenziali, backslash, spazi, traversal o caratteri di controllo.
-- Un’API HTTP JSON opzionale solo su loopback (`127.0.0.1`) è **disattiva per impostazione predefinita** e attivabile in Impostazioni → Plug-in. Tutte le route (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) richiedono `Authorization: Bearer <token>` confrontato a tempo costante con il token ruotabile `0600` in `~/Library/Application Support/zisla/live-activity.token`, verificano l’header `Host`, limitano il payload a 16 KiB (`413` per chunked o eccesso) e applicano limiti di concorrenza e frequenza.
+- Il plugin ufficiale **Attività live** (`dev.zisla.live-activity`, categoria Sviluppo) è **disattivo per impostazione predefinita** e va abilitato in Impostazioni → Plugin prima che si avviino il socket o il server HTTP. Anche l’API HTTP JSON opzionale su loopback (`127.0.0.1`) è **disattiva per impostazione predefinita** e attivabile in Impostazioni → Plugin → Attività live. Tutte le route (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) richiedono `Authorization: Bearer <token>` confrontato a tempo costante con il token ruotabile `0600` in `~/Library/Application Support/zisla/live-activity.token`, verificano l’header `Host`, limitano il payload a 16 KiB (`413` per chunked o eccesso) e applicano limiti di concorrenza e frequenza.
 
 ## Codici di uscita
 

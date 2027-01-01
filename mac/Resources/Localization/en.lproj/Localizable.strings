@@ -4585,3 +4585,12 @@
 "无法轮换访问令牌。" = "Could not rotate the access token.";
 "命令行示例" = "CLI example";
 "HTTP 示例" = "HTTP example";
+"实时活动" = "Live Activity";
+"让外部脚本和本地工具将实时进度与状态推送到灵动岛。" = "Let external scripts and local tools push live progress and status to the Dynamic Island.";
+"本机 HTTP 接口" = "Local HTTP API";
+"仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Listens on 127.0.0.1 only and requires an access token (off by default).";
+"接入方式" = "Connection Guide";
+"发送测试" = "Send Test";
+"清除测试" = "Clear Test";
+"测试卡片" = "Test Card";
+"无法推送测试活动。" = "Could not push the test activity.";

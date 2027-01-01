@@ -187,10 +187,10 @@ zislactl live-activity remove --id <id>
 zislactl live-activity list
 ```
 
-- `zislactl` はまず `~/Library/Application Support/zisla/live-activity.sock`（`0600` 権限、シンボリックリンク拒否）へ接続し、Zisla 未起動時は SQLite へフォールバックします。
+- `zislactl` はまず `~/Library/Application Support/zisla/live-activity.sock`（`0600` 権限、シンボリックリンク拒否）へ接続し、Zisla 未起動時は SQLite へフォールバックします。デバッグビルド（`~/Library/Application Support/zisla-debug/`）に接続する場合は `ZISLA_DEBUG=1` を指定してください。
 - `push` は作成または置換、`update` は既存 ID の更新（未存在時は終了コード `65`）、`remove` は削除（未存在時は終了コード `65`）、`list` は優先度・更新時刻順の JSON Lines を出力します。
 - `actionURL` は認証情報・バックスラッシュ・空白・パストラバーサル・制御文字を含まない `https`、`http`、または許可済み `zisla://` ルート（`home`、`dashboard`、`settings`、`plugins`、`module`、`open`）のみ許可します。
-- 任意のループバック専用（`127.0.0.1`）HTTP JSON API は**既定でオフ**であり、「設定 → プラグイン」で切り替えできます。全ルート（`GET /v1/live-activities`、`POST /v1/live-activities`、`PUT /v1/live-activities/<id>`、`DELETE /v1/live-activities/<id>`）で `~/Library/Application Support/zisla/live-activity.token`（`0600`、ローテーション可能）との定数時間比較による `Authorization: Bearer <token>` 認証、ループバック `Host` 検証、16 KiB 上限（chunked・超過は `413`）、同時接続数とレート制限を適用します。
+- 公式プラグイン「**ライブアクティビティ**」（`dev.zisla.live-activity`、「開発」カテゴリ）は**既定でオフ**であり、ソケットや HTTP サーバーを起動する前に「設定 → プラグイン」で有効化する必要があります。任意のループバック専用（`127.0.0.1`）HTTP JSON API も**既定でオフ**であり、「設定 → プラグイン → ライブアクティビティ」で切り替えできます。全ルート（`GET /v1/live-activities`、`POST /v1/live-activities`、`PUT /v1/live-activities/<id>`、`DELETE /v1/live-activities/<id>`）で `~/Library/Application Support/zisla/live-activity.token`（`0600`、ローテーション可能）との定数時間比較による `Authorization: Bearer <token>` 認証、ループバック `Host` 検証、16 KiB 上限（chunked・超過は `413`）、同時接続数とレート制限を適用します。
 
 ## 終了コード
 

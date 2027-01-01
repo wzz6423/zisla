@@ -187,10 +187,10 @@ zislactl live-activity remove --id <id>
 zislactl live-activity list
 ```
 
-- `zislactl` сначала подключается к `~/Library/Application Support/zisla/live-activity.sock` (`0600`, защита от символических ссылок) и переходит к SQLite, если Zisla не запущен.
+- `zislactl` сначала подключается к `~/Library/Application Support/zisla/live-activity.sock` (`0600`, защита от символических ссылок) и переходит к SQLite, если Zisla не запущен. Задайте `ZISLA_DEBUG=1`, чтобы обращаться к отладочной сборке (`~/Library/Application Support/zisla-debug/`).
 - `push` создаёт или заменяет активность; `update` обновляет существующий ID (код `65`, если отсутствует); `remove` удаляет существующий ID (код `65`, если отсутствует); `list` выводит JSON Lines по приоритету и времени.
 - `actionURL` допускает только `https`, `http` и разрешённые маршруты `zisla://` (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) без учётных данных, обратных слешей, пробелов, обхода путей и управляющих символов.
-- Необязательный HTTP JSON API только на `127.0.0.1` **выключен по умолчанию** и включается в «Настройки → Плагины». Все маршруты (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) требуют `Authorization: Bearer <token>` с постоянным по времени сравнением против сменного токена `0600` в `~/Library/Application Support/zisla/live-activity.token`, проверяют заголовок `Host`, ограничивают тело 16 KiB (`413` для chunked/превышения) и применяют лимиты параллельности и частоты.
+- Официальный плагин **Живые события** (`dev.zisla.live-activity`, категория «Разработка») **выключен по умолчанию** и должен быть включён в «Настройки → Плагины» перед запуском сокета или HTTP-сервера. Необязательный HTTP JSON API только на `127.0.0.1` также **выключен по умолчанию** и включается в «Настройки → Плагины → Живые события». Все маршруты (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) требуют `Authorization: Bearer <token>` с постоянным по времени сравнением против сменного токена `0600` в `~/Library/Application Support/zisla/live-activity.token`, проверяют заголовок `Host`, ограничивают тело 16 KiB (`413` для chunked/превышения) и применяют лимиты параллельности и частоты.
 
 ## Коды завершения
 

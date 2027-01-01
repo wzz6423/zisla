@@ -217,6 +217,22 @@ public final class LiveActivityServer: ObservableObject {
         transport.updateBearerToken(token)
         return token
     }
+
+    @discardableResult
+    public func pushLocal(_ payload: LiveActivityPayload, at now: Date = .now) throws -> LiveActivityRecord {
+        let record = try repository.pushLiveActivity(payload, at: now)
+        let all = try repository.loadLiveActivities(at: now)
+        onActivitiesChanged?(all)
+        return record
+    }
+
+    @discardableResult
+    public func removeLocal(id: String, at now: Date = .now) throws -> Bool {
+        let removed = try repository.removeLiveActivity(id: id)
+        let all = try repository.loadLiveActivities(at: now)
+        onActivitiesChanged?(all)
+        return removed
+    }
 }
 
 private enum LiveActivitySecureFiles {

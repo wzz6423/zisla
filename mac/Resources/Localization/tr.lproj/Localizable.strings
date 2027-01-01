@@ -4585,3 +4585,12 @@
 "无法轮换访问令牌。" = "Erişim belirteci yenilenemedi.";
 "命令行示例" = "CLI örneği";
 "HTTP 示例" = "HTTP örneği";
+"实时活动" = "Canlı Etkinlik";
+"让外部脚本和本地工具将实时进度与状态推送到灵动岛。" = "Harici betiklerin ve yerel araçların Dynamic Island’a canlı ilerleme göndermesini sağlar.";
+"本机 HTTP 接口" = "Yerel HTTP API";
+"仅监听 127.0.0.1，需携带访问令牌（默认关闭）。" = "Yalnızca 127.0.0.1 üzerinde dinler ve erişim belirteci gerektirir (varsayılan olarak kapalı).";
+"接入方式" = "Bağlantı";
+"发送测试" = "Test Gönder";
+"清除测试" = "Testi Temizle";
+"测试卡片" = "Test Kartı";
+"无法推送测试活动。" = "Test etkinliği gönderilemedi.";
