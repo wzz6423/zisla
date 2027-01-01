@@ -4599,11 +4599,6 @@
 "收起态仅显示发件人与平台，隐藏消息正文。" = "收合時僅顯示寄件者與平台，隱藏訊息內文。";
 "静音提醒" = "靜音提醒";
 "静音时仍保留列表摘要，但不在收起态弹出预览。" = "靜音時仍保留清單摘要，但不在收合時顯示預覽。";
-"轮询间隔" = "輪詢間隔";
-"每隔 %ld 秒检查一次新消息。" = "每隔 %ld 秒檢查一次新訊息。";
-"已授权完全磁盘访问" = "已授權完整磁碟取用權限";
-"需要完全磁盘访问权限" = "需要完整磁碟取用權限";
-"刷新权限" = "重新整理權限";
 "启用信息（iMessage）" = "啟用訊息（iMessage）";
 "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "僅在開關開啟且已授權時唯讀存取本機 chat.db；快速回覆會開啟系統「訊息」撰寫介面。";
 "启用 Slack" = "啟用 Slack";
@@ -4669,3 +4664,10 @@
 "im.preview.system" = "[系統訊息]";
 "im.preview.card" = "[卡片訊息]";
 "im.preview.message" = "[訊息]";
+"im.credentials.auto_import" = "自動匯入";
+"im.credentials.auto_import_help" = "從剪貼簿、環境變數或 .env / JSON 檔案自動匯入憑證";
+"im.credentials.imported_clipboard" = "已從剪貼簿匯入憑證並儲存至 macOS 鑰匙圈";
+"im.credentials.imported_environment" = "已從環境變數匯入憑證並儲存至 macOS 鑰匙圈";
+"im.credentials.imported_file" = "已從檔案匯入憑證並儲存至 macOS 鑰匙圈";
+"im.credentials.import_not_found" = "未偵測到可用憑證，請先複製憑證或選擇 .env / JSON 檔案";
+"im.credentials.import_file_prompt" = "選擇包含憑證的 .env 或 JSON 檔案";

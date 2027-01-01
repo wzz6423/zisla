@@ -1129,7 +1129,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var imNotificationsFeishuEnabled: Bool
     public var imNotificationsPrivacyMode: Bool
     public var imNotificationsMuted: Bool
-    public var imNotificationsPollIntervalSeconds: Int
     public var imNotificationsSlackChannelIDs: [String]
     public var imNotificationsFeishuChatIDs: [String]
     public var imNotificationsFeishuRegion: IMFeishuRegion
@@ -1354,7 +1353,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         imNotificationsFeishuEnabled: Bool = false,
         imNotificationsPrivacyMode: Bool = true,
         imNotificationsMuted: Bool = false,
-        imNotificationsPollIntervalSeconds: Int = 30,
         imNotificationsSlackChannelIDs: [String] = [],
         imNotificationsFeishuChatIDs: [String] = [],
         imNotificationsFeishuRegion: IMFeishuRegion = .feishu,
@@ -1568,7 +1566,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.imNotificationsFeishuEnabled = imNotificationsFeishuEnabled
         self.imNotificationsPrivacyMode = imNotificationsPrivacyMode
         self.imNotificationsMuted = imNotificationsMuted
-        self.imNotificationsPollIntervalSeconds = min(max(imNotificationsPollIntervalSeconds, 10), 300)
         self.imNotificationsSlackChannelIDs = Self.normalizedIMIdentifiers(imNotificationsSlackChannelIDs)
         self.imNotificationsFeishuChatIDs = Self.normalizedIMIdentifiers(imNotificationsFeishuChatIDs)
         self.imNotificationsFeishuRegion = imNotificationsFeishuRegion
@@ -1803,7 +1800,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case imNotificationsFeishuEnabled
         case imNotificationsPrivacyMode
         case imNotificationsMuted
-        case imNotificationsPollIntervalSeconds
         case imNotificationsSlackChannelIDs
         case imNotificationsFeishuChatIDs
         case imNotificationsFeishuRegion
@@ -2474,9 +2470,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         imNotificationsFeishuEnabled = try container.decodeIfPresent(Bool.self, forKey: .imNotificationsFeishuEnabled) ?? defaults.imNotificationsFeishuEnabled
         imNotificationsPrivacyMode = try container.decodeIfPresent(Bool.self, forKey: .imNotificationsPrivacyMode) ?? defaults.imNotificationsPrivacyMode
         imNotificationsMuted = try container.decodeIfPresent(Bool.self, forKey: .imNotificationsMuted) ?? defaults.imNotificationsMuted
-        let decodedPollInterval = try container.decodeIfPresent(Int.self, forKey: .imNotificationsPollIntervalSeconds)
-            ?? defaults.imNotificationsPollIntervalSeconds
-        imNotificationsPollIntervalSeconds = min(max(decodedPollInterval, 10), 300)
         imNotificationsSlackChannelIDs = Self.normalizedIMIdentifiers(
             try container.decodeIfPresent([String].self, forKey: .imNotificationsSlackChannelIDs) ?? []
         )

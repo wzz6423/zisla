@@ -4601,11 +4601,6 @@
 "收起态仅显示发件人与平台，隐藏消息正文。" = "Shows only sender and platform when collapsed, hiding message content.";
 "静音提醒" = "Mute alerts";
 "静音时仍保留列表摘要，但不在收起态弹出预览。" = "Keeps summaries in the list while suppressing collapsed previews.";
-"轮询间隔" = "Poll interval";
-"每隔 %ld 秒检查一次新消息。" = "Checks for new messages every %ld seconds.";
-"已授权完全磁盘访问" = "Full Disk Access granted";
-"需要完全磁盘访问权限" = "Full Disk Access required";
-"刷新权限" = "Refresh status";
 "启用信息（iMessage）" = "Enable Messages (iMessage)";
 "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "Reads local chat.db read-only only when enabled and authorized; quick replies open the native Messages compose sheet.";
 "启用 Slack" = "Enable Slack";
@@ -4671,3 +4666,10 @@
 "im.preview.system" = "[System message]";
 "im.preview.card" = "[Card]";
 "im.preview.message" = "[Message]";
+"im.credentials.auto_import" = "Auto Import";
+"im.credentials.auto_import_help" = "Automatically import credentials from clipboard, environment variables, or a .env / JSON file";
+"im.credentials.imported_clipboard" = "Imported credentials from clipboard and saved to macOS Keychain";
+"im.credentials.imported_environment" = "Imported credentials from environment variables and saved to macOS Keychain";
+"im.credentials.imported_file" = "Imported credentials from file and saved to macOS Keychain";
+"im.credentials.import_not_found" = "No valid credentials detected; copy credentials first or choose a .env / JSON file";
+"im.credentials.import_file_prompt" = "Choose a .env or JSON file containing credentials";

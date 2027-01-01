@@ -4601,11 +4601,6 @@
 "收起态仅显示发件人与平台，隐藏消息正文。" = "Khi thu gọn chỉ hiện người gửi và nền tảng, ẩn nội dung tin nhắn.";
 "静音提醒" = "Tắt tiếng thông báo";
 "静音时仍保留列表摘要，但不在收起态弹出预览。" = "Vẫn giữ tóm tắt trong danh sách nhưng không hiện xem trước khi thu gọn.";
-"轮询间隔" = "Chu kỳ làm mới";
-"每隔 %ld 秒检查一次新消息。" = "Kiểm tra tin nhắn mới mỗi %ld giây.";
-"已授权完全磁盘访问" = "Đã cấp quyền truy cập ổ đĩa đầy đủ";
-"需要完全磁盘访问权限" = "Cần quyền truy cập ổ đĩa đầy đủ";
-"刷新权限" = "Làm mới quyền";
 "启用信息（iMessage）" = "Bật Tin nhắn (iMessage)";
 "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "Chỉ đọc chat.db cục bộ ở chế độ chỉ đọc khi bật và được cấp quyền; trả lời nhanh mở khung soạn thảo Tin nhắn gốc.";
 "启用 Slack" = "Bật Slack";
@@ -4671,3 +4666,10 @@
 "im.preview.system" = "[Thông báo hệ thống]";
 "im.preview.card" = "[Thẻ]";
 "im.preview.message" = "[Tin nhắn]";
+"im.credentials.auto_import" = "Tự động nhập";
+"im.credentials.auto_import_help" = "Tự động nhập thông tin xác thực từ bảng nhớ tạm, biến môi trường hoặc tệp .env / JSON";
+"im.credentials.imported_clipboard" = "Đã nhập thông tin xác thực từ bảng nhớ tạm và lưu vào Chuỗi khóa macOS";
+"im.credentials.imported_environment" = "Đã nhập thông tin xác thực từ biến môi trường và lưu vào Chuỗi khóa macOS";
+"im.credentials.imported_file" = "Đã nhập thông tin xác thực từ tệp và lưu vào Chuỗi khóa macOS";
+"im.credentials.import_not_found" = "Không tìm thấy thông tin xác thực hợp lệ; hãy sao chép trước hoặc chọn tệp .env / JSON";
+"im.credentials.import_file_prompt" = "Chọn tệp .env hoặc JSON chứa thông tin xác thực";

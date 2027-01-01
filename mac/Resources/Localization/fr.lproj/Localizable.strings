@@ -4597,11 +4597,6 @@
 "收起态仅显示发件人与平台，隐藏消息正文。" = "En mode réduit, affiche uniquement l'expéditeur et la plateforme sans le contenu.";
 "静音提醒" = "Couper les alertes";
 "静音时仍保留列表摘要，但不在收起态弹出预览。" = "Conserve les résumés dans la liste sans afficher d'aperçu réduit.";
-"轮询间隔" = "Intervalle d'actualisation";
-"每隔 %ld 秒检查一次新消息。" = "Vérifie les nouveaux messages toutes les %ld secondes.";
-"已授权完全磁盘访问" = "Accès complet au disque accordé";
-"需要完全磁盘访问权限" = "Accès complet au disque requis";
-"刷新权限" = "Vérifier l'état";
 "启用信息（iMessage）" = "Activer Messages (iMessage)";
 "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "Lit chat.db local en lecture seule uniquement si activé et autorisé ; les réponses ouvrent la fenêtre de rédaction Messages.";
 "启用 Slack" = "Activer Slack";
@@ -4667,3 +4662,10 @@
 "im.preview.system" = "[Message système]";
 "im.preview.card" = "[Carte]";
 "im.preview.message" = "[Message]";
+"im.credentials.auto_import" = "Import auto";
+"im.credentials.auto_import_help" = "Importer automatiquement les identifiants depuis le presse-papiers, les variables d'environnement ou un fichier .env / JSON";
+"im.credentials.imported_clipboard" = "Identifiants importés depuis le presse-papiers et enregistrés dans le trousseau macOS";
+"im.credentials.imported_environment" = "Identifiants importés depuis les variables d'environnement et enregistrés dans le trousseau macOS";
+"im.credentials.imported_file" = "Identifiants importés depuis le fichier et enregistrés dans le trousseau macOS";
+"im.credentials.import_not_found" = "Aucun identifiant valide détecté ; copiez-les d'abord ou choisissez un fichier .env / JSON";
+"im.credentials.import_file_prompt" = "Choisissez un fichier .env ou JSON contenant les identifiants";

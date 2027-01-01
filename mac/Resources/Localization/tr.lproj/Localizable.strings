@@ -4601,11 +4601,6 @@
 "收起态仅显示发件人与平台，隐藏消息正文。" = "Daraltıldığında yalnızca gönderen ve platform gösterilir; mesaj içeriği gizlenir.";
 "静音提醒" = "Uyarıları sessize al";
 "静音时仍保留列表摘要，但不在收起态弹出预览。" = "Sessizken özetleri listede tutar ancak daraltılmış önizlemeyi gizler.";
-"轮询间隔" = "Yoklama aralığı";
-"每隔 %ld 秒检查一次新消息。" = "Her %ld saniyede bir yeni mesajları kontrol eder.";
-"已授权完全磁盘访问" = "Tam Disk Erişimi verildi";
-"需要完全磁盘访问权限" = "Tam Disk Erişimi gerekli";
-"刷新权限" = "Durumu yenile";
 "启用信息（iMessage）" = "Mesajlar'ı (iMessage) etkinleştir";
 "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "Yalnızca etkin ve izinli olduğunda yerel chat.db dosyasını salt okunur okur; yanıtlar yerel Mesajlar oluşturma ekranını açar.";
 "启用 Slack" = "Slack'i etkinleştir";
@@ -4671,3 +4666,10 @@
 "im.preview.system" = "[Sistem mesajı]";
 "im.preview.card" = "[Kart]";
 "im.preview.message" = "[Mesaj]";
+"im.credentials.auto_import" = "Otomatik içe aktar";
+"im.credentials.auto_import_help" = "Kimlik bilgilerini panodan, ortam değişkenlerinden veya .env / JSON dosyasından otomatik içe aktar";
+"im.credentials.imported_clipboard" = "Kimlik bilgileri panodan içe aktarıldı ve macOS Anahtar Zinciri'ne kaydedildi";
+"im.credentials.imported_environment" = "Kimlik bilgileri ortam değişkenlerinden içe aktarıldı ve macOS Anahtar Zinciri'ne kaydedildi";
+"im.credentials.imported_file" = "Kimlik bilgileri dosyadan içe aktarıldı ve macOS Anahtar Zinciri'ne kaydedildi";
+"im.credentials.import_not_found" = "Geçerli kimlik bilgisi bulunamadı; önce kopyalayın veya bir .env / JSON dosyası seçin";
+"im.credentials.import_file_prompt" = "Kimlik bilgilerini içeren bir .env veya JSON dosyası seçin";

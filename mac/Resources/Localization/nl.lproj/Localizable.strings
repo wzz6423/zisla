@@ -4601,11 +4601,6 @@
 "收起态仅显示发件人与平台，隐藏消息正文。" = "Toont ingeklapt alleen afzender en platform en verbergt de berichttekst.";
 "静音提醒" = "Meldingen dempen";
 "静音时仍保留列表摘要，但不在收起态弹出预览。" = "Bewaart samenvattingen in de lijst zonder ingeklapte voorvertoning.";
-"轮询间隔" = "Peilinterval";
-"每隔 %ld 秒检查一次新消息。" = "Controleert elke %ld seconden op nieuwe berichten.";
-"已授权完全磁盘访问" = "Volledige schijftoegang verleend";
-"需要完全磁盘访问权限" = "Volledige schijftoegang vereist";
-"刷新权限" = "Status vernieuwen";
 "启用信息（iMessage）" = "Berichten (iMessage) inschakelen";
 "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "Leest lokale chat.db alleen-lezen als ingeschakeld en gemachtigd; antwoorden openen het native Berichten-venster.";
 "启用 Slack" = "Slack inschakelen";
@@ -4671,3 +4666,10 @@
 "im.preview.system" = "[Systeembericht]";
 "im.preview.card" = "[Kaart]";
 "im.preview.message" = "[Bericht]";
+"im.credentials.auto_import" = "Auto-import";
+"im.credentials.auto_import_help" = "Inloggegevens automatisch importeren uit het klembord, omgevingsvariabelen of een .env- / JSON-bestand";
+"im.credentials.imported_clipboard" = "Inloggegevens geïmporteerd uit het klembord en opgeslagen in macOS-sleutelhanger";
+"im.credentials.imported_environment" = "Inloggegevens geïmporteerd uit omgevingsvariabelen en opgeslagen in macOS-sleutelhanger";
+"im.credentials.imported_file" = "Inloggegevens geïmporteerd uit bestand en opgeslagen in macOS-sleutelhanger";
+"im.credentials.import_not_found" = "Geen geldige inloggegevens gevonden; kopieer ze eerst of kies een .env- / JSON-bestand";
+"im.credentials.import_file_prompt" = "Kies een .env- of JSON-bestand met inloggegevens";

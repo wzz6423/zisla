@@ -4602,11 +4602,6 @@
 "收起态仅显示发件人与平台，隐藏消息正文。" = "Eingeklappt werden nur Absender und Plattform angezeigt; der Nachrichtentext bleibt verborgen.";
 "静音提醒" = "Hinweise stummschalten";
 "静音时仍保留列表摘要，但不在收起态弹出预览。" = "Behält die Listenübersicht bei, zeigt aber eingeklappt keine Vorschau an.";
-"轮询间隔" = "Abrufintervall";
-"每隔 %ld 秒检查一次新消息。" = "Prüft alle %ld Sekunden auf neue Nachrichten.";
-"已授权完全磁盘访问" = "Festplattenvollzugriff erteilt";
-"需要完全磁盘访问权限" = "Festplattenvollzugriff erforderlich";
-"刷新权限" = "Berechtigung prüfen";
 "启用信息（iMessage）" = "Nachrichten (iMessage) aktivieren";
 "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "Liest chat.db nur bei aktivem Schalter und Berechtigung schreibgeschützt; Antworten öffnen das native Nachrichten-Fenster.";
 "启用 Slack" = "Slack aktivieren";
@@ -4672,3 +4667,10 @@
 "im.preview.system" = "[Systemnachricht]";
 "im.preview.card" = "[Karte]";
 "im.preview.message" = "[Nachricht]";
+"im.credentials.auto_import" = "Auto-Import";
+"im.credentials.auto_import_help" = "Zugangsdaten automatisch aus Zwischenablage, Umgebungsvariablen oder einer .env- / JSON-Datei importieren";
+"im.credentials.imported_clipboard" = "Zugangsdaten aus der Zwischenablage importiert und im macOS-Schlüsselbund gespeichert";
+"im.credentials.imported_environment" = "Zugangsdaten aus Umgebungsvariablen importiert und im macOS-Schlüsselbund gespeichert";
+"im.credentials.imported_file" = "Zugangsdaten aus Datei importiert und im macOS-Schlüsselbund gespeichert";
+"im.credentials.import_not_found" = "Keine gültigen Zugangsdaten erkannt; zuerst kopieren oder eine .env- / JSON-Datei wählen";
+"im.credentials.import_file_prompt" = ".env- oder JSON-Datei mit Zugangsdaten auswählen";

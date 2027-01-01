@@ -3,6 +3,41 @@ import ZislaCore
 import ZislaKit
 
 struct IMNotificationsModuleView: View {
+    private enum IMPlatformFilter: Hashable {
+        case all
+        case platform(IMPlatform)
+
+        var platform: IMPlatform? {
+            switch self {
+            case .all: nil
+            case let .platform(value): value
+            }
+        }
+
+        var titleKey: String {
+            switch self {
+            case .all: "全部"
+            case let .platform(value): value.titleKey
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .all: "tray.full"
+            case .platform(.messages): "message"
+            case .platform(.slack): "number.square"
+            case .platform(.feishu): "paperplane"
+            }
+        }
+
+        var activeIcon: String {
+            switch self {
+            case .all: "tray.full.fill"
+            case let .platform(value): value.symbol
+            }
+        }
+    }
+
     private enum ModuleField: Hashable {
         case reply(String)
         case webhook
@@ -12,9 +47,10 @@ struct IMNotificationsModuleView: View {
     var onTransientInteractionChanged: (Bool) -> Void = { _ in }
 
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.islandSurfaceTone) private var surfaceTone
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.islandHaptic) private var haptic
 
     @State private var selectedPlatform: IMPlatform?
     @State private var replyingMessageID: String?
@@ -115,13 +151,41 @@ struct IMNotificationsModuleView: View {
         }
     }
 
+    private var platformFilterOptions: [IMPlatformFilter] {
+        [.all] + visiblePlatforms.map(IMPlatformFilter.platform)
+    }
+
+    private var platformFilterBinding: Binding<IMPlatformFilter> {
+        Binding(
+            get: { selectedPlatform.map(IMPlatformFilter.platform) ?? .all },
+            set: { selectedPlatform = $0.platform }
+        )
+    }
+
     private var headerBar: some View {
         HStack(spacing: 6) {
-            HStack(spacing: 5) {
-                filterChip(platform: nil, titleKey: "全部", symbol: "tray.full.fill")
-                ForEach(visiblePlatforms) { platform in
-                    filterChip(platform: platform, titleKey: platform.titleKey, symbol: platform.symbol)
+            DraggableGlassSelector(
+                selection: platformFilterBinding,
+                options: platformFilterOptions,
+                selectionID: "im-platform-filter-selection",
+                usesLiquidGlass: visualStyle == .transparent,
+                accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
+                optionIsEnabled: { _ in !isSendingReply },
+                onDragSelectionChange: { haptic(.alignment) }
+            ) { option, isActive in
+                HStack(spacing: 4) {
+                    let icon = isActive ? option.activeIcon : option.icon
+                    Image(systemName: icon)
+                        .font(.system(size: 11, weight: .semibold))
+                        .skeuomorphicSymbolMotion(icon)
+                    Text(AppLocalization.string(option.titleKey, locale: locale))
+                        .fitsSingleLine()
                 }
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(isActive ? .primary : .secondary)
+                .padding(.horizontal, 11)
+                .frame(minHeight: 20)
+                .skeuomorphicHoverGroup()
             }
             Spacer(minLength: 4)
             if scopedUnreadCount > 0 {
@@ -130,78 +194,43 @@ struct IMNotificationsModuleView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            Button {
+            IconButton(
+                symbol: plugin.isMuted ? "bell.slash.fill" : "bell.fill",
+                help: AppLocalization.string(plugin.isMuted ? "取消静音" : "静音", locale: locale),
+                isActive: plugin.isMuted,
+                size: .compact
+            ) {
                 plugin.isMuted.toggle()
-            } label: {
-                Image(systemName: plugin.isMuted ? "bell.slash.fill" : "bell.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .frame(width: 24, height: 24)
             }
-            .buttonStyle(.plain)
-            .help(AppLocalization.string(plugin.isMuted ? "取消静音" : "静音", locale: locale))
             .accessibilityLabel(AppLocalization.string(plugin.isMuted ? "取消静音" : "静音", locale: locale))
 
-            Button {
+            IconButton(
+                symbol: "checkmark.circle",
+                help: AppLocalization.string("全部已读", locale: locale),
+                size: .compact
+            ) {
                 plugin.markAllAsRead(platform: selectedPlatform)
-            } label: {
-                Image(systemName: "checkmark.circle")
-                    .font(.system(size: 12, weight: .medium))
-                    .frame(width: 24, height: 24)
             }
-            .buttonStyle(.plain)
             .disabled(scopedUnreadCount == 0)
-            .help(AppLocalization.string("全部已读", locale: locale))
             .accessibilityLabel(AppLocalization.string("全部已读", locale: locale))
 
-            Button {
-                Task { await plugin.refreshNow() }
-            } label: {
-                if plugin.service.isRefreshing {
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(width: 24, height: 24)
-                } else {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 12, weight: .medium))
-                        .frame(width: 24, height: 24)
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(plugin.service.isRefreshing || plugin.enabledPlatforms.isEmpty)
-            .help(AppLocalization.string("刷新", locale: locale))
-            .accessibilityLabel(AppLocalization.string("刷新", locale: locale))
-        }
-    }
-
-    private func filterChip(platform: IMPlatform?, titleKey: String, symbol: String) -> some View {
-        let active = selectedPlatform == platform
-        let idleOpacity = surfaceTone == .night ? 0.06 : 0.10
-        let fill = active
-            ? Color.accentColor.opacity(reduceTransparency ? 0.85 : 0.35)
-            : Color.white.opacity(reduceTransparency ? 0.16 : idleOpacity)
-        return Button {
-            guard !isSendingReply else { return }
-            if reduceMotion {
-                selectedPlatform = platform
+            if plugin.service.isRefreshing {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 24, height: 24)
+                    .accessibilityLabel(AppLocalization.string("刷新", locale: locale))
             } else {
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    selectedPlatform = platform
+                IconButton(
+                    symbol: "arrow.clockwise",
+                    help: AppLocalization.string("刷新", locale: locale),
+                    size: .compact
+                ) {
+                    Task { await plugin.refreshNow() }
                 }
+                .disabled(plugin.enabledPlatforms.isEmpty)
+                .accessibilityLabel(AppLocalization.string("刷新", locale: locale))
             }
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.system(size: 10, weight: .semibold))
-                Text(AppLocalization.string(titleKey, locale: locale))
-                    .font(.system(size: 11, weight: active ? .semibold : .medium))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(fill, in: Capsule())
         }
-        .buttonStyle(.plain)
-        .disabled(isSendingReply)
     }
 
     @ViewBuilder
@@ -277,8 +306,9 @@ struct IMNotificationsModuleView: View {
             Button(AppLocalization.string("打开系统设置", locale: locale)) {
                 plugin.openFullDiskAccessSettings()
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(SettingsTintedButtonStyle(selected: true))
             .controlSize(.small)
+            .keepsIntrinsicWidth()
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -427,8 +457,9 @@ struct IMNotificationsModuleView: View {
                         Text(AppLocalization.string("发送", locale: locale))
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SettingsTintedButtonStyle(selected: true))
                 .controlSize(.small)
+                .keepsIntrinsicWidth()
                 .disabled(isSendingReply || replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button(AppLocalization.string("取消", locale: locale)) {
                     dismissReplyComposer()
@@ -520,8 +551,9 @@ struct IMNotificationsModuleView: View {
                         Text(AppLocalization.string("发送", locale: locale))
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SettingsTintedButtonStyle(selected: true))
                 .controlSize(.small)
+                .keepsIntrinsicWidth()
                 .disabled(isSendingWebhook || webhookDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if let webhookError {

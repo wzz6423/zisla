@@ -584,18 +584,8 @@ public final class IMNotificationService: ObservableObject {
         }
     }
 
-    public var pollIntervalSeconds: Int {
-        didSet {
-            let clamped = min(max(pollIntervalSeconds, 10), 300)
-            if pollIntervalSeconds != clamped {
-                pollIntervalSeconds = clamped
-                return
-            }
-            if let activePollIntervalSeconds, activePollIntervalSeconds != clamped, pollingTask != nil {
-                restartPolling()
-            }
-        }
-    }
+    public nonisolated static let fixedPollIntervalSeconds = 30
+    public let pollIntervalSeconds: Int
 
     public var unreadCount: Int {
         messages.reduce(0) { $0 + ($1.isRead ? 0 : 1) }
@@ -616,7 +606,6 @@ public final class IMNotificationService: ObservableObject {
     private var persistedReadSet: Set<String> = []
     private var nextAllowedPollAt: [IMPlatform: Date] = [:]
     private var pollingTask: Task<Void, Never>?
-    private var activePollIntervalSeconds: Int?
     private var pendingForcedRefresh = false
     private var generation = 0
 
@@ -625,7 +614,7 @@ public final class IMNotificationService: ObservableObject {
         noticeQueue: SideNoticeQueue? = nil,
         privacyMode: Bool = true,
         isMuted: Bool = false,
-        pollIntervalSeconds: Int = 30,
+        pollIntervalSeconds: Int = IMNotificationService.fixedPollIntervalSeconds,
         readStateDefaults: UserDefaults? = nil,
         noticeLocale: @escaping () -> Locale = { AppLocalization.currentLanguage.locale },
         now: @escaping @Sendable () -> Date = { Date() },
@@ -641,18 +630,6 @@ public final class IMNotificationService: ObservableObject {
         self.now = now
         self.sleeper = sleeper
         loadPersistedReadIDs()
-    }
-
-    public func setPollIntervalSeconds(_ seconds: Int, restartIfActive: Bool) {
-        let clamped = min(max(seconds, 10), 300)
-        if restartIfActive {
-            pollIntervalSeconds = clamped
-            return
-        }
-        let savedActive = activePollIntervalSeconds
-        activePollIntervalSeconds = nil
-        pollIntervalSeconds = clamped
-        activePollIntervalSeconds = savedActive
     }
 
     public func setEnabledPlatforms(_ platforms: Set<IMPlatform>) {
@@ -679,7 +656,6 @@ public final class IMNotificationService: ObservableObject {
     public func startPolling() {
         guard !enabledPlatforms.isEmpty, pollingTask == nil else { return }
         let currentGeneration = generation
-        activePollIntervalSeconds = pollIntervalSeconds
         pollingTask = Task { [weak self] in
             while let self, !Task.isCancelled, self.generation == currentGeneration, !self.enabledPlatforms.isEmpty {
                 await self.refreshNow()
@@ -694,7 +670,6 @@ public final class IMNotificationService: ObservableObject {
             }
             if let self, self.generation == currentGeneration {
                 self.pollingTask = nil
-                self.activePollIntervalSeconds = nil
             }
         }
     }
@@ -709,7 +684,6 @@ public final class IMNotificationService: ObservableObject {
     public func stopPolling() {
         pollingTask?.cancel()
         pollingTask = nil
-        activePollIntervalSeconds = nil
         isRefreshing = false
         pendingForcedRefresh = false
     }

@@ -118,7 +118,7 @@ enum SettingsSearchIndex {
             }
         }
         if enabledPlugins.contains(.imNotifications) {
-            rows(.imNotifications, ["隐私模式", "静音提醒", "轮询间隔", "启用信息（iMessage）", "启用 Slack", "启用飞书"])
+            rows(.imNotifications, ["隐私模式", "静音提醒", "启用信息（iMessage）", "启用 Slack", "启用飞书"])
         }
 
         rows(.features, [

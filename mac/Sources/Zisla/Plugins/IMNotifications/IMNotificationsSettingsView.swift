@@ -41,7 +41,6 @@ struct IMNotificationsSettingsView: View {
         .onAppear {
             slackChannelIDsDraft = plugin.slackChannelIDsText
             feishuChatIDsDraft = plugin.feishuChatIDsText
-            plugin.refreshPermissionStatus()
             plugin.refreshSecretPresence()
         }
         .onDisappear {
@@ -67,9 +66,6 @@ struct IMNotificationsSettingsView: View {
             guard newValue != plugin.feishuChatIDsText else { return }
             scheduleFeishuIDsSave()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            plugin.refreshPermissionStatus()
-        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
             slackSaveTask?.cancel()
             feishuSaveTask?.cancel()
@@ -90,29 +86,6 @@ struct IMNotificationsSettingsView: View {
                 detailKey: "静音时仍保留列表摘要，但不在收起态弹出预览。",
                 isOn: Binding(get: { plugin.isMuted }, set: { plugin.isMuted = $0 })
             )
-            Divider()
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    AppLocalizedText("轮询间隔")
-                        .font(.system(size: 13, weight: .medium))
-                    Text(AppLocalization.format("每隔 %ld 秒检查一次新消息。", locale: locale, [plugin.pollIntervalSeconds]))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                Picker(AppLocalization.string("轮询间隔", locale: locale), selection: Binding(
-                    get: { plugin.pollIntervalSeconds },
-                    set: { plugin.pollIntervalSeconds = $0 }
-                )) {
-                    ForEach(IMNotificationsPlugin.pollIntervalChoices, id: \.self) { seconds in
-                        Text(AppLocalization.format("%ld 秒", locale: locale, [seconds])).tag(seconds)
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 110)
-            }
-            .padding(.vertical, 10)
-            .settingsSearchAnchor(.row(AppLocalization.string("轮询间隔", locale: locale)))
         }
     }
 
@@ -123,30 +96,6 @@ struct IMNotificationsSettingsView: View {
                 detailKey: "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。",
                 isOn: Binding(get: { plugin.messagesEnabled }, set: { plugin.messagesEnabled = $0 })
             )
-            Divider()
-            HStack(spacing: 10) {
-                Image(systemName: plugin.fullDiskAccessStatus == .granted ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
-                    .foregroundStyle(plugin.fullDiskAccessStatus == .granted ? .green : .orange)
-                Text(AppLocalization.string(
-                    plugin.fullDiskAccessStatus == .granted ? "已授权完全磁盘访问" : "需要完全磁盘访问权限",
-                    locale: locale
-                ))
-                .font(.system(size: 12))
-                Spacer(minLength: 8)
-                Button(AppLocalization.string("刷新权限", locale: locale)) {
-                    plugin.refreshPermissionStatus()
-                }
-                .buttonStyle(SettingsTintedButtonStyle())
-                .controlSize(.small)
-                if plugin.fullDiskAccessStatus != .granted {
-                    Button(AppLocalization.string("打开系统设置", locale: locale)) {
-                        plugin.openFullDiskAccessSettings()
-                    }
-                    .buttonStyle(SettingsTintedButtonStyle())
-                    .controlSize(.small)
-                }
-            }
-            .padding(.vertical, 10)
             platformErrorRow(for: .messages)
         }
     }
@@ -161,11 +110,14 @@ struct IMNotificationsSettingsView: View {
             )
             Divider()
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                HStack(spacing: 8) {
                     AppLocalizedText("Slack Token（钥匙串）")
                         .font(.system(size: 12, weight: .medium))
                     Spacer(minLength: 8)
                     statusBadge(configured: plugin.hasSlackToken)
+                    if !plugin.hasSlackToken {
+                        autoImportButton(for: .slack)
+                    }
                 }
                 HStack(spacing: 8) {
                     SecureField(AppLocalization.string("输入 Bot 或 User Token", locale: locale), text: $slackTokenInput)
@@ -178,6 +130,7 @@ struct IMNotificationsSettingsView: View {
                     }
                     .buttonStyle(SettingsTintedButtonStyle())
                     .controlSize(.small)
+                    .keepsIntrinsicWidth()
                     .disabled(slackTokenInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if plugin.hasSlackToken {
                         Button(AppLocalization.string("清除", locale: locale)) {
@@ -187,6 +140,7 @@ struct IMNotificationsSettingsView: View {
                         }
                         .buttonStyle(SettingsTintedButtonStyle())
                         .controlSize(.small)
+                        .keepsIntrinsicWidth()
                     }
                 }
                 if let slackStatusMessage {
@@ -252,16 +206,20 @@ struct IMNotificationsSettingsView: View {
                     }
                 }
                 .labelsHidden()
-                .frame(width: 140)
+                .settingsGlassMenuPicker()
+                .keepsIntrinsicWidth()
             }
             .padding(.vertical, 10)
             Divider()
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                HStack(spacing: 8) {
                     AppLocalizedText("Webhook 地址（钥匙串）")
                         .font(.system(size: 12, weight: .medium))
                     Spacer(minLength: 8)
                     statusBadge(configured: plugin.hasFeishuWebhook)
+                    if !plugin.hasFeishuWebhook {
+                        autoImportButton(for: .feishu)
+                    }
                 }
                 HStack(spacing: 8) {
                     SecureField(AppLocalization.string("飞书或 Lark Webhook（HTTPS）", locale: locale), text: $feishuWebhookInput)
@@ -274,6 +232,7 @@ struct IMNotificationsSettingsView: View {
                     }
                     .buttonStyle(SettingsTintedButtonStyle())
                     .controlSize(.small)
+                    .keepsIntrinsicWidth()
                     .disabled(feishuWebhookInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if plugin.hasFeishuWebhook {
                         Button(AppLocalization.string("清除", locale: locale)) {
@@ -283,6 +242,7 @@ struct IMNotificationsSettingsView: View {
                         }
                         .buttonStyle(SettingsTintedButtonStyle())
                         .controlSize(.small)
+                        .keepsIntrinsicWidth()
                     }
                 }
                 if let feishuWebhookStatusMessage {
@@ -294,28 +254,32 @@ struct IMNotificationsSettingsView: View {
             .padding(.vertical, 10)
             Divider()
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                HStack(spacing: 8) {
                     AppLocalizedText("im.feishu.app_credentials_label")
                         .font(.system(size: 12, weight: .medium))
                     Spacer(minLength: 8)
                     statusBadge(configured: plugin.hasFeishuAppCredentials)
+                    if !plugin.hasFeishuAppCredentials {
+                        autoImportButton(for: .feishu)
+                    }
                 }
                 TextField(AppLocalization.string("App ID（钥匙串）", locale: locale), text: $feishuAppIDInput)
                     .textFieldStyle(SettingsGlassTextFieldStyle())
                     .onSubmit {
                         saveFeishuAppCredentials()
                     }
-                SecureField(AppLocalization.string("App Secret（钥匙串）", locale: locale), text: $feishuAppSecretInput)
-                    .textFieldStyle(SettingsGlassTextFieldStyle())
-                    .onSubmit {
-                        saveFeishuAppCredentials()
-                    }
                 HStack(spacing: 8) {
+                    SecureField(AppLocalization.string("App Secret（钥匙串）", locale: locale), text: $feishuAppSecretInput)
+                        .textFieldStyle(SettingsGlassTextFieldStyle())
+                        .onSubmit {
+                            saveFeishuAppCredentials()
+                        }
                     Button(AppLocalization.string("保存", locale: locale)) {
                         saveFeishuAppCredentials()
                     }
                     .buttonStyle(SettingsTintedButtonStyle())
                     .controlSize(.small)
+                    .keepsIntrinsicWidth()
                     .disabled(
                         feishuAppIDInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             || feishuAppSecretInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -328,6 +292,7 @@ struct IMNotificationsSettingsView: View {
                         }
                         .buttonStyle(SettingsTintedButtonStyle())
                         .controlSize(.small)
+                        .keepsIntrinsicWidth()
                     }
                 }
                 if let feishuAppStatusMessage {
@@ -366,11 +331,58 @@ struct IMNotificationsSettingsView: View {
         }
     }
 
+    private func autoImportButton(for platform: IMPlatform) -> some View {
+        Button(AppLocalization.string("im.credentials.auto_import", locale: locale)) {
+            performAutoImport(for: platform)
+        }
+        .buttonStyle(SettingsTintedButtonStyle())
+        .controlSize(.small)
+        .keepsIntrinsicWidth()
+        .help(AppLocalization.string("im.credentials.auto_import_help", locale: locale))
+    }
+
+    private func performAutoImport(for platform: IMPlatform) {
+        let outcome = plugin.autoImportCredentials(for: platform)
+        let message: String?
+        let isError: Bool
+        switch outcome {
+        case .imported(.clipboard):
+            message = AppLocalization.string("im.credentials.imported_clipboard", locale: locale)
+            isError = false
+        case .imported(.environment):
+            message = AppLocalization.string("im.credentials.imported_environment", locale: locale)
+            isError = false
+        case .imported(.file):
+            message = AppLocalization.string("im.credentials.imported_file", locale: locale)
+            isError = false
+        case .cancelled:
+            return
+        case .notFound:
+            message = AppLocalization.string("im.credentials.import_not_found", locale: locale)
+            isError = true
+        case .saveFailed:
+            message = AppLocalization.string("无法写入 macOS 钥匙串", locale: locale)
+            isError = true
+        }
+        switch platform {
+        case .slack:
+            slackChannelIDsDraft = plugin.slackChannelIDsText
+            slackStatusMessage = message
+            slackStatusIsError = isError
+        case .feishu:
+            feishuChatIDsDraft = plugin.feishuChatIDsText
+            feishuAppStatusMessage = message
+            feishuAppStatusIsError = isError
+        case .messages:
+            break
+        }
+    }
+
     @ViewBuilder
     private func platformErrorRow(for platform: IMPlatform) -> some View {
         if let error = plugin.service.platformErrors[platform] {
             Divider()
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color.zislaWarning)
@@ -378,6 +390,10 @@ struct IMNotificationsSettingsView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(Color.zislaWarning)
                     .fixedSize(horizontal: false, vertical: true)
+                if error == .missingCredentials, platform == .slack || platform == .feishu {
+                    Spacer(minLength: 8)
+                    autoImportButton(for: platform)
+                }
             }
             .padding(.vertical, 8)
         }

@@ -4601,11 +4601,6 @@
 "收起态仅显示发件人与平台，隐藏消息正文。" = "Saat diciutkan, hanya menampilkan pengirim dan platform serta menyembunyikan isi pesan.";
 "静音提醒" = "Bisukan notifikasi";
 "静音时仍保留列表摘要，但不在收起态弹出预览。" = "Tetap menyimpan ringkasan di daftar tanpa memunculkan pratinjau saat diciutkan.";
-"轮询间隔" = "Interval polling";
-"每隔 %ld 秒检查一次新消息。" = "Memeriksa pesan baru setiap %ld detik.";
-"已授权完全磁盘访问" = "Akses Disk Penuh diberikan";
-"需要完全磁盘访问权限" = "Akses Disk Penuh diperlukan";
-"刷新权限" = "Muat ulang status";
 "启用信息（iMessage）" = "Aktifkan Pesan (iMessage)";
 "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "Membaca chat.db lokal secara baca-saja hanya saat aktif dan diizinkan; balasan membuka lembar tulis Pesan bawaan.";
 "启用 Slack" = "Aktifkan Slack";
@@ -4671,3 +4666,10 @@
 "im.preview.system" = "[Pesan sistem]";
 "im.preview.card" = "[Kartu]";
 "im.preview.message" = "[Pesan]";
+"im.credentials.auto_import" = "Impor otomatis";
+"im.credentials.auto_import_help" = "Impor kredensial secara otomatis dari papan klip, variabel lingkungan, atau file .env / JSON";
+"im.credentials.imported_clipboard" = "Kredensial diimpor dari papan klip dan disimpan ke Keychain macOS";
+"im.credentials.imported_environment" = "Kredensial diimpor dari variabel lingkungan dan disimpan ke Keychain macOS";
+"im.credentials.imported_file" = "Kredensial diimpor dari file dan disimpan ke Keychain macOS";
+"im.credentials.import_not_found" = "Tidak ada kredensial valid yang terdeteksi; salin terlebih dahulu atau pilih file .env / JSON";
+"im.credentials.import_file_prompt" = "Pilih file .env atau JSON yang berisi kredensial";

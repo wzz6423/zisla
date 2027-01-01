@@ -85,6 +85,24 @@ struct IMNotificationsPluginTests {
 
         let enabledSearch = SettingsSearchIndex.items(settings: .default, displayCount: 1, enabledPlugins: [.imNotifications])
         #expect(enabledSearch.contains { $0.section == .imNotifications && $0.title == "隐私模式" })
+        #expect(!enabledSearch.contains { $0.section == .imNotifications && $0.title == "轮询间隔" })
+
+        let removedZhSearch = SettingsSearchIndex.results(
+            for: "轮询间隔",
+            settings: .default,
+            locale: Locale(identifier: "zh-Hans"),
+            displayCount: 1,
+            enabledPlugins: [.imNotifications]
+        )
+        #expect(!removedZhSearch.contains { $0.section == .imNotifications })
+        let removedEnSearch = SettingsSearchIndex.results(
+            for: "Poll interval",
+            settings: .default,
+            locale: Locale(identifier: "en"),
+            displayCount: 1,
+            enabledPlugins: [.imNotifications]
+        )
+        #expect(!removedEnSearch.contains { $0.section == .imNotifications })
 
         // Verify local plugin manifests cannot claim dev.zisla.im-notifications.
         let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-plugin-\(UUID().uuidString)")
@@ -198,6 +216,82 @@ struct IMNotificationsPluginTests {
         #expect(relative.contains("2"))
     }
 
+    @Test @MainActor
+    func autoImportCredentialsFollowsPriorityOrderMergesIDsAndHandlesFailures() throws {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        let secrets = InMemoryIMSecretStore()
+
+        var clipboardText: String? = "SLACK_BOT_TOKEN=xoxb-from-clipboard-123\nSLACK_CHANNEL_IDS=C_CLIP"
+        var environment: [String: String] = ["SLACK_BOT_TOKEN": "xoxb-from-env-456"]
+        var pickerCalls = 0
+        var pickedURL: URL?
+
+        let plugin = IMNotificationsPlugin(
+            settingsStore: settingsStore,
+            secretStore: secrets,
+            readStateDefaults: defaults,
+            permissionReader: { .denied },
+            clipboardTextProvider: { clipboardText },
+            environmentProvider: { environment },
+            credentialFilePicker: {
+                pickerCalls += 1
+                return pickedURL
+            }
+        )
+        #expect(plugin.service.pollIntervalSeconds == IMNotificationService.fixedPollIntervalSeconds)
+
+        // 1. Clipboard takes precedence over environment and skips file picker.
+        settingsStore.settings.imNotificationsSlackChannelIDs = ["C_EXISTING"]
+        #expect(plugin.autoImportCredentials(for: .slack) == .imported(.clipboard))
+        #expect(secrets.storage[.slackBotToken] == "xoxb-from-clipboard-123")
+        #expect(settingsStore.settings.imNotificationsSlackChannelIDs == ["C_EXISTING", "C_CLIP"])
+        #expect(pickerCalls == 0)
+
+        // 2. Non-credential clipboard falls back to environment without invoking file picker.
+        clipboardText = "ordinary clipboard text"
+        #expect(plugin.autoImportCredentials(for: .slack) == .imported(.environment))
+        #expect(secrets.storage[.slackBotToken] == "xoxb-from-env-456")
+        #expect(pickerCalls == 0)
+
+        // 3. Empty clipboard and environment open file picker; nil returns .cancelled.
+        environment = [:]
+        pickedURL = nil
+        #expect(plugin.autoImportCredentials(for: .feishu) == .cancelled)
+        #expect(pickerCalls == 1)
+
+        // 4. Valid file imports Feishu credentials, auto-sets Lark region, and merges chat IDs.
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-plugin-import-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let fileURL = tempDir.appendingPathComponent("feishu.env")
+        try """
+        LARK_WEBHOOK_URL=https://open.larksuite.com/open-apis/bot/v2/hook/abc123
+        LARK_APP_ID=cli_imported123456
+        LARK_APP_SECRET=sec_imported_1234567890
+        LARK_CHAT_IDS=oc_imported
+        """.write(to: fileURL, atomically: true, encoding: .utf8)
+        pickedURL = fileURL
+        #expect(plugin.autoImportCredentials(for: .feishu) == .imported(.file))
+        #expect(plugin.hasFeishuWebhook)
+        #expect(plugin.hasFeishuAppCredentials)
+        #expect(plugin.feishuRegion == .lark)
+        #expect(settingsStore.settings.imNotificationsFeishuChatIDs == ["oc_imported"])
+
+        // 5. File without valid credentials returns .notFound.
+        let invalidFile = tempDir.appendingPathComponent("empty.env")
+        try "FOO=bar\n".write(to: invalidFile, atomically: true, encoding: .utf8)
+        pickedURL = invalidFile
+        #expect(plugin.autoImportCredentials(for: .feishu) == .notFound)
+
+        // 6. Keychain write failure returns .saveFailed.
+        secrets.failKey = .slackBotToken
+        clipboardText = "xoxb-keychain-fail-12345"
+        #expect(plugin.autoImportCredentials(for: .slack) == .saveFailed)
+    }
+
     @Test
     func everyLanguageTranslatesIMNotificationKeysAndAvoidsInfoCollision() throws {
         let keys = try Self.imNotificationLocalizationKeys()
@@ -216,11 +310,21 @@ struct IMNotificationsPluginTests {
             Self.stringsTable(for: .simplifiedChinese),
             "Failed to load canonical Localizable.strings for zh-Hans"
         )
+        let removedKeys = [
+            "轮询间隔",
+            "每隔 %ld 秒检查一次新消息。",
+            "已授权完全磁盘访问",
+            "需要完全磁盘访问权限",
+            "刷新权限",
+        ]
         for language in AppLanguage.allCases {
             let table = try #require(
                 Self.stringsTable(for: language),
                 "Failed to load Localizable.strings for \(language.rawValue)"
             )
+            for removedKey in removedKeys {
+                #expect(table[removedKey] == nil, "\(language.rawValue) still contains removed key '\(removedKey)'")
+            }
             for key in keys {
                 let value = try #require(table[key], "\(language.rawValue) missing '\(key)'")
                 #expect(!value.isEmpty, "\(language.rawValue) has empty value for '\(key)'")
@@ -265,7 +369,6 @@ struct IMNotificationsPluginTests {
         "飞书",
         "隐私模式",
         "静音提醒",
-        "轮询间隔",
         "启用信息（iMessage）",
         "启用 Slack",
         "启用飞书",

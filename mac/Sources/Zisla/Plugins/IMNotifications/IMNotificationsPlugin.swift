@@ -1,7 +1,16 @@
+import AppKit
 import Combine
 import Foundation
+import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
+
+enum IMCredentialAutoImportOutcome: Equatable {
+    case imported(IMCredentialImportSource)
+    case cancelled
+    case notFound
+    case saveFailed
+}
 
 @MainActor
 final class IMNotificationsPlugin: ObservableObject {
@@ -9,7 +18,6 @@ final class IMNotificationsPlugin: ObservableObject {
     nonisolated static let titleKey = IslandModuleOrder.imNotifications.title
     nonisolated static let subtitleKey = "汇总信息、Slack 与飞书通知，支持隐私预览与快捷回复。"
     nonisolated static let symbol = "message.badge.fill"
-    nonisolated static let pollIntervalChoices = [10, 15, 30, 60, 120, 300]
 
     private let settingsStore: FeatureSettingsStore
     let service: IMNotificationService
@@ -17,6 +25,9 @@ final class IMNotificationsPlugin: ObservableObject {
     private let transport: any IMHTTPTransport
     private let permissionReader: @Sendable () async -> OnboardingPermissionStatus
     private let customOpenSystemSettings: (() -> Void)?
+    private let clipboardTextProvider: @MainActor () -> String?
+    private let environmentProvider: () -> [String: String]
+    private let credentialFilePicker: @MainActor () -> URL?
     private lazy var permissionCoordinator = OnboardingPermissionCoordinator()
     private let now: @Sendable () -> Date
     private let adapterState = AdapterState()
@@ -38,6 +49,9 @@ final class IMNotificationsPlugin: ObservableObject {
         readStateDefaults: UserDefaults? = .standard,
         permissionReader: @escaping @Sendable () async -> OnboardingPermissionStatus = { await FullDiskAccess.status() },
         openSystemSettings: (() -> Void)? = nil,
+        clipboardTextProvider: @escaping @MainActor () -> String? = { NSPasteboard.general.string(forType: .string) },
+        environmentProvider: @escaping () -> [String: String] = { ProcessInfo.processInfo.environment },
+        credentialFilePicker: @escaping @MainActor () -> URL? = { IMNotificationsPlugin.presentCredentialFilePicker() },
         now: @escaping @Sendable () -> Date = { Date() },
         sleeper: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
@@ -46,6 +60,9 @@ final class IMNotificationsPlugin: ObservableObject {
         self.transport = transport
         self.permissionReader = permissionReader
         customOpenSystemSettings = openSystemSettings
+        self.clipboardTextProvider = clipboardTextProvider
+        self.environmentProvider = environmentProvider
+        self.credentialFilePicker = credentialFilePicker
         self.now = now
 
         let state = adapterState
@@ -81,7 +98,7 @@ final class IMNotificationsPlugin: ObservableObject {
             noticeQueue: noticeQueue,
             privacyMode: settingsStore.settings.imNotificationsPrivacyMode,
             isMuted: settingsStore.settings.imNotificationsMuted,
-            pollIntervalSeconds: settingsStore.settings.imNotificationsPollIntervalSeconds,
+            pollIntervalSeconds: IMNotificationService.fixedPollIntervalSeconds,
             readStateDefaults: readStateDefaults,
             now: now,
             sleeper: sleeper
@@ -137,11 +154,6 @@ final class IMNotificationsPlugin: ObservableObject {
     var isMuted: Bool {
         get { settingsStore.settings.imNotificationsMuted }
         set { settingsStore.settings.imNotificationsMuted = newValue }
-    }
-
-    var pollIntervalSeconds: Int {
-        get { settingsStore.settings.imNotificationsPollIntervalSeconds }
-        set { settingsStore.settings.imNotificationsPollIntervalSeconds = min(max(newValue, 10), 300) }
     }
 
     var slackChannelIDsText: String {
@@ -279,6 +291,80 @@ final class IMNotificationsPlugin: ObservableObject {
         service.clearPlatformState(.feishu)
     }
 
+    @discardableResult
+    func autoImportCredentials(for platform: IMPlatform) -> IMCredentialAutoImportOutcome {
+        guard platform == .slack || platform == .feishu else { return .notFound }
+
+        let imported: IMImportedCredentials?
+        if let clipboard = clipboardTextProvider(),
+           let parsed = IMCredentialAutoImporter.parseText(clipboard, for: platform, source: .clipboard),
+           !parsed.isEmpty {
+            imported = parsed
+        } else if let parsed = IMCredentialAutoImporter.parseEnvironment(environmentProvider(), for: platform),
+                  !parsed.isEmpty {
+            imported = parsed
+        } else {
+            guard let fileURL = credentialFilePicker() else {
+                return .cancelled
+            }
+            imported = IMCredentialAutoImporter.parseFile(at: fileURL, for: platform)
+        }
+
+        guard let imported, !imported.isEmpty else { return .notFound }
+        return applyImportedCredentials(imported, for: platform)
+    }
+
+    private func applyImportedCredentials(
+        _ imported: IMImportedCredentials,
+        for platform: IMPlatform
+    ) -> IMCredentialAutoImportOutcome {
+        switch platform {
+        case .messages:
+            return .notFound
+        case .slack:
+            guard let token = imported.slackToken else { return .notFound }
+            guard saveSecret(token, for: .slackBotToken) else { return .saveFailed }
+            if !imported.slackChannelIDs.isEmpty {
+                let merged = settingsStore.settings.imNotificationsSlackChannelIDs + imported.slackChannelIDs
+                settingsStore.settings.imNotificationsSlackChannelIDs = FeatureSettings.normalizedIMIdentifiers(merged)
+            }
+            return .imported(imported.source)
+        case .feishu:
+            var savedAny = false
+            if let webhook = imported.feishuWebhookURL {
+                guard saveSecret(webhook, for: .feishuWebhookURL) else { return .saveFailed }
+                savedAny = true
+            }
+            if let appID = imported.feishuAppID, let appSecret = imported.feishuAppSecret {
+                guard saveFeishuAppCredentials(appID: appID, appSecret: appSecret) else { return .saveFailed }
+                savedAny = true
+            }
+            guard savedAny else { return .notFound }
+            if let region = imported.feishuRegion {
+                feishuRegion = region
+            }
+            if !imported.feishuChatIDs.isEmpty {
+                let merged = settingsStore.settings.imNotificationsFeishuChatIDs + imported.feishuChatIDs
+                settingsStore.settings.imNotificationsFeishuChatIDs = FeatureSettings.normalizedIMIdentifiers(merged)
+            }
+            return .imported(imported.source)
+        }
+    }
+
+    private static func presentCredentialFilePicker() -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.showsHiddenFiles = true
+        panel.allowedContentTypes = [.plainText, .json, .data]
+        panel.message = AppLocalization.string(
+            "im.credentials.import_file_prompt",
+            locale: AppLocalization.currentLanguage.locale
+        )
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
     func markAllAsRead(platform: IMPlatform? = nil) {
         service.markAllAsRead(platform: platform)
     }
@@ -377,7 +463,6 @@ final class IMNotificationsPlugin: ObservableObject {
         adapterState.update(snapshot)
         service.privacyMode = snapshot.privacyMode
         service.isMuted = snapshot.isMuted
-        service.setPollIntervalSeconds(snapshot.pollIntervalSeconds, restartIfActive: false)
 
         guard snapshot.enabled else {
             service.disable()
@@ -413,7 +498,6 @@ final class IMNotificationsPlugin: ObservableObject {
         let feishuRegion: IMFeishuRegion
         let privacyMode: Bool
         let isMuted: Bool
-        let pollIntervalSeconds: Int
         let slackChannelIDs: [String]
         let feishuChatIDs: [String]
 
@@ -425,7 +509,6 @@ final class IMNotificationsPlugin: ObservableObject {
             feishuRegion = settings.imNotificationsFeishuRegion
             privacyMode = settings.imNotificationsPrivacyMode
             isMuted = settings.imNotificationsMuted
-            pollIntervalSeconds = settings.imNotificationsPollIntervalSeconds
             slackChannelIDs = settings.imNotificationsSlackChannelIDs
             feishuChatIDs = settings.imNotificationsFeishuChatIDs
         }
@@ -436,7 +519,6 @@ final class IMNotificationsPlugin: ObservableObject {
                 || slackEnabled != other.slackEnabled
                 || feishuEnabled != other.feishuEnabled
                 || feishuRegion != other.feishuRegion
-                || pollIntervalSeconds != other.pollIntervalSeconds
                 || slackChannelIDs != other.slackChannelIDs
                 || feishuChatIDs != other.feishuChatIDs
         }

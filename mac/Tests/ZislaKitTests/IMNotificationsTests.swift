@@ -301,7 +301,7 @@ struct IMNotificationsTests {
         #expect(!defaults.imNotificationsFeishuEnabled)
         #expect(defaults.imNotificationsPrivacyMode)
         #expect(!defaults.imNotificationsMuted)
-        #expect(defaults.imNotificationsPollIntervalSeconds == 30)
+        #expect(IMNotificationService.fixedPollIntervalSeconds == 30)
         #expect(defaults.imNotificationsSlackChannelIDs.isEmpty)
         #expect(defaults.imNotificationsFeishuChatIDs.isEmpty)
         #expect(defaults.imNotificationsFeishuRegion == .feishu)
@@ -312,14 +312,104 @@ struct IMNotificationsTests {
         #expect(!decoded.imNotificationsSlackEnabled)
         #expect(!decoded.imNotificationsFeishuEnabled)
         #expect(decoded.imNotificationsPrivacyMode)
-        #expect(decoded.imNotificationsPollIntervalSeconds == 30)
         #expect(decoded.imNotificationsFeishuRegion == .feishu)
 
-        let clampedJSON = Data(#"{"imNotificationsPollIntervalSeconds": 2, "imNotificationsSlackChannelIDs": [" C123 ", "", "C123", "bad\u0007id"], "imNotificationsFeishuRegion": "lark"}"#.utf8)
-        let clamped = try JSONDecoder().decode(FeatureSettings.self, from: clampedJSON)
-        #expect(clamped.imNotificationsPollIntervalSeconds == 10)
-        #expect(clamped.imNotificationsSlackChannelIDs == ["C123"])
-        #expect(clamped.imNotificationsFeishuRegion == .lark)
+        let legacyJSON = Data(#"{"imNotificationsPollIntervalSeconds": 2, "imNotificationsSlackChannelIDs": [" C123 ", "", "C123", "bad\u0007id"], "imNotificationsFeishuRegion": "lark"}"#.utf8)
+        let legacyDecoded = try JSONDecoder().decode(FeatureSettings.self, from: legacyJSON)
+        #expect(legacyDecoded.imNotificationsSlackChannelIDs == ["C123"])
+        #expect(legacyDecoded.imNotificationsFeishuRegion == .lark)
+    }
+
+    @Test
+    func credentialAutoImporterParsesEnvironmentJSONDotEnvRawSnippetsAndRejectsUnsafeInputs() throws {
+        // Environment parsing for Slack and Feishu/Lark.
+        let slackEnv = IMCredentialAutoImporter.parseEnvironment(
+            ["SLACK_BOT_TOKEN": "xoxb-1234567890-abcdef", "SLACK_CHANNEL_IDS": "C01AAA, C02BBB"],
+            for: .slack
+        )
+        #expect(slackEnv?.source == .environment)
+        #expect(slackEnv?.slackToken == "xoxb-1234567890-abcdef")
+        #expect(slackEnv?.slackChannelIDs == ["C01AAA", "C02BBB"])
+
+        // Reject invalid Slack token prefix and whitespace.
+        #expect(IMCredentialAutoImporter.parseEnvironment(["SLACK_BOT_TOKEN": "not-a-slack-token"], for: .slack) == nil)
+        #expect(IMCredentialAutoImporter.parseEnvironment(["SLACK_BOT_TOKEN": "xoxb-bad token"], for: .slack) == nil)
+
+        // Lark App ID + Secret environment auto-detects Lark region; half-credentials are rejected.
+        let larkEnv = IMCredentialAutoImporter.parseEnvironment(
+            ["LARK_APP_ID": "cli_a1b2c3d4e5f6", "LARK_APP_SECRET": "secret_1234567890abcdef", "LARK_CHAT_IDS": "oc_111 oc_222"],
+            for: .feishu
+        )
+        #expect(larkEnv?.feishuAppID == "cli_a1b2c3d4e5f6")
+        #expect(larkEnv?.feishuAppSecret == "secret_1234567890abcdef")
+        #expect(larkEnv?.feishuRegion == .lark)
+        #expect(larkEnv?.feishuChatIDs == ["oc_111", "oc_222"])
+        #expect(IMCredentialAutoImporter.parseEnvironment(["FEISHU_APP_ID": "cli_only_no_secret"], for: .feishu) == nil)
+
+        // Reject non-HTTPS and untrusted webhook hosts.
+        #expect(IMCredentialAutoImporter.parseEnvironment(["FEISHU_WEBHOOK_URL": "http://open.feishu.cn/open-apis/bot/v2/hook/abc"], for: .feishu) == nil)
+        #expect(IMCredentialAutoImporter.parseEnvironment(["FEISHU_WEBHOOK_URL": "https://evil.example.com/open-apis/bot/v2/hook/abc"], for: .feishu) == nil)
+
+        // Nested JSON parsing.
+        let jsonSnippet = """
+        {
+          "feishu": {
+            "app_id": "cli_json12345678",
+            "app_secret": "sec_json_1234567890",
+            "webhook_url": "https://open.larkoffice.com/open-apis/bot/v2/hook/hook-xyz",
+            "chat_ids": ["oc_json1", "oc_json2"]
+          }
+        }
+        """
+        let jsonParsed = IMCredentialAutoImporter.parseText(jsonSnippet, for: .feishu, source: .clipboard)
+        #expect(jsonParsed?.source == .clipboard)
+        #expect(jsonParsed?.feishuAppID == "cli_json12345678")
+        #expect(jsonParsed?.feishuAppSecret == "sec_json_1234567890")
+        #expect(jsonParsed?.feishuWebhookURL == "https://open.larkoffice.com/open-apis/bot/v2/hook/hook-xyz")
+        #expect(jsonParsed?.feishuRegion == .lark)
+        #expect(jsonParsed?.feishuChatIDs == ["oc_json1", "oc_json2"])
+
+        // .env snippet parsing with export and quotes.
+        let dotenv = """
+        # comment
+        export SLACK_USER_TOKEN="xoxp-999988887777-token"
+        SLACK_CHANNELS='C999, C888'
+        """
+        let dotenvParsed = IMCredentialAutoImporter.parseText(dotenv, for: .slack, source: .clipboard)
+        #expect(dotenvParsed?.slackToken == "xoxp-999988887777-token")
+        #expect(dotenvParsed?.slackChannelIDs == ["C999", "C888"])
+
+        // Unstructured raw text: bare token, bare webhook, and 2-line Feishu console copy.
+        #expect(IMCredentialAutoImporter.parseText("Copied token: xoxb-raw1234567890", for: .slack, source: .clipboard)?.slackToken == "xoxb-raw1234567890")
+        let rawFeishu = IMCredentialAutoImporter.parseText("cli_console12345\nsecretValueFromConsole123456", for: .feishu, source: .clipboard)
+        #expect(rawFeishu?.feishuAppID == "cli_console12345")
+        #expect(rawFeishu?.feishuAppSecret == "secretValueFromConsole123456")
+        #expect(IMCredentialAutoImporter.parseText("just normal prose without credentials", for: .slack, source: .clipboard) == nil)
+        #expect(IMCredentialAutoImporter.parseText("just normal prose without credentials", for: .feishu, source: .clipboard) == nil)
+
+        // Oversized input rejected.
+        let oversized = String(repeating: "a", count: IMCredentialAutoImporter.maxInputBytes + 16)
+        #expect(IMCredentialAutoImporter.parseText(oversized, for: .slack, source: .clipboard) == nil)
+
+        // File import: regular file succeeds, symlink & oversized file are rejected.
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-import-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let envFile = tempDir.appendingPathComponent(".env")
+        try "FEISHU_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/file-hook\n".write(to: envFile, atomically: true, encoding: .utf8)
+        let fromFile = IMCredentialAutoImporter.parseFile(at: envFile, for: .feishu)
+        #expect(fromFile?.source == .file)
+        #expect(fromFile?.feishuWebhookURL == "https://open.feishu.cn/open-apis/bot/v2/hook/file-hook")
+        #expect(fromFile?.feishuRegion == .feishu)
+
+        let symlinkFile = tempDir.appendingPathComponent("link.env")
+        try FileManager.default.createSymbolicLink(at: symlinkFile, withDestinationURL: envFile)
+        #expect(IMCredentialAutoImporter.parseFile(at: symlinkFile, for: .feishu) == nil)
+
+        let bigFile = tempDir.appendingPathComponent("huge.env")
+        try Data(repeating: UInt8(ascii: "A"), count: IMCredentialAutoImporter.maxInputBytes + 64).write(to: bigFile)
+        #expect(IMCredentialAutoImporter.parseFile(at: bigFile, for: .feishu) == nil)
     }
 
     @Test

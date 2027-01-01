@@ -4540,11 +4540,6 @@
 "收起态仅显示发件人与平台，隐藏消息正文。" = "收起态仅显示发件人与平台，隐藏消息正文。";
 "静音提醒" = "静音提醒";
 "静音时仍保留列表摘要，但不在收起态弹出预览。" = "静音时仍保留列表摘要，但不在收起态弹出预览。";
-"轮询间隔" = "轮询间隔";
-"每隔 %ld 秒检查一次新消息。" = "每隔 %ld 秒检查一次新消息。";
-"已授权完全磁盘访问" = "已授权完全磁盘访问";
-"需要完全磁盘访问权限" = "需要完全磁盘访问权限";
-"刷新权限" = "刷新权限";
 "启用信息（iMessage）" = "启用信息（iMessage）";
 "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。" = "仅在开关开启且已授权时只读访问本地 chat.db；快捷回复会打开系统「信息」撰写界面。";
 "启用 Slack" = "启用 Slack";
@@ -4610,3 +4605,10 @@
 "im.preview.system" = "[系统消息]";
 "im.preview.card" = "[卡片消息]";
 "im.preview.message" = "[消息]";
+"im.credentials.auto_import" = "自动导入";
+"im.credentials.auto_import_help" = "从剪贴板、环境变量或 .env / JSON 文件自动导入凭据";
+"im.credentials.imported_clipboard" = "已从剪贴板导入凭据并保存至 macOS 钥匙串";
+"im.credentials.imported_environment" = "已从环境变量导入凭据并保存至 macOS 钥匙串";
+"im.credentials.imported_file" = "已从文件导入凭据并保存至 macOS 钥匙串";
+"im.credentials.import_not_found" = "未检测到可用凭据，请先复制凭据或选择 .env / JSON 文件";
+"im.credentials.import_file_prompt" = "选择包含凭据的 .env 或 JSON 文件";
