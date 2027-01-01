@@ -683,6 +683,7 @@ final class AppModel: ObservableObject {
         aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         lipReading.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+        imNotifications.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         Task { await downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
         voiceInput.lipReading = lipReading
         sharingPickerDelegate.onCompletion = { [weak self] picker in
@@ -923,6 +924,7 @@ final class AppModel: ObservableObject {
                 self?.aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.lipReading.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+                self?.imNotifications.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 Task { await self?.downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
             }
             .store(in: &cancellables)

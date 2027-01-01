@@ -102,7 +102,7 @@ struct IMNotificationsPluginTests {
     }
 
     @Test @MainActor
-    func feishuAppCredentialSaveRollsBackOnPartialFailure() {
+    func feishuAppCredentialSaveRollsBackWithoutPromptingReadAndAutoDetectsLarkRegion() {
         let suite = UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -112,10 +112,12 @@ struct IMNotificationsPluginTests {
         let plugin = IMNotificationsPlugin(
             settingsStore: settingsStore,
             secretStore: secrets,
+            readStateDefaults: defaults,
             permissionReader: { .denied }
         )
 
         #expect(!plugin.saveFeishuAppCredentials(appID: "cli_123", appSecret: "sec_456"))
+        #expect(secrets.secretReadCount == 0)
         #expect(secrets.storage[.feishuAppID] == nil)
         #expect(secrets.storage[.feishuAppSecret] == nil)
         #expect(!plugin.hasFeishuAppCredentials)
@@ -125,8 +127,11 @@ struct IMNotificationsPluginTests {
         #expect(plugin.hasFeishuAppCredentials)
         #expect(!plugin.saveSecret("http://open.feishu.cn/open-apis/bot/v2/hook/abc", for: .feishuWebhookURL))
         #expect(!plugin.hasFeishuWebhook)
-        #expect(plugin.saveSecret("https://open.feishu.cn/open-apis/bot/v2/hook/abc", for: .feishuWebhookURL))
+        #expect(plugin.saveSecret("https://open.larkoffice.com/open-apis/bot/v2/hook/abc", for: .feishuWebhookURL))
         #expect(plugin.hasFeishuWebhook)
+        #expect(plugin.feishuRegion == .lark)
+        #expect(plugin.saveSecret("https://open.feishu.cn/open-apis/bot/v2/hook/abc", for: .feishuWebhookURL))
+        #expect(plugin.feishuRegion == .feishu)
     }
 
     @Test @MainActor
@@ -144,6 +149,7 @@ struct IMNotificationsPluginTests {
             settingsStore: settingsStore,
             secretStore: secrets,
             transport: transport,
+            readStateDefaults: defaults,
             permissionReader: { .denied }
         )
         #expect(secrets.secretReadCount == 0)
@@ -151,7 +157,6 @@ struct IMNotificationsPluginTests {
 
         plugin.refreshSecretPresence()
         #expect(secrets.secretReadCount == 0)
-        // Short-circuits feishuAppSecret when feishuAppID is absent.
         #expect(secrets.hasSecretCallCount == 3)
         #expect(plugin.hasSlackToken)
         #expect(plugin.hasFeishuWebhook)
@@ -161,32 +166,56 @@ struct IMNotificationsPluginTests {
         try await plugin.sendFeishuWebhookMessage("Hello webhook")
         #expect(transport.requests.count == 1)
         #expect(transport.requests[0].url?.absoluteString == "https://open.feishu.cn/open-apis/bot/v2/hook/test")
+        plugin.clearSecret(for: .slackBotToken)
+        #expect(!plugin.hasSlackToken)
         plugin.shutdown()
     }
 
     @Test @MainActor
-    func identifierListDraftParsingHandlesTrailingCommasAndLocalizedAPIErrors() {
+    func identifierListDraftParsingHandlesTrailingCommasAndLocalizedErrors() {
         #expect(IMNotificationsPlugin.parseIdentifierList("C123, ") == ["C123"])
         #expect(IMNotificationsPlugin.parseIdentifierList("C123, C456") == ["C123", "C456"])
         #expect(IMNotificationsPlugin.parseIdentifierList("  C123; C456\nC123 , bad\u{07}id ") == ["C123", "C456"])
         #expect(IMNotificationsPlugin.parseIdentifierList("") == [])
         let overCap = (1...25).map { "C\($0)" }.joined(separator: ", ")
+        #expect(IMNotificationsPlugin.rawIdentifierCount(overCap) == 25)
         #expect(IMNotificationsPlugin.parseIdentifierList(overCap).count == 20)
 
-        #expect(IMNotificationsPlugin.localizedError(.apiError("not_in_channel"), locale: Locale(identifier: "en")) == "Request failed (not_in_channel)")
+        let en = Locale(identifier: "en")
+        #expect(IMNotificationsPlugin.localizedError(.apiError("not_in_channel"), locale: en) == "Request failed (not_in_channel)")
+        #expect(IMNotificationsPlugin.localizedError(.timeout, locale: en) == "Request timed out; try again later")
+        #expect(IMNotificationsPlugin.localizedError(.networkUnavailable, locale: en) == "Network unavailable; check connection or proxy settings")
+        #expect(IMNotificationsPlugin.localizedError(.keychainUnavailable, locale: en) == "Cannot access credentials in macOS Keychain (save them again)")
+        #expect(IMNotificationsPlugin.localizedError(.emptyReply, locale: en) == "Reply cannot be empty")
+        #expect(IMNotificationsPlugin.localizedError(.missingTargets, locale: en) == "Configure channel or chat IDs first")
         #expect(IMNotificationsPlugin.localizedError(.apiError("invalid_auth"), locale: Locale(identifier: "zh-Hans")) == "请求失败（invalid_auth）")
+
+        let relative = IMNotificationsModuleView.relativeTimestamp(
+            for: Date(timeIntervalSince1970: 1_000),
+            now: Date(timeIntervalSince1970: 1_120),
+            locale: en
+        )
+        #expect(relative.contains("2"))
     }
 
     @Test
-    func everyLanguageTranslatesIMNotificationKeys() throws {
+    func everyLanguageTranslatesIMNotificationKeysAndAvoidsInfoCollision() throws {
         let keys = try Self.imNotificationLocalizationKeys()
-        #expect(keys.count >= 50, "Expected >=50 scanned IM notification keys, found \(keys.count)")
+        #expect(keys.count >= 75, "Expected >=75 scanned IM notification keys, found \(keys.count)")
         #expect(AppLanguage.allCases.count == 17)
 
         let echoScopedKeys = [
             "请在「设置 → 插件 → Echo」中开启信息、Slack 或飞书。",
-            "Echo 默认关闭。开启后，各平台仍需单独启用。",
         ]
+        let forbiddenMessagesLabels: Set<String> = [
+            "Info", "Infos", "情報", "Información", "정보", "Информация", "ข้อมูล", "Bilgi", "Thông tin", "資訊",
+        ]
+        let hanRegex = try NSRegularExpression(pattern: #"[\u4e00-\u9fff]"#)
+
+        let canonicalTable = try #require(
+            Self.stringsTable(for: .simplifiedChinese),
+            "Failed to load canonical Localizable.strings for zh-Hans"
+        )
         for language in AppLanguage.allCases {
             let table = try #require(
                 Self.stringsTable(for: language),
@@ -195,27 +224,44 @@ struct IMNotificationsPluginTests {
             for key in keys {
                 let value = try #require(table[key], "\(language.rawValue) missing '\(key)'")
                 #expect(!value.isEmpty, "\(language.rawValue) has empty value for '\(key)'")
+                let expectedPlaceholders = Self.placeholders(in: canonicalTable[key] ?? key)
                 #expect(
-                    Self.placeholders(in: value) == Self.placeholders(in: key),
+                    Self.placeholders(in: value) == expectedPlaceholders,
                     "\(language.rawValue) placeholder mismatch for '\(key)': '\(value)'"
                 )
+                if key.hasPrefix("im."), ![AppLanguage.simplifiedChinese, .traditionalChinese, .japanese].contains(language) {
+                    let hasHan = hanRegex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
+                    #expect(!hasHan, "\(language.rawValue) contains Han characters for '\(key)': '\(value)'")
+                }
             }
             for key in echoScopedKeys {
                 let value = try #require(table[key], "\(language.rawValue) missing '\(key)'")
                 #expect(value.contains("Echo"), "\(language.rawValue) does not mention Echo in '\(key)': '\(value)'")
             }
+            let messagesLabel = try #require(table["im.platform.messages"])
+            #expect(
+                !forbiddenMessagesLabels.contains(messagesLabel),
+                "\(language.rawValue) im.platform.messages collided with Info label: '\(messagesLabel)'"
+            )
         }
 
+        #expect(AppLocalization.string("im.platform.messages", locale: Locale(identifier: "en")) == "Messages")
+        #expect(AppLocalization.string("im.platform.messages", locale: Locale(identifier: "de")) == "Nachrichten")
+        #expect(AppLocalization.string("im.platform.messages", locale: Locale(identifier: "fr")) == "Messages")
+        #expect(AppLocalization.string("im.platform.messages", locale: Locale(identifier: "ja")) == "メッセージ")
+        #expect(AppLocalization.string("im.platform.messages", locale: Locale(identifier: "ar")) == "الرسائل")
+        #expect(AppLocalization.string("im.platform.messages", locale: Locale(identifier: "zh-Hans")) == "信息")
+        #expect(AppLocalization.string("im.platform.messages", locale: Locale(identifier: "zh-Hant")) == "訊息")
         #expect(AppLocalization.string("Echo", locale: Locale(identifier: "en")) == "Echo")
-        #expect(AppLocalization.string("Echo", locale: Locale(identifier: "ar")) == "Echo")
-        #expect(AppLocalization.string("Echo", locale: Locale(identifier: "zh-Hans")) == "Echo")
         #expect(AppLocalization.string("隐私模式", locale: Locale(identifier: "ja")) == "プライベートモード")
     }
 
     private static let indirectKeys = [
         "Echo",
         "汇总信息、Slack 与飞书通知，支持隐私预览与快捷回复。",
-        "信息",
+        "im.platform.messages",
+        "im.feishu.region.feishu",
+        "im.feishu.region.lark",
         "飞书",
         "隐私模式",
         "静音提醒",
@@ -226,9 +272,11 @@ struct IMNotificationsPluginTests {
     ]
 
     private static let sourceFiles = [
-        "Plugins/IMNotifications/IMNotificationsPlugin.swift",
-        "Plugins/IMNotifications/IMNotificationsModuleView.swift",
-        "Plugins/IMNotifications/IMNotificationsSettingsView.swift",
+        "Zisla/Plugins/IMNotifications/IMNotificationsPlugin.swift",
+        "Zisla/Plugins/IMNotifications/IMNotificationsModuleView.swift",
+        "Zisla/Plugins/IMNotifications/IMNotificationsSettingsView.swift",
+        "ZislaKit/IMessageAdapter.swift",
+        "ZislaKit/FeishuIMAdapter.swift",
     ]
 
     private static func imNotificationLocalizationKeys() throws -> [String] {
@@ -241,7 +289,7 @@ struct IMNotificationsPluginTests {
         var keys = Set(indirectKeys)
 
         for name in sourceFiles {
-            let source = try String(contentsOf: sourcesURL.appendingPathComponent("Zisla/\(name)"), encoding: .utf8)
+            let source = try String(contentsOf: sourcesURL.appendingPathComponent(name), encoding: .utf8)
             let range = NSRange(source.startIndex..., in: source)
             for regex in [call, namedArg] {
                 for match in regex.matches(in: source, range: range) {

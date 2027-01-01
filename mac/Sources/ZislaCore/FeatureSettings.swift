@@ -763,6 +763,27 @@ public enum BatteryPowerMode: Int, Codable, CaseIterable, Sendable {
     }
 }
 
+public enum IMFeishuRegion: String, Codable, CaseIterable, Sendable, Equatable, Identifiable {
+    case feishu
+    case lark
+
+    public var id: String { rawValue }
+
+    public var titleKey: String {
+        switch self {
+        case .feishu: "im.feishu.region.feishu"
+        case .lark: "im.feishu.region.lark"
+        }
+    }
+
+    public var apiOrigin: String {
+        switch self {
+        case .feishu: "https://open.feishu.cn"
+        case .lark: "https://open.larksuite.com"
+        }
+    }
+}
+
 public struct FeatureSettings: Codable, Equatable, Sendable {
     public var mediaEnabled: Bool
     public var mediaSource: MediaSourcePreference
@@ -1052,6 +1073,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var imNotificationsPollIntervalSeconds: Int
     public var imNotificationsSlackChannelIDs: [String]
     public var imNotificationsFeishuChatIDs: [String]
+    public var imNotificationsFeishuRegion: IMFeishuRegion
 
     public var activeVoiceInputBindings: [VoiceInputBinding] {
         guard voiceInputEnabled else { return [] }
@@ -1270,6 +1292,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         imNotificationsPollIntervalSeconds: Int = 30,
         imNotificationsSlackChannelIDs: [String] = [],
         imNotificationsFeishuChatIDs: [String] = [],
+        imNotificationsFeishuRegion: IMFeishuRegion = .feishu,
         screenshotEnabled: Bool = true,
         screenshotHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.capture,
         screenshotPinHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.pin,
@@ -1477,6 +1500,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.imNotificationsPollIntervalSeconds = min(max(imNotificationsPollIntervalSeconds, 10), 300)
         self.imNotificationsSlackChannelIDs = Self.normalizedIMIdentifiers(imNotificationsSlackChannelIDs)
         self.imNotificationsFeishuChatIDs = Self.normalizedIMIdentifiers(imNotificationsFeishuChatIDs)
+        self.imNotificationsFeishuRegion = imNotificationsFeishuRegion
         self.screenshotEnabled = screenshotEnabled
         self.screenshotHotkey = screenshotHotkey
         self.screenshotPinHotkey = screenshotPinHotkey
@@ -1705,6 +1729,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case imNotificationsPollIntervalSeconds
         case imNotificationsSlackChannelIDs
         case imNotificationsFeishuChatIDs
+        case imNotificationsFeishuRegion
         case screenshotEnabled
         case screenshotHotkey
         case screenshotPinHotkey
@@ -2362,6 +2387,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         imNotificationsFeishuChatIDs = Self.normalizedIMIdentifiers(
             try container.decodeIfPresent([String].self, forKey: .imNotificationsFeishuChatIDs) ?? []
         )
+        imNotificationsFeishuRegion = try container.decodeIfPresent(
+            IMFeishuRegion.self,
+            forKey: .imNotificationsFeishuRegion
+        ) ?? defaults.imNotificationsFeishuRegion
     }
 
     public static func normalizedIMIdentifiers(_ raw: [String]) -> [String] {

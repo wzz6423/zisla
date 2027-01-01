@@ -80,6 +80,7 @@ struct CompactPillStatusContent: View {
     var leadingInset: CGFloat = CompactPillStatusPresentation.trailingInset
     var controlRegionThickness: CGFloat? = nil
     var onJoinMeeting: (String) -> Void = { _ in }
+    var onOpenIMNotifications: () -> Void = {}
     var queue: SideNoticeQueue?
     var centerInset: CGFloat = 0
 
@@ -260,6 +261,13 @@ struct CompactPillStatusContent: View {
                 .background {
                     if showsDismissButton { CompactIslandControlRegion() }
                 }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard presentation.notice.id.hasPrefix(IMNotificationService.noticeIDPrefix) else { return }
+                    for id in presentation.dismissalIDs { queue?.remove(id: id) }
+                    onOpenIMNotifications()
+                }
+                .accessibilityAddTraits(presentation.notice.id.hasPrefix(IMNotificationService.noticeIDPrefix) ? .isButton : [])
             }
             if presentation.showsWaveform, identityLength == 0 {
                 waveform(size: iconSize, thickness: thickness)

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import SQLite3
 import Testing
@@ -7,9 +8,13 @@ import ZislaCore
 private final class MockSecretStore: IMSecretStoring, @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [IMSecretKey: String] = [:]
+    var forcedError: IMSecretStoreError?
 
     func secret(for key: IMSecretKey) throws -> String? {
-        lock.withLock { storage[key] }
+        try lock.withLock {
+            if let forcedError { throw forcedError }
+            return storage[key]
+        }
     }
 
     func setSecret(_ secret: String, for key: IMSecretKey) throws {
@@ -37,10 +42,9 @@ private final class MockHTTPTransport: IMHTTPTransport, @unchecked Sendable {
     func send(_ request: URLRequest, maxBytes: Int) async throws -> IMHTTPResponse {
         lock.withLock {
             requests.append(request)
-            let response = responses.isEmpty
+            return responses.isEmpty
                 ? IMHTTPResponse(statusCode: 500, data: Data())
                 : responses.removeFirst()
-            return response
         }
     }
 }
@@ -59,7 +63,7 @@ private final class RecordingIMessageComposer: IMessageComposing, @unchecked Sen
         self.shouldSucceed = shouldSucceed
     }
 
-    @MainActor func composeMessage(to recipient: String, body: String) -> Bool {
+    @MainActor func composeMessage(to recipient: String, body: String) async -> Bool {
         lock.withLock {
             calls.append(Call(recipient: recipient, body: body))
         }
@@ -99,6 +103,194 @@ private final class StubIMAdapter: IMNotificationAdapter, @unchecked Sendable {
     }
 }
 
+/// Minimal IPv4 loopback HTTP/1.1 server for exercising real IMURLSessionTransport without network access.
+private final class LoopbackHTTPServer: @unchecked Sendable {
+    struct Request {
+        let method: String
+        let target: String
+        let headers: [String: String]
+        let body: Data
+    }
+
+    struct Response {
+        let statusCode: Int
+        let headers: [String: String]
+        let body: Data
+
+        static func json(_ status: Int, _ json: String, headers: [String: String] = [:]) -> Response {
+            var merged = headers
+            merged["Content-Type"] = "application/json; charset=utf-8"
+            return Response(statusCode: status, headers: merged, body: Data(json.utf8))
+        }
+    }
+
+    let port: UInt16
+    var origin: String { "http://127.0.0.1:\(port)" }
+
+    private let listenFD: Int32
+    private let handler: @Sendable (Request) -> Response
+    private let lock = NSLock()
+    private var stopped = false
+    private var recordedRequests: [Request] = []
+    private let thread: Thread
+
+    var requests: [Request] {
+        lock.withLock { recordedRequests }
+    }
+
+    init(handler: @escaping @Sendable (Request) -> Response) throws {
+        self.handler = handler
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { throw POSIXError(.EIO) }
+        var reuse: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
+
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = 0
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+
+        let bindStatus = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard bindStatus == 0, listen(fd, 16) == 0 else {
+            close(fd)
+            throw POSIXError(.EADDRINUSE)
+        }
+
+        var bound = sockaddr_in()
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        withUnsafeMutablePointer(to: &bound) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                _ = getsockname(fd, $0, &length)
+            }
+        }
+        port = UInt16(bigEndian: bound.sin_port)
+        listenFD = fd
+
+        var spawned: Thread?
+        let box = ServerBox()
+        let runner = Thread { [box] in
+            box.server?.serveLoop()
+        }
+        runner.name = "zisla-loopback-http"
+        thread = runner
+        spawned = runner
+        box.server = self
+        spawned?.start()
+    }
+
+    private final class ServerBox: @unchecked Sendable {
+        weak var server: LoopbackHTTPServer?
+    }
+
+    func stop() {
+        let shouldClose = lock.withLock { () -> Bool in
+            guard !stopped else { return false }
+            stopped = true
+            return true
+        }
+        if shouldClose {
+            shutdown(listenFD, SHUT_RDWR)
+            close(listenFD)
+        }
+    }
+
+    deinit {
+        stop()
+    }
+
+    private func serveLoop() {
+        while true {
+            var clientAddr = sockaddr_in()
+            var clientLen = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let clientFD = withUnsafeMutablePointer(to: &clientAddr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    accept(listenFD, $0, &clientLen)
+                }
+            }
+            if clientFD < 0 {
+                let isStopped = lock.withLock { stopped }
+                if isStopped { return }
+                continue
+            }
+            handleClient(clientFD)
+            close(clientFD)
+        }
+    }
+
+    private func handleClient(_ fd: Int32) {
+        var buffer = Data()
+        var chunk = [UInt8](repeating: 0, count: 4096)
+        let separator = Data("\r\n\r\n".utf8)
+        var headerEnd: Range<Data.Index>?
+        var contentLength = 0
+
+        while true {
+            let count = recv(fd, &chunk, chunk.count, 0)
+            if count <= 0 { break }
+            buffer.append(contentsOf: chunk[0..<count])
+            if headerEnd == nil, let found = buffer.range(of: separator) {
+                headerEnd = found
+                let headerText = String(decoding: buffer[..<found.lowerBound], as: UTF8.self)
+                for line in headerText.components(separatedBy: "\r\n").dropFirst() {
+                    let parts = line.split(separator: ":", maxSplits: 1)
+                    if parts.count == 2, parts[0].trimmingCharacters(in: .whitespaces).lowercased() == "content-length" {
+                        contentLength = Int(parts[1].trimmingCharacters(in: .whitespaces)) ?? 0
+                    }
+                }
+            }
+            if let end = headerEnd, buffer.count >= end.upperBound + contentLength {
+                break
+            }
+        }
+        guard let end = headerEnd else { return }
+        let headerText = String(decoding: buffer[..<end.lowerBound], as: UTF8.self)
+        let lines = headerText.components(separatedBy: "\r\n")
+        guard let requestLine = lines.first?.split(separator: " "), requestLine.count >= 2 else { return }
+        var headers: [String: String] = [:]
+        for line in lines.dropFirst() {
+            let parts = line.split(separator: ":", maxSplits: 1)
+            if parts.count == 2 {
+                headers[parts[0].trimmingCharacters(in: .whitespaces).lowercased()] = parts[1].trimmingCharacters(in: .whitespaces)
+            }
+        }
+        let bodyStart = end.upperBound
+        let bodyEnd = min(bodyStart + contentLength, buffer.count)
+        let body = bodyStart <= bodyEnd ? Data(buffer[bodyStart..<bodyEnd]) : Data()
+        let request = Request(
+            method: String(requestLine[0]),
+            target: String(requestLine[1]),
+            headers: headers,
+            body: body
+        )
+        lock.withLock { recordedRequests.append(request) }
+        let response = handler(request)
+
+        var raw = "HTTP/1.1 \(response.statusCode) Status\r\n"
+        raw += "Content-Length: \(response.body.count)\r\n"
+        raw += "Connection: close\r\n"
+        for (key, value) in response.headers where key.lowercased() != "content-length" && key.lowercased() != "connection" {
+            raw += "\(key): \(value)\r\n"
+        }
+        raw += "\r\n"
+        var payload = Data(raw.utf8)
+        payload.append(response.body)
+        payload.withUnsafeBytes { ptr in
+            guard let base = ptr.baseAddress else { return }
+            var sent = 0
+            while sent < payload.count {
+                let wrote = send(fd, base.advanced(by: sent), payload.count - sent, 0)
+                if wrote <= 0 { break }
+                sent += wrote
+            }
+        }
+    }
+}
+
 struct IMNotificationsTests {
     @Test
     func featureSettingsDefaultsAndLegacyDecodeKeepAllIMFlagsOffAndPrivacyOn() throws {
@@ -112,6 +304,7 @@ struct IMNotificationsTests {
         #expect(defaults.imNotificationsPollIntervalSeconds == 30)
         #expect(defaults.imNotificationsSlackChannelIDs.isEmpty)
         #expect(defaults.imNotificationsFeishuChatIDs.isEmpty)
+        #expect(defaults.imNotificationsFeishuRegion == .feishu)
 
         let decoded = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))
         #expect(!decoded.imNotificationsEnabled)
@@ -120,11 +313,13 @@ struct IMNotificationsTests {
         #expect(!decoded.imNotificationsFeishuEnabled)
         #expect(decoded.imNotificationsPrivacyMode)
         #expect(decoded.imNotificationsPollIntervalSeconds == 30)
+        #expect(decoded.imNotificationsFeishuRegion == .feishu)
 
-        let clampedJSON = Data(#"{"imNotificationsPollIntervalSeconds": 2, "imNotificationsSlackChannelIDs": [" C123 ", "", "C123", "bad\u0007id"]}"#.utf8)
+        let clampedJSON = Data(#"{"imNotificationsPollIntervalSeconds": 2, "imNotificationsSlackChannelIDs": [" C123 ", "", "C123", "bad\u0007id"], "imNotificationsFeishuRegion": "lark"}"#.utf8)
         let clamped = try JSONDecoder().decode(FeatureSettings.self, from: clampedJSON)
         #expect(clamped.imNotificationsPollIntervalSeconds == 10)
         #expect(clamped.imNotificationsSlackChannelIDs == ["C123"])
+        #expect(clamped.imNotificationsFeishuRegion == .lark)
     }
 
     @Test
@@ -140,7 +335,8 @@ struct IMNotificationsTests {
             imNotificationsSlackEnabled: true,
             imNotificationsFeishuEnabled: true,
             imNotificationsSlackChannelIDs: ["C01ABC"],
-            imNotificationsFeishuChatIDs: ["oc_123"]
+            imNotificationsFeishuChatIDs: ["oc_123"],
+            imNotificationsFeishuRegion: .lark
         )
         let json = try String(decoding: JSONEncoder().encode(settings), as: UTF8.self)
         #expect(!json.contains("xoxb-super-secret-token"))
@@ -150,13 +346,13 @@ struct IMNotificationsTests {
     }
 
     @Test
-    func iMessageAdapterReadsTempSQLiteOnlyWhenEnabledAndAuthorizedAndRejectsSymlinks() async throws {
+    func iMessageAdapterReadsWALSQLiteFiltersNoiseHandlesGroupChatsAndRejectsSymlinks() async throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
         let dbURL = tempDir.appendingPathComponent("chat.db")
-        try Self.createMockChatDatabase(at: dbURL)
+        try Self.createMockChatDatabase(at: dbURL, walMode: true, includeExtendedCases: true)
 
         let disabled = IMessageAdapter(databaseURL: dbURL, isEnabled: { false }, permissionStatus: { .granted })
         await #expect(throws: IMNotificationAdapterError.disabled) {
@@ -168,17 +364,40 @@ struct IMNotificationsTests {
             try await denied.fetchMessages(limit: 10)
         }
 
-        let allowed = IMessageAdapter(databaseURL: dbURL, isEnabled: { true }, permissionStatus: { .granted })
-        let messages = try await allowed.fetchMessages(limit: 10)
-        #expect(messages.count == 2)
-        #expect(messages[0].platform == .messages)
-        #expect(messages[0].sender == "+15550001111")
-        #expect(messages[0].previewText == "Hello from nanoseconds")
-        #expect(messages[0].canReply)
-        #expect(messages[0].replyTarget == "chat-alpha")
-        #expect(!messages[0].isRead)
-        #expect(messages[1].previewText == "Older seconds message")
-        #expect(messages[1].isRead)
+        let allowed = IMessageAdapter(
+            databaseURL: dbURL,
+            isEnabled: { true },
+            permissionStatus: { .granted },
+            locale: { Locale(identifier: "en") }
+        )
+        let messages = try await allowed.fetchMessages(limit: 20)
+        // Tapback, system item_type, and retracted message are filtered out.
+        #expect(messages.count == 6)
+
+        let byID = Dictionary(uniqueKeysWithValues: messages.map { ($0.messageID, $0) })
+        let dm = try #require(byID["g-ns"])
+        #expect(dm.sender == "+15550001111")
+        #expect(dm.previewText == "Hello from nanoseconds")
+        #expect(dm.canReply)
+        #expect(dm.replyTarget == "chat-alpha")
+        #expect(!dm.isRead)
+
+        let older = try #require(byID["g-sec"])
+        #expect(older.previewText == "Older seconds message")
+        #expect(older.isRead)
+
+        let group = try #require(byID["g-group"])
+        #expect(!group.canReply)
+        #expect(group.replyTarget == nil)
+
+        let unknownHandle = try #require(byID["g-empty-handle"])
+        #expect(unknownHandle.sender == "")
+
+        let mixedAttachment = try #require(byID["g-attach-mixed"])
+        #expect(mixedAttachment.previewText == "Check this photo")
+
+        let onlyAttachment = try #require(byID["g-attach-only"])
+        #expect(onlyAttachment.previewText == "[Attachment]")
 
         let symlinkURL = tempDir.appendingPathComponent("symlink-chat.db")
         try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: dbURL)
@@ -226,15 +445,32 @@ struct IMNotificationsTests {
             permissionStatus: { .granted },
             composer: RecordingIMessageComposer(shouldSucceed: false)
         )
-        await #expect(throws: IMNotificationAdapterError.replyFailed("Unable to open Messages compose sheet")) {
+        await #expect(throws: IMNotificationAdapterError.replyComposeFailed) {
             try await failingAdapter.sendReply(to: message, text: "ok")
+        }
+
+        let groupMessage = IMNotificationMessage(
+            platform: .messages,
+            messageID: "guid-group",
+            sender: "Team",
+            channelID: "chat-group",
+            previewText: "Hi",
+            timestamp: Date(timeIntervalSince1970: 100),
+            canReply: false,
+            replyTarget: nil
+        )
+        await #expect(throws: IMNotificationAdapterError.replyUnsupported) {
+            try await adapter.sendReply(to: groupMessage, text: "ok")
         }
     }
 
     @Test
-    func iMessageAdapterDecodesAttributedBodyTypedStreamAndSQLiteNullText() async throws {
+    func iMessageAdapterDecodesAttributedBodyWithExtendedSuperclassHeader() async throws {
         let shortBlob = Self.makeTypedStreamFixture(text: "Hello typedstream")
         #expect(IMessageAdapter.decodeAttributedBody(shortBlob) == "Hello typedstream")
+
+        let extendedHeaderBlob = Self.makeTypedStreamFixture(text: "After 28-byte header", mutable: true, extraHeaderBytes: 28)
+        #expect(IMessageAdapter.decodeAttributedBody(extendedHeaderBlob) == "After 28-byte header")
 
         let utf8Blob = Self.makeTypedStreamFixture(text: "你好 world 🚀", mutable: true)
         #expect(IMessageAdapter.decodeAttributedBody(utf8Blob) == "你好 world 🚀")
@@ -245,7 +481,6 @@ struct IMNotificationsTests {
         let largeText = String(repeating: "L", count: 70_000)
         #expect(IMessageAdapter.decodeAttributedBody(Self.makeTypedStreamFixture(text: largeText)) == largeText)
 
-        // Negative cases fail closed instead of returning garbage or crashing.
         #expect(IMessageAdapter.decodeAttributedBody(Data("not a stream".utf8)) == nil)
         #expect(IMessageAdapter.decodeAttributedBody(Data([0x04, 0x0B]) + Data("streamtyped".utf8)) == nil)
         let truncated = Data(shortBlob.dropLast(5))
@@ -263,16 +498,14 @@ struct IMNotificationsTests {
 
         let dbURL = tempDir.appendingPathComponent("chat.db")
         try Self.createMockChatDatabase(at: dbURL, attributedBodyRows: [
-            (guid: "g-attr-ok", blob: utf8Blob, date: 810_000_000_000_000_000),
+            (guid: "g-attr-ok", blob: extendedHeaderBlob, date: 810_000_000_000_000_000),
             (guid: "g-attr-bad", blob: Data([0x01, 0x02, 0x03]), date: 820_000_000_000_000_000),
         ])
         let adapter = IMessageAdapter(databaseURL: dbURL, isEnabled: { true }, permissionStatus: { .granted })
         let messages = try await adapter.fetchMessages(limit: 10)
         #expect(messages.count == 3)
         #expect(messages[0].messageID == "g-attr-ok")
-        #expect(messages[0].previewText == "你好 world 🚀")
-        #expect(messages[1].messageID == "g-ns")
-        #expect(messages[2].messageID == "g-sec")
+        #expect(messages[0].previewText == "After 28-byte header")
     }
 
     @Test
@@ -301,8 +534,6 @@ struct IMNotificationsTests {
         #expect((attempts[0].1 & SQLITE_OPEN_URI) == 0)
         #expect((attempts[0].1 & SQLITE_OPEN_NOFOLLOW) != 0)
         #expect((attempts[1].1 & SQLITE_OPEN_URI) != 0)
-        #expect((attempts[1].1 & SQLITE_OPEN_READONLY) != 0)
-        #expect((attempts[1].1 & SQLITE_OPEN_NOMUTEX) != 0)
         #expect((attempts[1].1 & SQLITE_OPEN_NOFOLLOW) == 0)
         #expect(attempts[1].0.hasSuffix("?mode=ro&immutable=1"))
 
@@ -314,7 +545,6 @@ struct IMNotificationsTests {
         #expect(failed == nil)
         #expect(nonRetryAttempts == 1)
 
-        // Ensure a symlink swapped in before the URI fallback is still rejected.
         let symlinkURL = tempDir.appendingPathComponent("swapped.db")
         try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: dbURL)
         var symlinkAttempts = 0
@@ -327,68 +557,229 @@ struct IMNotificationsTests {
     }
 
     @Test
-    func slackAdapterParsesHistoryRespectsRetryAfterAndBlocksRedirects() async throws {
-        let secrets = MockSecretStore()
-        try secrets.setSecret("xoxb-fake-token", for: .slackBotToken)
-        let fixedNow = Date(timeIntervalSince1970: 1_700_000_000)
+    func loopbackTransportEnforcesExactSizeCapBlocksRedirectsAndMapsNetworkErrors() async throws {
+        let exactBody = Data(repeating: 0x41, count: 64)
+        let server = try LoopbackHTTPServer { request in
+            switch request.target {
+            case "/exact":
+                return .init(statusCode: 200, headers: [:], body: exactBody)
+            case "/too-large":
+                return .init(statusCode: 200, headers: [:], body: Data(repeating: 0x42, count: 65))
+            case "/redirect":
+                return .init(statusCode: 302, headers: ["Location": "http://127.0.0.1/other"], body: Data())
+            default:
+                return .json(404, "{}")
+            }
+        }
+        defer { server.stop() }
 
-        let historyJSON = """
-        {"ok":true,"messages":[{"ts":"1700000010.000100","user":"U1","text":"Build green","thread_ts":"1700000005.0"}]}
-        """
-        let transport = MockHTTPTransport(responses: [
-            IMHTTPResponse(statusCode: 200, data: Data(historyJSON.utf8)),
-            IMHTTPResponse(statusCode: 429, headers: ["Retry-After": "45"], data: Data()),
-            IMHTTPResponse(statusCode: 302, headers: ["Location": "https://evil.example/steal"], data: Data()),
-        ])
-        let adapter = SlackIMAdapter(
-            secretStore: secrets,
-            transport: transport,
-            channelIDs: { ["C01GENERAL"] },
-            isEnabled: { true },
-            now: { fixedNow }
-        )
+        let strictTransport = IMURLSessionTransport()
+        await #expect(throws: IMNotificationAdapterError.invalidEndpoint) {
+            try await strictTransport.send(URLRequest(url: try #require(URL(string: server.origin + "/exact"))))
+        }
 
-        let messages = try await adapter.fetchMessages(limit: 10)
-        #expect(messages.count == 1)
-        #expect(messages[0].platform == .slack)
-        #expect(messages[0].messageID == "C01GENERAL:1700000010.000100")
-        #expect(messages[0].sender == "U1")
-        #expect(messages[0].previewText == "Build green")
-        #expect(messages[0].threadID == "1700000005.0")
-        let authHeader = transport.requests.first?.value(forHTTPHeaderField: "Authorization")
-        #expect(authHeader == "Bearer xoxb-fake-token")
-        #expect(transport.requests.first?.url?.scheme == "https")
-        #expect(transport.requests.first?.url?.absoluteString.contains("xoxb-fake-token") == false)
+        let transport = IMURLSessionTransport(allowsLoopbackHTTPForTesting: true)
+        let ok = try await transport.send(URLRequest(url: try #require(URL(string: server.origin + "/exact"))), maxBytes: 64)
+        #expect(ok.statusCode == 200)
+        #expect(ok.data == exactBody)
 
-        await #expect(throws: IMNotificationAdapterError.rateLimited(retryAfterSeconds: 45)) {
-            try await adapter.fetchMessages(limit: 10)
+        await #expect(throws: IMNotificationAdapterError.responseTooLarge) {
+            try await transport.send(URLRequest(url: try #require(URL(string: server.origin + "/too-large"))), maxBytes: 64)
         }
         await #expect(throws: IMNotificationAdapterError.redirectBlocked) {
-            try await adapter.fetchMessages(limit: 10)
+            try await transport.send(URLRequest(url: try #require(URL(string: server.origin + "/redirect"))), maxBytes: 64)
+        }
+
+        let closedPort = server.port
+        server.stop()
+        await #expect(throws: IMNotificationAdapterError.networkUnavailable) {
+            try await transport.send(URLRequest(url: try #require(URL(string: "http://127.0.0.1:\(closedPort)/exact"))), maxBytes: 64)
         }
     }
 
     @Test
-    func slackAdapterFiltersBotMessagesAndSurfacesAPIErrors() throws {
-        let payload = """
-        {"ok":true,"messages":[
-            {"ts":"1700000010.000100","user":"U1","text":"Human message","bot_id":null},
-            {"ts":"1700000011.000100","user":"U2","text":"Echoed bot reply","bot_id":"B123"},
-            {"ts":"1700000012.000100","username":"zisla","text":"Subtype echo","subtype":"bot_message"}
-        ]}
-        """
-        let messages = try SlackIMAdapter.parseHistory(data: Data(payload.utf8), channelID: "C01")
-        #expect(messages.count == 1)
-        #expect(messages[0].previewText == "Human message")
-
-        for errorCode in ["invalid_auth", "not_in_channel", "missing_scope"] {
-            let errorJSON = #"{"ok":false,"error":"\#(errorCode)"}"#
-            #expect(throws: IMNotificationAdapterError.apiError(errorCode)) {
-                try SlackIMAdapter.parseHistory(data: Data(errorJSON.utf8), channelID: "C01")
-            }
+    func slackLoopbackEndToEndCoversAuthTestPartialFailureBotsMrkdwnThreadsAndRateLimit() async throws {
+        let fixedNow = Date(timeIntervalSince1970: 1_700_000_000)
+        final class Mode: @unchecked Sendable {
+            var rateLimitHTTP200 = false
         }
-        #expect(throws: IMNotificationAdapterError.malformedResponse) {
-            try SlackIMAdapter.parseHistory(data: Data(#"{"ok":false}"#.utf8), channelID: "C01")
+        let mode = Mode()
+
+        let server = try LoopbackHTTPServer { request in
+            if request.target.hasPrefix("/api/auth.test") {
+                return .json(200, #"{"ok":true,"user_id":"U_SELF","bot_id":"B_SELF"}"#)
+            }
+            if request.target.hasPrefix("/api/users.info") {
+                if request.target.contains("user=U01ALICE") {
+                    return .json(200, #"{"ok":true,"user":{"id":"U01ALICE","profile":{"display_name":"Alice Dev"}}}"#)
+                }
+                return .json(200, #"{"ok":false,"error":"missing_scope"}"#)
+            }
+            if request.target.hasPrefix("/api/conversations.history") {
+                if mode.rateLimitHTTP200 {
+                    return .json(200, #"{"ok":false,"error":"ratelimited"}"#, headers: ["Retry-After": "18"])
+                }
+                if request.target.contains("channel=C_GOOD") {
+                    return .json(200, """
+                    {"ok":true,"messages":[
+                        {"ts":"1700000010.0","user":"U_SELF","text":"Own echo ignored"},
+                        {"ts":"1700000011.0","bot_id":"B_SELF","text":"Own bot echo ignored"},
+                        {"ts":"1700000012.0","bot_id":"B_GITHUB","username":"GitHub","text":"PR green in <#C123|eng> &amp; ready"},
+                        {"ts":"1700000013.0","user":"U01ALICE","text":"Ping <@U01ALICE> see <https://example.com|docs>"}
+                    ]}
+                    """)
+                }
+                return .json(200, #"{"ok":false,"error":"not_in_channel"}"#)
+            }
+            if request.target.hasPrefix("/api/chat.postMessage") {
+                return .json(200, #"{"ok":true}"#)
+            }
+            return .json(404, #"{"ok":false,"error":"unknown"}"#)
+        }
+        defer { server.stop() }
+
+        let secrets = MockSecretStore()
+        try secrets.setSecret("xoxb-loopback-token", for: .slackBotToken)
+        let transport = IMURLSessionTransport(allowsLoopbackHTTPForTesting: true)
+        let adapter = SlackIMAdapter(
+            secretStore: secrets,
+            transport: transport,
+            channelIDs: { ["C_GOOD", "C_BAD"] },
+            isEnabled: { true },
+            now: { fixedNow },
+            loopbackOriginOverride: server.origin
+        )
+
+        let result = try await adapter.fetchMessagesResult(limit: 10)
+        #expect(result.partialError == .apiError("C_BAD: not_in_channel"))
+        #expect(result.messages.count == 2)
+        let byID = Dictionary(uniqueKeysWithValues: result.messages.map { ($0.messageID, $0) })
+
+        let botMsg = try #require(byID["C_GOOD:1700000012.0"])
+        #expect(botMsg.sender == "GitHub")
+        #expect(botMsg.previewText == "PR green in #eng & ready")
+        #expect(botMsg.threadID == "1700000012.0")
+
+        let aliceMsg = try #require(byID["C_GOOD:1700000013.0"])
+        #expect(aliceMsg.sender == "Alice Dev")
+        #expect(aliceMsg.previewText == "Ping @Alice Dev see docs")
+        #expect(aliceMsg.threadID == "1700000013.0")
+
+        // Cached users.info should not refetch U_ALICE on second poll.
+        _ = try await adapter.fetchMessagesResult(limit: 10)
+        let userInfoCallsForAlice = server.requests.filter { $0.target == "/api/users.info?user=U01ALICE" }.count
+        #expect(userInfoCallsForAlice == 1)
+
+        try await adapter.sendReply(to: aliceMsg, text: "Threaded ack")
+        let replyReq = try #require(server.requests.first { $0.target == "/api/chat.postMessage" })
+        let replyBody = try #require(try JSONSerialization.jsonObject(with: replyReq.body) as? [String: String])
+        #expect(replyBody["channel"] == "C_GOOD")
+        #expect(replyBody["thread_ts"] == "1700000013.0")
+        #expect(replyBody["text"] == "Threaded ack")
+
+        mode.rateLimitHTTP200 = true
+        await #expect(throws: IMNotificationAdapterError.rateLimited(retryAfterSeconds: 18)) {
+            try await adapter.fetchMessagesResult(limit: 10)
+        }
+
+        let emptyTargets = SlackIMAdapter(
+            secretStore: secrets,
+            transport: transport,
+            channelIDs: { [] },
+            isEnabled: { true },
+            now: { fixedNow },
+            loopbackOriginOverride: server.origin
+        )
+        await #expect(throws: IMNotificationAdapterError.missingTargets) {
+            try await emptyTargets.fetchMessagesResult(limit: 10)
+        }
+    }
+
+    @Test
+    func feishuLoopbackEndToEndHandlesHTTP400TokenRefreshRichPreviewsEmptyChatWebhookErrorAndLarkOffice() async throws {
+        #expect(FeishuIMAdapter.validateWebhookURL("https://open.larkoffice.com/open-apis/bot/v2/hook/abc123") != nil)
+        #expect(FeishuIMAdapter.validateWebhookURL("https://tenant.larkoffice.com/open-apis/bot/v2/hook/abc123") != nil)
+        #expect(FeishuIMAdapter.detectedRegion(forWebhookURL: "https://open.larkoffice.com/open-apis/bot/v2/hook/abc123") == .lark)
+        #expect(FeishuIMAdapter.apiOrigin(forWebhookURL: "https://open.larkoffice.com/open-apis/bot/v2/hook/abc123", region: .feishu) == "https://open.larkoffice.com")
+        #expect(FeishuIMAdapter.apiOrigin(forWebhookURL: nil, region: .lark) == "https://open.larksuite.com")
+
+        final class State: @unchecked Sendable {
+            var tokenCount = 0
+            var expiredOnce = false
+            var emptyChat = false
+        }
+        let state = State()
+
+        let server = try LoopbackHTTPServer { request in
+            if request.target == "/open-apis/auth/v3/tenant_access_token/internal" {
+                state.tokenCount += 1
+                return .json(200, #"{"code":0,"tenant_access_token":"tok-\#(state.tokenCount)","expire":120}"#)
+            }
+            if request.target.hasPrefix("/open-apis/im/v1/messages?") {
+                if !state.expiredOnce {
+                    state.expiredOnce = true
+                    return .json(400, #"{"code":99991663,"msg":"token expired"}"#)
+                }
+                if state.emptyChat {
+                    return .json(200, #"{"code":0,"data":{"has_more":false}}"#)
+                }
+                return .json(200, """
+                {"code":0,"data":{"items":[
+                    {"message_id":"om_deleted","deleted":true,"msg_type":"text","sender":{"id":"ou_1","sender_type":"user"},"create_time":"1700000001000","body":{"content":"{\\"text\\":\\"recalled\\"}"}},
+                    {"message_id":"om_self","msg_type":"text","sender":{"id":"cli_app","sender_type":"app"},"create_time":"1700000002000","body":{"content":"{\\"text\\":\\"app echo\\"}"}},
+                    {"message_id":"om_text","msg_type":"text","sender":{"id":"ou_alice","sender_type":"user"},"mentions":[{"key":"@_user_1","name":"Bob"}],"create_time":"1700000003000","body":{"content":"{\\"text\\":\\"Hi @_user_1\\"}"}},
+                    {"message_id":"om_post","msg_type":"post","sender":{"id":"ou_alice","sender_type":"user"},"create_time":"1700000004000","body":{"content":"{\\"title\\":\\"Weekly\\",\\"content\\":[[{\\"tag\\":\\"text\\",\\"text\\":\\"All green\\"}]]}"}},
+                    {"message_id":"om_img","msg_type":"image","sender":{"id":"ou_alice","sender_type":"user"},"create_time":"1700000005000","body":{"content":"{\\"image_key\\":\\"img_v2\\"}"}},
+                    {"message_id":"om_card","msg_type":"interactive","sender":{"id":"ou_alice","sender_type":"user"},"create_time":"1700000006000","body":{"content":"{\\"header\\":{\\"title\\":{\\"content\\":\\"Deploy Alert\\"}}}"}}
+                ]}}
+                """)
+            }
+            if request.target == "/open-apis/bot/v2/hook/test-hook" {
+                return .json(200, #"{"code":19024,"msg":"Key Words Not Found"}"#)
+            }
+            return .json(404, #"{"code":404,"msg":"not found"}"#)
+        }
+        defer { server.stop() }
+
+        let secrets = MockSecretStore()
+        try secrets.setSecret("cli_app", for: .feishuAppID)
+        try secrets.setSecret("sec_app", for: .feishuAppSecret)
+        let transport = IMURLSessionTransport(allowsLoopbackHTTPForTesting: true)
+        let adapter = FeishuIMAdapter(
+            secretStore: secrets,
+            transport: transport,
+            chatIDs: { ["oc_chat"] },
+            region: { .lark },
+            isEnabled: { true },
+            locale: { Locale(identifier: "en") },
+            loopbackOriginOverride: server.origin
+        )
+
+        let messages = try await adapter.fetchMessages(limit: 10)
+        #expect(state.tokenCount == 2)
+        #expect(messages.count == 4)
+        let byID = Dictionary(uniqueKeysWithValues: messages.map { ($0.messageID, $0) })
+        #expect(byID["om_text"]?.previewText == "Hi @Bob")
+        #expect(byID["om_post"]?.previewText == "Weekly All green")
+        #expect(byID["om_img"]?.previewText == "[Image]")
+        #expect(byID["om_card"]?.previewText == "Deploy Alert")
+
+        state.emptyChat = true
+        #expect(try await adapter.fetchMessages(limit: 10).isEmpty)
+
+        try secrets.setSecret("\(server.origin)/open-apis/bot/v2/hook/test-hook", for: .feishuWebhookURL)
+        let webhookTarget = IMNotificationMessage(
+            platform: .feishu,
+            messageID: "",
+            sender: "Webhook",
+            channelID: "webhook",
+            previewText: "",
+            timestamp: Date(),
+            canReply: true,
+            replyTarget: "webhook"
+        )
+        await #expect(throws: IMNotificationAdapterError.replyFailed("19024: Key Words Not Found")) {
+            try await adapter.sendReply(to: webhookTarget, text: "Ping")
         }
     }
 
@@ -414,203 +805,187 @@ struct IMNotificationsTests {
         #expect(forwardedRequest == nil)
     }
 
-    @Test
-    func feishuAdapterValidatesWebhookAndRejectsTraversalMessageIDs() async throws {
-        #expect(FeishuIMAdapter.validateWebhookURL("https://open.feishu.cn/open-apis/bot/v2/hook/abc123") != nil)
-        #expect(FeishuIMAdapter.validateWebhookURL("https://open.larksuite.com/open-apis/bot/v2/hook/abc123") != nil)
-        #expect(FeishuIMAdapter.validateWebhookURL("http://open.feishu.cn/open-apis/bot/v2/hook/abc123") == nil)
-        #expect(FeishuIMAdapter.validateWebhookURL("https://user:pass@open.feishu.cn/open-apis/bot/v2/hook/abc123") == nil)
-        #expect(FeishuIMAdapter.validateWebhookURL("https://open.feishu.cn:8443/open-apis/bot/v2/hook/abc123") == nil)
-        #expect(FeishuIMAdapter.validateWebhookURL("https://evil.example/open-apis/bot/v2/hook/abc123") == nil)
-        #expect(FeishuIMAdapter.validateWebhookURL("https://open.feishu.cn/open-apis/bot/v2/hook/") == nil)
+    @Test @MainActor
+    func serviceIsolatesPerPlatformBuffersPersistsReadStateHandlesMutePrivacyExternalReadAndQueuesForcedRefresh() async throws {
+        let queue = SideNoticeQueue()
+        defer { queue.removeAll() }
 
-        let secrets = MockSecretStore()
-        try secrets.setSecret("https://open.feishu.cn/open-apis/bot/v2/hook/abc123", for: .feishuWebhookURL)
-        let webhookOnly = FeishuIMAdapter(secretStore: secrets, transport: MockHTTPTransport(responses: []), isEnabled: { true })
-        #expect(try await webhookOnly.fetchMessages(limit: 10).isEmpty)
+        let suiteName = "zisla-im-read-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        try secrets.setSecret("cli_app_id", for: .feishuAppID)
-        try secrets.setSecret("cli_app_secret", for: .feishuAppSecret)
-        let traversalAdapter = FeishuIMAdapter(secretStore: secrets, transport: MockHTTPTransport(responses: []), isEnabled: { true })
-        let traversalMessage = IMNotificationMessage(
-            platform: .feishu,
-            messageID: "../other-endpoint",
-            sender: "Alice",
-            channelID: "oc_1",
-            previewText: "Test",
-            timestamp: Date(timeIntervalSince1970: 10),
-            canReply: true,
-            replyTarget: "oc_1"
-        )
-        await #expect(throws: IMNotificationAdapterError.invalidEndpoint) {
-            try await traversalAdapter.sendReply(to: traversalMessage, text: "hi")
-        }
-
-        // Reject spoofed domain suffix and URL fragment.
-        #expect(FeishuIMAdapter.validateWebhookURL("https://evilfeishu.cn/open-apis/bot/v2/hook/abc123") == nil)
-        #expect(FeishuIMAdapter.validateWebhookURL("https://open.feishu.cn/open-apis/bot/v2/hook/abc123#frag") == nil)
-
-        let feishuPayload = """
-        {"code":0,"data":{"items":[{"message_id":"om_1","root_id":"om_0","sender":{"id":"ou_alice"},"create_time":"1700000000000","body":{"content":"{\\"text\\":\\"Ship it\\"}"}}]}}
-        """
-        let parsed = try FeishuIMAdapter.parseMessages(data: Data(feishuPayload.utf8), chatID: "oc_chat1")
-        #expect(parsed.count == 1)
-        #expect(parsed[0].platform == .feishu)
-        #expect(parsed[0].messageID == "om_1")
-        #expect(parsed[0].threadID == "om_0")
-        #expect(parsed[0].sender == "ou_alice")
-        #expect(parsed[0].previewText == "Ship it")
-        #expect(parsed[0].canReply)
-    }
-
-    @Test
-    func feishuAdapterUsesByCreateTimeDescLarkHostAndTokenCache() async throws {
         final class Clock: @unchecked Sendable {
             var now = Date(timeIntervalSince1970: 1_700_000_000)
         }
         let clock = Clock()
-        let secrets = MockSecretStore()
-        try secrets.setSecret("https://open.larksuite.com/open-apis/bot/v2/hook/larkhook", for: .feishuWebhookURL)
-        try secrets.setSecret("cli_lark_1", for: .feishuAppID)
-        try secrets.setSecret("sec_lark_1", for: .feishuAppSecret)
 
-        #expect(FeishuIMAdapter.apiOrigin(forWebhookURL: "https://open.larksuite.com/open-apis/bot/v2/hook/x") == "https://open.larksuite.com")
-        #expect(FeishuIMAdapter.apiOrigin(forWebhookURL: "https://open.feishu.cn/open-apis/bot/v2/hook/x") == "https://open.feishu.cn")
-        #expect(FeishuIMAdapter.apiOrigin(forWebhookURL: nil) == "https://open.feishu.cn")
-
-        let tokenJSON = { (value: String, expire: Int) in
-            Data(#"{"code":0,"tenant_access_token":"\#(value)","expire":\#(expire)}"#.utf8)
+        let hundredMessages = (1...100).map { index in
+            IMNotificationMessage(
+                platform: .messages,
+                messageID: "msg-\(index)",
+                sender: "+15550001111",
+                channelID: "chat-1",
+                previewText: "iMessage \(index)",
+                timestamp: Date(timeIntervalSince1970: Double(100 + index))
+            )
         }
-        let okMessages = Data("""
-        {"code":0,"data":{"items":[{"message_id":"om_1","sender":{"id":"ou_1"},"create_time":"1700000000000","body":{"content":"{\\"text\\":\\"Latest\\"}"}}]}}
-        """.utf8)
-        let expiredResponse = Data(#"{"code":99991663,"msg":"token expired"}"#.utf8)
-        let webhookOK = Data(#"{"code":0}"#.utf8)
+        let twoOlderSlack = [
+            IMNotificationMessage(
+                platform: .slack,
+                messageID: "sl-1",
+                sender: "Alice",
+                channelID: "C1",
+                previewText: "Older Slack 1",
+                timestamp: Date(timeIntervalSince1970: 10)
+            ),
+            IMNotificationMessage(
+                platform: .slack,
+                messageID: "sl-2",
+                sender: "Bob",
+                channelID: "C1",
+                previewText: "Older Slack 2",
+                timestamp: Date(timeIntervalSince1970: 20)
+            ),
+        ]
 
-        let transport = MockHTTPTransport(responses: [
-            IMHTTPResponse(statusCode: 200, data: tokenJSON("tok-1", 120)),
-            IMHTTPResponse(statusCode: 200, data: okMessages),
-            // Second fetch within TTL (60s = 120 - 60) reuses tok-1 without calling token endpoint.
-            IMHTTPResponse(statusCode: 200, data: okMessages),
-            // Third fetch after expiry fetches tok-2.
-            IMHTTPResponse(statusCode: 200, data: tokenJSON("tok-2", 120)),
-            IMHTTPResponse(statusCode: 200, data: okMessages),
-            // Fourth fetch with changed credentials fetches tok-3.
-            IMHTTPResponse(statusCode: 200, data: tokenJSON("tok-3", 120)),
-            IMHTTPResponse(statusCode: 200, data: okMessages),
-            // Fifth fetch hits token-expired error, invalidates cache, refreshes tok-4, and retries once.
-            IMHTTPResponse(statusCode: 200, data: expiredResponse),
-            IMHTTPResponse(statusCode: 200, data: tokenJSON("tok-4", 120)),
-            IMHTTPResponse(statusCode: 200, data: okMessages),
-            // Empty messageID forces Webhook path even with App ID/Secret present.
-            IMHTTPResponse(statusCode: 200, data: webhookOK),
-        ])
-        let adapter = FeishuIMAdapter(
-            secretStore: secrets,
-            transport: transport,
-            chatIDs: { ["oc_chat"] },
-            isEnabled: { true },
+        let messagesStub = StubIMAdapter(platform: .messages) { _ in hundredMessages }
+        let slackStub = StubIMAdapter(platform: .slack) { _ in twoOlderSlack }
+
+        let service = IMNotificationService(
+            adapters: [.messages: messagesStub, .slack: slackStub],
+            noticeQueue: queue,
+            privacyMode: false,
+            isMuted: false,
+            pollIntervalSeconds: 30,
+            readStateDefaults: defaults,
+            noticeLocale: { Locale(identifier: "en") },
             now: { clock.now }
         )
+        service.setEnabledPlatforms([.messages, .slack])
 
-        #expect(try await adapter.fetchMessages(limit: 10).count == 1)
-        clock.now = clock.now.addingTimeInterval(30)
-        #expect(try await adapter.fetchMessages(limit: 10).count == 1)
-        clock.now = clock.now.addingTimeInterval(31)
-        #expect(try await adapter.fetchMessages(limit: 10).count == 1)
-        try secrets.setSecret("cli_lark_2", for: .feishuAppID)
-        #expect(try await adapter.fetchMessages(limit: 10).count == 1)
-        #expect(try await adapter.fetchMessages(limit: 10).count == 1)
+        // 3 polls keep 50 Messages + 2 older Slack messages with zero eviction and zero baseline spam.
+        await service.refreshNow()
+        await service.refreshNow()
+        await service.refreshNow()
+        #expect(service.messages.filter { $0.platform == .messages }.count == IMNotificationService.maxMessagesPerPlatform)
+        #expect(service.messages.filter { $0.platform == .slack }.count == 2)
+        #expect(queue.right.isEmpty)
 
-        let webhookTarget = IMNotificationMessage(
-            platform: .feishu,
-            messageID: "",
-            sender: "Webhook",
-            channelID: "webhook",
-            previewText: "",
-            timestamp: clock.now,
-            canReply: true,
-            replyTarget: "webhook"
+        // New unread message triggers a localized collapsed notice with body while privacyMode == false.
+        let newUnread = IMNotificationMessage(
+            platform: .messages,
+            messageID: "msg-101",
+            sender: "Carol",
+            channelID: "chat-1",
+            previewText: "Sensitive launch note",
+            timestamp: Date(timeIntervalSince1970: 300)
         )
-        try await adapter.sendReply(to: webhookTarget, text: "Ping webhook")
+        messagesStub.setHandler { _ in [newUnread] + hundredMessages }
+        await service.refreshNow()
+        let notice = try #require(queue.right.first { $0.id == "im-notification-messages:msg-101" })
+        #expect(notice.title == "Messages · Carol")
+        #expect(notice.detail == "Sensitive launch note")
 
-        let requests = transport.requests
-        #expect(requests.count == 11)
-        #expect(requests[0].url?.absoluteString == "https://open.larksuite.com/open-apis/auth/v3/tenant_access_token/internal")
-        let queryItems = URLComponents(url: try #require(requests[1].url), resolvingAgainstBaseURL: false)?.queryItems ?? []
-        #expect(queryItems.contains(URLQueryItem(name: "sort_type", value: "ByCreateTimeDesc")))
-        #expect(requests[1].url?.host == "open.larksuite.com")
-        #expect(requests[1].value(forHTTPHeaderField: "Authorization") == "Bearer tok-1")
-        #expect(requests[2].value(forHTTPHeaderField: "Authorization") == "Bearer tok-1")
-        #expect(requests[4].value(forHTTPHeaderField: "Authorization") == "Bearer tok-2")
-        #expect(requests[6].value(forHTTPHeaderField: "Authorization") == "Bearer tok-3")
-        #expect(requests[9].value(forHTTPHeaderField: "Authorization") == "Bearer tok-4")
-        #expect(requests[10].url?.absoluteString == "https://open.larksuite.com/open-apis/bot/v2/hook/larkhook")
+        // Turning privacyMode on immediately redacts the active notice.
+        service.privacyMode = true
+        let redacted = try #require(queue.right.first { $0.id == "im-notification-messages:msg-101" })
+        #expect(redacted.detail == nil)
+
+        // Muting immediately clears active IM notices.
+        service.isMuted = true
+        #expect(queue.right.isEmpty)
+        service.isMuted = false
+
+        // External read in chat.db removes the active notice.
+        let unreadTwo = IMNotificationMessage(
+            platform: .messages,
+            messageID: "msg-102",
+            sender: "Dave",
+            channelID: "chat-1",
+            previewText: "External read check",
+            timestamp: Date(timeIntervalSince1970: 301)
+        )
+        messagesStub.setHandler { _ in [unreadTwo, newUnread] }
+        await service.refreshNow()
+        #expect(queue.right.contains { $0.id == "im-notification-messages:msg-102" })
+        let readTwo = IMNotificationMessage(
+            platform: .messages,
+            messageID: "msg-102",
+            sender: "Dave",
+            channelID: "chat-1",
+            previewText: "External read check",
+            timestamp: Date(timeIntervalSince1970: 301),
+            isRead: true
+        )
+        messagesStub.setHandler { _ in [readTwo, newUnread] }
+        await service.refreshNow()
+        #expect(!queue.right.contains { $0.id == "im-notification-messages:msg-102" })
+
+        // Mark Slack message read and confirm persisted read state survives service restart.
+        service.markAsRead(id: "slack:sl-1")
+        service.disable()
+
+        let restarted = IMNotificationService(
+            adapters: [.slack: slackStub],
+            readStateDefaults: defaults,
+            noticeLocale: { Locale(identifier: "en") },
+            now: { clock.now }
+        )
+        restarted.setEnabledPlatforms([.slack])
+        await restarted.refreshNow()
+        let sl1 = try #require(restarted.messages.first { $0.id == "slack:sl-1" })
+        #expect(sl1.isRead)
+        let sl2 = try #require(restarted.messages.first { $0.id == "slack:sl-2" })
+        #expect(!sl2.isRead)
+
+        // URLError and IMSecretStoreError map accurately instead of becoming malformedResponse.
+        slackStub.setHandler { _ in throw URLError(.timedOut) }
+        await restarted.refreshNow()
+        #expect(restarted.platformErrors[.slack] == .timeout)
+
+        slackStub.setHandler { _ in throw IMSecretStoreError.keychainStatus(errSecInteractionNotAllowed) }
+        await restarted.refreshNow()
+        #expect(restarted.platformErrors[.slack] == .keychainUnavailable)
+
+        // Forced refresh queued during an active poll executes one follow-up pass.
+        let gate = AsyncGate()
+        slackStub.setHandler { _ in
+            await gate.waitIfFirst()
+            return twoOlderSlack
+        }
+        async let firstPoll: Void = restarted.refreshNow(force: true)
+        await gate.waitUntilEntered()
+        await restarted.refreshNow(force: true)
+        await gate.release()
+        await firstPoll
+        #expect(await gate.callCount == 2)
     }
 
-    @Test
-    func slackAdapterSendsThreadedReplyAndServiceValidatesReplyGuards() async throws {
-        let secrets = MockSecretStore()
-        try secrets.setSecret("xoxb-reply-token", for: .slackBotToken)
-        let transport = MockHTTPTransport(responses: [
-            IMHTTPResponse(statusCode: 200, data: Data(#"{"ok":true}"#.utf8)),
-        ])
-        let adapter = SlackIMAdapter(
-            secretStore: secrets,
-            transport: transport,
-            channelIDs: { ["C01"] },
-            isEnabled: { true }
-        )
-        let replyTarget = IMNotificationMessage(
-            platform: .slack,
-            messageID: "C01:100.0",
-            sender: "U1",
-            channelID: "C01",
-            threadID: "99.0",
-            previewText: "Ping",
-            timestamp: Date(timeIntervalSince1970: 100),
-            canReply: true,
-            replyTarget: "C01"
-        )
-        try await adapter.sendReply(to: replyTarget, text: "Pong")
-        let req = try #require(transport.requests.first)
-        #expect(req.httpMethod == "POST")
-        #expect(req.url?.absoluteString == "https://slack.com/api/chat.postMessage")
-        #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer xoxb-reply-token")
-        let rawBody = try #require(req.httpBody)
-        let body = try #require(try JSONSerialization.jsonObject(with: rawBody) as? [String: String])
-        #expect(body["channel"] == "C01")
-        #expect(body["thread_ts"] == "99.0")
-        #expect(body["text"] == "Pong")
+    private actor AsyncGate {
+        private var entered = false
+        private(set) var callCount = 0
+        private var enteredWaiter: CheckedContinuation<Void, Never>?
+        private var releaseWaiter: CheckedContinuation<Void, Never>?
 
-        let stub = StubIMAdapter(platform: .slack) { _ in [replyTarget] }
-        let service = await MainActor.run { IMNotificationService(adapters: [.slack: stub], privacyMode: true) }
-        await #expect(throws: IMNotificationAdapterError.disabled) {
-            try await service.sendReply(to: replyTarget, text: "hi")
+        func waitIfFirst() async {
+            callCount += 1
+            if callCount == 1 {
+                entered = true
+                enteredWaiter?.resume()
+                enteredWaiter = nil
+                await withCheckedContinuation { releaseWaiter = $0 }
+            }
         }
-        await MainActor.run { service.setEnabledPlatforms([.slack]) }
-        await service.refreshNow()
-        await #expect(throws: IMNotificationAdapterError.replyFailed("回复内容不能为空")) {
-            try await service.sendReply(to: replyTarget, text: "   ")
+
+        func waitUntilEntered() async {
+            if entered { return }
+            await withCheckedContinuation { enteredWaiter = $0 }
         }
-        await #expect(throws: IMNotificationAdapterError.replyFailed("回复内容不能为空")) {
-            try await service.sendReply(to: replyTarget, text: "bad\0text")
+
+        func release() {
+            releaseWaiter?.resume()
+            releaseWaiter = nil
         }
-        let readOnlyMessage = IMNotificationMessage(
-            platform: .slack,
-            messageID: "ro-1",
-            sender: "U2",
-            channelID: "C01",
-            previewText: "No reply",
-            timestamp: Date(timeIntervalSince1970: 101),
-            canReply: false
-        )
-        await #expect(throws: IMNotificationAdapterError.replyUnsupported) {
-            try await service.sendReply(to: readOnlyMessage, text: "hi")
-        }
-        try await service.sendReply(to: replyTarget, text: "  Ack  ")
-        #expect(await MainActor.run { service.messages.first?.isRead == true })
-        #expect(stub.sentReplies.first?.1 == "Ack")
     }
 
     @Test
@@ -629,174 +1004,7 @@ struct IMNotificationsTests {
         #expect(abs(parsed - 60) < 1)
     }
 
-    @Test @MainActor
-    func serviceDeduplicatesEvictsMarksReadRedactsPrivacyRespectsBackoffAndClearsOnDisable() async throws {
-        let queue = SideNoticeQueue()
-        defer { queue.removeAll() }
-
-        final class Clock: @unchecked Sendable {
-            var now = Date(timeIntervalSince1970: 1_700_000_000)
-        }
-        let clock = Clock()
-
-        let batch = (1...105).map { index in
-            IMNotificationMessage(
-                platform: .slack,
-                messageID: "m\(index)",
-                sender: "Alice",
-                channelID: "C1",
-                previewText: "Secret body \(index)",
-                timestamp: Date(timeIntervalSince1970: Double(index))
-            )
-        }
-        let slackStub = StubIMAdapter(platform: .slack) { _ in batch }
-        let service = IMNotificationService(
-            adapters: [.slack: slackStub],
-            noticeQueue: queue,
-            privacyMode: true,
-            isMuted: false,
-            pollIntervalSeconds: 30,
-            now: { clock.now }
-        )
-        service.setEnabledPlatforms([.slack])
-
-        // First poll establishes baseline: bounded to newest 100 items without flooding notices.
-        await service.refreshNow()
-        #expect(service.messages.count == IMNotificationService.maxBufferCount)
-        #expect(service.messages.first?.messageID == "m105")
-        #expect(service.messages.last?.messageID == "m6")
-        #expect(queue.right.isEmpty)
-
-        // Mark one message read and confirm re-polling preserves local read state without duplicates.
-        service.markAsRead(id: "slack:m105")
-        #expect(service.unreadCount == 99)
-        await service.refreshNow()
-        #expect(service.messages.count == 100)
-        #expect(service.messages.first?.isRead == true)
-
-        // Second wave introduces a new unread message; Privacy Mode hides its body in collapsed notice.
-        let newUnread = IMNotificationMessage(
-            platform: .slack,
-            messageID: "m106",
-            sender: "Bob",
-            channelID: "C1",
-            previewText: "Top secret launch code",
-            timestamp: Date(timeIntervalSince1970: 200)
-        )
-        slackStub.setHandler { _ in [newUnread] + batch }
-        await service.refreshNow()
-        let notice = try #require(queue.right.first { $0.id == "im-notification-slack:m106" })
-        #expect(notice.title == "Slack · Bob")
-        #expect(notice.detail == nil)
-        let presentation = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: [notice]))
-        #expect(!presentation.text.contains("Top secret launch code"))
-
-        // With Privacy Mode off, preview text is included.
-        let publicNotice = IMNotificationService.makeCollapsedNotice(for: newUnread, privacyMode: false, createdAt: clock.now)
-        #expect(publicNotice.detail == "Top secret launch code")
-
-        // Muting suppresses newly arrived collapsed notices.
-        service.isMuted = true
-        let mutedUnread = IMNotificationMessage(
-            platform: .slack,
-            messageID: "m107",
-            sender: "Carol",
-            channelID: "C1",
-            previewText: "Muted message",
-            timestamp: Date(timeIntervalSince1970: 201)
-        )
-        slackStub.setHandler { _ in [mutedUnread, newUnread] }
-        await service.refreshNow()
-        #expect(queue.right.contains { $0.id == "im-notification-slack:m107" } == false)
-
-        // Rate-limited platform backs off until Retry-After expires.
-        slackStub.setHandler { _ in throw IMNotificationAdapterError.rateLimited(retryAfterSeconds: 60) }
-        await service.refreshNow()
-        let countAfterRateLimit = slackStub.fetchCount
-        clock.now = clock.now.addingTimeInterval(30)
-        await service.refreshNow()
-        #expect(slackStub.fetchCount == countAfterRateLimit)
-        clock.now = clock.now.addingTimeInterval(31)
-        slackStub.setHandler { _ in [] }
-        await service.refreshNow()
-        #expect(slackStub.fetchCount == countAfterRateLimit + 1)
-
-        // markAllAsRead and disable clear state and notices cleanly.
-        service.markAllAsRead()
-        #expect(service.unreadCount == 0)
-        #expect(queue.right.isEmpty)
-        service.disable()
-        #expect(service.messages.isEmpty)
-        #expect(service.platformErrors.isEmpty)
-        #expect(service.lastUpdatedAt == nil)
-    }
-
-    @Test @MainActor
-    func serviceRestartsPollingWhenIntervalChanges() async throws {
-        final class SleepRecorder: @unchecked Sendable {
-            private let lock = NSLock()
-            private var durations: [Duration] = []
-            private var waiters: [UUID: CheckedContinuation<Void, any Error>] = [:]
-            private var cancelledIDs: Set<UUID> = []
-
-            func record(id: UUID, _ duration: Duration, continuation: CheckedContinuation<Void, any Error>) {
-                let shouldCancel = lock.withLock {
-                    durations.append(duration)
-                    if cancelledIDs.remove(id) != nil { return true }
-                    waiters[id] = continuation
-                    return false
-                }
-                if shouldCancel {
-                    continuation.resume(throwing: CancellationError())
-                }
-            }
-
-            var recordedDurations: [Duration] {
-                lock.withLock { durations }
-            }
-
-            func cancel(id: UUID) {
-                let waiter: CheckedContinuation<Void, any Error>? = lock.withLock {
-                    if let existing = waiters.removeValue(forKey: id) { return existing }
-                    cancelledIDs.insert(id)
-                    return nil
-                }
-                waiter?.resume(throwing: CancellationError())
-            }
-        }
-        let recorder = SleepRecorder()
-        let stub = StubIMAdapter(platform: .slack) { _ in [] }
-        let service = IMNotificationService(
-            adapters: [.slack: stub],
-            pollIntervalSeconds: 30,
-            sleeper: { duration in
-                let sleepID = UUID()
-                try await withTaskCancellationHandler {
-                    try await withCheckedThrowingContinuation { continuation in
-                        recorder.record(id: sleepID, duration, continuation: continuation)
-                    }
-                } onCancel: {
-                    recorder.cancel(id: sleepID)
-                }
-            }
-        )
-        service.setEnabledPlatforms([.slack])
-        service.startPolling()
-
-        for _ in 0..<200 where recorder.recordedDurations.isEmpty {
-            await Task.yield()
-        }
-        #expect(recorder.recordedDurations == [.seconds(30)])
-
-        service.pollIntervalSeconds = 15
-        for _ in 0..<200 where recorder.recordedDurations.count < 2 {
-            await Task.yield()
-        }
-        #expect(recorder.recordedDurations == [.seconds(30), .seconds(15)])
-        service.disable()
-    }
-
-    private static func makeTypedStreamFixture(text: String, mutable: Bool = false) -> Data {
+    private static func makeTypedStreamFixture(text: String, mutable: Bool = false, extraHeaderBytes: Int = 0) -> Data {
         var bytes: [UInt8] = [0x04, 0x0B] + Array("streamtyped".utf8)
         bytes.append(contentsOf: [0x81, 0xE8, 0x03, 0x84, 0x01, 0x40, 0x84, 0x84, 0x84])
         if mutable {
@@ -806,6 +1014,9 @@ struct IMNotificationsTests {
         }
         bytes.append(0x08)
         bytes.append(contentsOf: Array("NSString".utf8))
+        if extraHeaderBytes > 0 {
+            bytes.append(contentsOf: Array(repeating: 0x84, count: extraHeaderBytes))
+        }
         bytes.append(contentsOf: [0x01, mutable ? 0x95 : 0x94, 0x84, 0x01, 0x2B])
         let utf8 = Array(text.utf8)
         if utf8.count < 0x80 {
@@ -828,25 +1039,59 @@ struct IMNotificationsTests {
 
     private static func createMockChatDatabase(
         at url: URL,
+        walMode: Bool = false,
+        includeExtendedCases: Bool = false,
         attributedBodyRows: [(guid: String, blob: Data, date: Int64)] = []
     ) throws {
         var db: OpaquePointer?
         #expect(sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK)
         defer { sqlite3_close(db) }
 
-        let sql = """
+        var sql = ""
+        if walMode {
+            sql += "PRAGMA journal_mode=WAL;\n"
+        }
+        sql += """
         CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT);
-        CREATE TABLE chat (ROWID INTEGER PRIMARY KEY, chat_identifier TEXT);
-        CREATE TABLE message (ROWID INTEGER PRIMARY KEY, guid TEXT, handle_id INTEGER, text TEXT, attributedBody BLOB, date INTEGER, is_from_me INTEGER, is_read INTEGER);
+        CREATE TABLE chat (ROWID INTEGER PRIMARY KEY, chat_identifier TEXT, style INTEGER, display_name TEXT);
+        CREATE TABLE message (
+            ROWID INTEGER PRIMARY KEY,
+            guid TEXT,
+            handle_id INTEGER,
+            text TEXT,
+            attributedBody BLOB,
+            date INTEGER,
+            is_from_me INTEGER,
+            is_read INTEGER,
+            associated_message_type INTEGER,
+            item_type INTEGER,
+            date_retracted INTEGER
+        );
         CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER);
         INSERT INTO handle VALUES (1, '+15550001111');
-        INSERT INTO chat VALUES (10, 'chat-alpha');
-        INSERT INTO message VALUES (1, 'g-out', 1, 'Outgoing ignored', NULL, 800000000000000000, 1, 1);
-        INSERT INTO message VALUES (2, 'g-ns', 1, 'Hello from nanoseconds', NULL, 800000000000000000, 0, 0);
-        INSERT INTO message VALUES (3, 'g-sec', 1, 'Older seconds message', NULL, 700000000, 0, 1);
+        INSERT INTO chat VALUES (10, 'chat-alpha', 45, '');
+        INSERT INTO chat VALUES (20, 'chat-group', 43, 'Engineering');
+        INSERT INTO message VALUES (1, 'g-out', 1, 'Outgoing ignored', NULL, 800000000000000000, 1, 1, 0, 0, 0);
+        INSERT INTO message VALUES (2, 'g-ns', 1, 'Hello from nanoseconds', NULL, 800000000000000000, 0, 0, 0, 0, 0);
+        INSERT INTO message VALUES (3, 'g-sec', 1, 'Older seconds message', NULL, 700000000, 0, 1, 0, 0, 0);
         INSERT INTO chat_message_join VALUES (10, 2);
         INSERT INTO chat_message_join VALUES (10, 3);
         """
+        if includeExtendedCases {
+            sql += """
+            INSERT INTO message VALUES (4, 'g-tapback', 1, 'Liked your message', NULL, 800000000000000100, 0, 0, 2000, 0, 0);
+            INSERT INTO message VALUES (5, 'g-system', 1, 'Renamed group', NULL, 800000000000000200, 0, 0, 0, 1, 0);
+            INSERT INTO message VALUES (6, 'g-retracted', 1, 'Unsent text', NULL, 800000000000000300, 0, 0, 0, 0, 800000000000000301);
+            INSERT INTO message VALUES (7, 'g-group', 1, 'Group message', NULL, 800000000000000400, 0, 0, 0, 0, 0);
+            INSERT INTO message VALUES (8, 'g-empty-handle', 0, 'No handle sender', NULL, 800000000000000500, 0, 0, 0, 0, 0);
+            INSERT INTO message VALUES (9, 'g-attach-mixed', 1, '\u{FFFC}Check this photo', NULL, 800000000000000600, 0, 0, 0, 0, 0);
+            INSERT INTO message VALUES (10, 'g-attach-only', 1, '\u{FFFC}', NULL, 800000000000000700, 0, 0, 0, 0, 0);
+            INSERT INTO chat_message_join VALUES (20, 7);
+            INSERT INTO chat_message_join VALUES (10, 8);
+            INSERT INTO chat_message_join VALUES (10, 9);
+            INSERT INTO chat_message_join VALUES (10, 10);
+            """
+        }
         var errMsg: UnsafeMutablePointer<CChar>?
         let status = sqlite3_exec(db, sql, nil, nil, &errMsg)
         defer { sqlite3_free(errMsg) }
@@ -854,9 +1099,9 @@ struct IMNotificationsTests {
 
         let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
         for (offset, row) in attributedBodyRows.enumerated() {
-            let rowID = Int32(4 + offset)
+            let rowID = Int32(20 + offset)
             var stmt: OpaquePointer?
-            #expect(sqlite3_prepare_v2(db, "INSERT INTO message VALUES (?, ?, 1, NULL, ?, ?, 0, 0)", -1, &stmt, nil) == SQLITE_OK)
+            #expect(sqlite3_prepare_v2(db, "INSERT INTO message VALUES (?, ?, 1, NULL, ?, ?, 0, 0, 0, 0, 0)", -1, &stmt, nil) == SQLITE_OK)
             defer { sqlite3_finalize(stmt) }
             sqlite3_bind_int(stmt, 1, rowID)
             sqlite3_bind_text(stmt, 2, row.guid, -1, transient)

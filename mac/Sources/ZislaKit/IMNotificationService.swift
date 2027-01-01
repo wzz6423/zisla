@@ -12,17 +12,9 @@ public enum IMPlatform: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var titleKey: String {
         switch self {
-        case .messages: "信息"
+        case .messages: "im.platform.messages"
         case .slack: "Slack"
         case .feishu: "飞书"
-        }
-    }
-
-    public var badgeLabel: String {
-        switch self {
-        case .messages: "Messages"
-        case .slack: "Slack"
-        case .feishu: "Feishu"
         }
     }
 
@@ -88,18 +80,35 @@ public struct IMDeduplicationKey: Hashable, Sendable {
     }
 }
 
+public struct IMPlatformFetchResult: Sendable {
+    public let messages: [IMNotificationMessage]
+    public let partialError: IMNotificationAdapterError?
+
+    public init(messages: [IMNotificationMessage], partialError: IMNotificationAdapterError? = nil) {
+        self.messages = messages
+        self.partialError = partialError
+    }
+}
+
 public enum IMNotificationAdapterError: Error, Equatable, Sendable {
     case disabled
     case permissionRequired(OnboardingPermissionID)
     case missingCredentials
+    case missingTargets
+    case keychainUnavailable
     case invalidEndpoint
     case redirectBlocked
     case responseTooLarge
+    case networkUnavailable
+    case timeout
     case rateLimited(retryAfterSeconds: TimeInterval)
     case httpStatus(Int)
     case apiError(String)
     case databaseUnavailable
     case replyUnsupported
+    case emptyReply
+    case replyComposeFailed
+    case webhookRejected
     case replyFailed(String)
     case malformedResponse
 }
@@ -107,7 +116,14 @@ public enum IMNotificationAdapterError: Error, Equatable, Sendable {
 public protocol IMNotificationAdapter: Sendable {
     var platform: IMPlatform { get }
     func fetchMessages(limit: Int) async throws -> [IMNotificationMessage]
+    func fetchMessagesResult(limit: Int) async throws -> IMPlatformFetchResult
     func sendReply(to message: IMNotificationMessage, text: String) async throws
+}
+
+public extension IMNotificationAdapter {
+    func fetchMessagesResult(limit: Int) async throws -> IMPlatformFetchResult {
+        IMPlatformFetchResult(messages: try await fetchMessages(limit: limit))
+    }
 }
 
 public enum IMSecretKey: String, CaseIterable, Sendable {
@@ -148,18 +164,22 @@ public final class KeychainIMSecretStore: IMSecretStoring, Sendable {
     }
 
     public func secret(for key: IMSecretKey) throws -> String? {
-        var query = baseQuery(for: key)
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound {
-            return nil
+        do {
+            guard let credential = try AISubscriptionCredentials.readKeychainCredentialWithoutPrompt(
+                service: Self.serviceName,
+                account: key.rawValue
+            ) else {
+                return nil
+            }
+            guard let decoded = String(data: credential.data, encoding: .utf8) else {
+                throw IMSecretStoreError.invalidSecret
+            }
+            return decoded
+        } catch let error as IMSecretStoreError {
+            throw error
+        } catch {
+            throw IMSecretStoreError.keychainStatus(errSecInteractionNotAllowed)
         }
-        guard status == errSecSuccess, let data = result as? Data else {
-            throw IMSecretStoreError.keychainStatus(status)
-        }
-        return String(data: data, encoding: .utf8)
     }
 
     public func setSecret(_ secret: String, for key: IMSecretKey) throws {
@@ -167,21 +187,15 @@ public final class KeychainIMSecretStore: IMSecretStoring, Sendable {
         guard !trimmed.isEmpty, !trimmed.contains("\0") else {
             throw IMSecretStoreError.invalidSecret
         }
-        let encoded = Data(trimmed.utf8)
+        // Delete before adding so stale ACL entries from prior builds are not preserved by SecItemUpdate.
+        let deleteStatus = SecItemDelete(baseQuery(for: key) as CFDictionary)
+        guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
+            throw IMSecretStoreError.keychainStatus(deleteStatus)
+        }
         var attributes = baseQuery(for: key)
-        attributes[kSecValueData as String] = encoded
+        attributes[kSecValueData as String] = Data(trimmed.utf8)
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let addStatus = SecItemAdd(attributes as CFDictionary, nil)
-        if addStatus == errSecDuplicateItem {
-            let updateStatus = SecItemUpdate(
-                baseQuery(for: key) as CFDictionary,
-                [kSecValueData as String: encoded] as CFDictionary
-            )
-            guard updateStatus == errSecSuccess else {
-                throw IMSecretStoreError.keychainStatus(updateStatus)
-            }
-            return
-        }
         guard addStatus == errSecSuccess else {
             throw IMSecretStoreError.keychainStatus(addStatus)
         }
@@ -302,64 +316,274 @@ public enum IMHTTPSClient {
             throw IMNotificationAdapterError.httpStatus(response.statusCode)
         }
     }
+
+    static func mapError(_ error: any Error) -> IMNotificationAdapterError? {
+        if error is CancellationError { return nil }
+        if let adapterError = error as? IMNotificationAdapterError {
+            return adapterError
+        }
+        if let secretError = error as? IMSecretStoreError {
+            switch secretError {
+            case .invalidSecret: return .missingCredentials
+            case .keychainStatus: return .keychainUnavailable
+            }
+        }
+        if let urlError = error as? URLError {
+            if urlError.code == .cancelled { return nil }
+            if urlError.code == .timedOut { return .timeout }
+            return .networkUnavailable
+        }
+        return .malformedResponse
+    }
 }
 
 public final class IMURLSessionTransport: IMHTTPTransport, @unchecked Sendable {
-    private let session: URLSession
+    private let lock = NSLock()
+    private var session: URLSession
+    private let streamDelegate = BoundedStreamDelegate()
+    private let allowsLoopbackHTTPForTesting: Bool
+    private var proxyURL: String
+    private var proxyEnabled: Bool
 
-    public init(delegate: URLSessionTaskDelegate = IMRedirectBlockingDelegate()) {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpShouldSetCookies = false
-        configuration.httpCookieAcceptPolicy = .never
-        configuration.urlCache = nil
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 15
-        configuration.timeoutIntervalForResource = 20
-        session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+    public convenience init(proxyURL: String = "", proxyEnabled: Bool = false) {
+        self.init(proxyURL: proxyURL, proxyEnabled: proxyEnabled, allowsLoopbackHTTPForTesting: false)
+    }
+
+    init(
+        proxyURL: String = "",
+        proxyEnabled: Bool = false,
+        allowsLoopbackHTTPForTesting: Bool
+    ) {
+        self.proxyURL = proxyURL
+        self.proxyEnabled = proxyEnabled
+        self.allowsLoopbackHTTPForTesting = allowsLoopbackHTTPForTesting
+        session = Self.makeSession(
+            delegate: streamDelegate,
+            proxyURL: proxyURL,
+            proxyEnabled: proxyEnabled
+        )
+    }
+
+    deinit {
+        session.invalidateAndCancel()
+    }
+
+    public func setNetworkProxy(url: String, enabled: Bool) {
+        let oldSession: URLSession? = lock.withLock {
+            guard proxyURL != url || proxyEnabled != enabled else { return nil }
+            proxyURL = url
+            proxyEnabled = enabled
+            let previous = session
+            session = Self.makeSession(delegate: streamDelegate, proxyURL: url, proxyEnabled: enabled)
+            return previous
+        }
+        oldSession?.finishTasksAndInvalidate()
     }
 
     public func send(_ request: URLRequest, maxBytes: Int = IMHTTPSClient.defaultMaxResponseBytes) async throws -> IMHTTPResponse {
-        guard let url = request.url, url.scheme?.lowercased() == "https", url.user == nil, url.password == nil else {
+        guard let url = request.url, isAllowedURL(url) else {
             throw IMNotificationAdapterError.invalidEndpoint
         }
-        let (bytes, response) = try await session.bytes(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw IMNotificationAdapterError.malformedResponse
-        }
-        // URLSession returns the 3xx response when willPerformHTTPRedirection passes nil.
-        if (300...399).contains(http.statusCode) {
-            throw IMNotificationAdapterError.redirectBlocked
-        }
-        var data = Data()
         let limit = max(1, maxBytes)
-        for try await byte in bytes {
-            if data.count >= limit {
-                throw IMNotificationAdapterError.responseTooLarge
+        let activeSession = lock.withLock { session }
+        let task = activeSession.dataTask(with: request)
+        let delegate = streamDelegate
+
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                delegate.register(task: task, maxBytes: limit, continuation: continuation)
+                task.resume()
             }
-            data.append(byte)
+        } onCancel: {
+            task.cancel()
         }
-        var normalizedHeaders: [String: String] = [:]
-        for (key, value) in http.allHeaderFields {
-            if let name = key as? String, let text = value as? String {
-                normalizedHeaders[name] = text
+    }
+
+    private func isAllowedURL(_ url: URL) -> Bool {
+        guard url.user == nil, url.password == nil else { return false }
+        let scheme = url.scheme?.lowercased()
+        if scheme == "https" { return true }
+        if allowsLoopbackHTTPForTesting,
+           scheme == "http",
+           let host = url.host?.lowercased(),
+           host == "127.0.0.1" || host == "localhost" || host == "::1" {
+            return true
+        }
+        return false
+    }
+
+    private static func makeSession(
+        delegate: URLSessionDataDelegate,
+        proxyURL: String,
+        proxyEnabled: Bool
+    ) -> URLSession {
+        let base = URLSessionConfiguration.ephemeral
+        base.httpShouldSetCookies = false
+        base.httpCookieAcceptPolicy = .never
+        base.urlCache = nil
+        base.requestCachePolicy = .reloadIgnoringLocalCacheData
+        base.timeoutIntervalForRequest = 15
+        base.timeoutIntervalForResource = 20
+        let configuration = NetworkProxy.sessionConfiguration(
+            from: proxyURL,
+            enabled: proxyEnabled,
+            base: base
+        )
+        return URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+    }
+
+    private final class BoundedStreamDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+        private struct PendingTask {
+            let maxBytes: Int
+            let continuation: CheckedContinuation<IMHTTPResponse, any Error>
+            var response: HTTPURLResponse?
+            var data = Data()
+            var exceededLimit = false
+        }
+
+        private let lock = NSLock()
+        private var pending: [Int: PendingTask] = [:]
+
+        func register(
+            task: URLSessionDataTask,
+            maxBytes: Int,
+            continuation: CheckedContinuation<IMHTTPResponse, any Error>
+        ) {
+            lock.withLock {
+                pending[task.taskIdentifier] = PendingTask(maxBytes: maxBytes, continuation: continuation)
             }
         }
-        return IMHTTPResponse(statusCode: http.statusCode, headers: normalizedHeaders, data: data)
+
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest,
+            completionHandler: @escaping @Sendable (URLRequest?) -> Void
+        ) {
+            completionHandler(nil)
+        }
+
+        func urlSession(
+            _ session: URLSession,
+            dataTask: URLSessionDataTask,
+            didReceive response: URLResponse,
+            completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
+        ) {
+            guard let http = response as? HTTPURLResponse else {
+                let entry = lock.withLock { pending.removeValue(forKey: dataTask.taskIdentifier) }
+                completionHandler(.cancel)
+                entry?.continuation.resume(throwing: IMNotificationAdapterError.malformedResponse)
+                return
+            }
+            if (300...399).contains(http.statusCode) {
+                let entry = lock.withLock { pending.removeValue(forKey: dataTask.taskIdentifier) }
+                completionHandler(.cancel)
+                entry?.continuation.resume(throwing: IMNotificationAdapterError.redirectBlocked)
+                return
+            }
+            let maxBytes: Int? = lock.withLock {
+                guard var entry = pending[dataTask.taskIdentifier] else { return nil }
+                entry.response = http
+                pending[dataTask.taskIdentifier] = entry
+                return entry.maxBytes
+            }
+            guard let maxBytes else {
+                completionHandler(.cancel)
+                return
+            }
+            if http.expectedContentLength > Int64(maxBytes) {
+                let entry = lock.withLock { pending.removeValue(forKey: dataTask.taskIdentifier) }
+                completionHandler(.cancel)
+                entry?.continuation.resume(throwing: IMNotificationAdapterError.responseTooLarge)
+                return
+            }
+            completionHandler(.allow)
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
+            let exceeded = lock.withLock { () -> Bool in
+                guard var entry = pending[dataTask.taskIdentifier] else { return false }
+                if entry.data.count + chunk.count > entry.maxBytes {
+                    entry.exceededLimit = true
+                    pending[dataTask.taskIdentifier] = entry
+                    return true
+                }
+                entry.data.append(chunk)
+                pending[dataTask.taskIdentifier] = entry
+                return false
+            }
+            if exceeded {
+                dataTask.cancel()
+            }
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+            guard let entry = lock.withLock({ pending.removeValue(forKey: task.taskIdentifier) }) else {
+                return
+            }
+            if entry.exceededLimit {
+                entry.continuation.resume(throwing: IMNotificationAdapterError.responseTooLarge)
+                return
+            }
+            if let error {
+                if let urlError = error as? URLError {
+                    if urlError.code == .cancelled {
+                        entry.continuation.resume(throwing: CancellationError())
+                    } else if urlError.code == .timedOut {
+                        entry.continuation.resume(throwing: IMNotificationAdapterError.timeout)
+                    } else {
+                        entry.continuation.resume(throwing: IMNotificationAdapterError.networkUnavailable)
+                    }
+                } else {
+                    entry.continuation.resume(throwing: error)
+                }
+                return
+            }
+            guard let http = entry.response else {
+                entry.continuation.resume(throwing: IMNotificationAdapterError.malformedResponse)
+                return
+            }
+            var normalizedHeaders: [String: String] = [:]
+            for (key, value) in http.allHeaderFields {
+                if let name = key as? String, let text = value as? String {
+                    normalizedHeaders[name] = text
+                }
+            }
+            entry.continuation.resume(
+                returning: IMHTTPResponse(statusCode: http.statusCode, headers: normalizedHeaders, data: entry.data)
+            )
+        }
     }
 }
 
 @MainActor
 public final class IMNotificationService: ObservableObject {
-    public nonisolated static let maxBufferCount = 100
+    public nonisolated static let maxMessagesPerPlatform = 50
+    public nonisolated static let maxSeenKeysPerPlatform = 500
+    public nonisolated static let maxPersistedReadIDs = 500
     public nonisolated static let noticeIDPrefix = "im-notification-"
+    nonisolated static let readStateDefaultsKey = "im-notifications-read-ids-v1"
 
     @Published public private(set) var messages: [IMNotificationMessage] = []
     @Published public private(set) var platformErrors: [IMPlatform: IMNotificationAdapterError] = [:]
     @Published public private(set) var isRefreshing = false
     @Published public private(set) var lastUpdatedAt: Date?
 
-    public var privacyMode: Bool
-    public var isMuted: Bool
+    public var privacyMode: Bool {
+        didSet {
+            guard privacyMode != oldValue, privacyMode else { return }
+            redactActiveNotices()
+        }
+    }
+
+    public var isMuted: Bool {
+        didSet {
+            guard isMuted != oldValue, isMuted else { return }
+            noticeQueue?.removeAll(withIDPrefix: Self.noticeIDPrefix)
+        }
+    }
+
     public var pollIntervalSeconds: Int {
         didSet {
             let clamped = min(max(pollIntervalSeconds, 10), 300)
@@ -379,15 +603,21 @@ public final class IMNotificationService: ObservableObject {
 
     private let adapters: [IMPlatform: any IMNotificationAdapter]
     private weak var noticeQueue: SideNoticeQueue?
+    private let readStateDefaults: UserDefaults?
     private let now: @Sendable () -> Date
     private let sleeper: @Sendable (Duration) async throws -> Void
+    private let noticeLocale: () -> Locale
 
     private var enabledPlatforms: Set<IMPlatform> = []
     private var baselinedPlatforms: Set<IMPlatform> = []
-    private var seenNoticeKeys: Set<IMDeduplicationKey> = []
+    private var seenNoticeKeysByPlatform: [IMPlatform: [IMDeduplicationKey]] = [:]
+    private var seenNoticeKeySetsByPlatform: [IMPlatform: Set<IMDeduplicationKey>] = [:]
+    private var persistedReadOrder: [String] = []
+    private var persistedReadSet: Set<String> = []
     private var nextAllowedPollAt: [IMPlatform: Date] = [:]
     private var pollingTask: Task<Void, Never>?
     private var activePollIntervalSeconds: Int?
+    private var pendingForcedRefresh = false
     private var generation = 0
 
     public init(
@@ -396,6 +626,8 @@ public final class IMNotificationService: ObservableObject {
         privacyMode: Bool = true,
         isMuted: Bool = false,
         pollIntervalSeconds: Int = 30,
+        readStateDefaults: UserDefaults? = nil,
+        noticeLocale: @escaping () -> Locale = { AppLocalization.currentLanguage.locale },
         now: @escaping @Sendable () -> Date = { Date() },
         sleeper: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
@@ -404,19 +636,44 @@ public final class IMNotificationService: ObservableObject {
         self.privacyMode = privacyMode
         self.isMuted = isMuted
         self.pollIntervalSeconds = min(max(pollIntervalSeconds, 10), 300)
+        self.readStateDefaults = readStateDefaults
+        self.noticeLocale = noticeLocale
         self.now = now
         self.sleeper = sleeper
+        loadPersistedReadIDs()
+    }
+
+    public func setPollIntervalSeconds(_ seconds: Int, restartIfActive: Bool) {
+        let clamped = min(max(seconds, 10), 300)
+        if restartIfActive {
+            pollIntervalSeconds = clamped
+            return
+        }
+        let savedActive = activePollIntervalSeconds
+        activePollIntervalSeconds = nil
+        pollIntervalSeconds = clamped
+        activePollIntervalSeconds = savedActive
     }
 
     public func setEnabledPlatforms(_ platforms: Set<IMPlatform>) {
         let removed = enabledPlatforms.subtracting(platforms)
         enabledPlatforms = platforms
         for platform in removed {
-            clearPlatform(platform)
+            clearPlatformState(platform)
         }
         if platforms.isEmpty {
             stopPolling()
         }
+    }
+
+    public func clearPlatformState(_ platform: IMPlatform) {
+        messages.removeAll { $0.platform == platform }
+        seenNoticeKeysByPlatform.removeValue(forKey: platform)
+        seenNoticeKeySetsByPlatform.removeValue(forKey: platform)
+        baselinedPlatforms.remove(platform)
+        platformErrors.removeValue(forKey: platform)
+        nextAllowedPollAt.removeValue(forKey: platform)
+        noticeQueue?.removeAll(withIDPrefix: Self.noticeIDPrefix + platform.rawValue + ":")
     }
 
     public func startPolling() {
@@ -444,6 +701,7 @@ public final class IMNotificationService: ObservableObject {
 
     public func restartPolling() {
         generation &+= 1
+        pendingForcedRefresh = false
         stopPolling()
         startPolling()
     }
@@ -453,6 +711,7 @@ public final class IMNotificationService: ObservableObject {
         pollingTask = nil
         activePollIntervalSeconds = nil
         isRefreshing = false
+        pendingForcedRefresh = false
     }
 
     public func disable() {
@@ -460,7 +719,8 @@ public final class IMNotificationService: ObservableObject {
         stopPolling()
         enabledPlatforms.removeAll()
         baselinedPlatforms.removeAll()
-        seenNoticeKeys.removeAll()
+        seenNoticeKeysByPlatform.removeAll()
+        seenNoticeKeySetsByPlatform.removeAll()
         nextAllowedPollAt.removeAll()
         messages.removeAll()
         platformErrors.removeAll()
@@ -469,10 +729,14 @@ public final class IMNotificationService: ObservableObject {
     }
 
     public func refreshNow(force: Bool = false) async {
-        guard !enabledPlatforms.isEmpty, !isRefreshing else { return }
+        guard !enabledPlatforms.isEmpty else { return }
+        if isRefreshing {
+            if force {
+                pendingForcedRefresh = true
+            }
+            return
+        }
         let currentGeneration = generation
-        let targets = Array(enabledPlatforms).sorted { $0.rawValue < $1.rawValue }
-        let timestamp = now()
         isRefreshing = true
         defer {
             if generation == currentGeneration {
@@ -480,49 +744,97 @@ public final class IMNotificationService: ObservableObject {
             }
         }
 
-        for platform in targets {
-            guard !Task.isCancelled, generation == currentGeneration, enabledPlatforms.contains(platform) else {
-                return
-            }
-            if !force, let nextAllowed = nextAllowedPollAt[platform], timestamp < nextAllowed {
-                continue
-            }
-            guard let adapter = adapters[platform] else { continue }
-            do {
-                let fetched = try await adapter.fetchMessages(limit: Self.maxBufferCount)
-                guard !Task.isCancelled, generation == currentGeneration, enabledPlatforms.contains(platform) else {
-                    return
+        var currentForce = force
+        repeat {
+            pendingForcedRefresh = false
+            let targets = Array(enabledPlatforms).sorted { $0.rawValue < $1.rawValue }
+            let timestamp = now()
+            let eligible: [(IMPlatform, any IMNotificationAdapter)] = targets.compactMap { platform in
+                if !currentForce, let nextAllowed = nextAllowedPollAt[platform], timestamp < nextAllowed {
+                    return nil
                 }
-                platformErrors.removeValue(forKey: platform)
-                nextAllowedPollAt.removeValue(forKey: platform)
-                ingest(fetched, for: platform, at: timestamp)
+                guard let adapter = adapters[platform] else { return nil }
+                return (platform, adapter)
+            }
+
+            let outcomes = await withTaskGroup(
+                of: (IMPlatform, Result<IMPlatformFetchResult, IMNotificationAdapterError>?).self
+            ) { group in
+                for (platform, adapter) in eligible {
+                    group.addTask {
+                        do {
+                            let result = try await adapter.fetchMessagesResult(limit: Self.maxMessagesPerPlatform)
+                            return (platform, .success(result))
+                        } catch {
+                            guard let mapped = IMHTTPSClient.mapError(error) else {
+                                return (platform, nil)
+                            }
+                            return (platform, .failure(mapped))
+                        }
+                    }
+                }
+                var collected: [(IMPlatform, Result<IMPlatformFetchResult, IMNotificationAdapterError>?)] = []
+                for await item in group {
+                    collected.append(item)
+                }
+                return collected
+            }
+
+            guard !Task.isCancelled, generation == currentGeneration else { return }
+            var refreshedAny = false
+            for (platform, outcome) in outcomes.sorted(by: { $0.0.rawValue < $1.0.rawValue }) {
+                guard enabledPlatforms.contains(platform), let outcome else { continue }
+                switch outcome {
+                case let .success(result):
+                    refreshedAny = true
+                    if let partialError = result.partialError {
+                        platformErrors[platform] = partialError
+                        if case let .rateLimited(retryAfterSeconds) = partialError {
+                            nextAllowedPollAt[platform] = timestamp.addingTimeInterval(min(max(retryAfterSeconds, 1), 3_600))
+                        } else {
+                            nextAllowedPollAt.removeValue(forKey: platform)
+                        }
+                    } else {
+                        platformErrors.removeValue(forKey: platform)
+                        nextAllowedPollAt.removeValue(forKey: platform)
+                    }
+                    ingest(result.messages, for: platform, at: timestamp)
+                case let .failure(error):
+                    platformErrors[platform] = error
+                    if case let .rateLimited(retryAfterSeconds) = error {
+                        nextAllowedPollAt[platform] = timestamp.addingTimeInterval(min(max(retryAfterSeconds, 1), 3_600))
+                    }
+                }
+            }
+            if refreshedAny {
                 lastUpdatedAt = timestamp
-            } catch is CancellationError {
-                return
-            } catch let error as IMNotificationAdapterError {
-                guard generation == currentGeneration, enabledPlatforms.contains(platform) else { return }
-                platformErrors[platform] = error
-                if case let .rateLimited(retryAfterSeconds) = error {
-                    nextAllowedPollAt[platform] = timestamp.addingTimeInterval(min(max(retryAfterSeconds, 1), 3_600))
-                }
-            } catch {
-                guard generation == currentGeneration, enabledPlatforms.contains(platform) else { return }
-                platformErrors[platform] = .malformedResponse
             }
-        }
+            currentForce = true
+        } while pendingForcedRefresh && !Task.isCancelled && generation == currentGeneration && !enabledPlatforms.isEmpty
     }
 
     public func markAsRead(id: String) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index].isRead = true
+        recordPersistedReadIDs([id])
         noticeQueue?.remove(id: Self.noticeIDPrefix + id)
     }
 
-    public func markAllAsRead() {
+    public func markAllAsRead(platform: IMPlatform? = nil) {
+        var markedIDs: [String] = []
         for index in messages.indices {
-            messages[index].isRead = true
+            if let platform, messages[index].platform != platform { continue }
+            if !messages[index].isRead {
+                messages[index].isRead = true
+            }
+            markedIDs.append(messages[index].id)
         }
-        noticeQueue?.removeAll(withIDPrefix: Self.noticeIDPrefix)
+        recordPersistedReadIDs(markedIDs)
+        if let platform {
+            noticeQueue?.removeAll(withIDPrefix: Self.noticeIDPrefix + platform.rawValue + ":")
+        } else {
+            noticeQueue?.removeAll(withIDPrefix: Self.noticeIDPrefix)
+        }
     }
 
     public func sendReply(to message: IMNotificationMessage, text: String) async throws {
@@ -531,24 +843,33 @@ public final class IMNotificationService: ObservableObject {
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains("\0") else {
-            throw IMNotificationAdapterError.replyFailed("回复内容不能为空")
+            throw IMNotificationAdapterError.emptyReply
         }
         guard message.canReply, let adapter = adapters[message.platform] else {
             throw IMNotificationAdapterError.replyUnsupported
         }
-        try await adapter.sendReply(to: message, text: trimmed)
+        do {
+            try await adapter.sendReply(to: message, text: trimmed)
+        } catch {
+            if let mapped = IMHTTPSClient.mapError(error) {
+                throw mapped
+            }
+            throw CancellationError()
+        }
         markAsRead(id: message.id)
     }
 
     public static func makeCollapsedNotice(
         for message: IMNotificationMessage,
         privacyMode: Bool,
+        locale: Locale = AppLocalization.currentLanguage.locale,
         createdAt: Date = Date()
     ) -> IslandNotice {
+        let platformLabel = AppLocalization.string(message.platform.titleKey, locale: locale)
         let sender = message.sender.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = sender.isEmpty
-            ? message.platform.badgeLabel
-            : "\(message.platform.badgeLabel) · \(sender)"
+            ? platformLabel
+            : "\(platformLabel) · \(sender)"
         let detail: String? = privacyMode
             ? nil
             : {
@@ -565,62 +886,152 @@ public final class IMNotificationService: ObservableObject {
             side: .right,
             createdAt: createdAt,
             style: .standard,
-            appName: message.platform.badgeLabel,
-            symbolName: message.platform.symbol
+            appName: platformLabel,
+            symbolName: message.platform.symbol,
+            metadata: [
+                "platform": message.platform.rawValue,
+                "messageID": message.id,
+            ]
         )
     }
 
-    private func clearPlatform(_ platform: IMPlatform) {
-        messages.removeAll { $0.platform == platform }
-        seenNoticeKeys = seenNoticeKeys.filter { $0.platform != platform }
-        baselinedPlatforms.remove(platform)
-        platformErrors.removeValue(forKey: platform)
-        nextAllowedPollAt.removeValue(forKey: platform)
-        noticeQueue?.removeAll(withIDPrefix: Self.noticeIDPrefix + platform.rawValue + ":")
+    private func redactActiveNotices() {
+        guard let noticeQueue else { return }
+        let locale = noticeLocale()
+        let activeNotices = (noticeQueue.left + noticeQueue.right).filter { $0.id.hasPrefix(Self.noticeIDPrefix) }
+        for notice in activeNotices {
+            let messageID = String(notice.id.dropFirst(Self.noticeIDPrefix.count))
+            guard let message = messages.first(where: { $0.id == messageID }) else { continue }
+            let redacted = Self.makeCollapsedNotice(
+                for: message,
+                privacyMode: true,
+                locale: locale,
+                createdAt: notice.createdAt
+            )
+            noticeQueue.updateIfPresent(redacted)
+        }
     }
 
     private func ingest(_ incoming: [IMNotificationMessage], for platform: IMPlatform, at timestamp: Date) {
-        var byKey: [IMDeduplicationKey: IMNotificationMessage] = [:]
+        var platformMessages: [IMDeduplicationKey: IMNotificationMessage] = [:]
+        var otherMessages: [IMNotificationMessage] = []
         for existing in messages {
-            byKey[existing.deduplicationKey] = existing
+            if existing.platform == platform {
+                platformMessages[existing.deduplicationKey] = existing
+            } else {
+                otherMessages.append(existing)
+            }
         }
 
         let isBaseline = !baselinedPlatforms.contains(platform)
         var newlyArrivedUnread: [IMNotificationMessage] = []
+        var externallyReadIDs: [String] = []
 
-        for message in incoming where message.platform == platform {
-            let key = message.deduplicationKey
-            if let existing = byKey[key] {
-                var merged = message
-                merged.isRead = existing.isRead || message.isRead
-                byKey[key] = merged
+        for incomingMessage in incoming where incomingMessage.platform == platform {
+            let key = incomingMessage.deduplicationKey
+            var message = incomingMessage
+            if persistedReadSet.contains(message.id) {
+                message.isRead = true
+            }
+            if let existing = platformMessages[key] {
+                let becameReadExternally = !existing.isRead && message.isRead
+                message.isRead = existing.isRead || message.isRead
+                platformMessages[key] = message
+                if becameReadExternally {
+                    externallyReadIDs.append(message.id)
+                    noticeQueue?.remove(id: Self.noticeIDPrefix + message.id)
+                }
             } else {
-                byKey[key] = message
-                if !isBaseline, !message.isRead, seenNoticeKeys.insert(key).inserted {
+                platformMessages[key] = message
+                let inserted = recordSeenKey(key)
+                if !isBaseline, !message.isRead, inserted {
                     newlyArrivedUnread.append(message)
-                } else {
-                    seenNoticeKeys.insert(key)
                 }
             }
         }
         baselinedPlatforms.insert(platform)
 
-        let sorted = byKey.values.sorted { lhs, rhs in
+        if !externallyReadIDs.isEmpty {
+            recordPersistedReadIDs(externallyReadIDs)
+        }
+
+        let sortedPlatform = platformMessages.values.sorted { lhs, rhs in
             if lhs.timestamp != rhs.timestamp { return lhs.timestamp > rhs.timestamp }
             return lhs.id > rhs.id
         }
-        if sorted.count > Self.maxBufferCount {
-            messages = Array(sorted.prefix(Self.maxBufferCount))
-        } else {
-            messages = sorted
+        let retainedPlatform = sortedPlatform.count > Self.maxMessagesPerPlatform
+            ? Array(sortedPlatform.prefix(Self.maxMessagesPerPlatform))
+            : sortedPlatform
+        let retainedKeys = Set(retainedPlatform.map(\.deduplicationKey))
+
+        messages = (otherMessages + retainedPlatform).sorted { lhs, rhs in
+            if lhs.timestamp != rhs.timestamp { return lhs.timestamp > rhs.timestamp }
+            return lhs.id > rhs.id
         }
-        let retainedKeys = Set(messages.map(\.deduplicationKey))
-        seenNoticeKeys.formIntersection(retainedKeys)
 
         guard !isMuted, let noticeQueue else { return }
-        if let newest = newlyArrivedUnread.max(by: { $0.timestamp < $1.timestamp }) {
-            let notice = Self.makeCollapsedNotice(for: newest, privacyMode: privacyMode, createdAt: timestamp)
+        let retainedNewUnread = newlyArrivedUnread.filter { retainedKeys.contains($0.deduplicationKey) }
+        if let newest = retainedNewUnread.max(by: { lhs, rhs in
+            if lhs.timestamp != rhs.timestamp { return lhs.timestamp < rhs.timestamp }
+            return lhs.id < rhs.id
+        }) {
+            let notice = Self.makeCollapsedNotice(
+                for: newest,
+                privacyMode: privacyMode,
+                locale: noticeLocale(),
+                createdAt: timestamp
+            )
             noticeQueue.enqueue(notice, expiresAfter: 6)
+        }
+    }
+
+    private func recordSeenKey(_ key: IMDeduplicationKey) -> Bool {
+        var set = seenNoticeKeySetsByPlatform[key.platform] ?? []
+        guard set.insert(key).inserted else { return false }
+        var order = seenNoticeKeysByPlatform[key.platform] ?? []
+        order.append(key)
+        while order.count > Self.maxSeenKeysPerPlatform {
+            let evicted = order.removeFirst()
+            set.remove(evicted)
+        }
+        seenNoticeKeySetsByPlatform[key.platform] = set
+        seenNoticeKeysByPlatform[key.platform] = order
+        return true
+    }
+
+    private func loadPersistedReadIDs() {
+        guard let stored = readStateDefaults?.stringArray(forKey: Self.readStateDefaultsKey) else { return }
+        var seen: Set<String> = []
+        var order: [String] = []
+        for id in stored where !id.isEmpty && seen.insert(id).inserted {
+            order.append(id)
+        }
+        if order.count > Self.maxPersistedReadIDs {
+            let trimmed = Array(order.suffix(Self.maxPersistedReadIDs))
+            persistedReadOrder = trimmed
+            persistedReadSet = Set(trimmed)
+        } else {
+            persistedReadOrder = order
+            persistedReadSet = seen
+        }
+    }
+
+    private func recordPersistedReadIDs(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        var changed = false
+        for id in ids where !id.isEmpty {
+            if persistedReadSet.insert(id).inserted {
+                persistedReadOrder.append(id)
+                changed = true
+            }
+        }
+        while persistedReadOrder.count > Self.maxPersistedReadIDs {
+            let evicted = persistedReadOrder.removeFirst()
+            persistedReadSet.remove(evicted)
+            changed = true
+        }
+        if changed {
+            readStateDefaults?.set(persistedReadOrder, forKey: Self.readStateDefaultsKey)
         }
     }
 }

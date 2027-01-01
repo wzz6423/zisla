@@ -14,8 +14,10 @@ final class IMNotificationsPlugin: ObservableObject {
     private let settingsStore: FeatureSettingsStore
     let service: IMNotificationService
     private let secretStore: any IMSecretStoring
+    private let transport: any IMHTTPTransport
     private let permissionReader: @Sendable () async -> OnboardingPermissionStatus
-    private let openSystemSettings: () -> Void
+    private let customOpenSystemSettings: (() -> Void)?
+    private lazy var permissionCoordinator = OnboardingPermissionCoordinator()
     private let now: @Sendable () -> Date
     private let adapterState = AdapterState()
     private var lastAppliedSnapshot: SettingsSnapshot?
@@ -33,17 +35,17 @@ final class IMNotificationsPlugin: ObservableObject {
         transport: any IMHTTPTransport = IMURLSessionTransport(),
         messageDatabaseURL: URL = IMessageAdapter.defaultDatabaseURL(),
         composer: any IMessageComposing = NativeIMessageComposer(),
+        readStateDefaults: UserDefaults? = .standard,
         permissionReader: @escaping @Sendable () async -> OnboardingPermissionStatus = { await FullDiskAccess.status() },
-        openSystemSettings: @escaping () -> Void = {
-            OnboardingPermissionCoordinator().openSettings(for: .fullDiskAccess)
-        },
+        openSystemSettings: (() -> Void)? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
         sleeper: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.settingsStore = settingsStore
         self.secretStore = secretStore
+        self.transport = transport
         self.permissionReader = permissionReader
-        self.openSystemSettings = openSystemSettings
+        customOpenSystemSettings = openSystemSettings
         self.now = now
 
         let state = adapterState
@@ -65,6 +67,7 @@ final class IMNotificationsPlugin: ObservableObject {
             secretStore: secretStore,
             transport: transport,
             chatIDs: { state.feishuChatIDs },
+            region: { state.feishuRegion },
             isEnabled: { state.isEnabled(.feishu) },
             now: now
         )
@@ -79,6 +82,7 @@ final class IMNotificationsPlugin: ObservableObject {
             privacyMode: settingsStore.settings.imNotificationsPrivacyMode,
             isMuted: settingsStore.settings.imNotificationsMuted,
             pollIntervalSeconds: settingsStore.settings.imNotificationsPollIntervalSeconds,
+            readStateDefaults: readStateDefaults,
             now: now,
             sleeper: sleeper
         )
@@ -94,6 +98,10 @@ final class IMNotificationsPlugin: ObservableObject {
                 self?.applySettings(snapshot)
             }
             .store(in: &cancellables)
+    }
+
+    var currentTime: Date {
+        now()
     }
 
     var isEnabled: Bool {
@@ -114,6 +122,11 @@ final class IMNotificationsPlugin: ObservableObject {
     var feishuEnabled: Bool {
         get { settingsStore.settings.imNotificationsFeishuEnabled }
         set { settingsStore.settings.imNotificationsFeishuEnabled = newValue }
+    }
+
+    var feishuRegion: IMFeishuRegion {
+        get { settingsStore.settings.imNotificationsFeishuRegion }
+        set { settingsStore.settings.imNotificationsFeishuRegion = newValue }
     }
 
     var privacyMode: Bool {
@@ -151,17 +164,31 @@ final class IMNotificationsPlugin: ObservableObject {
         return result
     }
 
+    func setNetworkProxy(url: String, enabled: Bool) {
+        if let urlSessionTransport = transport as? IMURLSessionTransport {
+            urlSessionTransport.setNetworkProxy(url: url, enabled: enabled)
+        }
+    }
+
     func refreshPermissionStatus() {
         let reader = permissionReader
         Task { [weak self] in
             let status = await reader()
             guard let self else { return }
+            let previous = self.fullDiskAccessStatus
             self.fullDiskAccessStatus = status
+            if previous != .granted, status == .granted, self.isEnabled, self.messagesEnabled {
+                await self.service.refreshNow(force: true)
+            }
         }
     }
 
     func openFullDiskAccessSettings() {
-        openSystemSettings()
+        if let customOpenSystemSettings {
+            customOpenSystemSettings()
+        } else {
+            permissionCoordinator.openSettings(for: .fullDiskAccess)
+        }
     }
 
     func refreshSecretPresence() {
@@ -192,7 +219,11 @@ final class IMNotificationsPlugin: ObservableObject {
         }
         do {
             try secretStore.setSecret(value, for: key)
+            if key == .feishuWebhookURL, let detected = FeishuIMAdapter.detectedRegion(forWebhookURL: value) {
+                feishuRegion = detected
+            }
             refreshSecretPresence()
+            triggerImmediateRefreshIfEnabled(for: key)
             return true
         } catch {
             return false
@@ -202,27 +233,38 @@ final class IMNotificationsPlugin: ObservableObject {
     func clearSecret(for key: IMSecretKey) {
         try? secretStore.removeSecret(for: key)
         refreshSecretPresence()
+        switch key {
+        case .slackBotToken:
+            service.clearPlatformState(.slack)
+        case .feishuWebhookURL:
+            if !hasFeishuAppCredentials {
+                service.clearPlatformState(.feishu)
+            }
+        case .feishuAppID, .feishuAppSecret:
+            if !hasFeishuAppCredentials {
+                service.clearPlatformState(.feishu)
+            }
+        }
     }
 
     func saveFeishuAppCredentials(appID: String, appSecret: String) -> Bool {
         let trimmedID = appID.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedSecret = appSecret.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedID.isEmpty, !trimmedSecret.isEmpty else { return false }
-        let previousID = try? secretStore.secret(for: .feishuAppID)
         do {
+            // Avoid reading the existing Keychain item here so saving never triggers an ACL prompt.
             try secretStore.setSecret(trimmedID, for: .feishuAppID)
             do {
                 try secretStore.setSecret(trimmedSecret, for: .feishuAppSecret)
             } catch {
-                if let previousID {
-                    try? secretStore.setSecret(previousID, for: .feishuAppID)
-                } else {
-                    try? secretStore.removeSecret(for: .feishuAppID)
-                }
+                try? secretStore.removeSecret(for: .feishuAppID)
                 refreshSecretPresence()
                 return false
             }
             refreshSecretPresence()
+            if isEnabled, feishuEnabled {
+                Task { [weak self] in await self?.service.refreshNow(force: true) }
+            }
             return true
         } catch {
             refreshSecretPresence()
@@ -234,6 +276,11 @@ final class IMNotificationsPlugin: ObservableObject {
         try? secretStore.removeSecret(for: .feishuAppID)
         try? secretStore.removeSecret(for: .feishuAppSecret)
         refreshSecretPresence()
+        service.clearPlatformState(.feishu)
+    }
+
+    func markAllAsRead(platform: IMPlatform? = nil) {
+        service.markAllAsRead(platform: platform)
     }
 
     func refreshNow() async {
@@ -249,6 +296,19 @@ final class IMNotificationsPlugin: ObservableObject {
         return FeatureSettings.normalizedIMIdentifiers(parts)
     }
 
+    static func rawIdentifierCount(_ raw: String) -> Int {
+        var seen: Set<String> = []
+        for part in raw.split(whereSeparator: { $0 == "," || $0.isWhitespace || $0 == ";" || $0 == "\n" }) {
+            let trimmed = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty,
+               trimmed.count <= 128,
+               !trimmed.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) {
+                seen.insert(trimmed)
+            }
+        }
+        return seen.count
+    }
+
     static func localizedError(_ error: IMNotificationAdapterError, locale: Locale) -> String {
         switch error {
         case .disabled:
@@ -257,12 +317,20 @@ final class IMNotificationsPlugin: ObservableObject {
             AppLocalization.string("需要完全磁盘访问权限才能读取本地信息。", locale: locale)
         case .missingCredentials:
             AppLocalization.string("需要凭据", locale: locale)
+        case .missingTargets:
+            AppLocalization.string("im.error.missing_targets", locale: locale)
+        case .keychainUnavailable:
+            AppLocalization.string("im.error.keychain_unavailable", locale: locale)
         case .invalidEndpoint:
             AppLocalization.string("无效的 HTTPS 地址", locale: locale)
         case .redirectBlocked:
             AppLocalization.string("已阻止重定向", locale: locale)
         case .responseTooLarge:
             AppLocalization.string("响应超出大小上限", locale: locale)
+        case .networkUnavailable:
+            AppLocalization.string("im.error.network_unavailable", locale: locale)
+        case .timeout:
+            AppLocalization.string("im.error.timeout", locale: locale)
         case let .rateLimited(seconds):
             AppLocalization.format("触发限流，将于 %ld 秒后重试", locale: locale, [Int(ceil(seconds))])
         case let .httpStatus(code):
@@ -273,12 +341,32 @@ final class IMNotificationsPlugin: ObservableObject {
             AppLocalization.string("无法读取本地信息数据库", locale: locale)
         case .replyUnsupported:
             AppLocalization.string("此消息暂不支持快捷回复", locale: locale)
+        case .emptyReply:
+            AppLocalization.string("im.error.empty_reply", locale: locale)
+        case .replyComposeFailed:
+            AppLocalization.string("im.error.compose_failed", locale: locale)
+        case .webhookRejected:
+            AppLocalization.string("im.error.webhook_rejected", locale: locale)
         case let .replyFailed(detail):
             detail.isEmpty
                 ? AppLocalization.string("发送失败", locale: locale)
                 : AppLocalization.string("发送失败", locale: locale) + ": " + detail
         case .malformedResponse:
             AppLocalization.string("数据格式异常", locale: locale)
+        }
+    }
+
+    private func triggerImmediateRefreshIfEnabled(for key: IMSecretKey) {
+        guard isEnabled else { return }
+        switch key {
+        case .slackBotToken where slackEnabled:
+            Task { [weak self] in await self?.service.refreshNow(force: true) }
+        case .feishuWebhookURL, .feishuAppID, .feishuAppSecret:
+            if feishuEnabled {
+                Task { [weak self] in await self?.service.refreshNow(force: true) }
+            }
+        default:
+            break
         }
     }
 
@@ -289,7 +377,7 @@ final class IMNotificationsPlugin: ObservableObject {
         adapterState.update(snapshot)
         service.privacyMode = snapshot.privacyMode
         service.isMuted = snapshot.isMuted
-        service.pollIntervalSeconds = snapshot.pollIntervalSeconds
+        service.setPollIntervalSeconds(snapshot.pollIntervalSeconds, restartIfActive: false)
 
         guard snapshot.enabled else {
             service.disable()
@@ -322,6 +410,7 @@ final class IMNotificationsPlugin: ObservableObject {
         let messagesEnabled: Bool
         let slackEnabled: Bool
         let feishuEnabled: Bool
+        let feishuRegion: IMFeishuRegion
         let privacyMode: Bool
         let isMuted: Bool
         let pollIntervalSeconds: Int
@@ -333,6 +422,7 @@ final class IMNotificationsPlugin: ObservableObject {
             messagesEnabled = settings.imNotificationsMessagesEnabled
             slackEnabled = settings.imNotificationsSlackEnabled
             feishuEnabled = settings.imNotificationsFeishuEnabled
+            feishuRegion = settings.imNotificationsFeishuRegion
             privacyMode = settings.imNotificationsPrivacyMode
             isMuted = settings.imNotificationsMuted
             pollIntervalSeconds = settings.imNotificationsPollIntervalSeconds
@@ -345,6 +435,7 @@ final class IMNotificationsPlugin: ObservableObject {
                 || messagesEnabled != other.messagesEnabled
                 || slackEnabled != other.slackEnabled
                 || feishuEnabled != other.feishuEnabled
+                || feishuRegion != other.feishuRegion
                 || pollIntervalSeconds != other.pollIntervalSeconds
                 || slackChannelIDs != other.slackChannelIDs
                 || feishuChatIDs != other.feishuChatIDs
@@ -356,6 +447,7 @@ final class IMNotificationsPlugin: ObservableObject {
         private var enabledPlatforms: Set<IMPlatform> = []
         private var storedSlackChannelIDs: [String] = []
         private var storedFeishuChatIDs: [String] = []
+        private var storedFeishuRegion: IMFeishuRegion = .feishu
 
         func update(_ settings: FeatureSettings) {
             update(SettingsSnapshot(settings))
@@ -372,6 +464,7 @@ final class IMNotificationsPlugin: ObservableObject {
                 enabledPlatforms = platforms
                 storedSlackChannelIDs = snapshot.slackChannelIDs
                 storedFeishuChatIDs = snapshot.feishuChatIDs
+                storedFeishuRegion = snapshot.feishuRegion
             }
         }
 
@@ -385,6 +478,10 @@ final class IMNotificationsPlugin: ObservableObject {
 
         var feishuChatIDs: [String] {
             lock.withLock { storedFeishuChatIDs }
+        }
+
+        var feishuRegion: IMFeishuRegion {
+            lock.withLock { storedFeishuRegion }
         }
     }
 }

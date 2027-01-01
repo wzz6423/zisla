@@ -34,6 +34,7 @@ final class SideNoticePresenter {
     }
     var onCompactLayoutChanged: ((CGDirectDisplayID, Bool, CGFloat?, CGFloat?, CGSize?) -> Void)?
     var onJoinMeeting: ((String) -> Void)?
+    var onOpenIMNotifications: (() -> Void)?
     var onBubbleLayoutChanged: (() -> Void)?
     private var isStopped = false
     private let now: () -> Date
@@ -795,7 +796,8 @@ final class SideNoticePresenter {
             pomodoro: pomodoro,
             onStatusHidden: { [weak self] in self?.updatePanels() },
             onCompactLengthChanged: { [weak self] _ in self?.updatePanels() },
-            onJoinMeeting: { [weak self] in self?.onJoinMeeting?($0) }
+            onJoinMeeting: { [weak self] in self?.onJoinMeeting?($0) },
+            onOpenIMNotifications: { [weak self] in self?.onOpenIMNotifications?() }
         )
         let hostingView = NSHostingView(
             rootView: AppLanguageEnvironment(languageStore: languageStore, content: rootView)

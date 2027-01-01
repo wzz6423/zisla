@@ -5,18 +5,29 @@ import SQLite3
 import ZislaCore
 
 public protocol IMessageComposing: Sendable {
-    @MainActor func composeMessage(to recipient: String, body: String) -> Bool
+    @MainActor func composeMessage(to recipient: String, body: String) async -> Bool
 }
 
 public struct NativeIMessageComposer: IMessageComposing, Sendable {
     public init() {}
 
-    @MainActor public func composeMessage(to recipient: String, body: String) -> Bool {
+    @MainActor public func composeMessage(to recipient: String, body: String) async -> Bool {
         if let service = NSSharingService(named: .composeMessage),
            service.canPerform(withItems: [body]) {
-            service.recipients = [recipient]
-            service.perform(withItems: [body])
-            return true
+            NSApp.activate(ignoringOtherApps: true)
+            let token = UUID()
+            return await withCheckedContinuation { continuation in
+                let delegate = ComposeDelegate { succeeded in
+                    Task { @MainActor in
+                        DelegateStore.shared.delegates.removeValue(forKey: token)
+                        continuation.resume(returning: succeeded)
+                    }
+                }
+                DelegateStore.shared.delegates[token] = delegate
+                service.delegate = delegate
+                service.recipients = [recipient]
+                service.perform(withItems: [body])
+            }
         }
         guard let url = Self.fallbackComposeURL(recipient: recipient, body: body) else {
             return false
@@ -35,6 +46,34 @@ public struct NativeIMessageComposer: IMessageComposing, Sendable {
         components.queryItems = [URLQueryItem(name: "body", value: body)]
         return components.url
     }
+
+    @MainActor
+    private final class DelegateStore {
+        static let shared = DelegateStore()
+        var delegates: [UUID: ComposeDelegate] = [:]
+    }
+
+    private final class ComposeDelegate: NSObject, NSSharingServiceDelegate {
+        private var completion: ((Bool) -> Void)?
+
+        init(completion: @escaping (Bool) -> Void) {
+            self.completion = completion
+        }
+
+        func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) {
+            finish(true)
+        }
+
+        func sharingService(_ sharingService: NSSharingService, didFailToShareItems items: [Any], error: any Error) {
+            finish(false)
+        }
+
+        private func finish(_ succeeded: Bool) {
+            guard let completion else { return }
+            self.completion = nil
+            completion(succeeded)
+        }
+    }
 }
 
 public struct IMessageAdapter: IMNotificationAdapter, Sendable {
@@ -44,11 +83,14 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
     private static let nsStringClassMarker = [UInt8]([0x08]) + Array("NSString".utf8)
     private static let maxAttributedBodyBytes = 1_048_576
     private static let maxDecodedTextBytes = 262_144
+    private static let groupChatStyle: Int32 = 43
+    private static let objectReplacementScalar = "\u{FFFC}"
 
     private let databaseURL: URL
     private let isEnabled: @Sendable () -> Bool
     private let permissionStatus: @Sendable () -> OnboardingPermissionStatus
     private let composer: any IMessageComposing
+    private let locale: @Sendable () -> Locale
 
     public init(
         databaseURL: URL = IMessageAdapter.defaultDatabaseURL(),
@@ -56,12 +98,14 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         permissionStatus: @escaping @Sendable () -> OnboardingPermissionStatus = {
             IMessageAdapter.currentFullDiskAccessStatus()
         },
-        composer: any IMessageComposing = NativeIMessageComposer()
+        composer: any IMessageComposing = NativeIMessageComposer(),
+        locale: @escaping @Sendable () -> Locale = { AppLocalization.currentLanguage.locale }
     ) {
         self.databaseURL = databaseURL
         self.isEnabled = isEnabled
         self.permissionStatus = permissionStatus
         self.composer = composer
+        self.locale = locale
     }
 
     public static func currentFullDiskAccessStatus() -> OnboardingPermissionStatus {
@@ -81,7 +125,7 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         guard permissionStatus() == .granted else {
             throw IMNotificationAdapterError.permissionRequired(.fullDiskAccess)
         }
-        let boundedLimit = min(max(limit, 1), IMNotificationService.maxBufferCount)
+        let boundedLimit = min(max(limit, 1), IMNotificationService.maxMessagesPerPlatform)
         return try readMessages(limit: boundedLimit)
     }
 
@@ -89,7 +133,8 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         guard isEnabled() else {
             throw IMNotificationAdapterError.disabled
         }
-        guard let recipient = message.replyTarget?.trimmingCharacters(in: .whitespacesAndNewlines),
+        guard message.canReply,
+              let recipient = message.replyTarget?.trimmingCharacters(in: .whitespacesAndNewlines),
               !recipient.isEmpty,
               !recipient.contains("\0")
         else {
@@ -97,11 +142,11 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains("\0") else {
-            throw IMNotificationAdapterError.replyFailed("回复内容不能为空")
+            throw IMNotificationAdapterError.emptyReply
         }
-        let opened = await composer.composeMessage(to: recipient, body: trimmed)
-        guard opened else {
-            throw IMNotificationAdapterError.replyFailed("Unable to open Messages compose sheet")
+        let sent = await composer.composeMessage(to: recipient, body: trimmed)
+        guard sent else {
+            throw IMNotificationAdapterError.replyComposeFailed
         }
     }
 
@@ -123,59 +168,128 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         )
         let openPath = parent + "/" + databaseURL.lastPathComponent
 
-        guard let database = Self.openReadOnlyDatabase(at: openPath) else {
-            throw IMNotificationAdapterError.databaseUnavailable
-        }
-        defer { sqlite3_close(database) }
-        sqlite3_busy_timeout(database, 500)
-
         let sql = """
         SELECT
             COALESCE(NULLIF(m.guid, ''), CAST(m.ROWID AS TEXT)),
-            COALESCE(NULLIF(h.id, ''), 'Unknown'),
-            COALESCE(NULLIF(c.chat_identifier, ''), NULLIF(h.id, ''), ''),
+            COALESCE(NULLIF(h.id, ''), ''),
+            COALESCE((
+                SELECT NULLIF(c.chat_identifier, '')
+                FROM chat_message_join cmj
+                JOIN chat c ON c.ROWID = cmj.chat_id
+                WHERE cmj.message_id = m.ROWID
+                LIMIT 1
+            ), NULLIF(h.id, ''), ''),
+            COALESCE((
+                SELECT c.style
+                FROM chat_message_join cmj
+                JOIN chat c ON c.ROWID = cmj.chat_id
+                WHERE cmj.message_id = m.ROWID
+                LIMIT 1
+            ), 0),
+            COALESCE((
+                SELECT NULLIF(c.display_name, '')
+                FROM chat_message_join cmj
+                JOIN chat c ON c.ROWID = cmj.chat_id
+                WHERE cmj.message_id = m.ROWID
+                LIMIT 1
+            ), ''),
             m.text,
             m.attributedBody,
             m.date,
             COALESCE(m.is_read, 0)
         FROM message m
         LEFT JOIN handle h ON h.ROWID = m.handle_id
-        LEFT JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
-        LEFT JOIN chat c ON c.ROWID = cmj.chat_id
         WHERE m.is_from_me = 0
+          AND COALESCE(m.associated_message_type, 0) = 0
+          AND COALESCE(m.item_type, 0) = 0
+          AND COALESCE(m.date_retracted, 0) = 0
           AND ((m.text IS NOT NULL AND m.text != '') OR m.attributedBody IS NOT NULL)
-        GROUP BY m.ROWID
         ORDER BY m.date DESC
         LIMIT ?
         """
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil) == SQLITE_OK,
-              let statement
-        else {
-            sqlite3_finalize(statement)
+
+        // Keep WAL active on normal reads; only retry with immutable=1 when open/prepare hits a read-only WAL/SHM error.
+        do {
+            return try queryMessages(at: openPath, sql: sql, limit: limit, immutable: false)
+        } catch QueryFailure.readOnlyWALBlocked {
+            do {
+                return try queryMessages(at: openPath, sql: sql, limit: limit, immutable: true)
+            } catch {
+                throw IMNotificationAdapterError.databaseUnavailable
+            }
+        } catch {
             throw IMNotificationAdapterError.databaseUnavailable
+        }
+    }
+
+    private enum QueryFailure: Error {
+        case readOnlyWALBlocked
+        case unavailable
+    }
+
+    private func queryMessages(at path: String, sql: String, limit: Int, immutable: Bool) throws -> [IMNotificationMessage] {
+        let database: OpaquePointer
+        if immutable {
+            guard let fallbackDB = Self.openImmutableReadOnlyDatabase(at: path) else {
+                throw QueryFailure.unavailable
+            }
+            database = fallbackDB
+        } else {
+            let (normalDB, status) = Self.openReadOnlyDatabaseWithStatus(at: path)
+            if let normalDB {
+                database = normalDB
+            } else {
+                let baseCode = status & 0xFF
+                throw (baseCode == SQLITE_CANTOPEN || baseCode == SQLITE_READONLY)
+                    ? QueryFailure.readOnlyWALBlocked
+                    : QueryFailure.unavailable
+            }
+        }
+        defer { sqlite3_close(database) }
+        sqlite3_busy_timeout(database, 500)
+
+        var statement: OpaquePointer?
+        let prepareStatus = sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil)
+        guard prepareStatus == SQLITE_OK, let statement else {
+            sqlite3_finalize(statement)
+            let baseCode = prepareStatus & 0xFF
+            throw (baseCode == SQLITE_CANTOPEN || baseCode == SQLITE_READONLY)
+                ? QueryFailure.readOnlyWALBlocked
+                : QueryFailure.unavailable
         }
         defer { sqlite3_finalize(statement) }
         guard sqlite3_bind_int(statement, 1, Int32(limit)) == SQLITE_OK else {
-            throw IMNotificationAdapterError.databaseUnavailable
+            throw QueryFailure.unavailable
         }
 
+        let currentLocale = locale()
         var results: [IMNotificationMessage] = []
         while sqlite3_step(statement) == SQLITE_ROW {
             guard let messageID = SQLiteTextColumn.string(from: statement, at: 0),
-                  let sender = SQLiteTextColumn.string(from: statement, at: 1),
+                  let rawSender = SQLiteTextColumn.string(from: statement, at: 1),
                   let channelID = SQLiteTextColumn.string(from: statement, at: 2)
             else { continue }
-            let rawText = SQLiteTextColumn.string(from: statement, at: 3)
+            let chatStyle = sqlite3_column_int(statement, 3)
+            let displayName = SQLiteTextColumn.string(from: statement, at: 4) ?? ""
+            let rawText = SQLiteTextColumn.string(from: statement, at: 5)
             let resolvedText: String? = if let rawText, !rawText.isEmpty {
                 rawText
             } else {
-                Self.attributedBodyText(from: statement, at: 4)
+                Self.attributedBodyText(from: statement, at: 6)
             }
-            guard let text = resolvedText, !text.isEmpty else { continue }
-            let rawDate = sqlite3_column_int64(statement, 5)
-            let isRead = sqlite3_column_int(statement, 6) != 0
-            let replyTarget = channelID.isEmpty ? nil : channelID
+            guard let text = Self.cleanedPreviewText(resolvedText, locale: currentLocale) else { continue }
+            let rawDate = sqlite3_column_int64(statement, 7)
+            let isRead = sqlite3_column_int(statement, 8) != 0
+            let isGroup = chatStyle == Self.groupChatStyle
+            let sender: String
+            if !rawSender.isEmpty {
+                sender = rawSender
+            } else if isGroup && !displayName.isEmpty {
+                sender = displayName
+            } else {
+                sender = ""
+            }
+            let replyTarget = (!isGroup && !channelID.isEmpty) ? channelID : nil
             results.append(IMNotificationMessage(
                 platform: .messages,
                 messageID: messageID,
@@ -191,29 +305,63 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         return results
     }
 
+    static func cleanedPreviewText(_ raw: String?, locale: Locale) -> String? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let hadAttachment = raw.contains(objectReplacementScalar)
+        let stripped = raw
+            .replacingOccurrences(of: objectReplacementScalar, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !stripped.isEmpty {
+            return stripped
+        }
+        return hadAttachment ? AppLocalization.string("im.preview.attachment", locale: locale) : nil
+    }
+
+    private static func openReadOnlyDatabaseWithStatus(
+        at path: String,
+        opener: (String, UnsafeMutablePointer<OpaquePointer?>, Int32) -> Int32 = { target, db, flags in
+            sqlite3_open_v2(target, db, flags, nil)
+        }
+    ) -> (OpaquePointer?, Int32) {
+        var database: OpaquePointer?
+        let baseFlags = SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX | SQLITE_OPEN_NOFOLLOW
+        let status = opener(path, &database, baseFlags)
+        if status == SQLITE_OK, let database {
+            return (database, SQLITE_OK)
+        }
+        sqlite3_close(database)
+        return (nil, status)
+    }
+
     static func openReadOnlyDatabase(
+        at path: String,
+        allowImmutableFallback: Bool = true,
+        opener: (String, UnsafeMutablePointer<OpaquePointer?>, Int32) -> Int32 = { target, db, flags in
+            sqlite3_open_v2(target, db, flags, nil)
+        }
+    ) -> OpaquePointer? {
+        let (database, status) = openReadOnlyDatabaseWithStatus(at: path, opener: opener)
+        if let database { return database }
+        let baseCode = status & 0xFF
+        guard allowImmutableFallback, baseCode == SQLITE_CANTOPEN || baseCode == SQLITE_READONLY else {
+            return nil
+        }
+        return openImmutableReadOnlyDatabase(at: path, opener: opener)
+    }
+
+    static func openImmutableReadOnlyDatabase(
         at path: String,
         opener: (String, UnsafeMutablePointer<OpaquePointer?>, Int32) -> Int32 = { target, db, flags in
             sqlite3_open_v2(target, db, flags, nil)
         }
     ) -> OpaquePointer? {
-        var database: OpaquePointer?
-        let baseFlags = SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX | SQLITE_OPEN_NOFOLLOW
-        let status = opener(path, &database, baseFlags)
-        if status == SQLITE_OK, let database {
-            return database
-        }
-        sqlite3_close(database)
-        database = nil
-        // Retry with an immutable SQLite URI when a read-only directory blocks WAL/SHM creation.
-        guard status == SQLITE_CANTOPEN,
-              let uri = immutableReadOnlyURI(for: path)
-        else { return nil }
+        guard let uri = immutableReadOnlyURI(for: path) else { return nil }
         // macOS libsqlite3 rejects SQLITE_OPEN_NOFOLLOW when combined with SQLITE_OPEN_URI; re-check lstat instead.
         var info = stat()
         guard lstat(path, &info) == 0,
               (info.st_mode & S_IFMT) == S_IFREG
         else { return nil }
+        var database: OpaquePointer?
         let uriFlags = SQLITE_OPEN_URI | SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX
         guard opener(uri, &database, uriFlags) == SQLITE_OK, let database else {
             sqlite3_close(database)
@@ -252,8 +400,8 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
               let markerRange = firstRange(of: nsStringClassMarker, in: bytes, from: typedStreamHeader.count)
         else { return nil }
         let scanStart = markerRange.upperBound
-        let scanEnd = min(scanStart + 16, bytes.count)
-        // Skip typedstream class metadata (e.g. 0x01 0x94 0x84 0x01) up to the '+' UTF-8 string tag.
+        // Allow up to 64 bytes for NSObject superclass metadata headers before the '+' UTF-8 length tag.
+        let scanEnd = min(scanStart + 64, bytes.count)
         guard let plusIndex = bytes[scanStart..<scanEnd].firstIndex(of: 0x2B) else {
             return nil
         }

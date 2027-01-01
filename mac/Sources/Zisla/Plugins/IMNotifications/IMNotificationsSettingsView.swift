@@ -19,9 +19,14 @@ struct IMNotificationsSettingsView: View {
     @State private var feishuAppSecretInput = ""
     @State private var slackChannelIDsDraft = ""
     @State private var feishuChatIDsDraft = ""
+    @State private var slackSaveTask: Task<Void, Never>?
+    @State private var feishuSaveTask: Task<Void, Never>?
     @State private var slackStatusMessage: String?
-    @State private var feishuStatusMessage: String?
-    @State private var feishuStatusIsError = false
+    @State private var slackStatusIsError = false
+    @State private var feishuWebhookStatusMessage: String?
+    @State private var feishuWebhookStatusIsError = false
+    @State private var feishuAppStatusMessage: String?
+    @State private var feishuAppStatusIsError = false
     @FocusState private var focusedIDField: IDField?
 
     var body: some View {
@@ -32,6 +37,7 @@ struct IMNotificationsSettingsView: View {
             feishuCard
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .settingsSearchAnchor(.row(AppLocalization.string(IMNotificationsPlugin.titleKey, locale: locale)))
         .onAppear {
             slackChannelIDsDraft = plugin.slackChannelIDsText
             feishuChatIDsDraft = plugin.feishuChatIDsText
@@ -39,18 +45,35 @@ struct IMNotificationsSettingsView: View {
             plugin.refreshSecretPresence()
         }
         .onDisappear {
+            slackSaveTask?.cancel()
+            feishuSaveTask?.cancel()
             commitIdentifierDrafts()
         }
         .onChange(of: focusedIDField) { previous, current in
             if previous == .slack, current != .slack {
-                plugin.slackChannelIDsText = slackChannelIDsDraft
+                slackSaveTask?.cancel()
+                commitSlackChannelIDs(syncDraft: true)
             }
             if previous == .feishu, current != .feishu {
-                plugin.feishuChatIDsText = feishuChatIDsDraft
+                feishuSaveTask?.cancel()
+                commitFeishuChatIDs(syncDraft: true)
             }
+        }
+        .onChange(of: slackChannelIDsDraft) { _, newValue in
+            guard newValue != plugin.slackChannelIDsText else { return }
+            scheduleSlackIDsSave()
+        }
+        .onChange(of: feishuChatIDsDraft) { _, newValue in
+            guard newValue != plugin.feishuChatIDsText else { return }
+            scheduleFeishuIDsSave()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             plugin.refreshPermissionStatus()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
+            slackSaveTask?.cancel()
+            feishuSaveTask?.cancel()
+            commitIdentifierDrafts()
         }
     }
 
@@ -113,23 +136,27 @@ struct IMNotificationsSettingsView: View {
                 Button(AppLocalization.string("刷新权限", locale: locale)) {
                     plugin.refreshPermissionStatus()
                 }
+                .buttonStyle(SettingsTintedButtonStyle())
                 .controlSize(.small)
                 if plugin.fullDiskAccessStatus != .granted {
                     Button(AppLocalization.string("打开系统设置", locale: locale)) {
                         plugin.openFullDiskAccessSettings()
                     }
+                    .buttonStyle(SettingsTintedButtonStyle())
                     .controlSize(.small)
                 }
             }
             .padding(.vertical, 10)
+            platformErrorRow(for: .messages)
         }
     }
 
     private var slackCard: some View {
-        settingsCard {
+        let slackIDCount = IMNotificationsPlugin.rawIdentifierCount(slackChannelIDsDraft)
+        return settingsCard {
             toggleRow(
                 titleKey: "启用 Slack",
-                detailKey: "Echo 默认关闭。开启后，各平台仍需单独启用。",
+                detailKey: "im.slack.description",
                 isOn: Binding(get: { plugin.slackEnabled }, set: { plugin.slackEnabled = $0 })
             )
             Divider()
@@ -142,27 +169,30 @@ struct IMNotificationsSettingsView: View {
                 }
                 HStack(spacing: 8) {
                     SecureField(AppLocalization.string("输入 Bot 或 User Token", locale: locale), text: $slackTokenInput)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(SettingsGlassTextFieldStyle())
+                        .onSubmit {
+                            saveSlackToken()
+                        }
                     Button(AppLocalization.string("保存", locale: locale)) {
-                        let saved = plugin.saveSecret(slackTokenInput, for: .slackBotToken)
-                        slackTokenInput = ""
-                        slackStatusMessage = AppLocalization.string(
-                            saved ? "凭据已保存至 macOS 钥匙串" : "无法写入 macOS 钥匙串",
-                            locale: locale
-                        )
+                        saveSlackToken()
                     }
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .controlSize(.small)
                     .disabled(slackTokenInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if plugin.hasSlackToken {
                         Button(AppLocalization.string("清除", locale: locale)) {
                             plugin.clearSecret(for: .slackBotToken)
                             slackStatusMessage = nil
+                            slackStatusIsError = false
                         }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        .controlSize(.small)
                     }
                 }
                 if let slackStatusMessage {
                     Text(verbatim: slackStatusMessage)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(slackStatusIsError ? Color.red : Color.secondary)
                 }
             }
             .padding(.vertical, 10)
@@ -174,23 +204,57 @@ struct IMNotificationsSettingsView: View {
                     AppLocalization.string("多个 ID 用逗号或空格分隔", locale: locale),
                     text: $slackChannelIDsDraft
                 )
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(SettingsGlassTextFieldStyle())
                 .focused($focusedIDField, equals: .slack)
                 .onSubmit {
-                    plugin.slackChannelIDsText = slackChannelIDsDraft
+                    slackSaveTask?.cancel()
+                    commitSlackChannelIDs(syncDraft: true)
+                }
+                if slackIDCount > 20 {
+                    Text(AppLocalization.format("im.ids.limit_hint", locale: locale, [20]))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.zislaWarning)
+                } else if plugin.slackEnabled, plugin.hasSlackToken, slackIDCount == 0 {
+                    AppLocalizedText("im.slack.missing_channels_hint")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.zislaWarning)
                 }
             }
             .padding(.vertical, 10)
+            platformErrorRow(for: .slack)
         }
     }
 
     private var feishuCard: some View {
-        settingsCard {
+        let feishuIDCount = IMNotificationsPlugin.rawIdentifierCount(feishuChatIDsDraft)
+        return settingsCard {
             toggleRow(
                 titleKey: "启用飞书",
                 detailKey: "仅配置 Webhook 时只支持快捷回复；配置 App ID 与 Secret 后可拉取群消息。",
                 isOn: Binding(get: { plugin.feishuEnabled }, set: { plugin.feishuEnabled = $0 })
             )
+            Divider()
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    AppLocalizedText("im.feishu.region.label")
+                        .font(.system(size: 12, weight: .medium))
+                    AppLocalizedText("im.feishu.region.detail")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Picker(AppLocalization.string("im.feishu.region.label", locale: locale), selection: Binding(
+                    get: { plugin.feishuRegion },
+                    set: { plugin.feishuRegion = $0 }
+                )) {
+                    ForEach(IMFeishuRegion.allCases) { region in
+                        Text(AppLocalization.string(region.titleKey, locale: locale)).tag(region)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 140)
+            }
+            .padding(.vertical, 10)
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -201,54 +265,57 @@ struct IMNotificationsSettingsView: View {
                 }
                 HStack(spacing: 8) {
                     SecureField(AppLocalization.string("飞书或 Lark Webhook（HTTPS）", locale: locale), text: $feishuWebhookInput)
-                        .textFieldStyle(.roundedBorder)
-                    Button(AppLocalization.string("保存", locale: locale)) {
-                        let saved = plugin.saveSecret(feishuWebhookInput, for: .feishuWebhookURL)
-                        feishuStatusIsError = !saved
-                        if saved {
-                            feishuWebhookInput = ""
-                            feishuStatusMessage = AppLocalization.string("凭据已保存至 macOS 钥匙串", locale: locale)
-                        } else {
-                            feishuStatusMessage = AppLocalization.string(
-                                "Webhook 地址必须是有效的飞书或 Lark HTTPS 链接，且不含账号信息。",
-                                locale: locale
-                            )
+                        .textFieldStyle(SettingsGlassTextFieldStyle())
+                        .onSubmit {
+                            saveFeishuWebhook()
                         }
+                    Button(AppLocalization.string("保存", locale: locale)) {
+                        saveFeishuWebhook()
                     }
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .controlSize(.small)
                     .disabled(feishuWebhookInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if plugin.hasFeishuWebhook {
                         Button(AppLocalization.string("清除", locale: locale)) {
                             plugin.clearSecret(for: .feishuWebhookURL)
-                            feishuStatusMessage = nil
+                            feishuWebhookStatusMessage = nil
+                            feishuWebhookStatusIsError = false
                         }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        .controlSize(.small)
                     }
+                }
+                if let feishuWebhookStatusMessage {
+                    Text(verbatim: feishuWebhookStatusMessage)
+                        .font(.system(size: 11))
+                        .foregroundStyle(feishuWebhookStatusIsError ? Color.red : Color.secondary)
                 }
             }
             .padding(.vertical, 10)
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(verbatim: "App ID / App Secret")
+                    AppLocalizedText("im.feishu.app_credentials_label")
                         .font(.system(size: 12, weight: .medium))
                     Spacer(minLength: 8)
                     statusBadge(configured: plugin.hasFeishuAppCredentials)
                 }
-                HStack(spacing: 8) {
-                    SecureField(AppLocalization.string("App ID（钥匙串）", locale: locale), text: $feishuAppIDInput)
-                        .textFieldStyle(.roundedBorder)
-                    SecureField(AppLocalization.string("App Secret（钥匙串）", locale: locale), text: $feishuAppSecretInput)
-                        .textFieldStyle(.roundedBorder)
-                    Button(AppLocalization.string("保存", locale: locale)) {
-                        let ok = plugin.saveFeishuAppCredentials(appID: feishuAppIDInput, appSecret: feishuAppSecretInput)
-                        feishuStatusIsError = !ok
-                        if ok {
-                            feishuAppIDInput = ""
-                            feishuAppSecretInput = ""
-                            feishuStatusMessage = AppLocalization.string("凭据已保存至 macOS 钥匙串", locale: locale)
-                        } else {
-                            feishuStatusMessage = AppLocalization.string("无法写入 macOS 钥匙串", locale: locale)
-                        }
+                TextField(AppLocalization.string("App ID（钥匙串）", locale: locale), text: $feishuAppIDInput)
+                    .textFieldStyle(SettingsGlassTextFieldStyle())
+                    .onSubmit {
+                        saveFeishuAppCredentials()
                     }
+                SecureField(AppLocalization.string("App Secret（钥匙串）", locale: locale), text: $feishuAppSecretInput)
+                    .textFieldStyle(SettingsGlassTextFieldStyle())
+                    .onSubmit {
+                        saveFeishuAppCredentials()
+                    }
+                HStack(spacing: 8) {
+                    Button(AppLocalization.string("保存", locale: locale)) {
+                        saveFeishuAppCredentials()
+                    }
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .controlSize(.small)
                     .disabled(
                         feishuAppIDInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             || feishuAppSecretInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -256,14 +323,17 @@ struct IMNotificationsSettingsView: View {
                     if plugin.hasFeishuAppCredentials {
                         Button(AppLocalization.string("清除", locale: locale)) {
                             plugin.clearFeishuAppCredentials()
-                            feishuStatusMessage = nil
+                            feishuAppStatusMessage = nil
+                            feishuAppStatusIsError = false
                         }
+                        .buttonStyle(SettingsTintedButtonStyle())
+                        .controlSize(.small)
                     }
                 }
-                if let feishuStatusMessage {
-                    Text(verbatim: feishuStatusMessage)
+                if let feishuAppStatusMessage {
+                    Text(verbatim: feishuAppStatusMessage)
                         .font(.system(size: 11))
-                        .foregroundStyle(feishuStatusIsError ? Color.red : Color.secondary)
+                        .foregroundStyle(feishuAppStatusIsError ? Color.red : Color.secondary)
                 }
             }
             .padding(.vertical, 10)
@@ -275,14 +345,129 @@ struct IMNotificationsSettingsView: View {
                     AppLocalization.string("多个 ID 用逗号或空格分隔", locale: locale),
                     text: $feishuChatIDsDraft
                 )
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(SettingsGlassTextFieldStyle())
                 .focused($focusedIDField, equals: .feishu)
                 .onSubmit {
-                    plugin.feishuChatIDsText = feishuChatIDsDraft
+                    feishuSaveTask?.cancel()
+                    commitFeishuChatIDs(syncDraft: true)
+                }
+                if feishuIDCount > 20 {
+                    Text(AppLocalization.format("im.ids.limit_hint", locale: locale, [20]))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.zislaWarning)
+                } else if plugin.feishuEnabled, plugin.hasFeishuAppCredentials, feishuIDCount == 0 {
+                    AppLocalizedText("im.feishu.missing_chats_hint")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.zislaWarning)
                 }
             }
             .padding(.vertical, 10)
+            platformErrorRow(for: .feishu)
         }
+    }
+
+    @ViewBuilder
+    private func platformErrorRow(for platform: IMPlatform) -> some View {
+        if let error = plugin.service.platformErrors[platform] {
+            Divider()
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.zislaWarning)
+                Text(verbatim: IMNotificationsPlugin.localizedError(error, locale: locale))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.zislaWarning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func saveSlackToken() {
+        let trimmed = slackTokenInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let saved = plugin.saveSecret(slackTokenInput, for: .slackBotToken)
+        slackStatusIsError = !saved
+        if saved {
+            slackTokenInput = ""
+            slackStatusMessage = AppLocalization.string("凭据已保存至 macOS 钥匙串", locale: locale)
+        } else {
+            slackStatusMessage = AppLocalization.string("无法写入 macOS 钥匙串", locale: locale)
+        }
+    }
+
+    private func saveFeishuWebhook() {
+        let trimmed = feishuWebhookInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let saved = plugin.saveSecret(feishuWebhookInput, for: .feishuWebhookURL)
+        feishuWebhookStatusIsError = !saved
+        if saved {
+            feishuWebhookInput = ""
+            feishuWebhookStatusMessage = AppLocalization.string("凭据已保存至 macOS 钥匙串", locale: locale)
+        } else {
+            feishuWebhookStatusMessage = AppLocalization.string(
+                "Webhook 地址必须是有效的飞书或 Lark HTTPS 链接，且不含账号信息。",
+                locale: locale
+            )
+        }
+    }
+
+    private func saveFeishuAppCredentials() {
+        let trimmedID = feishuAppIDInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSecret = feishuAppSecretInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedID.isEmpty, !trimmedSecret.isEmpty else { return }
+        let ok = plugin.saveFeishuAppCredentials(appID: trimmedID, appSecret: trimmedSecret)
+        feishuAppStatusIsError = !ok
+        if ok {
+            feishuAppIDInput = ""
+            feishuAppSecretInput = ""
+            feishuAppStatusMessage = AppLocalization.string("凭据已保存至 macOS 钥匙串", locale: locale)
+        } else {
+            feishuAppStatusMessage = AppLocalization.string("无法写入 macOS 钥匙串", locale: locale)
+        }
+    }
+
+    private func scheduleSlackIDsSave() {
+        slackSaveTask?.cancel()
+        slackSaveTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            commitSlackChannelIDs(syncDraft: false)
+        }
+    }
+
+    private func scheduleFeishuIDsSave() {
+        feishuSaveTask?.cancel()
+        feishuSaveTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            commitFeishuChatIDs(syncDraft: false)
+        }
+    }
+
+    private func commitSlackChannelIDs(syncDraft: Bool) {
+        plugin.slackChannelIDsText = slackChannelIDsDraft
+        if syncDraft {
+            let normalized = plugin.slackChannelIDsText
+            if slackChannelIDsDraft != normalized {
+                slackChannelIDsDraft = normalized
+            }
+        }
+    }
+
+    private func commitFeishuChatIDs(syncDraft: Bool) {
+        plugin.feishuChatIDsText = feishuChatIDsDraft
+        if syncDraft {
+            let normalized = plugin.feishuChatIDsText
+            if feishuChatIDsDraft != normalized {
+                feishuChatIDsDraft = normalized
+            }
+        }
+    }
+
+    private func commitIdentifierDrafts() {
+        commitSlackChannelIDs(syncDraft: true)
+        commitFeishuChatIDs(syncDraft: true)
     }
 
     private func settingsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -313,11 +498,6 @@ struct IMNotificationsSettingsView: View {
         }
         .padding(.vertical, 10)
         .settingsSearchAnchor(.row(AppLocalization.string(titleKey, locale: locale)))
-    }
-
-    private func commitIdentifierDrafts() {
-        plugin.slackChannelIDsText = slackChannelIDsDraft
-        plugin.feishuChatIDsText = feishuChatIDsDraft
     }
 
     private func statusBadge(configured: Bool) -> some View {

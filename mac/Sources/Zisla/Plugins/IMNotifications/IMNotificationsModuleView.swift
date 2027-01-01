@@ -3,10 +3,18 @@ import ZislaCore
 import ZislaKit
 
 struct IMNotificationsModuleView: View {
+    private enum ModuleField: Hashable {
+        case reply(String)
+        case webhook
+    }
+
     @ObservedObject var plugin: IMNotificationsPlugin
+    var onTransientInteractionChanged: (Bool) -> Void = { _ in }
+
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.islandSurfaceTone) private var surfaceTone
 
     @State private var selectedPlatform: IMPlatform?
     @State private var replyingMessageID: String?
@@ -16,16 +24,49 @@ struct IMNotificationsModuleView: View {
     @State private var webhookDraft = ""
     @State private var isSendingWebhook = false
     @State private var webhookError: String?
+    @FocusState private var focusedField: ModuleField?
+
+    private var visiblePlatforms: [IMPlatform] {
+        IMPlatform.allCases.filter { plugin.enabledPlatforms.contains($0) }
+    }
 
     private var filteredMessages: [IMNotificationMessage] {
         guard let selectedPlatform else { return plugin.service.messages }
         return plugin.service.messages.filter { $0.platform == selectedPlatform }
     }
 
+    private var scopedUnreadCount: Int {
+        filteredMessages.reduce(0) { $0 + ($1.isRead ? 0 : 1) }
+    }
+
     private var showsFeishuWebhookBar: Bool {
         plugin.feishuEnabled
             && plugin.hasFeishuWebhook
             && (selectedPlatform == nil || selectedPlatform == .feishu)
+    }
+
+    private var isHoldingIslandOpen: Bool {
+        replyingMessageID != nil || !webhookDraft.isEmpty || isSendingReply || isSendingWebhook
+    }
+
+    private var sortedPlatformErrors: [(IMPlatform, IMNotificationAdapterError)] {
+        let targets: [IMPlatform]
+        if let selectedPlatform {
+            targets = [selectedPlatform]
+        } else {
+            targets = visiblePlatforms
+        }
+        return targets.compactMap { platform in
+            plugin.service.platformErrors[platform].map { (platform, $0) }
+        }
+    }
+
+    private var showsMessagesPermissionBanner: Bool {
+        let relevant = selectedPlatform == nil || selectedPlatform == .messages
+        return relevant
+            && plugin.messagesEnabled
+            && plugin.fullDiskAccessStatus != .granted
+            && plugin.fullDiskAccessStatus != .unknown
     }
 
     var body: some View {
@@ -40,28 +81,51 @@ struct IMNotificationsModuleView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .onAppear {
+            if let selectedPlatform, !plugin.enabledPlatforms.contains(selectedPlatform) {
+                self.selectedPlatform = nil
+            }
             if plugin.isEnabled {
                 plugin.refreshSecretPresence()
             }
             if plugin.messagesEnabled {
                 plugin.refreshPermissionStatus()
             }
+            onTransientInteractionChanged(isHoldingIslandOpen)
+        }
+        .onChange(of: plugin.enabledPlatforms) { _, platforms in
+            if let selectedPlatform, !platforms.contains(selectedPlatform) {
+                self.selectedPlatform = nil
+            }
+        }
+        .onChange(of: isHoldingIslandOpen) { _, holding in
+            onTransientInteractionChanged(holding)
+        }
+        .onChange(of: replyDraft) { _, _ in
+            if replyError != nil {
+                replyError = nil
+            }
+        }
+        .onChange(of: webhookDraft) { _, _ in
+            if webhookError != nil {
+                webhookError = nil
+            }
+        }
+        .onDisappear {
+            onTransientInteractionChanged(false)
         }
     }
 
     private var headerBar: some View {
-        HStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    filterChip(platform: nil, titleKey: "全部", symbol: "tray.full.fill")
-                    ForEach(IMPlatform.allCases) { platform in
-                        filterChip(platform: platform, titleKey: platform.titleKey, symbol: platform.symbol)
-                    }
+        HStack(spacing: 6) {
+            HStack(spacing: 5) {
+                filterChip(platform: nil, titleKey: "全部", symbol: "tray.full.fill")
+                ForEach(visiblePlatforms) { platform in
+                    filterChip(platform: platform, titleKey: platform.titleKey, symbol: platform.symbol)
                 }
             }
             Spacer(minLength: 4)
-            if plugin.service.unreadCount > 0 {
-                Text(AppLocalization.format("未读 %ld", locale: locale, [plugin.service.unreadCount]))
+            if scopedUnreadCount > 0 {
+                Text(AppLocalization.format("未读 %ld", locale: locale, [scopedUnreadCount]))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -78,14 +142,14 @@ struct IMNotificationsModuleView: View {
             .accessibilityLabel(AppLocalization.string(plugin.isMuted ? "取消静音" : "静音", locale: locale))
 
             Button {
-                plugin.service.markAllAsRead()
+                plugin.markAllAsRead(platform: selectedPlatform)
             } label: {
                 Image(systemName: "checkmark.circle")
                     .font(.system(size: 12, weight: .medium))
                     .frame(width: 24, height: 24)
             }
             .buttonStyle(.plain)
-            .disabled(plugin.service.unreadCount == 0)
+            .disabled(scopedUnreadCount == 0)
             .help(AppLocalization.string("全部已读", locale: locale))
             .accessibilityLabel(AppLocalization.string("全部已读", locale: locale))
 
@@ -111,10 +175,12 @@ struct IMNotificationsModuleView: View {
 
     private func filterChip(platform: IMPlatform?, titleKey: String, symbol: String) -> some View {
         let active = selectedPlatform == platform
+        let idleOpacity = surfaceTone == .night ? 0.06 : 0.10
         let fill = active
             ? Color.accentColor.opacity(reduceTransparency ? 0.85 : 0.35)
-            : Color.white.opacity(reduceTransparency ? 0.16 : 0.08)
+            : Color.white.opacity(reduceTransparency ? 0.16 : idleOpacity)
         return Button {
+            guard !isSendingReply else { return }
             if reduceMotion {
                 selectedPlatform = platform
             } else {
@@ -130,11 +196,12 @@ struct IMNotificationsModuleView: View {
                     .font(.system(size: 11, weight: active ? .semibold : .medium))
                     .lineLimit(1)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 9)
             .padding(.vertical, 5)
             .background(fill, in: Capsule())
         }
         .buttonStyle(.plain)
+        .disabled(isSendingReply)
     }
 
     @ViewBuilder
@@ -145,42 +212,56 @@ struct IMNotificationsModuleView: View {
                 titleKey: "尚未启用任何消息平台",
                 detailKey: "请在「设置 → 插件 → Echo」中开启信息、Slack 或飞书。"
             )
-        } else if showsMessagesPermissionBanner {
-            VStack(spacing: 10) {
-                permissionBanner
-                if !filteredMessages.isEmpty {
+        } else {
+            VStack(spacing: 8) {
+                if showsMessagesPermissionBanner {
+                    permissionBanner
+                }
+                if !filteredMessages.isEmpty, !sortedPlatformErrors.isEmpty {
+                    inlineErrorStrip
+                }
+                if filteredMessages.isEmpty {
+                    if let first = sortedPlatformErrors.first {
+                        emptyStateCard(
+                            symbol: "exclamationmark.triangle.fill",
+                            title: formattedPlatformError(platform: first.0, error: first.1),
+                            detailKey: nil
+                        )
+                    } else {
+                        emptyStateCard(
+                            symbol: "tray",
+                            titleKey: "暂无消息",
+                            detailKey: nil
+                        )
+                    }
+                } else {
                     messageList
                 }
             }
-        } else if filteredMessages.isEmpty {
-            if let error = activePlatformError {
-                emptyStateCard(
-                    symbol: "exclamationmark.triangle.fill",
-                    title: IMNotificationsPlugin.localizedError(error, locale: locale),
-                    detailKey: nil
-                )
-            } else {
-                emptyStateCard(
-                    symbol: "tray",
-                    titleKey: "暂无消息",
-                    detailKey: nil
-                )
+        }
+    }
+
+    private var inlineErrorStrip: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(sortedPlatformErrors, id: \.0) { platform, error in
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.zislaWarning)
+                    Text(verbatim: formattedPlatformError(platform: platform, error: error))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-        } else {
-            messageList
         }
-    }
-
-    private var showsMessagesPermissionBanner: Bool {
-        let relevant = selectedPlatform == nil || selectedPlatform == .messages
-        return relevant && plugin.messagesEnabled && plugin.fullDiskAccessStatus != .granted
-    }
-
-    private var activePlatformError: IMNotificationAdapterError? {
-        if let selectedPlatform {
-            return plugin.service.platformErrors[selectedPlatform]
-        }
-        return plugin.service.platformErrors.values.first
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            Color.zislaWarning.opacity(reduceTransparency ? 0.22 : 0.12),
+            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+        )
     }
 
     private var permissionBanner: some View {
@@ -225,23 +306,26 @@ struct IMNotificationsModuleView: View {
     }
 
     private var messageList: some View {
-        ScrollView {
+        ScrollView(.vertical) {
             LazyVStack(spacing: 8) {
                 ForEach(filteredMessages) { message in
                     messageRow(message)
                 }
             }
+            .frame(maxWidth: .infinity)
             .padding(.bottom, 6)
         }
         .scrollIndicators(.visible)
         .thinScrollChrome()
+        .frame(maxWidth: .infinity)
     }
 
     private func messageRow(_ message: IMNotificationMessage) -> some View {
         let senderText = message.sender.isEmpty
             ? AppLocalization.string("未知发件人", locale: locale)
             : message.sender
-        let cardFill = Color.white.opacity(reduceTransparency ? 0.12 : (message.isRead ? 0.04 : 0.08))
+        let baseOpacity = surfaceTone == .night ? 0.05 : 0.08
+        let cardFill = Color.white.opacity(reduceTransparency ? 0.12 : (message.isRead ? baseOpacity * 0.55 : baseOpacity))
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 8) {
                 if !message.isRead {
@@ -259,7 +343,7 @@ struct IMNotificationsModuleView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 6)
-                Text(message.timestamp, style: .relative)
+                Text(verbatim: Self.relativeTimestamp(for: message.timestamp, now: plugin.currentTime, locale: locale))
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
@@ -278,22 +362,24 @@ struct IMNotificationsModuleView: View {
                     .font(.system(size: 11))
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
+                    .disabled(isSendingReply)
                 }
                 if message.canReply {
                     Button(AppLocalization.string("回复", locale: locale)) {
+                        guard !isSendingReply else { return }
                         if replyingMessageID == message.id {
-                            replyingMessageID = nil
-                            replyDraft = ""
-                            replyError = nil
+                            dismissReplyComposer()
                         } else {
                             replyingMessageID = message.id
                             replyDraft = ""
                             replyError = nil
+                            focusedField = .reply(message.id)
                         }
                     }
                     .font(.system(size: 11, weight: .medium))
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.accentColor)
+                    .disabled(isSendingReply)
                 }
                 Spacer(minLength: 0)
             }
@@ -304,6 +390,7 @@ struct IMNotificationsModuleView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
@@ -311,22 +398,40 @@ struct IMNotificationsModuleView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 TextField(AppLocalization.string("输入回复内容…", locale: locale), text: $replyDraft)
-                    .textFieldStyle(.roundedBorder)
-                    .controlSize(.small)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(inputSurfaceFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(Color.strokeCard, lineWidth: 1)
+                    }
+                    .focused($focusedField, equals: .reply(message.id))
                     .disabled(isSendingReply)
                     .onSubmit {
                         submitReply(to: message)
                     }
-                Button(AppLocalization.string("发送", locale: locale)) {
+                    .onKeyPress(.escape) {
+                        guard !isSendingReply else { return .ignored }
+                        dismissReplyComposer()
+                        return .handled
+                    }
+                Button {
                     submitReply(to: message)
+                } label: {
+                    if isSendingReply {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Text(AppLocalization.string("发送", locale: locale))
+                    }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .disabled(isSendingReply || replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button(AppLocalization.string("取消", locale: locale)) {
-                    replyingMessageID = nil
-                    replyDraft = ""
-                    replyError = nil
+                    dismissReplyComposer()
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 11))
@@ -342,21 +447,36 @@ struct IMNotificationsModuleView: View {
         }
     }
 
+    private func dismissReplyComposer() {
+        replyingMessageID = nil
+        replyDraft = ""
+        replyError = nil
+        focusedField = nil
+    }
+
     private func submitReply(to message: IMNotificationMessage) {
         let draft = replyDraft
-        guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !isSendingReply else { return }
+        guard replyingMessageID == message.id,
+              !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !isSendingReply
+        else { return }
         isSendingReply = true
         replyError = nil
         Task {
             defer { isSendingReply = false }
             do {
                 try await plugin.service.sendReply(to: message, text: draft)
-                replyDraft = ""
-                replyingMessageID = nil
+                if replyingMessageID == message.id {
+                    dismissReplyComposer()
+                }
             } catch let error as IMNotificationAdapterError {
-                replyError = IMNotificationsPlugin.localizedError(error, locale: locale)
+                if replyingMessageID == message.id {
+                    replyError = IMNotificationsPlugin.localizedError(error, locale: locale)
+                }
             } catch {
-                replyError = AppLocalization.string("发送失败", locale: locale)
+                if replyingMessageID == message.id {
+                    replyError = AppLocalization.string("发送失败", locale: locale)
+                }
             }
         }
     }
@@ -368,15 +488,37 @@ struct IMNotificationsModuleView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                 TextField(AppLocalization.string("通过飞书 Webhook 发送消息…", locale: locale), text: $webhookDraft)
-                    .textFieldStyle(.roundedBorder)
-                    .controlSize(.small)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(inputSurfaceFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(Color.strokeCard, lineWidth: 1)
+                    }
+                    .focused($focusedField, equals: .webhook)
                     .disabled(isSendingWebhook)
                     .accessibilityLabel(AppLocalization.string("飞书 Webhook 快捷发送", locale: locale))
                     .onSubmit {
                         submitFeishuWebhook()
                     }
-                Button(AppLocalization.string("发送", locale: locale)) {
+                    .onKeyPress(.escape) {
+                        guard !isSendingWebhook else { return .ignored }
+                        webhookDraft = ""
+                        webhookError = nil
+                        focusedField = nil
+                        return .handled
+                    }
+                Button {
                     submitFeishuWebhook()
+                } label: {
+                    if isSendingWebhook {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Text(AppLocalization.string("发送", locale: locale))
+                    }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
@@ -407,5 +549,21 @@ struct IMNotificationsModuleView: View {
                 webhookError = AppLocalization.string("发送失败", locale: locale)
             }
         }
+    }
+
+    private var inputSurfaceFill: Color {
+        Color.white.opacity(reduceTransparency ? 0.16 : surfaceTone.frostedCardTintOpacity(isInput: true) + 0.05)
+    }
+
+    private func formattedPlatformError(platform: IMPlatform, error: IMNotificationAdapterError) -> String {
+        let label = AppLocalization.string(platform.titleKey, locale: locale)
+        return "\(label): \(IMNotificationsPlugin.localizedError(error, locale: locale))"
+    }
+
+    static func relativeTimestamp(for date: Date, now: Date, locale: Locale) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.unitsStyle = .short
+        return formatter.localizedString(for: date, relativeTo: now)
     }
 }

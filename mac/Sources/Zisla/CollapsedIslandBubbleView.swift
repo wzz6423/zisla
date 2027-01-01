@@ -6,6 +6,7 @@ struct CollapsedIslandBubbleView: View {
     let item: CollapsedIslandBubbles.Item
     let settings: FeatureSettings
     let queue: SideNoticeQueue
+    var onOpenIMNotifications: () -> Void = {}
     private let height = CollapsedIslandBubbles.height
 
     var body: some View {
@@ -35,7 +36,8 @@ struct CollapsedIslandBubbleView: View {
             } else {
                 CompactPillStatusContent(presentation: item.presentation, text: item.presentation.text,
                                          edge: .top, visualizationStyle: settings.mediaVisualizationStyle,
-                                         item: nil, date: .now, leadingInset: 8, queue: queue)
+                                         item: nil, date: .now, leadingInset: 8,
+                                         onOpenIMNotifications: onOpenIMNotifications, queue: queue)
             }
         }
         .frame(width: item.width, height: height)
@@ -68,6 +70,7 @@ struct CollapsedIslandBubbleSlot: View, Animatable {
     let settings: FeatureSettings
     let queue: SideNoticeQueue
     var notchBackground: IslandNotchBackground? = nil
+    var onOpenIMNotifications: () -> Void = {}
 
     var effectiveNotchBackground: IslandNotchBackground {
         notchBackground ?? settings.islandNotchBackground
@@ -90,7 +93,8 @@ struct CollapsedIslandBubbleSlot: View, Animatable {
                     .environment(\.colorScheme, .dark)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                CollapsedIslandBubbleView(item: item, settings: settings, queue: queue)
+                CollapsedIslandBubbleView(item: item, settings: settings, queue: queue,
+                                          onOpenIMNotifications: onOpenIMNotifications)
                     .mask { Capsule().frame(width: geometry.capsule.width, height: geometry.capsule.height) }
                     .position(x: geometry.capsule.midX, y: geometry.capsule.midY)
                     .opacity(geometry.contentOpacity)
