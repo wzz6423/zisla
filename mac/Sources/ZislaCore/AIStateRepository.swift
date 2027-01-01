@@ -124,6 +124,64 @@ public struct AIStateRepository: Sendable {
         return try openDatabase().removeLiveActivity(id: id)
     }
 
+    public func enqueueTaskResponse(_ response: AITaskResponse) throws {
+        try openDatabase().enqueueTaskResponse(response)
+    }
+
+    public func loadTaskResponses(
+        taskID: String? = nil,
+        provider: AIProvider? = nil,
+        since: Date? = nil,
+        consume: Bool = false
+    ) throws -> [AITaskResponse] {
+        try openDatabase().loadTaskResponses(taskID: taskID, provider: provider, since: since, consume: consume)
+    }
+
+    public func takeNextTaskResponse(
+        taskID: String? = nil,
+        provider: AIProvider? = nil,
+        since: Date? = nil
+    ) throws -> AITaskResponse? {
+        if let taskID, !AITaskResponse.isValidTaskID(taskID) {
+            throw AIStateRepositoryError.corruptedState
+        }
+        guard taskID != nil || provider != nil else {
+            throw AIStateRepositoryError.corruptedState
+        }
+        return try openDatabase().takeNextTaskResponse(taskID: taskID, provider: provider, since: since)
+    }
+
+    @discardableResult
+    public func clearTaskResponses(taskID: String? = nil, provider: AIProvider? = nil) throws -> Int {
+        try openDatabase().clearTaskResponses(taskID: taskID, provider: provider)
+    }
+
+    public func waitForTaskResponse(
+        taskID: String? = nil,
+        provider: AIProvider? = nil,
+        since: Date? = nil,
+        timeout: TimeInterval = TimeInterval(AITaskResponse.defaultWaitTimeoutSeconds),
+        pollInterval: TimeInterval = 0.1,
+        sleep: (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) },
+        now: () -> Date = Date.init
+    ) throws -> AITaskResponse? {
+        guard taskID != nil || provider != nil else {
+            throw AIStateRepositoryError.corruptedState
+        }
+        if let taskID, !AITaskResponse.isValidTaskID(taskID) {
+            throw AIStateRepositoryError.corruptedState
+        }
+        let deadline = now().addingTimeInterval(max(0, timeout))
+        while true {
+            if let response = try takeNextTaskResponse(taskID: taskID, provider: provider, since: since) {
+                return response
+            }
+            let remaining = deadline.timeIntervalSince(now())
+            guard remaining > 0 else { return nil }
+            sleep(min(max(0.001, pollInterval), remaining))
+        }
+    }
+
     @discardableResult
     public func recordUsage(_ sample: AIUsageSample) throws -> Bool {
         try recordUsage([sample]) > 0

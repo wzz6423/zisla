@@ -192,6 +192,24 @@ zislactl live-activity list
 - `actionURL` consente solo `https`, `http` o route `zisla://` autorizzate (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) senza credenziali, backslash, spazi, traversal o caratteri di controllo.
 - Il plugin ufficiale **Attività live** (`dev.zisla.live-activity`, categoria Sviluppo) è **disattivo per impostazione predefinita** e va abilitato in Impostazioni → Plugin prima che si avviino il socket o il server HTTP. Anche l’API HTTP JSON opzionale su loopback (`127.0.0.1`) è **disattiva per impostazione predefinita** e attivabile in Impostazioni → Plugin → Attività live. Tutte le route (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) richiedono `Authorization: Bearer <token>` confrontato a tempo costante con il token ruotabile `0600` in `~/Library/Application Support/zisla/live-activity.token`, verificano l’header `Host`, limitano il payload a 16 KiB (`413` per chunked o eccesso) e applicano limiti di concorrenza e frequenza.
 
+## `response-poll` / `response-wait` / `response-clear`
+
+L’opzione «Approvazione e risposta rapida IA nell’isola» (Impostazioni → IA) è disattivata per impostazione predefinita. Se abilitata, le attività IA in attesa (`blocked`) mostrano Consenti, Rifiuta e risposta rapida per accodare risposte strutturate in locale per gli hook di `zislactl`, senza leggere prompt né testi delle risposte.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Le risposte sono salvate in SQLite (`task_responses`, fino alle 256 più recenti) e stampate come JSON Lines con `createdAt` in secondi Unix, `decision` (`allow|deny|reply`) e `message` opzionale fino a 4096 byte. `--consume` consuma le righe in modo atomico; `response-wait` esce con codice `75` alla scadenza.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Codici di uscita
 
 | Codice | Significato |
@@ -200,3 +218,4 @@ zislactl live-activity list
 | `64` | Argomento o sottocomando non valido |
 | `65` | Errore nei dati, attività assente o database corrotto |
 | `70` | Errore filesystem o altro errore di esecuzione |
+| `75` | Timeout in attesa di una risposta dall’isola |

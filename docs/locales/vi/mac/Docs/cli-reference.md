@@ -192,6 +192,24 @@ zislactl live-activity list
 - `actionURL` chỉ cho phép `https`, `http` hoặc các tuyến `zisla://` hợp lệ (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) không chứa thông tin xác thực, dấu gạch chéo ngược, khoảng trắng, traversal hay ký tự điều khiển.
 - Phần bổ trợ chính thức **Hoạt động trực tiếp** (`dev.zisla.live-activity`, danh mục Lập trình) **mặc định tắt** và cần bật trong Cài đặt → Phần bổ trợ trước khi socket hoặc máy chủ HTTP khởi chạy. API HTTP JSON loopback (`127.0.0.1`) tùy chọn cũng **mặc định tắt** và có thể bật trong Cài đặt → Phần bổ trợ → Hoạt động trực tiếp. Mọi tuyến (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) yêu cầu `Authorization: Bearer <token>` so sánh hằng thời gian với mã `0600` có thể đổi tại `~/Library/Application Support/zisla/live-activity.token`, kiểm tra header `Host`, giới hạn tải trọng 16 KiB (`413` cho chunked/quá cỡ) và áp dụng giới hạn đồng thời cùng tần suất.
 
+## `response-poll` / `response-wait` / `response-clear`
+
+Tùy chọn “Phê duyệt và trả lời nhanh AI trong đảo” (Cài đặt → AI) tắt theo mặc định. Khi bật, dòng tác vụ AI đang chờ (`blocked`) hiển thị nút Cho phép, Từ chối và trả lời nhanh để xếp phản hồi có cấu trúc cục bộ cho hook `zislactl` mà không đọc prompt hay nội dung trả lời.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Phản hồi được lưu trong SQLite (`task_responses`, giữ tối đa 256 dòng mới nhất) và in ra dạng JSON Lines với `createdAt` tính bằng giây Unix, `decision` là `allow|deny|reply`, và `message` tùy chọn tối đa 4096 byte. `--consume` xóa nguyên tử các dòng đã trả về; `response-wait` thoát với mã `75` khi hết thời gian chờ.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Mã thoát
 
 | Mã | Ý nghĩa |
@@ -200,3 +218,4 @@ zislactl live-activity list
 | `64` | Tham số hoặc lệnh con không hợp lệ |
 | `65` | Lỗi dữ liệu, tác vụ thiếu hoặc cơ sở dữ liệu hỏng |
 | `70` | Lỗi hệ thống tệp hoặc lỗi thực thi khác |
+| `75` | Hết thời gian chờ phản hồi tác vụ trong đảo |

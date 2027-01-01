@@ -192,6 +192,24 @@ zislactl live-activity list
 - `actionURL` допускает только `https`, `http` и разрешённые маршруты `zisla://` (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) без учётных данных, обратных слешей, пробелов, обхода путей и управляющих символов.
 - Официальный плагин **Живые события** (`dev.zisla.live-activity`, категория «Разработка») **выключен по умолчанию** и должен быть включён в «Настройки → Плагины» перед запуском сокета или HTTP-сервера. Необязательный HTTP JSON API только на `127.0.0.1` также **выключен по умолчанию** и включается в «Настройки → Плагины → Живые события». Все маршруты (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) требуют `Authorization: Bearer <token>` с постоянным по времени сравнением против сменного токена `0600` в `~/Library/Application Support/zisla/live-activity.token`, проверяют заголовок `Host`, ограничивают тело 16 KiB (`413` для chunked/превышения) и применяют лимиты параллельности и частоты.
 
+## `response-poll` / `response-wait` / `response-clear`
+
+Необязательная настройка «Одобрение и быстрый ответ ИИ в островке» (Настройки → ИИ) выключена по умолчанию. При включении строки ожидающих (`blocked`) задач ИИ показывают кнопки «Разрешить», «Отклонить» и быстрый ответ, ставя структурированный ответ в локальную очередь hook `zislactl` без чтения промптов и ответов.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Ответы сохраняются в SQLite (`task_responses`, хранятся последние 256 записей) и выводятся как JSON Lines с `createdAt` в секундах Unix, `decision` (`allow|deny|reply`) и необязательным `message` до 4096 байт. `--consume` атомарно удаляет выданные строки; `response-wait` завершается с кодом `75` по таймауту.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Коды завершения
 
 | Код | Значение |
@@ -200,3 +218,4 @@ zislactl live-activity list
 | `64` | Неверный аргумент или подкоманда |
 | `65` | Ошибка данных, отсутствующая задача или повреждённая база |
 | `70` | Ошибка файловой системы или другая ошибка выполнения |
+| `75` | Истекло время ожидания ответа на задачу |

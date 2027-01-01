@@ -215,6 +215,24 @@ zislactl live-activity list
 - `actionURL` allows only `https`, `http`, or allowlisted `zisla://` routes (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) without userinfo, backslashes, whitespace, traversal, or control characters.
 - The **Live Activity** official built-in plugin (`dev.zisla.live-activity`, `Developer` category) is **off by default** and must be enabled in Settings → Plugins before the socket or HTTP server starts. An optional loopback-only (`127.0.0.1`) HTTP JSON API is also **off by default** and can be toggled in Settings → Plugins → Live Activity. All routes (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) require `Authorization: Bearer <token>` matching the rotatable `0600` token at `~/Library/Application Support/zisla/live-activity.token` using constant-time comparison, enforce loopback `Host` headers, cap payloads at 16 KiB (rejecting chunked/oversized requests with `413`), and apply concurrency/rate limits.
 
+## `response-poll` / `response-wait` / `response-clear`
+
+Optional “Inline AI Approval and Quick Reply” (Settings → AI) is off by default. When enabled, waiting (`blocked`) AI task rows show Allow, Deny, and quick-reply controls that queue structured responses locally for `zislactl` hooks without reading prompts or answer bodies.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Responses are stored in SQLite (`task_responses`, capped at the newest 256 rows) and printed as JSON Lines with `createdAt` in Unix seconds, `decision` in `allow|deny|reply`, and optional `message` up to 4096 bytes. `--consume` removes returned rows atomically; `response-wait` polls until a response matches by `--id`, `--provider`, or both and exits with `75` on timeout.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Exit codes
 
 | Code | Meaning |
@@ -223,3 +241,4 @@ zislactl live-activity list
 | `64` | Invalid argument or subcommand |
 | `65` | Data error, missing task, or corrupted database |
 | `70` | Filesystem or other runtime error |
+| `75` | Timeout waiting for an inline task response |

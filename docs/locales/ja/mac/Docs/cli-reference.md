@@ -192,6 +192,24 @@ zislactl live-activity list
 - `actionURL` は認証情報・バックスラッシュ・空白・パストラバーサル・制御文字を含まない `https`、`http`、または許可済み `zisla://` ルート（`home`、`dashboard`、`settings`、`plugins`、`module`、`open`）のみ許可します。
 - 公式プラグイン「**ライブアクティビティ**」（`dev.zisla.live-activity`、「開発」カテゴリ）は**既定でオフ**であり、ソケットや HTTP サーバーを起動する前に「設定 → プラグイン」で有効化する必要があります。任意のループバック専用（`127.0.0.1`）HTTP JSON API も**既定でオフ**であり、「設定 → プラグイン → ライブアクティビティ」で切り替えできます。全ルート（`GET /v1/live-activities`、`POST /v1/live-activities`、`PUT /v1/live-activities/<id>`、`DELETE /v1/live-activities/<id>`）で `~/Library/Application Support/zisla/live-activity.token`（`0600`、ローテーション可能）との定数時間比較による `Authorization: Bearer <token>` 認証、ループバック `Host` 検証、16 KiB 上限（chunked・超過は `413`）、同時接続数とレート制限を適用します。
 
+## `response-poll` / `response-wait` / `response-clear`
+
+オプションの「アイランド内 AI 承認とクイック返信」（設定 → AI）はデフォルトでオフです。有効にすると待機中（`blocked`）の AI タスク行に許可・拒否・クイック返信が表示され、プロンプトや回答本文を読まずに `zislactl` hook 用の構造化応答をローカルに返します。
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+応答は SQLite の `task_responses` テーブル（最新 256 件を保持）に保存され、`createdAt`（Unix 秒）、`decision`（`allow|deny|reply`）、最大 4096 バイトの任意 `message` を含む JSON Lines で出力されます。`--consume` はトランザクション内で原子的に消費し、`response-wait` はタイムアウト時に終了コード `75` を返します。
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## 終了コード
 
 | コード | 意味 |
@@ -200,3 +218,4 @@ zislactl live-activity list
 | `64` | 引数・コマンドの用法エラー |
 | `65` | データエラー、タスクなし、DB 破損 |
 | `70` | ファイルシステムなどの実行時エラー |
+| `75` | アイランド内のタスク応答待ちがタイムアウト |

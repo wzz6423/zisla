@@ -1823,10 +1823,232 @@ struct NowPlayingServiceTests {
             let target: Double? = NowPlayingService.clampedSeekTime(invalid, duration: 180)
             #expect(target == nil)
         }
+        #expect(NowPlayingService.clampedSeekTime(12, duration: 0) == nil)
+        #expect(NowPlayingService.clampedSeekTime(12, duration: -5) == nil)
+        #expect(NowPlayingService.clampedSeekTime(12, duration: .infinity) == nil)
+        #expect(NowPlayingService.clampedSeekTime(12, duration: .nan) == nil)
         #expect(NowPlayingService.clampedSeekTime(12.345_678_9, duration: 180) == 12.345_678_9)
         #expect(NowPlayingService.adapterSeekMicroseconds(12.345_678_9) == 12_345_679)
         #expect(NowPlayingService.adapterSeekMicroseconds(0) == 0)
         #expect(NowPlayingService.adapterSeekMicroseconds(Double(Int64.max) / 1_000_000) == nil)
+    }
+
+    @Test
+    func relativeSeekTargetClampsAndRejectsInvalidInputs() {
+        #expect(NowPlayingService.relativeSeekTarget(currentElapsed: 40, delta: 15, duration: 180) == 55)
+        #expect(NowPlayingService.relativeSeekTarget(currentElapsed: 40, delta: -15, duration: 180) == 25)
+        #expect(NowPlayingService.relativeSeekTarget(currentElapsed: 5, delta: -15, duration: 180) == 0)
+        #expect(NowPlayingService.relativeSeekTarget(currentElapsed: 170, delta: 15, duration: 180) == 180)
+        #expect(NowPlayingService.relativeSeekTarget(currentElapsed: nil, delta: 15, duration: 180) == nil)
+        #expect(NowPlayingService.relativeSeekTarget(currentElapsed: 40, delta: 15, duration: nil) == nil)
+        #expect(NowPlayingService.relativeSeekTarget(currentElapsed: 40, delta: 0, duration: 180) == nil)
+        #expect(NowPlayingService.relativeSeekTarget(currentElapsed: 40, delta: .nan, duration: 180) == nil)
+        #expect(NowPlayingService.relativeSeekTarget(currentElapsed: .infinity, delta: 15, duration: 180) == nil)
+    }
+
+    @Test
+    func snapshotSupportsSeekRequiresControlsFinitePositiveDurationAndElapsedTime() {
+        func makeSnapshot(
+            duration: Double?,
+            elapsed: Double?,
+            supportsControls: Bool = true
+        ) -> NowPlayingSnapshot {
+            NowPlayingSnapshot(
+                title: "Episode",
+                artist: "Podcast",
+                album: nil,
+                artworkData: nil,
+                duration: duration,
+                elapsedTime: elapsed,
+                isPlaying: true,
+                supportsControls: supportsControls
+            )
+        }
+
+        #expect(makeSnapshot(duration: 180, elapsed: 30).supportsSeek)
+        #expect(makeSnapshot(duration: 180, elapsed: 0).supportsSeek)
+        #expect(!makeSnapshot(duration: 180, elapsed: 30, supportsControls: false).supportsSeek)
+        #expect(!makeSnapshot(duration: nil, elapsed: 30).supportsSeek)
+        #expect(!makeSnapshot(duration: 0, elapsed: 0).supportsSeek)
+        #expect(!makeSnapshot(duration: -10, elapsed: 0).supportsSeek)
+        #expect(!makeSnapshot(duration: .infinity, elapsed: 10).supportsSeek)
+        #expect(!makeSnapshot(duration: .nan, elapsed: 10).supportsSeek)
+        #expect(!makeSnapshot(duration: 180, elapsed: nil).supportsSeek)
+        #expect(!makeSnapshot(duration: 180, elapsed: .infinity).supportsSeek)
+        #expect(!makeSnapshot(duration: 180, elapsed: .nan).supportsSeek)
+    }
+
+    @Test @MainActor
+    func relativeSeekAdvancesFromLiveElapsedTimeChainsAndClamps() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var seeked: [Double] = []
+        let initial = NowPlayingSnapshot(
+            title: "Lecture",
+            artist: "Course",
+            album: nil,
+            artworkData: nil,
+            duration: 100,
+            elapsedTime: 20,
+            timestamp: start,
+            isPlaying: true,
+            supportsControls: true
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            initialRemoteSnapshot: initial,
+            iconCache: ApplicationIconDataCache(
+                genericIcons: [],
+                waitForRetry: { throw CancellationError() },
+                applicationURL: { _ in nil },
+                fileIcon: { _ in nil },
+                runningApplication: { _ in nil }
+            ),
+            setElapsedTime: { seeked.append($0) }
+        )
+        defer { service.stop() }
+        service.resolveSnapshot(from: [])
+
+        let firstSeekDate = start.addingTimeInterval(10)
+        #expect(service.seek(by: 15, at: firstSeekDate))
+        #expect(seeked == [45])
+        #expect(service.snapshot?.elapsedTime == 45)
+        #expect(service.snapshot?.timestamp == firstSeekDate)
+
+        // Advance another 5s from the updated seek timestamp before stepping forward again.
+        let secondSeekDate = firstSeekDate.addingTimeInterval(5)
+        #expect(service.seek(by: 15, at: secondSeekDate))
+        #expect(seeked == [45, 65])
+        #expect(service.snapshot?.elapsedTime == 65)
+        #expect(service.snapshot?.timestamp == secondSeekDate)
+
+        #expect(service.seek(by: 60, at: secondSeekDate))
+        #expect(seeked == [45, 65, 100])
+        #expect(service.snapshot?.elapsedTime == 100)
+
+        #expect(service.seek(by: -150, at: secondSeekDate))
+        #expect(seeked == [45, 65, 100, 0])
+        #expect(service.snapshot?.elapsedTime == 0)
+    }
+
+    @Test @MainActor
+    func relativeSeekRejectsUnsupportedItemsAndMissingBackendWithoutMutatingSnapshot() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let cases: [(NowPlayingSnapshot, Double, Bool)] = [
+            (
+                NowPlayingSnapshot(
+                    title: "Live",
+                    artist: "Radio",
+                    album: nil,
+                    artworkData: nil,
+                    duration: nil,
+                    elapsedTime: 12,
+                    timestamp: now,
+                    isPlaying: true,
+                    supportsControls: true
+                ),
+                15,
+                true
+            ),
+            (
+                NowPlayingSnapshot(
+                    title: "No Elapsed",
+                    artist: "Artist",
+                    album: nil,
+                    artworkData: nil,
+                    duration: 120,
+                    elapsedTime: nil,
+                    timestamp: now,
+                    isPlaying: true,
+                    supportsControls: true
+                ),
+                15,
+                true
+            ),
+            (
+                NowPlayingSnapshot(
+                    title: "Read Only",
+                    artist: "Artist",
+                    album: nil,
+                    artworkData: nil,
+                    duration: 120,
+                    elapsedTime: 30,
+                    timestamp: now,
+                    isPlaying: true,
+                    supportsControls: false
+                ),
+                15,
+                true
+            ),
+            (
+                NowPlayingSnapshot(
+                    title: "Zero Delta",
+                    artist: "Artist",
+                    album: nil,
+                    artworkData: nil,
+                    duration: 120,
+                    elapsedTime: 30,
+                    timestamp: now,
+                    isPlaying: true,
+                    supportsControls: true
+                ),
+                0,
+                true
+            ),
+            (
+                NowPlayingSnapshot(
+                    title: "Nonfinite",
+                    artist: "Artist",
+                    album: nil,
+                    artworkData: nil,
+                    duration: 120,
+                    elapsedTime: 30,
+                    timestamp: now,
+                    isPlaying: true,
+                    supportsControls: true
+                ),
+                .nan,
+                true
+            ),
+            (
+                NowPlayingSnapshot(
+                    title: "No Backend",
+                    artist: "Artist",
+                    album: nil,
+                    artworkData: nil,
+                    duration: 120,
+                    elapsedTime: 30,
+                    timestamp: now,
+                    isPlaying: true,
+                    supportsControls: true
+                ),
+                15,
+                false
+            ),
+        ]
+
+        for (item, delta, hasBackend) in cases {
+            var calls = 0
+            let handler: ((Double) -> Void)? = hasBackend ? { _ in calls += 1 } : nil
+            let service = NowPlayingService(
+                loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+                initialRemoteSnapshot: item,
+                iconCache: ApplicationIconDataCache(
+                    genericIcons: [],
+                    waitForRetry: { throw CancellationError() },
+                    applicationURL: { _ in nil },
+                    fileIcon: { _ in nil },
+                    runningApplication: { _ in nil }
+                ),
+                setElapsedTime: handler
+            )
+            defer { service.stop() }
+            service.resolveSnapshot(from: [])
+            let before = service.snapshot
+
+            #expect(!service.seek(by: delta, at: now), "Expected rejection for \(item.title)")
+            #expect(calls == 0, "Rejected seek must not invoke backend for \(item.title)")
+            #expect(service.snapshot == before, "Rejected seek must not mutate snapshot for \(item.title)")
+        }
     }
 
     @Test

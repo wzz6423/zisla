@@ -1,8 +1,8 @@
 # 第三方声明
 [English](README.md) | **简体中文**
 
-Glider 包含来自[上游计算机操作项目](https://github.com/PycKamil/skyfall/tree/0a81ba1096de849c6325734f5a9dd451b71a54a7)的
-Swift 推理、决策和模型下载源码。源码固定在 commit `0a81ba1096de849c6325734f5a9dd451b71a54a7`，
+Glider 包含来自[上游计算机操作项目](https://github.com/PycKamil/skyfall/tree/6b0f18736158554b985393be26b8305365fb3d2c)的
+Swift 推理、决策和模型下载源码。源码固定在 v0.4.1（commit `6b0f18736158554b985393be26b8305365fb3d2c`），
 并存放在 `mac/Vendor/GliderCore`。推理程序使用 Zisla 提供的窗口快照，并跳过上游个人语音词典。
 Copyright (c) 2026 Kamil Pyć。MIT 许可证见 `GliderCore-LICENSE.txt`。
 
@@ -13,7 +13,7 @@ LipSense 插件引入了 [LipflowKit](https://github.com/amywork777/lipflow/tree
 可选的英文唇读模型权重和词表来自 [eschmechel/auto-avsr-lrs3-vsr-int8-onnx](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx)，
 仅限非商业研究使用（见上游模型卡）。[魔搭](https://modelscope.cn/models/wzz6423/zisla-lip-reading/files)（`553c48d28dde5980c9dc16f18d8561296fded12c`）
 和 [Hugging Face](https://huggingface.co/wzz6423/zisla-lip-reading/tree/0b232a7d002c95214bd40d1b684176e6edb425da) 两个固定版本使用相同的 SHA-256 校验值。
-运行库来自 ONNX Runtime 官方发布页或对应的 GitHub 发布资源 API。
+运行库来自 ONNX Runtime 官方发布页或对应的 GitHub 发布资源 API（Apple 芯片下载与 `ORT_API_VERSION` 23 头文件 ABI 兼容的 `1.32.0`，Intel 芯片下载 `1.23.2`）。
 可选的普通话唇读图 cnvsrc2025.onnx 由 mac/Scripts/generate-lipsense-graph.py 根据 CNVSRC 2025 VSR 基准模型生成。图文件不含模型权重。LipSense 会按需从 Hugging Face revision b16f238d0df860da7e3b9834f959780b1d388f44 或魔搭 revision 89d927c6453bde23e1ec5f56b90b05adbd95d2f2 下载权重。权重 SHA-256 为 577cd9558eea111683a406bc25d69c7161cdb79534c2273fc0d0f044c356231c。中文词表来自 commit e5c4454016ba4eef9e586e77dd58e8981bb5c3e1 的 CNVSRC 2025 VSR 源码。SHA-256 为 635e12ebb5f7dcd60637a4f3c329cd543f1e0e34aa4a6d62ba87185c3666aae0。
 上游 VSR 许可证把源码用途限制为非商业研究和基准比较。普通话模型也仅供非商业研究使用。Zisla 不包含或再分发模型权重。
 
@@ -27,9 +27,9 @@ Google 的 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 和
 这些组件采用 Apache License 2.0，许可证全文见 `MacTools-LICENSE.txt`。
 
 Qwen3-VL 2B Metal 推理还链接了固定版本的
-[llama.cpp b13743](https://github.com/ggml-org/llama.cpp/releases/tag/b13743)
-预编译动态库（`llama-b13743-bin-macos-arm64.tar.gz`，SHA-256
-`fb427cec41ab9f33b0be11c321cf532b4e469b486a2db37fcaff3ae5c09f313d`），校验值固定在
+[llama.cpp b13801](https://github.com/ggml-org/llama.cpp/releases/tag/b13801)
+预编译动态库（`llama-b13801-bin-macos-arm64.tar.gz`，SHA-256
+`b528a0c51f007101cc419bc9141da0a6e1149ad2e063e29138359c977c344183`），校验值固定在
 `mac/Vendor/GliderCore/config/runtime.lock`，C API 头文件位于
 `mac/Helpers/Glider/CGliderLlama/include/`。采用 MIT 许可证，详见本目录的
 `LlamaCpp-LICENSE.txt`。可选模型包从[魔搭](https://modelscope.cn/models/wzz6423/zisla-glider)

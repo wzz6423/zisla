@@ -215,6 +215,24 @@ zislactl live-activity list
 - `actionURL` yalnızca kimlik bilgisi, ters eğik çizgi, boşluk, dizin geçişi veya kontrol karakteri içermeyen `https`, `http` ve izinli `zisla://` rotalarına (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) izin verir.
 - Resmî **Canlı Etkinlik** eklentisi (`dev.zisla.live-activity`, Geliştirici kategorisi) **varsayılan olarak kapalıdır**; soketin veya HTTP sunucusunun başlaması için Ayarlar → Eklentiler’den etkinleştirilmelidir. Yalnızca loopback (`127.0.0.1`) HTTP JSON API de **varsayılan olarak kapalıdır** ve Ayarlar → Eklentiler → Canlı Etkinlik’ten açılabilir. Tüm rotalar (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) `~/Library/Application Support/zisla/live-activity.token` (`0600`, yenilenebilir) ile sabit zamanlı karşılaştırılan `Authorization: Bearer <token>` gerektirir, `Host` başlığını doğrular, yükü 16 KiB ile sınırlar (chunked/aşım → `413`) ve eşzamanlılık ile hız sınırları uygular.
 
+## `response-poll` / `response-wait` / `response-clear`
+
+İsteğe bağlı “Ada içinde AI onayı ve hızlı yanıt” (Ayarlar → AI) varsayılan olarak kapalıdır. Etkinleştirildiğinde bekleyen (`blocked`) AI görev satırları İzin ver, Reddet ve hızlı yanıt denetimlerini gösterir ve istemleri ya da yanıt gövdelerini okumadan `zislactl` hook için yapılandırılmış yanıtları yerel kuyruğa yazar.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Yanıtlar SQLite içinde (`task_responses`, en yeni 256 kayıtla sınırlı) saklanır ve `createdAt` Unix saniyesi, `decision` (`allow|deny|reply`) ile en fazla 4096 baytlık isteğe bağlı `message` içeren JSON Lines olarak yazdırılır. `--consume` dönen satırları atomik biçimde siler; `response-wait` zaman aşımında `75` çıkış kodu döndürür.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Çıkış kodları
 
 | Kod | Anlam |
@@ -223,3 +241,4 @@ zislactl live-activity list
 | `64` | Geçersiz argüman veya alt komut |
 | `65` | Veri hatası, eksik görev veya bozuk veritabanı |
 | `70` | Dosya sistemi veya başka çalışma hatası |
+| `75` | Ada içi görev yanıtı beklenirken zaman aşımı |

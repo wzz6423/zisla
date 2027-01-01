@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import ImageIO
 import SwiftUI
 
@@ -72,14 +73,37 @@ struct OrbitAvatar: View {
         .accessibilityHidden(true)
     }
 
-    private static func pixelSize(of data: Data) -> CGSize? {
+    @MainActor
+    private static let pixelSizeCache: NSCache<NSString, NSValue> = {
+        let cache = NSCache<NSString, NSValue>()
+        cache.countLimit = 64
+        return cache
+    }()
+    @MainActor
+    private(set) static var pixelSizeDecodeCount = 0
+
+    @MainActor
+    static func clearPixelSizeCache() {
+        pixelSizeCache.removeAllObjects()
+        pixelSizeDecodeCount = 0
+    }
+
+    @MainActor
+    static func pixelSize(of data: Data) -> CGSize? {
+        let key = "\(data.count):\(SHA256.hash(data: data))" as NSString
+        if let cached = pixelSizeCache.object(forKey: key) {
+            return cached.sizeValue
+        }
+        pixelSizeDecodeCount &+= 1
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               CGImageSourceGetCount(source) > 0,
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
               let height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
               width > 0, height > 0 else { return nil }
-        return CGSize(width: width, height: height)
+        let size = CGSize(width: width, height: height)
+        pixelSizeCache.setObject(NSValue(size: size), forKey: key)
+        return size
     }
 
     private static func outline(_ kind: OrbitBot.Avatar) -> Path {

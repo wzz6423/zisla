@@ -192,6 +192,24 @@ zislactl live-activity list
 - `actionURL` อนุญาตเฉพาะ `https`, `http` หรือเส้นทาง `zisla://` ที่กำหนดไว้ (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) โดยไม่มีข้อมูลรับรอง, backslash, ช่องว่าง, path traversal หรืออักขระควบคุม
 - ปลั๊กอินอย่างเป็นทางการ **กิจกรรมสด** (`dev.zisla.live-activity` หมวดนักพัฒนา) **ปิดเป็นค่าเริ่มต้น** และต้องเปิดใช้ใน การตั้งค่า → ปลั๊กอิน ก่อนที่ซ็อกเก็ตหรือเซิร์ฟเวอร์ HTTP จะเริ่มทำงาน ส่วน HTTP JSON API แบบ loopback (`127.0.0.1`) ก็ **ปิดเป็นค่าเริ่มต้น** เช่นกัน และเปิดได้ใน การตั้งค่า → ปลั๊กอิน → กิจกรรมสด ทุกเส้นทาง (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) ต้องใช้ `Authorization: Bearer <token>` เทียบแบบ constant-time กับโทเคนสิทธิ์ `0600` ที่หมุนเวียนได้ใน `~/Library/Application Support/zisla/live-activity.token` ตรวจสอบส่วนหัว `Host` จำกัดขนาดข้อมูล 16 KiB (`413` สำหรับ chunked/เกินขนาด) และจำกัดจำนวนการเชื่อมต่อพร้อมกันและอัตราคำขอ
 
+## `response-poll` / `response-wait` / `response-clear`
+
+ตัวเลือก “อนุมัติและตอบกลับด่วน AI ในไอแลนด์” (การตั้งค่า → AI) ปิดเป็นค่าเริ่มต้น เมื่อเปิดใช้ แถวงาน AI ที่รออยู่ (`blocked`) จะแสดงปุ่มอนุญาต ปฏิเสธ และตอบกลับด่วนเพื่อจัดคิวคำตอบแบบมีโครงสร้างในเครื่องสำหรับ `zislactl` hook โดยไม่อ่านพรอมต์หรือเนื้อหาคำตอบ
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+คำตอบถูกเก็บใน SQLite (`task_responses` สูงสุด 256 รายการล่าสุด) และพิมพ์เป็น JSON Lines โดยมี `createdAt` เป็นวินาที Unix, `decision` เป็น `allow|deny|reply` และ `message` ทางเลือกไม่เกิน 4096 ไบต์ `--consume` จะลบรายการที่อ่านแบบอะตอมิก ส่วน `response-wait` จะคืนรหัสออก `75` เมื่อหมดเวลา
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## รหัสออก
 
 | รหัส | ความหมาย |
@@ -200,3 +218,4 @@ zislactl live-activity list
 | `64` | อาร์กิวเมนต์/คำสั่งย่อยผิด |
 | `65` | ข้อมูลผิด งานไม่มี หรือฐานเสีย |
 | `70` | ระบบไฟล์หรือการรันผิด |
+| `75` | หมดเวลารอคำตอบของงานในไอแลนด์ |

@@ -1,11 +1,15 @@
 import Foundation
 import ZislaCore
 
-/// State directory: prefers Application Support/zisla; set `ZISLA_DEBUG=1` to target `zisla-debug`.
+/// State directory: prefers Application Support/zisla; set `ZISLA_DEBUG=1` (or debug `ZISLA_DEBUG_AI_INLINE_APPROVAL=1`) to target `zisla-debug`.
 func defaultStateDirectory(
     environment: [String: String] = ProcessInfo.processInfo.environment
 ) -> URL {
-    LegacyAppDataMigration.applicationSupportDirectory(isDebugBuild: environment["ZISLA_DEBUG"] == "1")
+    var usesDebugDirectory = environment["ZISLA_DEBUG"] == "1"
+    #if DEBUG
+        usesDebugDirectory = usesDebugDirectory || environment["ZISLA_DEBUG_AI_INLINE_APPROVAL"] == "1"
+    #endif
+    return LegacyAppDataMigration.applicationSupportDirectory(isDebugBuild: usesDebugDirectory)
 }
 
 let helpText = """
@@ -37,22 +41,33 @@ zislactl — 向灵动岛推送 AI 进度、用量、通知与状态卡片
               [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
   live-activity remove --id <id>
   live-activity list
+  response-poll  [--id <id>] [--provider <名>] [--since <Unix 秒>] [--consume]
+  response-wait  (--id <id> | --provider <名>) [--timeout <1-3600 秒>] [--since <Unix 秒>]
+  response-clear [--id <id>] [--provider <名>]
   help
 
 参数写法：
   --key value 或 --key=value；每个参数只能写一次。
-  值可以以 -- 开头，但 --failed、--queued 不会被当作值；要传这类字面值请写 --detail=--failed。
-  --failed、--queued 单独出现表示开启，写 =false 或 false 表示关闭。
+  值可以以 -- 开头，但 --failed、--queued、--consume 不会被当作值；要传这类字面值请写 --detail=--failed。
+  --failed、--queued、--consume 单独出现表示开启，写 =false 或 false 表示关闭。
 
 推送的状态卡片会直接显示在灵动岛的「首页」，最多 32 张。
 ID 以 ASCII 字母或数字开头，最多 64 字节，可包含 . _ -。
 标题和值各最多 256 字节，状态最多 128 字节，均为单行文本。
 省略 --ttl 时，卡片持续显示至移除。同一 ID 的更新会替换整张卡片。
 card-list 以 JSON Lines 输出当前卡片，expiresAt 使用 Unix 秒。
+response-poll / response-wait 以 JSON Lines 输出岛内审批或快捷回复（createdAt 使用 Unix 秒）；response-wait 超时返回退出码 75。
 
 状态数据库：\(defaultStateDirectory().appendingPathComponent("ai-state.sqlite").path)
 环境变量：设置 ZISLA_DEBUG=1 可指向调试版目录（zisla-debug）。
 """
+
+func makeJSONLinesEncoder() -> JSONEncoder {
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .secondsSince1970
+    encoder.outputFormatting = [.sortedKeys]
+    return encoder
+}
 
 func printError(_ message: String) {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -130,9 +145,7 @@ func run(arguments: [String]) -> Int32 {
             print("已更新状态卡片 \(card.id)")
 
         case .cardList:
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .secondsSince1970
-            encoder.outputFormatting = [.sortedKeys]
+            let encoder = makeJSONLinesEncoder()
             for card in try repository.loadScriptStatusCards() {
                 print(String(decoding: try encoder.encode(card), as: UTF8.self))
             }
@@ -146,6 +159,40 @@ func run(arguments: [String]) -> Int32 {
 
         case let .liveActivity(liveCommand):
             return try runLiveActivity(liveCommand, repository: repository)
+
+        case let .responsePoll(taskID, provider, since, consume):
+            let encoder = makeJSONLinesEncoder()
+            for response in try repository.loadTaskResponses(
+                taskID: taskID,
+                provider: provider,
+                since: since,
+                consume: consume
+            ) {
+                print(String(decoding: try encoder.encode(response), as: UTF8.self))
+            }
+
+        case let .responseWait(taskID, provider, timeoutSeconds, since):
+            let encoder = makeJSONLinesEncoder()
+            guard let response = try repository.waitForTaskResponse(
+                taskID: taskID,
+                provider: provider,
+                since: since,
+                timeout: TimeInterval(timeoutSeconds)
+            ) else {
+                let target = [taskID, provider?.rawValue].compactMap { $0 }.joined(separator: " / ")
+                printError("错误：等待任务 \(target) 响应超时")
+                return 75 // EX_TEMPFAIL
+            }
+            print(String(decoding: try encoder.encode(response), as: UTF8.self))
+
+        case let .responseClear(taskID, provider):
+            let count = try repository.clearTaskResponses(taskID: taskID, provider: provider)
+            let target = [taskID, provider?.rawValue].compactMap { $0 }.joined(separator: " / ")
+            if !target.isEmpty {
+                print("已清空任务 \(target) 的 \(count) 条响应")
+            } else {
+                print("已清空 \(count) 条任务响应")
+            }
 
         case .help:
             print(helpText)

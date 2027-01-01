@@ -192,6 +192,24 @@ zislactl live-activity list
 - `actionURL` staat alleen `https`, `http` of goedgekeurde `zisla://`-routes (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) toe zonder inloggegevens, backslashes, spaties, padtraversal of stuurtekens.
 - De officiële plug-in **Live-activiteit** (`dev.zisla.live-activity`, categorie Ontwikkeling) staat **standaard uit** en moet in Instellingen → Plug-ins worden ingeschakeld voordat de socket of HTTP-server start. De optionele loopback HTTP JSON API (`127.0.0.1`) staat eveneens **standaard uit** en is in te schakelen via Instellingen → Plug-ins → Live-activiteit. Alle routes (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) vereisen `Authorization: Bearer <token>` via constant-time vergelijking met het roteerbare `0600`-token in `~/Library/Application Support/zisla/live-activity.token`, controleren de `Host`-header, beperken payloads tot 16 KiB (chunked/te groot → `413`) en hanteren gelijktijdigheids- en snelheidslimieten.
 
+## `response-poll` / `response-wait` / `response-clear`
+
+De optionele instelling “AI-goedkeuring en snel antwoord in het eiland” (Instellingen → AI) staat standaard uit. Indien ingeschakeld tonen wachtende (`blocked`) AI-taakrijen knoppen voor Toestaan, Weigeren en snel antwoord die gestructureerde antwoorden lokaal voor `zislactl`-hooks in de wachtrij plaatsen, zonder prompts of antwoordtekst te lezen.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Antwoorden worden opgeslagen in SQLite (`task_responses`, maximaal de nieuwste 256 rijen) en als JSON Lines uitgevoerd met `createdAt` in Unix-seconden, `decision` (`allow|deny|reply`) en een optioneel `message` tot 4096 bytes. `--consume` verwijdert gelezen rijen atomair; `response-wait` sluit af met code `75` bij een time-out.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Afsluitcodes
 
 | Code | Betekenis |
@@ -200,3 +218,4 @@ zislactl live-activity list
 | `64` | Ongeldig argument of subopdracht |
 | `65` | Gegevensfout, ontbrekende taak of beschadigde database |
 | `70` | Bestandssysteem- of andere runtimefout |
+| `75` | Time-out bij het wachten op een taakantwoord |

@@ -192,6 +192,24 @@ zislactl live-activity list
 - يقبل `actionURL` فقط `https` و`http` أو مسارات `zisla://` المسموح بها (`home`، `dashboard`، `settings`، `plugins`، `module`، `open`) دون بيانات اعتماد أو شرطة مائلة عكسية أو مسافات أو اجتياز مسار أو أحرف تحكم.
 - الإضافة الرسمية **النشاط المباشر** (`dev.zisla.live-activity`، فئة التطوير) **مُعطّلة افتراضيًا** ويجب تفعيلها من الإعدادات → الإضافات قبل بدء المقبس أو خادم HTTP. كما أن واجهة HTTP JSON الاختيارية على `127.0.0.1` فقط **مُعطّلة افتراضيًا** ويمكن تفعيلها من الإعدادات → الإضافات → النشاط المباشر. تتطلب جميع المسارات (`GET /v1/live-activities`، `POST /v1/live-activities`، `PUT /v1/live-activities/<id>`، `DELETE /v1/live-activities/<id>`) الترويسة `Authorization: Bearer <token>` بمطابقة ثابتة الزمن للرمز القابل للتدوير ذي الصلاحية `0600` في `~/Library/Application Support/zisla/live-activity.token`، مع التحقق من ترويسة `Host`، وحد 16 KiB للطلب (رفض الطلبات المجزأة أو الزائدة بالرمز `413`)، وحدود للتزامن ومعدل الطلبات.
 
+## `response-poll` / `response-wait` / `response-clear`
+
+خيار «الموافقة والرد السريع للذكاء الاصطناعي داخل الجزيرة» (الإعدادات ← الذكاء الاصطناعي) معطّل افتراضيًا. عند تفعيله، تعرض صفوف المهام المنتظرة (`blocked`) أزرار سماح ورفض وردّ سريع لوضع ردود منظّمة محليًا لخطافات `zislactl` دون قراءة الأوامر أو نص الإجابات.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+تُحفظ الردود في SQLite (`task_responses`، بحد أقصى أحدث 256 سجلًا) وتُطبع بصيغة JSON Lines مع `createdAt` بثواني Unix و`decision` بالقيمة `allow|deny|reply` و`message` اختيارية حتى 4096 بايت. يحذف `--consume` السجلات المقروءة ذريًا؛ ويعود `response-wait` بالرمز `75` عند انتهاء المهلة.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## رموز الخروج
 
 | الرمز | المعنى |
@@ -200,3 +218,4 @@ zislactl live-activity list
 | `64` | معامل أو أمر فرعي غير صالح |
 | `65` | خطأ بيانات أو مهمة غائبة أو قاعدة تالفة |
 | `70` | خطأ ملفات أو خطأ تشغيل آخر |
+| `75` | انتهت مهلة انتظار رد المهمة داخل الجزيرة |

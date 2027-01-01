@@ -597,7 +597,7 @@ struct AIChatClientTests {
         let response = try await client.complete(
             endpoint: AIEndpoint(name: "Local", baseURL: "http://127.0.0.1:1234"),
             protocolKind: protocolKind,
-            model: "google/gemma-4-e4b", systemPrompt: "", messages: [], effort: .high,
+            model: protocolKind == .geminiGenerateContent ? "gemini-2.5-pro" : "google/gemma-4-e4b", systemPrompt: "", messages: [], effort: .high,
             localInference: true, localThinkingEnabled: thinkingEnabled
         )
         #expect(response.content == "Final text")

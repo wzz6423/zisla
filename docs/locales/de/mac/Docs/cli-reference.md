@@ -215,6 +215,24 @@ zislactl live-activity list
 - `actionURL` erlaubt nur `https`, `http` oder freigegebene `zisla://`-Routen (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) ohne Zugangsdaten, Backslashes, Leerzeichen, Pfadtraversal oder Steuerzeichen.
 - Das offizielle Plug-in **Live-Aktivität** (`dev.zisla.live-activity`, Kategorie Entwicklung) ist **standardmäßig deaktiviert** und muss unter Einstellungen → Plug-ins aktiviert werden, bevor Socket oder HTTP-Server starten. Die optionale Loopback-HTTP-JSON-API (`127.0.0.1`) ist ebenfalls **standardmäßig deaktiviert** und lässt sich unter Einstellungen → Plug-ins → Live-Aktivität einschalten. Alle Routen (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) erfordern `Authorization: Bearer <token>` per zeitkonstantem Vergleich gegen das rotierbare `0600`-Token unter `~/Library/Application Support/zisla/live-activity.token`, prüfen den Loopback-`Host`-Header, begrenzen Payloads auf 16 KiB (Chunked/Übergröße → `413`) und setzen Parallelitäts- und Ratenlimits durch.
 
+## `response-poll` / `response-wait` / `response-clear`
+
+Die optionale Funktion „KI-Freigabe und Schnellantwort in der Island“ (Einstellungen → KI) ist standardmäßig deaktiviert. Nach dem Aktivieren zeigen wartende (`blocked`) KI-Aufgabenzeilen Erlauben-, Ablehnen- und Schnellantwort-Steuerelemente, die strukturierte Antworten lokal für `zislactl`-Hooks einreihen, ohne Prompts oder Antworttexte zu lesen.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Antworten werden in SQLite (`task_responses`, maximal die neuesten 256 Einträge) gespeichert und als JSON Lines mit `createdAt` in Unix-Sekunden, `decision` (`allow|deny|reply`) und optionaler `message` bis 4096 Byte ausgegeben. `--consume` entfernt gelesene Einträge atomar; `response-wait` beendet sich bei Zeitüberschreitung mit Code `75`.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Exit-Codes
 
 | Code | Bedeutung |
@@ -223,3 +241,4 @@ zislactl live-activity list
 | `64` | Ungültiges Argument oder Unterbefehl |
 | `65` | Datenfehler, fehlende Aufgabe oder beschädigte Datenbank |
 | `70` | Dateisystem- oder anderer Laufzeitfehler |
+| `75` | Zeitüberschreitung beim Warten auf eine Aufgabenantwort |

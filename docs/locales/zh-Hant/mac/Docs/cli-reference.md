@@ -208,6 +208,24 @@ zislactl live-activity list
 - `actionURL` 僅允許 `https`、`http` 或白名單 `zisla://` 路由（`home`、`dashboard`、`settings`、`plugins`、`module`、`open`），拒絕憑證、反斜線、空白、路徑穿越與控制字元。
 - 官方內建外掛程式「**即時活動**」（`dev.zisla.live-activity`，`開發` 分類）**預設關閉**，需在「設定 → 外掛程式」啟用後才會啟動本機通訊端與 HTTP 服務。選用的本機迴路（`127.0.0.1`）HTTP JSON API 同樣**預設關閉**，可在「設定 → 外掛程式 → 即時活動」依需求開啟。全部介面（`GET /v1/live-activities`、`POST /v1/live-activities`、`PUT /v1/live-activities/<id>`、`DELETE /v1/live-activities/<id>`）皆要求 `Authorization: Bearer <token>` 並以常數時間比對 `0600` 權限的可輪換權杖（`~/Library/Application Support/zisla/live-activity.token`），驗證迴路 `Host` 標頭，限制請求主體不超過 16 KiB（分塊／超限回傳 `413`），並施加並行與頻率限制。
 
+## `response-poll` / `response-wait` / `response-clear`
+
+可選的「AI 島內審批與快捷回覆」（設定 → AI）預設關閉。開啟後，等待中（`blocked`）的 AI 任務列會顯示允許、拒絕與快捷回覆控制項，透過本機 `zislactl` hook 佇列回傳結構化回應，不讀取提示詞或回答正文。
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+回應寫入 SQLite 的 `task_responses` 資料表（最多保留最新 256 筆），並以 JSON Lines 輸出：`createdAt` 使用 Unix 秒，`decision` 為 `allow|deny|reply`，可選 `message` 最多 4096 位元組。`--consume` 會在交易內原子讀取並刪除；`response-wait` 持續等待相符回應，逾時傳回退出碼 `75`。
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## 退出碼
 
 | 退出碼 | 含義 |
@@ -216,3 +234,4 @@ zislactl live-activity list
 | `64` | 參數或子命令錯誤 |
 | `65` | 資料錯誤、任務不存在或資料庫損壞 |
 | `70` | 檔案系統等運行時錯誤 |
+| `75` | 等待島內任務回應逾時 |

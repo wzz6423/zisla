@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "Activa los permisos para las funciones que necesitas";
 "onboarding.permissions.body" = "Permite el acceso ahora o completa la configuración más tarde en los ajustes. Las funciones sin permiso no estarán disponibles mientras tanto.";
 "onboarding.permission.accessibility.title" = "Accesibilidad";
-"onboarding.permission.accessibility.body" = "Para acciones rápidas globales, entrada de texto e interacción con ventanas.";
+"onboarding.permission.accessibility.body" = "Para acciones rápidas globales, entrada de texto, interacción con ventanas y para duplicar notificaciones del sistema.";
 "onboarding.permission.input_monitoring.title" = "Monitorización de entrada";
 "onboarding.permission.input_monitoring.body" = "Para detectar atajos de teclado globales y acciones de entrada.";
 "onboarding.permission.screen_recording.title" = "Grabación de pantalla";
@@ -4561,6 +4561,38 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Festival de los Tulipanes de Estambul";
 "土耳其共和国日" = "Día de la República de Turquía";
+"15 秒" = "15 segundos";
+"60 秒" = "60 segundos";
+"快进快退步长" = "Intervalo de salto";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Muestra los botones de retroceso y avance en los controles multimedia y define los segundos por salto";
+"快退 %ld 秒" = "Retroceder %ld segundos";
+"快进 %ld 秒" = "Avanzar %ld segundos";
+"AI 岛内审批与快捷回复" = "Aprobación y respuesta rápida de IA en la isla";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Permite, rechaza o responde tareas de IA en espera desde la isla y devuelve la respuesta localmente mediante hooks de zislactl; desactivado por defecto y sin leer el contenido de las conversaciones";
+"允许" = "Permitir";
+"拒绝" = "Rechazar";
+"回复或补充说明…" = "Responder o añadir una nota…";
+"发送快捷回复" = "Enviar respuesta rápida";
+"已允许" = "Permitido";
+"已拒绝" = "Rechazado";
+"已回复" = "Respondido";
+"已写入本机 zislactl hook 队列，等待工具读取" = "En cola local para que la herramienta lo lea mediante el hook de zislactl";
+"发送失败" = "Error al enviar";
+"允许 %@" = "Permitir %@";
+"拒绝 %@" = "Rechazar %@";
+"无法读取 AI 任务响应" = "No se pudieron leer las respuestas de tareas de IA";
+"系统通知镜像" = "Duplicar notificaciones del sistema";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Muestra los banners de notificación de macOS de otras apps en la isla dinámica";
+"打开 %@" = "Abrir %@";
+"清除全部通知" = "Borrar todas las notificaciones";
+
+/* Island trackpad gestures */
+"切换功能页" = "Cambiar de módulo";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Desliza a izquierda o derecha con dos dedos en el encabezado expandido para cambiar de módulo";
+"控制媒体播放" = "Controlar reproducción multimedia";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Desliza horizontalmente con dos dedos en la cápsula multimedia contraída para cambiar de pista";
+"关闭临时提示" = "Descartar avisos temporales";
+"在收起态临时提示上双指左右滑动立即关闭" = "Desliza horizontalmente con dos dedos en un aviso temporal contraído para cerrarlo al instante";
 "AI" = "IA";
 "效率" = "Productividad";
 "开发" = "Desarrollo";

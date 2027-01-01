@@ -88,6 +88,20 @@ final class AIStateDatabase {
             )
             """)
             try execute("""
+            CREATE TABLE IF NOT EXISTS task_responses (
+                position INTEGER PRIMARY KEY AUTOINCREMENT,
+                id TEXT UNIQUE NOT NULL,
+                task_id TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                created_at REAL NOT NULL,
+                payload BLOB NOT NULL
+            )
+            """)
+            try execute("""
+            CREATE INDEX IF NOT EXISTS task_responses_task_id_created_at
+            ON task_responses(task_id, created_at, position)
+            """)
+            try execute("""
             CREATE TABLE IF NOT EXISTS usage_samples (
                 position INTEGER PRIMARY KEY AUTOINCREMENT,
                 source_id TEXT UNIQUE,
@@ -348,6 +362,148 @@ final class AIStateDatabase {
         try bind(id, to: 1, in: statement)
         try stepDone(statement)
         return sqlite3_changes(connection) > 0
+    }
+
+    func enqueueTaskResponse(_ response: AITaskResponse) throws {
+        guard response.isValid else { throw AIStateRepositoryError.corruptedState }
+        let payload = try JSONEncoder().encode(response)
+        try transaction {
+            let insert = try prepare("""
+            INSERT INTO task_responses(id, task_id, provider, created_at, payload)
+            VALUES(?, ?, ?, ?, ?)
+            """)
+            defer { sqlite3_finalize(insert) }
+            try bind(response.id, to: 1, in: insert)
+            try bind(response.taskID, to: 2, in: insert)
+            try bind(response.provider.rawValue, to: 3, in: insert)
+            try check(sqlite3_bind_double(insert, 4, response.createdAt.timeIntervalSince1970))
+            try bind(payload, to: 5, in: insert)
+            try stepDone(insert)
+
+            try execute("""
+            DELETE FROM task_responses
+            WHERE position NOT IN (
+                SELECT position FROM task_responses
+                ORDER BY position DESC LIMIT \(AITaskResponse.maximumCount)
+            )
+            """)
+        }
+    }
+
+    func loadTaskResponses(
+        taskID: String? = nil,
+        provider: AIProvider? = nil,
+        since: Date? = nil,
+        consume: Bool = false
+    ) throws -> [AITaskResponse] {
+        if consume {
+            return try transaction {
+                let rows = try queryTaskResponses(taskID: taskID, provider: provider, since: since)
+                let delete = try prepare("DELETE FROM task_responses WHERE position = ?")
+                defer { sqlite3_finalize(delete) }
+                for (position, _) in rows {
+                    sqlite3_reset(delete)
+                    sqlite3_clear_bindings(delete)
+                    try check(sqlite3_bind_int64(delete, 1, position))
+                    try stepDone(delete)
+                }
+                return rows.map(\.response)
+            }
+        }
+        return try queryTaskResponses(taskID: taskID, provider: provider, since: since).map(\.response)
+    }
+
+    func takeNextTaskResponse(
+        taskID: String? = nil,
+        provider: AIProvider? = nil,
+        since: Date? = nil
+    ) throws -> AITaskResponse? {
+        guard taskID != nil || provider != nil else { throw AIStateRepositoryError.corruptedState }
+        return try transaction {
+            guard let match = try queryTaskResponses(taskID: taskID, provider: provider, since: since, limit: 1).first else {
+                return nil
+            }
+            let delete = try prepare("DELETE FROM task_responses WHERE position = ?")
+            defer { sqlite3_finalize(delete) }
+            try check(sqlite3_bind_int64(delete, 1, match.position))
+            try stepDone(delete)
+            return match.response
+        }
+    }
+
+    @discardableResult
+    func clearTaskResponses(taskID: String? = nil, provider: AIProvider? = nil) throws -> Int {
+        var clauses: [String] = []
+        if taskID != nil { clauses.append("task_id = ?") }
+        if provider != nil { clauses.append("provider = ?") }
+        if clauses.isEmpty {
+            try execute("DELETE FROM task_responses")
+            return Int(sqlite3_changes(connection))
+        }
+        let statement = try prepare("DELETE FROM task_responses WHERE \(clauses.joined(separator: " AND "))")
+        defer { sqlite3_finalize(statement) }
+        var bindIndex: Int32 = 1
+        if let taskID {
+            try bind(taskID, to: bindIndex, in: statement)
+            bindIndex += 1
+        }
+        if let provider {
+            try bind(provider.rawValue, to: bindIndex, in: statement)
+        }
+        try stepDone(statement)
+        return Int(sqlite3_changes(connection))
+    }
+
+    /// Filters malformed or tampered rows without blocking delivery of healthy queued responses.
+    private func queryTaskResponses(
+        taskID: String?,
+        provider: AIProvider?,
+        since: Date?,
+        limit: Int? = nil
+    ) throws -> [(position: Int64, response: AITaskResponse)] {
+        var clauses = ["typeof(payload) = 'blob'", "length(payload) <= 8192"]
+        if taskID != nil { clauses.append("task_id = ?") }
+        if provider != nil { clauses.append("provider = ?") }
+        if since != nil { clauses.append("created_at >= ?") }
+        let sql = """
+        SELECT position, id, task_id, provider, payload FROM task_responses
+        WHERE \(clauses.joined(separator: " AND "))
+        ORDER BY position ASC
+        LIMIT \(AITaskResponse.maximumCount)
+        """
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+        var bindIndex: Int32 = 1
+        if let taskID {
+            try bind(taskID, to: bindIndex, in: statement)
+            bindIndex += 1
+        }
+        if let provider {
+            try bind(provider.rawValue, to: bindIndex, in: statement)
+            bindIndex += 1
+        }
+        if let since {
+            try check(sqlite3_bind_double(statement, bindIndex, since.timeIntervalSince1970))
+        }
+
+        let decoder = JSONDecoder()
+        var result: [(position: Int64, response: AITaskResponse)] = []
+        while try stepHasRow(statement, fallback: AppLocalization.text("无法读取 AI 任务响应")) {
+            let position = sqlite3_column_int64(statement, 0)
+            guard let rowID = optionalText(at: 1, in: statement),
+                  let rowTaskID = optionalText(at: 2, in: statement),
+                  let rowProvider = optionalText(at: 3, in: statement),
+                  let response = try? decoder.decode(AITaskResponse.self, from: blob(at: 4, in: statement)),
+                  response.isValid,
+                  response.id == rowID,
+                  response.taskID == rowTaskID,
+                  response.provider.rawValue == rowProvider else {
+                continue
+            }
+            result.append((position: position, response: response))
+            if let limit, result.count >= limit { break }
+        }
+        return result
     }
 
     /// Commits manual daily totals and model rows atomically; a failed model write must roll back both.
@@ -1366,7 +1522,12 @@ final class AIStateDatabase {
         }
     }
 
-    private static func protectStoragePath(_ path: String, isDirectory: Bool = false, create: Bool = false) throws {
+    static func protectStoragePath(
+        _ path: String,
+        isDirectory: Bool = false,
+        create: Bool = false,
+        beforeFstat: () -> Void = {}
+    ) throws {
         let permissions: mode_t = isDirectory ? 0o700 : 0o600
         let kind = mode_t(isDirectory ? S_IFDIR : S_IFREG)
         func validate(_ info: stat) throws {
@@ -1393,9 +1554,12 @@ final class AIStateDatabase {
             throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: path])
         }
         defer { Darwin.close(descriptor) }
+        beforeFstat()
         guard fstat(descriptor, &info) == 0 else {
             throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: path])
         }
+        // SQLite unlinks ephemeral sidecar files (such as -journal during WAL transitions) concurrently.
+        if !isDirectory, !create, info.st_nlink == 0 { return }
         try validate(info)
         if info.st_mode & 0o7777 != permissions, fchmod(descriptor, permissions) != 0 {
             throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: path])

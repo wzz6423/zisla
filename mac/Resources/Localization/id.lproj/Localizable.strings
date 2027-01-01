@@ -2870,7 +2870,7 @@
 "onboarding.permissions.title" = "Aktifkan izin untuk fitur yang Anda perlukan";
 "onboarding.permissions.body" = "Izinkan akses sekarang atau selesaikan nanti di pengaturan. Fitur tanpa izin belum dapat digunakan untuk sementara.";
 "onboarding.permission.accessibility.title" = "Aksesibilitas";
-"onboarding.permission.accessibility.body" = "Untuk tindakan cepat global, input teks, dan interaksi dengan jendela.";
+"onboarding.permission.accessibility.body" = "Untuk tindakan cepat global, input teks, interaksi dengan jendela, dan mencerminkan notifikasi sistem.";
 "onboarding.permission.input_monitoring.title" = "Pemantauan Input";
 "onboarding.permission.input_monitoring.body" = "Untuk mendeteksi pintasan keyboard global dan tindakan input.";
 "onboarding.permission.screen_recording.title" = "Perekaman Layar";
@@ -4561,6 +4561,38 @@
 "越南中秋灯笼节" = "Tết Trung Thu";
 "伊斯坦布尔郁金香节" = "Festival Tulip Istanbul";
 "土耳其共和国日" = "Hari Republik Turki";
+"15 秒" = "15 detik";
+"60 秒" = "60 detik";
+"快进快退步长" = "Interval lompat";
+"在媒体控制中显示快退与快进按钮，并设置每次跳转的秒数" = "Tampilkan tombol mundur dan maju di kontrol media serta atur jumlah detik per lompatan";
+"快退 %ld 秒" = "Mundur %ld detik";
+"快进 %ld 秒" = "Maju %ld detik";
+"AI 岛内审批与快捷回复" = "Persetujuan & Balasan Cepat AI di Island";
+"在灵动岛 AI 任务行允许、拒绝或回复等待中的任务，并通过 zislactl hook 在本机回传；默认关闭，不读取对话正文" = "Izinkan, tolak, atau balas tugas AI yang menunggu langsung di dalam island dan kirim balik secara lokal melalui hook zislactl; nonaktif secara default dan tidak membaca isi percakapan";
+"允许" = "Izinkan";
+"拒绝" = "Tolak";
+"回复或补充说明…" = "Balas atau tambah catatan…";
+"发送快捷回复" = "Kirim balasan cepat";
+"已允许" = "Diizinkan";
+"已拒绝" = "Ditolak";
+"已回复" = "Dibalas";
+"已写入本机 zislactl hook 队列，等待工具读取" = "Masuk antrean hook zislactl lokal, menunggu dibaca oleh alat";
+"发送失败" = "Gagal mengirim";
+"允许 %@" = "Izinkan %@";
+"拒绝 %@" = "Tolak %@";
+"无法读取 AI 任务响应" = "Gagal membaca respons tugas AI";
+"系统通知镜像" = "Cerminkan Notifikasi Sistem";
+"将其他应用的系统通知横幅镜像到灵动岛" = "Cerminkan spanduk notifikasi macOS dari aplikasi lain ke Dynamic Island";
+"打开 %@" = "Buka %@";
+"清除全部通知" = "Hapus Semua Notifikasi";
+
+/* Island trackpad gestures */
+"切换功能页" = "Ganti Modul";
+"在展开态顶部区域双指左右滑动切换上一个或下一个功能" = "Geser kiri atau kanan dengan dua jari di tajuk yang diperluas untuk mengganti modul";
+"控制媒体播放" = "Kontrol Pemutaran Media";
+"在收起态媒体胶囊上双指左右滑动切换上一首或下一首" = "Geser kiri atau kanan dengan dua jari di kapsul media yang diciutkan untuk melewati trek";
+"关闭临时提示" = "Tutup Notifikasi Sementara";
+"在收起态临时提示上双指左右滑动立即关闭" = "Geser kiri atau kanan dengan dua jari pada notifikasi sementara untuk langsung menutupnya";
 "AI" = "AI";
 "效率" = "Produktivitas";
 "开发" = "Pengembang";

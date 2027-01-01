@@ -2440,6 +2440,7 @@ struct AgentChatPluginTests {
         let retained = plugin.selected
 
         let host = NSHostingView(rootView: ArchivedChats(plugin: plugin)
+            .environment(\.locale, locale)
             .frame(width: 430, height: 240)
             .background(.white))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 430, height: 240), styleMask: .borderless,
@@ -2452,14 +2453,14 @@ struct AgentChatPluginTests {
             host.layoutSubtreeIfNeeded()
             host.displayIfNeeded()
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-            if buttons(AppLocalization.text("删除"), in: host).count == 1
-                && buttons(AppLocalization.text("取消归档"), in: host).count == 1 {
+            if buttons(AppLocalization.string("删除", locale: locale), in: host).count == 1
+                && buttons(AppLocalization.string("取消归档", locale: locale), in: host).count == 1 {
                 break
             }
         }
-        #expect(buttons(AppLocalization.text("删除"), in: host).count == 1)
-        #expect(buttons(AppLocalization.text("取消归档"), in: host).count == 1)
-        #expect(buttons(AppLocalization.text("批量删除"), in: host).count == 1)
+        #expect(buttons(AppLocalization.string("删除", locale: locale), in: host).count == 1)
+        #expect(buttons(AppLocalization.string("取消归档", locale: locale), in: host).count == 1)
+        #expect(buttons(AppLocalization.string("批量删除", locale: locale), in: host).count == 1)
         #expect(plugin.sessions.contains { $0 === retained })
 
         // In-island archived view: instant unarchive without confirmation and batch-delete selection.

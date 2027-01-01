@@ -192,6 +192,24 @@ zislactl live-activity list
 - `actionURL` hanya mengizinkan `https`, `http`, atau rute `zisla://` tepercaya (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) tanpa kredensial, backslash, spasi, path traversal, atau karakter kontrol.
 - Plugin resmi **Aktivitas Langsung** (`dev.zisla.live-activity`, kategori Pengembang) **nonaktif secara bawaan** dan harus diaktifkan di Pengaturan → Plugin sebelum soket atau server HTTP dimulai. API HTTP JSON loopback opsional (`127.0.0.1`) juga **nonaktif secara bawaan** dan dapat diaktifkan di Pengaturan → Plugin → Aktivitas Langsung. Semua rute (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) mewajibkan `Authorization: Bearer <token>` dengan perbandingan constant-time terhadap token `0600` yang dapat diputar di `~/Library/Application Support/zisla/live-activity.token`, memvalidasi header `Host`, membatasi payload hingga 16 KiB (chunked/berlebih → `413`), serta menerapkan batas konkurensi dan laju.
 
+## `response-poll` / `response-wait` / `response-clear`
+
+Opsi “Persetujuan & Balasan Cepat AI di Island” (Pengaturan → AI) nonaktif secara default. Saat diaktifkan, baris tugas AI yang menunggu (`blocked`) menampilkan kontrol Izinkan, Tolak, dan balasan cepat yang mengantrekan respons terstruktur secara lokal untuk hook `zislactl` tanpa membaca prompt atau isi jawaban.
+
+```text
+zislactl response-poll [--id <id>] [--provider <provider>] [--since <Unix seconds>] [--consume]
+zislactl response-wait (--id <id> | --provider <provider>) [--timeout <1-3600>] [--since <Unix seconds>]
+zislactl response-clear [--id <id>] [--provider <provider>]
+```
+
+Respons disimpan di SQLite (`task_responses`, maksimal 256 baris terbaru) dan dicetak sebagai JSON Lines dengan `createdAt` dalam detik Unix, `decision` bernilai `allow|deny|reply`, dan `message` opsional hingga 4096 byte. `--consume` menghapus baris yang dibaca secara atomik; `response-wait` keluar dengan kode `75` saat waktu habis.
+
+```bash
+zislactl update --id build-42 --provider gemini --title "Deploy" --status blocked
+zislactl response-wait --id build-42 --timeout 120
+zislactl response-wait --provider cursor --timeout 120
+```
+
 ## Kode keluar
 
 | Kode | Arti |
@@ -200,3 +218,4 @@ zislactl live-activity list
 | `64` | Argumen atau subperintah tidak valid |
 | `65` | Kesalahan data, tugas hilang, basis data rusak |
 | `70` | Kesalahan sistem berkas atau runtime lain |
+| `75` | Batas waktu habis saat menunggu respons tugas |

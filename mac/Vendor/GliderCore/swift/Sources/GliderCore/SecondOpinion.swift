@@ -43,7 +43,7 @@ public func agentStepContext(
             ? "Click \(roleWords(element.role)) \u{201C}\(element.label)\u{201D}" : "Choose \u{201C}\(element.shownName)\u{201D}"
     case .type(let text, let into):
         control = into
-        let shown = into?.role == SECURE_TEXT_ROLE ? "a password" : "\u{201C}\(text)\u{201D}"
+        let shown = into.map(isSecret) == true ? "a password" : "\u{201C}\(text)\u{201D}"
         step = "Type \(shown)" + (into.map { " in \u{201C}\($0.label)\u{201D}" } ?? "")
     case .openURL(let url, _):
         step = "Open \(url)"
