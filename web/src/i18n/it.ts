@@ -225,7 +225,7 @@ export const it = createCatalog({
       media: {
         title: 'Media e suoni ambientali di sistema',
         description:
-          'Controlla ciò che ascolti dalla parte superiore dell’isola oppure scegli un suono ambientale di macOS. Può fermarsi quando lo schermo si blocca, parte il salvaschermo o il monitor va in stop. Scegli una forma d’onda o il bagliore della copertina; l’avanzamento compare anche nei layout compatti e fluttuanti. Vedi tutti gli artisti del brano e segui il testo a tempo di musica.',
+          'Controlla ciò che ascolti dalla parte superiore dell’isola oppure scegli un suono ambientale di macOS. Può fermarsi quando lo schermo si blocca, parte il salvaschermo o il monitor va in stop. Scegli una forma d’onda o il bagliore della copertina; l’avanzamento compare anche nei layout compatti e fluttuanti. Vedi tutti gli artisti del brano e segui il testo a tempo di musica. In stato compresso, la modalità dettagliata torna automaticamente a quella compatta quando mancano testi sincronizzati o durante la riproduzione video. Se i metadati MediaRemote globali mancano o si riferiscono a un’altra app, zisla interroga l’app audio attiva tramite bundle ID per mostrare il titolo del contenuto riprodotto prima di ripiegare sul nome dell’app.',
         detail: 'Controllo riproduzione · Testi sincronizzati · Stop automatico',
       },
       browserDownloads: {

@@ -563,10 +563,12 @@ enum SystemMonitorMenuBarPresentation {
 
 enum PersistentPetNoticePolicy {
     static func compactFrame(for layout: ScreenOverlayLayout, notices: [IslandNotice],
-                             settings: FeatureSettings, browserDownloadCount: Int) -> CGRect {
+                             settings: FeatureSettings, browserDownloadCount: Int,
+                             mediaItem: NowPlayingSnapshot? = nil) -> CGRect {
         layout.style == .pill ? layout.collapsedFrame : SideNoticeLayoutEngine().compactBarFrame(
             for: layout, notices: CollapsedIslandBubbles.mainNotices(from: notices, settings: settings), settings: settings,
-            browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloadCount : 0
+            browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloadCount : 0,
+            mediaItem: mediaItem
         ) ?? layout.collapsedFrame
     }
 
@@ -822,7 +824,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 ).contains(layout.displayID)
             )
             return PersistentPetNoticePolicy.compactFrame(for: layout, notices: notices, settings: settings,
-                                                          browserDownloadCount: model.browserDownloads.snapshots.count)
+                                                          browserDownloadCount: model.browserDownloads.snapshots.count,
+                                                          mediaItem: model.media.snapshot)
         }
         let persistentPetRootView = { (layout: ScreenOverlayLayout) in
             AppLanguageEnvironment(languageStore: model.languageStore, content: CollapsedPetView(

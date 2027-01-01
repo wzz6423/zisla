@@ -68,7 +68,7 @@ Bạn có thể chọn riêng “Quốc tế” và “Trung Quốc” trên cù
 
 ## Phát hiện đa phương tiện
 
-MediaRemote cho tiêu đề, bìa, tiến độ và điều khiển. Thuộc tính đối tượng tiến trình Core Audio 14.4+ xác nhận luồng đầu ra đang chạy và ứng dụng nguồn dự phòng khi thiếu metadata. Danh sách/trạng thái dùng lắng nghe thuộc tính cùng xác minh định kỳ có giới hạn; không thu nội dung âm thanh, không xin Screen Recording/Accessibility. Nguồn tạm dừng/dừng/tắt tiếng không giữ ở vùng media. Các bộ lắng nghe Core Audio cho danh sách tiến trình và đầu ra được đăng ký và gỡ bỏ tuần tự ngoài luồng chính, đồng thời loại bỏ kết quả từ các phiên đã cũ.
+MediaRemote cho tiêu đề, bìa, tiến độ và điều khiển. Thuộc tính đối tượng tiến trình Core Audio 14.4+ xác nhận luồng đầu ra đang chạy và ứng dụng nguồn dự phòng khi thiếu metadata. Danh sách/trạng thái dùng lắng nghe thuộc tính cùng xác minh định kỳ có giới hạn; không thu nội dung âm thanh, không xin Screen Recording/Accessibility. Nguồn tạm dừng/dừng/tắt tiếng không giữ ở vùng media. Các bộ lắng nghe Core Audio cho danh sách tiến trình và đầu ra được đăng ký và gỡ bỏ tuần tự ngoài luồng chính, đồng thời loại bỏ kết quả từ các phiên đã cũ. Ở trạng thái thu gọn, chế độ chi tiết tự động quay về chế độ gọn khi không có lời đồng bộ hoặc khi phát video. Khi siêu dữ liệu MediaRemote toàn cục bị thiếu hoặc trỏ sang ứng dụng khác, zisla truy vấn ứng dụng âm thanh đang hoạt động theo ID gói để hiển thị tiêu đề nội dung đang phát trước khi quay về tên ứng dụng.
 
 ## Ghi và trộn ứng dụng
 

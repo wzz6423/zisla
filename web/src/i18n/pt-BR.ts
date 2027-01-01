@@ -225,7 +225,7 @@ export const ptBR = createCatalog({
       media: {
         title: 'Mídia e sons ambientes do sistema',
         description:
-          'Controle o que está tocando no topo da ilha ou escolha um som ambiente do macOS. Ele pode parar ao bloquear a tela, iniciar o protetor ou suspender o monitor. Escolha uma onda ou brilho da capa; o progresso também aparece nos layouts compactos e flutuantes. Confira todos os artistas da faixa e acompanhe a letra no ritmo da música.',
+          'Controle o que está tocando no topo da ilha ou escolha um som ambiente do macOS. Ele pode parar ao bloquear a tela, iniciar o protetor ou suspender o monitor. Escolha uma onda ou brilho da capa; o progresso também aparece nos layouts compactos e flutuantes. Confira todos os artistas da faixa e acompanhe a letra no ritmo da música. No estado recolhido, o modo detalhado volta automaticamente ao modo compacto quando não há letra sincronizada ou durante a reprodução de vídeo. Se os metadados globais do MediaRemote estiverem ausentes ou apontarem para outro app, o zisla consulta o app de áudio ativo pelo identificador do pacote para exibir o título do conteúdo antes de recorrer ao nome do app.',
         detail: 'Controle de reprodução · Letras sincronizadas · Parada automática',
       },
       browserDownloads: {

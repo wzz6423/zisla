@@ -100,6 +100,14 @@ final class SideNoticePresenter {
                 Task { @MainActor [weak self] in self?.updatePanels() }
             }
             .store(in: &cancellables)
+        media.$snapshot
+            .map { $0?.hasSyncedLyrics }
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.updatePanels() }
+            }
+            .store(in: &cancellables)
         // A settings change can switch the winning compact status and its required width.
         settingsStore.$settings
             .removeDuplicates()
@@ -494,7 +502,8 @@ final class SideNoticePresenter {
         let sizing = layoutEngine.compactBarSizing(
             for: statusHidden && !isSweeping ? [] : notices, settings: settings,
             browserDownloadCount: settings.showsBrowserDownloadProgress
-                ? browserDownloads.snapshots.count : 0
+                ? browserDownloads.snapshots.count : 0,
+            mediaItem: media.snapshot
         )
         configuration.expandsForDetailedStatus = sizing?.expandsForDetailedStatus == true
         configuration.compactStatusLength = sizing?.customPillLength
@@ -577,7 +586,8 @@ final class SideNoticePresenter {
         } else {
             let statusFrame = layoutEngine.compactBarFrame(
                 for: snapshot, notices: notices, settings: settings,
-                browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloads.snapshots.count : 0
+                browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloads.snapshots.count : 0,
+                mediaItem: media.snapshot
             )
             if let frame = Self.resultSweepFrame(
                 statusFrame: statusFrame,
