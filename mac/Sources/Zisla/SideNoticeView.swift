@@ -337,7 +337,8 @@ struct CompactStatusBarView: View {
             || (settingsStore.settings.islandShowMoreInformation && mediaNotice != nil))
             && settingsStore.settings.mediaCompactStyle == .detailed
             && settingsStore.settings.mediaShowLyricsAndInfo
-            && media.snapshot?.hasActiveTimedLyrics == true
+            && media.snapshot?.isPlaying == true
+            && media.snapshot?.hasSyncedLyrics == true
     }
 
     @ViewBuilder
@@ -346,7 +347,8 @@ struct CompactStatusBarView: View {
             for: presentationNotices,
             settings: settings,
             browserDownloadCount: settingsStore.settings.showsBrowserDownloadProgress
-                ? browserDownloads.snapshots.count : 0
+                ? browserDownloads.snapshots.count : 0,
+            mediaItem: media.snapshot
         )
         if let notice = recordingOperationNotice {
             let layout = displayState.islandEdge.isVertical
@@ -426,7 +428,8 @@ struct CompactStatusBarView: View {
         guard settingsStore.settings.mediaCompactStyle == .detailed,
               mediaNotice != nil,
               let snapshot = media.snapshot,
-              snapshot.isPlaying
+              snapshot.isPlaying,
+              snapshot.hasSyncedLyrics
         else { return nil }
         return snapshot
     }
@@ -1346,8 +1349,16 @@ private struct CompactMediaWing: View {
         .background(usesTransparentBackground ? Color.clear : Color.black, in: CompactAIWingShape(side: side))
         .contentShape(CompactAIWingShape(side: side))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(AppLocalization.text("正在播放 %@", notice.title)))
-        .help(AppLocalization.text("正在播放：%@", notice.title))
+        .accessibilityLabel(Text(AppLocalization.text("正在播放 %@", accessibilityTitle)))
+        .help(AppLocalization.text("正在播放：%@", accessibilityTitle))
+    }
+
+    private var accessibilityTitle: String {
+        if let detail = notice.detail?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !detail.isEmpty {
+            return detail
+        }
+        return notice.title
     }
 
     private var artworkSize: CGFloat {
@@ -1370,8 +1381,8 @@ private struct CompactMediaWing: View {
         .background(usesTransparentBackground ? Color.clear : Color.black, in: CompactAIWingShape(side: side))
         .contentShape(CompactAIWingShape(side: side))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(AppLocalization.text("正在播放：%@", notice.detail ?? notice.title)))
-        .help(AppLocalization.text("正在播放：%@", notice.detail ?? notice.title))
+        .accessibilityLabel(Text(AppLocalization.text("正在播放：%@", accessibilityTitle)))
+        .help(AppLocalization.text("正在播放：%@", accessibilityTitle))
     }
 
     private var sourceSymbol: String {

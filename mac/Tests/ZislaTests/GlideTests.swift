@@ -1188,7 +1188,7 @@ struct GlideSessionTests {
                     #"""
                     [
                       {"action":"fill","id":1,"message":"Search playlist","text":"音乐缘计划","review":false},
-                      {"action":"key","key":"return","message":"Show results","review":false},
+                      {"action":"key","key":"return","message":"Show results","review":true},
                       {"action":"done","message":"Playlist verified","review":false}
                     ]
                     """#
@@ -1383,7 +1383,7 @@ struct GlideSessionTests {
                     plan: { _ in #"["click","Open",false,10,10]"# },
                     target: { _ in
                         check += 1
-                        return GlideTarget(pid: 1, label: check == 1 ? "Open" : "Delete", requiresReview: false, identity: CFHashCode(check))
+                        return GlideTarget(pid: 1, label: "Open \(check)", requiresReview: false, identity: CFHashCode(check))
                     },
                     perform: { _ in performed += 1 },
                     finish: {},
@@ -3154,6 +3154,7 @@ struct GlideInteractionTests {
 
         let darkController = GlideSidePanelController(
             reduceMotion: { true },
+            reduceTransparency: { false },
             sampleBackdropLuminance: { _, _ in 0.08 }
         )
         defer { darkController.hideImmediately() }
@@ -3179,6 +3180,7 @@ struct GlideInteractionTests {
         settings.settings.appearanceMode = .dark
         let lightController = GlideSidePanelController(
             reduceMotion: { true },
+            reduceTransparency: { false },
             sampleBackdropLuminance: { _, _ in 0.95 }
         )
         defer { lightController.hideImmediately() }
@@ -3205,6 +3207,7 @@ struct GlideInteractionTests {
         let sampleLock = OSAllocatedUnfairLock<Double?>(initialState: 0.08)
         let nilResetController = GlideSidePanelController(
             reduceMotion: { false },
+            reduceTransparency: { false },
             sampleBackdropLuminance: { _, _ in sampleLock.withLock { $0 } }
         )
         defer { nilResetController.hideImmediately() }
@@ -3274,6 +3277,33 @@ struct GlideInteractionTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(nilResetController.currentBackdropIsLight == nil)
+
+        settings.settings.appearanceMode = .light
+        let sampleCount = OSAllocatedUnfairLock(initialState: 0)
+        let reducedTransparencyController = GlideSidePanelController(
+            reduceMotion: { true },
+            reduceTransparency: { true },
+            sampleBackdropLuminance: { _, _ in
+                sampleCount.withLock { $0 += 1 }
+                return 0.95
+            }
+        )
+        defer { reducedTransparencyController.hideImmediately() }
+        reducedTransparencyController.show(
+            plugin: plugin,
+            settingsStore: settings,
+            languageStore: language,
+            frame: target,
+            anchorFrame: anchor,
+            screenFrame: screen,
+            displayID: 1,
+            allowsKeyWindow: false,
+            focusInput: false
+        )
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(sampleCount.withLock { $0 } == 0)
+        #expect(reducedTransparencyController.currentBackdropIsLight == nil)
+        #expect(reducedTransparencyController.panel?.appearance?.name == .darkAqua)
     }
 
     @Test
@@ -3549,7 +3579,7 @@ struct GlideInteractionTests {
                 [[kCGWindowOwnerPID as String: NSNumber(value: window.pid), kCGWindowLayer as String: 0,
                   kCGWindowNumber as String: NSNumber(value: id), kCGWindowAlpha as String: 1,
                   kCGWindowBounds as String: bounds.dictionaryRepresentation]]
-            }, deliver: { delivered.append(($0, $1)) })
+            }, deliver: { delivered.append(($0, $1)) }, sleep: { _ in })
         }
         try await send(.click(center, count: 1))
         try await send(.scroll(center, -2))
@@ -3581,12 +3611,25 @@ struct GlideInteractionTests {
         }, highlight: { _ in })
         session.submit("click here 200 times", selection: selection)
         await session.task?.value
-        #expect(session.lastRunSucceeded && delivered.count == 400)
+        #expect(session.lastRunSucceeded && delivered.count == 600)
         #expect(delivered.enumerated().allSatisfy { index, pair in
             let (event, pid) = pair
+            let expectedType: CGEventType
+            let expectedClickState: Int64
+            switch index % 3 {
+            case 0:
+                expectedType = .mouseMoved
+                expectedClickState = 0
+            case 1:
+                expectedType = .leftMouseDown
+                expectedClickState = 1
+            default:
+                expectedType = .leftMouseUp
+                expectedClickState = 1
+            }
             return pid == window.pid && event.location == pick
-                && event.type == (index.isMultiple(of: 2) ? .leftMouseDown : .leftMouseUp)
-                && event.getIntegerValueField(.mouseEventClickState) == 1
+                && event.type == expectedType
+                && event.getIntegerValueField(.mouseEventClickState) == expectedClickState
                 && event.getIntegerValueField(CGEventField(rawValue: 51)!) == 17
         })
     }

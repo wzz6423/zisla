@@ -114,6 +114,11 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
         isPlaying && !(lyrics?.lines.isEmpty ?? true)
     }
 
+    /// True when non-video media carries time-synced lyrics for detailed collapsed display.
+    public var hasSyncedLyrics: Bool {
+        !isVideo && !(lyrics?.lines.isEmpty ?? true)
+    }
+
     /// True when controls are active and the item has finite positive duration and elapsed position.
     public var supportsSeek: Bool {
         guard supportsControls,
@@ -233,6 +238,10 @@ public final class NowPlayingService: ObservableObject {
     }
 
     typealias PrepareQQMusicPlaybackCommand = @MainActor (Command, pid_t?, String?) -> (@Sendable () -> Bool)?
+    typealias FetchBundleNowPlayingInfo = @MainActor (
+        String,
+        @escaping @MainActor ([MediaRemoteAdapterPayload]) -> Void
+    ) -> Bool
 
     @Published public private(set) var snapshot: NowPlayingSnapshot?
     @Published public private(set) var isAvailable = false
@@ -255,6 +264,16 @@ public final class NowPlayingService: ObservableObject {
     private let adapterClient = MediaRemoteAdapterClient()
     private let specialist = MediaAppSpecialist.shared
     private let prepareQQMusicPlaybackCommand: PrepareQQMusicPlaybackCommand
+    private let fetchBundleNowPlayingInfo: FetchBundleNowPlayingInfo?
+    private let bundleMetadataRefreshInterval: Duration
+    private let bundleMetadataEmptyInterval: Duration
+    private let bundleMetadataSleep: @Sendable (Duration) async throws -> Void
+    private var bundleFallbackTask: Task<Void, Never>?
+    private var bundleFallbackGeneration: UInt64 = 0
+    private var bundleFallbackBundleIdentifier: String?
+    private var bundleFallbackProcessIdentifiers: [pid_t] = []
+    private var bundleFallbackSource: AudioPlaybackSource?
+    private var bundleFallbackSnapshot: NowPlayingSnapshot?
     private(set) var qqMusicPlaybackTask: Task<Void, Never>?
     private var qqMusicPlaybackGeneration: UInt64 = 0
     private var activeProfile: MediaAppProfile?
@@ -331,7 +350,11 @@ public final class NowPlayingService: ObservableObject {
         iconCache: ApplicationIconDataCache = .shared,
         sendCommand: SendCommandFunction? = nil,
         setElapsedTime: ((Double) -> Void)? = nil,
-        prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand
+        prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand,
+        fetchBundleNowPlayingInfo: FetchBundleNowPlayingInfo? = nil,
+        bundleMetadataRefreshInterval: Duration = .seconds(3),
+        bundleMetadataEmptyInterval: Duration = .seconds(10),
+        bundleMetadataSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.init(
             loadLyricsWithSource: { title, artist, duration, _ in
@@ -343,7 +366,11 @@ public final class NowPlayingService: ObservableObject {
             iconCache: iconCache,
             sendCommand: sendCommand,
             setElapsedTime: setElapsedTime,
-            prepareQQMusicPlaybackCommand: prepareQQMusicPlaybackCommand
+            prepareQQMusicPlaybackCommand: prepareQQMusicPlaybackCommand,
+            fetchBundleNowPlayingInfo: fetchBundleNowPlayingInfo,
+            bundleMetadataRefreshInterval: bundleMetadataRefreshInterval,
+            bundleMetadataEmptyInterval: bundleMetadataEmptyInterval,
+            bundleMetadataSleep: bundleMetadataSleep
         )
     }
 
@@ -355,13 +382,21 @@ public final class NowPlayingService: ObservableObject {
         iconCache: ApplicationIconDataCache = .shared,
         sendCommand: SendCommandFunction? = nil,
         setElapsedTime: ((Double) -> Void)? = nil,
-        prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand
+        prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand,
+        fetchBundleNowPlayingInfo: FetchBundleNowPlayingInfo? = nil,
+        bundleMetadataRefreshInterval: Duration = .seconds(3),
+        bundleMetadataEmptyInterval: Duration = .seconds(10),
+        bundleMetadataSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         loadLyrics = loadLyricsWithSource
         self.iconCache = iconCache
         sendCommandFunction = sendCommand
         setElapsedTimeHandler = setElapsedTime
         self.prepareQQMusicPlaybackCommand = prepareQQMusicPlaybackCommand
+        self.fetchBundleNowPlayingInfo = fetchBundleNowPlayingInfo
+        self.bundleMetadataRefreshInterval = bundleMetadataRefreshInterval
+        self.bundleMetadataEmptyInterval = bundleMetadataEmptyInterval
+        self.bundleMetadataSleep = bundleMetadataSleep
         remoteSnapshot = initialRemoteSnapshot
         remotePlaybackState = initialRemoteSnapshot.map { $0.isPlaying ? .playing : .paused } ?? .unavailable
         remotePID = initialRemotePID ?? initialRemoteSnapshot?.sourcePID
@@ -565,6 +600,7 @@ public final class NowPlayingService: ObservableObject {
         remotePIDPending = false
         refreshStartingPID = nil
         clearLyrics()
+        cancelBundleMetadataRefresh()
         artworkRefreshTask?.cancel()
         artworkRefreshTask = nil
         artworkRefreshIdentity = nil
@@ -1669,6 +1705,7 @@ public final class NowPlayingService: ObservableObject {
         guard usesAdapter else { return }
         playbackRefreshGeneration &+= 1
         cancelArtworkRefresh()
+        cancelBundleMetadataRefresh()
         usesAdapter = false
         remotePlaybackState = getPlaying == nil ? .unavailable : .pending
         remoteInfoState = getInfo == nil ? .unavailable : .pending
@@ -1855,6 +1892,7 @@ public final class NowPlayingService: ObservableObject {
                 stored.isVideo = remote.isVideo
                 remoteSnapshot = stored
             }
+            cancelBundleMetadataRefresh()
             publishSnapshot(remote)
             return
         }
@@ -1886,7 +1924,10 @@ public final class NowPlayingService: ObservableObject {
                   playbackState: remotePlaybackState,
                   remotePIDPending: remotePIDPending
               )
-        else { return nil }
+        else {
+            cancelBundleMetadataRefresh()
+            return nil
+        }
         return audioFallbackSnapshot(for: source)
     }
 
@@ -1907,6 +1948,23 @@ public final class NowPlayingService: ObservableObject {
     private func audioFallbackSnapshot(
         for source: AudioPlaybackSource
     ) -> NowPlayingSnapshot {
+        scheduleBundleMetadataRefreshIfNeeded(for: source)
+        if let bundleIdentifier = source.bundleIdentifier,
+           bundleFallbackBundleIdentifier == bundleIdentifier,
+           var enriched = bundleFallbackSnapshot {
+            enriched.isPlaying = true
+            // Fallback sessions are not global Now Playing, so global MediaRemote controls would hit the wrong app.
+            enriched.supportsControls = false
+            enriched.sourceApplication = enriched.sourceApplication ?? source.applicationName
+            enriched.sourceBundleIdentifier = enriched.sourceBundleIdentifier ?? source.bundleIdentifier
+            enriched.sourcePID = enriched.sourcePID ?? source.processIdentifiers.first
+            enriched.sourceIconData = applicationIconData(
+                source: source,
+                bundleIdentifier: enriched.sourceBundleIdentifier,
+                processIdentifier: enriched.sourcePID
+            ) ?? enriched.sourceIconData
+            return enriched
+        }
         // Core Audio can only confirm that the app is producing audio; do not fabricate a video identity from that alone.
         return NowPlayingSnapshot(
             title: source.applicationName,
@@ -1927,6 +1985,224 @@ public final class NowPlayingService: ObservableObject {
             ),
             supportsControls: false
         )
+    }
+
+    nonisolated static func selectBundleFallbackSnapshot(
+        from payloads: [MediaRemoteAdapterPayload],
+        for source: AudioPlaybackSource
+    ) -> NowPlayingSnapshot? {
+        let targetBundleIdentifier = text(source.bundleIdentifier)
+        let pidSet = Set(source.processIdentifiers)
+        var bestRank: (Int, Int, Int, Date)?
+        var bestSnapshot: NowPlayingSnapshot?
+
+        for payload in payloads {
+            guard text(payload.title) != nil else { continue }
+            if payload.playing == false { continue }
+            if payload.playing == nil, let rate = payload.playbackRate, rate <= 0 { continue }
+            guard var parsed = parseAdapter(payload, fallbackIsPlaying: true) else { continue }
+
+            let isExplicitlyPlaying = payload.playing == true || (payload.playbackRate ?? 0) > 0
+            let matchesPID = payload.processIdentifier.map { pidSet.contains($0) } == true
+            let matchesBundle = targetBundleIdentifier.map { target in
+                text(payload.bundleIdentifier) == target
+                    || text(payload.parentApplicationBundleIdentifier) == target
+            } == true
+            let rank = (
+                isExplicitlyPlaying ? 1 : 0,
+                matchesPID ? 1 : 0,
+                matchesBundle ? 1 : 0,
+                parsed.timestamp ?? .distantPast
+            )
+
+            parsed.isPlaying = true
+            parsed.supportsControls = false
+            parsed.sourceApplication = parsed.sourceApplication ?? source.applicationName
+            parsed.sourceBundleIdentifier = parsed.sourceBundleIdentifier ?? source.bundleIdentifier
+            parsed.sourcePID = parsed.sourcePID ?? source.processIdentifiers.first
+
+            if let currentBest = bestRank {
+                guard rank > currentBest else { continue }
+            }
+            bestRank = rank
+            bestSnapshot = parsed
+        }
+
+        return bestSnapshot
+    }
+
+    nonisolated static func bundleFallbackSnapshotChanged(
+        previous: NowPlayingSnapshot?,
+        next: NowPlayingSnapshot?
+    ) -> Bool {
+        guard let previous, let next else {
+            return previous != nil || next != nil
+        }
+        if previous.title != next.title
+            || previous.artist != next.artist
+            || previous.album != next.album
+            || previous.artworkData != next.artworkData
+            || previous.duration != next.duration
+            || previous.isVideo != next.isVideo
+            || previous.sourceBundleIdentifier != next.sourceBundleIdentifier
+            || previous.sourcePID != next.sourcePID {
+            return true
+        }
+        switch (previous.elapsedTime, next.elapsedTime) {
+        case (nil, nil):
+            return false
+        case (nil, _), (_, nil):
+            return true
+        case let (previousElapsed?, nextElapsed?):
+            if let previousTimestamp = previous.timestamp,
+               let nextTimestamp = next.timestamp {
+                let referenceDate = max(previousTimestamp, nextTimestamp)
+                let projectedPrevious = previous.elapsedTime(at: referenceDate) ?? previousElapsed
+                let projectedNext = next.elapsedTime(at: referenceDate) ?? nextElapsed
+                return abs(projectedNext - projectedPrevious) >= 2
+            }
+            return abs(nextElapsed - previousElapsed) >= 2
+        }
+    }
+
+    private func scheduleBundleMetadataRefreshIfNeeded(for source: AudioPlaybackSource) {
+        guard let bundleIdentifier = source.bundleIdentifier,
+              MediaRemoteAdapterClient.bundleNowPlayingArguments(bundleIdentifier: bundleIdentifier) != nil,
+              fetchBundleNowPlayingInfo != nil || (isRunning && usesAdapter)
+        else {
+            cancelBundleMetadataRefresh()
+            return
+        }
+
+        if bundleFallbackBundleIdentifier == bundleIdentifier,
+           bundleFallbackProcessIdentifiers == source.processIdentifiers,
+           bundleFallbackTask != nil {
+            bundleFallbackSource = source
+            return
+        }
+
+        let switchedBundle = bundleFallbackBundleIdentifier != bundleIdentifier
+        bundleFallbackGeneration &+= 1
+        bundleFallbackTask?.cancel()
+        bundleFallbackTask = nil
+        if switchedBundle {
+            bundleFallbackSnapshot = nil
+        }
+        bundleFallbackBundleIdentifier = bundleIdentifier
+        bundleFallbackProcessIdentifiers = source.processIdentifiers
+        bundleFallbackSource = source
+
+        let expectedLifecycleGeneration = lifecycleGeneration
+        let expectedFallbackGeneration = bundleFallbackGeneration
+        bundleFallbackTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self,
+                      self.lifecycleGeneration == expectedLifecycleGeneration,
+                      self.bundleFallbackGeneration == expectedFallbackGeneration,
+                      self.bundleFallbackBundleIdentifier == bundleIdentifier
+                else { return }
+                let payloads = await self.performBundleMetadataFetch(bundleIdentifier: bundleIdentifier)
+                guard !Task.isCancelled,
+                      self.lifecycleGeneration == expectedLifecycleGeneration,
+                      self.bundleFallbackGeneration == expectedFallbackGeneration,
+                      self.bundleFallbackBundleIdentifier == bundleIdentifier,
+                      let activeSource = self.bundleFallbackSource
+                else { return }
+                let previous = self.bundleFallbackSnapshot
+                let selected = Self.selectBundleFallbackSnapshot(from: payloads, for: activeSource)
+                let next = selected.map { Self.mergingMetadata($0, previous: previous) }
+                let changed = Self.bundleFallbackSnapshotChanged(previous: previous, next: next)
+                self.bundleFallbackSnapshot = next
+                if changed {
+                    let sourcesOverride: [AudioPlaybackSource]? =
+                        self.fetchBundleNowPlayingInfo != nil && self.audioMonitor.sources.isEmpty
+                            ? [activeSource]
+                            : nil
+                    self.resolveSnapshot(from: sourcesOverride)
+                }
+                let interval = next == nil
+                    ? self.bundleMetadataEmptyInterval
+                    : self.bundleMetadataRefreshInterval
+                do {
+                    try await self.bundleMetadataSleep(interval)
+                } catch {
+                    return
+                }
+            }
+        }
+    }
+
+    private func performBundleMetadataFetch(
+        bundleIdentifier: String
+    ) async -> [MediaRemoteAdapterPayload] {
+        let fetcher: FetchBundleNowPlayingInfo
+        if let injected = fetchBundleNowPlayingInfo {
+            fetcher = injected
+        } else {
+            guard isRunning, usesAdapter else { return [] }
+            fetcher = { [weak self] bundleID, completion in
+                guard let self, self.isRunning, self.usesAdapter else { return false }
+                return self.adapterClient.fetchNowPlayingInfo(
+                    bundleIdentifier: bundleID,
+                    completion: completion
+                )
+            }
+        }
+
+        final class ContinuationGate: @unchecked Sendable {
+            private let lock = NSLock()
+            private var continuation: CheckedContinuation<[MediaRemoteAdapterPayload], Never>?
+            private var isClosed = false
+
+            func install(_ continuation: CheckedContinuation<[MediaRemoteAdapterPayload], Never>) {
+                lock.lock()
+                if isClosed {
+                    lock.unlock()
+                    continuation.resume(returning: [])
+                    return
+                }
+                self.continuation = continuation
+                lock.unlock()
+            }
+
+            func resume(returning value: [MediaRemoteAdapterPayload]) {
+                lock.lock()
+                isClosed = true
+                let continuation = self.continuation
+                self.continuation = nil
+                lock.unlock()
+                continuation?.resume(returning: value)
+            }
+        }
+
+        let gate = ContinuationGate()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                gate.install(continuation)
+                if Task.isCancelled {
+                    gate.resume(returning: [])
+                    return
+                }
+                let started = fetcher(bundleIdentifier) { payloads in
+                    gate.resume(returning: payloads)
+                }
+                if !started {
+                    gate.resume(returning: [])
+                }
+            }
+        } onCancel: {
+            gate.resume(returning: [])
+        }
+    }
+
+    private func cancelBundleMetadataRefresh() {
+        bundleFallbackGeneration &+= 1
+        bundleFallbackTask?.cancel()
+        bundleFallbackTask = nil
+        bundleFallbackBundleIdentifier = nil
+        bundleFallbackProcessIdentifiers = []
+        bundleFallbackSource = nil
+        bundleFallbackSnapshot = nil
     }
 
     private func applyControlOverrides(to snapshot: inout NowPlayingSnapshot) {

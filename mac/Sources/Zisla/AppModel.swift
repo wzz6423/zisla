@@ -5149,7 +5149,13 @@ final class AppModel: ObservableObject {
             from: snapshot.artworkData,
             fallback: snapshot.sourceIconData
         )
-        let compactMetadata = ["compactLyric": MediaTextFormatting.lyricLine(snapshot, lyrics: snapshot.lyrics, date: .now)]
+        let hasSyncedLyrics = snapshot.hasSyncedLyrics
+        var compactMetadata = [
+            SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: hasSyncedLyrics ? "1" : "0",
+        ]
+        if hasSyncedLyrics {
+            compactMetadata["compactLyric"] = MediaTextFormatting.lyricLine(snapshot, lyrics: snapshot.lyrics, date: .now)
+        }
         let leftNotice = IslandNotice(
             id: "media-active-left",
             title: source,
