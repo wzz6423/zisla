@@ -25,6 +25,7 @@ struct CollapsedPetFollowTests {
         fixture.reducesMotion = true
         fixture.settings.settings.collapsedIslandBubblesEnabled = true
         fixture.settings.settings.mediaCompactStyle = .detailed
+        fixture.publishDetailedMedia()
         fixture.queue.enqueue(IslandNotice(id: "media-active-pet-shrink", title: "Music"), expiresAfter: nil)
         fixture.presenter.setScreenLocked(false)
         let displayID = fixture.screen.displayID
@@ -66,6 +67,7 @@ struct CollapsedPetFollowTests {
         fixture.reducesMotion = true
         fixture.settings.settings.collapsedIslandBubblesEnabled = true
         fixture.settings.settings.mediaCompactStyle = .compact
+        fixture.publishDetailedMedia()
         fixture.queue.enqueue(IslandNotice(id: "media-active-order", title: "Music"), expiresAfter: nil)
         fixture.presenter.setScreenLocked(false)
         let displayID = fixture.screen.displayID
@@ -179,6 +181,7 @@ struct CollapsedPetFollowTests {
         fixture.reducesMotion = true
         fixture.settings.settings.idleIslandVisible = true
         fixture.settings.settings.mediaCompactStyle = .detailed
+        fixture.publishDetailedMedia()
         fixture.queue.enqueue(IslandNotice(id: "media-active-reduced", title: "Music"), expiresAfter: nil)
         fixture.presenter.setScreenLocked(false)
         let displayID = fixture.screen.displayID
@@ -228,6 +231,7 @@ struct CollapsedPetFollowTests {
         fixture.reducesMotion = true
         fixture.settings.settings.idleIslandVisible = true
         fixture.settings.settings.mediaCompactStyle = .detailed
+        fixture.publishDetailedMedia()
         fixture.queue.enqueue(IslandNotice(id: "media-active-interrupt", title: "Music"), expiresAfter: nil)
         fixture.presenter.setScreenLocked(false)
         let displayID = fixture.screen.displayID
@@ -445,6 +449,20 @@ struct CollapsedPetFollowTests {
             settings.settings.islandPlacement = placement
             settings.settings.sideNoticesEnabled = true
             settings.settings.islandShowMoreInformation = false
+        }
+
+        func publishDetailedMedia() {
+            media.publishSnapshot(NowPlayingSnapshot(
+                title: "Song",
+                artist: "Artist",
+                album: nil,
+                artworkData: nil,
+                duration: 60,
+                elapsedTime: 0,
+                timestamp: date,
+                isPlaying: true,
+                lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Lyric")])
+            ))
         }
 
         func activeHost() throws -> NSHostingView<AppLanguageEnvironment<CompactStatusBarView>> {
