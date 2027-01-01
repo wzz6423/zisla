@@ -214,15 +214,14 @@ struct DevPortsPluginTests {
         plugin.isEnabled = false
         #expect(plugin.entries.isEmpty)
         #expect(plugin.lastScanError == nil)
-        #expect(plugin.statusMessage == nil)
         #expect(notices.left.isEmpty)
         #expect(notices.right.isEmpty)
     }
 
     @Test
     @MainActor
-    func statusMessageAutoDismissesAndNewerMessageCancelsPreviousTimer() async throws {
-        let suiteName = "dev.zisla.tests.dev-ports-banner.\(UUID().uuidString)"
+    func copyURLAndStopProcessRouteFeedbackThroughTransientNotice() async throws {
+        let suiteName = "dev.zisla.tests.dev-ports-transient-notice.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
@@ -231,20 +230,38 @@ struct DevPortsPluginTests {
         let notices = SideNoticeQueue()
         defer { notices.removeAll() }
 
-        let dismissGates = OSAllocatedUnfairLock(initialState: [CheckedContinuation<Void, Never>]())
+        var transientMessages: [String] = []
+        var copied: [String] = []
+        let listening = OSAllocatedUnfairLock(initialState: true)
+        let guardService = DevPortTerminationGuard(
+            currentUID: 501,
+            ownPID: 9999,
+            listeningPIDs: { port in (port == 3000 && listening.withLock { $0 }) ? [100] : [] },
+            processIdentity: { pid in
+                DevPortProcessIdentity(
+                    pid: pid,
+                    realUID: 501,
+                    effectiveUID: 501,
+                    savedUID: 501,
+                    startedAtSeconds: 1_800_000_000,
+                    startedAtMicroseconds: 1,
+                    executablePath: "/opt/homebrew/bin/node"
+                )
+            },
+            sendTermination: { _ in
+                listening.withLock { $0 = false }
+                return true
+            }
+        )
+
         let plugin = DevPortsPlugin(
             settingsStore: store,
             notices: notices,
             scanner: DevPortsScanner(currentUID: 501, listSockets: { [] }),
-            sleeper: { duration in
-                if duration == .seconds(3) {
-                    await withCheckedContinuation { continuation in
-                        dismissGates.withLock { $0.append(continuation) }
-                    }
-                    return
-                }
-                try await Task.sleep(for: .seconds(60))
-            }
+            terminationGuard: guardService,
+            copyString: { copied.append($0) },
+            onTransientMessage: { transientMessages.append($0) },
+            sleeper: { _ in try await Task.sleep(for: .seconds(60)) }
         )
 
         let first = DevPortEntry(
@@ -257,23 +274,30 @@ struct DevPortsPluginTests {
         )
 
         plugin.copyURL(first)
-        await waitUntil { dismissGates.withLock { $0.count } == 1 }
-        #expect(plugin.statusMessage?.contains("http://127.0.0.1:3000") == true)
-
         plugin.copyURL(second)
-        await waitUntil { dismissGates.withLock { $0.count } == 2 }
-        #expect(plugin.statusMessage?.contains("http://[::1]:5173") == true)
+        #expect(copied == ["http://127.0.0.1:3000", "http://[::1]:5173"])
+        #expect(transientMessages.count == 2)
+        #expect(transientMessages[0].contains("http://127.0.0.1:3000"))
+        #expect(transientMessages[1].contains("http://[::1]:5173"))
 
-        let firstGate = dismissGates.withLock { $0[0] }
-        firstGate.resume()
-        await Task.yield()
-        try? await Task.sleep(for: .milliseconds(20))
-        #expect(plugin.statusMessage?.contains("http://[::1]:5173") == true)
+        let terminated = await plugin.stopProcess(first)
+        #expect(terminated == .terminated)
+        #expect(transientMessages.count == 3)
+        #expect(transientMessages[2].contains("node"))
+        #expect(transientMessages[2].contains("100"))
 
-        let secondGate = dismissGates.withLock { $0[1] }
-        secondGate.resume()
-        await waitUntil { plugin.statusMessage == nil }
-        #expect(plugin.statusMessage == nil)
+        let rejected = await plugin.stopProcess(second)
+        #expect(rejected == .rejected(.portChanged))
+        #expect(transientMessages.count == 4)
+        #expect(transientMessages[3] == AppLocalization.string(
+            DevPortsPlugin.rejectionMessageKey(for: .portChanged),
+            locale: AppLocalization.currentLanguage.locale
+        ))
+
+        plugin.isEnabled = false
+        plugin.copyURL(first)
+        #expect(copied.count == 2)
+        #expect(transientMessages.count == 4)
     }
 
     @Test
@@ -337,7 +361,6 @@ struct DevPortsPluginTests {
         let result = await stopTask.value
         #expect(result == .terminated)
         #expect(scanCount.withLock { $0 } == 0)
-        #expect(plugin.statusMessage == nil)
     }
 
     @Test

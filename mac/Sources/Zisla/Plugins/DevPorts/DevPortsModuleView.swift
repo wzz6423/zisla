@@ -6,7 +6,6 @@ import ZislaKit
 struct DevPortsModuleView: View {
     @ObservedObject var plugin: DevPortsPlugin
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var pendingTermination: DevPortEntry?
     @State private var hoveredEntryID: String?
@@ -16,9 +15,6 @@ struct DevPortsModuleView: View {
         VStack(alignment: .leading, spacing: 10) {
             header(count: visibleEntries.count)
             searchBar
-            if let statusMessage = plugin.statusMessage, !statusMessage.isEmpty {
-                statusBanner(statusMessage)
-            }
             content(entries: visibleEntries)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -110,18 +106,6 @@ struct DevPortsModuleView: View {
             reduceTransparency ? Color.black.opacity(0.6) : Color.fillControl,
             in: RoundedRectangle(cornerRadius: 8, style: .continuous)
         )
-    }
-
-    private func statusBanner(_ message: String) -> some View {
-        Text(verbatim: message)
-            .font(.system(size: 11))
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.fillControl, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: message)
     }
 
     @ViewBuilder

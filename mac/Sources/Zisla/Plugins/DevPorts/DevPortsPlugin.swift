@@ -15,7 +15,6 @@ final class DevPortsPlugin: ObservableObject {
     @Published private(set) var isScanning = false
     @Published private(set) var lastScanError: String?
     @Published private(set) var lastUpdatedAt: Date?
-    @Published private(set) var statusMessage: String?
     @Published var searchQuery = ""
 
     private let settingsStore: FeatureSettingsStore
@@ -25,12 +24,12 @@ final class DevPortsPlugin: ObservableObject {
     private let openURL: (URL) -> Void
     private let copyString: (String) -> Void
     private let revealURL: (URL) -> Void
+    private let onTransientMessage: @MainActor (String) -> Void
     private let sleeper: @Sendable (Duration) async throws -> Void
 
     private var cancellables: Set<AnyCancellable> = []
     private var scanTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
-    private var statusDismissTask: Task<Void, Never>?
     private var scanGeneration: UInt64 = 0
     private var lifecycleGeneration: UInt64 = 0
     private var isModuleVisible = false
@@ -49,6 +48,7 @@ final class DevPortsPlugin: ObservableObject {
         revealURL: @escaping (URL) -> Void = { url in
             NSWorkspace.shared.activateFileViewerSelecting([url])
         },
+        onTransientMessage: @escaping @MainActor (String) -> Void = { _ in },
         sleeper: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.settingsStore = settingsStore
@@ -58,6 +58,7 @@ final class DevPortsPlugin: ObservableObject {
         self.openURL = openURL
         self.copyString = copyString
         self.revealURL = revealURL
+        self.onTransientMessage = onTransientMessage
         self.sleeper = sleeper
 
         settingsStore.$settings
@@ -146,9 +147,9 @@ final class DevPortsPlugin: ObservableObject {
     }
 
     func copyURL(_ entry: DevPortEntry) {
-        guard let url = entry.localURL else { return }
+        guard isEnabled, let url = entry.localURL else { return }
         copyString(url.absoluteString)
-        setStatusMessage(AppLocalization.format("已复制 %@", locale: AppLocalization.currentLanguage.locale, [url.absoluteString]))
+        onTransientMessage(AppLocalization.format("已复制 %@", locale: AppLocalization.currentLanguage.locale, [url.absoluteString]))
     }
 
     func revealProjectFolder(_ entry: DevPortEntry) {
@@ -175,7 +176,7 @@ final class DevPortsPlugin: ObservableObject {
 
         switch result {
         case .terminated:
-            setStatusMessage(AppLocalization.format(
+            onTransientMessage(AppLocalization.format(
                 "已发送停止信号给 %@ (PID %@)",
                 locale: AppLocalization.currentLanguage.locale,
                 [commandName, String(pid)]
@@ -198,7 +199,7 @@ final class DevPortsPlugin: ObservableObject {
             }
             refresh()
         case let .rejected(reason):
-            setStatusMessage(AppLocalization.string(
+            onTransientMessage(AppLocalization.string(
                 Self.rejectionMessageKey(for: reason),
                 locale: AppLocalization.currentLanguage.locale
             ))
@@ -280,37 +281,17 @@ final class DevPortsPlugin: ObservableObject {
         }
     }
 
-    private func setStatusMessage(_ message: String) {
-        statusDismissTask?.cancel()
-        statusMessage = message
-        let generation = lifecycleGeneration
-        let activeSleeper = sleeper
-        statusDismissTask = Task { [weak self] in
-            do {
-                try await activeSleeper(.seconds(3))
-            } catch {
-                return
-            }
-            guard !Task.isCancelled, let self, self.lifecycleGeneration == generation, self.isEnabled else { return }
-            self.statusMessage = nil
-            self.statusDismissTask = nil
-        }
-    }
-
     private func resetStateAndClearBadge() {
         lifecycleGeneration &+= 1
         refreshTask?.cancel()
         refreshTask = nil
         scanTask?.cancel()
         scanTask = nil
-        statusDismissTask?.cancel()
-        statusDismissTask = nil
         scanGeneration &+= 1
         isScanning = false
         entries = []
         lastScanError = nil
         lastUpdatedAt = nil
-        statusMessage = nil
         clearCollapsedBadge()
     }
 
