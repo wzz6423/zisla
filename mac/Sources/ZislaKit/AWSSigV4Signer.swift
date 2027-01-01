@@ -51,10 +51,18 @@ public struct AWSSigV4Signer: Sendable {
 
     /// Streams file contents in chunks so large uploads do not buffer the whole file in memory.
     public static func sha256Hex(fileURL: URL) throws -> String {
+        try sha256Hex(fileURL: fileURL, shouldCancel: { Task.isCancelled })
+    }
+
+    /// Streams file contents in chunks and aborts promptly when `shouldCancel` reports true.
+    public static func sha256Hex(fileURL: URL, shouldCancel: () -> Bool) throws -> String {
         let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
         var hasher = SHA256()
         while let chunk = try handle.read(upToCount: 1_048_576), !chunk.isEmpty {
+            if shouldCancel() {
+                throw CancellationError()
+            }
             hasher.update(data: chunk)
         }
         return hexString(hasher.finalize())
@@ -96,6 +104,10 @@ public struct AWSSigV4Signer: Sendable {
         var signed = request
         let method = (request.httpMethod ?? "GET").uppercased()
         signed.httpMethod = method
+        // Remove any prior Authorization header case-insensitively so re-signing never signs a stale header.
+        for name in (signed.allHTTPHeaderFields ?? [:]).keys where name.lowercased() == "authorization" {
+            signed.setValue(nil, forHTTPHeaderField: name)
+        }
         signed.setValue(host, forHTTPHeaderField: "Host")
         signed.setValue(amzDate, forHTTPHeaderField: "x-amz-date")
         signed.setValue(payloadHash, forHTTPHeaderField: "x-amz-content-sha256")

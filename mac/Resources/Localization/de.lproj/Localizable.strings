@@ -4587,7 +4587,7 @@
 "存储桶名称" = "Bucket-Name";
 "存储桶名称无效" = "Ungültiger Bucket-Name";
 "对象前缀（可选）" = "Objektpräfix (optional)";
-"对象存储返回错误（HTTP %ld）" = "Objektspeicher meldete einen Fehler (HTTP %ld)";
+"对象存储返回错误（HTTP %@）" = "Objektspeicher meldete einen Fehler (HTTP %@)";
 "对象路径或前缀包含非法字符" = "Objektpfad oder Präfix enthält unzulässige Zeichen";
 "寻址样式" = "Adressierungsstil";
 "尚未选择文件夹" = "Noch kein Ordner ausgewählt";
@@ -4598,7 +4598,7 @@
 "无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Kein zentraler Server: Dateien werden nur in deinen eigenen Speicher hochgeladen, und der S3-/R2-Secret Access Key liegt ausschließlich im macOS-Schlüsselbund; ohne benutzerdefiniertes CDN enthalten vorsignierte GET-Links die nicht geheime Access Key ID und werden im lokalen Verlauf gespeichert.";
 "无效的端点 URL" = "Ungültige Endpunkt-URL";
 "无法生成 iCloud 分享链接：%@" = "iCloud-Freigabelink konnte nicht erstellt werden: %@";
-"无法访问钥匙串（状态 %ld）" = "Zugriff auf den Schlüsselbund fehlgeschlagen (Status %ld)";
+"无法访问钥匙串（状态 %@）" = "Zugriff auf den Schlüsselbund fehlgeschlagen (Status %@)";
 "最近分享" = "Zuletzt geteilt";
 "正在上传… %ld%%" = "Wird hochgeladen … %ld%%";
 "正在准备上传" = "Upload wird vorbereitet";
@@ -4623,3 +4623,17 @@
 "等待 iCloud Drive 上传完成超时" = "Zeitüberschreitung beim Warten auf den iCloud-Drive-Upload";
 "确定删除远端文件“%@”？此操作无法撤销。" = "Entfernte Datei „%@“ wirklich löschen? Dies kann nicht rückgängig gemacht werden.";
 "正在上传至 iCloud Drive…" = "Wird in iCloud Drive hochgeladen …";
+"对象存储返回错误（HTTP %@）：%@" = "Objektspeicher meldete einen Fehler (HTTP %@): %@";
+"虚拟主机样式不支持 IP 地址或包含下划线的存储桶名称，请改用路径样式" = "Der Virtual-Hosted-Stil unterstützt keine IP-Adressen oder Bucket-Namen mit Unterstrichen; bitte Pfad-Stil verwenden";
+"单个文件超过 5 GiB，单次 PUT 上传不支持该大小，请拆分或使用分片上传工具" = "Eine einzelne Datei überschreitet 5 GiB und wird von einem einzelnen PUT-Upload nicht unterstützt; bitte aufteilen oder Multipart-Upload nutzen";
+"iCloud Drive 上传失败：%@" = "Upload zu iCloud Drive fehlgeschlagen: %@";
+"存储桶所在区域为 %@，请更新“区域”设置后重试" = "Der Bucket befindet sich in der Region %@; aktualisiere die Regions-Einstellung und versuche es erneut";
+"无权检查存储桶（HTTP 403）：若仅授予 PutObject 权限，请直接上传文件测试；否则请检查访问密钥、权限与区域" = "Keine Berechtigung zum Prüfen des Buckets (HTTP 403): Bei reinen PutObject-Rechten direkt einen Upload testen; sonst Schlüssel, Rechte und Region prüfen";
+"当前正在上传，请等待完成或先取消后再切换文件" = "Ein Upload läuft bereits; warte bis er abgeschlossen ist oder brich ihn ab, bevor du Dateien wechselst";
+"显示密钥" = "Geheimschlüssel anzeigen";
+"隐藏密钥" = "Geheimschlüssel verbergen";
+"请先保存凭据更改，再测试连接" = "Speichere die geänderten Zugangsdaten, bevor du die Verbindung testest";
+"已过期：%@" = "Abgelaufen: %@";
+"iCloud 分享链接" = "iCloud-Freigabelink";
+"链接过长，无法生成二维码，请直接复制或打开链接" = "Der Link ist zu lang für einen QR-Code; bitte direkt kopieren oder öffnen";
+"在浏览器中打开" = "Im Browser öffnen";

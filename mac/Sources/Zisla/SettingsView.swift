@@ -15,7 +15,6 @@ struct SettingsView: View {
     @ObservedObject private var orbit: AgentChatPlugin
     @ObservedObject private var glide: GlidePlugin
     @ObservedObject private var lipReading: LipReadingPlugin
-    @ObservedObject private var cloudShare: CloudSharePlugin
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
     private let immediateCleanup: ImmediateCleanupController
@@ -82,7 +81,6 @@ struct SettingsView: View {
         _orbit = ObservedObject(wrappedValue: model.orbit)
         _glide = ObservedObject(wrappedValue: model.glide)
         _lipReading = ObservedObject(wrappedValue: model.lipReading)
-        _cloudShare = ObservedObject(wrappedValue: model.cloudShare)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
@@ -520,7 +518,7 @@ struct SettingsView: View {
             })
         case .plugins:
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
-                                       lipReading: lipReading, cloudShare: cloudShare,
+                                       lipReading: lipReading, cloudShare: model.cloudShare,
                                        filter: pluginFilter, query: $pluginQuery,
                                        onOpenSettings: { selectSettingsSection($0) }))
         case .agentChat:
@@ -532,7 +530,7 @@ struct SettingsView: View {
         case .lipReading:
             AnyView(LipReadingSettingsView(plugin: lipReading))
         case .cloudShare:
-            AnyView(CloudShareSettingsView(plugin: cloudShare))
+            AnyView(CloudShareSettingsView(plugin: model.cloudShare))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent

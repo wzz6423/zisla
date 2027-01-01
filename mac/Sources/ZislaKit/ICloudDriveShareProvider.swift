@@ -1,13 +1,26 @@
 import Foundation
 
+public enum ICloudItemUploadState: Equatable, Sendable {
+    case pending
+    case uploaded
+    case failed(String)
+}
+
 public protocol ICloudDriveFileOperations: Sendable {
     var isICloudAvailable: Bool { get }
     func isUbiquitousItem(at url: URL) -> Bool
     func isItemUploaded(at url: URL) -> Bool
+    func uploadState(at url: URL) -> ICloudItemUploadState
     func fileExists(atPath path: String) -> Bool
     func copyItem(at srcURL: URL, to dstURL: URL) throws
     func removeItem(at url: URL) throws
     func urlForPublishingUbiquitousItem(at url: URL, expiration outDate: AutoreleasingUnsafeMutablePointer<NSDate?>?) throws -> URL
+}
+
+public extension ICloudDriveFileOperations {
+    func uploadState(at url: URL) -> ICloudItemUploadState {
+        isItemUploaded(at: url) ? .uploaded : .pending
+    }
 }
 
 public struct DefaultICloudDriveFileOperations: ICloudDriveFileOperations, Sendable {
@@ -22,7 +35,21 @@ public struct DefaultICloudDriveFileOperations: ICloudDriveFileOperations, Senda
     }
 
     public func isItemUploaded(at url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.ubiquitousItemIsUploadedKey]).ubiquitousItemIsUploaded) == true
+        uploadState(at: url) == .uploaded
+    }
+
+    public func uploadState(at url: URL) -> ICloudItemUploadState {
+        var url = url
+        // Clear cached ubiquity values so repeated polling observes fresh CloudDocs upload state and errors.
+        url.removeCachedResourceValue(forKey: .ubiquitousItemIsUploadedKey)
+        url.removeCachedResourceValue(forKey: .ubiquitousItemUploadingErrorKey)
+        guard let values = try? url.resourceValues(forKeys: [.ubiquitousItemIsUploadedKey, .ubiquitousItemUploadingErrorKey]) else {
+            return .pending
+        }
+        if let error = values.ubiquitousItemUploadingError {
+            return .failed(error.localizedDescription)
+        }
+        return values.ubiquitousItemIsUploaded == true ? .uploaded : .pending
     }
 
     public func fileExists(atPath path: String) -> Bool {
@@ -61,6 +88,14 @@ public struct ICloudDriveShareProvider: Sendable {
         self.uploadPollInterval = uploadPollInterval
         self.uploadTimeout = uploadTimeout
         self.waitForPoll = waitForPoll
+    }
+
+    public var isICloudAvailable: Bool {
+        files.isICloudAvailable
+    }
+
+    public func isUbiquitousItem(at url: URL) -> Bool {
+        files.isUbiquitousItem(at: url)
     }
 
     public func uniqueDestinationURL(for fileName: String, in folderURL: URL) -> URL {
@@ -138,7 +173,15 @@ public struct ICloudDriveShareProvider: Sendable {
     private func waitUntilUploaded(at destination: URL) async throws {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: uploadTimeout)
-        while !files.isItemUploaded(at: destination) {
+        while true {
+            switch files.uploadState(at: destination) {
+            case .uploaded:
+                return
+            case let .failed(detail):
+                throw CloudShareError.iCloudUploadFailed(detail)
+            case .pending:
+                break
+            }
             try Task.checkCancellation()
             guard clock.now < deadline else {
                 throw CloudShareError.iCloudUploadTimedOut

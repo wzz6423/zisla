@@ -137,10 +137,10 @@ CI 比较远程索引和提交的副本，逐项检查访问页、源码及许�
 
 在「设置 → 插件」启用「Beam」（ID 为 `dev.zisla.cloud-share`，默认关闭，本机清单不可覆盖）。启用后在侧栏出现「Beam」设置页，同时在中转站右键菜单与多选操作菜单的「局域网快传」旁显示「Beam」入口；停用后立即取消上传、清理临时 ZIP 压缩包并释放安全作用域资源。
 
-- **零中心服务器：** 仅支持用户自建或自有存储。**S3 / Cloudflare R2** 的 Secret Access Key 仅保存在 macOS 钥匙串（`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`），存储的 Access Key ID 同样位于钥匙串且不会写入 `FeatureSettings`、`UserDefaults` 或日志；未配置自定义 CDN 时，生成的预签名 `GET` 链接包含非机密的 Access Key ID，并会保存在本机 `history.json` 分享历史中。
+- **零中心服务器：** 仅支持用户自建或自有存储。**S3 / Cloudflare R2** 的 Access Key ID 与 Secret Access Key 原子保存在同一个 macOS 钥匙串条目中（`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`，兼容读取旧版双条目并在下次保存或清除时清理），不会写入 `FeatureSettings`、`UserDefaults` 或日志；未配置自定义 CDN 时，生成的预签名 `GET` 链接包含非机密的 Access Key ID，并会保存在本机 `history.json` 分享历史中。
 - **安全边界：** 端点地址与可选自定义 CDN 地址仅接受无凭据、无查询参数、无片段、无空白及控制字符的 `https://` 链接，请求使用临时会话并阻止所有 HTTP 重定向；对象前缀与文件名严格净化以阻止 `..`、前导 `/`、反斜杠与控制字符。
-- **S3 / R2 协议与链接：** 采用纯 Swift（`CryptoKit`）实现的 AWS Signature Version 4，支持分块 SHA-256 的签名 `PUT` 上传、桶级 `HEAD` 连接测试、远端 `DELETE` 删除，以及可配置有效期（15 分钟、1 小时、24 小时、7 天）的预签名 `GET` 链接或可选自定义公开 CDN 链接，支持路径样式与虚拟主机样式。
-- **iCloud Drive 分享：** 通过 `NSOpenPanel` 与安全作用域书签选择 iCloud Drive 目标文件夹（无需完全磁盘访问权限），多选或文件夹自动打包为临时 ZIP 并在完成后清理；拷贝时自动规避重名冲突，并通过 `FileManager.url(forPublishingUbiquitousItemAt:expiration:)` 生成分享链接与二维码。
+- **S3 / R2 协议与链接：** 采用纯 Swift（`CryptoKit`）实现的 AWS Signature Version 4，支持分块 SHA-256 的签名 `PUT` 上传（预检拒绝超过 5 GiB 的单次 PUT）、桶级 `HEAD` 连接测试（路径样式不附加尾斜杠）、XML 错误与 `x-amz-bucket-region` 区域提示解析、远端 `DELETE` 删除（校验规范化端点一致），以及可配置有效期（15 分钟、1 小时、24 小时、7 天）的预签名 `GET` 链接或可选自定义公开 CDN 链接；支持路径样式与虚拟主机样式（自动拒绝 IP 地址与含下划线桶名的虚拟主机样式）。
+- **iCloud Drive 分享：** 启动和打开设置时主动检测 `ubiquityIdentityToken` 可用性（未登录或无签名 iCloud 权限时提前提示并禁用上传）；通过 `NSOpenPanel` 与安全作用域书签选择已同步的 iCloud Drive 目标文件夹（无需完全磁盘访问权限），多选或文件夹自动打包为临时 ZIP 并在完成后清理；拷贝时自动规避重名冲突，轮询上传状态前清除缓存并即时报告上传错误，最后通过 `FileManager.url(forPublishingUbiquitousItemAt:expiration:)` 生成分享链接与二维码。
 
 ## 扩展接口设计
 

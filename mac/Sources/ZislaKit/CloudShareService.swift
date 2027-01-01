@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import os
 import Security
@@ -100,6 +101,21 @@ public struct CloudShareConfiguration: Codable, Equatable, Sendable {
         self.iCloudFolderBookmarkData = iCloudFolderBookmarkData
         self.iCloudFolderDisplayPath = iCloudFolderDisplayPath
     }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = Self.default
+        provider = try container.decodeIfPresent(CloudShareProviderKind.self, forKey: .provider) ?? defaults.provider
+        s3EndpointURL = try container.decodeIfPresent(String.self, forKey: .s3EndpointURL) ?? defaults.s3EndpointURL
+        s3Bucket = try container.decodeIfPresent(String.self, forKey: .s3Bucket) ?? defaults.s3Bucket
+        s3Region = try container.decodeIfPresent(String.self, forKey: .s3Region) ?? defaults.s3Region
+        s3KeyPrefix = try container.decodeIfPresent(String.self, forKey: .s3KeyPrefix) ?? defaults.s3KeyPrefix
+        s3PublicCDNURL = try container.decodeIfPresent(String.self, forKey: .s3PublicCDNURL) ?? defaults.s3PublicCDNURL
+        s3AddressingStyle = try container.decodeIfPresent(S3AddressingStyle.self, forKey: .s3AddressingStyle) ?? defaults.s3AddressingStyle
+        defaultExpiry = try container.decodeIfPresent(CloudShareExpiry.self, forKey: .defaultExpiry) ?? defaults.defaultExpiry
+        iCloudFolderBookmarkData = try container.decodeIfPresent(Data.self, forKey: .iCloudFolderBookmarkData)
+        iCloudFolderDisplayPath = try container.decodeIfPresent(String.self, forKey: .iCloudFolderDisplayPath)
+    }
 }
 
 /// Share history record persisted on disk. Never contains secret keys or secret headers.
@@ -156,12 +172,15 @@ public enum CloudShareError: LocalizedError, Equatable, Sendable {
     case missingCredentials
     case credentialStorageFailed(OSStatus)
     case redirectBlocked
-    case httpError(Int)
+    case httpError(Int, String? = nil)
+    case virtualHostedStyleUnsupported
     case fileUnavailable
+    case fileTooLarge
     case archiveFailed(String)
     case iCloudUnavailable
     case iCloudFolderMissing
     case iCloudFolderNotSynced
+    case iCloudUploadFailed(String)
     case iCloudUploadTimedOut
     case iCloudPublishFailed(String)
     case remoteDestinationMismatch
@@ -174,14 +193,22 @@ public enum CloudShareError: LocalizedError, Equatable, Sendable {
         case .invalidRegion: AppLocalization.text("区域格式无效")
         case .invalidObjectKey: AppLocalization.text("对象路径或前缀包含非法字符")
         case .missingCredentials: AppLocalization.text("缺少 S3 / R2 访问凭据")
-        case let .credentialStorageFailed(status): AppLocalization.text("无法访问钥匙串（状态 %ld）", Int(status))
+        case let .credentialStorageFailed(status): AppLocalization.text("无法访问钥匙串（状态 %@）", String(status))
         case .redirectBlocked: AppLocalization.text("出于安全考虑，已阻止 HTTP 重定向")
-        case let .httpError(status): AppLocalization.text("对象存储返回错误（HTTP %ld）", status)
+        case let .httpError(status, detail):
+            if let detail, !detail.isEmpty {
+                AppLocalization.text("对象存储返回错误（HTTP %@）：%@", String(status), detail)
+            } else {
+                AppLocalization.text("对象存储返回错误（HTTP %@）", String(status))
+            }
+        case .virtualHostedStyleUnsupported: AppLocalization.text("虚拟主机样式不支持 IP 地址或包含下划线的存储桶名称，请改用路径样式")
         case .fileUnavailable: AppLocalization.text("文件不可用或无法读取")
+        case .fileTooLarge: AppLocalization.text("单个文件超过 5 GiB，单次 PUT 上传不支持该大小，请拆分或使用分片上传工具")
         case let .archiveFailed(detail): AppLocalization.text("创建临时压缩包失败：%@", detail)
         case .iCloudUnavailable: AppLocalization.text("iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。")
         case .iCloudFolderMissing: AppLocalization.text("请先选择 iCloud Drive 目标文件夹")
         case .iCloudFolderNotSynced: AppLocalization.text("所选文件夹不在已同步的 iCloud Drive 中")
+        case let .iCloudUploadFailed(detail): AppLocalization.text("iCloud Drive 上传失败：%@", detail)
         case .iCloudUploadTimedOut: AppLocalization.text("等待 iCloud Drive 上传完成超时")
         case let .iCloudPublishFailed(detail): AppLocalization.text("无法生成 iCloud 分享链接：%@", detail)
         case .remoteDestinationMismatch: AppLocalization.text("原存储端点与当前配置不一致，无法删除远端文件")
@@ -193,6 +220,35 @@ public enum CloudShareURLValidator {
     public static func validateEndpointURL(_ raw: String) throws -> URL {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return try validateHTTPSBaseURL(trimmed, failure: .invalidEndpointURL)
+    }
+
+    public static func normalizedEndpointComparisonKey(_ raw: String) -> String? {
+        guard let url = try? validateEndpointURL(raw),
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let scheme = components.scheme?.lowercased(),
+              let host = components.host?.lowercased()
+        else { return nil }
+        components.scheme = scheme
+        components.host = host
+        if components.port == 443 {
+            components.port = nil
+        }
+        var path = components.percentEncodedPath
+        while path.hasSuffix("/") {
+            path.removeLast()
+        }
+        components.percentEncodedPath = path
+        return components.url?.absoluteString
+    }
+
+    public static func isIPAddress(_ host: String) -> Bool {
+        let bare = host.hasPrefix("[") && host.hasSuffix("]")
+            ? String(host.dropFirst().dropLast())
+            : host
+        var addr4 = in_addr()
+        if inet_pton(AF_INET, bare, &addr4) == 1 { return true }
+        var addr6 = in6_addr()
+        return inet_pton(AF_INET6, bare, &addr6) == 1
     }
 
     public static func validatePublicCDNURL(_ raw: String) throws -> URL? {
@@ -316,17 +372,28 @@ public enum CloudShareURLValidator {
 
 public protocol CloudShareCredentialStoring: Sendable {
     func hasCredentials() -> Bool
+    func storedAccessKeyHint() -> String?
     func credentials() throws -> AWSSigV4Signer.Credentials?
     func save(_ credentials: AWSSigV4Signer.Credentials) throws
     func delete() throws
 }
 
-/// Stores S3 / Cloudflare R2 credentials in macOS Keychain.
+public extension CloudShareCredentialStoring {
+    func storedAccessKeyHint() -> String? { nil }
+}
+
+/// Stores S3 / Cloudflare R2 credentials atomically in a single macOS Keychain item.
 /// Presigned GET URLs include the non-secret Access Key ID when no custom public CDN URL is set.
 public final class KeychainCloudShareCredentialStore: CloudShareCredentialStoring, Sendable {
     public static let defaultService = "dev.zisla.cloud-share.s3"
-    private static let accessKeyAccount = "access-key-id"
-    private static let secretKeyAccount = "secret-access-key"
+    private static let credentialsAccount = "s3-credentials"
+    private static let legacyAccessKeyAccount = "access-key-id"
+    private static let legacySecretKeyAccount = "secret-access-key"
+
+    private struct StoredCredentialsPayload: Codable {
+        let accessKeyID: String
+        let secretAccessKey: String
+    }
 
     private let service: String
 
@@ -334,14 +401,57 @@ public final class KeychainCloudShareCredentialStore: CloudShareCredentialStorin
         self.service = service
     }
 
+    public static func maskedAccessKeyHint(_ accessKeyID: String) -> String {
+        let trimmed = accessKeyID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        if trimmed.count > 8 {
+            return "\(trimmed.prefix(4))••••\(trimmed.suffix(4))"
+        }
+        if trimmed.count > 2 {
+            return "••••\(trimmed.suffix(2))"
+        }
+        return "••••"
+    }
+
     public func hasCredentials() -> Bool {
-        AISubscriptionCredentials.keychainGenericPasswordExistsWithoutPrompt(service: service, account: Self.accessKeyAccount)
-            && AISubscriptionCredentials.keychainGenericPasswordExistsWithoutPrompt(service: service, account: Self.secretKeyAccount)
+        if AISubscriptionCredentials.keychainGenericPasswordExistsWithoutPrompt(service: service, account: Self.credentialsAccount) {
+            return true
+        }
+        return AISubscriptionCredentials.keychainGenericPasswordExistsWithoutPrompt(service: service, account: Self.legacyAccessKeyAccount)
+            && AISubscriptionCredentials.keychainGenericPasswordExistsWithoutPrompt(service: service, account: Self.legacySecretKeyAccount)
+    }
+
+    public func storedAccessKeyHint() -> String? {
+        guard let uiFailPolicy = AISubscriptionCredentials.keychainUIFailPolicy else { return nil }
+        var query = baseQuery(account: Self.credentialsAccount)
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        query[kSecUseAuthenticationUI as String] = uiFailPolicy
+        query[kSecReturnAttributes as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let attributes = result as? [String: Any],
+              let comment = attributes[kSecAttrComment as String] as? String,
+              !comment.isEmpty
+        else { return nil }
+        return comment
     }
 
     public func credentials() throws -> AWSSigV4Signer.Credentials? {
-        guard let accessKey = try read(account: Self.accessKeyAccount),
-              let secretKey = try read(account: Self.secretKeyAccount),
+        if let data = try readData(account: Self.credentialsAccount) {
+            guard let payload = try? JSONDecoder().decode(StoredCredentialsPayload.self, from: data),
+                  !payload.accessKeyID.isEmpty,
+                  !payload.secretAccessKey.isEmpty
+            else {
+                throw CloudShareError.credentialStorageFailed(errSecDecode)
+            }
+            return AWSSigV4Signer.Credentials(
+                accessKeyID: payload.accessKeyID,
+                secretAccessKey: payload.secretAccessKey
+            )
+        }
+        // Fallback read for legacy two-item entries; migrated and cleaned up on next save or delete.
+        guard let accessKey = try readString(account: Self.legacyAccessKeyAccount),
+              let secretKey = try readString(account: Self.legacySecretKeyAccount),
               !accessKey.isEmpty, !secretKey.isEmpty
         else { return nil }
         return AWSSigV4Signer.Credentials(accessKeyID: accessKey, secretAccessKey: secretKey)
@@ -353,19 +463,18 @@ public final class KeychainCloudShareCredentialStore: CloudShareCredentialStorin
         guard !accessKey.isEmpty, !secretKey.isEmpty else {
             throw CloudShareError.missingCredentials
         }
-        try upsert(accessKey, account: Self.accessKeyAccount)
-        do {
-            try upsert(secretKey, account: Self.secretKeyAccount)
-        } catch {
-            // Avoid leaving a mismatched access key without its matching secret key.
-            try? remove(account: Self.accessKeyAccount)
-            throw error
-        }
+        let payload = StoredCredentialsPayload(accessKeyID: accessKey, secretAccessKey: secretKey)
+        let data = try JSONEncoder().encode(payload)
+        let hint = Self.maskedAccessKeyHint(accessKey)
+        try upsert(data, account: Self.credentialsAccount, comment: hint)
+        try? remove(account: Self.legacyAccessKeyAccount)
+        try? remove(account: Self.legacySecretKeyAccount)
     }
 
     public func delete() throws {
-        try remove(account: Self.accessKeyAccount)
-        try remove(account: Self.secretKeyAccount)
+        try remove(account: Self.credentialsAccount)
+        try remove(account: Self.legacyAccessKeyAccount)
+        try remove(account: Self.legacySecretKeyAccount)
     }
 
     private func baseQuery(account: String) -> [String: Any] {
@@ -376,25 +485,36 @@ public final class KeychainCloudShareCredentialStore: CloudShareCredentialStorin
         ]
     }
 
-    private func read(account: String) throws -> String? {
+    private func readData(account: String) throws -> Data? {
         var query = baseQuery(account: account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = result as? Data, let value = String(data: data, encoding: .utf8) else {
+        guard status == errSecSuccess else {
             throw CloudShareError.credentialStorageFailed(status)
+        }
+        guard let data = result as? Data else {
+            throw CloudShareError.credentialStorageFailed(errSecDecode)
+        }
+        return data
+    }
+
+    private func readString(account: String) throws -> String? {
+        guard let data = try readData(account: account) else { return nil }
+        guard let value = String(data: data, encoding: .utf8) else {
+            throw CloudShareError.credentialStorageFailed(errSecDecode)
         }
         return value
     }
 
-    private func upsert(_ value: String, account: String) throws {
-        let data = Data(value.utf8)
+    private func upsert(_ data: Data, account: String, comment: String) throws {
         let query = baseQuery(account: account)
         let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            kSecAttrComment as String: comment,
         ]
         let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if updateStatus == errSecSuccess { return }
@@ -417,19 +537,31 @@ public final class KeychainCloudShareCredentialStore: CloudShareCredentialStorin
     }
 }
 
+public struct CloudShareHTTPResponse: Sendable {
+    public let httpResponse: HTTPURLResponse
+    public let body: Data
+
+    public init(httpResponse: HTTPURLResponse, body: Data = Data()) {
+        self.httpResponse = httpResponse
+        self.body = body
+    }
+}
+
 public protocol CloudShareHTTPTransport: Sendable {
-    func data(for request: URLRequest) async throws -> HTTPURLResponse
+    func data(for request: URLRequest) async throws -> CloudShareHTTPResponse
     func upload(
         for request: URLRequest,
         fromFile fileURL: URL,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async throws -> HTTPURLResponse
+    ) async throws -> CloudShareHTTPResponse
 }
 
 public final class URLSessionCloudShareHTTPTransport: CloudShareHTTPTransport, Sendable {
+    static let maxCapturedBodyBytes = 8192
+
     public init() {}
 
-    public func data(for request: URLRequest) async throws -> HTTPURLResponse {
+    public func data(for request: URLRequest) async throws -> CloudShareHTTPResponse {
         let delegate = TaskDelegate(onProgress: nil)
         let session = makeSession(delegate: delegate)
         defer { session.finishTasksAndInvalidate() }
@@ -442,7 +574,7 @@ public final class URLSessionCloudShareHTTPTransport: CloudShareHTTPTransport, S
         for request: URLRequest,
         fromFile fileURL: URL,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async throws -> HTTPURLResponse {
+    ) async throws -> CloudShareHTTPResponse {
         let delegate = TaskDelegate(onProgress: onProgress)
         let session = makeSession(delegate: delegate)
         defer { session.finishTasksAndInvalidate() }
@@ -466,7 +598,7 @@ public final class URLSessionCloudShareHTTPTransport: CloudShareHTTPTransport, S
         on session: URLSession,
         delegate: TaskDelegate,
         makeTask: () -> URLSessionTask
-    ) async throws -> HTTPURLResponse {
+    ) async throws -> CloudShareHTTPResponse {
         let task = makeTask()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -478,15 +610,16 @@ public final class URLSessionCloudShareHTTPTransport: CloudShareHTTPTransport, S
         }
     }
 
-    final class TaskDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    final class TaskDelegate: NSObject, URLSessionDataDelegate, Sendable {
         private let onProgress: (@Sendable (Double) -> Void)?
         private let bridge = CloudShareContinuationBridge()
+        private let bodyBuffer = OSAllocatedUnfairLock(initialState: Data())
 
         init(onProgress: (@Sendable (Double) -> Void)?) {
             self.onProgress = onProgress
         }
 
-        func attach(continuation: CheckedContinuation<HTTPURLResponse, Error>) {
+        func attach(continuation: CheckedContinuation<CloudShareHTTPResponse, Error>) {
             bridge.attach(continuation)
         }
 
@@ -498,6 +631,14 @@ public final class URLSessionCloudShareHTTPTransport: CloudShareHTTPTransport, S
             completionHandler: @escaping @Sendable (URLRequest?) -> Void
         ) {
             completionHandler(nil)
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+            bodyBuffer.withLock { buffer in
+                let remaining = URLSessionCloudShareHTTPTransport.maxCapturedBodyBytes - buffer.count
+                guard remaining > 0 else { return }
+                buffer.append(data.prefix(remaining))
+            }
         }
 
         func urlSession(
@@ -513,11 +654,12 @@ public final class URLSessionCloudShareHTTPTransport: CloudShareHTTPTransport, S
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-            let result: Result<HTTPURLResponse, Error>
+            let result: Result<CloudShareHTTPResponse, Error>
             if let error {
                 result = .failure(error)
             } else if let response = task.response as? HTTPURLResponse {
-                result = .success(response)
+                let body = bodyBuffer.withLock { $0 }
+                result = .success(CloudShareHTTPResponse(httpResponse: response, body: body))
             } else {
                 result = .failure(URLError(.badServerResponse))
             }
@@ -530,15 +672,15 @@ public final class URLSessionCloudShareHTTPTransport: CloudShareHTTPTransport, S
 final class CloudShareContinuationBridge: Sendable {
     private enum State {
         case pending
-        case attached(CheckedContinuation<HTTPURLResponse, Error>)
-        case completed(Result<HTTPURLResponse, Error>)
+        case attached(CheckedContinuation<CloudShareHTTPResponse, Error>)
+        case completed(Result<CloudShareHTTPResponse, Error>)
         case consumed
     }
 
     private let state = OSAllocatedUnfairLock<State>(initialState: .pending)
 
-    func attach(_ continuation: CheckedContinuation<HTTPURLResponse, Error>) {
-        let immediateResult = state.withLock { current -> Result<HTTPURLResponse, Error>? in
+    func attach(_ continuation: CheckedContinuation<CloudShareHTTPResponse, Error>) {
+        let immediateResult = state.withLock { current -> Result<CloudShareHTTPResponse, Error>? in
             switch current {
             case .pending:
                 current = .attached(continuation)
@@ -555,8 +697,8 @@ final class CloudShareContinuationBridge: Sendable {
         }
     }
 
-    func complete(_ result: Result<HTTPURLResponse, Error>) {
-        let continuation = state.withLock { current -> CheckedContinuation<HTTPURLResponse, Error>? in
+    func complete(_ result: Result<CloudShareHTTPResponse, Error>) {
+        let continuation = state.withLock { current -> CheckedContinuation<CloudShareHTTPResponse, Error>? in
             switch current {
             case .pending:
                 current = .completed(result)
@@ -630,6 +772,8 @@ public final class CloudSharePersistence: Sendable {
 }
 
 public struct S3CloudShareProvider: Sendable {
+    public static let maxSinglePutBytes: Int64 = 5 * 1024 * 1024 * 1024
+
     private let transport: CloudShareHTTPTransport
     private let signer: AWSSigV4Signer
     private let now: @Sendable () -> Date
@@ -644,28 +788,41 @@ public struct S3CloudShareProvider: Sendable {
         self.now = now
     }
 
-    public func bucketURL(configuration: CloudShareConfiguration) throws -> URL {
+    public func bucketURL(configuration: CloudShareConfiguration, trailingSlash: Bool = true) throws -> URL {
         let endpoint = try CloudShareURLValidator.validateEndpointURL(configuration.s3EndpointURL)
         let bucket = try CloudShareURLValidator.validateBucketName(configuration.s3Bucket)
         guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false),
               let host = components.host
         else { throw CloudShareError.invalidEndpointURL }
 
-        let basePath = components.percentEncodedPath
+        var baseSegments = components.percentEncodedPath
             .split(separator: "/", omittingEmptySubsequences: true)
             .map { segment -> String in
-                let decoded = String(segment).removingPercentEncoding ?? String(segment)
-                return AWSSigV4Signer.uriEncode(decoded, encodeSlash: true)
+                String(segment).removingPercentEncoding ?? String(segment)
             }
-            .joined(separator: "/")
 
         switch configuration.s3AddressingStyle {
         case .pathStyle:
+            // Cloudflare R2 bucket settings often expose https://<acct>.r2.cloudflarestorage.com/<bucket>.
+            if host.lowercased().hasSuffix(".r2.cloudflarestorage.com"),
+               baseSegments.last == bucket {
+                baseSegments.removeLast()
+            }
+            let encodedBase = baseSegments.map { AWSSigV4Signer.uriEncode($0, encodeSlash: true) }.joined(separator: "/")
             let encodedBucket = AWSSigV4Signer.uriEncode(bucket, encodeSlash: true)
-            components.percentEncodedPath = basePath.isEmpty ? "/\(encodedBucket)/" : "/\(basePath)/\(encodedBucket)/"
+            let suffix = trailingSlash ? "/" : ""
+            components.percentEncodedPath = encodedBase.isEmpty
+                ? "/\(encodedBucket)\(suffix)"
+                : "/\(encodedBase)/\(encodedBucket)\(suffix)"
         case .virtualHostedStyle:
-            components.host = "\(bucket).\(host)"
-            components.percentEncodedPath = basePath.isEmpty ? "/" : "/\(basePath)/"
+            guard !CloudShareURLValidator.isIPAddress(host), !bucket.contains("_") else {
+                throw CloudShareError.virtualHostedStyleUnsupported
+            }
+            if !host.lowercased().hasPrefix("\(bucket.lowercased()).") {
+                components.host = "\(bucket).\(host)"
+            }
+            let encodedBase = baseSegments.map { AWSSigV4Signer.uriEncode($0, encodeSlash: true) }.joined(separator: "/")
+            components.percentEncodedPath = encodedBase.isEmpty ? "/" : "/\(encodedBase)/"
         }
 
         guard let url = components.url else { throw CloudShareError.invalidEndpointURL }
@@ -736,7 +893,10 @@ public struct S3CloudShareProvider: Sendable {
         date: Date = Date()
     ) async throws {
         let region = try CloudShareURLValidator.validateRegion(configuration.s3Region)
-        let url = try bucketURL(configuration: configuration)
+        let url = try bucketURL(
+            configuration: configuration,
+            trailingSlash: configuration.s3AddressingStyle != .pathStyle
+        )
         var request = URLRequest(url: url)
         request.httpMethod = "HEAD"
         let signed = try signer.signedRequest(
@@ -747,7 +907,7 @@ public struct S3CloudShareProvider: Sendable {
             date: date
         )
         let response = try await transport.data(for: signed)
-        try validateHTTPResponse(response)
+        try validateHTTPResponse(response, configuredRegion: region, isHeadBucket: true)
     }
 
     public func upload(
@@ -764,6 +924,10 @@ public struct S3CloudShareProvider: Sendable {
         guard values.isRegularFile == true, FileManager.default.isReadableFile(atPath: fileURL.path) else {
             throw CloudShareError.fileUnavailable
         }
+        let fileSize = Int64(values.fileSize ?? 0)
+        if fileSize > Self.maxSinglePutBytes {
+            throw CloudShareError.fileTooLarge
+        }
         let endpoint = try CloudShareURLValidator.validateEndpointURL(configuration.s3EndpointURL)
         _ = try CloudShareURLValidator.validatePublicCDNURL(configuration.s3PublicCDNURL)
         let region = try CloudShareURLValidator.validateRegion(configuration.s3Region)
@@ -774,7 +938,7 @@ public struct S3CloudShareProvider: Sendable {
             uniqueToken: uniqueToken
         )
         let targetURL = try objectURL(configuration: configuration, key: objectKey)
-        let payloadHash = try AWSSigV4Signer.sha256Hex(fileURL: fileURL)
+        let payloadHash = try await Self.computePayloadHashOffMain(fileURL: fileURL)
         let contentType = UTType(filenameExtension: fileURL.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
         let uploadDate = date ?? now()
 
@@ -790,7 +954,7 @@ public struct S3CloudShareProvider: Sendable {
         )
 
         let response = try await transport.upload(for: signed, fromFile: fileURL, onProgress: onProgress)
-        try validateHTTPResponse(response)
+        try validateHTTPResponse(response, configuredRegion: region)
 
         // Sign the download URL after upload completion so slow uploads do not eat into its TTL.
         let completionDate = date ?? now()
@@ -803,7 +967,7 @@ public struct S3CloudShareProvider: Sendable {
         )
         return CloudShareHistoryEntry(
             fileName: CloudShareURLValidator.sanitizeFileName(displayName),
-            byteSize: Int64(values.fileSize ?? 0),
+            byteSize: fileSize,
             provider: .s3,
             shareURL: link.url,
             createdAt: completionDate,
@@ -834,31 +998,214 @@ public struct S3CloudShareProvider: Sendable {
             date: date
         )
         let response = try await transport.data(for: signed)
-        try validateHTTPResponse(response)
+        try validateHTTPResponse(response, configuredRegion: region)
     }
 
-    private func validateHTTPResponse(_ response: HTTPURLResponse) throws {
-        if (300...399).contains(response.statusCode) {
+    private static func computePayloadHashOffMain(fileURL: URL) async throws -> String {
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let hash = try AWSSigV4Signer.sha256Hex(fileURL: fileURL, shouldCancel: {
+                            cancelled.withLock { $0 }
+                        })
+                        continuation.resume(returning: hash)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+        } onCancel: {
+            cancelled.withLock { $0 = true }
+        }
+    }
+
+    private func validateHTTPResponse(
+        _ result: CloudShareHTTPResponse,
+        configuredRegion: String,
+        isHeadBucket: Bool = false
+    ) throws {
+        let response = result.httpResponse
+        let status = response.statusCode
+        if (200...299).contains(status) {
+            return
+        }
+        let xmlError = S3XMLErrorParser.parse(result.body)
+        let bucketRegion = response.value(forHTTPHeaderField: "x-amz-bucket-region")?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasRegionHint = bucketRegion.map { !$0.isEmpty } == true
+        let isRegionError = xmlError?.code == "PermanentRedirect"
+            || xmlError?.code == "AuthorizationHeaderMalformed"
+            || xmlError?.code == "IllegalLocationConstraintException"
+
+        if (300...399).contains(status) {
+            if hasRegionHint || xmlError?.code == "PermanentRedirect" {
+                throw CloudShareError.httpError(
+                    status,
+                    Self.formatErrorDetail(
+                        xmlError: xmlError,
+                        bucketRegion: bucketRegion,
+                        configuredRegion: configuredRegion,
+                        isRegionError: true,
+                        isHeadBucketForbidden: false
+                    )
+                )
+            }
             throw CloudShareError.redirectBlocked
         }
-        guard (200...299).contains(response.statusCode) else {
-            throw CloudShareError.httpError(response.statusCode)
+
+        let detail = Self.formatErrorDetail(
+            xmlError: xmlError,
+            bucketRegion: bucketRegion,
+            configuredRegion: configuredRegion,
+            isRegionError: isRegionError || status == 400,
+            isHeadBucketForbidden: isHeadBucket && status == 403
+        )
+        throw CloudShareError.httpError(status, detail)
+    }
+
+    private static func formatErrorDetail(
+        xmlError: S3XMLErrorParser.ErrorInfo?,
+        bucketRegion: String?,
+        configuredRegion: String,
+        isRegionError: Bool,
+        isHeadBucketForbidden: Bool
+    ) -> String? {
+        var parts: [String] = []
+        if let code = xmlError?.code, !code.isEmpty {
+            if let message = xmlError?.message, !message.isEmpty {
+                parts.append("\(code): \(message)")
+            } else {
+                parts.append(code)
+            }
+        } else if let message = xmlError?.message, !message.isEmpty {
+            parts.append(message)
+        }
+        if isRegionError, let bucketRegion, !bucketRegion.isEmpty,
+           bucketRegion.lowercased() != configuredRegion.lowercased() {
+            parts.append(AppLocalization.text("存储桶所在区域为 %@，请更新“区域”设置后重试", bucketRegion))
+        }
+        if isHeadBucketForbidden {
+            parts.append(AppLocalization.text("无权检查存储桶（HTTP 403）：若仅授予 PutObject 权限，请直接上传文件测试；否则请检查访问密钥、权限与区域"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " — ")
+    }
+}
+
+enum S3XMLErrorParser {
+    struct ErrorInfo: Equatable {
+        let code: String?
+        let message: String?
+    }
+
+    static func parse(_ data: Data) -> ErrorInfo? {
+        guard !data.isEmpty else { return nil }
+        let delegate = Delegate()
+        let parser = XMLParser(data: data)
+        parser.shouldProcessNamespaces = false
+        parser.shouldResolveExternalEntities = false
+        parser.delegate = delegate
+        _ = parser.parse()
+        let code = sanitize(delegate.code)
+        let message = sanitize(delegate.message)
+        guard code != nil || message != nil else { return nil }
+        return ErrorInfo(code: code, message: message)
+    }
+
+    private static func sanitize(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let cleaned = String(raw.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7F })
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+        return String(cleaned.prefix(240))
+    }
+
+    private final class Delegate: NSObject, XMLParserDelegate {
+        var code: String?
+        var message: String?
+        private var currentElement: String?
+        private var insideError = false
+        private var currentText = ""
+
+        func parser(
+            _ parser: XMLParser,
+            didStartElement elementName: String,
+            namespaceURI: String?,
+            qualifiedName qName: String?,
+            attributes attributeDict: [String: String] = [:]
+        ) {
+            if elementName == "Error" {
+                insideError = true
+            } else if insideError, elementName == "Code" || elementName == "Message" {
+                currentElement = elementName
+                currentText = ""
+            }
+        }
+
+        func parser(_ parser: XMLParser, foundCharacters string: String) {
+            if currentElement != nil {
+                currentText.append(string)
+            }
+        }
+
+        func parser(
+            _ parser: XMLParser,
+            didEndElement elementName: String,
+            namespaceURI: String?,
+            qualifiedName qName: String?
+        ) {
+            if elementName == "Code", currentElement == "Code", code == nil {
+                code = currentText
+            } else if elementName == "Message", currentElement == "Message", message == nil {
+                message = currentText
+            } else if elementName == "Error" {
+                insideError = false
+            }
+            if elementName == currentElement {
+                currentElement = nil
+                currentText = ""
+            }
         }
     }
 }
 
 /// Stages a temporary ZIP archive for multi-file or directory shares and always removes it on exit.
 public enum CloudShareArchiveStaging {
+    public static func cleanupStaleStagingDirectories(
+        in temporaryDirectory: URL = FileManager.default.temporaryDirectory,
+        olderThan maxAge: TimeInterval = 3600,
+        now: Date = Date()
+    ) {
+        let manager = FileManager.default
+        guard let entries = try? manager.contentsOfDirectory(
+            at: temporaryDirectory,
+            includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else { return }
+        for entry in entries where entry.lastPathComponent.hasPrefix("zisla-cloud-share-") {
+            let values = try? entry.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey])
+            guard values?.isDirectory == true,
+                  let modified = values?.contentModificationDate,
+                  now.timeIntervalSince(modified) >= maxAge
+            else { continue }
+            try? manager.removeItem(at: entry)
+        }
+    }
+
     public static func withPreparedFile<T>(
         urls: [URL],
         temporaryDirectory: URL = FileManager.default.temporaryDirectory,
         archive: @escaping @Sendable ([URL], URL) async throws -> Void,
+        onStagingDirectoryChange: (@Sendable (URL?) -> Void)? = nil,
         operation: @Sendable (URL, String) async throws -> T
     ) async throws -> T {
         guard let first = urls.first else { throw CloudShareError.fileUnavailable }
-        let isDirectory = (try? first.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+        let resolvedURLs = urls.map { $0.resolvingSymlinksInPath() }
+        let resolvedFirst = resolvedURLs[0]
+        let isDirectory = (try? resolvedFirst.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
         if urls.count == 1, !isDirectory {
-            return try await operation(first, first.lastPathComponent)
+            return try await operation(resolvedFirst, first.lastPathComponent)
         }
 
         let stagingDirectory = temporaryDirectory.appendingPathComponent("zisla-cloud-share-\(UUID().uuidString)", isDirectory: true)
@@ -867,14 +1214,18 @@ public enum CloudShareArchiveStaging {
             withIntermediateDirectories: false,
             attributes: [.posixPermissions: NSNumber(value: 0o700)]
         )
-        defer { try? FileManager.default.removeItem(at: stagingDirectory) }
+        onStagingDirectoryChange?(stagingDirectory)
+        defer {
+            onStagingDirectoryChange?(nil)
+            try? FileManager.default.removeItem(at: stagingDirectory)
+        }
 
         let baseName = urls.count == 1
-            ? first.deletingPathExtension().lastPathComponent
+            ? first.lastPathComponent
             : "Archive"
         let archiveName = CloudShareURLValidator.sanitizeFileName(baseName) + ".zip"
         let destination = stagingDirectory.appendingPathComponent(archiveName, isDirectory: false)
-        try await archive(urls, destination)
+        try await archive(resolvedURLs, destination)
         try Task.checkCancellation()
         return try await operation(destination, archiveName)
     }

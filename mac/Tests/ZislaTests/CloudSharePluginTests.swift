@@ -11,6 +11,12 @@ struct CloudSharePluginTests {
         #expect(BuiltInOfficialPlugin.all.contains { $0.id == CloudSharePlugin.id && $0.section == .cloudShare })
         #expect(!SettingsSection.cloudShare.isVisible(settings: .default, enabledPlugins: []))
         #expect(SettingsSection.cloudShare.isVisible(settings: .default, enabledPlugins: [.cloudShare]))
+        var aiDisabled = FeatureSettings.default
+        aiDisabled.aiProgressEnabled = false
+        #expect(!SettingsSection.ai.isVisible(settings: aiDisabled, enabledPlugins: [.cloudShare]))
+        #expect(SettingsSection.ai.isVisible(settings: aiDisabled, enabledPlugins: [.agentChat]))
+        #expect(SettingsSection.ai.isVisible(settings: aiDisabled, enabledPlugins: [.glide]))
+        #expect(SettingsSection.ai.isVisible(settings: aiDisabled, enabledPlugins: [.orbit]))
 
         let disabledDirectory = PluginDirectoryResults(
             catalog: nil,
@@ -59,11 +65,24 @@ struct CloudSharePluginTests {
         #expect(ShelfModuleView.cloudShareMenuActions(pluginEnabled: false, isEnabled: true, share: {}).isEmpty)
         let menuActions = ShelfModuleView.cloudShareMenuActions(pluginEnabled: true, isEnabled: true, share: {})
         #expect(menuActions.map(\.title) == ["Beam"])
+        let textItem = FileShelfItem(
+            id: UUID(),
+            url: URL(fileURLWithPath: "/tmp/note.txt"),
+            addedAt: Date(),
+            bookmarkData: Data(),
+            text: "note"
+        )
+        let disabledTextActions = ShelfModuleView.cloudShareMenuActions(
+            pluginEnabled: true,
+            isEnabled: ShelfContextAction.compressFiles.supports([textItem]),
+            share: {}
+        )
+        #expect(disabledTextActions.count == 1 && !disabledTextActions[0].isEnabled)
     }
 
     @Test func everyLanguageTranslatesCloudShareKeysWithMatchingPlaceholders() throws {
         let keys = try Self.cloudShareLocalizationKeys()
-        #expect(keys.count >= 52, "Expected at least 52 CloudShare keys, found \(keys.count)")
+        #expect(keys.count >= 66, "Expected at least 66 CloudShare keys, found \(keys.count)")
         #expect(AppLanguage.allCases.count == 17)
 
         for language in AppLanguage.allCases {
@@ -81,6 +100,9 @@ struct CloudSharePluginTests {
         #expect(AppLocalization.string("Beam", locale: AppLanguage.simplifiedChinese.locale) == "Beam")
         #expect(AppLocalization.string("云端分享", locale: AppLanguage.english.locale) == "Cloud Share")
         #expect(AppLocalization.string("云端分享", locale: AppLanguage.arabic.locale) == "المشاركة السحابية")
+        #expect(AppLocalization.string("删除远端文件", locale: AppLanguage.dutch.locale) == "Extern bestand verwijderen")
+        #expect(!AppLocalization.text("无法访问钥匙串（状态 %@）", String(-25308)).contains(","))
+        #expect(AppLocalization.text("无法访问钥匙串（状态 %@）", String(-25308)).contains("-25308"))
     }
 
     @Test @MainActor
@@ -107,6 +129,7 @@ struct CloudSharePluginTests {
                 "CloudShareSettingsView missing indexed row label: \(title)"
             )
         }
+        #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(CloudSharePlugin.titleKey, locale: locale)))"))
         #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(titleKey, locale: locale)))"))
         #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(\"访问凭据（钥匙串）\", locale: locale)))"))
         #expect(source.contains(".settingsSearchAnchor(.row(AppLocalization.string(\"iCloud Drive 目标文件夹\", locale: locale)))"))
@@ -114,7 +137,7 @@ struct CloudSharePluginTests {
     }
 
     @Test @MainActor
-    func pluginDisableCleansStateAndSecretsStayInCredentialStore() throws {
+    func pluginDisableCleansStateAndSecretsStayInCredentialStore() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-plugin-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -139,8 +162,9 @@ struct CloudSharePluginTests {
         // Disabled launch must not touch the credential store at all.
         #expect(credentials.hasCredentialsCalls == 0)
         #expect(credentials.credentialsCalls == 0)
-        #expect(plugin.saveCredentials(accessKeyID: "AKIA_TEST_KEY", secretAccessKey: "SECRET_TEST_VALUE"))
+        #expect(await plugin.saveCredentials(accessKeyID: "AKIA_TEST_KEY", secretAccessKey: "SECRET_TEST_VALUE"))
         #expect(plugin.hasStoredCredentials)
+        #expect(plugin.storedAccessKeyHint == "AKIA••••_KEY")
 
         plugin.configuration.s3Bucket = "team-bucket"
         plugin.flushConfiguration()
@@ -202,7 +226,7 @@ struct CloudSharePluginTests {
         plugin.configuration.s3Bucket = "bucket-b"
         await plugin.deleteHistoryEntry(entry, deleteRemote: true)
         #expect(transport.recordedRequests.isEmpty)
-        #expect(plugin.statusMessage == CloudShareError.remoteDestinationMismatch.localizedDescription)
+        #expect(plugin.historyErrorMessage == CloudShareError.remoteDestinationMismatch.localizedDescription)
 
         // Legacy entry without endpointURL must also be rejected.
         let legacy = CloudShareHistoryEntry(
@@ -216,14 +240,15 @@ struct CloudSharePluginTests {
         plugin.configuration.s3EndpointURL = "https://acct-a.r2.cloudflarestorage.com"
         await plugin.deleteHistoryEntry(legacy, deleteRemote: true)
         #expect(transport.recordedRequests.isEmpty)
-        #expect(plugin.statusMessage == CloudShareError.remoteDestinationMismatch.localizedDescription)
+        #expect(plugin.historyErrorMessage == CloudShareError.remoteDestinationMismatch.localizedDescription)
 
-        // Matching endpoint uses stored bucket/region/style even if bucket was edited.
+        // Matching endpoint with uppercase host, default :443, and trailing slash still succeeds.
+        plugin.configuration.s3EndpointURL = "https://ACCT-A.r2.cloudflarestorage.com:443/"
         await plugin.deleteHistoryEntry(entry, deleteRemote: true)
         #expect(transport.recordedRequests.count == 1)
         #expect(transport.recordedRequests[0].httpMethod == "DELETE")
         #expect(transport.recordedRequests[0].url?.absoluteString == "https://acct-a.r2.cloudflarestorage.com/bucket-a/prefix/a.txt")
-        #expect(plugin.statusMessage == nil)
+        #expect(plugin.historyErrorMessage == nil)
     }
 
     @Test @MainActor
@@ -647,6 +672,75 @@ struct CloudSharePluginTests {
         #expect(entry.shareURL == expectedURL)
     }
 
+    @Test @MainActor
+    func qrCodeHandlesLongCJKPresignedURLAndReturnsNilOverCapacity() throws {
+        let longCJK = String(repeating: "报告", count: 85)
+        let encoded = AWSSigV4Signer.uriEncode(longCJK)
+        let longURL = try #require(URL(string: "https://acct.r2.cloudflarestorage.com/bucket/\(encoded)?X-Amz-Signature=abcdef"))
+        #expect(longURL.absoluteString.utf8.count > 500)
+        #expect(ShelfLANTransfer.qrImage(longURL) != nil)
+
+        // With correctionLevel "L", QR Version 40 byte mode holds up to 2,953 bytes; 3,200 bytes exceeds capacity.
+        let oversized = try #require(URL(string: "https://example.com/" + String(repeating: "a", count: 3200)))
+        #expect(ShelfLANTransfer.qrImage(oversized) == nil)
+    }
+
+    @Test @MainActor
+    func iCloudAvailabilityGateBlocksUploadWhenUnavailable() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-icavail-\(UUID().uuidString)", isDirectory: true)
+        let folder = root.appendingPathComponent("iCloudFolder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let fileURL = root.appendingPathComponent("doc.txt")
+        try Data("doc".utf8).write(to: fileURL)
+        let item = FileShelfItem(
+            id: UUID(),
+            url: fileURL,
+            addedAt: Date(),
+            bookmarkData: try ShelfDropPreset.Destination.makeBookmark(for: fileURL)
+        )
+
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.cloudShareEnabled = true
+        let plugin = CloudSharePlugin(
+            shelf: FileShelfStore(storageURL: root.appendingPathComponent("shelf.json")),
+            settingsStore: settingsStore,
+            persistence: CloudSharePersistence(directory: root.appendingPathComponent("state")),
+            credentialStore: InMemoryCredentialStore(),
+            iCloudProvider: ICloudDriveShareProvider(files: UnavailableICloudFileOperations()),
+            temporaryDirectory: root.appendingPathComponent("tmp")
+        )
+        defer { plugin.shutdown() }
+        plugin.configuration.provider = .iCloudDrive
+        plugin.configuration.iCloudFolderDisplayPath = folder.path
+
+        #expect(!plugin.isICloudAvailable)
+        plugin.startUpload(items: [item])
+        #expect(plugin.uploadState == .failed(CloudShareError.iCloudUnavailable.localizedDescription))
+    }
+
+    @Test @MainActor
+    func cloudSharePluginProgressThrottleEmitsStartDeltaIntervalAndCompletion() {
+        var throttle = CloudShareProgressThrottle(minInterval: .seconds(60), minDelta: 0.05)
+        let emitStart = throttle.shouldEmit(0.0)
+        let skipTinyDelta = throttle.shouldEmit(0.01)
+        let emitDelta = throttle.shouldEmit(0.06)
+        let skipSmallDelta = throttle.shouldEmit(0.08)
+        let emitDone = throttle.shouldEmit(1.0)
+        let emitIndeterminate = throttle.shouldEmit(nil)
+        #expect(emitStart)
+        #expect(!skipTinyDelta)
+        #expect(emitDelta)
+        #expect(!skipSmallDelta)
+        #expect(emitDone)
+        #expect(emitIndeterminate)
+    }
+
     private static let indirectKeys = [
         "S3 / R2", "iCloud Drive",
         "路径样式", "虚拟主机样式",
@@ -737,7 +831,7 @@ private final class GatedCountingHTTPTransport: CloudShareHTTPTransport, Sendabl
 
     var recordedRequests: [URLRequest] { state.withLock { $0 } }
 
-    func data(for request: URLRequest) async throws -> HTTPURLResponse {
+    func data(for request: URLRequest) async throws -> CloudShareHTTPResponse {
         let shouldGate = state.withLock { requests -> Bool in
             requests.append(request)
             return requests.count == 1
@@ -747,19 +841,21 @@ private final class GatedCountingHTTPTransport: CloudShareHTTPTransport, Sendabl
             started.finish()
             for await _ in gate { break }
         }
-        return HTTPURLResponse(
-            url: request.url ?? URL(string: "https://example.com")!,
-            statusCode: 204,
-            httpVersion: "HTTP/1.1",
-            headerFields: nil
-        )!
+        return CloudShareHTTPResponse(
+            httpResponse: HTTPURLResponse(
+                url: request.url ?? URL(string: "https://example.com")!,
+                statusCode: 204,
+                httpVersion: "HTTP/1.1",
+                headerFields: nil
+            )!
+        )
     }
 
     func upload(
         for request: URLRequest,
         fromFile fileURL: URL,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async throws -> HTTPURLResponse {
+    ) async throws -> CloudShareHTTPResponse {
         try await data(for: request)
     }
 }
@@ -793,7 +889,7 @@ private final class RecordingHTTPTransport: CloudShareHTTPTransport, Sendable {
         state.withLock { $0.requests }
     }
 
-    func data(for request: URLRequest) async throws -> HTTPURLResponse {
+    func data(for request: URLRequest) async throws -> CloudShareHTTPResponse {
         nextResponse(for: request)
     }
 
@@ -801,22 +897,24 @@ private final class RecordingHTTPTransport: CloudShareHTTPTransport, Sendable {
         for request: URLRequest,
         fromFile fileURL: URL,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async throws -> HTTPURLResponse {
+    ) async throws -> CloudShareHTTPResponse {
         onProgress(1.0)
         return nextResponse(for: request)
     }
 
-    private func nextResponse(for request: URLRequest) -> HTTPURLResponse {
+    private func nextResponse(for request: URLRequest) -> CloudShareHTTPResponse {
         let code = state.withLock { state -> Int in
             state.requests.append(request)
             return state.statusCodes.isEmpty ? 200 : state.statusCodes.removeFirst()
         }
-        return HTTPURLResponse(
-            url: request.url ?? URL(string: "https://example.com")!,
-            statusCode: code,
-            httpVersion: "HTTP/1.1",
-            headerFields: nil
-        )!
+        return CloudShareHTTPResponse(
+            httpResponse: HTTPURLResponse(
+                url: request.url ?? URL(string: "https://example.com")!,
+                statusCode: code,
+                httpVersion: "HTTP/1.1",
+                headerFields: nil
+            )!
+        )
     }
 }
 
@@ -829,23 +927,25 @@ private final class GatedHTTPTransport: CloudShareHTTPTransport, Sendable {
         self.gate = gate
     }
 
-    func data(for request: URLRequest) async throws -> HTTPURLResponse {
+    func data(for request: URLRequest) async throws -> CloudShareHTTPResponse {
         started.yield()
         started.finish()
         for await _ in gate { break }
-        return HTTPURLResponse(
-            url: request.url ?? URL(string: "https://example.com")!,
-            statusCode: 200,
-            httpVersion: "HTTP/1.1",
-            headerFields: nil
-        )!
+        return CloudShareHTTPResponse(
+            httpResponse: HTTPURLResponse(
+                url: request.url ?? URL(string: "https://example.com")!,
+                statusCode: 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: nil
+            )!
+        )
     }
 
     func upload(
         for request: URLRequest,
         fromFile fileURL: URL,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async throws -> HTTPURLResponse {
+    ) async throws -> CloudShareHTTPResponse {
         try await data(for: request)
     }
 }
@@ -869,15 +969,16 @@ private final class GatedUploadTransport: CloudShareHTTPTransport, Sendable {
         state.withLock { $0.requests }
     }
 
-    func data(for request: URLRequest) async throws -> HTTPURLResponse {
-        nextResponse(for: request)
+    func data(for request: URLRequest) async throws -> CloudShareHTTPResponse {
+        try Task.checkCancellation()
+        return nextResponse(for: request)
     }
 
     func upload(
         for request: URLRequest,
         fromFile fileURL: URL,
         onProgress: @escaping @Sendable (Double) -> Void
-    ) async throws -> HTTPURLResponse {
+    ) async throws -> CloudShareHTTPResponse {
         uploadStarted.yield()
         uploadStarted.finish()
         for await _ in uploadGate { break }
@@ -885,16 +986,33 @@ private final class GatedUploadTransport: CloudShareHTTPTransport, Sendable {
         return nextResponse(for: request)
     }
 
-    private func nextResponse(for request: URLRequest) -> HTTPURLResponse {
+    private func nextResponse(for request: URLRequest) -> CloudShareHTTPResponse {
         let code = state.withLock { state -> Int in
             state.requests.append(request)
             return state.statusCodes.isEmpty ? 200 : state.statusCodes.removeFirst()
         }
-        return HTTPURLResponse(
-            url: request.url ?? URL(string: "https://example.com")!,
-            statusCode: code,
-            httpVersion: "HTTP/1.1",
-            headerFields: nil
-        )!
+        return CloudShareHTTPResponse(
+            httpResponse: HTTPURLResponse(
+                url: request.url ?? URL(string: "https://example.com")!,
+                statusCode: code,
+                httpVersion: "HTTP/1.1",
+                headerFields: nil
+            )!
+        )
+    }
+}
+
+private struct UnavailableICloudFileOperations: ICloudDriveFileOperations, Sendable {
+    var isICloudAvailable: Bool { false }
+    func isUbiquitousItem(at url: URL) -> Bool { false }
+    func isItemUploaded(at url: URL) -> Bool { false }
+    func fileExists(atPath path: String) -> Bool { false }
+    func copyItem(at srcURL: URL, to dstURL: URL) throws {}
+    func removeItem(at url: URL) throws {}
+    func urlForPublishingUbiquitousItem(
+        at url: URL,
+        expiration outDate: AutoreleasingUnsafeMutablePointer<NSDate?>?
+    ) throws -> URL {
+        throw CloudShareError.iCloudUnavailable
     }
 }

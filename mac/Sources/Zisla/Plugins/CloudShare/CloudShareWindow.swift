@@ -17,6 +17,7 @@ struct CloudShareWindowView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var selectedExpiry: CloudShareExpiry
     @State private var copiedURL: URL?
+    @State private var copyResetTask: Task<Void, Never>?
     @State private var pendingRemoteDeleteEntry: CloudShareHistoryEntry?
 
     init(plugin: CloudSharePlugin, items: [FileShelfItem], language: AppLanguage) {
@@ -26,25 +27,61 @@ struct CloudShareWindowView: View {
         _selectedExpiry = State(initialValue: plugin.configuration.defaultExpiry)
     }
 
+    private var maxWindowHeight: CGFloat {
+        let screenHeight = WindowPlacement.screenUnderMouse()?.visibleFrame.height ?? 900
+        return max(320, screenHeight - 120)
+    }
+
+    private var uploadPhaseID: Int {
+        switch plugin.uploadState {
+        case .idle: 0
+        case .preparing: 1
+        case .uploading: 2
+        case .ready: 3
+        case .cancelled: 4
+        case .failed: 5
+        }
+    }
+
+    private var displayedHistory: [CloudShareHistoryEntry] {
+        if case let .ready(current) = plugin.uploadState {
+            return Array(plugin.history.filter { $0.id != current.id }.prefix(6))
+        }
+        return Array(plugin.history.prefix(6))
+    }
+
     var body: some View {
-        VStack(spacing: 14) {
-            mainContent
-            if !plugin.history.isEmpty {
-                Divider()
-                historySection
+        ScrollView(.vertical) {
+            VStack(spacing: 14) {
+                mainContent
+                if !displayedHistory.isEmpty {
+                    Divider()
+                    historySection
+                }
+                if let message = plugin.historyErrorMessage ?? plugin.statusMessage {
+                    Text(verbatim: message)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            if let statusMessage = plugin.statusMessage {
-                Text(verbatim: statusMessage)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
+            .padding(20)
+            .frame(width: 440)
+        }
+        .frame(width: 440)
+        .frame(maxHeight: maxWindowHeight)
+        .fixedSize(horizontal: true, vertical: true)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: uploadPhaseID)
+        .onChange(of: plugin.configuration.defaultExpiry) { _, newValue in
+            if case .idle = plugin.uploadState {
+                selectedExpiry = newValue
             }
         }
-        .padding(20)
-        .frame(width: 440)
-        .fixedSize(horizontal: false, vertical: true)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: plugin.uploadState)
+        .onDisappear {
+            copyResetTask?.cancel()
+            copyResetTask = nil
+        }
         .confirmationDialog(
             AppLocalization.string("删除远端文件", language: language),
             isPresented: Binding(
@@ -98,7 +135,7 @@ struct CloudShareWindowView: View {
             cancelButton
         case let .ready(entry):
             selectionSummary
-            if let image = ShelfLANTransfer.qrImage(entry.shareURL) {
+            if let image = plugin.qrImage(for: entry) {
                 Image(decorative: image, scale: 4)
                     .resizable()
                     .interpolation(.none)
@@ -106,9 +143,19 @@ struct CloudShareWindowView: View {
                     .padding(6)
                     .background(Color.white.opacity(reduceTransparency ? 1 : 0.96), in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityHidden(true)
+            } else {
+                AppLocalizedText("链接过长，无法生成二维码，请直接复制或打开链接")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let expiresAt = entry.expiresAt {
                 AppLocalizedFormatText("到期时间：%@", expiresAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: language.locale)))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if entry.provider == .iCloudDrive {
+                AppLocalizedText("iCloud 分享链接")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
@@ -116,11 +163,21 @@ struct CloudShareWindowView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            HStack(spacing: 8) {
-                ShelfLANTransferLink(url: entry.shareURL)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .environment(\.layoutDirection, .leftToRight)
-                copyButton(entry.shareURL).fixedSize()
+            VStack(alignment: .leading, spacing: 8) {
+                ScrollView(.vertical) {
+                    ShelfLANTransferLink(url: entry.shareURL)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                .frame(maxHeight: 84)
+                HStack(spacing: 8) {
+                    copyButton(entry.shareURL).fixedSize()
+                    Button(AppLocalization.string("在浏览器中打开", language: language)) {
+                        NSWorkspace.shared.open(entry.shareURL)
+                    }
+                    .fixedSize()
+                    Spacer()
+                }
             }
         case .cancelled:
             AppLocalizedText("已取消上传")
@@ -130,6 +187,7 @@ struct CloudShareWindowView: View {
             Text(verbatim: message)
                 .foregroundStyle(.red)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             startControls
         }
     }
@@ -160,12 +218,20 @@ struct CloudShareWindowView: View {
                 .pickerStyle(.menu)
                 .frame(maxWidth: 260)
             }
+            if plugin.configuration.provider == .iCloudDrive, !plugin.isICloudAvailable {
+                AppLocalizedText("iCloud Drive 不可用：请确认已登录 iCloud 账户，且当前应用包含已签名的 iCloud 权限。")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Button(AppLocalization.string("上传并生成链接", language: language)) {
                 copiedURL = nil
                 plugin.startUpload(items: items, expiry: selectedExpiry)
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
+            .disabled(plugin.configuration.provider == .iCloudDrive && !plugin.isICloudAvailable)
         }
     }
 
@@ -183,7 +249,7 @@ struct CloudShareWindowView: View {
                 .foregroundStyle(.secondary)
             ScrollView(.vertical) {
                 VStack(spacing: 6) {
-                    ForEach(plugin.history.prefix(6)) { entry in
+                    ForEach(displayedHistory) { entry in
                         HStack(spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: entry.fileName)
@@ -208,6 +274,18 @@ struct CloudShareWindowView: View {
                                 .help(AppLocalization.string("删除远端文件", language: language))
                                 .accessibilityLabel(AppLocalization.string("删除远端文件", language: language))
                             }
+                            Button {
+                                Task { await plugin.deleteHistoryEntry(entry, deleteRemote: false) }
+                            } label: {
+                                Image(systemName: "xmark.circle")
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 22, height: 22)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(plugin.deletingEntryIDs.contains(entry.id))
+                            .help(AppLocalization.string("从历史移除", language: language))
+                            .accessibilityLabel(AppLocalization.string("从历史移除", language: language))
                         }
                     }
                 }
@@ -224,6 +302,14 @@ struct CloudShareWindowView: View {
             pasteboard.clearContents()
             if pasteboard.setString(url.absoluteString, forType: .string) {
                 copiedURL = url
+                copyResetTask?.cancel()
+                copyResetTask = Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    guard !Task.isCancelled else { return }
+                    if copiedURL == url {
+                        copiedURL = nil
+                    }
+                }
             }
         }
         .controlSize(compact ? .small : .regular)

@@ -360,7 +360,7 @@ struct ShelfModuleView: View {
         }
         actions.append(contentsOf: Self.cloudShareMenuActions(
             pluginEnabled: model.cloudShare.isEnabled,
-            isEnabled: canAct,
+            isEnabled: canAct && ShelfContextAction.compressFiles.supports(items),
             share: { model.cloudShare.presentShareWindow(items, language: model.languageStore.language) }
         ))
         for action in ShelfContextAction.allCases {

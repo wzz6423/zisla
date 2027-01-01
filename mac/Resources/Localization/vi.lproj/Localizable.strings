@@ -4586,7 +4586,7 @@
 "存储桶名称" = "Tên bucket";
 "存储桶名称无效" = "Tên bucket không hợp lệ";
 "对象前缀（可选）" = "Tiền tố đối tượng (tùy chọn)";
-"对象存储返回错误（HTTP %ld）" = "Lưu trữ đối tượng trả về lỗi (HTTP %ld)";
+"对象存储返回错误（HTTP %@）" = "Lưu trữ đối tượng trả về lỗi (HTTP %@)";
 "对象路径或前缀包含非法字符" = "Đường dẫn hoặc tiền tố đối tượng chứa ký tự không hợp lệ";
 "寻址样式" = "Kiểu định địa chỉ";
 "尚未选择文件夹" = "Chưa chọn thư mục";
@@ -4597,7 +4597,7 @@
 "无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Không có máy chủ trung tâm: tệp chỉ tải lên bộ nhớ của riêng bạn và Secret Access Key S3 / R2 chỉ được lưu trong Chuỗi khóa macOS; khi không đặt CDN tùy chỉnh, liên kết GET ký sẵn chứa Access Key ID không bí mật và được lưu trong lịch sử cục bộ.";
 "无效的端点 URL" = "URL điểm cuối không hợp lệ";
 "无法生成 iCloud 分享链接：%@" = "Không thể tạo liên kết chia sẻ iCloud: %@";
-"无法访问钥匙串（状态 %ld）" = "Không thể truy cập Chuỗi khóa (trạng thái %ld)";
+"无法访问钥匙串（状态 %@）" = "Không thể truy cập Chuỗi khóa (trạng thái %@)";
 "最近分享" = "Chia sẻ gần đây";
 "正在上传… %ld%%" = "Đang tải lên… %ld%%";
 "正在准备上传" = "Đang chuẩn bị tải lên";
@@ -4622,3 +4622,17 @@
 "等待 iCloud Drive 上传完成超时" = "Hết thời gian chờ tải lên iCloud Drive hoàn tất";
 "确定删除远端文件“%@”？此操作无法撤销。" = "Xóa tệp từ xa “%@”? Thao tác này không thể hoàn tác.";
 "正在上传至 iCloud Drive…" = "Đang tải lên iCloud Drive…";
+"对象存储返回错误（HTTP %@）：%@" = "Lưu trữ đối tượng trả về lỗi (HTTP %@): %@";
+"虚拟主机样式不支持 IP 地址或包含下划线的存储桶名称，请改用路径样式" = "Kiểu máy chủ ảo không hỗ trợ địa chỉ IP hoặc tên bucket có dấu gạch dưới; hãy dùng kiểu đường dẫn";
+"单个文件超过 5 GiB，单次 PUT 上传不支持该大小，请拆分或使用分片上传工具" = "Tệp đơn lẻ lớn hơn 5 GiB không được hỗ trợ bởi tải lên PUT đơn; hãy chia nhỏ hoặc dùng công cụ tải lên nhiều phần";
+"iCloud Drive 上传失败：%@" = "Tải lên iCloud Drive thất bại: %@";
+"存储桶所在区域为 %@，请更新“区域”设置后重试" = "Vùng của bucket là %@; hãy cập nhật cài đặt Vùng rồi thử lại";
+"无权检查存储桶（HTTP 403）：若仅授予 PutObject 权限，请直接上传文件测试；否则请检查访问密钥、权限与区域" = "Không có quyền kiểm tra bucket (HTTP 403): nếu chỉ cấp quyền PutObject, hãy thử tải tệp lên trực tiếp; nếu không, hãy kiểm tra khóa, quyền và vùng";
+"当前正在上传，请等待完成或先取消后再切换文件" = "Đang có lượt tải lên; hãy chờ hoàn tất hoặc hủy trước khi đổi tệp";
+"显示密钥" = "Hiện khóa bí mật";
+"隐藏密钥" = "Ẩn khóa bí mật";
+"请先保存凭据更改，再测试连接" = "Lưu thay đổi thông tin xác thực trước khi kiểm tra kết nối";
+"已过期：%@" = "Đã hết hạn: %@";
+"iCloud 分享链接" = "Liên kết chia sẻ iCloud";
+"链接过长，无法生成二维码，请直接复制或打开链接" = "Liên kết quá dài để tạo mã QR; hãy sao chép hoặc mở liên kết trực tiếp";
+"在浏览器中打开" = "Mở trong trình duyệt";

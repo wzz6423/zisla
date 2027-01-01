@@ -304,7 +304,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .mail:
             return settings.mailEnabled
         case .ai:
-            return settings.aiProgressEnabled || !enabledPlugins.isEmpty
+            return settings.aiProgressEnabled || !enabledPlugins.isDisjoint(with: [.glide, .agentChat, .orbit])
         case .voice:
             return settings.voiceInputEnabled
         case .pet:

@@ -4586,7 +4586,7 @@
 "存储桶名称" = "Bucket adı";
 "存储桶名称无效" = "Geçersiz bucket adı";
 "对象前缀（可选）" = "Nesne öneki (isteğe bağlı)";
-"对象存储返回错误（HTTP %ld）" = "Nesne depolama bir hata döndürdü (HTTP %ld)";
+"对象存储返回错误（HTTP %@）" = "Nesne depolama bir hata döndürdü (HTTP %@)";
 "对象路径或前缀包含非法字符" = "Nesne yolu veya öneki geçersiz karakterler içeriyor";
 "寻址样式" = "Adresleme stili";
 "尚未选择文件夹" = "Henüz klasör seçilmedi";
@@ -4597,7 +4597,7 @@
 "无中心服务器：文件仅上传至你自己的存储，S3 / R2 Secret Access Key 仅保存在 macOS 钥匙串中；未设置自定义 CDN 时，预签名 GET 链接会包含非机密的 Access Key ID 并保存在本机历史记录中。" = "Merkezi sunucu yok: dosyalar yalnızca kendi deponuza yüklenir ve S3 / R2 Secret Access Key yalnızca macOS Anahtar Zinciri’nde saklanır; özel CDN ayarlanmadığında imzalı GET bağlantıları gizli olmayan Access Key ID’yi içerir ve yerel geçmişe kaydedilir.";
 "无效的端点 URL" = "Geçersiz uç nokta URL’si";
 "无法生成 iCloud 分享链接：%@" = "iCloud paylaşım bağlantısı oluşturulamadı: %@";
-"无法访问钥匙串（状态 %ld）" = "Anahtar Zinciri’ne erişilemiyor (durum %ld)";
+"无法访问钥匙串（状态 %@）" = "Anahtar Zinciri’ne erişilemiyor (durum %@)";
 "最近分享" = "Son paylaşımlar";
 "正在上传… %ld%%" = "Yükleniyor… %ld%%";
 "正在准备上传" = "Yükleme hazırlanıyor";
@@ -4622,3 +4622,17 @@
 "等待 iCloud Drive 上传完成超时" = "iCloud Drive yüklemesinin tamamlanması beklenirken zaman aşımı oluştu";
 "确定删除远端文件“%@”？此操作无法撤销。" = "“%@” uzak dosyası silinsin mi? Bu işlem geri alınamaz.";
 "正在上传至 iCloud Drive…" = "iCloud Drive’a yükleniyor…";
+"对象存储返回错误（HTTP %@）：%@" = "Nesne depolama bir hata döndürdü (HTTP %@): %@";
+"虚拟主机样式不支持 IP 地址或包含下划线的存储桶名称，请改用路径样式" = "Sanal ana bilgisayar stili IP adreslerini veya alt çizgi içeren kova adlarını desteklemez; yol stilini kullanın";
+"单个文件超过 5 GiB，单次 PUT 上传不支持该大小，请拆分或使用分片上传工具" = "5 GiB üzerindeki tek dosyalar tekli PUT yüklemesiyle desteklenmez; dosyayı bölün veya çok parçalı yükleme aracı kullanın";
+"iCloud Drive 上传失败：%@" = "iCloud Drive yüklemesi başarısız oldu: %@";
+"存储桶所在区域为 %@，请更新“区域”设置后重试" = "Kova bölgesi %@; Bölge ayarını güncelleyip tekrar deneyin";
+"无权检查存储桶（HTTP 403）：若仅授予 PutObject 权限，请直接上传文件测试；否则请检查访问密钥、权限与区域" = "Kova kontrol etme izni yok (HTTP 403): yalnızca PutObject izni varsa doğrudan dosya yükleyerek deneyin; değilse anahtarları, izinleri ve bölgeyi kontrol edin";
+"当前正在上传，请等待完成或先取消后再切换文件" = "Bir yükleme zaten sürüyor; dosya değiştirmeden önce tamamlanmasını bekleyin veya iptal edin";
+"显示密钥" = "Gizli anahtarı göster";
+"隐藏密钥" = "Gizli anahtarı gizle";
+"请先保存凭据更改，再测试连接" = "Bağlantıyı test etmeden önce kimlik bilgisi değişikliklerini kaydedin";
+"已过期：%@" = "Süresi doldu: %@";
+"iCloud 分享链接" = "iCloud paylaşım bağlantısı";
+"链接过长，无法生成二维码，请直接复制或打开链接" = "Bağlantı QR kodu için çok uzun; bağlantıyı doğrudan kopyalayın veya açın";
+"在浏览器中打开" = "Tarayıcıda aç";
