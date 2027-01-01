@@ -4597,12 +4597,8 @@
 "Invert" = "Invert";
 "滚轮反转" = "Đảo chiều cuộn";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Đảo chiều cuộn dọc và ngang độc lập cho chuột và bàn di chuột, hỗ trợ loại trừ theo ứng dụng.";
-"滚轮反转运行中" = "Đảo chiều cuộn đang hoạt động";
 "需要辅助功能权限才能反转滚动方向。" = "Cần quyền Trợ năng để đảo chiều cuộn.";
 "无法启动滚动事件监听，请检查辅助功能权限。" = "Không thể bắt đầu theo dõi sự kiện cuộn. Hãy kiểm tra quyền Trợ năng.";
-"暂停滚轮反转" = "Tạm dừng đảo chiều cuộn";
-"开启后临时停止拦截滚动事件，不会清除当前设置。" = "Tạm ngừng chặn sự kiện cuộn mà không xóa cài đặt của bạn.";
-"所需权限" = "Quyền bắt buộc";
 "滚动方向" = "Hướng cuộn";
 "反转鼠标垂直滚动" = "Đảo chiều cuộn dọc chuột";
 "反转鼠标水平滚动" = "Đảo chiều cuộn ngang chuột";

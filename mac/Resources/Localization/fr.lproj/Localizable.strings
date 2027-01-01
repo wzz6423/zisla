@@ -4593,12 +4593,8 @@
 "Invert" = "Invert";
 "滚轮反转" = "Inversion du défilement";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Inverse indépendamment le défilement vertical et horizontal de la souris et du trackpad, avec exclusions par app.";
-"滚轮反转运行中" = "Inversion du défilement active";
 "需要辅助功能权限才能反转滚动方向。" = "L’autorisation Accessibilité est requise pour inverser le défilement.";
 "无法启动滚动事件监听，请检查辅助功能权限。" = "Impossible de démarrer la surveillance du défilement. Vérifiez l’autorisation Accessibilité.";
-"暂停滚轮反转" = "Mettre en pause l’inversion";
-"开启后临时停止拦截滚动事件，不会清除当前设置。" = "Suspend temporairement l’interception du défilement sans effacer vos réglages.";
-"所需权限" = "Autorisations requises";
 "滚动方向" = "Sens du défilement";
 "反转鼠标垂直滚动" = "Inverser le défilement vertical de la souris";
 "反转鼠标水平滚动" = "Inverser le défilement horizontal de la souris";

@@ -4597,12 +4597,8 @@
 "Invert" = "Invert";
 "滚轮反转" = "Inverter rolagem";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Inverte de forma independente a rolagem vertical e horizontal do mouse e do trackpad, com exclusões por app.";
-"滚轮反转运行中" = "Inversão de rolagem ativa";
 "需要辅助功能权限才能反转滚动方向。" = "A permissão de Acessibilidade é necessária para inverter a rolagem.";
 "无法启动滚动事件监听，请检查辅助功能权限。" = "Não foi possível iniciar o monitoramento de rolagem. Verifique a permissão de Acessibilidade.";
-"暂停滚轮反转" = "Pausar inversão de rolagem";
-"开启后临时停止拦截滚动事件，不会清除当前设置。" = "Interrompe temporariamente a interceptação da rolagem sem apagar suas configurações.";
-"所需权限" = "Permissões necessárias";
 "滚动方向" = "Direção da rolagem";
 "反转鼠标垂直滚动" = "Inverter rolagem vertical do mouse";
 "反转鼠标水平滚动" = "Inverter rolagem horizontal do mouse";

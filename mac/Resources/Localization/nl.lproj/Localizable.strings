@@ -4597,12 +4597,8 @@
 "Invert" = "Invert";
 "滚轮反转" = "Scrollrichting omkeren";
 "独立反转鼠标与触控板的垂直或水平滚动方向，并支持按应用排除。" = "Keert verticaal en horizontaal scrollen afzonderlijk om voor muis en trackpad, met uitzonderingen per app.";
-"滚轮反转运行中" = "Scrollomkering actief";
 "需要辅助功能权限才能反转滚动方向。" = "Toegankelijkheidsmachtiging is vereist om scrollen om te keren.";
 "无法启动滚动事件监听，请检查辅助功能权限。" = "Kan scrollgebeurtenissen niet bewaken. Controleer de toestemming voor Toegankelijkheid.";
-"暂停滚轮反转" = "Scrollomkering pauzeren";
-"开启后临时停止拦截滚动事件，不会清除当前设置。" = "Stopt tijdelijk met het onderscheppen van scrollgebeurtenissen zonder je instellingen te wissen.";
-"所需权限" = "Vereiste machtigingen";
 "滚动方向" = "Scrollrichting";
 "反转鼠标垂直滚动" = "Verticaal scrollen van muis omkeren";
 "反转鼠标水平滚动" = "Horizontaal scrollen van muis omkeren";
