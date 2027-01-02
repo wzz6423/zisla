@@ -6,5 +6,6 @@
 "NSLocationWhenInUseUsageDescription" = "zisla needs location access to show local weather, place names, and nearby Wi-Fi networks.";
 "NSMicrophoneUsageDescription" = "zisla records audio only when you start voice input or enable the microphone for screen recording.";
 "NSSpeechRecognitionUsageDescription" = "zisla converts speech you actively record into text and transcribes locally when you generate screen recording captions.";
-"NSAppleEventsUsageDescription" = "zisla uses Mail.app to read and manage mail, including inboxes, read status, deletion, and replies. It also runs commands you choose in Terminal or iTerm.";
+"NSAppleEventsUsageDescription" = "zisla uses Mail.app to read and manage mail, including inboxes, read status, deletion, and replies. It sends Echo replies you submit through Messages.app. It also runs commands you choose in Terminal or iTerm.";
 "NSBluetoothAlwaysUsageDescription" = "zisla reads public battery information from connected or paired Bluetooth devices only when you open the Battery page.";
+"NSContactsUsageDescription" = "zisla reads contact names and avatars only when Echo message summaries are enabled, replacing raw phone numbers and email addresses.";

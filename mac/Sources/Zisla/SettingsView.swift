@@ -16,6 +16,7 @@ struct SettingsView: View {
     @ObservedObject private var glide: GlidePlugin
     @ObservedObject private var lipReading: LipReadingPlugin
     @ObservedObject private var devPorts: DevPortsPlugin
+    @ObservedObject private var imNotifications: IMNotificationsPlugin
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
     private let immediateCleanup: ImmediateCleanupController
@@ -83,6 +84,7 @@ struct SettingsView: View {
         _glide = ObservedObject(wrappedValue: model.glide)
         _lipReading = ObservedObject(wrappedValue: model.lipReading)
         _devPorts = ObservedObject(wrappedValue: model.devPorts)
+        _imNotifications = ObservedObject(wrappedValue: model.imNotifications)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
@@ -520,7 +522,7 @@ struct SettingsView: View {
             })
         case .plugins:
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
-                                       lipReading: lipReading, devPorts: devPorts, cloudShare: model.cloudShare,
+                                       lipReading: lipReading, devPorts: devPorts, cloudShare: model.cloudShare, imNotifications: imNotifications,
                                        filter: pluginFilter, query: $pluginQuery,
                                        onOpenSettings: { selectSettingsSection($0) }))
         case .agentChat:
@@ -535,6 +537,8 @@ struct SettingsView: View {
             AnyView(DevPortsSettingsView(plugin: devPorts, settingsStore: settingsStore))
         case .cloudShare:
             AnyView(CloudShareSettingsView(plugin: model.cloudShare))
+        case .imNotifications:
+            AnyView(IMNotificationsSettingsView(plugin: imNotifications))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent
@@ -1917,7 +1921,12 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             settingsGroup("灵动岛功能顺序") {
                 let order = IslandModuleOrder.includingPlugins(model.settingsStore.settings.moduleOrder, enabledPlugins: enabledPluginSections)
-                    .filter { ($0 != .agentChat || agentChat.options.enabled) && ($0 != .orbit || orbit.options.enabled) && ($0 != .devPorts || devPorts.isEnabled) }
+                    .filter {
+                        ($0 != .agentChat || agentChat.options.enabled)
+                            && ($0 != .orbit || orbit.options.enabled)
+                            && ($0 != .devPorts || devPorts.isEnabled)
+                            && ($0 != .imNotifications || imNotifications.isEnabled)
+                    }
                 ForEach(Array(order.enumerated()), id: \.element) { index, module in
                     if index > 0 { rowDivider }
                     reorderSettingRow(
@@ -5497,6 +5506,7 @@ struct SettingsView: View {
         case .agentChat: AgentChatPlugin.symbol
         case .orbit: IslandModule.orbit.symbol
         case .devPorts: DevPortsPlugin.symbol
+        case .imNotifications: IMNotificationsPlugin.symbol
         case .aiMonitor: "chart.xyaxis.line"
         case .keyboardSound: "keyboard.badge.ellipsis"
         case .mail: "envelope.fill"

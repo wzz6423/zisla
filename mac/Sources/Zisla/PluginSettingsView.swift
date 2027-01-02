@@ -43,6 +43,7 @@ struct PluginSettingsView: View {
     @ObservedObject var lipReading: LipReadingPlugin
     @ObservedObject var devPorts: DevPortsPlugin
     @ObservedObject var cloudShare: CloudSharePlugin
+    @ObservedObject var imNotifications: IMNotificationsPlugin
     var filter: PluginDirectoryFilter = .all
     @Binding var query: String
     var onOpenSettings: (SettingsSection) -> Void = { _ in }
@@ -131,6 +132,7 @@ struct PluginSettingsView: View {
         case .lipReading: Binding(get: { lipReading.isEnabled }, set: { lipReading.isEnabled = $0 })
         case .devPorts: Binding(get: { devPorts.isEnabled }, set: { devPorts.isEnabled = $0 })
         case .cloudShare: Binding(get: { cloudShare.isEnabled }, set: { cloudShare.isEnabled = $0 })
+        case .imNotifications: Binding(get: { imNotifications.isEnabled }, set: { imNotifications.isEnabled = $0 })
         default: $agentChat.options.enabled
         }
         return HStack(spacing: 12) {
@@ -147,7 +149,7 @@ struct PluginSettingsView: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            if enabled.wrappedValue, plugin.section == .glide || plugin.section == .agentChat || plugin.section == .orbit || plugin.section == .devPorts || plugin.section == .cloudShare {
+            if enabled.wrappedValue, plugin.section == .glide || plugin.section == .agentChat || plugin.section == .orbit || plugin.section == .devPorts || plugin.section == .cloudShare || plugin.section == .imNotifications {
                 Button(AppLocalization.text("打开设置")) {
                     onOpenSettings(plugin.section)
                 }

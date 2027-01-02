@@ -494,6 +494,7 @@ final class AppModel: ObservableObject {
         if lipReading.isEnabled { sections.insert(.lipReading) }
         if devPorts.isEnabled { sections.insert(.devPorts) }
         if cloudShare.isEnabled { sections.insert(.cloudShare) }
+        if imNotifications.isEnabled { sections.insert(.imNotifications) }
         return sections
     }
 
@@ -509,6 +510,10 @@ final class AppModel: ObservableObject {
         }
     )
     private(set) lazy var cloudShare = CloudSharePlugin(shelf: shelf, settingsStore: settingsStore)
+    private(set) lazy var imNotifications = IMNotificationsPlugin(
+        settingsStore: settingsStore,
+        noticeQueue: notices
+    )
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -689,6 +694,7 @@ final class AppModel: ObservableObject {
         aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         lipReading.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+        imNotifications.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         Task { await downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
         voiceInput.lipReading = lipReading
         sharingPickerDelegate.onCompletion = { [weak self] picker in
@@ -880,6 +886,7 @@ final class AppModel: ObservableObject {
             quickNotes.objectWillChange,
             agentChat.objectWillChange,
             orbit.objectWillChange,
+            imNotifications.objectWillChange,
             mail.objectWillChange,
             voiceHistory.objectWillChange,
             aiAgent.objectWillChange,
@@ -928,6 +935,7 @@ final class AppModel: ObservableObject {
                 self?.aiMonitor.setOpenAIQuotaProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 self?.lipReading.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
+                self?.imNotifications.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
                 Task { await self?.downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
             }
             .store(in: &cancellables)
@@ -1343,6 +1351,7 @@ final class AppModel: ObservableObject {
         voiceInput.cancel()
         lipReading.shutdown()
         devPorts.shutdown()
+        imNotifications.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         cloudShare.shutdown()

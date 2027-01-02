@@ -16,8 +16,11 @@ using namespace metal;
     float split,
     float zoom,
     float darkMode,
-    float preservesTransparency
+    float preservesTransparency,
+    float lift
 ) {
+    float presence = clamp(lift, 0.0, 1.0);
+    float fade = smoothstep(0.0, 0.55, presence);
     float2 center = lensRect.xy;
     float2 size = max(lensRect.zw, float2(1.0));
     float2 halfSize = size * 0.5;
@@ -38,7 +41,7 @@ using namespace metal;
     float2 sq = abs(shadowFrom) - halfSize + r;
     float shadowEdge = length(max(sq, 0.0)) + min(max(sq.x, sq.y), 0.0) - r;
     float shadowAlpha = shadowEdge > 0.0
-        ? exp(-shadowEdge * 0.28) * (darkMode > 0.5 ? 0.26 : 0.10)
+        ? exp(-shadowEdge * 0.28) * (darkMode > 0.5 ? 0.26 : 0.10) * fade
         : 0.0;
     half4 outsideWithShadow = outside + half4(0.0h, 0.0h, 0.0h, half(shadowAlpha)) * (1.0h - outside.a);
 
@@ -100,22 +103,23 @@ using namespace metal;
     float rimGlow = clamp(1.0 + edge / max(2.2, 0.09 * min(size.x, size.y)), 0.0, 1.0);
     float keyLight = clamp(dot(outDir, float2(-0.7071, -0.7071)), 0.0, 1.0);
     float fillLight = clamp(dot(outDir, float2(0.7071, 0.7071)), 0.0, 1.0);
-    float rimStrength = darkMode > 0.5 ? 0.52 : 0.70;
+    float rimStrength = (darkMode > 0.5 ? 0.52 : 0.70) * fade;
     float lit = rimStrength * (0.30 + 0.70 * max(keyLight, 0.60 * fillLight))
         * max(rimLine * rimLine, 0.42 * rimGlow * rimGlow);
 
     float cover = clamp(0.5 - edge, 0.0, 1.0);
     float4 glass = mix(float4(shown, alpha), float4(1.0), lit);
     if (preservesTransparency > 0.5) {
-        return mix(outside, half4(glass), half(cover));
+        return mix(outside, half4(glass), half(cover * fade));
     }
 
     // Subtle hairline contour keeps clear glass edges legible on bright backgrounds.
-    float contour = clamp(1.0 - abs(edge + 0.45) / 0.65, 0.0, 1.0) * (darkMode > 0.5 ? 0.18 : 0.11);
+    float contour = clamp(1.0 - abs(edge + 0.45) / 0.65, 0.0, 1.0) * (darkMode > 0.5 ? 0.18 : 0.11) * fade;
     shown = mix(glass.rgb, darkMode > 0.5 ? float3(1.0) : float3(0.0), contour);
 
     half4 insideColor = half4(half3(shown), 1.0h);
-    return mix(outsideWithShadow, insideColor, half(cover));
+    half4 settled = mix(outsideWithShadow, insideColor, half(cover));
+    return mix(outside, settled, half(fade));
 }
 
 // Liquid Metal perimeter shader adapted from MetalFxKit (MIT, Copyright (c) 2026 Jakub Antalik,

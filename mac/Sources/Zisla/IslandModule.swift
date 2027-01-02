@@ -21,6 +21,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
     case agentChat = "plugin:dev.zisla.agent-chat"
     case orbit = "plugin:dev.zisla.orbit"
     case devPorts = "plugin:dev.zisla.dev-ports"
+    case imNotifications = "plugin:dev.zisla.im-notifications"
 
     var id: Self { self }
 
@@ -28,7 +29,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
 
     var allowsIslandKeyboardFocus: Bool {
         switch self {
-        case .shelf, .clipboard, .download, .mail, .quickNotes, .toolbox, .agentChat, .orbit, .devPorts:
+        case .shelf, .clipboard, .download, .mail, .quickNotes, .toolbox, .agentChat, .orbit, .devPorts, .imNotifications:
             true
         default:
             false
@@ -48,6 +49,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
         case .agentChat: AgentChatPlugin.titleKey
         case .orbit: IslandModuleOrder.orbit.title
         case .devPorts: DevPortsPlugin.titleKey
+        case .imNotifications: IslandModuleOrder.imNotifications.title
         case .volumeMixer: "应用音量混音器"
         case .toolbox: "小工具"
         case .system: "CPU"
@@ -70,6 +72,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
         case .agentChat: AgentChatPlugin.symbol
         case .orbit: "person.2.wave.2"
         case .devPorts: DevPortsPlugin.symbol
+        case .imNotifications: IMNotificationsPlugin.symbol
         case .volumeMixer: "slider.horizontal.3"
         case .toolbox: "wrench.and.screwdriver.fill"
         case .system: "gauge.with.dots.needle.67percent"
@@ -87,7 +90,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
             .clipboard
         case .aiMonitor:
             .ai
-        case .mail, .quickNotes, .agentChat, .orbit, .devPorts, .system, .battery, .keyboardSound, .volumeMixer:
+        case .mail, .quickNotes, .agentChat, .orbit, .devPorts, .imNotifications, .system, .battery, .keyboardSound, .volumeMixer:
             .system
         case .download, .agenda:
             .agenda
@@ -124,6 +127,7 @@ extension IslandModule {
         case .agentChat: enabledPlugins.contains(.agentChat)
         case .orbit: enabledPlugins.contains(.orbit)
         case .devPorts: enabledPlugins.contains(.devPorts)
+        case .imNotifications: enabledPlugins.contains(.imNotifications)
         case .volumeMixer: settings.volumeMixerEnabled
         case .toolbox: settings.toolboxEnabled
         case .system, .battery: settings.systemMonitorEnabled
@@ -140,6 +144,7 @@ extension IslandModuleOrder {
         if enabledPlugins.contains(.agentChat), !result.contains(.agentChat) { result.append(.agentChat) }
         if enabledPlugins.contains(.orbit), !result.contains(.orbit) { result.append(.orbit) }
         if enabledPlugins.contains(.devPorts), !result.contains(.devPorts) { result.append(.devPorts) }
+        if enabledPlugins.contains(.imNotifications), !result.contains(.imNotifications) { result.append(.imNotifications) }
         return result
     }
 }

@@ -1155,6 +1155,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         )
         if model.isIslandVisible { noticePresenter?.setExpandedIslandDisplayID(coordinator.activeDisplayID) }
         noticePresenter?.onJoinMeeting = { model.joinMeetingNotice($0) }
+        noticePresenter?.onOpenIMNotifications = { [weak model] in
+            guard let model else { return }
+            model.selectModule(.imNotifications)
+            model.islandExpansionRequested = true
+        }
         noticePresenter?.onOpenNoticeApp = { model.openMirroredNotificationApplication(bundleIdentifier: $0) }
         noticePresenter?.onBubbleLayoutChanged = { [weak coordinator] in coordinator?.refreshPersistentPanels() }
         coordinator.collapsedControlContainsPoint = { [weak self] point in
@@ -1649,6 +1654,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         runningModel.orbit.stopAll()
         runningModel.orbit.flushPendingChanges()
         runningModel.glide.shutdown()
+        runningModel.imNotifications.shutdown()
         glideSidePanelController?.hideImmediately()
         glideSidePanelController = nil
         lockScreenOverlayController?.stop()

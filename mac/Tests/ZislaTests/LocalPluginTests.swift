@@ -272,6 +272,11 @@ struct LocalPluginTests {
                 credentialStore: EmptyCloudShareCredentialStore(),
                 temporaryDirectory: fixture.root.appendingPathComponent("tmp")
             )
+            let imNotifications = IMNotificationsPlugin(
+                settingsStore: settingsStore,
+                secretStore: EmptyIMSecretStore(),
+                permissionReader: { .denied }
+            )
             let glide = GlidePlugin(store: store, language: languageStore, defaults: defaults)
             let agentChat = AgentChatPlugin(defaults: defaults, isOrbit: false)
             let orbit = AgentChatPlugin(defaults: defaults, isOrbit: true)
@@ -340,6 +345,7 @@ struct LocalPluginTests {
                         lipReading: lipReading,
                         devPorts: devPorts,
                         cloudShare: cloudShare,
+                        imNotifications: imNotifications,
                         query: .constant(""),
                         environment: environment,
                         openURL: opened
@@ -525,6 +531,12 @@ private struct EmptySecretStore: AIAgentSecretStoring {
     func secret(for reference: String) throws -> String? { nil }
     func setSecret(_ secret: String, for reference: String) throws {}
     func removeSecret(for reference: String) throws {}
+}
+
+private struct EmptyIMSecretStore: IMSecretStoring {
+    func secret(for key: IMSecretKey) throws -> String? { nil }
+    func setSecret(_ secret: String, for key: IMSecretKey) throws {}
+    func removeSecret(for key: IMSecretKey) throws {}
 }
 
 private struct EmptyCloudShareCredentialStore: CloudShareCredentialStoring {

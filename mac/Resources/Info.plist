@@ -112,8 +112,10 @@
 	<integer>86400</integer>
 	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
+	<key>NSContactsUsageDescription</key>
+	<string>zisla 仅在你启用 Echo 信息汇总时读取通讯录中的联系人姓名与头像，用来替换原始电话号码或邮箱。</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>zisla 需要通过 Mail.app 读取和管理你的邮件，包括收件箱列表、标记已读、删除和回复。还可在 Terminal 或 iTerm 中运行你选择的命令。</string>
+	<string>zisla 需要通过 Mail.app 读取和管理你的邮件，包括收件箱列表、标记已读、删除和回复。通过 Messages.app 发送你在 Echo 中提交的回复。还可在 Terminal 或 iTerm 中运行你选择的命令。</string>
     <key>ZislaDefaultUpdateChannel</key>
     <string>@UPDATE_CHANNEL@</string>
     <key>ZislaApplicationSupportDirectory</key>

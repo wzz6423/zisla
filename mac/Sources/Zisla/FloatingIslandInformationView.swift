@@ -164,6 +164,7 @@ struct FloatingIslandInformationView: View {
     let date: Date
     var animatesLogo = false
     var onJoinMeeting: (String) -> Void = { _ in }
+    var onOpenIMNotifications: () -> Void = {}
     var onOpenNoticeApp: (String) -> Void = { _ in }
     var queue: SideNoticeQueue?
 
@@ -215,7 +216,8 @@ struct FloatingIslandInformationView: View {
                                          visualizationStyle: visualizationStyle, item: status.presentation.isMedia ? item : nil,
                                          date: date, leadingInset: status.leadingInset,
                                          controlRegionThickness: layout.primaryThickness, onJoinMeeting: onJoinMeeting,
-                                         queue: queue, onOpenNoticeApp: onOpenNoticeApp)
+                                         onOpenIMNotifications: onOpenIMNotifications, queue: queue,
+                                         onOpenNoticeApp: onOpenNoticeApp)
                     .frame(width: layout.edge.isVertical ? layout.statusThickness : status.length,
                            height: layout.edge.isVertical ? status.length : layout.statusThickness)
             }
