@@ -156,6 +156,7 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             "ai-active-", "update-available-", "media-active-", "background-sound-", "focus-countdown-",
             MeetingCountdown.noticePrefix, "focus-mode-", "focus-transition", "mail-notification-", "toolbox-reminder-",
             "browser-download-", "video-download-", "voice-processing-", "screen-recording-operation-",
+            DevPortsScanner.noticeIDPrefix,
         ]
         return notice.style != .headphone
             && !notice.isMicrophoneUsage
@@ -242,6 +243,22 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         return notices.first { $0.id.hasPrefix("screen-recording-operation-") }
     }
 
+    public static func devPortsBadgeNotice(
+        for notices: [IslandNotice],
+        settings: FeatureSettings,
+        systemMonitorAvailable: Bool = false
+    ) -> IslandNotice? {
+        guard settings.sideNoticesEnabled,
+              settings.devPortsEnabled,
+              settings.devPortsSettings.showCollapsedBadge,
+              selectedCompactStatusPriority(
+                  for: notices,
+                  settings: settings,
+                  systemMonitorAvailable: systemMonitorAvailable
+              ) == nil else { return nil }
+        return notices.first { $0.id.hasPrefix(DevPortsScanner.noticeIDPrefix) }
+    }
+
     public func compactWingHeight(
         for screen: ScreenSnapshot,
         progressGlowEnabled: Bool = false
@@ -294,12 +311,14 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         notices: [IslandNotice],
         settings: FeatureSettings,
         browserDownloadCount: Int = 0,
+        systemMonitorAvailable: Bool = false,
         mediaItem: NowPlayingSnapshot? = nil
     ) -> CGRect? {
         guard let sizing = compactBarSizing(
             for: notices,
             settings: settings,
             browserDownloadCount: browserDownloadCount,
+            systemMonitorAvailable: systemMonitorAvailable,
             mediaItem: mediaItem
         ) else { return nil }
         if settings.islandLayoutStyle == .pill {
@@ -465,6 +484,7 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         for notices: [IslandNotice],
         settings: FeatureSettings,
         browserDownloadCount: Int = 0,
+        systemMonitorAvailable: Bool = false,
         mediaItem: NowPlayingSnapshot? = nil
     ) -> (
         sideExtension: CGFloat,
@@ -489,8 +509,23 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             return (0, false, settings.collapsedProgressGlowEnabled, Layout.compactWingWidth, 0,
                     thickness * 2 + 6 + CompactPillStatusPresentation.trailingInset * 2, nil, nil)
         }
-        let selectedPriority = Self.selectedCompactStatusPriority(for: notices, settings: settings)
-        guard let selectedPriority else { return nil }
+        let selectedPriority = Self.selectedCompactStatusPriority(
+            for: notices,
+            settings: settings,
+            systemMonitorAvailable: systemMonitorAvailable
+        )
+        guard let selectedPriority else {
+            guard let badge = Self.devPortsBadgeNotice(
+                for: notices,
+                settings: settings,
+                systemMonitorAvailable: systemMonitorAvailable
+            ) else { return nil }
+            let count = Int(badge.detail ?? "") ?? 0
+            let presentation = CompactPillStatusPresentation(priority: nil, notice: badge, text: badge.detail ?? "")
+            return (0, false, false, Self.compactStatusWingWidth(forCount: count), 0,
+                    presentation.length(thickness: thickness, edge: settings.islandPlacement.edge), nil, presentation)
+        }
+        if selectedPriority == .systemMonitor { return nil }
         let selectedPresentation = compactPillPresentation(
             for: selectedPriority, notices: notices, settings: settings, mediaItem: mediaItem
         )

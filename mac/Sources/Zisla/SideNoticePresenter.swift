@@ -534,10 +534,12 @@ final class SideNoticePresenter {
             configuration.statusIconSize = information.size
             return configuration
         }
+        let systemMonitorAvailable = !isSweeping && availableStatusIcons.contains(where: \.isSystemMonitor)
         let sizing = layoutEngine.compactBarSizing(
             for: statusHidden && !isSweeping ? [] : notices, settings: settings,
             browserDownloadCount: settings.showsBrowserDownloadProgress
                 ? browserDownloads.snapshots.count : 0,
+            systemMonitorAvailable: systemMonitorAvailable,
             mediaItem: media.snapshot
         )
         configuration.expandsForDetailedStatus = sizing?.expandsForDetailedStatus == true
@@ -622,6 +624,7 @@ final class SideNoticePresenter {
             let statusFrame = layoutEngine.compactBarFrame(
                 for: snapshot, notices: notices, settings: settings,
                 browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloads.snapshots.count : 0,
+                systemMonitorAvailable: !isSweeping && availableStatusIcons.contains(where: \.isSystemMonitor),
                 mediaItem: media.snapshot
             )
             if let frame = Self.resultSweepFrame(

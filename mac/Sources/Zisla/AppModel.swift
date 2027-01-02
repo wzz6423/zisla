@@ -493,6 +493,7 @@ final class AppModel: ObservableObject {
         if agentChat.options.enabled { sections.insert(.agentChat) }
         if orbit.options.enabled { sections.insert(.orbit) }
         if lipReading.isEnabled { sections.insert(.lipReading) }
+        if devPorts.isEnabled { sections.insert(.devPorts) }
         if cloudShare.isEnabled { sections.insert(.cloudShare) }
         return sections
     }
@@ -501,6 +502,13 @@ final class AppModel: ObservableObject {
         store: aiAgent.store, language: languageStore, lipReading: lipReading, settingsStore: settingsStore
     )
     private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
+    private(set) lazy var devPorts = DevPortsPlugin(
+        settingsStore: settingsStore,
+        notices: notices,
+        onTransientMessage: { [weak self] message in
+            self?.transientMessage = message
+        }
+    )
     private(set) lazy var cloudShare = CloudSharePlugin(shelf: shelf, settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
@@ -1334,6 +1342,7 @@ final class AppModel: ObservableObject {
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         lipReading.shutdown()
+        devPorts.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
         cloudShare.shutdown()

@@ -117,6 +117,9 @@ enum SettingsSearchIndex {
                 rows(.voice, ["LipSense（英文）", "LipSense（中文）", "默认识别方式"] + alternatives.map(\.shortcutTitle))
             }
         }
+        if enabledPlugins.contains(.devPorts) {
+            rows(.devPorts, ["端口范围", "显示系统端口", "收起态显示端口数量", "忽略端口"])
+        }
         if enabledPlugins.contains(.cloudShare) {
             rows(.cloudShare, [
                 "端点地址（HTTPS）", "存储桶名称", "区域",
