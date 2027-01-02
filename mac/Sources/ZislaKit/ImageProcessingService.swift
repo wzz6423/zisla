@@ -339,8 +339,10 @@ public struct ImageProcessingService: Sendable {
         try manager.copyItem(at: url, to: staged)
         let summary = try await inspect(staged)
         guard summary.frameCount == 1 else { throw ImageProcessingError.rasterEditingAnimationUnsupported }
-        if url.pathExtension.lowercased() != "svg", let source = CGImageSourceCreateWithURL(staged as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) {
-            guard CGImageSourceGetCount(source) == 1 else { throw ImageProcessingError.rasterEditingAnimationUnsupported }
+        if !["jxl", "svg"].contains(url.pathExtension.lowercased()),
+           let source = CGImageSourceCreateWithURL(staged as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) {
+            let count = CGImageSourceGetCount(source)
+            guard count <= 1 else { throw ImageProcessingError.rasterEditingAnimationUnsupported }
             if let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) {
                 guard CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { throw ImageProcessingError.invalidInput(url) }
                 let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
@@ -620,7 +622,7 @@ public struct ImageProcessingService: Sendable {
             var arguments = ["--timescale", "1000", "--repetition-count", loop == 0 ? "infinite" : String(loop - 1),
                              "--qcolor", String(options.quality)]
             if !options.preserveMetadata { arguments += ["--ignore-exif", "--ignore-xmp"] }
-            for (frame, delay) in zip(frames, delays) { arguments += ["--duration", String(delay), frame.path] }
+            for (frame, delay) in zip(frames, delays) { arguments += ["--duration", String(max(1, delay)), frame.path] }
             arguments += ["--output", output.path]
             _ = try await run(arguments, in: work, tool: "avifenc")
         } else {

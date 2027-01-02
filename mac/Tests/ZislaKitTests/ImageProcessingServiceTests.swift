@@ -362,6 +362,109 @@ struct ImageProcessingServiceTests {
         }
     }
 
+    @Test
+    func loadRasterImageFallsBackToLibvipsForStaticJXLAndZeroCountImageIO() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        // 2x2 lossless JPEG XL encoded once so the test never depends on cjxl at runtime.
+        let jxlBase64 = "AAAADEpYTCANCocKAAAAFGZ0eXBqeGwgAAAAAGp4bCAAAAAUanhscAAAAAD/CggQsKC4EAAAAD1icm9iRXhpZhs7AAAEdHDrBQEHGHkEESWaYxwPautC92CbDR6yvRFQCGWG3iZ2S1hWFLFe7+k9BQAAAAAganhscIAAAAEIABAAOABLGIsVwknC5eyPGMD+AA=="
+        let jxlURL = fixture.root.appendingPathComponent("static.jxl")
+        try #require(Data(base64Encoded: jxlBase64)).write(to: jxlURL)
+        let jxlRecorder = CommandRecorder()
+        let jxlService = ImageProcessingService(executableURL: URL(fileURLWithPath: "/usr/bin/true")) { executable, arguments, _, _ in
+            jxlRecorder.append(executable.lastPathComponent, arguments)
+            if executable.lastPathComponent == "vipsheader" {
+                return AIAgentProcessOutput(status: 0, standardOutput: Data("width: 2\nheight: 2\nvips-loader: jxlload\n".utf8), standardError: "", didTimeout: false)
+            }
+            if arguments.first == "pngsave" {
+                try Fixture.writeImage(to: URL(fileURLWithPath: arguments[2]), width: 2, height: 2)
+            }
+            return AIAgentProcessOutput(status: 0, standardOutput: Data(), standardError: "", didTimeout: false)
+        }
+        let jxlImage = try await jxlService.loadRasterImage(jxlURL)
+        #expect(jxlImage.width == 2 && jxlImage.height == 2)
+        #expect(jxlRecorder.operations().contains("autorot"))
+        #expect(jxlRecorder.operations().contains("pngsave"))
+
+        // ImageIO returns count == 0 for this AVIF header stub, which must fall through to libvips.
+        let avifURL = fixture.root.appendingPathComponent("stub.avif")
+        try Data([0, 0, 0, 12] + Array("ftypavif".utf8)).write(to: avifURL)
+        let avifRecorder = CommandRecorder()
+        let avifService = ImageProcessingService(executableURL: URL(fileURLWithPath: "/usr/bin/true")) { executable, arguments, _, _ in
+            avifRecorder.append(executable.lastPathComponent, arguments)
+            if executable.lastPathComponent == "vipsheader" {
+                return AIAgentProcessOutput(status: 0, standardOutput: Data("width: 2\nheight: 2\nvips-loader: heifload\n".utf8), standardError: "", didTimeout: false)
+            }
+            if arguments.first == "pngsave" {
+                try Fixture.writeImage(to: URL(fileURLWithPath: arguments[2]), width: 2, height: 2)
+            }
+            return AIAgentProcessOutput(status: 0, standardOutput: Data(), standardError: "", didTimeout: false)
+        }
+        let avifImage = try await avifService.loadRasterImage(avifURL)
+        #expect(avifImage.width == 2 && avifImage.height == 2)
+        #expect(avifRecorder.operations().contains("autorot"))
+        #expect(avifRecorder.operations().contains("pngsave"))
+
+        let animated = try fixture.png(name: "animated.png", delays: [0.1, 0.2])
+        await #expect(throws: ImageProcessingError.rasterEditingAnimationUnsupported) {
+            try await jxlService.loadRasterImage(animated)
+        }
+    }
+
+    @Test
+    func animatedAVIFExportClampsZeroDelayToOneMillisecond() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let input = try fixture.png(name: "zero-delay.png", delays: [0, 0.05])
+        let recorder = CommandRecorder()
+        let service = ImageProcessingService(
+            executableURL: URL(fileURLWithPath: "/usr/bin/true"),
+            avifExecutableURL: URL(fileURLWithPath: "/usr/bin/true")
+        ) { executable, arguments, _, _ in
+            recorder.append(executable.lastPathComponent, arguments)
+            if executable.lastPathComponent == "vipsheader" {
+                return AIAgentProcessOutput(status: 0, standardOutput: Data("width: 40\nheight: 20\nn-pages: 2\nvips-loader: heifload\n".utf8), standardError: "", didTimeout: false)
+            }
+            if arguments.first == "autorot" || arguments.first == "pngsave" {
+                let sourcePath = arguments[1].replacingOccurrences(of: "[fail-on=error]", with: "")
+                if FileManager.default.fileExists(atPath: arguments[2]) {
+                    try FileManager.default.removeItem(atPath: arguments[2])
+                }
+                try FileManager.default.copyItem(atPath: sourcePath, toPath: arguments[2])
+            } else if let outputIndex = arguments.firstIndex(of: "--output"), outputIndex + 1 < arguments.count {
+                try Data([0, 0, 0, 12] + Array("ftypavif".utf8)).write(to: URL(fileURLWithPath: arguments[outputIndex + 1]))
+            }
+            return AIAgentProcessOutput(status: 0, standardOutput: Data(), standardError: "", didTimeout: false)
+        }
+        let batch = try await service.process([input], options: .init(formats: [.avif]))
+        defer { try? FileManager.default.removeItem(at: batch.directoryURL) }
+        #expect(batch.failures.isEmpty)
+        #expect(batch.items.count == 1)
+        let avifArguments = try #require(recorder.arguments(forFirstOperation: "--timescale"))
+        var durations: [String] = []
+        for index in avifArguments.indices where avifArguments[index] == "--duration" && index + 1 < avifArguments.count {
+            durations.append(avifArguments[index + 1])
+        }
+        #expect(durations == ["1", "50"])
+    }
+
+    private final class CommandRecorder: @unchecked Sendable {
+        private let lock = NSLock()
+        private var entries: [(tool: String, arguments: [String])] = []
+
+        func append(_ tool: String, _ arguments: [String]) {
+            lock.withLock { entries.append((tool, arguments)) }
+        }
+
+        func operations() -> [String] {
+            lock.withLock { entries.compactMap(\.arguments.first) }
+        }
+
+        func arguments(forFirstOperation first: String) -> [String]? {
+            lock.withLock { entries.first(where: { $0.arguments.first == first })?.arguments }
+        }
+    }
+
     struct Fixture: Sendable {
         let root: URL
         init() throws {

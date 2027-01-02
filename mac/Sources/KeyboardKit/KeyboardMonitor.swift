@@ -498,7 +498,9 @@ extension KeyboardMonitor {
                 state.activeSource = transition.source
                 state.lastDown = transition
                 state.lastRelease = nil
-                state.suppressedSources.removeAll()
+                if !event.isRepeat {
+                    state.suppressedSources.removeAll()
+                }
                 return false
             }
 

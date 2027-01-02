@@ -284,9 +284,11 @@ actor SoundPackArchiveService {
             ? requestedDestinationURL
             : requestedDestinationURL.appendingPathExtension("simuboardpack")
         let standardizedDestination = destination.standardizedFileURL
-        let sourcePrefix = document.rootURL.standardizedFileURL.path + "/"
-        guard !standardizedDestination.path.hasPrefix(sourcePrefix),
-              standardizedDestination != document.rootURL.standardizedFileURL else {
+        let canonicalSourceRoot = document.rootURL.resolvingSymlinksInPath().standardizedFileURL
+        let sourcePrefix = canonicalSourceRoot.path + "/"
+        let canonicalDestination = Self.canonicalizedURL(standardizedDestination, fileManager: fileManager)
+        guard !canonicalDestination.path.hasPrefix(sourcePrefix),
+              canonicalDestination != canonicalSourceRoot else {
             throw SoundPackError.unsafePath(standardizedDestination.path)
         }
 
@@ -366,5 +368,19 @@ actor SoundPackArchiveService {
         } catch {
             throw SoundPackError.fileOperation(error.localizedDescription)
         }
+    }
+
+    private static func canonicalizedURL(_ url: URL, fileManager: FileManager) -> URL {
+        var cursor = url.standardizedFileURL
+        var trailingComponents: [String] = []
+        while cursor.path != "/", !fileManager.fileExists(atPath: cursor.path) {
+            trailingComponents.append(cursor.lastPathComponent)
+            cursor = cursor.deletingLastPathComponent()
+        }
+        var resolved = cursor.resolvingSymlinksInPath().standardizedFileURL
+        for component in trailingComponents.reversed() {
+            resolved.appendPathComponent(component)
+        }
+        return resolved.standardizedFileURL
     }
 }
