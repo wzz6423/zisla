@@ -28,7 +28,9 @@ public struct ScreenshotRGB: Codable, Equatable, Sendable {
 
 public enum ScreenshotMacDeviceModel: String, Codable, CaseIterable, Equatable, Sendable, Identifiable {
     case macBookPro
+    case macBookProDynamicIsland
     case macBookAir
+    case macBookNeo
     case iMac
     case studioDisplay
 
@@ -37,16 +39,25 @@ public enum ScreenshotMacDeviceModel: String, Codable, CaseIterable, Equatable, 
     public var displayName: String {
         switch self {
         case .macBookPro: "MacBook Pro"
+        case .macBookProDynamicIsland: "MacBook Pro 灵动岛"
         case .macBookAir: "MacBook Air"
+        case .macBookNeo: "MacBook Neo"
         case .iMac: "iMac"
         case .studioDisplay: "Studio Display"
         }
     }
 
+    public var titleKey: String? {
+        switch self {
+        case .macBookProDynamicIsland: "MacBook Pro 灵动岛"
+        case .macBookPro, .macBookAir, .macBookNeo, .iMac, .studioDisplay: nil
+        }
+    }
+
     public var symbolName: String {
         switch self {
-        case .macBookPro: "macbook.gen2"
-        case .macBookAir: "macbook"
+        case .macBookPro, .macBookProDynamicIsland: "macbook.gen2"
+        case .macBookAir, .macBookNeo: "macbook"
         case .iMac: "desktopcomputer"
         case .studioDisplay: "display"
         }
@@ -54,8 +65,29 @@ public enum ScreenshotMacDeviceModel: String, Codable, CaseIterable, Equatable, 
 
     public var screenAspectRange: ClosedRange<CGFloat> {
         switch self {
-        case .macBookPro, .macBookAir: 1.50...1.62
+        case .macBookPro, .macBookProDynamicIsland, .macBookAir: 1.50...1.62
+        case .macBookNeo: 1.52...1.64
         case .iMac, .studioDisplay: 1.65...1.80
+        }
+    }
+
+    public var availableFinishes: [ScreenshotMacDeviceFinish] {
+        switch self {
+        case .macBookPro, .macBookProDynamicIsland: [.spaceBlack, .silver]
+        case .macBookAir: [.skyBlue, .midnight, .starlight, .silver]
+        case .macBookNeo: [.blush, .citrus, .indigo, .silver]
+        case .iMac: [.silver, .blue, .purple, .pink, .orange, .yellow, .green]
+        case .studioDisplay: [.silver, .spaceBlack]
+        }
+    }
+
+    public var defaultFinish: ScreenshotMacDeviceFinish {
+        switch self {
+        case .macBookPro, .macBookProDynamicIsland: .spaceBlack
+        case .macBookAir: .skyBlue
+        case .macBookNeo: .blush
+        case .iMac: .blue
+        case .studioDisplay: .silver
         }
     }
 }
@@ -65,6 +97,16 @@ public enum ScreenshotMacDeviceFinish: String, Codable, CaseIterable, Equatable,
     case silver
     case midnight
     case starlight
+    case skyBlue
+    case blush
+    case citrus
+    case indigo
+    case blue
+    case purple
+    case pink
+    case orange
+    case yellow
+    case green
 
     public struct Palette: Equatable, Sendable {
         public let shellLight: ScreenshotRGB
@@ -89,7 +131,21 @@ public enum ScreenshotMacDeviceFinish: String, Codable, CaseIterable, Equatable,
         case .silver: "银色"
         case .midnight: "午夜色"
         case .starlight: "星光色"
+        case .skyBlue: "天蓝色"
+        case .blush: "桃粉色"
+        case .citrus: "柑橘黄"
+        case .indigo: "靛蓝色"
+        case .blue: "蓝色"
+        case .purple: "紫色"
+        case .pink: "粉色"
+        case .orange: "橙色"
+        case .yellow: "黄色"
+        case .green: "绿色"
         }
+    }
+
+    public func resolvedFinish(for model: ScreenshotMacDeviceModel) -> ScreenshotMacDeviceFinish {
+        model.availableFinishes.contains(self) ? self : model.defaultFinish
     }
 
     public var palette: Palette {
@@ -153,6 +209,156 @@ public enum ScreenshotMacDeviceFinish: String, Codable, CaseIterable, Equatable,
                 standDark: ScreenshotRGB(red: 0.73, green: 0.69, blue: 0.62),
                 swatchColor: ScreenshotRGB(red: 0.88, green: 0.84, blue: 0.78),
                 isDark: false
+            )
+        case .skyBlue:
+            Palette(
+                shellLight: ScreenshotRGB(red: 0.83, green: 0.89, blue: 0.94),
+                shellMid: ScreenshotRGB(red: 0.71, green: 0.79, blue: 0.87),
+                shellDark: ScreenshotRGB(red: 0.55, green: 0.64, blue: 0.74),
+                edgeHighlight: ScreenshotRGB(red: 0.93, green: 0.96, blue: 0.99),
+                edgeShadow: ScreenshotRGB(red: 0.38, green: 0.46, blue: 0.55),
+                chinTop: ScreenshotRGB(red: 0.77, green: 0.84, blue: 0.91),
+                chinBottom: ScreenshotRGB(red: 0.65, green: 0.74, blue: 0.83),
+                standLight: ScreenshotRGB(red: 0.84, green: 0.90, blue: 0.95),
+                standMid: ScreenshotRGB(red: 0.71, green: 0.79, blue: 0.87),
+                standDark: ScreenshotRGB(red: 0.56, green: 0.65, blue: 0.75),
+                swatchColor: ScreenshotRGB(red: 0.74, green: 0.82, blue: 0.90),
+                isDark: false
+            )
+        case .blush:
+            Palette(
+                shellLight: ScreenshotRGB(red: 0.96, green: 0.82, blue: 0.84),
+                shellMid: ScreenshotRGB(red: 0.91, green: 0.70, blue: 0.73),
+                shellDark: ScreenshotRGB(red: 0.79, green: 0.54, blue: 0.58),
+                edgeHighlight: ScreenshotRGB(red: 0.99, green: 0.92, blue: 0.93),
+                edgeShadow: ScreenshotRGB(red: 0.57, green: 0.36, blue: 0.40),
+                chinTop: ScreenshotRGB(red: 0.94, green: 0.78, blue: 0.81),
+                chinBottom: ScreenshotRGB(red: 0.86, green: 0.65, blue: 0.69),
+                standLight: ScreenshotRGB(red: 0.95, green: 0.81, blue: 0.83),
+                standMid: ScreenshotRGB(red: 0.89, green: 0.68, blue: 0.72),
+                standDark: ScreenshotRGB(red: 0.77, green: 0.53, blue: 0.58),
+                swatchColor: ScreenshotRGB(red: 0.92, green: 0.73, blue: 0.76),
+                isDark: false
+            )
+        case .citrus:
+            Palette(
+                shellLight: ScreenshotRGB(red: 0.91, green: 0.95, blue: 0.62),
+                shellMid: ScreenshotRGB(red: 0.83, green: 0.89, blue: 0.42),
+                shellDark: ScreenshotRGB(red: 0.67, green: 0.75, blue: 0.27),
+                edgeHighlight: ScreenshotRGB(red: 0.97, green: 0.99, blue: 0.82),
+                edgeShadow: ScreenshotRGB(red: 0.45, green: 0.52, blue: 0.16),
+                chinTop: ScreenshotRGB(red: 0.88, green: 0.93, blue: 0.55),
+                chinBottom: ScreenshotRGB(red: 0.79, green: 0.85, blue: 0.38),
+                standLight: ScreenshotRGB(red: 0.90, green: 0.94, blue: 0.60),
+                standMid: ScreenshotRGB(red: 0.81, green: 0.87, blue: 0.41),
+                standDark: ScreenshotRGB(red: 0.65, green: 0.73, blue: 0.26),
+                swatchColor: ScreenshotRGB(red: 0.84, green: 0.90, blue: 0.44),
+                isDark: false
+            )
+        case .indigo:
+            Palette(
+                shellLight: ScreenshotRGB(red: 0.37, green: 0.42, blue: 0.64),
+                shellMid: ScreenshotRGB(red: 0.23, green: 0.27, blue: 0.46),
+                shellDark: ScreenshotRGB(red: 0.14, green: 0.17, blue: 0.32),
+                edgeHighlight: ScreenshotRGB(red: 0.55, green: 0.60, blue: 0.80),
+                edgeShadow: ScreenshotRGB(red: 0.07, green: 0.09, blue: 0.19),
+                chinTop: ScreenshotRGB(red: 0.34, green: 0.39, blue: 0.61),
+                chinBottom: ScreenshotRGB(red: 0.22, green: 0.26, blue: 0.45),
+                standLight: ScreenshotRGB(red: 0.38, green: 0.43, blue: 0.65),
+                standMid: ScreenshotRGB(red: 0.24, green: 0.29, blue: 0.48),
+                standDark: ScreenshotRGB(red: 0.15, green: 0.18, blue: 0.33),
+                swatchColor: ScreenshotRGB(red: 0.26, green: 0.30, blue: 0.51),
+                isDark: true
+            )
+        case .blue:
+            Palette(
+                shellLight: ScreenshotRGB(red: 0.52, green: 0.70, blue: 0.86),
+                shellMid: ScreenshotRGB(red: 0.34, green: 0.54, blue: 0.74),
+                shellDark: ScreenshotRGB(red: 0.22, green: 0.40, blue: 0.60),
+                edgeHighlight: ScreenshotRGB(red: 0.76, green: 0.87, blue: 0.96),
+                edgeShadow: ScreenshotRGB(red: 0.14, green: 0.27, blue: 0.43),
+                chinTop: ScreenshotRGB(red: 0.71, green: 0.81, blue: 0.90),
+                chinBottom: ScreenshotRGB(red: 0.61, green: 0.73, blue: 0.85),
+                standLight: ScreenshotRGB(red: 0.60, green: 0.76, blue: 0.89),
+                standMid: ScreenshotRGB(red: 0.40, green: 0.59, blue: 0.78),
+                standDark: ScreenshotRGB(red: 0.24, green: 0.42, blue: 0.62),
+                swatchColor: ScreenshotRGB(red: 0.36, green: 0.57, blue: 0.77),
+                isDark: true
+            )
+        case .purple:
+            Palette(
+                shellLight: ScreenshotRGB(red: 0.66, green: 0.62, blue: 0.86),
+                shellMid: ScreenshotRGB(red: 0.50, green: 0.45, blue: 0.74),
+                shellDark: ScreenshotRGB(red: 0.36, green: 0.32, blue: 0.59),
+                edgeHighlight: ScreenshotRGB(red: 0.83, green: 0.80, blue: 0.95),
+                edgeShadow: ScreenshotRGB(red: 0.24, green: 0.21, blue: 0.42),
+                chinTop: ScreenshotRGB(red: 0.80, green: 0.77, blue: 0.91),
+                chinBottom: ScreenshotRGB(red: 0.72, green: 0.68, blue: 0.86),
+                standLight: ScreenshotRGB(red: 0.72, green: 0.68, blue: 0.89),
+                standMid: ScreenshotRGB(red: 0.54, green: 0.49, blue: 0.76),
+                standDark: ScreenshotRGB(red: 0.38, green: 0.33, blue: 0.61),
+                swatchColor: ScreenshotRGB(red: 0.53, green: 0.48, blue: 0.76),
+                isDark: true
+            )
+        case .pink:
+            Palette(
+                shellLight: ScreenshotRGB(red: 0.94, green: 0.63, blue: 0.69),
+                shellMid: ScreenshotRGB(red: 0.86, green: 0.45, blue: 0.54),
+                shellDark: ScreenshotRGB(red: 0.71, green: 0.31, blue: 0.40),
+                edgeHighlight: ScreenshotRGB(red: 0.99, green: 0.83, blue: 0.87),
+                edgeShadow: ScreenshotRGB(red: 0.51, green: 0.19, blue: 0.27),
+                chinTop: ScreenshotRGB(red: 0.95, green: 0.79, blue: 0.82),
+                chinBottom: ScreenshotRGB(red: 0.91, green: 0.70, blue: 0.74),
+                standLight: ScreenshotRGB(red: 0.94, green: 0.67, blue: 0.72),
+                standMid: ScreenshotRGB(red: 0.85, green: 0.49, blue: 0.58),
+                standDark: ScreenshotRGB(red: 0.70, green: 0.33, blue: 0.42),
+                swatchColor: ScreenshotRGB(red: 0.87, green: 0.49, blue: 0.57),
+                isDark: false
+            )
+        case .orange:
+            Palette(
+                shellLight: ScreenshotRGB(red: 0.96, green: 0.69, blue: 0.56),
+                shellMid: ScreenshotRGB(red: 0.89, green: 0.51, blue: 0.35),
+                shellDark: ScreenshotRGB(red: 0.75, green: 0.36, blue: 0.22),
+                edgeHighlight: ScreenshotRGB(red: 0.99, green: 0.85, blue: 0.77),
+                edgeShadow: ScreenshotRGB(red: 0.54, green: 0.23, blue: 0.12),
+                chinTop: ScreenshotRGB(red: 0.97, green: 0.82, blue: 0.73),
+                chinBottom: ScreenshotRGB(red: 0.93, green: 0.73, blue: 0.62),
+                standLight: ScreenshotRGB(red: 0.96, green: 0.73, blue: 0.60),
+                standMid: ScreenshotRGB(red: 0.88, green: 0.54, blue: 0.38),
+                standDark: ScreenshotRGB(red: 0.73, green: 0.37, blue: 0.23),
+                swatchColor: ScreenshotRGB(red: 0.90, green: 0.54, blue: 0.37),
+                isDark: false
+            )
+        case .yellow:
+            Palette(
+                shellLight: ScreenshotRGB(red: 0.96, green: 0.84, blue: 0.50),
+                shellMid: ScreenshotRGB(red: 0.90, green: 0.72, blue: 0.28),
+                shellDark: ScreenshotRGB(red: 0.76, green: 0.58, blue: 0.16),
+                edgeHighlight: ScreenshotRGB(red: 0.99, green: 0.93, blue: 0.74),
+                edgeShadow: ScreenshotRGB(red: 0.54, green: 0.39, blue: 0.08),
+                chinTop: ScreenshotRGB(red: 0.97, green: 0.90, blue: 0.69),
+                chinBottom: ScreenshotRGB(red: 0.93, green: 0.83, blue: 0.56),
+                standLight: ScreenshotRGB(red: 0.96, green: 0.86, blue: 0.55),
+                standMid: ScreenshotRGB(red: 0.89, green: 0.74, blue: 0.31),
+                standDark: ScreenshotRGB(red: 0.74, green: 0.57, blue: 0.17),
+                swatchColor: ScreenshotRGB(red: 0.92, green: 0.75, blue: 0.32),
+                isDark: false
+            )
+        case .green:
+            Palette(
+                shellLight: ScreenshotRGB(red: 0.52, green: 0.77, blue: 0.68),
+                shellMid: ScreenshotRGB(red: 0.31, green: 0.60, blue: 0.50),
+                shellDark: ScreenshotRGB(red: 0.19, green: 0.44, blue: 0.36),
+                edgeHighlight: ScreenshotRGB(red: 0.75, green: 0.90, blue: 0.84),
+                edgeShadow: ScreenshotRGB(red: 0.10, green: 0.29, blue: 0.23),
+                chinTop: ScreenshotRGB(red: 0.72, green: 0.85, blue: 0.79),
+                chinBottom: ScreenshotRGB(red: 0.61, green: 0.77, blue: 0.70),
+                standLight: ScreenshotRGB(red: 0.59, green: 0.81, blue: 0.73),
+                standMid: ScreenshotRGB(red: 0.36, green: 0.64, blue: 0.54),
+                standDark: ScreenshotRGB(red: 0.21, green: 0.46, blue: 0.38),
+                swatchColor: ScreenshotRGB(red: 0.34, green: 0.63, blue: 0.53),
+                isDark: true
             )
         }
     }
@@ -299,7 +505,7 @@ public struct ScreenshotBeautifierStyle: Codable, Equatable, Sendable {
         deviceModel: ScreenshotMacDeviceModel = .macBookPro,
         finish: ScreenshotMacDeviceFinish = .spaceBlack,
         backdrop: ScreenshotBeautifierBackdrop = .transparent,
-        padding: CGFloat = 48
+        padding: CGFloat = 0
     ) {
         self.isEnabled = isEnabled
         self.deviceModel = deviceModel
@@ -343,7 +549,7 @@ public struct ScreenshotBeautifierStyle: Codable, Equatable, Sendable {
         return ScreenshotBeautifierStyle(
             isEnabled: isEnabled,
             deviceModel: deviceModel,
-            finish: finish,
+            finish: finish.resolvedFinish(for: deviceModel),
             backdrop: clampedBackdrop,
             padding: Self.clamp(padding, to: Self.paddingRange, fallback: Self.default.padding)
         )

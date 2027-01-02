@@ -39,13 +39,40 @@ struct ScreenshotBeautifierLocalizationTests {
         #expect(AppLocalization.string("银色", language: .german) == "Silber")
         #expect(AppLocalization.string("午夜色", language: .french) == "Minuit")
         #expect(AppLocalization.string("星光色", language: .italian) == "Galassia")
+        #expect(AppLocalization.string("天蓝色", language: .english) == "Sky Blue")
+        #expect(AppLocalization.string("桃粉色", language: .english) == "Blush")
+        #expect(AppLocalization.string("柑橘黄", language: .english) == "Citrus")
+        #expect(AppLocalization.string("靛蓝色", language: .english) == "Indigo")
+        #expect(AppLocalization.string("MacBook Pro 灵动岛", language: .english) == "MacBook Pro (Island)")
         #expect(AppLocalization.string("渐变", language: .korean) == "그라디언트")
         #expect(AppLocalization.string("素瓷", language: .traditionalChinese) == "素瓷")
         #expect(AppLocalization.format("输出尺寸 %ld × %ld", locale: AppLanguage.english.locale, [1200, 800]) == "Output 1,200 × 800")
         #expect(ScreenshotToolbarLayout.showsControlTitles(for: .simplifiedChinese))
     }
 
-    private static let indirectKeys = ScreenshotBeautifierGradientPreset.allCases.map(\.titleKey)
+    @Test
+    func beautifierKeysHaveNoDuplicatesAcrossAllLocales() throws {
+        let keys = try Self.beautifierLocalizationKeys()
+        let keyPattern = try NSRegularExpression(pattern: #"^\s*"((?:[^"\\]|\\.)*)"\s*="#, options: [.anchorsMatchLines])
+        for language in AppLanguage.allCases {
+            let url = Self.localizationURL
+                .appendingPathComponent("\(language.rawValue).lproj", isDirectory: true)
+                .appendingPathComponent("Localizable.strings")
+            let content = try String(contentsOf: url, encoding: .utf8)
+            var counts: [String: Int] = [:]
+            for match in keyPattern.matches(in: content, range: NSRange(content.startIndex..., in: content)) {
+                guard let range = Range(match.range(at: 1), in: content) else { continue }
+                let key = String(content[range])
+                counts[key, default: 0] += 1
+            }
+            for key in keys {
+                #expect(counts[key] == 1, "Expected exactly 1 entry for '\(key)' in \(language.rawValue), got \(counts[key] ?? 0)")
+            }
+        }
+    }
+
+    private static let indirectKeys = ScreenshotMacDeviceModel.allCases.compactMap(\.titleKey)
+        + ScreenshotBeautifierGradientPreset.allCases.map(\.titleKey)
         + ScreenshotMacDeviceFinish.allCases.map(\.titleKey)
         + ["已开启", "已关闭"]
 

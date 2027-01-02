@@ -3803,6 +3803,22 @@ private struct ScreenshotInlineTextEditor: NSViewRepresentable {
     }
 }
 
+private struct BeautifierTransitionKey: Equatable {
+    let isEnabled: Bool
+    let deviceModel: ScreenshotMacDeviceModel
+    let finish: ScreenshotMacDeviceFinish
+    let padding: CGFloat
+    let backdrop: ScreenshotBeautifierBackdrop
+
+    init(style: ScreenshotBeautifierStyle) {
+        isEnabled = style.isEnabled
+        deviceModel = style.deviceModel
+        finish = style.finish
+        padding = style.padding
+        backdrop = style.backdrop
+    }
+}
+
 struct ScreenshotTransparencyBackground: View {
     var body: some View {
         Canvas { context, size in
@@ -4358,33 +4374,67 @@ struct ScreenshotEditorView: View {
             let previewImage = mosaicDraft.map { model.imageApplyingMosaics(adding: $0) }
                 ?? model.mosaicPreviewImage
 
+            let beautifierTransition = BeautifierTransitionKey(style: model.beautifierStyle)
+            let beautifierAnimation: Animation? = (reduceMotion || resizeStartRect != nil)
+                ? nil
+                : .spring(response: 0.30, dampingFraction: 0.86)
+            let beautifierVisibilityTransition: AnyTransition = reduceMotion
+                ? .identity
+                : .scale(scale: 0.96).combined(with: .opacity)
+
             ZStack(alignment: .topLeading) {
                 if showsImage {
                     Color.black.opacity(0.12)
                 }
-                if let beautifierPreview {
-                    let scale = beautifierPreview.frameGeometry.scale
-                    let screenRadius = beautifierPreview.layout.screenCornerRadius * scale
-                    let surface = ScreenshotBeautifierRenderer.displaySurfaceColor
-                    if model.beautifierStyle.backdrop == .transparent {
-                        ScreenshotTransparencyBackground()
-                            .frame(width: beautifierPreview.frameRect.width, height: beautifierPreview.frameRect.height)
-                            .position(x: beautifierPreview.frameRect.midX, y: beautifierPreview.frameRect.midY)
-                    }
-                    ScreenshotBeautifierDeviceLayerView(
-                        layer: .backdropAndChassis,
-                        layout: beautifierPreview.layout,
-                        style: model.beautifierStyle,
-                        frameRect: beautifierPreview.frameRect,
-                        backingScale: displayScale
-                    )
-                    .equatable()
-                    RoundedRectangle(cornerRadius: screenRadius, style: .continuous)
-                        .fill(Color(red: surface.red, green: surface.green, blue: surface.blue))
-                        .frame(width: beautifierPreview.screenViewportRect.width, height: beautifierPreview.screenViewportRect.height)
-                        .position(x: beautifierPreview.screenViewportRect.midX, y: beautifierPreview.screenViewportRect.midY)
+                Group {
+                    if let beautifierPreview {
+                        let scale = beautifierPreview.frameGeometry.scale
+                        let screenRadius = beautifierPreview.layout.screenCornerRadius * scale
+                        let surface = ScreenshotBeautifierRenderer.displaySurfaceColor
+                        Group {
+                            switch model.beautifierStyle.backdrop {
+                            case .transparent:
+                                ScreenshotTransparencyBackground()
+                            case .solid(let rgb):
+                                Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
+                            case .gradient(let preset):
+                                // Absolute UnitPoints match CoreGraphics top-left to bottom-right export even in RTL locales.
+                                LinearGradient(
+                                    stops: preset.stops.map {
+                                        Gradient.Stop(
+                                            color: Color(red: $0.color.red, green: $0.color.green, blue: $0.color.blue),
+                                            location: $0.location
+                                        )
+                                    },
+                                    startPoint: UnitPoint(x: 0, y: 0),
+                                    endPoint: UnitPoint(x: 1, y: 1)
+                                )
+                            }
+                        }
+                        .frame(width: beautifierPreview.frameRect.width, height: beautifierPreview.frameRect.height)
+                        .position(x: beautifierPreview.frameRect.midX, y: beautifierPreview.frameRect.midY)
                         .allowsHitTesting(false)
+                        .transition(beautifierVisibilityTransition)
+
+                        ScreenshotBeautifierDeviceLayerView(
+                            layer: .chassis,
+                            layout: beautifierPreview.layout,
+                            style: model.beautifierStyle,
+                            deviceRect: beautifierPreview.deviceRect,
+                            backingScale: displayScale
+                        )
+                        .equatable()
+                        .transition(beautifierVisibilityTransition)
+
+                        RoundedRectangle(cornerRadius: screenRadius, style: .continuous)
+                            .fill(Color(red: surface.red, green: surface.green, blue: surface.blue))
+                            .frame(width: beautifierPreview.screenViewportRect.width, height: beautifierPreview.screenViewportRect.height)
+                            .position(x: beautifierPreview.screenViewportRect.midX, y: beautifierPreview.screenViewportRect.midY)
+                            .allowsHitTesting(false)
+                            .transition(beautifierVisibilityTransition)
+                    }
                 }
+                .animation(beautifierAnimation, value: beautifierTransition)
                 ZStack(alignment: .topLeading) {
                     if beautifierPreview == nil, model.hasExtractedImage {
                         ScreenshotTransparencyBackground()
@@ -4396,6 +4446,7 @@ struct ScreenshotEditorView: View {
                                 x: geometry.origin.x + geometry.renderedSize.width / 2,
                                 y: geometry.origin.y + geometry.renderedSize.height / 2
                             )
+                            .animation(beautifierAnimation, value: beautifierTransition)
                     }
 
                     ForEach(model.annotations) { storedAnnotation in
@@ -4404,6 +4455,7 @@ struct ScreenshotEditorView: View {
                             : storedAnnotation
                         annotationView(annotation, geometry: geometry)
                     }
+                    .animation(beautifierAnimation, value: beautifierTransition)
 
                     draftAnnotation(geometry: geometry, canvasBounds: CGRect(origin: .zero, size: proxy.size))
 
@@ -4437,6 +4489,7 @@ struct ScreenshotEditorView: View {
                                     .frame(width: beautifierPreview.screenViewportRect.width, height: beautifierPreview.screenViewportRect.height)
                                     .position(x: beautifierPreview.screenViewportRect.midX, y: beautifierPreview.screenViewportRect.midY)
                             }
+                            .animation(beautifierAnimation, value: beautifierTransition)
                     } else if overlayConfiguration != nil && !model.hasLongCaptureResult {
                         RoundedRectangle(cornerRadius: selectionCornerRadius, style: .circular)
                             .frame(width: proxy.size.width, height: proxy.size.height)
@@ -4447,19 +4500,24 @@ struct ScreenshotEditorView: View {
                                 x: geometry.origin.x + geometry.renderedSize.width / 2,
                                 y: geometry.origin.y + geometry.renderedSize.height / 2
                             )
+                            .animation(beautifierAnimation, value: beautifierTransition)
                     }
                 }
 
-                if let beautifierPreview {
-                    ScreenshotBeautifierDeviceLayerView(
-                        layer: .screenForegroundOverlay,
-                        layout: beautifierPreview.layout,
-                        style: model.beautifierStyle,
-                        frameRect: beautifierPreview.frameRect,
-                        backingScale: displayScale
-                    )
-                    .equatable()
+                Group {
+                    if let beautifierPreview {
+                        ScreenshotBeautifierDeviceLayerView(
+                            layer: .foregroundOverlay,
+                            layout: beautifierPreview.layout,
+                            style: model.beautifierStyle,
+                            deviceRect: beautifierPreview.deviceRect,
+                            backingScale: displayScale
+                        )
+                        .equatable()
+                        .transition(beautifierVisibilityTransition)
+                    }
                 }
+                .animation(beautifierAnimation, value: beautifierTransition)
 
                 if let selectedAnnotationID = selectionState.selectedAnnotationID,
                    let selected = (editPreview?.id == selectedAnnotationID

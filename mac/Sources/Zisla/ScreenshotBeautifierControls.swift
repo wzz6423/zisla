@@ -5,27 +5,44 @@ import ZislaKit
 
 enum ScreenshotBeautifierCanvasMath {
     static let maxPreviewPixelDimension: CGFloat = 2_400
+    // Bucket device layer bitmaps so continuous padding drags reuse cached renders.
+    static let previewPixelBucket: CGFloat = 512
 
     struct PreviewFrame {
         let layout: ScreenshotBeautifierRenderer.Layout
         let frameGeometry: ScreenshotCanvasGeometry
         let imageGeometry: ScreenshotCanvasGeometry
         let frameRect: CGRect
+        let deviceRect: CGRect
         let screenViewportRect: CGRect
         let imageRect: CGRect
     }
 
-    static func previewPixelSize(
-        frameRect: CGRect,
+    static func previewDevicePixelSize(
+        deviceRect: CGRect,
         backingScale: CGFloat = 2
     ) -> (width: Int, height: Int) {
         let scale = max(1, backingScale)
-        let targetWidth = max(1, frameRect.width * scale)
-        let targetHeight = max(1, frameRect.height * scale)
-        let capScale = min(1, maxPreviewPixelDimension / max(targetWidth, targetHeight))
+        let rawWidth = max(1, deviceRect.width * scale)
+        let rawHeight = max(1, deviceRect.height * scale)
+        let rawLong = max(rawWidth, rawHeight)
+        let bucketedLong = min(
+            maxPreviewPixelDimension,
+            max(previewPixelBucket, (rawLong / previewPixelBucket).rounded(.up) * previewPixelBucket)
+        )
+        let ratio = rawWidth / rawHeight
+        let width: CGFloat
+        let height: CGFloat
+        if ratio >= 1 {
+            width = bucketedLong
+            height = max(1, bucketedLong / ratio)
+        } else {
+            height = bucketedLong
+            width = max(1, bucketedLong * ratio)
+        }
         return (
-            max(1, Int((targetWidth * capScale).rounded())),
-            max(1, Int((targetHeight * capScale).rounded()))
+            max(1, Int(width.rounded())),
+            max(1, Int(height.rounded()))
         )
     }
 
@@ -75,9 +92,16 @@ enum ScreenshotBeautifierCanvasMath {
         let scale = frameGeometry.scale
         let swiftUIImage = layout.swiftUIImageRect
         let swiftUIViewport = layout.swiftUIScreenViewportRect
+        let swiftUIDevice = layout.swiftUIDeviceRect
         let frameRect = CGRect(
             origin: frameGeometry.origin,
             size: CGSize(width: layout.canvasSize.width * scale, height: layout.canvasSize.height * scale)
+        )
+        let deviceRect = CGRect(
+            x: frameGeometry.origin.x + swiftUIDevice.minX * scale,
+            y: frameGeometry.origin.y + swiftUIDevice.minY * scale,
+            width: swiftUIDevice.width * scale,
+            height: swiftUIDevice.height * scale
         )
         let screenViewportRect = CGRect(
             x: frameGeometry.origin.x + swiftUIViewport.minX * scale,
@@ -105,6 +129,7 @@ enum ScreenshotBeautifierCanvasMath {
             frameGeometry: frameGeometry,
             imageGeometry: imageGeometry,
             frameRect: frameRect,
+            deviceRect: deviceRect,
             screenViewportRect: screenViewportRect,
             imageRect: imageRect
         )
@@ -112,36 +137,23 @@ enum ScreenshotBeautifierCanvasMath {
 }
 
 struct ScreenshotBeautifierDeviceLayerView: View, Equatable {
-    enum Layer: Equatable {
-        case backdropAndChassis
-        case screenForegroundOverlay
-    }
-
-    let layer: Layer
+    let layer: ScreenshotBeautifierRenderer.PreviewLayer
     let layout: ScreenshotBeautifierRenderer.Layout
     let style: ScreenshotBeautifierStyle
-    let frameRect: CGRect
+    let deviceRect: CGRect
     let backingScale: CGFloat
 
     var body: some View {
-        let pixelSize = ScreenshotBeautifierCanvasMath.previewPixelSize(
-            frameRect: frameRect,
+        let pixelSize = ScreenshotBeautifierCanvasMath.previewDevicePixelSize(
+            deviceRect: deviceRect,
             backingScale: backingScale
         )
-        let cgImage: CGImage? = switch layer {
-        case .backdropAndChassis:
-            ScreenshotBeautifierRenderer.renderBackdropAndChassisImage(
-                layout: layout,
-                style: style,
-                pixelSize: pixelSize
-            )
-        case .screenForegroundOverlay:
-            ScreenshotBeautifierRenderer.renderScreenForegroundOverlayImage(
-                layout: layout,
-                style: style,
-                pixelSize: pixelSize
-            )
-        }
+        let cgImage = ScreenshotBeautifierRenderer.cachedPreviewLayerImage(
+            layer: layer,
+            layout: layout,
+            style: style,
+            pixelSize: pixelSize
+        )
 
         Group {
             if let cgImage {
@@ -152,8 +164,8 @@ struct ScreenshotBeautifierDeviceLayerView: View, Equatable {
                 Color.clear
             }
         }
-        .frame(width: frameRect.width, height: frameRect.height)
-        .position(x: frameRect.midX, y: frameRect.midY)
+        .frame(width: deviceRect.width, height: deviceRect.height)
+        .position(x: deviceRect.midX, y: deviceRect.midY)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -246,10 +258,12 @@ struct ScreenshotBeautifierPopoverView: View {
                     .foregroundStyle(.secondary)
 
                 HStack(spacing: 10) {
-                    ForEach(ScreenshotMacDeviceFinish.allCases) { finish in
+                    ForEach(style.deviceModel.availableFinishes) { finish in
                         finishSwatch(finish, isSelected: style.finish == finish)
+                            .transition(reduceMotion ? .identity : .scale(scale: 0.82).combined(with: .opacity))
                     }
                 }
+                .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: style.deviceModel)
             }
 
             Divider()
@@ -357,7 +371,7 @@ struct ScreenshotBeautifierPopoverView: View {
             }
         }
         .padding(14)
-        .frame(width: 304)
+        .frame(width: 324)
         .background(reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial))
         .onDisappear { model.endBeautifierAdjustment() }
     }
@@ -367,16 +381,17 @@ struct ScreenshotBeautifierPopoverView: View {
             var next = model.beautifierStyle
             next.isEnabled = true
             next.deviceModel = device
+            next.finish = next.finish.resolvedFinish(for: device)
             updateStyle(next)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: device.symbolName)
                     .font(.system(size: 13))
                     .frame(width: 18)
-                Text(device.displayName)
+                Text(device.titleKey.map(AppLocalization.text) ?? device.displayName)
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.82)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
@@ -522,22 +537,10 @@ struct ScreenshotBeautifierPopoverView: View {
 
     private func updateStyle(_ style: ScreenshotBeautifierStyle) {
         model.endBeautifierAdjustment()
-        if reduceMotion {
-            model.setBeautifierStyle(style)
-        } else {
-            withAnimation(ZislaMotion.selection) {
-                model.setBeautifierStyle(style)
-            }
-        }
+        model.setBeautifierStyle(style)
     }
 
     private func resetStyle() {
-        if reduceMotion {
-            model.resetBeautifier()
-        } else {
-            withAnimation(ZislaMotion.selection) {
-                model.resetBeautifier()
-            }
-        }
+        model.resetBeautifier()
     }
 }

@@ -13,7 +13,10 @@ import ZislaCore
 @MainActor
 struct ScreenshotBeautifierTests {
     @Test
-    func styleSanitizesOutOfRangeAndNonFiniteValues() {
+    func defaultPaddingIsZeroAndStyleSanitizesUnsupportedFinishesAndRanges() {
+        #expect(ScreenshotBeautifierStyle.default.padding == 0)
+        #expect(ScreenshotBeautifierStyle(isEnabled: true).padding == 0)
+
         let dirty = ScreenshotBeautifierStyle(
             isEnabled: true,
             deviceModel: .iMac,
@@ -25,19 +28,34 @@ struct ScreenshotBeautifierTests {
         #expect(clean.padding == ScreenshotBeautifierStyle.paddingRange.upperBound)
         #expect(clean.backdrop == .solid(ScreenshotRGB(red: 0, green: 1, blue: 0)))
         #expect(clean.deviceModel == .iMac)
-        #expect(clean.finish == .midnight)
+        #expect(clean.finish == .blue)
 
         var negative = dirty
         negative.padding = -12
         let clampedNegative = negative.sanitized()
         #expect(clampedNegative.padding == 0)
+
+        // Unsupported finishes snap to each model's default finish; supported finishes stay intact.
+        #expect(ScreenshotMacDeviceFinish.skyBlue.resolvedFinish(for: .macBookAir) == .skyBlue)
+        #expect(ScreenshotMacDeviceFinish.skyBlue.resolvedFinish(for: .macBookPro) == .spaceBlack)
+        #expect(ScreenshotMacDeviceFinish.blush.resolvedFinish(for: .macBookNeo) == .blush)
+        #expect(ScreenshotMacDeviceFinish.blush.resolvedFinish(for: .macBookAir) == .skyBlue)
+        #expect(ScreenshotMacDeviceFinish.starlight.resolvedFinish(for: .studioDisplay) == .silver)
+        #expect(ScreenshotMacDeviceFinish.spaceBlack.resolvedFinish(for: .macBookProDynamicIsland) == .spaceBlack)
+        #expect(ScreenshotMacDeviceFinish.citrus.resolvedFinish(for: .macBookProDynamicIsland) == .spaceBlack)
+        #expect(ScreenshotMacDeviceFinish.silver.resolvedFinish(for: .iMac) == .silver)
+        #expect(ScreenshotMacDeviceFinish.green.resolvedFinish(for: .iMac) == .green)
     }
 
     @Test(arguments: ScreenshotMacDeviceModel.allCases)
     func geometryInvariantsHoldAcrossAllDeviceModelsAndAspectRatios(device: ScreenshotMacDeviceModel) throws {
         #expect(NSImage(systemSymbolName: device.symbolName, accessibilityDescription: nil) != nil)
+        #expect(device.availableFinishes.contains(device.defaultFinish))
 
-        let isMacBook = device == .macBookPro || device == .macBookAir
+        let isMacBook = device == .macBookPro
+            || device == .macBookProDynamicIsland
+            || device == .macBookAir
+            || device == .macBookNeo
         let sizes: [(name: String, size: CGSize, expectsEdgeToEdge: Bool)] = [
             ("16:10", CGSize(width: 1_600, height: 1_000), isMacBook),
             ("16:9", CGSize(width: 1_600, height: 900), !isMacBook),
@@ -46,7 +64,7 @@ struct ScreenshotBeautifierTests {
             ("ultraTall", CGSize(width: 500, height: 1_600), false),
         ]
 
-        let style = ScreenshotBeautifierStyle(isEnabled: true, deviceModel: device, padding: 48)
+        let style = ScreenshotBeautifierStyle(isEnabled: true, deviceModel: device, finish: device.defaultFinish, padding: 48)
         for sample in sizes {
             let layout = try #require(ScreenshotBeautifierRenderer.layout(
                 imageSize: sample.size,
@@ -89,39 +107,82 @@ struct ScreenshotBeautifierTests {
             }
 
             switch device {
-            case .macBookPro:
+            case .macBookPro, .macBookAir:
                 let notch = try #require(layout.notchRect)
                 let base = try #require(layout.baseRect)
+                #expect(layout.dynamicIslandRect == nil)
                 #expect(rectContains(layout.screenViewportRect, notch))
+                #expect(abs(notch.maxY - layout.screenViewportRect.maxY) < 0.001)
                 #expect(rectContains(layout.deviceBounds, base))
                 #expect(layout.chinRect == nil && layout.standRect == nil && layout.footRect == nil)
-            case .macBookAir:
+            case .macBookProDynamicIsland:
+                let pill = try #require(layout.dynamicIslandRect)
                 let base = try #require(layout.baseRect)
                 #expect(layout.notchRect == nil)
+                #expect(rectContains(layout.screenViewportRect, pill))
+                #expect(pill.maxY < layout.screenViewportRect.maxY - 2, "Dynamic Island pill must float below top edge")
+                #expect(abs(pill.midX - layout.screenViewportRect.midX) < 0.001)
+                #expect(rectContains(layout.deviceBounds, base))
+                #expect(layout.chinRect == nil && layout.standRect == nil && layout.footRect == nil)
+            case .macBookNeo:
+                let base = try #require(layout.baseRect)
+                #expect(layout.notchRect == nil && layout.dynamicIslandRect == nil)
                 #expect(rectContains(layout.deviceBounds, base))
                 #expect(layout.chinRect == nil && layout.standRect == nil && layout.footRect == nil)
             case .iMac:
                 let chin = try #require(layout.chinRect)
                 let stand = try #require(layout.standRect)
                 let foot = try #require(layout.footRect)
-                #expect(layout.notchRect == nil && layout.baseRect == nil)
+                #expect(layout.notchRect == nil && layout.dynamicIslandRect == nil && layout.baseRect == nil)
                 #expect(rectContains(layout.lidRect, chin))
                 #expect(rectContains(layout.deviceBounds, stand))
                 #expect(rectContains(layout.deviceBounds, foot))
             case .studioDisplay:
                 let stand = try #require(layout.standRect)
                 let foot = try #require(layout.footRect)
-                #expect(layout.notchRect == nil && layout.baseRect == nil && layout.chinRect == nil)
+                #expect(layout.notchRect == nil && layout.dynamicIslandRect == nil && layout.baseRect == nil && layout.chinRect == nil)
                 #expect(rectContains(layout.deviceBounds, stand))
                 #expect(rectContains(layout.deviceBounds, foot))
             }
 
-            // SwiftUI top-left rect maps consistently from CoreGraphics bottom-left rect.
+            // SwiftUI top-left rects map consistently from CoreGraphics bottom-left rects.
             let swiftUI = layout.swiftUIImageRect
             #expect(abs(swiftUI.minX - layout.screenContentRect.minX) < 0.001)
             #expect(abs(swiftUI.minY - (layout.canvasSize.height - layout.screenContentRect.maxY)) < 0.001)
             #expect(swiftUI.size == layout.screenContentRect.size)
+
+            let swiftUIDevice = layout.swiftUIDeviceRect
+            #expect(abs(swiftUIDevice.minX - layout.deviceBounds.minX) < 0.001)
+            #expect(abs(swiftUIDevice.minY - (layout.canvasSize.height - layout.deviceBounds.maxY)) < 0.001)
+            #expect(swiftUIDevice.size == layout.deviceBounds.size)
         }
+    }
+
+    @Test
+    func macBookNeoUsesThickerUniformBezelThanMacBookAir() throws {
+        let size = CGSize(width: 1_600, height: 1_000)
+        let air = try #require(ScreenshotBeautifierRenderer.layout(
+            imageSize: size,
+            pixelWidth: 1_600,
+            pixelHeight: 1_000,
+            style: ScreenshotBeautifierStyle(isEnabled: true, deviceModel: .macBookAir)
+        ))
+        let neo = try #require(ScreenshotBeautifierRenderer.layout(
+            imageSize: size,
+            pixelWidth: 1_600,
+            pixelHeight: 1_000,
+            style: ScreenshotBeautifierStyle(isEnabled: true, deviceModel: .macBookNeo)
+        ))
+        let airSide = air.screenViewportRect.minX - air.bezelRect.minX
+        let airTop = air.bezelRect.maxY - air.screenViewportRect.maxY
+        let airBottom = air.screenViewportRect.minY - air.bezelRect.minY
+        let neoSide = neo.screenViewportRect.minX - neo.bezelRect.minX
+        let neoTop = neo.bezelRect.maxY - neo.screenViewportRect.maxY
+        let neoBottom = neo.screenViewportRect.minY - neo.bezelRect.minY
+        #expect(neoSide > airSide + 10)
+        #expect(neoTop > airTop + 10)
+        #expect(neoBottom > airBottom + 8)
+        #expect(air.notchRect != nil && neo.notchRect == nil && neo.dynamicIslandRect == nil)
     }
 
     @Test
@@ -409,17 +470,36 @@ struct ScreenshotBeautifierTests {
         let lower = try rgb(bitmap, x: lowerX, y: lowerY)
         #expect(lower.a > 0.95, "Expected opaque hardware at lower assembly for \(device.rawValue)")
 
-        // MacBook Pro notch sits dark at top-center of the screen viewport over the blue screenshot.
+        // MacBook Pro and MacBook Air notches sit dark at top-center over the blue screenshot.
         if let notch = layout.notchRect {
             // Probe the notch wing rather than the center camera lens so disabling notch rendering fails.
             let notchX = Int((notch.minX + notch.width * 0.20).rounded())
             let notchY = Int((layout.canvasSize.height - (notch.minY + notch.height * 0.5)).rounded())
             let notchPixel = try rgb(bitmap, x: notchX, y: notchY)
-            #expect(notchPixel.a > 0.95 && notchPixel.b < 0.35, "Expected dark camera notch on MacBook Pro")
+            #expect(notchPixel.a > 0.95 && notchPixel.b < 0.35, "Expected dark camera notch on \(device.rawValue)")
 
             let besideNotchX = Int((notch.minX - 18).rounded())
             let besideNotch = try rgb(bitmap, x: besideNotchX, y: notchY)
-            #expect(besideNotch.b > 0.8, "Expected blue screenshot content beside the notch")
+            #expect(besideNotch.b > 0.8, "Expected blue screenshot content beside the notch on \(device.rawValue)")
+        }
+
+        // Dynamic Island pill floats inside a bright screenshot leaving visible pixels above and beside it.
+        if let island = layout.dynamicIslandRect {
+            let brightSource = try solidCGImage(width: 640, height: 400, r: 0.96, g: 0.97, b: 0.99, a: 1)
+            let brightOutput = try #require(ScreenshotBeautifierRenderer.render(
+                image: brightSource,
+                pointSize: CGSize(width: 640, height: 400),
+                style: style
+            ))
+            let brightBitmap = NSBitmapImageRep(cgImage: brightOutput.image)
+            let islandWingX = Int((island.minX + island.width * 0.20).rounded())
+            let islandY = Int((layout.canvasSize.height - island.midY).rounded())
+            let pillPixel = try rgb(brightBitmap, x: islandWingX, y: islandY)
+            #expect(pillPixel.a > 0.95 && pillPixel.r < 0.2 && pillPixel.g < 0.2 && pillPixel.b < 0.25, "Expected dark Dynamic Island pill")
+
+            let abovePillY = Int((layout.canvasSize.height - (island.maxY + 2)).rounded())
+            let abovePill = try rgb(brightBitmap, x: islandWingX, y: abovePillY)
+            #expect(abovePill.r > 0.85 && abovePill.g > 0.85 && abovePill.b > 0.85, "Expected bright screenshot pixels above floating Dynamic Island")
         }
 
         // iMac signature light bezel sits bright directly above the screen viewport.
@@ -497,26 +577,26 @@ struct ScreenshotBeautifierTests {
         #expect((try rgb(NSBitmapImageRep(cgImage: zeroPad.image), x: 1, y: 1)).a == 0)
     }
 
-    @Test
-    func allFourFinishesProduceDistinctChassisColors() throws {
+    @Test(arguments: ScreenshotMacDeviceModel.allCases)
+    func availableFinishesProduceDistinctRenderedColorsPerDevice(device: ScreenshotMacDeviceModel) throws {
         let source = try solidCGImage(width: 480, height: 300, r: 0.2, g: 0.2, b: 0.2, a: 1)
         var samples: [(finish: ScreenshotMacDeviceFinish, r: CGFloat, g: CGFloat, b: CGFloat)] = []
 
-        for finish in ScreenshotMacDeviceFinish.allCases {
+        for finish in device.availableFinishes {
             let output = try #require(ScreenshotBeautifierRenderer.render(
                 image: source,
                 pointSize: CGSize(width: 480, height: 300),
                 style: ScreenshotBeautifierStyle(
                     isEnabled: true,
-                    deviceModel: .iMac,
+                    deviceModel: device,
                     finish: finish,
                     backdrop: .transparent,
                     padding: 32
                 )
             ))
-            let chin = try #require(output.layout.chinRect)
-            let x = Int(chin.midX.rounded())
-            let y = Int((output.layout.canvasSize.height - chin.midY).rounded())
+            let probeRect = try #require(output.layout.chinRect ?? output.layout.baseRect ?? output.layout.footRect)
+            let x = Int((probeRect.minX + probeRect.width * 0.25).rounded())
+            let y = Int((output.layout.canvasSize.height - probeRect.midY).rounded())
             let pixel = try rgb(NSBitmapImageRep(cgImage: output.image), x: x, y: y)
             #expect(pixel.a > 0.99)
             samples.append((finish, pixel.r, pixel.g, pixel.b))
@@ -527,7 +607,10 @@ struct ScreenshotBeautifierTests {
                 let a = samples[i]
                 let b = samples[j]
                 let distance = hypot(a.r - b.r, hypot(a.g - b.g, a.b - b.b))
-                #expect(distance > 0.04, "Finishes \(a.finish.rawValue) and \(b.finish.rawValue) look too similar (\(distance))")
+                #expect(
+                    distance > 0.04,
+                    "Finishes \(a.finish.rawValue) and \(b.finish.rawValue) on \(device.rawValue) look too similar (\(distance))"
+                )
             }
         }
     }
@@ -661,7 +744,7 @@ struct ScreenshotBeautifierTests {
         let style = ScreenshotBeautifierStyle(
             isEnabled: true,
             deviceModel: .studioDisplay,
-            finish: .starlight,
+            finish: .silver,
             backdrop: .gradient(.ocean),
             padding: 64
         )
@@ -850,13 +933,20 @@ struct ScreenshotBeautifierTests {
     }
 
     @Test
-    func previewFrameAndVectorLayerImagesAlignWithExportLayout() throws {
+    func previewFrameAndVectorLayerImagesAlignAndRemainInvariantToPadding() throws {
         let style = ScreenshotBeautifierStyle(
             isEnabled: true,
             deviceModel: .macBookPro,
-            finish: .midnight,
+            finish: .spaceBlack,
             backdrop: .transparent,
-            padding: 48
+            padding: 0
+        )
+        let paddedStyle = ScreenshotBeautifierStyle(
+            isEnabled: true,
+            deviceModel: .macBookPro,
+            finish: .spaceBlack,
+            backdrop: .gradient(.aurora),
+            padding: 80
         )
         let preview = try #require(ScreenshotBeautifierCanvasMath.previewFrame(
             imageSize: CGSize(width: 640, height: 400),
@@ -868,39 +958,85 @@ struct ScreenshotBeautifierTests {
             zoom: 1,
             offset: .zero
         ))
+        let paddedPreview = try #require(ScreenshotBeautifierCanvasMath.previewFrame(
+            imageSize: CGSize(width: 640, height: 400),
+            pixelWidth: 640,
+            pixelHeight: 400,
+            style: paddedStyle,
+            in: CGRect(x: 0, y: 0, width: 900, height: 600),
+            frozenAt: nil,
+            zoom: 1,
+            offset: .zero
+        ))
         let scale = preview.frameGeometry.scale
         #expect(abs(preview.imageRect.width - preview.layout.screenContentRect.width * scale) < 0.001)
         #expect(abs(preview.imageRect.height - preview.layout.screenContentRect.height * scale) < 0.001)
         #expect(abs(preview.imageGeometry.scale - scale) < 0.001)
-        #expect(rectContains(preview.frameRect, preview.screenViewportRect))
+        #expect(rectContains(preview.frameRect, preview.deviceRect))
+        #expect(rectContains(preview.deviceRect, preview.screenViewportRect))
         #expect(rectContains(preview.screenViewportRect, preview.imageRect))
 
-        let pixelSize = ScreenshotBeautifierCanvasMath.previewPixelSize(
-            frameRect: preview.frameRect,
-            backingScale: 2
-        )
-        #expect(max(pixelSize.width, pixelSize.height) <= Int(ScreenshotBeautifierCanvasMath.maxPreviewPixelDimension))
-
-        let chassis = try #require(ScreenshotBeautifierRenderer.renderBackdropAndChassisImage(
+        let exactDevicePixels = (width: 360, height: 225)
+        let chassisZero = try #require(ScreenshotBeautifierRenderer.renderChassisOnlyImage(
             layout: preview.layout,
             style: style,
-            pixelSize: pixelSize
+            pixelSize: exactDevicePixels
         ))
-        let chassisBitmap = NSBitmapImageRep(cgImage: chassis)
+        let chassisPadded = try #require(ScreenshotBeautifierRenderer.renderChassisOnlyImage(
+            layout: paddedPreview.layout,
+            style: paddedStyle,
+            pixelSize: exactDevicePixels
+        ))
+        #expect(try rawPixels(chassisZero) == rawPixels(chassisPadded), "Chassis-only pixels must not depend on padding or backdrop")
+
+        let chassisBitmap = NSBitmapImageRep(cgImage: chassisZero)
         #expect((try rgb(chassisBitmap, x: 2, y: 2)).a == 0)
 
-        let overlay = try #require(ScreenshotBeautifierRenderer.renderScreenForegroundOverlayImage(
+        let overlay = try #require(ScreenshotBeautifierRenderer.renderForegroundOverlayOnlyImage(
             layout: preview.layout,
             style: style,
-            pixelSize: pixelSize
+            pixelSize: exactDevicePixels
         ))
         let overlayBitmap = NSBitmapImageRep(cgImage: overlay)
         let notch = try #require(preview.layout.notchRect)
-        let notchWingX = notch.minX + notch.width * 0.20
-        let notchX = Int(((notchWingX / preview.layout.canvasSize.width) * CGFloat(pixelSize.width)).rounded())
-        let notchY = Int((((preview.layout.canvasSize.height - notch.midY) / preview.layout.canvasSize.height) * CGFloat(pixelSize.height)).rounded())
+        let notchWingX = notch.minX - preview.layout.deviceBounds.minX + notch.width * 0.20
+        let notchX = Int(((notchWingX / preview.layout.deviceBounds.width) * CGFloat(exactDevicePixels.width)).rounded())
+        let notchY = Int((((preview.layout.deviceBounds.maxY - notch.midY) / preview.layout.deviceBounds.height) * CGFloat(exactDevicePixels.height)).rounded())
         let notchPixel = try rgb(overlayBitmap, x: notchX, y: notchY)
         #expect(notchPixel.a > 0.95 && notchPixel.r < 0.25)
+
+        // Bucketed device preview cache hits across padding changes and stays bounded to 16 entries.
+        ScreenshotBeautifierRenderer.clearPreviewCache()
+        let pixelSize = ScreenshotBeautifierCanvasMath.previewDevicePixelSize(
+            deviceRect: preview.deviceRect,
+            backingScale: 2
+        )
+        #expect(max(pixelSize.width, pixelSize.height) <= Int(ScreenshotBeautifierCanvasMath.maxPreviewPixelDimension))
+        let cachedFirst = try #require(ScreenshotBeautifierRenderer.cachedPreviewLayerImage(
+            layer: .chassis,
+            layout: preview.layout,
+            style: style,
+            pixelSize: pixelSize
+        ))
+        let cachedSecond = try #require(ScreenshotBeautifierRenderer.cachedPreviewLayerImage(
+            layer: .chassis,
+            layout: paddedPreview.layout,
+            style: paddedStyle,
+            pixelSize: pixelSize
+        ))
+        #expect(cachedFirst === cachedSecond)
+        #expect(ScreenshotBeautifierRenderer.previewCacheCount == 1)
+
+        for index in 0..<20 {
+            _ = ScreenshotBeautifierRenderer.cachedPreviewLayerImage(
+                layer: .chassis,
+                layout: preview.layout,
+                style: style,
+                pixelSize: (width: 120 + index, height: 80)
+            )
+        }
+        #expect(ScreenshotBeautifierRenderer.previewCacheCount <= 16)
+        ScreenshotBeautifierRenderer.clearPreviewCache()
     }
 
     @Test
@@ -931,7 +1067,7 @@ struct ScreenshotBeautifierTests {
         let customized = ScreenshotBeautifierStyle(
             isEnabled: true,
             deviceModel: .iMac,
-            finish: .starlight,
+            finish: .pink,
             backdrop: .gradient(.ocean),
             padding: 96
         )
@@ -965,7 +1101,7 @@ struct ScreenshotBeautifierTests {
             size: CGSize(width: 320, height: 200)
         )
         let model = ScreenshotEditorModel(image: source)
-        model.activateBeautifier()
+        model.setBeautifierStyle(ScreenshotBeautifierStyle(isEnabled: true, deviceModel: .iMac, finish: .blue))
 
         for (language, visualStyle) in [
             (AppLanguage.simplifiedChinese, IslandVisualStyle.frosted),
@@ -983,10 +1119,10 @@ struct ScreenshotBeautifierTests {
             let fitting = host.fittingSize
             #expect(fitting.width > 0 && fitting.height > 0, "Zero fitting size for \(language.rawValue)")
             #expect(
-                fitting.width <= 304.5,
-                "Popover width overflowed 304pt for \(language.rawValue): \(fitting.width)"
+                fitting.width <= 324.5,
+                "Popover width overflowed 324pt for \(language.rawValue): \(fitting.width)"
             )
-            host.frame = CGRect(origin: .zero, size: CGSize(width: 304, height: fitting.height))
+            host.frame = CGRect(origin: .zero, size: CGSize(width: 324, height: fitting.height))
             host.layoutSubtreeIfNeeded()
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         }
@@ -1046,6 +1182,26 @@ struct ScreenshotBeautifierTests {
         let px = Int((canvasX / layout.canvasSize.width) * CGFloat(bitmap.pixelsWide))
         let py = Int(((layout.canvasSize.height - canvasY) / layout.canvasSize.height) * CGFloat(bitmap.pixelsHigh))
         return try rgb(bitmap, x: min(max(px, 0), bitmap.pixelsWide - 1), y: min(max(py, 0), bitmap.pixelsHigh - 1))
+    }
+
+    private func rawPixels(_ image: CGImage) throws -> Data {
+        let width = image.width
+        let height = image.height
+        let bytesPerRow = width * 4
+        var buffer = Data(count: bytesPerRow * height)
+        try buffer.withUnsafeMutableBytes { rawBuffer in
+            let context = try #require(CGContext(
+                data: rawBuffer.baseAddress,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow,
+                space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return buffer
     }
 
     private func rgb(_ bitmap: NSBitmapImageRep, x: Int, y: Int) throws -> (r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) {

@@ -7,6 +7,70 @@ enum ScreenshotBeautifierRenderer {
     static let maxOutputPixels = 33_554_432
     static let displaySurfaceColor = ScreenshotRGB(red: 0.067, green: 0.071, blue: 0.086) // #111216
 
+    enum PreviewLayer: Hashable, Sendable {
+        case chassis
+        case foregroundOverlay
+    }
+
+    private struct PreviewCacheKey: Hashable {
+        let layer: PreviewLayer
+        let deviceModel: ScreenshotMacDeviceModel
+        let finish: ScreenshotMacDeviceFinish
+        let pixelWidth: Int
+        let pixelHeight: Int
+        let quantizedViewportRatio: Int
+    }
+
+    private final class PreviewLayerCache: @unchecked Sendable {
+        private let maxEntries: Int
+        private let lock = NSLock()
+        private var entries: [PreviewCacheKey: CGImage] = [:]
+        private var order: [PreviewCacheKey] = []
+
+        init(maxEntries: Int) {
+            self.maxEntries = maxEntries
+        }
+
+        var count: Int {
+            lock.withLock { entries.count }
+        }
+
+        func image(for key: PreviewCacheKey) -> CGImage? {
+            lock.withLock {
+                guard let image = entries[key] else { return nil }
+                if let idx = order.firstIndex(of: key) {
+                    order.remove(at: idx)
+                }
+                order.append(key)
+                return image
+            }
+        }
+
+        func store(_ image: CGImage, for key: PreviewCacheKey) {
+            lock.withLock {
+                entries[key] = image
+                if let idx = order.firstIndex(of: key) {
+                    order.remove(at: idx)
+                }
+                order.append(key)
+                while order.count > maxEntries {
+                    let evicted = order.removeFirst()
+                    entries.removeValue(forKey: evicted)
+                }
+            }
+        }
+
+        func clear() {
+            lock.withLock {
+                entries.removeAll()
+                order.removeAll()
+            }
+        }
+    }
+
+    private static let maxPreviewCacheEntries = 16
+    private static let previewCache = PreviewLayerCache(maxEntries: maxPreviewCacheEntries)
+
     struct Layout: Equatable {
         /// Canvas size in points (origin bottom-left for CoreGraphics).
         let canvasSize: CGSize
@@ -15,6 +79,7 @@ enum ScreenshotBeautifierRenderer {
         let screenViewportRect: CGRect
         let screenContentRect: CGRect
         let notchRect: CGRect?
+        let dynamicIslandRect: CGRect?
         let baseRect: CGRect?
         let chinRect: CGRect?
         let standRect: CGRect?
@@ -46,6 +111,16 @@ enum ScreenshotBeautifierRenderer {
                 y: canvasSize.height - screenViewportRect.maxY,
                 width: screenViewportRect.width,
                 height: screenViewportRect.height
+            )
+        }
+
+        /// Top-left origin hardware chassis rectangle matching SwiftUI layout coordinates.
+        var swiftUIDeviceRect: CGRect {
+            CGRect(
+                x: deviceBounds.minX,
+                y: canvasSize.height - deviceBounds.maxY,
+                width: deviceBounds.width,
+                height: deviceBounds.height
             )
         }
     }
@@ -120,16 +195,44 @@ enum ScreenshotBeautifierRenderer {
             standHeight = 0
             footWidth = 0
             footHeight = 0
+        case .macBookProDynamicIsland:
+            bezelSide = screenW * 0.013
+            bezelTop = screenW * 0.014
+            bezelBottom = screenW * 0.022
+            shellRim = max(2, screenW * 0.0055)
+            lidCornerRadius = max(6, screenW * 0.028)
+            screenCornerRadius = max(3, screenW * 0.012)
+            chinHeight = 0
+            baseOverhang = screenW * 0.048
+            baseHeight = max(8, screenW * 0.036)
+            standWidth = 0
+            standHeight = 0
+            footWidth = 0
+            footHeight = 0
         case .macBookAir:
-            bezelSide = screenW * 0.016
-            bezelTop = screenW * 0.019
+            bezelSide = screenW * 0.015
+            bezelTop = screenW * 0.016
             bezelBottom = screenW * 0.022
             shellRim = max(1.5, screenW * 0.0045)
             lidCornerRadius = max(6, screenW * 0.028)
             screenCornerRadius = max(3, screenW * 0.010)
             chinHeight = 0
             baseOverhang = screenW * 0.040
-            baseHeight = max(6, screenW * 0.024)
+            baseHeight = max(6, screenW * 0.023)
+            standWidth = 0
+            standHeight = 0
+            footWidth = 0
+            footHeight = 0
+        case .macBookNeo:
+            bezelSide = screenW * 0.026
+            bezelTop = screenW * 0.028
+            bezelBottom = screenW * 0.030
+            shellRim = max(2, screenW * 0.005)
+            lidCornerRadius = max(8, screenW * 0.034)
+            screenCornerRadius = max(4, screenW * 0.014)
+            chinHeight = 0
+            baseOverhang = screenW * 0.042
+            baseHeight = max(7, screenW * 0.030)
             standWidth = 0
             standHeight = 0
             footWidth = 0
@@ -172,7 +275,7 @@ enum ScreenshotBeautifierRenderer {
         let lowerAssemblyHeight: CGFloat
         let deviceWidth: CGFloat
         switch model {
-        case .macBookPro, .macBookAir:
+        case .macBookPro, .macBookProDynamicIsland, .macBookAir, .macBookNeo:
             lowerAssemblyHeight = baseHeight
             deviceWidth = lidWidth + baseOverhang * 2
         case .iMac, .studioDisplay:
@@ -211,6 +314,7 @@ enum ScreenshotBeautifierRenderer {
         )
 
         let notchRect: CGRect?
+        let dynamicIslandRect: CGRect?
         let cameraDotCenter: CGPoint?
         let cameraDotRadius: CGFloat
         switch model {
@@ -223,10 +327,38 @@ enum ScreenshotBeautifierRenderer {
                 width: notchWidth,
                 height: notchHeight
             )
+            dynamicIslandRect = nil
             cameraDotCenter = CGPoint(x: screenViewportRect.midX, y: screenViewportRect.maxY - notchHeight * 0.48)
             cameraDotRadius = max(1.6, min(notchHeight * 0.24, screenW * 0.0042))
-        case .macBookAir, .iMac, .studioDisplay:
+        case .macBookAir:
+            let notchWidth = screenW * 0.140
+            let notchHeight = min(screenH * 0.046, max(7.5, screenW * 0.021))
+            notchRect = CGRect(
+                x: screenViewportRect.midX - notchWidth / 2,
+                y: screenViewportRect.maxY - notchHeight,
+                width: notchWidth,
+                height: notchHeight
+            )
+            dynamicIslandRect = nil
+            cameraDotCenter = CGPoint(x: screenViewportRect.midX, y: screenViewportRect.maxY - notchHeight * 0.48)
+            cameraDotRadius = max(1.5, min(notchHeight * 0.23, screenW * 0.0040))
+        case .macBookProDynamicIsland:
+            let islandWidth = screenW * 0.115
+            let islandHeight = min(screenH * 0.036, max(7, screenW * 0.018))
+            let topInset = max(3, screenW * 0.008)
+            let pillRect = CGRect(
+                x: screenViewportRect.midX - islandWidth / 2,
+                y: screenViewportRect.maxY - topInset - islandHeight,
+                width: islandWidth,
+                height: islandHeight
+            )
             notchRect = nil
+            dynamicIslandRect = pillRect
+            cameraDotCenter = CGPoint(x: pillRect.midX, y: pillRect.midY)
+            cameraDotRadius = max(1.5, min(islandHeight * 0.26, screenW * 0.0040))
+        case .macBookNeo, .iMac, .studioDisplay:
+            notchRect = nil
+            dynamicIslandRect = nil
             cameraDotCenter = CGPoint(x: bezelRect.midX, y: screenViewportRect.maxY + bezelTop * 0.5)
             cameraDotRadius = max(1.4, min(bezelTop * 0.24, screenW * 0.0038))
         }
@@ -236,7 +368,7 @@ enum ScreenshotBeautifierRenderer {
         let standRect: CGRect?
         let footRect: CGRect?
         switch model {
-        case .macBookPro, .macBookAir:
+        case .macBookPro, .macBookProDynamicIsland, .macBookAir, .macBookNeo:
             baseRect = CGRect(x: deviceBounds.minX, y: deviceBounds.minY, width: deviceWidth, height: baseHeight)
             chinRect = nil
             standRect = nil
@@ -295,6 +427,7 @@ enum ScreenshotBeautifierRenderer {
             screenViewportRect: screenViewportRect,
             screenContentRect: screenContentRect,
             notchRect: notchRect,
+            dynamicIslandRect: dynamicIslandRect,
             baseRect: baseRect,
             chinRect: chinRect,
             standRect: standRect,
@@ -364,35 +497,74 @@ enum ScreenshotBeautifierRenderer {
         return Output(image: output, pointSize: layout.canvasSize, layout: layout)
     }
 
-    static func renderBackdropAndChassisImage(
+    static func cachedPreviewLayerImage(
+        layer: PreviewLayer,
         layout: Layout,
         style: ScreenshotBeautifierStyle,
         pixelSize: (width: Int, height: Int)
     ) -> CGImage? {
         guard pixelSize.width > 0, pixelSize.height > 0,
+              layout.screenViewportRect.height > 0
+        else { return nil }
+        let sanitized = style.sanitized()
+        let viewportRatio = layout.screenViewportRect.width / layout.screenViewportRect.height
+        let key = PreviewCacheKey(
+            layer: layer,
+            deviceModel: sanitized.deviceModel,
+            finish: sanitized.finish,
+            pixelWidth: pixelSize.width,
+            pixelHeight: pixelSize.height,
+            quantizedViewportRatio: Int((viewportRatio * 1_000).rounded())
+        )
+        if let cached = previewCache.image(for: key) {
+            return cached
+        }
+        let rendered: CGImage? = switch layer {
+        case .chassis:
+            renderChassisOnlyImage(layout: layout, style: sanitized, pixelSize: pixelSize)
+        case .foregroundOverlay:
+            renderForegroundOverlayOnlyImage(layout: layout, style: sanitized, pixelSize: pixelSize)
+        }
+        if let rendered {
+            previewCache.store(rendered, for: key)
+        }
+        return rendered
+    }
+
+    static func renderChassisOnlyImage(
+        layout: Layout,
+        style: ScreenshotBeautifierStyle,
+        pixelSize: (width: Int, height: Int)
+    ) -> CGImage? {
+        guard pixelSize.width > 0, pixelSize.height > 0,
+              layout.deviceBounds.width > 0, layout.deviceBounds.height > 0,
               let context = sRGBBitmapContext(width: pixelSize.width, height: pixelSize.height)
         else { return nil }
         context.scaleBy(
-            x: CGFloat(pixelSize.width) / layout.canvasSize.width,
-            y: CGFloat(pixelSize.height) / layout.canvasSize.height
+            x: CGFloat(pixelSize.width) / layout.deviceBounds.width,
+            y: CGFloat(pixelSize.height) / layout.deviceBounds.height
         )
+        // Translate deviceBounds to origin so cached chassis pixels stay invariant to padding and backdrop.
+        context.translateBy(x: -layout.deviceBounds.minX, y: -layout.deviceBounds.minY)
         context.interpolationQuality = .high
-        renderBackdropAndChassis(layout: layout, style: style.sanitized(), context: context)
+        renderChassis(layout: layout, style: style.sanitized(), context: context)
         return context.makeImage()
     }
 
-    static func renderScreenForegroundOverlayImage(
+    static func renderForegroundOverlayOnlyImage(
         layout: Layout,
         style: ScreenshotBeautifierStyle,
         pixelSize: (width: Int, height: Int)
     ) -> CGImage? {
         guard pixelSize.width > 0, pixelSize.height > 0,
+              layout.deviceBounds.width > 0, layout.deviceBounds.height > 0,
               let context = sRGBBitmapContext(width: pixelSize.width, height: pixelSize.height)
         else { return nil }
         context.scaleBy(
-            x: CGFloat(pixelSize.width) / layout.canvasSize.width,
-            y: CGFloat(pixelSize.height) / layout.canvasSize.height
+            x: CGFloat(pixelSize.width) / layout.deviceBounds.width,
+            y: CGFloat(pixelSize.height) / layout.deviceBounds.height
         )
+        context.translateBy(x: -layout.deviceBounds.minX, y: -layout.deviceBounds.minY)
         context.interpolationQuality = .high
         renderScreenForegroundOverlay(layout: layout, style: style.sanitized(), context: context)
         return context.makeImage()
@@ -406,18 +578,25 @@ enum ScreenshotBeautifierRenderer {
         let sanitized = style.sanitized()
         let canvasBounds = CGRect(origin: .zero, size: layout.canvasSize)
         drawBackdrop(sanitized.backdrop, in: canvasBounds, context: context)
+        renderChassis(layout: layout, style: sanitized, context: context)
+    }
 
-        let palette = sanitized.finish.palette
+    private static func renderChassis(
+        layout: Layout,
+        style: ScreenshotBeautifierStyle,
+        context: CGContext
+    ) {
+        let palette = style.finish.palette
 
-        switch sanitized.deviceModel {
-        case .macBookPro, .macBookAir:
+        switch style.deviceModel {
+        case .macBookPro, .macBookProDynamicIsland, .macBookAir, .macBookNeo:
             drawMacBookLid(layout: layout, palette: palette, context: context)
             if let baseRect = layout.baseRect {
                 drawMacBookBase(
                     baseRect: baseRect,
                     lidRect: layout.lidRect,
                     palette: palette,
-                    isPro: sanitized.deviceModel == .macBookPro,
+                    model: style.deviceModel,
                     context: context
                 )
             }
@@ -471,9 +650,21 @@ enum ScreenshotBeautifierRenderer {
             drawCameraNotch(in: notchRect, context: context)
         }
 
+        if let islandRect = layout.dynamicIslandRect {
+            drawDynamicIsland(in: islandRect, context: context)
+        }
+
         if let dotCenter = layout.cameraDotCenter {
             drawCameraLens(center: dotCenter, radius: layout.cameraDotRadius, lightSurround: sanitized.deviceModel == .iMac, context: context)
         }
+    }
+
+    static var previewCacheCount: Int {
+        previewCache.count
+    }
+
+    static func clearPreviewCache() {
+        previewCache.clear()
     }
 
     private static func drawBackdrop(
@@ -541,9 +732,11 @@ enum ScreenshotBeautifierRenderer {
         baseRect: CGRect,
         lidRect: CGRect,
         palette: ScreenshotMacDeviceFinish.Palette,
-        isPro: Bool,
+        model: ScreenshotMacDeviceModel,
         context: CGContext
     ) {
+        let isPro = model == .macBookPro || model == .macBookProDynamicIsland
+        let isNeo = model == .macBookNeo
         let feetHeight = max(1.5, baseRect.height * (isPro ? 0.14 : 0.12))
         let bodyRect = CGRect(
             x: baseRect.minX,
@@ -568,8 +761,8 @@ enum ScreenshotBeautifierRenderer {
         }
 
         // Tapered MacBook lower deck silhouette (flat top edge, gently rounded bottom underbelly corners).
-        let bottomCurveX = bodyRect.width * (isPro ? 0.038 : 0.032)
-        let bottomCurveY = bodyRect.height * (isPro ? 0.56 : 0.52)
+        let bottomCurveX = bodyRect.width * (isNeo ? 0.044 : (isPro ? 0.038 : 0.032))
+        let bottomCurveY = bodyRect.height * (isNeo ? 0.62 : (isPro ? 0.56 : 0.52))
         let deckPath = CGMutablePath()
         deckPath.move(to: CGPoint(x: bodyRect.minX + 1.5, y: bodyRect.maxY))
         deckPath.addLine(to: CGPoint(x: bodyRect.maxX - 1.5, y: bodyRect.maxY))
@@ -924,6 +1117,34 @@ enum ScreenshotBeautifierRenderer {
         context.addPath(path)
         context.setFillColor(sRGBColor(red: 0.035, green: 0.038, blue: 0.048, alpha: 1))
         context.fillPath()
+        context.restoreGState()
+    }
+
+    private static func drawDynamicIsland(in rect: CGRect, context: CGContext) {
+        let cornerRadius = rect.height / 2
+        let path = CGPath(
+            roundedRect: rect,
+            cornerWidth: cornerRadius,
+            cornerHeight: cornerRadius,
+            transform: nil
+        )
+        context.saveGState()
+        context.addPath(path)
+        context.setFillColor(sRGBColor(red: 0.025, green: 0.028, blue: 0.036, alpha: 1))
+        context.fillPath()
+
+        let rimWidth = max(0.5, rect.height * 0.06)
+        let rimRect = rect.insetBy(dx: rimWidth / 2, dy: rimWidth / 2)
+        let rimPath = CGPath(
+            roundedRect: rimRect,
+            cornerWidth: max(0.5, rimRect.height / 2),
+            cornerHeight: max(0.5, rimRect.height / 2),
+            transform: nil
+        )
+        context.addPath(rimPath)
+        context.setStrokeColor(sRGBColor(red: 1, green: 1, blue: 1, alpha: 0.16))
+        context.setLineWidth(rimWidth)
+        context.strokePath()
         context.restoreGState()
     }
 
