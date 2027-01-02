@@ -259,6 +259,7 @@ enum OrbitMemory {
         identifierOrQuery: String,
         newContent: String,
         category: OrbitMemoryEntry.Category? = nil,
+        scope: OrbitMemoryEntry.Scope? = nil,
         in entries: inout [OrbitMemoryEntry],
         now: Date = Date()
     ) -> OrbitMemoryEntry? {
@@ -267,12 +268,13 @@ enum OrbitMemory {
         guard !key.isEmpty else { return nil }
 
         let targetIndex: Int?
-        if let byID = entries.firstIndex(where: { matchesID($0, identifier: key) }) {
+        if let byID = entries.firstIndex(where: { (scope == nil || $0.scope == scope) && matchesID($0, identifier: key) }) {
             targetIndex = byID
         } else {
             let matches = entries.indices.filter {
-                entries[$0].content.localizedCaseInsensitiveContains(key)
-                    || entries[$0].tags.contains { $0.localizedCaseInsensitiveContains(key) }
+                (scope == nil || entries[$0].scope == scope)
+                    && (entries[$0].content.localizedCaseInsensitiveContains(key)
+                        || entries[$0].tags.contains { $0.localizedCaseInsensitiveContains(key) })
             }
             targetIndex = matches.count == 1 ? matches[0] : nil
         }
@@ -287,12 +289,13 @@ enum OrbitMemory {
     @discardableResult
     static func forget(
         identifierOrQuery: String,
+        scope: OrbitMemoryEntry.Scope? = nil,
         from entries: inout [OrbitMemoryEntry]
     ) -> [OrbitMemoryEntry] {
         let key = identifierOrQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return [] }
 
-        let byID = entries.filter { matchesID($0, identifier: key) }
+        let byID = entries.filter { (scope == nil || $0.scope == scope) && matchesID($0, identifier: key) }
         if !byID.isEmpty {
             let ids = Set(byID.map(\.id))
             entries.removeAll { ids.contains($0.id) }
@@ -300,8 +303,9 @@ enum OrbitMemory {
         }
 
         let matched = entries.filter { entry in
-            entry.content.localizedCaseInsensitiveContains(key)
-                || entry.tags.contains { $0.localizedCaseInsensitiveContains(key) }
+            (scope == nil || entry.scope == scope)
+                && (entry.content.localizedCaseInsensitiveContains(key)
+                    || entry.tags.contains { $0.localizedCaseInsensitiveContains(key) })
         }
         guard !matched.isEmpty else { return [] }
         let ids = Set(matched.map(\.id))

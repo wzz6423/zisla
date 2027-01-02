@@ -127,7 +127,7 @@ public struct CompactPillStatusPresentation: Equatable, Sendable {
 
     public func mediaIdentityLength(thickness: CGFloat, edge: IslandEdge, text: String,
                                     item: NowPlayingSnapshot?) -> CGFloat {
-        guard showsMediaIdentity, let item, !item.isVideo else { return 0 }
+        guard showsMediaIdentity, let item, item.hasSyncedLyrics else { return 0 }
         let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let artist = item.artist.trimmingCharacters(in: .whitespacesAndNewlines)
         let width = edge.isVertical && !artist.isEmpty ? thickness / 2 : thickness

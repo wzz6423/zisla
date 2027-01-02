@@ -15,6 +15,7 @@ struct SettingsView: View {
     @ObservedObject private var orbit: AgentChatPlugin
     @ObservedObject private var glide: GlidePlugin
     @ObservedObject private var lipReading: LipReadingPlugin
+    @ObservedObject private var devPorts: DevPortsPlugin
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
     private let immediateCleanup: ImmediateCleanupController
@@ -81,6 +82,7 @@ struct SettingsView: View {
         _orbit = ObservedObject(wrappedValue: model.orbit)
         _glide = ObservedObject(wrappedValue: model.glide)
         _lipReading = ObservedObject(wrappedValue: model.lipReading)
+        _devPorts = ObservedObject(wrappedValue: model.devPorts)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
@@ -518,7 +520,7 @@ struct SettingsView: View {
             })
         case .plugins:
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
-                                       lipReading: lipReading,
+                                       lipReading: lipReading, devPorts: devPorts, cloudShare: model.cloudShare,
                                        filter: pluginFilter, query: $pluginQuery,
                                        onOpenSettings: { selectSettingsSection($0) }))
         case .agentChat:
@@ -529,6 +531,10 @@ struct SettingsView: View {
             AnyView(GlideSettingsView(plugin: glide, store: model.aiAgent.store))
         case .lipReading:
             AnyView(LipReadingSettingsView(plugin: lipReading))
+        case .devPorts:
+            AnyView(DevPortsSettingsView(plugin: devPorts, settingsStore: settingsStore))
+        case .cloudShare:
+            AnyView(CloudShareSettingsView(plugin: model.cloudShare))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent
@@ -1911,7 +1917,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             settingsGroup("灵动岛功能顺序") {
                 let order = IslandModuleOrder.includingPlugins(model.settingsStore.settings.moduleOrder, enabledPlugins: enabledPluginSections)
-                    .filter { ($0 != .agentChat || agentChat.options.enabled) && ($0 != .orbit || orbit.options.enabled) }
+                    .filter { ($0 != .agentChat || agentChat.options.enabled) && ($0 != .orbit || orbit.options.enabled) && ($0 != .devPorts || devPorts.isEnabled) }
                 ForEach(Array(order.enumerated()), id: \.element) { index, module in
                     if index > 0 { rowDivider }
                     reorderSettingRow(
@@ -5490,6 +5496,7 @@ struct SettingsView: View {
         case .quickNotes: "note.text"
         case .agentChat: AgentChatPlugin.symbol
         case .orbit: IslandModule.orbit.symbol
+        case .devPorts: DevPortsPlugin.symbol
         case .aiMonitor: "chart.xyaxis.line"
         case .keyboardSound: "keyboard.badge.ellipsis"
         case .mail: "envelope.fill"

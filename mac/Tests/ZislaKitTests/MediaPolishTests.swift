@@ -453,6 +453,13 @@ private final class MockMediaRemoteAdapter: MediaRemoteAdapterControlling {
         return true
     }
 
+    func fetchNowPlayingInfo(
+        bundleIdentifier _: String,
+        completion _: @escaping @MainActor ([MediaRemoteAdapterPayload]) -> Void
+    ) -> Bool {
+        false
+    }
+
     func completeNextDeferredFetch(with payload: MediaRemoteAdapterPayload?) {
         guard !deferredFetches.isEmpty else { return }
         let completion = deferredFetches.removeFirst()

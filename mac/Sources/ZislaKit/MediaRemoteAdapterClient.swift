@@ -42,6 +42,10 @@ protocol MediaRemoteAdapterControlling: AnyObject {
     func fetchNowPlayingInfo(
         completion: @escaping @MainActor (MediaRemoteAdapterPayload?) -> Void
     ) -> Bool
+    func fetchNowPlayingInfo(
+        bundleIdentifier: String,
+        completion: @escaping @MainActor ([MediaRemoteAdapterPayload]) -> Void
+    ) -> Bool
     func runSequence(
         _ commands: [[String]],
         completion: @escaping @MainActor (Bool) -> Void
@@ -209,6 +213,32 @@ final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
         return true
     }
 
+    func fetchNowPlayingInfo(
+        bundleIdentifier: String,
+        completion: @escaping @MainActor ([MediaRemoteAdapterPayload]) -> Void
+    ) -> Bool {
+        guard let arguments = Self.bundleNowPlayingArguments(bundleIdentifier: bundleIdentifier),
+              let resources = MediaRemoteAdapterResources.locate() else { return false }
+        commandQueue.async {
+            let output = try? AIAgentProcessRunner.runSynchronously(
+                executableURL: URL(fileURLWithPath: "/usr/bin/perl"),
+                arguments: [resources.scriptURL.path, resources.frameworkURL.path] + arguments,
+                standardInput: Data(),
+                workingDirectoryURL: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+                timeout: 15,
+                maximumOutputBytes: 16 * 1_024 * 1_024,
+                maximumErrorBytes: 64 * 1_024
+            )
+            let payloads = output.map {
+                !$0.didTimeout && $0.status == 0
+                    ? Self.decodeNowPlayingInfoList($0.standardOutput)
+                    : []
+            } ?? []
+            Task { @MainActor in completion(payloads) }
+        }
+        return true
+    }
+
     func runSequence(
         _ commands: [[String]],
         completion: @escaping @MainActor (Bool) -> Void
@@ -320,8 +350,21 @@ final class MediaRemoteAdapterClient: MediaRemoteAdapterControlling {
         ["stream", "--no-diff", "--debounce=80", "--no-artwork"]
     }
 
+    nonisolated static func bundleNowPlayingArguments(bundleIdentifier: String) -> [String]? {
+        guard !bundleIdentifier.isEmpty,
+              bundleIdentifier.utf8.count <= 256,
+              bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines) == bundleIdentifier,
+              !bundleIdentifier.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F })
+        else { return nil }
+        return ["get", "--bundle-id=\(bundleIdentifier)"]
+    }
+
     nonisolated static func decodeNowPlayingInfo(_ data: Data) -> MediaRemoteAdapterPayload? {
         try? JSONDecoder().decode(MediaRemoteAdapterPayload.self, from: data)
+    }
+
+    nonisolated static func decodeNowPlayingInfoList(_ data: Data) -> [MediaRemoteAdapterPayload] {
+        (try? JSONDecoder().decode([MediaRemoteAdapterPayload].self, from: data)) ?? []
     }
 }
 

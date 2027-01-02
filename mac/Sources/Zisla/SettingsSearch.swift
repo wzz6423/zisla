@@ -117,6 +117,16 @@ enum SettingsSearchIndex {
                 rows(.voice, ["LipSense（英文）", "LipSense（中文）", "默认识别方式"] + alternatives.map(\.shortcutTitle))
             }
         }
+        if enabledPlugins.contains(.devPorts) {
+            rows(.devPorts, ["端口范围", "显示系统端口", "收起态显示端口数量", "忽略端口"])
+        }
+        if enabledPlugins.contains(.cloudShare) {
+            rows(.cloudShare, [
+                "端点地址（HTTPS）", "存储桶名称", "区域",
+                "对象前缀（可选）", "自定义 CDN 地址（可选）", "寻址样式", "默认有效期",
+                "访问凭据（钥匙串）", "分享历史",
+            ])
+        }
 
         rows(.features, [
             "每日简报",

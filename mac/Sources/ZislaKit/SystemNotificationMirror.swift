@@ -15,6 +15,7 @@ public final class SystemNotificationMirror {
     nonisolated static let appNameMaxLength = 64
     nonisolated static let titleMaxLength = 80
     nonisolated static let bodyMaxLength = 120
+    private nonisolated static let prefixScanMaxScalars = 4_096
     nonisolated static let maxBannersPerWindow = 4
     nonisolated static let maxWalkNodes = 96
     nonisolated static let maxWalkDuration: TimeInterval = 0.15
@@ -86,7 +87,7 @@ public final class SystemNotificationMirror {
         }
     }
 
-    struct BannerSnapshot: Equatable, Sendable {
+    struct BannerSnapshot: Hashable, Sendable {
         var subrole: String
         var title: String?
         var description: String?
@@ -126,11 +127,23 @@ public final class SystemNotificationMirror {
         var body: String
     }
 
+    private struct OwnIdentityKey: Equatable {
+        var bundleIdentifiers: Set<String>
+        var applicationNames: Set<String>
+    }
+
+    private struct CachedBundleNames {
+        var displayName: String?
+        var matchKeys: Set<String>
+    }
+
     private let dependencies: Dependencies
     private var stopObservingProcesses: (() -> Void)?
     private var observers: [pid_t: () -> Void] = [:]
     private var pendingReads: [pid_t: () -> Void] = [:]
     private var activeFingerprintsByPID: [pid_t: Set<String>] = [:]
+    private var cachedParsedBanners: [pid_t: [BannerSnapshot: ParsedBanner?]] = [:]
+    private var cachedOwnIdentity: OwnIdentityKey?
     private var recentFingerprints: [(key: String, seenAt: TimeInterval)] = []
     private var nextSequence: UInt64 = 0
     private var generation: UInt64 = 0
@@ -173,6 +186,8 @@ public final class SystemNotificationMirror {
         for stop in observers.values { stop() }
         observers.removeAll()
         activeFingerprintsByPID.removeAll()
+        cachedParsedBanners.removeAll()
+        cachedOwnIdentity = nil
         recentFingerprints.removeAll()
         onNotification = nil
     }
@@ -192,6 +207,7 @@ public final class SystemNotificationMirror {
             pendingReads.removeValue(forKey: pid)?()
             observers.removeValue(forKey: pid)?()
             activeFingerprintsByPID.removeValue(forKey: pid)
+            cachedParsedBanners.removeValue(forKey: pid)
         }
         let currentGeneration = generation
         for pid in processes where observers[pid] == nil {
@@ -251,22 +267,37 @@ public final class SystemNotificationMirror {
     private func currentParsedBanners(for pid: pid_t) -> [ParsedBanner] {
         let ownBundles = Set(dependencies.ownBundleIdentifiers().map { $0.lowercased() })
         let ownNames = Set(dependencies.ownApplicationNames().map(InstalledApplicationCatalog.matchKey(for:)))
+        let identity = OwnIdentityKey(bundleIdentifiers: ownBundles, applicationNames: ownNames)
+        if cachedOwnIdentity != identity {
+            cachedParsedBanners.removeAll()
+            cachedOwnIdentity = identity
+        }
+        let previousCache = cachedParsedBanners[pid] ?? [:]
+        var nextCache: [BannerSnapshot: ParsedBanner?] = [:]
         var parsed: [ParsedBanner] = []
         var seenInSnapshot = Set<String>()
         for window in dependencies.readWindows(pid) {
             guard !window.containsSidebarMarker, window.banners.count <= Self.maxBannersPerWindow else { continue }
             for banner in window.banners {
-                guard let item = Self.parse(
-                    banner,
-                    resolveApplication: dependencies.resolveApplication,
-                    ownBundleIdentifiers: ownBundles,
-                    ownApplicationNames: ownNames
-                ) else { continue }
+                let result: ParsedBanner?
+                if let cached = previousCache[banner] {
+                    result = cached
+                } else {
+                    result = Self.parse(
+                        banner,
+                        resolveApplication: dependencies.resolveApplication,
+                        ownBundleIdentifiers: ownBundles,
+                        ownApplicationNames: ownNames
+                    )
+                }
+                nextCache[banner] = result
+                guard let item = result else { continue }
                 if seenInSnapshot.insert(item.fingerprint).inserted {
                     parsed.append(item)
                 }
             }
         }
+        cachedParsedBanners[pid] = nextCache
         return parsed
     }
 
@@ -288,7 +319,12 @@ public final class SystemNotificationMirror {
             .map { sanitize($0, maxLength: bodyMaxLength) }
             .filter { !$0.isEmpty }
         let descriptionSegments = descriptionParts(from: bannerDesc)
-        let descriptionAppPrefix = appNamePrefix(from: bannerDesc, firstContent: cleanedStaticTexts.first)
+        // Match against untruncated normalized text so long titles do not miss on ellipsis.
+        let rawFirstStaticText = banner.staticTexts
+            .lazy
+            .map { normalize($0, maxScalars: prefixScanMaxScalars) }
+            .first { !$0.isEmpty }
+        let descriptionAppPrefix = appNamePrefix(from: bannerDesc, firstContent: rawFirstStaticText)
 
         var resolvedApp: ResolvedApplication?
         var consumedFirstStaticText = false
@@ -359,19 +395,27 @@ public final class SystemNotificationMirror {
         )
     }
 
-    static func sanitize(_ raw: String, maxLength: Int) -> String {
+    private static func normalize(_ raw: String, maxScalars: Int? = nil) -> String {
         var filtered = String.UnicodeScalarView()
-        filtered.reserveCapacity(raw.unicodeScalars.count)
-        for scalar in raw.unicodeScalars {
+        let scalars = raw.unicodeScalars
+        filtered.reserveCapacity(min(scalars.count, maxScalars ?? scalars.count))
+        var count = 0
+        for scalar in scalars {
+            if let maxScalars, count >= maxScalars { break }
+            count += 1
             if bidiControlScalars.contains(scalar.value) { continue }
             let isWhitespace = scalar.properties.isWhitespace
             if scalar.properties.generalCategory == .control && !isWhitespace { continue }
             filtered.append(scalar)
         }
-        let collapsed = String(filtered)
+        return String(filtered)
             .split { $0.isWhitespace || $0.isNewline }
             .filter { !$0.isEmpty }
             .joined(separator: " ")
+    }
+
+    static func sanitize(_ raw: String, maxLength: Int) -> String {
+        let collapsed = normalize(raw)
         guard collapsed.count > maxLength else { return collapsed }
         let end = collapsed.index(collapsed.startIndex, offsetBy: maxLength)
         return String(collapsed[..<end]) + "…"
@@ -386,13 +430,20 @@ public final class SystemNotificationMirror {
     /// macOS 27 banners omit AXImage/AXTitle and prepend "<appName> <firstText>, ..." inside AXDescription.
     private static func appNamePrefix(from description: String, firstContent: String?) -> String {
         guard let firstContent, !firstContent.isEmpty else { return "" }
-        let normalized = sanitize(description, maxLength: bodyMaxLength * 2)
-        guard !normalized.isEmpty,
-              let range = normalized.range(of: " " + firstContent)
-        else { return "" }
-        let prefix = normalized[..<range.lowerBound]
-        guard !prefix.contains(","), !prefix.contains("，") else { return "" }
-        return sanitize(String(prefix), maxLength: appNameMaxLength)
+        let normalizedDescription = normalize(description, maxScalars: prefixScanMaxScalars)
+        guard !normalizedDescription.isEmpty else { return "" }
+        let needle = " " + firstContent
+        var searchStart = normalizedDescription.startIndex
+        while let range = normalizedDescription.range(of: needle, range: searchStart..<normalizedDescription.endIndex) {
+            let prefix = normalizedDescription[..<range.lowerBound]
+            if prefix.contains(",") || prefix.contains("，") { return "" }
+            let remainder = normalizedDescription[range.upperBound...].drop(while: \.isWhitespace)
+            if remainder.isEmpty || remainder.first == "," || remainder.first == "，" {
+                return sanitize(String(prefix), maxLength: appNameMaxLength)
+            }
+            searchStart = normalizedDescription.index(after: range.lowerBound)
+        }
+        return ""
     }
 
     static func walk<Node>(
@@ -461,92 +512,65 @@ public final class SystemNotificationMirror {
         )
     }
 
+    private static var runningBundleNamesCache: [URL: CachedBundleNames] = [:]
+
     private static func resolveLiveApplication(named candidate: String) -> ResolvedApplication? {
         let key = InstalledApplicationCatalog.matchKey(for: candidate)
         guard !key.isEmpty else { return nil }
-        for app in NSWorkspace.shared.runningApplications {
+        let runningApps = NSWorkspace.shared.runningApplications
+
+        // Pass 1: match in-memory process names without Bundle or directory reads.
+        for app in runningApps {
             guard let bundleID = app.bundleIdentifier, !bundleID.isEmpty else { continue }
-            let bundle = app.bundleURL.flatMap(Bundle.init(url:))
             let names = [
                 app.localizedName,
-                bundle?.localizedInfoDictionary?["CFBundleDisplayName"] as? String,
-                bundle?.localizedInfoDictionary?["CFBundleName"] as? String,
-                bundle?.infoDictionary?["CFBundleDisplayName"] as? String,
-                bundle?.infoDictionary?["CFBundleName"] as? String,
                 app.bundleURL?.deletingPathExtension().lastPathComponent,
-            ].compactMap { $0 }
+            ].compactMap { $0 }.filter { !$0.isEmpty }
             if names.contains(where: { InstalledApplicationCatalog.matchKey(for: $0) == key }) {
                 return ResolvedApplication(displayName: names.first ?? candidate, bundleIdentifier: bundleID)
             }
         }
-        if let installed = InstalledApplicationCatalog.application(
-            named: candidate,
-            in: InstalledApplicationCatalog.shared.currentApplications
-        ) {
+
+        // Pass 2: match the background-scanned catalog (includes InfoPlist.loctable names).
+        let catalog = InstalledApplicationCatalog.shared.currentApplications
+        if let installed = InstalledApplicationCatalog.application(named: candidate, in: catalog) {
             return ResolvedApplication(displayName: installed.displayName, bundleIdentifier: installed.bundleIdentifier)
         }
-        return localizedInstalledApplication(matching: key)
-    }
 
-    private static var localizedAppIndex: [String: ResolvedApplication]?
-
-    private static func localizedInstalledApplication(matching key: String) -> ResolvedApplication? {
-        if localizedAppIndex == nil {
-            localizedAppIndex = buildLocalizedAppIndex()
-        }
-        return localizedAppIndex?[key]
-    }
-
-    private static func buildLocalizedAppIndex() -> [String: ResolvedApplication] {
-        let preferredTables = preferredLoctableKeys()
-        var index: [String: ResolvedApplication] = [:]
-        for directory in InstalledApplicationCatalog.defaultScanDirectories {
-            let entries = (try? FileManager.default.contentsOfDirectory(
-                at: directory,
-                includingPropertiesForKeys: nil,
-                options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
-            )) ?? []
-            for url in entries where url.pathExtension == "app" {
-                guard let bundle = Bundle(url: url),
-                      let bundleID = bundle.bundleIdentifier, !bundleID.isEmpty,
-                      let loctableURL = bundle.url(forResource: "InfoPlist", withExtension: "loctable"),
-                      let table = NSDictionary(contentsOf: loctableURL) as? [String: Any]
-                else { continue }
-                var names: [String] = []
-                for locKey in preferredTables {
-                    guard let dict = table[locKey] as? [String: String] else { continue }
-                    if let display = dict["CFBundleDisplayName"], !display.isEmpty { names.append(display) }
-                    if let name = dict["CFBundleName"], !name.isEmpty { names.append(name) }
-                }
-                guard let preferredName = names.first else { continue }
-                let resolved = ResolvedApplication(displayName: preferredName, bundleIdentifier: bundleID)
-                for name in names {
-                    let matchKey = InstalledApplicationCatalog.matchKey(for: name)
-                    if !matchKey.isEmpty, index[matchKey] == nil {
-                        index[matchKey] = resolved
-                    }
-                }
+        // Pass 3: consult per-URL cached Bundle metadata at most once per running bundle URL.
+        for app in runningApps {
+            guard let bundleID = app.bundleIdentifier, !bundleID.isEmpty,
+                  let bundleURL = app.bundleURL
+            else { continue }
+            let cached = cachedBundleNames(for: bundleURL)
+            if cached.matchKeys.contains(key) {
+                let localized = app.localizedName.flatMap { $0.isEmpty ? nil : $0 }
+                return ResolvedApplication(displayName: localized ?? cached.displayName ?? candidate, bundleIdentifier: bundleID)
             }
         }
-        return index
+        if catalog.isEmpty {
+            InstalledApplicationCatalog.shared.refresh()
+        }
+        return nil
     }
 
-    private static func preferredLoctableKeys() -> [String] {
-        var keys: [String] = []
-        for lang in Locale.preferredLanguages {
-            let underscored = lang.replacingOccurrences(of: "-", with: "_")
-            keys.append(lang)
-            if underscored != lang { keys.append(underscored) }
-            if lang.hasPrefix("zh-Hans") || lang == "zh-CN" {
-                keys.append(contentsOf: ["zh_CN", "zh-Hans", "zh"])
-            } else if lang.hasPrefix("zh-Hant") || lang == "zh-TW" || lang == "zh-HK" {
-                keys.append(contentsOf: ["zh_TW", "zh_HK", "zh-Hant"])
-            } else if let base = lang.split(separator: "-").first {
-                keys.append(String(base))
-            }
+    private static func cachedBundleNames(for bundleURL: URL) -> CachedBundleNames {
+        if let cached = runningBundleNamesCache[bundleURL] {
+            return cached
         }
-        var seen = Set<String>()
-        return keys.filter { seen.insert($0).inserted }
+        let bundle = Bundle(url: bundleURL)
+        let names = [
+            bundle?.localizedInfoDictionary?["CFBundleDisplayName"] as? String,
+            bundle?.localizedInfoDictionary?["CFBundleName"] as? String,
+            bundle?.infoDictionary?["CFBundleDisplayName"] as? String,
+            bundle?.infoDictionary?["CFBundleName"] as? String,
+        ].compactMap { $0 }.filter { !$0.isEmpty }
+        let entry = CachedBundleNames(
+            displayName: names.first,
+            matchKeys: Set(names.map(InstalledApplicationCatalog.matchKey(for:)))
+        )
+        runningBundleNamesCache[bundleURL] = entry
+        return entry
     }
 
     private static func attribute(_ name: String, from element: AXUIElement) -> CFTypeRef? {

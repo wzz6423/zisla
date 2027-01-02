@@ -414,7 +414,7 @@ struct CompactPillLyricTests {
                                         browserDownloads: BrowserDownloadMonitor(), settingsStore: settings,
                                         resultSweep: sweep, pomodoro: PomodoroService(notificationRequestHandler: { _ in }, defaults: defaults), onStatusHidden: {})
         let presentation = try #require(SideNoticeLayoutEngine().compactBarSizing(
-            for: [notice], settings: settings.settings
+            for: [notice], settings: settings.settings, mediaItem: item
         )?.customPillPresentation)
         let length = presentation.length(thickness: 32, edge: edge, text: longLyric, item: item)
         let size = edge.isVertical ? CGSize(width: 32, height: length) : CGSize(width: length, height: 32)

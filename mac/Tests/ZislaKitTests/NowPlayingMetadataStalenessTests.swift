@@ -1048,6 +1048,461 @@ struct NowPlayingMetadataStalenessTests {
         #expect(sameTrackWithoutEmbedded.lyrics?.currentLine(at: 1) == "内嵌歌词")
     }
 
+    @Test
+    func bundleFallbackQueriesContentTitleWhileGlobalPlayerIsPaused() async throws {
+        let harness = BundleMetadataTestHarness()
+        let pausedQQMusic = NowPlayingSnapshot(
+            title: "Paused Song",
+            artist: "Singer",
+            album: nil,
+            artworkData: Data([0x01]),
+            duration: 240,
+            elapsedTime: 50,
+            isPlaying: false,
+            sourceApplication: "QQ音乐",
+            sourceBundleIdentifier: "com.tencent.QQMusicMac",
+            sourcePID: 100
+        )
+        let bilibili = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [89445],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: Data([0x09]),
+            isFrontmost: true
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            initialRemoteSnapshot: pausedQQMusic,
+            initialRemotePID: 100,
+            systemAudioIsAudible: true,
+            iconCache: emptyIconCache(),
+            fetchBundleNowPlayingInfo: { bundleID, completion in
+                Task { await harness.enqueueFetch(bundleID: bundleID, completion: completion) }
+                return true
+            },
+            bundleMetadataSleep: { duration in
+                try await harness.sleep(duration)
+            }
+        )
+        defer { service.stop() }
+
+        service.resolveSnapshot(from: [bilibili])
+        #expect(service.snapshot?.title == "哔哩哔哩")
+        #expect(service.snapshot?.artist == "正在播放音频")
+        #expect(service.snapshot?.supportsControls == false)
+
+        let request = try await harness.nextFetch()
+        #expect(request.bundleID == "com.bilibili.bilibiliPC")
+        await harness.completeFetch(request.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "第1话 喵",
+                artist: "",
+                duration: 305,
+                elapsedTime: 80.6,
+                timestamp: "2027-01-01T06:25:16Z",
+                playing: true,
+                playbackRate: 1,
+                processIdentifier: 89445,
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ),
+        ])
+
+        _ = try await harness.nextSleep()
+        #expect(service.snapshot?.title == "第1话 喵")
+        #expect(service.snapshot?.artist == "")
+        #expect(service.snapshot?.supportsControls == false)
+        #expect(service.snapshot?.sourceApplication == "哔哩哔哩")
+        #expect(service.snapshot?.sourceBundleIdentifier == "com.bilibili.bilibiliPC")
+        #expect(service.snapshot?.sourcePID == 89445)
+        #expect(service.snapshot?.sourceIconData == bilibili.iconData)
+        #expect(service.snapshot?.lyrics == nil)
+    }
+
+    @Test
+    func bundleFallbackRefreshesEpisodesRetainsArtworkDedupesAndRevertsOnPause() async throws {
+        let harness = BundleMetadataTestHarness()
+        let artwork = Data([0xAA, 0xBB])
+        let bilibili = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [89445],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: nil,
+            isFrontmost: true
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            systemAudioIsAudible: true,
+            iconCache: emptyIconCache(),
+            fetchBundleNowPlayingInfo: { bundleID, completion in
+                Task { await harness.enqueueFetch(bundleID: bundleID, completion: completion) }
+                return true
+            },
+            bundleMetadataRefreshInterval: .seconds(3),
+            bundleMetadataEmptyInterval: .seconds(10),
+            bundleMetadataSleep: { duration in
+                try await harness.sleep(duration)
+            }
+        )
+        defer { service.stop() }
+
+        var published: [NowPlayingSnapshot?] = []
+        let cancellable = service.$snapshot.dropFirst().sink { published.append($0) }
+        defer { cancellable.cancel() }
+
+        service.resolveSnapshot(from: [bilibili])
+        let first = try await harness.nextFetch()
+        await harness.completeFetch(first.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "第1话 喵",
+                artist: "",
+                artworkData: artwork.base64EncodedString(),
+                duration: 305,
+                elapsedTime: 10,
+                timestamp: "2027-01-01T06:25:00Z",
+                playing: true,
+                playbackRate: 1,
+                processIdentifier: 89445,
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ),
+        ])
+        let firstSleep = try await harness.nextSleep()
+        #expect(firstSleep.duration == .seconds(3))
+        #expect(service.snapshot?.title == "第1话 喵")
+        #expect(service.snapshot?.artworkData == artwork)
+        let countAfterFirst = published.count
+
+        await harness.releaseSleep(firstSleep.id)
+        let second = try await harness.nextFetch()
+        await harness.completeFetch(second.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "第1话 喵",
+                artist: "",
+                artworkData: nil,
+                duration: 305,
+                elapsedTime: 13,
+                timestamp: "2027-01-01T06:25:03Z",
+                playing: true,
+                playbackRate: 1,
+                processIdentifier: 89445,
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ),
+        ])
+        let secondSleep = try await harness.nextSleep()
+        #expect(secondSleep.duration == .seconds(3))
+        #expect(published.count == countAfterFirst)
+        #expect(service.snapshot?.artworkData == artwork)
+
+        await harness.releaseSleep(secondSleep.id)
+        let third = try await harness.nextFetch()
+        await harness.completeFetch(third.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "第2话 汪",
+                artist: "",
+                duration: 310,
+                elapsedTime: 1,
+                timestamp: "2027-01-01T06:25:06Z",
+                playing: true,
+                playbackRate: 1,
+                processIdentifier: 89445,
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ),
+        ])
+        let thirdSleep = try await harness.nextSleep()
+        #expect(thirdSleep.duration == .seconds(3))
+        #expect(service.snapshot?.title == "第2话 汪")
+        #expect(service.snapshot?.artworkData == nil)
+
+        await harness.releaseSleep(thirdSleep.id)
+        let fourth = try await harness.nextFetch()
+        await harness.completeFetch(fourth.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "第2话 汪",
+                artist: "",
+                playing: false,
+                playbackRate: 0,
+                processIdentifier: 89445,
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ),
+        ])
+        let fourthSleep = try await harness.nextSleep()
+        #expect(fourthSleep.duration == .seconds(10))
+        #expect(service.snapshot?.title == "哔哩哔哩")
+        #expect(service.snapshot?.artist == "正在播放音频")
+    }
+
+    @Test
+    func bundleFallbackEmptyResponseBacksOffUsingEmptyInterval() async throws {
+        let harness = BundleMetadataTestHarness()
+        let bilibili = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [89445],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: nil,
+            isFrontmost: true
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            systemAudioIsAudible: true,
+            iconCache: emptyIconCache(),
+            fetchBundleNowPlayingInfo: { bundleID, completion in
+                Task { await harness.enqueueFetch(bundleID: bundleID, completion: completion) }
+                return true
+            },
+            bundleMetadataRefreshInterval: .seconds(3),
+            bundleMetadataEmptyInterval: .seconds(10),
+            bundleMetadataSleep: { duration in
+                try await harness.sleep(duration)
+            }
+        )
+        defer { service.stop() }
+
+        service.resolveSnapshot(from: [bilibili])
+        let request = try await harness.nextFetch()
+        await harness.completeFetch(request.id, payloads: [])
+
+        let sleep = try await harness.nextSleep()
+        #expect(sleep.duration == .seconds(10))
+        #expect(service.snapshot?.title == "哔哩哔哩")
+        #expect(service.snapshot?.artist == "正在播放音频")
+    }
+
+    @Test
+    func bundleFallbackSwitchingAppsCancelsPreviousTaskAndDiscardsLateResponse() async throws {
+        let harness = BundleMetadataTestHarness()
+        let bilibili = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [101],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: nil,
+            isFrontmost: true
+        )
+        let chrome = AudioPlaybackSource(
+            id: "chrome",
+            processIdentifiers: [202],
+            bundleIdentifier: "com.google.Chrome",
+            applicationName: "Google Chrome",
+            iconData: nil,
+            isFrontmost: true
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            systemAudioIsAudible: true,
+            iconCache: emptyIconCache(),
+            fetchBundleNowPlayingInfo: { bundleID, completion in
+                Task { await harness.enqueueFetch(bundleID: bundleID, completion: completion) }
+                return true
+            },
+            bundleMetadataSleep: { duration in
+                try await harness.sleep(duration)
+            }
+        )
+        defer { service.stop() }
+
+        service.resolveSnapshot(from: [bilibili])
+        let first = try await harness.nextFetch()
+        #expect(first.bundleID == "com.bilibili.bilibiliPC")
+
+        service.resolveSnapshot(from: [chrome])
+        let second = try await harness.nextFetch()
+        #expect(second.bundleID == "com.google.Chrome")
+
+        await harness.completeFetch(second.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "Chrome Video",
+                playing: true,
+                processIdentifier: 202,
+                bundleIdentifier: "com.google.Chrome"
+            ),
+        ])
+        _ = try await harness.nextSleep()
+        #expect(service.snapshot?.title == "Chrome Video")
+
+        await harness.completeFetch(first.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "Stale Bilibili",
+                playing: true,
+                processIdentifier: 101,
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ),
+        ])
+        await Task.yield()
+        #expect(service.snapshot?.title == "Chrome Video")
+        #expect(service.snapshot?.sourceBundleIdentifier == "com.google.Chrome")
+    }
+
+    enum BundleCancellationTrigger: CaseIterable {
+        case globalResume, playbackStopped, serviceStop
+    }
+
+    @Test(arguments: BundleCancellationTrigger.allCases)
+    func bundleFallbackCancelsAndIgnoresLateResponse(trigger: BundleCancellationTrigger) async throws {
+        let harness = BundleMetadataTestHarness()
+        let bilibili = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [89445],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: nil,
+            isFrontmost: true
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            systemAudioIsAudible: true,
+            iconCache: emptyIconCache(),
+            fetchBundleNowPlayingInfo: { bundleID, completion in
+                Task { await harness.enqueueFetch(bundleID: bundleID, completion: completion) }
+                return true
+            },
+            bundleMetadataSleep: { duration in
+                try await harness.sleep(duration)
+            }
+        )
+        defer { service.stop() }
+
+        service.resolveSnapshot(from: [bilibili])
+        let request = try await harness.nextFetch()
+
+        switch trigger {
+        case .globalResume:
+            let qqMusic = AudioPlaybackSource(
+                id: "qqmusic",
+                processIdentifiers: [300],
+                bundleIdentifier: "com.tencent.QQMusicMac",
+                applicationName: "QQ音乐",
+                iconData: nil,
+                isFrontmost: true
+            )
+            let payload = MediaRemoteAdapterPayload(
+                title: "QQ Song",
+                artist: "Artist",
+                playing: true,
+                processIdentifier: 300,
+                bundleIdentifier: "com.tencent.QQMusicMac"
+            )
+            service.consumeAdapterPayload(payload, from: [qqMusic])
+            #expect(service.snapshot?.title == "QQ Song")
+        case .playbackStopped:
+            service.resolveSnapshot(from: [])
+            #expect(service.snapshot == nil)
+        case .serviceStop:
+            service.stop()
+            #expect(service.snapshot == nil)
+        }
+
+        await harness.completeFetch(request.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "Late Bilibili",
+                playing: true,
+                processIdentifier: 89445,
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ),
+        ])
+        await Task.yield()
+
+        switch trigger {
+        case .globalResume:
+            #expect(service.snapshot?.title == "QQ Song")
+        case .playbackStopped, .serviceStop:
+            #expect(service.snapshot == nil)
+        }
+    }
+
+    @Test
+    func bundleFallbackFailedFetcherDegradesWithoutHanging() async throws {
+        let harness = BundleMetadataTestHarness()
+        let bilibili = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [89445],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: nil,
+            isFrontmost: true
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            systemAudioIsAudible: true,
+            iconCache: emptyIconCache(),
+            fetchBundleNowPlayingInfo: { _, _ in false },
+            bundleMetadataRefreshInterval: .seconds(3),
+            bundleMetadataEmptyInterval: .seconds(10),
+            bundleMetadataSleep: { duration in
+                try await harness.sleep(duration)
+            }
+        )
+        defer { service.stop() }
+
+        service.resolveSnapshot(from: [bilibili])
+        let sleep = try await harness.nextSleep()
+        #expect(sleep.duration == .seconds(10))
+        #expect(service.snapshot?.title == "哔哩哔哩")
+        #expect(service.snapshot?.artist == "正在播放音频")
+    }
+
+    @Test
+    func bundleFallbackProcessIdentifierChangeTriggersImmediateRequery() async throws {
+        let harness = BundleMetadataTestHarness()
+        let initial = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [100],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: nil,
+            isFrontmost: true
+        )
+        let updated = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [200],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: nil,
+            isFrontmost: true
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            systemAudioIsAudible: true,
+            iconCache: emptyIconCache(),
+            fetchBundleNowPlayingInfo: { bundleID, completion in
+                Task { await harness.enqueueFetch(bundleID: bundleID, completion: completion) }
+                return true
+            },
+            bundleMetadataSleep: { duration in
+                try await harness.sleep(duration)
+            }
+        )
+        defer { service.stop() }
+
+        service.resolveSnapshot(from: [initial])
+        let first = try await harness.nextFetch()
+        await harness.completeFetch(first.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "PID 100 Video",
+                playing: true,
+                processIdentifier: 100,
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ),
+        ])
+        _ = try await harness.nextSleep()
+        #expect(service.snapshot?.title == "PID 100 Video")
+
+        service.resolveSnapshot(from: [updated])
+        let second = try await harness.nextFetch()
+        await harness.completeFetch(second.id, payloads: [
+            MediaRemoteAdapterPayload(
+                title: "PID 200 Video",
+                playing: true,
+                processIdentifier: 200,
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ),
+        ])
+        _ = try await harness.nextSleep()
+        #expect(service.snapshot?.title == "PID 200 Video")
+        #expect(service.snapshot?.sourcePID == 200)
+    }
+
     private func audioFallback() -> NowPlayingSnapshot {
         NowPlayingSnapshot(
             title: "Google Chrome",
@@ -1133,5 +1588,103 @@ private actor DeferredLyricsProvider {
     func complete(with result: LyricsSearchResult) {
         response?.resume(returning: result)
         response = nil
+    }
+}
+
+private actor BundleMetadataTestHarness {
+    struct FetchRequest: Sendable {
+        let id: UUID
+        let bundleID: String
+    }
+
+    struct SleepRequest: Sendable {
+        let id: UUID
+        let duration: Duration
+    }
+
+    private var fetchQueue: [FetchRequest] = []
+    private var fetchCompletions: [UUID: @MainActor ([MediaRemoteAdapterPayload]) -> Void] = [:]
+    private var fetchWaiters: [CheckedContinuation<FetchRequest, any Error>] = []
+    private var sleepQueue: [SleepRequest] = []
+    private var sleepContinuations: [UUID: CheckedContinuation<Void, any Error>] = [:]
+    private var cancelledSleepIDs: Set<UUID> = []
+    private var sleepWaiters: [CheckedContinuation<SleepRequest, any Error>] = []
+
+    func enqueueFetch(
+        bundleID: String,
+        completion: @escaping @MainActor ([MediaRemoteAdapterPayload]) -> Void
+    ) {
+        let request = FetchRequest(id: UUID(), bundleID: bundleID)
+        fetchCompletions[request.id] = completion
+        if !fetchWaiters.isEmpty {
+            fetchWaiters.removeFirst().resume(returning: request)
+        } else {
+            fetchQueue.append(request)
+        }
+    }
+
+    func nextFetch() async throws -> FetchRequest {
+        if !fetchQueue.isEmpty {
+            return fetchQueue.removeFirst()
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            fetchWaiters.append(continuation)
+        }
+    }
+
+    func completeFetch(_ id: UUID, payloads: [MediaRemoteAdapterPayload]) async {
+        guard let completion = fetchCompletions.removeValue(forKey: id) else { return }
+        await MainActor.run {
+            completion(payloads)
+        }
+    }
+
+    func sleep(_ duration: Duration) async throws {
+        let id = UUID()
+        let request = SleepRequest(id: id, duration: duration)
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                self.registerSleep(request: request, continuation: continuation)
+            }
+        } onCancel: {
+            Task { await self.cancelSleep(id) }
+        }
+    }
+
+    private func registerSleep(
+        request: SleepRequest,
+        continuation: CheckedContinuation<Void, any Error>
+    ) {
+        if Task.isCancelled || cancelledSleepIDs.remove(request.id) != nil {
+            continuation.resume(throwing: CancellationError())
+            return
+        }
+        sleepContinuations[request.id] = continuation
+        if !sleepWaiters.isEmpty {
+            sleepWaiters.removeFirst().resume(returning: request)
+        } else {
+            sleepQueue.append(request)
+        }
+    }
+
+    func nextSleep() async throws -> SleepRequest {
+        if !sleepQueue.isEmpty {
+            return sleepQueue.removeFirst()
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            sleepWaiters.append(continuation)
+        }
+    }
+
+    func releaseSleep(_ id: UUID) {
+        sleepContinuations.removeValue(forKey: id)?.resume()
+    }
+
+    private func cancelSleep(_ id: UUID) {
+        if let continuation = sleepContinuations.removeValue(forKey: id) {
+            continuation.resume(throwing: CancellationError())
+        } else {
+            cancelledSleepIDs.insert(id)
+        }
     }
 }
