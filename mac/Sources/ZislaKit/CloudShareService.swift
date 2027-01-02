@@ -264,6 +264,11 @@ public enum CloudShareURLValidator {
               !trimmed.contains("?"),
               !trimmed.contains("#"),
               !trimmed.contains("@"),
+              trimmed != ".",
+              !trimmed.hasPrefix("."),
+              !trimmed.hasSuffix("."),
+              !trimmed.hasPrefix("-"),
+              !trimmed.hasSuffix("-"),
               trimmed.wholeMatch(of: /[A-Za-z0-9._-]+/) != nil
         else { throw CloudShareError.invalidBucketName }
         return trimmed
@@ -1216,7 +1221,7 @@ public enum CloudShareArchiveStaging {
             ? first.lastPathComponent
             : "Archive"
         let archiveName = CloudShareURLValidator.sanitizeFileName(baseName) + ".zip"
-        let destination = stagingDirectory.appendingPathComponent(archiveName, isDirectory: false)
+        let destination = stagingDirectory.appendingPathComponent("archive.zip", isDirectory: false)
         try await archive(resolvedURLs, destination)
         try Task.checkCancellation()
         return try await operation(destination, archiveName)

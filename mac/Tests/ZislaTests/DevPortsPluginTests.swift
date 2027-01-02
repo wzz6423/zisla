@@ -365,6 +365,52 @@ struct DevPortsPluginTests {
 
     @Test
     @MainActor
+    func stopProcessRejectsWithoutSendingSignalWhenPluginIsDisabled() async throws {
+        let suiteName = "dev.zisla.tests.dev-ports-stop-disabled.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.devPortsEnabled = false
+        let notices = SideNoticeQueue()
+        defer { notices.removeAll() }
+
+        let signalCalls = OSAllocatedUnfairLock(initialState: 0)
+        let guardService = DevPortTerminationGuard(
+            currentUID: 501,
+            ownPID: 9999,
+            listeningPIDs: { _ in [4242] },
+            processIdentity: { pid in
+                DevPortProcessIdentity(
+                    pid: pid, realUID: 501, effectiveUID: 501, savedUID: 501,
+                    startedAtSeconds: 1_800_000_000, startedAtMicroseconds: 1,
+                    executablePath: "/opt/homebrew/bin/node"
+                )
+            },
+            sendTermination: { _ in
+                signalCalls.withLock { $0 += 1 }
+                return true
+            }
+        )
+
+        let plugin = DevPortsPlugin(
+            settingsStore: store,
+            notices: notices,
+            scanner: DevPortsScanner(currentUID: 501, listSockets: { [] }),
+            terminationGuard: guardService
+        )
+        let entry = DevPortEntry(
+            pid: 4242, uid: 501, commandName: "node", port: 3000,
+            bindAddress: "127.0.0.1", endpoints: ["127.0.0.1"], runtimeHint: .node, isSystemPort: false
+        )
+
+        let result = await plugin.stopProcess(entry)
+        #expect(result == .rejected(.signalFailed))
+        #expect(signalCalls.withLock { $0 } == 0)
+    }
+
+    @Test
+    @MainActor
     func localPluginManifestCannotOverrideOfficialDevPortsID() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-local-dev-ports-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
