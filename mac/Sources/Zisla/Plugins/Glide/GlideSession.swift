@@ -12,7 +12,7 @@ struct GlideRuntime {
     var captureChanged: (() async throws -> Data)? = nil
     var plan: ([AIOutboundMessage]) async throws -> String
     var planStream: (([AIOutboundMessage], @escaping @Sendable (GlideStep) -> Void) async throws -> String)? = nil
-    var target: (GlideStep.Action) throws -> GlideTarget
+    var target: (GlideStep.Action) async throws -> GlideTarget
     var perform: (GlideStep.Action) async throws -> Void
     var pointerLocation: ((GlideStep.Action) -> CGPoint?)? = nil
     var refreshObservation: (() -> Void)? = nil
@@ -687,8 +687,11 @@ final class GlideSession: ObservableObject {
         let windowButton: GlideWindowButton?
         try ensureNotBlocked(runtime.targetBundleID?())
         do {
-            let pinned = clicks?.target
-            target = try pinned ?? runtime.target(step.action)
+            if let pinned = clicks?.target {
+                target = pinned
+            } else {
+                target = try await runtime.target(step.action)
+            }
             try ensureNotBlocked(target.bundleID)
             windowButton = switch step.action {
             case .press, .click: target.windowButton
@@ -710,16 +713,16 @@ final class GlideSession: ObservableObject {
             }
             try Task.checkCancellation()
             try ensureNotBlocked(runtime.targetBundleID?())
-            let canRetryRead = pinned != nil || !target.requiresReview
+            let canRetryRead = clicks?.target != nil || !target.requiresReview
             var current = try await readWindow(retries: canRetryRead ? 1 : 0, refresh: refresh) {
-                try runtime.target(step.action)
+                try await runtime.target(step.action)
             }
             try ensureNotBlocked(current.bundleID)
             if !Self.targetMatchesAfterCheck(previous: target, current: current, action: step.action, didConfirm: didConfirm) {
                 if !target.requiresReview {
                     try await runtime.sleep(.milliseconds(60))
                     refresh?()
-                    current = try runtime.target(step.action)
+                    current = try await runtime.target(step.action)
                     try ensureNotBlocked(current.bundleID)
                 }
                 guard Self.targetMatchesAfterCheck(previous: target, current: current, action: step.action, didConfirm: didConfirm) else {

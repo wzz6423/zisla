@@ -421,4 +421,221 @@ struct GlideInputPickerPredictionTests {
         #expect(wasCancelled)
         #expect(plugin.predictedAction.isEmpty)
     }
+
+    @Test
+    func pickerHoverLabelStopsAtSharedDeadlineAndAvoidsDescendantWalkOnAncestors() {
+        let start = ContinuousClock.now
+        let deadline = start + .milliseconds(80)
+        var current = start
+
+        // Deadline expired before descendantText: stops immediately with fallback.
+        var descendantCalls = 0
+        var parentCalls = 0
+        let expiredBeforeDescendant = GlidePicker.resolveHoverLabel(
+            element: 0,
+            fallback: "Safari",
+            deadline: deadline,
+            now: { current },
+            directLabelOf: { _ in
+                current = deadline
+                return nil
+            },
+            descendantTextOf: { _ in
+                descendantCalls += 1
+                return "Should not run"
+            },
+            parentOf: { _ in
+                parentCalls += 1
+                return 1
+            },
+            ownLabelOf: { _ in "Ancestor" }
+        )
+        #expect(expiredBeforeDescendant == "Safari")
+        #expect(descendantCalls == 0)
+        #expect(parentCalls == 0)
+
+        // Deadline expires after hop 1: stops before hops 2 and 3.
+        current = start
+        descendantCalls = 0
+        parentCalls = 0
+        var ownLabelCalls: [Int] = []
+        let expiredMidWalk = GlidePicker.resolveHoverLabel(
+            element: 0,
+            fallback: "Safari",
+            deadline: deadline,
+            now: { current },
+            directLabelOf: { _ in nil },
+            descendantTextOf: { _ in
+                descendantCalls += 1
+                return ""
+            },
+            parentOf: { node in
+                parentCalls += 1
+                return node + 1
+            },
+            ownLabelOf: { node in
+                ownLabelCalls.append(node)
+                current = deadline
+                return nil
+            }
+        )
+        #expect(expiredMidWalk == "Safari")
+        #expect(descendantCalls == 1)
+        #expect(ownLabelCalls == [1])
+        #expect(parentCalls == 1)
+
+        // Deadline expires during parentOf: skips ownLabelOf on that ancestor.
+        current = start
+        descendantCalls = 0
+        ownLabelCalls = []
+        let expiredDuringParent = GlidePicker.resolveHoverLabel(
+            element: 0,
+            fallback: "Safari",
+            deadline: deadline,
+            now: { current },
+            directLabelOf: { _ in nil },
+            descendantTextOf: { _ in
+                descendantCalls += 1
+                return ""
+            },
+            parentOf: { node in
+                current = deadline
+                return node + 1
+            },
+            ownLabelOf: { node in
+                ownLabelCalls.append(node)
+                return "Should not run"
+            }
+        )
+        #expect(expiredDuringParent == "Safari")
+        #expect(descendantCalls == 1)
+        #expect(ownLabelCalls.isEmpty)
+
+        // Non-expired walk calls descendantText only on the hit element and uses ancestor own labels.
+        current = start
+        descendantCalls = 0
+        ownLabelCalls = []
+        let ancestorResolved = GlidePicker.resolveHoverLabel(
+            element: 0,
+            fallback: "Safari",
+            deadline: deadline,
+            now: { current },
+            directLabelOf: { _ in nil },
+            descendantTextOf: { _ in
+                descendantCalls += 1
+                return "   "
+            },
+            parentOf: { node in node < 3 ? node + 1 : nil },
+            ownLabelOf: { node in
+                ownLabelCalls.append(node)
+                return node == 2 ? "Toolbar" : nil
+            }
+        )
+        #expect(ancestorResolved == "Toolbar")
+        #expect(descendantCalls == 1)
+        #expect(ownLabelCalls == [1, 2])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func pickerHoverCoalescerSkipsSupersededPointsAndDropsCancelledResults() {
+        final class Recorder: @unchecked Sendable {
+            private let lock = NSLock()
+            var resolved: [CGPoint] = []
+            var delivered: [CGPoint] = []
+            func recordResolved(_ point: CGPoint) { lock.withLock { resolved.append(point) } }
+            func recordDelivered(_ point: CGPoint) { lock.withLock { delivered.append(point) } }
+            func snapshot() -> (resolved: [CGPoint], delivered: [CGPoint]) {
+                lock.withLock { (resolved, delivered) }
+            }
+        }
+
+        let recorder = Recorder()
+        let firstEntered = DispatchSemaphore(value: 0)
+        let releaseFirst = DispatchSemaphore(value: 0)
+        let finalDelivered = DispatchSemaphore(value: 0)
+        let cancelEntered = DispatchSemaphore(value: 0)
+        let releaseCancel = DispatchSemaphore(value: 0)
+        let cancelFinished = DispatchSemaphore(value: 0)
+
+        let p1 = CGPoint(x: 1, y: 1)
+        let p2 = CGPoint(x: 2, y: 2)
+        let p3 = CGPoint(x: 3, y: 3)
+        let p4 = CGPoint(x: 4, y: 4)
+        let p5 = CGPoint(x: 5, y: 5)
+
+        let queue = DispatchQueue(label: "glide.picker.coalescer.test")
+        let coalescer = GlidePickerHoverCoalescer<CGPoint>(
+            queue: queue,
+            resolve: { point in
+                recorder.recordResolved(point)
+                if point == p1 {
+                    firstEntered.signal()
+                    _ = releaseFirst.wait(timeout: .now() + 2)
+                } else if point == p5 {
+                    cancelEntered.signal()
+                    _ = releaseCancel.wait(timeout: .now() + 2)
+                    cancelFinished.signal()
+                }
+                return point
+            },
+            deliver: { point, _ in
+                if let point {
+                    recorder.recordDelivered(point)
+                    if point == p4 { finalDelivered.signal() }
+                }
+            }
+        )
+
+        coalescer.submit(p1)
+        #expect(firstEntered.wait(timeout: .now() + 2) == .success)
+        coalescer.submit(p2)
+        coalescer.submit(p3)
+        coalescer.submit(p4)
+        releaseFirst.signal()
+        #expect(finalDelivered.wait(timeout: .now() + 2) == .success)
+
+        let afterCoalesce = recorder.snapshot()
+        #expect(afterCoalesce.resolved == [p1, p4])
+        #expect(afterCoalesce.delivered == [p4])
+
+        coalescer.submit(p5)
+        #expect(cancelEntered.wait(timeout: .now() + 2) == .success)
+        coalescer.cancel()
+        releaseCancel.signal()
+        #expect(cancelFinished.wait(timeout: .now() + 2) == .success)
+        // Drain one barrier behind the finished resolve call to confirm no stale delivery ran.
+        let flushed = DispatchSemaphore(value: 0)
+        queue.async { flushed.signal() }
+        #expect(flushed.wait(timeout: .now() + 1) == .success)
+
+        let afterCancel = recorder.snapshot()
+        #expect(afterCancel.resolved == [p1, p4, p5])
+        #expect(afterCancel.delivered == [p4])
+    }
+
+    @Test @MainActor
+    func pickerBeginWithZeroValidDisplaysCompletesNilWithoutMonitorsOrCursorPush() {
+        let picker = GlidePicker()
+        var completions: [GlideSelection?] = []
+        var pushCount = 0
+        var popCount = 0
+
+        picker.begin(
+            screens: Array(NSScreen.screens.prefix(1)),
+            displayID: { _ in nil },
+            pushCursor: { pushCount += 1 },
+            popCursor: { popCount += 1 },
+            onComplete: { completions.append($0) }
+        )
+
+        #expect(completions.count == 1)
+        #expect(completions[0] == nil)
+        #expect(!picker.isActive)
+        #expect(!picker.hasKeyMonitors)
+        #expect(pushCount == 0)
+        #expect(popCount == 0)
+
+        picker.cancel(notify: false)
+        #expect(popCount == 0)
+    }
 }
