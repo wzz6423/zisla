@@ -494,6 +494,7 @@ final class AppModel: ObservableObject {
         if orbit.options.enabled { sections.insert(.orbit) }
         if lipReading.isEnabled { sections.insert(.lipReading) }
         if devPorts.isEnabled { sections.insert(.devPorts) }
+        if cloudShare.isEnabled { sections.insert(.cloudShare) }
         return sections
     }
 
@@ -508,6 +509,7 @@ final class AppModel: ObservableObject {
             self?.transientMessage = message
         }
     )
+    private(set) lazy var cloudShare = CloudSharePlugin(shelf: shelf, settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -1343,6 +1345,7 @@ final class AppModel: ObservableObject {
         devPorts.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
+        cloudShare.shutdown()
         backgroundSounds.cancelAllDownloads()
         backgroundSounds.stopLifecycleMonitoring()
         backgroundSounds.stop()
@@ -5155,7 +5158,13 @@ final class AppModel: ObservableObject {
             from: snapshot.artworkData,
             fallback: snapshot.sourceIconData
         )
-        let compactMetadata = ["compactLyric": MediaTextFormatting.lyricLine(snapshot, lyrics: snapshot.lyrics, date: .now)]
+        let hasSyncedLyrics = snapshot.hasSyncedLyrics
+        var compactMetadata = [
+            SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: hasSyncedLyrics ? "1" : "0",
+        ]
+        if hasSyncedLyrics {
+            compactMetadata["compactLyric"] = MediaTextFormatting.lyricLine(snapshot, lyrics: snapshot.lyrics, date: .now)
+        }
         let leftNotice = IslandNotice(
             id: "media-active-left",
             title: source,

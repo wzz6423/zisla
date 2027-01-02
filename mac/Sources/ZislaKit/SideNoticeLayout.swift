@@ -89,8 +89,35 @@ public struct CompactHeadphoneConnectionLayout {
 
 public struct SideNoticeLayoutEngine: Equatable, Sendable {
     public static let compactStatusWingWidth: CGFloat = 40
+    public static let mediaSyncedLyricsMetadataKey = "hasSyncedLyrics"
     private static let compactStatusAdditionalDigitWidth: CGFloat = 8
     static let compactProgressClearance: CGFloat = 2
+
+    public static func mediaNoticeHasSyncedLyrics(
+        _ notice: IslandNotice,
+        item: NowPlayingSnapshot? = nil
+    ) -> Bool {
+        guard notice.id.hasPrefix("media-active-") else { return false }
+        if let item {
+            return item.hasSyncedLyrics
+        }
+        if let flag = notice.metadata?[mediaSyncedLyricsMetadataKey] {
+            return flag == "1"
+        }
+        if let lyric = notice.metadata?["compactLyric"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !lyric.isEmpty {
+            return true
+        }
+        return false
+    }
+
+    public static func usesDetailedMediaStyle(
+        for notice: IslandNotice,
+        settings: FeatureSettings,
+        item: NowPlayingSnapshot? = nil
+    ) -> Bool {
+        settings.mediaCompactStyle == .detailed && mediaNoticeHasSyncedLyrics(notice, item: item)
+    }
 
     public static func compactStatusWingWidth(forCount count: Int) -> CGFloat {
         let digitCount = String(max(0, count)).count
@@ -284,13 +311,15 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         notices: [IslandNotice],
         settings: FeatureSettings,
         browserDownloadCount: Int = 0,
-        systemMonitorAvailable: Bool = false
+        systemMonitorAvailable: Bool = false,
+        mediaItem: NowPlayingSnapshot? = nil
     ) -> CGRect? {
         guard let sizing = compactBarSizing(
             for: notices,
             settings: settings,
             browserDownloadCount: browserDownloadCount,
-            systemMonitorAvailable: systemMonitorAvailable
+            systemMonitorAvailable: systemMonitorAvailable,
+            mediaItem: mediaItem
         ) else { return nil }
         if settings.islandLayoutStyle == .pill {
             var configuration = settings.islandScreenConfiguration
@@ -406,13 +435,15 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         for layout: ScreenOverlayLayout,
         notices: [IslandNotice],
         settings: FeatureSettings,
-        browserDownloadCount: Int = 0
+        browserDownloadCount: Int = 0,
+        mediaItem: NowPlayingSnapshot? = nil
     ) -> CGRect? {
         if settings.effectiveStatusIconDestination == .island { return layout.collapsedFrame }
         guard let sizing = compactBarSizing(
             for: notices,
             settings: settings,
-            browserDownloadCount: browserDownloadCount
+            browserDownloadCount: browserDownloadCount,
+            mediaItem: mediaItem
         ) else { return nil }
         if layout.style == .pill {
             let initial = layout.collapsedFrame
@@ -453,7 +484,8 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         for notices: [IslandNotice],
         settings: FeatureSettings,
         browserDownloadCount: Int = 0,
-        systemMonitorAvailable: Bool = false
+        systemMonitorAvailable: Bool = false,
+        mediaItem: NowPlayingSnapshot? = nil
     ) -> (
         sideExtension: CGFloat,
         expandsForDetailedStatus: Bool,
@@ -494,11 +526,12 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
                     presentation.length(thickness: thickness, edge: settings.islandPlacement.edge), nil, presentation)
         }
         if selectedPriority == .systemMonitor { return nil }
-        let selectedPresentation = compactPillPresentation(for: selectedPriority, notices: notices, settings: settings)
+        let selectedPresentation = compactPillPresentation(
+            for: selectedPriority, notices: notices, settings: settings, mediaItem: mediaItem
+        )
         let expandsForDetailedStatus = switch selectedPriority {
         case .media:
-            settings.mediaCompactStyle == .detailed
-                && notices.contains { $0.id.hasPrefix("media-active-") }
+            selectedPresentation.map { Self.usesDetailedMediaStyle(for: $0.notice, settings: settings, item: mediaItem) } == true
         case .mail:
             settings.mailCompactStyle == .detailed
         case .transient, .aiAccountBalance:
@@ -572,7 +605,7 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
     }
 
     public func compactPillPresentations(
-        for notices: [IslandNotice], settings: FeatureSettings
+        for notices: [IslandNotice], settings: FeatureSettings, mediaItem: NowPlayingSnapshot? = nil
     ) -> [CompactPillStatusPresentation] {
         CompactStatusPriority.normalized(settings.compactStatusPriority).flatMap { priority in
             if priority == .focusCountdown {
@@ -580,7 +613,9 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
                     CompactPillStatusPresentation(priority: priority, notice: $0, text: $0.detail ?? "")
                 }
             }
-            return compactPillPresentation(for: priority, notices: notices, settings: settings).map { [$0] } ?? []
+            return compactPillPresentation(
+                for: priority, notices: notices, settings: settings, mediaItem: mediaItem
+            ).map { [$0] } ?? []
         }
     }
 
@@ -599,7 +634,10 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
 
     /// Selects the latest transient consistently with sizing and restricts persistent quota to custom placement.
     private func compactPillPresentation(
-        for selectedPriority: CompactStatusPriority, notices: [IslandNotice], settings: FeatureSettings
+        for selectedPriority: CompactStatusPriority,
+        notices: [IslandNotice],
+        settings: FeatureSettings,
+        mediaItem: NowPlayingSnapshot? = nil
     ) -> CompactPillStatusPresentation? {
         if selectedPriority == .transient { return Self.transientCompactPresentation(for: notices) }
         let selectedNotice: IslandNotice? = switch selectedPriority {
@@ -619,6 +657,9 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         case .focusMode: notices.first { $0.id.hasPrefix("focus-mode-") }
         case .systemMonitor: nil
         }
+        let detailedMedia = selectedNotice.map {
+            Self.usesDetailedMediaStyle(for: $0, settings: settings, item: mediaItem)
+        } == true
         let aiNotices = selectedPriority == .aiActivity ? notices.filter { $0.id.hasPrefix("ai-active-") } : []
         let aiCount = aiNotices.count
         let text: String
@@ -626,7 +667,7 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         case .aiActivity:
             text = aiCount > 999 ? "999+" : String(aiCount)
         case .media:
-            text = settings.mediaCompactStyle == .detailed && settings.mediaShowLyricsAndInfo
+            text = detailedMedia && settings.mediaShowLyricsAndInfo
                 ? selectedNotice?.metadata?["compactLyric"] ?? "" : ""
         case .mail:
             text = settings.mailCompactStyle == .detailed
@@ -646,7 +687,7 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
                                           showsWaveform: selectedPriority == .media && $0.id.hasPrefix("media-active-")
                                               && settings.mediaVisualizationStyle == .waveform,
                                           showsMediaIdentity: selectedPriority == .media && $0.id.hasPrefix("media-active-")
-                                              && settings.mediaCompactStyle == .detailed && settings.mediaShowLyricsAndInfo)
+                                              && detailedMedia && settings.mediaShowLyricsAndInfo)
         }
     }
 

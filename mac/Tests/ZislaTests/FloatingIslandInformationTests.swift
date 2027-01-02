@@ -12,7 +12,8 @@ struct FloatingIslandInformationTests {
     private let notices = [
         IslandNotice(id: "ai-active-openai-1", title: "AI"),
         IslandNotice(id: "ai-active-openai-2", title: "AI"),
-        IslandNotice(id: "media-active-left", title: "Music"),
+        IslandNotice(id: "media-active-left", title: "Music",
+                     metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]),
         IslandNotice(id: "toolbox-reminder-left", title: "Awake", detail: "30:00"),
         IslandNotice(id: "toolbox-reminder-right", title: "Awake", detail: "30:00"),
     ]
@@ -273,6 +274,54 @@ struct FloatingIslandInformationTests {
             #expect(!AppModel.shouldPresentToolboxReminder(settings: settings, hasMedia: false))
             settings[keyPath: keyPath] = true
         }
+    }
+
+    @Test(arguments: IslandEdge.allCases)
+    func detailedMediaWithoutSyncedLyricsOrVideoStaysInPrimaryRowWithoutSecondRow(edge: IslandEdge) throws {
+        var settings = settings(edge: edge)
+        settings.mediaCompactStyle = .detailed
+        settings.mediaShowLyricsAndInfo = true
+        settings.compactStatusPriority = CompactStatusPriority.normalized([.toolboxReminder, .media, .aiActivity])
+        let introLyrics = SyncedLyrics(lines: [.init(time: 10, text: "Later")])
+        let flagOffNotices = [
+            IslandNotice(id: "ai-active-openai-1", title: "AI"),
+            IslandNotice(id: "media-active-left", title: "Music",
+                         metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "0", "compactLyric": "stale"]),
+            IslandNotice(id: "toolbox-reminder-left", title: "Awake", detail: "30:00"),
+        ]
+        let fallbackItems: [NowPlayingSnapshot?] = [
+            nil,
+            NowPlayingSnapshot(title: "Song", artist: "Artist", album: nil, artworkData: nil,
+                               duration: 60, elapsedTime: 0, timestamp: date, isPlaying: true, isVideo: false, lyrics: nil),
+            NowPlayingSnapshot(title: "Song", artist: "Artist", album: nil, artworkData: nil,
+                               duration: 60, elapsedTime: 0, timestamp: date, isPlaying: true, isVideo: false,
+                               lyrics: SyncedLyrics(lines: [])),
+            NowPlayingSnapshot(title: "Video", artist: "Channel", album: nil, artworkData: nil,
+                               duration: 60, elapsedTime: 0, timestamp: date, isPlaying: true, isVideo: true,
+                               lyrics: introLyrics),
+        ]
+        for item in fallbackItems {
+            let layout = try #require(FloatingIslandInformationLayout(
+                notices: flagOffNotices, icons: icons(), settings: settings, item: item, at: date
+            ))
+            #expect(layout.secondary == nil)
+            #expect(layout.primary.map(\.presentation.priority) == [.aiActivity, .toolboxReminder, .media])
+            let mediaStatus = try #require(layout.primary.first { $0.presentation.isMedia })
+            #expect(mediaStatus.text.isEmpty)
+            #expect(!mediaStatus.presentation.showsMediaIdentity)
+            #expect((edge.isVertical ? layout.size.width : layout.size.height) == layout.primaryThickness)
+            #expect(settings.mediaCompactStyle == .detailed)
+        }
+        let introSong = NowPlayingSnapshot(title: "Song", artist: "Artist", album: nil, artworkData: nil,
+                                           duration: 60, elapsedTime: 0, timestamp: date, isPlaying: true, isVideo: false,
+                                           lyrics: introLyrics)
+        let introLayout = try #require(FloatingIslandInformationLayout(
+            notices: flagOffNotices, icons: icons(), settings: settings, item: introSong, at: date
+        ))
+        #expect(introLayout.secondary?.presentation.isMedia == true)
+        #expect(introLayout.secondary?.text.isEmpty == true)
+        #expect(introLayout.secondary?.presentation.showsMediaIdentity == true)
+        #expect((edge.isVertical ? introLayout.size.width : introLayout.size.height) == introLayout.primaryThickness + 32)
     }
 
     private func settings(edge: IslandEdge = .top) -> FeatureSettings {

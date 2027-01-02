@@ -265,10 +265,20 @@ struct LocalPluginTests {
                 modelDirectory: fixture.root.appendingPathComponent("lip-models")
             )
             let devPorts = DevPortsPlugin(settingsStore: settingsStore, notices: SideNoticeQueue())
+            let cloudShare = CloudSharePlugin(
+                shelf: FileShelfStore(storageURL: fixture.root.appendingPathComponent("file-shelf.json")),
+                settingsStore: settingsStore,
+                persistence: CloudSharePersistence(directory: fixture.root.appendingPathComponent("cloud-share")),
+                credentialStore: EmptyCloudShareCredentialStore(),
+                temporaryDirectory: fixture.root.appendingPathComponent("tmp")
+            )
             let glide = GlidePlugin(store: store, language: languageStore, defaults: defaults)
             let agentChat = AgentChatPlugin(defaults: defaults, isOrbit: false)
             let orbit = AgentChatPlugin(defaults: defaults, isOrbit: true)
-            defer { glide.shutdown() }
+            defer {
+                glide.shutdown()
+                cloudShare.shutdown()
+            }
 
             let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
             defer { releaseAccessibility() }
@@ -329,6 +339,7 @@ struct LocalPluginTests {
                         orbit: orbit,
                         lipReading: lipReading,
                         devPorts: devPorts,
+                        cloudShare: cloudShare,
                         query: .constant(""),
                         environment: environment,
                         openURL: opened
@@ -514,4 +525,11 @@ private struct EmptySecretStore: AIAgentSecretStoring {
     func secret(for reference: String) throws -> String? { nil }
     func setSecret(_ secret: String, for reference: String) throws {}
     func removeSecret(for reference: String) throws {}
+}
+
+private struct EmptyCloudShareCredentialStore: CloudShareCredentialStoring {
+    func hasCredentials() -> Bool { false }
+    func credentials() throws -> AWSSigV4Signer.Credentials? { nil }
+    func save(_ credentials: AWSSigV4Signer.Credentials) throws {}
+    func delete() throws {}
 }

@@ -65,6 +65,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case orbit
     case lipReading
     case devPorts
+    case cloudShare
     case permissions
     case updates
 
@@ -79,7 +80,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .screenshot, .recording: .capture
         case .ai, .voice: .aiAndVoice
         case .download, .saveLocations, .scheduledCleanup, .networkProxy, .pet, .recommendations: .others
-        case .glide, .agentChat, .orbit, .lipReading, .devPorts: .plugins
+        case .glide, .agentChat, .orbit, .lipReading, .devPorts, .cloudShare: .plugins
         case .permissions: .permissions
         case .updates: .recommendationsAndUpdates
         }
@@ -122,6 +123,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .orbit: IslandModuleOrder.orbit.title
         case .lipReading: LipReadingPlugin.titleKey
         case .devPorts: DevPortsPlugin.titleKey
+        case .cloudShare: CloudSharePlugin.titleKey
         case .permissions: "权限"
         case .updates: "反馈与更新"
         case .recommendations: "推荐"
@@ -160,6 +162,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .orbit: IslandModule.orbit.symbol
         case .lipReading: LipReadingPlugin.symbol
         case .devPorts: DevPortsPlugin.symbol
+        case .cloudShare: CloudSharePlugin.symbol
         case .permissions: "lock.shield"
         case .updates: "arrow.up.circle"
         case .recommendations: "sparkles"
@@ -178,7 +181,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var iconColor: Color {
         switch self {
         case .general, .features, .informationOthers, .keyboardSound, .permissions: Color(nsColor: .systemGray)
-        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather, .glide, .agentChat, .orbit, .lipReading, .devPorts: Color(nsColor: .systemBlue)
+        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather, .glide, .agentChat, .orbit, .lipReading, .devPorts, .cloudShare: Color(nsColor: .systemBlue)
         case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations, .plugins: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
         case .workflow, .download, .updates: Color(nsColor: .systemGreen)
@@ -268,6 +271,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .orbit: "在灵动岛管理助手、语音和定时任务。"
         case .lipReading: LipReadingPlugin.subtitleKey
         case .devPorts: DevPortsPlugin.subtitleKey
+        case .cloudShare: CloudSharePlugin.subtitleKey
         case .permissions: "管理 zisla 使用的系统权限。"
         case .updates: "提交问题反馈、管理版本检查与自动更新。"
         case .recommendations: "一键下载和更新精选效率、网络、开发与桌面工具。"
@@ -280,7 +284,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general, .features, .plugins, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
-        case .glide, .agentChat, .orbit, .devPorts:
+        case .glide, .agentChat, .orbit, .devPorts, .cloudShare:
             return enabledPlugins.contains(self)
         case .lipReading:
             return false
@@ -305,7 +309,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .mail:
             return settings.mailEnabled
         case .ai:
-            return settings.aiProgressEnabled || !enabledPlugins.isEmpty
+            return settings.aiProgressEnabled || !enabledPlugins.isDisjoint(with: [.glide, .agentChat, .orbit])
         case .voice:
             return settings.voiceInputEnabled
         case .pet:

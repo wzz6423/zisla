@@ -520,7 +520,7 @@ struct SettingsView: View {
             })
         case .plugins:
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
-                                       lipReading: lipReading, devPorts: devPorts,
+                                       lipReading: lipReading, devPorts: devPorts, cloudShare: model.cloudShare,
                                        filter: pluginFilter, query: $pluginQuery,
                                        onOpenSettings: { selectSettingsSection($0) }))
         case .agentChat:
@@ -533,6 +533,8 @@ struct SettingsView: View {
             AnyView(LipReadingSettingsView(plugin: lipReading))
         case .devPorts:
             AnyView(DevPortsSettingsView(plugin: devPorts, settingsStore: settingsStore))
+        case .cloudShare:
+            AnyView(CloudShareSettingsView(plugin: model.cloudShare))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent
