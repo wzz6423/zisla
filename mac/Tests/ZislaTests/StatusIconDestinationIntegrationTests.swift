@@ -393,7 +393,8 @@ struct StatusIconDestinationIntegrationTests {
         fixture.settings.settings.collapsedProgressGlowEnabled = false
         let date = Date(timeIntervalSince1970: 100)
         let item = NowPlayingSnapshot(title: "Song", artist: "Artist", album: nil, artworkData: nil,
-                                      duration: 60, elapsedTime: 0, timestamp: date, isPlaying: true)
+                                      duration: 60, elapsedTime: 0, timestamp: date, isPlaying: true,
+                                      lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Lyric")]))
         fixture.media.publishSnapshot(item)
         let icons = [IslandStatusIcon(id: "combined", content: .combined(nil), tooltip: "Combined")]
         let notices = [IslandNotice(id: "ai-active-openai", title: "AI"),
@@ -454,7 +455,8 @@ struct StatusIconDestinationIntegrationTests {
             fixture.settings.settings.compactStatusPriority = CompactStatusPriority.normalized([.media])
             state.statusIcons = []
             let completed = NowPlayingSnapshot(title: "Song", artist: "Artist", album: nil, artworkData: nil,
-                                               duration: 60, elapsedTime: 60, timestamp: date, isPlaying: true)
+                                               duration: 60, elapsedTime: 60, timestamp: date, isPlaying: true,
+                                               lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Lyric")]))
             fixture.media.publishSnapshot(completed)
             let progressLayout = try #require(FloatingIslandInformationLayout(notices: notices, icons: [],
                                                                               settings: fixture.settings.settings, item: completed, at: date))
@@ -629,7 +631,8 @@ struct StatusIconDestinationIntegrationTests {
         fixture.presenter.setStatusIcons(icons)
         let notices = [
             IslandNotice(id: "ai-active-openai", title: "AI"),
-            IslandNotice(id: "media-active-left", title: "Music"),
+            IslandNotice(id: "media-active-left", title: "Music",
+                         metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]),
             IslandNotice(id: "toolbox-reminder-awake", title: "Awake", detail: "30:00"),
         ]
         let combined = fixture.presenter.compactConfiguration(for: notices, at: .distantPast)
@@ -652,7 +655,8 @@ struct StatusIconDestinationIntegrationTests {
         fixture.settings.settings.sideNoticesEnabled = true
         fixture.settings.settings.mediaCompactStyle = .detailed
         let icons = [IslandStatusIcon(id: "cpu", content: .metric(.cpu, text: "20%", image: nil, style: .detailed), tooltip: "CPU")]
-        let media = IslandNotice(id: "media-active-left", title: "Music", detail: "Track")
+        let media = IslandNotice(id: "media-active-left", title: "Music", detail: "Track",
+                                 metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"])
         let download = IslandNotice(id: "browser-download-left", title: "Download", progress: 0.5)
         fixture.presenter.setStatusIcons(icons)
         let monitor = fixture.presenter.compactConfiguration(for: [], at: .distantPast)

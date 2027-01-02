@@ -243,7 +243,7 @@ export const fr: SiteContent = {
       media: {
         title: 'Médias et sons d’ambiance du système',
         description:
-          'Pilotez la lecture en cours depuis le haut de l’île, ou choisissez un son d’ambiance macOS. La lecture peut s’arrêter d’elle-même au verrouillage, au lancement de l’économiseur d’écran ou à la veille de l’écran. Choisissez une forme d’onde ou une lueur autour de la pochette ; la progression est aussi visible dans les présentations compactes et flottantes. Retrouvez tous les artistes du morceau et suivez les paroles au rythme de la musique.',
+          'Pilotez la lecture en cours depuis le haut de l’île, ou choisissez un son d’ambiance macOS. La lecture peut s’arrêter d’elle-même au verrouillage, au lancement de l’économiseur d’écran ou à la veille de l’écran. Choisissez une forme d’onde ou une lueur autour de la pochette ; la progression est aussi visible dans les présentations compactes et flottantes. Retrouvez tous les artistes du morceau et suivez les paroles au rythme de la musique. En mode replié, le mode détaillé revient automatiquement au mode compact en l’absence de paroles synchronisées ou lors de la lecture d’une vidéo. Lorsque les métadonnées MediaRemote globales manquent ou pointent vers une autre app, zisla interroge l’app audio active via son identifiant de paquet pour afficher le titre du contenu avant de se rabattre sur le nom de l’app.',
         detail: 'Contrôle de lecture · Paroles synchronisées · Arrêt automatique',
       },
       browserDownloads: {

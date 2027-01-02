@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (SDK Aktivitas Langsung Lokal)
+
+Aktivitas langsung memakai skema JSON berversi `schemaVersion: 1` (maks. 16 KiB per permintaan, maks. 32 entri aktif) dan tampil di tab Beranda pulau, dengan proyeksi opsional ke pulau terlipat (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` terhubung terlebih dahulu ke `~/Library/Application Support/zisla/live-activity.sock` (`0600`, terlindung dari symlink) dan beralih ke SQLite saat Zisla tidak berjalan. `zislactl` dibundel di `Contents/Helpers/zislactl`: menjalankannya dari `zisla-debug.app` otomatis menargetkan `~/Library/Application Support/zisla-debug/`; atur `ZISLA_DEBUG=1` saat memakai biner mandiri.
+- `push` membuat atau mengganti aktivitas; `update` mengganti ID yang ada (kode keluar `65` jika tidak ditemukan); `remove` menghapus ID yang ada (kode keluar `65` jika tidak ditemukan); `list` mencetak JSON Lines berdasarkan prioritas dan waktu terbaru.
+- `actionURL` hanya mengizinkan `https`, `http`, atau rute `zisla://` tepercaya (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) tanpa kredensial, backslash, spasi, path traversal, atau karakter kontrol.
+- Plugin resmi **Aktivitas Langsung** (`dev.zisla.live-activity`, kategori Pengembang) **nonaktif secara bawaan** dan harus diaktifkan di Pengaturan → Plugin sebelum soket atau server HTTP dimulai. API HTTP JSON loopback opsional (`127.0.0.1`) juga **nonaktif secara bawaan** dan dapat diaktifkan di Pengaturan → Plugin → Aktivitas Langsung. Semua rute (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) mewajibkan `Authorization: Bearer <token>` dengan perbandingan constant-time terhadap token `0600` yang dapat diputar di `~/Library/Application Support/zisla/live-activity.token`, memvalidasi header `Host`, membatasi payload hingga 16 KiB (chunked/berlebih → `413`), serta menerapkan batas konkurensi dan laju.
+
 ## `response-poll` / `response-wait` / `response-clear`
 
 Opsi “Persetujuan & Balasan Cepat AI di Island” (Pengaturan → AI) nonaktif secara default. Saat diaktifkan, baris tugas AI yang menunggu (`blocked`) menampilkan kontrol Izinkan, Tolak, dan balasan cepat yang mengantrekan respons terstruktur secara lokal untuk hook `zislactl` tanpa membaca prompt atau isi jawaban.

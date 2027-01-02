@@ -193,11 +193,9 @@ struct MailIndexReader: Sendable {
     }
 
     private func isInboxMailboxURL(_ mailboxURL: String) -> Bool {
-        guard let encodedPath = URLComponents(string: mailboxURL)?.percentEncodedPath,
-              let encodedMailboxName = encodedPath.split(separator: "/").last,
-              let mailboxName = encodedMailboxName.removingPercentEncoding else {
-            return false
-        }
+        guard let encodedPath = URLComponents(string: mailboxURL)?.percentEncodedPath else { return false }
+        let segments = encodedPath.split(separator: "/")
+        guard segments.count == 1, let mailboxName = segments[0].removingPercentEncoding else { return false }
         return mailboxName.caseInsensitiveCompare("INBOX") == .orderedSame
     }
 

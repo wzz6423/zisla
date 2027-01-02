@@ -346,6 +346,269 @@ struct WindowPreviewCaptureTests {
 
         #expect(WindowPreviewCapture.image(from: capture) == nil)
     }
+
+    @Test
+    func noneSkipLastBypassesPixelBufferReadAndReturnsUncroppedCapture() throws {
+        final class ReadTracker {
+            var readCount = 0
+            let bytes: [UInt8]
+            init(count: Int) { bytes = [UInt8](repeating: 0, count: count) }
+        }
+        let width = 8
+        let height = 6
+        let bytesPerRow = width * 4
+        let tracker = ReadTracker(count: bytesPerRow * height)
+        let info = Unmanaged.passRetained(tracker).toOpaque()
+        var callbacks = CGDataProviderDirectCallbacks(
+            version: 0,
+            getBytePointer: { info in
+                guard let info else { return nil }
+                let tracker = Unmanaged<ReadTracker>.fromOpaque(info).takeUnretainedValue()
+                tracker.readCount += 1
+                return tracker.bytes.withUnsafeBytes { $0.baseAddress }
+            },
+            releaseBytePointer: nil,
+            getBytesAtPosition: { info, buffer, position, count in
+                guard let info else { return 0 }
+                let tracker = Unmanaged<ReadTracker>.fromOpaque(info).takeUnretainedValue()
+                tracker.readCount += 1
+                let start = Int(position)
+                let copied = min(count, max(0, tracker.bytes.count - start))
+                guard copied > 0 else { return 0 }
+                tracker.bytes.withUnsafeBytes { source in
+                    guard let base = source.baseAddress else { return }
+                    buffer.copyMemory(from: base.advanced(by: start), byteCount: copied)
+                }
+                return copied
+            },
+            releaseInfo: { info in
+                guard let info else { return }
+                Unmanaged<ReadTracker>.fromOpaque(info).release()
+            }
+        )
+        let provider = try #require(CGDataProvider(
+            directInfo: info,
+            size: off_t(tracker.bytes.count),
+            callbacks: &callbacks
+        ))
+        let capture = try #require(CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+
+        let cropped = try #require(WindowPreviewCapture.croppedCGImage(from: capture))
+        #expect(cropped === capture)
+        #expect(cropped.width == width)
+        #expect(cropped.height == height)
+        #expect(tracker.readCount == 0)
+    }
+
+    @Test
+    func directBufferScanCrops32BGRAAndAlphaFirstFormatsAccurately() throws {
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+
+        // 32BGRA (byteOrder32Little | premultipliedFirst) with row padding: alpha is at byte offset 3.
+        let width = 10
+        let height = 8
+        let paddedBytesPerRow = width * 4 + 16
+        var bgraBytes = [UInt8](repeating: 0, count: paddedBytesPerRow * height)
+        // Top-left opaque red at (2, 1): B=0, G=0, R=255, A=255.
+        let topLeftOffset = 1 * paddedBytesPerRow + 2 * 4
+        bgraBytes[topLeftOffset + 2] = 255
+        bgraBytes[topLeftOffset + 3] = 255
+        // Bottom-right opaque blue at (7, 5): B=255, G=0, R=0, A=255.
+        let bottomRightOffset = 5 * paddedBytesPerRow + 7 * 4
+        bgraBytes[bottomRightOffset] = 255
+        bgraBytes[bottomRightOffset + 3] = 255
+        let bgraData = Data(bgraBytes) as CFData
+        let bgraProvider = try #require(CGDataProvider(data: bgraData))
+        let bgraImage = try #require(CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: paddedBytesPerRow,
+            space: colorSpace,
+            bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue),
+            provider: bgraProvider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+        let croppedBGRA = try #require(WindowPreviewCapture.croppedCGImage(from: bgraImage))
+        #expect(croppedBGRA.width == 6)
+        #expect(croppedBGRA.height == 5)
+        let bgraRep = NSBitmapImageRep(cgImage: croppedBGRA)
+        let bgraTL = try #require(bgraRep.colorAt(x: 0, y: 0)?.usingColorSpace(.deviceRGB))
+        let bgraBR = try #require(bgraRep.colorAt(x: 5, y: 4)?.usingColorSpace(.deviceRGB))
+        #expect(bgraTL.redComponent > 0.95 && bgraTL.blueComponent < 0.05)
+        #expect(bgraBR.blueComponent > 0.95 && bgraBR.redComponent < 0.05)
+
+        // Fully opaque 32BGRA returns the original capture without cropping.
+        var opaqueBytes = [UInt8](repeating: 0, count: width * 4 * height)
+        for index in stride(from: 3, to: opaqueBytes.count, by: 4) { opaqueBytes[index] = 255 }
+        let opaqueProvider = try #require(CGDataProvider(data: Data(opaqueBytes) as CFData))
+        let opaqueImage = try #require(CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: width * 4,
+            space: colorSpace,
+            bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue),
+            provider: opaqueProvider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+        #expect(WindowPreviewCapture.croppedCGImage(from: opaqueImage) === opaqueImage)
+
+        // Big-endian ARGB (byteOrder32Big | premultipliedFirst): alpha is at byte offset 0.
+        var argbBytes = [UInt8](repeating: 0, count: width * 4 * height)
+        let argbTopLeft = 2 * width * 4 + 3 * 4
+        argbBytes[argbTopLeft] = 255
+        argbBytes[argbTopLeft + 1] = 255
+        let argbBottomRight = 6 * width * 4 + 8 * 4
+        argbBytes[argbBottomRight] = 255
+        argbBytes[argbBottomRight + 3] = 255
+        let argbProvider = try #require(CGDataProvider(data: Data(argbBytes) as CFData))
+        let argbImage = try #require(CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: width * 4,
+            space: colorSpace,
+            bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue),
+            provider: argbProvider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+        let croppedARGB = try #require(WindowPreviewCapture.croppedCGImage(from: argbImage))
+        #expect(croppedARGB.width == 6)
+        #expect(croppedARGB.height == 5)
+        let argbRep = NSBitmapImageRep(cgImage: croppedARGB)
+        let argbTL = try #require(argbRep.colorAt(x: 0, y: 0)?.usingColorSpace(.deviceRGB))
+        let argbBR = try #require(argbRep.colorAt(x: 5, y: 4)?.usingColorSpace(.deviceRGB))
+        #expect(argbTL.redComponent > 0.95 && argbTL.blueComponent < 0.05)
+        #expect(argbBR.blueComponent > 0.95 && argbBR.redComponent < 0.05)
+    }
+
+    @Test
+    func capturedCGImageRunsCaptureAndCropOffMainThread() async throws {
+        final class ThreadFlag: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = true
+            func set(_ newValue: Bool) {
+                lock.lock()
+                value = newValue
+                lock.unlock()
+            }
+            func get() -> Bool {
+                lock.lock()
+                defer { lock.unlock() }
+                return value
+            }
+        }
+        final class CropTracker: @unchecked Sendable {
+            let buffer: UnsafeMutableBufferPointer<UInt8>
+            let ranOnMain: ThreadFlag
+            init(bytes: [UInt8], ranOnMain: ThreadFlag) {
+                buffer = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: bytes.count)
+                _ = buffer.initialize(from: bytes)
+                self.ranOnMain = ranOnMain
+            }
+            deinit {
+                buffer.deallocate()
+            }
+        }
+        let width = 12
+        let height = 8
+        let bytesPerRow = width * 4
+        var bytes = [UInt8](repeating: 0, count: bytesPerRow * height)
+        for y in 3...6 {
+            for x in 2...7 {
+                let offset = y * bytesPerRow + x * 4
+                bytes[offset + 1] = 255
+                bytes[offset + 3] = 255
+            }
+        }
+        let captureRanOnMain = ThreadFlag()
+        let cropRanOnMain = ThreadFlag()
+        let tracker = CropTracker(bytes: bytes, ranOnMain: cropRanOnMain)
+        let info = Unmanaged.passRetained(tracker).toOpaque()
+        var callbacks = CGDataProviderDirectCallbacks(
+            version: 0,
+            getBytePointer: { info in
+                guard let info else { return nil }
+                let tracker = Unmanaged<CropTracker>.fromOpaque(info).takeUnretainedValue()
+                tracker.ranOnMain.set(Thread.isMainThread)
+                return UnsafeRawPointer(tracker.buffer.baseAddress)
+            },
+            releaseBytePointer: nil,
+            getBytesAtPosition: { info, destination, position, count in
+                guard let info else { return 0 }
+                let tracker = Unmanaged<CropTracker>.fromOpaque(info).takeUnretainedValue()
+                tracker.ranOnMain.set(Thread.isMainThread)
+                let start = Int(position)
+                let copied = min(count, max(0, tracker.buffer.count - start))
+                guard copied > 0, let base = tracker.buffer.baseAddress else { return 0 }
+                destination.copyMemory(from: base.advanced(by: start), byteCount: copied)
+                return copied
+            },
+            releaseInfo: { info in
+                guard let info else { return }
+                Unmanaged<CropTracker>.fromOpaque(info).release()
+            }
+        )
+        let provider = try #require(CGDataProvider(
+            directInfo: info,
+            size: off_t(tracker.buffer.count),
+            callbacks: &callbacks
+        ))
+        let capture = try #require(CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        ))
+        let isOnMainThread: @Sendable () -> Bool = { Thread.isMainThread }
+        let cropped = try await Task.detached {
+            try await WindowPreviewCapture.capturedCGImage(
+                for: CGRect(x: 20, y: 20, width: 300, height: 200),
+                screenFrames: [CGRect(x: 0, y: 0, width: 1512, height: 982)],
+                companionFrames: [],
+                captureImage: {
+                    captureRanOnMain.set(isOnMainThread())
+                    return capture
+                },
+                captureSampleBuffer: {
+                    throw NSError(domain: "test", code: 1)
+                }
+            )
+        }.value
+        #expect(cropped?.width == 6)
+        #expect(cropped?.height == 4)
+        #expect(!captureRanOnMain.get())
+        #expect(!cropRanOnMain.get())
+    }
 }
 
 struct WindowPreviewWindowMatchTests {

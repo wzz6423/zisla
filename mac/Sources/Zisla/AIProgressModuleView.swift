@@ -525,6 +525,12 @@ struct TaskProgressRow: View {
                 headerRow
             }
         }
+        .onChange(of: showsInlineBar) { _, visible in
+            guard !visible else { return }
+            replyDraft = ""
+            submissionFailed = false
+            isReplyFocused = false
+        }
         .animation(reduceMotion ? nil : ZislaMotion.selection, value: showsInlineBar)
     }
 
@@ -690,19 +696,20 @@ struct TaskProgressRow: View {
     }
 
     private var canSendReply: Bool {
-        AITaskResponse.normalizedMessage(replyDraft) != nil
+        AITaskResponse.normalizedMessage(replyDraft).map(AITaskResponse.isValidMessage) == true
     }
 
     private func submit(_ decision: AITaskResponseDecision) {
         guard !isSubmitting, let onSubmitResponse else { return }
         let message = AITaskResponse.normalizedMessage(replyDraft)
-        if decision == .reply, message == nil { return }
+        let attachedMessage = (decision == .reply || message.map(AITaskResponse.isValidMessage) == true) ? message : nil
+        if decision == .reply, attachedMessage == nil { return }
         isSubmitting = true
         submissionFailed = false
         Task { @MainActor in
             defer { isSubmitting = false }
             do {
-                _ = try await onSubmitResponse(decision, message)
+                _ = try await onSubmitResponse(decision, attachedMessage)
                 replyDraft = ""
             } catch {
                 submissionFailed = true

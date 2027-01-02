@@ -4,8 +4,18 @@ import SwiftUI
 
 struct LockScreenModuleView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject private var pomodoro: PomodoroService
+    @ObservedObject private var aiMonitor: AIStateMonitor
+    @ObservedObject private var networkBattery: NetworkBatteryMonitor
 
     @Environment(\.locale) private var locale
+
+    init(model: AppModel) {
+        _model = ObservedObject(wrappedValue: model)
+        _pomodoro = ObservedObject(wrappedValue: model.pomodoro)
+        _aiMonitor = ObservedObject(wrappedValue: model.aiMonitor)
+        _networkBattery = ObservedObject(wrappedValue: model.networkBattery)
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -32,8 +42,65 @@ struct LockScreenModuleView: View {
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+
+                supplementaryRow
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    @ViewBuilder
+    private var supplementaryRow: some View {
+        let settings = model.settingsStore.settings
+        let pomodoroSummary = LockScreenPomodoroSummary.make(
+            enabled: settings.lockScreenShowsPomodoro,
+            engine: pomodoro.engine
+        )
+        let aiSummary = LockScreenAIStatusSummary.make(
+            enabled: settings.lockScreenShowsAIStatus,
+            aiProgressEnabled: settings.aiProgressEnabled,
+            tasks: aiMonitor.state.tasks
+        )
+        let badges = LockScreenBluetoothBatteryBadge.make(
+            enabled: settings.lockScreenShowsBluetoothBatteries,
+            devices: networkBattery.devices,
+            limit: 3
+        )
+        if pomodoroSummary != nil || aiSummary != nil || !badges.isEmpty {
+            HStack(spacing: 10) {
+                if let pomodoroSummary {
+                    Label(pomodoroSummary.clockText, systemImage: pomodoroSummary.symbolName)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+                        .accessibilityLabel(pomodoroSummary.accessibilityText(locale: locale))
+                }
+                if let aiSummary {
+                    HStack(spacing: 4) {
+                        AIMascotView(
+                            identity: AIMascotIdentity(provider: aiSummary.provider, taskID: "", title: ""),
+                            size: 12
+                        )
+                        Text(aiSummary.labelText(locale: locale))
+                            .font(.system(size: 10, weight: .medium))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                ForEach(badges) { badge in
+                    HStack(spacing: 3) {
+                        Image(systemName: badge.symbolName)
+                            .font(.system(size: 9, weight: .semibold))
+                        Text("\(badge.batteryPercentInt)%")
+                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(.secondary)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(badge.name) \(badge.batteryPercentInt)%")
+                }
+            }
         }
     }
 

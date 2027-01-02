@@ -72,7 +72,7 @@ The [plugin system design (Simplified Chinese)](plugin-system-design.zh-CN.md) d
 
 ## Media detection
 
-MediaRemote provides the title, artwork, progress, and controls. Process-object properties from Core Audio 14.4+ confirm whether an app has an active output stream and provide a fallback source app when metadata is missing. Process lists and output state use property listeners plus bounded periodic verification; audio content is never captured, and Screen Recording or Accessibility permission is not requested. Paused, stopped, and muted sources are not kept in the media area. Core Audio process-list and output listeners are added and removed serially off the main thread, and results from stale sessions are discarded.
+MediaRemote provides the title, artwork, progress, and controls. Process-object properties from Core Audio 14.4+ confirm whether an app has an active output stream and provide a fallback source app when metadata is missing. Process lists and output state use property listeners plus bounded periodic verification; audio content is never captured, and Screen Recording or Accessibility permission is not requested. Paused, stopped, and muted sources are not kept in the media area. Core Audio process-list and output listeners are added and removed serially off the main thread, and results from stale sessions are discarded. Collapsed detailed mode falls back to compact mode when synced lyrics are unavailable (including video). When global MediaRemote metadata is unavailable or points to another app, zisla queries the active audio app by bundle identifier to show its playing content title before falling back to the app name.
 
 ## Recording and application mixing
 

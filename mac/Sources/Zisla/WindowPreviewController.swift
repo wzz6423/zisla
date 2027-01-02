@@ -194,73 +194,171 @@ enum WindowPreviewCapture {
             frame, screenFrames: screenFrames, companionFrames: companionFrames
         ) {
             // Image screenshots fail with -3811 in inactive fullscreen Spaces; sample buffers remain available.
-            let sample = try await captureSampleBuffer()
-            guard let pixelBuffer = CMSampleBufferGetImageBuffer(sample) else { return nil }
-            var capture: CGImage?
-            _ = VTCreateCGImageFromCVPixelBuffer(pixelBuffer, options: nil, imageOut: &capture)
-            return capture.flatMap { image(from: $0) }
+            return croppedCGImage(from: try await captureSampleBuffer()).map { NSImage(cgImage: $0, size: .zero) }
         }
-        return image(from: try await captureImage())
+        return croppedCGImage(from: try await captureImage()).map { NSImage(cgImage: $0, size: .zero) }
+    }
+
+    nonisolated static func capturedCGImage(
+        for frame: CGRect,
+        screenFrames: [CGRect],
+        companionFrames: [CGRect],
+        captureImage: @Sendable () async throws -> CGImage,
+        captureSampleBuffer: @Sendable () async throws -> CMSampleBuffer
+    ) async throws -> CGImage? {
+        if WindowPreviewWindowMatch.matchesFullScreenDisplay(
+            frame, screenFrames: screenFrames, companionFrames: companionFrames
+        ) {
+            // Image screenshots fail with -3811 in inactive fullscreen Spaces; sample buffers remain available.
+            return croppedCGImage(from: try await captureSampleBuffer())
+        }
+        return croppedCGImage(from: try await captureImage())
     }
 
     static func image(from capture: CGImage) -> NSImage? {
+        croppedCGImage(from: capture).map { NSImage(cgImage: $0, size: .zero) }
+    }
+
+    nonisolated static func croppedCGImage(from capture: CGImage) -> CGImage? {
         let width = capture.width
         let height = capture.height
-        let bytesPerRow = width * 4
-        var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)
-        guard width > 0, height > 0,
-              let context = CGContext(
-                  data: &pixels,
-                  width: width,
-                  height: height,
-                  bitsPerComponent: 8,
-                  bytesPerRow: bytesPerRow,
-                  space: CGColorSpaceCreateDeviceRGB(),
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-              ) else { return nil }
-        context.draw(capture, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard width > 0, height > 0 else { return nil }
+        switch capture.alphaInfo {
+        case .none, .noneSkipFirst, .noneSkipLast:
+            return capture
+        default:
+            break
+        }
+        let bounds: (minX: Int, minY: Int, maxX: Int, maxY: Int)?
+        if let alphaOffset = alphaByteOffset(for: capture),
+           let data = capture.dataProvider?.data,
+           let pointer = CFDataGetBytePtr(data),
+           CFDataGetLength(data) >= height * capture.bytesPerRow {
+            bounds = opaqueBounds(
+                bytes: pointer,
+                width: width,
+                height: height,
+                bytesPerRow: capture.bytesPerRow,
+                alphaOffset: alphaOffset
+            )
+        } else {
+            bounds = fallbackOpaqueBounds(for: capture, width: width, height: height)
+        }
+        guard let bounds else { return nil }
+        if bounds.minX == 0 && bounds.minY == 0 && bounds.maxX == width - 1 && bounds.maxY == height - 1 {
+            return capture
+        }
+        return capture.cropping(to: CGRect(
+            x: bounds.minX,
+            y: bounds.minY,
+            width: bounds.maxX - bounds.minX + 1,
+            height: bounds.maxY - bounds.minY + 1
+        ))
+    }
+
+    nonisolated private static func croppedCGImage(from sample: CMSampleBuffer) -> CGImage? {
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sample) else { return nil }
+        var capture: CGImage?
+        _ = VTCreateCGImageFromCVPixelBuffer(pixelBuffer, options: nil, imageOut: &capture)
+        return capture.flatMap { croppedCGImage(from: $0) }
+    }
+
+    nonisolated private static func alphaByteOffset(for capture: CGImage) -> Int? {
+        guard capture.bitsPerComponent == 8,
+              capture.bitsPerPixel == 32,
+              capture.bytesPerRow >= capture.width * 4 else { return nil }
+        let byteOrder = capture.bitmapInfo.intersection(.byteOrderMask)
+        switch (byteOrder, capture.alphaInfo) {
+        case (.byteOrder32Little, .premultipliedFirst),
+             (.byteOrder32Little, .first),
+             (.byteOrder32Big, .premultipliedLast),
+             (.byteOrder32Big, .last),
+             (.byteOrderDefault, .premultipliedLast),
+             (.byteOrderDefault, .last):
+            return 3
+        case (.byteOrder32Little, .premultipliedLast),
+             (.byteOrder32Little, .last),
+             (.byteOrder32Big, .premultipliedFirst),
+             (.byteOrder32Big, .first),
+             (.byteOrderDefault, .premultipliedFirst),
+             (.byteOrderDefault, .first):
+            return 0
+        default:
+            return nil
+        }
+    }
+
+    nonisolated private static func opaqueBounds(
+        bytes: UnsafePointer<UInt8>,
+        width: Int,
+        height: Int,
+        bytesPerRow: Int,
+        alphaOffset: Int
+    ) -> (minX: Int, minY: Int, maxX: Int, maxY: Int)? {
         var minY: Int?
         var maxY = 0
         var minX = 0
         var maxX = width - 1
         // Scan inward from each edge so opaque Retina captures stop on the first perimeter rows.
-        pixels.withUnsafeBufferPointer { buffer in
-            topScan: for y in 0..<height {
-                let row = y * bytesPerRow
-                for x in 0..<width where buffer[row + x * 4 + 3] != 0 {
-                    minY = y
-                    break topScan
-                }
-            }
-            guard let top = minY else { return }
-            bottomScan: for y in stride(from: height - 1, through: top, by: -1) {
-                let row = y * bytesPerRow
-                for x in 0..<width where buffer[row + x * 4 + 3] != 0 {
-                    maxY = y
-                    break bottomScan
-                }
-            }
-            leftScan: for x in 0..<width {
-                for y in top...maxY where buffer[y * bytesPerRow + x * 4 + 3] != 0 {
-                    minX = x
-                    break leftScan
-                }
-            }
-            rightScan: for x in stride(from: width - 1, through: minX, by: -1) {
-                for y in top...maxY where buffer[y * bytesPerRow + x * 4 + 3] != 0 {
-                    maxX = x
-                    break rightScan
-                }
+        topScan: for y in 0..<height {
+            let row = y * bytesPerRow + alphaOffset
+            for x in 0..<width where bytes[row + x * 4] != 0 {
+                minY = y
+                break topScan
             }
         }
         guard let top = minY else { return nil }
-        if minX == 0 && top == 0 && maxX == width - 1 && maxY == height - 1 {
-            return NSImage(cgImage: capture, size: .zero)
+        bottomScan: for y in stride(from: height - 1, through: top, by: -1) {
+            let row = y * bytesPerRow + alphaOffset
+            for x in 0..<width where bytes[row + x * 4] != 0 {
+                maxY = y
+                break bottomScan
+            }
         }
-        guard let cropped = capture.cropping(to: CGRect(
-            x: minX, y: top, width: maxX - minX + 1, height: maxY - top + 1
-        )) else { return nil }
-        return NSImage(cgImage: cropped, size: .zero)
+        leftScan: for x in 0..<width {
+            let column = x * 4 + alphaOffset
+            for y in top...maxY where bytes[y * bytesPerRow + column] != 0 {
+                minX = x
+                break leftScan
+            }
+        }
+        rightScan: for x in stride(from: width - 1, through: minX, by: -1) {
+            let column = x * 4 + alphaOffset
+            for y in top...maxY where bytes[y * bytesPerRow + column] != 0 {
+                maxX = x
+                break rightScan
+            }
+        }
+        return (minX, top, maxX, maxY)
+    }
+
+    nonisolated private static func fallbackOpaqueBounds(
+        for capture: CGImage,
+        width: Int,
+        height: Int
+    ) -> (minX: Int, minY: Int, maxX: Int, maxY: Int)? {
+        let bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)
+        guard let context = CGContext(
+            data: &pixels,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        context.draw(capture, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return pixels.withUnsafeBufferPointer { buffer in
+            guard let baseAddress = buffer.baseAddress else { return nil }
+            return opaqueBounds(
+                bytes: baseAddress,
+                width: width,
+                height: height,
+                bytesPerRow: bytesPerRow,
+                alphaOffset: 3
+            )
+        }
     }
 }
 
@@ -698,7 +796,8 @@ final class WindowPreviewController: ObservableObject {
             try await WindowPreviewController.capturePeekImage(processIdentifier: $0, windowID: $1)
         }
         var isPointerInPanel: (WindowPreviewController) -> Bool = {
-            $0.panel?.frame.contains(NSEvent.mouseLocation) == true
+            guard let panel = $0.panel, panel.isVisible else { return false }
+            return panel.frame.contains(NSEvent.mouseLocation)
         }
         var dockSelection: () -> WindowPreviewSelection? = { WindowPreviewController.dockSelectionAtPointer() }
         var dockMenuIsOpen: () -> Bool = {
@@ -1015,7 +1114,9 @@ final class WindowPreviewController: ObservableObject {
         peekDismissTimer = nil
         if let active = peekState {
             hoveredWindowID = current.id
-            if active.windowID == current.id && active.processIdentifier == selection?.processIdentifier {
+            if active.windowID == current.id
+                && active.processIdentifier == selection?.processIdentifier
+                && (active.isHighResolution || peekCaptureTask != nil) {
                 return
             }
             peekTimer?.invalidate()
@@ -1091,10 +1192,14 @@ final class WindowPreviewController: ObservableObject {
                 self.stopMonitoring()
                 return
             }
+            let isSameTarget = self.hoveredWindowID == windowID
+                || (self.hoveredWindowID == nil
+                    && self.peekState?.windowID == windowID
+                    && self.peekState?.processIdentifier == processIdentifier)
             guard let image,
                   self.selection?.source == .dock,
                   self.selection?.processIdentifier == processIdentifier,
-                  self.hoveredWindowID == windowID,
+                  isSameTarget,
                   let latest = self.windows.first(where: { $0.id == windowID }) else { return }
             let upgraded = WindowPreviewPeekState(
                 processIdentifier: processIdentifier,
@@ -1272,6 +1377,12 @@ final class WindowPreviewController: ObservableObject {
         }
     }
 
+    private struct ScreenshotRequest: @unchecked Sendable {
+        // ScreenCaptureKit does not annotate these objects as Sendable; each request is immutable and single-use.
+        let filter: SCContentFilter
+        let configuration: SCStreamConfiguration
+    }
+
     private static func captureWindows(processIdentifier: pid_t) async throws -> [WindowPreviewSnapshot] {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         try Task.checkCancellation()
@@ -1308,18 +1419,26 @@ final class WindowPreviewController: ObservableObject {
         var snapshots: [WindowPreviewSnapshot] = []
         for window in candidates {
             try Task.checkCancellation()
-            let filter = SCContentFilter(desktopIndependentWindow: window)
-            let configuration = WindowPreviewCapture.configuration(for: window.frame)
+            let request = ScreenshotRequest(
+                filter: SCContentFilter(desktopIndependentWindow: window),
+                configuration: WindowPreviewCapture.configuration(for: window.frame)
+            )
             let frame = WindowPreviewLayout.appKitFrame(for: window.frame, mainScreenTop: mainScreenTop)
-            let image = try? await WindowPreviewCapture.image(
+            let image = (try? await WindowPreviewCapture.capturedCGImage(
                 for: frame, screenFrames: screenFrames, companionFrames: companionFrames,
                 captureImage: {
-                    try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+                    try await SCScreenshotManager.captureImage(
+                        contentFilter: request.filter,
+                        configuration: request.configuration
+                    )
                 },
                 captureSampleBuffer: {
-                    try await SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: configuration)
+                    try await SCScreenshotManager.captureSampleBuffer(
+                        contentFilter: request.filter,
+                        configuration: request.configuration
+                    )
                 }
-            )
+            )).map { NSImage(cgImage: $0, size: .zero) }
             try Task.checkCancellation()
             snapshots.append(WindowPreviewSnapshot(
                 id: window.windowID,
@@ -1346,20 +1465,28 @@ final class WindowPreviewController: ObservableObject {
             for: frame,
             screens: NSScreen.screens.map { (frame: $0.frame, scale: $0.backingScaleFactor) }
         )
-        let configuration = WindowPreviewCapture.peekConfiguration(
-            for: window.frame,
-            backingScaleFactor: backingScaleFactor
+        let request = ScreenshotRequest(
+            filter: SCContentFilter(desktopIndependentWindow: window),
+            configuration: WindowPreviewCapture.peekConfiguration(
+                for: window.frame,
+                backingScaleFactor: backingScaleFactor
+            )
         )
-        let filter = SCContentFilter(desktopIndependentWindow: window)
-        return try await WindowPreviewCapture.image(
+        return try await WindowPreviewCapture.capturedCGImage(
             for: frame, screenFrames: screenFrames, companionFrames: companionFrames,
             captureImage: {
-                try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+                try await SCScreenshotManager.captureImage(
+                    contentFilter: request.filter,
+                    configuration: request.configuration
+                )
             },
             captureSampleBuffer: {
-                try await SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: configuration)
+                try await SCScreenshotManager.captureSampleBuffer(
+                    contentFilter: request.filter,
+                    configuration: request.configuration
+                )
             }
-        )
+        ).map { NSImage(cgImage: $0, size: .zero) }
     }
 
     private func updatePanel(for selection: WindowPreviewSelection) {

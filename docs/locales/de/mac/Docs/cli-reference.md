@@ -197,6 +197,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (Lokales Live-Aktivität-SDK)
+
+Live-Aktivitäten nutzen das versionierte JSON-Schema `schemaVersion: 1` (max. 16 KiB pro Anfrage, max. 32 aktive Einträge) und erscheinen auf dem Start-Tab der Insel sowie optional auf der eingeklappten Insel (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` verbindet sich zuerst mit `~/Library/Application Support/zisla/live-activity.sock` (`0600`, vor Symlinks geschützt) und fällt sauber auf SQLite zurück, wenn Zisla nicht läuft. `zislactl` ist unter `Contents/Helpers/zislactl` in der App gebündelt: Aufrufe aus `zisla-debug.app` zielen automatisch auf `~/Library/Application Support/zisla-debug/`, bei einer eigenständigen Binärdatei setzen Sie `ZISLA_DEBUG=1`.
+- `push` erstellt oder ersetzt die Aktivität; `update` ersetzt eine vorhandene ID (Exit-Code `65`, falls fehlend); `remove` löscht eine vorhandene ID (Exit-Code `65`, falls fehlend); `list` gibt JSON Lines sortiert nach Priorität und Aktualität aus.
+- `actionURL` erlaubt nur `https`, `http` oder freigegebene `zisla://`-Routen (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) ohne Zugangsdaten, Backslashes, Leerzeichen, Pfadtraversal oder Steuerzeichen.
+- Das offizielle Plug-in **Live-Aktivität** (`dev.zisla.live-activity`, Kategorie Entwicklung) ist **standardmäßig deaktiviert** und muss unter Einstellungen → Plug-ins aktiviert werden, bevor Socket oder HTTP-Server starten. Die optionale Loopback-HTTP-JSON-API (`127.0.0.1`) ist ebenfalls **standardmäßig deaktiviert** und lässt sich unter Einstellungen → Plug-ins → Live-Aktivität einschalten. Alle Routen (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) erfordern `Authorization: Bearer <token>` per zeitkonstantem Vergleich gegen das rotierbare `0600`-Token unter `~/Library/Application Support/zisla/live-activity.token`, prüfen den Loopback-`Host`-Header, begrenzen Payloads auf 16 KiB (Chunked/Übergröße → `413`) und setzen Parallelitäts- und Ratenlimits durch.
+
 ## `response-poll` / `response-wait` / `response-clear`
 
 Die optionale Funktion „KI-Freigabe und Schnellantwort in der Island“ (Einstellungen → KI) ist standardmäßig deaktiviert. Nach dem Aktivieren zeigen wartende (`blocked`) KI-Aufgabenzeilen Erlauben-, Ablehnen- und Schnellantwort-Steuerelemente, die strukturierte Antworten lokal für `zislactl`-Hooks einreihen, ohne Prompts oder Antworttexte zu lesen.

@@ -1146,6 +1146,205 @@ struct QuickNotesServiceTests {
     }
 
     @Test
+    func cancelledSuccessfulWriteInvalidatesCachedContentWithoutEmittingSavedEvent() async throws {
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let writes = ControlledNoteWrites()
+        var remoteText = "v0"
+        var remoteHTML = "<div>v0</div>"
+        let service = QuickNotesService(
+            welcomeDismissalDefaults: defaults,
+            operations: .init(
+                listNotes: { .success([]) },
+                readNote: { _ in .success(.init(plainText: remoteText, bodyHTML: remoteHTML)) },
+                writeNote: { id, html in await writes.write(id: id, html: html) },
+                createNote: { _, _ in .success("created") },
+                deleteNote: { _ in .success(()) }
+            ),
+            saveDelay: .zero
+        )
+        var events: [QuickNotesService.SaveEvent] = []
+        service.onNoteSaved = { events.append($0) }
+        let note = NotesAppBridge.NoteSummary(
+            id: "note",
+            title: "Note",
+            modifiedAt: Date(timeIntervalSinceReferenceDate: 1)
+        )
+        service.applyFetchedNotes([note])
+        service.select(id: note.id)
+        #expect(await service.loadNote()?.plainText == "v0")
+        #expect(service.cachedContent(for: note.id)?.plainText == "v0")
+
+        service.scheduleSave(id: note.id, html: "<div>v1</div>")
+        #expect(await writes.waitForCallCount(1))
+        service.cancelPendingSave()
+        remoteText = "v1"
+        remoteHTML = "<div>v1</div>"
+        await writes.resolveNext(with: .success(()))
+        await waitForSavingToFinish(service)
+
+        #expect(events.isEmpty)
+        #expect(service.cachedContent(for: note.id) == nil)
+        #expect(await service.loadNote()?.plainText == "v1")
+    }
+
+    @Test
+    func supersededSuccessfulWriteInvalidatesCacheEvenWhenLaterWriteFails() async throws {
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let writes = ControlledNoteWrites()
+        var remoteText = "v0"
+        var remoteHTML = "<div>v0</div>"
+        let service = QuickNotesService(
+            welcomeDismissalDefaults: defaults,
+            operations: .init(
+                listNotes: { .success([]) },
+                readNote: { _ in .success(.init(plainText: remoteText, bodyHTML: remoteHTML)) },
+                writeNote: { id, html in await writes.write(id: id, html: html) },
+                createNote: { _, _ in .success("created") },
+                deleteNote: { _ in .success(()) }
+            ),
+            saveDelay: .zero
+        )
+        var events: [QuickNotesService.SaveEvent] = []
+        service.onNoteSaved = { events.append($0) }
+        let note = NotesAppBridge.NoteSummary(
+            id: "note",
+            title: "Note",
+            modifiedAt: Date(timeIntervalSinceReferenceDate: 1)
+        )
+        service.applyFetchedNotes([note])
+        service.select(id: note.id)
+        #expect(await service.loadNote()?.plainText == "v0")
+
+        service.scheduleSave(id: note.id, html: "<div>v1</div>")
+        #expect(await writes.waitForCallCount(1))
+        service.scheduleSave(id: note.id, html: "<div>v2</div>")
+        remoteText = "v1"
+        remoteHTML = "<div>v1</div>"
+        await writes.resolveNext(with: .success(()))
+        #expect(await writes.waitForCallCount(2))
+        #expect(events.isEmpty)
+        #expect(service.cachedContent(for: note.id) == nil)
+
+        await writes.resolveNext(with: .failure(.failed("v2 failed")))
+        await waitForSavingToFinish(service)
+
+        #expect(events.isEmpty)
+        #expect(service.errorMessage == "v2 failed")
+        #expect(service.cachedContent(for: note.id) == nil)
+        #expect(await service.loadNote()?.plainText == "v1")
+    }
+
+    @Test
+    func createFinishingWhileEditIsInFlightKeepsIsSavingTrue() async throws {
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let writes = ControlledNoteWrites()
+        let existing = NotesAppBridge.NoteSummary(id: "existing", title: "Existing", modifiedAt: .now)
+        let service = QuickNotesService(
+            welcomeDismissalDefaults: defaults,
+            operations: .init(
+                listNotes: { .success([existing]) },
+                readNote: { id in .success(.init(plainText: id, bodyHTML: "<div>\(id)</div>")) },
+                writeNote: { id, html in await writes.write(id: id, html: html) },
+                createNote: { _, _ in .success("created") },
+                deleteNote: { _ in .success(()) }
+            ),
+            saveDelay: .zero
+        )
+        service.applyFetchedNotes([existing])
+        service.scheduleSave(id: existing.id, html: "<div>edited</div>")
+        #expect(await writes.waitForCallCount(1))
+        #expect(service.isSaving)
+
+        #expect(await service.create(html: "<div>new</div>", title: "New"))
+        #expect(service.isSaving)
+
+        await writes.resolveNext(with: .success(()))
+        await waitForSavingToFinish(service)
+        #expect(!service.isSaving)
+    }
+
+    @Test
+    func editFinishingWhileCreateIsInFlightKeepsIsSavingTrue() async throws {
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let writes = ControlledNoteWrites()
+        let creates = ControlledNoteCreates()
+        let existing = NotesAppBridge.NoteSummary(id: "existing", title: "Existing", modifiedAt: .now)
+        let service = QuickNotesService(
+            welcomeDismissalDefaults: defaults,
+            operations: .init(
+                listNotes: { .success([existing]) },
+                readNote: { id in .success(.init(plainText: id, bodyHTML: "<div>\(id)</div>")) },
+                writeNote: { id, html in await writes.write(id: id, html: html) },
+                createNote: { title, html in await creates.create(title: title, html: html) },
+                deleteNote: { _ in .success(()) }
+            ),
+            saveDelay: .zero
+        )
+        var events: [QuickNotesService.SaveEvent] = []
+        service.onNoteSaved = { events.append($0) }
+        service.applyFetchedNotes([existing])
+        service.scheduleSave(id: existing.id, html: "<div>edited</div>")
+        #expect(await writes.waitForCallCount(1))
+
+        let createTask = Task { await service.create(html: "<div>new</div>", title: "New") }
+        #expect(await creates.waitForCallCount(1))
+        #expect(service.isSaving)
+
+        await writes.resolveNext(with: .success(()))
+        for _ in 0..<100 {
+            if events.contains(.updated) { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(events == [.updated])
+        #expect(service.isSaving)
+
+        await creates.resolveNext(with: .success("created"))
+        #expect(await createTask.value)
+        #expect(!service.isSaving)
+    }
+
+    @Test
+    func overlappingCreatesKeepIsSavingTrueUntilLastCompletes() async throws {
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let creates = ControlledNoteCreates()
+        let service = QuickNotesService(
+            welcomeDismissalDefaults: defaults,
+            operations: .init(
+                listNotes: { .success([]) },
+                readNote: { id in .success(.init(plainText: id, bodyHTML: "<div>\(id)</div>")) },
+                writeNote: { _, _ in .success(()) },
+                createNote: { title, html in await creates.create(title: title, html: html) },
+                deleteNote: { _ in .success(()) }
+            ),
+            saveDelay: .zero
+        )
+
+        let firstCreate = Task { await service.create(html: "<div>one</div>", title: "One") }
+        #expect(await creates.waitForCallCount(1))
+        let secondCreate = Task { await service.create(html: "<div>two</div>", title: "Two") }
+        #expect(await creates.waitForCallCount(2))
+        #expect(service.isSaving)
+
+        await creates.resolveNext(with: .success("one"))
+        #expect(await firstCreate.value)
+        #expect(service.isSaving)
+
+        await creates.resolveNext(with: .success("two"))
+        #expect(await secondCreate.value)
+        #expect(!service.isSaving)
+    }
+
+    @Test
     func debouncedEditsReportOnlyTheFinalPersistedBody() async {
         let writes = ControlledNoteWrites()
         let service = makeService(writes: writes, saveDelay: .milliseconds(1))
@@ -1366,6 +1565,31 @@ private actor ControlledNoteWrites {
         for continuation in pending {
             continuation.resume(returning: .success(()))
         }
+    }
+}
+
+private actor ControlledNoteCreates {
+    private var continuations: [CheckedContinuation<Result<String, NotesAppError>, Never>] = []
+    private(set) var callCount = 0
+
+    func create(title _: String, html _: String) async -> Result<String, NotesAppError> {
+        callCount += 1
+        return await withCheckedContinuation { continuation in
+            continuations.append(continuation)
+        }
+    }
+
+    func waitForCallCount(_ count: Int) async -> Bool {
+        for _ in 0..<100 {
+            if callCount >= count { return true }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return false
+    }
+
+    func resolveNext(with result: Result<String, NotesAppError>) {
+        guard !continuations.isEmpty else { return }
+        continuations.removeFirst().resume(returning: result)
     }
 }
 

@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (SDK Hoạt động trực tiếp cục bộ)
+
+Hoạt động trực tiếp sử dụng lược đồ JSON có phiên bản `schemaVersion: 1` (tối đa 16 KiB mỗi yêu cầu, tối đa 32 bản ghi đang hoạt động) và hiển thị trên thẻ Trang chủ của đảo, với tùy chọn hiển thị trên đảo thu gọn (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` kết nối trước tới `~/Library/Application Support/zisla/live-activity.sock` (quyền `0600`, chống liên kết tượng trưng) và chuyển về SQLite khi Zisla không chạy. `zislactl` được tích hợp tại `Contents/Helpers/zislactl`: gọi từ `zisla-debug.app` tự động trỏ tới `~/Library/Application Support/zisla-debug/`; đặt `ZISLA_DEBUG=1` khi dùng tệp thực thi độc lập.
+- `push` tạo hoặc thay thế hoạt động; `update` cập nhật ID hiện có (mã thoát `65` nếu không tồn tại); `remove` xóa ID hiện có (mã thoát `65` nếu không tồn tại); `list` in JSON Lines theo mức độ ưu tiên và thời gian.
+- `actionURL` chỉ cho phép `https`, `http` hoặc các tuyến `zisla://` hợp lệ (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) không chứa thông tin xác thực, dấu gạch chéo ngược, khoảng trắng, traversal hay ký tự điều khiển.
+- Phần bổ trợ chính thức **Hoạt động trực tiếp** (`dev.zisla.live-activity`, danh mục Lập trình) **mặc định tắt** và cần bật trong Cài đặt → Phần bổ trợ trước khi socket hoặc máy chủ HTTP khởi chạy. API HTTP JSON loopback (`127.0.0.1`) tùy chọn cũng **mặc định tắt** và có thể bật trong Cài đặt → Phần bổ trợ → Hoạt động trực tiếp. Mọi tuyến (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) yêu cầu `Authorization: Bearer <token>` so sánh hằng thời gian với mã `0600` có thể đổi tại `~/Library/Application Support/zisla/live-activity.token`, kiểm tra header `Host`, giới hạn tải trọng 16 KiB (`413` cho chunked/quá cỡ) và áp dụng giới hạn đồng thời cùng tần suất.
+
 ## `response-poll` / `response-wait` / `response-clear`
 
 Tùy chọn “Phê duyệt và trả lời nhanh AI trong đảo” (Cài đặt → AI) tắt theo mặc định. Khi bật, dòng tác vụ AI đang chờ (`blocked`) hiển thị nút Cho phép, Từ chối và trả lời nhanh để xếp phản hồi có cấu trúc cục bộ cho hook `zislactl` mà không đọc prompt hay nội dung trả lời.

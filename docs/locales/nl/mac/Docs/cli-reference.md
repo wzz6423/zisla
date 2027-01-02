@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity` (Lokale Live-activiteit-SDK)
+
+Live-activiteiten gebruiken het geversioneerde JSON-schema `schemaVersion: 1` (max. 16 KiB per verzoek, max. 32 actieve items) en verschijnen op het Start-tabblad van het eiland, met optionele weergave op het ingeklapte eiland (`--show-in-collapsed`).
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` verbindt eerst met `~/Library/Application Support/zisla/live-activity.sock` (`0600`, beveiligd tegen symlinks) en valt terug op SQLite wanneer Zisla niet actief is. `zislactl` wordt meegeleverd in `Contents/Helpers/zislactl`: aanroepen vanuit `zisla-debug.app` richten zich automatisch op `~/Library/Application Support/zisla-debug/`; stel `ZISLA_DEBUG=1` in voor een losse binary.
+- `push` maakt of vervangt de activiteit; `update` werkt een bestaande ID bij (exitcode `65` indien afwezig); `remove` verwijdert een bestaande ID (exitcode `65` indien afwezig); `list` toont JSON Lines gesorteerd op prioriteit en tijd.
+- `actionURL` staat alleen `https`, `http` of goedgekeurde `zisla://`-routes (`home`, `dashboard`, `settings`, `plugins`, `module`, `open`) toe zonder inloggegevens, backslashes, spaties, padtraversal of stuurtekens.
+- De officiële plug-in **Live-activiteit** (`dev.zisla.live-activity`, categorie Ontwikkeling) staat **standaard uit** en moet in Instellingen → Plug-ins worden ingeschakeld voordat de socket of HTTP-server start. De optionele loopback HTTP JSON API (`127.0.0.1`) staat eveneens **standaard uit** en is in te schakelen via Instellingen → Plug-ins → Live-activiteit. Alle routes (`GET /v1/live-activities`, `POST /v1/live-activities`, `PUT /v1/live-activities/<id>`, `DELETE /v1/live-activities/<id>`) vereisen `Authorization: Bearer <token>` via constant-time vergelijking met het roteerbare `0600`-token in `~/Library/Application Support/zisla/live-activity.token`, controleren de `Host`-header, beperken payloads tot 16 KiB (chunked/te groot → `413`) en hanteren gelijktijdigheids- en snelheidslimieten.
+
 ## `response-poll` / `response-wait` / `response-clear`
 
 De optionele instelling “AI-goedkeuring en snel antwoord in het eiland” (Instellingen → AI) staat standaard uit. Indien ingeschakeld tonen wachtende (`blocked`) AI-taakrijen knoppen voor Toestaan, Weigeren en snel antwoord die gestructureerde antwoorden lokaal voor `zislactl`-hooks in de wachtrij plaatsen, zonder prompts of antwoordtekst te lezen.
