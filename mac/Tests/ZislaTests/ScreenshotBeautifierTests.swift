@@ -57,10 +57,10 @@ struct ScreenshotBeautifierTests {
             || device == .macBookAir
             || device == .macBookNeo
         let sizes: [(name: String, size: CGSize, expectsEdgeToEdge: Bool)] = [
-            ("16:10", CGSize(width: 1_600, height: 1_000), true),
-            ("16:9", CGSize(width: 1_600, height: 900), true),
-            ("1:1", CGSize(width: 600, height: 600), true),
-            ("230x238", CGSize(width: 230, height: 238), true),
+            ("16:10", CGSize(width: 1_600, height: 1_000), isMacBook),
+            ("16:9", CGSize(width: 1_600, height: 900), !isMacBook),
+            ("331x386", CGSize(width: 331, height: 386), false),
+            ("1:1", CGSize(width: 600, height: 600), false),
             ("ultraWide", CGSize(width: 2_400, height: 600), false),
             ("ultraTall", CGSize(width: 500, height: 1_600), false),
         ]
@@ -242,48 +242,84 @@ struct ScreenshotBeautifierTests {
         #expect(borderline.outputPixelWidth * borderline.outputPixelHeight <= ScreenshotBeautifierRenderer.maxOutputPixels)
     }
 
-    @Test
-    func activeOutputPixelSizeMatchesUnmodifiedOrFramedExport() throws {
-        let imageSize = CGSize(width: 640, height: 400)
-        let disabled = ScreenshotBeautifierStyle(isEnabled: false, deviceModel: .iMac, padding: 120)
-        let disabledOutput = try #require(ScreenshotBeautifierCanvasMath.activeOutputPixelSize(
-            imageSize: imageSize,
-            pixelWidth: 1_280,
-            pixelHeight: 800,
-            style: disabled
-        ))
-        #expect(disabledOutput.width == 1_280)
-        #expect(disabledOutput.height == 800)
+    @Test(arguments: ScreenshotMacDeviceModel.allCases)
+    func hollowChassisAndRenderLetBackdropShowThroughMargins(device: ScreenshotMacDeviceModel) throws {
+        let portraitSize = CGSize(width: 331, height: 386)
+        let source = try solidCGImage(width: 331, height: 386, r: 0.10, g: 0.85, b: 0.25, a: 1)
 
-        let enabled = ScreenshotBeautifierStyle(isEnabled: true, deviceModel: .iMac, padding: 120)
-        let enabledLayout = try #require(ScreenshotBeautifierRenderer.layout(
-            imageSize: imageSize,
-            pixelWidth: 1_280,
-            pixelHeight: 800,
-            style: enabled
+        let transparentStyle = ScreenshotBeautifierStyle(
+            isEnabled: true,
+            deviceModel: device,
+            finish: device.defaultFinish,
+            backdrop: .transparent,
+            padding: 32
+        )
+        let layout = try #require(ScreenshotBeautifierRenderer.layout(
+            imageSize: portraitSize,
+            pixelWidth: 331,
+            pixelHeight: 386,
+            style: transparentStyle
         ))
-        let enabledOutput = try #require(ScreenshotBeautifierCanvasMath.activeOutputPixelSize(
-            imageSize: imageSize,
-            pixelWidth: 1_280,
-            pixelHeight: 800,
-            style: enabled
-        ))
-        #expect(enabledOutput.width == enabledLayout.outputPixelWidth)
-        #expect(enabledOutput.height == enabledLayout.outputPixelHeight)
-        #expect(enabledOutput.width > 1_280 && enabledOutput.height > 800)
 
-        #expect(ScreenshotBeautifierCanvasMath.activeOutputPixelSize(
-            imageSize: imageSize,
-            pixelWidth: 0,
-            pixelHeight: 800,
-            style: disabled
-        ) == nil)
-        #expect(ScreenshotBeautifierCanvasMath.activeOutputPixelSize(
-            imageSize: .zero,
-            pixelWidth: 1_280,
-            pixelHeight: 800,
-            style: enabled
-        ) == nil)
+        let devicePixels = (
+            width: max(1, Int(layout.deviceBounds.width.rounded())),
+            height: max(1, Int(layout.deviceBounds.height.rounded()))
+        )
+        let chassis = try #require(ScreenshotBeautifierRenderer.renderChassisOnlyImage(
+            layout: layout,
+            style: transparentStyle,
+            pixelSize: devicePixels
+        ))
+        let chassisBitmap = NSBitmapImageRep(cgImage: chassis)
+        let chassisCenterX = Int((((layout.screenViewportRect.midX - layout.deviceBounds.minX) / layout.deviceBounds.width) * CGFloat(devicePixels.width)).rounded())
+        let chassisCenterY = Int((((layout.deviceBounds.maxY - layout.screenViewportRect.midY) / layout.deviceBounds.height) * CGFloat(devicePixels.height)).rounded())
+        #expect((try rgb(chassisBitmap, x: chassisCenterX, y: chassisCenterY)).a == 0, "Chassis screen window must be hollow for \(device.rawValue)")
+
+        let leftMarginX = (layout.screenViewportRect.minX + layout.screenContentRect.minX) * 0.5
+        let rightMarginX = (layout.screenContentRect.maxX + layout.screenViewportRect.maxX) * 0.5
+        let marginY = layout.screenViewportRect.midY
+
+        let transparentOut = try #require(ScreenshotBeautifierRenderer.render(
+            image: source, pointSize: portraitSize, style: transparentStyle
+        ))
+        let transparentBmp = NSBitmapImageRep(cgImage: transparentOut.image)
+        for marginX in [leftMarginX, rightMarginX] {
+            let p = try sampleCanvasPoint(transparentBmp, layout: transparentOut.layout, canvasX: marginX, canvasY: marginY)
+            #expect(p.a == 0, "Expected transparent pillarbox margin for \(device.rawValue), got \(p)")
+        }
+
+        let solidRGB = ScreenshotRGB(red: 0.12, green: 0.68, blue: 0.92)
+        var solidStyle = transparentStyle
+        solidStyle.backdrop = .solid(solidRGB)
+        let solidOut = try #require(ScreenshotBeautifierRenderer.render(
+            image: source, pointSize: portraitSize, style: solidStyle
+        ))
+        // Sample raw sRGB bytes directly; NSBitmapImageRep.colorAt re-tags sRGB CGImages as Generic RGB.
+        let solidRaw = try rawPixels(solidOut.image)
+        for marginX in [leftMarginX, rightMarginX] {
+            let px = Int(((marginX / solidOut.layout.canvasSize.width) * CGFloat(solidOut.image.width)).rounded())
+            let py = Int((((solidOut.layout.canvasSize.height - marginY) / solidOut.layout.canvasSize.height) * CGFloat(solidOut.image.height)).rounded())
+            let offset = (py * solidOut.image.width + px) * 4
+            let r = Double(solidRaw[offset]) / 255
+            let g = Double(solidRaw[offset + 1]) / 255
+            let b = Double(solidRaw[offset + 2]) / 255
+            let a = Double(solidRaw[offset + 3]) / 255
+            #expect(
+                a > 0.99 && abs(r - solidRGB.red) < 0.01 && abs(g - solidRGB.green) < 0.01 && abs(b - solidRGB.blue) < 0.01,
+                "Expected solid backdrop inside pillarbox margin for \(device.rawValue), got (r: \(r), g: \(g), b: \(b), a: \(a))"
+            )
+        }
+
+        var gradientStyle = transparentStyle
+        gradientStyle.backdrop = .gradient(.sunset)
+        let gradientOut = try #require(ScreenshotBeautifierRenderer.render(
+            image: source, pointSize: portraitSize, style: gradientStyle
+        ))
+        let gradientBmp = NSBitmapImageRep(cgImage: gradientOut.image)
+        for marginX in [leftMarginX, rightMarginX] {
+            let p = try sampleCanvasPoint(gradientBmp, layout: gradientOut.layout, canvasX: marginX, canvasY: marginY)
+            #expect(p.a > 0.99 && p.r > 0.85 && p.r > p.b + 0.30, "Expected sunset gradient in pillarbox margin for \(device.rawValue), got \(p)")
+        }
     }
 
     @Test(arguments: ScreenshotMacDeviceModel.allCases)
@@ -350,7 +386,7 @@ struct ScreenshotBeautifierTests {
     }
 
     @Test
-    func editorCanvasPreviewKeepsDarkDisplaySurfaceOutsideImageMask() async throws {
+    func editorCanvasPreviewLetsBackdropShowThroughHollowScreenWindow() async throws {
         let sourceImage = NSImage(
             cgImage: try solidCGImage(width: 120, height: 480, r: 0.1, g: 0.9, b: 0.2, a: 1),
             size: CGSize(width: 120, height: 480)
@@ -360,7 +396,7 @@ struct ScreenshotBeautifierTests {
             isEnabled: true,
             deviceModel: .iMac,
             finish: .silver,
-            backdrop: .transparent,
+            backdrop: .solid(ScreenshotRGB(red: 0.92, green: 0.22, blue: 0.18)),
             padding: 32
         )
         model.setBeautifierStyle(style)
@@ -421,13 +457,13 @@ struct ScreenshotBeautifierTests {
         let scaleX = CGFloat(bitmap.pixelsWide) / canvasSize.width
         let scaleY = CGFloat(bitmap.pixelsHigh) / canvasSize.height
 
-        // Left pillarbox band sits inside screenViewportRect but outside the tall screenshot mask.
+        // Left pillarbox band sits inside hollow screenViewportRect and exposes the red backdrop.
         let pillarX = Int((((preview.screenViewportRect.minX + preview.imageRect.minX) * 0.5) * scaleX).rounded())
         let pillarY = Int((preview.screenViewportRect.midY * scaleY).rounded())
         let pillar = try rgb(bitmap, x: pillarX, y: pillarY)
         #expect(
-            pillar.r < 0.18 && pillar.g < 0.18 && pillar.b < 0.20,
-            "Expected dark #111216 display glass in live preview pillarbox, got \(pillar)"
+            pillar.r > 0.70 && pillar.r > pillar.g + 0.35 && pillar.r > pillar.b + 0.35,
+            "Expected red backdrop through hollow screen window in live preview pillarbox, got \(pillar)"
         )
 
         // Bright off-white iMac bezel directly above the screen viewport (offset from center camera lens) confirms chassis rendered underneath.
@@ -552,7 +588,7 @@ struct ScreenshotBeautifierTests {
         let gradientCorner = try rgb(NSBitmapImageRep(cgImage: gradientOut.image), x: 2, y: 2)
         #expect(gradientCorner.a > 0.99 && gradientCorner.b > 0.7)
 
-        // Ultra-tall screenshot sits centered on #111216 dark display surface inside the Mac viewport.
+        // Ultra-tall screenshot on a transparent backdrop leaves transparent pillarbox margins inside the viewport.
         let tallSource = try solidCGImage(width: 120, height: 480, r: 0.1, g: 0.9, b: 0.2, a: 1)
         let tallOut = try #require(ScreenshotBeautifierRenderer.render(
             image: tallSource,
@@ -563,7 +599,7 @@ struct ScreenshotBeautifierTests {
         let pillarX = Int((tallOut.layout.screenViewportRect.minX + 12).rounded())
         let pillarY = Int((tallOut.layout.canvasSize.height - tallOut.layout.screenViewportRect.midY).rounded())
         let pillar = try rgb(tallBitmap, x: pillarX, y: pillarY)
-        #expect(pillar.a > 0.99 && abs(pillar.r - 0.067) < 0.04 && abs(pillar.g - 0.071) < 0.04 && abs(pillar.b - 0.086) < 0.04)
+        #expect(pillar.a == 0)
 
         // Explicit small cap scales down output pixels.
         let capped = try #require(ScreenshotBeautifierRenderer.render(
@@ -1084,7 +1120,7 @@ struct ScreenshotBeautifierTests {
     }
 
     @Test
-    func activateResetAndDisableBeautifierMaintainCleanUndoSemantics() throws {
+    func activateAndDisableBeautifierMaintainCleanUndoSemantics() throws {
         let source = NSImage(
             cgImage: try solidCGImage(width: 160, height: 100, r: 0.2, g: 0.3, b: 0.4, a: 1),
             size: CGSize(width: 160, height: 100)
@@ -1107,7 +1143,6 @@ struct ScreenshotBeautifierTests {
         model.redo()
         #expect(model.beautifierStyle.isEnabled)
 
-        // Reset restores default options while keeping framing enabled and closing open drag groups.
         let customized = ScreenshotBeautifierStyle(
             isEnabled: true,
             deviceModel: .iMac,
@@ -1118,18 +1153,8 @@ struct ScreenshotBeautifierTests {
         model.beginBeautifierAdjustment()
         #expect(model.isAdjustingBeautifier)
         model.setBeautifierStyle(customized)
-        model.resetBeautifier()
-        #expect(!model.isAdjustingBeautifier)
-        #expect(model.beautifierStyle == ScreenshotBeautifierStyle(isEnabled: true))
-        #expect(model.beautifierStyle.isEnabled)
-
-        model.beginBeautifierAdjustment()
-        #expect(model.isAdjustingBeautifier)
         model.endBeautifierAdjustment()
         #expect(!model.isAdjustingBeautifier)
-
-        model.undo()
-        #expect(model.beautifierStyle == customized)
 
         // Disabling framing turns it off in one undo step while retaining style preferences.
         model.disableBeautifier()
@@ -1155,6 +1180,10 @@ struct ScreenshotBeautifierTests {
         let backdrops: [ScreenshotBeautifierBackdrop] = [
             .solid(ScreenshotRGB(red: 0.23, green: 0.43, blue: 0.94)),
             .gradient(.aurora),
+        ]
+        let removedFooterTokens = [
+            "关闭套壳", "重置", "输出尺寸",
+            "Turn Off Frame", "Reset", "Output",
         ]
 
         for backdrop in backdrops {
@@ -1187,6 +1216,13 @@ struct ScreenshotBeautifierTests {
                 host.layoutSubtreeIfNeeded()
                 await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
                 #expect(!containsNSColorWell(in: host), "Unexpected NSColorWell oval preview in beautifier popover")
+                let texts = collectAccessibleStrings(in: host)
+                for token in removedFooterTokens {
+                    #expect(
+                        !texts.contains(where: { $0.contains(token) }),
+                        "Removed footer token '\(token)' still present in \(language.rawValue): \(texts)"
+                    )
+                }
             }
         }
     }
@@ -1194,6 +1230,42 @@ struct ScreenshotBeautifierTests {
     private func containsNSColorWell(in view: NSView) -> Bool {
         if view is NSColorWell { return true }
         return view.subviews.contains(where: containsNSColorWell(in:))
+    }
+
+    private func collectAccessibleStrings(in root: Any) -> [String] {
+        var strings: [String] = []
+        var visited = Set<ObjectIdentifier>()
+
+        func visit(_ element: Any) {
+            let object = element as AnyObject
+            let id = ObjectIdentifier(object)
+            guard visited.insert(id).inserted else { return }
+
+            if let field = element as? NSTextField, !field.stringValue.isEmpty {
+                strings.append(field.stringValue)
+            }
+            if let button = element as? NSButton, !button.title.isEmpty {
+                strings.append(button.title)
+            }
+            if let a11y = element as? NSAccessibilityProtocol {
+                if let label = a11y.accessibilityLabel(), !label.isEmpty { strings.append(label) }
+                if let title = a11y.accessibilityTitle(), !title.isEmpty { strings.append(title) }
+                if let value = a11y.accessibilityValue() as? String, !value.isEmpty { strings.append(value) }
+                if let children = a11y.accessibilityChildren() {
+                    for child in children {
+                        visit(child)
+                    }
+                }
+            }
+            if let view = element as? NSView {
+                for subview in view.subviews {
+                    visit(subview)
+                }
+            }
+        }
+
+        visit(root)
+        return strings
     }
 
     @Test

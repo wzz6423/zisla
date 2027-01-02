@@ -29,11 +29,11 @@ struct ScreenshotBeautifierLocalizationTests {
 
         #expect(AppLocalization.string("套壳", language: .english) == "Frame")
         #expect(AppLocalization.string("套壳", language: .arabic) == "إطار")
-        #expect(AppLocalization.string("关闭套壳", language: .english) == "Turn Off Frame")
-        #expect(AppLocalization.string("关闭套壳", language: .arabic) == "إيقاف الإطار")
         for language in AppLanguage.allCases {
             let table = try #require(Self.stringsTable(for: language))
             #expect(table["开启 Mac 套壳"] == nil, "Legacy toggle key should be removed from \(language.rawValue)")
+            #expect(table["关闭套壳"] == nil, "Removed footer key should be absent from \(language.rawValue)")
+            #expect(table["输出尺寸 %ld × %ld"] == nil, "Removed footer key should be absent from \(language.rawValue)")
         }
         #expect(AppLocalization.string("深空黑", language: .japanese) == "スペースブラック")
         #expect(AppLocalization.string("银色", language: .german) == "Silber")
@@ -46,7 +46,6 @@ struct ScreenshotBeautifierLocalizationTests {
         #expect(AppLocalization.string("MacBook Pro 灵动岛", language: .english) == "MacBook Pro (Island)")
         #expect(AppLocalization.string("渐变", language: .korean) == "그라디언트")
         #expect(AppLocalization.string("素瓷", language: .traditionalChinese) == "素瓷")
-        #expect(AppLocalization.format("输出尺寸 %ld × %ld", locale: AppLanguage.english.locale, [1200, 800]) == "Output 1,200 × 800")
         #expect(ScreenshotToolbarLayout.showsControlTitles(for: .simplifiedChinese))
     }
 

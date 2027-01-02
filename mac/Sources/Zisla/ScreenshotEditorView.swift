@@ -1418,13 +1418,6 @@ final class ScreenshotEditorModel: ObservableObject {
         setBeautifierStyle(next)
     }
 
-    func resetBeautifier() {
-        endBeautifierAdjustment()
-        var next = ScreenshotBeautifierStyle.default
-        next.isEnabled = true
-        setBeautifierStyle(next)
-    }
-
     func disableBeautifier() {
         endBeautifierAdjustment()
         var next = beautifierStyle
@@ -4391,9 +4384,6 @@ struct ScreenshotEditorView: View {
                 }
                 Group {
                     if let beautifierPreview {
-                        let scale = beautifierPreview.frameGeometry.scale
-                        let screenRadius = beautifierPreview.layout.screenCornerRadius * scale
-                        let surface = ScreenshotBeautifierRenderer.displaySurfaceColor
                         Group {
                             switch model.beautifierStyle.backdrop {
                             case .transparent:
@@ -4429,13 +4419,6 @@ struct ScreenshotEditorView: View {
                         )
                         .equatable()
                         .transition(beautifierVisibilityTransition)
-
-                        RoundedRectangle(cornerRadius: screenRadius, style: .continuous)
-                            .fill(Color(red: surface.red, green: surface.green, blue: surface.blue))
-                            .frame(width: beautifierPreview.screenViewportRect.width, height: beautifierPreview.screenViewportRect.height)
-                            .position(x: beautifierPreview.screenViewportRect.midX, y: beautifierPreview.screenViewportRect.midY)
-                            .allowsHitTesting(false)
-                            .transition(beautifierVisibilityTransition)
                     }
                 }
                 .animation(beautifierAnimation, value: beautifierTransition)
@@ -6621,8 +6604,13 @@ struct ScreenshotEditorView: View {
             commitInlineText()
             activeToolMenuID = nil
             isCornerRadiusPopoverPresented = false
-            model.activateBeautifier()
-            isBeautifierPopoverPresented = true
+            if model.beautifierStyle.isEnabled {
+                isBeautifierPopoverPresented = false
+                model.disableBeautifier()
+            } else {
+                model.activateBeautifier()
+                isBeautifierPopoverPresented = true
+            }
         } label: {
             toolbarControlLabel(symbol: "laptopcomputer", title: "套壳", selected: model.beautifierStyle.isEnabled)
         }

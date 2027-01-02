@@ -5,7 +5,6 @@ import ZislaCore
 enum ScreenshotBeautifierRenderer {
     static let maxOutputDimension = 8_192
     static let maxOutputPixels = 33_554_432
-    static let displaySurfaceColor = ScreenshotRGB(red: 0.067, green: 0.071, blue: 0.086) // #111216
 
     enum PreviewLayer: Hashable, Sendable {
         case chassis
@@ -487,8 +486,6 @@ enum ScreenshotBeautifierRenderer {
         context.saveGState()
         context.addPath(screenPath)
         context.clip()
-        context.setFillColor(cgColor(displaySurfaceColor))
-        context.fill(layout.screenViewportRect)
         context.draw(image, in: layout.screenContentRect)
         context.restoreGState()
 
@@ -597,10 +594,24 @@ enum ScreenshotBeautifierRenderer {
         context: CGContext
     ) {
         let palette = style.finish.palette
+        // Punch out the screen window so unused letterbox/pillarbox margins show the backdrop through.
+        let screenPath = CGPath(
+            roundedRect: layout.screenViewportRect,
+            cornerWidth: layout.screenCornerRadius,
+            cornerHeight: layout.screenCornerRadius,
+            transform: nil
+        )
+        let hollowClip = CGMutablePath()
+        hollowClip.addRect(layout.deviceBounds.insetBy(dx: -4, dy: -4))
+        hollowClip.addPath(screenPath)
 
         switch style.deviceModel {
         case .macBookPro, .macBookProDynamicIsland, .macBookAir, .macBookNeo:
+            context.saveGState()
+            context.addPath(hollowClip)
+            context.clip(using: .evenOdd)
             drawMacBookLid(layout: layout, palette: palette, context: context)
+            context.restoreGState()
             if let baseRect = layout.baseRect {
                 drawMacBookBase(
                     baseRect: baseRect,
@@ -620,7 +631,11 @@ enum ScreenshotBeautifierRenderer {
                     context: context
                 )
             }
+            context.saveGState()
+            context.addPath(hollowClip)
+            context.clip(using: .evenOdd)
             drawIMacChassis(layout: layout, palette: palette, context: context)
+            context.restoreGState()
         case .studioDisplay:
             if let standRect = layout.standRect, let footRect = layout.footRect {
                 drawDisplayStand(
@@ -631,7 +646,11 @@ enum ScreenshotBeautifierRenderer {
                     context: context
                 )
             }
+            context.saveGState()
+            context.addPath(hollowClip)
+            context.clip(using: .evenOdd)
             drawStudioDisplayChassis(layout: layout, palette: palette, context: context)
+            context.restoreGState()
         }
     }
 

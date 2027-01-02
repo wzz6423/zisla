@@ -59,25 +59,6 @@ enum ScreenshotBeautifierCanvasMath {
         )
     }
 
-    static func activeOutputPixelSize(
-        imageSize: CGSize,
-        pixelWidth: Int,
-        pixelHeight: Int,
-        style: ScreenshotBeautifierStyle
-    ) -> (width: Int, height: Int)? {
-        guard pixelWidth > 0, pixelHeight > 0 else { return nil }
-        guard style.isEnabled else {
-            return (pixelWidth, pixelHeight)
-        }
-        guard let layout = ScreenshotBeautifierRenderer.layout(
-            imageSize: imageSize,
-            pixelWidth: pixelWidth,
-            pixelHeight: pixelHeight,
-            style: style
-        ) else { return nil }
-        return (layout.outputPixelWidth, layout.outputPixelHeight)
-    }
-
     static func previewFrame(
         imageSize: CGSize,
         pixelWidth: Int,
@@ -214,7 +195,6 @@ private enum BackdropMode: String, CaseIterable, Identifiable {
 struct ScreenshotBeautifierPopoverView: View {
     @ObservedObject var model: ScreenshotEditorModel
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isSolidPalettePresented = false
@@ -229,13 +209,6 @@ struct ScreenshotBeautifierPopoverView: View {
 
     var body: some View {
         let style = model.beautifierStyle
-        let pixelSize = model.imagePixelSize
-        let outputSize = ScreenshotBeautifierCanvasMath.activeOutputPixelSize(
-            imageSize: model.image.size,
-            pixelWidth: pixelSize.width,
-            pixelHeight: pixelSize.height,
-            style: style
-        )
         let activeBackdropMode = BackdropMode.mode(for: style.backdrop)
         let backdropModeBinding = Binding<BackdropMode>(
             get: { activeBackdropMode },
@@ -383,29 +356,6 @@ struct ScreenshotBeautifierPopoverView: View {
                     range: ScreenshotBeautifierStyle.paddingRange,
                     readout: "\(Int(style.padding.rounded()))"
                 )
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                if let outputSize {
-                    AppLocalizedFormatText("输出尺寸 %ld × %ld", outputSize.width, outputSize.height)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                }
-                HStack {
-                    Button(AppLocalization.text("关闭套壳")) {
-                        model.disableBeautifier()
-                        dismiss()
-                    }
-                    .controlSize(.small)
-                    Spacer()
-                    Button(AppLocalization.text("重置")) {
-                        resetStyle()
-                    }
-                    .controlSize(.small)
-                    .disabled(style == ScreenshotBeautifierStyle(isEnabled: true))
-                }
             }
         }
         .padding(14)
@@ -584,9 +534,5 @@ struct ScreenshotBeautifierPopoverView: View {
     private func updateStyle(_ style: ScreenshotBeautifierStyle) {
         model.endBeautifierAdjustment()
         model.setBeautifierStyle(style)
-    }
-
-    private func resetStyle() {
-        model.resetBeautifier()
     }
 }
