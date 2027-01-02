@@ -67,7 +67,9 @@ final class ClipboardSystemTranslationBridge: ObservableObject {
             await LanguageAvailability().status(from: $0, to: $1)
         }
     ) async throws -> TranslationSession.Configuration {
-        let target = Locale.Language(identifier: request.targetLanguage)
+        let target = Locale.Language(
+            identifier: ClipboardTranslationService.normalizedLanguageIdentifier(request.targetLanguage)
+        )
         let status: LanguageAvailability.Status
         var source: Locale.Language?
         do {

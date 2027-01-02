@@ -110,12 +110,35 @@ enum SettingsSearchIndex {
                   anchor: .row(plugin.titleKey),
                   keywords: ["官方插件", "plugin:\(plugin.id)"] + plugin.keywords)
         }
+        if enabledPlugins.contains(.shortcutsPanel) {
+            rows(.shortcutsPanel, ["已固定快捷指令", "可用快捷指令"])
+        }
+        if enabledPlugins.contains(.scrollReverser) {
+            rows(.scrollReverser, [
+                "反转鼠标垂直滚动", "反转鼠标水平滚动",
+                "反转触控板垂直滚动", "反转触控板水平滚动", "排除的应用",
+            ])
+        }
         if settings.voiceInputEnabled {
             rows(.voice, ["组合识别"])
             if enabledPlugins.contains(.lipReading) {
                 let alternatives = VoiceInputRecognitionMode.allCases.filter { $0 != settings.voiceLipReadingDefaultMode }
                 rows(.voice, ["LipSense（英文）", "LipSense（中文）", "默认识别方式"] + alternatives.map(\.shortcutTitle))
             }
+        }
+        if enabledPlugins.contains(.liveActivity) {
+            entry(.liveActivity, "本机 HTTP 接口", anchor: .row("本机 HTTP 接口"), keywords: ["HTTP", "127.0.0.1", "Bearer", "API", "Live Activity"])
+            entry(.liveActivity, "接入方式", anchor: .row("接入方式"), keywords: ["zislactl", "Unix Socket", "curl", "Live Activity SDK"])
+        }
+        if enabledPlugins.contains(.devPorts) {
+            rows(.devPorts, ["端口范围", "显示系统端口", "收起态显示端口数量", "忽略端口"])
+        }
+        if enabledPlugins.contains(.cloudShare) {
+            rows(.cloudShare, [
+                "端点地址（HTTPS）", "存储桶名称", "区域",
+                "对象前缀（可选）", "自定义 CDN 地址（可选）", "寻址样式", "默认有效期",
+                "访问凭据（钥匙串）", "分享历史",
+            ])
         }
 
         rows(.features, [
@@ -236,7 +259,7 @@ enum SettingsSearchIndex {
                 ? ["连接时短暂显示耳机图标", "优先显示网络错误", "耳机图标大小"] : []))
         }
         if settings.lockScreenInfoEnabled {
-            rows(.notifications, ["锁屏文字", "显示农历"])
+            rows(.notifications, ["锁屏文字", "显示农历", "锁屏番茄钟卡片", "锁屏 AI 任务状态", "锁屏蓝牙设备电量"])
         }
         entry(.info, "收起态展示优先级", anchor: .group("收起态展示优先级"), keywords: ["恢复默认顺序"])
         if displayCount > 1 {
@@ -296,6 +319,12 @@ enum SettingsSearchIndex {
         }
         entry(.ai, "CLI 与 Skills", anchor: .group("CLI 与 Skills"), keywords: ["自动更新 CLI", "下载命令", "更新命令"])
         rows(.voice, ["识别语言", "录音模式", "使用模型", "格式化整理", "保留原始录音", "记录目录", "自定义热词"])
+        entry(.voice, "语音直译", anchor: .group("语音直译"), keywords: ["翻译", "直译"])
+        rows(.voice, ["启用语音直译", "目标语言", "直译快捷键"])
+        if settings.voiceModelConfiguration != nil {
+            entry(.voice, "按应用切换风格", anchor: .row("按应用切换风格"),
+                  keywords: ["应用风格", "添加应用", "从运行中应用添加"] + VoiceAppStylePreset.allCases.map(\.titleKey))
+        }
         entry(.voice, "快捷键", anchor: .row("快捷键"), keywords: ["输入监控"])
         entry(.ai, "本地模型", anchor: .group("本地模型"), keywords: ["添加本地模型", "URL / IP:端口", "模型名"])
         entry(.ai, "远端模型与凭据", anchor: .group("远端模型与凭据"), keywords: ["添加远端模型", "协议", "模型名"])

@@ -743,6 +743,8 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
     case volumeMixer
     case agentChat = "plugin:dev.zisla.agent-chat"
     case orbit = "plugin:dev.zisla.orbit"
+    case devPorts = "plugin:dev.zisla.dev-ports"
+    case shortcutsPanel = "plugin:dev.zisla.shortcuts-panel"
 
     public static let defaultOrder: [Self] = [
         .dashboard, .shelf, .clipboard, .download, .agenda, .toolbox,
@@ -783,6 +785,8 @@ public enum IslandModuleOrder: String, Codable, CaseIterable, Sendable, Equatabl
         case .volumeMixer: "应用音量混音器"
         case .agentChat: "Luma"
         case .orbit: "Orbit"
+        case .devPorts: "Harbor"
+        case .shortcutsPanel: "Relay"
         }
     }
 }
@@ -798,6 +802,59 @@ public enum BatteryPowerMode: Int, Codable, CaseIterable, Sendable {
         case .lowPower: "省电"
         case .highPower: "高性能"
         }
+    }
+}
+
+public struct DevPortsSettings: Codable, Equatable, Sendable {
+    public static let defaultMinPort = 1024
+    public static let defaultMaxPort = 65535
+    public static let fixedRefreshIntervalSeconds = 15
+
+    public var minPort: Int
+    public var maxPort: Int
+    public var ignoredPorts: [Int]
+    public var showSystemPorts: Bool
+    public var showCollapsedBadge: Bool
+
+    public static let `default` = Self()
+
+    public init(
+        minPort: Int = defaultMinPort,
+        maxPort: Int = defaultMaxPort,
+        ignoredPorts: [Int] = [],
+        showSystemPorts: Bool = false,
+        showCollapsedBadge: Bool = false
+    ) {
+        self.minPort = minPort
+        self.maxPort = maxPort
+        self.ignoredPorts = ignoredPorts
+        self.showSystemPorts = showSystemPorts
+        self.showCollapsedBadge = showCollapsedBadge
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = Self.default
+        minPort = try container.decodeIfPresent(Int.self, forKey: .minPort) ?? defaults.minPort
+        maxPort = try container.decodeIfPresent(Int.self, forKey: .maxPort) ?? defaults.maxPort
+        ignoredPorts = try container.decodeIfPresent([Int].self, forKey: .ignoredPorts) ?? defaults.ignoredPorts
+        showSystemPorts = try container.decodeIfPresent(Bool.self, forKey: .showSystemPorts) ?? defaults.showSystemPorts
+        showCollapsedBadge = try container.decodeIfPresent(Bool.self, forKey: .showCollapsedBadge) ?? defaults.showCollapsedBadge
+    }
+
+    public func normalized() -> Self {
+        let clampedMin = min(max(minPort, 1), 65535)
+        let clampedMax = min(max(maxPort, 1), 65535)
+        let low = min(clampedMin, clampedMax)
+        let high = max(clampedMin, clampedMax)
+        let cleanedIgnored = Array(Set(ignoredPorts.filter { (1...65535).contains($0) })).sorted()
+        return Self(
+            minPort: low,
+            maxPort: high,
+            ignoredPorts: cleanedIgnored,
+            showSystemPorts: showSystemPorts,
+            showCollapsedBadge: showCollapsedBadge
+        )
     }
 }
 
@@ -883,6 +940,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var lockScreenMessage: String
     /// Whether to show the lunar calendar above the native lock-screen clock; can be shown alongside the custom message.
     public var lockScreenShowsLunar: Bool
+    /// Whether to show an active Pomodoro timer card on the lock screen (omits custom timer names).
+    public var lockScreenShowsPomodoro: Bool
+    /// Whether to show a privacy-safe AI task status summary pill on the lock screen (provider icon, status, count only).
+    public var lockScreenShowsAIStatus: Bool
+    /// Whether to show connected Bluetooth accessory battery badges on the lock screen.
+    public var lockScreenShowsBluetoothBatteries: Bool
     public var quickNotesEnabled: Bool
     /// Mail integration; users can disable it in Settings if they don't want inbox metadata to be read.
     public var mailEnabled: Bool
@@ -1095,25 +1158,54 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Whether to format explicitly enumerated items into numbered lists during voice transcript cleanup.
     public var voiceStructuredFormattingEnabled: Bool
     public var voiceLipReadingEnabled: Bool
+    public var liveActivityEnabled: Bool
+    public var cloudShareEnabled: Bool
     public var voiceLipReadingDefaultMode: VoiceInputRecognitionMode
-    private var voiceHotkeyDefaultsVersion = 1
+    public var scrollReverserEnabled: Bool
+    public var scrollReverserReverseMouseVertical: Bool
+    public var scrollReverserReverseMouseHorizontal: Bool
+    public var scrollReverserReverseTrackpadVertical: Bool
+    public var scrollReverserReverseTrackpadHorizontal: Bool
+    public var scrollReverserExcludedBundleIDs: [String]
+    private var voiceHotkeyDefaultsVersion = 2
     public var voiceCombinedHotkey: VoiceInputHotkeyPreset?
     public var voiceAudioOnlyHotkey: VoiceInputHotkeyPreset?
     public var voiceLipOnlyHotkey: VoiceInputHotkeyPreset?
+    public var voiceTranslationEnabled: Bool
+    public var voiceTranslationTargetLanguage: VoiceTranslationTargetLanguage
+    public var voiceTranslationHotkey: VoiceInputHotkeyPreset?
+    public var voiceAppStyleEnabled: Bool
+    public var voiceAppStyleRules: [VoiceAppStyleRule]
+    public var shortcutsPanelEnabled: Bool
 
     public var activeVoiceInputBindings: [VoiceInputBinding] {
         guard voiceInputEnabled else { return [] }
         let primary = voiceLipReadingEnabled ? voiceLipReadingDefaultMode : .voiceOnly
         var result = [VoiceInputBinding(label: "语音输入", hotkey: voiceInputHotkeyPreset, mode: primary)]
-        guard voiceLipReadingEnabled else { return result }
-        let alternatives: [(VoiceInputRecognitionMode, VoiceInputHotkeyPreset?)] = [
-            (.audioAndLip, voiceCombinedHotkey), (.voiceOnly, voiceAudioOnlyHotkey), (.lipOnly, voiceLipOnlyHotkey),
-        ]
-        for (mode, shortcut) in alternatives where mode != primary {
-            guard let shortcut, !result.contains(where: { $0.hotkey.conflicts(with: shortcut) }) else { continue }
-            result.append(.init(label: mode.shortcutTitle, hotkey: shortcut, mode: mode))
+        if voiceLipReadingEnabled {
+            let alternatives: [(VoiceInputRecognitionMode, VoiceInputHotkeyPreset?)] = [
+                (.audioAndLip, voiceCombinedHotkey), (.voiceOnly, voiceAudioOnlyHotkey), (.lipOnly, voiceLipOnlyHotkey),
+            ]
+            for (mode, shortcut) in alternatives where mode != primary {
+                guard let shortcut, !result.contains(where: { $0.hotkey.conflicts(with: shortcut) }) else { continue }
+                result.append(.init(label: mode.shortcutTitle, hotkey: shortcut, mode: mode))
+            }
+        }
+        if voiceTranslationEnabled, let translationHotkey = voiceTranslationHotkey,
+           !result.contains(where: { $0.hotkey.conflicts(with: translationHotkey) }) {
+            result.append(.init(label: "语音直译快捷键", hotkey: translationHotkey, mode: primary, translates: true))
         }
         return result
+    }
+
+    public func matchingVoiceAppStyleRule(forBundleIdentifier bundleIdentifier: String?) -> VoiceAppStyleRule? {
+        guard voiceAppStyleEnabled,
+              let rawID = bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawID.isEmpty else { return nil }
+        let normalized = rawID.lowercased()
+        return voiceAppStyleRules.first {
+            $0.isEnabled && $0.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalized
+        }
     }
 
     public var activeVoiceInputHotkeys: [(label: String, hotkey: VoiceInputHotkeyPreset)] {
@@ -1147,6 +1239,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var keyboardTypingStatsEnabled: Bool
     /// Whether closing a compatible MacBook lid plays the screen depth animation.
     public var lidCloseAnimationEnabled: Bool
+    public var devPortsEnabled: Bool
+    public var devPortsSettings: DevPortsSettings
 
     /// Marks migrations complete for new settings so supplied preferences are not treated as legacy defaults.
     /// Quota monitoring and display remain independent; dimensions and priorities follow placement constraints.
@@ -1204,6 +1298,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         lockScreenInfoEnabled: Bool = true,
         lockScreenMessage: String = "",
         lockScreenShowsLunar: Bool = true,
+        lockScreenShowsPomodoro: Bool = true,
+        lockScreenShowsAIStatus: Bool = false,
+        lockScreenShowsBluetoothBatteries: Bool = true,
         quickNotesEnabled: Bool = true,
         mailEnabled: Bool = true,
         mailAccountNames: Set<String> = [],
@@ -1311,10 +1408,24 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceCustomHotwords: [String] = [],
         voiceStructuredFormattingEnabled: Bool = true,
         voiceLipReadingEnabled: Bool = false,
+        liveActivityEnabled: Bool = false,
+        cloudShareEnabled: Bool = false,
         voiceLipReadingDefaultMode: VoiceInputRecognitionMode = .voiceOnly,
+        scrollReverserEnabled: Bool = false,
+        scrollReverserReverseMouseVertical: Bool = true,
+        scrollReverserReverseMouseHorizontal: Bool = false,
+        scrollReverserReverseTrackpadVertical: Bool = false,
+        scrollReverserReverseTrackpadHorizontal: Bool = false,
+        scrollReverserExcludedBundleIDs: [String] = [],
         voiceCombinedHotkey: VoiceInputHotkeyPreset? = .rightOptionLM,
         voiceAudioOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionM,
         voiceLipOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionL,
+        voiceTranslationEnabled: Bool = true,
+        voiceTranslationTargetLanguage: VoiceTranslationTargetLanguage = .english,
+        voiceTranslationHotkey: VoiceInputHotkeyPreset? = .optionT,
+        voiceAppStyleEnabled: Bool = false,
+        voiceAppStyleRules: [VoiceAppStyleRule] = [],
+        shortcutsPanelEnabled: Bool = false,
         screenshotEnabled: Bool = true,
         screenshotHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.capture,
         screenshotPinHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.pin,
@@ -1333,7 +1444,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         keyboardPlaysReleaseSound: Bool = true,
         keyboardUsesPitchVariation: Bool = true,
         keyboardTypingStatsEnabled: Bool = true,
-        lidCloseAnimationEnabled: Bool = true
+        lidCloseAnimationEnabled: Bool = true,
+        devPortsEnabled: Bool = false,
+        devPortsSettings: DevPortsSettings = .default
     ) {
         self.mediaEnabled = mediaEnabled
         self.mediaSource = mediaSource
@@ -1388,6 +1501,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.lockScreenInfoEnabled = lockScreenInfoEnabled
         self.lockScreenMessage = lockScreenMessage
         self.lockScreenShowsLunar = lockScreenShowsLunar
+        self.lockScreenShowsPomodoro = lockScreenShowsPomodoro
+        self.lockScreenShowsAIStatus = lockScreenShowsAIStatus
+        self.lockScreenShowsBluetoothBatteries = lockScreenShowsBluetoothBatteries
         self.quickNotesEnabled = quickNotesEnabled
         self.mailEnabled = mailEnabled
         self.mailAccountNames = mailAccountNames
@@ -1515,10 +1631,24 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.voiceCustomHotwords = VoiceLexicon.normalizedCustomTerms(voiceCustomHotwords)
         self.voiceStructuredFormattingEnabled = voiceStructuredFormattingEnabled
         self.voiceLipReadingEnabled = voiceLipReadingEnabled
+        self.liveActivityEnabled = liveActivityEnabled
+        self.cloudShareEnabled = cloudShareEnabled
         self.voiceLipReadingDefaultMode = voiceLipReadingDefaultMode
+        self.scrollReverserEnabled = scrollReverserEnabled
+        self.scrollReverserReverseMouseVertical = scrollReverserReverseMouseVertical
+        self.scrollReverserReverseMouseHorizontal = scrollReverserReverseMouseHorizontal
+        self.scrollReverserReverseTrackpadVertical = scrollReverserReverseTrackpadVertical
+        self.scrollReverserReverseTrackpadHorizontal = scrollReverserReverseTrackpadHorizontal
+        self.scrollReverserExcludedBundleIDs = Self.normalizedScrollReverserBundleIDs(scrollReverserExcludedBundleIDs)
         self.voiceCombinedHotkey = voiceCombinedHotkey
         self.voiceAudioOnlyHotkey = voiceAudioOnlyHotkey
         self.voiceLipOnlyHotkey = voiceLipOnlyHotkey
+        self.voiceTranslationEnabled = voiceTranslationEnabled
+        self.voiceTranslationTargetLanguage = voiceTranslationTargetLanguage
+        self.voiceTranslationHotkey = voiceTranslationHotkey
+        self.voiceAppStyleEnabled = voiceAppStyleEnabled
+        self.voiceAppStyleRules = voiceAppStyleRules
+        self.shortcutsPanelEnabled = shortcutsPanelEnabled
         self.screenshotEnabled = screenshotEnabled
         self.screenshotHotkey = screenshotHotkey
         self.screenshotPinHotkey = screenshotPinHotkey
@@ -1539,6 +1669,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.keyboardUsesPitchVariation = keyboardUsesPitchVariation
         self.keyboardTypingStatsEnabled = keyboardTypingStatsEnabled
         self.lidCloseAnimationEnabled = lidCloseAnimationEnabled
+        self.devPortsEnabled = devPortsEnabled
+        self.devPortsSettings = devPortsSettings.normalized()
     }
 
     /// Falls back to all current displays when all selected displays are disconnected, so activity notices remain visible.
@@ -1630,6 +1762,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case lockScreenInfoEnabled
         case lockScreenMessage
         case lockScreenShowsLunar
+        case lockScreenShowsPomodoro
+        case lockScreenShowsAIStatus
+        case lockScreenShowsBluetoothBatteries
         case quickNotesEnabled
         case mailEnabled
         case mailAccountNames
@@ -1739,11 +1874,25 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case voiceCustomHotwords
         case voiceStructuredFormattingEnabled
         case voiceLipReadingEnabled
+        case liveActivityEnabled
+        case cloudShareEnabled
         case voiceLipReadingDefaultMode
+        case scrollReverserEnabled
+        case scrollReverserReverseMouseVertical
+        case scrollReverserReverseMouseHorizontal
+        case scrollReverserReverseTrackpadVertical
+        case scrollReverserReverseTrackpadHorizontal
+        case scrollReverserExcludedBundleIDs
         case voiceHotkeyDefaultsVersion
         case voiceCombinedHotkey
         case voiceAudioOnlyHotkey
         case voiceLipOnlyHotkey
+        case voiceTranslationEnabled
+        case voiceTranslationTargetLanguage
+        case voiceTranslationHotkey
+        case voiceAppStyleEnabled
+        case voiceAppStyleRules
+        case shortcutsPanelEnabled
         case screenshotEnabled
         case screenshotHotkey
         case screenshotPinHotkey
@@ -1764,6 +1913,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case keyboardUsesPitchVariation
         case keyboardTypingStatsEnabled
         case lidCloseAnimationEnabled
+        case devPortsEnabled
+        case devPortsSettings
     }
 
     private enum LegacyCodingKeys: String, CodingKey {
@@ -1900,6 +2051,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         lockScreenInfoEnabled = try container.decodeIfPresent(Bool.self, forKey: .lockScreenInfoEnabled) ?? defaults.lockScreenInfoEnabled
         lockScreenMessage = try container.decodeIfPresent(String.self, forKey: .lockScreenMessage) ?? defaults.lockScreenMessage
         lockScreenShowsLunar = try container.decodeIfPresent(Bool.self, forKey: .lockScreenShowsLunar) ?? defaults.lockScreenShowsLunar
+        lockScreenShowsPomodoro = try container.decodeIfPresent(Bool.self, forKey: .lockScreenShowsPomodoro) ?? defaults.lockScreenShowsPomodoro
+        lockScreenShowsAIStatus = try container.decodeIfPresent(Bool.self, forKey: .lockScreenShowsAIStatus) ?? defaults.lockScreenShowsAIStatus
+        lockScreenShowsBluetoothBatteries = try container.decodeIfPresent(Bool.self, forKey: .lockScreenShowsBluetoothBatteries) ?? defaults.lockScreenShowsBluetoothBatteries
         quickNotesEnabled = try container.decodeIfPresent(Bool.self, forKey: .quickNotesEnabled) ?? defaults.quickNotesEnabled
         mailEnabled = try container.decodeIfPresent(Bool.self, forKey: .mailEnabled) ?? defaults.mailEnabled
         mailAccountNames = try container.decodeIfPresent(Set<String>.self, forKey: .mailAccountNames) ?? defaults.mailAccountNames
@@ -2270,10 +2424,42 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .voiceLipReadingEnabled
         ) ?? defaults.voiceLipReadingEnabled
+        liveActivityEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .liveActivityEnabled
+        ) ?? defaults.liveActivityEnabled
+        cloudShareEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .cloudShareEnabled
+        ) ?? defaults.cloudShareEnabled
         voiceLipReadingDefaultMode = try container.decodeIfPresent(
             VoiceInputRecognitionMode.self,
             forKey: .voiceLipReadingDefaultMode
         ) ?? defaults.voiceLipReadingDefaultMode
+        scrollReverserEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .scrollReverserEnabled
+        ) ?? defaults.scrollReverserEnabled
+        scrollReverserReverseMouseVertical = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .scrollReverserReverseMouseVertical
+        ) ?? defaults.scrollReverserReverseMouseVertical
+        scrollReverserReverseMouseHorizontal = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .scrollReverserReverseMouseHorizontal
+        ) ?? defaults.scrollReverserReverseMouseHorizontal
+        scrollReverserReverseTrackpadVertical = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .scrollReverserReverseTrackpadVertical
+        ) ?? defaults.scrollReverserReverseTrackpadVertical
+        scrollReverserReverseTrackpadHorizontal = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .scrollReverserReverseTrackpadHorizontal
+        ) ?? defaults.scrollReverserReverseTrackpadHorizontal
+        scrollReverserExcludedBundleIDs = Self.normalizedScrollReverserBundleIDs(
+            try container.decodeIfPresent([String].self, forKey: .scrollReverserExcludedBundleIDs)
+                ?? defaults.scrollReverserExcludedBundleIDs
+        )
         voiceCombinedHotkey = try container.decodeIfPresent(
             VoiceInputHotkeyPreset.self,
             forKey: .voiceCombinedHotkey
@@ -2286,8 +2472,33 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             VoiceInputHotkeyPreset.self,
             forKey: .voiceLipOnlyHotkey
         )
+        voiceTranslationEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .voiceTranslationEnabled
+        ) ?? defaults.voiceTranslationEnabled
+        voiceTranslationTargetLanguage = try container.decodeIfPresent(
+            String.self,
+            forKey: .voiceTranslationTargetLanguage
+        ).flatMap(VoiceTranslationTargetLanguage.init(rawValue:)) ?? defaults.voiceTranslationTargetLanguage
+        voiceTranslationHotkey = try container.decodeIfPresent(
+            VoiceInputHotkeyPreset.self,
+            forKey: .voiceTranslationHotkey
+        )
+        voiceAppStyleEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .voiceAppStyleEnabled
+        ) ?? defaults.voiceAppStyleEnabled
+        voiceAppStyleRules = try container.decodeIfPresent(
+            [VoiceAppStyleRule].self,
+            forKey: .voiceAppStyleRules
+        ) ?? defaults.voiceAppStyleRules
+        shortcutsPanelEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .shortcutsPanelEnabled
+        ) ?? defaults.shortcutsPanelEnabled
         // After migration, absent optional bindings mean the user deliberately cleared them.
-        if !container.contains(.voiceHotkeyDefaultsVersion) {
+        let decodedVoiceHotkeyVersion = try container.decodeIfPresent(Int.self, forKey: .voiceHotkeyDefaultsVersion) ?? 0
+        if decodedVoiceHotkeyVersion < 1 {
             if voiceInputHotkeyPreset == .optionSpace, voiceCombinedHotkey == nil,
                voiceAudioOnlyHotkey == nil, voiceLipOnlyHotkey == nil {
                 voiceInputHotkeyPreset = defaults.voiceInputHotkeyPreset
@@ -2297,6 +2508,15 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             voiceAudioOnlyHotkey = voiceAudioOnlyHotkey ?? defaults.voiceAudioOnlyHotkey
             voiceLipOnlyHotkey = voiceLipOnlyHotkey ?? defaults.voiceLipOnlyHotkey
         }
+        if decodedVoiceHotkeyVersion < 2, voiceTranslationHotkey == nil,
+           let defaultTranslationHotkey = defaults.voiceTranslationHotkey {
+            let occupiedVoiceHotkeys = [voiceInputHotkeyPreset]
+                + [voiceCombinedHotkey, voiceAudioOnlyHotkey, voiceLipOnlyHotkey].compactMap { $0 }
+            if !occupiedVoiceHotkeys.contains(where: { defaultTranslationHotkey.conflicts(with: $0) }) {
+                voiceTranslationHotkey = defaultTranslationHotkey
+            }
+        }
+        voiceHotkeyDefaultsVersion = 2
         screenshotEnabled = try container.decodeIfPresent(
             Bool.self,
             forKey: .screenshotEnabled
@@ -2362,6 +2582,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             if voiceLipReadingEnabled {
                 occupied.append(contentsOf: [voiceCombinedHotkey, voiceAudioOnlyHotkey, voiceLipOnlyHotkey].compactMap { $0 })
             }
+            if voiceTranslationEnabled, let voiceTranslationHotkey {
+                occupied.append(voiceTranslationHotkey)
+            }
         }
         if clipboardAssistantEnabled, let hotkey = clipboardAssistantTriggerConfiguration.hotkey {
             occupied.append(hotkey)
@@ -2405,6 +2628,20 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         keyboardUsesPitchVariation = try container.decodeIfPresent(Bool.self, forKey: .keyboardUsesPitchVariation) ?? defaults.keyboardUsesPitchVariation
         keyboardTypingStatsEnabled = try container.decodeIfPresent(Bool.self, forKey: .keyboardTypingStatsEnabled) ?? defaults.keyboardTypingStatsEnabled
         lidCloseAnimationEnabled = try container.decodeIfPresent(Bool.self, forKey: .lidCloseAnimationEnabled) ?? defaults.lidCloseAnimationEnabled
+        devPortsEnabled = try container.decodeIfPresent(Bool.self, forKey: .devPortsEnabled) ?? defaults.devPortsEnabled
+        devPortsSettings = (try? container.decode(DevPortsSettings.self, forKey: .devPortsSettings))?.normalized()
+            ?? defaults.devPortsSettings
+    }
+
+    public static func normalizedScrollReverserBundleIDs(_ raw: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for item in raw {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { continue }
+            result.append(trimmed)
+        }
+        return result.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
     private static func islandDimension(_ value: Double, range: ClosedRange<Double>, fallback: Double) -> Double {

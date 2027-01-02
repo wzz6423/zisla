@@ -283,6 +283,129 @@ struct ClipboardTranslationServiceTests {
         #expect(TranslationURLProtocol.requests(for: session).count >= 2)
     }
 
+    @Test(arguments: [
+        #"[[["Hello","你好",null,null],[null,null,"Nǐ hǎo"]],null,"zh-CN"]"#,
+        #"[[["Hello","你好",null,null],[null,null,null,"Nǐ hǎo"]],null,"zh-CN"]"#,
+    ])
+    func googleSkipsTrailingTransliterationTuples(_ body: String) async throws {
+        let session = session { _ in .body(body) }
+        defer { TranslationURLProtocol.finish(session) }
+        #expect(try await ClipboardTranslationService.google(text: "你好", targetLanguage: "en", session: session) == "Hello")
+    }
+
+    @Test(arguments: [
+        #"[[[null,null,"Nǐ hǎo"]],null,"zh-CN"]"#,
+        #"[[["   ","你好",null,null],[null,null,"Nǐ hǎo"]],null,"zh-CN"]"#,
+    ])
+    func googleRejectsTransliterationOnlyAndWhitespacePayloads(_ body: String) async {
+        let session = session { _ in .body(body) }
+        defer { TranslationURLProtocol.finish(session) }
+        await #expect(throws: ClipboardTranslationError.invalidResponse) {
+            try await ClipboardTranslationService.google(text: "你好", targetLanguage: "en", session: session)
+        }
+    }
+
+    @Test
+    func googleDictChromeParsesRowsAndStringArraysWithoutQueryInjection() async throws {
+        let text = "你好 + 世界 & q=INJECTED?\n第二行"
+        let rowSession = session { _ in
+            .body(#"[["Hello ","zh-CN"],["world","zh-CN"]]"#)
+        }
+        defer { TranslationURLProtocol.finish(rowSession) }
+        #expect(try await ClipboardTranslationService.googleDictChrome(text: text, targetLanguage: "en", session: rowSession) == "Hello world")
+        let request = try #require(TranslationURLProtocol.requests(for: rowSession).first)
+        #expect(request.url?.host == "clients5.google.com")
+        #expect(request.url?.path == "/translate_a/t")
+        #expect(Self.formQuery(request)["client"] == "dict-chrome-ex")
+        #expect(Self.formQuery(request)["sl"] == "auto")
+        #expect(Self.formQuery(request)["tl"] == "en")
+        #expect(Self.formQuery(request)["q"] == text)
+        #expect(Self.formQuery(request).count == 4)
+        #expect(!request.httpShouldHandleCookies)
+        #expect(request.cachePolicy == .reloadIgnoringLocalCacheData)
+
+        let stringArraySession = session { _ in
+            .body(#"["Hello\nworld"]"#)
+        }
+        defer { TranslationURLProtocol.finish(stringArraySession) }
+        #expect(try await ClipboardTranslationService.googleDictChrome(text: text, targetLanguage: "en", session: stringArraySession) == "Hello\nworld")
+    }
+
+    @Test(arguments: ["", "{}", "[]", "[[]]", #"[[""]]"#, #"[""]"#, #"[[null]]"#, #"[[123]]"#, #"[["   ","zh-CN"]]"#, #"[["first","zh-CN"],[""]]"#])
+    func googleDictChromeRejectsMalformedAndEmptyPayloads(_ body: String) async {
+        let session = session { _ in .body(body) }
+        defer { TranslationURLProtocol.finish(session) }
+        await #expect(throws: (any Error).self) {
+            try await ClipboardTranslationService.googleDictChrome(text: "你好", targetLanguage: "en", session: session)
+        }
+    }
+
+    @Test
+    func googleDictChromeRejectsNon200Responses() async {
+        let session = session { _ in .body(#"[["Hello","zh-CN"]]"#, status: 429) }
+        defer { TranslationURLProtocol.finish(session) }
+        await #expect(throws: ClipboardTranslationError.invalidResponse) {
+            try await ClipboardTranslationService.googleDictChrome(text: "你好", targetLanguage: "en", session: session)
+        }
+    }
+
+    @Test
+    func myMemoryAllowsNullQuotaFinishedWhenTranslationIsValidAndRejectsWarningText() async throws {
+        let validSession = session { _ in
+            .body(#"{"responseData":{"translatedText":"你好世界"},"quotaFinished":null,"responseStatus":200}"#)
+        }
+        defer { TranslationURLProtocol.finish(validSession) }
+        #expect(try await ClipboardTranslationService.myMemory(text: "Hello world.", targetLanguage: "zh-CN", session: validSession) == "你好世界")
+
+        for warningBody in [
+            #"{"responseData":{"translatedText":"MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY."},"quotaFinished":null,"responseStatus":200}"#,
+            #"{"responseData":{"translatedText":"mymemory warning: quota reached"},"quotaFinished":false,"responseStatus":200}"#,
+        ] {
+            let warningSession = session { _ in .body(warningBody) }
+            defer { TranslationURLProtocol.finish(warningSession) }
+            await #expect(throws: ClipboardTranslationError.invalidResponse) {
+                try await ClipboardTranslationService.myMemory(text: "Hello world.", targetLanguage: "zh-CN", session: warningSession)
+            }
+        }
+    }
+
+    @Test
+    func languageNormalizationAndSameLanguageCheckKeepChineseScriptsSeparate() {
+        #expect(ClipboardTranslationService.normalizedLanguageIdentifier("zh-CN") == "zh-Hans")
+        #expect(ClipboardTranslationService.normalizedLanguageIdentifier("zh-cn") == "zh-Hans")
+        #expect(ClipboardTranslationService.normalizedLanguageIdentifier("zh-TW") == "zh-Hant")
+        #expect(ClipboardTranslationService.normalizedLanguageIdentifier("zh-tw") == "zh-Hant")
+        #expect(ClipboardTranslationService.normalizedLanguageIdentifier("pt-BR") == "pt-BR")
+        #expect(ClipboardTranslationService.normalizedLanguageIdentifier(" nl ") == "nl")
+
+        #expect(ClipboardTranslationService.isAlreadyInTargetLanguage("Hello world, how are you doing today?", targetLanguage: "en"))
+        #expect(ClipboardTranslationService.isAlreadyInTargetLanguage("这是一段简体中文测试", targetLanguage: "zh-CN"))
+        #expect(ClipboardTranslationService.isAlreadyInTargetLanguage("這是一段繁體中文測試", targetLanguage: "zh-TW"))
+        #expect(!ClipboardTranslationService.isAlreadyInTargetLanguage("这是一段简体中文测试", targetLanguage: "zh-TW"))
+        #expect(!ClipboardTranslationService.isAlreadyInTargetLanguage("這是一段繁體中文測試", targetLanguage: "zh-CN"))
+        #expect(!ClipboardTranslationService.isAlreadyInTargetLanguage("Hello world, how are you doing today?", targetLanguage: "zh-CN"))
+        #expect(!ClipboardTranslationService.isAlreadyInTargetLanguage("Hello", targetLanguage: "en"))
+        #expect(!ClipboardTranslationService.isAlreadyInTargetLanguage("你好", targetLanguage: "zh-TW"))
+        #expect(!ClipboardTranslationService.isAlreadyInTargetLanguage("   ", targetLanguage: "en"))
+    }
+
+    @Test(arguments: [URLError.Code.timedOut, .notConnectedToInternet])
+    func aGooglePrimaryFailureAllowsDictChromeToWin(_ failure: URLError.Code) async throws {
+        let session = session { request in
+            switch request.url?.host {
+            case "translate.googleapis.com":
+                return .failure(failure)
+            case "clients5.google.com":
+                return .body(#"[["你好世界","en"]]"#)
+            default:
+                return .body(#"{"responseData":{"translatedText":"MYMEMORY WARNING: QUOTA"},"quotaFinished":null,"responseStatus":200}"#)
+            }
+        }
+        defer { TranslationURLProtocol.finish(session) }
+        let translated = try await ClipboardTranslationService.live(session: session).translate("Hello world.", targetLanguage: "zh-CN")
+        #expect(translated == "你好世界")
+    }
+
     @Test(arguments: [URLError.Code.timedOut, .notConnectedToInternet])
     func aGoogleTransportFailureAllowsMyMemoryToWin(_ failure: URLError.Code) async throws {
         let session = session { request in
@@ -292,7 +415,7 @@ struct ClipboardTranslationServiceTests {
         defer { TranslationURLProtocol.finish(session) }
         let translated = try await ClipboardTranslationService.live(session: session).translate("Hello world.", targetLanguage: "zh-CN")
         #expect(translated == "你好世界")
-        #expect(Set(TranslationURLProtocol.requests(for: session).compactMap { $0.url?.host }) == ["translate.googleapis.com", "api.mymemory.translated.net"])
+        #expect(Set(TranslationURLProtocol.requests(for: session).compactMap { $0.url?.host }) == ["translate.googleapis.com", "clients5.google.com", "api.mymemory.translated.net"])
     }
 
     @Test

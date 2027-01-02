@@ -235,7 +235,7 @@ struct IslandDashboardViewLayoutTests {
     @Test @MainActor
     func recordingKeepsTheLatestScreenBudgetWithoutResizingItsCompactSurface() async throws {
         var delegate: AppDelegate? = AppDelegate()
-        weak var weakDelegate = delegate
+        weak let weakDelegate = delegate
         let camera = cameraLayout(thickness: 24)
         let requestedCompact = IslandModuleLayout.compactSurface(
             collapsedSize: camera.collapsedFrame.size, overflowWidth: camera.collapsedFrame.width, edge: camera.edge

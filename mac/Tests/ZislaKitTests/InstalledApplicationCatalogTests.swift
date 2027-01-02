@@ -44,6 +44,44 @@ struct InstalledApplicationCatalogTests {
     }
 
     @Test
+    func indexesLocalizedNamesFromInfoPlistLoctableAndIgnoresMalformedTables() throws {
+        let directory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let bundleURL = try Self.makeBundle(
+            named: "ScriptTool",
+            bundleIdentifier: "com.example.script-tool",
+            displayName: "ScriptTool",
+            in: directory
+        )
+        let resourcesURL = bundleURL.appendingPathComponent("Contents/Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resourcesURL, withIntermediateDirectories: true)
+        let loctable: [String: Any] = [
+            "zh_CN": [
+                "CFBundleDisplayName": "脚本编辑器",
+                "CFBundleName": "脚本工具",
+            ],
+        ]
+        let loctableData = try PropertyListSerialization.data(fromPropertyList: loctable, format: .binary, options: 0)
+        try loctableData.write(to: resourcesURL.appendingPathComponent("InfoPlist.loctable"))
+
+        let localized = try #require(
+            InstalledApplicationCatalog.installedApplication(at: bundleURL, preferredLanguages: ["zh-Hans-CN", "en"])
+        )
+        #expect(localized.displayName == "脚本编辑器")
+        #expect(localized.matchKeys.contains("脚本编辑器"))
+        #expect(localized.matchKeys.contains("脚本工具"))
+        #expect(localized.matchKeys.contains("scripttool"))
+
+        // Malformed loctable leaves the bundle resolvable via Info.plist and filename.
+        try Data("not a plist".utf8).write(to: resourcesURL.appendingPathComponent("InfoPlist.loctable"))
+        let fallback = try #require(
+            InstalledApplicationCatalog.installedApplication(at: bundleURL, preferredLanguages: ["zh-Hans-CN", "en"])
+        )
+        #expect(fallback.displayName == "ScriptTool")
+        #expect(fallback.matchKeys.contains("scripttool"))
+    }
+
+    @Test
     func bundleWithoutDisplayNamesFallsBackToTheFileName() throws {
         let directory = try Self.makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -187,6 +225,7 @@ struct InstalledApplicationCatalogTests {
         return url
     }
 
+    @discardableResult
     private static func makeBundle(
         named name: String,
         bundleIdentifier: String,

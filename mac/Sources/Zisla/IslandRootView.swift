@@ -18,6 +18,7 @@ struct IslandRootView: View {
     var onPinChanged: (Bool) -> Void
     var onTransientInteractionChanged: (Bool) -> Void
     var onSettingsRequested: () -> Void
+    var onSettingsSectionRequested: (SettingsSection) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
@@ -51,7 +52,8 @@ struct IslandRootView: View {
         onPointerExited: @escaping () -> Void,
         onPinChanged: @escaping (Bool) -> Void,
         onTransientInteractionChanged: @escaping (Bool) -> Void,
-        onSettingsRequested: @escaping () -> Void
+        onSettingsRequested: @escaping () -> Void,
+        onSettingsSectionRequested: @escaping (SettingsSection) -> Void
     ) {
         _model = ObservedObject(wrappedValue: model)
         _petController = ObservedObject(wrappedValue: petController)
@@ -66,6 +68,7 @@ struct IslandRootView: View {
         self.onPinChanged = onPinChanged
         self.onTransientInteractionChanged = onTransientInteractionChanged
         self.onSettingsRequested = onSettingsRequested
+        self.onSettingsSectionRequested = onSettingsSectionRequested
     }
 
     var body: some View {
@@ -225,8 +228,12 @@ struct IslandRootView: View {
                                     }
                                 } else if model.isTeleprompterPresented {
                                     DeferredMount {
-                                        TeleprompterView(onClose: model.dismissTeleprompter)
-                                            .frame(width: surfaceSize.width, height: surfaceSize.height)
+                                        TeleprompterView(
+                                            lipReading: model.lipReading,
+                                            settingsStore: settingsStore,
+                                            onClose: model.dismissTeleprompter
+                                        )
+                                        .frame(width: surfaceSize.width, height: surfaceSize.height)
                                     }
                                 } else {
                                     DeferredMount {
@@ -249,7 +256,8 @@ struct IslandRootView: View {
                                             keepsIconsAdjacent: islandLayoutStyle == .pill
                                                 && islandPlacementMode == .custom,
                                             isLipOnly: voiceInput.activeRecognitionMode == .lipOnly,
-                                            audioLevel: CGFloat(voiceInput.audioLevel)
+                                            audioLevel: CGFloat(voiceInput.audioLevel),
+                                            translationTargetLanguage: voiceInput.translationTargetLanguage
                                         )
                                         .frame(height: layout.islandSize.height, alignment: .top)
                                     } else if showsCompactTransientNotice, let notice = model.transientMessage {
@@ -324,6 +332,15 @@ struct IslandRootView: View {
                                                             AgentChatView(plugin: model.agentChat, model: model)
                                                         case .orbit:
                                                             AgentChatView(plugin: model.orbit, model: model)
+                                                        case .devPorts:
+                                                            DevPortsModuleView(plugin: model.devPorts)
+                                                        case .shortcutsPanel:
+                                                            ShortcutsPanelModuleView(
+                                                                plugin: model.shortcutsPanel,
+                                                                onOpenSettings: {
+                                                                    onSettingsSectionRequested(.shortcutsPanel)
+                                                                }
+                                                            )
                                                         case .volumeMixer:
                                                             ApplicationVolumeMixerModuleView(
                                                                 service: model.applicationVolumes,
@@ -337,6 +354,7 @@ struct IslandRootView: View {
                                                                 service: model.systemMonitor,
                                                                 batteryMonitor: model.battery,
                                                                 networkMonitor: model.networkBattery,
+                                                                bluetoothControls: model.bluetoothAudioControl,
                                                                 showsSystemMonitor: settingsStore.settings.systemMonitorEnabled,
                                                                 showsBatteryMonitor: settingsStore.settings.systemMonitorEnabled,
                                                                 onCleanupRequested: cleanupPanelPresentation.present,
@@ -522,12 +540,15 @@ struct IslandRootView: View {
                 sceneryTransit = nil
             }
         }
-        .background(
+        .background {
             SystemCleanupPanelPresenter(
                 presentationState: cleanupPanelPresentation,
                 service: model.systemMonitor
             )
-        )
+            if #available(macOS 15.0, *) {
+                ClipboardSystemTranslationView(bridge: model.voiceSystemTranslation)
+            }
+        }
         .clipped()
         .ignoresSafeArea(edges: .top)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
@@ -1105,57 +1126,63 @@ struct CollapsedPetView: View {
     var isOnPhysicalNotch: Bool
     var screenLayout: ScreenOverlayLayout? = nil
     var compactBarFrame: CGRect? = nil
+    var panelFrame: CGRect? = nil
+    var frameAnimation: Animation? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { proxy in
+        GeometryReader { _ in
             if model.settingsStore.settings.petEnabled,
-               let sprite = petController.sprite {
-                if let screenLayout, screenLayout.style == .pill {
-                    Self.pillPet(sprite: sprite, behavior: petController.behavior, layout: screenLayout,
-                                 compactBarFrame: compactBarFrame ?? screenLayout.collapsedFrame, side: model.settingsStore.settings.petSide)
-                } else {
-                    let horizontalInset = CollapsedPetLayout.outerGap
-                    let verticalInset = min(4, max(2, proxy.size.height * 0.1))
-                    let size = max(
-                        0,
-                        min(
-                            CollapsedPetLayout.maximumPetSize,
-                            proxy.size.width - horizontalInset * 2,
-                            proxy.size.height - verticalInset * 2
-                        )
-                    )
-                    let side = model.settingsStore.settings.petSide
-                    IslandPetView(
-                        sprite: sprite,
-                        behavior: petController.behavior,
-                        side: side,
-                        size: CGSize(width: size, height: size)
-                    )
-                    .padding(
-                        side == .right ? .trailing : .leading,
-                        horizontalInset
-                    )
-                    .padding(.top, verticalInset)
-                    .frame(
-                        maxWidth: .infinity,
-                        maxHeight: .infinity,
-                        alignment: side == .right ? .topTrailing : .topLeading
-                    )
-                }
+               let sprite = petController.sprite,
+               let screenLayout {
+                Self.petContent(
+                    sprite: sprite,
+                    behavior: petController.behavior,
+                    layout: screenLayout,
+                    compactBarFrame: compactBarFrame ?? screenLayout.collapsedFrame,
+                    panelFrame: panelFrame,
+                    side: model.settingsStore.settings.petSide,
+                    frameAnimation: reduceMotion ? nil : frameAnimation
+                )
             }
+        }
+    }
+
+    @ViewBuilder
+    static func petContent(
+        sprite: PetSprite,
+        behavior: PetBehaviorController,
+        layout: ScreenOverlayLayout,
+        compactBarFrame: CGRect?,
+        panelFrame: CGRect? = nil,
+        side: PetSide,
+        frameAnimation: Animation? = nil
+    ) -> some View {
+        let targetBar = compactBarFrame ?? layout.collapsedFrame
+        let aspectRatio = sprite.frameSize.width / sprite.frameSize.height
+        let container = panelFrame ?? CollapsedPetLayout.frame(
+            for: layout,
+            compactBarFrame: targetBar,
+            petAspectRatio: aspectRatio
+        )
+        if let frame = CollapsedPetLayout.petFrame(
+            for: layout,
+            compactBarFrame: targetBar,
+            petAspectRatio: aspectRatio,
+            side: side
+        ) {
+            CompactStatusBarSurface(frame: frame, panelFrame: container) { size in
+                IslandPetView(sprite: sprite, behavior: behavior, side: side, size: size)
+            }
+            .animation(frameAnimation, value: targetBar)
+            .environment(\.layoutDirection, .leftToRight)
         }
     }
 
     @ViewBuilder
     static func pillPet(sprite: PetSprite, behavior: PetBehaviorController, layout: ScreenOverlayLayout,
                         compactBarFrame: CGRect?, side: PetSide) -> some View {
-        let aspectRatio = sprite.frameSize.width / sprite.frameSize.height
-        let container = CollapsedPetLayout.frame(for: layout, compactBarFrame: compactBarFrame, petAspectRatio: aspectRatio)
-        if let frame = CollapsedPetLayout.petFrame(for: layout, compactBarFrame: compactBarFrame,
-                                                   petAspectRatio: aspectRatio, side: side) {
-            IslandPetView(sprite: sprite, behavior: behavior, side: side, size: frame.size)
-                .position(x: frame.midX - container.minX, y: container.maxY - frame.midY)
-        }
+        petContent(sprite: sprite, behavior: behavior, layout: layout, compactBarFrame: compactBarFrame, side: side)
     }
 }
 
@@ -1167,6 +1194,7 @@ struct VoiceTranscriptionView: View {
     let keepsIconsAdjacent: Bool
     var isLipOnly: Bool = false
     var audioLevel: CGFloat = 0
+    var translationTargetLanguage: VoiceTranslationTargetLanguage? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
@@ -1183,14 +1211,31 @@ struct VoiceTranscriptionView: View {
             )
 
             iconLayout {
-                Image(systemName: isLipOnly ? "mouth.fill" : "mic.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isRecording ? Color.zislaError : .white.opacity(0.45))
+                if let translationTargetLanguage {
+                    HStack(spacing: 3) {
+                        Image(systemName: "globe")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(translationTargetLanguage.shortCode)
+                            .font(.system(size: 9, weight: .bold, design: .rounded))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(isRecording ? Color.zislaInfo : .white.opacity(0.55))
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(
-                        isLipOnly
-                            ? (isRecording ? AppLocalization.text("正在唇读识别") : AppLocalization.text("正在准备唇读识别"))
-                            : (isRecording ? AppLocalization.text("正在录音") : AppLocalization.text("正在准备录音"))
+                        isRecording
+                            ? AppLocalization.format("正在录音并直译为 %@", locale: locale, [translationTargetLanguage.nativeDisplayName])
+                            : AppLocalization.format("正在准备直译为 %@", locale: locale, [translationTargetLanguage.nativeDisplayName])
                     )
+                } else {
+                    Image(systemName: isLipOnly ? "mouth.fill" : "mic.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(isRecording ? Color.zislaError : .white.opacity(0.45))
+                        .accessibilityLabel(
+                            isLipOnly
+                                ? (isRecording ? AppLocalization.text("正在唇读识别") : AppLocalization.text("正在准备唇读识别"))
+                                : (isRecording ? AppLocalization.text("正在录音") : AppLocalization.text("正在准备录音"))
+                        )
+                }
 
                 if !keepsIconsAdjacent { Spacer(minLength: 12) }
 
@@ -1247,9 +1292,13 @@ struct VoiceTranscriptionView: View {
         // spins up the row stays a bare ellipsis rather than claiming to listen.
         guard isRecording else { return "…" }
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty
-            ? AppLocalization.string(isLipOnly ? "正在唇读识别…" : "正在聆听…", locale: locale)
-            : text
+        if text.isEmpty {
+            if let translationTargetLanguage {
+                return AppLocalization.format("正在直译为 %@…", locale: locale, [translationTargetLanguage.nativeDisplayName])
+            }
+            return AppLocalization.string(isLipOnly ? "正在唇读识别…" : "正在聆听…", locale: locale)
+        }
+        return text
     }
 }
 

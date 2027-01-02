@@ -160,7 +160,8 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
                                                 attributes: [.posixPermissions: 0o700])
         stagingDirectory = directory
         defer {
-            if stagingDirectory == directory { removeStagingDirectory() }
+            if stagingDirectory == directory { stagingDirectory = nil }
+            try? FileManager.default.removeItem(at: directory)
         }
         let name = ScreenRecordingStudioModel.fileName(urls.count == 1 ? first.lastPathComponent : "Archive", extension: "zip")
         let destination = directory.appendingPathComponent(name)
@@ -219,12 +220,18 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     static func qrImage(_ url: URL) -> CGImage? {
+        let data = Data(url.absoluteString.utf8)
         let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(url.absoluteString.utf8)
+        filter.message = data
+        if data.count > 200 {
+            filter.correctionLevel = "L"
+        }
         guard let output = filter.outputImage else { return nil }
         let frame = output.extent.insetBy(dx: -4, dy: -4)
         let padded = output.composited(over: CIImage(color: .white).cropped(to: frame))
-        let scaled = padded.transformed(by: CGAffineTransform(scaleX: 4, y: 4))
+        let moduleCount = max(padded.extent.width, padded.extent.height)
+        let scale = max(1, floor(512 / max(1, moduleCount)))
+        let scaled = padded.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         return qrContext.createCGImage(scaled, from: scaled.extent)
     }
 

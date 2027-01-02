@@ -145,6 +145,7 @@ public final class QuickNotesService: ObservableObject {
     private var saveGenerationByID: [String: Int] = [:]
     private var activeSaveGenerationByID: [String: Int] = [:]
     private var activeSaveTasksByID: [String: Task<Void, Never>] = [:]
+    private var activeCreateCount = 0
     private enum SaveContent {
         case html(String)
         case nativeText(NotesNativeTextEdit)
@@ -774,23 +775,24 @@ public final class QuickNotesService: ObservableObject {
         activeSaveTasksByID[id] = nil
         if case .success = result {
             onDailyBriefingActivity?(.quickNoteSaved, 1, 0, Date())
+            // Always invalidate local cache/revisions when a write persisted, even if superseded or cancelled.
+            cachedNoteContents[id] = nil
+            cachedPlainTexts[id] = nil
+            invalidateRefresh()
+            if !deletingNoteIDs.contains(id), let index = notes.firstIndex(where: { $0.id == id }) {
+                notes[index] = NotesAppBridge.NoteSummary(
+                    id: id,
+                    title: notes[index].title,
+                    modifiedAt: Date(),
+                    isPasswordProtected: notes[index].isPasswordProtected
+                )
+            }
         }
 
         if saveGenerationByID[id] == generation {
             switch result {
             case .success:
                 errorMessage = nil
-                cachedNoteContents[id] = nil
-                cachedPlainTexts[id] = nil
-                invalidateRefresh()
-                if let index = notes.firstIndex(where: { $0.id == id }) {
-                    notes[index] = NotesAppBridge.NoteSummary(
-                        id: id,
-                        title: notes[index].title,
-                        modifiedAt: Date(),
-                        isPasswordProtected: notes[index].isPasswordProtected
-                    )
-                }
                 onNoteSaved?(.updated)
             case .failure(let error):
                 errorMessage = error.message
@@ -802,7 +804,7 @@ public final class QuickNotesService: ObservableObject {
            !deletingNoteIDs.contains(id) {
             startSave(id: id, content: pendingSave.content, generation: pendingSave.generation)
         } else {
-            isSaving = !activeSaveGenerationByID.isEmpty
+            isSaving = !activeSaveGenerationByID.isEmpty || activeCreateCount > 0
         }
     }
 
@@ -817,9 +819,11 @@ public final class QuickNotesService: ObservableObject {
     @discardableResult
     public func create(html: String, title: String? = nil) async -> Bool {
         let title = title ?? AppLocalization.text("新随记")
+        activeCreateCount += 1
         isSaving = true
         let result = await operations.createNote(title, html)
-        isSaving = false
+        activeCreateCount -= 1
+        isSaving = !activeSaveGenerationByID.isEmpty || activeCreateCount > 0
         switch result {
         case .success(let id):
             onDailyBriefingActivity?(.quickNoteCreated, 1, 0, Date())

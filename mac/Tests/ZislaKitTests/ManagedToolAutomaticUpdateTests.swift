@@ -456,7 +456,7 @@ struct ManagedToolAutomaticUpdateTests {
         let fixture = Fixture()
         let clock = UpdateClock()
         var service: ManagedToolService? = fixture.service(sleep: { _ in try await clock.sleep() })
-        weak var weakService = service
+        weak let weakService = service
         service?.setAutomaticUpdatesEnabled(recommendedTools: true, dependencyTools: false)
         await clock.waitForSleeps(1)
         service = nil

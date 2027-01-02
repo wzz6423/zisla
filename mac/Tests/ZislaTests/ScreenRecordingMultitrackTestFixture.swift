@@ -52,6 +52,7 @@ final class RecordingMultitrackTestFixture {
         return url
     }
 
+    @discardableResult
     func createTone(_ name: String = "tone.wav") throws -> URL {
         let url = directory.appendingPathComponent(name)
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
@@ -64,6 +65,7 @@ final class RecordingMultitrackTestFixture {
         return url
     }
 
+    @discardableResult
     func createVideo(_ name: String = "screen.mp4", size: CGSize = .init(width: 64, height: 48), duration: Double = 2,
                      colors: [CIColor] = [.init(red: 1, green: 0, blue: 0), .init(red: 0, green: 0, blue: 1)]) async throws -> URL {
         let url = directory.appendingPathComponent(name)

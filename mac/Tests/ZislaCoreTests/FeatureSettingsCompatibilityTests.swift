@@ -9,15 +9,17 @@ struct FeatureSettingsCompatibilityTests {
             #expect(settings.voiceLipReadingDefaultMode == .voiceOnly)
             #expect(settings.voiceInputHotkeyPreset.modifierSides == [.rightOption])
             #expect(settings.voiceInputHotkeyPreset.isModifierOnly)
-            #expect(settings.activeVoiceInputHotkeys.count == 1)
+            #expect(settings.voiceTranslationEnabled)
+            #expect(settings.voiceTranslationHotkey == .optionT)
+            #expect(settings.activeVoiceInputHotkeys.count == 2)
         }
         var settings = FeatureSettings.default
         settings.voiceLipReadingEnabled = true
-        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "L + M", "L"])
+        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "L + M", "L", "T"])
         settings.voiceLipReadingDefaultMode = .lipOnly
-        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "L + M", "M"])
+        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "L + M", "M", "T"])
         settings.voiceLipReadingDefaultMode = .audioAndLip
-        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "M", "L"])
+        #expect(settings.activeVoiceInputHotkeys.map(\.hotkey.keyDisplayName) == ["R⌥", "M", "L", "T"])
         settings.voiceInputHotkeyPreset = .optionSpace
         settings.voiceLipOnlyHotkey = nil
         settings.voiceAudioOnlyHotkey = .commandShiftV
@@ -27,6 +29,7 @@ struct FeatureSettingsCompatibilityTests {
         #expect(restored.voiceLipOnlyHotkey == nil)
         #expect(restored.voiceAudioOnlyHotkey == .commandShiftV)
         #expect(restored.voiceCombinedHotkey == settings.voiceCombinedHotkey)
+        #expect(restored.voiceTranslationHotkey == .optionT)
     }
 
     @Test func voiceRecognitionLanguageFollowsSystemUntilExplicitlySelected() throws {
@@ -42,6 +45,18 @@ struct FeatureSettingsCompatibilityTests {
             #expect(restored.voiceInputLanguage == language)
             #expect(!restored.voiceLipReadingEnabled)
         }
+    }
+
+    @Test func liveActivityDefaultsOffAndPreservesExplicitChoice() throws {
+        #expect(!FeatureSettings.default.liveActivityEnabled)
+        let decoder = JSONDecoder()
+        for json in ["{}", #"{"liveActivityEnabled":null}"#] {
+            let legacy = try decoder.decode(FeatureSettings.self, from: Data(json.utf8))
+            #expect(!legacy.liveActivityEnabled)
+        }
+        let enabled = FeatureSettings(liveActivityEnabled: true)
+        let restored = try decoder.decode(FeatureSettings.self, from: JSONEncoder().encode(enabled))
+        #expect(restored.liveActivityEnabled)
     }
 
     @Test func shelfLANTransferDefaultsOnAndPreservesExplicitChoices() throws {

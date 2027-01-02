@@ -2664,4 +2664,303 @@ struct NowPlayingServiceTests {
         )
         #expect(visual == MediaAppSpecialist.screenPoint(forVisionBoundingBox: visualBox, inScreenCropRect: crop))
     }
+
+    @Test
+    func bundleNowPlayingArgumentsValidatesBundleIdentifiers() {
+        #expect(
+            MediaRemoteAdapterClient.bundleNowPlayingArguments(
+                bundleIdentifier: "com.bilibili.bilibiliPC"
+            ) == ["get", "--bundle-id=com.bilibili.bilibiliPC"]
+        )
+        let maxValid = String(repeating: "a", count: 256)
+        #expect(
+            MediaRemoteAdapterClient.bundleNowPlayingArguments(bundleIdentifier: maxValid)
+                == ["get", "--bundle-id=\(maxValid)"]
+        )
+
+        let invalid = [
+            "",
+            " com.bilibili.bilibiliPC",
+            "com.bilibili.bilibiliPC ",
+            "\tcom.bilibili.bilibiliPC",
+            "com.bilibili.bilibiliPC\n",
+            "com.bilibili\rbilibiliPC",
+            "com.bilibili\0bilibiliPC",
+            "com.bilibili\u{7F}bilibiliPC",
+            String(repeating: "a", count: 257),
+        ]
+        for candidate in invalid {
+            #expect(MediaRemoteAdapterClient.bundleNowPlayingArguments(bundleIdentifier: candidate) == nil)
+        }
+    }
+
+    @Test
+    func decodeNowPlayingInfoListHandlesArraysAndMalformedJSON() {
+        #expect(MediaRemoteAdapterClient.decodeNowPlayingInfoList(Data("[]".utf8)).isEmpty)
+        #expect(MediaRemoteAdapterClient.decodeNowPlayingInfoList(Data("not json".utf8)).isEmpty)
+        #expect(MediaRemoteAdapterClient.decodeNowPlayingInfoList(Data("[{\"title\":\"half".utf8)).isEmpty)
+        #expect(MediaRemoteAdapterClient.decodeNowPlayingInfoList(Data("{\"title\":\"single\"}".utf8)).isEmpty)
+
+        let json = """
+        [
+          {
+            "playbackRate": 0,
+            "album": "",
+            "elapsedTime": 80.6,
+            "timestamp": "2027-01-01T06:25:16Z",
+            "bundleIdentifier": "com.bilibili.bilibiliPC",
+            "processIdentifier": 89445,
+            "title": "第1话 喵",
+            "duration": 305,
+            "artist": "",
+            "playing": false
+          },
+          {
+            "title": "第2话 汪",
+            "bundleIdentifier": "com.bilibili.bilibiliPC",
+            "processIdentifier": 89446,
+            "playing": true
+          }
+        ]
+        """
+        let decoded = MediaRemoteAdapterClient.decodeNowPlayingInfoList(Data(json.utf8))
+        #expect(decoded.count == 2)
+        #expect(decoded[0].title == "第1话 喵")
+        #expect(decoded[0].playing == false)
+        #expect(decoded[1].title == "第2话 汪")
+        #expect(decoded[1].playing == true)
+    }
+
+    @Test
+    func selectBundleFallbackSnapshotHandlesBilibiliAndVideoPayloads() {
+        let source = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [89445],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: Data([0x09]),
+            isFrontmost: true
+        )
+        let bilibiliPayload = MediaRemoteAdapterPayload(
+            title: "第1话 喵",
+            artist: "",
+            album: "",
+            duration: 305,
+            elapsedTime: 80.6,
+            timestamp: "2027-01-01T06:25:16Z",
+            playing: true,
+            playbackRate: 1,
+            processIdentifier: 89445,
+            bundleIdentifier: "com.bilibili.bilibiliPC"
+        )
+        let bilibiliSnapshot = NowPlayingService.selectBundleFallbackSnapshot(
+            from: [bilibiliPayload],
+            for: source
+        )
+        #expect(bilibiliSnapshot?.title == "第1话 喵")
+        #expect(bilibiliSnapshot?.artist == "")
+        #expect(bilibiliSnapshot?.isPlaying == true)
+        #expect(bilibiliSnapshot?.isVideo == false)
+        #expect(bilibiliSnapshot?.supportsControls == false)
+        #expect(bilibiliSnapshot?.sourceApplication == "哔哩哔哩")
+        #expect(bilibiliSnapshot?.sourceBundleIdentifier == "com.bilibili.bilibiliPC")
+        #expect(bilibiliSnapshot?.sourcePID == 89445)
+
+        let videoPayload = MediaRemoteAdapterPayload(
+            title: "Documentary",
+            artist: "Channel",
+            playing: true,
+            processIdentifier: 89445,
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            mediaType: "kMRMediaRemoteNowPlayingInfoTypeVideo"
+        )
+        let videoSnapshot = NowPlayingService.selectBundleFallbackSnapshot(
+            from: [videoPayload],
+            for: source
+        )
+        #expect(videoSnapshot?.title == "Documentary")
+        #expect(videoSnapshot?.isVideo == true)
+        #expect(videoSnapshot?.supportsControls == false)
+    }
+
+    @Test
+    func selectBundleFallbackSnapshotRejectsPausedAndBlankTitles() {
+        let source = AudioPlaybackSource(
+            id: "bilibili",
+            processIdentifiers: [89445],
+            bundleIdentifier: "com.bilibili.bilibiliPC",
+            applicationName: "哔哩哔哩",
+            iconData: nil,
+            isFrontmost: true
+        )
+        let rejected: [MediaRemoteAdapterPayload] = [
+            MediaRemoteAdapterPayload(title: "Paused", playing: false, playbackRate: 1),
+            MediaRemoteAdapterPayload(title: "Zero Rate", playing: nil, playbackRate: 0),
+            MediaRemoteAdapterPayload(title: "Negative Rate", playing: nil, playbackRate: -1),
+            MediaRemoteAdapterPayload(title: nil, artist: "Only Artist", playing: true),
+            MediaRemoteAdapterPayload(title: "   \n\t ", artist: "Artist", playing: true),
+        ]
+        #expect(NowPlayingService.selectBundleFallbackSnapshot(from: rejected, for: source) == nil)
+    }
+
+    @Test
+    func selectBundleFallbackSnapshotRanksCandidatesDeterministically() {
+        let source = AudioPlaybackSource(
+            id: "chrome",
+            processIdentifiers: [200],
+            bundleIdentifier: "com.google.Chrome",
+            applicationName: "Google Chrome",
+            iconData: nil,
+            isFrontmost: true
+        )
+
+        let unspecifiedNewerSamePID = MediaRemoteAdapterPayload(
+            title: "Unspecified",
+            timestamp: "2027-01-01T07:00:00Z",
+            playing: nil,
+            playbackRate: nil,
+            processIdentifier: 200,
+            bundleIdentifier: "com.google.Chrome"
+        )
+        let playingOlderWrongBundle = MediaRemoteAdapterPayload(
+            title: "Playing Other Bundle",
+            timestamp: "2027-01-01T06:00:00Z",
+            playing: nil,
+            playbackRate: 1,
+            processIdentifier: 999,
+            bundleIdentifier: "com.other.browser"
+        )
+        #expect(
+            NowPlayingService.selectBundleFallbackSnapshot(
+                from: [unspecifiedNewerSamePID, playingOlderWrongBundle],
+                for: source
+            )?.title == "Playing Other Bundle"
+        )
+
+        let playingParentMatch = MediaRemoteAdapterPayload(
+            title: "Playing Parent Match",
+            timestamp: "2027-01-01T06:01:00Z",
+            playing: true,
+            processIdentifier: 999,
+            bundleIdentifier: "com.google.Chrome.helper",
+            parentApplicationBundleIdentifier: "com.google.Chrome"
+        )
+        #expect(
+            NowPlayingService.selectBundleFallbackSnapshot(
+                from: [playingOlderWrongBundle, playingParentMatch],
+                for: source
+            )?.title == "Playing Parent Match"
+        )
+
+        let playingParentNewer = MediaRemoteAdapterPayload(
+            title: "Playing Parent Newer",
+            timestamp: "2027-01-01T06:05:00Z",
+            playing: true,
+            processIdentifier: 999,
+            bundleIdentifier: "com.google.Chrome.helper",
+            parentApplicationBundleIdentifier: "com.google.Chrome"
+        )
+        #expect(
+            NowPlayingService.selectBundleFallbackSnapshot(
+                from: [playingParentMatch, playingParentNewer],
+                for: source
+            )?.title == "Playing Parent Newer"
+        )
+
+        let playingSamePIDOlder = MediaRemoteAdapterPayload(
+            title: "Playing Same PID",
+            timestamp: "2027-01-01T05:00:00Z",
+            playing: true,
+            processIdentifier: 200,
+            bundleIdentifier: "com.other.helper"
+        )
+        #expect(
+            NowPlayingService.selectBundleFallbackSnapshot(
+                from: [playingParentNewer, playingSamePIDOlder],
+                for: source
+            )?.title == "Playing Same PID"
+        )
+    }
+
+    @Test
+    func bundleFallbackSnapshotChangedDetectsMeaningfulChangesOnly() {
+        let baseDate = Date(timeIntervalSince1970: 1_000)
+        let base = NowPlayingSnapshot(
+            title: "Episode 1",
+            artist: "",
+            album: nil,
+            artworkData: Data([0x01]),
+            duration: 300,
+            elapsedTime: 10,
+            timestamp: baseDate,
+            isPlaying: true,
+            isVideo: false,
+            sourceApplication: "哔哩哔哩",
+            sourceBundleIdentifier: "com.bilibili.bilibiliPC",
+            sourcePID: 89445,
+            supportsControls: false
+        )
+
+        #expect(!NowPlayingService.bundleFallbackSnapshotChanged(previous: nil, next: nil))
+        #expect(NowPlayingService.bundleFallbackSnapshotChanged(previous: nil, next: base))
+        #expect(NowPlayingService.bundleFallbackSnapshotChanged(previous: base, next: nil))
+        #expect(!NowPlayingService.bundleFallbackSnapshotChanged(previous: base, next: base))
+
+        var steady = base
+        steady.elapsedTime = 13
+        steady.timestamp = baseDate.addingTimeInterval(3)
+        #expect(!NowPlayingService.bundleFallbackSnapshotChanged(previous: base, next: steady))
+
+        var tinyDrift = base
+        tinyDrift.elapsedTime = 11.5
+        tinyDrift.timestamp = baseDate
+        #expect(!NowPlayingService.bundleFallbackSnapshotChanged(previous: base, next: tinyDrift))
+
+        var seeked = base
+        seeked.elapsedTime = 12.1
+        seeked.timestamp = baseDate
+        #expect(NowPlayingService.bundleFallbackSnapshotChanged(previous: base, next: seeked))
+
+        var seekedWithClock = base
+        seekedWithClock.elapsedTime = 20
+        seekedWithClock.timestamp = baseDate.addingTimeInterval(3)
+        #expect(NowPlayingService.bundleFallbackSnapshotChanged(previous: base, next: seekedWithClock))
+
+        var frozen = base
+        frozen.timestamp = baseDate.addingTimeInterval(3)
+        #expect(NowPlayingService.bundleFallbackSnapshotChanged(previous: base, next: frozen))
+
+        var noTimestampBase = base
+        noTimestampBase.timestamp = nil
+        var noTimestampSmall = noTimestampBase
+        noTimestampSmall.elapsedTime = 11.9
+        var noTimestampLarge = noTimestampBase
+        noTimestampLarge.elapsedTime = 12
+        #expect(!NowPlayingService.bundleFallbackSnapshotChanged(previous: noTimestampBase, next: noTimestampSmall))
+        #expect(NowPlayingService.bundleFallbackSnapshotChanged(previous: noTimestampBase, next: noTimestampLarge))
+
+        var changedTitle = base
+        changedTitle.title = "Episode 2"
+        var changedArtist = base
+        changedArtist.artist = "Uploader"
+        var changedAlbum = base
+        changedAlbum.album = "Season 1"
+        var changedArtwork = base
+        changedArtwork.artworkData = Data([0x02])
+        var changedDuration = base
+        changedDuration.duration = 320
+        var changedVideo = base
+        changedVideo.isVideo = true
+        var changedBundle = base
+        changedBundle.sourceBundleIdentifier = "com.google.Chrome"
+        var changedPID = base
+        changedPID.sourcePID = 89446
+
+        for changed in [
+            changedTitle, changedArtist, changedAlbum, changedArtwork,
+            changedDuration, changedVideo, changedBundle, changedPID,
+        ] {
+            #expect(NowPlayingService.bundleFallbackSnapshotChanged(previous: base, next: changed))
+        }
+    }
 }

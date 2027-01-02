@@ -1693,6 +1693,15 @@ struct BilibiliDownloadRoutingTests {
         )
     }
 
+    @Test(arguments: [false, true])
+    func explicitBrowserCookiesKeepBilibiliVideoOnYTDLP(hasFFmpeg: Bool) async throws {
+        try await expectYTDLPDownload(
+            urlString: "https://www.bilibili.com/video/BV1d2N16KEh6",
+            hasFFmpeg: hasFFmpeg,
+            browserCookieSource: .chrome
+        )
+    }
+
     @Test(arguments: bilibiliURLsWithoutNativeSupport)
     func unsupportedNativeURLsPreserveResolverFailure(urlString: String) async throws {
         let directory = kitTemporaryDirectory()
@@ -1838,7 +1847,8 @@ struct BilibiliDownloadRoutingTests {
     private func expectYTDLPDownload(
         urlString: String,
         hasFFmpeg: Bool,
-        formatSelection: DownloadFormatSelection? = nil
+        formatSelection: DownloadFormatSelection? = nil,
+        browserCookieSource: DownloadBrowserCookieSource? = nil
     ) async throws {
         let directory = kitTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -1881,7 +1891,8 @@ struct BilibiliDownloadRoutingTests {
             urlString: urlString,
             mode: .video,
             outputDirectory: outputDirectory,
-            formatSelection: formatSelection
+            formatSelection: formatSelection,
+            browserCookieSource: browserCookieSource
         )
 
         let result = try await service.download(request, taskID: taskID)
@@ -1895,6 +1906,10 @@ struct BilibiliDownloadRoutingTests {
         if let formatSelection {
             let formatFlagIndex = try #require(arguments.firstIndex(of: "-f"))
             #expect(arguments[formatFlagIndex + 1] == formatSelection.ytDLPExpression)
+        }
+        if let browserCookieSource {
+            let cookieFlagIndex = try #require(arguments.firstIndex(of: "--cookies-from-browser"))
+            #expect(arguments[cookieFlagIndex + 1] == browserCookieSource.ytDLPBrowser)
         }
         #expect(await client.requestedAPIURLs.isEmpty)
         #expect(await client.requestedMediaURLs.isEmpty)

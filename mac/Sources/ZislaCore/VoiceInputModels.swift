@@ -49,6 +49,212 @@ public struct VoiceInputBinding: Equatable, Sendable {
     public let label: String
     public let hotkey: VoiceInputHotkeyPreset
     public let mode: VoiceInputRecognitionMode
+    public let translates: Bool
+
+    public init(
+        label: String,
+        hotkey: VoiceInputHotkeyPreset,
+        mode: VoiceInputRecognitionMode,
+        translates: Bool = false
+    ) {
+        self.label = label
+        self.hotkey = hotkey
+        self.mode = mode
+        self.translates = translates
+    }
+}
+
+/// Target languages available for direct voice-to-translation output.
+public enum VoiceTranslationTargetLanguage: String, Codable, CaseIterable, Identifiable, Sendable {
+    case english = "en"
+    case simplifiedChinese = "zh-Hans"
+    case traditionalChinese = "zh-Hant"
+    case japanese = "ja"
+    case korean = "ko"
+    case french = "fr"
+    case german = "de"
+    case spanish = "es"
+    case italian = "it"
+    case brazilianPortuguese = "pt-BR"
+    case russian = "ru"
+    case arabic = "ar"
+    case dutch = "nl"
+    case thai = "th"
+    case indonesian = "id"
+    case vietnamese = "vi"
+    case turkish = "tr"
+
+    public var id: String { rawValue }
+
+    /// Endonym for pickers and history badges so language names stay recognizable across UI locales.
+    public var nativeDisplayName: String {
+        switch self {
+        case .english: "English"
+        case .simplifiedChinese: "简体中文"
+        case .traditionalChinese: "繁體中文"
+        case .japanese: "日本語"
+        case .korean: "한국어"
+        case .french: "Français"
+        case .german: "Deutsch"
+        case .spanish: "Español"
+        case .italian: "Italiano"
+        case .brazilianPortuguese: "Português (Brasil)"
+        case .russian: "Русский"
+        case .arabic: "العربية"
+        case .dutch: "Nederlands"
+        case .thai: "ไทย"
+        case .indonesian: "Bahasa Indonesia"
+        case .vietnamese: "Tiếng Việt"
+        case .turkish: "Türkçe"
+        }
+    }
+
+    /// Compact language-neutral code shown inside collapsed Dynamic Island badges.
+    public var shortCode: String {
+        switch self {
+        case .english: "EN"
+        case .simplifiedChinese: "ZH"
+        case .traditionalChinese: "ZH-TW"
+        case .japanese: "JA"
+        case .korean: "KO"
+        case .french: "FR"
+        case .german: "DE"
+        case .spanish: "ES"
+        case .italian: "IT"
+        case .brazilianPortuguese: "PT"
+        case .russian: "RU"
+        case .arabic: "AR"
+        case .dutch: "NL"
+        case .thai: "TH"
+        case .indonesian: "ID"
+        case .vietnamese: "VI"
+        case .turkish: "TR"
+        }
+    }
+
+    /// Explicit English language name passed as JSON data to translation prompts.
+    public var promptLanguageName: String {
+        switch self {
+        case .english: "English"
+        case .simplifiedChinese: "Simplified Chinese"
+        case .traditionalChinese: "Traditional Chinese"
+        case .japanese: "Japanese"
+        case .korean: "Korean"
+        case .french: "French"
+        case .german: "German"
+        case .spanish: "Spanish"
+        case .italian: "Italian"
+        case .brazilianPortuguese: "Brazilian Portuguese"
+        case .russian: "Russian"
+        case .arabic: "Arabic"
+        case .dutch: "Dutch"
+        case .thai: "Thai"
+        case .indonesian: "Indonesian"
+        case .vietnamese: "Vietnamese"
+        case .turkish: "Turkish"
+        }
+    }
+
+    /// Language code accepted by `ClipboardTranslationService` and Apple's Translation framework.
+    public var translationServiceCode: String {
+        switch self {
+        case .simplifiedChinese: "zh-CN"
+        case .traditionalChinese: "zh-TW"
+        default: rawValue
+        }
+    }
+}
+
+/// Post-processing tone and formatting preset applied to a matched frontmost app.
+public enum VoiceAppStylePreset: String, Codable, CaseIterable, Identifiable, Sendable {
+    case defaultFaithful
+    case casualChat
+    case formalEmail
+    case technicalCode
+    case conciseNote
+    case custom
+
+    public var id: String { rawValue }
+
+    public var titleKey: String {
+        switch self {
+        case .defaultFaithful: "默认忠实"
+        case .casualChat: "轻松聊天"
+        case .formalEmail: "正式邮件"
+        case .technicalCode: "技术代码"
+        case .conciseNote: "精简笔记"
+        case .custom: "自定义"
+        }
+    }
+
+    public var detailKey: String {
+        switch self {
+        case .defaultFaithful: "保持现有忠实清理，不额外调整语气"
+        case .casualChat: "语气自然轻松，去掉多余停顿词，适合即时聊天"
+        case .formalEmail: "措辞礼貌清晰、结构规整，适合邮件与正式沟通"
+        case .technicalCode: "优先保留英文术语、标识符、命令、路径与数字写法"
+        case .conciseNote: "精简重复口语并保持要点清晰，适合记录笔记"
+        case .custom: "使用自定义偏好提示（不超过 300 字）"
+        }
+    }
+}
+
+/// Per-app post-processing style rule matched by frontmost bundle identifier at recording start.
+public struct VoiceAppStyleRule: Codable, Equatable, Identifiable, Sendable {
+    public static let maxCustomInstructionLength = 300
+
+    public var id: UUID
+    public var bundleIdentifier: String
+    public var appName: String
+    public var preset: VoiceAppStylePreset
+    public var customInstruction: String?
+    public var isEnabled: Bool
+
+    public init(
+        id: UUID = UUID(),
+        bundleIdentifier: String,
+        appName: String,
+        preset: VoiceAppStylePreset = .defaultFaithful,
+        customInstruction: String? = nil,
+        isEnabled: Bool = true
+    ) {
+        self.id = id
+        self.bundleIdentifier = bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.appName = appName.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.preset = preset
+        self.customInstruction = Self.normalizedCustomInstruction(customInstruction)
+        self.isEnabled = isEnabled
+    }
+
+    public static func normalizedCustomInstruction(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return String(trimmed.prefix(maxCustomInstructionLength))
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case bundleIdentifier
+        case appName
+        case preset
+        case customInstruction
+        case isEnabled
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        bundleIdentifier = try container.decode(String.self, forKey: .bundleIdentifier)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        appName = try container.decode(String.self, forKey: .appName)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        preset = try container.decodeIfPresent(VoiceAppStylePreset.self, forKey: .preset) ?? .defaultFaithful
+        customInstruction = Self.normalizedCustomInstruction(
+            try container.decodeIfPresent(String.self, forKey: .customInstruction)
+        )
+        isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+    }
 }
 
 /// Physical modifier key position, used to distinguish left and right keys of the same type on the keyboard.
@@ -158,6 +364,13 @@ public struct VoiceInputHotkeyPreset: Codable, Equatable, Sendable {
         keyCode: 49, // kVK_Space
         carbonModifiers: 0x0800, // optionKey
         keyDisplayName: "Space"
+    )
+
+    /// ⌥ T
+    public static let optionT = VoiceInputHotkeyPreset(
+        keyCode: 17, // kVK_ANSI_T
+        carbonModifiers: 0x0800, // optionKey
+        keyDisplayName: "T"
     )
 
     /// ⌃ Space

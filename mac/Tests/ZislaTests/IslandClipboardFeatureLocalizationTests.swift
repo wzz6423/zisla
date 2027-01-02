@@ -42,7 +42,7 @@ struct IslandClipboardFeatureLocalizationTests {
         #expect(AppLocalization.string("IP 地址", locale: language.locale) == expected)
     }
 
-    @Test
+    @Test @MainActor
     func serviceActionsDisplayTheirProviderAndCalendarActionsUseTheEditorLabel() throws {
         let url = try #require(URL(string: "https://example.com/"))
         for service in ClipboardAssistantService.allCases {

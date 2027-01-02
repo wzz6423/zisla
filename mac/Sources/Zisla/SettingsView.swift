@@ -15,6 +15,9 @@ struct SettingsView: View {
     @ObservedObject private var orbit: AgentChatPlugin
     @ObservedObject private var glide: GlidePlugin
     @ObservedObject private var lipReading: LipReadingPlugin
+    @ObservedObject private var devPorts: DevPortsPlugin
+    @ObservedObject private var shortcutsPanel: ShortcutsPanelPlugin
+    @ObservedObject private var scrollReverser: ScrollReverserPlugin
     private let aiMonitor: AIStateMonitor
     private let clipboardAssistant: ClipboardAssistantController
     private let immediateCleanup: ImmediateCleanupController
@@ -81,6 +84,9 @@ struct SettingsView: View {
         _orbit = ObservedObject(wrappedValue: model.orbit)
         _glide = ObservedObject(wrappedValue: model.glide)
         _lipReading = ObservedObject(wrappedValue: model.lipReading)
+        _devPorts = ObservedObject(wrappedValue: model.devPorts)
+        _shortcutsPanel = ObservedObject(wrappedValue: model.shortcutsPanel)
+        _scrollReverser = ObservedObject(wrappedValue: model.scrollReverser)
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
@@ -518,8 +524,13 @@ struct SettingsView: View {
             })
         case .plugins:
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
-                                       lipReading: lipReading,
+                                       lipReading: lipReading, devPorts: devPorts, cloudShare: model.cloudShare,
+                                       shortcutsPanel: shortcutsPanel, scrollReverser: scrollReverser,
                                        filter: pluginFilter, query: $pluginQuery,
+                                       liveActivityEnabled: Binding(
+                                           get: { settingsStore.settings.liveActivityEnabled },
+                                           set: { settingsStore.settings.liveActivityEnabled = $0 }
+                                       ),
                                        onOpenSettings: { selectSettingsSection($0) }))
         case .agentChat:
             AnyView(LumaSettingsView(plugin: agentChat))
@@ -529,6 +540,16 @@ struct SettingsView: View {
             AnyView(GlideSettingsView(plugin: glide, store: model.aiAgent.store))
         case .lipReading:
             AnyView(LipReadingSettingsView(plugin: lipReading))
+        case .devPorts:
+            AnyView(DevPortsSettingsView(plugin: devPorts, settingsStore: settingsStore))
+        case .cloudShare:
+            AnyView(CloudShareSettingsView(plugin: model.cloudShare))
+        case .shortcutsPanel:
+            AnyView(ShortcutsPanelSettingsView(plugin: shortcutsPanel))
+        case .liveActivity:
+            AnyView(LiveActivitySettingsView(server: model.liveActivityServer))
+        case .scrollReverser:
+            AnyView(ScrollReverserSettingsView(plugin: scrollReverser))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent
@@ -1911,7 +1932,12 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             settingsGroup("灵动岛功能顺序") {
                 let order = IslandModuleOrder.includingPlugins(model.settingsStore.settings.moduleOrder, enabledPlugins: enabledPluginSections)
-                    .filter { ($0 != .agentChat || agentChat.options.enabled) && ($0 != .orbit || orbit.options.enabled) }
+                    .filter {
+                        ($0 != .agentChat || agentChat.options.enabled)
+                            && ($0 != .orbit || orbit.options.enabled)
+                            && ($0 != .devPorts || devPorts.isEnabled)
+                            && ($0 != .shortcutsPanel || shortcutsPanel.isEnabled)
+                    }
                 ForEach(Array(order.enumerated()), id: \.element) { index, module in
                     if index > 0 { rowDivider }
                     reorderSettingRow(
@@ -2032,38 +2058,10 @@ struct SettingsView: View {
 
             settingsGroup("信息与通知") {
                 if model.settingsStore.settings.lockScreenInfoEnabled {
-                    settingRow(
-                        symbol: "text.quote",
-                        title: "锁屏文字",
-                        detail: "显示在系统时间上方；留空则不显示"
-                    ) {
-                        TextField(
-                            AppLocalization.text("输入一句话"),
-                            text: Binding(
-                                get: { model.settingsStore.settings.lockScreenMessage },
-                                set: { model.settingsStore.settings.lockScreenMessage = $0 }
-                            )
-                        )
-                        .textFieldStyle(SettingsGlassTextFieldStyle())
-                        .frame(width: 170)
-                    }
-                    rowDivider
-                    settingRow(
-                        symbol: "calendar",
-                        title: "显示农历",
-                        detail: "显示在系统时间上方，可与锁屏文字共存"
-                    ) {
-                        Toggle(
-                            "",
-                            isOn: Binding(
-                                get: { model.settingsStore.settings.lockScreenShowsLunar },
-                                set: { model.settingsStore.settings.lockScreenShowsLunar = $0 }
-                            )
-                        )
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                    }
-                    rowDivider
+                    LockScreenSettingsView(
+                        settingsStore: model.settingsStore,
+                        iconColor: { input.selection.iconColor(for: $0) }
+                    )
                 }
                 settingRow(
                     symbol: "timer",
@@ -2569,6 +2567,8 @@ struct SettingsView: View {
                         rowDivider
                         voiceLocalModelRecommendation(localModel.endpoint.kind)
                     }
+                    rowDivider
+                    VoiceAppStyleSettingsRows(model: model)
                 } else {
                     rowDivider
                     settingRow(
@@ -2583,6 +2583,13 @@ struct SettingsView: View {
                     }
                 }
             }
+
+            VoiceTranslationSettingsView(
+                model: model,
+                conflictMessage: { hotkey, excluded, actionName in
+                    voiceHotkeyConflictMessage(for: hotkey, excluding: excluded, actionName: actionName)
+                }
+            )
 
             settingsGroup("本地记录") {
                 settingRow(
@@ -2812,9 +2819,13 @@ struct SettingsView: View {
                         .foregroundStyle(.tertiary)
                 }
                 if let processed = entry.processedTranscript {
-                    Text(AppLocalization.text("AI 整理：%@", processed))
-                        .font(.system(size: 11, weight: .medium))
-                        .lineLimit(2)
+                    Text(
+                        entry.translationTargetLanguage.map { target in
+                            AppLocalization.text("直译（%@）：%@", target.nativeDisplayName, processed)
+                        } ?? AppLocalization.text("AI 整理：%@", processed)
+                    )
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(2)
                     Text(AppLocalization.text("原始识别：%@", entry.rawTranscript.isEmpty ? "未识别到文字" : entry.rawTranscript))
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
@@ -5193,7 +5204,7 @@ struct SettingsView: View {
             }
     }
 
-    private static func appDisplayName(forBundleIdentifier bundleIdentifier: String) -> String {
+    static func appDisplayName(forBundleIdentifier bundleIdentifier: String) -> String {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier),
            let bundle = Bundle(url: url),
            let name = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
@@ -5204,7 +5215,7 @@ struct SettingsView: View {
         return bundleIdentifier
     }
 
-    private static func appIcon(forBundleIdentifier bundleIdentifier: String) -> NSImage? {
+    static func appIcon(forBundleIdentifier bundleIdentifier: String) -> NSImage? {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
             return nil
         }
@@ -5518,6 +5529,8 @@ struct SettingsView: View {
         case .quickNotes: "note.text"
         case .agentChat: AgentChatPlugin.symbol
         case .orbit: IslandModule.orbit.symbol
+        case .devPorts: DevPortsPlugin.symbol
+        case .shortcutsPanel: ShortcutsPanelPlugin.symbol
         case .aiMonitor: "chart.xyaxis.line"
         case .keyboardSound: "keyboard.badge.ellipsis"
         case .mail: "envelope.fill"
@@ -6094,7 +6107,7 @@ private enum RecommendedToolAction {
     }
 }
 
-private struct ReorderDropDelegate<Item: Equatable>: DropDelegate {
+struct ReorderDropDelegate<Item: Equatable>: DropDelegate {
     static var supportedTypes: [String] { [
         UTType.utf8PlainText.identifier,
         UTType.plainText.identifier,

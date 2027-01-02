@@ -176,7 +176,11 @@ struct FirstLaunchOnboardingAudioTests {
         audio.stop()
         #expect(!audio.isPlaying)
         #expect(audio.play())
-        var old: OnboardingAudioPlayer? = try #require(output.current)
+        var old: OnboardingAudioPlayer?
+        do {
+            let currentPlayer = try #require(output.current)
+            old = currentPlayer
+        }
         let staleCompletion = try #require(old?.onFinish)
 
         audio.stop()
@@ -200,7 +204,7 @@ struct FirstLaunchOnboardingAudioTests {
         let output = OnboardingAudioOutput()
         var audio: FirstLaunchOnboardingAudio? = FirstLaunchOnboardingAudio(makePlayer: output.makePlayer)
         #expect(audio?.play() == true)
-        weak var weakAudio = audio
+        weak let weakAudio = audio
         audio = nil
         #expect(weakAudio == nil)
         #expect(output.current == nil)

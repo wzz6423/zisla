@@ -23,7 +23,7 @@ struct ImageToolsEditModelTests {
         #expect(loaded.inputURL == fixture.input)
         #expect(loaded.image.size == NSSize(width: 1600, height: 3))
         let image = try Fixture.image(width: 40, height: 20, red: 200, alpha: 128)
-        await model.recordEdit(image, for: fixture.input)?.value
+        _ = await model.recordEdit(image, for: fixture.input)?.value
         #expect(model.editorInput?.image === loaded.image && !model.isProcessing)
         await model.prepareEditor(fixture.input, service: service)?.value
         let reopened = try #require(model.editorInput?.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
@@ -58,7 +58,7 @@ struct ImageToolsEditModelTests {
         #expect(canceled.value, "Canceling the editor must cancel its active image decoder")
         #expect(model.prepareEditor(fixture.input, service: service) == nil)
         resume.continuation.yield()
-        await task.value
+        _ = await task.value
         #expect(!model.isProcessing && model.editorInput == nil)
         #expect(model.message == AppLocalization.text("已取消"))
         #expect(model.inputs == [fixture.input])
@@ -82,7 +82,7 @@ struct ImageToolsEditModelTests {
         defer { fixture.remove() }
         let model = ImageToolsModel()
         let image = try Fixture.image()
-        await model.recordEdit(image, for: fixture.input)?.value
+        _ = await model.recordEdit(image, for: fixture.input)?.value
         let first = try #require(model.editedImageURLs[fixture.input])
         let directory = first.deletingLastPathComponent()
         #expect(try FileManager.default.attributesOfItem(atPath: directory.path)[.posixPermissions] as? Int == 0o700)
@@ -90,7 +90,7 @@ struct ImageToolsEditModelTests {
         await finished(model)
         let previousBatch = try #require(model.batch?.directoryURL)
         let replacement = try Fixture.image(red: 220)
-        await model.recordEdit(replacement, for: fixture.input)?.value
+        _ = await model.recordEdit(replacement, for: fixture.input)?.value
         let second = try #require(model.editedImageURLs[fixture.input])
         #expect(second != first)
         #expect(!FileManager.default.fileExists(atPath: first.path))
@@ -114,7 +114,7 @@ struct ImageToolsEditModelTests {
         let image = try Fixture.image(red: 110, alpha: 128)
         let model = ImageToolsModel()
         model.inputs = [fixture.input, second, unedited]
-        for input in [fixture.input, second] { await model.recordEdit(image, for: input)?.value }
+        for input in [fixture.input, second] { _ = await model.recordEdit(image, for: input)?.value }
         model.startEdited(service: service)
         await finished(model)
         let batch = try #require(model.batch)
@@ -140,7 +140,7 @@ struct ImageToolsEditModelTests {
         model.startEdited(service: service)
         #expect(model.batch == nil && !model.isProcessing && model.message == AppLocalization.text("请先编辑需要处理的图片"))
         let image = try Fixture.image()
-        await model.recordEdit(image, for: fixture.input)?.value
+        _ = await model.recordEdit(image, for: fixture.input)?.value
         let cache = try #require(model.editedImageURLs[fixture.input])
         try FileManager.default.removeItem(at: cache)
         model.startEdited(service: service)
@@ -163,14 +163,14 @@ struct ImageToolsEditModelTests {
         #expect(model.recordEdit(image, for: fixture.input) == nil)
         model.discardEdits()
         model.cancel()
-        await task.value
+        _ = await task.value
         #expect(model.editedImageURLs.isEmpty && !model.isProcessing)
         #expect(model.message == AppLocalization.text("已取消"))
         let oversized = try Fixture.image(width: 150_001, height: 1)
-        await model.recordEdit(oversized, for: fixture.input)?.value
+        _ = await model.recordEdit(oversized, for: fixture.input)?.value
         #expect(model.editedImageURLs.isEmpty && model.message == ImageProcessingError.resourceLimit.localizedDescription)
         #expect(try Data(contentsOf: fixture.input) == fixture.original)
-        await model.recordEdit(try Fixture.image(), for: fixture.input)?.value
+        _ = await model.recordEdit(try Fixture.image(), for: fixture.input)?.value
         #expect(model.editedImageURLs[fixture.input] != nil && model.message == nil,
                 "A successful edit must clear a previous failed attempt")
         model.discardEdits()
@@ -182,7 +182,7 @@ struct ImageToolsEditModelTests {
         defer { fixture.remove() }
         let model = ImageToolsModel()
         let image = try Fixture.unreadImage(width: size.0, height: size.1)
-        await model.recordEdit(image, for: fixture.input)?.value
+        _ = await model.recordEdit(image, for: fixture.input)?.value
         #expect(model.editedImageURLs.isEmpty && !model.isProcessing)
         #expect(model.message == ImageProcessingError.resourceLimit.localizedDescription)
         #expect(try Data(contentsOf: fixture.input) == fixture.original)
@@ -195,7 +195,7 @@ struct ImageToolsEditModelTests {
         defer { fixture.remove() }
         let model = ImageToolsModel()
         let image = try Fixture.image()
-        await model.recordEdit(image, for: fixture.input)?.value
+        _ = await model.recordEdit(image, for: fixture.input)?.value
         let cache = try #require(model.editedImageURLs[fixture.input])
         let started = AsyncStream<Void>.makeStream()
         let resume = AsyncStream<Void>.makeStream()
@@ -212,7 +212,7 @@ struct ImageToolsEditModelTests {
         #expect(model.isProcessing && model.editedImageURLs[fixture.input] == cache)
         #expect(FileManager.default.fileExists(atPath: cache.path))
         resume.continuation.yield()
-        await task.value
+        _ = await task.value
         #expect(!model.isProcessing && model.editorInput != nil && model.batch == nil)
         #expect(try Data(contentsOf: fixture.input) == fixture.original)
         model.discardEdits()
@@ -224,7 +224,7 @@ struct ImageToolsEditModelTests {
         defer { fixture.remove() }
         let model = ImageToolsModel()
         let image = try Fixture.image()
-        await model.recordEdit(image, for: fixture.input)?.value
+        _ = await model.recordEdit(image, for: fixture.input)?.value
         let cache = try #require(model.editedImageURLs[fixture.input])
         let directory = cache.deletingLastPathComponent()
         try FileManager.default.removeItem(at: directory)
@@ -271,7 +271,7 @@ struct ImageToolsEditModelTests {
         let fixture = try Fixture()
         defer { fixture.remove() }
         let model = ImageToolsModel()
-        await model.recordEdit(try Fixture.image(), for: fixture.input)?.value
+        _ = await model.recordEdit(try Fixture.image(), for: fixture.input)?.value
         let previous = try #require(model.editedImageURLs[fixture.input])
         let previousBytes = try Data(contentsOf: previous)
         model.startEdited(service: service)
@@ -325,7 +325,7 @@ struct ImageToolsEditModelTests {
         let fixture = try Fixture()
         defer { fixture.remove() }
         var model: ImageToolsModel? = ImageToolsModel()
-        await model?.recordEdit(try Fixture.image(), for: fixture.input)?.value
+        _ = await model?.recordEdit(try Fixture.image(), for: fixture.input)?.value
         let cache = try #require(model?.editedImageURLs[fixture.input])
         let directory = cache.deletingLastPathComponent()
         let gate = PixelGate()
@@ -335,7 +335,7 @@ struct ImageToolsEditModelTests {
         await gate.waitUntilStarted()
         if releaseModel { model = nil } else { model?.cancel() }
         gate.finish()
-        await task.value
+        _ = await task.value
         if releaseModel {
             #expect(!FileManager.default.fileExists(atPath: directory.path))
         } else {
@@ -353,7 +353,7 @@ struct ImageToolsEditModelTests {
         defer { fixture.remove() }
         var model: ImageToolsModel? = ImageToolsModel()
         let image = try Fixture.image()
-        await model?.recordEdit(image, for: fixture.input)?.value
+        _ = await model?.recordEdit(image, for: fixture.input)?.value
         let directory = try #require(model?.editedImageURLs[fixture.input]?.deletingLastPathComponent())
         weak let released = model
         model = nil

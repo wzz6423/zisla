@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import OSLog
 import UniformTypeIdentifiers
 import KeyboardKit
 import ZislaCore
@@ -173,6 +174,58 @@ struct IslandClipboardHandoff {
     }
 }
 
+enum LiveActivityURLRoute: Equatable {
+    case expand
+    case module(IslandModule)
+    case settings(SettingsSection?)
+
+    static func resolve(
+        _ url: URL,
+        settings: FeatureSettings,
+        enabledPlugins: Set<SettingsSection>
+    ) -> Self? {
+        guard let validated = LiveActivityPayload.validatedActionURL(url.absoluteString),
+              validated.scheme?.lowercased() == "zisla",
+              let host = validated.host(percentEncoded: false)?.lowercased()
+        else { return nil }
+        let pathSegment = validated.path(percentEncoded: false)
+            .split(separator: "/", omittingEmptySubsequences: true)
+            .first
+            .map(String.init)
+        switch host {
+        case "home", "dashboard":
+            return .module(.dashboard)
+        case "open":
+            return .expand
+        case "plugins":
+            return .settings(.plugins)
+        case "settings":
+            guard let pathSegment,
+                  let section = SettingsSection.allCases.first(where: {
+                      $0.rawValue.caseInsensitiveCompare(pathSegment) == .orderedSame
+                  }),
+                  section.isVisible(settings: settings, enabledPlugins: enabledPlugins)
+            else { return .settings(nil) }
+            return .settings(section)
+        case "module":
+            let queryValue = URLComponents(url: validated, resolvingAgainstBaseURL: false)?
+                .queryItems?
+                .first(where: { $0.name == "id" })?
+                .value
+            guard let token = (pathSegment ?? queryValue)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !token.isEmpty,
+                  let module = IslandModule.allCases.first(where: {
+                      $0.rawValue.caseInsensitiveCompare(token) == .orderedSame
+                  }),
+                  module.isEnabled(in: settings, enabledPlugins: enabledPlugins)
+            else { return nil }
+            return .module(module.navigationTarget)
+        default:
+            return nil
+        }
+    }
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     enum AIProcessingTarget {
@@ -339,6 +392,7 @@ final class AppModel: ObservableObject {
     let updateHistory = UpdateHistoryStore()
     let aiMonitor = AIStateMonitor()
     let scriptStatusMonitor = ScriptStatusMonitor()
+    let liveActivityServer = LiveActivityServer(directoryURL: AppPaths.applicationSupport)
     let aiAccountBalanceCookieInputs = AppModel.makeAccountBalanceCookieInputs()
 
     static func makeAccountBalanceCookieInputs(
@@ -434,6 +488,7 @@ final class AppModel: ObservableObject {
         }
     )
     let networkBattery = NetworkBatteryMonitor()
+    let bluetoothAudioControl = BluetoothAudioControlService()
     let focusMode = FocusModeMonitor()
     let quickNotes = QuickNotesService()
     let browserDownloads = BrowserDownloadMonitor()
@@ -445,6 +500,9 @@ final class AppModel: ObservableObject {
     let mail = MailService()
     let voiceInput = VoiceInputController()
     let voiceHistory = VoiceHistoryStore()
+    let voiceSystemTranslation = ClipboardSystemTranslationBridge()
+    private static let voiceTranslationLogger = Logger(subsystem: "dev.wzz.zisla", category: "VoiceTranslation")
+    private static let voicePostProcessingLogger = Logger(subsystem: "dev.wzz.zisla", category: "VoicePostProcessing")
     let aiAgent = AIAgentWorkspace()
     private(set) lazy var agentChat: AgentChatPlugin = {
         let plugin = AgentChatPlugin(
@@ -458,9 +516,7 @@ final class AppModel: ObservableObject {
         }
         plugin.onAutomation = { [weak self, weak plugin] automation, chat in
             guard let self, let plugin else { return }
-            if chat.model == nil {
-                chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
-            }
+            chat.model = plugin.resolveAutomationModel(automation.model, in: self.aiAgent.store.state)
             chat.permissionMode = automation.permissionMode
             chat.draft = automation.prompt
             plugin.send(chat, using: self)
@@ -493,6 +549,11 @@ final class AppModel: ObservableObject {
         if agentChat.options.enabled { sections.insert(.agentChat) }
         if orbit.options.enabled { sections.insert(.orbit) }
         if lipReading.isEnabled { sections.insert(.lipReading) }
+        if settingsStore.settings.liveActivityEnabled { sections.insert(.liveActivity) }
+        if devPorts.isEnabled { sections.insert(.devPorts) }
+        if cloudShare.isEnabled { sections.insert(.cloudShare) }
+        if settingsStore.settings.shortcutsPanelEnabled { sections.insert(.shortcutsPanel) }
+        if scrollReverser.isEnabled { sections.insert(.scrollReverser) }
         return sections
     }
 
@@ -500,6 +561,25 @@ final class AppModel: ObservableObject {
         store: aiAgent.store, language: languageStore, lipReading: lipReading, settingsStore: settingsStore
     )
     private(set) lazy var lipReading = LipReadingPlugin(settingsStore: settingsStore)
+    private(set) lazy var devPorts = DevPortsPlugin(
+        settingsStore: settingsStore,
+        notices: notices,
+        onTransientMessage: { [weak self] message in
+            self?.transientMessage = message
+        }
+    )
+    private(set) lazy var cloudShare = CloudSharePlugin(shelf: shelf, settingsStore: settingsStore)
+    private var didCreateShortcutsPanel = false
+    private(set) lazy var shortcutsPanel: ShortcutsPanelPlugin = {
+        didCreateShortcutsPanel = true
+        return ShortcutsPanelPlugin(
+            settingsStore: settingsStore,
+            onFeedback: { [weak self] event in
+                self?.handleShortcutsPanelFeedback(event)
+            }
+        )
+    }()
+    private(set) lazy var scrollReverser = ScrollReverserPlugin(settingsStore: settingsStore)
     /// Integrated keyboard sound engine and local typing statistics.
     let keyboardSound = KeyboardSoundController()
     private(set) lazy var dailyBriefing = DailyBriefingController(
@@ -532,6 +612,7 @@ final class AppModel: ObservableObject {
     /// recording-start cleanup can reorder windows.
     var onVoiceInputWillStart: (() -> Void)?
     var onScreenRecordingRequested: (() -> Void)?
+    var onSettingsRequested: ((SettingsSection?) -> Void)?
     var onShelfVideosRequested: (([URL], Bool) async throws -> Void)?
     var onShelfImagesRequested: (([URL], ImageToolOperation) throws -> Void)?
 
@@ -578,7 +659,7 @@ final class AppModel: ObservableObject {
         return controller
     }()
     private let downloadService = DownloadService()
-    private let voiceHotkeyManagers = VoiceInputRecognitionMode.allCases.map { _ in GlobalHotkeyManager() }
+    private let voiceHotkeyManagers = (0...VoiceInputRecognitionMode.allCases.count).map { _ in GlobalHotkeyManager() }
     private let clipboardPasteQueueHotkeyManagers: [ClipboardPasteQueueShortcutAction: GlobalHotkeyManager] =
         Dictionary(uniqueKeysWithValues: ClipboardPasteQueueShortcutAction.allCases.map { ($0, GlobalHotkeyManager()) })
     private var registeredClipboardPasteQueueHotkeys: [ClipboardPasteQueueShortcutAction: VoiceInputHotkeyPreset] = [:]
@@ -667,6 +748,7 @@ final class AppModel: ObservableObject {
     private var sharingPickerLifecycle = SharingPickerLifecycle()
     private var voiceInputTarget: VoiceTranscriptDeliveryTarget?
     private var voiceInputTargetProcessIdentifier: pid_t?
+    private var voiceInputTargetBundleIdentifier: String?
     private var voiceInputTargetMouseLocation: CGPoint?
     /// Snapshot of locally installed applications used to resolve copied names.
     private var installedApplications: [InstalledApplication] = []
@@ -798,8 +880,10 @@ final class AppModel: ObservableObject {
         voiceInput.onRecordingWillStart = { [weak self] in
             guard let self else { return }
             self.clearUserCareMessage()
-            let processIdentifier = Self.frontmostVoiceInputTargetProcessIdentifier()
+            let application = Self.frontmostVoiceInputTargetApplication()
+            let processIdentifier = application?.processIdentifier
             voiceInputTargetProcessIdentifier = processIdentifier
+            voiceInputTargetBundleIdentifier = application?.bundleIdentifier
             voiceInputTarget = processIdentifier.flatMap(VoiceTranscriptDelivery.captureTarget(for:))
             voiceInputTargetMouseLocation = CGEvent(source: nil)?.location
             self.updateSpectrumMonitoring()
@@ -1058,6 +1142,7 @@ final class AppModel: ObservableObject {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.reconcileHeadphoneTransient(devices: self.audioOutput.devices)
+                    self.bluetoothAudioControl.refreshDevices(self.networkBattery.devices)
                 }
             }
             .store(in: &cancellables)
@@ -1113,6 +1198,7 @@ final class AppModel: ObservableObject {
             glide.$gemmaDownloadProgress.map { _ in () }.eraseToAnyPublisher(),
             lipReading.$downloadStates.map { _ in () }.eraseToAnyPublisher(),
             scriptStatusMonitor.$cards.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            scriptStatusMonitor.$liveActivities.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
             browserDownloads.$snapshots.map { _ in () }.eraseToAnyPublisher(),
@@ -1129,7 +1215,37 @@ final class AppModel: ObservableObject {
         }
         .store(in: &cancellables)
 
+        scriptStatusMonitor.$liveActivities
+            .sink { [weak self] records in
+                guard let self else { return }
+                LiveActivityNoticeBridge.reconcile(records: records, into: notices)
+            }
+            .store(in: &cancellables)
+        liveActivityServer.setOnActivitiesChanged { [weak self] records in
+            self?.scriptStatusMonitor.applyLiveActivities(records)
+        }
+
         refreshDashboardPresentation()
+    }
+
+    func openLiveActivityURL(_ url: URL) {
+        guard let route = LiveActivityURLRoute.resolve(
+            url,
+            settings: settingsStore.settings,
+            enabledPlugins: enabledPluginSections
+        ) else { return }
+        switch route {
+        case .expand:
+            islandExpansionRequested = true
+        case let .module(module):
+            selectedModule = module
+            if module == .system {
+                Task { await systemMonitor.sampleOnce() }
+            }
+            islandExpansionRequested = true
+        case let .settings(section):
+            onSettingsRequested?(section)
+        }
     }
 
     var dashboardMediaItem: NowPlayingSnapshot? {
@@ -1155,6 +1271,7 @@ final class AppModel: ObservableObject {
             + notices.screenRecordingOperations.count
             + mirroredNotificationInbox.displayedCardCount
             + scriptStatusMonitor.cards.count
+            + scriptStatusMonitor.liveActivities.count
     }
 
     private func refreshDashboardPresentation() {
@@ -1329,11 +1446,18 @@ final class AppModel: ObservableObject {
         voiceModelDiscoveryGeneration &+= 1
         voiceInputTarget = nil
         voiceInputTargetProcessIdentifier = nil
+        voiceInputTargetBundleIdentifier = nil
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         lipReading.shutdown()
+        devPorts.shutdown()
+        if didCreateShortcutsPanel {
+            shortcutsPanel.shutdown()
+        }
+        scrollReverser.shutdown()
         shelfContextActions.cancel()
         shelfLANTransfer.stop()
+        cloudShare.shutdown()
         backgroundSounds.cancelAllDownloads()
         backgroundSounds.stopLifecycleMonitoring()
         backgroundSounds.stop()
@@ -1347,6 +1471,7 @@ final class AppModel: ObservableObject {
         clipboardAssistant.dismiss()
         Task { [downloadService] in await downloadService.cancelAll() }
         aiMonitor.stop()
+        liveActivityServer.stop()
         scriptStatusMonitor.setEnabled(false)
         aiAgent.stop()
         InstalledApplicationCatalog.shared.stop()
@@ -1378,6 +1503,55 @@ final class AppModel: ObservableObject {
         activeSharing.picker?.close()
         activeSharing.completion?()
         applicationVolumes.stop(waitForHardware: false)
+    }
+
+    private func handleShortcutsPanelFeedback(_ event: ShortcutsPanelFeedbackEvent) {
+        switch event {
+        case let .running(id, name, symbol):
+            notices.enqueue(
+                IslandNotice(
+                    id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString,
+                    title: name,
+                    detail: AppLocalization.text("正在运行…"),
+                    kind: .info,
+                    side: .left,
+                    style: .status,
+                    symbolName: symbol
+                ),
+                expiresAfter: nil
+            )
+        case let .completed(id, name):
+            notices.enqueue(
+                IslandNotice(
+                    id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString,
+                    title: name,
+                    detail: AppLocalization.text("已完成"),
+                    kind: .success,
+                    side: .left,
+                    style: .status,
+                    symbolName: "checkmark.circle.fill"
+                ),
+                expiresAfter: 3
+            )
+        case let .failed(id, name, message):
+            notices.enqueue(
+                IslandNotice(
+                    id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString,
+                    title: name,
+                    detail: message,
+                    kind: .error,
+                    side: .left,
+                    style: .status,
+                    symbolName: "exclamationmark.triangle.fill"
+                ),
+                expiresAfter: 4
+            )
+            transientMessage = AppLocalization.text("%@ 运行失败：%@", name, message)
+        case let .cleared(id):
+            notices.remove(id: ShortcutsPanelPlugin.noticeIDPrefix + id.uuidString)
+        case .clearedAll:
+            notices.removeAll(withIDPrefix: ShortcutsPanelPlugin.noticeIDPrefix)
+        }
     }
 
     func startScreenCleaning(from point: CGPoint? = nil) {
@@ -4193,6 +4367,12 @@ final class AppModel: ObservableObject {
         configureVoiceRecordingCleanup(policy: settings.voiceRecordingCleanupPolicy)
         clipboardHistory.configureCleanup(policy: settings.clipboardHistoryCleanupPolicy)
         scriptStatusMonitor.setEnabled(true)
+        scriptStatusMonitor.setLiveActivitiesEnabled(settings.liveActivityEnabled)
+        if settings.liveActivityEnabled {
+            _ = liveActivityServer.start()
+        } else {
+            liveActivityServer.stop()
+        }
         if settings.aiProgressEnabled {
             aiMonitor.configureMonitoredProviders(settings.aiMonitoredProviders)
             aiMonitor.configureAccountBalanceProviders(settings.aiAccountBalanceMonitoredProviders.intersection(aiMonitor.availableProviders),
@@ -4269,6 +4449,9 @@ final class AppModel: ObservableObject {
             calendar.start()
         } else {
             calendar.stop()
+        }
+        if settings.scrollReverserEnabled {
+            scrollReverser.syncIfEnabled(requestPermissions: false)
         }
         desktopPins.configure(settings)
         meetingCountdown.configure()
@@ -4498,10 +4681,11 @@ final class AppModel: ObservableObject {
         unregisterAllVoiceInputHotkeys()
         let bindings = settings.activeVoiceInputBindings
         let inputMode = settings.voiceInputMode
-        let press: (VoiceInputRecognitionMode) -> Void = { [weak self] mode in
+        let press: (VoiceInputRecognitionMode, Bool) -> Void = { [weak self] mode, translates in
+            let target = translates ? self?.settingsStore.settings.voiceTranslationTargetLanguage : nil
             switch inputMode {
-            case .toggle: self?.voiceInput.toggle(mode: mode)
-            case .pushToTalk: self?.voiceInput.start(mode: mode)
+            case .toggle: self?.voiceInput.toggle(mode: mode, translationTarget: target)
+            case .pushToTalk: self?.voiceInput.start(mode: mode, translationTarget: target)
             }
         }
         let release: () -> Void = { [weak self] in
@@ -4511,11 +4695,20 @@ final class AppModel: ObservableObject {
         var results: [GlobalHotkeyRegistrationResult] = []
         let options = bindings.filter { $0.hotkey.voiceOptionKeys != nil }
         if !options.isEmpty, let manager = managers.next() {
-            results.append(manager.registerVoiceOptions(options, inputMode: inputMode, onPress: press, onRelease: release))
+            results.append(manager.registerVoiceOptions(
+                options,
+                inputMode: inputMode,
+                onPressBinding: { binding in press(binding.mode, binding.translates) },
+                onRelease: release
+            ))
         }
         for binding in bindings where binding.hotkey.voiceOptionKeys == nil {
             guard let manager = managers.next() else { break }
-            results.append(manager.register(hotkey: binding.hotkey, onKeyDown: { press(binding.mode) }, onKeyUp: release))
+            results.append(manager.register(
+                hotkey: binding.hotkey,
+                onKeyDown: { press(binding.mode, binding.translates) },
+                onKeyUp: release
+            ))
         }
         if results.contains(.registrationFailed) {
             transientMessage = AppLocalization.text("无法注册语音输入快捷键")
@@ -4533,15 +4726,21 @@ final class AppModel: ObservableObject {
     private func deliverVoiceRecording(_ recording: VoiceRecordingResult) {
         let inputTarget = voiceInputTarget
         let targetProcessIdentifier = voiceInputTargetProcessIdentifier
+        let targetBundleIdentifier = voiceInputTargetBundleIdentifier
         let targetMouseLocation = voiceInputTargetMouseLocation
         voiceInputTarget = nil
         voiceInputTargetProcessIdentifier = nil
+        voiceInputTargetBundleIdentifier = nil
         voiceInputTargetMouseLocation = nil
         let rawTranscript = recording.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         let retainsAudio = recording.audioFileURL != nil && settingsStore.settings.voiceRecordingRetentionEnabled
         let enabledVoiceLexicons = settingsStore.settings.voiceEnabledLexicons
         let customVoiceHotwords = settingsStore.settings.voiceCustomHotwords
         let structuredFormattingEnabled = settingsStore.settings.voiceStructuredFormattingEnabled
+        let translationTarget = recording.translationTargetLanguage
+        let appStyle = translationTarget == nil
+            ? settingsStore.settings.matchingVoiceAppStyleRule(forBundleIdentifier: targetBundleIdentifier)
+            : nil
         let historySaved = voiceHistory.record(recording, retainAudio: retainsAudio)
         guard !rawTranscript.isEmpty else {
             transientMessage = historySaved
@@ -4562,29 +4761,100 @@ final class AppModel: ObservableObject {
                 id: recording.id,
                 transcript: lexiconNormalizedTranscript
             )
+        let modelConfiguration = selectedVoiceModelConfiguration
+        if let translationTarget {
+            let targetResult = Result {
+                try Self.voicePostProcessingTarget(for: modelConfiguration, store: aiAgent.store)
+            }
+            let proxyURL = settingsStore.settings.networkProxyURL
+            let proxyEnabled = settingsStore.settings.networkProxyEnabled
+            transientMessage = AppLocalization.text("正在直译为 %@…", translationTarget.nativeDisplayName)
+            beginVoiceProcessingIndicator(translationTarget: translationTarget)
+            voicePostProcessingQueue.enqueue { [weak self] in
+                guard let self else { return }
+                defer { self.endVoiceProcessingIndicator() }
+                do {
+                    let translated = try await Self.resolveVoiceTranslation(
+                        rawTranscript: rawTranscript,
+                        lexiconNormalizedTranscript: lexiconNormalizedTranscript,
+                        targetLanguage: translationTarget,
+                        enabledLexicons: enabledVoiceLexicons,
+                        customHotwords: customVoiceHotwords,
+                        resolveLLMTarget: { try targetResult.get() },
+                        llmComplete: { target, systemPrompt, messages in
+                            try await self.complete(using: target, systemPrompt: systemPrompt, messages: messages)
+                        },
+                        builtInTranslate: { text, targetLanguage in
+                            try await Self.translateWithBuiltInService(
+                                text,
+                                targetLanguage: targetLanguage,
+                                bridge: self.voiceSystemTranslation,
+                                service: ClipboardTranslationService.live(
+                                    proxyURL: proxyURL,
+                                    proxyEnabled: proxyEnabled
+                                )
+                            )
+                        }
+                    )
+                    guard !Task.isCancelled else { return }
+                    let saved = self.voiceHistory.updateProcessedTranscript(
+                        id: recording.id,
+                        transcript: translated,
+                        translationTargetLanguage: translationTarget
+                    )
+                    self.deliverVoiceTranscript(
+                        translated,
+                        to: targetProcessIdentifier,
+                        at: targetMouseLocation,
+                        target: inputTarget,
+                        message: historySaved && saved
+                            ? AppLocalization.text("语音直译结果已保存")
+                            : AppLocalization.text("语音直译完成；记录保存失败")
+                    )
+                } catch is CancellationError {
+                    return
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    let reason = (error as? VoiceTranslationFailure)?.reason ?? Self.voiceTranslationErrorSummary(error)
+                    self.deliverVoiceTranscript(
+                        lexiconNormalizedTranscript,
+                        to: targetProcessIdentifier,
+                        at: targetMouseLocation,
+                        target: inputTarget,
+                        message: AppLocalization.text("语音转写完成；直译失败（%@）", reason)
+                    )
+                }
+            }
+            return
+        }
         let processingTarget: AIProcessingTarget?
         do {
             processingTarget = try Self.voicePostProcessingTarget(
-                for: selectedVoiceModelConfiguration,
+                for: modelConfiguration,
                 store: aiAgent.store
             )
         } catch {
+            let reason = Self.voicePostProcessingErrorSummary(error)
+            Self.voicePostProcessingLogger.error("Voice post-processing target resolution failed (\(reason, privacy: .public))")
             deliverVoiceTranscript(
                 lexiconNormalizedTranscript,
                 to: targetProcessIdentifier,
                 at: targetMouseLocation,
                 target: inputTarget,
-                message: AppLocalization.text("语音转写完成；整理失败")
+                message: AppLocalization.text("语音转写完成；整理失败（%@）", reason)
             )
             return
         }
         guard let target = processingTarget else {
+            let message = historySaved && localTranscriptSaved
+                ? AppLocalization.text("语音转写已保存")
+                : AppLocalization.text("语音转写完成；记录保存失败")
             deliverVoiceTranscript(
                 lexiconNormalizedTranscript,
                 to: targetProcessIdentifier,
                 at: targetMouseLocation,
                 target: inputTarget,
-                message: historySaved && localTranscriptSaved ? AppLocalization.text("语音转写已保存") : AppLocalization.text("语音转写完成；记录保存失败")
+                message: message
             )
             return
         }
@@ -4602,7 +4872,8 @@ final class AppModel: ObservableObject {
                     enabledLexicons: enabledVoiceLexicons,
                     customHotwords: customVoiceHotwords,
                     structuredFormattingEnabled: structuredFormattingEnabled,
-                    proofreadingEnabled: target.requiresVoiceProofreading
+                    proofreadingEnabled: target.requiresVoiceProofreading,
+                    appStyle: appStyle
                 ) { systemPrompt, messages in
                     try await self.complete(using: target, systemPrompt: systemPrompt, messages: messages)
                 }
@@ -4630,12 +4901,14 @@ final class AppModel: ObservableObject {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
+                let reason = Self.voicePostProcessingErrorSummary(error)
+                Self.voicePostProcessingLogger.error("Voice post-processing failed (\(reason, privacy: .public))")
                 self.deliverVoiceTranscript(
                     lexiconNormalizedTranscript,
                     to: targetProcessIdentifier,
                     at: targetMouseLocation,
                     target: inputTarget,
-                    message: "语音转写完成；整理失败"
+                    message: AppLocalization.text("语音转写完成；整理失败（%@）", reason)
                 )
             }
         }
@@ -4643,27 +4916,32 @@ final class AppModel: ObservableObject {
 
     /// Shows the collapsed-island "voice processing" wings (left: mic, right: a random thinking orb)
     /// for the duration of AI transcript cleanup. Each run picks a fresh random orb animation.
-    private func beginVoiceProcessingIndicator() {
+    private func beginVoiceProcessingIndicator(translationTarget: VoiceTranslationTargetLanguage? = nil) {
         voiceProcessingOperationCount += 1
-        guard !isProcessingVoiceTranscript else { return }
+        guard !isProcessingVoiceTranscript || translationTarget != nil else { return }
         isProcessingVoiceTranscript = true
         let orbState = ThinkingOrbState.taskStates.randomElement() ?? .working
+        let title = translationTarget.map { AppLocalization.text("正在直译为 %@", $0.nativeDisplayName) } ?? "正在整理语音"
+        var metadata = ["orbState": orbState.rawValue]
+        if let translationTarget {
+            metadata["translationTarget"] = translationTarget.rawValue
+        }
         let left = IslandNotice(
             id: "voice-processing-left",
-            title: "正在整理语音",
+            title: title,
             kind: .info,
             side: .left,
             style: .status,
-            symbolName: "mic.fill",
-            metadata: ["orbState": orbState.rawValue]
+            symbolName: translationTarget == nil ? "mic.fill" : "globe",
+            metadata: metadata
         )
         let right = IslandNotice(
             id: "voice-processing-right",
-            title: "正在整理语音",
+            title: title,
             kind: .info,
             side: .right,
             style: .status,
-            metadata: ["orbState": orbState.rawValue]
+            metadata: metadata
         )
         for notice in [left, right] {
             if !notices.updateIfPresent(notice) {
@@ -4762,6 +5040,97 @@ final class AppModel: ObservableObject {
         }
     }
 
+    struct VoiceTranslationFailure: Error, Equatable {
+        let reason: String
+    }
+
+    static func resolveVoiceTranslation(
+        rawTranscript: String,
+        lexiconNormalizedTranscript: String,
+        targetLanguage: VoiceTranslationTargetLanguage,
+        enabledLexicons: Set<VoiceLexicon>,
+        customHotwords: [String],
+        resolveLLMTarget: () throws -> AIProcessingTarget?,
+        llmComplete: (AIProcessingTarget, String, [AIOutboundMessage]) async throws -> String,
+        builtInTranslate: (String, VoiceTranslationTargetLanguage) async throws -> String
+    ) async throws -> String {
+        do {
+            if let target = try resolveLLMTarget() {
+                return try await VoiceTranscriptPostProcessor.processTranslation(
+                    rawTranscript: rawTranscript,
+                    lexiconNormalizedTranscript: lexiconNormalizedTranscript,
+                    targetLanguage: targetLanguage,
+                    enabledLexicons: enabledLexicons,
+                    customHotwords: customHotwords
+                ) { systemPrompt, messages in
+                    try await llmComplete(target, systemPrompt, messages)
+                }
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            let summary = voiceTranslationErrorSummary(error)
+            voiceTranslationLogger.error("Voice translation LLM pass failed; falling back to built-in translation (\(summary, privacy: .public))")
+        }
+
+        do {
+            let translated = try await builtInTranslate(lexiconNormalizedTranscript, targetLanguage)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !translated.isEmpty else {
+                throw ClipboardTranslationError.invalidResponse
+            }
+            return translated
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            let summary = voiceTranslationErrorSummary(error)
+            voiceTranslationLogger.error("Voice translation built-in fallback failed (\(summary, privacy: .public))")
+            throw VoiceTranslationFailure(reason: summary)
+        }
+    }
+
+    static func voicePostProcessingErrorSummary(_ error: any Error) -> String {
+        if let chatError = error as? AIChatClientError {
+            switch chatError {
+            case let .http(statusCode): return "HTTP \(statusCode)"
+            case .invalidEndpoint: return "invalidEndpoint"
+            case .invalidResponse: return "invalidResponse"
+            }
+        }
+        if error is AIAgentSecretStoreError {
+            return "credentialStorageFailed"
+        }
+        let nsError = error as NSError
+        return "\(nsError.domain) (\(nsError.code))"
+    }
+
+    static func voiceTranslationErrorSummary(_ error: any Error) -> String {
+        if let translationError = error as? ClipboardTranslationError {
+            switch translationError {
+            case .invalidInput: return "invalidInput"
+            case .unavailable: return "unavailable"
+            case .invalidResponse: return "invalidResponse"
+            }
+        }
+        return voicePostProcessingErrorSummary(error)
+    }
+
+    static func translateWithBuiltInService(
+        _ text: String,
+        targetLanguage: VoiceTranslationTargetLanguage,
+        bridge: ClipboardSystemTranslationBridge,
+        service: ClipboardTranslationService
+    ) async throws -> String {
+        if ClipboardTranslationService.isAlreadyInTargetLanguage(text, targetLanguage: targetLanguage.translationServiceCode) {
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return try await bridge.autoTranslate(
+            text,
+            targetLanguage: targetLanguage.translationServiceCode,
+            service: service
+        )
+    }
+
     private func deliverVoiceTranscript(
         _ transcript: String,
         to targetProcessIdentifier: pid_t?,
@@ -4838,12 +5207,12 @@ final class AppModel: ObservableObject {
         voiceHistory.removeAll()
     }
 
-    private static func frontmostVoiceInputTargetProcessIdentifier() -> pid_t? {
+    private static func frontmostVoiceInputTargetApplication() -> NSRunningApplication? {
         guard let application = NSWorkspace.shared.frontmostApplication,
               application.processIdentifier != NSRunningApplication.current.processIdentifier else {
             return nil
         }
-        return application.processIdentifier
+        return application
     }
 
     /// Tests the current model endpoint and discovers available models.
@@ -4926,7 +5295,11 @@ final class AppModel: ObservableObject {
         case .local:
             aiAgent.store.localModel(id: reference.id)?.isEnabled == true
         case .channel:
-            aiAgent.store.channel(id: reference.id)?.isEnabled == true
+            if let channel = aiAgent.store.channel(id: reference.id) {
+                channel.isEnabled && channel.officialCLI == nil
+            } else {
+                false
+            }
         }
     }
 
@@ -5146,7 +5519,13 @@ final class AppModel: ObservableObject {
             from: snapshot.artworkData,
             fallback: snapshot.sourceIconData
         )
-        let compactMetadata = ["compactLyric": MediaTextFormatting.lyricLine(snapshot, lyrics: snapshot.lyrics, date: .now)]
+        let hasSyncedLyrics = snapshot.hasSyncedLyrics
+        var compactMetadata = [
+            SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: hasSyncedLyrics ? "1" : "0",
+        ]
+        if hasSyncedLyrics {
+            compactMetadata["compactLyric"] = MediaTextFormatting.lyricLine(snapshot, lyrics: snapshot.lyrics, date: .now)
+        }
         let leftNotice = IslandNotice(
             id: "media-active-left",
             title: source,

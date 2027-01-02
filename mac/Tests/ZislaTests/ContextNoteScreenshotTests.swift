@@ -287,7 +287,7 @@ struct ContextNoteScreenshotDraftTests {
         let gate = ContextNoteScreenshotGate()
         var wasCancelled = false
         var draft: ContextNoteDraft? = ContextNoteDraft(location: location)
-        weak var releasedDraft = draft
+        weak let releasedDraft = draft
         draft?.captureScreenshot(from: .success(.display(7))) { _ in
             let png = try await gate.capture()
             wasCancelled = Task.isCancelled

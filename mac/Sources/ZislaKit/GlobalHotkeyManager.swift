@@ -13,24 +13,31 @@ public enum GlobalHotkeyRegistrationResult: Equatable, Sendable {
 /// Resolve overlapping shortcuts in one event tap. A shorter chord cannot fire while the
 /// user is still pressing the keys of a longer one.
 final class VoiceOptionHotkeys: @unchecked Sendable {
-    private let bindings: [(keys: Set<UInt32>, mode: VoiceInputRecognitionMode)]
+    private let bindings: [(keys: Set<UInt32>, binding: VoiceInputBinding)]
     private let inputMode: VoiceInputMode
-    private let onPress: (VoiceInputRecognitionMode) -> Void
+    private let onPress: (VoiceInputBinding) -> Void
     private let onRelease: () -> Void
     private var pending: Task<Void, Never>?
     private var pressed = false
     private var capturing = false
     private var consumed: Set<UInt32> = []
 
-    init(
+    convenience init(
         bindings: [VoiceInputBinding], inputMode: VoiceInputMode,
         onPress: @escaping (VoiceInputRecognitionMode) -> Void, onRelease: @escaping () -> Void
     ) {
+        self.init(bindings: bindings, inputMode: inputMode, onPressBinding: { onPress($0.mode) }, onRelease: onRelease)
+    }
+
+    init(
+        bindings: [VoiceInputBinding], inputMode: VoiceInputMode,
+        onPressBinding: @escaping (VoiceInputBinding) -> Void, onRelease: @escaping () -> Void
+    ) {
         self.bindings = bindings.compactMap { binding in
-            binding.hotkey.voiceOptionKeys.map { ($0, binding.mode) }
+            binding.hotkey.voiceOptionKeys.map { ($0, binding) }
         }
         self.inputMode = inputMode
-        self.onPress = onPress
+        self.onPress = onPressBinding
         self.onRelease = onRelease
     }
 
@@ -66,8 +73,8 @@ final class VoiceOptionHotkeys: @unchecked Sendable {
         return false
     }
 
-    private var selection: VoiceInputRecognitionMode? {
-        bindings.first(where: { $0.keys == consumed })?.mode
+    private var selection: VoiceInputBinding? {
+        bindings.first(where: { $0.keys == consumed })?.binding
     }
 
     private func scheduleHold() {
@@ -277,7 +284,24 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
         _ bindings: [VoiceInputBinding], inputMode: VoiceInputMode,
         onPress: @escaping (VoiceInputRecognitionMode) -> Void, onRelease: @escaping () -> Void
     ) -> GlobalHotkeyRegistrationResult {
-        let options = VoiceOptionHotkeys(bindings: bindings, inputMode: inputMode, onPress: onPress, onRelease: onRelease)
+        registerVoiceOptions(
+            bindings,
+            inputMode: inputMode,
+            onPressBinding: { onPress($0.mode) },
+            onRelease: onRelease
+        )
+    }
+
+    public func registerVoiceOptions(
+        _ bindings: [VoiceInputBinding], inputMode: VoiceInputMode,
+        onPressBinding: @escaping (VoiceInputBinding) -> Void, onRelease: @escaping () -> Void
+    ) -> GlobalHotkeyRegistrationResult {
+        let options = VoiceOptionHotkeys(
+            bindings: bindings,
+            inputMode: inputMode,
+            onPressBinding: onPressBinding,
+            onRelease: onRelease
+        )
         return register(hotkey: .rightOption, voiceOptions: options, onKeyDown: {}, onKeyUp: {})
     }
 

@@ -53,6 +53,18 @@ public struct AIStateRepository: Sendable {
         return try database.load(includeUsageSamples: includeUsageSamples)
     }
 
+    public func loadStateAndTaskResponses(
+        includeUsageSamples: Bool = true
+    ) throws -> (state: AIState, taskResponses: [AITaskResponse], token: AIStateStorageChangeToken) {
+        let database = try openDatabase()
+        try database.trimUsageIfNeeded()
+        // Capture after self-trim and before reads so concurrent external writes still trigger another reload.
+        let token = storageChangeToken()
+        let state = try database.load(includeUsageSamples: includeUsageSamples)
+        let taskResponses = try database.loadTaskResponses()
+        return (state, taskResponses, token)
+    }
+
     public func loadUsageSamples(startingAt startDate: Date? = nil) throws -> [AIUsageSample] {
         let database = try openDatabase()
         try database.trimUsageIfNeeded()
@@ -104,6 +116,26 @@ public struct AIStateRepository: Sendable {
         return try openDatabase().removeScriptStatusCard(id: id)
     }
 
+    public func loadLiveActivities(at date: Date = .now) throws -> [LiveActivityRecord] {
+        try openDatabase().loadLiveActivities(at: date)
+    }
+
+    public func pushLiveActivity(_ payload: LiveActivityPayload, at date: Date = .now) throws -> LiveActivityRecord {
+        guard let record = try openDatabase().upsertLiveActivity(payload, at: date, replaceExistingOnly: false) else {
+            throw AIStateRepositoryError.storageFailure("live activity limit reached")
+        }
+        return record
+    }
+
+    public func updateLiveActivity(_ payload: LiveActivityPayload, at date: Date = .now) throws -> LiveActivityRecord? {
+        try openDatabase().upsertLiveActivity(payload, at: date, replaceExistingOnly: true)
+    }
+
+    public func removeLiveActivity(id: String) throws -> Bool {
+        guard ScriptStatusCard.isValidID(id) else { return false }
+        return try openDatabase().removeLiveActivity(id: id)
+    }
+
     public func enqueueTaskResponse(_ response: AITaskResponse) throws {
         try openDatabase().enqueueTaskResponse(response)
     }
@@ -152,8 +184,9 @@ public struct AIStateRepository: Sendable {
             throw AIStateRepositoryError.corruptedState
         }
         let deadline = now().addingTimeInterval(max(0, timeout))
+        let database = try openDatabase()
         while true {
-            if let response = try takeNextTaskResponse(taskID: taskID, provider: provider, since: since) {
+            if let response = try database.takeNextTaskResponse(taskID: taskID, provider: provider, since: since) {
                 return response
             }
             let remaining = deadline.timeIntervalSince(now())

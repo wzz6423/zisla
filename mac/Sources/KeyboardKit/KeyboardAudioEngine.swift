@@ -655,22 +655,14 @@ final class KeyboardAudioEngine {
             frameCapacity: capacity
         ) else { return nil }
 
-        var didProvideInput = false
-        var didReachEnd = false
+        let input = SinglePCMBufferConverterInput(buffer: source)
         var conversionError: NSError?
         let status = converter.convert(to: output, error: &conversionError) { _, inputStatus in
-            guard !didProvideInput else {
-                didReachEnd = true
-                inputStatus.pointee = .endOfStream
-                return nil
-            }
-            didProvideInput = true
-            inputStatus.pointee = .haveData
-            return source
+            input.nextBuffer(inputStatus)
         }
 
         guard conversionError == nil,
-              didReachEnd,
+              input.didReachEnd,
               output.frameLength > 0 else { return nil }
         switch status {
         case .haveData, .endOfStream:

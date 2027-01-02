@@ -136,6 +136,34 @@ struct ScreenRecordingHDRTests {
     }
 
     @Test
+    func resizingHDRInputReleasesPreviousPixelBufferPool() async throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        defer { fixture.remove() }
+        let files = try ScreenRecordingCaptureFiles(directory: fixture.directory)
+        let output = HDRCaptureTestAsset()
+        let writer = ScreenRecordingCaptureWriter(files: files, configuration: .init(systemAudio: false, preservesHDR: true),
+                                                  width: 64, height: 48, onFailure: { Issue.record("HDR resize must not fail: \($0)") },
+                                                  factory: { _, _, first in output.first = first; return output })
+        writer.receive(try Self.sample(time: 100, localDisplay: true, size: .init(width: 64, height: 48)))
+        await writer.flush()
+        output.first = nil
+        output.samples.removeAll()
+        let oldPool = try #require(writer.hdrPool)
+        let retainCountBeforeResize = CFGetRetainCount(oldPool)
+        writer.receive(try Self.sample(time: 100.125, localDisplay: true, size: .init(width: 96, height: 72)))
+        await writer.flush()
+        output.first = nil
+        output.samples.removeAll()
+        let newPool = try #require(writer.hdrPool)
+        #expect(newPool !== oldPool)
+        let retainCountAfterResize = CFGetRetainCount(oldPool)
+        #expect(retainCountAfterResize < retainCountBeforeResize,
+                "Resizing HDR capture must release the prior pixel buffer pool (before=\(retainCountBeforeResize), after=\(retainCountAfterResize))")
+        await writer.cancel()
+        #expect(files.discard() == nil)
+    }
+
+    @Test
     func HDRFramesWithoutImageDataFailBeforeAllocatingAnEncoder() async throws {
         let fixture = try RecordingMultitrackTestFixture()
         defer { fixture.remove() }
@@ -149,7 +177,8 @@ struct ScreenRecordingHDRTests {
                                                     formatDescriptionOut: &format) == noErr)
         var buffer: CMSampleBuffer?
         var timing = CMSampleTimingInfo(duration: .init(value: 1, timescale: 30), presentationTimeStamp: .zero, decodeTimeStamp: .invalid)
-        try #require(CMSampleBufferCreateReady(allocator: nil, dataBuffer: nil, formatDescription: try #require(format), sampleCount: 1,
+        let formatDescription = try #require(format)
+        try #require(CMSampleBufferCreateReady(allocator: nil, dataBuffer: nil, formatDescription: formatDescription, sampleCount: 1,
                                                sampleTimingEntryCount: 1, sampleTimingArray: &timing,
                                                sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &buffer) == noErr)
         writer.receive(.init(buffer: try #require(buffer), kind: .screen, hostTime: 100))
@@ -298,7 +327,8 @@ struct ScreenRecordingHDRTests {
         canvas.finishTextEditing(commit: true)
         #expect(replacement?.text == "Changed" && canvas.textEditor == nil)
         #expect(canvas.hitTest(hitPoint) === canvas && !window.isVisible)
-        canvas.configure(project: project, sourceTime: 0, baseImage: try #require(ScreenshotImageRendering.sdrImage(from: base)),
+        let sdrImage = try #require(ScreenshotImageRendering.sdrImage(from: base))
+        canvas.configure(project: project, sourceTime: 0, baseImage: sdrImage,
                          selection: .annotation(annotation.id), editable: true)
         #expect(canvas.backingImageView.isHidden, "SDR media must use the existing canvas drawing above its selection")
     }
@@ -471,7 +501,8 @@ struct ScreenRecordingHDRTests {
         let preview = try await exporter.preview(project: project, directory: fixture.directory, sourceTime: 0,
                                                  maximumSize: .init(width: 64, height: 48))
         let item = try await exporter.playbackItem(project: project, directory: fixture.directory)
-        let played = try await Self.decode(item.asset, composition: try #require(item.videoComposition))
+        let composition = try #require(item.videoComposition)
+        let played = try await Self.decode(item.asset, composition: composition)
         let destination = fixture.root.appendingPathComponent("caption.mp4")
         try await exporter.export(project: project, directory: fixture.directory, to: destination,
                                   configuration: .init(resolution: .source, frameRate: 8))
@@ -490,7 +521,8 @@ struct ScreenRecordingHDRTests {
         var project = Self.project(source)
         if multitrack { project.timeline = .migrating(project) }
         let item = try await ScreenRecordingExporter().playbackItem(project: project, directory: fixture.directory)
-        let played = try await Self.decode(item.asset, composition: try #require(item.videoComposition),
+        let composition = try #require(item.videoComposition)
+        let played = try await Self.decode(item.asset, composition: composition,
                                            point: .init(x: 0, y: 40), width: 64)
         let steps = zip(played, played.dropFirst()).enumerated().filter { ($0.offset + 1) % 64 != 0 }
             .map { abs($0.element.0 - $0.element.1) }
@@ -661,9 +693,12 @@ struct ScreenRecordingHDRTests {
         }
     }
 
-    private static func sample(time: Double, localDisplay: Bool, hlg: Bool = false) throws -> ScreenRecordingCaptureSample {
+    private static func sample(time: Double, localDisplay: Bool, hlg: Bool = false,
+                               size: CGSize = .init(width: 64, height: 48)) throws -> ScreenRecordingCaptureSample {
+        let width = Int(size.width)
+        let height = Int(size.height)
         var buffer: CVPixelBuffer?
-        try #require(CVPixelBufferCreate(nil, 64, 48,
+        try #require(CVPixelBufferCreate(nil, width, height,
                                          localDisplay ? kCVPixelFormatType_444YpCbCr10BiPlanarFullRange : kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange,
                                          [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &buffer) == kCVReturnSuccess)
         let pixels = try #require(buffer)
@@ -673,7 +708,7 @@ struct ScreenRecordingHDRTests {
                               hlg ? kCVImageBufferTransferFunction_ITU_R_2100_HLG : kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ, .shouldPropagate)
         CVBufferSetAttachment(pixels, kCVImageBufferYCbCrMatrixKey,
                               localDisplay ? kCVImageBufferYCbCrMatrix_ITU_R_709_2 : kCVImageBufferYCbCrMatrix_ITU_R_2020, .shouldPropagate)
-        CIContext().render(CIImage(cgImage: try image()), to: pixels, bounds: .init(x: 0, y: 0, width: 64, height: 48),
+        CIContext().render(CIImage(cgImage: try image()), to: pixels, bounds: .init(x: 0, y: 0, width: width, height: height),
                            colorSpace: CGColorSpace(name: hlg
                                ? (localDisplay ? CGColorSpace.displayP3_HLG : CGColorSpace.itur_2100_HLG)
                                : (localDisplay ? CGColorSpace.displayP3_PQ : CGColorSpace.itur_2100_PQ)))

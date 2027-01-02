@@ -2,8 +2,9 @@ import AppKit
 import Combine
 import Foundation
 import ImageIO
-import zlib
+import os
 import UniformTypeIdentifiers
+import zlib
 import ZislaCore
 
 public enum FileShelfCategory: String, CaseIterable, Hashable, Identifiable, Sendable {
@@ -219,7 +220,7 @@ public final class FileShelfStore: ObservableObject {
         let item = screenshotItem(id: record.id, addedAt: record.addedAt, metadata: record.metadata,
                                   hasEditableScreenshot: editData != nil)
         errorDescription = loadErrorDescription
-        do { _ = try cacheScreenshot(record) }
+        do { _ = try cacheScreenshot(record, validated: true) }
         catch {
             errorDescription = error.localizedDescription
             if index != nil { removeScreenshotCache(id: record.id) }
@@ -252,7 +253,16 @@ public final class FileShelfStore: ObservableObject {
         try cacheScreenshot(screenshotDatabase.record(id: id))
     }
 
+    @TaskLocal private static var scopedValidationCount: OSAllocatedUnfairLock<Int>?
+
+    static func measureScreenshotValidations<T>(_ operation: () throws -> T) rethrows -> (result: T, count: Int) {
+        let counter = OSAllocatedUnfairLock(initialState: 0)
+        let result = try $scopedValidationCount.withValue(counter, operation: operation)
+        return (result, counter.withLock { $0 })
+    }
+
     public static func screenshotDimensions(_ data: Data) throws -> (width: Int, height: Int) {
+        scopedValidationCount?.withLock { $0 += 1 }
         guard try imageFormat(for: data, maximumBytes: Int(Int32.max), maximumPixels: Int.max / 9, requiresExactPixelBytes: true) == "png",
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -263,10 +273,12 @@ public final class FileShelfStore: ObservableObject {
         return (width, height)
     }
 
-    private func cacheScreenshot(_ record: ShelfScreenshotRecord) throws -> URL {
-        let dimensions = try Self.screenshotDimensions(record.png)
-        guard dimensions.width == record.metadata.pixelWidth, dimensions.height == record.metadata.pixelHeight else {
-            throw CocoaError(.fileReadCorruptFile)
+    private func cacheScreenshot(_ record: ShelfScreenshotRecord, validated: Bool = false) throws -> URL {
+        if !validated {
+            let dimensions = try Self.screenshotDimensions(record.png)
+            guard dimensions.width == record.metadata.pixelWidth, dimensions.height == record.metadata.pixelHeight else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
         }
         let directory = screenshotDatabase.directory.appendingPathComponent("cache", isDirectory: true)
         let manager = FileManager.default

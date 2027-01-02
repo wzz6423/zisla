@@ -498,7 +498,7 @@ public struct ManagedToolState: Sendable, Equatable {
     /// True when the tool is installed and an update is known to exist. Never claims an update when the latest version could not be fetched.
     public var hasUpdate: Bool {
         guard let installedVersion, let latestVersion else { return false }
-        return installedVersion != latestVersion
+        return installedVersion.compare(latestVersion, options: .numeric) == .orderedAscending
     }
 }
 

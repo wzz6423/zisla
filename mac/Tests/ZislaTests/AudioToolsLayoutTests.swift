@@ -183,7 +183,7 @@ struct AudioToolsLayoutTests {
             scroll.contentView.scroll(to: CGPoint(x: 0, y: frame.midY - centerY))
             scroll.reflectScrolledClipView(scroll.contentView)
             await settle(host)
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            let bitmap = try cachedBitmap(for: host)
             host.cacheDisplay(in: host.bounds, to: bitmap)
             let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
             // Between the symbols and the scroller, only the fixture label contributes bright pixels.
@@ -213,6 +213,10 @@ struct AudioToolsLayoutTests {
             #expect(bottom > middle + 3, "The label must noticeably grow near the bottom of the list")
         }
         #expect(!window.isVisible)
+    }
+
+    private func cachedBitmap(for view: NSView) throws -> NSBitmapImageRep {
+        try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
     }
 
     private func settle(_ host: NSView) async {

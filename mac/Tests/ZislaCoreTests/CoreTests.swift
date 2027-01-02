@@ -1513,6 +1513,26 @@ struct CLIParserTests {
                 "--status", "running", "--queued=0",
             ])
         }
+        #expect(throws: CLIParseError.invalidValue(option: "--failed", value: "")) {
+            try CLIParser.parse(arguments: ["finish", "--id", "job", "--failed="])
+        }
+        #expect(throws: CLIParseError.invalidValue(option: "--failed", value: "")) {
+            try CLIParser.parse(arguments: ["finish", "--id", "job", "--failed", ""])
+        }
+        #expect(throws: CLIParseError.invalidValue(option: "--queued", value: "")) {
+            try CLIParser.parse(arguments: [
+                "update", "--id", "job", "--provider", "codex", "--title", "Task", "--queued=",
+            ])
+        }
+        #expect(throws: CLIParseError.invalidValue(option: "--consume", value: "")) {
+            try CLIParser.parse(arguments: ["response-poll", "--consume", ""])
+        }
+        #expect(throws: CLIParseError.invalidValue(option: "--show-in-collapsed", value: "")) {
+            try CLIParser.parse(arguments: [
+                "live-activity", "push", "--id", "ci-42", "--source", "ci",
+                "--title", "Build", "--value", "Run", "--show-in-collapsed=",
+            ])
+        }
     }
 
     @Test
@@ -1520,6 +1540,48 @@ struct CLIParserTests {
         #expect(throws: CLIParseError.unknownOption("--faield")) {
             try CLIParser.parse(arguments: ["finish", "--id=job", "--faield=true"])
         }
+    }
+}
+
+struct LegacyAppDataMigrationModeCoreTests {
+    @Test
+    func applicationSupportDirectorySkipsLegacyMigrationWhenDisabled() throws {
+        let root = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let legacyDirectory = root.appendingPathComponent("Orbit", isDirectory: true)
+        let currentDirectory = root.appendingPathComponent("zisla", isDirectory: true)
+        try FileManager.default.createDirectory(at: legacyDirectory, withIntermediateDirectories: true)
+        try Data("legacy".utf8).write(to: legacyDirectory.appendingPathComponent("ai-state.json"))
+
+        let directory = LegacyAppDataMigration.applicationSupportDirectory(
+            baseURL: root,
+            migrate: false
+        )
+
+        #expect(directory == currentDirectory)
+        #expect(FileManager.default.fileExists(atPath: legacyDirectory.appendingPathComponent("ai-state.json").path))
+        #expect(!FileManager.default.fileExists(atPath: currentDirectory.path))
+    }
+
+    @Test
+    func fallbackApplicationSupportDirectorySkipsLegacyMigrationWhenDisabled() throws {
+        let home = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: home) }
+
+        let legacyDirectory = home.appendingPathComponent(".orbit", isDirectory: true)
+        let currentDirectory = home.appendingPathComponent(".local/share/zisla", isDirectory: true)
+        try FileManager.default.createDirectory(at: legacyDirectory, withIntermediateDirectories: true)
+        try Data("legacy".utf8).write(to: legacyDirectory.appendingPathComponent("ai-state.json"))
+
+        let directory = LegacyAppDataMigration.fallbackApplicationSupportDirectory(
+            homeDirectory: home,
+            migrate: false
+        )
+
+        #expect(directory == currentDirectory)
+        #expect(FileManager.default.fileExists(atPath: legacyDirectory.appendingPathComponent("ai-state.json").path))
+        #expect(!FileManager.default.fileExists(atPath: currentDirectory.path))
     }
 }
 

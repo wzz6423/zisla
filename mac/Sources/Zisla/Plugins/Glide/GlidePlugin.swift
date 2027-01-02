@@ -1618,7 +1618,7 @@ extension GlideRuntime {
                 return try collector.finish(fallback: response.content)
             },
             target: { action in
-                try screen.target(for: action, accessibility: accessibility)
+                try await screen.target(for: action, accessibility: accessibility)
             },
             perform: { action in
                 try await screen.perform(action, accessibility: accessibility)

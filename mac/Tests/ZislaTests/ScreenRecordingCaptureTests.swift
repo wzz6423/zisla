@@ -300,6 +300,33 @@ struct ScreenRecordingCaptureTests {
     }
 
     @Test
+    func deinitInvalidatesActiveTickClosure() async throws {
+        let system = CaptureTestSystem()
+        system.session.firstFrame.resolve(.success(100))
+        weak var weakService: ScreenRecordingService?
+        var tickCancelCount = 0
+        var dependencies = system.dependencies()
+        dependencies.scheduleTick = { [weak system] callback in
+            system?.tick = callback
+            return { [weak system] in
+                tickCancelCount += 1
+                system?.tick = nil
+            }
+        }
+        do {
+            let service = ScreenRecordingService(dependencies: dependencies)
+            weakService = service
+            try await service.start(configuration: .init(), directory: system.directory)
+            #expect(service.phase == .recording)
+            #expect(system.tick != nil)
+            #expect(tickCancelCount == 0)
+        }
+        #expect(weakService == nil)
+        #expect(tickCancelCount == 1)
+        #expect(system.tick == nil)
+    }
+
+    @Test
     func sourceLoadFailureIsVisibleAndDoesNotStartCapture() async throws {
         let system = CaptureTestSystem()
         var dependencies = system.dependencies()
@@ -811,7 +838,7 @@ struct ScreenRecordingCaptureTests {
         system.session.firstFrame.resolve(.success(100))
         system.session.cancelError = .unavailable
         var service: ScreenRecordingService? = ScreenRecordingService(dependencies: system.dependencies())
-        weak var released = service
+        weak let released = service
         try await service!.start(configuration: .init(), directory: system.directory)
         await service!.cancel()
         #expect(service!.phase == .idle)
@@ -1003,7 +1030,8 @@ struct ScreenRecordingCaptureTests {
                                         presentationTimeStamp: CMTime(value: 100, timescale: 1), decodeTimeStamp: .invalid)
         var size = 2
         var sample: CMSampleBuffer?
-        #expect(CMSampleBufferCreateReady(allocator: kCFAllocatorDefault, dataBuffer: try #require(block),
+        let dataBuffer = try #require(block)
+        #expect(CMSampleBufferCreateReady(allocator: kCFAllocatorDefault, dataBuffer: dataBuffer,
                                           formatDescription: packet.buffer.formatDescription, sampleCount: 480,
                                           sampleTimingEntryCount: 1, sampleTimingArray: &timing,
                                           sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample) == noErr)

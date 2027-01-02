@@ -35,7 +35,9 @@ struct FloatingIslandInformationLayout {
         }) else { return nil }
         let icons = settings.effectiveStatusIconDestination == .island
             ? icons.filter { !$0.isSystemMonitor || settings.systemMonitorEnabled } : []
-        let presentations = SideNoticeLayoutEngine().compactPillPresentations(for: notices, settings: settings)
+        let presentations = SideNoticeLayoutEngine().compactPillPresentations(
+            for: notices, settings: settings, mediaItem: item
+        )
         let countdownPresentations = presentations.filter { $0.priority == .focusCountdown }
         guard !icons.isEmpty || !presentations.isEmpty else { return nil }
         let edge = settings.islandPlacement.edge
@@ -43,7 +45,9 @@ struct FloatingIslandInformationLayout {
         let thickness = max(CompactPillStatusPresentation.minimumThickness,
                             edge.isVertical ? iconSize?.width ?? 0 : iconSize?.height ?? 0)
         let statusThickness = edge.isVertical ? CompactPillStatusPresentation.minimumThickness : thickness
-        let media = presentations.first { $0.isMedia && settings.mediaCompactStyle == .detailed }
+        let media = presentations.first {
+            $0.isMedia && SideNoticeLayoutEngine.usesDetailedMediaStyle(for: $0.notice, settings: settings, item: item)
+        }
         var primary = presentations.filter { $0.priority == .aiActivity }
             + presentations.filter { $0.priority != .aiActivity && $0.priority != .focusCountdown && $0 != media }
         var secondary = media

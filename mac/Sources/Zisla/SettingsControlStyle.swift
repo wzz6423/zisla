@@ -25,20 +25,39 @@ struct SettingsTintedBackground: View {
     }
 }
 
-struct SettingsTintedButtonStyle: ButtonStyle {
+private struct SettingsTintedControlChrome: ViewModifier {
     var selected = false
     @Environment(\.controlSize) private var controlSize
     @Environment(\.isEnabled) private var isEnabled
 
-    func makeBody(configuration: Configuration) -> some View {
-        PressableStyle(hoverScale: 1.018, pressedScale: 0.965)
-            .makeBody(configuration: configuration)
+    func body(content: Content) -> some View {
+        content
             .font(.system(size: controlSize == .small ? 11 : 13, weight: .medium))
             .foregroundStyle(.primary)
             .padding(.horizontal, 11)
             .frame(height: SettingsControlMetrics.height(for: controlSize == .small ? .small : .regular))
             .background { ControlGlassBackground(isCapsule: true, selected: selected) }
+            .contentShape(Capsule())
             .opacity(isEnabled ? 1 : 0.5)
+    }
+}
+
+struct SettingsTintedButtonStyle: ButtonStyle {
+    var selected = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        PressableStyle(hoverScale: 1.018, pressedScale: 0.965)
+            .makeBody(configuration: configuration)
+            .modifier(SettingsTintedControlChrome(selected: selected))
+    }
+}
+
+extension View {
+    /// Styles a `Menu` to share exact typography, height, padding, and capsule glass chrome with `SettingsTintedButtonStyle`.
+    func settingsTintedMenuButton(selected: Bool = false) -> some View {
+        menuStyle(.borderlessButton)
+            .modifier(SettingsTintedControlChrome(selected: selected))
+            .fixedSize()
     }
 }
 

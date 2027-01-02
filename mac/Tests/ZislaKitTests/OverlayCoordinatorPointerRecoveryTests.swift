@@ -360,7 +360,7 @@ struct OverlayCoordinatorPointerRecoveryTests {
         coordinator?.start()
         let replacement = try #require(coordinator?.pointerRecoveryTimer)
         #expect(replacement !== timer)
-        weak var reference = coordinator
+        weak let reference = coordinator
         coordinator = nil
         #expect(reference == nil, "The run-loop timer must not retain the coordinator")
         #expect(!replacement.isValid)

@@ -1418,7 +1418,7 @@ public enum SystemDiskCleanup {
         guard let enumerator = fileManager.enumerator(
             at: url,
             includingPropertiesForKeys: [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .isRegularFileKey],
-            options: [.skipsPackageDescendants]
+            options: []
         ) else {
             guard let children = try? fileManager.contentsOfDirectory(
                 at: url,
@@ -2013,15 +2013,23 @@ public enum SystemDiskCleanup {
         }
     }
 
-    private static func ownedApplicationIsRunning(
+    static func ownedApplicationIsRunning(
         for kind: DiskCleanupKind,
         processNames: Set<String>
     ) -> Bool {
         switch kind {
         case .mailDownloads:
-            return processNames.contains { $0.localizedCaseInsensitiveContains("mail") }
+            return processMatchesApplication(
+                processNames,
+                bundlePathMarkers: ["/mail.app/"],
+                executableNames: ["mail"]
+            )
         case .xcodeArchive:
-            return processNames.contains { $0.localizedCaseInsensitiveContains("xcode") }
+            return processMatchesApplication(
+                processNames,
+                bundlePathMarkers: ["/xcode.app/"],
+                executableNames: ["xcode"]
+            )
         default:
             return false
         }
@@ -2108,17 +2116,59 @@ public enum SystemDiskCleanup {
         return "Chrome"
     }
 
-    private static func browserOwnerIsRunning(for url: URL, processNames: Set<String>) -> Bool {
-        let names = switch browserName(for: url) {
-        case "Safari": ["safari"]
-        case "Microsoft Edge": ["microsoft edge", "msedge"]
-        case "Brave": ["brave browser", "brave"]
-        case "Firefox": ["firefox"]
-        case "Arc": ["arc"]
-        default: ["chrome", "google chrome"]
+    static func browserOwnerIsRunning(for url: URL, processNames: Set<String>) -> Bool {
+        switch browserName(for: url) {
+        case "Safari":
+            return processMatchesApplication(
+                processNames,
+                bundlePathMarkers: ["/safari.app/"],
+                executableNames: ["safari"]
+            )
+        case "Microsoft Edge":
+            return processMatchesApplication(
+                processNames,
+                bundlePathMarkers: ["/microsoft edge.app/"],
+                executableNames: ["microsoft edge", "msedge"]
+            )
+        case "Brave":
+            return processMatchesApplication(
+                processNames,
+                bundlePathMarkers: ["/brave browser.app/"],
+                executableNames: ["brave browser", "brave"]
+            )
+        case "Firefox":
+            return processMatchesApplication(
+                processNames,
+                bundlePathMarkers: ["/firefox.app/"],
+                executableNames: ["firefox"]
+            )
+        case "Arc":
+            return processMatchesApplication(
+                processNames,
+                bundlePathMarkers: ["/arc.app/"],
+                executableNames: ["arc"]
+            )
+        default:
+            return processMatchesApplication(
+                processNames,
+                bundlePathMarkers: ["/google chrome.app/"],
+                executableNames: ["chrome", "google chrome"]
+            )
         }
-        return processNames.contains { process in
-            names.contains { process.localizedCaseInsensitiveContains($0) }
+    }
+
+    private static func processMatchesApplication(
+        _ processNames: Set<String>,
+        bundlePathMarkers: [String],
+        executableNames: Set<String>
+    ) -> Bool {
+        processNames.contains { process in
+            let lowered = process.lowercased()
+            if bundlePathMarkers.contains(where: lowered.contains) {
+                return true
+            }
+            let executable = URL(fileURLWithPath: lowered).lastPathComponent
+            return executableNames.contains(executable)
         }
     }
 
@@ -2505,7 +2555,7 @@ public enum SystemDiskCleanup {
             }
             guard depth < maxDepth,
                   !projectTraversalExclusions.contains(name),
-                  !name.hasPrefix(".") || name == ".git"
+                  !name.hasPrefix(".")
             else {
                 continue
             }
@@ -3019,8 +3069,7 @@ public enum SystemDiskCleanup {
 
     /// Returns whether a URL is a directory: prefers resourceValues, falls back to contentsOfDirectory.
     private static func isDirectory(_ url: URL, fileManager: SystemMonitorFileManaging) -> Bool {
-        if let isDir = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
-           isDir == true {
+        if let isDir = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory {
             return isDir
         }
         // Fallback: try listing children; if non-empty, treat as directory
@@ -3394,6 +3443,7 @@ public final class SystemMonitorService: ObservableObject {
     private let privateIPv4AddressProvider: @Sendable () -> String?
     private let hardwareInfoProvider: @Sendable () -> SystemHardwareInfo
     private let batterySnapshotProvider: () -> BatterySnapshot?
+    var diskCountersProvider: @Sendable () -> (UInt64, UInt64)? = { SystemSampler.sampleDiskCounters() }
     private let volumeURL: URL
     private var timer: AnyCancellable?
     private var diskCapacityTimer: AnyCancellable?
@@ -3672,6 +3722,7 @@ public final class SystemMonitorService: ObservableObject {
         let prevDisk = previousDisk
         let readHardwareInfo = hardwareInfoProvider
         let readPrivateIPv4Address = privateIPv4AddressProvider
+        let readDiskCounters = diskCountersProvider
         let currentHardware = hardware
         let shouldSampleDiskCapacity = needsDiskCapacityRefresh
             || Self.shouldRefreshSlowMetrics(
@@ -3710,7 +3761,7 @@ public final class SystemMonitorService: ObservableObject {
             let disk = shouldSampleDiskCapacity
                 ? SystemSampler.sampleDisk(fileManager: fm, volumeURL: volume)
                 : nil
-            let diskCounters = shouldSampleSlowMetrics ? SystemSampler.sampleDiskCounters() : nil
+            let diskCounters = shouldSampleSlowMetrics ? readDiskCounters() : nil
             let counters = SystemSampler.sampleNetworkCounters()
             let privateIP = readPrivateIPv4Address()
             let gpu = shouldSampleSlowMetrics ? SystemSampler.sampleGPU() : nil
@@ -3804,6 +3855,9 @@ public final class SystemMonitorService: ObservableObject {
             )
             disk.readBytesPerSecond = rates.read
             disk.writeBytesPerSecond = rates.write
+        } else {
+            disk.readBytesPerSecond = disk.readBytesPerSecond ?? snapshot?.disk.readBytesPerSecond
+            disk.writeBytesPerSecond = disk.writeBytesPerSecond ?? snapshot?.disk.writeBytesPerSecond
         }
 
         let sensors = payload.sensors ?? cachedSensorSample ?? AppleSMCSensorSample(

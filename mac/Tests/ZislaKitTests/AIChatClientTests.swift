@@ -1147,7 +1147,8 @@ struct AIChatClientTests {
     @Test
     func rejectsResponseWithMismatchedURL() async throws {
         StubURLProtocol.reset()
-        StubURLProtocol.responseURL = try #require(URL(string: "https://other.example/v1/chat/completions"))
+        let responseURL = try #require(URL(string: "https://other.example/v1/chat/completions"))
+        StubURLProtocol.responseURL = responseURL
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         let session = URLSession(configuration: configuration)

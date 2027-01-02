@@ -36,6 +36,8 @@ function createPage(t, {
   storedLocale,
   initialScroll = 0,
   heroHeight = 800,
+  revealItems = [],
+  targets = {},
 } = {}) {
   class Events extends EventTarget {
     listeners = new Map();
@@ -90,10 +92,12 @@ function createPage(t, {
     getBoundingClientRect: () => ({ top: -window.scrollY, bottom: heroHeight - window.scrollY }),
   });
   const heroObservers = new Set();
+  const observers = [];
   const header = { getBoundingClientRect: () => ({ height: 82 }) };
   const media = Object.assign(new Events(), { matches: reducedMotion });
   const pointerMedia = Object.assign(new Events(), { matches: true });
   const frames = new Map();
+  const cancelledFrames = [];
   let nextFrame = 0;
   let now = 0;
   let reloadCount = 0;
@@ -111,7 +115,7 @@ function createPage(t, {
     matchMedia: (query) => query.includes('reduced-motion') ? media
       : query.includes('(hover: hover)') ? pointerMedia : Object.assign(new Events(), { matches: false }),
     requestAnimationFrame(callback) { frames.set(++nextFrame, callback); return nextFrame; },
-    cancelAnimationFrame: (id) => frames.delete(id),
+    cancelAnimationFrame: (id) => { cancelledFrames.push(id); frames.delete(id); },
     scrollTo: ({ top }) => { window.scrollY = top; },
   });
   window.location.reload = () => { reloadCount++; };
@@ -128,7 +132,7 @@ function createPage(t, {
       if (selector === '.site-header') return header;
       return null;
     },
-    querySelectorAll: () => [],
+    querySelectorAll: (selector) => selector === '.reveal, .reveal-sequence' ? revealItems : [],
     createElement(tag) {
       const element = node();
       if (tag === 'canvas') {
@@ -145,7 +149,7 @@ function createPage(t, {
       if (tag === 'img') images.push(element);
       return element;
     },
-    getElementById: () => null,
+    getElementById: (id) => targets[id] ?? null,
   });
   const resources = new Map();
   const tracked = (Base) => class extends Base {
@@ -260,10 +264,26 @@ function createPage(t, {
     requestAnimationFrame: window.requestAnimationFrame,
     cancelAnimationFrame: window.cancelAnimationFrame,
     IntersectionObserver: class {
-      constructor(callback) { this.callback = callback; }
-      observe(target) { if (target === hero) heroObservers.add(this.callback); }
-      unobserve() {}
-      disconnect() { heroObservers.delete(this.callback); }
+      constructor(callback, options) {
+        this.callback = callback;
+        this.options = options;
+        this.observed = [];
+        this.observedHistory = [];
+        this.disconnected = false;
+        observers.push(this);
+      }
+      observe(target) {
+        this.observed.push(target);
+        this.observedHistory.push(target);
+        if (target === hero) heroObservers.add(this.callback);
+      }
+      unobserve(target) {
+        this.observed = this.observed.filter((item) => item !== target);
+      }
+      disconnect() {
+        this.disconnected = true;
+        heroObservers.delete(this.callback);
+      }
     },
     getComputedStyle: () => ({ getPropertyValue: (name) => name === '--particle-color' ? '#fafafa' : '0.5' }),
     console: { error: (...args) => warnings.push(args), warn() {} },
@@ -274,8 +294,10 @@ function createPage(t, {
   const dispose = () => vm.runInContext('introScene?.dispose()', context);
   t.after(dispose);
   return {
-    app, document, window, media, renderers, timers, resources, images, frames, warnings, capability,
-    hero, heroObservers, pointerMedia,
+    app, document, window, media, renderers, timers, resources, images, frames, cancelledFrames, warnings, capability,
+    hero, heroObservers, observers, pointerMedia,
+    progressBar: () => document.body.children.find((element) => element.className === 'scroll-progress'),
+    bindReveals: () => vm.runInContext('bindReveals()', context),
     attempts: () => attempts,
     reloadCount: () => reloadCount,
     selectedLocale: () => languageSelect?.value,
@@ -906,4 +928,117 @@ test('seeded capability failures and browser event churn keep scene resources an
     assert.equal(page.frames.size, active && !page.document.hidden && !page.media.matches ? 1 : 0, label);
     assert.ok([...page.resources.values()].every((count) => count <= 1), label);
   }
+});
+
+const createRevealElement = ({ top, height, isConnected = true }) => {
+  const classes = new Set();
+  return {
+    isConnected,
+    classList: {
+      add(name) { classes.add(name); },
+      remove(name) { classes.delete(name); },
+      contains(name) { return classes.has(name); },
+    },
+    getBoundingClientRect: () => ({ top, height, bottom: top + height }),
+  };
+};
+
+test('same-locale popstate preserves the WebGL renderer while cross-locale popstate re-renders', async (t) => {
+  const scrollCalls = [];
+  let page;
+  const downloadTarget = {
+    scrollIntoView(options) {
+      scrollCalls.push(options ? { ...options } : options);
+      page.window.scrollY = 2400;
+    },
+  };
+  page = createPage(t, { reducedMotion: false, targets: { download: downloadTarget } });
+  await page.show('en');
+  assert.equal(page.renderers.length, 1);
+  assert.equal(page.renderers[0].disposals, 0);
+  assert.equal(page.threeImportCount(), 1);
+
+  page.window.location = new URL('https://example.test/zisla/?lang=en#download');
+  page.window.dispatchEvent(new Event('popstate'));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(page.document.documentElement.lang, 'en');
+  assert.deepEqual(scrollCalls, [{ behavior: 'instant' }]);
+  assert.equal(page.progressBar().style.transform, `scaleX(${2400 / (12000 - 800)})`);
+  assert.equal(page.renderers.length, 1);
+  assert.equal(page.renderers[0].disposals, 0);
+  assert.equal(page.threeImportCount(), 1);
+
+  page.window.location = new URL('https://example.test/zisla/?lang=en');
+  page.window.dispatchEvent(new Event('popstate'));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(scrollCalls.length, 1);
+  assert.equal(page.renderers.length, 1);
+  assert.equal(page.renderers[0].disposals, 0);
+
+  page.window.location = new URL('https://example.test/zisla/?lang=ja#download');
+  page.window.dispatchEvent(new Event('popstate'));
+  await page.waitForThreeImport(2);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(page.document.documentElement.lang, 'ja');
+  assert.deepEqual(scrollCalls, [{ behavior: 'instant' }, { behavior: 'instant' }]);
+  assert.equal(page.renderers.length, 2);
+  assert.equal(page.renderers[0].disposals, 1);
+});
+
+test('tall reveal containers become visible with threshold 0 on short viewports', async (t) => {
+  const extensionList = createRevealElement({ top: 750, height: 7000 });
+  const page = createPage(t, { available: false, reducedMotion: false, revealItems: [extensionList] });
+  page.window.innerHeight = 390;
+  await page.show('en');
+  page.flushFrame();
+
+  const revealObserver = page.observers.find((observer) => observer.options?.rootMargin === '0px 0px -60px 0px');
+  assert.ok(revealObserver, 'reveal observer should be created');
+  assert.equal(revealObserver.options.threshold, 0);
+  assert.deepEqual(revealObserver.observed, [extensionList]);
+
+  // Simulate the -60px bottom rootMargin on a 390px viewport (visible ratio 130 / 7000 ~= 0.019 < 0.08).
+  const rootHeight = 390 - 60;
+  const top = 200;
+  const height = 7000;
+  const visibleHeight = Math.max(0, Math.min(rootHeight, top + height) - Math.max(0, top));
+  const ratio = visibleHeight / height;
+  if (ratio > 0 && ratio >= revealObserver.options.threshold) {
+    revealObserver.callback([{
+      target: extensionList,
+      isIntersecting: true,
+      boundingClientRect: { top, height, bottom: top + height },
+    }]);
+  }
+  assert.equal(extensionList.classList.contains('visible'), true);
+});
+
+test('bindReveals cancels queued frames on rapid re-renders and skips detached elements', async (t) => {
+  const firstItem = createRevealElement({ top: 1200, height: 200 });
+  const secondItem = createRevealElement({ top: 1200, height: 200 });
+  const revealItems = [firstItem];
+  const page = createPage(t, { available: false, reducedMotion: false, revealItems });
+
+  page.bindReveals();
+  assert.equal(page.frames.size, 1);
+  const [firstFrameId] = page.frames.keys();
+
+  firstItem.isConnected = false;
+  revealItems.splice(0, revealItems.length, secondItem);
+  page.bindReveals();
+  assert.equal(page.frames.size, 1);
+  assert.ok(page.cancelledFrames.includes(firstFrameId));
+
+  page.flushFrame();
+  const revealObservers = page.observers.filter((observer) => observer.options?.rootMargin === '0px 0px -60px 0px');
+  assert.ok(revealObservers.every((observer) => !observer.observedHistory.includes(firstItem)));
+  assert.deepEqual(revealObservers.at(-1).observedHistory, [secondItem]);
+
+  const detachedItem = createRevealElement({ top: 1200, height: 200, isConnected: true });
+  revealItems.splice(0, revealItems.length, detachedItem);
+  page.bindReveals();
+  detachedItem.isConnected = false;
+  page.flushFrame();
+  assert.deepEqual(page.observers.at(-1).observedHistory, []);
+  assert.equal(detachedItem.classList.contains('visible'), false);
 });

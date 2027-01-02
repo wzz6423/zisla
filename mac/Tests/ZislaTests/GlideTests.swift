@@ -1188,7 +1188,7 @@ struct GlideSessionTests {
                     #"""
                     [
                       {"action":"fill","id":1,"message":"Search playlist","text":"音乐缘计划","review":false},
-                      {"action":"key","key":"return","message":"Show results","review":false},
+                      {"action":"key","key":"return","message":"Show results","review":true},
                       {"action":"done","message":"Playlist verified","review":false}
                     ]
                     """#
@@ -1383,7 +1383,7 @@ struct GlideSessionTests {
                     plan: { _ in #"["click","Open",false,10,10]"# },
                     target: { _ in
                         check += 1
-                        return GlideTarget(pid: 1, label: check == 1 ? "Open" : "Delete", requiresReview: false, identity: CFHashCode(check))
+                        return GlideTarget(pid: 1, label: "Open \(check)", requiresReview: false, identity: CFHashCode(check))
                     },
                     perform: { _ in performed += 1 },
                     finish: {},
@@ -3154,6 +3154,7 @@ struct GlideInteractionTests {
 
         let darkController = GlideSidePanelController(
             reduceMotion: { true },
+            reduceTransparency: { false },
             sampleBackdropLuminance: { _, _ in 0.08 }
         )
         defer { darkController.hideImmediately() }
@@ -3179,6 +3180,7 @@ struct GlideInteractionTests {
         settings.settings.appearanceMode = .dark
         let lightController = GlideSidePanelController(
             reduceMotion: { true },
+            reduceTransparency: { false },
             sampleBackdropLuminance: { _, _ in 0.95 }
         )
         defer { lightController.hideImmediately() }
@@ -3205,6 +3207,7 @@ struct GlideInteractionTests {
         let sampleLock = OSAllocatedUnfairLock<Double?>(initialState: 0.08)
         let nilResetController = GlideSidePanelController(
             reduceMotion: { false },
+            reduceTransparency: { false },
             sampleBackdropLuminance: { _, _ in sampleLock.withLock { $0 } }
         )
         defer { nilResetController.hideImmediately() }
@@ -3274,6 +3277,33 @@ struct GlideInteractionTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(nilResetController.currentBackdropIsLight == nil)
+
+        settings.settings.appearanceMode = .light
+        let sampleCount = OSAllocatedUnfairLock(initialState: 0)
+        let reducedTransparencyController = GlideSidePanelController(
+            reduceMotion: { true },
+            reduceTransparency: { true },
+            sampleBackdropLuminance: { _, _ in
+                sampleCount.withLock { $0 += 1 }
+                return 0.95
+            }
+        )
+        defer { reducedTransparencyController.hideImmediately() }
+        reducedTransparencyController.show(
+            plugin: plugin,
+            settingsStore: settings,
+            languageStore: language,
+            frame: target,
+            anchorFrame: anchor,
+            screenFrame: screen,
+            displayID: 1,
+            allowsKeyWindow: false,
+            focusInput: false
+        )
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(sampleCount.withLock { $0 } == 0)
+        #expect(reducedTransparencyController.currentBackdropIsLight == nil)
+        #expect(reducedTransparencyController.panel?.appearance?.name == .darkAqua)
     }
 
     @Test
@@ -3549,7 +3579,7 @@ struct GlideInteractionTests {
                 [[kCGWindowOwnerPID as String: NSNumber(value: window.pid), kCGWindowLayer as String: 0,
                   kCGWindowNumber as String: NSNumber(value: id), kCGWindowAlpha as String: 1,
                   kCGWindowBounds as String: bounds.dictionaryRepresentation]]
-            }, deliver: { delivered.append(($0, $1)) })
+            }, deliver: { delivered.append(($0, $1)) }, sleep: { _ in })
         }
         try await send(.click(center, count: 1))
         try await send(.scroll(center, -2))
@@ -3581,12 +3611,25 @@ struct GlideInteractionTests {
         }, highlight: { _ in })
         session.submit("click here 200 times", selection: selection)
         await session.task?.value
-        #expect(session.lastRunSucceeded && delivered.count == 400)
+        #expect(session.lastRunSucceeded && delivered.count == 600)
         #expect(delivered.enumerated().allSatisfy { index, pair in
             let (event, pid) = pair
+            let expectedType: CGEventType
+            let expectedClickState: Int64
+            switch index % 3 {
+            case 0:
+                expectedType = .mouseMoved
+                expectedClickState = 0
+            case 1:
+                expectedType = .leftMouseDown
+                expectedClickState = 1
+            default:
+                expectedType = .leftMouseUp
+                expectedClickState = 1
+            }
             return pid == window.pid && event.location == pick
-                && event.type == (index.isMultiple(of: 2) ? .leftMouseDown : .leftMouseUp)
-                && event.getIntegerValueField(.mouseEventClickState) == 1
+                && event.type == expectedType
+                && event.getIntegerValueField(.mouseEventClickState) == expectedClickState
                 && event.getIntegerValueField(CGEventField(rawValue: 51)!) == 17
         })
     }
@@ -6793,6 +6836,258 @@ struct GlidePredictionTests {
             windowButton: .minimize,
             windowActionConfirmed: false
         ))
+    }
+
+    @Test
+    func shouldAttemptForegroundFallbackBlocksDestructiveConfirmReviewAndHighImpactActions() {
+        let routine = GlideTarget(pid: 10, label: "Play", requiresReview: false, identity: 1, role: "AXButton")
+        let review = GlideTarget(pid: 10, label: "Play", requiresReview: true, identity: 1, role: "AXButton")
+        let deleteButton = GlideTarget(pid: 10, label: "Delete", requiresReview: false, identity: 2, role: "AXButton")
+        let payButton = GlideTarget(pid: 10, label: "Pay", requiresReview: false, identity: 3, role: "AXButton")
+        let clickPoint = CGPoint(x: 500, y: 500)
+
+        for key in GlideStep.destructiveKeys {
+            #expect(!GlideScreen.shouldAttemptForegroundFallback(action: .key(key), target: routine))
+        }
+        #expect(!GlideScreen.shouldAttemptForegroundFallback(action: .key(.enter), target: routine))
+        #expect(!GlideScreen.shouldAttemptForegroundFallback(action: .key(.space), target: routine))
+        #expect(!GlideScreen.shouldAttemptForegroundFallback(action: .press(1), target: review))
+        #expect(!GlideScreen.shouldAttemptForegroundFallback(action: .click(clickPoint, count: 1), target: review))
+        #expect(!GlideScreen.shouldAttemptForegroundFallback(action: .key(.tab), target: review))
+        #expect(!GlideScreen.shouldAttemptForegroundFallback(action: .press(2), target: deleteButton))
+        #expect(!GlideScreen.shouldAttemptForegroundFallback(action: .click(clickPoint, count: 1), target: payButton))
+
+        #expect(GlideScreen.shouldAttemptForegroundFallback(action: .press(1), target: routine))
+        #expect(GlideScreen.shouldAttemptForegroundFallback(action: .click(clickPoint, count: 1), target: routine))
+        #expect(GlideScreen.shouldAttemptForegroundFallback(action: .key(.tab), target: routine))
+        #expect(GlideScreen.shouldAttemptForegroundFallback(action: .key(.escape), target: routine))
+    }
+
+    @Test
+    func startStreamStopsCaptureLeavesStreamNilAndAllowsRetryOnFailureOrTimeout() async throws {
+        var activeStream: String?
+        var stopped: [String] = []
+        var attempt = 0
+
+        // Failure in startCapture must stop the local stream and leave activeStream nil.
+        do {
+            activeStream = try await GlideScreen.startStream(
+                "s1",
+                startCapture: { _ in throw GlideError.screen },
+                waitForFirstFrame: {
+                    Issue.record("waitForFirstFrame should not run when startCapture fails")
+                    return true
+                },
+                stopCapture: { stopped.append($0) }
+            )
+            Issue.record("Expected startCapture error")
+        } catch GlideError.screen {}
+        #expect(activeStream == nil)
+        #expect(stopped == ["s1"])
+
+        // Timeout (no first frame) must stop the local stream and leave activeStream nil, then retry succeeds.
+        do {
+            activeStream = try await GlideScreen.startStream(
+                "s2",
+                startCapture: { _ in attempt += 1 },
+                waitForFirstFrame: { false },
+                stopCapture: { stopped.append($0) }
+            )
+            Issue.record("Expected GlideError.changed on missing first frame")
+        } catch GlideError.changed {}
+        #expect(activeStream == nil)
+        #expect(stopped == ["s1", "s2"])
+
+        // Cancellation during first-frame wait must also stop the local stream.
+        do {
+            activeStream = try await GlideScreen.startStream(
+                "s3",
+                startCapture: { _ in },
+                waitForFirstFrame: { throw CancellationError() },
+                stopCapture: { stopped.append($0) }
+            )
+            Issue.record("Expected CancellationError")
+        } catch is CancellationError {}
+        #expect(activeStream == nil)
+        #expect(stopped == ["s1", "s2", "s3"])
+
+        activeStream = try await GlideScreen.startStream(
+            "s4",
+            startCapture: { _ in attempt += 1 },
+            waitForFirstFrame: { true },
+            stopCapture: { stopped.append($0) }
+        )
+        #expect(activeStream == "s4")
+        #expect(attempt == 2)
+        #expect(stopped == ["s1", "s2", "s3"])
+    }
+
+    @Test @MainActor
+    func reResolveRunsScanOffMainThreadAndSkipsMutatingLatestWhenCancelled() async throws {
+        struct SendableElement: @unchecked Sendable { let ref: AXUIElement }
+        final class ThreadFlag: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = true
+            func recordCurrentThread() {
+                let isMain = Thread.isMainThread
+                lock.withLock { value = isMain }
+            }
+            func get() -> Bool { lock.withLock { value } }
+        }
+
+        let window = GlideWindow(pid: 99_999, id: 1, bounds: CGRect(x: 0, y: 0, width: 800, height: 600))
+        let originalRef = AXUIElementCreateApplication(99_999)
+        let refreshedRef = SendableElement(ref: AXUIElementCreateApplication(99_998))
+        let originalInfo = GlideAccessibility.ElementInfo(
+            index: 1, role: "btn", title: "Play", center: CGPoint(x: 100, y: 200),
+            isSecure: false, pid: 99_999, axRole: "AXButton"
+        )
+        let refreshedInfo = GlideAccessibility.ElementInfo(
+            index: 3, role: "btn", title: "Play", center: CGPoint(x: 112, y: 208),
+            isSecure: false, pid: 99_999, axRole: "AXButton"
+        )
+
+        let accessibility = GlideAccessibility()
+        accessibility.setLatestForTesting(GlideAccessibility.Snapshot(
+            appName: "TestApp", pid: 99_999, elements: [originalInfo], secureRects: [], refs: [1: originalRef]
+        ))
+
+        let sawMainThread = ThreadFlag()
+        let rebound = try await accessibility.reResolve(
+            id: 1,
+            in: window,
+            appName: "TestApp",
+            scan: { _, _ in
+                sawMainThread.recordCurrentThread()
+                return GlideAccessibility.Snapshot(
+                    appName: "TestApp", pid: 99_999, elements: [refreshedInfo], secureRects: [], refs: [3: refreshedRef.ref]
+                )
+            },
+            validateCandidate: { _, _ in ("AXButton", nil) }
+        )
+        #expect(!sawMainThread.get())
+        #expect(rebound.label == "Play")
+        #expect(accessibility.latest?.element(id: 1)?.info.center == CGPoint(x: 112, y: 208))
+
+        actor ScanGate {
+            private var entered: CheckedContinuation<Void, Never>?
+            private var release: CheckedContinuation<Void, Never>?
+            private var isEntered = false
+            private var isReleased = false
+
+            func markEnteredAndWait() async {
+                isEntered = true
+                entered?.resume()
+                entered = nil
+                if isReleased { return }
+                await withCheckedContinuation { release = $0 }
+            }
+
+            func waitUntilEntered() async {
+                if isEntered { return }
+                await withCheckedContinuation { entered = $0 }
+            }
+
+            func resumeScan() {
+                isReleased = true
+                release?.resume()
+                release = nil
+            }
+        }
+
+        // Reset latest and verify a cancelled task leaves latest unmutated even when scan returns a valid match.
+        accessibility.setLatestForTesting(GlideAccessibility.Snapshot(
+            appName: "TestApp", pid: 99_999, elements: [originalInfo], secureRects: [], refs: [1: originalRef]
+        ))
+        let scanGate = ScanGate()
+        let task = Task { @MainActor in
+            try await accessibility.reResolve(
+                id: 1,
+                in: window,
+                appName: "TestApp",
+                scan: { _, _ in
+                    await scanGate.markEnteredAndWait()
+                    return GlideAccessibility.Snapshot(
+                        appName: "TestApp", pid: 99_999, elements: [refreshedInfo], secureRects: [], refs: [3: refreshedRef.ref]
+                    )
+                },
+                validateCandidate: { _, _ in ("AXButton", nil) }
+            )
+        }
+        await scanGate.waitUntilEntered()
+        task.cancel()
+        await scanGate.resumeScan()
+        do {
+            _ = try await task.value
+            Issue.record("Expected CancellationError when task is cancelled during reResolve")
+        } catch is CancellationError {}
+        let preserved = try #require(accessibility.latest?.element(id: 1))
+        #expect(preserved.info.center == CGPoint(x: 100, y: 200))
+        #expect(CFEqual(preserved.ref, originalRef))
+    }
+
+    @Test @MainActor
+    func extraApplicationsCachesUntilInvalidatedOrModificationDateChanges() {
+        GlideLaunchCommand.invalidateExtraApplicationsCache()
+        defer { GlideLaunchCommand.invalidateExtraApplicationsCache() }
+
+        let directory = URL(fileURLWithPath: "/tmp/glide-cryptex-\(UUID().uuidString)")
+        let t1 = Date(timeIntervalSince1970: 1_700_000_000)
+        let t2 = Date(timeIntervalSince1970: 1_700_000_060)
+        var currentDate: Date? = t1
+        var loadCount = 0
+        let sampleV1 = [InstalledApplication(bundleIdentifier: "com.apple.Safari", displayName: "Safari", matchKeys: ["safari"])]
+        let sampleV2 = [InstalledApplication(bundleIdentifier: "com.apple.Maps", displayName: "Maps", matchKeys: ["maps"])]
+        var nextApps = sampleV1
+
+        let first = GlideLaunchCommand.extraApplications(
+            in: directory,
+            modificationDate: { _ in currentDate },
+            load: { _ in loadCount += 1; return nextApps }
+        )
+        let second = GlideLaunchCommand.extraApplications(
+            in: directory,
+            modificationDate: { _ in currentDate },
+            load: { _ in loadCount += 1; return nextApps }
+        )
+        #expect(loadCount == 1)
+        #expect(first == sampleV1)
+        #expect(second == sampleV1)
+
+        GlideLaunchCommand.invalidateExtraApplicationsCache()
+        _ = GlideLaunchCommand.extraApplications(
+            in: directory,
+            modificationDate: { _ in currentDate },
+            load: { _ in loadCount += 1; return nextApps }
+        )
+        #expect(loadCount == 2)
+
+        currentDate = t2
+        nextApps = sampleV2
+        let updated = GlideLaunchCommand.extraApplications(
+            in: directory,
+            modificationDate: { _ in currentDate },
+            load: { _ in loadCount += 1; return nextApps }
+        )
+        #expect(loadCount == 3)
+        #expect(updated == sampleV2)
+
+        currentDate = nil
+        _ = GlideLaunchCommand.extraApplications(
+            in: directory,
+            modificationDate: { _ in currentDate },
+            load: { _ in loadCount += 1; return [] }
+        )
+        #expect(loadCount == 4)
+
+        currentDate = t2
+        nextApps = sampleV2
+        _ = GlideLaunchCommand.extraApplications(
+            in: directory,
+            modificationDate: { _ in currentDate },
+            load: { _ in loadCount += 1; return nextApps }
+        )
+        #expect(loadCount == 5)
     }
 }
 

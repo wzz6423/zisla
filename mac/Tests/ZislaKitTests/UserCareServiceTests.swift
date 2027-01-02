@@ -463,7 +463,7 @@ struct UserCareServiceTests {
         let fixture = UserCareFixture()
         var service: UserCareService? = fixture.makeService()
         service?.apply(settings: FeatureSettings(userCareEnabled: true))
-        weak var retained = service
+        weak let retained = service
         service = nil
         #expect(retained == nil)
         #expect(fixture.timers[0].isValid == false)

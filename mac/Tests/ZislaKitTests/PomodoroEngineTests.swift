@@ -776,7 +776,7 @@ struct PowerAssertionControllerTests {
         )
         controller?.setTimedIdleSleepPreventionEnabled(true)
         #expect(await controller?.startTimedIdleSleepPrevention(for: 1_800) == true)
-        weak var releasedController = controller
+        weak let releasedController = controller
 
         controller = nil
         await clock.scheduled[0].fire()

@@ -193,7 +193,7 @@ struct BatteryMonitorTests {
         #expect(workspaceCenter.notificationHandlers.count == 2)
         delayedWake(Notification(name: NSWorkspace.didWakeNotification))
         #expect(readCount == 5)
-        weak var retainedMonitor = monitor
+        weak let retainedMonitor = monitor
         monitor = nil
         #expect(retainedMonitor == nil)
         #expect(timers.last?.isValid == false)
@@ -751,7 +751,7 @@ struct BatteryMonitorTests {
             snapshotProvider: { nil },
             runLoopSourceFactory: { _ in source }
         )
-        weak var retainedMonitor = monitor
+        weak let retainedMonitor = monitor
         monitor?.start()
         #expect(CFRunLoopContainsSource(CFRunLoopGetMain(), source, .commonModes))
 

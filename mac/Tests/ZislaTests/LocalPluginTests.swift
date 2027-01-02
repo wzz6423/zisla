@@ -244,6 +244,45 @@ struct LocalPluginTests {
         #expect(library.installed.count == 2)
     }
 
+    @Test
+    func localManifestAcceptsOptionalMarketplaceMetadataAndRejectsInvalidValues() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = PluginLibrary(directory: fixture.registryDirectory)
+
+        let richDir = fixture.root.appendingPathComponent("RichPkg", isDirectory: true)
+        try FileManager.default.createDirectory(at: richDir, withIntermediateDirectories: true)
+        let richPayload: [String: Any] = [
+            "schemaVersion": 1,
+            "id": "com.example.rich-local",
+            "version": "1.2.0",
+            "title": "Rich Local Plugin",
+            "message": "Ready.",
+            "summary": "Tracks deployments via the Live Activity SDK.",
+            "category": "developer",
+            "tags": ["CI", "Deploy"],
+            "capabilities": ["live-activity"],
+        ]
+        try JSONSerialization.data(withJSONObject: richPayload)
+            .write(to: richDir.appendingPathComponent("plugin.json"))
+        try await library.install(from: richDir)
+        let installed = try #require(library.installed.first { $0.id == "com.example.rich-local" })
+        #expect(installed.category == .developer)
+        #expect(installed.tags == ["CI", "Deploy"])
+        #expect(installed.capabilities == ["live-activity"])
+
+        let badDir = fixture.root.appendingPathComponent("BadMetaPkg", isDirectory: true)
+        try FileManager.default.createDirectory(at: badDir, withIntermediateDirectories: true)
+        var badPayload = richPayload
+        badPayload["id"] = "com.example.bad-meta"
+        badPayload["capabilities"] = ["Bad Cap!"]
+        try JSONSerialization.data(withJSONObject: badPayload)
+            .write(to: badDir.appendingPathComponent("plugin.json"))
+        await #expect(throws: LocalPluginError.invalidManifest) {
+            try await library.install(from: badDir)
+        }
+    }
+
     #if DEBUG
         @Test
         func thirdPartyStarButtonShowsLeftOfActionsForGitReposHidesForNonGitAndSupportsDebugEnv() async throws {
@@ -264,10 +303,28 @@ struct LocalPluginTests {
                 settingsStore: settingsStore,
                 modelDirectory: fixture.root.appendingPathComponent("lip-models")
             )
+            let devPorts = DevPortsPlugin(settingsStore: settingsStore, notices: SideNoticeQueue())
+            let cloudShare = CloudSharePlugin(
+                shelf: FileShelfStore(storageURL: fixture.root.appendingPathComponent("file-shelf.json")),
+                settingsStore: settingsStore,
+                persistence: CloudSharePersistence(directory: fixture.root.appendingPathComponent("cloud-share")),
+                credentialStore: EmptyCloudShareCredentialStore(),
+                temporaryDirectory: fixture.root.appendingPathComponent("tmp")
+            )
             let glide = GlidePlugin(store: store, language: languageStore, defaults: defaults)
             let agentChat = AgentChatPlugin(defaults: defaults, isOrbit: false)
             let orbit = AgentChatPlugin(defaults: defaults, isOrbit: true)
-            defer { glide.shutdown() }
+            let shortcutsPanel = ShortcutsPanelPlugin(
+                settingsStore: settingsStore,
+                store: ShortcutsPanelStore(fileURL: fixture.root.appendingPathComponent("shortcuts-pins.json"))
+            )
+            let scrollReverser = ScrollReverserPlugin(settingsStore: settingsStore)
+            defer {
+                glide.shutdown()
+                cloudShare.shutdown()
+                shortcutsPanel.shutdown()
+                scrollReverser.shutdown()
+            }
 
             let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
             defer { releaseAccessibility() }
@@ -327,6 +384,10 @@ struct LocalPluginTests {
                         agentChat: agentChat,
                         orbit: orbit,
                         lipReading: lipReading,
+                        devPorts: devPorts,
+                        cloudShare: cloudShare,
+                        shortcutsPanel: shortcutsPanel,
+                        scrollReverser: scrollReverser,
                         query: .constant(""),
                         environment: environment,
                         openURL: opened
@@ -383,7 +444,7 @@ struct LocalPluginTests {
 
                 // Non-Git website preview plugin and official plugins never show a Star button.
                 #expect(!debugLabels.contains { $0.contains("Website Preview Plugin") && $0.contains("Star") })
-                for officialName in [GlidePlugin.name, AgentChatPlugin.titleKey, IslandModuleOrder.orbit.title, LipReadingPlugin.titleKey] {
+                for officialName in [GlidePlugin.name, AgentChatPlugin.titleKey, IslandModuleOrder.orbit.title, LipReadingPlugin.titleKey, DevPortsPlugin.titleKey, ScrollReverserPlugin.titleKey] {
                     #expect(!debugLabels.contains { $0.contains(officialName) && $0.contains("Star") })
                 }
 
@@ -512,4 +573,11 @@ private struct EmptySecretStore: AIAgentSecretStoring {
     func secret(for reference: String) throws -> String? { nil }
     func setSecret(_ secret: String, for reference: String) throws {}
     func removeSecret(for reference: String) throws {}
+}
+
+private struct EmptyCloudShareCredentialStore: CloudShareCredentialStoring {
+    func hasCredentials() -> Bool { false }
+    func credentials() throws -> AWSSigV4Signer.Credentials? { nil }
+    func save(_ credentials: AWSSigV4Signer.Credentials) throws {}
+    func delete() throws {}
 }

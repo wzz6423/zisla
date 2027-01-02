@@ -287,7 +287,7 @@ struct ImageToolsModelTests {
         model?.startAccessing = { acquired.append($0); return true }
         model?.stopAccessing = { released.append($0) }
         try model?.receiveShelfInputs([fixture.image], shelf: shelf)
-        weak var weakModel = model
+        weak let weakModel = model
         model = nil
         #expect(weakModel == nil && acquired == released && released == [fixture.image])
     }

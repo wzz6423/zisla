@@ -1,3 +1,4 @@
+import CoreFoundation
 import Darwin
 import Foundation
 import ZislaCore
@@ -1031,7 +1032,9 @@ public final class AIUsageLogDetector: AIUsageDetecting {
 
     private func parseTimestamp(_ value: Any) -> Date? {
         if let number = value as? NSNumber {
+            guard CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
             let seconds = number.doubleValue
+            guard seconds.isFinite else { return nil }
             return Date(timeIntervalSince1970: seconds > 10_000_000_000 ? seconds / 1_000 : seconds)
         }
         guard let string = value as? String else { return nil }
@@ -1108,6 +1111,7 @@ public final class AIUsageLogDetector: AIUsageDetecting {
     }
 
     private func integer(_ value: Any?) -> Int {
+        if let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() { return 0 }
         if let value = value as? Int { return max(0, value) }
         if let value = value as? NSNumber { return boundedInteger(value.doubleValue) }
         if let value = value as? String {
@@ -1127,9 +1131,13 @@ public final class AIUsageLogDetector: AIUsageDetecting {
     }
 
     private func double(_ value: Any?) -> Double? {
-        if let value = value as? Double { return value }
-        if let value = value as? NSNumber { return value.doubleValue }
-        if let value = value as? String { return Double(value) }
+        if let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() { return nil }
+        if let value = value as? Double { return value.isFinite ? value : nil }
+        if let value = value as? NSNumber {
+            let number = value.doubleValue
+            return number.isFinite ? number : nil
+        }
+        if let value = value as? String, let number = Double(value), number.isFinite { return number }
         return nil
     }
 

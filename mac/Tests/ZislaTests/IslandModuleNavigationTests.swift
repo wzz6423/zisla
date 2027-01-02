@@ -64,7 +64,6 @@ struct IslandModuleNavigationTests {
 
     @Test
     func directSelectionKeepsLegacyTargetsAndCoalescesRepeatedCommands() {
-        let settings = FeatureSettings.default
         var navigation = IslandModuleNavigation()
         let selectedShelf = navigation.select(.shelf, selectedModule: .dashboard)
         #expect(selectedShelf)

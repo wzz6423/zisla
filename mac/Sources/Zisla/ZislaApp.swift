@@ -1,4 +1,6 @@
 import AppKit
+// Ensure AppDelegate's NSApplicationDelegate conformance resolves CKShareMetadata from CloudKit rather than CoreData.
+import CloudKit
 import Combine
 import ObjectiveC.runtime
 import ZislaCore
@@ -563,10 +565,13 @@ enum SystemMonitorMenuBarPresentation {
 
 enum PersistentPetNoticePolicy {
     static func compactFrame(for layout: ScreenOverlayLayout, notices: [IslandNotice],
-                             settings: FeatureSettings, browserDownloadCount: Int) -> CGRect {
-        layout.style == .pill ? layout.collapsedFrame : SideNoticeLayoutEngine().compactBarFrame(
+                             settings: FeatureSettings, browserDownloadCount: Int,
+                             mediaItem: NowPlayingSnapshot? = nil) -> CGRect {
+        guard layout.style != .pill, settings.sideNoticesEnabled else { return layout.collapsedFrame }
+        return SideNoticeLayoutEngine().compactBarFrame(
             for: layout, notices: CollapsedIslandBubbles.mainNotices(from: notices, settings: settings), settings: settings,
-            browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloadCount : 0
+            browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloadCount : 0,
+            mediaItem: mediaItem
         ) ?? layout.collapsedFrame
     }
 
@@ -762,6 +767,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             },
             onSettingsRequested: { [weak self] in
                 self?.showSettings()
+            },
+            onSettingsSectionRequested: { [weak self] section in
+                self?.showSettingsSection(section)
             }
         )
         .environment(\.islandTransientWindowChanged) { [weak self] id, window, anchor in
@@ -807,11 +815,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             edgeInset: model.settingsStore.settings.islandEdgeInset,
             displaySettings: model.settingsStore.settings.islandDisplaySettings
         ))
-        let persistentCompactFrame = { [weak self] (layout: ScreenOverlayLayout) -> CGRect in
+        let persistentPetAnchor = { [weak self] (layout: ScreenOverlayLayout) -> CollapsedPetAnchor in
             let settings = CollapsedIslandBubbleDebug.settings(model.settingsStore.settings.islandSettings(for: layout))
-            if CollapsedIslandBubbles.isEnabled(in: settings),
-               let occupied = self?.noticePresenter?.occupiedCompactFrame(on: layout.displayID) {
-                return occupied
+            if let anchor = self?.noticePresenter?.petAnchor(
+                on: layout.displayID,
+                for: layout,
+                configuration: settings.islandScreenConfiguration
+            ) {
+                return anchor
             }
             let notices = PersistentPetNoticePolicy.notices(
                 model.aiResultSweep.presentationNotices(from: model.notices.left + model.notices.right),
@@ -821,14 +832,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     from: Set(NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)).map(\.displayID))
                 ).contains(layout.displayID)
             )
-            return PersistentPetNoticePolicy.compactFrame(for: layout, notices: notices, settings: settings,
-                                                          browserDownloadCount: model.browserDownloads.snapshots.count)
+            let frame = PersistentPetNoticePolicy.compactFrame(for: layout, notices: notices, settings: settings,
+                                                               browserDownloadCount: model.browserDownloads.snapshots.count,
+                                                               mediaItem: model.media.snapshot)
+            return CollapsedPetAnchor(targetCompactFrame: frame, panelCompactFrame: frame, animation: nil)
+        }
+        let persistentPetPanelFrame = { [weak petController] (layout: ScreenOverlayLayout, anchor: CollapsedPetAnchor) -> CGRect in
+            CollapsedPetLayout.frame(
+                for: layout,
+                compactBarFrame: anchor.panelCompactFrame,
+                petAspectRatio: petController?.sprite.map { $0.frameSize.width / $0.frameSize.height } ?? 1
+            )
         }
         let persistentPetRootView = { (layout: ScreenOverlayLayout) in
-            AppLanguageEnvironment(languageStore: model.languageStore, content: CollapsedPetView(
+            let anchor = persistentPetAnchor(layout)
+            return AppLanguageEnvironment(languageStore: model.languageStore, content: CollapsedPetView(
                 model: model, petController: petController,
                 isOnPhysicalNotch: layout.topology.hasPhysicalNotch, screenLayout: layout,
-                compactBarFrame: persistentCompactFrame(layout)
+                compactBarFrame: anchor.targetCompactFrame,
+                panelFrame: persistentPetPanelFrame(layout, anchor),
+                frameAnimation: anchor.animation
             ))
         }
         let coordinator = OverlayCoordinator(
@@ -839,12 +862,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 persistentPetHostingView.sizingOptions = []
                 return persistentPetHostingView
             },
-            persistentPanelFrameProvider: { [weak petController] layout in
-                return CollapsedPetLayout.frame(
-                    for: layout,
-                    compactBarFrame: persistentCompactFrame(layout),
-                    petAspectRatio: petController?.sprite.map { $0.frameSize.width / $0.frameSize.height } ?? 1
-                )
+            persistentPanelFrameProvider: { layout in
+                persistentPetPanelFrame(layout, persistentPetAnchor(layout))
             },
             persistentContentViewUpdater: { contentView, layout in
                 let hostingView = contentView as! NSHostingView<AppLanguageEnvironment<CollapsedPetView>>
@@ -1242,6 +1261,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         configureMainMenu()
         registerScreenshotHotkeys()
         model.onScreenRecordingRequested = { [weak self] in self?.showScreenRecording() }
+        model.onSettingsRequested = { [weak self] section in
+            guard let self else { return }
+            if let section {
+                let input = self.settingsInput ?? SettingsInput()
+                input.select(section)
+                self.settingsInput = input
+            }
+            self.showSettings()
+        }
         model.onShelfVideosRequested = { [weak self] urls, libraryOnly in
             guard let self else { throw ShelfContextActionError.studioUnavailable }
             try await recordingStudio().importShelfVideos(urls, libraryOnly: libraryOnly)
@@ -1439,15 +1467,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         Publishers.MergeMany(
             model.settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
-            petController.$sprite.map { _ in () }.eraseToAnyPublisher(),
-            model.notices.$left.map { _ in () }.eraseToAnyPublisher(),
-            model.notices.$right.map { _ in () }.eraseToAnyPublisher(),
-            model.aiResultSweep.$current.map { _ in () }.eraseToAnyPublisher(),
-            model.browserDownloads.$snapshots
-                .map(\.count)
-                .removeDuplicates()
-                .map { _ in () }
-                .eraseToAnyPublisher()
+            petController.$sprite.map { _ in () }.eraseToAnyPublisher()
         )
         .sink { [weak coordinator] _ in
             Task { @MainActor in
@@ -1658,6 +1678,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         screenRecordingController?.shutdown()
         screenRecordingController = nil
         runningModel.onScreenRecordingRequested = nil
+        runningModel.onSettingsRequested = nil
         runningModel.onShelfVideosRequested = nil
         runningModel.onShelfImagesRequested = nil
         setScreenshotSessionActive(false)
@@ -3053,10 +3074,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case .settings:
             showSettings()
         case let .section(section, anchor):
-            let input = settingsInput ?? SettingsInput()
-            input.select(section, searchTarget: anchor)
-            settingsInput = input
-            showSettings()
+            showSettingsSection(section, searchTarget: anchor)
         case .toggle(let keyPath):
             model.settingsStore.settings[keyPath: keyPath].toggle()
         case .screenshot:
@@ -3077,6 +3095,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case .shortcut, .cliProfile:
             break
         }
+    }
+
+    private func showSettingsSection(_ section: SettingsSection, searchTarget: SettingsSearchAnchor? = nil) {
+        let input = settingsInput ?? SettingsInput()
+        input.select(section, searchTarget: searchTarget)
+        settingsInput = input
+        showSettings()
     }
 
     @objc private func showSettings() {

@@ -96,6 +96,11 @@ enum AIAccountBalanceParser {
         return object
     }
 
+    /// Treats JSON null as absent before optional fallbacks and strict value parsers run.
+    private static func nonNull(_ value: Any?) -> Any? {
+        value is NSNull ? nil : value
+    }
+
     /// Keeps Claude's independent weekly/model limits and handles capped or uncapped extra usage.
     private static func claude(_ root: [String: Any]) throws -> [AIAccountQuotaWindow] {
         var windows: [AIAccountQuotaWindow] = []
@@ -498,8 +503,8 @@ enum AIAccountBalanceParser {
         if let start = try date(root["billingCycleStart"]), let reset, !(start <= now && now < reset) {
             throw AIAccountBalanceError.noQuota
         }
-        let individual = try root["individualUsage"].map(object) ?? [:]
-        let team = try root["teamUsage"].map(object) ?? [:]
+        let individual = try nonNull(root["individualUsage"]).map(object) ?? [:]
+        let team = try nonNull(root["teamUsage"]).map(object) ?? [:]
         for (id, raw, nameKey) in [("plan", individual["plan"], nil), ("overall", individual["overall"], "账户上限"),
                                    ("onDemand", individual["onDemand"], "额外预算"), ("pooled", team["pooled"], "团队额度")] as [(String, Any?, String?)] {
             guard let raw, !(raw is NSNull) else { continue }
@@ -556,8 +561,8 @@ enum AIAccountBalanceParser {
             guard ["TOKENS_LIMIT", "CREDIT_LIMIT", "TIME_LIMIT"].contains(type) else { continue }
             let remainingPercent: Double
             if let cap = AIAccountBalanceCredentials.number(limit["usage"]), cap > 0 {
-                let remaining = try limit["remaining"].map(number)
-                let used = try (limit["currentValue"] ?? limit["current_value"]).map(number)
+                let remaining = try nonNull(limit["remaining"]).map(number)
+                let used = try (nonNull(limit["currentValue"]) ?? nonNull(limit["current_value"])).map(number)
                 guard remaining != nil || used != nil else { throw AIAccountBalanceError.invalidResponse }
                 let consumed = max(cap - min(cap, remaining ?? cap), used ?? 0)
                 remainingPercent = max(0, 100 - consumed / cap * 100)
@@ -802,7 +807,7 @@ enum AIAccountBalanceParser {
         let summary = try object(quota["quotaSummary"] ?? quota["quota_summary"])
         let limit = try number(summary["limitValue"] ?? summary["limit_value"])
         let used = try number(summary["usedValue"] ?? summary["used_value"])
-        let explicit = summary["remainingValue"] ?? summary["remaining_value"]
+        let explicit = nonNull(summary["remainingValue"]) ?? nonNull(summary["remaining_value"])
         let remaining = try explicit.map { min(limit, try number($0)) } ?? max(0, limit - used)
         return (limit, remaining)
     }

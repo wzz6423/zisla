@@ -99,7 +99,7 @@ final class ScreenRecordingCaptureWriter: @unchecked Sendable {
     private let imageContext = CIContext(options: [.cacheIntermediates: false])
     private var portraitPool: CVPixelBufferPool?
     private var portraitSize: CGSize?
-    private var hdrPool: CVPixelBufferPool?
+    private(set) var hdrPool: CVPixelBufferPool?
     private var hdrSize: CGSize?
     private var lastTimes: [ScreenRecordingSampleKind: CMTime] = [:]
     private var buffered: [ScreenRecordingCaptureSample] = []
@@ -370,11 +370,15 @@ final class ScreenRecordingCaptureWriter: @unchecked Sendable {
            == kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String { return sample }
         let size = CGSize(width: CVPixelBufferGetWidth(source), height: CVPixelBufferGetHeight(source))
         if hdrSize != size {
+            var pool: CVPixelBufferPool?
             guard CVPixelBufferPoolCreate(nil, nil, [
                 kCVPixelBufferPixelFormatTypeKey: RecordingHDR.pixelFormat,
                 kCVPixelBufferWidthKey: Int(size.width), kCVPixelBufferHeightKey: Int(size.height),
                 kCVPixelBufferIOSurfacePropertiesKey: [:],
-            ] as CFDictionary, &hdrPool) == kCVReturnSuccess else { throw ScreenRecordingCaptureError.writerUnavailable }
+            ] as CFDictionary, &pool) == kCVReturnSuccess, let pool else {
+                throw ScreenRecordingCaptureError.writerUnavailable
+            }
+            hdrPool = pool
             hdrSize = size
         }
         var output: CVPixelBuffer?

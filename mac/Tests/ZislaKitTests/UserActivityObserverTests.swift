@@ -39,7 +39,7 @@ struct UserActivityObserverTests {
         var stops = 0
         var observer: UserActivityObserver? = UserActivityObserver { _ in { stops += 1 } }
         let cancel = observer?.observe {}
-        weak var retained = observer
+        weak let retained = observer
         observer = nil
         #expect(retained == nil)
         #expect(stops == 1)

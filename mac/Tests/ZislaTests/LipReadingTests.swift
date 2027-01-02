@@ -886,7 +886,8 @@ struct LipReadingTests {
             encoding: .utf8
         )
         #expect(pluginDirectory.contains("case .lipReading: Binding(get: { lipReading.isEnabled }"))
-        #expect(pluginDirectory.contains("if enabled.wrappedValue, plugin.section == .glide"))
+        #expect(pluginDirectory.contains("if enabled.wrappedValue, plugin.hasSettingsPage"))
+        #expect(BuiltInOfficialPlugin.all.first { $0.section == .lipReading }?.hasSettingsPage == false)
         #expect(pluginDirectory.contains(#"Toggle(AppLocalization.text("启用"), isOn: enabled)"#))
     }
 
@@ -950,6 +951,7 @@ struct LipReadingTests {
         var settings = FeatureSettings.default
         settings.voiceInputEnabled = true
         settings.voiceLipReadingEnabled = false
+        settings.voiceTranslationEnabled = false
         let combined = VoiceInputHotkeyPreset(keyCode: 18, carbonModifiers: 0x1000 | 0x0800, keyDisplayName: "1")
         let audioOnly = VoiceInputHotkeyPreset(keyCode: 19, carbonModifiers: 0x1000 | 0x0800, keyDisplayName: "2")
         let lipOnly = VoiceInputHotkeyPreset(keyCode: 20, carbonModifiers: 0x1000 | 0x0800, keyDisplayName: "3")

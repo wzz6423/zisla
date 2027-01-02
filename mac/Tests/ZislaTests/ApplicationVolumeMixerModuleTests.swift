@@ -564,6 +564,7 @@ struct ApplicationVolumeMixerModuleTests {
         (volume: 0.4, muted: false, controlled: true, error: "other application failed", expected: nil),
         (volume: 1.0, muted: false, controlled: false, error: "other application failed", expected: nil),
     ])
+    @MainActor
     func rowsStayQuietUntilControlFails(
         sample: (volume: Double, muted: Bool, controlled: Bool, error: String?, expected: String?)
     ) {

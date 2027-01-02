@@ -177,8 +177,21 @@ final class IslandGestureMonitor {
 
     /// Returns `true` when the event triggered an island gesture and should be consumed.
     func handleLocal(_ event: NSEvent) -> Bool {
-        guard event.type == .scrollWheel,
-              canHandleGesture(),
+        guard event.type == .scrollWheel else { return false }
+        guard event.momentumPhase.isEmpty else { return false }
+        let phase = Self.scrollPhase(from: event.phase)
+        guard phase != .none else { return false }
+        if phase == .ended || phase == .cancelled {
+            _ = recognizer.consume(
+                deltaX: 0,
+                deltaY: 0,
+                phase: phase,
+                isMomentum: false,
+                timestamp: event.timestamp
+            )
+            return false
+        }
+        guard canHandleGesture(),
               pressedMouseButtonsProvider() == 0
         else { return false }
 
@@ -201,8 +214,21 @@ final class IslandGestureMonitor {
     }
 
     func handleGlobal(_ event: NSEvent) {
-        guard event.type == .scrollWheel,
-              canHandleGesture(),
+        guard event.type == .scrollWheel else { return }
+        guard event.momentumPhase.isEmpty else { return }
+        let phase = Self.scrollPhase(from: event.phase)
+        guard phase != .none else { return }
+        if phase == .ended || phase == .cancelled {
+            _ = recognizer.consume(
+                deltaX: 0,
+                deltaY: 0,
+                phase: phase,
+                isMomentum: false,
+                timestamp: event.timestamp
+            )
+            return
+        }
+        guard canHandleGesture(),
               pressedMouseButtonsProvider() == 0,
               !isExpandedProvider()
         else { return }

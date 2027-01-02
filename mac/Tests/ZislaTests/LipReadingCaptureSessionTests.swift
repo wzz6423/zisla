@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreVideo
 import Foundation
+import LipflowKit
 import os
 import Testing
 
@@ -235,6 +236,128 @@ struct LipReadingCaptureSessionTests {
         releaseSessionQueue.fire()
         #expect(driver.waitForStop(count: 1))
         #expect(driver.stopCallCount == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func rollingWindowPrunesOldFramesDoesNotExpirePastTwentySecondsAndSnapshotsRepeatedly() async throws {
+        let sessionQueue = DispatchQueue(label: "test.lip-reading.session.rolling")
+        let sampleQueue = DispatchQueue(label: "test.lip-reading.samples.rolling")
+        let driver = FakeCaptureDriver(sampleQueue: sampleQueue)
+        let session = LipReadingCaptureSession(
+            driver: driver,
+            sessionQueue: sessionQueue,
+            sampleQueue: sampleQueue,
+            rollingWindowDuration: 3.5
+        )
+
+        session.start()
+        #expect(driver.waitForStart())
+
+        let buffer = try Self.makePixelBuffer(width: 16, height: 16)
+        // Feed 28 seconds at 25 fps (past maximumCaptureDuration = 20s).
+        sampleQueue.sync {
+            for index in 0...700 {
+                session.processSample(presentationTime: Double(index) * 0.04, pixelBuffer: buffer)
+            }
+        }
+
+        #expect(driver.stopCallCount == 0)
+        let boundedCount = sampleQueue.sync { session.bufferedFrameCount }
+        #expect(boundedCount >= 80 && boundedCount <= 90, "Expected ~3.5s window at 25 fps, got \(boundedCount)")
+
+        // Blank buffers lack face landmarks so snapshot returns nil without stopping or clearing.
+        #expect(await session.snapshotCrops() == nil)
+        #expect(driver.stopCallCount == 0)
+        #expect(sampleQueue.sync { session.bufferedFrameCount } == boundedCount)
+
+        session.cancel()
+        #expect(driver.waitForStop(count: 1))
+        sessionQueue.sync {}
+        let cancelledSnapshot = await session.snapshotCrops()
+        #expect(cancelledSnapshot == nil)
+        #expect(sampleQueue.sync { session.bufferedFrameCount } == 0)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func snapshotCropsReturnsValidCropsWhileActiveAndReturnsNilImmediatelyAfterCancelWhileStopIsQueued() async throws {
+        let sessionQueue = DispatchQueue(label: "test.lip-reading.session.snapshot-cancel-race")
+        let sampleQueue = DispatchQueue(label: "test.lip-reading.samples.snapshot-cancel-race")
+        let driver = FakeCaptureDriver(sampleQueue: sampleQueue)
+        let anchor = Anchors(
+            rightEye: SIMD2(4, 4), leftEye: SIMD2(12, 4), noseBase: SIMD2(8, 8), mouth: SIMD2(8, 12)
+        )
+        let session = LipReadingCaptureSession(
+            driver: driver,
+            sessionQueue: sessionQueue,
+            sampleQueue: sampleQueue,
+            rollingWindowDuration: 3.5,
+            detectFace: { _ in (nil, anchor) }
+        )
+
+        session.start()
+        #expect(driver.waitForStart())
+
+        let buffer = try Self.makePixelBuffer(width: 16, height: 16)
+        sampleQueue.sync {
+            for index in 0..<40 {
+                session.processSample(presentationTime: Double(index) * 0.04, pixelBuffer: buffer)
+            }
+        }
+        #expect(sampleQueue.sync { session.bufferedFrameCount } == 40)
+
+        let activeCropsRaw = await session.snapshotCrops()
+        let activeCrops = try #require(activeCropsRaw)
+        #expect(!activeCrops.isEmpty)
+        #expect(sampleQueue.sync { session.bufferedFrameCount } == 40)
+
+        // Block sessionQueue so cancel()'s clearBuffersOnSampleQueue() cannot run yet.
+        let sessionQueueBlocked = Signal()
+        let releaseSessionQueue = Signal()
+        sessionQueue.async {
+            sessionQueueBlocked.fire()
+            _ = releaseSessionQueue.wait()
+        }
+        #expect(sessionQueueBlocked.wait())
+
+        session.cancel()
+        #expect(sampleQueue.sync { session.bufferedFrameCount } == 40)
+        // Snapshot must still return nil immediately via the acceptingFrames guard before buffers drain.
+        let snapshotDuringPendingStop = await session.snapshotCrops()
+        #expect(snapshotDuringPendingStop == nil)
+
+        releaseSessionQueue.fire()
+        #expect(driver.waitForStop(count: 1))
+        sessionQueue.sync {}
+        #expect(sampleQueue.sync { session.bufferedFrameCount } == 0)
+    }
+
+    @Test
+    func sliceRollingWindowProducesRepeatedValidCropsPastSingleTakeLimit() throws {
+        let frame = GrayFrame(width: 8, height: 8, pixels: [UInt8](repeating: 128, count: 64))
+        let anchor = Anchors(
+            rightEye: SIMD2(2, 2), leftEye: SIMD2(6, 2), noseBase: SIMD2(4, 4), mouth: SIMD2(4, 6)
+        )
+        // Simulate timestamps long past the 20s single-take limit.
+        let times = (0..<90).map { 100.0 + Double($0) * 0.04 }
+        let frames = Array(repeating: frame, count: times.count)
+        let anchors = Array(repeating: Optional(anchor), count: times.count)
+
+        let fullWindow = try #require(LipReadingCaptureSession.sliceRollingWindow(
+            times: times,
+            frames: frames,
+            anchors: anchors,
+            windowSeconds: 3.5
+        ))
+        let shortWindow = try #require(LipReadingCaptureSession.sliceRollingWindow(
+            times: times,
+            frames: frames,
+            anchors: anchors,
+            windowSeconds: 2.0
+        ))
+        let stride = MouthCrops.crop * MouthCrops.crop
+        #expect(fullWindow.count == Resample.indices(times: (0..<88).map { Double($0) * 0.04 }).count * stride)
+        #expect(shortWindow.count == Resample.indices(times: (0..<51).map { Double($0) * 0.04 }).count * stride)
+        #expect(fullWindow.count > shortWindow.count)
     }
 
     private static func makePixelBuffer(width: Int = 16, height: Int = 16) throws -> CVPixelBuffer {

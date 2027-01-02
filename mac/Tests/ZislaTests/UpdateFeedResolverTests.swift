@@ -117,7 +117,7 @@ struct UpdateFeedResolverTests {
         let gate = LookupGate()
         let resolver = UpdateFeedResolver { await gate.load() }
         var capture: NSObject? = NSObject()
-        weak var releasedCapture = capture
+        weak let releasedCapture = capture
         let request = resolver.resolve(manual: true) { [capture] _ in _ = capture }
         resolver.resolve(manual: false) { [capture] _ in _ = capture }
         capture = nil

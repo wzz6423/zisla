@@ -20,7 +20,7 @@ struct ImageToolsSettingsLifecycleTests {
         input.select(.imageTools, searchTarget: .imageOperation(.obscure))
         input.imageTools.inputs = [fixture.source]
         await fixture.layout()
-        await input.imageTools.recordEdit(fixture.image, for: fixture.source)?.value
+        _ = await input.imageTools.recordEdit(fixture.image, for: fixture.source)?.value
         let edit = try #require(input.imageTools.editedImageURLs[fixture.source])
         await input.imageTools.start(service: fixture.service, options: .init(), rasterTransform: { image, _ in image })?.value
         let batch = try #require(input.imageTools.batch)
@@ -147,7 +147,7 @@ struct ImageToolsSettingsLifecycleTests {
         input.select(.imageTools, searchTarget: .imageOperation(.obscure))
         input.imageTools.inputs = [fixture.source]
         await fixture.layout()
-        await input.imageTools.recordEdit(fixture.image, for: fixture.source)?.value
+        _ = await input.imageTools.recordEdit(fixture.image, for: fixture.source)?.value
         let editDirectory = try #require(input.imageTools.editedImageURLs[fixture.source]?.deletingLastPathComponent())
         await input.imageTools.start(service: fixture.service, options: .init(), rasterTransform: { image, _ in image })?.value
         let directory = try #require(input.imageTools.batch?.directoryURL)
@@ -233,7 +233,7 @@ struct ImageToolsSettingsLifecycleTests {
         input?.select(.imageTools, searchTarget: .imageOperation(.obscure))
         input?.imageTools.inputs = [fixture.source]
         await fixture.layout()
-        await input?.imageTools.recordEdit(fixture.image, for: fixture.source)?.value
+        _ = await input?.imageTools.recordEdit(fixture.image, for: fixture.source)?.value
         let editDirectory = try #require(input?.imageTools.editedImageURLs[fixture.source]?.deletingLastPathComponent())
         await input?.imageTools.start(service: fixture.service, options: .init(), rasterTransform: { image, _ in image })?.value
         let directory = try #require(input?.imageTools.batch?.directoryURL)

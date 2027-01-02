@@ -1615,7 +1615,7 @@ private struct AgentChatComposerView: View {
             ) {
                 if plugin.isOrbit {
                     guard chat.model?.matches(option) != true else { return }
-                    if chat.turns.isEmpty && (chat.bot?.memory?.isEmpty ?? true) {
+                    if !chat.requiresOrbitModelSwitchConfirmation(sharedMemories: plugin.sharedMemories) {
                         chat.model = option
                     } else {
                         pendingModelSwitch = option

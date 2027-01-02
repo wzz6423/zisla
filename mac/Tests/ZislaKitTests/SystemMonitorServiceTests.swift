@@ -829,7 +829,7 @@ struct SystemMonitorServiceTests {
         default: service.clearHistory()
         }
         gate.release()
-        await pending.value
+        _ = await pending.value
         #expect(persistence.loadRecords().isEmpty)
         if action == "stop" || action == "cancel" {
             #expect(service.snapshot == nil)

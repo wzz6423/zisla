@@ -135,7 +135,7 @@ struct AgentChatPluginTests {
         let item = try #require(BuiltInOfficialPlugin.all.first { $0.id == AgentChatPlugin.id })
         let all = PluginDirectoryResults(catalog: nil, installed: [], builtInOfficial: BuiltInOfficialPlugin.all,
                                          filter: .all, query: "", locale: AppLanguage.english.locale)
-        #expect(all.builtInOfficial.map(\.section) == [.glide, .agentChat, .orbit, .lipReading])
+        #expect(all.builtInOfficial.map(\.section) == [.glide, .agentChat, .orbit, .lipReading, .devPorts, .cloudShare, .shortcutsPanel, .liveActivity, .scrollReverser])
         #expect(!all.isEmpty)
 
         let officialByQuery = PluginDirectoryResults(catalog: nil, installed: [], builtInOfficial: BuiltInOfficialPlugin.all,

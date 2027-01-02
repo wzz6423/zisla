@@ -583,6 +583,40 @@ struct ShelfScreenshotStoreTests {
     }
 
     @Test
+    func autoRollbackTriggerPreservesOriginalErrorAndLeavesDatabaseHealthy() throws {
+        try withDirectory { directory in
+            let storage = directory.appendingPathComponent("shelf.json")
+            let store = FileShelfStore(storageURL: storage)
+            let png = try imageData()
+            let metadata = Self.metadata(width: 80, height: 40)
+            let first = try store.stashScreenshot(png: png, metadata: metadata)
+            let databaseURL = first.url.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("screenshots.sqlite")
+            var database: OpaquePointer?
+            #expect(sqlite3_open(databaseURL.path, &database) == SQLITE_OK)
+            defer { sqlite3_close(database) }
+            #expect(sqlite3_exec(database, """
+            CREATE TRIGGER rollback_insert BEFORE INSERT ON screenshots
+            BEGIN SELECT RAISE(ROLLBACK, 'simulated disk full'); END;
+            """, nil, nil, nil) == SQLITE_OK)
+
+            do {
+                _ = try store.stashScreenshot(png: png, metadata: metadata)
+                Issue.record("Expected simulated disk full error")
+            } catch {
+                #expect(error.localizedDescription.contains("simulated disk full"))
+            }
+            #expect(store.errorDescription?.contains("simulated disk full") == true)
+            #expect(store.items.map(\.id) == [first.id])
+
+            #expect(sqlite3_exec(database, "DROP TRIGGER rollback_insert;", nil, nil, nil) == SQLITE_OK)
+            let second = try store.stashScreenshot(png: png, metadata: metadata)
+            #expect(store.errorDescription == nil)
+            #expect(store.items.map(\.id) == [first.id, second.id])
+            #expect(FileShelfStore(storageURL: storage).items.map(\.id) == [first.id, second.id])
+        }
+    }
+
+    @Test
     func copiedScreenshotsUseDatabasePNGAndTIFFWhileMixedFilesAndTextKeepTheirTypes() throws {
         try withDirectory { directory in
             let store = FileShelfStore(storageURL: directory.appendingPathComponent("shelf.json"))
@@ -659,6 +693,42 @@ struct ShelfScreenshotStoreTests {
         }
         png.replaceSubrange(29..<33, with: withUnsafeBytes(of: UInt32(checksum).bigEndian, Array.init))
         #expect(throws: (any Error).self) { try FileShelfStore.screenshotDimensions(png) }
+    }
+
+    @Test
+    func stashScreenshotValidatesPNGOnceWhileFileURLStillValidatesAndRejectsCorruptDBBytes() throws {
+        try withDirectory { directory in
+            let storage = directory.appendingPathComponent("shelf.json")
+            let store = FileShelfStore(storageURL: storage)
+            let png = try imageData()
+            let metadata = Self.metadata(width: 80, height: 40)
+
+            let (item, stashValidations) = try FileShelfStore.measureScreenshotValidations {
+                try store.stashScreenshot(png: png, metadata: metadata)
+            }
+            #expect(stashValidations == 1)
+
+            let (_, urlValidations) = try FileShelfStore.measureScreenshotValidations {
+                try store.screenshotFileURL(id: item.id)
+            }
+            #expect(urlValidations == 1)
+
+            let dbURL = item.url.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("screenshots.sqlite")
+            var connection: OpaquePointer?
+            try #require(sqlite3_open(dbURL.path, &connection) == SQLITE_OK)
+            defer { sqlite3_close(connection) }
+            let truncatedHex = png.dropLast(8).map { String(format: "%02x", $0) }.joined()
+            try #require(sqlite3_exec(connection,
+                                      "UPDATE screenshots SET png = X'\(truncatedHex)' WHERE id = '\(item.id.uuidString)'",
+                                      nil, nil, nil) == SQLITE_OK)
+
+            let corruptCheck = FileShelfStore.measureScreenshotValidations {
+                #expect(throws: CocoaError(.fileReadCorruptFile)) {
+                    _ = try store.screenshotFileURL(id: item.id)
+                }
+            }
+            #expect(corruptCheck.count == 1)
+        }
     }
 
     private func maximumOrderItem(at storage: URL, screenshot: Bool, png: Data) throws -> UUID {
