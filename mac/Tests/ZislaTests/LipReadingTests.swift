@@ -1476,6 +1476,250 @@ struct LipReadingTests {
         await cancelLifecycle.unloadNow()
     }
 
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func startInstallCommitsStateBeforeUnloadSoDeleteAndRestartAreNotClobbered() async throws {
+        final class PendingInstallProtocol: URLProtocol, @unchecked Sendable {
+            override class func canInit(with request: URLRequest) -> Bool {
+                request.url?.host == "pending.invalid"
+            }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+            override func startLoading() {}
+            override func stopLoading() {
+                client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+            }
+        }
+
+        let name = "zisla-lip-install-race-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let directory = root.appendingPathComponent("installed")
+        let plugin = LipReadingPlugin(settingsStore: FeatureSettingsStore(defaults: defaults), modelDirectory: directory)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [PendingInstallProtocol.self]
+        plugin.installSessionConfigurationForTesting = configuration
+        defer {
+            plugin.shutdown()
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let manifest = try Self.modelFixture(in: root)
+        let pendingManifest = LipReadingModelManifest(
+            modelURL: URL(string: "https://pending.invalid/\(LipReadingModelManifest.modelFileName)")!,
+            modelSHA256: manifest.modelSHA256,
+            tokensURL: URL(string: "https://pending.invalid/\(LipReadingModelManifest.tokensFileName)")!,
+            tokensSHA256: manifest.tokensSHA256,
+            runtimeArchiveURL: URL(string: "https://pending.invalid/onnxruntime.tgz")!,
+            runtimeArchiveSHA256: manifest.runtimeArchiveSHA256,
+            runtimeArchiveMember: manifest.runtimeArchiveMember
+        )
+
+        // 1) deleteModel during gated oldLifecycle.unloadNow() must stay .notInstalled.
+        let deleteUnloadEntered = AsyncSignal()
+        let deleteUnloadRelease = DispatchSemaphore(value: 0)
+        defer { deleteUnloadRelease.signal() }
+        let deleteLifecycle = LipReadingModelLifecycle(
+            sleep: { _ in try await Task.sleep(for: .seconds(60)) },
+            sessionFactory: {
+                GatedUnloadSession(
+                    onUnloadEntered: { deleteUnloadEntered.signal() },
+                    waitForRelease: { deleteUnloadRelease.wait() }
+                )
+            }
+        )
+        try await deleteLifecycle.warmUp()
+        plugin.installLifecycleForTesting(deleteLifecycle, for: .english)
+        let deleteUpdate = try #require(plugin.startUpdate(manifest: manifest))
+        await deleteUnloadEntered.wait()
+        plugin.deleteModel(.english)
+        #expect(plugin.downloadStates[.english] == .notInstalled)
+        deleteUnloadRelease.signal()
+        await deleteUpdate.value
+        #expect(plugin.downloadStates[.english] == .notInstalled)
+        #expect(LipReadingModelStore.installedFiles(in: directory, language: .english) == nil)
+
+        // 2) cancelDownload + startDownload during gated oldLifecycle.unloadNow() keeps the new download tracked.
+        let restartUnloadEntered = AsyncSignal()
+        let restartUnloadRelease = DispatchSemaphore(value: 0)
+        defer { restartUnloadRelease.signal() }
+        let restartLifecycle = LipReadingModelLifecycle(
+            sleep: { _ in try await Task.sleep(for: .seconds(60)) },
+            sessionFactory: {
+                GatedUnloadSession(
+                    onUnloadEntered: { restartUnloadEntered.signal() },
+                    waitForRelease: { restartUnloadRelease.wait() }
+                )
+            }
+        )
+        try await restartLifecycle.warmUp()
+        plugin.installLifecycleForTesting(restartLifecycle, for: .english)
+        let restartUpdate = try #require(plugin.startUpdate(manifest: manifest))
+        await restartUnloadEntered.wait()
+        plugin.cancelDownload(.english)
+        let secondDownload = try #require(plugin.startDownload(manifest: pendingManifest))
+        #expect(plugin.downloadStates[.english] == .downloading(0))
+        restartUnloadRelease.signal()
+        await restartUpdate.value
+        #expect(plugin.downloadStates[.english] == .downloading(0))
+        #expect(plugin.startDownload(manifest: pendingManifest) == nil)
+        plugin.cancelDownload(.english)
+        await secondDownload.value
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func unloadModelImmediatelyRemovesLifecycleSoNextCallAllocatesFreshInstance() async throws {
+        let name = "zisla-lip-unload-race-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let directory = root.appendingPathComponent("installed")
+        let plugin = LipReadingPlugin(settingsStore: FeatureSettingsStore(defaults: defaults), modelDirectory: directory)
+        defer {
+            plugin.shutdown()
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        plugin.isEnabled = true
+        let manifest = try Self.modelFixture(in: root)
+        try await #require(plugin.startDownload(manifest: manifest)).value
+
+        let unloadEntered = AsyncSignal()
+        let unloadRelease = DispatchSemaphore(value: 0)
+        defer { unloadRelease.signal() }
+        let oldLifecycle = LipReadingModelLifecycle(
+            sleep: { _ in try await Task.sleep(for: .seconds(60)) },
+            sessionFactory: {
+                GatedUnloadSession(
+                    onUnloadEntered: { unloadEntered.signal() },
+                    waitForRelease: { unloadRelease.wait() }
+                )
+            }
+        )
+        try await oldLifecycle.warmUp()
+        plugin.installLifecycleForTesting(oldLifecycle, for: .english)
+
+        plugin.unloadModelImmediately(.english)
+        #expect(plugin.lifecycleForTesting(.english) == nil)
+        _ = await plugin.recognize(crops: [], language: .english)
+        let freshLifecycle = try #require(plugin.lifecycleForTesting(.english))
+        #expect(ObjectIdentifier(freshLifecycle) != ObjectIdentifier(oldLifecycle))
+
+        await unloadEntered.wait()
+        unloadRelease.signal()
+        for _ in 0..<100 where await oldLifecycle.isLoaded {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(!(await oldLifecycle.isLoaded))
+        #expect(plugin.lifecycleForTesting(.english).map(ObjectIdentifier.init) == ObjectIdentifier(freshLifecycle))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func cancelledWarmUpAndRecognizeDuringLoadStillScheduleIdleUnload() async throws {
+        let crops = [UInt8](repeating: 0, count: MouthCrops.crop * MouthCrops.crop * 10)
+        for useRecognize in [false, true] {
+            let counter = SessionCounter()
+            let loadStarted = AsyncSignal()
+            let loadGate = DispatchSemaphore(value: 0)
+            let sleeper = ControlledSleeper()
+            defer { loadGate.signal() }
+            let lifecycle = LipReadingModelLifecycle(
+                initialDelay: 30,
+                sleep: { seconds in try await sleeper.wait(seconds: seconds) },
+                sessionFactory: {
+                    counter.recordLoad()
+                    loadStarted.signal()
+                    loadGate.wait()
+                    return StubLipReadingSession(counter: counter, response: "LOADED")
+                }
+            )
+
+            let caller = Task {
+                if useRecognize {
+                    _ = try await lifecycle.recognize(crops: crops)
+                } else {
+                    try await lifecycle.warmUp()
+                }
+            }
+            await loadStarted.wait()
+            caller.cancel()
+            await #expect(throws: CancellationError.self) {
+                try await caller.value
+            }
+            #expect(!(await lifecycle.isLoaded))
+
+            loadGate.signal()
+            let scheduled = await sleeper.waitUntilScheduled(count: 1, timeout: .seconds(2))
+            #expect(scheduled, "Expected idle unload to be scheduled after cancelled load finished")
+            #expect(await lifecycle.isLoaded)
+            #expect(counter.unloads == 0)
+            guard scheduled else { continue }
+
+            await sleeper.resumeLatest()
+            for _ in 0..<100 where await lifecycle.isLoaded {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            #expect(!(await lifecycle.isLoaded))
+            #expect(counter.loads == 1)
+            #expect(counter.unloads == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func lateCancelAfterCompletionAndQueuedWaiterCancelDoNotAbortOtherRuns() async throws {
+        let crops = [UInt8](repeating: 0, count: MouthCrops.crop * MouthCrops.crop * 10)
+
+        // 1) Late onCancel fired after recognize() completed must not invoke cancelInference.
+        let lateProbe = RunScopedProbeSession()
+        let lateLifecycle = LipReadingModelLifecycle(
+            sleep: { _ in try await Task.sleep(for: .seconds(60)) },
+            sessionFactory: { lateProbe }
+        )
+        try await lateLifecycle.warmUp()
+        let holdingAfterReturn = AsyncSignal()
+        let releaseReturn = AsyncSignal()
+        await lateLifecycle.setBeforeReturningRecognitionResultForTesting {
+            holdingAfterReturn.signal()
+            await releaseReturn.wait()
+        }
+        let firstRun = Task { try await lateLifecycle.recognize(crops: crops) }
+        await holdingAfterReturn.wait()
+        firstRun.cancel()
+        releaseReturn.signal()
+        let firstID = try #require(lateProbe.startedRunIDs.first)
+        #expect(try await firstRun.value == "RUN-\(firstID)")
+        #expect(lateProbe.cancelledRunIDs.isEmpty)
+
+        await lateLifecycle.setBeforeReturningRecognitionResultForTesting(nil)
+        let secondText = try await lateLifecycle.recognize(crops: crops)
+        #expect(secondText == "RUN-\(firstID + 1)")
+        #expect(lateProbe.cancelledRunIDs.isEmpty)
+        await lateLifecycle.unloadNow()
+
+        // 2) Cancelling a second concurrent recognize() must only cancel its own runID.
+        let scopedProbe = RunScopedProbeSession(gateEveryRun: true)
+        let scopedLifecycle = LipReadingModelLifecycle(
+            sleep: { _ in try await Task.sleep(for: .seconds(60)) },
+            sessionFactory: { scopedProbe }
+        )
+        try await scopedLifecycle.warmUp()
+        let activeTask = Task { try await scopedLifecycle.recognize(crops: crops) }
+        await scopedProbe.waitUntilStarted(count: 1)
+        let waiterTask = Task { try await scopedLifecycle.recognize(crops: crops) }
+        await scopedProbe.waitUntilStarted(count: 2)
+        let startedIDs = scopedProbe.startedRunIDs
+        let activeID = startedIDs[0]
+        let waiterID = startedIDs[1]
+        #expect(activeID != waiterID)
+
+        waiterTask.cancel()
+        await #expect(throws: CancellationError.self) {
+            _ = try await waiterTask.value
+        }
+        #expect(scopedProbe.cancelledRunIDs == [waiterID])
+
+        scopedProbe.release(runID: activeID)
+        #expect(try await activeTask.value == "RUN-\(activeID)")
+        await scopedLifecycle.unloadNow()
+    }
+
     @Test
     func modelStoreHandlesGzipContentEncodingPreCancelAndThrottlesProgress() async throws {
         final class GzipProtocol: URLProtocol, @unchecked Sendable {
@@ -1721,7 +1965,7 @@ private actor ControlledSleeper {
     private var nextID: UInt64 = 0
     private var scheduledCount = 0
     private var continuations: [UInt64: CheckedContinuation<Void, Error>] = [:]
-    private var scheduleWaiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
+    private var scheduleWaiters: [(id: UInt64, target: Int, continuation: CheckedContinuation<Bool, Never>)] = []
 
     func wait(seconds _: TimeInterval) async throws {
         let id = allocateID()
@@ -1736,14 +1980,28 @@ private actor ControlledSleeper {
         }
     }
 
-    func waitUntilScheduled(count target: Int) async {
-        if scheduledCount >= target { return }
-        await withCheckedContinuation { continuation in
+    @discardableResult
+    func waitUntilScheduled(count target: Int, timeout: Duration = .seconds(60)) async -> Bool {
+        if scheduledCount >= target { return true }
+        let waiterID = allocateID()
+        let timeoutTask = Task {
+            try? await Task.sleep(for: timeout)
+            self.expireScheduleWaiter(id: waiterID)
+        }
+        defer { timeoutTask.cancel() }
+        return await withCheckedContinuation { continuation in
             if scheduledCount >= target {
-                continuation.resume()
+                continuation.resume(returning: true)
             } else {
-                scheduleWaiters.append((target, continuation))
+                scheduleWaiters.append((waiterID, target, continuation))
             }
+        }
+    }
+
+    private func expireScheduleWaiter(id: UInt64) {
+        if let index = scheduleWaiters.firstIndex(where: { $0.id == id }) {
+            let waiter = scheduleWaiters.remove(at: index)
+            waiter.continuation.resume(returning: false)
         }
     }
 
@@ -1767,10 +2025,10 @@ private actor ControlledSleeper {
     }
 
     private func notifyScheduleWaiters() {
-        var remaining: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
+        var remaining: [(id: UInt64, target: Int, continuation: CheckedContinuation<Bool, Never>)] = []
         for waiter in scheduleWaiters {
             if scheduledCount >= waiter.target {
-                waiter.continuation.resume()
+                waiter.continuation.resume(returning: true)
             } else {
                 remaining.append(waiter)
             }
@@ -1862,6 +2120,109 @@ private final class CancellationProbeSession: LipReadingInferenceSession, @unche
 
     func unload() {
         gate.signal()
+    }
+}
+
+private final class GatedUnloadSession: LipReadingInferenceSession, @unchecked Sendable {
+    private let onUnloadEntered: @Sendable () -> Void
+    private let waitForRelease: @Sendable () -> Void
+
+    init(onUnloadEntered: @escaping @Sendable () -> Void, waitForRelease: @escaping @Sendable () -> Void) {
+        self.onUnloadEntered = onUnloadEntered
+        self.waitForRelease = waitForRelease
+    }
+
+    func recognize(crops _: [UInt8]) throws -> String {
+        "OK"
+    }
+
+    func unload() {
+        onUnloadEntered()
+        waitForRelease()
+    }
+}
+
+private final class RunScopedProbeSession: LipReadingInferenceSession, @unchecked Sendable {
+    private let lock = NSLock()
+    private let gateEveryRun: Bool
+    private var started: [UInt64] = []
+    private var cancelled: Set<UInt64> = []
+    private var cancelledOrder: [UInt64] = []
+    private var gates: [UInt64: DispatchSemaphore] = [:]
+    private var startWaiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
+
+    init(gateEveryRun: Bool = false) {
+        self.gateEveryRun = gateEveryRun
+    }
+
+    var startedRunIDs: [UInt64] { lock.withLock { started } }
+    var cancelledRunIDs: [UInt64] { lock.withLock { cancelledOrder } }
+
+    func waitUntilStarted(count target: Int) async {
+        await withCheckedContinuation { continuation in
+            let ready = lock.withLock { () -> Bool in
+                if started.count >= target { return true }
+                startWaiters.append((target, continuation))
+                return false
+            }
+            if ready { continuation.resume() }
+        }
+    }
+
+    func release(runID: UInt64) {
+        let gate = lock.withLock { gates[runID] }
+        gate?.signal()
+    }
+
+    func recognize(crops _: [UInt8]) throws -> String {
+        try recognize(crops: [], runID: 0)
+    }
+
+    func recognize(crops _: [UInt8], runID: UInt64) throws -> String {
+        let (gate, waiters) = lock.withLock { () -> (DispatchSemaphore?, [CheckedContinuation<Void, Never>]) in
+            started.append(runID)
+            let gate = gateEveryRun ? DispatchSemaphore(value: 0) : nil
+            if let gate { gates[runID] = gate }
+            var ready: [CheckedContinuation<Void, Never>] = []
+            startWaiters.removeAll { waiter in
+                if started.count >= waiter.target {
+                    ready.append(waiter.continuation)
+                    return true
+                }
+                return false
+            }
+            return (gate, ready)
+        }
+        for waiter in waiters { waiter.resume() }
+        gate?.wait()
+        let wasCancelled = lock.withLock { cancelled.contains(runID) }
+        if wasCancelled { throw CancellationError() }
+        return "RUN-\(runID)"
+    }
+
+    func cancelCurrentInference() {
+        let allGates = lock.withLock { () -> [DispatchSemaphore] in
+            for id in started where !cancelled.contains(id) {
+                cancelled.insert(id)
+                cancelledOrder.append(id)
+            }
+            return Array(gates.values)
+        }
+        for gate in allGates { gate.signal() }
+    }
+
+    func cancelInference(runID: UInt64) {
+        let gate = lock.withLock { () -> DispatchSemaphore? in
+            cancelled.insert(runID)
+            cancelledOrder.append(runID)
+            return gates[runID]
+        }
+        gate?.signal()
+    }
+
+    func unload() {
+        let allGates = lock.withLock { Array(gates.values) }
+        for gate in allGates { gate.signal() }
     }
 }
 

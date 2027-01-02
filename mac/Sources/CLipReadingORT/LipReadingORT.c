@@ -31,7 +31,7 @@ typedef struct {
     pthread_mutex_t run_mutex;
     pthread_mutex_t cancel_mutex;
     OrtRunOptions *active_run_options;
-    int cancel_requested;
+    uint64_t active_run_id;
     int mutexes_initialized;
 } ZislaLipOrt;
 
@@ -133,18 +133,25 @@ static int ensure_shared_ort(
     return 0;
 }
 
-void zisla_lip_ort_cancel(void *raw_handle) {
+static void terminate_active_run_locked(ZislaLipOrt *handle) {
+    if (handle->active_run_options && handle->api && handle->api->RunOptionsSetTerminate) {
+        OrtStatus *status = handle->api->RunOptionsSetTerminate(handle->active_run_options);
+        if (status) {
+            handle->api->ReleaseStatus(status);
+        }
+    }
+}
+
+void zisla_lip_ort_cancel(void *raw_handle, uint64_t run_id) {
     ZislaLipOrt *handle = (ZislaLipOrt *)raw_handle;
     if (!handle || !handle->api || !handle->mutexes_initialized) {
         return;
     }
     pthread_mutex_lock(&handle->cancel_mutex);
-    handle->cancel_requested = 1;
-    if (handle->active_run_options && handle->api->RunOptionsSetTerminate) {
-        OrtStatus *status = handle->api->RunOptionsSetTerminate(handle->active_run_options);
-        if (status) {
-            handle->api->ReleaseStatus(status);
-        }
+    // Scope cancellation strictly to the active non-zero run token so stale or
+    // between-run requests never poison future inference calls.
+    if (run_id != 0 && handle->active_run_id == run_id) {
+        terminate_active_run_locked(handle);
     }
     pthread_mutex_unlock(&handle->cancel_mutex);
 }
@@ -155,7 +162,11 @@ void zisla_lip_ort_unload(void *raw_handle) {
         return;
     }
     if (handle->mutexes_initialized) {
-        zisla_lip_ort_cancel(handle);
+        pthread_mutex_lock(&handle->cancel_mutex);
+        if (handle->active_run_id != 0) {
+            terminate_active_run_locked(handle);
+        }
+        pthread_mutex_unlock(&handle->cancel_mutex);
         pthread_mutex_lock(&handle->run_mutex);
     }
     if (handle->api) {
@@ -270,6 +281,7 @@ void *zisla_lip_ort_load(
 
 int32_t zisla_lip_ort_run(
     void *raw_handle,
+    uint64_t run_id,
     const float *video,
     int64_t frames,
     int32_t *out_token_ids,
@@ -279,6 +291,7 @@ int32_t zisla_lip_ort_run(
 ) {
     ZislaLipOrt *handle = (ZislaLipOrt *)raw_handle;
     if (!handle || !handle->api || !handle->session || !handle->mutexes_initialized
+        || run_id == 0
         || !video || !out_token_ids
         || frames <= 0 || frames > ZISLA_LIP_MAX_FRAMES
         || frames > (int64_t)(SIZE_MAX / (88 * 88 * sizeof(float)))
@@ -307,13 +320,7 @@ int32_t zisla_lip_ort_run(
     }
 
     pthread_mutex_lock(&handle->cancel_mutex);
-    if (handle->cancel_requested) {
-        handle->cancel_requested = 0;
-        pthread_mutex_unlock(&handle->cancel_mutex);
-        write_error(error_buffer, error_capacity, "inference cancelled");
-        result = -8;
-        goto cleanup;
-    }
+    handle->active_run_id = run_id;
     handle->active_run_options = run_opts;
     pthread_mutex_unlock(&handle->cancel_mutex);
 
@@ -441,7 +448,7 @@ int32_t zisla_lip_ort_run(
 cleanup:
     pthread_mutex_lock(&handle->cancel_mutex);
     handle->active_run_options = NULL;
-    handle->cancel_requested = 0;
+    handle->active_run_id = 0;
     pthread_mutex_unlock(&handle->cancel_mutex);
 
     if (shape_info) {

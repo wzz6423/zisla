@@ -18,6 +18,7 @@ void *zisla_lip_ort_load(
 
 int32_t zisla_lip_ort_run(
     void *handle,
+    uint64_t run_id,
     const float *video,
     int64_t frames,
     int32_t *out_token_ids,
@@ -26,7 +27,7 @@ int32_t zisla_lip_ort_run(
     size_t error_capacity
 );
 
-void zisla_lip_ort_cancel(void *handle);
+void zisla_lip_ort_cancel(void *handle, uint64_t run_id);
 
 void zisla_lip_ort_unload(void *handle);
 

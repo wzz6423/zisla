@@ -277,6 +277,7 @@ struct LipReadingConcurrencyAndORTTests {
             tokenIDs.withUnsafeMutableBufferPointer { idsPtr in
                 zisla_lip_ort_run(
                     handle,
+                    1,
                     videoPtr.baseAddress,
                     Int64.max,
                     idsPtr.baseAddress,
@@ -293,6 +294,7 @@ struct LipReadingConcurrencyAndORTTests {
             tokenIDs.withUnsafeMutableBufferPointer { idsPtr in
                 zisla_lip_ort_run(
                     handle,
+                    2,
                     videoPtr.baseAddress,
                     1,
                     idsPtr.baseAddress,
@@ -303,6 +305,23 @@ struct LipReadingConcurrencyAndORTTests {
             }
         }
         #expect(vocabStatus == -1)
+
+        errorBuffer = [CChar](repeating: 0, count: 512)
+        let zeroRunIDStatus = video.withUnsafeBufferPointer { videoPtr in
+            tokenIDs.withUnsafeMutableBufferPointer { idsPtr in
+                zisla_lip_ort_run(
+                    handle,
+                    0,
+                    videoPtr.baseAddress,
+                    1,
+                    idsPtr.baseAddress,
+                    3,
+                    &errorBuffer,
+                    errorBuffer.count
+                )
+            }
+        }
+        #expect(zeroRunIDStatus == -1)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -320,6 +339,7 @@ struct LipReadingConcurrencyAndORTTests {
                 tokenIDs.withUnsafeMutableBufferPointer { idsPtr in
                     zisla_lip_ort_run(
                         handle,
+                        1,
                         videoPtr.baseAddress,
                         2,
                         idsPtr.baseAddress,
@@ -342,6 +362,7 @@ struct LipReadingConcurrencyAndORTTests {
             tokenIDs.withUnsafeMutableBufferPointer { idsPtr in
                 zisla_lip_ort_run(
                     validHandle,
+                    1,
                     videoPtr.baseAddress,
                     2,
                     idsPtr.baseAddress,
@@ -355,7 +376,105 @@ struct LipReadingConcurrencyAndORTTests {
         #expect(tokenIDs == [1, 0])
         zisla_lip_ort_unload(validHandle)
 
-        // Confirm every mock OrtValue and OrtTensorTypeAndShapeInfo was released across error and success paths.
+        // Confirm every mock OrtValue, OrtRunOptions, and OrtTensorTypeAndShapeInfo was released.
+        #expect(Self.outstandingMockObjects(at: dylibURL) == 0)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func ortCancelIsScopedToMatchingActiveRunID() async throws {
+        let dir = try MockORTCompiler.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let dylibURL = try MockORTCompiler.compileMockAPIDylib(in: dir)
+        var handle: UnsafeMutableRawPointer? = try #require(Self.loadORT(dylibURL: dylibURL, mode: "gated_run"))
+        defer {
+            if let handle {
+                zisla_lip_ort_unload(handle)
+            }
+        }
+        let activeHandle = try #require(handle)
+        let video = [Float](repeating: 0, count: 2 * 88 * 88)
+
+        let handleAddress = UInt(bitPattern: activeHandle)
+        let resetStats = try #require(Self.loadVoidSymbol("zisla_mock_reset_run_stats", at: dylibURL))
+        let waitRunEntered = try #require(Self.loadVoidSymbol("zisla_mock_wait_run_entered", at: dylibURL))
+        let releaseRun = try #require(Self.loadVoidSymbol("zisla_mock_release_run", at: dylibURL))
+        let terminateCalls = try #require(Self.loadInt32Symbol("zisla_mock_terminate_calls", at: dylibURL))
+
+        @Sendable func runGated(runID: UInt64) async -> (Int32, [Int32]) {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    guard let pointer = UnsafeMutableRawPointer(bitPattern: handleAddress) else {
+                        continuation.resume(returning: (-99, []))
+                        return
+                    }
+                    var tokenIDs = [Int32](repeating: -1, count: 2)
+                    var errorBuffer = [CChar](repeating: 0, count: 512)
+                    let status = video.withUnsafeBufferPointer { videoPtr in
+                        tokenIDs.withUnsafeMutableBufferPointer { idsPtr in
+                            zisla_lip_ort_run(
+                                pointer,
+                                runID,
+                                videoPtr.baseAddress,
+                                2,
+                                idsPtr.baseAddress,
+                                3,
+                                &errorBuffer,
+                                errorBuffer.count
+                            )
+                        }
+                    }
+                    continuation.resume(returning: (status, tokenIDs))
+                }
+            }
+        }
+
+        // Between-run cancellation must not latch and poison the subsequent run.
+        resetStats()
+        zisla_lip_ort_cancel(activeHandle, 0)
+        zisla_lip_ort_cancel(activeHandle, 1)
+        async let run1 = runGated(runID: 1)
+        waitRunEntered()
+        releaseRun()
+        let (status1, tokens1) = await run1
+        #expect(status1 == 0)
+        #expect(tokens1 == [1, 0])
+        #expect(terminateCalls() == 0)
+
+        // Stale or zero run_id cancellation during an active run must not terminate it.
+        resetStats()
+        async let run2 = runGated(runID: 2)
+        waitRunEntered()
+        zisla_lip_ort_cancel(activeHandle, 1)
+        zisla_lip_ort_cancel(activeHandle, 0)
+        #expect(terminateCalls() == 0)
+        releaseRun()
+        let (status2, tokens2) = await run2
+        #expect(status2 == 0)
+        #expect(tokens2 == [1, 0])
+        #expect(terminateCalls() == 0)
+
+        // Matching active run_id cancellation terminates only the in-flight run.
+        resetStats()
+        async let run3 = runGated(runID: 3)
+        waitRunEntered()
+        zisla_lip_ort_cancel(activeHandle, 3)
+        let (status3, _) = await run3
+        #expect(status3 == -3)
+        #expect(terminateCalls() == 1)
+
+        // Cancelling a completed run_id afterward must not affect the next run.
+        zisla_lip_ort_cancel(activeHandle, 3)
+        resetStats()
+        async let run4 = runGated(runID: 4)
+        waitRunEntered()
+        releaseRun()
+        let (status4, tokens4) = await run4
+        #expect(status4 == 0)
+        #expect(tokens4 == [1, 0])
+        #expect(terminateCalls() == 0)
+
+        zisla_lip_ort_unload(activeHandle)
+        handle = nil
         #expect(Self.outstandingMockObjects(at: dylibURL) == 0)
     }
 
@@ -369,12 +488,23 @@ struct LipReadingConcurrencyAndORTTests {
     }
 
     private static func outstandingMockObjects(at dylibURL: URL) -> Int32 {
-        guard let dl = dlopen(dylibURL.path, RTLD_NOW | RTLD_LOCAL) else { return -1 }
-        defer { dlclose(dl) }
-        guard let sym = dlsym(dl, "zisla_mock_outstanding_objects") else { return -2 }
-        typealias Fn = @convention(c) () -> Int32
-        let fn = unsafeBitCast(sym, to: Fn.self)
-        return fn()
+        loadInt32Symbol("zisla_mock_outstanding_objects", at: dylibURL)?() ?? -2
+    }
+
+    private static func loadVoidSymbol(_ name: String, at dylibURL: URL) -> (@convention(c) () -> Void)? {
+        guard let dl = dlopen(dylibURL.path, RTLD_NOW | RTLD_LOCAL),
+              let sym = dlsym(dl, name) else {
+            return nil
+        }
+        return unsafeBitCast(sym, to: (@convention(c) () -> Void).self)
+    }
+
+    private static func loadInt32Symbol(_ name: String, at dylibURL: URL) -> (@convention(c) () -> Int32)? {
+        guard let dl = dlopen(dylibURL.path, RTLD_NOW | RTLD_LOCAL),
+              let sym = dlsym(dl, name) else {
+            return nil
+        }
+        return unsafeBitCast(sym, to: (@convention(c) () -> Int32).self)
     }
 }
 
@@ -590,14 +720,18 @@ private enum MockORTCompiler {
     static func compileMockAPIDylib(in directory: URL) throws -> URL {
         let source = #"""
         #include "onnxruntime_c_api.h"
+        #include <errno.h>
+        #include <pthread.h>
         #include <stdint.h>
         #include <stdlib.h>
         #include <string.h>
+        #include <sys/time.h>
 
         typedef enum {
             MODE_VALID_FLOAT = 0,
             MODE_FLOAT16 = 1,
             MODE_NOT_TENSOR = 2,
+            MODE_GATED_RUN = 3,
         } MockMode;
 
         static int32_t g_outstanding_objects = 0;
@@ -607,6 +741,13 @@ private enum MockORTCompiler {
         static int g_dummy_input = 4;
         static int g_dummy_output = 5;
         static int g_dummy_shape = 6;
+        static int g_dummy_run_opts = 7;
+        static pthread_mutex_t g_gate_mutex = PTHREAD_MUTEX_INITIALIZER;
+        static pthread_cond_t g_gate_cond = PTHREAD_COND_INITIALIZER;
+        static int g_run_entered = 0;
+        static int g_run_released = 0;
+        static int g_run_terminated = 0;
+        static int32_t g_terminate_calls = 0;
         static float g_float_logits[6] = {-1.0f, 2.5f, 0.2f, 4.0f, -3.0f, 1.0f};
         // Sized to match 6 floats so Red/Ablation failures report assertion errors instead of OOB reads.
         static uint16_t g_float16_logits[12] = {0};
@@ -637,10 +778,30 @@ private enum MockORTCompiler {
                 *mode = MODE_FLOAT16;
             } else if (strcmp(model_path, "not_tensor") == 0) {
                 *mode = MODE_NOT_TENSOR;
+            } else if (strcmp(model_path, "gated_run") == 0) {
+                *mode = MODE_GATED_RUN;
             } else {
                 *mode = MODE_VALID_FLOAT;
             }
             *out = (OrtSession *)mode;
+            return NULL;
+        }
+        static OrtStatus *mock_create_run_options(OrtRunOptions **out) {
+            g_outstanding_objects += 1;
+            *out = (OrtRunOptions *)&g_dummy_run_opts;
+            return NULL;
+        }
+        static void mock_release_run_options(OrtRunOptions *opts) {
+            (void)opts;
+            g_outstanding_objects -= 1;
+        }
+        static OrtStatus *mock_run_options_set_terminate(OrtRunOptions *opts) {
+            (void)opts;
+            pthread_mutex_lock(&g_gate_mutex);
+            g_terminate_calls += 1;
+            g_run_terminated = 1;
+            pthread_cond_broadcast(&g_gate_cond);
+            pthread_mutex_unlock(&g_gate_mutex);
             return NULL;
         }
         static void mock_release_session(OrtSession *session) { free(session); }
@@ -666,6 +827,29 @@ private enum MockORTCompiler {
         ) {
             (void)run_options; (void)input_names; (void)inputs; (void)input_len; (void)output_names; (void)output_len;
             MockMode mode = *(MockMode *)session;
+            if (mode == MODE_GATED_RUN) {
+                struct timeval tv;
+                gettimeofday(&tv, NULL);
+                struct timespec deadline = {tv.tv_sec + 5, tv.tv_usec * 1000L};
+                pthread_mutex_lock(&g_gate_mutex);
+                g_run_entered = 1;
+                pthread_cond_broadcast(&g_gate_cond);
+                int timed_out = 0;
+                while (!g_run_released && !g_run_terminated) {
+                    if (pthread_cond_timedwait(&g_gate_cond, &g_gate_mutex, &deadline) == ETIMEDOUT) {
+                        timed_out = 1;
+                        break;
+                    }
+                }
+                int terminated = g_run_terminated;
+                pthread_mutex_unlock(&g_gate_mutex);
+                if (terminated) {
+                    return (OrtStatus *)"terminated";
+                }
+                if (timed_out) {
+                    return (OrtStatus *)"timed_out";
+                }
+            }
             g_outstanding_objects += 1;
             outputs[0] = (OrtValue *)(uintptr_t)((mode == MODE_FLOAT16) ? 102 : (mode == MODE_NOT_TENSOR ? 103 : 101));
             (void)g_dummy_output;
@@ -733,6 +917,9 @@ private enum MockORTCompiler {
             g_api.CreateCpuMemoryInfo = mock_create_mem;
             g_api.ReleaseMemoryInfo = mock_release_mem;
             g_api.CreateTensorWithDataAsOrtValue = mock_create_tensor;
+            g_api.CreateRunOptions = mock_create_run_options;
+            g_api.ReleaseRunOptions = mock_release_run_options;
+            g_api.RunOptionsSetTerminate = mock_run_options_set_terminate;
             g_api.Run = mock_run;
             g_api.ReleaseValue = mock_release_value;
             g_api.IsTensor = mock_is_tensor;
@@ -753,6 +940,37 @@ private enum MockORTCompiler {
 
         int32_t zisla_mock_outstanding_objects(void) {
             return g_outstanding_objects;
+        }
+
+        void zisla_mock_reset_run_stats(void) {
+            pthread_mutex_lock(&g_gate_mutex);
+            g_run_entered = 0;
+            g_run_released = 0;
+            g_run_terminated = 0;
+            g_terminate_calls = 0;
+            pthread_mutex_unlock(&g_gate_mutex);
+        }
+
+        void zisla_mock_wait_run_entered(void) {
+            pthread_mutex_lock(&g_gate_mutex);
+            while (!g_run_entered) {
+                pthread_cond_wait(&g_gate_cond, &g_gate_mutex);
+            }
+            pthread_mutex_unlock(&g_gate_mutex);
+        }
+
+        void zisla_mock_release_run(void) {
+            pthread_mutex_lock(&g_gate_mutex);
+            g_run_released = 1;
+            pthread_cond_broadcast(&g_gate_cond);
+            pthread_mutex_unlock(&g_gate_mutex);
+        }
+
+        int32_t zisla_mock_terminate_calls(void) {
+            pthread_mutex_lock(&g_gate_mutex);
+            int32_t calls = g_terminate_calls;
+            pthread_mutex_unlock(&g_gate_mutex);
+            return calls;
         }
         """#
         return try compile(source: source, name: "mock_ort_api", in: directory)
