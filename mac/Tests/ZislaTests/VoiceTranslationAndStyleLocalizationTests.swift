@@ -206,6 +206,39 @@ struct VoiceTranslationAndStyleLocalizationTests {
 
     @Test
     @MainActor
+    func builtInTranslationShortCircuitsSameLanguageButTranslatesAcrossChineseScripts() async throws {
+        let failingService = ClipboardTranslationService(providers: [
+            { _, _ in
+                Issue.record("Same-language text should return before calling translation providers")
+                throw ClipboardTranslationError.unavailable
+            },
+        ])
+        let bridge = ClipboardSystemTranslationBridge()
+        let sameLanguageResult = try await AppModel.translateWithBuiltInService(
+            "  Hello world, how are you doing today?  ",
+            targetLanguage: .english,
+            bridge: bridge,
+            service: failingService
+        )
+        #expect(sameLanguageResult == "Hello world, how are you doing today?")
+
+        let convertingService = ClipboardTranslationService(providers: [
+            { _, code in
+                #expect(code == "zh-TW")
+                return "這是一段簡體中文測試"
+            },
+        ])
+        let scriptConversion = try await AppModel.translateWithBuiltInService(
+            "这是一段简体中文测试",
+            targetLanguage: .traditionalChinese,
+            bridge: bridge,
+            service: convertingService
+        )
+        #expect(scriptConversion == "這是一段簡體中文測試")
+    }
+
+    @Test
+    @MainActor
     func voiceTranslationErrorSummaryRedactsSensitiveDetails() {
         #expect(AppModel.voicePostProcessingErrorSummary(AIChatClientError.http(statusCode: 500)) == "HTTP 500")
         #expect(AppModel.voicePostProcessingErrorSummary(AIChatClientError.invalidEndpoint("https://api-key@secret.example")) == "invalidEndpoint")

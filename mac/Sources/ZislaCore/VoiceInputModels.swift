@@ -78,6 +78,11 @@ public enum VoiceTranslationTargetLanguage: String, Codable, CaseIterable, Ident
     case brazilianPortuguese = "pt-BR"
     case russian = "ru"
     case arabic = "ar"
+    case dutch = "nl"
+    case thai = "th"
+    case indonesian = "id"
+    case vietnamese = "vi"
+    case turkish = "tr"
 
     public var id: String { rawValue }
 
@@ -96,6 +101,11 @@ public enum VoiceTranslationTargetLanguage: String, Codable, CaseIterable, Ident
         case .brazilianPortuguese: "Português (Brasil)"
         case .russian: "Русский"
         case .arabic: "العربية"
+        case .dutch: "Nederlands"
+        case .thai: "ไทย"
+        case .indonesian: "Bahasa Indonesia"
+        case .vietnamese: "Tiếng Việt"
+        case .turkish: "Türkçe"
         }
     }
 
@@ -114,6 +124,11 @@ public enum VoiceTranslationTargetLanguage: String, Codable, CaseIterable, Ident
         case .brazilianPortuguese: "PT"
         case .russian: "RU"
         case .arabic: "AR"
+        case .dutch: "NL"
+        case .thai: "TH"
+        case .indonesian: "ID"
+        case .vietnamese: "VI"
+        case .turkish: "TR"
         }
     }
 
@@ -132,6 +147,11 @@ public enum VoiceTranslationTargetLanguage: String, Codable, CaseIterable, Ident
         case .brazilianPortuguese: "Brazilian Portuguese"
         case .russian: "Russian"
         case .arabic: "Arabic"
+        case .dutch: "Dutch"
+        case .thai: "Thai"
+        case .indonesian: "Indonesian"
+        case .vietnamese: "Vietnamese"
+        case .turkish: "Turkish"
         }
     }
 

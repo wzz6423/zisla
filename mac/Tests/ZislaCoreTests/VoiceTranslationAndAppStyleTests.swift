@@ -4,20 +4,33 @@ import Testing
 
 struct VoiceTranslationAndAppStyleTests {
     @Test
-    func targetLanguagesExposeDistinctCodesAndMetadata() {
+    func targetLanguagesMatchAllAppLanguagesWithDistinctMetadata() {
         let languages = VoiceTranslationTargetLanguage.allCases
-        #expect(languages.count >= 8)
-        #expect(Set(languages.map(\.rawValue)).count == languages.count)
+        #expect(languages.count == 17)
+        #expect(Set(languages.map(\.rawValue)) == Set(AppLanguage.allCases.map(\.rawValue)))
         #expect(Set(languages.map(\.shortCode)).count == languages.count)
         #expect(Set(languages.map(\.promptLanguageName)).count == languages.count)
-        #expect(languages.contains(.english))
-        #expect(languages.contains(.simplifiedChinese))
-        #expect(languages.contains(.traditionalChinese))
-        #expect(languages.contains(.japanese))
-        #expect(languages.contains(.korean))
-        #expect(languages.contains(.french))
-        #expect(languages.contains(.german))
-        #expect(languages.contains(.spanish))
+        for required in [
+            VoiceTranslationTargetLanguage.english,
+            .simplifiedChinese,
+            .traditionalChinese,
+            .japanese,
+            .korean,
+            .french,
+            .german,
+            .spanish,
+            .italian,
+            .brazilianPortuguese,
+            .russian,
+            .arabic,
+            .dutch,
+            .thai,
+            .indonesian,
+            .vietnamese,
+            .turkish,
+        ] {
+            #expect(languages.contains(required))
+        }
         #expect(VoiceTranslationTargetLanguage.simplifiedChinese.translationServiceCode == "zh-CN")
         #expect(VoiceTranslationTargetLanguage.traditionalChinese.translationServiceCode == "zh-TW")
         for language in languages where language != .simplifiedChinese && language != .traditionalChinese {
@@ -219,6 +232,24 @@ struct VoiceTranslationAndAppStyleTests {
         let compoundBinding = settings.activeVoiceInputBindings.last
         #expect(compoundBinding?.translates == true)
         #expect(compoundBinding?.hotkey.voiceOptionKeys == [37, 17])
+    }
+
+    @Test
+    func lipReadingAndTranslationBindingsStayWithinHotkeyManagerCapacity() {
+        var settings = FeatureSettings.default
+        settings.voiceInputEnabled = true
+        settings.voiceLipReadingEnabled = true
+        settings.voiceLipReadingDefaultMode = .audioAndLip
+        settings.voiceInputHotkeyPreset = .init(keyCode: 49, carbonModifiers: 0x0800, keyDisplayName: "Space")
+        settings.voiceCombinedHotkey = .init(keyCode: 1, carbonModifiers: 0x1000, keyDisplayName: "S")
+        settings.voiceAudioOnlyHotkey = .init(keyCode: 2, carbonModifiers: 0x1000, keyDisplayName: "D")
+        settings.voiceLipOnlyHotkey = .init(keyCode: 3, carbonModifiers: 0x1000, keyDisplayName: "F")
+        settings.voiceTranslationEnabled = true
+        settings.voiceTranslationHotkey = .optionT
+
+        let bindings = settings.activeVoiceInputBindings
+        #expect(bindings.count == VoiceInputRecognitionMode.allCases.count + 1)
+        #expect(bindings.contains { $0.translates && $0.hotkey == .optionT })
     }
 
     @Test

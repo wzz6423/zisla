@@ -358,8 +358,33 @@ public enum VoiceTranscriptPostProcessor {
                 || token.contains(where: { "._/@:+-".contains($0) })
         }
         let responseTokens = tokenCounts(in: normalized, includesModelNumerals: false)
-        if protectedTokens.contains(where: { responseTokens[$0.key, default: 0] < $0.value }) {
-            return fallback
+        // Allow unmatched standalone ASCII integers (e.g. "3" from Chinese "下午3点") when satisfied
+        // by the leading component of a leftover all-digit time/ratio token such as "3:00".
+        var excessResponseTokens = responseTokens
+        var unmatchedProtected: [String: Int] = [:]
+        for (token, needed) in protectedTokens {
+            let matched = min(needed, excessResponseTokens[token, default: 0])
+            excessResponseTokens[token, default: 0] -= matched
+            let remaining = needed - matched
+            if remaining > 0 {
+                unmatchedProtected[token] = remaining
+            }
+        }
+        if !unmatchedProtected.isEmpty {
+            var leadingColonCounts: [String: Int] = [:]
+            for (token, count) in excessResponseTokens where count > 0 {
+                let parts = token.split(separator: ":", omittingEmptySubsequences: false)
+                if parts.count >= 2,
+                   parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }) {
+                    leadingColonCounts[String(parts[0]), default: 0] += count
+                }
+            }
+            for (token, remaining) in unmatchedProtected {
+                guard leadingColonCounts[token, default: 0] >= remaining else {
+                    return fallback
+                }
+                leadingColonCounts[token, default: 0] -= remaining
+            }
         }
 
         let protectedLiterals = translationLiteralCounts(in: normalizedFallback)

@@ -271,6 +271,30 @@ struct VoiceTranslationAndAppStylePostProcessorTests {
         )
     }
 
+    @Test(arguments: [
+        ("下午3点开会", "Meeting at 3:00 PM"),
+        ("下午3点半开会", "Meeting at 3:30 PM"),
+        ("3点和5点开会", "Meetings at 3:00 and 5:00"),
+        ("3点和3:00开会", "Meetings at 3:00 and 3:00"),
+        ("14点出发", "Depart at 14:05:00"),
+    ])
+    func translationAllowsStandaloneIntegersAsLeadingTimeComponents(source: String, translated: String) {
+        #expect(VoiceTranscriptPostProcessor.deliveredTranslationText(translated, fallback: source) == translated)
+    }
+
+    @Test(arguments: [
+        ("下午3点开会", "Meeting at 4:00 PM"),
+        ("下午3点开会", "Meeting at 30:00 PM"),
+        ("下午3点开会", "Meeting at 3:foo PM"),
+        ("下午3点开会", "Meeting at 3.5 PM"),
+        ("3点和3:00开会", "Meeting at 3:00"),
+        ("3:00 开会", "Meeting at 4:00"),
+        ("版本 1.2.3", "Version 1.2.4"),
+    ])
+    func translationRejectsAlteredOrNonTimeColonTokens(source: String, badResponse: String) {
+        #expect(VoiceTranscriptPostProcessor.deliveredTranslationText(badResponse, fallback: source) == source)
+    }
+
     @MainActor
     @Test
     func translationPropagatesCancellation() async {

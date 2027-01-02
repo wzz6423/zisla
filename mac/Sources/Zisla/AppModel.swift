@@ -4946,7 +4946,10 @@ final class AppModel: ObservableObject {
         bridge: ClipboardSystemTranslationBridge,
         service: ClipboardTranslationService
     ) async throws -> String {
-        try await bridge.autoTranslate(
+        if ClipboardTranslationService.isAlreadyInTargetLanguage(text, targetLanguage: targetLanguage.translationServiceCode) {
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return try await bridge.autoTranslate(
             text,
             targetLanguage: targetLanguage.translationServiceCode,
             service: service
