@@ -313,7 +313,15 @@ class AutomationWorkflowsTest < Minitest::Test
     File.write(compiler, <<~'SCRIPT')
       #!/usr/bin/env ruby
       abort 'unexpected compiler probe' unless ARGV == ['--version']
-      exit 1 if ENV['METAL_STATE'] == 'unusable' && !File.exist?(File.join(ENV.fetch('RUNNER_TEMP'), 'installed'))
+      installed = File.exist?(File.join(ENV.fetch('RUNNER_TEMP'), 'installed'))
+      if ENV['METAL_STATE'] == 'unusable' && !installed
+        exit 1
+      elsif ENV['METAL_STATE'] == 'delayed-after-download' && installed
+        attempts_file = File.join(ENV.fetch('RUNNER_TEMP'), 'metal-attempts')
+        attempts = File.exist?(attempts_file) ? File.read(attempts_file).to_i : 0
+        File.write(attempts_file, (attempts + 1).to_s)
+        exit 1 if attempts.zero?
+      end
     SCRIPT
     File.chmod(0o755, compiler)
     %w[xcodebuild xcrun].each do |name|
@@ -331,18 +339,25 @@ class AutomationWorkflowsTest < Minitest::Test
           abort 'unexpected Metal lookup' unless ARGV == %w[--find metal]
           state = ENV['METAL_STATE']
           installed = File.exist?(File.join(ENV.fetch('RUNNER_TEMP'), 'installed'))
-          abort 'Metal toolchain unavailable' if state == 'missing-after-download' || (%w[missing download-failed].include?(state) && !installed)
+          abort 'Metal toolchain unavailable' if state == 'missing-after-download' || (%w[missing download-failed delayed-after-download].include?(state) && !installed)
           puts File.join(ENV.fetch('RUNNER_TEMP'), 'downloaded toolchain/usr/bin/metal')
         end
       SCRIPT
       File.chmod(0o755, tool)
     end
     output_path = File.join(@directory, 'outputs')
-    %w[installed missing unusable download-failed missing-after-download].each do |state|
+    %w[installed missing unusable delayed-after-download download-failed missing-after-download].each do |state|
       File.write(output_path, '')
       File.write(File.join(@directory, 'calls.jsonl'), '')
       FileUtils.rm_f(File.join(@directory, 'installed'))
-      output, status = run_step(install, 'GITHUB_OUTPUT' => output_path, 'METAL_STATE' => state)
+      FileUtils.rm_f(File.join(@directory, 'metal-attempts'))
+      output, status = run_step(
+        install,
+        'GITHUB_OUTPUT' => output_path,
+        'METAL_STATE' => state,
+        'METAL_TOOLCHAIN_VERIFY_DELAY_SECONDS' => '0',
+        'METAL_TOOLCHAIN_VERIFY_ATTEMPTS' => '3'
+      )
       if %w[download-failed missing-after-download].include?(state)
         refute status.success?, output
         assert_empty File.read(output_path)
@@ -350,7 +365,11 @@ class AutomationWorkflowsTest < Minitest::Test
       else
         assert status.success?, output
         assert_equal "compiler=#{compiler}\n", File.read(output_path)
-        expected = state == 'installed' ? %w[xcrun] : %w[xcrun xcodebuild xcrun]
+        expected = case state
+                   when 'installed' then %w[xcrun]
+                   when 'delayed-after-download' then %w[xcrun xcodebuild xcrun xcrun]
+                   else %w[xcrun xcodebuild xcrun]
+                   end
         assert_equal expected, calls.map { |call| call.fetch('command') }, state
       end
     end

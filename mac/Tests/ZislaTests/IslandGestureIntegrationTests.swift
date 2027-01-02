@@ -555,11 +555,18 @@ struct IslandGestureIntegrationTests {
             duration: 60,
             elapsedTime: 10,
             timestamp: now,
-            isPlaying: true
+            isPlaying: true,
+            lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Verse 1")])
         ))
         let mailLeft = IslandNotice(id: "mail-notification-p1-left", title: "Subject", detail: "Alice", side: .left, createdAt: now)
         let mailRight = IslandNotice(id: "mail-notification-p1-right", title: "1", side: .right, createdAt: now)
-        let mediaNotice = IslandNotice(id: "media-active-1", title: "Song", side: .left, createdAt: now)
+        let mediaNotice = IslandNotice(
+            id: "media-active-1",
+            title: "Song",
+            side: .left,
+            createdAt: now,
+            metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]
+        )
 
         let snapshot = ScreenSnapshot(
             displayID: 7,
