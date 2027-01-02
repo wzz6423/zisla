@@ -35,6 +35,51 @@ struct PluginDirectoryFilterSelector: View {
     }
 }
 
+struct PluginCategoryFilterSelector: View {
+    @Binding var selection: PluginCategory?
+    @Environment(\.locale) private var locale
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.islandHaptic) private var haptic
+
+    private var options: [PluginCategory?] {
+        [nil] + PluginCategory.allCases.map(Optional.some)
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            DraggableGlassSelector(
+                selection: $selection,
+                options: options,
+                selectionID: "plugin-category-filter-selection",
+                usesLiquidGlass: visualStyle == .transparent,
+                accessibilityLabel: { AppLocalization.string(titleKey(for: $0), locale: locale) },
+                onDragSelectionChange: { haptic(.alignment) }
+            ) { category, isActive in
+                HStack(spacing: 4) {
+                    Image(systemName: symbol(for: category))
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(AppLocalization.string(titleKey(for: category), locale: locale))
+                        .fitsSingleLine()
+                }
+                .font(.system(size: 11, weight: isActive ? .semibold : .medium))
+                .foregroundStyle(isActive ? Color.primary : Color.secondary)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 24)
+                .skeuomorphicHoverGroup()
+            }
+        }
+        .accessibilityLabel(AppLocalization.string("插件分类", locale: locale))
+    }
+
+    private func titleKey(for category: PluginCategory?) -> String {
+        category?.titleKey ?? "全部分类"
+    }
+
+    private func symbol(for category: PluginCategory?) -> String {
+        category?.symbol ?? "square.grid.2x2"
+    }
+}
+
 struct PluginSettingsView: View {
     @ObservedObject var library: PluginLibrary
     @ObservedObject var glide: GlidePlugin
@@ -45,11 +90,15 @@ struct PluginSettingsView: View {
     @ObservedObject var cloudShare: CloudSharePlugin
     var filter: PluginDirectoryFilter = .all
     @Binding var query: String
+    var liveActivityEnabled: Binding<Bool> = .constant(false)
     var onOpenSettings: (SettingsSection) -> Void = { _ in }
     var environment: [String: String] = ProcessInfo.processInfo.environment
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @State private var selectedCategory: PluginCategory?
+    @State private var detailItem: PluginDetailItem?
     @State private var dropTargeted = false
     @State private var importing = false
     @State private var notice: Notice?
@@ -61,9 +110,10 @@ struct PluginSettingsView: View {
     var body: some View {
         let results = PluginDirectoryResults(catalog: effectiveCatalog, installed: effectiveInstalled,
                                              builtInOfficial: BuiltInOfficialPlugin.all,
-                                             filter: filter, query: query, locale: locale)
+                                             filter: filter, category: selectedCategory, query: query, locale: locale)
         VStack(alignment: .leading, spacing: 16) {
             TextField(AppLocalization.string("搜索名称、网址或 ID", locale: locale), text: $query)
+            PluginCategoryFilterSelector(selection: $selectedCategory)
 
             if filter != .thirdParty {
                 officialSection(entries: results.official, builtIns: results.builtInOfficial)
@@ -72,10 +122,23 @@ struct PluginSettingsView: View {
                 directorySection(title: "第三方插件", entries: results.thirdParty, installed: results.installed)
                 importTarget
             }
-            if hasQuery && results.isEmpty {
+            if (hasQuery || selectedCategory != nil) && results.isEmpty {
                 AppLocalizedText("没有匹配的插件")
                     .foregroundStyle(.secondary)
             }
+        }
+        .sheet(item: $detailItem) { item in
+            PluginDetailSheet(
+                item: item,
+                onOpenSettings: onOpenSettings,
+                onTryLocal: { manifest in
+                    notice = Notice(title: manifest.title, message: manifest.message)
+                },
+                onRemoveLocal: removeLocalPlugin,
+                openURL: openURL
+            )
+            .environment(\.locale, locale)
+            .environment(\.islandVisualStyle, visualStyle)
         }
         .task {
             do {
@@ -114,7 +177,7 @@ struct PluginSettingsView: View {
                     if !builtIns.isEmpty && !entries.isEmpty { Divider() }
                     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 { Divider() }
-                        directoryRow(entry)
+                        directoryRow(entry, isOfficial: true)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -131,6 +194,7 @@ struct PluginSettingsView: View {
         case .lipReading: Binding(get: { lipReading.isEnabled }, set: { lipReading.isEnabled = $0 })
         case .devPorts: Binding(get: { devPorts.isEnabled }, set: { devPorts.isEnabled = $0 })
         case .cloudShare: Binding(get: { cloudShare.isEnabled }, set: { cloudShare.isEnabled = $0 })
+        case .liveActivity: liveActivityEnabled
         default: $agentChat.options.enabled
         }
         return HStack(spacing: 12) {
@@ -147,7 +211,13 @@ struct PluginSettingsView: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            if enabled.wrappedValue, plugin.section == .glide || plugin.section == .agentChat || plugin.section == .orbit || plugin.section == .devPorts || plugin.section == .cloudShare {
+            Button(AppLocalization.string("详情", locale: locale)) {
+                detailItem = PluginDetailItem(
+                    id: plugin.id,
+                    source: .builtInOfficial(plugin, isEnabled: enabled.wrappedValue)
+                )
+            }
+            if enabled.wrappedValue, plugin.hasSettingsPage {
                 Button(AppLocalization.text("打开设置")) {
                     onOpenSettings(plugin.section)
                 }
@@ -173,7 +243,7 @@ struct PluginSettingsView: View {
                 VStack(spacing: 0) {
                     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 { Divider() }
-                        directoryRow(entry, showStarButton: true)
+                        directoryRow(entry, isOfficial: false, showStarButton: true)
                     }
                     if !entries.isEmpty && !installed.isEmpty { Divider() }
                     ForEach(Array(installed.enumerated()), id: \.element.id) { index, plugin in
@@ -225,25 +295,33 @@ struct PluginSettingsView: View {
             .frame(maxWidth: .infinity, minHeight: 44)
     }
 
-    private func directoryRow(_ entry: PluginDirectoryEntry, showStarButton: Bool = false) -> some View {
+    private func directoryRow(_ entry: PluginDirectoryEntry, isOfficial: Bool, showStarButton: Bool = false) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: entry.title)
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(2)
-                HStack(spacing: 10) {
-                    Link(AppLocalization.string("访问插件", locale: locale), destination: entry.url)
-                    Link(AppLocalization.string("查看源码", locale: locale), destination: entry.sourceURL)
-                    Link(AppLocalization.format("开源许可 %@", locale: locale, [entry.license]), destination: entry.licenseURL)
-                }
-                .font(.system(size: 11))
+                Text(directorySubtitle(for: entry))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             Spacer(minLength: 8)
             if showStarButton, let target = ThirdPartyPluginStarTarget(url: entry.url) {
                 starRepositoryButton(for: target, pluginTitle: entry.title)
             }
+            Button(AppLocalization.string("详情", locale: locale)) {
+                detailItem = PluginDetailItem(id: entry.id, source: .directory(entry, isOfficial: isOfficial))
+            }
         }
         .frame(minHeight: 56)
+    }
+
+    private func directorySubtitle(for entry: PluginDirectoryEntry) -> String {
+        if let summary = entry.summary, !summary.isEmpty {
+            return summary
+        }
+        return AppLocalization.format("开源许可 %@", locale: locale, [entry.license]) + " · " + entry.id
     }
 
     private var importTarget: some View {
@@ -292,18 +370,25 @@ struct PluginSettingsView: View {
             Button(AppLocalization.text("试用")) {
                 notice = Notice(title: plugin.title, message: plugin.message)
             }
+            Button(AppLocalization.string("详情", locale: locale)) {
+                detailItem = PluginDetailItem(id: plugin.id, source: .local(plugin))
+            }
             Button(AppLocalization.text("删除"), role: .destructive) {
-                #if DEBUG
-                    if ThirdPartyPluginStarDebugPreview.installedPlugins.contains(where: { $0.id == plugin.id }),
-                       !library.installed.contains(where: { $0.id == plugin.id }) {
-                        dismissedDebugPluginIDs.insert(plugin.id)
-                        return
-                    }
-                #endif
-                do { try library.remove(plugin) } catch { showFailure(error) }
+                removeLocalPlugin(plugin)
             }
         }
         .frame(minHeight: 56)
+    }
+
+    private func removeLocalPlugin(_ plugin: LocalPluginManifest) {
+        #if DEBUG
+            if ThirdPartyPluginStarDebugPreview.installedPlugins.contains(where: { $0.id == plugin.id }),
+               !library.installed.contains(where: { $0.id == plugin.id }) {
+                dismissedDebugPluginIDs.insert(plugin.id)
+                return
+            }
+        #endif
+        do { try library.remove(plugin) } catch { showFailure(error) }
     }
 
     private func starRepositoryButton(for target: ThirdPartyPluginStarTarget, pluginTitle: String) -> some View {

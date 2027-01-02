@@ -522,6 +522,10 @@ struct SettingsView: View {
             AnyView(PluginSettingsView(library: pluginLibrary, glide: glide, agentChat: agentChat, orbit: orbit,
                                        lipReading: lipReading, devPorts: devPorts, cloudShare: model.cloudShare,
                                        filter: pluginFilter, query: $pluginQuery,
+                                       liveActivityEnabled: Binding(
+                                           get: { settingsStore.settings.liveActivityEnabled },
+                                           set: { settingsStore.settings.liveActivityEnabled = $0 }
+                                       ),
                                        onOpenSettings: { selectSettingsSection($0) }))
         case .agentChat:
             AnyView(LumaSettingsView(plugin: agentChat))
@@ -535,6 +539,8 @@ struct SettingsView: View {
             AnyView(DevPortsSettingsView(plugin: devPorts, settingsStore: settingsStore))
         case .cloudShare:
             AnyView(CloudShareSettingsView(plugin: model.cloudShare))
+        case .liveActivity:
+            AnyView(LiveActivitySettingsView(server: model.liveActivityServer))
         case .keyboardSound:
             AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent

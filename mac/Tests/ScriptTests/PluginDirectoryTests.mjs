@@ -244,3 +244,50 @@ test('rejects malformed entries without echoing the input or reaching the networ
   }
   assert.equal(requests, 0);
 });
+
+test('accepts optional marketplace metadata while remaining compatible with minimal entries', async () => {
+  const rich = entry({
+    id: 'com.example.rich',
+    summary: 'Displays live build status directly in the island.',
+    category: 'developer',
+    tags: ['CI', 'Build', 'Status'],
+    capabilities: ['live-activity', 'status-card'],
+  });
+  const minimal = entry({ id: 'com.example.minimal' });
+  const result = await validatePluginDirectory(catalog([minimal], [rich]), { fetchImpl: respond });
+  assert.equal(result.entries.length, 2);
+});
+
+test('rejects invalid optional marketplace metadata without echoing untrusted values', async () => {
+  const invalidCases = [
+    { summary: '' },
+    { summary: 'x'.repeat(301) },
+    { summary: 'bad\u0000summary' },
+    { summary: 'spoof\u202Esummary' },
+    { summary: 123 },
+    { category: 'unknown-category' },
+    { category: 42 },
+    { tags: 'not-an-array' },
+    { tags: [''] },
+    { tags: ['dup', 'DUP'] },
+    { tags: ['x'.repeat(33)] },
+    { tags: Array.from({ length: 13 }, (_, idx) => `tag-${idx}`) },
+    { tags: ['bad\ntag'] },
+    { capabilities: 'live-activity' },
+    { capabilities: ['BadCap'] },
+    { capabilities: ['dup', 'dup'] },
+    { capabilities: ['../escape'] },
+    { capabilities: Array.from({ length: 17 }, (_, idx) => `cap-${idx}`) },
+    { capabilities: ['fixture-secret!'] },
+  ];
+  let requests = 0;
+  for (const overrides of invalidCases) {
+    await assert.rejects(
+      validatePluginDirectory(catalog([entry(overrides)]), {
+        fetchImpl() { requests += 1; },
+      }),
+      error => !error.message.includes('fixture-secret'),
+    );
+  }
+  assert.equal(requests, 0);
+});

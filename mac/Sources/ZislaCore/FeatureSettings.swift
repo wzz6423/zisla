@@ -1156,6 +1156,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Whether to format explicitly enumerated items into numbered lists during voice transcript cleanup.
     public var voiceStructuredFormattingEnabled: Bool
     public var voiceLipReadingEnabled: Bool
+    public var liveActivityEnabled: Bool
     public var cloudShareEnabled: Bool
     public var voiceLipReadingDefaultMode: VoiceInputRecognitionMode
     private var voiceHotkeyDefaultsVersion = 1
@@ -1378,6 +1379,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceCustomHotwords: [String] = [],
         voiceStructuredFormattingEnabled: Bool = true,
         voiceLipReadingEnabled: Bool = false,
+        liveActivityEnabled: Bool = false,
         cloudShareEnabled: Bool = false,
         voiceLipReadingDefaultMode: VoiceInputRecognitionMode = .voiceOnly,
         voiceCombinedHotkey: VoiceInputHotkeyPreset? = .rightOptionLM,
@@ -1588,6 +1590,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.voiceCustomHotwords = VoiceLexicon.normalizedCustomTerms(voiceCustomHotwords)
         self.voiceStructuredFormattingEnabled = voiceStructuredFormattingEnabled
         self.voiceLipReadingEnabled = voiceLipReadingEnabled
+        self.liveActivityEnabled = liveActivityEnabled
         self.cloudShareEnabled = cloudShareEnabled
         self.voiceLipReadingDefaultMode = voiceLipReadingDefaultMode
         self.voiceCombinedHotkey = voiceCombinedHotkey
@@ -1818,6 +1821,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case voiceCustomHotwords
         case voiceStructuredFormattingEnabled
         case voiceLipReadingEnabled
+        case liveActivityEnabled
         case cloudShareEnabled
         case voiceLipReadingDefaultMode
         case voiceHotkeyDefaultsVersion
@@ -2355,6 +2359,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .voiceLipReadingEnabled
         ) ?? defaults.voiceLipReadingEnabled
+        liveActivityEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .liveActivityEnabled
+        ) ?? defaults.liveActivityEnabled
         cloudShareEnabled = try container.decodeIfPresent(
             Bool.self,
             forKey: .cloudShareEnabled

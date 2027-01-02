@@ -174,6 +174,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity`（ローカル ライブアクティビティ SDK）
+
+ライブアクティビティはバージョン付き JSON スキーマ `schemaVersion: 1`（1 リクエスト最大 16 KiB、有効件数最大 32 件）を使用し、アイランドのホームタブに表示されます。`--show-in-collapsed` を指定すると折りたたみ時のフローティングアイランドにも投影できます。
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` はまず `~/Library/Application Support/zisla/live-activity.sock`（`0600` 権限、シンボリックリンク拒否）へ接続し、Zisla 未起動時は SQLite へフォールバックします。`zislactl` はアプリ内の `Contents/Helpers/zislactl` に同梱されています。`zisla-debug.app` から呼び出すと自動で `~/Library/Application Support/zisla-debug/` を対象にし、単体バイナリ使用時のみ `ZISLA_DEBUG=1` を指定します。
+- `push` は作成または置換、`update` は既存 ID の更新（未存在時は終了コード `65`）、`remove` は削除（未存在時は終了コード `65`）、`list` は優先度・更新時刻順の JSON Lines を出力します。
+- `actionURL` は認証情報・バックスラッシュ・空白・パストラバーサル・制御文字を含まない `https`、`http`、または許可済み `zisla://` ルート（`home`、`dashboard`、`settings`、`plugins`、`module`、`open`）のみ許可します。
+- 公式プラグイン「**ライブアクティビティ**」（`dev.zisla.live-activity`、「開発」カテゴリ）は**既定でオフ**であり、ソケットや HTTP サーバーを起動する前に「設定 → プラグイン」で有効化する必要があります。任意のループバック専用（`127.0.0.1`）HTTP JSON API も**既定でオフ**であり、「設定 → プラグイン → ライブアクティビティ」で切り替えできます。全ルート（`GET /v1/live-activities`、`POST /v1/live-activities`、`PUT /v1/live-activities/<id>`、`DELETE /v1/live-activities/<id>`）で `~/Library/Application Support/zisla/live-activity.token`（`0600`、ローテーション可能）との定数時間比較による `Authorization: Bearer <token>` 認証、ループバック `Host` 検証、16 KiB 上限（chunked・超過は `413`）、同時接続数とレート制限を適用します。
+
 ## `response-poll` / `response-wait` / `response-clear`
 
 オプションの「アイランド内 AI 承認とクイック返信」（設定 → AI）はデフォルトでオフです。有効にすると待機中（`blocked`）の AI タスク行に許可・拒否・クイック返信が表示され、プロンプトや回答本文を読まずに `zislactl` hook 用の構造化応答をローカルに返します。

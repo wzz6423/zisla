@@ -117,6 +117,10 @@ enum SettingsSearchIndex {
                 rows(.voice, ["LipSense（英文）", "LipSense（中文）", "默认识别方式"] + alternatives.map(\.shortcutTitle))
             }
         }
+        if enabledPlugins.contains(.liveActivity) {
+            entry(.liveActivity, "本机 HTTP 接口", anchor: .row("本机 HTTP 接口"), keywords: ["HTTP", "127.0.0.1", "Bearer", "API", "Live Activity"])
+            entry(.liveActivity, "接入方式", anchor: .row("接入方式"), keywords: ["zislactl", "Unix Socket", "curl", "Live Activity SDK"])
+        }
         if enabledPlugins.contains(.devPorts) {
             rows(.devPorts, ["端口范围", "显示系统端口", "收起态显示端口数量", "忽略端口"])
         }
