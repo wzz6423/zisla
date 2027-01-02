@@ -4770,3 +4770,14 @@
 "im.credentials.import_not_found" = "Tidak ada kredensial valid yang terdeteksi; salin terlebih dahulu atau pilih file .env / JSON";
 "im.credentials.import_file_prompt" = "Pilih file .env atau JSON yang berisi kredensial";
 "im.error.automation_permission_required" = "Izin Automasi untuk Messages.app diperlukan untuk mengirim balasan (Pengaturan Sistem → Privasi & Keamanan → Automasi).";
+"im.category.all" = "Semua";
+"im.category.known" = "Dikenal";
+"im.category.unknown" = "Tidak Dikenal";
+"im.category.unread" = "Belum Dibaca";
+"im.category.recently_deleted" = "Baru Dihapus";
+"im.conversation.delete" = "Hapus Percakapan";
+"im.conversation.delete_confirm_message" = "Ini menyembunyikan percakapan di Echo dan memindahkannya ke Baru Dihapus tanpa menghapusnya dari Pesan atau server. Pesan yang lebih baru akan muncul otomatis.";
+"im.conversation.restore" = "Pulihkan";
+"im.conversation.delete_permanently" = "Hapus Permanen";
+"im.effect.replay" = "Putar ulang";
+"im.effect.invisible_ink_hint" = "Ketuk untuk menampilkan";

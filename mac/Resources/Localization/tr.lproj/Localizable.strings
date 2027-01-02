@@ -4770,3 +4770,14 @@
 "im.credentials.import_not_found" = "Geçerli kimlik bilgisi bulunamadı; önce kopyalayın veya bir .env / JSON dosyası seçin";
 "im.credentials.import_file_prompt" = "Kimlik bilgilerini içeren bir .env veya JSON dosyası seçin";
 "im.error.automation_permission_required" = "Yanıt göndermek için Messages.app Otomasyon izni gerekir (Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon).";
+"im.category.all" = "Tümü";
+"im.category.known" = "Bilinen";
+"im.category.unknown" = "Bilinmeyen";
+"im.category.unread" = "Okunmamış";
+"im.category.recently_deleted" = "Son Silinenler";
+"im.conversation.delete" = "Sohbeti Sil";
+"im.conversation.delete_confirm_message" = "Bu işlem sohbeti Mesajlar veya sunucudan silmeden Echo’da gizler ve Son Silinenler’e taşır. Daha yeni mesajlar otomatik olarak görünür.";
+"im.conversation.restore" = "Geri Yükle";
+"im.conversation.delete_permanently" = "Kalıcı Olarak Sil";
+"im.effect.replay" = "Tekrar oynat";
+"im.effect.invisible_ink_hint" = "Göstermek için dokun";

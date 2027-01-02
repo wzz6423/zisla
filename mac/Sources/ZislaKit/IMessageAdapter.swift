@@ -591,7 +591,11 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         case unavailable
     }
 
-    private static func selectSQL(includeChatGUID: Bool, filteredByChannel: Bool) -> String {
+    private static func selectSQL(
+        includeChatGUID: Bool,
+        includeExpressiveStyle: Bool,
+        filteredByChannel: Bool
+    ) -> String {
         let guidExpression = if includeChatGUID {
             """
             COALESCE((
@@ -605,6 +609,22 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         } else {
             "''"
         }
+        let expressiveExpression = includeExpressiveStyle
+            ? "COALESCE(NULLIF(m.expressive_send_style_id, ''), '')"
+            : "''"
+        let hasRepliedExpression = """
+        CASE
+            WHEN COALESCE(m.is_from_me, 0) != 0 THEN 1
+            ELSE EXISTS (
+                SELECT 1
+                FROM chat_message_join cmj_cur
+                JOIN chat_message_join cmj_out ON cmj_out.chat_id = cmj_cur.chat_id
+                JOIN message m_out ON m_out.ROWID = cmj_out.message_id
+                WHERE cmj_cur.message_id = m.ROWID
+                  AND COALESCE(m_out.is_from_me, 0) != 0
+            )
+        END
+        """
         let whereClause = if filteredByChannel {
             """
             WHERE (
@@ -667,18 +687,26 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             m.date,
             COALESCE(m.is_read, 0),
             COALESCE(m.is_from_me, 0),
-            \(guidExpression)
+            \(guidExpression),
+            \(hasRepliedExpression),
+            \(expressiveExpression)
         FROM message m
         LEFT JOIN handle h ON h.ROWID = m.handle_id
         \(whereClause)
         """
     }
 
-    private static func chatTableHasGUIDColumn(_ database: OpaquePointer) -> Bool {
+    private static func table(_ database: OpaquePointer, named tableName: String, hasColumn columnName: String) -> Bool {
+        let pragma: String
+        switch tableName {
+        case "chat": pragma = "PRAGMA table_info(chat)"
+        case "message": pragma = "PRAGMA table_info(message)"
+        default: return false
+        }
         var statement: OpaquePointer?
         let status = sqlite3_prepare_v3(
             database,
-            "PRAGMA table_info(chat)",
+            pragma,
             -1,
             UInt32(SQLITE_PREPARE_NO_VTAB),
             &statement,
@@ -689,9 +717,10 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             return false
         }
         defer { sqlite3_finalize(statement) }
+        let target = columnName.lowercased()
         while sqlite3_step(statement) == SQLITE_ROW {
-            if let columnName = SQLiteTextColumn.string(from: statement, at: 1),
-               columnName.lowercased() == "guid" {
+            if let existing = SQLiteTextColumn.string(from: statement, at: 1),
+               existing.lowercased() == target {
                 return true
             }
         }
@@ -760,6 +789,42 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         return formatter.string(from: names) ?? names.joined(separator: ", ")
     }
 
+    private func groupHasKnownParticipant(in database: OpaquePointer, channelID: String) -> Bool {
+        guard !channelID.isEmpty, !channelID.contains("\0") else { return false }
+        let sql = """
+        SELECT DISTINCT h.id
+        FROM chat c
+        JOIN chat_handle_join chj ON chj.chat_id = c.ROWID
+        JOIN handle h ON h.ROWID = chj.handle_id
+        WHERE c.chat_identifier = ?1
+          AND h.id IS NOT NULL
+          AND h.id != ''
+        LIMIT 16
+        """
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil) == SQLITE_OK,
+              let statement
+        else {
+            sqlite3_finalize(statement)
+            return false
+        }
+        defer { sqlite3_finalize(statement) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_bind_text(statement, 1, channelID, -1, transient) == SQLITE_OK else {
+            return false
+        }
+        while sqlite3_step(statement) == SQLITE_ROW {
+            guard let rawHandle = SQLiteTextColumn.string(from: statement, at: 0)?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+                !rawHandle.isEmpty
+            else { continue }
+            if contactResolver.resolve(handle: rawHandle) != nil {
+                return true
+            }
+        }
+        return false
+    }
+
     private func queryMessages(
         at path: String,
         channelID: String?,
@@ -786,10 +851,16 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
         defer { sqlite3_close(database) }
         sqlite3_busy_timeout(database, 500)
 
-        let includeChatGUID = Self.chatTableHasGUIDColumn(database)
+        let includeChatGUID = Self.table(database, named: "chat", hasColumn: "guid")
+        let includeExpressiveStyle = Self.table(database, named: "message", hasColumn: "expressive_send_style_id")
         let hasChatHandleJoin = Self.tableExists(database, named: "chat_handle_join")
         var groupTitleCache: [String: String?] = [:]
-        let sql = Self.selectSQL(includeChatGUID: includeChatGUID, filteredByChannel: channelID != nil)
+        var groupKnownCache: [String: Bool] = [:]
+        let sql = Self.selectSQL(
+            includeChatGUID: includeChatGUID,
+            includeExpressiveStyle: includeExpressiveStyle,
+            filteredByChannel: channelID != nil
+        )
 
         var statement: OpaquePointer?
         let prepareStatus = sqlite3_prepare_v3(database, sql, -1, UInt32(SQLITE_PREPARE_NO_VTAB), &statement, nil)
@@ -836,11 +907,35 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             let rawChatGUID = SQLiteTextColumn.string(from: statement, at: 10)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let chatGUID = rawChatGUID.isEmpty ? nil : rawChatGUID
+            let hasReplied = sqlite3_column_int(statement, 11) != 0
+            let expressiveEffect = IMMessageEffect.from(
+                expressiveSendStyleID: SQLiteTextColumn.string(from: statement, at: 12)
+            )
             let isGroup = chatStyle == Self.groupChatStyle
             let resolvedChannel = rowChannelID.isEmpty ? (channelID ?? "") : rowChannelID
             let resolvedSenderContact = (!isFromMe && !rawSender.isEmpty)
                 ? contactResolver.resolve(handle: rawSender)
                 : nil
+            let resolvedChannelContact = (!isGroup && !resolvedChannel.isEmpty)
+                ? contactResolver.resolve(handle: resolvedChannel)
+                : nil
+            let knownGroupParticipant: Bool
+            if isGroup, hasChatHandleJoin, !resolvedChannel.isEmpty {
+                if let cached = groupKnownCache[resolvedChannel] {
+                    knownGroupParticipant = cached
+                } else {
+                    let computed = groupHasKnownParticipant(in: database, channelID: resolvedChannel)
+                    groupKnownCache[resolvedChannel] = computed
+                    knownGroupParticipant = computed
+                }
+            } else {
+                knownGroupParticipant = false
+            }
+            let isKnownSender = isFromMe
+                || resolvedSenderContact != nil
+                || resolvedChannelContact != nil
+                || hasReplied
+                || knownGroupParticipant
             let sender: String
             if isFromMe {
                 sender = ""
@@ -858,7 +953,7 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
             if !displayName.isEmpty {
                 conversationTitle = displayName
             } else if !isGroup, !resolvedChannel.isEmpty {
-                conversationTitle = contactResolver.resolve(handle: resolvedChannel)?.displayName
+                conversationTitle = resolvedChannelContact?.displayName
             } else if isGroup, hasChatHandleJoin, !resolvedChannel.isEmpty {
                 if let cached = groupTitleCache[resolvedChannel] {
                     conversationTitle = cached
@@ -891,7 +986,9 @@ public struct IMessageAdapter: IMNotificationAdapter, Sendable {
                 chatGUID: chatGUID,
                 isGroup: isGroup,
                 isFromMe: isFromMe,
-                conversationTitle: conversationTitle
+                conversationTitle: conversationTitle,
+                isKnownSender: isKnownSender,
+                expressiveEffect: expressiveEffect
             ))
         }
         return results

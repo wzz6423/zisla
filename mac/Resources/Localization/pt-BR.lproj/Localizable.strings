@@ -4770,3 +4770,14 @@
 "im.credentials.import_not_found" = "Nenhuma credencial válida detectada; copie primeiro ou escolha um arquivo .env / JSON";
 "im.credentials.import_file_prompt" = "Escolha um arquivo .env ou JSON com as credenciais";
 "im.error.automation_permission_required" = "A permissão de Automação para o Messages.app é necessária para enviar respostas (Ajustes do Sistema → Privacidade e Segurança → Automação).";
+"im.category.all" = "Todas";
+"im.category.known" = "Conhecidos";
+"im.category.unknown" = "Desconhecidos";
+"im.category.unread" = "Não lidas";
+"im.category.recently_deleted" = "Apagadas recentemente";
+"im.conversation.delete" = "Apagar conversa";
+"im.conversation.delete_confirm_message" = "Isso oculta a conversa no Echo e a move para Apagadas recentemente sem removê-la do Mensagens nem do servidor. Novas mensagens aparecerão automaticamente.";
+"im.conversation.restore" = "Restaurar";
+"im.conversation.delete_permanently" = "Apagar permanentemente";
+"im.effect.replay" = "Repetir";
+"im.effect.invisible_ink_hint" = "Toque para revelar";

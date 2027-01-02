@@ -4767,3 +4767,14 @@
 "im.credentials.import_not_found" = "ไม่พบข้อมูลรับรองที่ถูกต้อง โปรดคัดลอกก่อนหรือเลือกไฟล์ .env / JSON";
 "im.credentials.import_file_prompt" = "เลือกไฟล์ .env หรือ JSON ที่มีข้อมูลรับรอง";
 "im.error.automation_permission_required" = "ต้องได้รับสิทธิ์ระบบอัตโนมัติสำหรับ Messages.app เพื่อส่งคำตอบ (การตั้งค่าระบบ → ความเป็นส่วนตัวและความปลอดภัย → ระบบอัตโนมัติ)";
+"im.category.all" = "ทั้งหมด";
+"im.category.known" = "ผู้ส่งที่รู้จัก";
+"im.category.unknown" = "ไม่รู้จัก";
+"im.category.unread" = "ยังไม่อ่าน";
+"im.category.recently_deleted" = "ที่เพิ่งลบ";
+"im.conversation.delete" = "ลบการสนทนา";
+"im.conversation.delete_confirm_message" = "การสนทนานี้จะถูกซ่อนใน Echo และย้ายไปยังที่เพิ่งลบ โดยไม่ลบออกจากข้อความหรือเซิร์ฟเวอร์ ข้อความใหม่กว่าจะแสดงขึ้นมาโดยอัตโนมัติ";
+"im.conversation.restore" = "กู้คืน";
+"im.conversation.delete_permanently" = "ลบถาวร";
+"im.effect.replay" = "เล่นซ้ำ";
+"im.effect.invisible_ink_hint" = "แตะเพื่อแสดง";

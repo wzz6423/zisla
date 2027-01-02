@@ -4709,3 +4709,14 @@
 "im.credentials.import_not_found" = "未检测到可用凭据，请先复制凭据或选择 .env / JSON 文件";
 "im.credentials.import_file_prompt" = "选择包含凭据的 .env 或 JSON 文件";
 "im.error.automation_permission_required" = "发送回复需要授权控制「信息」App（系统设置 → 隐私与安全性 → 自动化）。";
+"im.category.all" = "全部";
+"im.category.known" = "已知";
+"im.category.unknown" = "未知";
+"im.category.unread" = "未读";
+"im.category.recently_deleted" = "最近删除";
+"im.conversation.delete" = "删除会话";
+"im.conversation.delete_confirm_message" = "仅在 Echo 中隐藏并移入「最近删除」，不会删除系统「信息」或服务端记录。有新消息时会自动重新显示。";
+"im.conversation.restore" = "恢复";
+"im.conversation.delete_permanently" = "彻底删除";
+"im.effect.replay" = "重播";
+"im.effect.invisible_ink_hint" = "点击显示";

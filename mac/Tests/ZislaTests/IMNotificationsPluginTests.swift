@@ -7,27 +7,49 @@ import ZislaKit
 @testable import Zisla
 
 private final class InMemoryIMSecretStore: IMSecretStoring, @unchecked Sendable {
-    var storage: [IMSecretKey: String] = [:]
-    var failKey: IMSecretKey?
-    private(set) var secretReadCount = 0
-    private(set) var hasSecretCallCount = 0
+    private let lock = NSLock()
+    private var _storage: [IMSecretKey: String] = [:]
+    private var _failKey: IMSecretKey?
+    private var _secretReadCount = 0
+    private var _hasSecretCallCount = 0
+
+    var storage: [IMSecretKey: String] {
+        get { lock.withLock { _storage } }
+        set { lock.withLock { _storage = newValue } }
+    }
+
+    var failKey: IMSecretKey? {
+        get { lock.withLock { _failKey } }
+        set { lock.withLock { _failKey = newValue } }
+    }
+
+    var secretReadCount: Int { lock.withLock { _secretReadCount } }
+    var hasSecretCallCount: Int { lock.withLock { _hasSecretCallCount } }
 
     func secret(for key: IMSecretKey) throws -> String? {
-        secretReadCount += 1
-        return storage[key]
+        lock.withLock {
+            _secretReadCount += 1
+            return _storage[key]
+        }
     }
 
     func hasSecret(for key: IMSecretKey) -> Bool {
-        hasSecretCallCount += 1
-        return storage[key]?.isEmpty == false
+        lock.withLock {
+            _hasSecretCallCount += 1
+            return _storage[key]?.isEmpty == false
+        }
     }
 
     func setSecret(_ secret: String, for key: IMSecretKey) throws {
-        if key == failKey { throw IMSecretStoreError.keychainStatus(-25299) }
-        storage[key] = secret
+        try lock.withLock {
+            if key == _failKey { throw IMSecretStoreError.keychainStatus(-25299) }
+            _storage[key] = secret
+        }
     }
 
-    func removeSecret(for key: IMSecretKey) throws { storage.removeValue(forKey: key) }
+    func removeSecret(for key: IMSecretKey) throws {
+        lock.withLock { _ = _storage.removeValue(forKey: key) }
+    }
 }
 
 private final class RecordingWebhookTransport: IMHTTPTransport, @unchecked Sendable {
@@ -522,12 +544,63 @@ struct IMNotificationsPluginTests {
         #expect(AppLocalization.string("隐私模式", locale: Locale(identifier: "ja")) == "プライベートモード")
     }
 
+    @Test @MainActor
+    func pluginDelegatesCategoriesDeleteRestoreAndPermanentDelete() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.imNotificationsEnabled = true
+        settingsStore.settings.imNotificationsMessagesEnabled = true
+
+        let plugin = IMNotificationsPlugin(
+            settingsStore: settingsStore,
+            secretStore: InMemoryIMSecretStore(),
+            contactResolver: EmptyTestContactResolver(),
+            readStateDefaults: defaults,
+            permissionReader: { .granted }
+        )
+        defer { plugin.shutdown() }
+
+        let sample = IMConversationSummary(
+            id: "messages:chat-del",
+            platform: .messages,
+            channelID: "chat-del",
+            title: "Alice",
+            latestMessage: IMNotificationMessage(
+                platform: .messages,
+                messageID: "d1",
+                sender: "Alice",
+                channelID: "chat-del",
+                previewText: "Hi",
+                timestamp: Date(timeIntervalSince1970: 100),
+                isKnownSender: false
+            ),
+            unreadCount: 1,
+            messageCount: 1,
+            replyTargetMessage: nil,
+            isKnownSender: false
+        )
+        plugin.deleteConversation(sample)
+        #expect(plugin.deletedConversations(for: .messages).map(\.channelID) == ["chat-del"])
+        #expect(plugin.deletedConversations(for: .slack).isEmpty)
+
+        let record = try #require(plugin.deletedConversations(for: .messages).first)
+        plugin.permanentlyDeleteConversation(record)
+        #expect(plugin.deletedConversations(for: nil).isEmpty)
+    }
+
     private static let indirectKeys = [
         "Echo",
         "汇总信息、Slack 与飞书通知，支持隐私预览与快捷回复。",
         "im.platform.messages",
         "im.feishu.region.feishu",
         "im.feishu.region.lark",
+        "im.category.all",
+        "im.category.known",
+        "im.category.unknown",
+        "im.category.unread",
+        "im.category.recently_deleted",
         "飞书",
         "隐私模式",
         "静音提醒",

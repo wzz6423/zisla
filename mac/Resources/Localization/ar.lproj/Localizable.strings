@@ -4767,3 +4767,14 @@
 "im.credentials.import_not_found" = "لم يتم العثور على بيانات اعتماد صالحة؛ انسخها أولًا أو اختر ملف .env / JSON";
 "im.credentials.import_file_prompt" = "اختر ملف .env أو JSON يحتوي على بيانات الاعتماد";
 "im.error.automation_permission_required" = "مطلوب إذن الأتمتة للتحكم في Messages.app من إعدادات النظام → الخصوصية والأمان → الأتمتة.";
+"im.category.all" = "الكل";
+"im.category.known" = "جهات معروفة";
+"im.category.unknown" = "غير معروفة";
+"im.category.unread" = "غير مقروءة";
+"im.category.recently_deleted" = "المحذوفة مؤخرًا";
+"im.conversation.delete" = "حذف المحادثة";
+"im.conversation.delete_confirm_message" = "سيتم إخفاء هذه المحادثة في Echo ونقلها إلى «المحذوفة مؤخرًا» دون حذفها من «الرسائل» أو الخادم. ستظهر الرسائل الأحدث تلقائيًا.";
+"im.conversation.restore" = "استعادة";
+"im.conversation.delete_permanently" = "حذف نهائي";
+"im.effect.replay" = "إعادة التشغيل";
+"im.effect.invisible_ink_hint" = "انقر للإظهار";

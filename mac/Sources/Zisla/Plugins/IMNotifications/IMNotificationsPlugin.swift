@@ -381,13 +381,35 @@ final class IMNotificationsPlugin: ObservableObject {
         service.markAllAsRead(platform: platform)
     }
 
-    func conversations(for platform: IMPlatform?) -> [IMConversationSummary] {
+    func conversations(
+        for platform: IMPlatform?,
+        category: IMConversationCategory = .all
+    ) -> [IMConversationSummary] {
         let filtered = if let platform {
             service.messages.filter { $0.platform == platform }
         } else {
             service.messages
         }
-        return IMNotificationService.groupConversations(from: filtered)
+        let grouped = IMNotificationService.groupConversations(from: filtered)
+        return IMNotificationService.filterConversations(grouped, category: category)
+    }
+
+    func deletedConversations(for platform: IMPlatform?) -> [IMDeletedConversationRecord] {
+        guard let platform else { return service.deletedConversations }
+        return service.deletedConversations.filter { $0.platform == platform }
+    }
+
+    func deleteConversation(_ conversation: IMConversationSummary) {
+        service.deleteConversation(conversation)
+    }
+
+    func restoreDeletedConversation(_ record: IMDeletedConversationRecord) {
+        service.restoreDeletedConversation(key: record.conversationKey)
+        Task { [weak self] in await self?.service.refreshNow(force: true) }
+    }
+
+    func permanentlyDeleteConversation(_ record: IMDeletedConversationRecord) {
+        service.permanentlyDeleteConversation(key: record.conversationKey)
     }
 
     func fetchConversationHistory(

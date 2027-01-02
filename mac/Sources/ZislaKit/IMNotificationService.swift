@@ -27,6 +27,138 @@ public enum IMPlatform: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 }
 
+public enum IMMessageEffect: String, Codable, Equatable, Sendable {
+    // Bubble effects
+    case slam
+    case loud
+    case gentle
+    case invisibleInk
+    // Screen effects
+    case echo
+    case spotlight
+    case balloons
+    case confetti
+    case love
+    case lasers
+    case fireworks
+    case shootingStar
+    case celebration
+
+    public var isScreenEffect: Bool {
+        switch self {
+        case .slam, .loud, .gentle, .invisibleInk:
+            false
+        case .echo, .spotlight, .balloons, .confetti, .love, .lasers, .fireworks, .shootingStar, .celebration:
+            true
+        }
+    }
+
+    public static func from(expressiveSendStyleID raw: String?) -> IMMessageEffect? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty
+        else { return nil }
+        switch trimmed {
+        case "com.apple.MobileSMS.expressivesend.impact":
+            return .slam
+        case "com.apple.MobileSMS.expressivesend.loud":
+            return .loud
+        case "com.apple.MobileSMS.expressivesend.gentle":
+            return .gentle
+        case "com.apple.MobileSMS.expressivesend.invisibleink":
+            return .invisibleInk
+        case "com.apple.messages.effect.CKEchoEffect":
+            return .echo
+        case "com.apple.messages.effect.CKSpotlightEffect":
+            return .spotlight
+        case "com.apple.messages.effect.CKHappyBirthdayEffect":
+            return .balloons
+        case "com.apple.messages.effect.CKConfettiEffect":
+            return .confetti
+        case "com.apple.messages.effect.CKHeartEffect":
+            return .love
+        case "com.apple.messages.effect.CKLasersEffect":
+            return .lasers
+        case "com.apple.messages.effect.CKFireworksEffect":
+            return .fireworks
+        case "com.apple.messages.effect.CKShootingStarEffect":
+            return .shootingStar
+        case "com.apple.messages.effect.CKSparklesEffect":
+            return .celebration
+        default:
+            return nil
+        }
+    }
+}
+
+public enum IMConversationCategory: String, CaseIterable, Hashable, Identifiable, Sendable {
+    case all
+    case knownSenders
+    case unknownSenders
+    case unread
+    case recentlyDeleted
+
+    public var id: String { rawValue }
+
+    public var titleKey: String {
+        switch self {
+        case .all: "im.category.all"
+        case .knownSenders: "im.category.known"
+        case .unknownSenders: "im.category.unknown"
+        case .unread: "im.category.unread"
+        case .recentlyDeleted: "im.category.recently_deleted"
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .all: "tray.full"
+        case .knownSenders: "person.crop.circle.badge.checkmark"
+        case .unknownSenders: "person.crop.circle.badge.questionmark"
+        case .unread: "envelope.badge"
+        case .recentlyDeleted: "trash"
+        }
+    }
+}
+
+public struct IMDeletedConversationRecord: Codable, Equatable, Identifiable, Sendable {
+    public let conversationKey: String
+    public let platform: IMPlatform
+    public let channelID: String
+    public let title: String
+    public let previewText: String
+    public let latestTimestamp: Date
+    public let deletedAt: Date
+    public let isGroup: Bool
+    public let isKnownSender: Bool
+    public var permanentlyHidden: Bool
+
+    public var id: String { conversationKey }
+
+    public init(
+        conversationKey: String,
+        platform: IMPlatform,
+        channelID: String,
+        title: String,
+        previewText: String,
+        latestTimestamp: Date,
+        deletedAt: Date,
+        isGroup: Bool,
+        isKnownSender: Bool,
+        permanentlyHidden: Bool = false
+    ) {
+        self.conversationKey = conversationKey
+        self.platform = platform
+        self.channelID = channelID
+        self.title = title
+        self.previewText = previewText
+        self.latestTimestamp = latestTimestamp
+        self.deletedAt = deletedAt
+        self.isGroup = isGroup
+        self.isKnownSender = isKnownSender
+        self.permanentlyHidden = permanentlyHidden
+    }
+}
+
 public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
     public let platform: IMPlatform
     public let messageID: String
@@ -43,6 +175,8 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
     public let isGroup: Bool
     public let isFromMe: Bool
     public let conversationTitle: String?
+    public let isKnownSender: Bool
+    public let expressiveEffect: IMMessageEffect?
 
     public init(
         platform: IMPlatform,
@@ -59,7 +193,9 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
         chatGUID: String? = nil,
         isGroup: Bool = false,
         isFromMe: Bool = false,
-        conversationTitle: String? = nil
+        conversationTitle: String? = nil,
+        isKnownSender: Bool = true,
+        expressiveEffect: IMMessageEffect? = nil
     ) {
         self.platform = platform
         self.messageID = messageID
@@ -76,6 +212,8 @@ public struct IMNotificationMessage: Identifiable, Equatable, Sendable {
         self.isGroup = isGroup
         self.isFromMe = isFromMe
         self.conversationTitle = conversationTitle
+        self.isKnownSender = isKnownSender
+        self.expressiveEffect = expressiveEffect
     }
 
     public var id: String { "\(platform.rawValue):\(messageID)" }
@@ -100,6 +238,7 @@ public struct IMConversationSummary: Identifiable, Equatable, Sendable {
     public let messageCount: Int
     public let replyTargetMessage: IMNotificationMessage?
     public let isGroup: Bool
+    public let isKnownSender: Bool
 
     public init(
         id: String,
@@ -110,7 +249,8 @@ public struct IMConversationSummary: Identifiable, Equatable, Sendable {
         unreadCount: Int,
         messageCount: Int,
         replyTargetMessage: IMNotificationMessage?,
-        isGroup: Bool = false
+        isGroup: Bool = false,
+        isKnownSender: Bool = true
     ) {
         self.id = id
         self.platform = platform
@@ -121,6 +261,7 @@ public struct IMConversationSummary: Identifiable, Equatable, Sendable {
         self.messageCount = messageCount
         self.replyTargetMessage = replyTargetMessage
         self.isGroup = isGroup
+        self.isKnownSender = isKnownSender
     }
 
     public var canReply: Bool {
@@ -630,10 +771,13 @@ public final class IMNotificationService: ObservableObject {
     public nonisolated static let maxMessagesPerPlatform = 50
     public nonisolated static let maxSeenKeysPerPlatform = 500
     public nonisolated static let maxPersistedReadIDs = 500
+    public nonisolated static let maxPersistedDeletedConversations = 500
     public nonisolated static let noticeIDPrefix = "im-notification-"
     nonisolated static let readStateDefaultsKey = "im-notifications-read-ids-v1"
+    nonisolated static let deletedConversationsDefaultsKey = "im-notifications-deleted-conversations-v1"
 
     @Published public private(set) var messages: [IMNotificationMessage] = []
+    @Published public private(set) var deletedConversations: [IMDeletedConversationRecord] = []
     @Published public private(set) var platformErrors: [IMPlatform: IMNotificationAdapterError] = [:]
     @Published public private(set) var isRefreshing = false
     @Published public private(set) var lastUpdatedAt: Date?
@@ -672,6 +816,7 @@ public final class IMNotificationService: ObservableObject {
     private var seenNoticeKeySetsByPlatform: [IMPlatform: Set<IMDeduplicationKey>] = [:]
     private var persistedReadOrder: [String] = []
     private var persistedReadSet: Set<String> = []
+    private var deletedRecordsByKey: [String: IMDeletedConversationRecord] = [:]
     private var nextAllowedPollAt: [IMPlatform: Date] = [:]
     private var pollingTask: Task<Void, Never>?
     private var pendingForcedRefresh = false
@@ -698,6 +843,7 @@ public final class IMNotificationService: ObservableObject {
         self.now = now
         self.sleeper = sleeper
         loadPersistedReadIDs()
+        loadDeletedConversations()
     }
 
     public func setEnabledPlatforms(_ platforms: Set<IMPlatform>) {
@@ -886,6 +1032,7 @@ public final class IMNotificationService: ObservableObject {
                 }
             }
             let isGroupConversation = sortedDesc.contains(where: \.isGroup) || latest.platform != .messages
+            let isKnown = sortedDesc.contains(where: \.isKnownSender)
             return IMConversationSummary(
                 id: key,
                 platform: latest.platform,
@@ -895,7 +1042,8 @@ public final class IMNotificationService: ObservableObject {
                 unreadCount: unreadCount,
                 messageCount: sortedDesc.count,
                 replyTargetMessage: replyTarget,
-                isGroup: isGroupConversation
+                isGroup: isGroupConversation,
+                isKnownSender: isKnown
             )
         }
         .sorted { lhs, rhs in
@@ -904,6 +1052,66 @@ public final class IMNotificationService: ObservableObject {
             }
             return lhs.id > rhs.id
         }
+    }
+
+    public static func filterConversations(
+        _ conversations: [IMConversationSummary],
+        category: IMConversationCategory
+    ) -> [IMConversationSummary] {
+        switch category {
+        case .all:
+            conversations
+        case .knownSenders:
+            conversations.filter(\.isKnownSender)
+        case .unknownSenders:
+            conversations.filter { !$0.isKnownSender }
+        case .unread:
+            conversations.filter { $0.unreadCount > 0 }
+        case .recentlyDeleted:
+            []
+        }
+    }
+
+    public func deleteConversation(_ conversation: IMConversationSummary) {
+        let key = conversation.id
+        let cachedMax = messages
+            .filter { $0.conversationKey == key }
+            .map(\.timestamp)
+            .max()
+        let cutoff = max(conversation.latestMessage.timestamp, cachedMax ?? conversation.latestMessage.timestamp)
+        let title = conversation.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        deletedRecordsByKey[key] = IMDeletedConversationRecord(
+            conversationKey: key,
+            platform: conversation.platform,
+            channelID: conversation.channelID,
+            title: title.isEmpty ? conversation.channelID : title,
+            previewText: conversation.latestMessage.previewText,
+            latestTimestamp: cutoff,
+            deletedAt: now(),
+            isGroup: conversation.isGroup,
+            isKnownSender: conversation.isKnownSender,
+            permanentlyHidden: false
+        )
+        let removedIDs = messages
+            .filter { $0.conversationKey == key && $0.timestamp <= cutoff }
+            .map(\.id)
+        for id in removedIDs {
+            noticeQueue?.remove(id: Self.noticeIDPrefix + id)
+        }
+        messages.removeAll { $0.conversationKey == key && $0.timestamp <= cutoff }
+        pruneAndPersistDeletedConversations()
+    }
+
+    public func restoreDeletedConversation(key conversationKey: String) {
+        guard deletedRecordsByKey.removeValue(forKey: conversationKey) != nil else { return }
+        pruneAndPersistDeletedConversations()
+    }
+
+    public func permanentlyDeleteConversation(key conversationKey: String) {
+        guard var record = deletedRecordsByKey[conversationKey] else { return }
+        record.permanentlyHidden = true
+        deletedRecordsByKey[conversationKey] = record
+        pruneAndPersistDeletedConversations()
     }
 
     public func cachedConversationMessages(platform: IMPlatform, channelID: String) -> [IMNotificationMessage] {
@@ -938,6 +1146,10 @@ public final class IMNotificationService: ObservableObject {
         deduped.reserveCapacity(fetched.count)
         for var message in fetched {
             guard seen.insert(message.id).inserted else { continue }
+            if let deleted = deletedRecordsByKey[message.conversationKey],
+               message.timestamp <= deleted.latestTimestamp {
+                continue
+            }
             if message.isFromMe || persistedReadSet.contains(message.id) {
                 message.isRead = true
             }
@@ -1075,9 +1287,21 @@ public final class IMNotificationService: ObservableObject {
         var newlyArrivedUnread: [IMNotificationMessage] = []
         var externallyReadIDs: [String] = []
 
+        var deletedChanged = false
         for incomingMessage in incoming where incomingMessage.platform == platform {
             let key = incomingMessage.deduplicationKey
             var message = incomingMessage
+            if var deleted = deletedRecordsByKey[message.conversationKey] {
+                if message.timestamp <= deleted.latestTimestamp {
+                    continue
+                }
+                if !deleted.permanentlyHidden {
+                    // Hide the trash entry once a newer message arrives while retaining the cutoff for older rows.
+                    deleted.permanentlyHidden = true
+                    deletedRecordsByKey[message.conversationKey] = deleted
+                    deletedChanged = true
+                }
+            }
             if persistedReadSet.contains(message.id) {
                 message.isRead = true
             }
@@ -1098,6 +1322,10 @@ public final class IMNotificationService: ObservableObject {
             }
         }
         baselinedPlatforms.insert(platform)
+
+        if deletedChanged {
+            pruneAndPersistDeletedConversations()
+        }
 
         if !externallyReadIDs.isEmpty {
             recordPersistedReadIDs(externallyReadIDs)
@@ -1181,5 +1409,43 @@ public final class IMNotificationService: ObservableObject {
         if changed {
             readStateDefaults?.set(persistedReadOrder, forKey: Self.readStateDefaultsKey)
         }
+    }
+
+    private func loadDeletedConversations() {
+        guard let data = readStateDefaults?.data(forKey: Self.deletedConversationsDefaultsKey),
+              let records = try? JSONDecoder().decode([IMDeletedConversationRecord].self, from: data)
+        else { return }
+        var map: [String: IMDeletedConversationRecord] = [:]
+        for record in records where !record.conversationKey.isEmpty {
+            map[record.conversationKey] = record
+        }
+        deletedRecordsByKey = map
+        publishVisibleDeletedConversations()
+    }
+
+    private func pruneAndPersistDeletedConversations() {
+        if deletedRecordsByKey.count > Self.maxPersistedDeletedConversations {
+            let retained = deletedRecordsByKey.values
+                .sorted { lhs, rhs in
+                    if lhs.deletedAt != rhs.deletedAt { return lhs.deletedAt > rhs.deletedAt }
+                    return lhs.conversationKey > rhs.conversationKey
+                }
+                .prefix(Self.maxPersistedDeletedConversations)
+            deletedRecordsByKey = Dictionary(uniqueKeysWithValues: retained.map { ($0.conversationKey, $0) })
+        }
+        publishVisibleDeletedConversations()
+        let encoded = try? JSONEncoder().encode(Array(deletedRecordsByKey.values))
+        if let encoded {
+            readStateDefaults?.set(encoded, forKey: Self.deletedConversationsDefaultsKey)
+        }
+    }
+
+    private func publishVisibleDeletedConversations() {
+        deletedConversations = deletedRecordsByKey.values
+            .filter { !$0.permanentlyHidden }
+            .sorted { lhs, rhs in
+                if lhs.deletedAt != rhs.deletedAt { return lhs.deletedAt > rhs.deletedAt }
+                return lhs.conversationKey > rhs.conversationKey
+            }
     }
 }

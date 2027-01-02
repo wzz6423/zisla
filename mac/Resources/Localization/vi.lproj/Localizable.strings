@@ -4770,3 +4770,14 @@
 "im.credentials.import_not_found" = "Không tìm thấy thông tin xác thực hợp lệ; hãy sao chép trước hoặc chọn tệp .env / JSON";
 "im.credentials.import_file_prompt" = "Chọn tệp .env hoặc JSON chứa thông tin xác thực";
 "im.error.automation_permission_required" = "Cần quyền Tự động hóa cho Messages.app để gửi phản hồi (Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Tự động hóa).";
+"im.category.all" = "Tất cả";
+"im.category.known" = "Người quen";
+"im.category.unknown" = "Không rõ";
+"im.category.unread" = "Chưa đọc";
+"im.category.recently_deleted" = "Đã xóa gần đây";
+"im.conversation.delete" = "Xóa hội thoại";
+"im.conversation.delete_confirm_message" = "Thao tác này ẩn hội thoại trong Echo và chuyển vào Đã xóa gần đây mà không xóa khỏi Tin nhắn hoặc máy chủ. Tin nhắn mới hơn sẽ tự động xuất hiện.";
+"im.conversation.restore" = "Khôi phục";
+"im.conversation.delete_permanently" = "Xóa vĩnh viễn";
+"im.effect.replay" = "Phát lại";
+"im.effect.invisible_ink_hint" = "Chạm để hiện";

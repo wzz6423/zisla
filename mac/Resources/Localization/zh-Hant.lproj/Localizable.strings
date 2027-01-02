@@ -4768,3 +4768,14 @@
 "im.credentials.import_not_found" = "未偵測到可用憑證，請先複製憑證或選擇 .env / JSON 檔案";
 "im.credentials.import_file_prompt" = "選擇包含憑證的 .env 或 JSON 檔案";
 "im.error.automation_permission_required" = "傳送回覆需要授權控制「訊息」App（系統設定 → 隱私權與安全性 → 自動化）。";
+"im.category.all" = "全部";
+"im.category.known" = "已知";
+"im.category.unknown" = "未知";
+"im.category.unread" = "未讀";
+"im.category.recently_deleted" = "最近刪除";
+"im.conversation.delete" = "刪除對話";
+"im.conversation.delete_confirm_message" = "僅在 Echo 中隱藏並移入「最近刪除」，不會刪除系統「訊息」或伺服器紀錄。有新訊息時會自動重新顯示。";
+"im.conversation.restore" = "復原";
+"im.conversation.delete_permanently" = "永久刪除";
+"im.effect.replay" = "重播";
+"im.effect.invisible_ink_hint" = "點擊顯示";

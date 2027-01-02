@@ -4771,3 +4771,14 @@
 "im.credentials.import_not_found" = "Keine gültigen Zugangsdaten erkannt; zuerst kopieren oder eine .env- / JSON-Datei wählen";
 "im.credentials.import_file_prompt" = ".env- oder JSON-Datei mit Zugangsdaten auswählen";
 "im.error.automation_permission_required" = "Zum Senden wird die Automationsberechtigung für Messages.app benötigt (Systemeinstellungen → Datenschutz & Sicherheit → Automation).";
+"im.category.all" = "Alle";
+"im.category.known" = "Bekannte";
+"im.category.unknown" = "Unbekannte";
+"im.category.unread" = "Ungelesen";
+"im.category.recently_deleted" = "Zuletzt gelöscht";
+"im.conversation.delete" = "Unterhaltung löschen";
+"im.conversation.delete_confirm_message" = "Diese Unterhaltung wird in Echo ausgeblendet und in „Zuletzt gelöscht“ verschoben, ohne sie in Nachrichten oder auf dem Server zu löschen. Neuere Nachrichten erscheinen automatisch.";
+"im.conversation.restore" = "Wiederherstellen";
+"im.conversation.delete_permanently" = "Endgültig löschen";
+"im.effect.replay" = "Erneut abspielen";
+"im.effect.invisible_ink_hint" = "Zum Aufdecken tippen";

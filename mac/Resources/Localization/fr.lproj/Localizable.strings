@@ -4766,3 +4766,14 @@
 "im.credentials.import_not_found" = "Aucun identifiant valide détecté ; copiez-les d'abord ou choisissez un fichier .env / JSON";
 "im.credentials.import_file_prompt" = "Choisissez un fichier .env ou JSON contenant les identifiants";
 "im.error.automation_permission_required" = "L’autorisation Automatisation pour Messages.app est requise pour envoyer des réponses (Réglages Système → Confidentialité et sécurité → Automatisation).";
+"im.category.all" = "Toutes";
+"im.category.known" = "Connus";
+"im.category.unknown" = "Inconnus";
+"im.category.unread" = "Non lues";
+"im.category.recently_deleted" = "Supprimées récemment";
+"im.conversation.delete" = "Supprimer la conversation";
+"im.conversation.delete_confirm_message" = "Cette conversation est masquée dans Echo et déplacée vers Supprimées récemment sans être supprimée de Messages ni du serveur. Les nouveaux messages apparaîtront automatiquement.";
+"im.conversation.restore" = "Restaurer";
+"im.conversation.delete_permanently" = "Supprimer définitivement";
+"im.effect.replay" = "Rejouer";
+"im.effect.invisible_ink_hint" = "Cliquer pour révéler";

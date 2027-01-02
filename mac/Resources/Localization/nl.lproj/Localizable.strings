@@ -4770,3 +4770,14 @@
 "im.credentials.import_not_found" = "Geen geldige inloggegevens gevonden; kopieer ze eerst of kies een .env- / JSON-bestand";
 "im.credentials.import_file_prompt" = "Kies een .env- of JSON-bestand met inloggegevens";
 "im.error.automation_permission_required" = "Automatiseringsmachtigingen voor Messages.app zijn vereist om antwoorden te sturen (Systeeminstellingen → Privacy en beveiliging → Automatisering).";
+"im.category.all" = "Alle";
+"im.category.known" = "Bekend";
+"im.category.unknown" = "Onbekend";
+"im.category.unread" = "Ongelezen";
+"im.category.recently_deleted" = "Recent verwijderd";
+"im.conversation.delete" = "Gesprek verwijderen";
+"im.conversation.delete_confirm_message" = "Dit verbergt het gesprek in Echo en verplaatst het naar Recent verwijderd zonder het in Berichten of op de server te verwijderen. Nieuwere berichten verschijnen automatisch.";
+"im.conversation.restore" = "Herstellen";
+"im.conversation.delete_permanently" = "Definitief verwijderen";
+"im.effect.replay" = "Opnieuw afspelen";
+"im.effect.invisible_ink_hint" = "Tik om te tonen";

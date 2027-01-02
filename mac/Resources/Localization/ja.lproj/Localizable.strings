@@ -4769,3 +4769,14 @@
 "im.credentials.import_not_found" = "有効な認証情報が見つかりません。先にコピーするか .env / JSON ファイルを選択してください";
 "im.credentials.import_file_prompt" = "認証情報を含む .env または JSON ファイルを選択";
 "im.error.automation_permission_required" = "返信を送信するには Messages.app へのオートメーション権限が必要です（システム設定 → プライバシーとセキュリティ → オートメーション）。";
+"im.category.all" = "すべて";
+"im.category.known" = "既知";
+"im.category.unknown" = "不明";
+"im.category.unread" = "未読";
+"im.category.recently_deleted" = "最近削除した項目";
+"im.conversation.delete" = "会話を削除";
+"im.conversation.delete_confirm_message" = "この会話を Echo 上で非表示にして「最近削除した項目」へ移動します。メッセージ App やサーバーのデータは削除されません。新しいメッセージが届くと自動的に再表示されます。";
+"im.conversation.restore" = "復元";
+"im.conversation.delete_permanently" = "完全に削除";
+"im.effect.replay" = "もう一度再生";
+"im.effect.invisible_ink_hint" = "クリックして表示";

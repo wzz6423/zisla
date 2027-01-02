@@ -4770,3 +4770,14 @@
 "im.credentials.import_not_found" = "No se detectaron credenciales válidas; cópialas primero o elige un archivo .env / JSON";
 "im.credentials.import_file_prompt" = "Elige un archivo .env o JSON con las credenciales";
 "im.error.automation_permission_required" = "Se requiere permiso de Automatización para Messages.app para enviar respuestas (Ajustes del Sistema → Privacidad y seguridad → Automatización).";
+"im.category.all" = "Todas";
+"im.category.known" = "Conocidos";
+"im.category.unknown" = "Desconocidos";
+"im.category.unread" = "No leídas";
+"im.category.recently_deleted" = "Eliminadas recientemente";
+"im.conversation.delete" = "Eliminar conversación";
+"im.conversation.delete_confirm_message" = "Esto oculta la conversación en Echo y la mueve a Eliminadas recientemente sin borrarla de Mensajes ni del servidor. Los mensajes nuevos aparecerán automáticamente.";
+"im.conversation.restore" = "Restaurar";
+"im.conversation.delete_permanently" = "Eliminar permanentemente";
+"im.effect.replay" = "Repetir";
+"im.effect.invisible_ink_hint" = "Toca para revelar";

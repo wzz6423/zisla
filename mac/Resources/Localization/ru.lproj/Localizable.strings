@@ -4766,3 +4766,14 @@
 "im.credentials.import_not_found" = "Действительные учетные данные не найдены; сначала скопируйте их или выберите файл .env / JSON";
 "im.credentials.import_file_prompt" = "Выберите файл .env или JSON с учетными данными";
 "im.error.automation_permission_required" = "Для отправки ответов требуется разрешение Автоматизации для Messages.app (Системные настройки → Конфиденциальность и безопасность → Автоматизация).";
+"im.category.all" = "Все";
+"im.category.known" = "Известные";
+"im.category.unknown" = "Неизвестные";
+"im.category.unread" = "Непрочитанные";
+"im.category.recently_deleted" = "Недавно удалённые";
+"im.conversation.delete" = "Удалить беседу";
+"im.conversation.delete_confirm_message" = "Беседа будет скрыта в Echo и перемещена в «Недавно удалённые» без удаления из Сообщений или с сервера. Новые сообщения появятся автоматически.";
+"im.conversation.restore" = "Восстановить";
+"im.conversation.delete_permanently" = "Удалить навсегда";
+"im.effect.replay" = "Повторить";
+"im.effect.invisible_ink_hint" = "Нажмите, чтобы показать";

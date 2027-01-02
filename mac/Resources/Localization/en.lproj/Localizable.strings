@@ -4770,3 +4770,14 @@
 "im.credentials.import_not_found" = "No valid credentials detected; copy credentials first or choose a .env / JSON file";
 "im.credentials.import_file_prompt" = "Choose a .env or JSON file containing credentials";
 "im.error.automation_permission_required" = "Automation permission for Messages.app is required to send replies (System Settings → Privacy & Security → Automation).";
+"im.category.all" = "All";
+"im.category.known" = "Known";
+"im.category.unknown" = "Unknown";
+"im.category.unread" = "Unread";
+"im.category.recently_deleted" = "Recently Deleted";
+"im.conversation.delete" = "Delete Conversation";
+"im.conversation.delete_confirm_message" = "This hides the conversation in Echo and moves it to Recently Deleted without deleting it from Messages or the server. Newer messages will appear automatically.";
+"im.conversation.restore" = "Restore";
+"im.conversation.delete_permanently" = "Delete Permanently";
+"im.effect.replay" = "Replay";
+"im.effect.invisible_ink_hint" = "Tap to reveal";

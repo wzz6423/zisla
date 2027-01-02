@@ -1640,6 +1640,184 @@ struct IMNotificationsTests {
         #expect(msg.conversationTitle?.contains("张天睿") == true)
     }
 
+    @Test
+    func iMessageExpressiveEffectParserMapsAllKnownBubbleAndScreenEffects() {
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.MobileSMS.expressivesend.impact") == .slam)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.MobileSMS.expressivesend.loud") == .loud)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.MobileSMS.expressivesend.gentle") == .gentle)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.MobileSMS.expressivesend.invisibleink") == .invisibleInk)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.messages.effect.CKEchoEffect") == .echo)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.messages.effect.CKSpotlightEffect") == .spotlight)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.messages.effect.CKHappyBirthdayEffect") == .balloons)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.messages.effect.CKConfettiEffect") == .confetti)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.messages.effect.CKHeartEffect") == .love)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.messages.effect.CKLasersEffect") == .lasers)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.messages.effect.CKFireworksEffect") == .fireworks)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.messages.effect.CKShootingStarEffect") == .shootingStar)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "com.apple.messages.effect.CKSparklesEffect") == .celebration)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: nil) == nil)
+        #expect(IMMessageEffect.from(expressiveSendStyleID: "unknown.effect") == nil)
+        #expect(!IMMessageEffect.invisibleInk.isScreenEffect)
+        #expect(!IMMessageEffect.slam.isScreenEffect)
+        #expect(IMMessageEffect.fireworks.isScreenEffect)
+        #expect(IMMessageEffect.confetti.isScreenEffect)
+    }
+
+    @Test
+    func iMessageAdapterParsesExpressiveEffectsAndComputesKnownSenderFromContactsAndReplies() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-im-fx-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let dbURL = tempDir.appendingPathComponent("chat.db")
+        var db: OpaquePointer?
+        #expect(sqlite3_open_v2(dbURL.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK)
+        let schema = """
+        CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT);
+        CREATE TABLE chat (ROWID INTEGER PRIMARY KEY, guid TEXT, chat_identifier TEXT, style INTEGER, display_name TEXT);
+        CREATE TABLE message (
+            ROWID INTEGER PRIMARY KEY, guid TEXT, handle_id INTEGER, text TEXT, attributedBody BLOB,
+            date INTEGER, is_from_me INTEGER, is_read INTEGER, associated_message_type INTEGER, item_type INTEGER,
+            date_retracted INTEGER, expressive_send_style_id TEXT
+        );
+        CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER);
+        INSERT INTO handle VALUES (1, '+8617386971400');
+        INSERT INTO handle VALUES (2, '95599');
+        INSERT INTO handle VALUES (3, '+8613911112222');
+        INSERT INTO chat VALUES (10, 'iMessage;-;+8617386971400', '+8617386971400', 45, '');
+        INSERT INTO chat VALUES (20, 'SMS;-;95599', '95599', 45, '');
+        INSERT INTO chat VALUES (30, 'iMessage;-;+8613911112222', '+8613911112222', 45, '');
+        INSERT INTO message VALUES (1, 'fx-contact', 1, '新年快乐', NULL, 800000000000000000, 0, 0, 0, 0, 0, 'com.apple.messages.effect.CKFireworksEffect');
+        INSERT INTO message VALUES (2, 'fx-unknown', 2, '验证码 1234', NULL, 800000000000000100, 0, 0, 0, 0, 0, '');
+        INSERT INTO message VALUES (3, 'fx-replied-in', 3, '在吗', NULL, 800000000000000200, 0, 0, 0, 0, 0, 'com.apple.MobileSMS.expressivesend.invisibleink');
+        INSERT INTO message VALUES (4, 'fx-replied-out', 0, '在的', NULL, 800000000000000300, 1, 1, 0, 0, 0, NULL);
+        INSERT INTO chat_message_join VALUES (10, 1);
+        INSERT INTO chat_message_join VALUES (20, 2);
+        INSERT INTO chat_message_join VALUES (30, 3);
+        INSERT INTO chat_message_join VALUES (30, 4);
+        """
+        var errMsg: UnsafeMutablePointer<CChar>?
+        #expect(sqlite3_exec(db, schema, nil, nil, &errMsg) == SQLITE_OK)
+        sqlite3_free(errMsg)
+        sqlite3_close(db)
+
+        let contacts = StubIMContactResolver(entries: [
+            IMContactEntry(displayName: "杜易宸", phoneNumbers: ["17386971400"]),
+        ])
+        let adapter = IMessageAdapter(
+            databaseURL: dbURL,
+            isEnabled: { true },
+            permissionStatus: { .granted },
+            contactResolver: contacts
+        )
+        let fetched = try await adapter.fetchMessages(limit: 20)
+        let byID = Dictionary(uniqueKeysWithValues: fetched.map { ($0.messageID, $0) })
+
+        #expect(byID["fx-contact"]?.isKnownSender == true)
+        #expect(byID["fx-contact"]?.expressiveEffect == .fireworks)
+        #expect(byID["fx-unknown"]?.isKnownSender == false)
+        #expect(byID["fx-unknown"]?.expressiveEffect == nil)
+        #expect(byID["fx-replied-in"]?.isKnownSender == true)
+        #expect(byID["fx-replied-in"]?.expressiveEffect == .invisibleInk)
+    }
+
+    @Test @MainActor
+    func serviceFiltersConversationsByCategoryAndPersistsDeleteRestoreAndNewMessageReappearance() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let knownUnread = IMNotificationMessage(
+            platform: .messages,
+            messageID: "k1",
+            sender: "杜易宸",
+            channelID: "chat-known",
+            previewText: "Hello",
+            timestamp: Date(timeIntervalSince1970: 100),
+            isRead: false,
+            isKnownSender: true
+        )
+        let unknownRead = IMNotificationMessage(
+            platform: .messages,
+            messageID: "u1",
+            sender: "95599",
+            channelID: "chat-unknown",
+            previewText: "Bank notice",
+            timestamp: Date(timeIntervalSince1970: 200),
+            isRead: true,
+            isKnownSender: false
+        )
+        let stub = StubIMAdapter(platform: .messages) { _ in [knownUnread, unknownRead] }
+        let service = IMNotificationService(
+            adapters: [.messages: stub],
+            readStateDefaults: defaults,
+            now: { Date(timeIntervalSince1970: 500) }
+        )
+        service.setEnabledPlatforms([.messages])
+        await service.refreshNow(force: true)
+
+        let grouped = IMNotificationService.groupConversations(from: service.messages)
+        #expect(IMNotificationService.filterConversations(grouped, category: .all).count == 2)
+        #expect(IMNotificationService.filterConversations(grouped, category: .knownSenders).map(\.channelID) == ["chat-known"])
+        #expect(IMNotificationService.filterConversations(grouped, category: .unknownSenders).map(\.channelID) == ["chat-unknown"])
+        #expect(IMNotificationService.filterConversations(grouped, category: .unread).map(\.channelID) == ["chat-known"])
+        #expect(IMNotificationService.filterConversations(grouped, category: .recentlyDeleted).isEmpty)
+
+        // Delete unknown conversation; verify it moves to recently deleted and survives restart.
+        let target = try #require(grouped.first { $0.channelID == "chat-unknown" })
+        service.deleteConversation(target)
+        #expect(service.messages.map(\.channelID) == ["chat-known"])
+        #expect(service.deletedConversations.map(\.channelID) == ["chat-unknown"])
+
+        let restarted = IMNotificationService(
+            adapters: [.messages: stub],
+            readStateDefaults: defaults,
+            now: { Date(timeIntervalSince1970: 600) }
+        )
+        restarted.setEnabledPlatforms([.messages])
+        await restarted.refreshNow(force: true)
+        #expect(restarted.messages.map(\.channelID) == ["chat-known"])
+        #expect(restarted.deletedConversations.map(\.channelID) == ["chat-unknown"])
+
+        // A newer message in the deleted conversation resurfaces while older messages remain hidden.
+        let newerUnknown = IMNotificationMessage(
+            platform: .messages,
+            messageID: "u2",
+            sender: "95599",
+            channelID: "chat-unknown",
+            previewText: "New bank notice",
+            timestamp: Date(timeIntervalSince1970: 250),
+            isRead: false,
+            isKnownSender: false
+        )
+        let newerStub = StubIMAdapter(platform: .messages) { _ in [knownUnread, unknownRead, newerUnknown] }
+        let resurfacedService = IMNotificationService(
+            adapters: [.messages: newerStub],
+            readStateDefaults: defaults,
+            now: { Date(timeIntervalSince1970: 700) }
+        )
+        resurfacedService.setEnabledPlatforms([.messages])
+        await resurfacedService.refreshNow(force: true)
+        #expect(resurfacedService.messages.filter { $0.channelID == "chat-unknown" }.map(\.messageID) == ["u2"])
+        #expect(resurfacedService.deletedConversations.isEmpty)
+
+        // Restore brings back older messages when cutoff is removed.
+        let knownTarget = try #require(IMNotificationService.groupConversations(from: resurfacedService.messages).first { $0.channelID == "chat-known" })
+        resurfacedService.deleteConversation(knownTarget)
+        #expect(resurfacedService.deletedConversations.map(\.channelID) == ["chat-known"])
+        resurfacedService.restoreDeletedConversation(key: knownTarget.id)
+        await resurfacedService.refreshNow(force: true)
+        #expect(resurfacedService.deletedConversations.isEmpty)
+        #expect(resurfacedService.messages.contains { $0.messageID == "k1" })
+
+        // Permanent deletion hides from Recently Deleted while keeping cutoff active.
+        resurfacedService.deleteConversation(knownTarget)
+        resurfacedService.permanentlyDeleteConversation(key: knownTarget.id)
+        #expect(resurfacedService.deletedConversations.isEmpty)
+        await resurfacedService.refreshNow(force: true)
+        #expect(!resurfacedService.messages.contains { $0.messageID == "k1" })
+    }
+
     private static func makeTypedStreamFixture(text: String, mutable: Bool = false, extraHeaderBytes: Int = 0) -> Data {
         var bytes: [UInt8] = [0x04, 0x0B] + Array("streamtyped".utf8)
         bytes.append(contentsOf: [0x81, 0xE8, 0x03, 0x84, 0x01, 0x40, 0x84, 0x84, 0x84])

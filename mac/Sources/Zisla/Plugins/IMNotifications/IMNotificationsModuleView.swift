@@ -48,6 +48,7 @@ struct IMNotificationsModuleView: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandSurfaceTone) private var surfaceTone
     @Environment(\.islandVisualStyle) private var visualStyle
     @Environment(\.islandHaptic) private var haptic
@@ -82,13 +83,29 @@ struct IMNotificationsModuleView: View {
         Color(red: 0.82, green: 0.61, blue: 0.36),
     ]
 
+    private struct ActiveScreenEffect: Equatable {
+        let effect: IMMessageEffect
+        let text: String
+        let startDate: Date
+        let token: UUID
+    }
+
+    private struct ActiveBubbleEffect: Equatable {
+        let messageID: String
+        let effect: IMMessageEffect
+        let token: UUID
+    }
+
     @State private var selectedPlatform: IMPlatform?
+    @State private var selectedCategory: IMConversationCategory = .all
     @State private var activeConversation: IMConversationSummary?
     @State private var conversationMessages: [IMNotificationMessage] = []
     @State private var isLoadingConversation = false
     @State private var conversationError: String?
     @State private var conversationLoadTask: Task<Void, Never>?
     @State private var postSendReloadTask: Task<Void, Never>?
+    @State private var screenEffectDismissTask: Task<Void, Never>?
+    @State private var bubbleEffectResetTask: Task<Void, Never>?
     @State private var conversationRequestGeneration = 0
     @State private var replyDraft = ""
     @State private var isSendingReply = false
@@ -97,18 +114,42 @@ struct IMNotificationsModuleView: View {
     @State private var webhookDraft = ""
     @State private var isSendingWebhook = false
     @State private var webhookError: String?
+    @State private var pendingDeleteConversation: IMConversationSummary?
+    @State private var activeScreenEffect: ActiveScreenEffect?
+    @State private var activeBubbleEffect: ActiveBubbleEffect?
+    @State private var revealedInvisibleInkIDs: Set<String> = []
+    @State private var autoPlayedEffectConversations: Set<String> = []
     @FocusState private var focusedField: ModuleField?
 
     private var visiblePlatforms: [IMPlatform] {
         IMPlatform.allCases.filter { plugin.enabledPlatforms.contains($0) }
     }
 
+    private var allPlatformConversations: [IMConversationSummary] {
+        plugin.conversations(for: selectedPlatform, category: .all)
+    }
+
+    private var deletedConversations: [IMDeletedConversationRecord] {
+        plugin.deletedConversations(for: selectedPlatform)
+    }
+
+    private var categoryFilterOptions: [IMConversationCategory] {
+        let showsSenderCategories = plugin.messagesEnabled && (selectedPlatform == nil || selectedPlatform == .messages)
+        var options: [IMConversationCategory] = showsSenderCategories
+            ? [.all, .knownSenders, .unknownSenders, .unread]
+            : [.all, .unread]
+        if !deletedConversations.isEmpty || selectedCategory == .recentlyDeleted {
+            options.append(.recentlyDeleted)
+        }
+        return options
+    }
+
     private var conversations: [IMConversationSummary] {
-        plugin.conversations(for: selectedPlatform)
+        IMNotificationService.filterConversations(allPlatformConversations, category: selectedCategory)
     }
 
     private var scopedUnreadCount: Int {
-        conversations.reduce(0) { $0 + $1.unreadCount }
+        allPlatformConversations.reduce(0) { $0 + $1.unreadCount }
     }
 
     private var showsFeishuWebhookBar: Bool {
@@ -143,24 +184,70 @@ struct IMNotificationsModuleView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let conversation = activeConversation {
-                conversationHeaderBar(conversation)
-                conversationTimeline(conversation)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                conversationReplyBar(conversation)
-            } else {
-                headerBar
-                    .zIndex(1)
-                if showsFeishuWebhookBar {
-                    feishuWebhookQuickSendBar
+        ZStack {
+            VStack(alignment: .leading, spacing: 8) {
+                if let conversation = activeConversation {
+                    VStack(alignment: .leading, spacing: 10) {
+                        conversationHeaderBar(conversation)
+                        conversationTimeline(conversation)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        conversationReplyBar(conversation)
+                    }
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .asymmetric(
+                                insertion: .move(edge: .trailing).combined(with: .opacity),
+                                removal: .move(edge: .trailing).combined(with: .opacity)
+                            )
+                    )
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        headerBar
+                            .zIndex(1)
+                        if !plugin.enabledPlatforms.isEmpty {
+                            categoryBar
+                                .zIndex(0.5)
+                        }
+                        if showsFeishuWebhookBar {
+                            feishuWebhookQuickSendBar
+                        }
+                        contentBody
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    }
+                    .transition(.opacity)
                 }
-                contentBody
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+
+            if let activeScreenEffect, activeConversation != nil {
+                IMMessageEffectOverlayView(
+                    effect: activeScreenEffect.effect,
+                    text: activeScreenEffect.text,
+                    startDate: activeScreenEffect.startDate
+                )
+                .id(activeScreenEffect.token)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .confirmationDialog(
+            AppLocalization.string("im.conversation.delete", locale: locale),
+            isPresented: Binding(
+                get: { pendingDeleteConversation != nil },
+                set: { if !$0 { pendingDeleteConversation = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDeleteConversation
+        ) { target in
+            Button(AppLocalization.string("im.conversation.delete", locale: locale), role: .destructive) {
+                performDelete(target)
+            }
+            Button(AppLocalization.string("取消", locale: locale), role: .cancel) {
+                pendingDeleteConversation = nil
+            }
+        } message: { _ in
+            Text(AppLocalization.string("im.conversation.delete_confirm_message", locale: locale))
+        }
         .onKeyPress(.escape) {
             guard activeConversation != nil, !isSendingReply else { return .ignored }
             if !replyDraft.isEmpty {
@@ -210,11 +297,27 @@ struct IMNotificationsModuleView: View {
                 webhookError = nil
             }
         }
+        .onChange(of: selectedPlatform) { _, _ in
+            if !categoryFilterOptions.contains(selectedCategory) {
+                selectedCategory = .all
+            }
+        }
+        .onChange(of: plugin.service.deletedConversations) { _, records in
+            if selectedCategory == .recentlyDeleted, records.isEmpty {
+                selectedCategory = .all
+            }
+        }
         .onDisappear {
             conversationLoadTask?.cancel()
             conversationLoadTask = nil
             postSendReloadTask?.cancel()
             postSendReloadTask = nil
+            screenEffectDismissTask?.cancel()
+            screenEffectDismissTask = nil
+            bubbleEffectResetTask?.cancel()
+            bubbleEffectResetTask = nil
+            activeScreenEffect = nil
+            activeBubbleEffect = nil
             onTransientInteractionChanged(false)
         }
     }
@@ -301,6 +404,30 @@ struct IMNotificationsModuleView: View {
         }
     }
 
+    private var categoryBar: some View {
+        DraggableGlassSelector(
+            selection: $selectedCategory,
+            options: categoryFilterOptions,
+            selectionID: "im-category-filter-selection",
+            usesLiquidGlass: visualStyle == .transparent,
+            accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
+            optionIsEnabled: { _ in !isSendingReply },
+            onDragSelectionChange: { haptic(.alignment) }
+        ) { option, isActive in
+            HStack(spacing: 3.5) {
+                Image(systemName: option.symbol)
+                    .font(.system(size: 9.5, weight: .semibold))
+                Text(AppLocalization.string(option.titleKey, locale: locale))
+                    .fitsSingleLine()
+            }
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(isActive ? .primary : .secondary)
+            .padding(.horizontal, 9)
+            .frame(minHeight: 19)
+            .skeuomorphicHoverGroup()
+        }
+    }
+
     @ViewBuilder
     private var contentBody: some View {
         if plugin.enabledPlatforms.isEmpty {
@@ -309,6 +436,16 @@ struct IMNotificationsModuleView: View {
                 titleKey: "尚未启用任何消息平台",
                 detailKey: "请在「设置 → 插件 → Echo」中开启信息、Slack 或飞书。"
             )
+        } else if selectedCategory == .recentlyDeleted {
+            if deletedConversations.isEmpty {
+                emptyStateCard(
+                    symbol: "trash",
+                    titleKey: "暂无消息",
+                    detailKey: nil
+                )
+            } else {
+                deletedConversationList
+            }
         } else {
             VStack(spacing: 8) {
                 if showsMessagesPermissionBanner {
@@ -336,6 +473,67 @@ struct IMNotificationsModuleView: View {
                 }
             }
         }
+    }
+
+    private var deletedConversationList: some View {
+        ScrollView(.vertical) {
+            LazyVStack(spacing: 8) {
+                ForEach(deletedConversations) { record in
+                    deletedConversationRow(record)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 6)
+        }
+        .scrollIndicators(.visible)
+        .thinScrollChrome()
+        .frame(maxWidth: .infinity)
+    }
+
+    private func deletedConversationRow(_ record: IMDeletedConversationRecord) -> some View {
+        let baseOpacity = surfaceTone == .night ? 0.05 : 0.08
+        let cardFill = Color.white.opacity(reduceTransparency ? 0.12 : baseOpacity * 0.72)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 7) {
+                Image(systemName: record.platform.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text(AppLocalization.string(record.platform.titleKey, locale: locale))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Text(verbatim: record.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                Text(verbatim: Self.relativeTimestamp(for: record.deletedAt, now: plugin.currentTime, locale: locale))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+            Text(verbatim: record.previewText)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            HStack(spacing: 12) {
+                Button(AppLocalization.string("im.conversation.restore", locale: locale)) {
+                    plugin.restoreDeletedConversation(record)
+                }
+                .font(.system(size: 11, weight: .medium))
+                .buttonStyle(.plain)
+                .foregroundStyle(Self.iMessageBlue)
+                Button(AppLocalization.string("im.conversation.delete_permanently", locale: locale)) {
+                    plugin.permanentlyDeleteConversation(record)
+                }
+                .font(.system(size: 11))
+                .buttonStyle(.plain)
+                .foregroundStyle(.red)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var inlineErrorStrip: some View {
@@ -482,8 +680,8 @@ struct IMNotificationsModuleView: View {
             }
             .buttonStyle(.plain)
 
-            if hasUnread {
-                HStack(spacing: 10) {
+            HStack(spacing: 12) {
+                if hasUnread {
                     Button(AppLocalization.string("标为已读", locale: locale)) {
                         plugin.markConversationAsRead(conversation)
                     }
@@ -491,14 +689,37 @@ struct IMNotificationsModuleView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .disabled(isSendingReply)
-                    Spacer(minLength: 0)
                 }
+                Spacer(minLength: 0)
+                Button {
+                    pendingDeleteConversation = conversation
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(AppLocalization.string("im.conversation.delete", locale: locale))
+                .accessibilityLabel(AppLocalization.string("im.conversation.delete", locale: locale))
+                .disabled(isSendingReply)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contextMenu {
+            if hasUnread {
+                Button(AppLocalization.string("标为已读", locale: locale)) {
+                    plugin.markConversationAsRead(conversation)
+                }
+            }
+            Button(role: .destructive) {
+                pendingDeleteConversation = conversation
+            } label: {
+                Label(AppLocalization.string("im.conversation.delete", locale: locale), systemImage: "trash")
+            }
+        }
     }
 
     private func conversationHeaderBar(_ conversation: IMConversationSummary) -> some View {
@@ -529,6 +750,16 @@ struct IMNotificationsModuleView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 6)
+            IconButton(
+                symbol: "trash",
+                help: AppLocalization.string("im.conversation.delete", locale: locale),
+                size: .compact
+            ) {
+                pendingDeleteConversation = conversation
+            }
+            .disabled(isSendingReply)
+            .accessibilityLabel(AppLocalization.string("im.conversation.delete", locale: locale))
+
             if isLoadingConversation {
                 ProgressView()
                     .controlSize(.small)
@@ -548,10 +779,6 @@ struct IMNotificationsModuleView: View {
     }
 
     private func conversationTimeline(_ conversation: IMConversationSummary) -> some View {
-        let isNight = surfaceTone == .night
-        let timelineFill = isNight
-            ? Color.black.opacity(reduceTransparency ? 0.90 : 0.34)
-            : Color(white: 0.97).opacity(reduceTransparency ? 0.96 : 0.62)
         let entries = Self.timelineEntries(
             for: conversationMessages,
             isGroup: conversation.isGroup,
@@ -598,7 +825,7 @@ struct IMNotificationsModuleView: View {
                             ForEach(entries) { entry in
                                 switch entry.kind {
                                 case let .timestamp(label):
-                                    timestampDivider(label, isNight: isNight)
+                                    timestampDivider(label)
                                 case let .message(message, isRunStart, isRunEnd, showSender, showAvatar):
                                     messageBubble(
                                         message,
@@ -606,10 +833,22 @@ struct IMNotificationsModuleView: View {
                                         isRunStart: isRunStart,
                                         isRunEnd: isRunEnd,
                                         showSender: showSender,
-                                        showAvatar: showAvatar,
-                                        isNight: isNight
+                                        showAvatar: showAvatar
                                     )
                                     .id(message.id)
+                                    .transition(
+                                        reduceMotion
+                                            ? .opacity
+                                            : .asymmetric(
+                                                insertion: .scale(
+                                                    scale: 0.90,
+                                                    anchor: message.isFromMe ? .bottomTrailing : .bottomLeading
+                                                )
+                                                .combined(with: .move(edge: .bottom))
+                                                .combined(with: .opacity),
+                                                removal: .opacity
+                                            )
+                                    )
                                 }
                             }
                             Color.clear
@@ -617,8 +856,8 @@ struct IMNotificationsModuleView: View {
                                 .id(Self.bottomAnchorID)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 6)
                     }
                     .id(conversation.id)
                     .defaultScrollAnchor(.bottom)
@@ -637,14 +876,12 @@ struct IMNotificationsModuleView: View {
                 }
             }
         }
-        .background(timelineFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private func timestampDivider(_ label: String, isNight: Bool) -> some View {
+    private func timestampDivider(_ label: String) -> some View {
         Text(verbatim: label)
             .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(isNight ? Color.white.opacity(0.68) : Color.black.opacity(0.56))
+            .foregroundStyle(.secondary)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -658,8 +895,7 @@ struct IMNotificationsModuleView: View {
         isRunStart: Bool,
         isRunEnd: Bool,
         showSender: Bool,
-        showAvatar: Bool,
-        isNight: Bool
+        showAvatar: Bool
     ) -> some View {
         let bubbleShape = UnevenRoundedRectangle(
             topLeadingRadius: 15,
@@ -668,29 +904,37 @@ struct IMNotificationsModuleView: View {
             topTrailingRadius: 15,
             style: .continuous
         )
-        let bubbleFill = message.isFromMe
-            ? Self.iMessageBlue
-            : (isNight
-                ? Color(white: 0.24).opacity(reduceTransparency ? 1.0 : 0.94)
-                : Color(white: 0.91).opacity(reduceTransparency ? 1.0 : 0.95))
-        let bubbleTextColor: Color = message.isFromMe
-            ? .white
-            : (isNight ? Color.white.opacity(0.95) : Color.black.opacity(0.90))
-        let senderTextColor = isNight ? Color.white.opacity(0.74) : Color.black.opacity(0.62)
+        let incomingFill = Color.white.opacity(
+            reduceTransparency ? 0.24 : (visualStyle == .transparent ? 0.16 : 0.13)
+        )
+        let bubbleFill = message.isFromMe ? Self.iMessageBlue : incomingFill
+        let bubbleTextColor: Color = message.isFromMe ? .white : .primary
         let avatarColumnWidth = (isGroup && !message.isFromMe) ? Self.avatarSize + Self.avatarSpacing : 0
-
         let isEmojiOnly = Self.isLargeEmojiOnly(message.previewText)
         let exactTimestamp = Self.conversationTimestampLabel(
             for: message.timestamp,
             now: plugin.currentTime,
             locale: locale
         )
+        let isInvisibleInkHidden = message.expressiveEffect == .invisibleInk
+            && !revealedInvisibleInkIDs.contains(message.id)
+        let activeEffectForBubble: IMMessageEffect? = activeBubbleEffect?.messageID == message.id
+            ? activeBubbleEffect?.effect
+            : nil
+        let bubbleScale: CGFloat = switch activeEffectForBubble {
+        case .slam: 1.18
+        case .loud: 1.10
+        case .gentle: 0.94
+        default: 1.0
+        }
+        let bubbleOpacity: Double = activeEffectForBubble == .gentle ? 0.55 : 1.0
+        let bubbleOffsetX: CGFloat = activeEffectForBubble == .loud ? 5 : 0
 
         return VStack(alignment: message.isFromMe ? .trailing : .leading, spacing: 2) {
             if showSender {
                 Text(verbatim: message.sender)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(senderTextColor)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .padding(.leading, avatarColumnWidth + 8)
             }
@@ -711,6 +955,18 @@ struct IMNotificationsModuleView: View {
                         .textSelection(.enabled)
                         .padding(.horizontal, 2)
                         .padding(.vertical, 1)
+                        .blur(radius: isInvisibleInkHidden ? 6 : 0)
+                        .scaleEffect(bubbleScale)
+                        .offset(x: bubbleOffsetX)
+                        .opacity(bubbleOpacity)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            if isInvisibleInkHidden {
+                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) {
+                                    revealedInvisibleInkIDs.insert(message.id)
+                                }
+                            }
+                        }
                         .help(exactTimestamp)
                 } else {
                     Text(verbatim: message.previewText)
@@ -718,14 +974,60 @@ struct IMNotificationsModuleView: View {
                         .foregroundStyle(bubbleTextColor)
                         .multilineTextAlignment(.leading)
                         .textSelection(.enabled)
+                        .blur(radius: isInvisibleInkHidden ? 5.5 : 0)
+                        .overlay {
+                            if isInvisibleInkHidden {
+                                Text(AppLocalization.string("im.effect.invisible_ink_hint", locale: locale))
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(.primary.opacity(0.9))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.black.opacity(0.28), in: Capsule())
+                            }
+                        }
                         .padding(.horizontal, 11)
                         .padding(.vertical, 6)
                         .background(bubbleFill, in: bubbleShape)
+                        .overlay {
+                            if !message.isFromMe {
+                                bubbleShape.strokeBorder(
+                                    Color.white.opacity(visualStyle == .transparent ? 0.14 : 0.08),
+                                    lineWidth: 0.5
+                                )
+                            }
+                        }
+                        .scaleEffect(bubbleScale)
+                        .offset(x: bubbleOffsetX)
+                        .opacity(bubbleOpacity)
+                        .onTapGesture {
+                            if isInvisibleInkHidden {
+                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) {
+                                    revealedInvisibleInkIDs.insert(message.id)
+                                }
+                            }
+                        }
                         .help(exactTimestamp)
                 }
                 if !message.isFromMe {
                     Spacer(minLength: 56)
                 }
+            }
+            if let effect = message.expressiveEffect {
+                Button {
+                    triggerEffect(effect, for: message)
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(AppLocalization.string("im.effect.replay", locale: locale))
+                            .font(.system(size: 10, weight: .medium))
+                    }
+                    .foregroundStyle(Self.iMessageBlue)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, message.isFromMe ? 0 : avatarColumnWidth + 6)
+                .padding(.trailing, message.isFromMe ? 4 : 0)
+                .padding(.top, 1)
             }
         }
         .frame(maxWidth: .infinity, alignment: message.isFromMe ? .trailing : .leading)
@@ -772,19 +1074,16 @@ struct IMNotificationsModuleView: View {
     private func conversationReplyBar(_ conversation: IMConversationSummary) -> some View {
         if let replyTarget = conversationReplyTarget(for: conversation) {
             let isEmpty = replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            let isNight = surfaceTone == .night
-            let capsuleFill = isNight
-                ? Color.white.opacity(reduceTransparency ? 0.16 : 0.10)
-                : Color.white.opacity(reduceTransparency ? 0.96 : 0.78)
-            let borderStroke = isNight
-                ? Color.white.opacity(0.18)
-                : Color.black.opacity(0.12)
+            let capsuleFill = visualStyle == .transparent
+                ? Color.black.opacity(reduceTransparency ? 0.45 : 0.24)
+                : inputSurfaceFill
+            let borderStroke = Color.strokeCard
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
                     TextField(AppLocalization.string("输入回复内容…", locale: locale), text: $replyDraft)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12.5))
-                        .foregroundStyle(isNight ? Color.white : Color.black.opacity(0.90))
+                        .foregroundStyle(.primary)
                         .padding(.leading, 12)
                         .padding(.trailing, 4)
                         .padding(.vertical, 6)
@@ -847,12 +1146,73 @@ struct IMNotificationsModuleView: View {
         }
     }
 
+    private func performDelete(_ conversation: IMConversationSummary) {
+        pendingDeleteConversation = nil
+        plugin.deleteConversation(conversation)
+        if activeConversation?.id == conversation.id {
+            closeConversation()
+        }
+    }
+
+    private func triggerEffect(_ effect: IMMessageEffect, for message: IMNotificationMessage) {
+        guard !reduceMotion else {
+            if effect == .invisibleInk {
+                revealedInvisibleInkIDs.insert(message.id)
+            }
+            return
+        }
+        if effect == .invisibleInk {
+            if revealedInvisibleInkIDs.contains(message.id) {
+                revealedInvisibleInkIDs.remove(message.id)
+            } else {
+                withAnimation(.easeOut(duration: 0.35)) {
+                    revealedInvisibleInkIDs.insert(message.id)
+                }
+            }
+            return
+        }
+        if effect.isScreenEffect {
+            screenEffectDismissTask?.cancel()
+            let token = UUID()
+            activeScreenEffect = ActiveScreenEffect(
+                effect: effect,
+                text: message.previewText,
+                startDate: Date(),
+                token: token
+            )
+            screenEffectDismissTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(Int(IMMessageEffectOverlayView.duration * 1_000)))
+                guard !Task.isCancelled, activeScreenEffect?.token == token else { return }
+                activeScreenEffect = nil
+            }
+        } else {
+            bubbleEffectResetTask?.cancel()
+            let token = UUID()
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.42)) {
+                activeBubbleEffect = ActiveBubbleEffect(messageID: message.id, effect: effect, token: token)
+            }
+            bubbleEffectResetTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(420))
+                guard !Task.isCancelled, activeBubbleEffect?.token == token else { return }
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
+                    activeBubbleEffect = nil
+                }
+            }
+        }
+    }
+
     private func openConversation(_ conversation: IMConversationSummary) {
         conversationLoadTask?.cancel()
         postSendReloadTask?.cancel()
         postSendReloadTask = nil
+        screenEffectDismissTask?.cancel()
+        bubbleEffectResetTask?.cancel()
+        activeScreenEffect = nil
+        activeBubbleEffect = nil
         conversationRequestGeneration &+= 1
-        activeConversation = conversation
+        withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.88)) {
+            activeConversation = conversation
+        }
         replyDraft = ""
         replyError = nil
         replyErrorNeedsAutomationSettings = false
@@ -878,8 +1238,16 @@ struct IMNotificationsModuleView: View {
         conversationLoadTask = nil
         postSendReloadTask?.cancel()
         postSendReloadTask = nil
+        screenEffectDismissTask?.cancel()
+        screenEffectDismissTask = nil
+        bubbleEffectResetTask?.cancel()
+        bubbleEffectResetTask = nil
+        activeScreenEffect = nil
+        activeBubbleEffect = nil
         conversationRequestGeneration &+= 1
-        activeConversation = nil
+        withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.9)) {
+            activeConversation = nil
+        }
         conversationMessages = []
         isLoadingConversation = false
         conversationError = nil
@@ -910,6 +1278,13 @@ struct IMNotificationsModuleView: View {
                 conversationMessages = history
                 conversationError = nil
                 plugin.markConversationAsRead(conversation)
+                if !reduceMotion,
+                   autoPlayedEffectConversations.insert(conversation.id).inserted,
+                   let latest = history.last,
+                   let effect = latest.expressiveEffect,
+                   effect != .invisibleInk {
+                    triggerEffect(effect, for: latest)
+                }
             } catch is CancellationError {
                 return
             } catch let error as IMNotificationAdapterError {
@@ -958,7 +1333,9 @@ struct IMNotificationsModuleView: View {
                     isFromMe: true,
                     conversationTitle: conversation.title
                 )
-                conversationMessages.append(optimistic)
+                withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80)) {
+                    conversationMessages.append(optimistic)
+                }
                 postSendReloadTask?.cancel()
                 let targetID = conversation.id
                 if conversation.platform == .messages {
