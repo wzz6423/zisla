@@ -114,4 +114,27 @@ struct MarkdownWebViewTests {
         #expect(webView.url?.absoluteString == "about:blank")
         #expect(opened.isEmpty)
     }
+
+    @Test
+    func customLinkHandlerInterceptsHandledSchemesBeforeExternalOpen() throws {
+        var customHandled: [URL] = []
+        var opened: [URL] = []
+        let coordinator = MarkdownWebView(html: "<p>hi</p>") { url in
+            if url.scheme == "folio-task" {
+                customHandled.append(url)
+                return true
+            }
+            return false
+        }.makeCoordinator()
+        coordinator.openLink = { opened.append($0) }
+
+        let taskURL = try #require(URL(string: "folio-task://toggle/3"))
+        #expect(coordinator.navigationPolicy(for: taskURL, isMainFrame: true, isLink: true) == .cancel)
+        #expect(customHandled == [taskURL])
+        #expect(opened.isEmpty)
+
+        let httpsURL = try #require(URL(string: "https://example.com"))
+        #expect(coordinator.navigationPolicy(for: httpsURL, isMainFrame: true, isLink: true) == .cancel)
+        #expect(opened == [httpsURL])
+    }
 }

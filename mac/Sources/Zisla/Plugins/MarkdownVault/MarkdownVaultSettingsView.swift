@@ -28,10 +28,13 @@ struct MarkdownVaultSettingsView: View {
                 AppLocalizedText("笔记库文件夹")
                     .font(.system(size: 13, weight: .medium))
                 Spacer()
-                Button(AppLocalization.string("添加笔记库", locale: locale)) {
+                Button {
                     plugin.chooseVaultFolder()
+                } label: {
+                    Label(AppLocalization.string("添加笔记库", locale: locale), systemImage: "plus")
                 }
                 .buttonStyle(SettingsTintedButtonStyle())
+                .controlSize(.small)
             }
             VStack(spacing: 0) {
                 if store.vaults.isEmpty {
@@ -70,6 +73,8 @@ struct MarkdownVaultSettingsView: View {
                             Button(AppLocalization.string("移除", locale: locale), role: .destructive) {
                                 store.removeVault(id: vault.id)
                             }
+                            .buttonStyle(SettingsTintedButtonStyle())
+                            .controlSize(.small)
                         }
                         .padding(.vertical, 10)
                         .frame(minHeight: 52)
@@ -105,7 +110,7 @@ struct MarkdownVaultSettingsView: View {
                             set: { store.defaultSubfolder = $0 }
                         )
                     )
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(SettingsGlassTextFieldStyle())
                     if let error = store.subfolderValidationError {
                         Text(AppLocalization.string(error, locale: locale))
                             .font(.system(size: 11))
@@ -127,11 +132,19 @@ struct MarkdownVaultSettingsView: View {
                         )
                     )
                     .font(.system(size: 12, design: .monospaced))
+                    .scrollContentBackground(.hidden)
                     .frame(minHeight: 96)
                     .padding(6)
                     .background(
                         Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.04),
-                        in: RoundedRectangle(cornerRadius: 8)
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(
+                                Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.10),
+                                lineWidth: 0.5
+                            )
                     )
                 }
                 .settingsSearchAnchor(.row(AppLocalization.string("Frontmatter 模板", locale: locale)))

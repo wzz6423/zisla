@@ -341,4 +341,151 @@ struct MarkdownVaultServiceTests {
         )
         #expect(results.map(\.relativePath) == ["a.md", "b.md", "c.md"])
     }
+
+    @Test
+    func createsZeroByteEmptyNotesWithAutoNumberedNamesAndRejectsInvalidBaseName() throws {
+        let vaultDir = try makeTempVault()
+        defer { try? FileManager.default.removeItem(at: vaultDir) }
+        let entry = MarkdownVaultEntry(displayName: "Vault", path: vaultDir.path)
+
+        let first = try service.createEmptyNote(vault: entry, rootURL: vaultDir, subfolder: "Drafts")
+        let second = try service.createEmptyNote(vault: entry, rootURL: vaultDir, subfolder: "Drafts")
+        let third = try service.createEmptyNote(vault: entry, rootURL: vaultDir, subfolder: "Drafts")
+
+        #expect(first.summary.relativePath == "Drafts/Untitled.md")
+        #expect(second.summary.relativePath == "Drafts/Untitled 2.md")
+        #expect(third.summary.relativePath == "Drafts/Untitled 3.md")
+        #expect(first.content.isEmpty)
+        #expect(first.version.fileSize == 0)
+        #expect(first.summary.excerpt.isEmpty)
+        #expect(try Data(contentsOf: vaultDir.appendingPathComponent("Drafts/Untitled.md")).isEmpty)
+
+        #expect(throws: MarkdownVaultError.invalidPath) {
+            try service.createEmptyNote(vault: entry, rootURL: vaultDir, baseName: "   ...   ")
+        }
+    }
+
+    @Test
+    func renamesNotesWithoutOverwritingExistingFilesAndAllowsCaseOnlyRename() throws {
+        let vaultDir = try makeTempVault()
+        defer { try? FileManager.default.removeItem(at: vaultDir) }
+        let entry = MarkdownVaultEntry(displayName: "Vault", path: vaultDir.path)
+
+        let alpha = try service.createNote(vault: entry, rootURL: vaultDir, title: "alpha", frontmatterTemplate: "")
+        let beta = try service.createNote(vault: entry, rootURL: vaultDir, title: "beta", frontmatterTemplate: "")
+
+        // Attempting to overwrite an existing file must fail cleanly without modifying either note.
+        #expect(throws: MarkdownVaultError.noteAlreadyExists) {
+            try service.renameNote(vault: entry, rootURL: vaultDir, relativePath: alpha.summary.relativePath, newTitle: "beta")
+        }
+        #expect(FileManager.default.fileExists(atPath: vaultDir.appendingPathComponent("alpha.md").path))
+        #expect(try String(contentsOf: vaultDir.appendingPathComponent("beta.md"), encoding: .utf8) == beta.content)
+
+        // Case-only rename on APFS succeeds for the same inode.
+        let recased = try service.renameNote(vault: entry, rootURL: vaultDir, relativePath: "alpha.md", newTitle: "Alpha")
+        #expect(recased.summary.relativePath == "Alpha.md")
+        #expect(recased.content == alpha.content)
+
+        // Normal rename moves the file and keeps body intact.
+        let renamed = try service.renameNote(vault: entry, rootURL: vaultDir, relativePath: "Alpha.md", newTitle: "Renamed Note")
+        #expect(renamed.summary.relativePath == "Renamed Note.md")
+        #expect(!FileManager.default.fileExists(atPath: vaultDir.appendingPathComponent("Alpha.md").path))
+
+        // Invalid filename is rejected.
+        #expect(throws: MarkdownVaultError.invalidPath) {
+            try service.renameNote(vault: entry, rootURL: vaultDir, relativePath: "Renamed Note.md", newTitle: "...")
+        }
+    }
+
+    @Test
+    func stripsMarkdownFromExcerptsAndPlainTextCopy() throws {
+        let vaultDir = try makeTempVault()
+        defer { try? FileManager.default.removeItem(at: vaultDir) }
+        let entry = MarkdownVaultEntry(displayName: "Vault", path: vaultDir.path)
+
+        let raw = """
+        ---
+        title: "Clean Summary"
+        ---
+        # test
+        ### Hello World
+        > [!NOTE] Important note
+        - [x] **Done** with `code` and [link](https://example.com) and [[Target|Alias]]
+        ![diagram](img.png) ==highlight==
+        ```swift
+        let x = 1
+        ```
+        """
+        let noteURL = vaultDir.appendingPathComponent("summary.md")
+        try Data(raw.utf8).write(to: noteURL)
+        let doc = try service.loadNote(vault: entry, rootURL: vaultDir, relativePath: "summary.md")
+        #expect(!doc.summary.excerpt.contains("#"))
+        #expect(!doc.summary.excerpt.contains("```"))
+        #expect(!doc.summary.excerpt.contains("**"))
+        #expect(doc.summary.excerpt.contains("test Hello World"))
+        #expect(doc.summary.excerpt.contains("Alias"))
+        #expect(doc.summary.excerpt.contains("link"))
+
+        let plain = service.plainText(from: raw)
+        #expect(!plain.contains("title:"))
+        #expect(!plain.contains("```"))
+        #expect(!plain.contains("[!NOTE]"))
+        #expect(plain.contains("Hello World"))
+        #expect(plain.contains("Done with code and link and Alias"))
+        #expect(plain.contains("let x = 1"))
+    }
+
+    @Test
+    func extractsOutlineSkippingFrontmatterAndCodeFences() {
+        let markdown = """
+        ---
+        title: Doc
+        tags: [a]
+        ---
+        # Top Heading
+
+        ```md
+        # Not A Heading
+        ```
+
+        ## Second **Styled** Heading
+        ### Third [Link](https://example.com)
+        """
+        let outline = service.extractOutline(from: markdown)
+        #expect(outline.count == 3)
+        #expect(outline[0] == MarkdownVaultHeading(id: "folio-h-0", level: 1, text: "Top Heading", lineIndex: 4))
+        #expect(outline[1] == MarkdownVaultHeading(id: "folio-h-1", level: 2, text: "Second Styled Heading", lineIndex: 10))
+        #expect(outline[2] == MarkdownVaultHeading(id: "folio-h-2", level: 3, text: "Third Link", lineIndex: 11))
+    }
+
+    @Test
+    func togglesTaskItemsPreservingCRLFAndSkippingCodeFencesAndFrontmatter() {
+        let content = "---\r\ntitle: Tasks\r\n---\r\n- [ ] First\r\n* [X] Second\r\n+ [ ] Third\r\n```\r\n- [ ] Inside Fence\r\n```\r\nPlain line"
+        #expect(service.toggleTaskListItem(atLine: 1, in: content) == nil)
+        #expect(service.toggleTaskListItem(atLine: 7, in: content) == nil)
+        #expect(service.toggleTaskListItem(atLine: 9, in: content) == nil)
+        #expect(service.toggleTaskListItem(atLine: 99, in: content) == nil)
+
+        let toggledFirst = service.toggleTaskListItem(atLine: 3, in: content)
+        #expect(toggledFirst?.contains("- [x] First\r\n") == true)
+        #expect(toggledFirst?.contains("\r\n") == true)
+
+        let toggledSecond = service.toggleTaskListItem(atLine: 4, in: content)
+        #expect(toggledSecond?.contains("* [ ] Second\r\n") == true)
+
+        let toggledThird = service.toggleTaskListItem(atLine: 5, in: content)
+        #expect(toggledThird?.contains("+ [x] Third\r\n") == true)
+    }
+
+    @Test
+    func computesDocumentStatsForEmptyAndMixedCJKText() {
+        let empty = service.documentStats(from: "")
+        #expect(empty == MarkdownVaultStats(wordCount: 0, characterCount: 0, lineCount: 0, readingMinutes: 0))
+
+        let mixed = "---\ntitle: Mix\n---\nHello world 你好世界\nSecond line"
+        let stats = service.documentStats(from: mixed)
+        #expect(stats.wordCount == 8)
+        #expect(stats.lineCount == 2)
+        #expect(stats.readingMinutes == 1)
+    }
 }

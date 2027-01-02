@@ -384,4 +384,107 @@ struct MarkdownVaultStoreTests {
             #expect(lockedStore.errorMessage == MarkdownVaultError.invalidVaultRoot.localizationKey)
         }
     }
+
+    @Test
+    func createsEmptyNoteRenamesAndTogglesTasksViaStore() async throws {
+        let fixture = try makeFixture()
+        defer {
+            fixture.defaults.removePersistentDomain(forName: fixture.suite)
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+
+        let store = MarkdownVaultStore(defaults: fixture.defaults, configKey: "cfg")
+        _ = try store.addVault(url: fixture.root)
+
+        let empty1 = try #require(store.createEmptyNote())
+        let empty2 = try #require(store.createEmptyNote())
+        #expect(empty1.summary.relativePath == "Untitled.md")
+        #expect(empty2.summary.relativePath == "Untitled 2.md")
+        #expect(store.draftText.isEmpty)
+
+        // Rename updates index and selection, while refusing collision with Untitled.md.
+        #expect(store.renameSelectedNote(to: "Untitled") == nil)
+        #expect(store.selectedNoteID == empty2.summary.id)
+
+        let renamed = try #require(store.renameSelectedNote(to: "Roadmap"))
+        #expect(renamed.summary.relativePath == "Roadmap.md")
+        #expect(store.selectedNoteID == renamed.summary.id)
+        #expect(store.filteredNotes.contains { $0.relativePath == "Roadmap.md" })
+        #expect(!store.filteredNotes.contains { $0.relativePath == "Untitled 2.md" })
+
+        store.updateDraft("- [ ] Ship Folio\nLinks to [[Untitled]]")
+        #expect(store.flushPendingSave())
+        #expect(store.toggleTask(atLine: 0))
+        #expect(store.draftText.hasPrefix("- [x] Ship Folio"))
+        #expect(try String(contentsOf: fixture.root.appendingPathComponent("Roadmap.md"), encoding: .utf8).hasPrefix("- [x] Ship Folio"))
+
+        await store.refreshAll().value
+        let untitled = try #require(store.notes.first { $0.relativePath == "Untitled.md" })
+        #expect(store.backlinks(for: untitled).map(\.relativePath) == ["Roadmap.md"])
+        #expect(store.activeVaultRootURL(for: untitled.vaultID) != nil)
+        #expect(store.fileURL(for: untitled)?.lastPathComponent == "Untitled.md")
+
+        // Navigation wraps in both directions.
+        let before = store.selectedNoteID
+        store.selectAdjacent(in: .next)
+        #expect(store.selectedNoteID != before)
+        store.selectAdjacent(in: .previous)
+        #expect(store.selectedNoteID == before)
+    }
+
+    @Test
+    func deleteNoteUsesTrashSeamRefusesSymlinksAndPreservesStateOnFailure() async throws {
+        let fixture = try makeFixture()
+        let outside = try makeFixture()
+        defer {
+            fixture.defaults.removePersistentDomain(forName: fixture.suite)
+            outside.defaults.removePersistentDomain(forName: outside.suite)
+            try? FileManager.default.removeItem(at: fixture.root)
+            try? FileManager.default.removeItem(at: outside.root)
+        }
+
+        let noteA = fixture.root.appendingPathComponent("A.md")
+        let noteB = fixture.root.appendingPathComponent("B.md")
+        try Data("# A".utf8).write(to: noteA)
+        try Data("# B".utf8).write(to: noteB)
+
+        let store = MarkdownVaultStore(defaults: fixture.defaults, configKey: "cfg")
+        let entry = try store.addVault(url: fixture.root)
+        await store.refreshAll().value
+        let idA = "\(entry.id.uuidString):A.md"
+        let idB = "\(entry.id.uuidString):B.md"
+        store.selectNote(id: idA)
+
+        // Trash failure must leave note selected and indexed.
+        let failed = store.deleteNote(id: idA) { _ in
+            throw NSError(domain: "Test", code: 1)
+        }
+        #expect(!failed)
+        #expect(store.notes.count == 2)
+        #expect(store.selectedNoteID == idA)
+
+        // Successful trash removes note and advances selection.
+        var trashed: [URL] = []
+        let ok = store.deleteNote(id: idA) { url in
+            trashed.append(url)
+            try FileManager.default.removeItem(at: url)
+        }
+        #expect(ok)
+        #expect(trashed.map(\.lastPathComponent) == ["A.md"])
+        #expect(store.selectedNoteID == idB)
+
+        // Replace B.md with an escaping symlink after scan; deleteNote must refuse to trash it.
+        let secret = outside.root.appendingPathComponent("secret.md")
+        try Data("secret".utf8).write(to: secret)
+        try FileManager.default.removeItem(at: noteB)
+        try FileManager.default.createSymbolicLink(at: noteB, withDestinationURL: secret)
+
+        var symlinkTrashed = false
+        let refused = store.deleteNote(id: idB) { _ in
+            symlinkTrashed = true
+        }
+        #expect(!refused)
+        #expect(!symlinkTrashed)
+        #expect(FileManager.default.fileExists(atPath: secret.path))
+    }
 }

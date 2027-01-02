@@ -111,6 +111,34 @@ public struct MarkdownVaultParsedMetadata: Equatable, Sendable {
     public let hasMalformedFrontmatter: Bool
 }
 
+public struct MarkdownVaultHeading: Equatable, Identifiable, Sendable {
+    public let id: String
+    public let level: Int
+    public let text: String
+    public let lineIndex: Int
+
+    public init(id: String, level: Int, text: String, lineIndex: Int) {
+        self.id = id
+        self.level = level
+        self.text = text
+        self.lineIndex = lineIndex
+    }
+}
+
+public struct MarkdownVaultStats: Equatable, Sendable {
+    public let wordCount: Int
+    public let characterCount: Int
+    public let lineCount: Int
+    public let readingMinutes: Int
+
+    public init(wordCount: Int, characterCount: Int, lineCount: Int, readingMinutes: Int) {
+        self.wordCount = wordCount
+        self.characterCount = characterCount
+        self.lineCount = lineCount
+        self.readingMinutes = readingMinutes
+    }
+}
+
 public enum MarkdownVaultError: Error, Equatable, Sendable {
     case invalidVaultRoot
     case invalidPath
@@ -484,6 +512,130 @@ public struct MarkdownVaultService: Sendable {
         }
     }
 
+    public func createEmptyNote(
+        vault: MarkdownVaultEntry,
+        rootURL: URL,
+        subfolder: String = "",
+        baseName: String = "Untitled"
+    ) throws -> MarkdownVaultDocument {
+        guard let sanitized = sanitizeNoteFilename(baseName) else {
+            throw MarkdownVaultError.invalidPath
+        }
+        let stem = String(sanitized.dropLast(3))
+        let subfolderComponents = try validateRelativeSubfolder(subfolder)
+        let canonicalRoot = try validateVaultRoot(rootURL)
+        let parentFD = try openDirectoryChain(
+            rootPath: canonicalRoot.path(percentEncoded: false),
+            components: subfolderComponents,
+            createMissing: true
+        )
+        defer { close(parentFD) }
+
+        let emptyData = Data()
+        for index in 1...10_000 {
+            let fileName = index == 1 ? "\(stem).md" : "\(stem) \(index).md"
+            let fileFD = openat(parentFD, fileName, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o644)
+            if fileFD < 0 {
+                let code = errno
+                if code == EEXIST { continue }
+                throw mapErrno(code)
+            }
+            guard fsync(fileFD) == 0 else {
+                let code = errno
+                close(fileFD)
+                unlinkat(parentFD, fileName, 0)
+                throw mapErrno(code)
+            }
+            var info = stat()
+            guard fstat(fileFD, &info) == 0 else {
+                let code = errno
+                close(fileFD)
+                unlinkat(parentFD, fileName, 0)
+                throw mapErrno(code)
+            }
+            close(fileFD)
+            let relativePath = (subfolderComponents + [fileName]).joined(separator: "/")
+            return makeDocument(
+                vault: vault,
+                relativePath: relativePath,
+                content: "",
+                data: emptyData,
+                info: info
+            )
+        }
+        throw MarkdownVaultError.noteAlreadyExists
+    }
+
+    public func renameNote(
+        vault: MarkdownVaultEntry,
+        rootURL: URL,
+        relativePath: String,
+        newTitle: String
+    ) throws -> MarkdownVaultDocument {
+        let components = try validateRelativeNotePath(relativePath)
+        guard let newFileName = sanitizeNoteFilename(newTitle) else {
+            throw MarkdownVaultError.invalidPath
+        }
+        let parentComponents = Array(components.dropLast())
+        let oldFileName = components[components.count - 1]
+        let newComponents = parentComponents + [newFileName]
+        let newRelativePath = newComponents.joined(separator: "/")
+        _ = try validateRelativeNotePath(newRelativePath)
+
+        let canonicalRoot = try validateVaultRoot(rootURL)
+        let parentFD = try openDirectoryChain(
+            rootPath: canonicalRoot.path(percentEncoded: false),
+            components: parentComponents,
+            createMissing: false
+        )
+        defer { close(parentFD) }
+
+        let (data, oldInfo) = try readRegularFile(in: parentFD, named: oldFileName)
+        guard let content = String(data: data, encoding: .utf8) else {
+            throw MarkdownVaultError.ioFailure("Invalid UTF-8")
+        }
+        if oldFileName == newFileName {
+            return makeDocument(
+                vault: vault,
+                relativePath: newRelativePath,
+                content: content,
+                data: data,
+                info: oldInfo
+            )
+        }
+
+        if renameatx_np(parentFD, oldFileName, parentFD, newFileName, UInt32(RENAME_EXCL)) != 0 {
+            let code = errno
+            // Allow case-only renames on case-insensitive APFS when both names resolve to the same inode.
+            if code == EEXIST, oldFileName.lowercased() == newFileName.lowercased() {
+                var targetInfo = stat()
+                if fstatat(parentFD, newFileName, &targetInfo, AT_SYMLINK_NOFOLLOW) == 0,
+                   targetInfo.st_dev == oldInfo.st_dev,
+                   targetInfo.st_ino == oldInfo.st_ino {
+                    guard renameat(parentFD, oldFileName, parentFD, newFileName) == 0 else {
+                        throw mapErrno(errno)
+                    }
+                } else {
+                    throw MarkdownVaultError.noteAlreadyExists
+                }
+            } else {
+                throw mapErrno(code)
+            }
+        }
+
+        let (updatedData, updatedInfo) = try readRegularFile(in: parentFD, named: newFileName)
+        guard let updatedContent = String(data: updatedData, encoding: .utf8) else {
+            throw MarkdownVaultError.ioFailure("Invalid UTF-8")
+        }
+        return makeDocument(
+            vault: vault,
+            relativePath: newRelativePath,
+            content: updatedContent,
+            data: updatedData,
+            info: updatedInfo
+        )
+    }
+
     public func saveNote(
         vault: MarkdownVaultEntry,
         rootURL: URL,
@@ -559,9 +711,14 @@ public struct MarkdownVaultService: Sendable {
 
     // MARK: - Metadata Parsing
 
+    public func frontmatterLineOffset(in content: String) -> Int {
+        let normalized = normalizeLineEndings(content)
+        return extractFrontmatter(from: normalized).bodyLineOffset
+    }
+
     public func parseMetadata(from markdown: String) -> MarkdownVaultParsedMetadata {
         let normalized = normalizeLineEndings(markdown)
-        let (frontmatterTitle, frontmatterTags, body, malformed) = extractFrontmatter(from: normalized)
+        let (frontmatterTitle, frontmatterTags, body, _, malformed) = extractFrontmatter(from: normalized)
         let strippedBody = stripCodeSpansAndFences(from: body)
         let inlineTags = extractInlineTags(from: strippedBody)
         let wikilinks = extractWikilinks(from: strippedBody)
@@ -584,29 +741,152 @@ public struct MarkdownVaultService: Sendable {
         )
     }
 
+    public func extractOutline(from content: String) -> [MarkdownVaultHeading] {
+        let normalized = normalizeLineEndings(content)
+        let extracted = extractFrontmatter(from: normalized)
+        let lines = extracted.body.split(separator: "\n", omittingEmptySubsequences: false)
+        var headings: [MarkdownVaultHeading] = []
+        var activeFence: Character?
+        var activeFenceCount = 0
+
+        for (offset, rawLine) in lines.enumerated() {
+            let line = String(rawLine)
+            if updateFenceState(for: line, activeFence: &activeFence, activeFenceCount: &activeFenceCount) {
+                continue
+            }
+            guard activeFence == nil else { continue }
+            guard let parsed = parseATXHeading(line) else { continue }
+            let cleanText = stripInlineMarkdown(parsed.text)
+            guard !cleanText.isEmpty else { continue }
+            headings.append(MarkdownVaultHeading(
+                id: "folio-h-\(headings.count)",
+                level: parsed.level,
+                text: cleanText,
+                lineIndex: extracted.bodyLineOffset + offset
+            ))
+        }
+        return headings
+    }
+
+    public func toggleTaskListItem(atLine targetLine: Int, in content: String) -> String? {
+        guard targetLine >= 0 else { return nil }
+        let lineSlices = splitLinesPreservingEndings(content)
+        guard targetLine < lineSlices.count else { return nil }
+
+        let bodyStartLine = frontmatterLineOffset(in: content)
+        guard targetLine >= bodyStartLine else { return nil }
+
+        var activeFence: Character?
+        var activeFenceCount = 0
+        for index in bodyStartLine...targetLine {
+            let lineText = String(content[lineSlices[index].textRange])
+            let isFenceLine = updateFenceState(
+                for: lineText,
+                activeFence: &activeFence,
+                activeFenceCount: &activeFenceCount
+            )
+            if index == targetLine, isFenceLine || activeFence != nil {
+                return nil
+            }
+        }
+
+        let targetSlice = lineSlices[targetLine]
+        let lineText = String(content[targetSlice.textRange])
+        guard let regex = try? NSRegularExpression(pattern: #"^([ \t]*[-*+][ \t]+\[)([ xX])(\](?:[ \t]|$))"#),
+              let match = regex.firstMatch(in: lineText, range: NSRange(lineText.startIndex..., in: lineText)),
+              let stateRange = Range(match.range(at: 2), in: lineText)
+        else {
+            return nil
+        }
+
+        let currentMark = lineText[stateRange]
+        let replacement = (currentMark == " ") ? "x" : " "
+        let utf16Offset = lineText.utf16.distance(from: lineText.startIndex, to: stateRange.lowerBound)
+        let absoluteStart = content.utf16.index(targetSlice.textRange.lowerBound, offsetBy: utf16Offset)
+        let absoluteEnd = content.utf16.index(absoluteStart, offsetBy: 1)
+
+        var updated = content
+        updated.replaceSubrange(absoluteStart..<absoluteEnd, with: replacement)
+        return updated
+    }
+
+    public func plainText(from markdown: String) -> String {
+        let normalized = normalizeLineEndings(markdown)
+        let body = extractFrontmatter(from: normalized).body
+        return plainTextLines(from: body)
+            .joined(separator: "\n")
+            .replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    public func documentStats(from markdown: String) -> MarkdownVaultStats {
+        let normalized = normalizeLineEndings(markdown)
+        let body = extractFrontmatter(from: normalized).body
+        guard !body.isEmpty else {
+            return MarkdownVaultStats(wordCount: 0, characterCount: 0, lineCount: 0, readingMinutes: 0)
+        }
+        var trimmedForLines = body
+        if trimmedForLines.hasSuffix("\n") { trimmedForLines.removeLast() }
+        let lineCount = trimmedForLines.isEmpty ? 0 : trimmedForLines.split(separator: "\n", omittingEmptySubsequences: false).count
+
+        var charCount = 0
+        for ch in body where ch != "\n" && ch != "\r" {
+            charCount += 1
+        }
+
+        let plain = plainTextLines(from: body).joined(separator: " ")
+        var words = 0
+        var inWordRun = false
+        for scalar in plain.unicodeScalars {
+            if isCJKScalar(scalar) {
+                if inWordRun {
+                    words += 1
+                    inWordRun = false
+                }
+                words += 1
+            } else if CharacterSet.alphanumerics.contains(scalar) {
+                inWordRun = true
+            } else if inWordRun, (scalar == "'" || scalar == "-") {
+                continue
+            } else if inWordRun {
+                words += 1
+                inWordRun = false
+            }
+        }
+        if inWordRun { words += 1 }
+        let minutes = words == 0 ? 0 : max(1, (words + 199) / 200)
+        return MarkdownVaultStats(
+            wordCount: words,
+            characterCount: charCount,
+            lineCount: lineCount,
+            readingMinutes: minutes
+        )
+    }
+
     private func extractFrontmatter(
         from content: String
-    ) -> (title: String?, tags: [String], body: String, malformed: Bool) {
+    ) -> (title: String?, tags: [String], body: String, bodyLineOffset: Int, malformed: Bool) {
         var source = content
         if source.hasPrefix("\u{FEFF}") {
             source.removeFirst()
         }
         guard source.hasPrefix("---\n") else {
-            return (nil, [], source, false)
+            return (nil, [], source, 0, false)
         }
 
         let afterOpen = source.index(source.startIndex, offsetBy: 4)
         let rest = source[afterOpen...]
         let closeRange = findFrontmatterClosingRange(in: rest)
         guard let closeRange else {
-            return (nil, [], source, true)
+            return (nil, [], source, 0, true)
         }
 
         let yamlSlice = rest[..<closeRange.lowerBound]
         if yamlSlice.utf8.count > Self.maxFrontmatterBytes {
-            return (nil, [], source, true)
+            return (nil, [], source, 0, true)
         }
 
+        let bodyLineOffset = source[..<closeRange.upperBound].reduce(0) { $0 + ($1 == "\n" ? 1 : 0) }
         let body = String(rest[closeRange.upperBound...])
         let lines = yamlSlice.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
 
@@ -671,7 +951,7 @@ public struct MarkdownVaultService: Sendable {
                 }
             }
         }
-        return (title, tags, body, malformed)
+        return (title, tags, body, bodyLineOffset, malformed)
     }
 
     private func findFrontmatterClosingRange(in rest: Substring) -> Range<String.Index>? {
@@ -992,11 +1272,190 @@ public struct MarkdownVaultService: Sendable {
     }
 
     private func buildExcerpt(from body: String) -> String {
-        let collapsed = body
+        let collapsed = plainTextLines(from: body)
+            .joined(separator: " ")
             .split(whereSeparator: { $0.isWhitespace || $0.isNewline })
             .prefix(40)
             .joined(separator: " ")
         return String(collapsed.prefix(160))
+    }
+
+    private func plainTextLines(from body: String) -> [String] {
+        let lines = body.split(separator: "\n", omittingEmptySubsequences: false)
+        var output: [String] = []
+        var activeFence: Character?
+        var activeFenceCount = 0
+
+        for rawLine in lines {
+            let line = String(rawLine)
+            if updateFenceState(for: line, activeFence: &activeFence, activeFenceCount: &activeFenceCount) {
+                continue
+            }
+            if activeFence != nil {
+                output.append(line)
+                continue
+            }
+            var trimmed = line.trimmingCharacters(in: .whitespaces)
+            if isHorizontalRuleLine(trimmed) {
+                continue
+            }
+            while trimmed.hasPrefix(">") {
+                trimmed.removeFirst()
+                if trimmed.hasPrefix(" ") { trimmed.removeFirst() }
+                trimmed = trimmed.trimmingCharacters(in: .whitespaces)
+            }
+            if let callout = trimmed.range(
+                of: #"^\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION|INFO|QUOTE)\][+-]?[ \t]*"#,
+                options: [.regularExpression, .caseInsensitive]
+            ) {
+                trimmed.removeSubrange(callout)
+            }
+            if let heading = parseATXHeading(trimmed) {
+                trimmed = heading.text
+            } else {
+                trimmed = trimmed.replacingOccurrences(
+                    of: #"^[-*+][ \t]+\[[ xX]\][ \t]*"#,
+                    with: "",
+                    options: .regularExpression
+                )
+                trimmed = trimmed.replacingOccurrences(
+                    of: #"^(?:[-*+]|\d+[.)])[ \t]+"#,
+                    with: "",
+                    options: .regularExpression
+                )
+            }
+            output.append(stripInlineMarkdown(trimmed))
+        }
+        return output
+    }
+
+    private func stripInlineMarkdown(_ text: String) -> String {
+        var result = text
+        // Images ![alt](url) -> alt, Obsidian embeds ![[target|alt]] -> alt/target.
+        result = result.replacingOccurrences(
+            of: #"!\[\[([^\]|]+)\|([^\]]+)\]\]"#,
+            with: "$2",
+            options: .regularExpression
+        )
+        result = result.replacingOccurrences(
+            of: #"!\[\[([^\]]+)\]\]"#,
+            with: "$1",
+            options: .regularExpression
+        )
+        result = result.replacingOccurrences(
+            of: #"!\[([^\]]*)\]\([^)]+\)"#,
+            with: "$1",
+            options: .regularExpression
+        )
+        // Standard links [text](url) -> text, Wikilinks [[target|alias]] -> alias/target.
+        result = result.replacingOccurrences(
+            of: #"\[([^\]]+)\]\([^)]+\)"#,
+            with: "$1",
+            options: .regularExpression
+        )
+        result = result.replacingOccurrences(
+            of: #"\[\[([^\]|]+)\|([^\]]+)\]\]"#,
+            with: "$2",
+            options: .regularExpression
+        )
+        result = result.replacingOccurrences(
+            of: #"\[\[([^\]]+)\]\]"#,
+            with: "$1",
+            options: .regularExpression
+        )
+        // Inline wrappers: bold, italic, strikethrough, highlight, inline code.
+        for pattern in [
+            #"\*\*([^*]+)\*\*"#,
+            #"__([^_]+)__"#,
+            #"~~([^~]+)~~"#,
+            #"==([^=]+)=="#,
+            #"`([^`]+)`"#,
+            #"\*([^*]+)\*"#,
+            #"(?<![\p{L}\p{N}])_([^_]+)_(?![\p{L}\p{N}])"#,
+        ] {
+            result = result.replacingOccurrences(of: pattern, with: "$1", options: .regularExpression)
+        }
+        return result.trimmingCharacters(in: .whitespaces)
+    }
+
+    private func parseATXHeading(_ line: String) -> (level: Int, text: String)? {
+        guard let regex = try? NSRegularExpression(pattern: #"^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$"#),
+              let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+              let hashRange = Range(match.range(at: 1), in: line),
+              let textRange = Range(match.range(at: 2), in: line)
+        else {
+            return nil
+        }
+        return (line[hashRange].count, String(line[textRange]))
+    }
+
+    private func isHorizontalRuleLine(_ trimmed: String) -> Bool {
+        guard trimmed.count >= 3 else { return false }
+        let compact = trimmed.filter { $0 != " " && $0 != "\t" }
+        guard compact.count >= 3, let marker = compact.first, marker == "-" || marker == "*" || marker == "_" else {
+            return false
+        }
+        return compact.allSatisfy { $0 == marker }
+    }
+
+    private func updateFenceState(
+        for line: String,
+        activeFence: inout Character?,
+        activeFenceCount: inout Int
+    ) -> Bool {
+        let trimmed = line.drop(while: { $0 == " " || $0 == "\t" })
+        guard let first = trimmed.first, first == "`" || first == "~" else { return false }
+        let count = trimmed.prefix(while: { $0 == first }).count
+        if let fence = activeFence {
+            if first == fence, count >= activeFenceCount {
+                let remainder = trimmed.dropFirst(count).trimmingCharacters(in: .whitespaces)
+                if remainder.isEmpty {
+                    activeFence = nil
+                    activeFenceCount = 0
+                    return true
+                }
+            }
+            return false
+        }
+        if count >= 3 {
+            activeFence = first
+            activeFenceCount = count
+            return true
+        }
+        return false
+    }
+
+    private func splitLinesPreservingEndings(_ string: String) -> [(textRange: Range<String.Index>, fullRange: Range<String.Index>)] {
+        var result: [(Range<String.Index>, Range<String.Index>)] = []
+        var lineStart = string.startIndex
+        var cursor = string.startIndex
+        while cursor < string.endIndex {
+            let char = string[cursor]
+            if char == "\r\n" {
+                let next = string.index(after: cursor)
+                result.append((lineStart..<cursor, lineStart..<next))
+                lineStart = next
+                cursor = next
+            } else if char == "\n" || char == "\r" {
+                let next = string.index(after: cursor)
+                result.append((lineStart..<cursor, lineStart..<next))
+                lineStart = next
+                cursor = next
+            } else {
+                cursor = string.index(after: cursor)
+            }
+        }
+        result.append((lineStart..<string.endIndex, lineStart..<string.endIndex))
+        return result
+    }
+
+    private func isCJKScalar(_ scalar: UnicodeScalar) -> Bool {
+        let v = scalar.value
+        return (0x3400...0x4DBF).contains(v)
+            || (0x4E00...0x9FFF).contains(v)
+            || (0x3040...0x30FF).contains(v)
+            || (0xAC00...0xD7AF).contains(v)
+            || (0xF900...0xFAFF).contains(v)
     }
 
     private func normalizeLineEndings(_ string: String) -> String {

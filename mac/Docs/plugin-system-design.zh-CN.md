@@ -139,7 +139,7 @@ CI 比较远程索引和提交的副本，逐项检查访问页、源码及许�
 
 - **笔记库与权限边界：** 仅在用户点击「添加笔记库」时通过 `NSOpenPanel` 与安全作用域书签授权访问所选文件夹（无需完全磁盘访问权限），停用或移除时自动释放作用域。自动检测 `.obsidian` 目录并显示 Obsidian 标记，只读检测且绝不修改 `.obsidian/`。
 - **扫描与安全限制：** 通过 `openat`/`O_NOFOLLOW` 逐级校验并拒绝 `../`、绝对路径、非法文件名字符与逃逸符号链接；跳过 `.git`、`.obsidian` 与 `.trash`；单文件上限 2 MiB，目录深度上限 8，笔记数量上限 2,000。
-- **解析、搜索与编辑：** 解析 YAML frontmatter（`title`、`tags` 并安全处理异常 YAML）、行内 `#tags`（跳过代码块）和 `[[wikilink]]` 引用；支持按文件名、标题、标签与正文搜索；新建笔记自动净化文件名并支持默认子文件夹与 `{{title}}`/`{{date}}` frontmatter 模板；实时预览复用 `MarkdownRenderer`；编辑采用防抖原子写回，并在保存前核对纳秒级 mtime 与 SHA-256 内容哈希，检测到外部修改时阻止静默覆盖并提供「重新加载」与「覆盖保存」。
+- **解析、搜索、编辑与预览：** 解析 YAML frontmatter（`title`、`tags` 并安全处理异常 YAML）、行内 `#tags`（跳过代码块）和 `[[wikilink]]` 引用；侧栏摘要自动剥离 Markdown 标记并支持 `⌘1`–`⌘9`、`⌘↑`/`⌘↓` 导航与右键操作（在 Finder 中显示、用默认应用打开、复制源码／纯文本、防覆盖安全重命名、移到废纸篓）；点 `+` 立即以 `O_CREAT | O_EXCL | O_NOFOLLOW` 创建 0 字节空白笔记（`Untitled.md`、`Untitled 2.md`…）并聚焦，保留 `createNote(title:frontmatterTemplate:)` 兼容路径与「插入 Frontmatter」动作；编辑端使用原生 `NSTextView`（透明背景、输入法安全语法着色、格式工具栏、智能回车续写、大纲跳转与反向链接）；预览端使用离线无 JS 的 `MarkdownWebView` + `MarkdownVaultPreviewHTML`（严格 CSP、GFM 对齐表格、通过 `folio-task://` 切回真实源码的待办复选框、提示标注、通过 `folio-copy://` 复制的语法高亮代码块、经 `realpath` 校验笔记库边界的本地图片与 `![[...]]` 嵌入、`folio-wiki://` 双链跳转、自动链接、高亮、公式与脚注）；编辑采用防抖原子写回并核对纳秒级 mtime 与 SHA-256 内容哈希，检测到外部修改时阻止静默覆盖并提供「重新加载」与「覆盖保存」。
 
 ## 扩展接口设计
 

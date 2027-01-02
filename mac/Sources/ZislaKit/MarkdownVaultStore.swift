@@ -23,6 +23,12 @@ public final class MarkdownVaultStore: ObservableObject {
 
     public typealias VaultResolver = (MarkdownVaultEntry) -> (url: URL, stopAccessing: (() -> Void)?)?
     public typealias PickedScopeAcquirer = (URL) -> (() -> Void)?
+    public typealias ItemTrasher = (URL) throws -> Void
+
+    public enum NavigationDirection {
+        case previous
+        case next
+    }
 
     public static let defaultConfigKey = "dev.zisla.markdown-vault.config"
 
@@ -516,7 +522,45 @@ public final class MarkdownVaultStore: ObservableObject {
         filteredNotes = service.search(query: searchQuery, notes: notes, searchBodies: searchBodies)
     }
 
-    // MARK: - Create & Wikilinks
+    // MARK: - Create, Rename, Trash, Tasks & Wikilinks
+
+    @discardableResult
+    public func createEmptyNote(
+        in vaultID: UUID? = nil,
+        baseName: String = "Untitled"
+    ) -> MarkdownVaultDocument? {
+        if isDirty {
+            if hasConflict || !flushPendingSave() {
+                return nil
+            }
+        }
+        cancelPendingSave()
+        guard let entry = vaultID.flatMap({ id in vaults.first(where: { $0.id == id }) }) ?? vaults.first,
+              let rootURL = acquireRootURL(for: entry)
+        else {
+            errorMessage = MarkdownVaultError.invalidVaultRoot.localizationKey
+            return nil
+        }
+        do {
+            let created = try service.createEmptyNote(
+                vault: entry,
+                rootURL: rootURL,
+                subfolder: defaultSubfolder,
+                baseName: baseName
+            )
+            updateIndexEntry(with: created)
+            selectedNoteID = created.summary.id
+            loadedDocument = created
+            draftText = created.content
+            isDirty = false
+            hasConflict = false
+            errorMessage = nil
+            return created
+        } catch {
+            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
+            return nil
+        }
+    }
 
     @discardableResult
     public func createNote(title: String, in vaultID: UUID? = nil) -> MarkdownVaultDocument? {
@@ -555,22 +599,192 @@ public final class MarkdownVaultStore: ObservableObject {
     }
 
     @discardableResult
+    public func renameSelectedNote(to newTitle: String) -> MarkdownVaultDocument? {
+        guard let current = loadedDocument else { return nil }
+        return renameNote(id: current.summary.id, to: newTitle)
+    }
+
+    @discardableResult
+    public func renameNote(id: String, to newTitle: String) -> MarkdownVaultDocument? {
+        if id == selectedNoteID, isDirty {
+            if hasConflict || !flushPendingSave() {
+                return nil
+            }
+        }
+        guard let summary = notes.first(where: { $0.id == id }),
+              let entry = vaults.first(where: { $0.id == summary.vaultID }),
+              let rootURL = acquireRootURL(for: entry)
+        else {
+            errorMessage = MarkdownVaultError.noteNotFound.localizationKey
+            return nil
+        }
+        do {
+            let renamed = try service.renameNote(
+                vault: entry,
+                rootURL: rootURL,
+                relativePath: summary.relativePath,
+                newTitle: newTitle
+            )
+            if renamed.summary.id != id {
+                notes.removeAll { $0.id == id }
+                searchBodies.removeValue(forKey: id)
+            }
+            updateIndexEntry(with: renamed)
+            if selectedNoteID == id || selectedNoteID == renamed.summary.id {
+                selectedNoteID = renamed.summary.id
+                loadedDocument = renamed
+                draftText = renamed.content
+                isDirty = false
+                hasConflict = false
+            }
+            errorMessage = nil
+            return renamed
+        } catch {
+            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    @discardableResult
+    public func deleteNote(
+        id: String,
+        trashItem: ItemTrasher? = nil
+    ) -> Bool {
+        guard let summary = notes.first(where: { $0.id == id }),
+              let targetURL = fileURL(for: summary)
+        else {
+            errorMessage = MarkdownVaultError.noteNotFound.localizationKey
+            return false
+        }
+        let remover = trashItem ?? { url in
+            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        }
+        do {
+            try remover(targetURL)
+        } catch {
+            errorMessage = (error as? MarkdownVaultError)?.localizationKey ?? MarkdownVaultError.ioFailure(error.localizedDescription).localizationKey
+            return false
+        }
+
+        let previousFilteredIndex = filteredNotes.firstIndex(where: { $0.id == id })
+        notes.removeAll { $0.id == id }
+        searchBodies.removeValue(forKey: id)
+        recomputeFilteredNotes()
+
+        if selectedNoteID == id {
+            cancelPendingSave()
+            loadedDocument = nil
+            selectedNoteID = nil
+            draftText = ""
+            isDirty = false
+            hasConflict = false
+            if !filteredNotes.isEmpty {
+                let nextIndex = min(previousFilteredIndex ?? 0, filteredNotes.count - 1)
+                selectNote(id: filteredNotes[nextIndex].id)
+            }
+        }
+        errorMessage = nil
+        return true
+    }
+
+    @discardableResult
+    public func toggleTask(atLine lineIndex: Int) -> Bool {
+        guard loadedDocument != nil,
+              let updated = service.toggleTaskListItem(atLine: lineIndex, in: draftText)
+        else {
+            return false
+        }
+        updateDraft(updated)
+        if !hasConflict {
+            _ = flushPendingSave()
+        }
+        return true
+    }
+
+    public func backlinks(for target: MarkdownVaultNoteSummary) -> [MarkdownVaultNoteSummary] {
+        notes.filter { candidate in
+            candidate.id != target.id
+                && candidate.wikilinks.contains { link in
+                    noteMatchesTarget(target, needle: link.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+                }
+        }
+    }
+
+    public func fileURL(for note: MarkdownVaultNoteSummary) -> URL? {
+        guard let entry = vaults.first(where: { $0.id == note.vaultID }),
+              let rootURL = acquireRootURL(for: entry),
+              let components = try? service.validateRelativeNotePath(note.relativePath),
+              let canonicalRoot = try? service.validateVaultRoot(rootURL)
+        else {
+            return nil
+        }
+        let rootPath = canonicalRoot.path(percentEncoded: false)
+        var currentFD = open(rootPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard currentFD >= 0 else { return nil }
+        defer { close(currentFD) }
+
+        for (index, part) in components.enumerated() {
+            var info = stat()
+            guard fstatat(currentFD, part, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return nil }
+            let type = info.st_mode & S_IFMT
+            guard type != S_IFLNK else { return nil }
+            if index < components.count - 1 {
+                guard type == S_IFDIR else { return nil }
+                let nextFD = openat(currentFD, part, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+                guard nextFD >= 0 else { return nil }
+                close(currentFD)
+                currentFD = nextFD
+            } else {
+                guard type == S_IFREG else { return nil }
+            }
+        }
+
+        let candidatePath = (rootPath as NSString).appendingPathComponent(components.joined(separator: "/"))
+        guard let resolved = realpath(candidatePath, nil) else { return nil }
+        defer { free(resolved) }
+        let canonicalFile = String(cString: resolved)
+        let prefix = rootPath.hasSuffix("/") ? rootPath : "\(rootPath)/"
+        guard canonicalFile.hasPrefix(prefix) else { return nil }
+        return URL(fileURLWithPath: canonicalFile)
+    }
+
+    public func activeVaultRootURL(for vaultID: UUID) -> URL? {
+        if let active = activeScopedAccess[vaultID] {
+            return active.url
+        }
+        guard let entry = vaults.first(where: { $0.id == vaultID }) else { return nil }
+        return acquireRootURL(for: entry)
+    }
+
+    public func selectAdjacent(in direction: NavigationDirection) {
+        guard !filteredNotes.isEmpty else { return }
+        guard let selectedNoteID, let index = filteredNotes.firstIndex(where: { $0.id == selectedNoteID }) else {
+            selectNote(id: filteredNotes[0].id)
+            return
+        }
+        let delta = (direction == .previous) ? -1 : 1
+        let nextIndex = (index + delta + filteredNotes.count) % filteredNotes.count
+        selectNote(id: filteredNotes[nextIndex].id)
+    }
+
+    private func noteMatchesTarget(_ note: MarkdownVaultNoteSummary, needle: String) -> Bool {
+        guard !needle.isEmpty else { return false }
+        let pathWithoutExt = note.relativePath.lowercased().hasSuffix(".md")
+            ? String(note.relativePath.lowercased().dropLast(3))
+            : note.relativePath.lowercased()
+        return pathWithoutExt == needle
+            || note.fileStem.lowercased() == needle
+            || note.title.lowercased() == needle
+    }
+
+    @discardableResult
     public func openWikilink(_ target: String) -> Bool {
         let needle = target.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !needle.isEmpty else { return false }
         let currentVaultID = loadedDocument?.summary.vaultID
 
-        func matches(_ note: MarkdownVaultNoteSummary) -> Bool {
-            let pathWithoutExt = note.relativePath.lowercased().hasSuffix(".md")
-                ? String(note.relativePath.lowercased().dropLast(3))
-                : note.relativePath.lowercased()
-            return pathWithoutExt == needle
-                || note.fileStem.lowercased() == needle
-                || note.title.lowercased() == needle
-        }
-
-        if let match = notes.first(where: { $0.vaultID == currentVaultID && matches($0) })
-            ?? notes.first(where: matches) {
+        if let match = notes.first(where: { $0.vaultID == currentVaultID && noteMatchesTarget($0, needle: needle) })
+            ?? notes.first(where: { noteMatchesTarget($0, needle: needle) }) {
             selectNote(id: match.id)
             return selectedNoteID == match.id
         }
