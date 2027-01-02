@@ -991,6 +991,8 @@ final class SideNoticePresenter {
             )
         }
 
+        guard mainFrame.contains(point) else { return nil }
+
         let selectedPriority = SideNoticeLayoutEngine.selectedCompactStatusPriority(
             for: notices,
             settings: resolvedSettings,

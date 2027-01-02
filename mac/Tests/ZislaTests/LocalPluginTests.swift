@@ -244,6 +244,45 @@ struct LocalPluginTests {
         #expect(library.installed.count == 2)
     }
 
+    @Test
+    func localManifestAcceptsOptionalMarketplaceMetadataAndRejectsInvalidValues() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = PluginLibrary(directory: fixture.registryDirectory)
+
+        let richDir = fixture.root.appendingPathComponent("RichPkg", isDirectory: true)
+        try FileManager.default.createDirectory(at: richDir, withIntermediateDirectories: true)
+        let richPayload: [String: Any] = [
+            "schemaVersion": 1,
+            "id": "com.example.rich-local",
+            "version": "1.2.0",
+            "title": "Rich Local Plugin",
+            "message": "Ready.",
+            "summary": "Tracks deployments via the Live Activity SDK.",
+            "category": "developer",
+            "tags": ["CI", "Deploy"],
+            "capabilities": ["live-activity"],
+        ]
+        try JSONSerialization.data(withJSONObject: richPayload)
+            .write(to: richDir.appendingPathComponent("plugin.json"))
+        try await library.install(from: richDir)
+        let installed = try #require(library.installed.first { $0.id == "com.example.rich-local" })
+        #expect(installed.category == .developer)
+        #expect(installed.tags == ["CI", "Deploy"])
+        #expect(installed.capabilities == ["live-activity"])
+
+        let badDir = fixture.root.appendingPathComponent("BadMetaPkg", isDirectory: true)
+        try FileManager.default.createDirectory(at: badDir, withIntermediateDirectories: true)
+        var badPayload = richPayload
+        badPayload["id"] = "com.example.bad-meta"
+        badPayload["capabilities"] = ["Bad Cap!"]
+        try JSONSerialization.data(withJSONObject: badPayload)
+            .write(to: badDir.appendingPathComponent("plugin.json"))
+        await #expect(throws: LocalPluginError.invalidManifest) {
+            try await library.install(from: badDir)
+        }
+    }
+
     #if DEBUG
         @Test
         func thirdPartyStarButtonShowsLeftOfActionsForGitReposHidesForNonGitAndSupportsDebugEnv() async throws {

@@ -8,13 +8,22 @@ import SwiftUI
 struct LockScreenOverlayView: View {
     @ObservedObject var model: AppModel
     @ObservedObject private var media: NowPlayingService
+    @ObservedObject private var pomodoro: PomodoroService
+    @ObservedObject private var aiMonitor: AIStateMonitor
+    @ObservedObject private var networkBattery: NetworkBatteryMonitor
+    @ObservedObject private var bluetoothAudioControl: BluetoothAudioControlService
     @StateObject private var scrubState = MediaScrubState()
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let kind: LockScreenOverlayKind
 
     init(model: AppModel, kind: LockScreenOverlayKind) {
         _model = ObservedObject(wrappedValue: model)
         _media = ObservedObject(wrappedValue: model.media)
+        _pomodoro = ObservedObject(wrappedValue: model.pomodoro)
+        _aiMonitor = ObservedObject(wrappedValue: model.aiMonitor)
+        _networkBattery = ObservedObject(wrappedValue: model.networkBattery)
+        _bluetoothAudioControl = ObservedObject(wrappedValue: model.bluetoothAudioControl)
         self.kind = kind
     }
 
@@ -55,22 +64,127 @@ struct LockScreenOverlayView: View {
     }
 
     private var status: some View {
-        HStack(spacing: 22) {
-            if let battery = model.battery.snapshot {
-                statusItem(
-                    symbol: battery.symbolName,
-                    text: "\(battery.percentInt)% \(batteryDetail(battery))"
-                )
+        let settings = model.settingsStore.settings
+        let badges = LockScreenBluetoothBatteryBadge.make(
+            enabled: settings.lockScreenShowsBluetoothBatteries,
+            devices: networkBattery.devices,
+            controlStatesByAddress: bluetoothAudioControl.statesByAddress
+        )
+        let aiSummary = LockScreenAIStatusSummary.make(
+            enabled: settings.lockScreenShowsAIStatus,
+            aiProgressEnabled: settings.aiProgressEnabled,
+            tasks: aiMonitor.state.tasks
+        )
+        let hasActivePomodoro = settings.lockScreenShowsPomodoro && pomodoro.phase != .idle
+        return VStack(spacing: 8) {
+            HStack(spacing: 22) {
+                if let battery = model.battery.snapshot {
+                    statusItem(
+                        symbol: battery.symbolName,
+                        text: "\(battery.percentInt)% \(batteryDetail(battery))"
+                    )
+                }
+                if settings.weatherEnabled, let weather = model.weather {
+                    statusItem(
+                        symbol: weather.condition.symbolName,
+                        text: "\(Int(weather.temperature.rounded()))° \(weather.condition.summary)"
+                    )
+                }
             }
-            if model.settingsStore.settings.weatherEnabled, let weather = model.weather {
-                statusItem(
-                    symbol: weather.condition.symbolName,
-                    text: "\(Int(weather.temperature.rounded()))° \(weather.condition.summary)"
-                )
+
+            if !badges.isEmpty {
+                bluetoothBatteryRow(badges)
+            }
+
+            if hasActivePomodoro || aiSummary != nil {
+                HStack(spacing: 10) {
+                    if hasActivePomodoro {
+                        pomodoroOverlayCard
+                    }
+                    if let aiSummary {
+                        aiStatusOverlayPill(aiSummary)
+                    }
+                }
             }
         }
         .foregroundStyle(.white.opacity(0.92))
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func bluetoothBatteryRow(_ badges: [LockScreenBluetoothBatteryBadge]) -> some View {
+        let shadow = LockScreenBorderlessShadow.style(reduceTransparency: reduceTransparency)
+        return HStack(spacing: 14) {
+            ForEach(badges) { badge in
+                HStack(spacing: 4) {
+                    Image(systemName: badge.symbolName)
+                        .font(.system(size: 12, weight: .semibold))
+                    Text("\(badge.batteryPercentInt)%")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                    if badge.isCharging {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(badge.name) \(badge.batteryPercentInt)%")
+            }
+        }
+        .shadow(color: .black.opacity(shadow.opacity), radius: shadow.radius, x: 0, y: shadow.yOffset)
+    }
+
+    @ViewBuilder
+    private var pomodoroOverlayCard: some View {
+        if pomodoro.phase == .running {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                if let summary = LockScreenPomodoroSummary.make(
+                    enabled: model.settingsStore.settings.lockScreenShowsPomodoro,
+                    engine: pomodoro.engine,
+                    at: context.date
+                ) {
+                    pomodoroCardContent(summary)
+                }
+            }
+        } else if let summary = LockScreenPomodoroSummary.make(
+            enabled: model.settingsStore.settings.lockScreenShowsPomodoro,
+            engine: pomodoro.engine
+        ) {
+            pomodoroCardContent(summary)
+        }
+    }
+
+    private func pomodoroCardContent(_ summary: LockScreenPomodoroSummary) -> some View {
+        let shadow = LockScreenBorderlessShadow.style(reduceTransparency: reduceTransparency)
+        return HStack(spacing: 6) {
+            Image(systemName: summary.symbolName)
+                .font(.system(size: 12, weight: .semibold))
+            Text(AppLocalization.string(summary.mode.title, locale: locale))
+                .font(.system(size: 12, weight: .medium))
+            Text(summary.clockText)
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+        }
+        .shadow(color: .black.opacity(shadow.opacity), radius: shadow.radius, x: 0, y: shadow.yOffset)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary.accessibilityText(locale: locale))
+    }
+
+    private func aiStatusOverlayPill(_ summary: LockScreenAIStatusSummary) -> some View {
+        let label = summary.labelText(locale: locale)
+        return HStack(spacing: 6) {
+            AIMascotView(
+                identity: AIMascotIdentity(provider: summary.provider, taskID: "", title: ""),
+                size: 16
+            )
+            Text(label)
+                .font(.system(size: 11.5, weight: .medium))
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 6)
+        .background(pillBackground)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
     }
 
     @ViewBuilder
@@ -112,23 +226,39 @@ struct LockScreenOverlayView: View {
     /// Pure frosted-glass card: NSVisualEffectView refracts the lock screen wallpaper with no dark underlay;
     /// top highlight stroke simulates a glass edge. Lower alpha makes the wallpaper bleed through more visibly.
     private var glassBackground: some View {
-        VisualEffectBackground(alphaValue: 0.55)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(
+        Group {
+            if reduceTransparency {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            stops: [
-                                .init(color: .white.opacity(0.24), location: 0),
-                                .init(color: .white.opacity(0.08), location: 0.5),
-                                .init(color: .white.opacity(0.03), location: 1),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 1
-                    )
-            )
+                    .fill(Color.black.opacity(0.84))
+            } else {
+                VisualEffectBackground(alphaValue: 0.55)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.24), location: 0),
+                            .init(color: .white.opacity(0.08), location: 0.5),
+                            .init(color: .white.opacity(0.03), location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
+        )
+    }
+
+    private var pillBackground: some View {
+        Capsule(style: .continuous)
+            .fill(Color.black.opacity(reduceTransparency ? 0.8 : 0.34))
+            .overlay {
+                Capsule(style: .continuous)
+                    .strokeBorder(.white.opacity(0.18), lineWidth: 0.75)
+            }
     }
 
     private func statusItem(symbol: String, text: String) -> some View {

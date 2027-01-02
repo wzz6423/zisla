@@ -2,6 +2,88 @@ import Foundation
 import ZislaCore
 import ZislaKit
 
+enum PluginCategory: String, Codable, CaseIterable, Identifiable, Sendable {
+    case ai
+    case productivity
+    case developer
+    case media
+    case system
+    case utilities
+
+    var id: String { rawValue }
+
+    var titleKey: String {
+        switch self {
+        case .ai: "AI"
+        case .productivity: "效率"
+        case .developer: "开发"
+        case .media: "媒体"
+        case .system: "系统"
+        case .utilities: "工具"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .ai: "sparkles"
+        case .productivity: "checklist"
+        case .developer: "hammer"
+        case .media: "play.rectangle"
+        case .system: "gearshape"
+        case .utilities: "wrench.and.screwdriver"
+        }
+    }
+}
+
+enum PluginMetadataValidator {
+    static let maximumSummaryLength = 300
+    static let maximumTagCount = 12
+    static let maximumTagLength = 32
+    static let maximumCapabilityCount = 16
+
+    static func isValidSummary(_ summary: String?) -> Bool {
+        guard let summary else { return true }
+        let trimmed = summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && summary.count <= maximumSummaryLength && hasNoControlOrBidiChars(summary)
+    }
+
+    static func isValidTags(_ tags: [String]?) -> Bool {
+        guard let tags else { return true }
+        guard tags.count <= maximumTagCount else { return false }
+        var seen = Set<String>()
+        for tag in tags {
+            let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty,
+                  tag.count <= maximumTagLength,
+                  hasNoControlOrBidiChars(tag),
+                  !tag.contains(where: \.isNewline),
+                  seen.insert(trimmed.lowercased()).inserted
+            else { return false }
+        }
+        return true
+    }
+
+    static func isValidCapabilities(_ capabilities: [String]?) -> Bool {
+        guard let capabilities else { return true }
+        guard capabilities.count <= maximumCapabilityCount else { return false }
+        var seen = Set<String>()
+        for capability in capabilities {
+            guard capability.wholeMatch(of: /[a-z][a-z0-9._-]{0,63}/) != nil,
+                  seen.insert(capability).inserted
+            else { return false }
+        }
+        return true
+    }
+
+    private static func hasNoControlOrBidiChars(_ value: String) -> Bool {
+        value.unicodeScalars.allSatisfy { scalar in
+            scalar.properties.generalCategory != .control
+                && !(0x202A...0x202E).contains(scalar.value)
+                && !(0x2066...0x2069).contains(scalar.value)
+        }
+    }
+}
+
 struct PluginDirectoryEntry: Decodable, Equatable, Identifiable {
     let id: String
     let title: String
@@ -9,6 +91,34 @@ struct PluginDirectoryEntry: Decodable, Equatable, Identifiable {
     let sourceURL: URL
     let license: String
     let licenseURL: URL
+    let summary: String?
+    let category: PluginCategory?
+    let tags: [String]?
+    let capabilities: [String]?
+
+    init(
+        id: String,
+        title: String,
+        url: URL,
+        sourceURL: URL,
+        license: String,
+        licenseURL: URL,
+        summary: String? = nil,
+        category: PluginCategory? = nil,
+        tags: [String]? = nil,
+        capabilities: [String]? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.url = url
+        self.sourceURL = sourceURL
+        self.license = license
+        self.licenseURL = licenseURL
+        self.summary = summary
+        self.category = category
+        self.tags = tags
+        self.capabilities = capabilities
+    }
 
     private static let supportedLicenses: Set<String> = [
         "0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "GPL-2.0-only",
@@ -20,6 +130,9 @@ struct PluginDirectoryEntry: Decodable, Equatable, Identifiable {
         guard id.wholeMatch(of: /[a-z0-9]+(?:[.-][a-z0-9]+)*/) != nil,
               !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               Self.supportedLicenses.contains(license),
+              PluginMetadataValidator.isValidSummary(summary),
+              PluginMetadataValidator.isValidTags(tags),
+              PluginMetadataValidator.isValidCapabilities(capabilities),
               let source = RepositoryFile(sourceURL), let notice = RepositoryFile(licenseURL),
               source.root == notice.root, source.matchesRef(notice), source.filePath != notice.filePath
         else { return false }
@@ -155,25 +268,39 @@ enum PluginDirectoryFilter: CaseIterable {
 }
 
 struct BuiltInOfficialPlugin: Equatable, Identifiable {
+    static let liveActivityID = "dev.zisla.live-activity"
+
     let id: String
     let section: SettingsSection
     let keywords: [String]
+    let category: PluginCategory
 
     var titleKey: String { section.title }
     var symbol: String { section.symbol }
+    var hasSettingsPage: Bool {
+        section == .glide || section == .agentChat || section == .orbit
+            || section == .devPorts || section == .cloudShare || section == .shortcutsPanel
+            || section == .liveActivity
+    }
 
     static func ownsTask(_ task: AIProgressTask) -> Bool {
         all.contains { $0.id == task.id }
     }
 
     static let all = [
-        Self(id: GlidePlugin.id, section: .glide, keywords: ["Glide", "Skydive", "Gemma", "下载"]),
-        Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat", "智能体对话"]),
-        Self(id: AgentChatPlugin.orbitID, section: .orbit, keywords: ["Grok Bot", "桌面助手"]),
-        Self(id: LipReadingPlugin.id, section: .lipReading, keywords: ["唇读增强", "Lip Reading Enhancement", "Lip Reading", "唇读", "语音识别", "ONNX"]),
-        Self(id: DevPortsPlugin.id, section: .devPorts, keywords: ["Harbor", "Dev Ports", "Local Ports", "本地端口", "本地开发服务器端口面板", "端口", "localhost", "server"]),
-        Self(id: CloudSharePlugin.id, section: .cloudShare, keywords: ["Beam", "Cloud Share", "云端分享", "S3", "R2", "Cloudflare R2", "二维码", "QR", "对象存储", "分享链接"]),
-        Self(id: ShortcutsPanelPlugin.id, section: .shortcutsPanel, keywords: ["Relay", "Shortcuts", "Apple Shortcuts", "快捷指令", "快捷指令面板", "岛内一键快捷指令面板"]),
+        Self(id: GlidePlugin.id, section: .glide, keywords: ["Glide", "Skydive", "Gemma", "下载"], category: .ai),
+        Self(id: AgentChatPlugin.id, section: .agentChat, keywords: ["Agent Chat", "智能体对话"], category: .ai),
+        Self(id: AgentChatPlugin.orbitID, section: .orbit, keywords: ["Grok Bot", "桌面助手"], category: .ai),
+        Self(id: LipReadingPlugin.id, section: .lipReading, keywords: ["唇读增强", "Lip Reading Enhancement", "Lip Reading", "唇读", "语音识别", "ONNX"], category: .utilities),
+        Self(id: DevPortsPlugin.id, section: .devPorts, keywords: ["Harbor", "Dev Ports", "Local Ports", "本地端口", "本地开发服务器端口面板", "端口", "localhost", "server"], category: .developer),
+        Self(id: CloudSharePlugin.id, section: .cloudShare, keywords: ["Beam", "Cloud Share", "云端分享", "S3", "R2", "Cloudflare R2", "二维码", "QR", "对象存储", "分享链接"], category: .utilities),
+        Self(id: ShortcutsPanelPlugin.id, section: .shortcutsPanel, keywords: ["Relay", "Shortcuts", "Apple Shortcuts", "快捷指令", "快捷指令面板", "岛内一键快捷指令面板"], category: .productivity),
+        Self(
+            id: Self.liveActivityID,
+            section: .liveActivity,
+            keywords: ["Live Activity", "Live Activity SDK", "实时活动 SDK", "zislactl", "HTTP", "Unix Socket", "Webhook", "CI"],
+            category: .developer
+        ),
     ]
 }
 
@@ -189,26 +316,40 @@ struct PluginDirectoryResults {
 
     init(catalog: PluginDirectoryCatalog?, installed: [LocalPluginManifest],
          builtInOfficial: [BuiltInOfficialPlugin] = [],
-         filter: PluginDirectoryFilter, query: String, locale: Locale) {
+         filter: PluginDirectoryFilter, category: PluginCategory? = nil, query: String, locale: Locale) {
         func include(_ entry: PluginDirectoryEntry) -> Bool {
-            Self.matches(
+            if let category, entry.category != category { return false }
+            let metadataValues = [
+                entry.summary,
+                entry.category?.rawValue,
+                entry.category.map { AppLocalization.string($0.titleKey, locale: locale) },
+            ].compactMap { $0 } + (entry.tags ?? []) + (entry.capabilities ?? [])
+            return Self.matches(
                 id: entry.id,
                 values: [entry.title, entry.url.absoluteString, entry.sourceURL.absoluteString,
-                         entry.licenseURL.absoluteString, entry.license],
+                         entry.licenseURL.absoluteString, entry.license] + metadataValues,
                 query: query,
                 locale: locale
             )
         }
         official = filter == .thirdParty ? [] : (catalog?.official ?? []).filter(include)
         self.builtInOfficial = filter == .thirdParty ? [] : builtInOfficial.filter { plugin in
-            let keys = [plugin.titleKey] + plugin.keywords
+            if let category, plugin.category != category { return false }
+            let keys = [plugin.titleKey, plugin.category.titleKey] + plugin.keywords
             let names = keys.flatMap { [$0, AppLocalization.string($0, locale: locale)] }
-            return Self.matches(id: plugin.id, values: names + [AppLocalization.string("官方插件", locale: locale)],
+            return Self.matches(id: plugin.id, values: names + [AppLocalization.string("官方插件", locale: locale), plugin.category.rawValue],
                                 query: query, locale: locale)
         }
         thirdParty = filter == .official ? [] : (catalog?.thirdParty ?? []).filter(include)
-        self.installed = filter == .official ? [] : installed.filter {
-            Self.matches(id: $0.id, values: [$0.title, $0.version, $0.message], query: query, locale: locale)
+        self.installed = filter == .official ? [] : installed.filter { plugin in
+            if let category, plugin.category != category { return false }
+            let metadataValues = [
+                plugin.summary,
+                plugin.category?.rawValue,
+                plugin.category.map { AppLocalization.string($0.titleKey, locale: locale) },
+            ].compactMap { $0 } + (plugin.tags ?? []) + (plugin.capabilities ?? [])
+            return Self.matches(id: plugin.id, values: [plugin.title, plugin.version, plugin.message] + metadataValues,
+                                query: query, locale: locale)
         }
     }
 

@@ -116,6 +116,7 @@ public struct NetworkBatteryDevice: Identifiable, Equatable, Sendable {
     public var components: [BatteryLevelComponent]
     public var parentName: String?
     public var connectionDetail: String?
+    public var isConnected: Bool
 
     public init(
         identifier: String,
@@ -127,7 +128,8 @@ public struct NetworkBatteryDevice: Identifiable, Equatable, Sendable {
         source: Source = .bluetooth,
         components: [BatteryLevelComponent] = [],
         parentName: String? = nil,
-        connectionDetail: String? = nil
+        connectionDetail: String? = nil,
+        isConnected: Bool = true
     ) {
         self.identifier = identifier
         self.name = name
@@ -145,6 +147,7 @@ public struct NetworkBatteryDevice: Identifiable, Equatable, Sendable {
             : components
         self.parentName = parentName
         self.connectionDetail = connectionDetail
+        self.isConnected = isConnected
     }
 
     public var batteryPercentInt: Int {
@@ -295,7 +298,8 @@ public final class NetworkBatteryMonitor: NSObject, ObservableObject {
                     lastSeen: now,
                     source: .bluetooth,
                     components: levels.components,
-                    connectionDetail: "已连接"
+                    connectionDetail: "已连接",
+                    isConnected: true
                 ))
             }
 
@@ -342,6 +346,7 @@ public final class NetworkBatteryMonitor: NSObject, ObservableObject {
             var combined = preferred
             combined.identifier = existing.identifier
             combined.isCharging = preferred.isCharging || other.isCharging
+            combined.isConnected = preferred.isConnected || other.isConnected
             combined.lastSeen = max(preferred.lastSeen, other.lastSeen)
             combined.parentName = preferred.parentName ?? other.parentName
             combined.connectionDetail = preferred.connectionDetail ?? other.connectionDetail

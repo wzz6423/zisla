@@ -120,6 +120,10 @@ enum SettingsSearchIndex {
                 rows(.voice, ["LipSense（英文）", "LipSense（中文）", "默认识别方式"] + alternatives.map(\.shortcutTitle))
             }
         }
+        if enabledPlugins.contains(.liveActivity) {
+            entry(.liveActivity, "本机 HTTP 接口", anchor: .row("本机 HTTP 接口"), keywords: ["HTTP", "127.0.0.1", "Bearer", "API", "Live Activity"])
+            entry(.liveActivity, "接入方式", anchor: .row("接入方式"), keywords: ["zislactl", "Unix Socket", "curl", "Live Activity SDK"])
+        }
         if enabledPlugins.contains(.devPorts) {
             rows(.devPorts, ["端口范围", "显示系统端口", "收起态显示端口数量", "忽略端口"])
         }
@@ -249,7 +253,7 @@ enum SettingsSearchIndex {
                 ? ["连接时短暂显示耳机图标", "优先显示网络错误", "耳机图标大小"] : []))
         }
         if settings.lockScreenInfoEnabled {
-            rows(.notifications, ["锁屏文字", "显示农历"])
+            rows(.notifications, ["锁屏文字", "显示农历", "锁屏番茄钟卡片", "锁屏 AI 任务状态", "锁屏蓝牙设备电量"])
         }
         entry(.info, "收起态展示优先级", anchor: .group("收起态展示优先级"), keywords: ["恢复默认顺序"])
         if displayCount > 1 {

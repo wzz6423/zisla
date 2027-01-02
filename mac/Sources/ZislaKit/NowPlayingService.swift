@@ -6,6 +6,50 @@ import Foundation
 import OSLog
 import ZislaCore
 
+public enum NowPlayingRepeatMode: Int, CaseIterable, Equatable, Sendable {
+    case off = 1
+    case one = 2
+    case all = 3
+
+    init?(mediaRemoteValue: Int?) {
+        guard let mediaRemoteValue else { return nil }
+        switch mediaRemoteValue {
+        case 1: self = .off
+        case 2: self = .one
+        case 3: self = .all
+        default: return nil
+        }
+    }
+
+    public var next: Self {
+        switch self {
+        case .off: .all
+        case .all: .one
+        case .one: .off
+        }
+    }
+}
+
+public enum NowPlayingShuffleMode: Int, CaseIterable, Equatable, Sendable {
+    case off = 1
+    case items = 3
+
+    init?(mediaRemoteValue: Int?) {
+        guard let mediaRemoteValue else { return nil }
+        switch mediaRemoteValue {
+        case 1: self = .off
+        case 2, 3: self = .items
+        default: return nil
+        }
+    }
+
+    public var isEnabled: Bool { self == .items }
+
+    public var toggled: Self {
+        self == .off ? .items : .off
+    }
+}
+
 public enum NowPlayingPlaybackMode: String, CaseIterable, Equatable, Sendable {
     case sequential
     case repeatOne
@@ -58,6 +102,9 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
     public var supportsControls: Bool
     public var lyrics: SyncedLyrics?
     public var playbackMode: NowPlayingPlaybackMode?
+    public var repeatMode: NowPlayingRepeatMode?
+    public var shuffleMode: NowPlayingShuffleMode?
+    public var playbackRate: Double?
     public var supportsPlaybackModeControl: Bool
     public var isFavorite: Bool?
     public var favoriteControl: NowPlayingFavoriteControl?
@@ -82,6 +129,9 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
         supportsControls: Bool = true,
         lyrics: SyncedLyrics? = nil,
         playbackMode: NowPlayingPlaybackMode? = nil,
+        repeatMode: NowPlayingRepeatMode? = nil,
+        shuffleMode: NowPlayingShuffleMode? = nil,
+        playbackRate: Double? = nil,
         supportsPlaybackModeControl: Bool? = nil,
         isFavorite: Bool? = nil,
         favoriteControl: NowPlayingFavoriteControl? = nil,
@@ -103,7 +153,11 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
         self.supportsControls = supportsControls
         self.lyrics = lyrics
         self.playbackMode = playbackMode
-        self.supportsPlaybackModeControl = supportsPlaybackModeControl ?? (playbackMode != nil)
+        self.repeatMode = repeatMode
+        self.shuffleMode = shuffleMode
+        self.playbackRate = playbackRate
+        self.supportsPlaybackModeControl = supportsPlaybackModeControl
+            ?? (playbackMode != nil || repeatMode != nil || shuffleMode != nil)
         self.isFavorite = isFavorite
         self.favoriteControl = favoriteControl
         self.playbackModeIsApproximate = playbackModeIsApproximate
@@ -131,7 +185,8 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
     public func elapsedTime(at date: Date) -> Double? {
         guard let elapsedTime else { return nil }
         guard isPlaying, let timestamp else { return elapsedTime }
-        let delta = max(0, date.timeIntervalSince(timestamp))
+        let effectiveRate = playbackRate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 1
+        let delta = max(0, date.timeIntervalSince(timestamp)) * effectiveRate
         guard let advanced = MediaDuration.elapsedSeconds(elapsedTime + delta) else { return nil }
         if let duration, duration > 0 {
             if playbackMode == .repeatOne, advanced >= duration {
@@ -243,6 +298,10 @@ public final class NowPlayingService: ObservableObject {
         @escaping @MainActor ([MediaRemoteAdapterPayload]) -> Void
     ) -> Bool
 
+    /// MediaRemote command ID for changing playback rate (`kMRChangePlaybackRate`).
+    private static let changePlaybackRateCommandID = 19
+    private static let playbackRateOptionKey = "kMRMediaRemoteOptionPlaybackRate"
+
     @Published public private(set) var snapshot: NowPlayingSnapshot?
     @Published public private(set) var isAvailable = false
     public var isCyclingPlaybackMode: Bool { specialistPlaybackModeCycleTask != nil }
@@ -255,13 +314,13 @@ public final class NowPlayingService: ObservableObject {
     private typealias GetPIDFunction = @convention(c) (DispatchQueue, PIDCallback) -> Void
     private typealias RegisterFunction = @convention(c) (DispatchQueue) -> Void
     typealias SendCommandFunction = @convention(c) (Int, NSDictionary?) -> Bool
-    private typealias SetModeFunction = @convention(c) (Int) -> Void
+    typealias SetModeFunction = @convention(c) (Int) -> Void
     private typealias SetElapsedTimeFunction = @convention(c) (Double) -> Void
 
     private let audioMonitor = AudioPlaybackMonitor()
     private let iconCache: ApplicationIconDataCache
     private let loadLyrics: @Sendable (String, String, Double?, String?) async -> LyricsSearchResult
-    private let adapterClient = MediaRemoteAdapterClient()
+    private let adapterClient: MediaRemoteAdapterControlling
     private let specialist = MediaAppSpecialist.shared
     private let prepareQQMusicPlaybackCommand: PrepareQQMusicPlaybackCommand
     private let fetchBundleNowPlayingInfo: FetchBundleNowPlayingInfo?
@@ -303,6 +362,9 @@ public final class NowPlayingService: ObservableObject {
     /// Full artist name resolved from the lyrics API (MediaRemote usually returns only the first artist).
     private var resolvedArtist: String?
     private var playbackModeOverride: TimedControlOverride<NowPlayingPlaybackMode>?
+    private var repeatModeOverride: TimedControlOverride<NowPlayingRepeatMode>?
+    private var shuffleModeOverride: TimedControlOverride<NowPlayingShuffleMode>?
+    private var playbackRateOverride: TimedControlOverride<Double>?
     private var playbackStateOverride: TimedControlOverride<Bool>?
     private var favoriteOverride: TimedControlOverride<Bool>?
     private var specialistPlaybackModeIdentity: PlaybackModeSourceIdentity?
@@ -326,7 +388,14 @@ public final class NowPlayingService: ObservableObject {
     private var adapterPlaybackMode: NowPlayingPlaybackMode?
     private var adapterPlaybackModeIdentity: ControlIdentity?
     private var playbackModeCommandGeneration: UInt64 = 0
+    private var repeatModeCommandGeneration: UInt64 = 0
+    private var shuffleModeCommandGeneration: UInt64 = 0
+    private var playbackRateCommandGeneration: UInt64 = 0
     public private(set) var preferredSource: MediaSourcePreference = .automatic
+
+    public var availablePlaybackRates: [BrowserPlaybackRate] {
+        usesAdapter ? BrowserPlaybackRate.adapterSupportedCases : BrowserPlaybackRate.allCases
+    }
 
     private let controlOverrideLifetime: TimeInterval = 2
 
@@ -349,6 +418,10 @@ public final class NowPlayingService: ObservableObject {
         systemAudioIsAudible: Bool = false,
         iconCache: ApplicationIconDataCache = .shared,
         sendCommand: SendCommandFunction? = nil,
+        setRepeatMode: SetModeFunction? = nil,
+        setShuffleMode: SetModeFunction? = nil,
+        adapterClient: MediaRemoteAdapterControlling = MediaRemoteAdapterClient(),
+        usesAdapter: Bool = false,
         setElapsedTime: ((Double) -> Void)? = nil,
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand,
         fetchBundleNowPlayingInfo: FetchBundleNowPlayingInfo? = nil,
@@ -365,6 +438,10 @@ public final class NowPlayingService: ObservableObject {
             systemAudioIsAudible: systemAudioIsAudible,
             iconCache: iconCache,
             sendCommand: sendCommand,
+            setRepeatMode: setRepeatMode,
+            setShuffleMode: setShuffleMode,
+            adapterClient: adapterClient,
+            usesAdapter: usesAdapter,
             setElapsedTime: setElapsedTime,
             prepareQQMusicPlaybackCommand: prepareQQMusicPlaybackCommand,
             fetchBundleNowPlayingInfo: fetchBundleNowPlayingInfo,
@@ -381,6 +458,10 @@ public final class NowPlayingService: ObservableObject {
         systemAudioIsAudible: Bool = false,
         iconCache: ApplicationIconDataCache = .shared,
         sendCommand: SendCommandFunction? = nil,
+        setRepeatMode: SetModeFunction? = nil,
+        setShuffleMode: SetModeFunction? = nil,
+        adapterClient: MediaRemoteAdapterControlling = MediaRemoteAdapterClient(),
+        usesAdapter: Bool = false,
         setElapsedTime: ((Double) -> Void)? = nil,
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand,
         fetchBundleNowPlayingInfo: FetchBundleNowPlayingInfo? = nil,
@@ -390,7 +471,11 @@ public final class NowPlayingService: ObservableObject {
     ) {
         loadLyrics = loadLyricsWithSource
         self.iconCache = iconCache
+        self.adapterClient = adapterClient
+        self.usesAdapter = usesAdapter
         sendCommandFunction = sendCommand
+        setRepeatModeFunction = setRepeatMode
+        setShuffleModeFunction = setShuffleMode
         setElapsedTimeHandler = setElapsedTime
         self.prepareQQMusicPlaybackCommand = prepareQQMusicPlaybackCommand
         self.fetchBundleNowPlayingInfo = fetchBundleNowPlayingInfo
@@ -409,6 +494,9 @@ public final class NowPlayingService: ObservableObject {
         qqMusicPlaybackGeneration &+= 1
         qqMusicPlaybackTask = nil
         playbackModeOverride = nil
+        repeatModeOverride = nil
+        shuffleModeOverride = nil
+        playbackRateOverride = nil
         playbackStateOverride = nil
         favoriteOverride = nil
         specialistPlaybackModeIdentity = nil
@@ -606,6 +694,9 @@ public final class NowPlayingService: ObservableObject {
         artworkRefreshIdentity = nil
         artworkRefreshGeneration &+= 1
         playbackModeOverride = nil
+        repeatModeOverride = nil
+        shuffleModeOverride = nil
+        playbackRateOverride = nil
         playbackStateOverride = nil
         favoriteOverride = nil
         specialistPlaybackModeIdentity = nil
@@ -948,6 +1039,162 @@ public final class NowPlayingService: ObservableObject {
         return true
     }
 
+    @discardableResult
+    public func setRepeatMode(_ mode: NowPlayingRepeatMode) -> Bool {
+        guard let current = snapshot, current.supportsControls, current.repeatMode != nil else { return false }
+        if usesAdapter {
+            repeatModeCommandGeneration &+= 1
+            let generation = repeatModeCommandGeneration
+            let enqueued = adapterClient.runSequence([["repeat", "\(mode.rawValue)"]]) { [weak self] succeeded in
+                guard let self, self.repeatModeCommandGeneration == generation, !succeeded else { return }
+                self.repeatModeOverride = nil
+                self.resolveSnapshot()
+            }
+            guard enqueued else { return false }
+        } else if let setRepeatModeFunction {
+            setRepeatModeFunction(mode.rawValue)
+        } else {
+            return false
+        }
+        repeatModeOverride = TimedControlOverride(
+            identity: ControlIdentity(current),
+            value: mode,
+            expiresAt: .now.addingTimeInterval(controlOverrideLifetime)
+        )
+        schedulePlaybackModeOverrideExpiration()
+        resolveSnapshot()
+        return true
+    }
+
+    @discardableResult
+    public func cycleRepeatMode() -> Bool {
+        guard let repeatMode = snapshot?.repeatMode else { return false }
+        return setRepeatMode(repeatMode.next)
+    }
+
+    @discardableResult
+    public func setShuffleMode(_ mode: NowPlayingShuffleMode) -> Bool {
+        guard let current = snapshot, current.supportsControls, current.shuffleMode != nil else { return false }
+        if usesAdapter {
+            shuffleModeCommandGeneration &+= 1
+            let generation = shuffleModeCommandGeneration
+            let enqueued = adapterClient.runSequence([["shuffle", "\(mode.rawValue)"]]) { [weak self] succeeded in
+                guard let self, self.shuffleModeCommandGeneration == generation, !succeeded else { return }
+                self.shuffleModeOverride = nil
+                self.resolveSnapshot()
+            }
+            guard enqueued else { return false }
+        } else if let setShuffleModeFunction {
+            setShuffleModeFunction(mode.rawValue)
+        } else {
+            return false
+        }
+        shuffleModeOverride = TimedControlOverride(
+            identity: ControlIdentity(current),
+            value: mode,
+            expiresAt: .now.addingTimeInterval(controlOverrideLifetime)
+        )
+        schedulePlaybackModeOverrideExpiration()
+        resolveSnapshot()
+        return true
+    }
+
+    @discardableResult
+    public func toggleShuffle() -> Bool {
+        guard let shuffleMode = snapshot?.shuffleMode else { return false }
+        return setShuffleMode(shuffleMode.toggled)
+    }
+
+    @discardableResult
+    public func setPlaybackRate(_ rate: Double) async -> Bool {
+        guard let current = snapshot,
+              current.supportsControls,
+              BrowserPlaybackRateSupport.supportsPlaybackRateControl(
+                  for: current.sourceBundleIdentifier,
+                  isVideo: current.isVideo,
+                  reportedRate: current.playbackRate
+              ),
+              let validated = BrowserPlaybackRateSupport.validatedRate(
+                  rate,
+                  allowedRates: availablePlaybackRates
+              )
+        else { return false }
+
+        let expectedIdentity = ControlIdentity(current)
+        playbackRateCommandGeneration &+= 1
+        let generation = playbackRateCommandGeneration
+        let applied: Bool
+        if usesAdapter {
+            let commandSucceeded = await runAdapterSequence([["speed", validated.adapterArgument]])
+            guard let latest = snapshot, ControlIdentity(latest) == expectedIdentity else {
+                return false
+            }
+            if playbackRateCommandGeneration != generation {
+                return commandSucceeded
+            }
+            if commandSucceeded {
+                let reportedPayload = await fetchAdapterNowPlayingInfo()
+                guard let afterFetch = snapshot, ControlIdentity(afterFetch) == expectedIdentity else {
+                    return false
+                }
+                if playbackRateCommandGeneration != generation {
+                    return true
+                }
+                applied = reportedPayload?.playbackRate.flatMap {
+                    BrowserPlaybackRateSupport.validatedRate($0, allowedRates: availablePlaybackRates)
+                } == validated
+            } else {
+                applied = false
+            }
+        } else {
+            let options: NSDictionary = [Self.playbackRateOptionKey: validated.rawValue]
+            applied = sendCommandFunction?(Self.changePlaybackRateCommandID, options) == true
+        }
+
+        guard applied,
+              let latest = snapshot,
+              ControlIdentity(latest) == expectedIdentity
+        else { return false }
+
+        let now = Date.now
+        if var remote = remoteSnapshot, ControlIdentity(remote) == expectedIdentity {
+            remote.elapsedTime = latest.elapsedTime(at: now) ?? remote.elapsedTime
+            remote.timestamp = now
+            remote.playbackRate = validated.rawValue
+            remoteSnapshot = remote
+        }
+        playbackRateOverride = TimedControlOverride(
+            identity: expectedIdentity,
+            value: validated.rawValue,
+            expiresAt: now.addingTimeInterval(controlOverrideLifetime)
+        )
+        schedulePlaybackModeOverrideExpiration()
+        resolveSnapshot()
+        return true
+    }
+
+    private func runAdapterSequence(_ commands: [[String]]) async -> Bool {
+        await withCheckedContinuation { continuation in
+            let enqueued = adapterClient.runSequence(commands) { succeeded in
+                continuation.resume(returning: succeeded)
+            }
+            if !enqueued {
+                continuation.resume(returning: false)
+            }
+        }
+    }
+
+    private func fetchAdapterNowPlayingInfo() async -> MediaRemoteAdapterPayload? {
+        await withCheckedContinuation { continuation in
+            let enqueued = adapterClient.fetchNowPlayingInfo { payload in
+                continuation.resume(returning: payload)
+            }
+            if !enqueued {
+                continuation.resume(returning: nil)
+            }
+        }
+    }
+
     /// Cycles to the next playback mode in sequence when the player does not report a precise mode.
     @discardableResult
     public func cyclePlaybackMode() -> Bool {
@@ -1157,6 +1404,8 @@ public final class NowPlayingService: ObservableObject {
             case .like: isLiked
             case nil: nil
             }
+        let rawRepeatMode = integer(dictionary["kMRMediaRemoteNowPlayingInfoRepeatMode"])
+        let rawShuffleMode = integer(dictionary["kMRMediaRemoteNowPlayingInfoShuffleMode"])
         return NowPlayingSnapshot(
             title: title ?? AppLocalization.text("未知媒体"),
             artist: artist ?? "",
@@ -1173,9 +1422,12 @@ public final class NowPlayingService: ObservableObject {
                 dictionary["kMRMediaRemoteNowPlayingInfoLyrics"] as? String
             ),
             playbackMode: playbackMode(
-                repeatMode: integer(dictionary["kMRMediaRemoteNowPlayingInfoRepeatMode"]),
-                shuffleMode: integer(dictionary["kMRMediaRemoteNowPlayingInfoShuffleMode"])
+                repeatMode: rawRepeatMode,
+                shuffleMode: rawShuffleMode
             ),
+            repeatMode: NowPlayingRepeatMode(mediaRemoteValue: rawRepeatMode),
+            shuffleMode: NowPlayingShuffleMode(mediaRemoteValue: rawShuffleMode),
+            playbackRate: rate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil },
             isFavorite: isFavorite,
             favoriteControl: favoriteControl
         )
@@ -1234,6 +1486,9 @@ public final class NowPlayingService: ObservableObject {
                 repeatMode: payload.repeatMode,
                 shuffleMode: payload.shuffleMode
             ),
+            repeatMode: NowPlayingRepeatMode(mediaRemoteValue: payload.repeatMode),
+            shuffleMode: NowPlayingShuffleMode(mediaRemoteValue: payload.shuffleMode),
+            playbackRate: payload.playbackRate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil },
             isFavorite: isFavorite,
             favoriteControl: favoriteControl
         )
@@ -2229,6 +2484,33 @@ public final class NowPlayingService: ObservableObject {
                 playbackModeOverrideExpirationTask = nil
             } else {
                 snapshot.playbackMode = playbackModeOverride.value
+            }
+        }
+        if let repeatModeOverride {
+            if repeatModeOverride.identity != identity
+                || repeatModeOverride.expiresAt <= now
+                || snapshot.repeatMode == repeatModeOverride.value {
+                self.repeatModeOverride = nil
+            } else {
+                snapshot.repeatMode = repeatModeOverride.value
+            }
+        }
+        if let shuffleModeOverride {
+            if shuffleModeOverride.identity != identity
+                || shuffleModeOverride.expiresAt <= now
+                || snapshot.shuffleMode == shuffleModeOverride.value {
+                self.shuffleModeOverride = nil
+            } else {
+                snapshot.shuffleMode = shuffleModeOverride.value
+            }
+        }
+        if let playbackRateOverride {
+            if playbackRateOverride.identity != identity
+                || playbackRateOverride.expiresAt <= now
+                || snapshot.playbackRate == playbackRateOverride.value {
+                self.playbackRateOverride = nil
+            } else {
+                snapshot.playbackRate = playbackRateOverride.value
             }
         }
         if let favoriteOverride {

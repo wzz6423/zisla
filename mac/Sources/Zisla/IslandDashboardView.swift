@@ -74,6 +74,9 @@ struct IslandDashboardView: View {
             ForEach(scriptStatusMonitor.cards) { card in
                 scriptStatusCard(card).transition(cardTransition)
             }
+            ForEach(scriptStatusMonitor.liveActivities) { record in
+                liveActivityCard(record).transition(cardTransition)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .center)
         // Matches the island's surface resize spring, since card changes also drive panel height.
@@ -140,6 +143,55 @@ struct IslandDashboardView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let action = card.action {
                     ScriptStatusActionButton(card: card, action: action, monitor: scriptStatusMonitor)
+                }
+            }
+        }
+    }
+
+    private func liveActivityCard(_ record: LiveActivityRecord) -> some View {
+        let payload = record.payload
+        let tint: Color = switch payload.tone {
+        case .neutral: .secondary
+        case .info: Color.zislaInfo
+        case .success: Color.zislaSuccess
+        case .warning: Color.zislaWarning
+        case .error: Color.zislaError
+        }
+        return dashboardCard(symbol: payload.symbol ?? "bolt.horizontal.circle", title: payload.title, tint: tint) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: payload.value)
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .fitsSingleLine()
+                        if let subtitle = payload.subtitle {
+                            Text(verbatim: subtitle)
+                                .font(.islandMicro())
+                                .foregroundStyle(.secondary)
+                                .fitsSingleLine()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let actionURL = payload.validatedActionURL {
+                        IconButton(symbol: "arrow.up.right.square", help: actionURL.absoluteString, size: .compact) {
+                            Task {
+                                guard await scriptStatusMonitor.isCurrent(record),
+                                      let url = record.payload.validatedActionURL
+                                else { return }
+                                if url.scheme?.lowercased() == "zisla" {
+                                    model.openLiveActivityURL(url)
+                                } else {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            }
+                        }
+                        .accessibilityLabel(AppLocalization.text("打开链接"))
+                    }
+                }
+                if let progress = payload.progress {
+                    ProgressView(value: progress)
+                        .tint(tint)
+                        .animation(reduceMotion ? nil : ZislaMotion.selection, value: progress)
                 }
             }
         }

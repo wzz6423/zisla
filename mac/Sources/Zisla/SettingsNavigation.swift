@@ -67,6 +67,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case devPorts
     case cloudShare
     case shortcutsPanel
+    case liveActivity
     case permissions
     case updates
 
@@ -81,7 +82,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .screenshot, .recording: .capture
         case .ai, .voice: .aiAndVoice
         case .download, .saveLocations, .scheduledCleanup, .networkProxy, .pet, .recommendations: .others
-        case .glide, .agentChat, .orbit, .lipReading, .devPorts, .cloudShare, .shortcutsPanel: .plugins
+        case .glide, .agentChat, .orbit, .lipReading, .devPorts, .cloudShare, .shortcutsPanel, .liveActivity: .plugins
         case .permissions: .permissions
         case .updates: .recommendationsAndUpdates
         }
@@ -126,6 +127,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .devPorts: DevPortsPlugin.titleKey
         case .cloudShare: CloudSharePlugin.titleKey
         case .shortcutsPanel: ShortcutsPanelPlugin.titleKey
+        case .liveActivity: "实时活动"
         case .permissions: "权限"
         case .updates: "反馈与更新"
         case .recommendations: "推荐"
@@ -166,6 +168,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .devPorts: DevPortsPlugin.symbol
         case .cloudShare: CloudSharePlugin.symbol
         case .shortcutsPanel: ShortcutsPanelPlugin.symbol
+        case .liveActivity: "bolt.horizontal.circle"
         case .permissions: "lock.shield"
         case .updates: "arrow.up.circle"
         case .recommendations: "sparkles"
@@ -184,7 +187,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var iconColor: Color {
         switch self {
         case .general, .features, .informationOthers, .keyboardSound, .permissions: Color(nsColor: .systemGray)
-        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather, .glide, .agentChat, .orbit, .lipReading, .devPorts, .cloudShare, .shortcutsPanel: Color(nsColor: .systemBlue)
+        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather, .glide, .agentChat, .orbit, .lipReading, .devPorts, .cloudShare, .shortcutsPanel, .liveActivity: Color(nsColor: .systemBlue)
         case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations, .plugins: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
         case .workflow, .download, .updates: Color(nsColor: .systemGreen)
@@ -276,6 +279,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .devPorts: DevPortsPlugin.subtitleKey
         case .cloudShare: CloudSharePlugin.subtitleKey
         case .shortcutsPanel: ShortcutsPanelPlugin.subtitleKey
+        case .liveActivity: "让外部脚本和本地工具将实时进度与状态推送到灵动岛。"
         case .permissions: "管理 zisla 使用的系统权限。"
         case .updates: "提交问题反馈、管理版本检查与自动更新。"
         case .recommendations: "一键下载和更新精选效率、网络、开发与桌面工具。"
@@ -288,7 +292,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general, .features, .plugins, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
-        case .glide, .agentChat, .orbit, .devPorts, .cloudShare, .shortcutsPanel:
+        case .glide, .agentChat, .orbit, .devPorts, .cloudShare, .shortcutsPanel, .liveActivity:
             return enabledPlugins.contains(self)
         case .lipReading:
             return false

@@ -116,6 +116,26 @@ public struct AIStateRepository: Sendable {
         return try openDatabase().removeScriptStatusCard(id: id)
     }
 
+    public func loadLiveActivities(at date: Date = .now) throws -> [LiveActivityRecord] {
+        try openDatabase().loadLiveActivities(at: date)
+    }
+
+    public func pushLiveActivity(_ payload: LiveActivityPayload, at date: Date = .now) throws -> LiveActivityRecord {
+        guard let record = try openDatabase().upsertLiveActivity(payload, at: date, replaceExistingOnly: false) else {
+            throw AIStateRepositoryError.storageFailure("live activity limit reached")
+        }
+        return record
+    }
+
+    public func updateLiveActivity(_ payload: LiveActivityPayload, at date: Date = .now) throws -> LiveActivityRecord? {
+        try openDatabase().upsertLiveActivity(payload, at: date, replaceExistingOnly: true)
+    }
+
+    public func removeLiveActivity(id: String) throws -> Bool {
+        guard ScriptStatusCard.isValidID(id) else { return false }
+        return try openDatabase().removeLiveActivity(id: id)
+    }
+
     public func enqueueTaskResponse(_ response: AITaskResponse) throws {
         try openDatabase().enqueueTaskResponse(response)
     }
