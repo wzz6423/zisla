@@ -4777,3 +4777,16 @@
 "灰色" = "Abu-abu";
 "%@ 正在运行" = "%@ sedang berjalan";
 "%@ 运行失败：%@" = "%@ gagal dijalankan: %@";
+
+"开启语音跟随" = "Aktifkan Ikuti Suara";
+"停止语音跟随" = "Hentikan Ikuti Suara";
+"正在准备语音跟随…" = "Menyiapkan Ikuti Suara…";
+"静音已暂停" = "Dijeda saat hening";
+"语音识别已停止，请重新开启" = "Pengenalan suara berhenti. Aktifkan kembali.";
+"语音识别" = "Suara saja";
+"语音 + 唇语" = "Suara + baca bibir";
+"纯唇语" = "Baca bibir saja";
+"识别模式" = "Mode pengenalan";
+"正在综合识别" = "Pelacakan suara & bibir";
+"正在唇语跟随" = "Pelacakan bibir";
+"正在聆听（仅语音，未启用 LipSense）" = "Mendengarkan (suara saja; LipSense mati)";

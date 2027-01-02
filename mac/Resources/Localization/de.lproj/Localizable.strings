@@ -4778,3 +4778,16 @@
 "灰色" = "Grau";
 "%@ 正在运行" = "%@ wird ausgeführt";
 "%@ 运行失败：%@" = "%@ fehlgeschlagen: %@";
+
+"开启语音跟随" = "Sprachverfolgung aktivieren";
+"停止语音跟随" = "Sprachverfolgung stoppen";
+"正在准备语音跟随…" = "Sprachverfolgung wird vorbereitet…";
+"静音已暂停" = "Bei Stille pausiert";
+"语音识别已停止，请重新开启" = "Die Spracherkennung wurde beendet. Aktiviere sie erneut.";
+"语音识别" = "Nur Sprache";
+"语音 + 唇语" = "Sprache + Lippenlesen";
+"纯唇语" = "Nur Lippenlesen";
+"识别模式" = "Erkennungsmodus";
+"正在综合识别" = "Sprach- und Lippenverfolgung";
+"正在唇语跟随" = "Lippenverfolgung";
+"正在聆听（仅语音，未启用 LipSense）" = "Hört zu (nur Sprache; LipSense aus)";

@@ -23,7 +23,7 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 
 ## Có thể làm gì
 
-Giống như gương, máy nhắc chữ đóng bằng nút × ở góc trên bên phải. Khi đóng gương hoặc máy nhắc chữ, nội dung công cụ mờ dần và nội dung đảo hiện dần. Bề mặt vẫn được căn giữa theo chiều ngang khi chiều rộng và chiều cao thay đổi. Khi bật Giảm chuyển động, nội dung chuyển ngay lập tức.
+Giống như gương, máy nhắc chữ đóng bằng nút × ở góc trên bên phải. Khi đóng gương hoặc máy nhắc chữ, nội dung công cụ mờ dần và nội dung đảo hiện dần. Bề mặt vẫn được căn giữa theo chiều ngang khi chiều rộng và chiều cao thay đổi. Khi bật Giảm chuyển động, nội dung chuyển ngay lập tức. Máy nhắc chữ trong cả Công cụ và Studio ghi hình cũng hỗ trợ cuộn theo giọng nói tùy chọn với ba chế độ trong menu cạnh nút: Chỉ giọng nói, Giọng nói + đọc khẩu hình và Chỉ đọc khẩu hình. Chế độ âm thanh ưu tiên đọc chính tả hệ thống có tăng cường ngữ cảnh kịch bản trên macOS 26+ (tự chuyển về `SFSpeechRecognizer` nếu không khả dụng), chuẩn hóa chữ Trung phồn thể sang giản thể, khớp đồng âm và gần đúng theo pinyin, khôi phục tăng dần cho kịch bản dài và tự khởi động lại liền mạch. Chế độ đọc khẩu hình tái sử dụng LipSense với cửa sổ camera trượt (ở chế độ kết hợp, tiếp tục chỉ dùng âm thanh nếu LipSense tắt, thiếu mô hình hoặc bị từ chối camera). Quyền micrô, nhận dạng giọng nói hoặc camera chỉ được yêu cầu khi bật chế độ tương ứng và không bao giờ lưu âm thanh hay video. Bật tính năng sẽ tạm dừng cuộn tự động tốc độ cố định và ngược lại, tự dừng khi im lặng, tôn trọng Giảm chuyển động và chỉ neo lại dòng hiển thị khi cuộn thủ công thực sự.
 
 ### Giúp công việc trên máy tính tiếp tục
 

@@ -9,6 +9,8 @@ struct TeleprompterView: View {
     let recordingHeader: ScreenRecordingTeleprompterHeader?
     var onClose: () -> Void
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     @AppStorage private var script: String
     @AppStorage private var scrollSpeed: Double
@@ -18,6 +20,7 @@ struct TeleprompterView: View {
     @AppStorage("screenRecording.teleprompterBackgroundOpacity") private var backgroundOpacity = 0.5
     @AppStorage("screenRecording.teleprompterCentered") private var centered = false
     @AppStorage("screenRecording.teleprompterMirrored") private var mirrored = false
+    @StateObject private var voiceFollower: TeleprompterVoiceFollower
     @State private var showsSettings = false
     @State private var isAutoScrolling = false
     @State private var isHovering = false
@@ -29,10 +32,18 @@ struct TeleprompterView: View {
     init(
         recordingHeader: ScreenRecordingTeleprompterHeader? = nil,
         pasteboard: NSPasteboard = .general,
+        lipReading: LipReadingPlugin? = nil,
+        settingsStore: FeatureSettingsStore? = nil,
+        voiceFollower: @autoclosure @escaping () -> TeleprompterVoiceFollower? = nil,
         onClose: @escaping () -> Void
     ) {
         self.recordingHeader = recordingHeader
         self.pasteboard = pasteboard
+        let resolvedFollower = voiceFollower() ?? TeleprompterVoiceFollower(
+            lipReading: lipReading,
+            settingsStore: settingsStore
+        )
+        _voiceFollower = StateObject(wrappedValue: resolvedFollower)
         self.onClose = onClose
         let scope = recordingHeader == nil ? "toolbox" : "screenRecording"
         _script = AppStorage(wrappedValue: "", "\(scope).teleprompterScript")
@@ -51,7 +62,15 @@ struct TeleprompterView: View {
                 isAutoScrolling: $isAutoScrolling,
                 speed: scrollSpeed,
                 style: recording ? .init(fontSize: fontSize, lineSpacing: lineSpacing, centered: centered) : .init(),
-                resetID: scrollResetID
+                resetID: scrollResetID,
+                voiceScrollTarget: voiceFollower.scrollTarget,
+                reduceMotion: reduceMotion,
+                onManualScroll: { offset in
+                    voiceFollower.reanchor(toUTF16Offset: offset)
+                },
+                onDismantle: {
+                    voiceFollower.stop()
+                }
             )
             .scaleEffect(x: recording && mirrored ? -1 : 1, y: 1)
             .opacity(recording ? opacity : 1)
@@ -68,21 +87,35 @@ struct TeleprompterView: View {
             if showsControls { recordingHeader }
         }
         .overlay(alignment: .bottom) {
-            controls
-                .opacity(showsControls ? 1 : 0)
-                .allowsHitTesting(showsControls)
-                .animation(.easeInOut(duration: 0.15), value: isHovering)
+            VStack(spacing: 6) {
+                if let statusText = voiceFollower.statusText {
+                    voiceStatusPill(statusText)
+                        .allowsHitTesting(false)
+                }
+                controls
+                    .opacity(showsControls ? 1 : 0)
+                    .allowsHitTesting(showsControls)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isHovering)
+            }
+            .padding(recording ? 12 : 18)
         }
         .overlay(alignment: layoutDirection == .rightToLeft ? .topLeading : .topTrailing) {
             closeButton
                 .opacity(showsControls ? 1 : 0)
                 .allowsHitTesting(showsControls)
-                .animation(.easeInOut(duration: 0.15), value: isHovering)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isHovering)
         }
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
-        .onChange(of: script) { _, _ in
+        .onAppear {
+            voiceFollower.updateScript(script)
+        }
+        .onDisappear {
+            voiceFollower.stop()
+        }
+        .onChange(of: script) { _, newValue in
             isAutoScrolling = false
+            voiceFollower.updateScript(newValue)
         }
         .onDrop(
             of: TransferDropDelegate.supportedTypes,
@@ -185,8 +218,13 @@ struct TeleprompterView: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 12) {
+        let recording = recordingHeader != nil
+        let surfaceOpacity = reduceTransparency ? 0.95 : 0.7
+        return HStack(spacing: recording ? 8 : 10) {
             Button {
+                if !isAutoScrolling {
+                    voiceFollower.stop()
+                }
                 isAutoScrolling.toggle()
             } label: {
                 Image(systemName: isAutoScrolling ? "pause.fill" : "play.fill")
@@ -196,8 +234,51 @@ struct TeleprompterView: View {
             .disabled(script.isEmpty)
             .help(isAutoScrolling ? AppLocalization.text("暂停自动滚动") : AppLocalization.text("开始自动滚动"))
 
+            HStack(spacing: 0) {
+                Button {
+                    if voiceFollower.isActive {
+                        voiceFollower.stop()
+                    } else {
+                        isAutoScrolling = false
+                        voiceFollower.start()
+                    }
+                } label: {
+                    Image(systemName: voiceFollowIconName)
+                        .foregroundStyle(voiceFollower.isActive ? Color.accentColor : Color.white)
+                        .frame(width: 26, height: 28)
+                }
+                .buttonStyle(.plain)
+                .disabled(script.isEmpty)
+                .help(voiceFollower.isActive ? AppLocalization.text("停止语音跟随") : AppLocalization.text("开启语音跟随"))
+                .accessibilityLabel(voiceFollower.isActive ? AppLocalization.text("停止语音跟随") : AppLocalization.text("开启语音跟随"))
+
+                Menu {
+                    Picker(AppLocalization.text("识别模式"), selection: $voiceFollower.recognitionMode) {
+                        Label(AppLocalization.text("语音识别"), systemImage: "mic")
+                            .tag(VoiceInputRecognitionMode.voiceOnly)
+                        Label(AppLocalization.text("语音 + 唇语"), systemImage: "waveform.and.person.filled")
+                            .tag(VoiceInputRecognitionMode.audioAndLip)
+                        Label(AppLocalization.text("纯唇语"), systemImage: "mouth")
+                            .tag(VoiceInputRecognitionMode.lipOnly)
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 14, height: 28)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help(AppLocalization.text("识别模式"))
+                .accessibilityLabel(AppLocalization.text("识别模式"))
+                .accessibilityIdentifier("teleprompter.recognitionMode")
+            }
+
             Button {
                 isAutoScrolling = false
+                voiceFollower.reanchor(toUTF16Offset: 0)
                 scrollResetID = UUID()
             } label: {
                 Image(systemName: "arrow.counterclockwise")
@@ -208,7 +289,7 @@ struct TeleprompterView: View {
             .help(AppLocalization.text("回到开头"))
 
             Slider(value: $scrollSpeed, in: 15...150, step: 5)
-                .frame(width: recordingHeader == nil ? 132 : 96)
+                .frame(width: recording ? 76 : 120)
                 .help(AppLocalization.text("自动滚动速度"))
 
             Text(AppLocalization.text("%ld 点/秒", Int(scrollSpeed)))
@@ -216,7 +297,7 @@ struct TeleprompterView: View {
                 .monospacedDigit()
                 .foregroundStyle(.white.opacity(0.85))
                 .fitsSingleLine()
-                .frame(minWidth: 58, alignment: .trailing)
+                .frame(minWidth: recording ? 50 : 58, alignment: .trailing)
 
             Button {
                 pasteFromClipboard()
@@ -238,10 +319,59 @@ struct TeleprompterView: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, recording ? 12 : 14)
         .padding(.vertical, 10)
-        .background(.black.opacity(0.7), in: Capsule())
-        .padding(18)
+        .background(.black.opacity(surfaceOpacity), in: Capsule())
+    }
+
+    private var voiceFollowIconName: String {
+        switch voiceFollower.recognitionMode {
+        case .voiceOnly: voiceFollower.isActive ? "mic.fill" : "mic"
+        case .audioAndLip: "waveform.and.person.filled"
+        case .lipOnly: voiceFollower.isActive ? "mouth.fill" : "mouth"
+        }
+    }
+
+    private func voiceStatusPill(_ text: String) -> some View {
+        let iconName: String
+        let iconColor: Color
+        switch voiceFollower.state {
+        case .listening:
+            iconName = switch voiceFollower.recognitionMode {
+            case .lipOnly: "mouth"
+            case .audioAndLip where voiceFollower.isLipCaptureActive: "waveform.and.person.filled"
+            default: "waveform"
+            }
+            iconColor = .green
+        case .pausedOnSilence:
+            iconName = "pause.circle.fill"
+            iconColor = .yellow
+        case .requestingPermission:
+            iconName = "mic.badge.plus"
+            iconColor = .white.opacity(0.85)
+        case .permissionDenied, .unavailable, .failed:
+            iconName = "exclamationmark.triangle.fill"
+            iconColor = .orange
+        case .idle:
+            iconName = "mic"
+            iconColor = .white
+        }
+        let surfaceOpacity = reduceTransparency ? 0.95 : 0.72
+        return HStack(spacing: 6) {
+            Image(systemName: iconName)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(iconColor)
+            Text(text)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.black.opacity(surfaceOpacity), in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("teleprompter.voiceFollowStatus")
     }
 
     var recordingSettings: some View {
@@ -274,12 +404,15 @@ struct TeleprompterView: View {
     }
 
     private var closeButton: some View {
-        Button(action: onClose) {
+        Button {
+            voiceFollower.stop()
+            onClose()
+        } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
-                .background(.black.opacity(0.55), in: Circle())
+                .background(.black.opacity(reduceTransparency ? 0.95 : 0.55), in: Circle())
         }
         .buttonStyle(.plain)
         .background { TeleprompterPanelRegionTracker(kind: .closeButton) }
@@ -307,14 +440,26 @@ struct TeleprompterScrollView: NSViewRepresentable {
     let speed: Double
     let style: TeleprompterTextStyle
     let resetID: UUID
+    var voiceScrollTarget: TeleprompterVoiceScrollTarget?
+    var reduceMotion = false
+    var onManualScroll: ((Int) -> Void)?
+    var onDismantle: (() -> Void)?
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(script: $script, isAutoScrolling: $isAutoScrolling)
+        Coordinator(
+            script: $script,
+            isAutoScrolling: $isAutoScrolling,
+            onManualScroll: onManualScroll,
+            onDismantle: onDismantle
+        )
     }
 
     func makeNSView(context: Context) -> TeleprompterScrollContainer {
         let scrollView = TeleprompterScrollContainer()
         scrollView.setTextDelegate(context.coordinator)
+        scrollView.onManualScroll = { [weak coordinator = context.coordinator] offset in
+            coordinator?.handleManualScroll(offset)
+        }
         updateNSView(scrollView, context: context)
         return scrollView
     }
@@ -326,12 +471,17 @@ struct TeleprompterScrollView: NSViewRepresentable {
             isAutoScrolling: $isAutoScrolling,
             speed: speed,
             style: style,
-            resetID: resetID
+            resetID: resetID,
+            voiceScrollTarget: voiceScrollTarget,
+            reduceMotion: reduceMotion,
+            onManualScroll: onManualScroll,
+            onDismantle: onDismantle
         )
     }
 
     static func dismantleNSView(_ scrollView: TeleprompterScrollContainer, coordinator: Coordinator) {
         coordinator.stop()
+        coordinator.dismantle()
     }
 
     @MainActor
@@ -342,10 +492,20 @@ struct TeleprompterScrollView: NSViewRepresentable {
         private var script: Binding<String>
         private var isAutoScrolling: Binding<Bool>
         private var resetID: UUID?
+        private var lastVoiceScrollTargetID: UUID?
+        private var onManualScroll: ((Int) -> Void)?
+        private var onDismantle: (() -> Void)?
 
-        init(script: Binding<String>, isAutoScrolling: Binding<Bool>) {
+        init(
+            script: Binding<String>,
+            isAutoScrolling: Binding<Bool>,
+            onManualScroll: ((Int) -> Void)? = nil,
+            onDismantle: (() -> Void)? = nil
+        ) {
             self.script = script
             self.isAutoScrolling = isAutoScrolling
+            self.onManualScroll = onManualScroll
+            self.onDismantle = onDismantle
             super.init()
         }
 
@@ -355,25 +515,45 @@ struct TeleprompterScrollView: NSViewRepresentable {
             isAutoScrolling: Binding<Bool>,
             speed: Double,
             style: TeleprompterTextStyle,
-            resetID: UUID
+            resetID: UUID,
+            voiceScrollTarget: TeleprompterVoiceScrollTarget? = nil,
+            reduceMotion: Bool = false,
+            onManualScroll: ((Int) -> Void)? = nil,
+            onDismantle: (() -> Void)? = nil
         ) {
             self.scrollView = scrollView
             self.script = script
             self.isAutoScrolling = isAutoScrolling
+            self.onManualScroll = onManualScroll
+            self.onDismantle = onDismantle
             scrollSpeed = CGFloat(speed)
             let scriptChanged = scrollView.setScript(script.wrappedValue, style: style)
             if scriptChanged {
                 scrollView.scrollToTop()
+                lastVoiceScrollTargetID = nil
                 stop()
             }
 
             if self.resetID != resetID {
                 self.resetID = resetID
+                lastVoiceScrollTargetID = nil
                 scrollView.scrollToTop()
             }
             if !scriptChanged {
+                if let target = voiceScrollTarget, target.id != lastVoiceScrollTargetID {
+                    lastVoiceScrollTargetID = target.id
+                    scrollView.scroll(toUTF16Offset: target.utf16Offset, animated: !reduceMotion)
+                }
                 syncTimer()
             }
+        }
+
+        func handleManualScroll(_ offset: Int) {
+            onManualScroll?(offset)
+        }
+
+        func dismantle() {
+            onDismantle?()
         }
 
         func stop() {
@@ -429,9 +609,20 @@ struct TeleprompterScrollView: NSViewRepresentable {
 
 @MainActor
 final class TeleprompterScrollContainer: NSScrollView {
+    var onManualScroll: ((Int) -> Void)?
+
     private let textView: NSTextView
     private var renderedScript: String?
     private var renderedStyle: TeleprompterTextStyle?
+    private var isSettingOffsetSynchronously = false
+    private var isAnimatingProgrammaticScroll = false
+    private var isUserScrollInProgress = false
+    private var isWheelScrollActive = false
+    private var lastObservedOriginY: CGFloat = 0
+    private var programmaticAnimationGeneration = 0
+    private nonisolated(unsafe) var boundsObserver: NSObjectProtocol?
+    private nonisolated(unsafe) var liveScrollObserver: NSObjectProtocol?
+    private nonisolated(unsafe) var endLiveScrollObserver: NSObjectProtocol?
 
     init() {
         let storage = NSTextStorage()
@@ -466,6 +657,63 @@ final class TeleprompterScrollContainer: NSScrollView {
             height: CGFloat.greatestFiniteMagnitude
         )
         textView.autoresizingMask = [.width]
+        contentView.postsBoundsChangedNotifications = true
+        boundsObserver = NotificationCenter.default.addObserver(
+            forName: NSView.boundsDidChangeNotification,
+            object: contentView,
+            queue: nil
+        ) { [weak self] _ in
+            guard Thread.isMainThread else { return }
+            MainActor.assumeIsolated {
+                self?.notifyManualScrollIfNeeded()
+            }
+        }
+        liveScrollObserver = NotificationCenter.default.addObserver(
+            forName: NSScrollView.willStartLiveScrollNotification,
+            object: self,
+            queue: nil
+        ) { [weak self] _ in
+            guard Thread.isMainThread else { return }
+            MainActor.assumeIsolated {
+                self?.isUserScrollInProgress = true
+                self?.cancelProgrammaticAnimation()
+            }
+        }
+        endLiveScrollObserver = NotificationCenter.default.addObserver(
+            forName: NSScrollView.didEndLiveScrollNotification,
+            object: self,
+            queue: nil
+        ) { [weak self] _ in
+            guard Thread.isMainThread else { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.isUserScrollInProgress = false
+                self.lastObservedOriginY = self.contentView.bounds.origin.y
+            }
+        }
+    }
+
+    deinit {
+        if let boundsObserver {
+            NotificationCenter.default.removeObserver(boundsObserver)
+        }
+        if let liveScrollObserver {
+            NotificationCenter.default.removeObserver(liveScrollObserver)
+        }
+        if let endLiveScrollObserver {
+            NotificationCenter.default.removeObserver(endLiveScrollObserver)
+        }
+    }
+
+    // Overriding `scrollWheel(with:)` causes AppKit to disable responsive scrolling unless opted back in.
+    override class var isCompatibleWithResponsiveScrolling: Bool { true }
+
+    override func scrollWheel(with event: NSEvent) {
+        cancelProgrammaticAnimation()
+        let wasWheelActive = isWheelScrollActive
+        isWheelScrollActive = true
+        defer { isWheelScrollActive = wasWheelActive }
+        super.scrollWheel(with: event)
     }
 
     @available(*, unavailable)
@@ -510,12 +758,104 @@ final class TeleprompterScrollContainer: NSScrollView {
     }
 
     func scrollToTop() {
-        contentView.scroll(to: .zero)
-        reflectScrolledClipView(contentView)
+        cancelProgrammaticAnimation()
+        scroll(toVerticalOffset: 0)
     }
 
     func scroll(toVerticalOffset offset: CGFloat) {
+        isSettingOffsetSynchronously = true
+        defer { isSettingOffsetSynchronously = false }
         contentView.scroll(to: NSPoint(x: 0, y: offset))
         reflectScrolledClipView(contentView)
+        lastObservedOriginY = contentView.bounds.origin.y
+    }
+
+    func scroll(toUTF16Offset offset: Int, animated: Bool) {
+        let targetY: CGFloat
+        do {
+            // `ensureLayout` can adjust the clip view origin while resizing the text view;
+            // suppress manual re-anchor notifications until the programmatic target is applied.
+            isSettingOffsetSynchronously = true
+            defer {
+                isSettingOffsetSynchronously = false
+                lastObservedOriginY = contentView.bounds.origin.y
+            }
+            targetY = verticalOffset(forUTF16Offset: offset)
+        }
+        cancelProgrammaticAnimation()
+        guard animated else {
+            scroll(toVerticalOffset: targetY)
+            return
+        }
+        programmaticAnimationGeneration &+= 1
+        let generation = programmaticAnimationGeneration
+        isAnimatingProgrammaticScroll = true
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.25
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            context.allowsImplicitAnimation = true
+            contentView.animator().setBoundsOrigin(NSPoint(x: 0, y: targetY))
+        } completionHandler: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.programmaticAnimationGeneration == generation else { return }
+                self.isAnimatingProgrammaticScroll = false
+                self.lastObservedOriginY = self.contentView.bounds.origin.y
+                self.reflectScrolledClipView(self.contentView)
+            }
+        }
+    }
+
+    func verticalOffset(forUTF16Offset offset: Int) -> CGFloat {
+        guard let layoutManager = textView.layoutManager,
+              let textContainer = textView.textContainer,
+              let storage = textView.textStorage,
+              storage.length > 0 else { return 0 }
+        layoutManager.ensureLayout(for: textContainer)
+        let clampedOffset = min(max(0, offset), storage.length - 1)
+        let glyphIndex = layoutManager.glyphIndexForCharacter(at: clampedOffset)
+        let lineRect = layoutManager.lineFragmentRect(forGlyphAt: glyphIndex, effectiveRange: nil)
+        let usedHeight = max(
+            textView.frame.height,
+            layoutManager.usedRect(for: textContainer).height + textView.textContainerInset.height * 2
+        )
+        let maximumOffset = max(0, usedHeight - contentView.bounds.height)
+        let rawOffset = lineRect.minY + textView.textContainerInset.height - readingAnchorTopOffset
+        return min(max(0, rawOffset), maximumOffset)
+    }
+
+    func firstVisibleUTF16Offset() -> Int {
+        guard contentView.bounds.origin.y > 1,
+              let layoutManager = textView.layoutManager,
+              let textContainer = textView.textContainer,
+              let storage = textView.textStorage,
+              storage.length > 0 else { return 0 }
+        layoutManager.ensureLayout(for: textContainer)
+        let visibleY = max(0, contentView.bounds.origin.y + readingAnchorTopOffset - textView.textContainerInset.height)
+        var fraction: CGFloat = 0
+        let index = layoutManager.characterIndex(
+            for: NSPoint(x: 0, y: visibleY),
+            in: textContainer,
+            fractionOfDistanceBetweenInsertionPoints: &fraction
+        )
+        return min(max(0, index), storage.length)
+    }
+
+    private var readingAnchorTopOffset: CGFloat {
+        min(contentView.bounds.height * 0.25, 72)
+    }
+
+    private func cancelProgrammaticAnimation() {
+        programmaticAnimationGeneration &+= 1
+        isAnimatingProgrammaticScroll = false
+    }
+
+    private func notifyManualScrollIfNeeded() {
+        guard !isSettingOffsetSynchronously,
+              !isAnimatingProgrammaticScroll,
+              isUserScrollInProgress || isWheelScrollActive else { return }
+        let currentY = contentView.bounds.origin.y
+        guard abs(currentY - lastObservedOriginY) > 0.5 else { return }
+        lastObservedOriginY = currentY
+        onManualScroll?(firstVisibleUTF16Offset())
     }
 }

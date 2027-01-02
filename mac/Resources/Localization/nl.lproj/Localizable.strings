@@ -4777,3 +4777,16 @@
 "灰色" = "Grijs";
 "%@ 正在运行" = "%@ wordt uitgevoerd";
 "%@ 运行失败：%@" = "%@ mislukt: %@";
+
+"开启语音跟随" = "Spraakvolgen inschakelen";
+"停止语音跟随" = "Spraakvolgen stoppen";
+"正在准备语音跟随…" = "Spraakvolgen voorbereiden…";
+"静音已暂停" = "Gepauzeerd bij stilte";
+"语音识别已停止，请重新开启" = "Spraakherkenning is gestopt. Schakel spraakvolgen opnieuw in.";
+"语音识别" = "Alleen spraak";
+"语音 + 唇语" = "Spraak + liplezen";
+"纯唇语" = "Alleen liplezen";
+"识别模式" = "Herkenningsmodus";
+"正在综合识别" = "Spraak- en lipvolging";
+"正在唇语跟随" = "Lipvolging";
+"正在聆听（仅语音，未启用 LipSense）" = "Luistert (alleen spraak; LipSense uit)";
