@@ -4856,3 +4856,22 @@
 "配置上方「语音整理模型」可提升直译质量并保留个人热词" = "Configura un «Modelo de limpieza de voz» arriba para mejorar la traducción y conservar tus términos personalizados";
 "语音转写完成；直译失败（%@）" = "Transcripción completada; falló la traducción directa (%@)";
 "语音转写完成；整理失败（%@）" = "Transcripción completada; error al organizar (%@)";
+
+"晨曦" = "Aurora";
+"落日" = "Atardecer";
+"深海" = "Océano";
+"青野" = "Pradera";
+"石墨" = "Grafito";
+"素瓷" = "Porcelana";
+"纯色" = "Color sólido";
+"边距" = "Relleno";
+"套壳" = "Marco";
+"深空黑" = "Negro espacial";
+"银色" = "Plata";
+"午夜色" = "Medianoche";
+"星光色" = "Blanco estrella";
+"渐变" = "Degradado";
+"MacBook Pro 灵动岛" = "MacBook Pro (Isla)";
+"天蓝色" = "Azul cielo";
+"桃粉色" = "Rubor";
+"柑橘黄" = "Cítrico";

@@ -4856,3 +4856,22 @@
 "配置上方「语音整理模型」可提升直译质量并保留个人热词" = "Configure a Voice Cleanup Model above for higher translation quality and custom hotword preservation";
 "语音转写完成；直译失败（%@）" = "Transcribed; direct translation failed (%@)";
 "语音转写完成；整理失败（%@）" = "Transcribed; cleanup failed (%@)";
+
+"晨曦" = "Aurora";
+"落日" = "Sunset";
+"深海" = "Ocean";
+"青野" = "Meadow";
+"石墨" = "Graphite";
+"素瓷" = "Porcelain";
+"纯色" = "Solid Color";
+"边距" = "Padding";
+"套壳" = "Frame";
+"深空黑" = "Space Black";
+"银色" = "Silver";
+"午夜色" = "Midnight";
+"星光色" = "Starlight";
+"渐变" = "Gradient";
+"MacBook Pro 灵动岛" = "MacBook Pro (Island)";
+"天蓝色" = "Sky Blue";
+"桃粉色" = "Blush";
+"柑橘黄" = "Citrus";

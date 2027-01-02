@@ -25,10 +25,12 @@ public struct ShelfScreenshotMetadata: Codable, Equatable, Sendable {
     public var displayIdentifier: UInt32?
     public var pixelWidth: Int
     public var pixelHeight: Int
+    public var beautifierStyle: ScreenshotBeautifierStyle?
 
     public init(source: ScreenshotSourceSnapshot, isLongScreenshot: Bool, initialCaptureRect: CGRect,
                 captureRect: CGRect, screenFrame: CGRect?, displayIdentifier: UInt32?,
-                pixelWidth: Int, pixelHeight: Int) {
+                pixelWidth: Int, pixelHeight: Int,
+                beautifierStyle: ScreenshotBeautifierStyle? = nil) {
         self.source = source
         self.isLongScreenshot = isLongScreenshot
         self.initialCaptureRect = initialCaptureRect
@@ -37,6 +39,7 @@ public struct ShelfScreenshotMetadata: Codable, Equatable, Sendable {
         self.displayIdentifier = displayIdentifier
         self.pixelWidth = pixelWidth
         self.pixelHeight = pixelHeight
+        self.beautifierStyle = beautifierStyle
     }
 }
 

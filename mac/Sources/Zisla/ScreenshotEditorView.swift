@@ -1061,6 +1061,7 @@ final class ScreenshotEditorModel: ObservableObject {
         let cornerRadius: CGFloat
         let preservesHDR: Bool
         let redaction: RedactionState?
+        let beautifierStyle: ScreenshotBeautifierStyle?
     }
 
     private struct Snapshot {
@@ -1074,6 +1075,7 @@ final class ScreenshotEditorModel: ObservableObject {
         var extractionRegions: [[CGPoint]] = []
         var sdrImage: NSImage? = nil
         var redaction = RedactionState()
+        var beautifierStyle: ScreenshotBeautifierStyle = .default
     }
 
     private struct ExtractionSource {
@@ -1088,6 +1090,7 @@ final class ScreenshotEditorModel: ObservableObject {
 
     @Published var image: NSImage {
         didSet {
+            cachedImageCGImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
             let refreshSmartRegion = isSmartRegionEnabled
             cancelRecognition()
             redaction = RedactionState()
@@ -1100,8 +1103,16 @@ final class ScreenshotEditorModel: ObservableObject {
             sdrImage = nil
             cornerRadius = ScreenshotRoundedCornerGeometry.clampedRadius(cornerRadius, in: image.size)
             cornerRadiusAdjustmentHasUndoPoint = nil
+            endBeautifierAdjustment()
             if refreshSmartRegion { recognizeRegions() }
         }
+    }
+    private(set) var cachedImageCGImage: CGImage?
+    var imagePixelSize: (width: Int, height: Int) {
+        (
+            cachedImageCGImage?.width ?? max(1, Int(image.size.width.rounded())),
+            cachedImageCGImage?.height ?? max(1, Int(image.size.height.rounded()))
+        )
     }
     private(set) var sdrImage: NSImage?
     @Published var preservesHDR = false {
@@ -1143,6 +1154,8 @@ final class ScreenshotEditorModel: ObservableObject {
     @Published var annotationCornerRadius: CGFloat = 0
     @Published var highlighterShowsMarkers = true
     @Published private(set) var cornerRadius: CGFloat = 0
+    @Published private(set) var beautifierStyle: ScreenshotBeautifierStyle = .default
+    @Published private(set) var isAdjustingBeautifier = false
     @Published var arrowStyle: ScreenshotArrowStyle = .tapered
     @Published var fontSize: CGFloat = ScreenshotTextRendering.defaultFontSize
     @Published var obscureShape: ScreenshotObscureShape = .rectangle
@@ -1219,6 +1232,8 @@ final class ScreenshotEditorModel: ObservableObject {
     private var extractionSource: ExtractionSource?
     private var cornerRadiusAdjustmentHasUndoPoint: Bool?
     private var annotationCornerRadiusAdjustmentHasUndoPoint: Bool?
+    private var beautifierAdjustmentHasUndoPoint: Bool?
+    private var beautifierDebouncedEndTask: Task<Void, Never>?
 
     struct PendingTextDraft: Equatable {
         let id: UUID
@@ -1259,6 +1274,7 @@ final class ScreenshotEditorModel: ObservableObject {
 
     init(image: NSImage, sdrImage: NSImage? = nil) {
         self.image = image
+        cachedImageCGImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
         self.sdrImage = sdrImage
         mosaicPreviewImage = sdrImage ?? image
     }
@@ -1296,6 +1312,7 @@ final class ScreenshotEditorModel: ObservableObject {
         hasLongCaptureResult = isLongScreenshot
         cornerRadius = ScreenshotRoundedCornerGeometry.clampedRadius(state.cornerRadius, in: state.imageSize)
         preservesHDR = state.preservesHDR
+        beautifierStyle = (state.beautifierStyle ?? .default).sanitized()
     }
 
     func editableStashData() throws -> Data {
@@ -1311,7 +1328,8 @@ final class ScreenshotEditorModel: ObservableObject {
         return try encoder.encode(EditableState(sourcePNG: sourcePNG, sdrPNG: sdrPNG, imageSize: image.size,
                                                 annotations: annotations, nextNumber: nextNumber,
                                                 hasExtractedImage: hasExtractedImage, cornerRadius: cornerRadius,
-                                                preservesHDR: preservesHDR, redaction: redaction))
+                                                preservesHDR: preservesHDR, redaction: redaction,
+                                                beautifierStyle: beautifierStyle))
     }
 
     private func sourceImage(preservingHDR: Bool) -> NSImage {
@@ -1345,6 +1363,68 @@ final class ScreenshotEditorModel: ObservableObject {
         cornerRadiusAdjustmentHasUndoPoint = nil
     }
 
+    func beginBeautifierAdjustment() {
+        beautifierDebouncedEndTask?.cancel()
+        beautifierDebouncedEndTask = nil
+        beautifierAdjustmentHasUndoPoint = false
+        isAdjustingBeautifier = true
+    }
+
+    func setBeautifierStyle(_ style: ScreenshotBeautifierStyle) {
+        let next = style.sanitized()
+        guard next != beautifierStyle else { return }
+        cancelExtraction()
+        if beautifierAdjustmentHasUndoPoint != true {
+            saveUndoPoint()
+            if beautifierAdjustmentHasUndoPoint != nil {
+                beautifierAdjustmentHasUndoPoint = true
+            }
+        }
+        beautifierStyle = next
+    }
+
+    func setBeautifierStyleDebounced(
+        _ style: ScreenshotBeautifierStyle,
+        debounce: Duration = .milliseconds(450),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        if beautifierAdjustmentHasUndoPoint == nil {
+            beginBeautifierAdjustment()
+        }
+        setBeautifierStyle(style)
+        beautifierDebouncedEndTask?.cancel()
+        beautifierDebouncedEndTask = Task { [weak self] in
+            do {
+                try await sleep(debounce)
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.endBeautifierAdjustment()
+        }
+    }
+
+    func endBeautifierAdjustment() {
+        beautifierDebouncedEndTask?.cancel()
+        beautifierDebouncedEndTask = nil
+        beautifierAdjustmentHasUndoPoint = nil
+        isAdjustingBeautifier = false
+    }
+
+    func activateBeautifier() {
+        endBeautifierAdjustment()
+        var next = beautifierStyle
+        next.isEnabled = true
+        setBeautifierStyle(next)
+    }
+
+    func disableBeautifier() {
+        endBeautifierAdjustment()
+        var next = beautifierStyle
+        next.isEnabled = false
+        setBeautifierStyle(next)
+    }
+
     func beginAnnotationCornerRadiusAdjustment() {
         annotationCornerRadiusAdjustmentHasUndoPoint = false
     }
@@ -1370,7 +1450,8 @@ final class ScreenshotEditorModel: ObservableObject {
             saveUndoPoint(previous)
             restore(Snapshot(
                 image: source.image, annotations: source.annotations, nextNumber: source.nextNumber,
-                hasExtractedImage: false, cornerRadius: cornerRadius, sdrImage: source.sdrImage, redaction: source.redaction
+                hasExtractedImage: false, cornerRadius: cornerRadius, sdrImage: source.sdrImage,
+                redaction: source.redaction, beautifierStyle: beautifierStyle
             ))
             pendingTextDraft = source.pendingTextDraft
             pendingAnnotationDraft = source.pendingAnnotationDraft
@@ -1462,7 +1543,8 @@ final class ScreenshotEditorModel: ObservableObject {
                         extractionMode: previous.extractionMode,
                         extractionSource: previous.extractionSource,
                         extractionRegions: previous.extractionRegions,
-                        sdrImage: previous.sdrImage, redaction: previous.redaction
+                        sdrImage: previous.sdrImage, redaction: previous.redaction,
+                        beautifierStyle: beautifierStyle
                     ))
                     pendingTextDraft = nil
                     pendingAnnotationDraft = nil
@@ -2016,7 +2098,8 @@ final class ScreenshotEditorModel: ObservableObject {
                 hasExtractedImage: false,
                 cornerRadius: ScreenshotRoundedCornerGeometry.clampedRadius(snapshot.cornerRadius, in: newImage.size),
                 sdrImage: sdrImage,
-                redaction: snapshot.redaction.translated(by: translation)
+                redaction: snapshot.redaction.translated(by: translation),
+                beautifierStyle: snapshot.beautifierStyle
             )
         }
         undoStack = undoStack.map(translatedSnapshot)
@@ -2289,6 +2372,14 @@ final class ScreenshotEditorModel: ObservableObject {
         guard let rendered = renderingDependencies.makeFinalImage(context),
               let output = ScreenshotImageRendering.preservingHeadroom(rendered, from: base)
         else { throw RenderingError.unavailable }
+        if beautifierStyle.isEnabled {
+            guard let beautified = ScreenshotBeautifierRenderer.render(
+                image: output,
+                pointSize: image.size,
+                style: beautifierStyle
+            ) else { throw RenderingError.unavailable }
+            return NSImage(cgImage: beautified.image, size: beautified.pointSize)
+        }
         return NSImage(cgImage: output, size: image.size)
     }
 
@@ -2564,7 +2655,8 @@ final class ScreenshotEditorModel: ObservableObject {
             extractionSource: extractionSource,
             extractionRegions: extractionRegions,
             sdrImage: sdrImage,
-            redaction: redaction
+            redaction: redaction,
+            beautifierStyle: beautifierStyle
         )
     }
 
@@ -2582,6 +2674,8 @@ final class ScreenshotEditorModel: ObservableObject {
         nextNumber = snapshot.nextNumber
         hasExtractedImage = snapshot.hasExtractedImage
         cornerRadius = snapshot.cornerRadius
+        endBeautifierAdjustment()
+        beautifierStyle = snapshot.beautifierStyle
         extractionMode = snapshot.extractionMode
         extractionSource = snapshot.extractionSource
         extractionRegions = snapshot.extractionRegions
@@ -2997,7 +3091,7 @@ struct ScreenshotCanvasGeometry {
         )
     }
 
-    private init(canvasSize: CGSize, imageSize: CGSize, scale: CGFloat, origin: CGPoint, offset: CGSize) {
+    init(canvasSize: CGSize, imageSize: CGSize, scale: CGFloat, origin: CGPoint, offset: CGSize) {
         self.canvasSize = canvasSize
         self.imageSize = imageSize
         self.scale = scale
@@ -3341,7 +3435,7 @@ final class ScreenshotToolbarDragHandleView: NSView {
 }
 
 enum ScreenshotToolbarLayout {
-    static let controlCount = 19
+    static let controlCount = 20
     /// Chinese fits every toolbar label in a 60pt cell (widest: the Chinese "Unpin" label at 40pt).
     /// The same words run 61–145pt in other languages, and growing every equal cell to fit would push the rail beyond
     /// the viewport and clip tools away. Those languages drop to icons only —
@@ -3405,7 +3499,7 @@ enum ScreenshotToolbarLayout {
         ScreenshotTool.allCases.filter { $0 != .mosaic }.map(\.title)
             + ScreenshotObscureEffect.allCases.map(\.title)
             + ScreenshotLongCaptureDirection.allCases.map(\.title)
-            + ["圆角", "取色", "撤销", "重做", "继续", "长截图", "完成", "缩小", "放大", "取消置顶", "钉图", "暂存", "复制", "保存", "关闭"]
+            + ["圆角", "套壳", "取色", "撤销", "重做", "继续", "长截图", "完成", "缩小", "放大", "取消置顶", "钉图", "暂存", "复制", "保存", "关闭"]
     }
 
     /// `NSCache` is thread-safe; declared with `nonisolated(unsafe)` to satisfy strict concurrency checking.
@@ -3705,6 +3799,22 @@ private struct ScreenshotInlineTextEditor: NSViewRepresentable {
     }
 }
 
+private struct BeautifierTransitionKey: Equatable {
+    let isEnabled: Bool
+    let deviceModel: ScreenshotMacDeviceModel
+    let finish: ScreenshotMacDeviceFinish
+    let padding: CGFloat
+    let backdrop: ScreenshotBeautifierBackdrop
+
+    init(style: ScreenshotBeautifierStyle) {
+        isEnabled = style.isEnabled
+        deviceModel = style.deviceModel
+        finish = style.finish
+        padding = style.padding
+        backdrop = style.backdrop
+    }
+}
+
 struct ScreenshotTransparencyBackground: View {
     var body: some View {
         Canvas { context, size in
@@ -3826,6 +3936,7 @@ struct ScreenshotEditorView: View {
     let tableDirectory: () -> URL?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
     @Namespace private var toolbarSelectionNamespace
     @State private var draftPoints: [CGPoint] = []
     @State private var draftRect = CGRect.zero
@@ -3846,6 +3957,7 @@ struct ScreenshotEditorView: View {
     @State private var settledAnnotationToken = 0
     @State private var activeToolMenuID: ScreenshotTool?
     @State private var isCornerRadiusPopoverPresented = false
+    @State private var isBeautifierPopoverPresented = false
     @State private var cornerRadiusDragStart: CGFloat?
     @State private var annotationCornerRadiusDragStart: CGFloat?
     @State private var statusMessage: String?
@@ -3866,7 +3978,7 @@ struct ScreenshotEditorView: View {
     }
 
     var toolbarControlCount: Int {
-        (mode == .screenshot ? 17 : 14)
+        (mode == .screenshot ? 18 : 15)
             + (mode == .stashedScreenshot ? 1 : 0)
             + (model.canPreserveHDR ? 1 : 0)
             + (model.canUndo ? 1 : 0)
@@ -4153,7 +4265,7 @@ struct ScreenshotEditorView: View {
                     }
                     .allowsHitTesting(false)
 
-                canvas(showsImage: model.hdrEnabled || model.hasLongCaptureResult || model.hasExtractedImage)
+                canvas(showsImage: model.hdrEnabled || model.hasLongCaptureResult || model.hasExtractedImage || model.beautifierStyle.isEnabled)
                     .frame(width: selectionRect.width, height: selectionRect.height)
                     .position(selectionRect.center)
                     .clipped()
@@ -4233,9 +4345,21 @@ struct ScreenshotEditorView: View {
         .padding(.vertical, 9)
     }
 
-    private func canvas(showsImage: Bool) -> some View {
+    func canvas(showsImage: Bool) -> some View {
         GeometryReader { proxy in
-            let geometry = ScreenshotCanvasGeometry.fitting(
+            let beautifierPreview = model.beautifierStyle.isEnabled
+                ? ScreenshotBeautifierCanvasMath.previewFrame(
+                    imageSize: model.image.size,
+                    pixelWidth: model.imagePixelSize.width,
+                    pixelHeight: model.imagePixelSize.height,
+                    style: model.beautifierStyle,
+                    in: CGRect(origin: selectionRect.standardized.origin, size: proxy.size),
+                    frozenAt: resizeStartRect,
+                    zoom: model.hasLongCaptureResult ? canvasZoom : 1,
+                    offset: model.hasLongCaptureResult ? canvasOffset : .zero
+                )
+                : nil
+            let geometry = beautifierPreview?.imageGeometry ?? ScreenshotCanvasGeometry.fitting(
                 imageSize: model.image.size,
                 in: CGRect(origin: selectionRect.standardized.origin, size: proxy.size),
                 frozenAt: resizeStartRect,
@@ -4246,12 +4370,60 @@ struct ScreenshotEditorView: View {
             let previewImage = mosaicDraft.map { model.imageApplyingMosaics(adding: $0) }
                 ?? model.mosaicPreviewImage
 
+            let beautifierTransition = BeautifierTransitionKey(style: model.beautifierStyle)
+            let beautifierAnimation: Animation? = (reduceMotion || resizeStartRect != nil)
+                ? nil
+                : .spring(response: 0.30, dampingFraction: 0.86)
+            let beautifierVisibilityTransition: AnyTransition = reduceMotion
+                ? .identity
+                : .scale(scale: 0.96).combined(with: .opacity)
+
             ZStack(alignment: .topLeading) {
                 if showsImage {
                     Color.black.opacity(0.12)
                 }
+                Group {
+                    if let beautifierPreview {
+                        Group {
+                            switch model.beautifierStyle.backdrop {
+                            case .transparent:
+                                ScreenshotTransparencyBackground()
+                            case .solid(let rgb):
+                                Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
+                            case .gradient(let preset):
+                                // Absolute UnitPoints match CoreGraphics top-left to bottom-right export even in RTL locales.
+                                LinearGradient(
+                                    stops: preset.stops.map {
+                                        Gradient.Stop(
+                                            color: Color(red: $0.color.red, green: $0.color.green, blue: $0.color.blue),
+                                            location: $0.location
+                                        )
+                                    },
+                                    startPoint: UnitPoint(x: 0, y: 0),
+                                    endPoint: UnitPoint(x: 1, y: 1)
+                                )
+                            }
+                        }
+                        .frame(width: beautifierPreview.frameRect.width, height: beautifierPreview.frameRect.height)
+                        .position(x: beautifierPreview.frameRect.midX, y: beautifierPreview.frameRect.midY)
+                        .allowsHitTesting(false)
+                        .transition(beautifierVisibilityTransition)
+
+                        ScreenshotBeautifierDeviceLayerView(
+                            layer: .chassis,
+                            layout: beautifierPreview.layout,
+                            style: model.beautifierStyle,
+                            deviceRect: beautifierPreview.deviceRect,
+                            backingScale: displayScale,
+                            isAdjusting: model.isAdjustingBeautifier
+                        )
+                        .equatable()
+                        .transition(beautifierVisibilityTransition)
+                    }
+                }
+                .animation(beautifierAnimation, value: beautifierTransition)
                 ZStack(alignment: .topLeading) {
-                    if model.hasExtractedImage {
+                    if beautifierPreview == nil, model.hasExtractedImage {
                         ScreenshotTransparencyBackground()
                     }
                     if showsImage || model.annotations.contains(where: { $0.kind == .mosaic }) || mosaicDraft != nil {
@@ -4261,6 +4433,7 @@ struct ScreenshotEditorView: View {
                                 x: geometry.origin.x + geometry.renderedSize.width / 2,
                                 y: geometry.origin.y + geometry.renderedSize.height / 2
                             )
+                            .animation(beautifierAnimation, value: beautifierTransition)
                     }
 
                     ForEach(model.annotations) { storedAnnotation in
@@ -4269,6 +4442,7 @@ struct ScreenshotEditorView: View {
                             : storedAnnotation
                         annotationView(annotation, geometry: geometry)
                     }
+                    .animation(beautifierAnimation, value: beautifierTransition)
 
                     draftAnnotation(geometry: geometry, canvasBounds: CGRect(origin: .zero, size: proxy.size))
 
@@ -4288,7 +4462,22 @@ struct ScreenshotEditorView: View {
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                 .mask {
-                    if overlayConfiguration != nil && !model.hasLongCaptureResult {
+                    if let beautifierPreview {
+                        let scale = beautifierPreview.frameGeometry.scale
+                        let screenRadius = beautifierPreview.layout.screenCornerRadius * scale
+                        RoundedRectangle(cornerRadius: model.cornerRadius * geometry.scale, style: .circular)
+                            .frame(width: geometry.renderedSize.width, height: geometry.renderedSize.height)
+                            .position(
+                                x: geometry.origin.x + geometry.renderedSize.width / 2,
+                                y: geometry.origin.y + geometry.renderedSize.height / 2
+                            )
+                            .mask {
+                                RoundedRectangle(cornerRadius: screenRadius, style: .continuous)
+                                    .frame(width: beautifierPreview.screenViewportRect.width, height: beautifierPreview.screenViewportRect.height)
+                                    .position(x: beautifierPreview.screenViewportRect.midX, y: beautifierPreview.screenViewportRect.midY)
+                            }
+                            .animation(beautifierAnimation, value: beautifierTransition)
+                    } else if overlayConfiguration != nil && !model.hasLongCaptureResult {
                         RoundedRectangle(cornerRadius: selectionCornerRadius, style: .circular)
                             .frame(width: proxy.size.width, height: proxy.size.height)
                     } else {
@@ -4298,8 +4487,25 @@ struct ScreenshotEditorView: View {
                                 x: geometry.origin.x + geometry.renderedSize.width / 2,
                                 y: geometry.origin.y + geometry.renderedSize.height / 2
                             )
+                            .animation(beautifierAnimation, value: beautifierTransition)
                     }
                 }
+
+                Group {
+                    if let beautifierPreview {
+                        ScreenshotBeautifierDeviceLayerView(
+                            layer: .foregroundOverlay,
+                            layout: beautifierPreview.layout,
+                            style: model.beautifierStyle,
+                            deviceRect: beautifierPreview.deviceRect,
+                            backingScale: displayScale,
+                            isAdjusting: model.isAdjustingBeautifier
+                        )
+                        .equatable()
+                        .transition(beautifierVisibilityTransition)
+                    }
+                }
+                .animation(beautifierAnimation, value: beautifierTransition)
 
                 if let selectedAnnotationID = selectionState.selectedAnnotationID,
                    let selected = (editPreview?.id == selectedAnnotationID
@@ -5534,6 +5740,7 @@ struct ScreenshotEditorView: View {
                 obscureButton(popoverEdge: popoverEdge)
                 extractionButton(popoverEdge: popoverEdge)
                 cornerRadiusButton(popoverEdge: popoverEdge)
+                beautifierButton(popoverEdge: popoverEdge)
                 stashedScreenshotColorSampler
                 if let hdrSlotWidth { hdrButton.frame(width: hdrSlotWidth, alignment: .leading) }
                 if model.canUndo {
@@ -6361,6 +6568,7 @@ struct ScreenshotEditorView: View {
         Button {
             commitInlineText()
             activeToolMenuID = nil
+            isBeautifierPopoverPresented = false
             isCornerRadiusPopoverPresented = true
         } label: {
             toolbarControlLabel(symbol: "rectangle.roundedtop", title: "圆角", selected: model.cornerRadius > 0)
@@ -6388,6 +6596,31 @@ struct ScreenshotEditorView: View {
             .padding(.horizontal, 12)
             .frame(height: ScreenshotToolbarLayout.height)
             .onDisappear { model.endCornerRadiusAdjustment() }
+        }
+    }
+
+    private func beautifierButton(popoverEdge: Edge) -> some View {
+        Button {
+            commitInlineText()
+            activeToolMenuID = nil
+            isCornerRadiusPopoverPresented = false
+            if model.beautifierStyle.isEnabled {
+                isBeautifierPopoverPresented = false
+                model.disableBeautifier()
+            } else {
+                model.activateBeautifier()
+                isBeautifierPopoverPresented = true
+            }
+        } label: {
+            toolbarControlLabel(symbol: "laptopcomputer", title: "套壳", selected: model.beautifierStyle.isEnabled)
+        }
+        .buttonStyle(.plain)
+        .help(AppLocalization.text("套壳"))
+        .accessibilityLabel(AppLocalization.text("套壳"))
+        .accessibilityValue(AppLocalization.text(model.beautifierStyle.isEnabled ? "已开启" : "已关闭"))
+        .popover(isPresented: $isBeautifierPopoverPresented, arrowEdge: popoverEdge) {
+            ScreenshotBeautifierPopoverView(model: model)
+                .environment(\.islandVisualStyle, shortcutSettings.settings.islandVisualStyle)
         }
     }
 
@@ -8115,7 +8348,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
                                                    isLongScreenshot: model.hasLongCaptureResult || model.isLongCapturePreviewing,
                                                    initialCaptureRect: initialCaptureRect, captureRect: captureRect,
                                                    screenFrame: capturedScreenFrame, displayIdentifier: capturedDisplayIdentifier,
-                                                   pixelWidth: dimensions.width, pixelHeight: dimensions.height)
+                                                   pixelWidth: dimensions.width, pixelHeight: dimensions.height,
+                                                   beautifierStyle: model.beautifierStyle.isEnabled ? model.beautifierStyle : nil)
             let keepsEditData = isEditingStashedScreenshot || shortcutSettings.settings.screenshotEditableStashEnabled
             let editData = keepsEditData ? try model.editableStashData() : nil
             try onStash(data, metadata, editData)
