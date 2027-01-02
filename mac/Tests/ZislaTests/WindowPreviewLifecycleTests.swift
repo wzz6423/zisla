@@ -2423,6 +2423,98 @@ struct WindowPreviewLifecycleTests {
         #expect(controller.hoveredWindowID == nil)
         #expect(system.peekPresentations.last == .some(nil))
     }
+
+    @Test
+    func hiddenPreviewPanelIsNotReportedAsContainingThePointer() {
+        let controller = WindowPreviewController()
+        let panel = controller.makePanel()
+        defer {
+            panel.orderOut(nil)
+            controller.stop()
+        }
+        let mouse = NSEvent.mouseLocation
+        panel.setFrame(CGRect(x: mouse.x - 20, y: mouse.y - 20, width: 40, height: 40), display: false)
+        panel.orderOut(nil)
+
+        #expect(panel.frame.contains(mouse))
+        #expect(!panel.isVisible)
+        #expect(!WindowPreviewController.Dependencies().isPointerInPanel(controller))
+    }
+
+    @Test
+    func highResPeekCompletingDuringGracePeriodUpgradesAndSurvivesRehover() async throws {
+        let system = PreviewSystem()
+        let lowRes = PreviewSystem.snapshot(11)
+        let highRes = try #require(PreviewSystem.snapshot(11, alpha: 0.4).image)
+        let gate = PeekCaptureGate()
+        system.peekCapture = { pid, id in try await gate.capture(pid, id) }
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [lowRes] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(lowRes)
+        try #require(system.timers.last).fire()
+        let firstTask = try #require(controller.peekCaptureTask)
+        await gate.waitForRequests(1)
+
+        controller.unhoverPreview(windowID: 11)
+        let dismiss = try #require(system.timers.last)
+        #expect(controller.hoveredWindowID == nil)
+        #expect(controller.peekState?.windowID == 11)
+        #expect(controller.peekState?.isHighResolution == false)
+
+        gate.finish(0, image: highRes)
+        await firstTask.value
+        #expect(controller.peekState?.isHighResolution == true)
+        #expect(controller.peekState?.image === highRes)
+
+        controller.hoverPreview(lowRes)
+        #expect(!dismiss.isValid)
+        #expect(controller.peekState?.isHighResolution == true)
+        #expect(controller.peekState?.image === highRes)
+        #expect(gate.requests.count == 1)
+    }
+
+    @Test
+    func failedPeekDuringGracePeriodRestartsCaptureOnRehover() async throws {
+        let system = PreviewSystem()
+        let lowRes = PreviewSystem.snapshot(11)
+        let highRes = try #require(PreviewSystem.snapshot(11, alpha: 0.4).image)
+        let gate = PeekCaptureGate()
+        system.peekCapture = { pid, id in try await gate.capture(pid, id) }
+        var dependencies = system.dependencies()
+        dependencies.captureWindows = { _ in [lowRes] }
+        let controller = WindowPreviewController(dependencies: dependencies)
+        defer { controller.stop() }
+        controller.configure(enabled: true)
+        controller.select(PreviewSystem.selection(1, source: .dock))
+        await controller.captureTask?.value
+
+        controller.hoverPreview(lowRes)
+        try #require(system.timers.last).fire()
+        let firstTask = try #require(controller.peekCaptureTask)
+        await gate.waitForRequests(1)
+
+        controller.unhoverPreview(windowID: 11)
+        let dismiss = try #require(system.timers.last)
+        gate.finish(0, image: nil)
+        await firstTask.value
+        #expect(controller.peekState?.isHighResolution == false)
+        #expect(controller.peekCaptureTask == nil)
+
+        controller.hoverPreview(lowRes)
+        #expect(!dismiss.isValid)
+        let retryTask = try #require(controller.peekCaptureTask)
+        await gate.waitForRequests(2)
+        gate.finish(1, image: highRes)
+        await retryTask.value
+        #expect(controller.peekState?.isHighResolution == true)
+        #expect(controller.peekState?.image === highRes)
+    }
 }
 
 @MainActor
