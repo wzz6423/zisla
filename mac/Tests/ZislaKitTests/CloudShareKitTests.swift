@@ -266,6 +266,53 @@ struct CloudShareKitTests {
         }
     }
 
+    @Test func validateBucketNameAndBucketURLRejectLeadingTrailingDotsAndHyphens() throws {
+        for invalid in [".", ".bucket", "bucket.", "-bucket", "bucket-"] {
+            #expect(throws: CloudShareError.invalidBucketName) {
+                _ = try CloudShareURLValidator.validateBucketName(invalid)
+            }
+        }
+        let provider = S3CloudShareProvider(transport: MockHTTPTransport(statusCodes: []))
+        for style in [S3AddressingStyle.pathStyle, .virtualHostedStyle] {
+            let config = CloudShareConfiguration(
+                provider: .s3,
+                s3EndpointURL: "https://s3.us-west-2.amazonaws.com",
+                s3Bucket: ".",
+                s3Region: "us-west-2",
+                s3AddressingStyle: style
+            )
+            #expect(throws: CloudShareError.invalidBucketName) {
+                _ = try provider.bucketURL(configuration: config)
+            }
+        }
+    }
+
+    @Test func archiveStagingHandlesMaxLengthASCIIAndCJKFolderNames() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-share-stage-max-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let tempDir = root.appendingPathComponent("tmp", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        for folderName in [String(repeating: "a", count: 252), String(repeating: "中", count: 85)] {
+            let folderURL = root.appendingPathComponent(folderName, isDirectory: true)
+            try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+            let result = try await CloudShareArchiveStaging.withPreparedFile(
+                urls: [folderURL],
+                temporaryDirectory: tempDir,
+                archive: { _, destination in
+                    try Data("zip".utf8).write(to: destination)
+                }
+            ) { preparedURL, displayName in
+                #expect(FileManager.default.fileExists(atPath: preparedURL.path))
+                return (preparedURL.pathExtension, displayName)
+            }
+            #expect(result.0 == "zip")
+            #expect(result.1 == "\(folderName).zip")
+        }
+    }
+
     @Test func configurationAndHistoryDecodersHandleLegacyRemovedProviderPayloads() throws {
         let partial = Data(#"{"provider":"iCloudDrive","s3Bucket":"legacy","iCloudFolderDisplayPath":"/tmp/old"}"#.utf8)
         let decoded = try JSONDecoder().decode(CloudShareConfiguration.self, from: partial)

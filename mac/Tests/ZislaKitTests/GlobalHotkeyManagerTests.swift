@@ -417,6 +417,90 @@ struct GlobalHotkeyManagerTests {
         #expect(enableCalls.isEmpty)
     }
 
+    @Test(arguments: [VoiceInputMode.toggle, .pushToTalk])
+    func rightOptionTranslationBindingsDispatchTranslatesFlag(inputMode: VoiceInputMode) throws {
+        var settings = FeatureSettings.default
+        settings.voiceLipReadingEnabled = true
+        settings.voiceTranslationEnabled = true
+        let rightOptionT = VoiceInputHotkeyPreset(
+            keyCode: 17,
+            carbonModifiers: 0,
+            keyDisplayName: "T",
+            modifierSides: [.rightOption]
+        )
+        settings.voiceTranslationHotkey = rightOptionT
+        let bindings = settings.activeVoiceInputBindings.filter { $0.hotkey.voiceOptionKeys != nil }
+        #expect(bindings.contains { $0.translates && $0.hotkey == rightOptionT })
+
+        var dispatched: [VoiceInputBinding] = []
+        var releases = 0
+        let tracker = PortInvalidationTracker()
+        let port = try makeTrackedMachPort(tracker: tracker)
+        defer { CFMachPortInvalidate(port) }
+        let manager = makeSideSpecificManager(port: port)
+        defer { manager.unregister() }
+
+        let result = manager.registerVoiceOptions(
+            bindings,
+            inputMode: inputMode,
+            onPressBinding: { dispatched.append($0) },
+            onRelease: { releases += 1 }
+        )
+        #expect(result == .registered)
+
+        let rightOptionFlags = CGEventFlags(rawValue: 0x40 | 0x0008_0000)
+        _ = manager.handleSideSpecificEvent(.rightOption, type: .flagsChanged, keyCode: 61, flags: rightOptionFlags)
+        #expect(manager.handleSideSpecificEvent(.rightOption, type: .keyDown, keyCode: 17, flags: rightOptionFlags))
+        #expect(manager.handleSideSpecificEvent(.rightOption, type: .keyUp, keyCode: 17, flags: rightOptionFlags))
+        _ = manager.handleSideSpecificEvent(.rightOption, type: .flagsChanged, keyCode: 61, flags: [])
+
+        #expect(dispatched.count == 1)
+        #expect(dispatched.first?.translates == true)
+        #expect(dispatched.first?.hotkey == rightOptionT)
+        #expect(releases == (inputMode == .pushToTalk ? 1 : 0))
+    }
+
+    @Test
+    func registerVoiceOptionsSupportsCompoundRightOptionTranslationChord() throws {
+        let compound = VoiceInputHotkeyPreset(
+            keyCode: 37,
+            carbonModifiers: 0,
+            keyDisplayName: "L + T",
+            modifierSides: [.rightOption],
+            additionalKeyCode: 17
+        )
+        let bindings = [
+            VoiceInputBinding(label: "语音输入", hotkey: .rightOption, mode: .voiceOnly),
+            VoiceInputBinding(label: "语音直译快捷键", hotkey: compound, mode: .voiceOnly, translates: true),
+        ]
+        var dispatched: [VoiceInputBinding] = []
+        let tracker = PortInvalidationTracker()
+        let port = try makeTrackedMachPort(tracker: tracker)
+        defer { CFMachPortInvalidate(port) }
+        let manager = makeSideSpecificManager(port: port)
+        defer { manager.unregister() }
+
+        #expect(manager.register(hotkey: compound, onKeyDown: {}, onKeyUp: {}) == .registrationFailed)
+        #expect(manager.registerVoiceOptions(
+            bindings,
+            inputMode: .toggle,
+            onPressBinding: { dispatched.append($0) },
+            onRelease: {}
+        ) == .registered)
+
+        let rightOptionFlags = CGEventFlags(rawValue: 0x40 | 0x0008_0000)
+        _ = manager.handleSideSpecificEvent(.rightOption, type: .flagsChanged, keyCode: 61, flags: rightOptionFlags)
+        #expect(manager.handleSideSpecificEvent(.rightOption, type: .keyDown, keyCode: 37, flags: rightOptionFlags))
+        #expect(manager.handleSideSpecificEvent(.rightOption, type: .keyDown, keyCode: 17, flags: rightOptionFlags))
+        #expect(manager.handleSideSpecificEvent(.rightOption, type: .keyUp, keyCode: 17, flags: rightOptionFlags))
+        #expect(manager.handleSideSpecificEvent(.rightOption, type: .keyUp, keyCode: 37, flags: rightOptionFlags))
+        _ = manager.handleSideSpecificEvent(.rightOption, type: .flagsChanged, keyCode: 61, flags: [])
+
+        #expect(dispatched.count == 1)
+        #expect(dispatched.first?.translates == true)
+        #expect(dispatched.first?.hotkey == compound)
+    }
+
     private func makeSideSpecificHotkey() -> VoiceInputHotkeyPreset {
         let rightOption = VoiceInputModifier.rightOption
         return VoiceInputHotkeyPreset(

@@ -1170,25 +1170,45 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var scrollReverserReverseTrackpadVertical: Bool
     public var scrollReverserReverseTrackpadHorizontal: Bool
     public var scrollReverserExcludedBundleIDs: [String]
-    private var voiceHotkeyDefaultsVersion = 1
+    private var voiceHotkeyDefaultsVersion = 2
     public var voiceCombinedHotkey: VoiceInputHotkeyPreset?
     public var voiceAudioOnlyHotkey: VoiceInputHotkeyPreset?
     public var voiceLipOnlyHotkey: VoiceInputHotkeyPreset?
+    public var voiceTranslationEnabled: Bool
+    public var voiceTranslationTargetLanguage: VoiceTranslationTargetLanguage
+    public var voiceTranslationHotkey: VoiceInputHotkeyPreset?
+    public var voiceAppStyleEnabled: Bool
+    public var voiceAppStyleRules: [VoiceAppStyleRule]
     public var shortcutsPanelEnabled: Bool
 
     public var activeVoiceInputBindings: [VoiceInputBinding] {
         guard voiceInputEnabled else { return [] }
         let primary = voiceLipReadingEnabled ? voiceLipReadingDefaultMode : .voiceOnly
         var result = [VoiceInputBinding(label: "语音输入", hotkey: voiceInputHotkeyPreset, mode: primary)]
-        guard voiceLipReadingEnabled else { return result }
-        let alternatives: [(VoiceInputRecognitionMode, VoiceInputHotkeyPreset?)] = [
-            (.audioAndLip, voiceCombinedHotkey), (.voiceOnly, voiceAudioOnlyHotkey), (.lipOnly, voiceLipOnlyHotkey),
-        ]
-        for (mode, shortcut) in alternatives where mode != primary {
-            guard let shortcut, !result.contains(where: { $0.hotkey.conflicts(with: shortcut) }) else { continue }
-            result.append(.init(label: mode.shortcutTitle, hotkey: shortcut, mode: mode))
+        if voiceLipReadingEnabled {
+            let alternatives: [(VoiceInputRecognitionMode, VoiceInputHotkeyPreset?)] = [
+                (.audioAndLip, voiceCombinedHotkey), (.voiceOnly, voiceAudioOnlyHotkey), (.lipOnly, voiceLipOnlyHotkey),
+            ]
+            for (mode, shortcut) in alternatives where mode != primary {
+                guard let shortcut, !result.contains(where: { $0.hotkey.conflicts(with: shortcut) }) else { continue }
+                result.append(.init(label: mode.shortcutTitle, hotkey: shortcut, mode: mode))
+            }
+        }
+        if voiceTranslationEnabled, let translationHotkey = voiceTranslationHotkey,
+           !result.contains(where: { $0.hotkey.conflicts(with: translationHotkey) }) {
+            result.append(.init(label: "语音直译快捷键", hotkey: translationHotkey, mode: primary, translates: true))
         }
         return result
+    }
+
+    public func matchingVoiceAppStyleRule(forBundleIdentifier bundleIdentifier: String?) -> VoiceAppStyleRule? {
+        guard voiceAppStyleEnabled,
+              let rawID = bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawID.isEmpty else { return nil }
+        let normalized = rawID.lowercased()
+        return voiceAppStyleRules.first {
+            $0.isEnabled && $0.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalized
+        }
     }
 
     public var activeVoiceInputHotkeys: [(label: String, hotkey: VoiceInputHotkeyPreset)] {
@@ -1404,6 +1424,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         voiceCombinedHotkey: VoiceInputHotkeyPreset? = .rightOptionLM,
         voiceAudioOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionM,
         voiceLipOnlyHotkey: VoiceInputHotkeyPreset? = .rightOptionL,
+        voiceTranslationEnabled: Bool = true,
+        voiceTranslationTargetLanguage: VoiceTranslationTargetLanguage = .english,
+        voiceTranslationHotkey: VoiceInputHotkeyPreset? = .optionT,
+        voiceAppStyleEnabled: Bool = false,
+        voiceAppStyleRules: [VoiceAppStyleRule] = [],
         shortcutsPanelEnabled: Bool = false,
         screenshotEnabled: Bool = true,
         screenshotHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.capture,
@@ -1623,6 +1648,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.voiceCombinedHotkey = voiceCombinedHotkey
         self.voiceAudioOnlyHotkey = voiceAudioOnlyHotkey
         self.voiceLipOnlyHotkey = voiceLipOnlyHotkey
+        self.voiceTranslationEnabled = voiceTranslationEnabled
+        self.voiceTranslationTargetLanguage = voiceTranslationTargetLanguage
+        self.voiceTranslationHotkey = voiceTranslationHotkey
+        self.voiceAppStyleEnabled = voiceAppStyleEnabled
+        self.voiceAppStyleRules = voiceAppStyleRules
         self.shortcutsPanelEnabled = shortcutsPanelEnabled
         self.screenshotEnabled = screenshotEnabled
         self.screenshotHotkey = screenshotHotkey
@@ -1863,6 +1893,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case voiceCombinedHotkey
         case voiceAudioOnlyHotkey
         case voiceLipOnlyHotkey
+        case voiceTranslationEnabled
+        case voiceTranslationTargetLanguage
+        case voiceTranslationHotkey
+        case voiceAppStyleEnabled
+        case voiceAppStyleRules
         case shortcutsPanelEnabled
         case screenshotEnabled
         case screenshotHotkey
@@ -2447,12 +2482,33 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             VoiceInputHotkeyPreset.self,
             forKey: .voiceLipOnlyHotkey
         )
+        voiceTranslationEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .voiceTranslationEnabled
+        ) ?? defaults.voiceTranslationEnabled
+        voiceTranslationTargetLanguage = try container.decodeIfPresent(
+            String.self,
+            forKey: .voiceTranslationTargetLanguage
+        ).flatMap(VoiceTranslationTargetLanguage.init(rawValue:)) ?? defaults.voiceTranslationTargetLanguage
+        voiceTranslationHotkey = try container.decodeIfPresent(
+            VoiceInputHotkeyPreset.self,
+            forKey: .voiceTranslationHotkey
+        )
+        voiceAppStyleEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .voiceAppStyleEnabled
+        ) ?? defaults.voiceAppStyleEnabled
+        voiceAppStyleRules = try container.decodeIfPresent(
+            [VoiceAppStyleRule].self,
+            forKey: .voiceAppStyleRules
+        ) ?? defaults.voiceAppStyleRules
         shortcutsPanelEnabled = try container.decodeIfPresent(
             Bool.self,
             forKey: .shortcutsPanelEnabled
         ) ?? defaults.shortcutsPanelEnabled
         // After migration, absent optional bindings mean the user deliberately cleared them.
-        if !container.contains(.voiceHotkeyDefaultsVersion) {
+        let decodedVoiceHotkeyVersion = try container.decodeIfPresent(Int.self, forKey: .voiceHotkeyDefaultsVersion) ?? 0
+        if decodedVoiceHotkeyVersion < 1 {
             if voiceInputHotkeyPreset == .optionSpace, voiceCombinedHotkey == nil,
                voiceAudioOnlyHotkey == nil, voiceLipOnlyHotkey == nil {
                 voiceInputHotkeyPreset = defaults.voiceInputHotkeyPreset
@@ -2462,6 +2518,15 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             voiceAudioOnlyHotkey = voiceAudioOnlyHotkey ?? defaults.voiceAudioOnlyHotkey
             voiceLipOnlyHotkey = voiceLipOnlyHotkey ?? defaults.voiceLipOnlyHotkey
         }
+        if decodedVoiceHotkeyVersion < 2, voiceTranslationHotkey == nil,
+           let defaultTranslationHotkey = defaults.voiceTranslationHotkey {
+            let occupiedVoiceHotkeys = [voiceInputHotkeyPreset]
+                + [voiceCombinedHotkey, voiceAudioOnlyHotkey, voiceLipOnlyHotkey].compactMap { $0 }
+            if !occupiedVoiceHotkeys.contains(where: { defaultTranslationHotkey.conflicts(with: $0) }) {
+                voiceTranslationHotkey = defaultTranslationHotkey
+            }
+        }
+        voiceHotkeyDefaultsVersion = 2
         screenshotEnabled = try container.decodeIfPresent(
             Bool.self,
             forKey: .screenshotEnabled
@@ -2526,6 +2591,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             occupied.append(voiceInputHotkeyPreset)
             if voiceLipReadingEnabled {
                 occupied.append(contentsOf: [voiceCombinedHotkey, voiceAudioOnlyHotkey, voiceLipOnlyHotkey].compactMap { $0 })
+            }
+            if voiceTranslationEnabled, let voiceTranslationHotkey {
+                occupied.append(voiceTranslationHotkey)
             }
         }
         if clipboardAssistantEnabled, let hotkey = clipboardAssistantTriggerConfiguration.hotkey {

@@ -300,6 +300,33 @@ struct ScreenRecordingCaptureTests {
     }
 
     @Test
+    func deinitInvalidatesActiveTickClosure() async throws {
+        let system = CaptureTestSystem()
+        system.session.firstFrame.resolve(.success(100))
+        weak var weakService: ScreenRecordingService?
+        var tickCancelCount = 0
+        var dependencies = system.dependencies()
+        dependencies.scheduleTick = { [weak system] callback in
+            system?.tick = callback
+            return { [weak system] in
+                tickCancelCount += 1
+                system?.tick = nil
+            }
+        }
+        do {
+            let service = ScreenRecordingService(dependencies: dependencies)
+            weakService = service
+            try await service.start(configuration: .init(), directory: system.directory)
+            #expect(service.phase == .recording)
+            #expect(system.tick != nil)
+            #expect(tickCancelCount == 0)
+        }
+        #expect(weakService == nil)
+        #expect(tickCancelCount == 1)
+        #expect(system.tick == nil)
+    }
+
+    @Test
     func sourceLoadFailureIsVisibleAndDoesNotStartCapture() async throws {
         let system = CaptureTestSystem()
         var dependencies = system.dependencies()

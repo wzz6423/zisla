@@ -8,19 +8,22 @@ public struct VoiceRecordingResult: Equatable, Sendable {
     public var transcript: String
     public var duration: TimeInterval
     public var createdAt: Date
+    public var translationTargetLanguage: VoiceTranslationTargetLanguage?
 
     public init(
         id: UUID,
         audioFileURL: URL?,
         transcript: String,
         duration: TimeInterval,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        translationTargetLanguage: VoiceTranslationTargetLanguage? = nil
     ) {
         self.id = id
         self.audioFileURL = audioFileURL
         self.transcript = transcript
         self.duration = duration
         self.createdAt = createdAt
+        self.translationTargetLanguage = translationTargetLanguage
     }
 }
 
@@ -32,6 +35,7 @@ public struct VoiceHistoryEntry: Codable, Equatable, Identifiable, Sendable {
     public var processedTranscript: String?
     public var wordCount: Int
     public var audioFileName: String?
+    public var translationTargetLanguage: VoiceTranslationTargetLanguage?
 
     public var displayTranscript: String {
         processedTranscript ?? rawTranscript
@@ -173,7 +177,8 @@ public final class VoiceHistoryStore: ObservableObject {
             rawTranscript: transcript,
             processedTranscript: nil,
             wordCount: wordCount,
-            audioFileName: result.audioFileURL != nil && retainAudio ? recordingURL(for: result.id).lastPathComponent : nil
+            audioFileName: result.audioFileURL != nil && retainAudio ? recordingURL(for: result.id).lastPathComponent : nil,
+            translationTargetLanguage: result.translationTargetLanguage
         )
         var candidate = entries
         let isReplacement = candidate.contains { $0.id == result.id }
@@ -235,13 +240,20 @@ public final class VoiceHistoryStore: ObservableObject {
     }
 
     @discardableResult
-    public func updateProcessedTranscript(id: UUID, transcript: String) -> Bool {
+    public func updateProcessedTranscript(
+        id: UUID,
+        transcript: String,
+        translationTargetLanguage: VoiceTranslationTargetLanguage? = nil
+    ) -> Bool {
         guard beginAccess() else { return false }
         defer { finishAccess() }
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return false }
         let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         var candidate = entries
         candidate[index].processedTranscript = normalized.isEmpty ? nil : normalized
+        if let translationTargetLanguage {
+            candidate[index].translationTargetLanguage = translationTargetLanguage
+        }
         guard persistCandidate(candidate, cumulativeWordCount: cumulativeWordCount, cumulativeDuration: cumulativeDuration) else { return false }
         entries = candidate
         return true

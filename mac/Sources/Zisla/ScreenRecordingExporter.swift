@@ -314,13 +314,18 @@ final class RecordingExportFrameReader {
     func cancel() { reader.cancelReading() }
 }
 
-private final class RecordingExportCancellation: @unchecked Sendable {
+final class RecordingExportCancellation: @unchecked Sendable {
     private let lock = NSLock()
     private var requested = false
     private var failure: (any Error)?
 
     func cancel() { lock.withLock { requested = true } }
-    func fail(_ error: any Error) { lock.withLock { failure = error } }
+    func fail(_ error: any Error) {
+        lock.withLock {
+            guard !requested else { return }
+            failure = error
+        }
+    }
     func check() throws {
         try lock.withLock {
             if let failure { throw failure }
@@ -331,7 +336,7 @@ private final class RecordingExportCancellation: @unchecked Sendable {
 }
 
 final class RecordingExportMP4Writer: @unchecked Sendable {
-    private let writer: AVAssetWriter
+    let writer: AVAssetWriter
     private let videoInput: AVAssetWriterInput
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor
     private let frames: any RecordingExportFrameProviding
@@ -438,6 +443,7 @@ final class RecordingExportMP4Writer: @unchecked Sendable {
                 audioReader?.cancelReading()
                 if writer.status == .writing { writer.cancelWriting() }
             }
+            try cancellation.check()
             guard writer.startWriting() else { throw ScreenRecordingExportError.encoderFailure }
             writer.startSession(atSourceTime: .zero)
             if let audioReader, !audioReader.startReading() { throw ScreenRecordingExportError.unavailableMedia }
@@ -460,6 +466,7 @@ final class RecordingExportMP4Writer: @unchecked Sendable {
                         frames.context.render(image, to: buffer, bounds: frames.canvas,
                                               colorSpace: preservesHDR ? RecordingHDR.colorSpace : CGColorSpace(name: CGColorSpace.sRGB))
                         guard adaptor.append(buffer, withPresentationTime: time) else {
+                            try cancellation.check()
                             throw ScreenRecordingExportError.encoderFailure
                         }
                     }
@@ -477,13 +484,12 @@ final class RecordingExportMP4Writer: @unchecked Sendable {
             } catch {
                 cancellation.cancel()
                 audio.cancel()
-                writer.cancelWriting()
                 _ = try? await audio.value
+                writer.cancelWriting()
                 throw error
             }
         } onCancel: { [self] in
             cancellation.cancel()
-            writer.cancelWriting()
         }
     }
 
@@ -500,7 +506,11 @@ final class RecordingExportMP4Writer: @unchecked Sendable {
                 break
             }
             try checkpoint(.audioSample(index))
-            guard audioInput.append(sample) else { throw ScreenRecordingExportError.encoderFailure }
+            try cancellation.check()
+            guard audioInput.append(sample) else {
+                try cancellation.check()
+                throw ScreenRecordingExportError.encoderFailure
+            }
             position = sample.presentationTimeStamp + sample.duration
             index += 1
         }

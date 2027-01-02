@@ -583,6 +583,40 @@ struct ShelfScreenshotStoreTests {
     }
 
     @Test
+    func autoRollbackTriggerPreservesOriginalErrorAndLeavesDatabaseHealthy() throws {
+        try withDirectory { directory in
+            let storage = directory.appendingPathComponent("shelf.json")
+            let store = FileShelfStore(storageURL: storage)
+            let png = try imageData()
+            let metadata = Self.metadata(width: 80, height: 40)
+            let first = try store.stashScreenshot(png: png, metadata: metadata)
+            let databaseURL = first.url.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("screenshots.sqlite")
+            var database: OpaquePointer?
+            #expect(sqlite3_open(databaseURL.path, &database) == SQLITE_OK)
+            defer { sqlite3_close(database) }
+            #expect(sqlite3_exec(database, """
+            CREATE TRIGGER rollback_insert BEFORE INSERT ON screenshots
+            BEGIN SELECT RAISE(ROLLBACK, 'simulated disk full'); END;
+            """, nil, nil, nil) == SQLITE_OK)
+
+            do {
+                _ = try store.stashScreenshot(png: png, metadata: metadata)
+                Issue.record("Expected simulated disk full error")
+            } catch {
+                #expect(error.localizedDescription.contains("simulated disk full"))
+            }
+            #expect(store.errorDescription?.contains("simulated disk full") == true)
+            #expect(store.items.map(\.id) == [first.id])
+
+            #expect(sqlite3_exec(database, "DROP TRIGGER rollback_insert;", nil, nil, nil) == SQLITE_OK)
+            let second = try store.stashScreenshot(png: png, metadata: metadata)
+            #expect(store.errorDescription == nil)
+            #expect(store.items.map(\.id) == [first.id, second.id])
+            #expect(FileShelfStore(storageURL: storage).items.map(\.id) == [first.id, second.id])
+        }
+    }
+
+    @Test
     func copiedScreenshotsUseDatabasePNGAndTIFFWhileMixedFilesAndTextKeepTheirTypes() throws {
         try withDirectory { directory in
             let store = FileShelfStore(storageURL: directory.appendingPathComponent("shelf.json"))
