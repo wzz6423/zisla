@@ -10,6 +10,10 @@ struct LocalPluginManifest: Codable, Equatable, Identifiable {
     let title: String
     let message: String
     let url: URL?
+    let summary: String?
+    let category: PluginCategory?
+    let tags: [String]?
+    let capabilities: [String]?
 
     init(
         schemaVersion: Int,
@@ -17,7 +21,11 @@ struct LocalPluginManifest: Codable, Equatable, Identifiable {
         version: String,
         title: String,
         message: String,
-        url: URL? = nil
+        url: URL? = nil,
+        summary: String? = nil,
+        category: PluginCategory? = nil,
+        tags: [String]? = nil,
+        capabilities: [String]? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.id = id
@@ -25,6 +33,10 @@ struct LocalPluginManifest: Codable, Equatable, Identifiable {
         self.title = title
         self.message = message
         self.url = url
+        self.summary = summary
+        self.category = category
+        self.tags = tags
+        self.capabilities = capabilities
     }
 
     private static let filename = "plugin.json"
@@ -52,7 +64,10 @@ struct LocalPluginManifest: Codable, Equatable, Identifiable {
               manifest.id.wholeMatch(of: /[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+/) != nil,
               isValid(manifest.title, limit: 120), isValid(manifest.version, limit: 48),
               isValid(manifest.message, limit: 500),
-              isValidOptionalURL(manifest.url)
+              isValidOptionalURL(manifest.url),
+              PluginMetadataValidator.isValidSummary(manifest.summary),
+              PluginMetadataValidator.isValidTags(manifest.tags),
+              PluginMetadataValidator.isValidCapabilities(manifest.capabilities)
         else { throw LocalPluginError.invalidManifest }
         return manifest
     }

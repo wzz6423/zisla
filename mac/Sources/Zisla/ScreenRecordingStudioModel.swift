@@ -69,6 +69,9 @@ final class ScreenRecordingStudioModel: ObservableObject {
     var timelinePlayer: AVPlayer?
     @Published var subtitleLanguage: AppLanguage = .simplifiedChinese
     private let appModel: AppModel?
+    private let resolvedSettingsStore: FeatureSettingsStore?
+    var lipReading: LipReadingPlugin? { appModel?.lipReading }
+    var settingsStore: FeatureSettingsStore? { resolvedSettingsStore }
     private let outputDirectoryStore: ScreenRecordingOutputDirectoryStore
     private let saveLocations: SaveLocationStore?
     private let renderPreview: (ScreenRecordingProject, URL, Double) async throws -> CGImage
@@ -156,6 +159,7 @@ final class ScreenRecordingStudioModel: ObservableObject {
         selectedAIModel = appModel?.settingsStore.settings.voiceModelConfiguration
         subtitleLanguage = appModel?.languageStore.language ?? .simplifiedChinese
         let resolvedSettingsStore = settingsStore ?? appModel?.settingsStore
+        self.resolvedSettingsStore = resolvedSettingsStore
         configuration.includesIsland = resolvedSettingsStore?.settings.screenRecordingIncludesIsland ?? false
         resolvedSettingsStore?.$settings
             .map(\.screenRecordingIncludesIsland)

@@ -4,6 +4,11 @@ import { pathToFileURL } from 'node:url';
 
 const MAX_CATALOG_BYTES = 1024 * 1024;
 const MAX_REMOTE_BYTES = 2 * 1024 * 1024;
+const SUPPORTED_CATEGORIES = new Set(['ai', 'productivity', 'developer', 'media', 'system', 'utilities']);
+const MAX_SUMMARY_LENGTH = 300;
+const MAX_TAG_COUNT = 12;
+const MAX_TAG_LENGTH = 32;
+const MAX_CAPABILITY_COUNT = 16;
 const licenseEvidence = {
   '0BSD': [/permission to use, copy, modify, and\/or distribute this software/],
   'Apache-2.0': [/apache license/, /version 2\.0/],
@@ -118,7 +123,54 @@ function validateEntry(entry, ids) {
       || source.filePath === license.filePath || /\.(md|txt|rst)$/i.test(source.rawURL.pathname)) {
     throw new Error(`${entry.id} requires separate source and license files in the same repository and revision.`);
   }
+  validateOptionalMetadata(entry);
   return { entry, page, source, license };
+}
+
+function hasUnsafeControlChars(value) {
+  return /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(value);
+}
+
+function validateOptionalMetadata(entry) {
+  if ('summary' in entry && entry.summary !== null) {
+    if (typeof entry.summary !== 'string' || !entry.summary.trim()
+        || entry.summary.length > MAX_SUMMARY_LENGTH || hasUnsafeControlChars(entry.summary)) {
+      throw new Error(`Plugin ${entry.id} has an invalid summary.`);
+    }
+  }
+  if ('category' in entry && entry.category !== null) {
+    if (typeof entry.category !== 'string' || !SUPPORTED_CATEGORIES.has(entry.category)) {
+      throw new Error(`Plugin ${entry.id} has an unsupported category.`);
+    }
+  }
+  if ('tags' in entry && entry.tags !== null) {
+    if (!Array.isArray(entry.tags) || entry.tags.length > MAX_TAG_COUNT) {
+      throw new Error(`Plugin ${entry.id} has invalid tags.`);
+    }
+    const seen = new Set();
+    for (const tag of entry.tags) {
+      if (typeof tag !== 'string' || !tag.trim() || tag.length > MAX_TAG_LENGTH
+          || hasUnsafeControlChars(tag) || /[\r\n]/.test(tag)) {
+        throw new Error(`Plugin ${entry.id} has an invalid tag.`);
+      }
+      const key = tag.trim().toLowerCase();
+      if (seen.has(key)) throw new Error(`Plugin ${entry.id} has duplicate tags.`);
+      seen.add(key);
+    }
+  }
+  if ('capabilities' in entry && entry.capabilities !== null) {
+    if (!Array.isArray(entry.capabilities) || entry.capabilities.length > MAX_CAPABILITY_COUNT) {
+      throw new Error(`Plugin ${entry.id} has invalid capabilities.`);
+    }
+    const seen = new Set();
+    for (const capability of entry.capabilities) {
+      if (typeof capability !== 'string' || !/^[a-z][a-z0-9._-]{0,63}$/.test(capability)) {
+        throw new Error(`Plugin ${entry.id} has an invalid capability.`);
+      }
+      if (seen.has(capability)) throw new Error(`Plugin ${entry.id} has duplicate capabilities.`);
+      seen.add(capability);
+    }
+  }
 }
 
 export async function validatePluginDirectory(input, { fetchImpl = fetch, sync = false } = {}) {

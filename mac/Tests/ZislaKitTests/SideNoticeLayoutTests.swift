@@ -159,7 +159,11 @@ struct SideNoticeLayoutTests {
                                            islandLayoutStyle: .pill,
                                            islandPlacement: IslandPlacement(mode: .camera, edge: savedEdge, offset: 0.23))
             let idle = ScreenLayoutEngine(configuration: settings.islandScreenConfiguration).layout(for: screen)
-            let notice = IslandNotice(id: detailedMedia ? "media-active-fixture" : "ai-active-fixture", title: "Fixture")
+            let notice = IslandNotice(
+                id: detailedMedia ? "media-active-fixture" : "ai-active-fixture",
+                title: "Fixture",
+                metadata: detailedMedia ? [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"] : nil
+            )
             let screenFrame = try #require(engine.compactBarFrame(for: screen, notices: [notice], settings: settings))
             let ownedFrame = try #require(engine.compactBarFrame(for: idle, notices: [notice], settings: settings))
             #expect(ownedFrame == screenFrame, "Camera status must use the same frame regardless of its layout entrypoint")
@@ -840,7 +844,10 @@ struct SideNoticeLayoutTests {
 
     @Test
     func detailedMediaOnlyExpandsWhenItIsTheVisibleCompactStatus() {
-        let media = IslandNotice(id: "media-active-left", title: "QQ音乐", side: .left)
+        let media = IslandNotice(
+            id: "media-active-left", title: "QQ音乐", side: .left,
+            metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]
+        )
         let ai = IslandNotice(id: "ai-active-codex", title: "Codex", side: .left)
 
         let settings = FeatureSettings(mediaCompactStyle: .detailed)
@@ -883,7 +890,10 @@ struct SideNoticeLayoutTests {
             visibleFrame: CGRect(x: 0, y: 0, width: 1_440, height: 900),
             menuBarHeightFallback: 24
         )
-        let media = IslandNotice(id: "media-active-left", title: "QQ音乐", side: .left)
+        let media = IslandNotice(
+            id: "media-active-left", title: "QQ音乐", side: .left,
+            metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]
+        )
         var settings = FeatureSettings()
         settings.mediaCompactStyle = .detailed
 
@@ -1263,6 +1273,144 @@ struct SideNoticeLayoutTests {
             #expect(actual.minY >= screen.frame.minY)
             #expect(actual.maxY == screen.frame.maxY)
             #expect(actual == overlay)
+        }
+    }
+
+    @Test
+    func mediaNoticeHasSyncedLyricsRespectsItemOverrideAndMetadataFlags() {
+        let noLyrics = NowPlayingSnapshot(title: "Track", artist: "Artist", album: nil, artworkData: nil,
+                                          duration: 60, elapsedTime: 0, isPlaying: true, isVideo: false, lyrics: nil)
+        let emptyLyrics = NowPlayingSnapshot(title: "Track", artist: "Artist", album: nil, artworkData: nil,
+                                             duration: 60, elapsedTime: 0, isPlaying: true, isVideo: false,
+                                             lyrics: SyncedLyrics(lines: []))
+        let syncedLyrics = NowPlayingSnapshot(title: "Track", artist: "Artist", album: nil, artworkData: nil,
+                                              duration: 60, elapsedTime: 0, isPlaying: true, isVideo: false,
+                                              lyrics: SyncedLyrics(lines: [.init(time: 10, text: "Later")]))
+        let videoWithLyrics = NowPlayingSnapshot(title: "Video", artist: "Channel", album: nil, artworkData: nil,
+                                                 duration: 60, elapsedTime: 0, isPlaying: true, isVideo: true,
+                                                 lyrics: SyncedLyrics(lines: [.init(time: 0, text: "Subtitle")]))
+        let staleFlagOff = IslandNotice(
+            id: "media-active-left", title: "Music",
+            metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "0", "compactLyric": "stale"]
+        )
+        let flagOn = IslandNotice(
+            id: "media-active-left", title: "Music",
+            metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]
+        )
+        let legacyLyric = IslandNotice(id: "media-active-left", title: "Music", metadata: ["compactLyric": "Legacy"])
+        let blankLegacy = IslandNotice(id: "media-active-left", title: "Music", metadata: ["compactLyric": "   "])
+        let bareNotice = IslandNotice(id: "media-active-left", title: "Music")
+        let background = IslandNotice(
+            id: "background-sound-left", title: "Rain",
+            metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"]
+        )
+
+        #expect(!SideNoticeLayoutEngine.mediaNoticeHasSyncedLyrics(staleFlagOff))
+        #expect(SideNoticeLayoutEngine.mediaNoticeHasSyncedLyrics(flagOn))
+        #expect(SideNoticeLayoutEngine.mediaNoticeHasSyncedLyrics(legacyLyric))
+        #expect(!SideNoticeLayoutEngine.mediaNoticeHasSyncedLyrics(blankLegacy))
+        #expect(!SideNoticeLayoutEngine.mediaNoticeHasSyncedLyrics(bareNotice))
+        #expect(!SideNoticeLayoutEngine.mediaNoticeHasSyncedLyrics(flagOn, item: noLyrics))
+        #expect(!SideNoticeLayoutEngine.mediaNoticeHasSyncedLyrics(flagOn, item: emptyLyrics))
+        #expect(SideNoticeLayoutEngine.mediaNoticeHasSyncedLyrics(staleFlagOff, item: syncedLyrics))
+        #expect(!SideNoticeLayoutEngine.mediaNoticeHasSyncedLyrics(flagOn, item: videoWithLyrics))
+        #expect(!SideNoticeLayoutEngine.mediaNoticeHasSyncedLyrics(background, item: syncedLyrics))
+    }
+
+    @Test
+    func detailedMediaFallsBackToCompactAcrossSurfacesWithoutMutatingSetting() throws {
+        let simulated = ScreenSnapshot(
+            displayID: 7,
+            frame: CGRect(x: 0, y: 0, width: 1_440, height: 900),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1_440, height: 900),
+            menuBarHeightFallback: 24
+        )
+        let physical = physicalNotchScreen()
+        let introLyrics = SyncedLyrics(lines: [.init(time: 10, text: "Later")])
+        let fallbackItems: [NowPlayingSnapshot?] = [
+            nil,
+            NowPlayingSnapshot(title: "Song", artist: "Artist", album: nil, artworkData: nil,
+                               duration: 60, elapsedTime: 0, isPlaying: true, isVideo: false, lyrics: nil),
+            NowPlayingSnapshot(title: "Song", artist: "Artist", album: nil, artworkData: nil,
+                               duration: 60, elapsedTime: 0, isPlaying: true, isVideo: false,
+                               lyrics: SyncedLyrics(lines: [])),
+            NowPlayingSnapshot(title: "Video", artist: "Channel", album: nil, artworkData: nil,
+                               duration: 60, elapsedTime: 0, isPlaying: true, isVideo: true, lyrics: nil),
+            NowPlayingSnapshot(title: "Video", artist: "Channel", album: nil, artworkData: nil,
+                               duration: 60, elapsedTime: 0, isPlaying: true, isVideo: true, lyrics: introLyrics),
+        ]
+        let syncedItem = NowPlayingSnapshot(title: "Song", artist: "Artist", album: nil, artworkData: nil,
+                                            duration: 60, elapsedTime: 0, isPlaying: true, isVideo: false,
+                                            lyrics: introLyrics)
+        let notice = IslandNotice(id: "media-active-left", title: "Music", side: .left,
+                                  metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "0",
+                                             "compactLyric": "stale"])
+
+        for screen in [simulated, physical] {
+            var detailed = FeatureSettings(mediaCompactStyle: .detailed, islandLayoutStyle: .notch)
+            detailed.mediaShowLyricsAndInfo = true
+            let compact = FeatureSettings(mediaCompactStyle: .compact, islandLayoutStyle: .notch)
+            let expectedCompact = try #require(engine.compactBarFrame(for: screen, notices: [notice], settings: compact))
+            for item in fallbackItems {
+                let frame = try #require(engine.compactBarFrame(for: screen, notices: [notice],
+                                                                settings: detailed, mediaItem: item))
+                #expect(frame == expectedCompact)
+                let sizing = try #require(engine.compactBarSizing(for: [notice], settings: detailed, mediaItem: item))
+                #expect(!sizing.expandsForDetailedStatus)
+                #expect(sizing.customPillPresentation?.showsMediaIdentity == false)
+                #expect(sizing.customPillPresentation?.text == "")
+                #expect(detailed.mediaCompactStyle == .detailed)
+            }
+            let introSizing = try #require(engine.compactBarSizing(for: [notice], settings: detailed, mediaItem: syncedItem))
+            #expect(introSizing.expandsForDetailedStatus)
+            #expect(introSizing.customPillPresentation?.showsMediaIdentity == true)
+            let introFrame = try #require(engine.compactBarFrame(for: screen, notices: [notice],
+                                                                 settings: detailed, mediaItem: syncedItem))
+            #expect(introFrame.width > expectedCompact.width)
+            #expect(detailed.mediaCompactStyle == .detailed)
+
+            var cameraDetailed = FeatureSettings(mediaCompactStyle: .detailed, islandLayoutStyle: .pill,
+                                                 islandPlacement: IslandPlacement(mode: .camera))
+            cameraDetailed.mediaShowLyricsAndInfo = true
+            let cameraCompact = FeatureSettings(mediaCompactStyle: .compact, islandLayoutStyle: .pill,
+                                                islandPlacement: IslandPlacement(mode: .camera))
+            let expectedCamera = try #require(engine.compactBarFrame(for: screen, notices: [notice], settings: cameraCompact))
+            for item in fallbackItems {
+                let frame = try #require(engine.compactBarFrame(for: screen, notices: [notice],
+                                                                settings: cameraDetailed, mediaItem: item))
+                #expect(frame == expectedCamera)
+                #expect(cameraDetailed.mediaCompactStyle == .detailed)
+            }
+            let cameraIntro = try #require(engine.compactBarFrame(for: screen, notices: [notice],
+                                                                  settings: cameraDetailed, mediaItem: syncedItem))
+            #expect(cameraIntro.width == 240)
+            #expect(cameraIntro.width > expectedCamera.width)
+        }
+
+        for edge in IslandEdge.allCases {
+            for visualization in [MediaVisualizationStyle.waveform, .glow] {
+                var detailed = FeatureSettings(islandLayoutStyle: .pill,
+                                               islandPlacement: IslandPlacement(mode: .custom, edge: edge))
+                detailed.mediaCompactStyle = .detailed
+                detailed.mediaShowLyricsAndInfo = true
+                detailed.mediaVisualizationStyle = visualization
+                var compact = detailed
+                compact.mediaCompactStyle = .compact
+                let expectedCompact = try #require(engine.compactBarFrame(for: simulated, notices: [notice], settings: compact))
+                for item in fallbackItems {
+                    let frame = try #require(engine.compactBarFrame(for: simulated, notices: [notice],
+                                                                    settings: detailed, mediaItem: item))
+                    #expect(frame == expectedCompact)
+                    let sizing = try #require(engine.compactBarSizing(for: [notice], settings: detailed, mediaItem: item))
+                    #expect(!sizing.expandsForDetailedStatus)
+                    #expect(sizing.customPillPresentation?.showsMediaIdentity == false)
+                    #expect(sizing.customPillPresentation?.text == "")
+                    #expect(detailed.mediaCompactStyle == .detailed)
+                }
+                let introSizing = try #require(engine.compactBarSizing(for: [notice], settings: detailed, mediaItem: syncedItem))
+                #expect(introSizing.expandsForDetailedStatus)
+                #expect(introSizing.customPillPresentation?.showsMediaIdentity == true)
+            }
         }
     }
 }

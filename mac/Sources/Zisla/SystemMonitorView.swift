@@ -26,6 +26,7 @@ struct SystemMonitorView: View {
     @ObservedObject var service: SystemMonitorService
     var batteryMonitor: BatteryMonitor?
     var networkMonitor: NetworkBatteryMonitor?
+    var bluetoothControls: BluetoothAudioControlService
     var showsSystemMonitor: Bool
     var showsBatteryMonitor: Bool
     let onCleanupRequested: () -> Void
@@ -38,6 +39,7 @@ struct SystemMonitorView: View {
         service: SystemMonitorService,
         batteryMonitor: BatteryMonitor? = nil,
         networkMonitor: NetworkBatteryMonitor? = nil,
+        bluetoothControls: BluetoothAudioControlService = BluetoothAudioControlService(),
         showsSystemMonitor: Bool = true,
         showsBatteryMonitor: Bool = false,
         onCleanupRequested: @escaping () -> Void,
@@ -46,6 +48,7 @@ struct SystemMonitorView: View {
         self.service = service
         self.batteryMonitor = batteryMonitor
         self.networkMonitor = networkMonitor
+        self.bluetoothControls = bluetoothControls
         self.showsSystemMonitor = showsSystemMonitor
         self.showsBatteryMonitor = showsBatteryMonitor
         self.onCleanupRequested = onCleanupRequested
@@ -68,8 +71,12 @@ struct SystemMonitorView: View {
                     }
                 }
                 if showsBatteryMonitor, let batteryMonitor, let networkMonitor {
-                    BatteryDetailView(batteryMonitor: batteryMonitor, networkMonitor: networkMonitor,
-                                      onTransientMessage: onTransientMessage)
+                    BatteryDetailView(
+                        batteryMonitor: batteryMonitor,
+                        networkMonitor: networkMonitor,
+                        bluetoothControls: bluetoothControls,
+                        onTransientMessage: onTransientMessage
+                    )
                 }
             }
             .padding(12)

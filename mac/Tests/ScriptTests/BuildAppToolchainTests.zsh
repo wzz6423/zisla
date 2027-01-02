@@ -94,26 +94,31 @@ if [[ "$*" == *"--show-bin-path"* ]]; then
   print -r -- "$bin_directory"
 else
   print -r -- "$DEVELOPER_DIR" > "$FAKE_CAPTURE_FILE"
-  rm -rf "$bin_directory/zisla_Zisla.bundle"
-  mkdir -p "$bin_directory"
-  print -r -- swift-signed > "$bin_directory/zisla"
-  mkdir -p "$bin_directory/zisla_KeyboardKit.bundle" \
-    "$bin_directory/zisla_ZislaKit.bundle/Contents/Resources/Pomodoro" \
-    "$bin_directory/zisla_Zisla.bundle/Contents/Resources"
-  print -r -- pomodoro-complete > \
-    "$bin_directory/zisla_ZislaKit.bundle/Contents/Resources/Pomodoro/pomodoro-complete.m4a"
-  portrait_bundle="$bin_directory/zisla_Zisla.bundle"
-  portrait_library="$portrait_bundle/Contents/Resources/RecordingPortraitKernels.metallib"
-  [[ "${FAKE_PORTRAIT_LIBRARY_LAYOUT:-nested}" == flat ]] && portrait_library="$portrait_bundle/RecordingPortraitKernels.metallib"
-  case "${FAKE_PORTRAIT_LIBRARY_STATE:-valid}" in
-    valid) print -r -- portrait-kernels > "$portrait_library" ;;
-    missing) ;;
-    empty) touch "$portrait_library" ;;
-    duplicate)
-      print -r -- portrait-kernels > "$portrait_library"
-      print -r -- duplicate > "$portrait_bundle/RecordingPortraitKernels.metallib"
-      ;;
-  esac
+  if [[ "$*" == *"--product zislactl"* ]]; then
+    mkdir -p "$bin_directory"
+    print -r -- swift-signed > "$bin_directory/zislactl"
+  else
+    rm -rf "$bin_directory/zisla_Zisla.bundle"
+    mkdir -p "$bin_directory"
+    print -r -- swift-signed > "$bin_directory/zisla"
+    mkdir -p "$bin_directory/zisla_KeyboardKit.bundle" \
+      "$bin_directory/zisla_ZislaKit.bundle/Contents/Resources/Pomodoro" \
+      "$bin_directory/zisla_Zisla.bundle/Contents/Resources"
+    print -r -- pomodoro-complete > \
+      "$bin_directory/zisla_ZislaKit.bundle/Contents/Resources/Pomodoro/pomodoro-complete.m4a"
+    portrait_bundle="$bin_directory/zisla_Zisla.bundle"
+    portrait_library="$portrait_bundle/Contents/Resources/RecordingPortraitKernels.metallib"
+    [[ "${FAKE_PORTRAIT_LIBRARY_LAYOUT:-nested}" == flat ]] && portrait_library="$portrait_bundle/RecordingPortraitKernels.metallib"
+    case "${FAKE_PORTRAIT_LIBRARY_STATE:-valid}" in
+      valid) print -r -- portrait-kernels > "$portrait_library" ;;
+      missing) ;;
+      empty) touch "$portrait_library" ;;
+      duplicate)
+        print -r -- portrait-kernels > "$portrait_library"
+        print -r -- duplicate > "$portrait_bundle/RecordingPortraitKernels.metallib"
+        ;;
+    esac
+  fi
 fi
 SCRIPT
 
@@ -232,6 +237,10 @@ expect_architecture_failure \
   print -u2 -r -- "FAIL: build-app did not produce the app binary"
   exit 1
 }
+[[ -x "$TEMPORARY_ROOT/output/zisla.app/Contents/Helpers/zislactl" ]] || {
+  print -u2 -r -- "FAIL: build-app did not bundle zislactl"
+  exit 1
+}
 RELEASE_PLIST="$TEMPORARY_ROOT/output/zisla.app/Contents/Info.plist"
 [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$RELEASE_PLIST")" == "unknow" ]] || {
   print -u2 -r -- "FAIL: an unset VERSION did not render unknow"
@@ -306,6 +315,10 @@ DEBUG_PLIST="$DEBUG_APP/Contents/Info.plist"
 rm -rf "$SPARKLE_FIXTURE"
 [[ -x "$DEBUG_APP/Contents/MacOS/zisla" ]] || {
   print -u2 -r -- "FAIL: debug build did not produce the app binary"
+  exit 1
+}
+[[ -x "$DEBUG_APP/Contents/Helpers/zislactl" ]] || {
+  print -u2 -r -- "FAIL: debug build did not bundle zislactl"
   exit 1
 }
 [[ -d "$TEMPORARY_ROOT/output/zisla.app" ]] || {

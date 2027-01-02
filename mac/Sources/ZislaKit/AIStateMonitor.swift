@@ -1020,6 +1020,8 @@ public final class AIStateMonitor: ObservableObject {
             message: message,
             createdAt: now()
         )
+        let generation = refreshGeneration
+        let previousToken = persistedStorageChangeToken
         let repository = repository
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             refreshQueue.async {
@@ -1031,8 +1033,11 @@ public final class AIStateMonitor: ObservableObject {
                 }
             }
         }
-        pendingTaskResponses[task.id] = response
-        errorDescription = nil
+        guard refreshGeneration == generation else { return response }
+        if persistedStorageChangeToken == previousToken {
+            pendingTaskResponses[task.id] = response
+            errorDescription = nil
+        }
         return response
     }
 
@@ -1233,7 +1238,8 @@ public final class AIStateMonitor: ObservableObject {
     }
 
     private func scheduleStateFileReload() {
-        stateFileReloadTask?.cancel()
+        // Flush bursts at a fixed deadline so continuous directory or WAL events cannot starve reloads.
+        guard stateFileReloadTask == nil else { return }
         let generation = refreshGeneration
         stateFileReloadTask = Task { @MainActor [weak self] in
             do {
@@ -1425,11 +1431,10 @@ public final class AIStateMonitor: ObservableObject {
         do {
             let previous = dependencies.repository.storageChangeToken()
             guard previous != storageChangeToken else { return .unchanged }
-            let state = try dependencies.repository.load(
+            let (state, responses, token) = try dependencies.repository.loadStateAndTaskResponses(
                 includeUsageSamples: includeUsageSamples
             )
-            let pendingResponses = latestTaskResponses(from: try dependencies.repository.loadTaskResponses())
-            return .success(state, pendingResponses, dependencies.repository.storageChangeToken())
+            return .success(state, latestTaskResponses(from: responses), token)
         } catch AIStateRepositoryError.corruptedState {
             return .corruptedState
         } catch {

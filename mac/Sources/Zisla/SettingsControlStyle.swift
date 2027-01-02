@@ -25,6 +25,31 @@ struct SettingsTintedBackground: View {
     }
 }
 
+private struct SettingsTintedControlChrome: ViewModifier {
+    var selected = false
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: controlSize == .small ? 11 : 13, weight: .medium))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 11)
+            .frame(height: SettingsControlMetrics.height(for: controlSize == .small ? .small : .regular))
+            .background { ControlGlassBackground(isCapsule: true, selected: selected) }
+            .contentShape(Capsule())
+            .opacity(isEnabled ? 1 : 0.5)
+    }
+}
+
+extension View {
+    func settingsTintedMenuButton(selected: Bool = false) -> some View {
+        menuStyle(.borderlessButton)
+            .modifier(SettingsTintedControlChrome(selected: selected))
+            .fixedSize()
+    }
+}
+
 struct SettingsTintedButtonStyle: ButtonStyle {
     var selected = false
     @Environment(\.controlSize) private var controlSize

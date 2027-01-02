@@ -646,10 +646,10 @@ struct SettingsSearchTests {
         #expect(Set(items.map(\.section)) == Set(SettingsSection.allCases.filter { $0.isVisible(settings: settings) }))
         let withPlugins = SettingsSearchIndex.items(
             settings: settings, displayCount: 2,
-            enabledPlugins: [.glide, .agentChat, .orbit, .lipReading, .markdownVault]
+            enabledPlugins: [.glide, .agentChat, .orbit, .lipReading, .devPorts, .shortcutsPanel, .markdownVault]
         )
         let visible = Set(SettingsSection.allCases.filter {
-            $0.isVisible(settings: settings, enabledPlugins: [.glide, .agentChat, .orbit, .lipReading, .markdownVault])
+            $0.isVisible(settings: settings, enabledPlugins: [.glide, .agentChat, .orbit, .lipReading, .devPorts, .shortcutsPanel, .markdownVault])
         })
         #expect(Set(withPlugins.map(\.section)) == visible)
         #expect(items.allSatisfy { !$0.title.isEmpty })

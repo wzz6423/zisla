@@ -772,7 +772,8 @@ struct IslandPlacementLayoutTests {
 
     @Test(arguments: IslandEdge.allCases)
     func naturalPillUsesOneAnchorForNoticesHoverExpansionAndPets(edge: IslandEdge) throws {
-        let notices = [IslandNotice(id: "media-active-left", title: "Music", side: .left)]
+        let notices = [IslandNotice(id: "media-active-left", title: "Music", side: .left,
+                                    metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"])]
         var settings = FeatureSettings(islandLayoutStyle: .pill,
                                        islandPlacement: IslandPlacement(mode: .custom, edge: edge), islandEdgeInset: 16)
         settings.mediaCompactStyle = .detailed
@@ -862,7 +863,8 @@ struct IslandPlacementLayoutTests {
         var settings = FeatureSettings()
         settings.mediaCompactStyle = .detailed
         settings.mailCompactStyle = .detailed
-        let media = IslandNotice(id: "media-active-left", title: "Music", side: .left)
+        let media = IslandNotice(id: "media-active-left", title: "Music", side: .left,
+                                 metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"])
         let mail = IslandNotice(id: "mail-notification-message", title: "Mail", side: .left)
         #expect(try #require(engine.compactBarSizing(for: [media], settings: settings)).expandsForDetailedStatus)
         #expect(try #require(engine.compactBarSizing(for: [mail], settings: settings)).expandsForDetailedStatus)
@@ -1198,7 +1200,8 @@ struct IslandPlacementLayoutTests {
                                      auxiliaryTopRightArea: CGRect(x: -656, y: 1138, width: 656, height: 44))
         let engine = SideNoticeLayoutEngine()
         var settings = FeatureSettings(islandLayoutStyle: .pill)
-        let music = IslandNotice(id: "media-active-test", title: "Track")
+        let music = IslandNotice(id: "media-active-test", title: "Track",
+                                 metadata: [SideNoticeLayoutEngine.mediaSyncedLyricsMetadataKey: "1"])
         for snapshot in [screen, notched] {
             for style in [MediaCompactStyle.compact, .detailed] {
                 settings.mediaCompactStyle = style

@@ -53,6 +53,7 @@ SIGNING_MODE="${SIGNING_MODE:-}"
 BUILD_ARCHITECTURES="${BUILD_ARCHITECTURES:-$(uname -m)}"
 ARCHITECTURES=(${=BUILD_ARCHITECTURES})
 BINARIES=()
+ZISLACTL_BINARIES=()
 KEYBOARD_RESOURCE_BUNDLE=""
 ZISLAKIT_RESOURCE_BUNDLE=""
 HAND_BUILT_APP_SWIFT_FLAGS=(-Xswiftc -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE)
@@ -171,8 +172,10 @@ for ARCHITECTURE in "${ARCHITECTURES[@]}"; do
   TARGET_TRIPLE="${ARCHITECTURE}-apple-macosx"
   SCRATCH_DIRECTORY="$BUILD_SCRATCH_DIRECTORY/$ARCHITECTURE"
   swift build --package-path "$ROOT" -c "$CONFIGURATION" --disable-sandbox --scratch-path "$SCRATCH_DIRECTORY" --triple "$TARGET_TRIPLE" "${HAND_BUILT_APP_SWIFT_FLAGS[@]}" --product zisla
+  swift build --package-path "$ROOT" -c "$CONFIGURATION" --disable-sandbox --scratch-path "$SCRATCH_DIRECTORY" --triple "$TARGET_TRIPLE" "${HAND_BUILT_APP_SWIFT_FLAGS[@]}" --product zislactl
   BIN_DIRECTORY="$(swift build --package-path "$ROOT" -c "$CONFIGURATION" --disable-sandbox --scratch-path "$SCRATCH_DIRECTORY" --triple "$TARGET_TRIPLE" "${HAND_BUILT_APP_SWIFT_FLAGS[@]}" --show-bin-path)"
   BINARIES+=("$BIN_DIRECTORY/zisla")
+  ZISLACTL_BINARIES+=("$BIN_DIRECTORY/zislactl")
   if [[ -z "$KEYBOARD_RESOURCE_BUNDLE" ]]; then
     KEYBOARD_RESOURCE_BUNDLE="$BIN_DIRECTORY/zisla_KeyboardKit.bundle"
   fi
@@ -209,6 +212,13 @@ if (( ${#BINARIES[@]} == 1 )); then
 else
   lipo -create "${BINARIES[@]}" -output "$CONTENTS/MacOS/zisla"
   chmod 0755 "$CONTENTS/MacOS/zisla"
+fi
+
+if (( ${#ZISLACTL_BINARIES[@]} == 1 )); then
+  install -m 0755 "$ZISLACTL_BINARIES[1]" "$CONTENTS/Helpers/zislactl"
+else
+  lipo -create "${ZISLACTL_BINARIES[@]}" -output "$CONTENTS/Helpers/zislactl"
+  chmod 0755 "$CONTENTS/Helpers/zislactl"
 fi
 
 # Xcode 27's SwiftPM links executables with the deployment target recorded as the SDK version;

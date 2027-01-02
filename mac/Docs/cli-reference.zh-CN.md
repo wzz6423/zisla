@@ -190,6 +190,24 @@ zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
   --open-https https://github.com/OWNER/REPO/pull/53/checks
 ```
 
+## `live-activity`（本机实时活动 SDK）
+
+实时活动使用版本化 JSON 协议 `schemaVersion: 1`（单次请求上限 16 KiB，最多保存 32 条有效活动），会显示在灵动岛「首页」，并可通过 `--show-in-collapsed` 可选投影到收起态浮岛。
+
+```text
+zislactl live-activity push|update --id <id> --source <source> --title <title> --value <value>
+  [--subtitle <text>] [--symbol <SF Symbol>] [--progress <0-1>]
+  [--tone <neutral|info|success|warning|error>] [--ttl <1-604800>]
+  [--priority <-1000..1000>] [--show-in-collapsed] [--action-url <URL>]
+zislactl live-activity remove --id <id>
+zislactl live-activity list
+```
+
+- `zislactl` 已随应用内置于 `Contents/Helpers/zislactl`。它优先通过 `~/Library/Application Support/zisla/live-activity.sock`（`0600` 权限、拒绝符号链接）投递，应用未运行时自动回退到本地 SQLite 数据库。调用调试版 `zisla-debug.app/Contents/Helpers/zislactl` 会自动指向 `~/Library/Application Support/zisla-debug/`；使用独立二进制连接调试版时请设置 `ZISLA_DEBUG=1`。
+- `push` 创建或替换活动；`update` 仅更新已有 ID（不存在时返回退出码 `65`）；`remove` 删除已有 ID（不存在时返回 `65`）；`list` 按优先级和时间倒序输出 JSON Lines。
+- `actionURL` 仅允许 `https`、`http` 或白名单 `zisla://` 路由（`home`、`dashboard`、`settings`、`plugins`、`module`、`open`），拒绝凭据、反斜杠、空白、路径穿越及控制字符。
+- 官方内置插件「实时活动」（`dev.zisla.live-activity`，`开发` 分类）**默认关闭**，需在「设置 → 插件」启用后才会启动本地套接字与 HTTP 服务。可选的本机回环（`127.0.0.1`）HTTP JSON API 同样**默认关闭**，可在「设置 → 插件 → 实时活动」按需开启。全部接口（`GET /v1/live-activities`、`POST /v1/live-activities`、`PUT /v1/live-activities/<id>`、`DELETE /v1/live-activities/<id>`）均要求 `Authorization: Bearer <token>` 并使用常量时间比对 `0600` 权限的可轮换令牌（`~/Library/Application Support/zisla/live-activity.token`），校验回环 `Host` 头，限制请求体不超过 16 KiB（分块/超限返回 `413`），并施加并发与频率限制。
+
 ## `response-poll` / `response-wait` / `response-clear`
 
 可选的「AI 岛内审批与快捷回复」（设置 → AI）默认关闭。开启后，等待中（`blocked`）的 AI 任务行会显示允许、拒绝与快捷回复控件，通过本机 `zislactl` hook 队列回传结构化响应，不读取提示词或回答正文。

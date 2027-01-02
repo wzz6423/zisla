@@ -112,7 +112,7 @@ public struct BilibiliDirectDownloader: BilibiliDownloading, Sendable {
         }
 
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let stem = Self.safeFilename("\(view.title) [\(bvid)]")
+        let stem = Self.safeFilename(title: view.title, bvid: bvid)
         let videoURL = directory.appendingPathComponent("\(stem).\(video.id).mp4")
         let audioURL = directory.appendingPathComponent("\(stem).\(audio.id).m4a")
 
@@ -241,13 +241,37 @@ public struct BilibiliDirectDownloader: BilibiliDownloading, Sendable {
             })
     }
 
-    private static func safeFilename(_ value: String) -> String {
+    private static let maximumStemUTF8Bytes = 200
+
+    private static func safeFilename(title: String, bvid: String) -> String {
         let forbidden = CharacterSet(charactersIn: "/\\:?*\"<>|")
             .union(.controlCharacters)
-        let scalars = value.unicodeScalars.map { forbidden.contains($0) ? "_" : String($0) }
-        let filename = scalars.joined()
+        let sanitizedTitle = title.unicodeScalars
+            .map { forbidden.contains($0) ? "_" : String($0) }
+            .joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return String((filename.isEmpty ? "Bilibili Video" : filename).prefix(160))
+        let baseTitle = sanitizedTitle.isEmpty ? "Bilibili Video" : sanitizedTitle
+        let suffix = " [\(bvid)]"
+        // Leave headroom below the 255-byte filename limit for track and collision suffixes.
+        let titleBudget = maximumStemUTF8Bytes - suffix.utf8.count
+        guard titleBudget > 0 else {
+            return utf8Prefix(of: "[\(bvid)]", maxBytes: maximumStemUTF8Bytes)
+        }
+        let truncatedTitle = utf8Prefix(of: baseTitle, maxBytes: titleBudget)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return truncatedTitle.isEmpty ? "[\(bvid)]" : "\(truncatedTitle)\(suffix)"
+    }
+
+    private static func utf8Prefix(of value: String, maxBytes: Int) -> String {
+        var result = ""
+        var byteCount = 0
+        for character in value {
+            let characterBytes = character.utf8.count
+            guard byteCount + characterBytes <= maxBytes else { break }
+            result.append(character)
+            byteCount += characterBytes
+        }
+        return result
     }
 }
 
