@@ -23,7 +23,7 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 
 ## What it can do
 
-The teleprompter closes with the × button in the top-right corner, like the mirror. Closing either tool fades its content out and the island content in while the surface stays horizontally centered as its width and height change. With Reduce Motion enabled, the content switches immediately.
+The teleprompter closes with the × button in the top-right corner, like the mirror. Closing either tool fades its content out and the island content in while the surface stays horizontally centered as its width and height change. With Reduce Motion enabled, the content switches immediately. Both the Toolbox and Recording Studio teleprompters also support optional Voice Follow in three modes from the mode selector beside the follow button: Voice Only, Voice + Lip Reading, and Lip Reading Only. Audio modes use system dictation with contextual script boosting on macOS 26+ (falling back automatically to `SFSpeechRecognizer`), apply Traditional-to-Simplified normalization, Mandarin Pinyin homophone and fuzzy matching, progressive recovery for long scripts, and seamless auto-restart across session boundaries; Lip Reading modes reuse LipSense with a rolling camera window (falling back to audio only if LipSense is disabled, missing a model, or camera access is denied in combined mode). Required Microphone, Speech Recognition, or Camera permissions are requested only when starting the selected mode, and audio or video is never saved. Enabling Voice Follow pauses fixed-speed auto-scroll and vice versa, pauses automatically on silence, honors Reduce Motion, and re-anchors to your visible line only on genuine manual scrolling.
 
 ### Keep desktop work moving
 

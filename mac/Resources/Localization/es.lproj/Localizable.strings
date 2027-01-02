@@ -4794,3 +4794,16 @@
 "从运行中应用添加" = "Añadir desde apps en ejecución";
 "暂无排除的应用" = "No hay apps excluidas";
 "没有可添加的运行中应用" = "No hay apps en ejecución disponibles para añadir";
+
+"开启语音跟随" = "Activar seguimiento por voz";
+"停止语音跟随" = "Detener seguimiento por voz";
+"正在准备语音跟随…" = "Preparando seguimiento por voz…";
+"静音已暂停" = "En pausa por silencio";
+"语音识别已停止，请重新开启" = "El reconocimiento de voz se detuvo. Vuelve a activarlo.";
+"语音识别" = "Solo voz";
+"语音 + 唇语" = "Voz + lectura labial";
+"纯唇语" = "Solo lectura labial";
+"识别模式" = "Modo de reconocimiento";
+"正在综合识别" = "Seguimiento por voz y labios";
+"正在唇语跟随" = "Seguimiento labial";
+"正在聆听（仅语音，未启用 LipSense）" = "Escuchando (solo voz; LipSense desactivado)";

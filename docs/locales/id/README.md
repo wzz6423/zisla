@@ -23,7 +23,7 @@ Musik: “Funkorama” oleh Kevin MacLeod · [CC BY 4.0](https://creativecommons
 
 ## Kemampuannya
 
-Seperti cermin, teleprompter ditutup dengan tombol × di sudut kanan atas. Saat cermin atau teleprompter ditutup, konten alat memudar dan konten pulau muncul perlahan. Permukaan tetap terpusat secara horizontal saat lebar dan tingginya berubah. Jika Kurangi Gerakan diaktifkan, konten langsung berganti.
+Seperti cermin, teleprompter ditutup dengan tombol × di sudut kanan atas. Saat cermin atau teleprompter ditutup, konten alat memudar dan konten pulau muncul perlahan. Permukaan tetap terpusat secara horizontal saat lebar dan tingginya berubah. Jika Kurangi Gerakan diaktifkan, konten langsung berganti. Teleprompter di Kotak Alat maupun Studio Perekaman juga mendukung Ikuti Suara opsional dalam tiga mode dari menu di samping tombol: Suara saja, Suara + baca bibir, dan Baca bibir saja. Mode audio memprioritaskan dikte sistem dengan penguatan konteks naskah di macOS 26+ (otomatis kembali ke `SFSpeechRecognizer`), normalisasi Mandarin tradisional ke sederhana, pencocokan homofon dan fuzzy pinyin, pemulihan progresif untuk naskah panjang, serta mulai ulang otomatis tanpa jeda. Mode baca bibir menggunakan kembali LipSense dengan jendela kamera bergulir (pada mode gabungan, lanjut suara saja bila LipSense nonaktif, model belum terpasang, atau izin kamera ditolak). Izin mikrofon, pengenalan ucapan, atau kamera hanya diminta saat mode terkait dimulai, dan audio maupun video tidak pernah disimpan. Mengaktifkan fitur ini menjeda gulir otomatis kecepatan tetap dan sebaliknya, berhenti saat sunyi, menghormati Kurangi Gerakan, dan hanya mematok ulang baris saat digulir manual.
 
 ### Menjaga pekerjaan desktop berjalan
 
